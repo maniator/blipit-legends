@@ -1,0 +1,158 @@
+import { kneeOf, type Placed, placedFoot, turnTrunk } from "./footwork";
+import { ankleOver, hipDrop } from "./frame";
+import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "./skeleton";
+import { solveJoint } from "./solver";
+import type { BodyPose } from "./types";
+import {
+  add,
+  clamp,
+  DEG,
+  dot,
+  fromYawPitchRoll,
+  lerp,
+  mix,
+  normalize,
+  rotate,
+  smooth,
+  sub,
+} from "./vec";
+
+/**
+ * The first two steps of a run. Nobody's feet start in the middle of a stride: one foot swings from
+ * where it stood to the first landing while the other pushes off, and then that one follows.
+ */
+export interface PushOff {
+  /** The body as it stood and where its feet will land, both in the actor's frame as it is now. */
+  stood: BodyPose;
+  lands: Record<Side, BodyPose>;
+  /** 0 when a foot leaves its place, 1 when it lands; below 0 it is still standing there. */
+  swing: Record<Side, number>;
+  /** 0…1 as the heel of a foot that is left behind comes up. */
+  heel: Record<Side, number>;
+}
+
+const THIGH = boneLength(REST_SKELETON, "thigh_l", "calf_l");
+const SHIN = boneLength(REST_SKELETON, "calf_l", "foot_l");
+
+const PUSHING = 48 * DEG;
+/** How far the hips can have turned from a foot that is flat on the ground. */
+const HIPS_AHEAD = 55 * DEG;
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+const footAt = (side: Side, { stood, lands, swing, heel }: PushOff): Placed => {
+  const [from, to] = [placedFoot(stood, side), placedFoot(lands[side], side)];
+  const k = swing[side];
+  const round = wrap(to.yaw - from.yaw);
+  const up = lerp(from.pitch, Math.max(from.pitch, PUSHING), smooth(heel[side]));
+  // A foot pivots on its ball once the heel is up.
+  const pivot = smooth((heel[side] - 0.4) / 0.6) * 0.35;
+  if (k <= 0) return { ball: from.ball, yaw: from.yaw + round * pivot, pitch: up };
+  const along = smooth(k);
+  const far = Math.hypot(to.ball[0] - from.ball[0], to.ball[2] - from.ball[2]);
+  const [x, y, z] = mix(from.ball, to.ball, along);
+  const high = 0.03 + 0.13 * Math.min(1, far);
+  const trailing = 34 * DEG * Math.min(1, far) * Math.sin(Math.PI * Math.min(1, k * 1.6));
+  return {
+    ball: [x, y + high * Math.sin(Math.PI * k), z],
+    yaw: from.yaw + round * lerp(pivot, 1, along),
+    pitch: lerp(up, to.pitch, along) + trailing,
+  };
+};
+
+/** Gives `pose`, the run as it would be, feet that come from where they stood. */
+export const applyPushOff = (pose: BodyPose, work: PushOff): BodyPose => {
+  const feet = Object.fromEntries(
+    SIDES.map((side) => [side, work.swing[side] >= 1 ? null : footAt(side, work)]),
+  ) as Record<Side, Placed | null>;
+  // The hips cannot be round before the foot that carries them lets them.
+  let hips = 0;
+  for (const side of SIDES) {
+    const foot = feet[side];
+    if (!foot || work.swing[side] > 0) continue;
+    const ahead = wrap(pose.pelvisRot[0] - foot.yaw);
+    const over = ahead - clamp(ahead, -HIPS_AHEAD, HIPS_AHEAD);
+    if (Math.abs(over) > Math.abs(hips)) hips = -over;
+  }
+  const body = turnTrunk(pose, hips, 0);
+  const drop = Math.max(
+    ...SIDES.map((side) => {
+      const foot = feet[side];
+      return foot ? hipDrop(body, foot, side) : 0;
+    }),
+  );
+  const low = Math.min(0.16, drop);
+  const [x, y, z] = body.pelvis;
+  const sunk: BodyPose = {
+    ...body,
+    pelvis: [x, y - low, z],
+    handL: [body.handL[0], body.handL[1] - low, body.handL[2]],
+    handR: [body.handR[0], body.handR[1] - low, body.handR[2]],
+  };
+  const { l, r } = feet;
+  return {
+    ...sunk,
+    ...(l && {
+      footL: ankleOver(l),
+      footRotL: [l.yaw, l.pitch] as const,
+      kneeL: kneeOf(sunk, "l", l),
+    }),
+    ...(r && {
+      footR: ankleOver(r),
+      footRotR: [r.yaw, r.pitch] as const,
+      kneeR: kneeOf(sunk, "r", r),
+    }),
+  };
+};
+
+/** How far a foot can be turned from the hips, and how high a heel is before the foot can pivot. */
+const FOOT_FROM_HIPS = 52 * DEG;
+const PIVOTS = 13 * DEG;
+
+/** As far as an ankle stretches. */
+const POINTED = 55 * DEG;
+/** Lowers the heel of a foot whose toes would point further down than an ankle can. */
+const withinAnkle = (pose: BodyPose, side: Side, foot: Placed): Placed => {
+  const body = fromYawPitchRoll(pose.pelvisRot);
+  const hip = add(pose.pelvis, rotate(body, boneOffset(REST_SKELETON, `thigh_${side}`)));
+  let { pitch } = foot;
+  for (let i = 0; i < 4; i += 1) {
+    const now = { ...foot, pitch };
+    const { joint, end } = solveJoint(hip, ankleOver(now), kneeOf(pose, side, now), THIGH, SHIN);
+    const toes = rotate(fromYawPitchRoll([foot.yaw, pitch, 0]), [0, 0, 1]);
+    const over = Math.asin(clamp(dot(toes, normalize(sub(end, joint))), -1, 1)) - POINTED;
+    if (over <= 0.01) break;
+    pitch -= over;
+  }
+  return pitch === foot.pitch ? foot : { ...foot, pitch };
+};
+
+/** After a sharp turn: a free foot comes round with the hips, and a planted one holds them back. */
+export const easeLegs = (pose: BodyPose): BodyPose => {
+  const beyond = (side: Side, hips: number): number => {
+    const off = wrap(placedFoot(pose, side).yaw - hips);
+    return off - clamp(off, -FOOT_FROM_HIPS, FOOT_FROM_HIPS);
+  };
+  const feet = { l: placedFoot(pose, "l"), r: placedFoot(pose, "r") };
+  const free = (side: Side): boolean => feet[side].ball[1] > 0.01 || feet[side].pitch > PIVOTS;
+  const held = SIDES.map((side) => (free(side) ? 0 : beyond(side, pose.pelvisRot[0])));
+  const hips = Math.abs(held[0]) > Math.abs(held[1]) ? held[0] : held[1];
+  const body = hips === 0 ? pose : turnTrunk(pose, hips, 0);
+  const over = { l: 0, r: 0 };
+  for (const side of SIDES) if (free(side)) over[side] = beyond(side, body.pelvisRot[0]);
+  const ease = (side: Side): Placed => {
+    const foot = { ...feet[side], yaw: feet[side].yaw - over[side] };
+    return free(side) ? withinAnkle(body, side, foot) : foot;
+  };
+  const [l, r] = [ease("l"), ease("r")];
+  const same = l.pitch === feet.l.pitch && r.pitch === feet.r.pitch;
+  if (hips === 0 && over.l === 0 && over.r === 0 && same) return pose;
+  return {
+    ...body,
+    footL: ankleOver(l),
+    footR: ankleOver(r),
+    footRotL: [l.yaw, l.pitch],
+    footRotR: [r.yaw, r.pitch],
+    kneeL: kneeOf(body, "l", l),
+    kneeR: kneeOf(body, "r", r),
+  };
+};

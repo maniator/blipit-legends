@@ -4,14 +4,18 @@ import { groundHeight } from "@feat/broadcast/field/ground";
 import type { Footfall, Touch } from "@feat/broadcast/motion";
 import {
   applyFootwork,
+  applyPushOff,
   applyReach,
   ballPoint,
+  easeLegs,
   footworkSeconds,
   getMotionInfo,
   needsSteps,
   planMotionSteps,
   sampleMotion,
 } from "@feat/broadcast/motion";
+import { solePoint } from "@feat/broadcast/motion/reach";
+import type { Side } from "@feat/broadcast/motion/skeleton";
 import type { BodyPose, MotionName } from "@feat/broadcast/motion/types";
 
 import { flightPosition } from "./ballistics";
@@ -200,6 +204,24 @@ const touchesOf = (track: ActorTrack, seg: ActorSegment, until: number): Touch[]
   return touches.sort((a, b) => a.at - b.at);
 };
 
+const SOON = 0.3;
+/** The foot someone pushes off from as a run begins: the one nearer to where they are going. */
+const standsOn = (track: ActorTrack, run: ActorSegment): Side | null => {
+  const before = track.segments[track.segments.indexOf(run) - 1];
+  if (!RUNS.has(run.motion) || !before || strideGoesOn(track, before, run)) return null;
+  // A moment's idling before the run is part of it.
+  const n = track.segments.indexOf(run);
+  const since = planOf(track).starts.find((start) => start.segment === n)?.t ?? run.t0;
+  const root = sampleRoot(track, since - 1e-4);
+  const { at } = sampleRoot(track, run.t0 + SOON);
+  const [x, , z] = toLocal(root, 1, [at[0], groundHeight(...root.at), at[1]]);
+  const pose = bodyAt(track, since - 1e-4);
+  const [l, r] = [solePoint(pose, "l"), solePoint(pose, "r")];
+  // Whoever has a foot in the air already swings that one.
+  if (Math.abs(l[1] - r[1]) > 0.03) return l[1] < r[1] ? "l" : "r";
+  return (l[0] - r[0]) * x + (l[2] - r[2]) * z >= 0 ? "l" : "r";
+};
+
 const footfallPlans = new WeakMap<ActorTrack, Map<ActorSegment, Footfall[]>>();
 /** The steps of one journey. Kept per track object, because a draft's path still changes. */
 const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footfall[] => {
@@ -212,7 +234,12 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
     const distanceAt = (t: number) => sampleRoot(track, t).travelled / scale;
     falls =
       plans.get(first) ??
-      planMotionSteps(first.motion, distanceAt, first.t0, end, touchesOf(track, first, end));
+      planMotionSteps(first.motion, distanceAt, {
+        t0: first.t0,
+        t1: end,
+        touches: touchesOf(track, first, end),
+        onRight: standsOn(track, first) === (first.params.side === "L" ? "l" : "r"),
+      });
     plans.set(first, falls);
     plans.set(seg, falls);
   }
@@ -338,6 +365,16 @@ interface Change {
   blended: number;
   /** Null when both feet are fine where they are. */
   steps: { from: Root; before: BodyPose; after: BodyPose; turn: number; travel: Ground2 } | null;
+  /** The first two steps of a run, instead. */
+  off?: { from: Root; before: BodyPose; feet: Record<Side, FirstStep> };
+}
+/** How one foot gets from where it stood into the run. */
+interface FirstStep {
+  lifts: number;
+  lands: number;
+  /** Where the body is, and how, as it lands. */
+  root: Root;
+  pose: BodyPose;
 }
 type Ground2 = readonly [x: number, z: number];
 
@@ -429,6 +466,54 @@ const LOOPS_ON = 1e5;
 /** No change takes longer than this once the path has stopped turning. */
 const LONGEST = 1.6;
 
+/** Sharper than this, radians, and the feet have to come round before anyone can run. */
+const ABOUT = 1.75;
+/** How far, metres, a body gets ahead of a foot before the foot has to leave the ground. */
+const LEFT_BEHIND = 0.42;
+
+/** The two steps that take someone from standing into a run, if there is time and room for them. */
+const pushOff = (
+  track: ActorTrack,
+  seg: ActorSegment,
+  { from, before, next }: { from: Root; before: BodyPose; next: number },
+): Change["off"] => {
+  if (!RUNS.has(seg.motion)) return undefined;
+  const scale = track.physique.height;
+  const falls = footfallsOf(track, seg, scale);
+  const stands = standsOn(track, seg);
+  const start = falls.findIndex((fall) => fall.at >= from.travelled / scale - 1e-3);
+  if (!stands || falls.length < start + 4) return undefined;
+  /** When the body has gone this far; found on the path, which is straight between its keys. */
+  const when = (distance: number): number => {
+    const table = travelTable(track);
+    const i = table.findIndex((d, n) => d >= distance && track.path[n].t > seg.t0);
+    if (i < 1) return Infinity;
+    const [a, b] = [track.path[i - 1], track.path[i]];
+    const k = (distance - table[i - 1]) / Math.max(1e-6, table[i] - table[i - 1]);
+    return a.t + (b.t - a.t) * clamp01(k);
+  };
+  const [first, second] = [1, 2].map((n) => when(falls[start + n].at * scale) + 1e-3);
+  if (second > Math.min(next, seg.t1)) return undefined;
+  if (Math.abs(turnedSince(track, seg.t0, second)) > ABOUT) return undefined;
+  const soon = sampleRoot(track, seg.t0 + SOON);
+  const way = toLocal(from, scale, [soon.at[0], groundHeight(...from.at), soon.at[1]]);
+  const far = Math.max(1e-6, Math.hypot(way[0], way[2]));
+  const sole = solePoint(before, stands);
+  const ahead = (sole[0] * way[0] + sole[2] * way[2]) / far;
+  const left = when(from.travelled + Math.max(0.05, ahead + LEFT_BEHIND) * scale);
+  const step = (lifts: number, lands: number): FirstStep => {
+    const root = sampleRoot(track, lands);
+    return { lifts, lands, root, pose: segmentPose(track, seg, lands, root) };
+  };
+  const swings = step(seg.t0, first);
+  const pushes = step(Math.min(first, Math.max(seg.t0 + 0.08, left)), second);
+  return {
+    from,
+    before,
+    feet: stands === "l" ? { l: pushes, r: swings } : { l: swings, r: pushes },
+  };
+};
+
 const planChange = (track: ActorTrack, start: Start, next: number): Change => {
   const scale = track.physique.height;
   const t0 = start.t;
@@ -447,11 +532,16 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     return { from, before, after, turn: turnedSince(track, t0, t1), travel: [x, z] as const };
   };
   const goesOn = start.segment > 0 && strideGoesOn(track, segments[start.leaving], seg);
-  let steps = reach(end(HURRIED));
   let t1 = end(HURRIED);
+  let steps = reach(t1);
   if (goesOn || !needsSteps(steps.before, steps.after, steps.turn, steps.travel)) {
     const blended = start.segment < 0 ? t0 : Math.min(next, t0 + BLEND_SECONDS);
     return { t0, t1: blended, blended, steps: null };
+  }
+  const off = start.segment > 0 ? pushOff(track, seg, { from, before, next }) : undefined;
+  if (off) {
+    const landed = Math.max(off.feet.l.lands, off.feet.r.lands);
+    return { t0, t1: landed, blended: Math.min(landed, t0 + BLEND_SECONDS), steps: null, off };
   }
   if (settles) {
     t1 = end(footworkSeconds(steps.before, steps.after, steps.turn));
@@ -461,12 +551,19 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
   return { t0, t1, blended: start.segment < 0 ? t0 : Math.min(t1, t0 + fade), steps };
 };
 
-const changePlans = new WeakMap<ActorTrack, { starts: Start[]; changes: Map<Start, Change> }>();
-/** The change under way at a moment, planned once per track object. */
-const changeAt = (track: ActorTrack, t: number): { start: Start; change: Change } | null => {
+interface ChangePlan {
+  starts: Start[];
+  changes: Map<Start, Change>;
+}
+const changePlans = new WeakMap<ActorTrack, ChangePlan>();
+const planOf = (track: ActorTrack): ChangePlan => {
   let plan = changePlans.get(track);
   if (!plan) changePlans.set(track, (plan = { starts: changeStarts(track), changes: new Map() }));
-  const { starts, changes } = plan;
+  return plan;
+};
+/** The change under way at a moment, planned once per track object. */
+const changeAt = (track: ActorTrack, t: number): { start: Start; change: Change } | null => {
+  const { starts, changes } = planOf(track);
   let i = starts.length - 1;
   while (i >= 0 && starts[i].t > t) i--;
   if (i < 0) return null;
@@ -486,8 +583,8 @@ const holdsBat = ({ equipment: { batUntil } }: ActorTrack, t: number): boolean =
 const withBatOf = (track: ActorTrack, t: number) =>
   holdsBat(track, t) ? withBat : (pose: BodyPose) => pose;
 
-/** The body with its feet, before any hand is pulled to the ball. */
-const bodyAt = (track: ActorTrack, t: number): BodyPose => {
+/** The body with its feet as the motions, and the changes between them, have it. */
+const steppingAt = (track: ActorTrack, t: number): BodyPose => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
   const equip = withBatOf(track, t);
@@ -508,6 +605,18 @@ const bodyAt = (track: ActorTrack, t: number): BodyPose => {
     const k = (t - change.t0) / Math.max(1e-6, change.blended - change.t0);
     pose = blendPoses(movePose(outgoing, dx, dz, 0), pose, smooth(clamp01(k)));
   }
+  if (change.off) {
+    const { from, before, feet } = change.off;
+    const swing = ({ lifts, lands }: FirstStep) => (t - lifts) / (lands - lifts);
+    const heel = ({ lifts }: FirstStep) => clamp01((t - change.t0) / Math.max(1e-6, lifts - change.t0)); // prettier-ignore
+    const landing = (foot: FirstStep) => rebasePose(foot.pose, foot.root, root, scale);
+    return applyPushOff(pose, {
+      stood: rebasePose(before, from, root, scale),
+      lands: { l: landing(feet.l), r: landing(feet.r) },
+      swing: { l: swing(feet.l), r: swing(feet.r) },
+      heel: { l: heel(feet.l), r: heel(feet.r) },
+    });
+  }
   if (!change.steps) return pose;
   const { from, before, after, turn, travel } = change.steps;
   const [x, , z] = toLocal(from, scale, [root.at[0], groundHeight(...from.at), root.at[1]]);
@@ -520,6 +629,13 @@ const bodyAt = (track: ActorTrack, t: number): BodyPose => {
     travelled: [x, z],
     progress: (t - change.t0) / (change.t1 - change.t0),
   });
+};
+
+/** The body with its feet, before any hand is pulled to the ball. */
+const bodyAt = (track: ActorTrack, t: number): BodyPose => {
+  const pose = steppingAt(track, t);
+  const { segments } = track;
+  return RUNS.has(segments[segmentIndex(segments, t)].motion) ? easeLegs(pose) : pose;
 };
 
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {

@@ -16,7 +16,10 @@ export const rostersOf = (state: State): [TeamRoster, TeamRoster] => {
     const next = state.batterIndex?.[team] ?? 0;
     const playing =
       state.atBat === team
-        ? Array.from({ length: SOON }, (_, i) => lineup[(next + i) % lineup.length])
+        ? [
+            ...Array.from({ length: SOON }, (_, i) => lineup[(next + i) % lineup.length]),
+            ...(state.baseRunnerIds ?? []),
+          ]
         : Object.values(defenseOf(state, team));
     const everyone = [
       ...lineup,
@@ -26,7 +29,13 @@ export const rostersOf = (state: State): [TeamRoster, TeamRoster] => {
     ];
     const ids = (players: readonly (string | null | undefined)[]) =>
       [...new Set(players)].flatMap((id) => (id ? [personId(state, team, id)] : []));
-    return { everyone: ids([...everyone, ...playing]), playing: ids(playing) };
+    const pitchers = state.rosterPitchers?.[team] ?? [];
+    const pitching = pitchers[state.activePitcherIdx?.[team] ?? 0];
+    return {
+      everyone: ids([...everyone, ...playing]),
+      bullpen: ids(pitchers.filter((id) => id !== pitching)),
+      playing: ids(playing),
+    };
   };
   return [rosterOf(0), rosterOf(1)];
 };

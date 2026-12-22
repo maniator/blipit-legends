@@ -32,3 +32,10 @@ it("remembers who has left the game, so that nobody inherits their face", () => 
   });
   expect(new Set(after[0].everyone)).toEqual(before);
 });
+
+it("wants runners already on base in the first picture, for games that are resumed", () => {
+  const state = makeMatchupState();
+  const runner = state.lineupOrder[0][7];
+  const [away] = rostersOf({ ...state, baseRunnerIds: [null, runner, null] });
+  expect(away.playing).toContain(`${state.teams[0]}:${runner}`);
+});

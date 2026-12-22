@@ -33,6 +33,8 @@ const PLACES: readonly { along: number; rest: Posture }[] = [
   { along: 2.15, rest: "rail_lean" },
 ];
 const SEATS = PLACES.length;
+/** Places before this one stay empty rather than go to someone without a name: faces run out. */
+const NAMELESS_FROM = 4;
 /** Metres behind the rail at which `benchSpot` puts someone standing. */
 const FROM_RAIL = 0.33;
 /** Metres anyone may be away from the exact place. */
@@ -41,6 +43,8 @@ const LOOSE = 0.09;
 const LINGER = 6;
 /** Seconds after the news before anyone in the dugout chats again. */
 const SUNK_IN = 5;
+
+type Seats = (string | null | undefined)[];
 
 const AWAY = 0;
 const HOME = 1;
@@ -55,27 +59,33 @@ const seenIn = ({ kind }: Shot, batting: 0 | 1): readonly (0 | 1)[] => {
     : [];
 };
 
-/** Teammates with nothing to do now: hitters waiting their turn, or the reserves. */
+/**
+ * Teammates with nothing to do now: hitters waiting their turn, then reserves, then those who
+ * have left the game. Relievers wait in the bullpen.
+ */
 export const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>): string[] => {
-  const known =
-    team === state.atBat
+  const known = [
+    ...(team === state.atBat
       ? Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i))
-      : (state.rosterBench?.[team] ?? []);
-  return known.filter((id): id is string => id !== null && !busy.has(id));
+      : []),
+    ...(state.rosterBench?.[team] ?? []),
+    ...(state.substitutedOut?.[team] ?? []),
+  ];
+  return [...new Set(known)].filter((id): id is string => id !== null && !busy.has(id));
 };
 
 /**
- * Who sits where. Anyone seated in the last play keeps the place. Relievers and coaches the
- * simulator doesn't name make up the numbers.
+ * Who sits where. Anyone seated in the last play keeps the place. A team too small to fill the
+ * dugout gets people without a name (`null`), and a few places that nobody takes (`undefined`).
  */
-const seatPlan = (waiting: string[], team: 0 | 1, stage: Stage | null): (string | null)[] => {
+const seatPlan = (waiting: string[], team: 0 | 1, stage: Stage | null): Seats => {
   const before = Array.from(
     { length: SEATS },
     (_, i) => stage?.players.find(({ role }) => role === `bench_${team * SEATS + i}`)?.playerId,
   );
   const seated = before.map((id) => (id && waiting.includes(id) ? id : null));
   const standing = waiting.filter((id) => !seated.includes(id));
-  return seated.map((id) => id ?? standing.shift() ?? null);
+  return seated.map((id, i) => id ?? standing.shift() ?? (i < NAMELESS_FROM ? undefined : null));
 };
 
 /** How someone in this place passes the time. */
@@ -102,7 +112,7 @@ export const seatsFor = (
   draft: ScriptDraft,
   event: PlayEvent,
   { team, stage }: { team: 0 | 1; stage: Stage | null },
-): (string | null)[] => {
+): Seats => {
   const busy = new Set(
     [...draft.actors.values()]
       .filter(({ track }) => !/^(mate|bench)_/.test(track.role))
@@ -144,6 +154,7 @@ export const fillBench = (
       event.runs > 0 &&
       last > draft.revealAt;
     const row = seatsFor(draft, event, { team, stage }).map((playerId, i): ActorDraft | null => {
+      if (playerId === undefined) return null;
       const mate = playerId ? mates.get(playerId) : undefined;
       if (mate) {
         // Sits here until it is time to run out and celebrate.

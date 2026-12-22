@@ -6,7 +6,7 @@ import { batCarry } from "./clips/batting";
 import { RUN_CATCH } from "./clips/fieldAir";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
-import { type Footfall, gaitFrame, planFootfalls, type Touch, WALK } from "./gait";
+import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
@@ -25,15 +25,11 @@ import { add, addScaled, clamp, length, lerp, normalize, scale, smooth, sub } fr
 
 /** Styles are quantized so a whole roster shares a small set of compiled clips. */
 const STYLE_STEPS = 16;
-interface ReadyClip extends CompiledClip {
-  clip: AuthoredClip;
+interface ReadyClip extends CompiledClip<AuthoredClip> {
   /** Contact point at the marker with no target. */
   contact?: Vec3;
 }
 const cache = new Map<string, ReadyClip>();
-/** Plenty for everyone on screen. A whole game's worth of variety would be 150 MB on a phone. */
-const KEPT = 160;
-
 
 /** Halves, so every swing in a game comes from a small set too. */
 const stepAim = (aim: MotionParams["aim"]): MotionParams["aim"] => {
@@ -47,27 +43,24 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const far = target !== undefined && target[0] < 0;
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
   const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
-  const id = `${height}|${name}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}`;
+  // Only the way to first base differs by hand; everything else is mirrored afterwards.
+  const side = name === "bat_drop_run" ? params.side : "R";
+  const id = `${height}|${name}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}`;
   let ready = cache.get(id);
   if (!ready) {
     const context: ClipContext = {
       style,
-      side: params.side,
+      side,
       target: far ? [-1, 0, 0] : undefined,
       aim,
       height,
     };
-    ready = compileClip(CLIPS[name](context)) as ReadyClip;
+    ready = compileClip(CLIPS[name](context));
     const { reach, markers } = ready.clip;
     if (reach) {
       const pose = finishFrame(sampleClip(ready, markers[reach.marker] ?? 0));
       ready.contact = contactPoint(pose, reach.with);
     }
-    cache.set(id, ready);
-    // Oldest first: whatever was asked for lately goes back to the end below.
-    if (cache.size > KEPT) cache.delete(cache.keys().next().value!);
-  } else {
-    cache.delete(id);
     cache.set(id, ready);
   }
   return ready;
@@ -184,11 +177,8 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
 export const planMotionSteps = (
   name: MotionName,
   distanceAt: (t: number) => number,
-  t0: number,
-  t1: number,
-  touches: readonly Touch[] = [],
-): Footfall[] =>
-  isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, { t0, t1, touches }) : [];
+  journey: Journey,
+): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, journey) : []);
 
 /** The way ahead as someone who does everything the other way round sees it. */
 const mirrorWay = ({ way, turning }: MotionParams): Pick<MotionParams, "way" | "turning"> => ({

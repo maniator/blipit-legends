@@ -6,7 +6,7 @@ import { Casting, type Look } from "./casting";
 import people from "./people.json";
 import { trait } from "./traits";
 
-/** How one person looks. Derived from their id and body alone, so it never changes in a game. */
+/** How one person looks. The same all game: it comes from their id, their body and their team. */
 export interface Identity extends Look {
   /** Uniform scale relative to the 1.83 m reference athlete. */
   scale: number;

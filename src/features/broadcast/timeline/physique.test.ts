@@ -9,6 +9,8 @@ import { makeState } from "@test/testHelpers";
 import { physiqueOf } from "./physique";
 
 const POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH", "SP", "RP"];
+/** Every value a rating adjustment can have. */
+const STEPS = [-20, -10, -5, 0, 5, 10, 20] as const;
 const PEOPLE = Array.from({ length: 300 }, (_, i) => `pl_${i}`);
 
 const stateWith = (players: Record<string, PlayerCustomization>): State =>
@@ -17,7 +19,7 @@ const stateWith = (players: Record<string, PlayerCustomization>): State =>
     resolvedMods: [{}, buildResolvedMods(players)],
   });
 const bodyOf = (id: string, player: PlayerCustomization) =>
-  physiqueOf(stateWith({ [id]: player }), 1, id);
+  physiqueOf(stateWith({ [id]: player }), { team: 1, playerId: id, role: "batter" });
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 const averageOf = (player: PlayerCustomization) => {
   const bodies = PEOPLE.map((id) => bodyOf(id, player));
@@ -68,13 +70,14 @@ describe("physiqueOf", () => {
   it("hardly changes anyone when a rating is edited one step", () => {
     for (const id of PEOPLE) {
       const position = "RF";
-      const was = bodyOf(id, { position });
-      for (const mod of ["powerMod", "speedMod", "velocityMod", "staminaMod"] as const) {
-        const now = bodyOf(id, { position, [mod]: 5 });
-        expect(Math.abs(now.height - was.height) * 183).toBeLessThan(1);
-        for (const shape of ["heavy", "lean", "power"] as const)
-          expect(Math.abs(now[shape] - was[shape])).toBeLessThan(0.1);
-      }
+      for (const mod of ["powerMod", "speedMod", "velocityMod", "staminaMod"] as const)
+        for (const [i, to] of STEPS.slice(1).entries()) {
+          const was = bodyOf(id, { position, [mod]: STEPS[i] });
+          const now = bodyOf(id, { position, [mod]: to });
+          expect(Math.abs(now.height - was.height) * 183).toBeLessThan(1);
+          for (const shape of ["heavy", "lean", "power"] as const)
+            expect(Math.abs(now[shape] - was[shape])).toBeLessThan(0.2);
+        }
     }
   });
 
@@ -96,17 +99,21 @@ describe("physiqueOf", () => {
     const state = makeState({ teams: ["Mets", "Yankees"] });
     const moved = { ...state, lineupPositions: [[], ["DH", "C"]] } as unknown as State;
     const listed = stateWith({ [batters[1].id]: { position: "1B" } });
-    const body = physiqueOf(state, 1, batters[1].id);
-    expect(body).toEqual(physiqueOf(moved, 1, batters[1].id));
-    expect(body).toEqual(physiqueOf(listed, 1, batters[1].id));
+    const someone = { team: 1, playerId: batters[1].id, role: "batter" } as const;
+    const body = physiqueOf(state, someone);
+    expect(body).toEqual(physiqueOf(moved, someone));
+    expect(body).toEqual(physiqueOf(listed, someone));
   });
 
   it("gives umpires and coaches a body too", () => {
-    for (const [team, id] of [
-      [null, "ump_plate"],
-      [0, null],
-    ] as const) {
-      const { height, heavy } = physiqueOf(makeState(), team, id);
+    const bodies = [
+      { team: null, playerId: null, role: "ump_plate" },
+      { team: null, playerId: null, role: "ump_first" },
+      { team: 0, playerId: null, role: "coach_first" },
+      { team: 0, playerId: null, role: "coach_third" },
+    ].map((who) => physiqueOf(makeState(), who as Parameters<typeof physiqueOf>[1]));
+    expect(new Set(bodies.map((body) => body.height)).size).toBe(bodies.length);
+    for (const { height, heavy } of bodies) {
       expect(height).toBeGreaterThan(0.94);
       expect(height).toBeLessThan(1.05);
       expect(heavy).toBeGreaterThan(0.3);
