@@ -7,6 +7,8 @@ import { forgetStartedGame } from "@feat/saves/storage/startedGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
 
+import type { ProgressSummary } from "@storage/types";
+
 /** Action types that represent meaningful game events (stored in the event log). */
 const GAME_EVENT_TYPES = new Set([
   "hit",
@@ -22,6 +24,9 @@ const GAME_EVENT_TYPES = new Set([
   "skip_decision",
   "set_pending_decision",
 ]);
+
+/** Where a game stands, as `SaveStore.updateProgress` stores it. */
+export type GameProgress = { pitchKey: number; summary: ProgressSummary };
 
 type UseRxdbGameSyncOptions = {
   /** When true, skips the game-over updateProgress write (save is already FINAL). */
@@ -41,7 +46,7 @@ export const useRxdbGameSync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
   actionBufferRef: React.MutableRefObject<GameAction[]>,
   { wasAlreadyFinalOnLoad = false }: UseRxdbGameSyncOptions = {},
-): { saveProgress: (saveId: string) => Promise<void> } => {
+): { captureProgress: () => GameProgress } => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver } = gameState;
 
@@ -63,13 +68,16 @@ export const useRxdbGameSync = (
     rngStateRef.current = getRngState();
   });
 
-  const saveProgress = React.useCallback(async (saveId: string) => {
+  const captureProgress = React.useCallback((): GameProgress => {
     const state = gameStateRef.current;
-    await SaveStore.updateProgress(saveId, state.pitchKey, {
-      scoreSnapshot: { away: state.score[0], home: state.score[1] },
-      inningSnapshot: { inning: state.inning, atBat: state.atBat },
-      stateSnapshot: { state, rngState: rngStateRef.current },
-    });
+    return {
+      pitchKey: state.pitchKey,
+      summary: {
+        scoreSnapshot: { away: state.score[0], home: state.score[1] },
+        inningSnapshot: { inning: state.inning, atBat: state.atBat },
+        stateSnapshot: { state, rngState: rngStateRef.current },
+      },
+    };
   }, []);
 
   const prevPitchKeyRef = React.useRef<number | null>(null);
@@ -198,5 +206,5 @@ export const useRxdbGameSync = (
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: cleanup-only effect; refs always have latest values
   }, []);
 
-  return { saveProgress };
+  return { captureProgress };
 };
