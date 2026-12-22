@@ -899,7 +899,7 @@ LG-19 and LG-20. Today's season import, which no screen uses yet, loses the link
 
 LG-5 and LG-10 to LG-14: starters rotate, relievers rest, home games are even, ties are settled, and with the designated hitter off the pitcher bats. The new version of the team generator also brings more city and team names and fixes "Twirllers"; today's list can't change, because seeds depend on it.
 
-- **In parts:** starters and rest; schedule, ties and designated hitter; the new team generator
+- **In parts:** even home games (rules version 2, now); starters and rest; ties and designated hitter; the new team generator
 - **Depends on:** 18.9 and 18.12, because rest is tuned on real pitch counts
 - **Done when:** 1,000 seasons never run out of pitchers, every team has 6 or 8 home games, and two and three-team ties each have a test. In a new season with the designated hitter off, pitchers bat in watched and skipped games. A season saved halfway finishes with its old rules.
 

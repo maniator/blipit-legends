@@ -743,9 +743,9 @@ development_status:
     description: "Story 19.14: After 19.13"
 
   19-15-new-season-rules:
-    status: backlog
-    priority: P2
-    description: "Story 19.15: After 18.9 and 18.12"
+    status: in-progress
+    priority: P1
+    description: "Story 19.15: Even home games first. Rest and starters come after 18.9 and 18.12"
 
   19-16-season-health-in-usage-reports:
     status: backlog

@@ -255,6 +255,7 @@ function buildStore(getDbFn: GetDb) {
         if (league.teamIds.length < 2) continue;
         const { games } = generateSchedule({
           masterSeed,
+          rulesetVersion: CURRENT_RULESET_VERSION,
           teamIds: league.teamIds,
           gamesPerTeam,
           seriesLength,
@@ -473,9 +474,8 @@ function buildStore(getDbFn: GetDb) {
       // Retrieve the stored season for rulesetVersion.
       const seasonDoc = await db.seasons.findOne(game.seasonId).exec();
       const rulesetVersion = seasonDoc
-        ? ((seasonDoc.toJSON() as unknown as SeasonRecord).rulesetVersion ??
-          CURRENT_RULESET_VERSION)
-        : CURRENT_RULESET_VERSION;
+        ? ((seasonDoc.toJSON() as unknown as SeasonRecord).rulesetVersion ?? 1)
+        : 1;
 
       const patches = computePitcherFatigueUpdates({
         seasonId: game.seasonId,
