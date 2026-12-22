@@ -75,60 +75,6 @@ export const SeasonProgress = styled.progress`
   }
 `;
 
-export const StandingsTable = styled.table`
-  width: 100%;
-  border-collapse: collapse;
-  margin-bottom: ${({ theme }) => theme.spacing.xl};
-  font-size: ${({ theme }) => theme.fontSizes.body};
-`;
-
-export const StandingsTh = styled.th`
-  text-align: left;
-  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
-  color: ${({ theme }) => theme.colors.textHint};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  font-weight: 600;
-  border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
-
-  &:not(:first-child) {
-    text-align: center;
-  }
-`;
-
-export const StandingsTd = styled.td`
-  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
-  color: ${({ theme }) => theme.colors.textBody};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
-
-  &:not(:first-child) {
-    text-align: center;
-  }
-`;
-
-export const StandingsRow = styled.tr<{ $rank: number }>`
-  cursor: pointer;
-  background: ${({ $rank, theme }) => ($rank === 0 ? theme.colors.bgFormAlpha15 : "transparent")};
-  transition: background 0.1s ease;
-
-  &:hover {
-    background: ${({ theme }) => theme.colors.bgFormAlpha15};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: -2px;
-  }
-
-  &:last-child td {
-    border-bottom: none;
-  }
-`;
-
-export const StandingsTeamName = styled.span`
-  font-weight: 500;
-  color: ${({ theme }) => theme.colors.textPrimary};
-`;
-
 export const SimulateSection = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;
@@ -211,17 +157,6 @@ export const NavCardSub = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme }) => theme.colors.textHint};
   margin: 0;
-`;
-
-export const ChampionBanner = styled.div`
-  background: ${({ theme }) => theme.colors.chipWarnBg};
-  border: 1px solid ${({ theme }) => theme.colors.chipWarnBorder};
-  border-radius: ${({ theme }) => theme.radii.card};
-  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
-  margin-bottom: ${({ theme }) => theme.spacing.xl};
-  font-size: ${({ theme }) => theme.fontSizes.h3};
-  font-weight: 700;
-  color: ${({ theme }) => theme.colors.textWarnBold};
 `;
 
 export const AdvanceReadyMsg = styled.p`

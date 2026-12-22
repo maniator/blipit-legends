@@ -141,17 +141,21 @@ const SeasonGamePage: React.FunctionComponent = () => {
     navigate(path);
   };
 
+  const { from, fromSchedule } = (state ?? {}) as GameBreakdownLocationState;
   const goBack = () => {
-    const { fromSchedule } = (state ?? {}) as GameBreakdownLocationState;
-    if (fromSchedule) navigate(-1);
+    if (from || fromSchedule) navigate(-1);
     else navigate(`/leagues/${encodeURIComponent(seasonId)}/schedule`);
   };
 
   return (
     <PageContainer ref={pageRef} data-testid="season-game">
       <PageHeader>
-        <BackBtn type="button" onClick={goBack} aria-label="Back to schedule">
-          ← Schedule
+        <BackBtn
+          type="button"
+          onClick={goBack}
+          aria-label={`Back to ${from?.toLowerCase() ?? "schedule"}`}
+        >
+          ← {from ?? "Schedule"}
         </BackBtn>
       </PageHeader>
       <Content loaded={loaded} onOpenPlayer={openPlayer} />

@@ -3,6 +3,8 @@ import * as React from "react";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
+import SeasonRecap from "@feat/leagues/components/SeasonRecap";
+import SeasonStandings from "@feat/leagues/components/SeasonStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
@@ -22,7 +24,6 @@ import type { LeagueGameLocationState } from "@storage/types";
 import SeasonName from "./SeasonName";
 import {
   AdvanceReadyMsg,
-  ChampionBanner,
   GameActionRow,
   GameDayRow,
   NavCard,
@@ -35,11 +36,6 @@ import {
   SimulateButton,
   SimulateError,
   SimulateSection,
-  StandingsRow,
-  StandingsTable,
-  StandingsTd,
-  StandingsTeamName,
-  StandingsTh,
 } from "./styles";
 
 // ---------------------------------------------------------------------------
@@ -163,18 +159,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     [completedGames, seasonTeamIds],
   );
 
-  // Build a lookup map: seasonTeamId → customTeamId → team name from rosterSnapshot
-  const teamNameById = React.useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const t of seasonTeams) {
-      const snap = t.rosterSnapshot as Record<string, unknown>;
-      const city = typeof snap.city === "string" && snap.city ? snap.city : "";
-      const snapName = typeof snap.name === "string" ? snap.name : t.customTeamId;
-      map[t.id] = city ? `${city} ${snapName}` : snapName;
-    }
-    return map;
-  }, [seasonTeams]);
-
   if (loading || gamesLoading) {
     return (
       <PageContainer data-testid="season-home">
@@ -201,10 +185,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     );
   }
 
-  const championName =
-    season.status === "complete" && season.championTeamId
-      ? (teamNameById[season.championTeamId] ?? null)
-      : null;
   const totalGameDays = getTotalGameDays(season.preset, season.seasonLength);
   const displayDay = Math.min(season.currentGameDay + 1, totalGameDays);
 
@@ -218,79 +198,30 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
       <SeasonName season={season} />
 
-      {championName !== null && (
-        <ChampionBanner role="status" aria-label="Season champion">
-          <Icon name="trophy" /> Champion: {championName}
-        </ChampionBanner>
-      )}
-
-      <SeasonMeta>
-        <GameDayRow>
-          Day {displayDay} / {totalGameDays}
-        </GameDayRow>
-        <SeasonProgress
-          value={displayDay}
-          max={totalGameDays}
-          aria-label={`Season progress: day ${displayDay} of ${totalGameDays}`}
-        />
-      </SeasonMeta>
-
-      {standings.length > 0 ? (
-        <StandingsTable aria-label="Standings">
-          <thead>
-            <tr>
-              <StandingsTh scope="col">Team</StandingsTh>
-              <StandingsTh scope="col" aria-label="Wins">
-                W
-              </StandingsTh>
-              <StandingsTh scope="col" aria-label="Losses">
-                L
-              </StandingsTh>
-              <StandingsTh scope="col" aria-label="Win percentage">
-                PCT
-              </StandingsTh>
-              <StandingsTh scope="col" aria-label="Run differential">
-                RD
-              </StandingsTh>
-            </tr>
-          </thead>
-          <tbody>
-            {standings.map((row, i) => {
-              const teamPath = `/leagues/${seasonId}/teams/${row.seasonTeamId}`;
-              return (
-                <StandingsRow
-                  key={row.seasonTeamId}
-                  $rank={i}
-                  onClick={() => navigate(teamPath)}
-                  onKeyDown={(e: React.KeyboardEvent) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      navigate(teamPath);
-                    }
-                  }}
-                  tabIndex={0}
-                  title="View team"
-                >
-                  <StandingsTd>
-                    <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
-                  </StandingsTd>
-                  <StandingsTd>{row.wins}</StandingsTd>
-                  <StandingsTd>{row.losses}</StandingsTd>
-                  <StandingsTd>{row.winPct.toFixed(3).replace(/^0/, "")}</StandingsTd>
-                  <StandingsTd>
-                    {row.runDifferential >= 0 ? "+" : ""}
-                    {row.runDifferential}
-                  </StandingsTd>
-                </StandingsRow>
-              );
-            })}
-          </tbody>
-        </StandingsTable>
+      {season.status === "complete" ? (
+        <SeasonRecap season={season} backLabel="Season" />
       ) : (
-        <EmptyState
-          title="No games played yet"
-          body="Standings will appear as games are completed."
-        />
+        <>
+          <SeasonMeta>
+            <GameDayRow>
+              Day {displayDay} / {totalGameDays}
+            </GameDayRow>
+            <SeasonProgress
+              value={displayDay}
+              max={totalGameDays}
+              aria-label={`Season progress: day ${displayDay} of ${totalGameDays}`}
+            />
+          </SeasonMeta>
+
+          {standings.length > 0 ? (
+            <SeasonStandings seasonId={season.id} standings={standings} seasonTeams={seasonTeams} />
+          ) : (
+            <EmptyState
+              title="No games played yet"
+              body="Standings will appear as games are completed."
+            />
+          )}
+        </>
       )}
 
       {season.status === "active" && (

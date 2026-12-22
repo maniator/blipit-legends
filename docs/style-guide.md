@@ -193,7 +193,7 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 ### Color swatches
 
 - `TeamColorsSection` (team editor): 32px round swatches, each in a 44px label around a visually hidden radio, so arrow keys and screen readers work as in any radio group.
-- Team colors are data, not theme tokens. They come from `src/shared/utils/teamColors.ts` and are the one place a component may paint with a hex value from outside the theme. Give every swatch a border, because dark colors vanish on the app background.
+- Team colors are data, not theme tokens. They come from `src/shared/utils/teamColors.ts` and are the one place a component may paint with a hex value from outside the theme. For text on a team color, use `textOn`. Give every swatch a border, because dark colors vanish on the app background.
 
 ### Modals and dialogs
 

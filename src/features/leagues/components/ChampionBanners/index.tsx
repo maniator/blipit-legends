@@ -1,0 +1,80 @@
+import * as React from "react";
+
+import type { SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import { formatRecord } from "@feat/leagues/components/SeasonRecap/format";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
+import { seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
+import Icon from "@shared/components/Icon";
+import { teamColorsOf, textOn } from "@shared/utils/teamColors";
+
+import type { TeamRecord } from "@storage/types";
+
+import {
+  Banner,
+  BannerDate,
+  BannerLink,
+  BannerRecord,
+  BannerSeason,
+  BannerTeam,
+  EmptyBanner,
+  Rafters,
+} from "./styles";
+
+type Props = {
+  /** Newest first. Seasons without a champion are left out. */
+  seasons: SeasonRecord[];
+  /** Every team there is, for its colors. */
+  clubs: TeamRecord[];
+};
+
+const dateOf = ({ completedAt, createdAt }: SeasonRecord): string =>
+  new Date(completedAt ?? createdAt).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
+/** A banner in the rafters for every season that was won, and room for the next one. */
+const ChampionBanners: React.FunctionComponent<Props> = ({ seasons, clubs }) => {
+  const query = React.useMemo(
+    () => ({ selector: { id: { $in: seasons.flatMap((s) => s.championTeamId ?? []) } } }),
+    [seasons],
+  );
+  const { records: champions } = useStoredRecords<SeasonTeamRecord>("seasonTeams", query);
+  const championById = new Map(champions.map((team) => [team.id, team]));
+  const clubById = new Map(clubs.map((club) => [club.id, club]));
+
+  return (
+    <Rafters data-testid="champion-banners">
+      <li>
+        <BannerLink to="/leagues/new">
+          <EmptyBanner>Who’s next?</EmptyBanner>
+          <BannerSeason>Next season</BannerSeason>
+        </BannerLink>
+      </li>
+      {seasons.map((season) => {
+        const champion = championById.get(season.championTeamId ?? "");
+        if (!champion) return null;
+        const { full, short } = seasonTeamNames(champion);
+        const colors = teamColorsOf(
+          clubById.get(champion.customTeamId) ?? { id: champion.customTeamId },
+        );
+        return (
+          <li key={season.id}>
+            <BannerLink to={`/leagues/${season.id}`} aria-label={`${season.name}: ${full}`}>
+              <Banner $colors={colors} $ink={textOn(colors.primary)}>
+                <Icon name="trophy" size={26} />
+                <BannerTeam>{short}</BannerTeam>
+                {champion.wins > 0 && <BannerRecord>{formatRecord(champion)}</BannerRecord>}
+              </Banner>
+              <BannerSeason>{season.name}</BannerSeason>
+              <BannerDate>{dateOf(season)}</BannerDate>
+            </BannerLink>
+          </li>
+        );
+      })}
+    </Rafters>
+  );
+};
+
+export default ChampionBanners;

@@ -782,6 +782,11 @@ development_status:
     priority: P1
     description: "Story 19.22"
 
+  19-26-a-finished-season-worth-looking-back-at:
+    status: in-progress
+    priority: P1
+    description: "Story 19.26"
+
   epic-19-retrospective:
     status: optional
     description: "Epic 19 retrospective"

@@ -948,6 +948,12 @@ The owner on 2026-12-22, about the schedule: "shouldn't every game have a watch 
 
 - **Done when:** Every unfinished game of the current day has a Simulate button next to Watch, also the managed team's game. It plays only that game and shows its score in the same row. A game that was left partway is played again only after a question. The last game of a day opens the next day, and the last game of the season crowns the champion. Later days stay closed, because each game decides who is rested for the next.
 
+### Story 19.26: A finished season worth looking back at
+
+The owner on 2026-12-22, about the leagues page after the last game: "this page is boring after a completed season, no?" It had one sentence and two links.
+
+- **Done when:** The leagues page celebrates the champion in its team colors, with its record, how close the title was and how the player's own team did. It shows the season's leaders, final standings and best games, each one tap from the player or box score, a banner for every past champion, and a clear button to start again. The page of a finished season shows the same. Only what was really saved is used, and games without player stats are mentioned. Works on a phone and on a wide screen.
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.

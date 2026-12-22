@@ -163,6 +163,40 @@ test.describe("League Mode", () => {
   );
 
   // ---------------------------------------------------------------------------
+  // A finished season is worth coming back to
+  // ---------------------------------------------------------------------------
+
+  test(
+    "after the last game, the leagues page celebrates the champion and starts the next season",
+    { tag: ["@league", "@desktop-only"] },
+    async ({ page }) => {
+      test.setTimeout(180_000);
+      await createAutogenSeason(page);
+      for (let day = 1; day <= 14; day++) {
+        await page.getByTestId("simulate-day-button").click();
+        await expect(
+          day < 14 ? page.getByText(`Day ${day + 1} / 14`) : page.getByTestId("champion-card"),
+        ).toBeVisible({ timeout: 30_000 });
+      }
+
+      await page.goto("/leagues");
+      await expect(page.getByTestId("champion-card")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("champion-banners").getByRole("link")).toHaveCount(2);
+
+      await page.getByTestId("best-game-biggest-win").click();
+      await expect(page.getByTestId("season-game")).toBeVisible();
+      await page.getByRole("button", { name: "Back to leagues" }).click();
+
+      await page.getByTestId("leader-hr").click();
+      await expect(page.getByTestId("season-player")).toBeVisible();
+      await page.getByRole("button", { name: "Back to Leagues" }).click();
+
+      await page.getByTestId("hub-start-new-season").click();
+      await expect(page.getByTestId("league-setup-wizard")).toBeVisible();
+    },
+  );
+
+  // ---------------------------------------------------------------------------
   // 9. Season team page: every player's stats
   // ---------------------------------------------------------------------------
 

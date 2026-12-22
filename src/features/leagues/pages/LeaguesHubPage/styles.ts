@@ -1,5 +1,6 @@
 import { mq } from "@shared/utils/mediaQueries";
-import styled from "styled-components";
+import { Link } from "react-router";
+import styled, { css } from "styled-components";
 
 export const HubGrid = styled.div`
   display: flex;
@@ -191,4 +192,53 @@ export const LoadingState = styled.div`
   color: ${({ theme }) => theme.colors.textHint};
   font-size: ${({ theme }) => theme.fontSizes.body};
   padding: ${({ theme }) => theme.spacing.xl} 0;
+`;
+
+export const NextSteps = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.md};
+`;
+
+const buttonLink = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: ${({ theme }) => theme.sizes.btnXl};
+  padding: ${({ theme }) => `${theme.spacing.sm} ${theme.spacing.xl}`};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  font-size: ${({ theme }) => theme.fontSizes.bodyLg};
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
+
+  ${mq.mobile} {
+    flex: 1 1 auto;
+  }
+`;
+
+export const StartLink = styled(Link)`
+  ${buttonLink}
+  background: ${({ theme }) => theme.colors.accentPrimary};
+  color: ${({ theme }) => theme.colors.btnPrimaryText};
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.accentBright};
+  }
+`;
+
+export const SeasonLink = styled(Link)`
+  ${buttonLink}
+  border: 1px solid ${({ theme }) => theme.colors.borderForm};
+  color: ${({ theme }) => theme.colors.textLink};
+
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.textLink};
+  }
 `;

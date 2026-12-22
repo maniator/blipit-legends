@@ -19,4 +19,5 @@ export {
   type PitcherGameResult,
 } from "./pitcherGameStats";
 export { computeSaveHoldBS, type SaveHoldBSResult } from "./saveHoldBS";
+export { type SeasonLeader, type SeasonLeaderKind, seasonLeaders } from "./seasonLeaders";
 export type * from "./types";
