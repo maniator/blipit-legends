@@ -28,12 +28,16 @@ interface Throw {
   throwMotion?: MotionName | null;
   /** Null when the receiver is already playing the motion that catches it. */
   catchMotion?: MotionName | null;
+  /** The thrower steps clear of somebody standing on the throwing side. */
+  clear?: boolean;
   /** What each of them does afterwards. */
   then?: MotionName;
 }
 
 /** Seconds before release that the ball leaves the glove. */
-const TRANSFER = 0.4;
+const TRANSFER = 0.8;
+/** By this long before the release the hands have long parted. */
+const LET_GO = 0.2;
 
 /** Everything one script needs while it is being written. */
 export class ScriptDraft {
@@ -87,6 +91,16 @@ export class ScriptDraft {
     this.ball.push({ t0, t1: FOREVER, kind: "held", by, hand });
   }
 
+  /** The ball goes from the glove to the throwing hand while the two are together. */
+  passToHand(by: ActorRole, release: number, earliest = release - TRANSFER): void {
+    const last = this.ball[this.ball.length - 1];
+    const has = last?.kind === "held" && last.by === by;
+    const from = Math.max(0, earliest, has ? last.t0 : 0);
+    if (has && last.hand === "throwing") return this.hold(from, by, "throwing");
+    const until = Math.max(from, release - LET_GO);
+    this.hold(this.get(by).handsMeet(from, until), by, "throwing");
+  }
+
   fly(...segments: BallSegment[]): void {
     this.closeBall(segments[0].t0);
     this.ball.push(...segments);
@@ -105,6 +119,7 @@ export class ScriptDraft {
     arrive,
     throwMotion = "field_throw",
     catchMotion = "field_catch_high",
+    clear,
     then = "stand",
   }: Throw): Vec3 {
     const thrower = this.get(from);
@@ -113,9 +128,9 @@ export class ScriptDraft {
     if (throwMotion) {
       const start = Math.max(0, release - 0.6);
       thrower.face(start, yawToward(thrower.where(start).at, catcher.where(arrive).at), 0.3);
-      thrower.sync({ motion: throwMotion, marker: "release", at: release, then });
+      thrower.sync({ motion: throwMotion, marker: "release", at: release, then, clear });
     }
-    this.hold(Math.max(0, release - TRANSFER), from, "throwing");
+    this.passToHand(from, release);
     this.fly(flight(release, arrive, thrower.hand("throwing", release), target));
     this.hold(arrive, to, "glove");
     this.sound(arrive, "glove_catch", target, 0.7);

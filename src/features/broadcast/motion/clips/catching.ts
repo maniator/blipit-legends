@@ -1,6 +1,8 @@
 import { hand, joints } from "../arms";
 import { pin } from "../clip";
-import type { ClipBuilder } from "./shared";
+import { rise as eased } from "../recorded/fielding";
+import type { Keys } from "../tracks";
+import type { AuthoredClip, ClipBuilder } from "./shared";
 import { heldReady, key, STAND, standArmL, standArmR, still, stillArm } from "./shared";
 import { throwArms, throwBody } from "./throwing";
 
@@ -74,8 +76,25 @@ export const catcherReceive: ClipBuilder = () => {
   };
 };
 
+/** Metres a catcher steps away from a batter who is in the way of the throwing arm. */
+const CLEAR = 0.45;
+const aside = (keys: Keys, from: number, to: number): Keys =>
+  keys.map(([t, x, ...rest]) => [t, x + CLEAR * eased(t, from, to), ...rest]);
+
+/** Up and throwing past the batter: each foot goes over while it is in the air anyway. */
+const steppingClear = (clip: AuthoredClip): AuthoredClip => ({
+  ...clip,
+  pelvis: aside(clip.pelvis, 0.05, 0.42),
+  footL: aside(clip.footL, 0.05, 0.5),
+  footR: aside(clip.footR, 0.05, 0.38),
+  exit: clip.exit && { ...clip.exit, x: clip.exit.x + CLEAR },
+});
+
+export const catcherThrow: ClipBuilder = ({ clear }) =>
+  clear ? steppingClear(upAndThrow()) : upAndThrow();
+
 /** Ball already in the mitt: up through the legs, quick transfer beside the ear, throw. */
-export const catcherThrow: ClipBuilder = () => {
+const upAndThrow = (): AuthoredClip => {
   const release = 0.72;
   const start = 0.17;
   const body = throwBody(start, release, 1.55);

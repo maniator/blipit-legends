@@ -42,6 +42,8 @@ export interface Footwork {
   travelled?: Ground;
   /** 0…1 through the footwork. */
   progress: number;
+  /** The eyes are on something already, so they stay there instead of leading the turn. */
+  watching?: boolean;
 }
 
 type Ground = readonly [x: number, z: number];
@@ -240,7 +242,7 @@ const turnTrunk = (pose: BodyPose, hips: number, shoulders: number): BodyPose =>
  * from where they were to where they are going.
  */
 export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
-  const { turn, turned, progress, travelled = STILL } = work;
+  const { turn, turned, progress, travelled = STILL, watching } = work;
   if (progress <= 0 && turned === 0) return { ...pose, ...feetOf(work.before) };
   if (progress >= 1) return pose;
   const leftFirst = leftGoesFirst(work);
@@ -250,7 +252,8 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
   const late = hipsRound({ ...work, progress: Math.max(0, p - 0.05) });
   const hips = clamp(turn * round - turned, -34 * DEG, 34 * DEG);
   const shoulders = clamp(turn * (late - round), -12 * DEG, 12 * DEG);
-  const gaze = clamp(turn * (smooth(p + 0.28) - round), -40 * DEG, 40 * DEG);
+  const leads = clamp(turn * (smooth(p + 0.28) - round), -40 * DEG, 40 * DEG);
+  const gaze = watching ? -hips : leads;
   const body = turnTrunk(pose, hips, shoulders);
   const place = (side: Side): Placed => {
     const world = stepping(side, work, (side === "l") === leftFirst);

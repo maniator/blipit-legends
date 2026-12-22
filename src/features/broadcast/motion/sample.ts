@@ -31,6 +31,9 @@ interface ReadyClip extends CompiledClip {
   contact?: Vec3;
 }
 const cache = new Map<string, ReadyClip>();
+/** Hardly two slides are alike, so only the latest are kept. */
+const SLIDES_KEPT = 32;
+const slideCache = new Map<string, ReadyClip>();
 
 /** Halves, so every swing in a game comes from a small set too. */
 const stepAim = (aim: MotionParams["aim"]): MotionParams["aim"] => {
@@ -47,20 +50,25 @@ const stepSlide = ({ slide, side }: MotionParams): MotionParams["slide"] => {
     x: step(slide.x * mirror, 0.05),
     z: step(slide.z, 0.05),
     yaw: step(slide.yaw * mirror, 0.02),
-    seconds: step(slide.seconds, 0.04),
+    // Never longer than asked for: whatever follows is already timed.
+    seconds: Math.floor(slide.seconds / 0.04 + 1e-6) * 0.04,
   };
 };
 
 type ClipName = Exclude<MotionName, LocomotionName>;
 const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip => {
-  const style = Math.round(clamp(params.style ?? 0.5, 0, 1) * STYLE_STEPS) / STYLE_STEPS;
+  const slides = name === "field_shuffle";
+  const wanted = slides ? 0.5 : clamp(params.style ?? 0.5, 0, 1);
+  const style = Math.round(wanted * STYLE_STEPS) / STYLE_STEPS;
   const far = target !== undefined && target[0] < 0;
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
-  const slide = name === "field_shuffle" ? stepSlide(params) : undefined;
+  const slide = slides ? stepSlide(params) : undefined;
   const way = slide && Object.values(slide).map((v) => v.toFixed(2));
   const running = params.running && name === "field_backhand";
-  const id = `${name}|${running}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}|${way}`;
-  let ready = cache.get(id);
+  const clear = params.clear && name === "catcher_throw";
+  const id = `${name}|${running}|${clear}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}|${way}`;
+  const kept = slides ? slideCache : cache;
+  let ready = kept.get(id);
   if (!ready) {
     const context: ClipContext = {
       style,
@@ -69,6 +77,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       aim,
       slide,
       running,
+      clear,
     };
     ready = compileClip(CLIPS[name](context)) as ReadyClip;
     const { reach, markers } = ready.clip;
@@ -76,7 +85,8 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       const pose = finishFrame(sampleClip(ready, markers[reach.marker] ?? 0));
       ready.contact = contactPoint(pose, reach.with);
     }
-    cache.set(id, ready);
+    kept.set(id, ready);
+    if (slides && kept.size > SLIDES_KEPT) kept.delete([...kept.keys()][0]);
   }
   return ready;
 };
@@ -172,7 +182,7 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     speed,
     style: params.style ?? 0.5,
     footfalls: params.footfalls,
-    turning: params.turning,
+    turning: params.side === "L" ? -(params.turning ?? 0) : params.turning,
   });
   if (name === "bat_walk") {
     const { pelvis } = frame;

@@ -194,6 +194,14 @@ const turningAt = (track: ActorTrack, t: number): number => {
   return (sure * turnBy(0, Math.atan2(c[0] - b[0], c[1] - b[1]) - before, 1)) / TURN_REACH;
 };
 
+/** Where the eyes go, seen by someone who is turning all the while. */
+const watched = ({ watch }: ActorSegment, root: Root): Pick<ActorSegment["params"], "target"> => {
+  if (!watch) return {};
+  const [x, z] = [watch[0] - root.at[0], watch[1] - root.at[1]];
+  const aside = turnBy(0, Math.atan2(x, z) - root.yaw, 1);
+  return { target: [12 * Math.sin(aside), 0.6, 12 * Math.cos(aside)] };
+};
+
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
   if (!isLocomotion(seg.motion))
     return sampleMotion(seg.motion, seg.offset + (t - seg.t0), seg.params);
@@ -201,6 +209,7 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
   const scale = heightScaleOf(track.playerId);
   return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
     ...seg.params,
+    ...watched(seg, root),
     speed: root.speed / scale,
     travelled: root.travelled / scale,
     footfalls: footfallsOf(track, seg, scale),
@@ -350,8 +359,10 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
   const end = (seconds: number) =>
     Math.min(next, Math.max(start.turnsUntil, t0 + Math.min(seconds, LONGEST)));
   const reach = (t1: number) => {
-    const to = sampleRoot(track, t1);
-    const after = withBatOf(track, t1)(segmentPose(track, seg, Math.max(seg.t0, t1 - 1e-4), to));
+    // A motion that carries its own displacement hands it to the path as it ends: look just before.
+    const last = Math.max(seg.t0, t1 - 1e-4);
+    const to = sampleRoot(track, t1 === next ? last : t1);
+    const after = withBatOf(track, t1)(segmentPose(track, seg, last, to));
     const [x, , z] = toLocal(from, scale, [to.at[0], groundHeight(...from.at), to.at[1]]);
     return { from, before, after, turn: turnBy(0, to.yaw - from.yaw, 1), travel: [x, z] as const };
   };
@@ -433,6 +444,7 @@ const bodyAt = (track: ActorTrack, t: number): BodyPose => {
     // Nearly half a circle can come out as the other way round.
     turned: Math.abs(turned - turn) > Math.PI ? turned + 2 * Math.PI * Math.sign(turn) : turned,
     travelled: [x, z],
+    watching: seg.watch !== undefined,
     progress: (t - change.t0) / (change.t1 - change.t0),
   });
 };
@@ -458,7 +470,7 @@ export const handPoint = (track: ActorTrack, t: number, hand: HandKind): Vec3 =>
 };
 
 /** Seconds a ball takes to pass between a player's own hands. */
-const HAND_CHANGE = 0.16;
+const HAND_CHANGE = 0.07;
 
 const heldAt = (script: PlayScript, seg: BallSegment, t: number): Vec3 | null => {
   if (seg.kind !== "held") return null;

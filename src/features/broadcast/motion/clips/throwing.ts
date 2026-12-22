@@ -12,7 +12,7 @@ import {
   throwingWrist,
 } from "../recorded/fielding";
 import type { Keys } from "../tracks";
-import { lerp } from "../vec";
+import { lerp, scale } from "../vec";
 import type { AuthoredClip } from "./shared";
 import { at, GATHER, gatherL, gatherR, READY, STAND, standArmL, standArmR } from "./shared";
 
@@ -45,7 +45,25 @@ const exitOf = () => {
   return { x: front[0] - STAND.footL[0], z: front[2] - STAND.footL[2], yaw: 0 };
 };
 
+/** A glove arm that goes quite straight snaps at the elbow, so it stays a little bent. */
+const SOFT = 0.44;
+const EASE = 0.05;
+const bentArm = (arm: ArmGoal): ArmGoal => {
+  const reach = Math.hypot(...arm.at);
+  if (reach <= SOFT) return arm;
+  const eased = SOFT + EASE * (1 - Math.exp((SOFT - reach) / EASE));
+  return { ...arm, at: scale(arm.at, eased / reach) };
+};
+
+let latest: { key: string; keys: PlayedKeys } | null = null;
+/** The body and the arms of a throw are asked for one after the other. */
 const played = (t0: number, r: number, end: number): PlayedKeys => {
+  const key = `${t0}|${r}|${end}`;
+  if (latest?.key !== key) latest = { key, keys: playThrow(t0, r, end) };
+  return latest.keys;
+};
+
+const playThrow = (t0: number, r: number, end: number): PlayedKeys => {
   const s = (r - t0) / 0.55;
   const before = (seconds: number): number => r - seconds * s;
   const plant = before(0.13);
@@ -82,6 +100,7 @@ const played = (t0: number, r: number, end: number): PlayedKeys => {
       pelvis: placed(recorded.pelvis),
       footL: placed(recorded.footL, lerp(1, STEP_HEIGHT, 1 - rise(t, plant, r)) * lifted),
       footR: placed(recorded.footR),
+      armL: bentArm(recorded.armL),
       armR: throwingWrist(recorded.armR, t - r),
     };
     const joined = 1 - rise(t, t0, before(0.2));

@@ -5,7 +5,7 @@ import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { degreesBetween, filmGame, jointsOf, label } from "./games.testHelper";
+import { degreesBetween, distance, filmGame, jointsOf, label } from "./games.testHelper";
 
 const STEP = 1 / 60;
 const GROUNDERS = new Set<MotionName>(["field_ground", "field_backhand"]);
@@ -37,6 +37,24 @@ const chases: Chase[] = [];
 const backhands: Backhand[] = [];
 /** The fastest anyone's hips move on the way to a grounder, metres a second. */
 const hipSpeeds: { where: string; speed: number }[] = [];
+
+/** The fastest a foot moves during a side step and just after it, metres a second. */
+const footSpeeds: { where: string; speed: number }[] = [];
+
+const footSpeed = (track: ActorTrack, from: number, until: number): number => {
+  const feetAt = (t: number) => {
+    const { root, scale, pose } = sampleActor(track, t);
+    return [pose.footL, pose.footR].map((foot) => toWorld(root, scale, foot));
+  };
+  let fastest = 0;
+  for (let t = from; t < until; t += STEP) {
+    const [a, b] = [feetAt(t), feetAt(t + STEP)];
+    a.forEach((foot, i) => {
+      fastest = Math.max(fastest, distance(foot, b[i]) / STEP);
+    });
+  }
+  return fastest;
+};
 
 const sideStep = (track: ActorTrack, { t0, t1 }: ActorSegment, where: string): SideStep => {
   let [closest, widest] = [Infinity, 0];
@@ -74,6 +92,12 @@ const hipSpeed = (track: ActorTrack, from: number, until: number): number => {
 };
 
 const measure = (script: PlayScript, track: ActorTrack): void => {
+  for (const { motion, t0, t1 } of track.segments)
+    if (motion === "field_shuffle")
+      footSpeeds.push({
+        where: label(script, track.role, t0),
+        speed: footSpeed(track, t0, t1 + 0.3),
+      });
   track.segments.forEach((segment, i) => {
     const { motion, t0, params, offset } = segment;
     if (!GROUNDERS.has(motion) || offset > 0.05 || i === 0) return;
@@ -101,12 +125,13 @@ const measure = (script: PlayScript, track: ActorTrack): void => {
 };
 
 beforeAll(async () => {
-  for (const seed of [42, 7])
+  // In the game with seed 6 a pitcher takes one short side step straight out of the windup.
+  for (const seed of [42, 7, 6])
     for (const script of filmGame(seed)) {
       await takeTurn();
       for (const track of script.actors) measure(script, track);
     }
-}, 120_000);
+}, 180_000);
 
 it("sees enough of each in two games", () => {
   expect(sideSteps.length).toBeGreaterThan(4);
@@ -126,6 +151,10 @@ it("someone running to a grounder faces the way they go, not the plate", () => {
 
 it("nobody is swept along faster than an infielder runs", () => {
   expect(hipSpeeds.filter(({ speed }) => speed > 10)).toEqual([]);
+});
+
+it("no foot jumps during a side step or after it", () => {
+  expect(footSpeeds.filter(({ speed }) => speed > 16)).toEqual([]);
 });
 
 it("a backhand is a long low step with the bare hand down, not a drop to one knee", () => {

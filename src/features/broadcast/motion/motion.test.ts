@@ -409,3 +409,12 @@ describe("swings by where the ball goes", () => {
     }
   });
 });
+
+describe("turns at a run", () => {
+  it.each(["L", "R"] as const)("%s runners lean into them", (side) => {
+    const hips = (turning: number) =>
+      sampleMotion("run", 0.2, { side, speed: 7, travelled: 1.4, turning }).pelvis[0];
+    expect(hips(1.2) - hips(0)).toBeGreaterThan(0.05);
+    expect(hips(-1.2) - hips(0)).toBeLessThan(-0.05);
+  });
+});

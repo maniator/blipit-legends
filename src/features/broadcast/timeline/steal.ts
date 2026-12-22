@@ -1,5 +1,5 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
+import { batterSpot, distance, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { StealEvent } from "@feat/gameplay/context/playEvents";
 
@@ -63,6 +63,8 @@ export const playSteal = (
     then: "field_ready",
   });
   runBases(draft, role, { from, to: bag, start: off, arrive, finish: "slide", speed: 7 });
+  // Seen by the catcher, who faces the field, a left-handed batter stands on the right.
+  const batterOnRight = draft.get("batter").where(delivery.caught).at[0] * batterSpot("L")[0] > 0;
   draft.throwTo({
     from: "C",
     to: cover,
@@ -70,6 +72,7 @@ export const playSteal = (
     arrive: ballAt,
     throwMotion: "catcher_throw",
     catchMotion: "field_tag",
+    clear: batterOnRight === (draft.get("C").track.throws === "R"),
   });
   const shin = runner.frame(tagAt);
   const foot = shin.pose.footR;

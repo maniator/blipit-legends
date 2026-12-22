@@ -3,6 +3,7 @@ import { distance, yawToward } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
 import type { IdleKind } from "@feat/broadcast/motion";
 import {
+  ballPoint,
   getMotionExit,
   getMotionInfo,
   getMotionPoint,
@@ -44,6 +45,8 @@ interface MarkedMotion {
   target?: Vec3;
   /** Straight out of a run, with its speed. */
   running?: boolean;
+  /** Out of the way of a batter on the throwing side. */
+  clear?: boolean;
 }
 
 interface Move {
@@ -64,6 +67,9 @@ interface Move {
   /** Force a gait instead of choosing one from the speed. */
   gait?: MotionName;
 }
+
+/** Metres between glove and hand at which a ball passes unseen. */
+const TOGETHER = 0.1;
 
 const gaitFor = (speed: number): MotionName => (speed < 2.3 ? "walk" : speed < 5 ? "jog" : "run");
 
@@ -176,11 +182,11 @@ export class ActorDraft {
     motion: MotionName,
     { t0, end }: { t0: number; end: number },
     then: MotionName,
-    target?: Vec3,
   ): void {
+    const [{ params }] = this.track.segments.slice(-1);
     if (!isLocomotion(motion)) {
       const here = this.cut(end);
-      const exit = getMotionExit(motion, this.params(target));
+      const exit = getMotionExit(motion, params);
       this.track.path.push({
         t: end,
         at: offsetBy(here.at, here.yaw, exit.x * this.scale, exit.z * this.scale),
@@ -206,15 +212,15 @@ export class ActorDraft {
   }
 
   /** Plays a motion so that its marker falls exactly at `at`. Returns when it ends. */
-  sync({ motion, marker, at, then = "stand", target, running }: MarkedMotion): number {
+  sync({ motion, marker, at, then = "stand", target, running, clear }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params());
     const lead = info.markers[marker] ?? info.duration / 2;
     const t0 = Math.max(0, at - lead);
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
-    if (running) this.adjust({ running });
-    this.finish(motion, { t0, end }, then, target);
+    if (running || clear) this.adjust({ running, clear });
+    this.finish(motion, { t0, end }, then);
     return end;
   }
 
@@ -303,11 +309,7 @@ export class ActorDraft {
     }));
     this.track.path.push(...turned);
     this.push(gait ?? gaitFor(topSpeed), t0, t1, 0);
-    if (watch) {
-      const end = turned[turned.length - 1];
-      const aside = turnBy(0, yawToward(end.at, watch) - (end.yaw ?? here.yaw), 1);
-      this.adjust({ target: [12 * Math.sin(aside), 0.6, 12 * Math.cos(aside)] });
-    }
+    if (watch) this.track.segments[this.track.segments.length - 1].watch = watch;
     this.loop(then, t1);
     if (yaw !== undefined) {
       const last = turned[turned.length - 1];
@@ -357,6 +359,25 @@ export class ActorDraft {
 
   hand(hand: HandKind, t: number): Vec3 {
     return handPoint(this.fresh(), t, hand);
+  }
+
+  /** When between two times the glove and the throwing hand are last together. */
+  handsMeet(from: number, until: number): number {
+    const track = this.fresh();
+    let [closest, nearest] = [Infinity, from];
+    // Backward, because the hands part only just before the end.
+    for (let t = until; t >= from; ) {
+      const { pose } = sampleActor(track, t);
+      const [a, b] = (["glove", "throwing"] as const).map((hand) =>
+        ballPoint(pose, hand, track.throws),
+      );
+      const metres = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      if (metres < TOGETHER) return t;
+      if (metres < closest) [closest, nearest] = [metres, t];
+      // Hands far apart are not together a sixtieth of a second later either.
+      t -= metres > 0.6 ? 1 / 30 : 1 / 60;
+    }
+    return nearest;
   }
 
   hide(t: number): void {

@@ -1,5 +1,6 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 
+import { FOREARM, UPPER_ARM } from "./arms";
 import { shoulderOf } from "./frame";
 import {
   BALL_HEIGHT,
@@ -12,26 +13,44 @@ import {
   REST_SKELETON,
   type Side,
 } from "./skeleton";
-import { solveTorso } from "./solver";
+import { solveJoint, solveTorso } from "./solver";
 import type { BodyPose } from "./types";
 import {
   add,
   addScaled,
+  axisAngle,
   clamp,
+  cross,
+  DEG,
+  dot,
   fromYawPitchRoll,
   length,
   normalize,
+  perpendicular,
+  reject,
   rotate,
   scale,
   sub,
 } from "./vec";
 
 const ARM_LIMIT = 0.535;
+/** How far a wrist bends any way, and how far a forearm turns either way from thumb-up. */
+const WRIST_BENDS = 65 * DEG;
+const FOREARM_TURNS = 95 * DEG;
 
 const handOf = (pose: BodyPose, side: Side) =>
   side === "l"
     ? { wrist: pose.handL, dir: pose.handDirL, palm: pose.palmL }
     : { wrist: pose.handR, dir: pose.handDirR, palm: pose.palmR };
+
+const withHand = (
+  pose: BodyPose,
+  side: Side,
+  { wrist, dir, palm }: { wrist: Vec3; dir: Vec3; palm: Vec3 },
+): BodyPose =>
+  side === "l"
+    ? { ...pose, handL: wrist, handDirL: dir, palmL: palm }
+    : { ...pose, handR: wrist, handDirR: dir, palmR: palm };
 
 /** Center of a ball held by the glove or the bare hand. `throws` is the player's throwing side. */
 export const ballPoint = (
@@ -74,6 +93,59 @@ const legsAllow = (pose: BodyPose, shift: Vec3): Vec3 => {
   return scale(shift, Math.max(0, k));
 };
 
+interface WristAngles {
+  forearm: Vec3;
+  /** Between the forearm and the hand. */
+  bend: number;
+  /** Of the forearm, from thumb-up. */
+  turn: number;
+}
+
+const wristOf = (pose: BodyPose, side: Side): WristAngles => {
+  const { wrist, dir, palm } = handOf(pose, side);
+  const shoulder = shoulderOf(solveTorso(pose, REST_SKELETON), side, wrist);
+  const pole = side === "l" ? pose.elbowL : pose.elbowR;
+  const { joint, bend: elbow } = solveJoint(shoulder, wrist, pole, UPPER_ARM, FOREARM);
+  const forearm = normalize(sub(wrist, joint));
+  const neutral = normalize(reject(scale(elbow, -1), forearm), perpendicular(forearm));
+  const straight = rotate(
+    axisAngle(
+      normalize(cross(dir, forearm), perpendicular(forearm)),
+      Math.acos(clamp(dot(dir, forearm), -1, 1)),
+    ),
+    palm,
+  );
+  const thumb = scale(cross(straight, forearm), side === "l" ? 1 : -1);
+  return {
+    forearm,
+    bend: Math.acos(clamp(dot(dir, forearm), -1, 1)),
+    turn: Math.atan2(dot(cross(neutral, thumb), forearm), dot(neutral, thumb)),
+  };
+};
+
+/**
+ * The hand keeps facing the way it did as the arm goes somewhere else, but no farther than a wrist
+ * and a forearm go; past that it turns along with the arm.
+ */
+const easeWrist = (
+  pose: BodyPose,
+  side: Side,
+  authored: WristAngles,
+): { dir: Vec3; palm: Vec3 } => {
+  const wanted = handOf(pose, side);
+  const { forearm, bend, turn } = wristOf(pose, side);
+  // Counted on from the turn it had, so that going past half a circle does not flip it over.
+  const swung = turn - authored.turn;
+  const on = authored.turn + Math.atan2(Math.sin(swung), Math.cos(swung));
+  const most = Math.max(FOREARM_TURNS, Math.abs(authored.turn));
+  const twist = axisAngle(forearm, clamp(on, -most, most) - on);
+  const [dir, palm] = [rotate(twist, wanted.dir), rotate(twist, wanted.palm)];
+  const over = bend - Math.max(WRIST_BENDS, authored.bend);
+  if (over <= 0) return { dir, palm };
+  const back = axisAngle(normalize(cross(dir, forearm), perpendicular(forearm)), over);
+  return { dir: rotate(back, dir), palm: rotate(back, palm) };
+};
+
 /**
  * Bring a held-ball point to `target`. The arm does what it can; what it cannot reach, the
  * trunk and legs make up by leaning, stepping the hips over and sinking.
@@ -87,9 +159,22 @@ export const applyReach = (
 ): BodyPose => {
   if (weight <= 0) return pose;
   const side: Side = (held === "glove") === (throws === "R") ? "l" : "r";
-  const delta = scale(sub(target, ballPoint(pose, held, throws)), clamp(weight, 0, 1));
-  const wrist = add(side === "l" ? pose.handL : pose.handR, delta);
-  let next: BodyPose = side === "l" ? { ...pose, handL: wrist } : { ...pose, handR: wrist };
+  const hold = held === "glove" ? GLOVE_POCKET : BALL_IN_FINGERS;
+  const before = handOf(pose, side);
+  const point = ballPoint(pose, held, throws);
+  const goal = addScaled(point, sub(target, point), clamp(weight, 0, 1));
+  const authored = wristOf(pose, side);
+  const wristFor = (hand: { dir: Vec3; palm: Vec3 }): Vec3 =>
+    add(goal, sub(before.wrist, handPoint(side, { ...before, ...hand }, hold)));
+  // Begun from where the ball is: a wrist close to the body has the forearm swing round with it.
+  const shoulderNow = shoulderOf(solveTorso(pose, REST_SKELETON), side, goal);
+  let wrist = addScaled(goal, normalize(sub(shoulderNow, goal)), hold.along);
+  let eased: { dir: Vec3; palm: Vec3 } = before;
+  for (let i = 0; i < 4; i += 1) {
+    eased = easeWrist(withHand(pose, side, { ...eased, wrist }), side, authored);
+    wrist = wristFor(eased);
+  }
+  let next = withHand(pose, side, { ...eased, wrist });
   for (let i = 0; i < 4; i += 1) {
     const shoulder = shoulderOf(solveTorso(next, REST_SKELETON), side, wrist);
     const line = sub(wrist, shoulder);

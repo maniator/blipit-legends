@@ -126,7 +126,7 @@ export const deliver = (
     MITT_Z,
   ];
 
-  draft.hold(Math.max(0, release - lead - 0.9), "P", "throwing");
+  draft.passToHand("P", release, release - lead);
   const pitched = flight(release, caught, from, mitt, bend);
   draft.fly(pitched);
   draft.shot({ t: 0, kind: "pitcher_close", subject: "P" });

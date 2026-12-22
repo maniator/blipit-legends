@@ -175,6 +175,8 @@ export interface MotionParams {
   aim?: { pull: number; loft: number };
   /** Follows straight on from a run, so the body arrives with its speed. */
   running?: boolean;
+  /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */
+  clear?: boolean;
   /** `field_shuffle`: metres to cover, radians to turn on the way, and how long it may take. */
   slide?: { x: number; z: number; yaw: number; seconds: number };
 }

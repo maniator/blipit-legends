@@ -23,6 +23,7 @@ export interface ClipContext {
   aim?: SwingAim;
   slide?: MotionParams["slide"];
   running?: boolean;
+  clear?: boolean;
 }
 export interface MotionExit {
   x: number;

@@ -99,10 +99,12 @@ const pursue = (
     const aside = Math.abs(turnBy(0, yawToward(from, reachable) - yaw, 1));
     const sideways = LOW.has(motion) && aside > ASIDE && aside < Math.PI - ASIDE;
     const seconds = slideSeconds(metres);
-    if (sideways && metres > 0.15 && metres < SLIDES && seconds < t1 - t0 + 0.12) {
+    // A pitcher is still coming out of the delivery, with no stance to side-step from.
+    const settled = actor.track.role !== "P";
+    if (settled && sideways && metres > 0.15 && metres < SLIDES && seconds < t1 - t0 + 0.12) {
       actor.shuffle({ t0, t1: Math.min(t1, t0 + seconds), to: reachable, yaw });
     } else {
-      running = sideways && motion === "field_backhand";
+      running = sideways && metres > 0.5 && motion === "field_backhand";
       actor.go({
         t0,
         t1,
