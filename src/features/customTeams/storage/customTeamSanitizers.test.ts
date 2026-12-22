@@ -1,3 +1,4 @@
+import { estimatedFielding } from "@shared/utils/fielding";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -16,6 +17,7 @@ import {
   clampPlayerStats,
   clampStat,
   HITTER_STAT_CAP,
+  pinFielding,
   PITCHER_STAT_CAP,
   requireNonEmpty,
   ROSTER_SCHEMA_VERSION,
@@ -25,6 +27,7 @@ import {
   STAT_MIN,
   validatePlayerStatCaps,
 } from "./customTeamSanitizers";
+import { buildPlayerSig } from "./customTeamSignatures";
 import { makeCustomTeamStore } from "./customTeamStore";
 
 function makePlayer(overrides?: Partial<TeamBatterPlayer> & { role?: "batter" }): TeamBatterPlayer;
@@ -605,5 +608,40 @@ describe("sanitizePlayer — fingerprint storage", () => {
     const team = await store.getCustomTeam(id);
     const stored = team?.roster.lineup[0];
     expect(stored?.fingerprint).toBe(buildPlayerSig(stored!));
+  });
+});
+
+describe("fielding ratings", () => {
+  const unrated = makePlayer();
+  const rated = makePlayer({
+    batting: { contact: 50, power: 50, speed: 50, stamina: 50, fielding: 71 },
+  });
+
+  it("stays absent on a saved player until someone sets it, so old fingerprints hold", () => {
+    const saved = sanitizePlayer(unrated, { index: 0 });
+    expect(saved.batting).not.toHaveProperty("fielding");
+    expect(saved.fingerprint).toBe(buildPlayerSig(unrated));
+    expect(clampPlayerStats(unrated).batting).not.toHaveProperty("fielding");
+  });
+
+  it("is kept and clamped once it is set", () => {
+    expect(sanitizePlayer(rated, { index: 0 }).batting?.fielding).toBe(71);
+    const wild = makePlayer({ batting: { ...rated.batting, fielding: 400 } });
+    expect(sanitizePlayer(wild, { index: 0 }).batting?.fielding).toBe(100);
+    const junk = makePlayer({ batting: { ...rated.batting, fielding: NaN } });
+    expect(sanitizePlayer(junk, { index: 0 }).batting).not.toHaveProperty("fielding");
+  });
+
+  it("a new player keeps the estimate the editor showed when they get a permanent ID", () => {
+    const fresh = makePlayer({ id: "ep_123_1" });
+    const saved = sanitizePlayer(fresh, { index: 0 });
+    expect(saved.id).not.toBe("ep_123_1");
+    expect(saved.batting?.fielding).toBe(estimatedFielding("ep_123_1"));
+  });
+
+  it("pinning works for pitchers and never overrides a set rating", () => {
+    const pitcher = makePlayer({ role: "pitcher" });
+    expect(pinFielding(pitcher).pitching?.fielding).toBe(estimatedFielding("p1"));
+    expect(pinFielding(rated).batting?.fielding).toBe(71);
   });
 });

@@ -31,6 +31,8 @@ export interface EditorBatterPlayer {
   speed: number;
   /** Batting stamina (0–100). Shown in the editor UI. Defaults to DEFAULT_BATTING_STAMINA when absent. */
   stamina?: number;
+  /** Fielding (0–100). Absent while the player is on their estimated rating. */
+  fielding?: number;
 }
 
 /** A pitcher row as edited in the form. */
@@ -47,6 +49,8 @@ export interface EditorPitcherPlayer {
   pitchingRole?: "SP" | "RP" | "SP/RP";
   /** Pitching stamina (0–100). Shown in the editor UI. Defaults to DEFAULT_PITCHING_STAMINA when absent. */
   stamina?: number;
+  /** Fielding (0–100). Absent while the player is on their estimated rating. */
+  fielding?: number;
 }
 
 export type EditorPlayer = EditorBatterPlayer | EditorPitcherPlayer;
@@ -219,6 +223,7 @@ const docBatterToEditor = (p: TeamBatterPlayer): EditorBatterPlayer => ({
   power: p.batting.power,
   speed: p.batting.speed,
   stamina: p.batting.stamina ?? DEFAULT_BATTING_STAMINA,
+  ...(p.batting.fielding !== undefined && { fielding: p.batting.fielding }),
 });
 
 const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
@@ -238,6 +243,7 @@ const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
     control: pitching.control,
     movement: pitching.movement,
     stamina: pitching.stamina ?? DEFAULT_PITCHING_STAMINA,
+    ...(p.pitching?.fielding !== undefined && { fielding: p.pitching.fielding }),
     ...(p.pitchingRole !== undefined && { pitchingRole: p.pitchingRole }),
   };
 };
@@ -381,6 +387,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
         control: p.control,
         movement: p.movement,
         stamina: p.stamina ?? DEFAULT_PITCHING_STAMINA,
+        ...(p.fielding !== undefined && { fielding: p.fielding }),
       },
       pitchingRole: normalizedPitchingRole,
     };
@@ -397,6 +404,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
       power: p.power,
       speed: p.speed,
       stamina: p.stamina ?? DEFAULT_BATTING_STAMINA,
+      ...(p.fielding !== undefined && { fielding: p.fielding }),
     },
   };
 };

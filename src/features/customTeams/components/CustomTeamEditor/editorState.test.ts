@@ -1,3 +1,5 @@
+import { readFileSync } from "fs";
+import { join } from "path";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -879,5 +881,30 @@ describe("validateEditorState — player name uniqueness", () => {
       bench: [makePlayer("Bench Player", "1B")],
     };
     expect(validateEditorState(state)).toBe("");
+  });
+});
+
+describe("fielding ratings", () => {
+  const teams = JSON.parse(
+    readFileSync(join(process.cwd(), "e2e/fixtures/metrics-teams.json"), "utf-8"),
+  ).payload.teams as Parameters<typeof initEditorState>[0][];
+
+  it("opening and saving a team without touching it adds no rating", () => {
+    const { roster } = editorStateToCreateInput(initEditorState(teams[0]));
+    for (const player of [...roster.lineup, ...(roster.bench ?? []), ...(roster.pitchers ?? [])]) {
+      expect(player.batting ?? player.pitching).not.toHaveProperty("fielding");
+    }
+  });
+
+  it("a rating someone set survives a round trip", () => {
+    const state = initEditorState(teams[0]);
+    const edited = {
+      ...state,
+      lineup: state.lineup.map((p, i) => (i === 0 ? { ...p, fielding: 77 } : p)),
+      pitchers: state.pitchers.map((p, i) => (i === 0 ? { ...p, fielding: 44 } : p)),
+    };
+    const { roster } = editorStateToCreateInput(edited);
+    expect(roster.lineup[0].batting?.fielding).toBe(77);
+    expect(roster.pitchers?.[0].pitching?.fielding).toBe(44);
   });
 });

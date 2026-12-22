@@ -4,6 +4,7 @@ import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
+import { estimatedFielding } from "@shared/utils/fielding";
 
 import type { EditorPlayer, EditorPlayerPatch } from "./editorState";
 import {
@@ -15,6 +16,7 @@ import {
   pitcherStatTotal,
 } from "./statBudget";
 import {
+  FieldHint,
   IdentityLockHint,
   StaminaSectionDivider,
   StaminaSectionLabel,
@@ -24,6 +26,7 @@ import {
   StatRow,
   StatsGrid,
   StatValue,
+  UseEstimateBtn,
 } from "./styles";
 
 type Props = {
@@ -65,6 +68,9 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
   const total = isPitcher ? pitcherTotal : hitterTotal;
   const rem = isPitcher ? pitcherRem : hitterRem;
   const cap = isPitcher ? PITCHER_STAT_CAP : HITTER_STAT_CAP;
+  const isEstimate = player.fielding === undefined;
+  const fielding = player.fielding ?? estimatedFielding(player.id);
+  const fieldingId = `fielding-${player.id}`;
   const shouldShowOverCapWarning = !isExistingPlayer && overCap;
 
   // Shared row renderer for all stat sliders. The only difference between a
@@ -137,7 +143,7 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
       </StatBudgetRow>
       {isExistingPlayer && (
         <IdentityLockHint>
-          Core stats are locked after creation. Stamina can still be adjusted.
+          Core stats are locked after creation. Stamina and fielding can still be adjusted.
         </IdentityLockHint>
       )}
       <StaminaSectionDivider />
@@ -155,6 +161,20 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
             `batting-stamina-${player.id}`,
             (n) => ({ stamina: n }),
           )}
+      <StaminaSectionDivider />
+      <StaminaSectionLabel>In the field</StaminaSectionLabel>
+      {renderRow("Fielding", fielding, fieldingId, (n) => ({ fielding: n }), false)}
+      <FieldHint>
+        {isEstimate
+          ? "Estimated for this player. Move the slider to set your own. "
+          : "Set by you. "}
+        Higher means more range and fewer errors. It doesn&apos;t count toward the cap.
+      </FieldHint>
+      {!isEstimate && (
+        <UseEstimateBtn type="button" onClick={() => onChange({ fielding: undefined })}>
+          Use the estimate
+        </UseEstimateBtn>
+      )}
     </>
   );
 };

@@ -1,4 +1,5 @@
 import { HITTER_STAT_CAP, PITCHER_STAT_CAP } from "@feat/customTeams/statBudget";
+import { estimatedFielding } from "@shared/utils/fielding";
 
 import { generatePlayerId } from "@storage/generateId";
 import type { TeamPlayer, TeamRoster } from "@storage/types";
@@ -79,6 +80,32 @@ export function clampStat(value: number): number {
 }
 
 /**
+ * Keeps a fielding rating only when there is one. Writing a default would change the
+ * fingerprint of every player saved before the rating existed.
+ */
+const optionalFielding = (fielding: unknown): { fielding?: number } =>
+  typeof fielding === "number" && Number.isFinite(fielding)
+    ? { fielding: clampStat(fielding) }
+    : {};
+
+/**
+ * Returns a player whose fielding rating no longer depends on their ID. Call it before
+ * giving a player a new ID, because an unset rating is estimated from the ID.
+ */
+export function pinFielding(player: TeamPlayer): TeamPlayer {
+  if (player.role === "pitcher") {
+    const { pitching } = player;
+    const fielding = pitching?.fielding ?? estimatedFielding(player.id);
+    return { ...player, pitching: { ...pitching, fielding } };
+  }
+  const { batting } = player;
+  return {
+    ...player,
+    batting: { ...batting, fielding: batting?.fielding ?? estimatedFielding(player.id) },
+  };
+}
+
+/**
  * Returns a new player object with all individual stats clamped to [STAT_MIN, STAT_MAX].
  * Does not validate totals — call `validatePlayerStatCaps` after this if needed.
  */
@@ -88,6 +115,7 @@ export function clampPlayerStats(player: TeamPlayer): TeamPlayer {
     power: clampStat(batting.power),
     speed: clampStat(batting.speed),
     stamina: clampStat(batting.stamina ?? DEFAULT_BATTING_STAMINA),
+    ...optionalFielding(batting.fielding),
   });
 
   const clampedPitching = (pitching: NonNullable<TeamPlayer["pitching"]>) => ({
@@ -95,6 +123,7 @@ export function clampPlayerStats(player: TeamPlayer): TeamPlayer {
     control: clampStat(pitching.control),
     movement: clampStat(pitching.movement),
     stamina: clampStat(pitching.stamina ?? DEFAULT_PITCHING_STAMINA),
+    ...optionalFielding(pitching.fielding),
   });
 
   if (player.role === "pitcher") {
@@ -209,6 +238,7 @@ export function sanitizePlayer(
     stamina: clampStat(
       requireFiniteNumber(batting.stamina, `roster ${section}[${index}].batting.stamina`),
     ),
+    ...optionalFielding(batting.fielding),
   });
 
   const sanitizePitching = (pitching: NonNullable<TeamPlayer["pitching"]>) => ({
@@ -224,6 +254,7 @@ export function sanitizePlayer(
     stamina: clampStat(
       requireFiniteNumber(pitching.stamina, `roster ${section}[${index}].pitching.stamina`),
     ),
+    ...optionalFielding(pitching.fielding),
   });
 
   const pitchingRole = player.role === "pitcher" ? player.pitchingRole : undefined;
@@ -257,10 +288,11 @@ export function sanitizePlayer(
   // Preserve stable imported IDs to keep long-term player identity intact.
   // Only editor-temporary IDs (ep_*) or empty IDs are remapped to a fresh DB ID.
   const incomingId = typeof player.id === "string" ? player.id.trim() : "";
-  const resolvedId =
-    incomingId.length > 0 && !incomingId.startsWith("ep_") ? incomingId : generatePlayerId();
-  const fingerprint = buildPlayerSig(sanitized);
-  return { ...sanitized, id: resolvedId, fingerprint };
+  const keepsId = incomingId.length > 0 && !incomingId.startsWith("ep_");
+  const resolvedId = keepsId ? incomingId : generatePlayerId();
+  // The editor showed an estimate based on the temporary ID, so keep that number.
+  const saved = keepsId || incomingId === "" ? sanitized : pinFielding(sanitized);
+  return { ...saved, id: resolvedId, fingerprint: buildPlayerSig(saved) };
 }
 
 export function buildRoster(input: {

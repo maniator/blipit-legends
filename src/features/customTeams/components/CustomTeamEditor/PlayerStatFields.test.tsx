@@ -4,6 +4,7 @@ import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
+import { estimatedFielding } from "@shared/utils/fielding";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -224,5 +225,45 @@ describe("PlayerStatFields — stamina sliders", () => {
     expect(slider).not.toBeDisabled();
     fireEvent.change(slider, { target: { value: "85" } });
     expect(onChange).toHaveBeenCalledWith({ stamina: 85 });
+  });
+});
+
+describe("PlayerStatFields — fielding", () => {
+  it("shows the estimate until the slider moves, then saves the number", () => {
+    const onChange = vi.fn();
+    const player = makeHitter();
+    render(<PlayerStatFields player={player} onChange={onChange} />);
+    const slider = screen.getByRole("slider", { name: /fielding/i }) as HTMLInputElement;
+    expect(Number(slider.value)).toBe(estimatedFielding(player.id));
+    expect(screen.getByText(/estimated for this player/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /use the estimate/i })).not.toBeInTheDocument();
+    fireEvent.change(slider, { target: { value: "75" } });
+    expect(onChange).toHaveBeenCalledWith({ fielding: 75 });
+  });
+
+  it("goes back to the estimate, also for a pitcher whose core stats are locked", () => {
+    const onChange = vi.fn();
+    render(
+      <PlayerStatFields
+        player={{ ...makePitcher(), fielding: 80 }}
+        onChange={onChange}
+        isExistingPlayer
+      />,
+    );
+    expect(screen.getByRole("slider", { name: /fielding/i })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /use the estimate/i }));
+    expect(onChange).toHaveBeenCalledWith({ fielding: undefined });
+  });
+
+  it("does not count toward the stat cap", () => {
+    const { container: low } = render(
+      <PlayerStatFields player={{ ...makeHitter(), fielding: 0 }} onChange={vi.fn()} />,
+    );
+    const { container: high } = render(
+      <PlayerStatFields player={{ ...makeHitter(), fielding: 100 }} onChange={vi.fn()} />,
+    );
+    const total = (root: HTMLElement) => root.textContent?.match(/\d+ ?\/ ?\d+/)?.[0];
+    expect(total(low)).toBeDefined();
+    expect(total(low)).toBe(total(high));
   });
 });

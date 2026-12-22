@@ -9,11 +9,16 @@ import {
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { estimatedFielding } from "@shared/utils/fielding";
 
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 
 import type { EditorAction, EditorPlayer } from "./editorState";
 import { makePlayerId } from "./editorState";
+
+/** Leaves the key out when there is no rating, so signatures match players saved without one. */
+const withFielding = (fielding: number | undefined): { fielding?: number } =>
+  fielding === undefined ? {} : { fielding };
 
 export type PendingPlayerImport = {
   player: EditorPlayer;
@@ -99,6 +104,7 @@ export function useImportPlayerFile({
                   control: importedPlayer.pitching?.control ?? 60,
                   movement: importedPlayer.pitching?.movement ?? 60,
                   stamina: importedPlayer.pitching?.stamina,
+                  fielding: importedPlayer.pitching?.fielding,
                   ...(importedPlayer.pitchingRole && { pitchingRole: importedPlayer.pitchingRole }),
                 }
               : {
@@ -111,7 +117,15 @@ export function useImportPlayerFile({
                   power: importedPlayer.batting?.power ?? 40,
                   speed: importedPlayer.batting?.speed ?? 40,
                   stamina: importedPlayer.batting?.stamina,
+                  fielding: importedPlayer.batting?.fielding,
                 };
+
+          // An unset rating is estimated from the ID, so a player who gets a new ID
+          // keeps the number the old one gave.
+          const withKeptFielding: EditorPlayer = {
+            ...editorPlayer,
+            fielding: editorPlayer.fielding ?? estimatedFielding(importedPlayer.id),
+          };
 
           /**
            * Core import action — called immediately (globalPlayerId present) or
@@ -139,9 +153,9 @@ export function useImportPlayerFile({
               // Use finalLocalId (the id the store chose, which may differ from editorPlayer.id
               // if a local id collision was remapped) to keep editor state aligned with the DB.
               const alignedPlayer =
-                result.finalLocalId === editorPlayer.id
-                  ? editorPlayer
-                  : { ...editorPlayer, id: result.finalLocalId };
+                result.finalLocalId === importedPlayer.id
+                  ? { ...editorPlayer, id: result.finalLocalId }
+                  : { ...withKeptFielding, id: result.finalLocalId };
               dispatch({ type: "ADD_PLAYER", section, player: alignedPlayer });
             } else {
               // Create mode: manual cross-team check using stable player id.
@@ -157,7 +171,7 @@ export function useImportPlayerFile({
                 });
                 return;
               }
-              dispatch({ type: "ADD_PLAYER", section, player: editorPlayer });
+              dispatch({ type: "ADD_PLAYER", section, player: withKeptFielding });
             }
           };
 
@@ -174,6 +188,7 @@ export function useImportPlayerFile({
                     control: importedPlayer.pitching?.control ?? 60,
                     movement: importedPlayer.pitching?.movement ?? 60,
                     stamina: importedPlayer.pitching?.stamina ?? DEFAULT_PITCHING_STAMINA,
+                    ...withFielding(importedPlayer.pitching?.fielding),
                   },
                 })
               : buildPlayerSig({
@@ -184,6 +199,7 @@ export function useImportPlayerFile({
                     power: importedPlayer.batting?.power ?? 40,
                     speed: importedPlayer.batting?.speed ?? 40,
                     stamina: importedPlayer.batting?.stamina ?? DEFAULT_BATTING_STAMINA,
+                    ...withFielding(importedPlayer.batting?.fielding),
                   },
                 });
 
@@ -197,6 +213,7 @@ export function useImportPlayerFile({
                   control: p.control ?? 60,
                   movement: p.movement ?? 60,
                   stamina: p.stamina ?? DEFAULT_PITCHING_STAMINA,
+                  ...withFielding(p.fielding),
                 },
               });
             }
@@ -208,6 +225,7 @@ export function useImportPlayerFile({
                 power: p.power,
                 speed: p.speed,
                 stamina: p.stamina ?? DEFAULT_BATTING_STAMINA,
+                ...withFielding(p.fielding),
               },
             });
           };
