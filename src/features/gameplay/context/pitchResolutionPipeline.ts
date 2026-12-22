@@ -127,7 +127,10 @@ export function resolvePitch({
         fatigueFactor,
         hardContactMultiplier: matchupMods.hardContactMultiplier,
       });
-      dispatch({ type: "hit", payload: { battedBallType, strategy: effectiveStrategy } });
+      dispatch({
+        type: "hit",
+        payload: { battedBallType, strategy: effectiveStrategy, pitchType },
+      });
     }
   } else {
     // 5. Batter takes the pitch — resolve ball or called strike.

@@ -1,0 +1,163 @@
+import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import { distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
+import { getMotionInfo } from "@feat/broadcast/motion";
+
+import type { ActorDraft } from "./actorDraft";
+import type { Bag } from "./fielding";
+import { bagSpot, outerEdge } from "./fielding";
+import type { ScriptDraft } from "./scriptDraft";
+import type { ActorRole } from "./types";
+
+/** Seconds, contact to bag. */
+export const TO_FIRST = 4.75;
+export const FROM_LEAD = 3.75;
+export const PER_BASE = 3.65;
+
+const bagsBetween = (from: Bag | "batter", to: Bag): Bag[] => {
+  const first = from === "batter" ? 0 : from + 1;
+  return Array.from({ length: Math.max(0, to - first + 1) }, (_, i) => (first + i) as Bag);
+};
+
+/** When this runner naturally arrives, running hard from contact at `t`. */
+export const naturalArrival = (from: Bag | "batter", to: Bag, t: number): number => {
+  const legs = bagsBetween(from, to).length;
+  if (legs === 0) return t;
+  return t + (from === "batter" ? TO_FIRST : FROM_LEAD) + (legs - 1) * PER_BASE;
+};
+
+interface Run {
+  from: Bag | "batter";
+  to: Bag;
+  start: number;
+  arrive: number;
+  /** How the runner reaches the last bag. */
+  finish: "through" | "slide" | "stop" | "round";
+  /** Speed carried in from a break, m/s. */
+  speed?: number;
+}
+
+/** Runs the bases, touching each one, and arrives exactly on time. */
+export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void => {
+  const { from, to, start, arrive, finish, speed } = run;
+  const actor = draft.get(role);
+  const bags = bagsBetween(from, to);
+  if (!bags.length) return;
+  const via = [...bags.slice(0, -1).map(bagSpot), outerEdge(to)];
+  const bag = via[via.length - 1];
+  const before = via.length > 1 ? via[via.length - 2] : actor.where(start).at;
+  const heading = yawToward(before, bag);
+  if (finish === "slide") {
+    slideInto(draft, actor, { ...run, via, heading });
+    return;
+  }
+  if (finish === "through") {
+    actor.go({ t0: start, t1: arrive, via, from: speed, carry: true });
+    const past: GroundPoint = [bag[0] + Math.sin(heading) * 6.5, bag[1] + Math.cos(heading) * 6.5];
+    actor.go({ t0: arrive, t1: arrive + 1.7, via: [past], from: 7.4 });
+    return;
+  }
+  if (finish === "round") {
+    roundBag(actor, { ...run, via });
+    return;
+  }
+  actor.go({ t0: start, t1: arrive, via, from: speed });
+};
+
+/** Metres past the bag before a runner who is staying puts the brakes on. */
+const TURN = { wide: 1.3, far: 5.6 };
+
+/**
+ * Touches the bag on the run, makes a wide turn toward the next one and pulls up to read the
+ * ball. Whoever plans the rest brings them back.
+ */
+const roundBag = (
+  actor: ActorDraft,
+  { to, start, arrive, via, speed }: Run & { via: GroundPoint[] },
+): void => {
+  const bag = via[via.length - 1];
+  const next = bagSpot((to + 1) as Bag);
+  const metres = distance(bag, next);
+  const [dx, dz] = [(next[0] - bag[0]) / metres, (next[1] - bag[1]) / metres];
+  // Outward is away from the middle of the diamond.
+  const past = (along: number, wide: number): GroundPoint => [
+    bag[0] + dx * along - dz * wide,
+    bag[1] + dz * along + dx * wide,
+  ];
+  actor.go({ t0: start, t1: arrive, via, from: speed, carry: true });
+  actor.go({
+    t0: arrive,
+    t1: arrive + ROUNDING,
+    via: [past(2.6, TURN.wide), past(TURN.far, 0.4)],
+    from: 6.4,
+    then: "field_ready",
+  });
+};
+
+/** Seconds from the bag to standing still up the line. */
+export const ROUNDING = 1.6;
+
+/** Full speed until the slide begins; the slide itself covers the last few metres. */
+const slideInto = (
+  draft: ScriptDraft,
+  actor: ActorDraft,
+  { start, arrive, via, heading, speed }: Run & { via: GroundPoint[]; heading: number },
+): void => {
+  const bag = via[via.length - 1];
+  const point: Vec3 = [bag[0], 0.08, bag[1]];
+  const takeoff = actor.spotFor("slide_feet", "touch", point, heading);
+  const lead = getMotionInfo("slide_feet").markers.touch ?? 0.7;
+  const t1 = arrive - lead;
+  actor.go({
+    t0: start,
+    t1,
+    via: [...via.slice(0, -1), takeoff],
+    from: speed,
+    carry: true,
+  });
+  actor.settleFacing(t1, heading, 0.2);
+  actor.sync({ motion: "slide_feet", marker: "touch", at: arrive });
+  draft.sound(arrive - lead * 0.6, "slide", point, 0.7);
+};
+
+/** Takes a few steps, reads the ball, and returns. */
+export const bluff = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number): void => {
+  const actor = draft.get(role);
+  const home = bagSpot(base);
+  const next = bagSpot((base + 1) as Bag);
+  const from = actor.where(t).at;
+  const k = 3.2 / distance(home, next);
+  const out: GroundPoint = [from[0] + (next[0] - home[0]) * k, from[1] + (next[1] - home[1]) * k];
+  actor.go({ t0: t + 0.2, t1: t + 1.5, via: [out] });
+  const spot = besideBag(base);
+  const t1 = t + 2.6 + distance(out, spot) / 2.6;
+  actor.go({ t0: t + 2.6, t1, via: [spot], yaw: yawToward(spot, [0, -14]) });
+};
+
+/** Runner is caught out on the bases or finished scoring: off to the dugout. */
+export const headIn = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  { t, team, jog = false }: { t: number; team: 0 | 1; jog?: boolean },
+): number => {
+  const actor = draft.get(role);
+  const dugout = dugoutSpot(team);
+  const t1 = t + distance(actor.where(t).at, dugout) / (jog ? 3.6 : 2);
+  actor.go({ t0: t, t1, via: [dugout] });
+  actor.hide(t1);
+  return t1;
+};
+
+/** Where a runner who owns a base stands: a foot on the bag, clear of the fielder covering it. */
+export const besideBag = (base: Bag): GroundPoint => {
+  const [x, z] = bagSpot(base);
+  if (base === 0) return [x + 0.3, z + 0.22];
+  if (base === 1) return [x + 0.32, z + 0.18];
+  return [x - 0.3, z + 0.22];
+};
+
+export const settleOnBag = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number): void => {
+  const actor = draft.get(role);
+  const spot = besideBag(base);
+  const metres = distance(actor.where(t).at, spot);
+  actor.go({ t0: t, t1: t + metres / 1.9 + 0.3, via: [spot], yaw: yawToward(spot, [0, -14]) });
+};
