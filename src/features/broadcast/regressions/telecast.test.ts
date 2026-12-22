@@ -1,6 +1,7 @@
 import { groundHeight } from "@feat/broadcast/field/ground";
 import { distanceToWall } from "@feat/broadcast/renderer/ballpark/layout";
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
+import { isSlide } from "@feat/broadcast/timeline/baserunning";
 import { contactOf } from "@feat/broadcast/timeline/contact";
 import { sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
@@ -75,6 +76,39 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
     }
     expect([...seen.keys()]).toHaveLength(1);
     expect([...seen.values()][0].size).toBeGreaterThan(1);
+  });
+
+  it.each(SCREENS)("shows the last slide of a play on a batted ball (%s)", (screen, aspect) => {
+    // Upright screens are too narrow for the takeoff as well as the bag.
+    const skipped = screen === "upright" ? 0.2 : 0;
+    const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+    const missed: string[] = [];
+    let slides = 0;
+    for (const script of pitches) {
+      const last = script.actors
+        .filter(({ role }) => role === "batter" || role.startsWith("runner_"))
+        .flatMap((actor) =>
+          actor.segments.filter((s) => isSlide(s.motion)).map(({ t0 }) => ({ actor, t0 })),
+        )
+        .sort((a, b) => b.t0 - a.t0)[0];
+      const { event } = script;
+      // On a double play the picture is on the ball, which goes to the same bag.
+      if (!last || event.kind !== "pitch" || event.result === "double_play") continue;
+      slides++;
+      const rig = new CameraRig(camera);
+      for (let time = last.t0 - 1; time < last.t0 + 1; time += 1 / 30) {
+        rig.update({ script, time, replaying: false }, "auto", 1 / 30);
+        if (time < last.t0 + skipped) continue;
+        camera.updateMatrixWorld();
+        const { root, scale, pose } = sampleActor(last.actor, time);
+        const { x, y } = new Vector3(...toWorld(root, scale, pose.pelvis)).project(camera);
+        if (Math.max(Math.abs(x), Math.abs(y)) < 0.9) continue;
+        missed.push(`#${event.seq} ${last.actor.role} at ${time.toFixed(1)}`);
+        break;
+      }
+    }
+    expect(slides).toBeGreaterThan(3);
+    expect(missed).toEqual([]);
   });
 
   it("does not know that a ball will be hit before it is", () => {
@@ -185,4 +219,22 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
     expect(looks).toBeGreaterThan(80);
     expect(cut).toEqual([]);
   });
+});
+
+it("goes to the big screen on some home runs, only the home side's and while it celebrates", () => {
+  const homers = [3, 5, 7, 11]
+    .flatMap((seed) => filmGame(seed))
+    .filter(({ event }) => event.kind === "pitch" && event.result === "homerun");
+  const onScreen = homers.filter(({ shots, revealAt }) =>
+    shots.some(({ kind, t }) => kind === "scoreboard" && t > revealAt),
+  );
+  expect(onScreen.length).toBeGreaterThan(0);
+  expect(onScreen.length).toBeLessThan(homers.length);
+  for (const { event, shots, revealAt } of onScreen) {
+    expect(event.battingTeam).toBe(1);
+    const i = shots.findIndex(({ kind, t }) => kind === "scoreboard" && t > revealAt);
+    // The message is up for ten seconds, and the hitter is what we come back to.
+    expect(shots[i + 1].t - revealAt).toBeLessThan(10);
+    expect(shots[i + 1].subject).toBe("batter");
+  }
 });

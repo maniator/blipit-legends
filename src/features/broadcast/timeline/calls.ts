@@ -152,9 +152,9 @@ const COVERS = 1.5;
 
 /**
  * Bag, runner and umpire in one picture, and nothing cuts away from the signal. It is aimed at
- * whoever covers the bag, because the umpire stands just behind them. The camera that followed the
- * throw stays on and closes in once the ball is there; from anywhere else it is a cut, early
- * enough to see the play. Out or safe makes no difference to any of it.
+ * whoever covers the bag, because the umpire stands just behind them. At first the camera that
+ * followed the throw stays on and closes in once the ball is there; anywhere else it is a cut,
+ * early enough to see the slide. Out or safe makes no difference to any of it.
  */
 export const showCall = (draft: ScriptDraft): void => {
   if (!draft.call) return;
@@ -171,7 +171,9 @@ export const showCall = (draft: ScriptDraft): void => {
   const landed = leg?.kind === "held" && leg.by === cover.role ? leg.t0 : Infinity;
   const now = showing(landed);
   const follows = now !== undefined && now.subject !== null && now.kind === INFIELD;
-  const stays = landed <= t - LANDED && follows;
+  // Anywhere but at first there is a runner sliding in, whom the camera on the ball would miss
+  // while an infielder still has it.
+  const stays = bag === 0 && landed <= t - LANDED && follows;
   let on = stays ? landed + LANDED : Math.min(t - CUT.call, beaten - CUT.runner);
   const last = showing(on);
   if (!stays && last && last.t > on - SETTLED) {

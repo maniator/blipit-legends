@@ -127,6 +127,9 @@ const chaseAt = (contactAt: number, down: number, caught: boolean): number | nul
   return caught ? null : Math.max(t, down + 0.3);
 };
 
+/** How often a home run for the home side is also seen on the park's big screen. */
+const ON_SCREEN = 0.4;
+
 /** Follow the ball once it is hit. */
 export const directContact = (
   draft: ScriptDraft,
@@ -171,7 +174,11 @@ export const directContact = (
       favors: event.battingTeam,
     });
   if (event.result === "homerun") {
-    for (const { after, look } of coverTrot(vary))
+    // Its own source of chance, so that cutting differently never changes what the players do.
+    const { before, seq, battingTeam } = event;
+    const taste = cosmeticFor(`trot:${before.gameInstanceId ?? ""}:${seq}`);
+    const onScreen = battingTeam === 1 && taste.chance(ON_SCREEN);
+    for (const { after, look } of coverTrot(vary, onScreen))
       draft.shot({ t: draft.revealAt + after, ...look });
   }
   showCall(draft);

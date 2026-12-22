@@ -51,7 +51,11 @@ of more than one and a half picture heights.
 - The cut to the fielder goes by how long the ball stays up, which everybody can see, and never by
   how the play ends. A cut that only came on hits would give them away.
 - The camera on a pitch does not move before bat meets ball, not even on a foul.
+- When a runner has to slide on a batted ball, a cut to that base a second before he gets there,
+  safe or out, even while the ball is still on its way.
 - After an out, the fielder who made it.
+- During a home run trot by the home side, sometimes (four in ten) one look at the big screen while
+  it celebrates. The hitter stays the main picture.
 - Celebrations at the plate, on the mound and in the dugout (`gathering`, `greeting`) come from the
   low camera across the field. `casting.ts` knows that a dugout hides whoever walks in beside it.
 - Never two crowd pictures in a row.

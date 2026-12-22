@@ -128,14 +128,17 @@ export const coverWait = (
   return vary.chance(0.5) ? [pitcher, batter] : [batter, pitcher];
 };
 
-/** The pictures of a home run trot, by crew mood. */
-export const coverTrot = (vary: Cosmetic): { after: number; look: Look }[] => {
+/**
+ * The pictures of a home run trot, by crew mood. The big screen celebrates for about ten seconds,
+ * so `onScreen` it takes the place of the first look away from the hitter.
+ */
+export const coverTrot = (vary: Cosmetic, onScreen = false): { after: number; look: Look }[] => {
   const batter = look("runner", "batter");
   const pitcher: Look = { ...closeOn("P"), size: "waist" };
   const [first, second] = shuffle(vary, [crowdLook(vary), look("dugout"), pitcher], 2);
   return [
     { after: 1.6, look: batter },
-    { after: 5, look: first },
+    { after: 5, look: onScreen ? look("scoreboard") : first },
     { after: 7.8, look: batter },
     { after: 11.6, look: second },
     { after: 14.4, look: { ...closeOn("batter"), size: "waist" } },

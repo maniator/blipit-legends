@@ -214,8 +214,8 @@ const FRAMES: Record<ShotKind, Frame> = {
   },
   // Upright screens have height to spare: fill it with stands and field instead of sky.
   scoreboard: ({ upright }) => ({
-    position: [6, 7, -24],
-    target: upright ? [-50, 10, -138] : [-45, 18, -138],
+    position: STATIONS.high_home,
+    target: upright ? [-47, 12, -131.5] : [-47, 18.5, -131.5],
     span: [38, 27],
     whole: true,
   }),
