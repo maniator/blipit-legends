@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { type TeamStandingRow, titleRace } from "@blipit/league";
+import { type TeamStandingRow, type TitleRace, titleRace } from "@blipit/league";
 import UniformDrawing from "@feat/customTeams/components/UniformDrawing";
 import type { SeasonRecord } from "@feat/league/storage/types";
 import { seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
@@ -37,21 +37,19 @@ const celebrated = new Set<string>();
 
 const list = new Intl.ListFormat("en");
 
-const raceStory = (standings: TeamStandingRow[], nameOf: (id: string) => string): string | null => {
-  const race = titleRace(standings);
-  if (!race) return null;
-  const { champion, rivals, gamesAhead } = race;
+const raceStory = (
+  { champion, rivals, gamesAhead, decidedBy }: TitleRace,
+  nameOf: (id: string) => string,
+): string => {
   const names =
     rivals.length > 2
       ? `${rivals.length} other teams`
       : list.format(rivals.map(({ seasonTeamId }) => nameOf(seasonTeamId)));
-  if (gamesAhead > 0) {
+  if (decidedBy === "record") {
     return `Finished ${gamesAhead} ${gamesAhead === 1 ? "game" : "games"} ahead of ${names}.`;
   }
-  // The standings put the best run differential first.
-  return champion.runDifferential > rivals[0].runDifferential
-    ? `Finished level with ${names} and took the title on run differential.`
-    : `Finished level with ${names}.`;
+  const tie = `Tied at ${formatRecord(champion)} with ${names}`;
+  return decidedBy === "run-differential" ? `${tie}, and won on run differential.` : `${tie}.`;
 };
 
 /** The team that won it all, in its own colors. */
@@ -68,7 +66,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({ season, champion, teams,
     return team ? seasonTeamNames(team.record).full : "the runner-up";
   };
   const row = standings.find(({ seasonTeamId }) => seasonTeamId === record.id);
-  const race = standings[0]?.seasonTeamId === record.id ? raceStory(standings, nameOf) : null;
+  const race = titleRace(standings, record.id);
 
   const managed = teams.find(
     (each) => season.userCustomTeamId && each.record.customTeamId === season.userCustomTeamId,
@@ -118,7 +116,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({ season, champion, teams,
             </div>
           </RecordRow>
         )}
-        {race && <Story>{race}</Story>}
+        {race && <Story>{raceStory(race, nameOf)}</Story>}
         {managedStory && <Story>{managedStory}</Story>}
       </Words>
       <Uniform viewBox="0 0 120 150" $outline={textOn(colors.primary)} aria-hidden="true">

@@ -17,12 +17,13 @@ export { type RotationPolicyInput, type RotationPolicyResult, selectPitchers } f
 export { CURRENT_RULESET_VERSION } from "./rulesetVersion";
 export { deriveScheduledGameSeed } from "./scheduledGameSeed";
 export {
-  type BestGame,
-  type BestGameKind,
-  bestGames,
-  type TitleRace,
-  titleRace,
-} from "./seasonReview";
+  nextInLine,
+  type SeasonLine,
+  seasonLineOf,
+  seasonsOfSameLeague,
+  withRemappedLine,
+} from "./seasonLine";
+export { type BestGame, type BestGameKind, bestGames } from "./seasonReview";
 export {
   deriveSeasonValues,
   isSeasonOver,
@@ -30,5 +31,5 @@ export {
   type PitcherRest,
   type SeasonValues,
 } from "./seasonValues";
-export { deriveStandings, type TeamStandingRow } from "./standings";
+export { deriveStandings, type TeamStandingRow, type TitleRace, titleRace } from "./standings";
 export type * from "./types";

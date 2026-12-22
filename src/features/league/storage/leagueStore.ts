@@ -8,7 +8,12 @@
  * Follow the `buildStore(getDbFn)` / singleton pattern from saveStore and
  * customTeamStore so tests can inject an in-memory DB via `makeLeagueStore`.
  */
-import { CURRENT_RULESET_VERSION, SPRINT_SCHEDULE } from "@blipit/league";
+import {
+  CURRENT_RULESET_VERSION,
+  nextInLine,
+  type SeasonLine,
+  SPRINT_SCHEDULE,
+} from "@blipit/league";
 import { populateRoster } from "@feat/customTeams/storage/customTeamRosterPersistence";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
@@ -32,15 +37,25 @@ import {
   assertSeasonUpToDate,
   isSeasonActive,
   patchStored,
+  readStored,
   withSeasonLock,
 } from "@feat/league/utils/seasonLock";
-import { QUICK_START_SEASON_NAME, seasonNameOr } from "@feat/league/utils/seasonName";
+import {
+  nextSeasonName,
+  QUICK_START_SEASON_NAME,
+  seasonNameOr,
+} from "@feat/league/utils/seasonName";
 import { settleSeason } from "@feat/league/utils/settleSeason";
 import { nanoid } from "nanoid";
 
 import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
-import { generateSeasonId, generateSeasonTeamId, generateTeamId } from "@storage/generateId";
+import {
+  generateSeasonId,
+  generateSeasonTeamId,
+  generateSeed,
+  generateTeamId,
+} from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
 import { SANCTIONED_WRITE_CTX, withSanctionedCustomTeamWrite } from "@storage/sanctionedWrite";
 import type { TeamRecord } from "@storage/types";
@@ -52,8 +67,8 @@ import type { TeamRecord } from "@storage/types";
 export interface CreateSeasonInput {
   name: string;
   masterSeed: string;
-  preset: "mini";
-  seasonLength: "sprint";
+  preset: SeasonRecord["preset"];
+  seasonLength: SeasonRecord["seasonLength"];
   leagues: Array<{
     id: string;
     name: string;
@@ -62,6 +77,8 @@ export interface CreateSeasonInput {
   }>;
   /** The custom team ID the user will manage. Null means observer mode. */
   userCustomTeamId?: string | null;
+  /** Which season of its league this is. Left out for the first one. */
+  line?: SeasonLine;
 }
 
 export interface QuickStartInput {
@@ -124,6 +141,24 @@ function resolveScheduleParams(
   );
 }
 
+/** @throws When a team of the season has been deleted since, with the names of those teams. */
+async function assertTeamsStillExist(db: BallgameDb, season: SeasonRecord): Promise<void> {
+  const teamIds = season.leagues.flatMap((league) => league.teamIds);
+  const storedIds = await storedTeamIds(db, teamIds);
+  const missingIds = teamIds.filter((id) => !storedIds.has(id));
+  if (missingIds.length === 0) return;
+
+  const seasonTeams = await readStored<SeasonTeamRecord>(db.seasonTeams, { seasonId: season.id });
+  const names = missingIds.map((id) => {
+    const team = seasonTeams.find(({ customTeamId }) => customTeamId === id);
+    return typeof team?.rosterSnapshot.name === "string" ? team.rosterSnapshot.name : "A team";
+  });
+  throw new Error(
+    `These teams were deleted, so this league can't go on: ${names.join(", ")}. ` +
+      "Start a new season to choose other teams.",
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Store factory
 // ---------------------------------------------------------------------------
@@ -171,7 +206,7 @@ function buildStore(getDbFn: GetDb) {
      */
     async createSeason(input: CreateSeasonInput): Promise<SeasonRecord> {
       const db = await getDbFn();
-      const { name, masterSeed, preset, seasonLength, leagues, userCustomTeamId } = input;
+      const { name, masterSeed, preset, seasonLength, leagues, userCustomTeamId, line } = input;
       const { gamesPerTeam, seriesLength } = resolveScheduleParams(preset, seasonLength);
 
       const allCustomTeamIds = leagues.flatMap((l) => l.teamIds);
@@ -315,6 +350,7 @@ function buildStore(getDbFn: GetDb) {
         currentGameDay: 0,
         rulesetVersion: CURRENT_RULESET_VERSION,
         userCustomTeamId: userCustomTeamId ?? null,
+        ...(line && { featureFlags: { line } }),
       };
       await db.seasons.upsert(seasonDoc);
 
@@ -368,6 +404,39 @@ function buildStore(getDbFn: GetDb) {
             dhEnabled,
           },
         ],
+      });
+    },
+
+    /**
+     * Starts the next season of a league: the same teams with their rosters as they are now, the
+     * same managed team and rules, and a new schedule.
+     *
+     * @param seasonId Any season of the league.
+     */
+    async playNextSeason(seasonId: string): Promise<SeasonRecord> {
+      // One at a time and from the disk, so that two tabs or two taps don't start two seasons.
+      return withSeasonLock(async () => {
+        const db = await getDbFn();
+        const seasons = await readStored<SeasonRecord>(db.seasons, {});
+        const season = seasons.find(({ id }) => id === seasonId);
+        if (!season) throw new Error("This season no longer exists.");
+        if (seasons.some(({ status }) => status === "active")) {
+          throw new Error("You already have an active season. Finish or abandon it first.");
+        }
+        const next = nextInLine(season, seasons);
+        if (!next) throw new Error("Finish this season before you start the next one.");
+        const { after, line } = next;
+
+        await assertTeamsStillExist(db, after);
+        return store.createSeason({
+          name: nextSeasonName(after.name, line.number),
+          masterSeed: generateSeed(),
+          preset: after.preset,
+          seasonLength: after.seasonLength,
+          leagues: after.leagues,
+          userCustomTeamId: after.userCustomTeamId,
+          line,
+        });
       });
     },
 
@@ -616,6 +685,7 @@ export const makeLeagueStore = (getDbFn: () => Promise<BallgameDb>) => buildStor
 export const {
   createSeason,
   quickStart,
+  playNextSeason,
   advanceSeason,
   recordResult,
   renameSeason,

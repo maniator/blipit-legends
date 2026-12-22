@@ -3,8 +3,9 @@ import "fake-indexeddb/auto";
 import * as React from "react";
 
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import { playNextSeason } from "@feat/league/storage/leagueStore";
 import SeasonHomePage from "@feat/leagues/pages/SeasonHomePage";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +19,11 @@ import LeaguesHubPage from "./index";
 vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
+}));
+
+vi.mock("@feat/league/storage/leagueStore", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@feat/league/storage/leagueStore")>()),
+  playNextSeason: vi.fn(),
 }));
 
 let db: BallgameDb;
@@ -129,6 +135,7 @@ const open = (path = "/leagues") => {
 
 describe("LeaguesHubPage after a season", () => {
   beforeEach(async () => {
+    vi.mocked(playNextSeason).mockReset();
     db = await createTestDb(getRxStorageMemory());
     vi.mocked(getDb).mockResolvedValue(db);
   });
@@ -163,9 +170,7 @@ describe("LeaguesHubPage after a season", () => {
     await addGame("a", 1, ["kings", 0], ["suns", 1]);
     open();
     const card = await screen.findByTestId("champion-card");
-    expect(card).toHaveTextContent(
-      "Finished level with Reno Suns and took the title on run differential.",
-    );
+    expect(card).toHaveTextContent("Tied at 1–0 with Reno Suns, and won on run differential.");
     expect(card).toHaveTextContent("You managed them all the way.");
   });
 
@@ -178,7 +183,7 @@ describe("LeaguesHubPage after a season", () => {
 
     const leader = await screen.findByTestId("leader-hr");
     expect(leader).toHaveTextContent("Home runs1Zion EllisOWL");
-    expect(screen.getByText(/1 older game of this season kept no player stats/)).toBeVisible();
+    expect(screen.getByText("1 older game isn’t in these numbers.")).toBeVisible();
     // The game without a line score was never played, so it is no game to remember.
     expect(screen.getByTestId("best-game-biggest-win")).toHaveTextContent("Won by 1");
     fireEvent.click(leader);
@@ -210,6 +215,53 @@ describe("LeaguesHubPage after a season", () => {
     expect(screen.queryByTestId("season-recap")).not.toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Season a: Reno Owls" })).toBeInTheDocument();
     expect(screen.getByTestId("hub-past-seasons")).toBeInTheDocument();
+  });
+
+  it("crowns the stored champion, also when another team led the standings", async () => {
+    await addSeason("a", { championTeamId: "a_kings" });
+    await addGame("a", 0, ["kings", 0], ["owls", 6]);
+    open();
+    const card = await screen.findByTestId("champion-card");
+    expect(within(card).getByRole("heading", { name: "Reno Kings" })).toBeInTheDocument();
+    expect(card).not.toHaveTextContent(/ahead of|Tied/);
+  });
+
+  it("says so when a season kept no player stats at all", async () => {
+    await addSeason("a");
+    await addGame("a", 0, ["suns", 0], ["owls", 1], false);
+    open();
+    expect(await screen.findByText(/^No player stats were saved/)).toBeVisible();
+  });
+
+  it("goes on with the same league, once, however often the button is pressed", async () => {
+    await addSeason("a");
+    let finish = (_: SeasonRecord) => {};
+    vi.mocked(playNextSeason).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const router = open();
+    const button = await screen.findByRole("button", { name: "Play season 2" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    expect(playNextSeason).toHaveBeenCalledExactlyOnceWith("a");
+    finish({ id: "next" } as SeasonRecord);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/leagues/next"));
+  });
+
+  it("says why the league can't go on", async () => {
+    await addSeason("a");
+    vi.mocked(playNextSeason).mockRejectedValue(new Error("These teams were deleted: Owls."));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Play season 2" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("These teams were deleted: Owls.");
+    expect(screen.getByRole("button", { name: "Play season 2" })).toBeEnabled();
+  });
+
+  it("offers no next season on an old season's page while one is being played", async () => {
+    await addSeason("a", { createdAt: 1 });
+    await addSeason("b", { createdAt: 2, status: "active", championTeamId: null });
+    open("/leagues/a");
+    await screen.findByTestId("champion-card");
+    expect(screen.queryByTestId("play-next-season")).not.toBeInTheDocument();
   });
 
   it("shows the same recap on the page of a finished season", async () => {

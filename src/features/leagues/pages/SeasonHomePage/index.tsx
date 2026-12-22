@@ -3,6 +3,8 @@ import * as React from "react";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
+import NextSeasonButton from "@feat/leagues/components/NextSeasonButton";
+import { NextSteps } from "@feat/leagues/components/NextSeasonButton/styles";
 import SeasonRecap from "@feat/leagues/components/SeasonRecap";
 import SeasonStandings from "@feat/leagues/components/SeasonStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
@@ -199,7 +201,11 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       <SeasonName season={season} />
 
       {season.status === "complete" ? (
-        <SeasonRecap season={season} backLabel="Season" />
+        <SeasonRecap season={season} backLabel="Season">
+          <NextSteps>
+            <NextSeasonButton season={season} />
+          </NextSteps>
+        </SeasonRecap>
       ) : (
         <>
           <SeasonMeta>
@@ -222,6 +228,12 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             />
           )}
         </>
+      )}
+
+      {season.status === "abandoned" && (
+        <NextSteps>
+          <NextSeasonButton season={season} />
+        </NextSteps>
       )}
 
       {season.status === "active" && (

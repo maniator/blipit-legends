@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+
+import { nextSeasonName, SEASON_NAME_MAX_LENGTH } from "./seasonName";
+
+describe("nextSeasonName", () => {
+  it.each([
+    ["Coast League", 2, "Coast League · Season 2"],
+    ["Coast League · Season 2", 3, "Coast League · Season 3"],
+    ["New Season", 2, "New Season 2"],
+    ["Quick Start Season 2", 3, "Quick Start Season 3"],
+    ["Coast season 1", 2, "Coast season 2"],
+    ["Coast League · Season 9", 10, "Coast League · Season 10"],
+  ])("follows %j with season %i: %j", (previous, number, expected) => {
+    expect(nextSeasonName(previous, number)).toBe(expected);
+  });
+
+  it("keeps a number that belongs to the name", () => {
+    expect(nextSeasonName("Summer Season 98", 2)).toBe("Summer Season 98 · Season 2");
+    expect(nextSeasonName("Class of 2", 3)).toBe("Class of 2 · Season 3");
+  });
+
+  it("shortens a long name so that the number always shows", () => {
+    const name = nextSeasonName("The Very Long Name Of A Coastal Ball Club", 2);
+    expect(name).toBe("The Very Long Name Of A Coast · Season 2");
+    expect(name.length).toBeLessThanOrEqual(SEASON_NAME_MAX_LENGTH);
+  });
+});

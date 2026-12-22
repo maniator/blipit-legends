@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { deriveStandings } from "./standings";
+import { deriveStandings, titleRace } from "./standings";
 import type { SeasonGameRecord } from "./types";
 
 let _gameIdCounter = 0;
@@ -126,5 +126,40 @@ describe("deriveStandings", () => {
     expect(a.losses).toBe(1);
     expect(a.runDifferential).toBe(0); // +2 then -2
     expect(a.winPct).toBeCloseTo(0.5);
+  });
+});
+
+describe("titleRace", () => {
+  const row = (seasonTeamId: string, wins: number, losses: number, runDifferential = 0) => ({
+    seasonTeamId,
+    wins,
+    losses,
+    ties: 0,
+    winPct: wins / (wins + losses),
+    runDifferential,
+  });
+
+  it("counts games ahead, by halves", () => {
+    expect(titleRace([row("a", 10, 4), row("b", 9, 4), row("c", 5, 9)], "a")).toMatchObject({
+      gamesAhead: 0.5,
+      decidedBy: "record",
+      rivals: [{ seasonTeamId: "b" }],
+    });
+  });
+
+  it("names every team with the same record, and what decided it", () => {
+    const level = [row("a", 9, 5, 12), row("b", 9, 5, 8), row("c", 9, 5, -7), row("d", 8, 6, 20)];
+    expect(titleRace(level, "a")).toMatchObject({
+      gamesAhead: 0,
+      decidedBy: "run-differential",
+      rivals: [{ seasonTeamId: "b" }, { seasonTeamId: "c" }],
+    });
+    expect(titleRace([row("a", 9, 5, 8), row("b", 9, 5, 8)], "a")?.decidedBy).toBe("team-order");
+  });
+
+  it("has no answer when the standings didn't choose the champion", () => {
+    expect(titleRace([row("a", 9, 5), row("b", 8, 6)], "b")).toBeNull();
+    expect(titleRace([row("a", 1, 0)], "a")).toBeNull();
+    expect(titleRace([], "a")).toBeNull();
   });
 });

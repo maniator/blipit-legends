@@ -1,24 +1,4 @@
-import type { TeamStandingRow } from "./standings";
 import type { SeasonGameRecord } from "./types";
-
-export interface TitleRace {
-  champion: TeamStandingRow;
-  /** Second place, best first: more than one team when they had the same record. */
-  rivals: TeamStandingRow[];
-  /** 0 when the champion had that record too, so that run differential decided it. */
-  gamesAhead: number;
-}
-
-/** How close the title was. Null for a season with fewer than two teams. */
-export const titleRace = ([champion, ...others]: TeamStandingRow[]): TitleRace | null => {
-  if (!champion || others.length === 0) return null;
-  const [second] = others;
-  return {
-    champion,
-    rivals: others.filter(({ winPct }) => winPct === second.winPct),
-    gamesAhead: (champion.wins - second.wins + second.losses - champion.losses) / 2,
-  };
-};
 
 export type BestGameKind = "biggest-win" | "comeback" | "longest" | "most-runs";
 

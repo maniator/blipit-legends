@@ -240,7 +240,7 @@ _Two small things from the backlog, D-02 and D-03._
 
 ### Playoffs
 
-_Serves UJ-2. After the first release._
+_Serves UJ-2. Built beside the first release, since December 22._
 
 - **LG-22.** A new season with eight teams ends in a final: the top two play a best of three. First place hosts games one and three. The season's champion is the winner. _Check: 200 seasons each end with one champion who won exactly two games._
 - **LG-23.** If your team is in the final, you choose the starter for each game, and see how rested each one is. If you don't choose, the pitcher next in turn starts.
@@ -360,6 +360,8 @@ flowchart LR
 
 Release 1 has no date of its own: it is ready when the new engine is.
 
+**Releases 2 and 3 don't wait for it.** Naftali, on December 22: build all of it now, in parallel with the engine. A league needs only the score and stats of a finished game, whichever engine played it. So the final, longer seasons, 16 teams and full playoffs are built on the main branch and go live for new seasons as each part is ready. "Play season 2" comes before them. What does wait for the new engine is tired pitchers doing worse, so until then only rested starters can be chosen for the final.
+
 ### Why the final comes before injuries
 
 The backlog has injuries in the second version and playoffs in the third. All the roles asked about it, designer, baseball man and product manager, wanted it the other way round. A 14-game season is too short for wear to matter, and a final gives every season a moment to remember for much less work.
@@ -436,20 +438,20 @@ flowchart LR
   d --> f["5. Storage module"] --> g["6. Backup and restore"]
   d --> h["7. New-season rules"]
   g & h --> i["Players can choose<br/>the new engine"]
-  i --> j["8. The final"]
+  c --> j["8. Season 2, ties,<br/>the final, playoffs"]
   classDef core fill:#17633a,color:#fff
 ```
 
-| Step                  | Who                                                          | Waits for                                                                                                           |
-| --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| 1. Safety net         | This plan's thread (`src/test/safetyNet/`)                   | Nothing                                                                                                             |
-| 2. Today's bugs       | "Fix intentional walks and other game bugs"                  | Done                                                                                                                |
-| 3. League module      | The thread from step 1 (`packages/league/`)                  | Step 2, so that nobody's open work is moved under them                                                              |
-| 4. Settling           | "Fix intentional walks and other game bugs" (engine piece 5) | Step 3, the failed-upgrade fix (pull request 340) and engine piece 1. It is finished once piece 3 gives real scores |
-| 5. Storage module     | The thread from step 1                                       | Step 4. The old saves code is not moved; it is deleted later                                                        |
-| 6. Backup and restore | The thread from step 1                                       | Step 5                                                                                                              |
-| 7. New-season rules   | "Fix intentional walks and other game bugs"                  | Step 4                                                                                                              |
-| 8. The final          | Decided then                                                 | Release 1                                                                                                           |
+| Step                                   | Who                                                                                                                                 | Waits for                                                                                                           |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1. Safety net                          | This plan's thread (`src/test/safetyNet/`)                                                                                          | Nothing                                                                                                             |
+| 2. Today's bugs                        | "Fix intentional walks and other game bugs"                                                                                         | Done                                                                                                                |
+| 3. League module                       | The thread from step 1 (`packages/league/`)                                                                                         | Step 2, so that nobody's open work is moved under them                                                              |
+| 4. Settling                            | "Fix intentional walks and other game bugs" (engine piece 5)                                                                        | Step 3, the failed-upgrade fix (pull request 340) and engine piece 1. It is finished once piece 3 gives real scores |
+| 5. Storage module                      | The thread from step 1                                                                                                              | Step 4. The old saves code is not moved; it is deleted later                                                        |
+| 6. Backup and restore                  | The thread from step 1                                                                                                              | Step 5                                                                                                              |
+| 7. New-season rules                    | "Fix intentional walks and other game bugs"                                                                                         | Step 4                                                                                                              |
+| 8. Season 2, ties, the final, playoffs | This plan's thread. Season sizes and 16 teams: "Add longer seasons and 16 teams". Skipping faster: "Speed up skipping league games" | Step 3                                                                                                              |
 
 Step 3 leaves some rules in the app, to follow with the steps that change them:
 

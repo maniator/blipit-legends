@@ -86,7 +86,7 @@ const SeasonRecap: React.FunctionComponent<Props> = ({ season, backLabel, childr
       )}
       {children}
 
-      {leaders.length > 0 && (
+      {(leaders.length > 0 || gamesWithoutStats > 0) && (
         <section aria-labelledby="season-leaders">
           <SectionHeading id="season-leaders">Season leaders</SectionHeading>
           <LeaderGrid>
@@ -115,22 +115,24 @@ const SeasonRecap: React.FunctionComponent<Props> = ({ season, backLabel, childr
           </LeaderGrid>
           {gamesWithoutStats > 0 && (
             <Note>
-              {gamesWithoutStats} older {gamesWithoutStats === 1 ? "game" : "games"} of this season
-              kept no player stats, so these numbers leave {gamesWithoutStats === 1 ? "it" : "them"}{" "}
-              out.
+              {leaders.length === 0
+                ? "No player stats were saved with the games of this season."
+                : `${gamesWithoutStats} older ${gamesWithoutStats === 1 ? "game isn’t" : "games aren’t"} in these numbers.`}
             </Note>
           )}
         </section>
       )}
 
-      <section aria-labelledby="final-standings">
-        <SectionHeading id="final-standings">Final standings</SectionHeading>
-        <SeasonStandings
-          seasonId={season.id}
-          standings={standings}
-          seasonTeams={teams.map(({ record }) => record)}
-        />
-      </section>
+      {standings.length > 0 && (
+        <section aria-labelledby="final-standings">
+          <SectionHeading id="final-standings">Final standings</SectionHeading>
+          <SeasonStandings
+            seasonId={season.id}
+            standings={standings}
+            seasonTeams={teams.map(({ record }) => record)}
+          />
+        </section>
+      )}
 
       {bestGames.length > 0 && (
         <section aria-labelledby="best-games">

@@ -1,17 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { bestGames, titleRace } from "./seasonReview";
-import type { TeamStandingRow } from "./standings";
+import { bestGames } from "./seasonReview";
 import type { SeasonGameRecord } from "./types";
-
-const row = (seasonTeamId: string, wins: number, losses: number): TeamStandingRow => ({
-  seasonTeamId,
-  wins,
-  losses,
-  ties: 0,
-  winPct: wins / (wins + losses),
-  runDifferential: 0,
-});
 
 const sum = (runs: number[]) => runs.reduce((a, b) => a + b, 0);
 
@@ -25,26 +15,6 @@ const game = (id: string, away: number[], home: number[], gameDay = 0): SeasonGa
   }) as unknown as SeasonGameRecord;
 
 const nine = (...runs: number[]) => [...runs, ...Array<number>(9 - runs.length).fill(0)];
-
-describe("titleRace", () => {
-  it("counts games ahead, by halves", () => {
-    expect(titleRace([row("a", 10, 4), row("b", 9, 4), row("c", 5, 9)])).toMatchObject({
-      gamesAhead: 0.5,
-      rivals: [{ seasonTeamId: "b" }],
-    });
-  });
-
-  it("names every team that finished level", () => {
-    const race = titleRace([row("a", 9, 5), row("b", 9, 5), row("c", 9, 5), row("d", 8, 6)]);
-    expect(race?.gamesAhead).toBe(0);
-    expect(race?.rivals.map(({ seasonTeamId }) => seasonTeamId)).toEqual(["b", "c"]);
-  });
-
-  it("needs two teams", () => {
-    expect(titleRace([])).toBeNull();
-    expect(titleRace([row("a", 1, 0)])).toBeNull();
-  });
-});
 
 describe("bestGames", () => {
   const kinds = (games: SeasonGameRecord[]) =>

@@ -2,6 +2,8 @@ import * as React from "react";
 
 import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import ChampionBanners from "@feat/leagues/components/ChampionBanners";
+import NextSeasonButton from "@feat/leagues/components/NextSeasonButton";
+import { NextSteps, StepLink } from "@feat/leagues/components/NextSeasonButton/styles";
 import SeasonRecap from "@feat/leagues/components/SeasonRecap";
 import { SectionHeading } from "@feat/leagues/components/SeasonRecap/styles";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
@@ -24,18 +26,15 @@ import {
   ContinueTitle,
   HubGrid,
   LoadingState,
-  NextSteps,
   PageTitle,
   PastSeasonsDetails,
   SeasonItemLink,
   SeasonItemMeta,
-  SeasonLink,
   SeasonList,
   SeasonListItem,
   SecondaryLink,
   SectionActions,
   SectionCard,
-  StartLink,
 } from "./styles";
 
 const ALL_SEASONS_QUERY = { selector: {}, sort: [{ createdAt: "desc" as const }] };
@@ -182,14 +181,15 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
     const lastSeason = historicalSeasons[0];
     const nextSteps = (
       <NextSteps>
-        <StartLink to="/leagues/new" data-testid="hub-start-new-season">
+        <NextSeasonButton season={lastSeason} />
+        <StepLink to="/leagues/new" data-testid="hub-start-new-season">
           Start a New Season
-        </StartLink>
-        <SeasonLink to={`/leagues/${lastSeason.id}`} data-testid="hub-view-champion">
+        </StepLink>
+        <StepLink to={`/leagues/${lastSeason.id}`} data-testid="hub-view-champion">
           {lastSeason.status === "complete"
             ? "View season"
             : `View last season: ${lastSeason.name}`}
-        </SeasonLink>
+        </StepLink>
       </NextSteps>
     );
     return (
