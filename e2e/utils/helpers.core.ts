@@ -191,6 +191,8 @@ export interface GameConfig {
   managedTeam?: "0" | "1";
   /** Teams to import and play with. The default pair has no bench and one pitcher each. */
   teamsFixture?: string;
+  /** For a page that can't load the new engine, so the game starts on the earlier one. */
+  withoutNewEngine?: boolean;
 }
 
 export async function configureNewGame(page: Page, options: GameConfig = {}): Promise<void> {

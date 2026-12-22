@@ -374,7 +374,7 @@ test.describe("Games that were started on the old engine", () => {
   test("a save moves by itself when the app was updated", async ({ page }) => {
     await loseNewEngine(page);
     await importTeamsFixture(page, "pr-regression-teams.json");
-    await startGameViaPlayBall(page, { seed: "before-import" });
+    await startGameViaPlayBall(page, { seed: "before-import", withoutNewEngine: true });
     await importSaveFromFixture(page, "pr-regression-inning8-save.json");
     await expect.poll(async () => (await gameNow(page))?.stateSnapshot.state.inning).toBe(8);
     expect((await gameNow(page))?.engineGame).toBeUndefined();
