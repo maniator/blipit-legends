@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { TieBreak } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
@@ -42,6 +43,12 @@ import {
   StandingsTh,
   TieNote,
 } from "./styles";
+
+const WON_TITLE_BY: Record<TieBreak, string> = {
+  "head-to-head": "on the games between the level teams",
+  "run-differential": "on run differential",
+  "coin-flip": "on a coin flip",
+};
 
 // ---------------------------------------------------------------------------
 // Inner component — requires SeasonContextProvider + RxDatabaseProvider
@@ -209,6 +216,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     season.status === "complete" && season.championTeamId
       ? (teamNameById[season.championTeamId] ?? null)
       : null;
+  const titleTieBreak = standings[0]?.wonTieBy;
   const totalGameDays = getTotalGameDays(season.preset, season.seasonLength);
   const displayDay = Math.min(season.currentGameDay + 1, totalGameDays);
 
@@ -293,8 +301,14 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           </StandingsTable>
           {isTieShown && (
             <TieNote>
-              Teams with the same record are ordered by the games between them, then by run
-              differential (RD), then by a coin flip.
+              {titleTieBreak && championName && (
+                <>
+                  {championName} won the title {WON_TITLE_BY[titleTieBreak]}.{" "}
+                </>
+              )}
+              Teams level on PCT are ordered by their games against each other, then by run
+              differential (RD), then by a coin flip. Three or more level teams are compared as a
+              group.
             </TieNote>
           )}
         </>

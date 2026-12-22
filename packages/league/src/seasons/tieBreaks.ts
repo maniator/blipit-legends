@@ -36,6 +36,14 @@ function winShares(tied: TeamStandingRow[], games: SeasonGameRecord[]): Map<stri
   );
 }
 
+/** Older seasons keep the order that `localeCompare` gave them, which depends on the language. */
+const byId =
+  (rulesetVersion: number) =>
+  ({ seasonTeamId: a }: TeamStandingRow, { seasonTeamId: b }: TeamStandingRow): number => {
+    if (rulesetVersion < HEAD_TO_HEAD_RULESET) return a.localeCompare(b);
+    return a < b ? -1 : 1;
+  };
+
 const stepsFor = (games: SeasonGameRecord[], rulesetVersion: number): Step[] => [
   ...(rulesetVersion >= HEAD_TO_HEAD_RULESET
     ? [
@@ -55,8 +63,7 @@ const stepsFor = (games: SeasonGameRecord[], rulesetVersion: number): Step[] => 
   {
     // The ids are random and never change, so this is a coin that always lands the same way.
     tieBreak: "coin-flip",
-    best: (tied) =>
-      [...tied].sort((a, b) => a.seasonTeamId.localeCompare(b.seasonTeamId)).slice(0, 1),
+    best: (tied) => [...tied].sort(byId(rulesetVersion)).slice(0, 1),
   },
 ];
 

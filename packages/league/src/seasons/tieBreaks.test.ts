@@ -67,6 +67,12 @@ describe("two teams with the same record", () => {
     ];
     expect(rank(even, ["a", "b"])).toEqual(["a coin-flip", "b"]);
     expect(rank(even, ["b", "a"])).toEqual(["a coin-flip", "b"]);
+    // Sorting by language would put these the other way round.
+    const mixedCase: Result[] = [
+      ["a", 2, 1, "B"],
+      ["B", 2, 1, "a"],
+    ];
+    expect(rank(mixedCase, ["a", "B"])).toEqual(["B coin-flip", "a"]);
   });
 
   it("count a drawn game between them as half a win each", () => {

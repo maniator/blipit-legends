@@ -38,7 +38,11 @@ let seasonTeams = [makeTeam("mine", "Mine")];
 let games: Record<string, unknown>[] = [];
 let season: Record<string, unknown> = {};
 
-const openSeason = (userCustomTeamId: string | null, rulesetVersion = 1) => {
+const openSeason = (
+  userCustomTeamId: string | null,
+  rulesetVersion = 1,
+  overrides: Record<string, unknown> = {},
+) => {
   season = {
     id: "s_1",
     name: "Spring",
@@ -46,6 +50,7 @@ const openSeason = (userCustomTeamId: string | null, rulesetVersion = 1) => {
     currentGameDay: 0,
     userCustomTeamId,
     rulesetVersion,
+    ...overrides,
   };
   render(
     <MemoryRouter initialEntries={["/leagues/s_1"]}>
@@ -140,16 +145,24 @@ describe("SeasonHomePage", () => {
       games = [makeGame("o", 2, 1, "f"), makeGame("f", 20, 0, "c"), makeGame("x", 1, 0, "o")];
     });
 
-    it("are ordered by the games between them, and the page says how", () => {
+    it("are ordered by their games against each other, and the page says how", () => {
       openSeason(null, HEAD_TO_HEAD_RULESET);
       expect(teamOrder()).toEqual(["Larks", "Owls", "Foxes", "Crows"]);
-      expect(screen.getByText(/ordered by the games between them/)).toBeInTheDocument();
+      expect(screen.getByText(/ordered by their games against each other/)).toBeInTheDocument();
+    });
+
+    it("name what settled the title once the season is over", () => {
+      games = [makeGame("f", 2, 1, "o"), makeGame("o", 2, 1, "f")];
+      openSeason(null, HEAD_TO_HEAD_RULESET, { status: "complete", championTeamId: "f" });
+      expect(screen.getByText(/Foxes won the title on a coin flip\./)).toBeInTheDocument();
     });
 
     it("keep the order by runs in an older season", () => {
       openSeason(null, HEAD_TO_HEAD_RULESET - 1);
       expect(teamOrder()).toEqual(["Larks", "Foxes", "Owls", "Crows"]);
-      expect(screen.queryByText(/ordered by the games between them/)).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/ordered by their games against each other/),
+      ).not.toBeInTheDocument();
     });
   });
 });

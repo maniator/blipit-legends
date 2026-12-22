@@ -123,8 +123,8 @@ export interface TeamStandingRow {
   winPct: number;
   runDifferential: number;
   /**
-   * What put this team ahead of the next one. Only there when both have the same
-   * record, in seasons that count the games between them.
+   * What put this team ahead of the teams below it that have the same record. Only
+   * there in seasons that count the games between tied teams.
    */
   wonTieBy?: TieBreak;
 }
