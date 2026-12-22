@@ -2,7 +2,7 @@
 title: "League Mode v1 — League Store + Router Scaffold"
 type: "feature"
 created: "2026-05-10"
-status: "ready-for-dev"
+status: "done"
 baseline_commit: "6d6b608"
 context:
   - "_bmad-output/planning-artifacts/league-mode-distillate/02-data-model-routing-schedule.md"
