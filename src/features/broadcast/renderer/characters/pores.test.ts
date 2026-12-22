@@ -1,3 +1,4 @@
+import { ShaderChunk } from "three";
 import { describe, expect, it } from "vitest";
 
 import { createPores } from "./pores";
@@ -24,5 +25,11 @@ describe("skin detail", () => {
       expect(shape[3]).toBeGreaterThan(0.12);
       expect(width).toBeGreaterThan(0.06);
     }
+  });
+
+  it("still finds the shadow noise it takes out of three's shader", () => {
+    expect(ShaderChunk.shadowmap_pars_fragment).toContain(
+      "interleavedGradientNoise( gl_FragCoord.xy ) * PI2",
+    );
   });
 });

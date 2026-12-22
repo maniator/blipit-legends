@@ -69,6 +69,8 @@ if ( vSheet < 0.5 ) {
   // Blood and sun never color a face evenly.
   diffuseColor.rgb *= 1.0 + bare * blotches * vec3( 0.10, 0.20, 0.20 );
   diffuseColor.rgb *= 1.0 - 0.12 * bare * fine.b;
+  // Pale skin in full sun would burn out to white; ballplayers are tanned.
+  diffuseColor.rgb *= 1.0 - 0.2 * bare * smoothstep( 0.28, 0.62, dot( diffuseColor.rgb, vec3( 0.333 ) ) );
   // Forehead, nose and lips are oilier than cheeks, and pores break the shine up.
   float middle = 1.0 - smoothstep( 0.012, 0.045, abs( vRest.x ) );
   float oily = max( middle * smoothstep( 1.655, 1.68, vRest.y ), smoothstep( 1.735, 1.75, vRest.y ) );
@@ -108,6 +110,7 @@ if ( vSheet < 0.5 ) {
 } else {
   float weight = dot( flesh, vec3( 0.333 ) );
   diffuseColor.rgb = vColor.rgb * mix( flesh, vec3( mix( 1.0, weight, 0.5 ) ), vTrim.a );
+  diffuseColor.rgb *= 1.0 - 0.2 * ( 1.0 - vTrim.a ) * smoothstep( 0.28, 0.62, dot( diffuseColor.rgb, vec3( 0.333 ) ) );
   rough = mix( rough, 0.72, vTrim.a );
 }
 `;
@@ -150,9 +153,9 @@ void RE_Direct_Skin( const in IncidentLight lamp, const in vec3 geometryPosition
   reflectedLight.directSpecular += shine * 0.28 * saturate( facing ) * directLight.color * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, film );
   // Lit grass, dirt and jersey throw light back up, which is what fills a face under a cap.
   float below = 0.6 - 0.4 * dot( geometryNormal, normalize( vUp ) );
-  reflectedLight.directDiffuse += ( vSheet < 0.5 ? 0.24 : 0.08 ) * below * vec3( 1.0, 0.93, 0.80 ) * lamp.color * BRDF_Lambert( material.diffuseColor );
+  reflectedLight.directDiffuse += ( vSheet < 0.5 ? 0.32 : 0.10 ) * below * vec3( 1.0, 0.93, 0.80 ) * lamp.color * BRDF_Lambert( material.diffuseColor );
   if ( eyeball > 0.5 ) return;
-  vec3 wrap = vec3( 0.30, 0.11, 0.06 );
+  vec3 wrap = vec3( 0.20, 0.09, 0.05 );
   vec3 soft = saturate( ( facing + wrap ) / ( ( 1.0 + wrap ) * ( 1.0 + wrap ) ) );
   reflectedLight.directDiffuse += max( soft - saturate( facing ), 0.0 ) * directLight.color * BRDF_Lambert( material.diffuseColor );
   reflectedLight.directDiffuse += thin * saturate( - facing ) * vec3( 0.55, 0.12, 0.05 ) * directLight.color * BRDF_Lambert( vec3( 1.0 ) );
