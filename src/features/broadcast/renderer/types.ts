@@ -38,7 +38,7 @@ export interface CharacterSpec {
   catcherGear: boolean;
 }
 
-export type Mood = "calm" | "focused" | "happy" | "annoyed" | "tired" | "shouting";
+export type Mood = "calm" | "focused" | "happy" | "annoyed" | "tired" | "shouting" | "hurt";
 
 /** Infield clay on a uniform; each from 0, none, to 1, caked. */
 export interface Dirt {
