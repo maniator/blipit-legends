@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
+import { patchStored } from "@feat/league/utils/seasonLock";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,18 +9,10 @@ import { getDb } from "@storage/db";
 
 import AbandonSeasonButton from "./index";
 
-vi.mock("@feat/league/utils/seasonLock", () => ({
-  isSeasonActive: vi.fn(),
-  patchStored: vi.fn(),
-}));
+vi.mock("@feat/league/utils/seasonLock", () => ({ patchStored: vi.fn() }));
 vi.mock("@storage/db", () => ({ getDb: vi.fn() }));
 
-const mockSeason = (status: string) => {
-  vi.mocked(isSeasonActive).mockResolvedValue(status === "active");
-  vi.mocked(getDb).mockResolvedValue({
-    seasons: { findOne: () => ({ exec: async () => ({ status }) }) },
-  } as unknown as Awaited<ReturnType<typeof getDb>>);
-};
+const season = {};
 
 const openDialog = async () => {
   render(<AbandonSeasonButton season={{ id: "s_1", name: "Spring" }} />);
@@ -38,7 +30,9 @@ describe("AbandonSeasonButton", () => {
     HTMLDialogElement.prototype.close = function () {
       this.open = false;
     };
-    mockSeason("active");
+    vi.mocked(getDb).mockResolvedValue({
+      seasons: { findOne: () => ({ exec: async () => season }) },
+    } as unknown as Awaited<ReturnType<typeof getDb>>);
   });
 
   it("abandons an active season only after the confirmation", async () => {
@@ -48,9 +42,14 @@ describe("AbandonSeasonButton", () => {
     await userEvent.click(screen.getByTestId("confirm-abandon-season"));
 
     expect(patchStored).toHaveBeenCalledWith(
-      { status: "active" },
+      season,
       expect.objectContaining({ status: "abandoned" }),
+      expect.any(Function),
     );
+    // The season may have finished in the meantime; a champion must not be thrown away.
+    const onlyIf = vi.mocked(patchStored<{ status: string }>).mock.calls[0][2]!;
+    expect(onlyIf({ status: "active" })).toBe(true);
+    expect(onlyIf({ status: "complete" })).toBe(false);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 
@@ -58,13 +57,6 @@ describe("AbandonSeasonButton", () => {
     await openDialog();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(patchStored).not.toHaveBeenCalled();
-  });
-
-  it("leaves a season that has just finished alone", async () => {
-    mockSeason("complete");
-    await openDialog();
-    await userEvent.click(screen.getByTestId("confirm-abandon-season"));
     expect(patchStored).not.toHaveBeenCalled();
   });
 

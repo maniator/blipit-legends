@@ -16,7 +16,7 @@ import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import type { GameSummary } from "@feat/gameplay/sim/headless";
 import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
-import { patchStored } from "@feat/league/utils/seasonLock";
+import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { buildSeasonGameSetup } from "@feat/leagues/utils/buildSeasonGameSetup";
 import { loadSeasonTeamRoster } from "@feat/leagues/utils/loadSeasonTeamRoster";
@@ -34,6 +34,7 @@ export type HeadlessGameOutcome =
   | { status: "completed"; homeScore: number; awayScore: number }
   | { status: "already_claimed" }
   | { status: "already_complete" }
+  | { status: "season_over" }
   | { status: "not_found" };
 
 export interface RunHeadlessGameInput {
@@ -73,13 +74,16 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
 /** Nobody comes back for the stats once the game counts, so a failed write is tried again. */
 const MAX_STATS_ATTEMPTS = 3;
 
-/** Plays the game and stores everything that comes out of it. */
+/**
+ * Plays the game and stores everything that comes out of it.
+ * @returns The score, or null when the season was abandoned meanwhile and nothing was stored.
+ */
 async function playAndRecord(
   db: BallgameDb,
   game: SeasonGameRecord,
   homeTeam: SeasonTeamRecord,
   awayTeam: SeasonTeamRecord,
-): Promise<{ homeScore: number; awayScore: number }> {
+): Promise<{ homeScore: number; awayScore: number } | null> {
   const rosters = await Promise.all([
     loadSeasonTeamRoster(db, awayTeam),
     loadSeasonTeamRoster(db, homeTeam),
@@ -97,6 +101,8 @@ async function playAndRecord(
   });
   const summary = summarizeGame(finalState);
   const { homeScore, awayScore, innings } = summary;
+
+  if (!(await isSeasonActive(db, game.seasonId))) return null;
 
   const { statRows, pitcherRows } = buildGameStatRows(finalState, game.id);
   const meta = {
@@ -160,6 +166,10 @@ export async function runHeadlessGame(input: RunHeadlessGameInput): Promise<Head
       homeTeamDoc.toJSON() as unknown as SeasonTeamRecord,
       awayTeamDoc.toJSON() as unknown as SeasonTeamRecord,
     );
+    if (!score) {
+      await release();
+      return { status: "season_over" };
+    }
     return { status: "completed", ...score };
   } catch (err) {
     // Leave the game to be tried again, unless its result was already stored.

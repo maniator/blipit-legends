@@ -66,7 +66,10 @@ const MAX_WRITE_ATTEMPTS = 5;
 /**
  * Patches a document as it is on the disk now, whatever this tab last knew of it. A normal `patch`
  * keeps failing once another tab has written to the document, because tabs don't hear of each
- * other's writes. Check first that the change still makes sense: `isSeasonActive` and the like.
+ * other's writes.
+ *
+ * `onlyIf` is asked about the stored document right before each try to write, for changes that no
+ * longer make sense after something another tab did.
  *
  * RxDB's `incrementalPatch` must not be used either: after a single failed write, all later ones
  * wait forever.
@@ -74,11 +77,13 @@ const MAX_WRITE_ATTEMPTS = 5;
 export async function patchStored<T>(
   { primary: id, collection }: RxDocument<T>,
   patch: Partial<NoInfer<T>>,
+  onlyIf: (stored: NoInfer<T>) => boolean = () => true,
 ): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     const stored = await collection.storageInstance.findDocumentsById([id], false);
     const [previous] = stored as RxDocumentData<T>[];
     if (!previous) throw new Error(`Nothing to patch: ${id} is gone`);
+    if (!onlyIf(previous)) return;
     try {
       const document = { ...previous, ...patch };
       await writeSingle(collection.storageInstance, { previous, document }, "patch-stored");

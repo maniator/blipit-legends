@@ -147,6 +147,21 @@ describe("a season that is abandoned while one of its games is watched", () => {
   }, 30_000);
 });
 
+describe("a season that is abandoned while one of its games is skipped", () => {
+  it("leaves neither a result nor career stats, and the game unplayed", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const season = (await db.seasons.findOne(id).exec())!;
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    const running = runHeadlessGame({ seasonGameId: gameId, claimToken: "t" });
+    await patchStored(season, { status: "abandoned" });
+
+    expect(await running).toEqual({ status: "season_over" });
+    expect(await db.completedGames.find().exec()).toEqual([]);
+    expect((await db.seasonGames.findOne(gameId).exec())!.status).toBe("scheduled");
+  }, 30_000);
+});
+
 describe("writing to a season", () => {
   const failOnce = (db: BallgameDb, error: Error) =>
     vi.spyOn(db.seasonGames.storageInstance, "bulkWrite").mockRejectedValueOnce(error);
@@ -279,9 +294,8 @@ describe("a tab that is behind another one", () => {
     }
   };
 
-  it("doesn't replace results that are already final", async () => {
-    const source = await memoryDb();
-    const { id } = await startSeason();
+  /** Closes the season's database and opens it in two tabs, which both have the season on screen. */
+  const openInTwoTabs = async (source: BallgameDb) => {
     const start = await copySeason(source);
     const schemas = Object.fromEntries(
       COLLECTIONS.map((name) => {
@@ -292,9 +306,17 @@ describe("a tab that is behind another one", () => {
     await closeAll();
     const front = await openTab(schemas);
     const behind = await openTab(schemas);
+    // The tests share one database.
+    for (const name of COLLECTIONS) await front[name].find().remove();
     await pasteSeason(front, start);
-    // The second tab has the season page open.
     await copySeason(behind);
+    return { front, behind, schemas };
+  };
+
+  it("doesn't replace results that are already final", async () => {
+    const source = await memoryDb();
+    const { id } = await startSeason();
+    const { front, behind, schemas } = await openInTwoTabs(source);
     const [{ id: gameId }] = await behind.seasonGames
       .find({ selector: { gameDay: 0 }, sort: [{ id: "asc" }] })
       .exec();
@@ -322,6 +344,29 @@ describe("a tab that is behind another one", () => {
     });
     switchTo(reloaded);
     expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
+  }, 30_000);
+
+  it("crowns the right team when each tab plays one of the last two games", async () => {
+    const source = await memoryDb();
+    const { id } = await startSeason();
+    const games = await source.seasonGames.find({ sort: [{ gameDay: "asc" }] }).exec();
+    const [first, second] = games.slice(-2).sort((a, b) => b.id.localeCompare(a.id));
+    for (const game of games.slice(0, -2)) {
+      await game.patch({ status: "completed", boxscore: { homeScore: 1, awayScore: 1 } });
+    }
+    const { front, behind, schemas } = await openInTwoTabs(source);
+    // What starting a game reads.
+    await behind.seasonGames.find({ selector: { seasonId: id } }).exec();
+
+    await applySeasonGameResult(front, first.id, makeGameSummary({ homeScore: 9, awayScore: 0 }));
+    await applySeasonGameResult(behind, second.id, makeGameSummary({ homeScore: 1, awayScore: 0 }));
+
+    await closeAll();
+    const reloaded = await openTab(schemas);
+    expect(await reloaded.seasons.findOne(id).exec()).toMatchObject({
+      status: "complete",
+      championTeamId: first.homeSeasonTeamId,
+    });
   }, 30_000);
 });
 

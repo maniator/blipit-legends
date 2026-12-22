@@ -145,6 +145,6 @@ half-inning / gameOver
   └─→ SaveStore.updateProgress(saveId, pitchKey, { stateSnapshot: { state, rngState } })
 ```
 
-**Writes to saves take turns** (`inTurn` in `saveStore.ts`), and season writes go through `patchStored` (`seasonLock.ts`). Don't use RxDB's incremental writes (`incrementalPatch`, `incrementalRemove`): after one failed write, that collection's incremental queue never runs again.
+**Writes to saves take turns** (`inTurn` in `saveStore.ts`), and what plays or settles season games writes through `patchStored` (`seasonLock.ts`). Don't use RxDB's incremental writes (`incrementalPatch`, `incrementalRemove`): after one failed write, that collection's incremental queue never runs again.
 
 **Until the first save is written**, a started game is kept in `sessionStorage` under `gameBeingSaved` (`startedGame.ts`): its save id, `gameInstanceId`, setup and seed. A reload in that moment starts the same game again, with the same save and the same career stats id. `updateProgress` clears it with the first `stateSnapshot`; the end of the game, New Game and loading another save clear it too. A game that is left while its save is still being made is saved as it stood when it was left.
