@@ -20,9 +20,6 @@ export const Curtain = styled.div`
 
 /** Wide enough to hide the whole picture at the moment it changes. */
 export const Band = styled.div<{
-  $color: string;
-  $edge: string;
-  $ink: string;
   $leaving: boolean;
   $there: boolean;
 }>`
@@ -31,17 +28,16 @@ export const Band = styled.div<{
   bottom: 0;
   left: ${({ $leaving }) => ($leaving ? "110%" : "-30%")};
   display: grid;
+  /* Without this the row grows to the logo's own height, and the logo sits low on wide screens. */
+  grid-template-rows: 100%;
   place-items: center;
   width: 160%;
   box-sizing: border-box;
-  background: ${({ $color, $edge }) =>
-    `linear-gradient(100deg, ${$edge} 16%, ${$color} 16.2%, ${$color} 83.8%, ${$edge} 84%)`};
+  background: ${({ theme: { colors } }) => `linear-gradient(100deg,
+    ${colors.brandCream} 14.5%, ${colors.brandMustard} 14.6% 16%, ${colors.brandTomato} 16.1% 17.5%,
+    ${colors.brandTeal} 17.6% 82.4%,
+    ${colors.brandTomato} 82.5% 83.9%, ${colors.brandMustard} 84% 85.4%, ${colors.brandCream} 85.5%)`};
   clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
-  color: ${({ $ink }) => $ink};
-  font-family: ${({ theme }) => theme.fonts.sans};
-  font-size: clamp(48px, 14vmin, 150px);
-  font-weight: 900;
-  letter-spacing: 0.04em;
   ${({ $leaving, $there }) =>
     $leaving
       ? css`
@@ -51,4 +47,11 @@ export const Band = styled.div<{
         css`
           animation: ${comeIn} 0.35s ease-out;
         `}
+`;
+
+export const Logo = styled.img`
+  /* Of the band, which is wider than the picture. */
+  width: 34%;
+  height: 46%;
+  object-fit: contain;
 `;

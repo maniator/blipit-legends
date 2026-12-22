@@ -7,6 +7,14 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.
 - He now comes in with the arm the game gives him, and a body is only used again for the same glove hand. Held there by `regressions/gloveHand.test.ts`, which plays complete games and looks at everybody with a glove. No new downloads.
 
+## 2026-12-22 — A catcher's mitt and shin guards
+
+- The mitt looked like a biscuit. `scripts/broadcast/characters/mitt.py` now sculpts one at 1 mm: padding that folds at the heel, a pocket, a laced web between thumb and fingers, seams, and finger stalls on the back. It goes through the same steps as the scanned glove, so the detail ends up in the shared texture. Our own work, after no maker's model.
+- Shin guards have three plates over the knee and channels down the shin.
+- Clothes showed through a slit along the edges of the shin guards, chest protector and straps. `build.py` moves protection further off the clothes at a distance, and moved the plate outward but its folded rim upward. Both now move together.
+- `renderer/characters/gear.test.ts` measures the edges, and fails on the old files.
+- Smoother pants were tried at the same time and taken out: the owner was not sure about them. Downloads grow by 33 KB. Real phones not tried.
+
 ## 2026-12-22 — Fielders call for the ball
 
 - Approved by the owner as a sample. "I got it!" and "Mine!" under a high fly, "You take it!" from a teammate close by, "One!" from the catcher on a slow ball with nobody on, and "He's going!" when a runner breaks. None at Fast, where they would run into the next play.
@@ -107,6 +115,11 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Hips come down for a push-off gradually. They used to drop for a single frame at each stride, which looked choppy.
 - People lean by the way they travel, never by the way they face.
 - Pinch hitters stroll out of the dugout on their own side of the bat and take a practice swing.
+
+## 2026-12-22 — Pitch speeds
+
+- In games on the new engine the score box has a line with the last pitch, "94 mph Fastball", on every size of screen. The lower-left card then leaves the name out.
+- It appears when the ball gets to the plate (`thrownAt` in the play script, `thrown` in the Director's snapshot), before the outcome, and says nothing about it. It stays until the next play begins, which clears a left-handed batter's bat on small phones and makes the same speed twice in a row look like two pitches. At Fast it stays until the same batter's next pitch gets there, or it would be gone in under a second. A replay shows the speed of the pitch in it. On phones it makes way for a manager decision or an open panel, and at the final it goes.
 
 ## 2026-12-22 — More TV graphics
 

@@ -206,7 +206,7 @@ test.describe("League Mode", () => {
       await expect(page.getByTestId("season-player")).toBeVisible();
       await page.getByRole("button", { name: "Back to Leagues" }).click();
 
-      await page.getByRole("button", { name: "Play season 2" }).click();
+      await page.getByTestId("next-champion-banner").click();
       await expect(page.getByTestId("simulate-day-button")).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText("Day 1 / 14")).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 })).toContainText("2");

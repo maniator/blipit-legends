@@ -191,8 +191,11 @@ export const NET = {
   to: dugoutCentre(0) + DUGOUT.length / 2 + 6,
 };
 
-/** Bullpens sit behind the outfield wall in both power alleys. */
-export const BULLPEN = { from: 0.44, to: 0.66, depth: 8.4, lanes: [1.9, 4.6] } as const;
+/**
+ * Bullpens sit behind the outfield wall in both power alleys. The wall at their back is low enough
+ * for the seats behind it to look in over it.
+ */
+export const BULLPEN = { from: 0.44, to: 0.66, depth: 8.4, back: 2.3 } as const;
 
 export const wallHeightAt = (u: number): number =>
   u <= fenceAt(Math.PI / 4) + 12 || u >= fenceAt(-Math.PI / 4) - 12

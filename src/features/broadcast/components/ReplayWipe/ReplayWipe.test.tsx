@@ -8,7 +8,6 @@ import { expect, it } from "vitest";
 
 import ReplayWipe from ".";
 
-const HOME = { primary: "#0b2a5b", secondary: "#c8102e", home: true, abbreviation: "MSA" };
 const clip = (patch: Partial<ClipView>): ClipView => ({
   kind: "auto",
   script: null as never,
@@ -20,7 +19,7 @@ const clip = (patch: Partial<ClipView>): ClipView => ({
 });
 const ui = (replayComing: boolean, view: ClipView | null) => (
   <ThemeProvider theme={theme}>
-    <ReplayWipe show={{ replayComing, clip: view }} home={HOME} />
+    <ReplayWipe show={{ replayComing, clip: view }} />
   </ThemeProvider>
 );
 const band = () => screen.queryByTestId("replay-wipe")?.firstElementChild ?? null;
@@ -29,7 +28,7 @@ it("covers the cut to a replay and the cut back, and nothing in between", () => 
   const { rerender } = render(ui(false, null));
   expect(band()).toBeNull();
   rerender(ui(true, null));
-  expect(band()?.textContent).toBe("MSA");
+  expect(band()?.querySelector("img")?.getAttribute("src")).toBe("/images/logo-mark.svg");
   rerender(ui(false, clip({ cover: "closed" })));
   expect(band()).not.toBeNull();
   rerender(ui(false, clip({})));

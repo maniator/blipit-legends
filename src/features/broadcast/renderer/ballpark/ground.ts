@@ -1,3 +1,4 @@
+import { penDirt, penEnds, penSpotAt } from "@feat/broadcast/field/bullpen";
 import { BASES, RUBBER } from "@feat/broadcast/field/geometry";
 import {
   BufferAttribute,
@@ -19,7 +20,7 @@ import { DataUtils } from "three";
 
 import type { ParkDesign } from "./design";
 import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
-import { distanceToWall, WALL } from "./layout";
+import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
 import type { Photos } from "./photos";
 
@@ -88,14 +89,46 @@ const moundGeometry = (): BufferGeometry => {
   return geometry;
 };
 
+/** Behind the fence, where the floor of the bullpens begins, and how fine its grid is, metres. */
+const PEN_FROM = 0.3;
+const PEN_GRID = 0.3;
+
+/** The floor of one bullpen with its mound, and at each point how far the dirt is. */
+const penGeometry = (team: 0 | 1): BufferGeometry => {
+  const along = stops(...penEnds(team), PEN_GRID);
+  const across = stops(PEN_FROM, BULLPEN.depth, PEN_GRID);
+  const positions: number[] = [];
+  const dirt: number[] = [];
+  for (const u of along)
+    for (const out of across) {
+      const [x, z] = offsetPoint(u, out);
+      positions.push(x, groundHeight(x, z), z);
+      dirt.push(penDirt(penSpotAt(team, [x, z])));
+    }
+  const index: number[] = [];
+  const row = across.length;
+  for (let i = 0; i < along.length - 1; i++)
+    for (let k = 0; k < row - 1; k++) {
+      const a = i * row + k;
+      index.push(a, a + row, a + row + 1, a, a + row + 1, a + 1);
+    }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute("dirt", new BufferAttribute(new Float32Array(dirt), 1));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+};
+
 const groundMaterial = (
   detail: Texture,
   photos: Pick<Photos, "grass" | "clay">,
   wall: ReturnType<typeof createWallMap>,
   design: ParkDesign,
-  bumps: boolean,
+  { bumps, bullpen }: { bumps: boolean; bullpen: boolean },
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  if (bullpen) material.defines = { ...material.defines, BULLPEN: "" };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detail };
     shader.uniforms.grassPhoto = { value: photos.grass };
@@ -104,8 +137,23 @@ const groundMaterial = (
     shader.uniforms.wallMapFrame = { value: wall.frame };
     shader.uniforms.mowing = { value: ["stripes", "checker", "diamond"].indexOf(design.mowing) };
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vGround;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = position;");
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vGround;
+#ifdef BULLPEN
+attribute float dirt;
+varying float vDirt;
+#endif`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+vGround = position;
+#ifdef BULLPEN
+vDirt = dirt;
+#endif`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${GROUND_DECLARATIONS}`)
       .replace(
@@ -170,13 +218,17 @@ export const createGround = (
   bumps: boolean,
 ): Ground => {
   const wall = createWallMap();
-  const material = groundMaterial(detail, photos, wall, design, bumps);
+  const [material, pens] = [false, true].map((bullpen) =>
+    groundMaterial(detail, photos, wall, design, { bumps, bullpen }),
+  );
   const white = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const group = new Group();
   const parts = [
     new Mesh(flatGeometry(), material),
     new Mesh(moundGeometry(), material),
     new Mesh(basesGeometry(), white),
+    new Mesh(penGeometry(0), pens),
+    new Mesh(penGeometry(1), pens),
   ];
   for (const mesh of parts) {
     mesh.receiveShadow = true;
@@ -187,6 +239,7 @@ export const createGround = (
     dispose: () => {
       parts.forEach((mesh) => mesh.geometry.dispose());
       material.dispose();
+      pens.dispose();
       white.dispose();
       wall.texture.dispose();
     },

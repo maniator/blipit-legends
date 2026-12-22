@@ -1,3 +1,4 @@
+import { PEN, penPoint } from "@feat/broadcast/field/bullpen";
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { dugoutSpot, HOME } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
@@ -153,11 +154,25 @@ const FRAMES: Record<ShotKind, Frame> = {
   overview: () => ({ position: [0, 36, 34], target: [0, 0, -42], span: [96, 60] }),
   batter_close: (context) => figure("low_first", context, { nobody: PLATE }),
   pitcher_close: (context) => figure("low_home", context),
-  mound_visit: ({ station }) => ({
-    position: STATIONS[station ?? "low_third"],
-    target: [0, 1.25, -17.8],
-    span: [5.4, 3.4],
-  }),
+  // Toward whoever is just leaving the mound or getting there, and otherwise the mound itself.
+  mound_visit: ({ station, subject }) => {
+    const [dx, dz] = subject ? [subject[0], subject[2] + 17.8] : [0, 0];
+    const near = Math.min(1, Math.max(0, (10 - Math.hypot(dx, dz)) / 5));
+    return {
+      position: STATIONS[station ?? "low_third"],
+      target: [dx * near, 1.25, dz * near - 17.8],
+      span: [5.4, 3.4],
+    };
+  },
+  // Down the length of the pen, over the bench: whoever throws, the gate behind them and the park.
+  bullpen: ({ focus, subject }) => {
+    const team = (focus?.[0] ?? 0) < 0 ? 0 : 1;
+    const [x, z] = penPoint(team, { along: -3, out: 7.9 });
+    const [mx, mz] = penPoint(team, { along: PEN.rubber - 0.6, out: 3.6 });
+    const away = subject && Math.hypot(subject[0] - mx, subject[2] - mz) < 7;
+    const [tx, tz] = away ? [mix(mx, subject[0], 0.7), mix(mz, subject[2], 0.7)] : [mx, mz];
+    return { position: [x, 3.1, z], target: [tx, 1.15, tz], span: [6.6, 3.9] };
+  },
   // For a call at a base the umpire has to fit in beside the bag, on a phone too.
   infield_action: (context) =>
     chase("high_home", context, [13, 8], context.size === "full" ? WITH_UMPIRE : undefined),

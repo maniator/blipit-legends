@@ -1,15 +1,21 @@
-import { batterSpot, distance } from "@feat/broadcast/field/geometry";
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { BALL_RADIUS, batterSpot, distance } from "@feat/broadcast/field/geometry";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
-import { flight } from "./ballistics";
+import { flight, hops } from "./ballistics";
 import { headIn, PAST_HOME, settleOnBag } from "./baserunning";
 import { callIt } from "./calls";
+import { chaseFoul } from "./chase";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
+import type { FoulPlan } from "./foulBall";
+import { followFoul, foulLaunch, planFoul } from "./foulBall";
 import { intoTheSeats } from "./intoTheSeats";
 import type { Delivery } from "./pitchSequence";
-import { receivePitch, swingAt } from "./pitchSequence";
+import { receivePitch, swingAsRecorded, swingAt } from "./pitchSequence";
+import { nearestPart } from "./plunk";
+import { recordedPitchOf } from "./recordedPitch";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** Metres a second to first on a walk: an easy jog, or a run when the viewer is in a hurry. */
@@ -71,6 +77,66 @@ const unwind = (
     : batter.play("bat_relax", t, "bat_stance");
 };
 
+/** Seconds before and after a pitch crosses the plate in which it can get a hitter. */
+const GETS_HIM = 0.02;
+/** Metres up, on someone of average height, from which a pitch gets the arm or ribs, not the leg. */
+const BELT = 0.95;
+
+/** Off a body a ball has lost nearly all of its speed: it pops up a little, drops and rolls dead. */
+const dropsOff = (
+  draft: ScriptDraft,
+  { t, from, side }: { t: number; from: Vec3; side: number },
+) => {
+  const rise = 0.9;
+  const fall = (rise + Math.sqrt(rise * rise + 2 * 9.81 * (from[1] - BALL_RADIUS))) / 9.81;
+  const lands = t + fall;
+  const [x, , z] = from;
+  const down: Vec3 = [x - side * 0.3, BALL_RADIUS, z - 0.7];
+  const rest: Vec3 = [x - side * 0.62, BALL_RADIUS, z - 1.45];
+  const still = lands + 0.75;
+  draft.fly(flight(t, lands, from, down), ...hops(lands, still, down, rest, 3));
+  draft.dead(still, rest);
+};
+
+/**
+ * The pitch gets the hitter: off the body and into the dirt, and first base is theirs. The engine
+ * knows only that it was too far inside, so the picture lets it end on the nearest arm, leg or side.
+ */
+const hitByPitch = (
+  draft: ScriptDraft,
+  event: PitchEvent,
+  { delivery, hurried }: { delivery: Delivery; hurried: boolean },
+): number => {
+  const { release, cross, ballAt } = delivery;
+  const batter = draft.get("batter");
+  const high = ballAt(cross)[1] > BELT * batter.scale;
+  const out = batter.sync({
+    motion: high ? "bat_plunked_high" : "bat_plunked_low",
+    marker: "contact",
+    at: cross,
+    then: "bat_rest",
+  });
+  const { t, at: body } = nearestPart(batter, ballAt, {
+    from: cross - GETS_HIM,
+    to: cross + GETS_HIM,
+  });
+  const pitch = draft.ball.find((s) => s.kind === "flight" && Math.abs(s.t0 - release) < 1e-6);
+  if (pitch?.kind === "flight") draft.fly({ ...pitch, t1: t, to: body });
+  const side = Math.sign(batter.where(cross).at[0]);
+  dropsOff(draft, { t, from: body, side });
+  draft.sound(t, "glove_catch", body, 0.6);
+  // Both arms go up: the ball is dead. Nobody calls the pitch.
+  callIt(draft, "ump_plate", { t: t + 0.6, call: "foul", silent: true });
+  draft.revealAt = t + 0.6;
+  draft.highlight = [Math.max(0, release - 1.5), t + 2.4];
+  // From the back of the center field camera to the whole hitter, to see where it hurts.
+  if (!hurried)
+    draft.shot({ t: t + 0.95, kind: high ? "player_close" : "runner", subject: "batter" });
+  // Nothing to catch: the catcher gets up to look after them.
+  draft.get("C").play("catcher_rise", t + 0.45);
+  return awardFirst(draft, event, { t: hurried ? t + 1.2 : out, hurried });
+};
+
 /** A pitch nobody puts in play. Returns when the action is over. */
 export const playTaken = (
   draft: ScriptDraft,
@@ -79,10 +145,15 @@ export const playTaken = (
 ): number => {
   const { outcome, result } = event;
   const batter = draft.get("batter");
+  const recorded = recordedPitchOf(event);
+  if (recorded?.call === "hitBatter") return hitByPitch(draft, event, { delivery, hurried });
   receivePitch(draft, delivery);
   if (outcome === "swinging_strike") {
     const miss = vary.pick([-1, 1]) * vary.range(0.1, 0.2);
-    batter.play("bat_recover", swingAt(draft, delivery, { miss }));
+    const end = recorded
+      ? swingAsRecorded(draft, delivery, recorded)
+      : swingAt(draft, delivery, { miss });
+    batter.play("bat_recover", end);
   } else
     batter.sync({ motion: "bat_take", marker: "contact", at: delivery.cross, then: "bat_stance" });
 
@@ -120,6 +191,21 @@ export const playTaken = (
   return Math.max(over, unwind(draft, calledAt + 0.1, { swung, vary }) - 1.3);
 };
 
+/** Made up, for a foul nobody recorded. `late` is the side a late swing sends it to. */
+const inventFoul = (late: 1 | -1, vary: Cosmetic): FoulPlan => {
+  const kind = vary.pick(["back", "back", "stands", "chopper"] as const);
+  const hang = { back: 1.1, stands: vary.range(2.6, 3.8), chopper: 1.6 }[kind];
+  const to = {
+    back: [vary.range(-6, 6), vary.range(5, 9), 17] as const,
+    stands: intoTheSeats([late * vary.range(38, 52), vary.range(5, 10), vary.range(-24, -4)]),
+    chopper: [late * vary.range(14, 24), 0.04, vary.range(-10, 2)] as const,
+  }[kind];
+  return { kind, hang, to };
+};
+
+/** Seconds from the start of the signal for a foul until its arms are up. */
+const ARMS_UP = 0.5;
+
 /** Contact, but out of play. */
 export const playFoul = (
   draft: ScriptDraft,
@@ -128,30 +214,43 @@ export const playFoul = (
 ): number => {
   const { cross, crossing } = delivery;
   const batter = draft.get("batter");
-  const late = batterSpot("R")[0] * batter.where(cross).at[0] > 0 ? 1 : -1;
-  const kind = vary.pick(["back", "back", "stands", "chopper"] as const);
-  batter.play("bat_recover", swingAt(draft, delivery, { loft: kind === "chopper" ? -1 : 1 }));
-  const hang = { back: 1.1, stands: vary.range(2.6, 3.8), chopper: 1.6 }[kind];
-  const to = {
-    back: [vary.range(-6, 6), vary.range(5, 9), 17] as const,
-    stands: intoTheSeats([late * vary.range(38, 52), vary.range(5, 10), vary.range(-24, -4)]),
-    chopper: [late * vary.range(14, 24), 0.04, vary.range(-10, 2)] as const,
-  }[kind];
-  draft.fly(flight(cross, cross + hang, crossing, to));
-  draft.dead(cross + hang, to);
+  const bats = batterSpot("R")[0] * batter.where(cross).at[0] > 0 ? "R" : "L";
+  const recorded = recordedPitchOf(event);
+  const { kind, hang, to, rolls, flies } = recorded
+    ? recorded.path
+      ? followFoul(recorded.path, { t0: cross, from: crossing })
+      : planFoul(foulLaunch(recorded, bats))
+    : inventFoul(bats === "R" ? 1 : -1, vary);
+  const swung = recorded
+    ? swingAsRecorded(draft, delivery, recorded)
+    : swingAt(draft, delivery, { loft: kind === "chopper" ? -1 : 1 });
+  batter.play("bat_recover", swung);
+  draft.fly(...(flies ?? [flight(cross, cross + hang, crossing, to)]));
+  if (recorded?.track) chaseFoul(draft, { track: recorded.track, contactAt: cross });
+  if (flies) draft.dead(flies[flies.length - 1].t1, to);
+  else if (rolls) {
+    const stops = cross + hang + rolls.seconds;
+    draft.fly(...hops(cross + hang, stops, to, rolls.to, 4));
+    draft.dead(stops, rolls.to);
+  } else draft.dead(cross + hang, to);
   draft.sound(cross, "bat_foul", crossing, 0.9);
-  if (kind === "back") draft.sound(cross + hang, "backstop", to, 0.5);
+  if (kind === "back" && !rolls) draft.sound(cross + hang, "backstop", to, 0.5);
   // Both arms go up on every foul. The picture stays home for one that goes straight back.
   if (kind === "back") draft.shot({ t: cross + 0.4, kind: "batter_close", subject: "ump_plate" });
-  callIt(draft, "ump_plate", { t: cross + 0.75, call: "foul", silent: kind !== "back" });
-  draft.revealAt = cross + Math.min(1.2, hang);
-  draft.highlight = [Math.max(0, delivery.release - 1), cross + 1.5];
+  // One that the engine follows might still be caught: nobody says anything until it is down.
+  const known = recorded ? cross + Math.max(hang, rolls ? 0.7 : 0) : cross + Math.min(1.2, hang);
+  const calledAt = recorded ? Math.max(cross + 0.75, known + ARMS_UP) : cross + 0.75;
+  callIt(draft, "ump_plate", { t: calledAt, call: "foul", silent: kind !== "back" });
+  draft.revealAt = known;
+  draft.highlight = [Math.max(0, delivery.release - 1), Math.max(cross + 1.5, known + 0.3)];
   // Nobody follows the camera back from the seats: cut home to whoever is getting ready again.
   // Unless the fans are worth watching: now and then see who comes up with it.
   const linger = kind === "stands" && !hurried && vary.chance(0.5) ? 3 : 0.5;
-  const back = cross + hang + (kind === "back" ? 0.9 : linger);
+  // Long enough to see a ball on the ground get away.
+  const still = cross + hang + Math.min(1.4, rolls?.seconds ?? 0);
+  const back = still + (kind === "back" ? 0.9 : linger);
   // The umpire hands out a fresh ball, but not while the camera is still on the old one.
-  draft.hold(kind === "back" ? cross + hang + 0.6 : back + 0.1, "C", "throwing");
+  draft.hold(kind === "back" ? still + 0.6 : back + 0.1, "C", "throwing");
   draft.shot({
     t: back,
     ...vary.pick([

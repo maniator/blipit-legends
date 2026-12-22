@@ -3,6 +3,7 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
 import type { Physique } from "@feat/broadcast/timeline/physique";
 import type { CrowdReaction, Pacing } from "@feat/broadcast/timeline/types";
+import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
@@ -17,6 +18,8 @@ export interface TeamLook {
   home: boolean;
   /** Short text for the cap and chest. */
   abbreviation: string;
+  /** What the logo is drawn from. */
+  logo?: TeamWithLogo;
 }
 
 export interface CharacterSpec {
@@ -38,7 +41,7 @@ export interface CharacterSpec {
   catcherGear: boolean;
 }
 
-export type Mood = "calm" | "focused" | "happy" | "annoyed" | "tired" | "shouting";
+export type Mood = "calm" | "focused" | "happy" | "annoyed" | "tired" | "shouting" | "hurt";
 
 /** Infield clay on a uniform; each from 0, none, to 1, caked. */
 export interface Dirt {
@@ -186,6 +189,8 @@ export interface Ballpark {
    * they sing with the organ and not with the announcement. Without it they keep their own time.
    */
   keepTime(music: CrowdMusic | null): void;
+  /** Swings the gate of a team's bullpen: 0 is shut, 1 is wide open. */
+  openGate(team: 0 | 1, share: number): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**

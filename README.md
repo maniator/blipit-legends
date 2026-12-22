@@ -154,14 +154,14 @@ yarn build
 
 ### What's in the repository
 
-| Path                                 | What it is                                                                                                              |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `src/`                               | The app: screens, today's game engine, 3D Broadcast and storage                                                         |
-| [`packages/engine`](packages/engine) | `@blipit/engine`, the replacement game engine. Still being built: **games use it only when a hidden test switch is on** |
-| [`packages/league`](packages/league) | `@blipit/league`, the rules between games: teams, stats and seasons                                                     |
-| `help-site/`                         | The help pages at `/help/`                                                                                              |
-| `e2e/`                               | Playwright browser tests                                                                                                |
-| `docs/`                              | Reference docs, starting with [docs/architecture.md](docs/architecture.md)                                              |
+| Path                                           | What it is                                                                                                              |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `src/`                                         | The app: screens, today's game engine, 3D Broadcast and storage                                                         |
+| [`packages/engine`](packages/engine/README.md) | `@blipit/engine`, the replacement game engine. Still being built: **games use it only when a hidden test switch is on** |
+| [`packages/league`](packages/league/README.md) | `@blipit/league`, the rules between games: teams, stats and seasons                                                     |
+| [`help-site/`](help-site/README.md)            | The help pages at `/help/`                                                                                              |
+| `e2e/`                                         | Playwright browser tests                                                                                                |
+| `docs/`                                        | Reference docs, starting with [docs/architecture.md](docs/architecture.md)                                              |
 
 ---
 

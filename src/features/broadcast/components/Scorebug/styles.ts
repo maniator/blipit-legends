@@ -66,6 +66,15 @@ export const TeamRow = styled.div<{ $color: string; $ink: string }>`
   }
 `;
 
+/** A phone has no room for it beside three letters. */
+export const BugLogo = styled.span`
+  display: flex;
+
+  ${cq.phone} {
+    display: none;
+  }
+`;
+
 export const Abbreviation = styled.span`
   color: inherit;
   flex: 1;
@@ -223,6 +232,22 @@ export const PitchCount = styled.span`
   margin-left: auto;
   color: ${({ theme }) => theme.colors.accentBright};
   font-weight: 700;
+`;
+
+/** Speed and kind of the last pitch, one line under the count on every size of screen. */
+export const PitchLine = styled.p`
+  margin: 0;
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+  border-top: 1px solid ${({ theme }) => theme.colors.borderPanel};
+  color: ${({ theme }) => theme.colors.accentBright};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+
+  ${cq.phone} {
+    padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.xs};
+  }
 `;
 
 export const Runners = styled.ul<{ $open: boolean }>`

@@ -1,9 +1,13 @@
+import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { playUntil } from "@test/helpers/broadcast";
+
 import { filmGame } from "../../regressions/games.testHelper";
+import { SECTIONS } from "../ballpark/stands";
 import { DEFAULT_SEAT, eyeAt, FAVORITE_SEATS, SCREEN, seatFor } from "./seats";
-import { ballToFollow, SeatView } from "./SeatView";
+import { ballToFollow, pitcherToFollow, SeatView } from "./SeatView";
 
 const pointer = (type: string, x: number, y: number, pointerId = 1) =>
   Object.assign(new Event(type), { clientX: x, clientY: y, pointerId });
@@ -225,6 +229,30 @@ describe("watching from a seat", () => {
       const until = contact?.t ?? script.duration;
       for (let t = 0; t <= until; t += 0.5) expect(ballToFollow(script, t)).toBeNull();
     }
+  });
+
+  it.each([16 / 9, 0.45])("looks down at a new pitcher in the bullpen, aspect %f", (aspect) => {
+    const events = playUntil(11, { wanted: ({ kind }) => kind === "pitching_change", count: 1 });
+    const event = events.flat().find(({ kind }) => kind === "pitching_change")!;
+    const script = buildPlayScript(event, { stage: null, pacing: "realistic", fromStands: true });
+    const from = pitcherToFollow(script, 0)!;
+    const behindPen = SECTIONS.filter(({ tier }) => tier.name === "bleacher").reduce((a, b) =>
+      Math.hypot(a.centre[0] - from[0], a.centre[2] - from[2]) <
+      Math.hypot(b.centre[0] - from[0], b.centre[2] - from[2])
+        ? a
+        : b,
+    );
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    view.sit({ section: behindPen.id, row: 0, place: 0.5 });
+    settle({ script, time: 0 });
+    const seen = new Vector3(...from).project(camera);
+    expect(Math.abs(seen.x)).toBeLessThan(0.95);
+    expect(Math.abs(seen.y)).toBeLessThan(0.95);
+    expect(seen.z).toBeLessThan(1);
+    // Back to the game once the change is over.
+    settle();
+    expect(off(from)).toBeGreaterThan(0.3);
   });
 
   it("does not chase a bat that is only dropped after a walk", () => {

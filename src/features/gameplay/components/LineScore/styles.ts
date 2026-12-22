@@ -107,6 +107,7 @@ export const DividerTd = styled.td`
 export const BsoRow = styled.div`
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   column-gap: ${({ theme }) => theme.spacing.s14};
   padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.sm}
     ${({ theme }) => theme.spacing.xs};
@@ -156,6 +157,13 @@ export const Dot = styled.span<{ $on: boolean; $type: "ball" | "strike" | "out" 
     ${({ $on, $type, theme }) =>
       $on ? getBsoActiveColor($type, theme) : theme.colors.borderLineScoreOff};
   box-shadow: ${({ $on, theme }) => ($on ? `inset 0 0 0 1px ${theme.colors.bsoDotInset}` : "none")};
+`;
+
+/** "94 mph Fastball". As wide as the longest one, so that all of them fit beside the count or none. */
+export const LastPitch = styled.span`
+  min-width: 17ch;
+  color: ${({ theme }) => theme.colors.accentPrimary};
+  white-space: nowrap;
 `;
 
 export const ExtraInningsBanner = styled.div`

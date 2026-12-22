@@ -19,6 +19,10 @@ uniform sampler2D clayPhoto;
 uniform vec4 wallMapFrame;
 uniform float mowing;
 varying vec3 vGround;
+#ifdef BULLPEN
+// Metres from the edge of the dirt, which no formula here knows about.
+varying float vDirt;
+#endif
 float gRough;
 float gBump;
 
@@ -69,9 +73,15 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float dirtD = min(infield, min(laneA, laneB));
   dirtD = min(dirtD, home - ${f(13 * FT)} + ragged * 0.6);
   dirtD = min(dirtD, mound - ${f(MOUND_RADIUS)} + ragged * 0.4);
+  #ifdef BULLPEN
+  dirtD = vDirt + ragged * 0.5;
+  // Off the field, so there is no warning track here.
+  float wall = 9.0;
+  #else
+  float wall = texture2D(wallMap, (p - wallMapFrame.xy) * wallMapFrame.zw).r;
+  #endif
   float dirt = below(dirtD, 0.0, e);
 
-  float wall = texture2D(wallMap, (p - wallMapFrame.xy) * wallMapFrame.zw).r;
   float track = below(wall - 4.6 + ragged * 0.7, 0.0, e + 0.03);
 
   // Grass. A mower lays the blades over: those bent away from the camera catch the sky and look

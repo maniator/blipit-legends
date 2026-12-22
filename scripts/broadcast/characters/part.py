@@ -26,6 +26,7 @@ class Part:
     ao: np.ndarray = None
     z: np.ndarray = None  # zone index per vertex
     scan: object = None  # the photographed original, for parts made from one
+    out: np.ndarray = None  # which way each vertex moves to stand further off, when that is not its normal
     patches: list = field(default_factory=list)  # (label, face mask) set by splitting
 
     def __post_init__(self):
@@ -41,6 +42,7 @@ class Part:
 
         Untextured rims stay whole, as do patches whose label lacks `only`.
         """
+        self.out = None
         patches, pieces, offset, faces = [], [], 0, []
         for name, mask in self.patches:
             whole = name.endswith("flat") or only not in name
@@ -89,6 +91,7 @@ def join(name, *parts):
     stack = lambda key: np.concatenate([getattr(p, key) for p in parts])  # noqa: E731
     out = Part(name, stack("v"), np.concatenate(faces), stack("w"), stack("m"), parts[0].zone, n=stack("n"),
                atlas=parts[0].atlas, density=parts[0].density, z=stack("z"), patches=patches)  # fmt: skip
+    out.out = np.concatenate([p.n if p.out is None else p.out for p in parts])
     if all(p.uv is not None for p in parts):
         out.uv = stack("uv")
     return out
@@ -109,16 +112,19 @@ def thicken(v, f, w, m, depth, n=None):
     f2 = np.concatenate([f, np.array(sides, int)])
     n2 = normals(v2, f2)
     n2[: len(v)] = n
-    return v2, f2, np.concatenate([w, w[ids], w[ids]]), np.concatenate([m, m[ids], m[ids]]), n2
+    # Moved further off, the rim has to go where the face beside it goes, or a slit opens between them.
+    out = np.concatenate([n, n[ids], n[ids]])
+    return v2, f2, np.concatenate([w, w[ids], w[ids]]), np.concatenate([m, m[ids], m[ids]]), n2, out
 
 
 def slab(name, v, f, w, m, depth, zone, density=1.0):
     """A thickened part whose folded rim needs no texture of its own."""
     count = len(f)
-    v, f, w, m, n = thicken(v, f, w, m, depth)
+    v, f, w, m, n, out = thicken(v, f, w, m, depth)
     part = Part(name, v, f, w, m, zone, n=n, density=density)
     top = np.arange(len(f)) < count
     part.patches = [("all", top), ("rimflat", ~top)]
+    part.out = out
     return part
 
 

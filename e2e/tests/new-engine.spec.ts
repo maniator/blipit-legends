@@ -9,7 +9,10 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   captureGameSignature,
+  createMixedManagedSeason,
   openSavesModal,
+  pitchesKept,
+  resetAppState,
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
@@ -219,6 +222,27 @@ test.describe("Trying the new engine by link", () => {
   });
 });
 
+test.describe("How hard each pitch was", () => {
+  const SPEED = /^\d{2,3} mph [A-Z][a-z]+$/;
+
+  for (const width of [320, 390, 1280])
+    test(`Classic shows it next to the count, ${width} wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await startGameViaPlayBall(page, { seed: "speeds" });
+      const last = page.getByTestId("last-pitch");
+      await expect(last).toHaveText(SPEED, { timeout: 30_000 });
+      const box = (await last.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    });
+
+  test("today's engine, which has no speeds, shows none", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("_newEngine", "0"));
+    await startGameViaPlayBall(page, { seed: "speeds" });
+    await waitForLogLines(page, 5);
+    await expect(page.getByTestId("last-pitch")).toHaveCount(0);
+  });
+});
+
 test.describe("Saved games on the new engine", () => {
   test("a game has one save, which stays deleted until the player saves again", async ({
     page,
@@ -245,5 +269,46 @@ test.describe("Saved games on the new engine", () => {
 
     await page.getByTestId("save-game-button").click();
     await expect(saves).toHaveCount(1);
+  });
+});
+
+test.describe("League games on the new engine", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("speed", "0"));
+    await resetAppState(page);
+    await createMixedManagedSeason(page, { name: "Harbor Summer" });
+    await page.getByTestId("simulate-day-button").click();
+    await page.getByTestId("watch-next-game-button").click();
+    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("a watched game counts, and its box score has the errors", async ({ page }) => {
+    const id = page.url().split("/").pop()!;
+    // After the last out this button takes the place of the one that leaves the game.
+    const back = page.getByRole("button", { name: "Back to schedule" });
+    await back.click({ timeout: 75_000 });
+    await page.locator(`a[href*="${id}"]`).first().click();
+    const lineScore = page.getByTestId("box-line-score");
+    await expect(lineScore.getByRole("columnheader", { name: "Errors" })).toBeVisible();
+    await expect(page.getByTestId("pitcher-results")).toBeVisible();
+  });
+
+  test("a game is kept by itself, also when the browser forgot where it was", async ({ page }) => {
+    const address = page.url();
+    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+    await openSavesModal(page);
+    const modal = page.getByTestId("saves-modal");
+    await expect(modal).toContainText("Continue it from the schedule.");
+    await expect(page.getByTestId("save-game-button")).toHaveCount(0);
+    await expect(modal.getByTestId("load-save-button")).toHaveCount(0);
+
+    await page.goto("/saves");
+    await page.evaluate(() => {
+      for (const key of Object.keys(localStorage))
+        if (key.startsWith("seasonGame")) localStorage.removeItem(key);
+    });
+    await page.goto(address);
+    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    expect(await pitchesKept(page)).toBeGreaterThan(5);
   });
 });

@@ -1,8 +1,12 @@
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
+import { startNewEngineGame } from "@test/helpers/newEngine";
 
-import { describeSituation, scorebugView, thirdOutView } from "./scorebugView";
+import { EMPTY_HISTORY } from "./graphics/atBatHistory";
+import { buildGraphics } from "./graphics/buildGraphics";
+import { describeSituation, pitchReading, scorebugView, thirdOutView } from "./scorebugView";
 
 describe("scorebugView", () => {
   it("describes a full situation in words", () => {
@@ -57,5 +61,34 @@ describe("thirdOutView", () => {
     for (const event of events.filter((e) => !halfEnders.includes(e))) {
       expect(thirdOutView(event)).toBeNull();
     }
+  });
+});
+
+describe("pitchReading", () => {
+  it("reads every pitch of a game on the new engine, the ones with a steal too", () => {
+    const plays = new Map<number, PlayEvent>();
+    for (const seed of [11, 12, 13]) {
+      const game = startNewEngineGame(seed);
+      const add = () => game.events().forEach((e) => plays.set(seed * 1e4 + e.seq, e));
+      game.playOut(add);
+    }
+    const kinds = new Set<string>();
+    for (const play of plays.values()) {
+      const thrown = play.kind === "pitch" && play.outcome !== "intentional_walk";
+      if (!thrown && play.kind !== "steal") {
+        expect(pitchReading(play)).toBeNull();
+        continue;
+      }
+      kinds.add(play.kind);
+      expect(pitchReading(play)).toMatch(/^\d+ mph [A-Z]/);
+      const card = buildGraphics(play, EMPTY_HISTORY).find(({ kind }) => kind === "pitch");
+      // The score box names it already.
+      if (card) expect(card.detail).toBeNull();
+    }
+    expect([...kinds].sort()).toEqual(["pitch", "steal"]);
+  });
+
+  it("has nothing to say about today's engine", () => {
+    expect(playGame(7).events.map(pitchReading).filter(Boolean)).toEqual([]);
   });
 });

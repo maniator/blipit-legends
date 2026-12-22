@@ -1,6 +1,14 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 
-import { BALL_HEIGHT, boneLength, boneOffset, REST_HANDS, type Side, SIDES } from "./skeleton";
+import {
+  BALL_HEIGHT,
+  boneLength,
+  boneOffset,
+  REST_HANDS,
+  REST_SKELETON,
+  type Side,
+  SIDES,
+} from "./skeleton";
 import type { BodyPose, BoneName, Quat, SkeletonRest, SolvedPose, SolvePose } from "./types";
 import {
   add,
@@ -265,3 +273,7 @@ export const bendToward = (root: Vec3, mid: Vec3, end: Vec3, pole: Vec3): number
   const dir = normalize(sub(end, root));
   return dot(reject(sub(mid, root), dir), normalize(reject(pole, dir), scale(pole, 1)));
 };
+
+/** The same for a pose of the usual body, in the actor's frame. */
+export const jointsOf = (pose: BodyPose): JointPositions =>
+  jointPositions(solvePose(pose, REST_SKELETON), REST_SKELETON);

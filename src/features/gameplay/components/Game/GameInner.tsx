@@ -43,6 +43,7 @@ import {
   lastSeasonGameId,
   markOtherGameStarted,
   readSeasonGameProgress,
+  type SeasonGameProgress,
 } from "@feat/leagues/storage/seasonGameProgress";
 import { isLeagueCopy, leagueCopyId, leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
@@ -151,6 +152,18 @@ const NOT_OPENED: Record<NotOpened, { title: string; text: string }> = {
     text: "Part of the app is missing. Reload the page and try again. The save is unchanged.",
   },
 };
+
+/** A league game is on no list of saves, and its season waits for a result. */
+const leagueGameText = (why: NotOpened): string | null =>
+  why === "damaged" || why === "missing"
+    ? "To go on with the season, choose Simulate for this game on the schedule."
+    : null;
+
+/** Only the new engine finds a league game under its own id. */
+const withId = (kept: SeasonGameProgress): ResumableGame => ({
+  ...kept,
+  id: kept.engineGame ? kept.setup.seasonGameId : "",
+});
 
 /** Sits below the presentation provider, where a half-inning ends when the viewer sees it end. */
 const GameMomentTeller: React.FunctionComponent<{
@@ -377,7 +390,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         return all.some((save) => canResume(save) || save.id === leftGame?.id) ? "saved" : null;
       }
       const open = progress !== null && (await isSeasonGameOpen(progress.setup.seasonGameId));
-      return open ? { ...progress, id: "" } : null;
+      return open ? withId(progress) : null;
     };
     findGame()
       .catch((err: unknown) => {
@@ -407,7 +420,11 @@ const GameInner: React.FunctionComponent<Props> = ({
     setRxAutoSave(matched);
   }, [saves, seasonGameLeft, leftGame]);
 
-  const [notOpened, setNotOpened] = React.useState<{ why: NotOpened; name?: string } | null>(null);
+  const [notOpened, setNotOpened] = React.useState<{
+    why: NotOpened;
+    name?: string;
+    isLeagueGame: boolean;
+  } | null>(null);
 
   /**
    * Puts a saved game on screen, with the settings it was saved with. A game on the new engine has
@@ -428,8 +445,11 @@ const GameInner: React.FunctionComponent<Props> = ({
             ? sanitizeManagerDecisionValues(setup.decisionValues)
             : getDefaultDecisionValues(),
         );
-        // A season game has no save of its own; its result goes to the season instead.
-        rxSaveIdRef.current = save.id || null;
+        // On the new engine a season game's id is no save: its result goes to the season.
+        const isKeptLeagueGame = Boolean(
+          setup.seasonGameId && (save.onNewEngine || save.engineGame),
+        );
+        rxSaveIdRef.current = isKeptLeagueGame ? null : save.id || null;
         seasonGameIdRef.current = setup.seasonGameId;
         // If its result was counted already, history sync must not do it again.
         setWasAlreadyFinalOnLoad(gameOver);
@@ -450,14 +470,22 @@ const GameInner: React.FunctionComponent<Props> = ({
             return false;
           }
           if (!opened.ok) {
-            setNotOpened({ why: opened.why, name: save.name });
+            const isLeagueGame = Boolean(save.setup.seasonGameId);
+            setNotOpened({ why: opened.why, name: save.name, isLeagueGame });
             setNothingToContinue(true);
             return false;
           }
           // What is left there belongs to the game before.
           actionBufferRef.current.length = 0;
           reinitSeed(opened.labels.seed);
-          show(opened.labels.setup, opened.game.view.gameOver && opened.settled);
+          const { setup } = opened.labels;
+          // A league game goes on managed or watched as was chosen now.
+          const { managedTeam: chosenTeam, managerMode: chosenMode } = save.setup;
+          const chosen = { managedTeam: chosenTeam, managerMode: chosenMode };
+          show(
+            setup.seasonGameId ? { ...setup, ...chosen } : setup,
+            opened.game.view.gameOver && opened.settled,
+          );
           return true;
         });
       }
@@ -533,8 +561,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       seasonGameId,
       umpires,
     } = start;
-    // League games stay on today's engine until the new one can keep their results.
-    const onNewEngine = isNewEngineOn() && seasonGameId === undefined;
+    const onNewEngine = isNewEngineOn();
     leaveGameBeingSaved();
     markOtherGameStarted();
     setNotOpened(null);
@@ -610,18 +637,20 @@ const GameInner: React.FunctionComponent<Props> = ({
           appLog.error("GameInner: could not save the new game", err);
         });
     };
-    if (!pendingGameSetup?.disableSave) {
+    const isSave = !pendingGameSetup?.disableSave;
+    if (isSave || seasonGameId) {
       if (onNewEngine) {
         saveStartedRef.current = (isNew) => {
-          if (!isNew) return saveNewGame();
-          rxSaveIdRef.current = gameInstanceId;
+          if (!isNew) return isSave ? saveNewGame() : undefined;
+          rxSaveIdRef.current = seasonGameId ? null : gameInstanceId;
           newGameKeeper.begin({
             name: `${awayTeamLabel} vs ${homeTeamLabel}`,
             seed: currentSeedStr(),
             createdAt: Date.now(),
+            seasonGameId,
           });
         };
-      } else saveNewGame();
+      } else if (isSave) saveNewGame();
     }
 
     setGameActive(true);
@@ -674,7 +703,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (kept) {
       const { managedTeam: chosenTeam } = pendingGameSetup;
       const setup = { ...kept.setup, managedTeam: chosenTeam, managerMode: chosenTeam !== null };
-      setRxAutoSave({ ...kept, setup, id: "" });
+      setRxAutoSave(withId({ ...kept, setup }));
       onConsumeGameSetup?.();
       return;
     }
@@ -768,7 +797,8 @@ const GameInner: React.FunctionComponent<Props> = ({
           }
         >
           {gameActive && `${NOT_OPENED[notOpened.why].title}. `}
-          {NOT_OPENED[notOpened.why].text}
+          {(notOpened.isLeagueGame && leagueGameText(notOpened.why)) ||
+            NOT_OPENED[notOpened.why].text}
         </GameNote>
       )}
       {isNewEngineGame && newGameKeeper.notSaved === "failed" && (

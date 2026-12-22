@@ -1,3 +1,4 @@
+import { penEnds, penGate } from "@feat/broadcast/field/bullpen";
 import { FENCE_HEIGHT } from "@feat/broadcast/field/geometry";
 import {
   DataTexture,
@@ -5,6 +6,7 @@ import {
   Group,
   LinearFilter,
   LinearMipmapLinearFilter,
+  type Material,
   Mesh,
   MeshStandardMaterial,
   RepeatWrapping,
@@ -14,7 +16,6 @@ import {
 import { shade } from "./bowl";
 import type { ParkDesign } from "./design";
 import {
-  BULLPEN,
   DUGOUT,
   dugoutCentre,
   fenceAt,
@@ -122,8 +123,58 @@ const meshTexture = (): DataTexture => {
 
 export interface Fences {
   group: Group;
+  /** Swings a bullpen's gate: 0 is shut, 1 is wide open. */
+  openGate(team: 0 | 1, share: number): void;
   dispose(): void;
 }
+
+/** Height of the padding in front of the bullpens; chain link goes on from there. */
+const PEN_WALL = 1.25;
+const LINKS: readonly [number, number] = [4, 5.4];
+/** How far a gate swings, into the pen and out of the way. */
+const WIDE_OPEN = 1.75;
+
+/** The gate that relievers come out of, hung on its hinge and looking like the wall beside it. */
+const createGate = (
+  team: 0 | 1,
+  design: ParkDesign,
+  chain: Material,
+): { group: Group; open(share: number): void; dispose(): void } => {
+  const { hinge, latch } = penGate(team);
+  const [hx, hz] = offsetPoint(hinge, 0);
+  const [lx, lz] = offsetPoint(latch, 0);
+  const width = Math.hypot(lx - hx, lz - hz) - 0.04;
+  // Drawn along x from the hinge, with the field on the side of negative z.
+  const group = new Group();
+  group.position.set(hx, 0, hz);
+  const shut = Math.atan2(-(lz - hz), lx - hx);
+  const leaf = new MeshBuilder();
+  const link = new MeshBuilder();
+  leaf.box([width / 2, 0.06, 0], [width / 2, (PEN_WALL - 0.06) / 2, 0.06], 0, design.wall);
+  const [low, high] = [PEN_WALL, FENCE_HEIGHT - 0.08];
+  for (const x of [0.03, width - 0.03]) leaf.beam([x, low, 0], [x, high, 0], 0.05, design.steel);
+  leaf.beam([0, high, 0], [width, high, 0], 0.05, design.steel);
+  leaf.box([width - 0.16, 1.02, 0], [0.09, 0.02, 0.09], 0, "#b9bcbc");
+  link.strip([[0, low, 0], [width, low, 0]], [[0, high, 0], [width, high, 0]], "#ffffff", LINKS); // prettier-ignore
+  const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
+  const meshes = [new Mesh(leaf.build(), paint), new Mesh(link.build(), chain)];
+  meshes[0]!.castShadow = true;
+  meshes[0]!.receiveShadow = true;
+  group.add(...meshes);
+  const open = (share: number): void => {
+    // The two pens are mirror images, so their gates turn opposite ways.
+    group.rotation.y = shut + (team === 1 ? 1 : -1) * WIDE_OPEN * share;
+  };
+  open(0);
+  return {
+    group,
+    open,
+    dispose: () => {
+      meshes.forEach((mesh) => mesh.geometry.dispose());
+      paint.dispose();
+    },
+  };
+};
 
 export const NET_HEIGHT = 9;
 /**
@@ -141,11 +192,16 @@ export const createFences = (
   metal: MeshBuilder,
 ): Fences => {
   const line = fenceAt(Math.PI / 4);
-  const pens = [
-    [fenceAt(BULLPEN.from), fenceAt(BULLPEN.to)],
-    [fenceAt(-BULLPEN.to), fenceAt(-BULLPEN.from)],
-  ] as const;
-  const [rightPen, leftPen] = pens;
+  const [leftPen, rightPen] = [penEnds(0), penEnds(1)];
+  /** The low wall in front of each pen, on both sides of its gate. */
+  const pens = ([0, 1] as const).flatMap((team) => {
+    const [a, b] = penEnds(team);
+    const { hinge, latch } = penGate(team);
+    return [
+      [a, Math.min(hinge, latch)],
+      [Math.max(hinge, latch), b],
+    ] as const;
+  });
   const solid = [
     [0, rightPen[0]],
     [rightPen[1], line + 12],
@@ -153,7 +209,7 @@ export const createFences = (
     [leftPen[1], WALL_LENGTH],
   ] as const;
   for (const [a, b] of solid) paddedWall(painted, a, b, FENCE_HEIGHT, design.wall);
-  for (const [a, b] of pens) paddedWall(painted, a, b, 1.25, design.wall);
+  for (const [a, b] of pens) paddedWall(painted, a, b, PEN_WALL, design.wall);
   const homeRun = (a: number, b: number): void => {
     painted.strip(
       span(a, b, -0.108, FENCE_HEIGHT - 0.09),
@@ -232,7 +288,7 @@ export const createFences = (
   const net = new Mesh(netting.build(), sheer(texture, "#15181a", 0.16));
   const link = new MeshBuilder();
   for (const [a, b] of pens) {
-    link.strip(span(a, b, 0, 1.25), span(a, b, 0, FENCE_HEIGHT), "#ffffff", [4, 5.4]);
+    link.strip(span(a, b, 0, PEN_WALL), span(a, b, 0, FENCE_HEIGHT), "#ffffff", LINKS);
   }
   const fence = new Mesh(link.build(), sheer(texture, "#4c5a52", 0.85));
   for (const [a, b] of [
@@ -244,16 +300,21 @@ export const createFences = (
     const rope = span(a, b, 0.2, NET_HEIGHT, 3);
     rope.slice(1).forEach((p, i) => metal.beam(rope[i]!, p, 0.012, "#24292b"));
   }
-  for (const [a, b] of pens) {
+  for (const [a, b] of [leftPen, rightPen]) {
     const top = span(a, b, 0, FENCE_HEIGHT);
     top.slice(1).forEach((p, i) => metal.beam(top[i]!, p, 0.07, "#e8c22e"));
-    top.forEach((p) => metal.beam([p[0], 1.2, p[2]], p, 0.06, design.steel));
   }
+  for (const [a, b] of pens)
+    for (const p of span(a, b, 0, FENCE_HEIGHT))
+      metal.beam([p[0], PEN_WALL - 0.05, p[2]], p, 0.06, design.steel);
+  const gates = ([0, 1] as const).map((team) => createGate(team, design, fence.material));
   net.renderOrder = 5;
-  group.add(boardMesh, net, fence);
+  group.add(boardMesh, net, fence, ...gates.map((gate) => gate.group));
   return {
     group,
+    openGate: (team, share) => gates[team]!.open(share),
     dispose: () => {
+      gates.forEach((gate) => gate.dispose());
       for (const mesh of [boardMesh, net, fence]) {
         mesh.geometry.dispose();
         (mesh.material as MeshStandardMaterial).dispose();

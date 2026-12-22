@@ -92,6 +92,12 @@ export interface TeamColors {
   secondary: string;
 }
 
+/** What a player picked for the team's logo. The rest comes from the team's name, id and colors. */
+export interface TeamLogoChoice {
+  /** Id of the picked mascot, such as "fox". */
+  mascot: string;
+}
+
 /** Freeform metadata on a custom team document. */
 export interface CustomTeamMetadata {
   notes?: string;
@@ -119,6 +125,8 @@ export interface TeamRecord {
   slug?: string;
   /** Absent on teams that never got any saved: read them through `teamColorsOf`. */
   colors?: TeamColors;
+  /** Absent while the team's name decides its mascot. */
+  logo?: TeamLogoChoice;
   metadata: CustomTeamMetadata;
   /** Optional future hint for stat generation (e.g. "balanced", "power"). */
   statsProfile?: string;
@@ -197,6 +205,7 @@ export interface CreateCustomTeamInput {
   city?: string;
   slug?: string;
   colors?: TeamColors;
+  logo?: TeamLogoChoice;
   roster: {
     lineup: TeamPlayer[];
     bench?: TeamPlayer[];
@@ -220,6 +229,8 @@ export interface UpdateCustomTeamInput {
   city?: string;
   slug?: string;
   colors?: TeamColors;
+  /** Null goes back to the mascot from the name. */
+  logo?: TeamLogoChoice | null;
   roster?: {
     lineup?: TeamPlayer[];
     bench?: TeamPlayer[];

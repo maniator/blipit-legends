@@ -33,7 +33,7 @@ export const AI_FATIGUE_THRESHOLD_MEDIUM = 85;
  *
  * Linear interpolation: delta = (50 - aggressiveness) * 0.5
  */
-const derivePitchCountThresholds = (
+export const derivePitchCountThresholds = (
   aggressiveness: number,
 ): { highCount: number; mediumCount: number } => {
   const delta = (50 - aggressiveness) * 0.5;
@@ -148,6 +148,26 @@ const findMatchupAwareReliever = (
   }
 
   return bestIdx;
+};
+
+/**
+ * Whom the AI manager would bring in for the batter now due up, or null if nobody is left. Pure, so
+ * a picture of the bullpen can show the right pitcher warming up before anything is decided.
+ */
+export const likelyReliever = (
+  state: State,
+  pitchingTeamIdx: 0 | 1,
+  pitcherRoles: Record<string, string> = {},
+): string | null => {
+  const rosterPitchers = state.rosterPitchers?.[pitchingTeamIdx] ?? [];
+  const idx = findMatchupAwareReliever(state, {
+    pitchingTeamIdx,
+    rosterPitchers,
+    activePitcherIdx: state.activePitcherIdx?.[pitchingTeamIdx] ?? 0,
+    substitutedOut: state.substitutedOut?.[pitchingTeamIdx] ?? [],
+    pitcherRoles,
+  });
+  return rosterPitchers[idx] ?? null;
 };
 
 /**

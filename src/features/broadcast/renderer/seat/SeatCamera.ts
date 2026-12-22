@@ -94,7 +94,7 @@ export class SeatCamera {
   }
 
   /**
-   * `ball` is where a batted ball is, or null while there is none to follow. `running` is somebody
+   * `ball` is where a batted ball or a new pitcher is, or null while there is none to follow. `running` is somebody
    * stealing a base, which needs the whole infield.
    */
   update(ball: Vec3 | null, dt: number, running = false): void {

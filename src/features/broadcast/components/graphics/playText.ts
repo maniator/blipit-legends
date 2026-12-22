@@ -15,7 +15,7 @@ export const OUTCOME_TEXT: Record<Exclude<PitchEvent["outcome"], "in_play">, str
   intentional_walk: "Intentional walk",
 };
 
-export const RESULT_TEXT: Record<NonNullable<PitchEvent["result"]>, string> = {
+const RESULT_TEXT: Record<NonNullable<PitchEvent["result"]>, string> = {
   single: "Single",
   double: "Double",
   triple: "Triple",
@@ -33,6 +33,13 @@ export const RESULT_TEXT: Record<NonNullable<PitchEvent["result"]>, string> = {
   walk: "Walk",
   strikeout: "Strikeout",
 };
+
+/** What to call a finished turn at bat. A hit batter counts as a walk in the game's own books. */
+export const resultText = ({
+  result,
+  recorded,
+}: Pick<PitchEvent, "result" | "recorded">): string =>
+  recorded?.call === "hitBatter" ? "Hit by pitch" : RESULT_TEXT[result!];
 
 export const homeRunTitle = (runs: number): string => {
   if (runs === 4) return "Grand slam";

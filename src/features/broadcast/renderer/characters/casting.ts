@@ -66,10 +66,10 @@ export class Casting {
   private readonly looks = new Map<string, Look>();
   private readonly used = new Map<string, Map<string, number>>();
 
-  private readonly unseen: ReadonlySet<string>;
+  private readonly farOff: ReadonlySet<string>;
 
   constructor(rosters: readonly TeamRoster[] = []) {
-    this.unseen = new Set(rosters.flatMap(({ bullpen = [] }) => bullpen));
+    this.farOff = new Set(rosters.flatMap(({ bullpen = [] }) => bullpen));
     for (const { everyone } of rosters) {
       const order = [...everyone].sort((a, b) => trait(a, "order") - trait(b, "order"));
       for (const id of order) this.lookOf({ id, kind: "player" });
@@ -83,8 +83,8 @@ export class Casting {
       const used = this.used.get(team) ?? new Map<string, number>();
       this.used.set(team, used);
       const face = choose(id, kind === "player" ? PLAYERS : VETERANS, used);
-      // When faces run out, the first to be shared are those of people nobody sees.
-      used.set(face, (used.get(face) ?? 0) + (this.unseen.has(id) ? 0.1 : 1));
+      // When faces run out, the first to be shared are those of relievers, who sit far off in the bullpen.
+      used.set(face, (used.get(face) ?? 0) + (this.farOff.has(id) ? 0.1 : 1));
       look = kind === "player" ? finish(id, face) : { face, tint: 1, beard: BARE };
       this.looks.set(id, look);
     }
