@@ -30,7 +30,7 @@ All tied teams are compared together. When a step leaves only some of them, thos
 
 ## Divisions
 
-`drawDivisions` splits the teams into two leagues of two divisions, by the seed. The divisions are kept in the season's `featureFlags`, where `divisionsOf` finds them. Each league has a schedule of its own. `deriveDivisionStandings` makes one table for each division: every game counts for the record, but ties are settled only among the teams of the division. In the playoffs of a league, the division winners come first.
+`drawDivisions` splits the teams into two leagues of two divisions, by the seed. A `DivisionSetup` holds what the player changed: the order of the teams, by their place in the season's list, and the names. An order that doesn't hold every team once throws, and `sharedNameReason` says which name is used twice. The ids, such as `league_east_north`, never change, so show the names from the season. The divisions are kept in the season's `featureFlags`, where `divisionsOf` finds them. Each league has a schedule of its own. `deriveDivisionStandings` makes one table for each division: every game counts for the record, but ties are settled only among the teams of the division. In the playoffs of a league, the division winners come first.
 
 ## Playoffs
 
