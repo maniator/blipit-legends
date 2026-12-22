@@ -3,11 +3,12 @@ import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
 import { pitchPoint } from "@feat/broadcast/field/strikeZone";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
-import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
 import { flight, flightPosition, flightReaches, flightThrough } from "./ballistics";
 import type { Cosmetic } from "./cosmetic";
+import { clearOf, meetsAfter, pulled, recordedPitchOf, underneath, wasHit } from "./recordedPitch";
 import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
@@ -31,14 +32,18 @@ const SQUARE_TO = 1.25;
 const LOWEST_MITT = 0.16;
 /** Seconds from the dirt to the mitt; less than this and it is caught before it lands. */
 const SHORTEST_HOP = 0.02;
+/** Metres between a bunter's bat and a ball that gets by it. */
+const BUNT_MISS = 0.11;
 
 export interface Delivery {
   release: number;
-  /** When the ball reaches the contact plane, and where. */
+  /** When the ball reaches the contact plane, and where; a ball that is hit, when it meets the bat. */
   cross: number;
   crossing: Vec3;
   /** When it reaches the mitt, if nobody hits it. */
   caught: number;
+  /** Where the ball is, until then. */
+  ballAt: (t: number) => Vec3;
 }
 
 /** Made up, for a pitch whose real location is not known. */
@@ -140,13 +145,16 @@ export const deliver = (
   for (const role of ["runner_1", "runner_2", "runner_3"] as const)
     draft.actors.get(role)?.loop("runner_lead", Math.max(0, assembly.ready - 0.3));
 
-  const kind = (event.kind === "pitch" && event.pitchType) || "fastball";
+  const recorded = recordedPitchOf(event);
+  const kind = recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
   const pitch = PITCHES[kind] ?? PITCHES.fastball;
   const from = pitcher.hand("throwing", release);
   const crossing = locate(event, { batterScale: draft.get("batter").scale, vary });
   const arm = pitcher.track.throws === "R" ? -1 : 1;
   const bend: Vec3 = [pitch.bend[0] * arm, pitch.bend[1], pitch.bend[2]];
-  const time = pitch.time * vary.range(0.97, 1.03);
+  // Drawn either way, so that a known speed changes nothing else about the play.
+  const invented = pitch.time * vary.range(0.97, 1.03);
+  const time = recorded?.flight.arrives ?? invented;
   const cross = release + time;
   const caught = release + time * ((MITT_Z - from[2]) / (CONTACT_Z - from[2]));
   const through = { t: cross, at: crossing };
@@ -155,6 +163,7 @@ export const deliver = (
   const low = flightReaches(path, LOWEST_MITT);
 
   draft.passToHand("P", release, { earliest: release - lead });
+  let ballAt = (t: number): Vec3 => flightPosition(path, t);
   if (low === null) draft.fly(path);
   else {
     // Off the dirt into the mitt; one that would only just land is scooped before it does.
@@ -162,10 +171,14 @@ export const deliver = (
     const turns = Math.max(cross, lands !== null && lands < caught - SHORTEST_HOP ? lands : low);
     const at = flightPosition(path, turns);
     const mitt: Vec3 = [end[0], LOWEST_MITT, MITT_Z];
-    draft.fly(flight(release, turns, from, at, bend), flight(turns, caught, at, mitt));
+    const hop = flight(turns, caught, at, mitt);
+    draft.fly(flight(release, turns, from, at, bend), hop);
+    ballAt = (t) => flightPosition(t < turns ? path : hop, t);
   }
   draft.shot({ t: 0, kind: "pitcher_close", subject: "P" });
-  return { release, cross, crossing, caught };
+  if (!recorded || !wasHit(recorded)) return { release, cross, crossing, caught, ballAt };
+  const met = cross + meetsAfter(recorded);
+  return { release, cross: met, crossing: ballAt(met), caught, ballAt };
 };
 
 /** The pitch pops the mitt. */
@@ -186,13 +199,22 @@ export const receivePitch = (draft: ScriptDraft, { caught }: Delivery): void => 
   draft.sound(caught, "glove_pop", mitt, 0.9);
 };
 
-export const swingAt = (
+/** Plays the swing or the bunt so that the bat is at `point` at `at`. Returns when it ends. */
+const bringBat = (
   draft: ScriptDraft,
-  { cross, crossing }: Delivery,
-  options: { motion?: "bat_swing" | "bat_bunt"; miss?: number; loft?: number } = {},
+  { motion, at, point }: { motion: "bat_swing" | "bat_bunt"; at: number; point: Vec3 },
 ): number => {
   const batter = draft.get("batter");
-  const { root } = batter.frame(cross);
+  const { root } = batter.frame(at);
+  const target = toLocal(root, batter.scale, point);
+  return batter.sync({ motion, marker: "contact", at, then: "stand", target });
+};
+
+export const swingAt = (
+  draft: ScriptDraft,
+  { cross, crossing }: Pick<Delivery, "cross" | "crossing">,
+  options: { motion?: "bat_swing" | "bat_bunt"; miss?: number; loft?: number } = {},
+): number => {
   const { motion = "bat_swing", miss = 0, loft = 0 } = options;
   // Their surfaces meet, not their middles: under a fly ball, behind a liner, over a grounder.
   const under = loft * SQUARE_TO;
@@ -202,12 +224,40 @@ export const swingAt = (
     crossing[1] + miss - Math.sin(under) * apart,
     crossing[2] + Math.cos(under) * apart,
   ];
-  return batter.sync({
+  return bringBat(draft, { motion, at: cross, point });
+};
+
+/** The swing the engine recorded: a hit where it met the ball, a miss where and when it went by. */
+export const swingAsRecorded = (
+  draft: ScriptDraft,
+  delivery: Delivery,
+  recorded: RecordedPitch,
+): number => {
+  const { swing, flight: thrown } = recorded;
+  const batter = draft.get("batter");
+  const hands = Math.sign(batter.where(delivery.cross).at[0]);
+  const motion = swing.swing === "bunt" ? "bat_bunt" : "bat_swing";
+  if (wasHit(recorded)) {
+    const end = swingAt(draft, delivery, { motion, loft: underneath(recorded) });
+    const aim = { pull: pulled(recorded, hands), loft: underneath(recorded) };
+    batter.aimSwing(delivery.cross, aim);
+    return end;
+  }
+  const { cross, crossing, release, ballAt } = delivery;
+  if (swing.swing !== true) {
+    // A bunt says only that it missed: the ball goes by just under or over the bat.
+    const over = thrown.spot.y < 0 ? BUNT_MISS : -BUNT_MISS;
+    return bringBat(draft, {
+      motion,
+      at: cross,
+      point: [crossing[0], crossing[1] + over, crossing[2]],
+    });
+  }
+  const aimed = pitchPoint(swing.aim, batter.scale, CONTACT_Z);
+  return bringBat(draft, {
     motion,
-    marker: "contact",
-    at: cross,
-    then: "stand",
-    target: toLocal(root, batter.scale, point),
+    at: release + swing.at,
+    point: clearOf(aimed, ballAt(cross + meetsAfter(recorded)), hands),
   });
 };
 

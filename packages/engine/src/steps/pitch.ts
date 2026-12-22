@@ -10,6 +10,7 @@ import type {
   Ruling,
   SwingAnswer,
 } from "../contract";
+import { keep } from "../math";
 import { batSide, pitcherShape, playerOf } from "../people";
 import {
   battedPath,
@@ -186,6 +187,8 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
   const side = batSide(batter, pitcher);
   const { balls, strikes } = now;
   let pitch: CalledPitch = { flight, call: "ball", correct: true };
+  const answer = swing.swing === true ? { ...swing, at: keep(swing.at, 4) } : swing;
+  emit(work, { type: "swing", batter: batter.id, answer });
   const say = (call: Call, correct = true) => {
     pitch = { flight, call, correct };
     emit(work, { type: "call", call, count: { balls, strikes }, correct });

@@ -151,13 +151,17 @@ class Teller {
     this.told = true;
     const shown = this.view.pendingDecision;
     const signs = this.signs();
-    const play: Omit<Play, "over" | "bunt"> = { pitch: null, call: null, ...signs, misplayed: [] };
+    const play: Omit<Play, "over" | "bunt"> = {
+      ...{ pitch: null, call: null, swing: null, misplayed: [] },
+      ...signs,
+    };
     let over: Play["over"] | null = null;
     const ending: string[] = [];
     for (const e of result.events) {
       if (e.type === "decided") this.decided(e, result.game.now);
       else if (e.type === "changed") this.changed(e, result.game.now);
       else if (e.type === "pitch") play.pitch = e;
+      else if (e.type === "swing") play.swing = e;
       else if (e.type === "call") play.call = e.call;
       else if (e.type === "misplayed") play.misplayed.push(e);
       else if (e.type === "playOver") over = e;
