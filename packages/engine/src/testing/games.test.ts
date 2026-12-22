@@ -29,6 +29,24 @@ describe("whole games", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("keep sacrifice bunts out of at-bats, and replaced hitters in the book", () => {
+    let [bunts, replaced] = [0, 0];
+    for (let seed = 1; seed <= 20; seed++) {
+      const { book } = playGame(testSetup(seed));
+      for (const { batters, order } of book.teams) {
+        for (const b of Object.values(batters))
+          expect(b.pa).toBe(b.ab + b.bb + b.hbp + b.sf + b.sh);
+        bunts += Object.values(batters).filter((b) => b.sh > 0).length;
+        for (const spot of order.filter((ids) => ids.length > 1)) {
+          replaced++;
+          expect(batters[spot[0]!]).toBeDefined();
+        }
+      }
+    }
+    expect(bunts).toBeGreaterThan(0);
+    expect(replaced).toBeGreaterThan(0);
+  });
+
   it("stay near real baseball", () => {
     let [runs, batters, strikeouts, walks, hits, atBats] = [0, 0, 0, 0, 0, 0];
     let [taken, calledStrikes] = [0, 0];
