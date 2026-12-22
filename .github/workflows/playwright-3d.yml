@@ -12,9 +12,11 @@ on:
     branches:
       - master
   pull_request:
+    # "edited" is how GitHub announces that a pull request now points at master. It also
+    # fires for title and description edits; those start nothing (see the job's "if").
+    types: [opened, synchronize, reopened, edited]
     branches:
       - master
-      - 'feat/**'
     paths:
       - 'src/**'
       - '!src/**/*.test.ts'
@@ -32,12 +34,13 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: playwright-3d-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  group: playwright-3d-${{ (github.event_name == 'push' || (github.event.action == 'edited' && !github.event.changes.base.ref.from)) && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
   broadcast:
     name: 3D (${{ matrix.name }})
+    if: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
