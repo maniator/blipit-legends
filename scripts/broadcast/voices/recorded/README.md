@@ -2,12 +2,12 @@
 
 The TV announcers in `public/broadcast/booth/` are performances made ahead of time by a voice model. Nothing here runs in the game or in a build; the MP3 files are committed.
 
-| Part                                 | What it is                                                                                                                        | License                  |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `walt-tv.flac`, `josie.flac`         | The two voices, calm, invented from written descriptions with Qwen3-TTS 1.7B VoiceDesign, reading lines written for this project  | Apache-2.0 (model)       |
-| `walt-tv-big.flac`, `josie-big.flac` | The same two when something happens: Walt's from his own liveliest calls below, Josie's from the livelier part of her design clip | MIT, Apache-2.0 (models) |
-| VibeVoice-1.5B, Transformers version | Performs our script in those two voices                                                                                           | MIT                      |
-| Parakeet, through sherpa-onnx        | Speech recognition, used only to find and check lines                                                                             | CC BY 4.0                |
+| Part                                 | What it is                                                                                                                       | License            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `walt-tv.flac`, `josie.flac`         | The two voices, calm, invented from written descriptions with Qwen3-TTS 1.7B VoiceDesign, reading lines written for this project | Apache-2.0 (model) |
+| `walt-tv-big.flac`                   | Walt when something happens, from his own liveliest calls below                                                                  | MIT (model)        |
+| VibeVoice-1.5B, Transformers version | Performs our script in those two voices                                                                                          | MIT                |
+| Parakeet, through sherpa-onnx        | Speech recognition, used only to find and check lines                                                                            | CC BY 4.0          |
 
 No recording, name or catchphrase of a real announcer was used. Microsoft describes VibeVoice as meant for research and asks that listeners are told a voice is artificial; the project's owner chose to use it, and the credits page says that the announcers' voices are made by AI.
 

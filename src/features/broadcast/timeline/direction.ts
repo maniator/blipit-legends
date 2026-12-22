@@ -189,6 +189,9 @@ export const directContact = (
   showCall(draft);
 };
 
+/** A great play is called to the end, and the last out of an inning still has to be counted. */
+const GREAT_CALL_SECONDS = { out: 4.8, lastOut: 6.8 } as const;
+
 /** Crowd, organ and booth answer the outcome, never before it is public. */
 export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacing): void => {
   const t = draft.revealAt;
@@ -224,8 +227,12 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   }
   // A run needs the time for who scored and what the score is. After a home run there is plenty.
   const runs = event.runs > 0;
+  const last = event.endsHalf || event.endsGame;
+  const great = draft.hit?.great && pacing === "realistic";
+  const greatCall = GREAT_CALL_SECONDS[last ? "lastOut" : "out"];
+  const talkAt = runs && pacing !== "fast" ? 7 : great ? greatCall : 3;
   if (big >= 0.25 && (!runs || homer))
-    draft.cue({ t: t + (runs && pacing !== "fast" ? 7 : 3), kind: "booth", beat: "aftermath" });
+    draft.cue({ t: t + talkAt, kind: "booth", beat: "aftermath" });
 };
 
 /** Seconds a face is on the air. */

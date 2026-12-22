@@ -1,5 +1,4 @@
 import type { BoothLine } from "@feat/broadcast/booth/types";
-import type { GreatPlay } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
@@ -8,7 +7,6 @@ import type { Booth } from "./context";
 import { color, PRIORITY } from "./context";
 import { managerStory } from "./dugout";
 import { spokenPlayer } from "./names";
-import { GREAT_PLAY_REACTION } from "./phrases/greatPlays";
 import * as REACT from "./phrases/reactions";
 import { reactionTokens, settledState } from "./plays";
 import { once, react } from "./react";
@@ -60,12 +58,7 @@ const steal = (booth: Booth, event: StealEvent): BoothLine[] => {
   return color(text, "engaged", PRIORITY.insight);
 };
 
-export const aftermath = (
-  booth: Booth,
-  event: PlayEvent,
-  significance: number,
-  great?: GreatPlay | null,
-): BoothLine[] => {
+export const aftermath = (booth: Booth, event: PlayEvent, significance: number): BoothLine[] => {
   if (event.kind === "steal") return steal(booth, event);
   if (event.kind !== "pitch" || !event.result || event.endsGame) return [];
   const { deck } = booth;
@@ -82,12 +75,6 @@ export const aftermath = (
     bank
       ? color(once(booth, deck.draw(bank, { ...tokens, ...extra }, fit)), energy, PRIORITY.insight)
       : [];
-
-  // The catch is what everybody saw. A double play has plenty of talk of its own.
-  if (great && event.runs === 0 && (great !== "turn" || deck.roll("turn") < 0.3)) {
-    const lines = say(GREAT_PLAY_REACTION[great]);
-    if (lines.length) return lines;
-  }
 
   const caughtUp =
     before.score[team] < before.score[other] && after.score[team] >= after.score[other];

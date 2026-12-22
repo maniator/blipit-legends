@@ -6,11 +6,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PlayedGame } from "@test/helpers/broadcast";
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
+import type { ClipLibrary } from "../recorded/library";
 import type { SpokenBeat } from "../testing/transcript";
 import { asScript, makeNamedMatchup, narrate } from "../testing/transcript";
 import { BANTER } from "./banter/index";
 import { createCommentaryWriter, fitToTime } from "./index";
 import { CONTACT } from "./phrases/contact";
+import { GREAT_PLAY } from "./phrases/greatPlays";
 import * as RES from "./phrases/results";
 import { countWords, scoreWords } from "./tokens";
 import { estimateSeconds, spell } from "./words";
@@ -49,6 +51,33 @@ const pitchBeats = (beat: SpokenBeat["beat"]) =>
   allBeats().filter((b) => b.beat === beat && b.event.kind === "pitch") as (SpokenBeat & {
     event: PitchEvent;
   })[];
+
+describe("a great play without its own recordings", () => {
+  it("still gets called, in the ordinary words", () => {
+    const great = Object.values(GREAT_PLAY).flat();
+    const writer = createCommentaryWriter(undefined, {
+      covers: () => true,
+      find: (_, text) => (great.includes(text) ? null : ["clip"]),
+    } as ClipLibrary);
+    const { game, initial } = aired[0];
+    writer.reset(initial);
+    const event = game.events.find(
+      (e): e is PitchEvent =>
+        e.kind === "pitch" && e.result === "fly_out" && !e.endsHalf && e.runs === 0,
+    )!;
+    const lines = writer.write({
+      beat: "result",
+      event,
+      presented: event.after,
+      available: 4.8,
+      style: "television",
+      significance: 0.5,
+      ball: { toward: "left", fielder: "LF", great: "dive" },
+    });
+    expect(lines).toHaveLength(1);
+    expect(great).not.toContain(lines[0].text);
+  });
+});
 
 describe("commentary writer over complete games", () => {
   it("says the same thing for the same game", () => {

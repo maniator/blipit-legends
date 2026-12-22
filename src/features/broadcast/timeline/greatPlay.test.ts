@@ -16,6 +16,8 @@ const isGreatCall = (text: string) => greatCalls.some((words) => text.includes(w
 
 describe("great plays, over whole games", () => {
   const outs: { event: PitchEvent; motions: string[]; great: string | null | undefined }[] = [];
+  const inTheAir: { event: PitchEvent; chased: boolean }[] = [];
+  const lateCues: string[] = [];
   const aired: AiredBeat[] = [];
   beforeAll(async () => {
     for (let seed = 1; seed <= GAMES; seed++) {
@@ -24,8 +26,14 @@ describe("great plays, over whole games", () => {
       const { events } = playGame(seed, initial);
       aired.push(...airGame(events, initial));
       for (const event of events) {
-        if (event.kind !== "pitch" || !event.contact || !event.outs) continue;
+        if (event.kind !== "pitch" || !event.contact) continue;
         const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+        for (const { t, kind } of script.cues)
+          if (kind === "booth" && script.hit?.great && t > script.duration)
+            lateCues.push(`${event.result} at ${t}`);
+        if (/line_drive|_fly/.test(event.contact) && script.hit?.fielder?.endsWith("F"))
+          inTheAir.push({ event, chased: script.hit.chased === true });
+        if (!event.outs) continue;
         const fielder = script.actors.find(({ role }) => role === script.hit?.fielder);
         const motions = fielder?.segments.map(({ motion }) => motion as string) ?? [];
         outs.push({ event, motions, great: script.hit?.great });
@@ -68,11 +76,53 @@ describe("great plays, over whole games", () => {
   it("do not give themselves away while the ball is in the air", () => {
     const flights = aired.filter(({ beat, request }) => beat === "contact" && request.ball);
     expect(flights.filter(({ request }) => request.ball?.great)).toEqual([]);
-    const chased = flights.filter(({ lines }) => lines.some(({ text }) => CHASE.includes(text)));
-    const outsOf = (beats: typeof chased) =>
-      beats.filter(({ event }) => event.kind === "pitch" && event.outs > 0).length;
-    // Said of balls that fall in and of balls that are caught.
-    expect(outsOf(chased)).toBeGreaterThan(0);
-    expect(chased.length - outsOf(chased)).toBeGreaterThan(0);
+    expect(flights.some(({ lines }) => lines.some(({ text }) => CHASE.includes(text)))).toBe(true);
+    const chasedAfter = (ends: (event: PitchEvent) => boolean) => {
+      const balls = inTheAir.filter(({ event }) => ends(event));
+      return balls.filter(({ chased }) => chased).length / balls.length;
+    };
+    const caught = chasedAfter(({ outs }) => outs > 0);
+    const fellIn = chasedAfter(({ outs, result }) => !outs && result !== "homerun");
+    const gone = chasedAfter(({ result }) => result === "homerun");
+    // Hearing it must not tell which of the three it will be.
+    expect(caught).toBeGreaterThan(0.2);
+    expect(fellIn).toBeGreaterThan(0.2);
+    expect(gone).toBeGreaterThan(0.2);
+  });
+
+  it("are not always called the same way", () => {
+    const calls = aired.filter(
+      ({ beat, request, event }) =>
+        beat === "result" && request.ball?.great && event.kind === "pitch" && event.runs === 0,
+    );
+    const used = new Set(
+      calls.flatMap(({ lines }) =>
+        greatCalls.filter((words) => lines.some(({ text }) => text.includes(words))),
+      ),
+    );
+    expect(used.size).toBeGreaterThan(Math.min(calls.length, greatCalls.length) * 0.5);
+  });
+
+  it("still close the inning and the game", () => {
+    const last = aired.filter(
+      ({ beat, request, event }) =>
+        beat === "result" &&
+        request.ball?.great &&
+        event.kind === "pitch" &&
+        event.runs === 0 &&
+        event.endsHalf,
+    );
+    expect(last.length).toBeGreaterThan(3);
+    const closed = last.filter(({ heard }) => heard.length > 1);
+    expect(closed.length / last.length).toBeGreaterThan(0.8);
+  });
+
+  it("are called to the end before anybody talks about them", () => {
+    const calls = aired.filter(({ beat, request }) => beat === "result" && request.ball?.great);
+    expect(calls.filter(({ lines, heard }) => lines.length > 0 && !heard.length)).toEqual([]);
+  });
+
+  it("leave every cue inside its own play", () => {
+    expect(lateCues).toEqual([]);
   });
 });

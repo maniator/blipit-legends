@@ -179,6 +179,7 @@ export const airGame = (
     const heard = beat.lines.filter((line) => {
       const ends = now + estimateSeconds(line.text);
       const latest = next + finishMs(line.priority) / 1000;
+      if (now > at + (line.within ?? Infinity) / 1000) return false;
       const whole = now < next && ends <= latest;
       if (now < next) now = Math.min(ends, latest) + PAUSE;
       return whole;

@@ -40,7 +40,7 @@ export const GREAT_PLAY: Record<GreatPlay, string[]> = {
     "Double play! They turned that one beautifully!",
     "That's one, and that's two! What a double play!",
     "They turn it in a hurry! A gorgeous double play!",
-    "To second for one, back to first, double play!",
+    "{ifSecond}To second for one, back to first, double play!",
     "There's one, and there's two! Double play!",
     "Two for the price of one! {batter} is doubled up.",
   ],
@@ -51,24 +51,4 @@ export const GREAT_PLAY: Record<GreatPlay, string[]> = {
     "What a stab! He took a hit away!",
     "Snagged! {batter} is robbed.",
   ],
-};
-
-const ANY = [
-  "Oh, that's a beautiful play.",
-  "How did he get to that one?",
-  "The pitcher owes him a steak dinner.",
-  "I'd pay to see that one again.",
-];
-/** Josie, once the noise dies down. */
-export const GREAT_PLAY_REACTION: Record<GreatPlay, string[]> = {
-  dive: [
-    ...ANY,
-    "That's dirt from his chin to his belt.",
-    "You can't teach that. He just wanted it.",
-  ],
-  leap: [...ANY, "You can't teach that. He just wanted it."],
-  run: [...ANY, "He was moving the second it left the bat.", "Good jump, good route, great catch."],
-  hole: [...ANY, "Look at that arm. That's a long throw."],
-  turn: ["Quick feet, quick hands. That's how you do it."],
-  snag: [...ANY, "That's pure reflex, Walt.", "I think he caught that in self-defense."],
 };

@@ -91,11 +91,17 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
     for (const line of lines)
       if (line.within !== undefined)
         void timers.wait(line.within, signal).then(() => late.add(line));
-    return (line: BoothLine) => late.has(line);
+    const cued = performance.now();
+    /** What the voice gets to hear: only the time that is left, not all of it over again. */
+    const inTime = (line: BoothLine): BoothLine =>
+      line.within === undefined
+        ? line
+        : { ...line, within: Math.max(0, line.within - (performance.now() - cued)) };
+    return { isLate: (line: BoothLine) => late.has(line), inTime };
   };
 
   const perform = async (beat: Planned, after: Promise<void>, turn: AbortController) => {
-    const isLate = lateness(beat.lines, turn.signal);
+    const { isLate, inTime } = lateness(beat.lines, turn.signal);
     await after;
     if (!opened) {
       const voiced = (signal: AbortSignal) =>
@@ -116,7 +122,7 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
       onAir = me;
       lastSpeaker = line.speaker;
       onLine?.(line);
-      heard = await engine.speak(line, voice.signal);
+      heard = await engine.speak(inTime(line), voice.signal);
       if (onAir === me) onAir = null;
     }
     if (!onAir) onLine?.(null);
@@ -130,7 +136,11 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
     if (!speaking) return;
     const patience = finishMs(speaking.priority);
     // What would be late by then is left out, so nobody is cut off for it.
-    const incoming = lines.filter(({ within = Infinity }) => within > patience);
+    let dropped = false;
+    const incoming = lines.filter(({ within = Infinity, reply }) => {
+      dropped = within <= patience || (dropped && reply === true);
+      return !dropped;
+    });
     if (!incoming.some(({ priority }) => priority >= PRIORITY.call)) return;
     if (patience === 0) speaking.voice.abort();
     else void timers.wait(patience, speaking.voice.signal).then(() => speaking.voice.abort());

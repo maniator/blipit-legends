@@ -1,5 +1,4 @@
 import type { BoothLine, Energy } from "@feat/broadcast/booth/types";
-import type { GreatPlay } from "@feat/broadcast/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
@@ -143,6 +142,8 @@ const whoScored = (
 const SHORT = { maxSeconds: 2.5, strict: true };
 /** A home run needs no hurry: nobody pitches while the hitter goes around the bases. */
 const TROT_SECONDS = 1.5;
+/** Time kept free for saying that the inning or the game is over. */
+const LAST_OUT_SECONDS = 1.8;
 /** Time kept free for saying that a run came in. */
 const RUN_SECONDS = 1.6;
 
@@ -235,13 +236,14 @@ const pitchTokens = (
     ifInside: flag(spot === "inside"),
     ifOutside: flag(spot === "outside"),
     ifNoRuns: flag(event.runs === 0),
+    ifSecond: flag(event.moves.some((m) => m.outAt === 1)),
     ifEmpty: flag(!event.before.baseLayout.some(Boolean)),
     ifMiddle: flag(spot === "middle"),
     ifCorner: flag(spot !== undefined && spot !== "middle"),
   };
 };
 
-const outcomeBank = (event: PitchEvent, great?: GreatPlay | null): readonly string[] => {
+const outcomeBank = (event: PitchEvent): readonly string[] => {
   const { result, outcome, endsGame, runs } = event;
   const walkOff = endsGame && event.battingTeam === 1 && runs > 0;
   if (walkOff) return result === "homerun" ? RES.WALK_OFF_HOMER : RES.WALK_OFF;
@@ -254,8 +256,6 @@ const outcomeBank = (event: PitchEvent, great?: GreatPlay | null): readonly stri
     return event.swung ? PITCH.STRIKEOUT_SWINGING : PITCH.STRIKEOUT_BUNT;
   }
   if (result === "homerun" && runs === 4) return RES.GRAND_SLAM;
-  // With a run in, who scored matters more than the catch.
-  if (great && runs === 0) return GREAT_PLAY[great];
   return RES.RESULT[result!];
 };
 
@@ -289,15 +289,23 @@ export const pitchResult = (
   if (!event.result) return countCall(booth, event, tokens);
 
   const { deck, available } = booth;
-  const energy = ball?.great && event.runs === 0 ? "electric" : callEnergy(event);
+  // With a run in, who scored matters more than the catch.
+  const great = event.runs === 0 ? ball?.great : null;
+  const energy = great ? "electric" : callEnergy(event);
   const walkOff = event.endsGame && event.battingTeam === 1 && event.runs > 0;
   const scoring = event.runs > 0 && !walkOff && event.result !== "homerun";
   // Leave room to say that a run came in, and for the score too when it ties the game or
   // changes the lead.
   const spare = event.result === "homerun" ? -TROT_SECONDS : 0;
   const room = !scoring ? spare : swings(event) && available > 5 ? RUN_SECONDS + 2.4 : RUN_SECONDS;
+  const special = great
+    ? deck.draw(GREAT_PLAY[great], tokens, {
+        maxSeconds: available - (event.endsHalf || event.endsGame ? LAST_OUT_SECONDS : 0),
+        strict: true,
+      })
+    : null;
   let lines = pbp(
-    deck.draw(outcomeBank(event, ball?.great), tokens, { maxSeconds: available - room }),
+    special ?? deck.draw(outcomeBank(event), tokens, { maxSeconds: available - room }),
     energy,
     PRIORITY.call,
   );
