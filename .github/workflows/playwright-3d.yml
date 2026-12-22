@@ -1,7 +1,7 @@
 name: 3D Browser Tests
 
-# The 3D Broadcast specs (e2e/tests/broadcast*.spec.ts, project "broadcast"). They draw 3D
-# without a graphics card and are slow, so they run apart from playwright-e2e.yml.
+# The 3D Broadcast specs (e2e/tests/broadcast*.spec.ts, project "broadcast"). Most draw
+# 3D without a graphics card and are slow, so they run apart from playwright-e2e.yml.
 #
 # Not a required check for now. Before it can be one, it has to pass reliably, and it needs
 # a job that reports on every pull request: one skipped by the paths below stays pending

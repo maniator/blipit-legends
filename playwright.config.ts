@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const isCI = !!process.env.CI;
 const takeScreenshots = !!process.env.PLAYWRIGHT_SCREENSHOTS;
 
-// 3D Broadcast specs draw 3D without a graphics card, which is slow. They have their own
+// In CI most 3D Broadcast specs draw without a graphics card, which is slow. They have their own
 // project and their own workflow (playwright-3d.yml), so the other tests don't wait for them.
 const BROADCAST_3D = "**/broadcast{,-*}.spec.ts";
 
