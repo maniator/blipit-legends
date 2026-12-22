@@ -1,3 +1,4 @@
+import { MOBILE_LOG_HEIGHT } from "@feat/gameplay/components/Game/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
@@ -11,8 +12,19 @@ export const Panel = styled.div`
   max-width: 480px;
 
   ${mq.mobile} {
-    padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.md};
+    /* The page itself cannot scroll here, so the panel does, over the stats at the bottom. A
+       waiting decision above them stays in reach. */
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 11;
+    box-sizing: border-box;
+    height: ${MOBILE_LOG_HEIGHT};
+    margin: 0;
+    padding: 0 ${({ theme }) => theme.spacing.md} env(safe-area-inset-bottom);
     max-width: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 0;
   }
 `;
 
@@ -21,6 +33,14 @@ export const PanelHeader = styled.div`
   align-items: center;
   justify-content: space-between;
   margin-bottom: ${({ theme }) => theme.spacing.s10};
+
+  ${mq.mobile} {
+    position: sticky;
+    top: 0;
+    margin-bottom: 0;
+    padding: ${({ theme }) => theme.spacing.s6} 0;
+    background: ${({ theme }) => theme.colors.bgSurface};
+  }
 `;
 
 export const PanelTitle = styled.h4`
@@ -70,12 +90,17 @@ export const SectionTitle = styled.h5`
   padding-bottom: ${({ theme }) => theme.spacing.xs};
 `;
 
-export const Row = styled.div`
+export const Row = styled.div<{ $stacks?: boolean }>`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s6};
   flex-wrap: wrap;
   margin-bottom: ${({ theme }) => theme.spacing.xs};
+
+  /* One menu per line, so that long choices such as a runner's speed are not cut off. */
+  select {
+    ${({ $stacks }) => $stacks && "flex-basis: 100%;"}
+  }
 `;
 
 export const SelectField = styled.select`

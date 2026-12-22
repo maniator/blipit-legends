@@ -7,8 +7,9 @@
  * 3. Substitution panel shows batter and pitcher sections
  * 4. Panel can be closed without making a change
  * 5. A pinch runner takes over the base, the lineup slot and nothing else
+ * 6. On short phones every control can be reached, also while a decision waits
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 
 import {
   loadFixture,
@@ -90,5 +91,52 @@ test.describe("Manager Substitution Panel", () => {
     await expect(
       page.getByLabel("Bench player to run").locator("option", { hasText: "A. Torres" }),
     ).toHaveCount(0);
+  });
+
+  test("every control can be reached on short phones while a decision waits", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await loadFixture(
+      page,
+      "pending-decision-pinch-hitter.json",
+      "pending-decision-pinch-hitter-teams.json",
+    );
+    const decision = page.getByTestId("manager-decision-panel");
+    await expect(decision).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /^substitution$/i }).click();
+    const panel = page.getByTestId("substitution-panel");
+
+    // Playwright's own scrolling also moves containers that a finger can't, so check what a
+    // person can reach: decisions without scrolling, the panel's controls by scrolling the panel.
+    const isOnTop = (control: Locator) =>
+      control.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const top = document.elementFromPoint(x + width / 2, y + height / 2);
+        return el === top || el.contains(top);
+      });
+
+    for (const [width, height] of [
+      [390, 664],
+      [375, 553],
+      [320, 568],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const size = `${width}x${height}`;
+      // On 320 px wide screens the decision runs under the stats with or without this panel.
+      const buttons = width > 320 ? await decision.getByRole("button").all() : [];
+      for (const button of buttons) {
+        expect(await isOnTop(button), `${await button.textContent()} at ${size}`).toBe(true);
+      }
+      for (const control of await panel.locator("select, button").all()) {
+        const name = (await control.getAttribute("aria-label")) ?? (await control.textContent());
+        await panel.evaluate(
+          (el, y) => {
+            el.scrollTop += y - el.getBoundingClientRect().top - el.clientHeight / 2;
+          },
+          (await control.boundingBox())!.y,
+        );
+        expect(await isOnTop(control), `${name} at ${size}`).toBe(true);
+      }
+    }
   });
 });

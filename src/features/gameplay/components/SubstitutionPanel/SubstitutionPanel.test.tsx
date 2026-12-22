@@ -199,4 +199,23 @@ describe("SubstitutionPanel", () => {
     await userEvent.click(send);
     expect(onSubstitute).toHaveBeenCalledWith(expect.objectContaining({ runnerId: "p2" }));
   });
+
+  it("starts on the fastest bench player and asks again when the chosen one is used", async () => {
+    const props = {
+      ...defaultProps,
+      rosterBench: ["b1", "b2", "b3"],
+      playerOverrides: {
+        ...defaultProps.playerOverrides,
+        b2: { nickname: "Fast", speedMod: 20 as const },
+      },
+      runnerIds: ["p2", null, null],
+    };
+    const { rerender } = render(<SubstitutionPanel {...props} />);
+    const bench = screen.getByLabelText("Bench player to run");
+    expect(bench).toHaveDisplayValue("Fast, speed +20");
+    await userEvent.selectOptions(bench, "b1");
+    rerender(<SubstitutionPanel {...props} rosterBench={["b2", "b3"]} />);
+    expect(bench).toHaveDisplayValue("Choose a player");
+    expect(screen.getByRole("button", { name: "Send In to Run" })).toBeDisabled();
+  });
 });

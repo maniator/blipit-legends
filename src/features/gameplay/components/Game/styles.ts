@@ -4,9 +4,9 @@ import styled from "styled-components";
 /**
  * Height of the fixed log panel on mobile.  Must stay in sync between
  * `LogPanel` (height) and `GameDiv` (padding-bottom) so the field area
- * is never obscured by the log.
+ * is never obscured by the log. The substitution panel covers the same strip.
  */
-const MOBILE_LOG_HEIGHT = "33dvh";
+export const MOBILE_LOG_HEIGHT = "33dvh";
 
 export const GameDiv = styled.main`
   color: ${({ theme }) => theme.colors.textPrimary};

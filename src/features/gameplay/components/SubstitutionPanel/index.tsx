@@ -135,9 +135,11 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   );
   const selectedRunner = runners.find(({ id }) => id === selectedRunnerId);
   const [chosenPinchRunnerId, setChosenPinchRunnerId] = React.useState("");
-  const pinchRunnerId = eligibleBench.includes(chosenPinchRunnerId)
-    ? chosenPinchRunnerId
-    : (eligibleBench[0] ?? "");
+  const speedOf = (id: string): number => playerOverrides[id]?.speedMod ?? 0;
+  const runnerBench = [...eligibleBench].sort((a, b) => speedOf(b) - speedOf(a));
+  // Starts on the fastest. A player chosen here who then goes in elsewhere is chosen again too.
+  const pinchRunnerId = chosenPinchRunnerId === "" ? (runnerBench[0] ?? "") : chosenPinchRunnerId;
+  const benchRunnerReady = eligibleBench.includes(pinchRunnerId);
   const currentPitcherId = rosterPitchers[activePitcherIdx] ?? "";
   // Only show reliever-eligible pitchers that haven't been substituted out.
   const availablePitcherOptions = rosterPitchers
@@ -164,7 +166,7 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   };
 
   const handleRunnerSub = () => {
-    if (!selectedRunner || !pinchRunnerId) return;
+    if (!selectedRunner || !benchRunnerReady) return;
     onSubstitute({
       kind: "batter",
       lineupIdx: selectedRunner.lineupIdx,
@@ -229,7 +231,7 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
       {hasBench && runners.length > 0 && (
         <Section>
           <SectionTitle>Pinch Runner</SectionTitle>
-          <Row>
+          <Row $stacks>
             <SelectField
               value={selectedRunner?.id ?? ""}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
@@ -245,19 +247,24 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
               ))}
             </SelectField>
             <SelectField
-              value={pinchRunnerId}
+              value={benchRunnerReady ? pinchRunnerId : ""}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
                 setChosenPinchRunnerId(e.target.value)
               }
               aria-label="Bench player to run"
             >
-              {eligibleBench.map((id) => (
+              {!benchRunnerReady && <option value="">Choose a player</option>}
+              {runnerBench.map((id) => (
                 <option key={id} value={id}>
                   {getRunnerLabel(id, playerOverrides)}
                 </option>
               ))}
             </SelectField>
-            <ActionButton type="button" onClick={handleRunnerSub} disabled={!selectedRunner}>
+            <ActionButton
+              type="button"
+              onClick={handleRunnerSub}
+              disabled={!selectedRunner || !benchRunnerReady}
+            >
               Send In to Run
             </ActionButton>
           </Row>
