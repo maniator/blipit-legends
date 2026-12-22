@@ -173,6 +173,8 @@ export interface MotionParams {
    * the speed at every moment; without them every step has the gait's own length.
    */
   footfalls?: readonly { at: number; speed: number; push: number }[];
+  /** How fast the way ahead turns to the left, radians a second; runners lean into it. */
+  turning?: number;
   /** Stable 0–1 values from the player's identity, for personal style. */
   style?: number;
   /** Where the bat meets, or the glove receives, the ball, in the actor's frame. */

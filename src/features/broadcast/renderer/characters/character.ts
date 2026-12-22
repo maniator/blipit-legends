@@ -17,10 +17,11 @@ import { assemble, liningOf } from "./assemble";
 import type { CharacterAssets, Level } from "./assets";
 import { createDecals } from "./decals";
 import { EXPRESSIONS, LivingFace } from "./expression";
-import { createIdentity } from "./identity";
-import { createKitMaterial, createSkinMaterial } from "./materials";
+import type { Identity } from "./identity";
+import { createKitMaterial } from "./kitMaterial";
 import { createOutfit } from "./outfit";
 import { CharacterRig } from "./rig";
+import { createSkinMaterial } from "./skinMaterial";
 import { HAT_GAP } from "./tuck";
 
 /** Metres at which each level gives way to the next, for a normal (50 degree) lens. */
@@ -67,17 +68,16 @@ export const chooseLevel = (
 
 export const createCharacter = (
   assets: CharacterAssets,
-  spec: CharacterSpec,
+  { spec, identity }: { spec: CharacterSpec; identity: Identity },
   quality: QualityLevel,
 ): Character => {
-  const identity = createIdentity(spec);
   const outfit = createOutfit(spec, identity);
   const face = assets.faces.get(identity.face);
   if (!face) throw new Error(`Unknown face ${identity.face}`);
   const rig = new CharacterRig();
   const decals = createDecals(spec, outfit, DECAL_WIDTH[quality]);
   const kit = createKitMaterial(assets.textures, decals, outfit.paints.belt.base);
-  const skin = createSkinMaterial(assets.textures, face, identity.tint);
+  const skin = createSkinMaterial(assets.textures, face, identity);
 
   const object = new Group();
   object.name = `character-${spec.id}`;

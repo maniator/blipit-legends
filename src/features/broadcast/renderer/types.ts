@@ -1,4 +1,5 @@
 import type { SolvedPose } from "@feat/broadcast/motion/types";
+import type { Physique } from "@feat/broadcast/timeline/physique";
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import type { Camera, Object3D, Scene, WebGLRenderer } from "three";
 
@@ -20,6 +21,8 @@ export interface CharacterSpec {
   /** Stable identity. Appearance is derived from this and nothing else. */
   id: string;
   kind: "player" | "umpire" | "coach";
+  /** Size and build; an average athlete when left out. */
+  physique?: Physique;
   look: TeamLook | null;
   jerseyName: string;
   jerseyNumber: string;
@@ -63,7 +66,16 @@ export interface CharacterLibrary {
   dispose(): void;
 }
 
+/** People are named by their stable `CharacterSpec` ids. */
+export interface TeamRoster {
+  everyone: readonly string[];
+  /** Needed for the first picture. */
+  playing: readonly string[];
+}
+
 export type LoadCharacterLibrary = (options: {
+  /** Lets teammates get different faces, and only the faces of this game be fetched. */
+  rosters?: readonly TeamRoster[];
   quality: QualityLevel;
   baseUrl: string;
   onProgress?: (fraction: number) => void;

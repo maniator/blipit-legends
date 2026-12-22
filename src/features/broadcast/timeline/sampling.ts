@@ -14,7 +14,6 @@ import {
 import type { BodyPose, MotionName } from "@feat/broadcast/motion/types";
 
 import { flightPosition } from "./ballistics";
-import { heightScaleOf } from "./cosmetic";
 import { blendPoses, movePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
 
@@ -170,16 +169,24 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
   return falls;
 };
 
+const TURN_REACH = 0.3;
+/** Radians a second to the left, over a stretch wide enough to lean into and out of a turn. */
+const turningAt = (track: ActorTrack, t: number): number => {
+  const [before, after] = [sampleRoot(track, t - TURN_REACH), sampleRoot(track, t + TURN_REACH)];
+  return turnBy(0, after.yaw - before.yaw, 1) / (2 * TURN_REACH);
+};
+
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
   if (!isLocomotion(seg.motion))
     return sampleMotion(seg.motion, seg.offset + (t - seg.t0), seg.params);
   // Poses are for the reference height, so distances are measured in the same units.
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
     ...seg.params,
     speed: root.speed / scale,
     travelled: root.travelled / scale,
     footfalls: footfallsOf(track, seg, scale),
+    turning: RUNS.has(seg.motion) ? turningAt(track, t) : 0,
   });
 };
 
@@ -310,7 +317,7 @@ const LOOPS_ON = 1e5;
 const LONGEST = 1.6;
 
 const planChange = (track: ActorTrack, start: Start, next: number): Change => {
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const t0 = start.t;
   const from = sampleRoot(track, t0);
   const earlier = t0 - 1e-4;
@@ -369,7 +376,7 @@ const withBatOf = (track: ActorTrack, t: number) =>
 /** The body with its feet, before any hand is pulled to the ball. */
 const bodyAt = (track: ActorTrack, t: number): BodyPose => {
   const root = sampleRoot(track, t);
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const equip = withBatOf(track, t);
   const { segments } = track;
   const now = changeAt(track, t);
@@ -406,7 +413,7 @@ const bodyAt = (track: ActorTrack, t: number): BodyPose => {
 
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   let pose = bodyAt(track, t);
   for (const reach of track.reaches) {
     const off = Math.abs(t - reach.t);

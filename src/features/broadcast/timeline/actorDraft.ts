@@ -11,7 +11,8 @@ import {
 } from "@feat/broadcast/motion";
 import type { MotionMarker, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
-import { heightScaleOf, styleOf } from "./cosmetic";
+import { styleOf } from "./cosmetic";
+import type { Physique } from "./physique";
 import { offsetBy, travel } from "./route";
 import type { ActorFrame, HandKind } from "./sampling";
 import { handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";
@@ -66,12 +67,13 @@ export class ActorDraft {
   /** The displacement-carrying motion most recently planned. */
   private carrying: { t0: number; end: number; turns: number } | null = null;
 
-  constructor(options: ActorOptions) {
+  constructor(options: ActorOptions, physique: Physique) {
     this.side = options.side;
     this.track = {
       role: options.role,
       team: options.team,
       playerId: options.playerId,
+      physique,
       throws: options.throws ?? options.side,
       path: [{ t: 0, at: options.at, yaw: options.yaw }],
       segments: [],
@@ -83,7 +85,7 @@ export class ActorDraft {
   }
 
   get scale(): number {
-    return heightScaleOf(this.track.playerId);
+    return this.track.physique.height;
   }
 
   /** Travel tables are cached per track object, so sampling mid-build needs a new one. */

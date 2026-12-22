@@ -7,7 +7,9 @@ import { createBallpark } from "@feat/broadcast/renderer/ballpark";
 import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
 import { SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
 import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
+import { rostersOf } from "@feat/broadcast/renderer/scene/rosters";
 import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
+import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
 export type SceneStatus =
@@ -30,12 +32,16 @@ interface Options {
   settings: BroadcastSettings;
   looks: readonly [TeamLook, TeamLook];
   identity: string;
+  /** Read when the scene is built. */
+  state: () => State;
   reducedMotion: boolean;
 }
 
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, looks, identity, reducedMotion } = options;
+  const state = React.useRef(options.state);
+  state.current = options.state;
   const { quality, timeOfDay } = settings;
   const [status, setStatus] = React.useState<SceneStatus>({ phase: "loading", progress: 0 });
   const looksKey = JSON.stringify(looks);
@@ -67,6 +73,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         timeOfDay,
         looks: JSON.parse(looksKey) as readonly [TeamLook, TeamLook],
         identity,
+        rosters: rostersOf(state.current()),
         baseUrl: import.meta.env.BASE_URL,
         reducedMotion: reduced.current,
         signal: abort.signal,

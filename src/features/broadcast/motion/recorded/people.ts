@@ -22,7 +22,7 @@ interface Take {
   rows: Row[];
 }
 
-const unpack = (packed: string, width: number): Row[] => {
+export const unpack = (packed: string, width: number): Row[] => {
   const bytes = atob(packed);
   const steps: number[] = [];
   let value = 0;
@@ -81,13 +81,15 @@ const lookOf = (r: Row): number[] => {
     FAR * Math.cos(yaw) * Math.cos(pitch),
   ];
 };
-const armOf = (r: Row, from: number): ArmGoal => {
+export const armOf = (r: Row, from: number): ArmGoal => {
   const at = r.slice(from, from + 3).map((v) => v / 1000);
   const reach = Math.hypot(...at);
   const elbow = r.slice(from + 3, from + 6).map((v) => v / 100);
   return unpackArm([...at.map((v) => v / reach), reach, ...elbow, r[from + 6], r[from + 7]]);
 };
-const [LEFT_ARM, RIGHT_ARM, FEET] = [11, 19, 27];
+export const LEFT_ARM = 11;
+export const RIGHT_ARM = 19;
+const FEET = 27;
 const footOf = (r: Row, from: number): number[] => [
   r[from] / 1000,
   r[from + 1] / 1000,

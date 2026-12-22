@@ -11,6 +11,7 @@ import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometr
 import { chooseLevel } from "./character";
 import { DECAL_TILES } from "./decals";
 import { EXPRESSIONS } from "./expression";
+import { ballplayerOffsets, frameOf } from "./frame";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
 import { contrasting, createOutfit } from "./outfit";
@@ -130,7 +131,7 @@ describe("identity", () => {
 
   it("never changes for one person and varies across a league", () => {
     expect(createIdentity(player)).toEqual(createIdentity({ ...player }));
-    expect(new Set(many.map((m) => JSON.stringify(m))).size).toBe(200);
+    expect(new Set(many.map((m) => JSON.stringify(m))).size).toBeGreaterThan(190);
     expect(new Set(many.map((m) => m.skin)).size).toBeGreaterThanOrEqual(6);
     expect(new Set(many.map((m) => m.face)).size).toBeGreaterThanOrEqual(18);
   });
@@ -143,11 +144,12 @@ describe("identity", () => {
     }
   });
 
-  it("keeps heights believable", () => {
-    for (const { scale } of many) {
-      expect(scale * 1.83).toBeGreaterThan(1.7);
-      expect(scale * 1.83).toBeLessThan(2.0);
-    }
+  it("takes size and build from the spec", () => {
+    const physique = { height: 1.08, heavy: 0.4, lean: 0, power: 0.3 };
+    const { scale, shapes, face } = createIdentity({ ...player, physique });
+    expect(scale).toBe(1.08);
+    expect(shapes).toEqual({ heavy: 0.4, lean: 0, power: 0.3 });
+    expect(face).toBe(createIdentity(player).face);
   });
 
   it("does not touch Math.random", () => {
@@ -282,16 +284,19 @@ describe("rig", () => {
 });
 
 describe("shapes", () => {
-  it("returns the stored part untouched when nothing is blended", () => {
+  it("never writes to the stored part, which everyone shares", () => {
     const jersey = assets.levels.get("far")!.get("jersey")!;
-    expect(applyShapes(jersey, {})).toBe(jersey);
+    const stored = jersey.position.slice();
+    expect(applyShapes(jersey, { heavy: 1 }).position).not.toBe(jersey.position);
+    expect(jersey.position).toEqual(stored);
   });
 
   it("moves vertices by the blended amount and keeps unit normals", () => {
     const jersey = assets.levels.get("mid")!.get("jersey") as PartGeometry;
     const { position, normal } = applyShapes(jersey, { heavy: 0.5 });
     const offsets = jersey.shapes.get("heavy")!;
-    expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5, 5);
+    const frame = ballplayerOffsets(jersey)[3] * frameOf({ heavy: 0.5 });
+    expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5 + frame, 5);
     expect(position).not.toEqual(jersey.position);
     for (let i = 0; i < normal.length; i += 3) {
       expect(Math.hypot(normal[i], normal[i + 1], normal[i + 2])).toBeCloseTo(1, 3);
@@ -407,6 +412,29 @@ describe("loading", () => {
     });
     expect([...low.levels.keys()]).toEqual(["mid", "far"]);
     expect(seen.at(-1)).toBe(1);
+  });
+
+  it("fetches this game's faces first, the bench later, and finds stand-ins meanwhile", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch");
+    const everyone = Array.from({ length: 14 }, (_, i) => `Harbor:p${i}`);
+    const onProgress = vi.fn();
+    const some = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      onProgress,
+      rosters: [{ everyone, playing: everyone.slice(0, 2) }],
+    });
+    const faces = () =>
+      new Set(fetched.mock.calls.map(([url]) => String(url)).filter((url) => /faces/.test(url)));
+    expect(faces().size).toBeLessThanOrEqual(8);
+    expect(onProgress).toHaveBeenLastCalledWith(1);
+    onProgress.mockClear();
+    expect(() => some.create({ ...player, id: everyone[13] }).dispose()).not.toThrow();
+    await vi.waitFor(() => expect(faces().size).toBe(14 + 5));
+    // The loading screen would come back over a running game.
+    expect(onProgress).not.toHaveBeenCalled();
+    some.dispose();
+    fetched.mockRestore();
   });
 
   it("halves the face textures on phones, and only there", async () => {

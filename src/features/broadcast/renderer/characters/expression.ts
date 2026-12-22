@@ -1,6 +1,6 @@
 import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
 
-import { trait } from "./identity";
+import { trait } from "./traits";
 
 /** The shapes stored in every close-up head; `left` and `right` are the person's own. */
 export const EXPRESSIONS = [
@@ -18,6 +18,8 @@ export const EXPRESSIONS = [
   "open",
   "chew",
   "wince",
+  "pucker",
+  "puff",
 ] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 type Face = Partial<Record<Expression, number>>;
