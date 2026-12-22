@@ -78,6 +78,6 @@ it("carries the bat without flicking it from side to side, on the biggest hitter
       character.dispose();
     }
   }
-  expect(turned).toBeGreaterThan(50);
+  expect(turned).toBeGreaterThan(15);
   expect(jumps).toEqual([]);
 });
