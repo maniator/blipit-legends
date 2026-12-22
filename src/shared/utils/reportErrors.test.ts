@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { watchOpening } from "@storage/deviceSpace";
+
 const report = vi.fn();
 let reportError: (error: unknown, handled?: boolean) => void;
 let reportErrors: () => void;
@@ -116,10 +118,11 @@ it("stays quiet where nothing is reported", async () => {
 });
 
 it("leaves a full device to storage_full, but not the browser's small storage", async () => {
-  const full = new DOMException("Encountered full disk", "QuotaExceededError");
-  reportError(new Error("Could not write game", { cause: full }));
+  const quota = () => thrown(new Error("The quota has been exceeded."));
+  await watchOpening(() => Promise.reject(quota())).catch(() => undefined);
+  reportError(new Error("Could not write game", { cause: quota() }));
   await nothingSent();
-  const small = "Failed to execute 'setItem' on 'Storage': exceeded the quota.";
-  reportError(thrown(new Error(small)));
+  await watchOpening(async () => "db");
+  reportError(quota());
   await sent();
 });

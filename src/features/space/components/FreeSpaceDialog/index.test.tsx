@@ -79,7 +79,11 @@ describe("FreeSpaceDialog", () => {
       await screen.findByRole("button", { name: "Remove Studio voices", hidden: true }),
     );
     expect(await screen.findByText(/freed about 80 MB/)).toBeInTheDocument();
-    expect([...kept.keys()]).toEqual(["ballgame-broadcast-media", "workbox-precache"]);
+    expect([...kept.keys()]).toEqual([
+      "ballgame-booth-voices-index",
+      "ballgame-broadcast-media",
+      "workbox-precache",
+    ]);
     // "yes" would download them again by itself.
     expect(JSON.parse(localStorage.getItem("broadcastSettings")!).studioVoices).toBe("no");
     await vi.waitFor(() =>

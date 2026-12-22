@@ -695,7 +695,7 @@ After a reload, the button to go on with a saved exhibition game was gone from t
 The owner on 2026-12-22: "we need to inform a user if there is no more space on device for something, ya? And we need to track it". Until then a save that didn't fit was only written to the browser's console.
 
 - **Done when:** The game, every other page and 3D in full screen say what wasn't saved, and stop once it is. "Free up space" removes downloads that BlipIt can do without. PostHog counts what didn't fit (`storage_full`), once per kind and page load. All of it is tried on a disk that is really full.
-- **Found on the way:** With nothing left at all, Chrome erases everything the site has saved, and then lets it save again. The game notices and says so; it can't prevent it.
+- **Found on the way:** With nothing left at all, Chrome erases everything the site has saved, and then lets it save again. The game notices and says so; it can't prevent it. A game started on a full device was never saved, even with room later; now it keeps trying.
 - **Not possible:** A warning beforehand. Browsers don't say how much space is left.
 
 ## Epic 17: Truer calls, hits and umpires

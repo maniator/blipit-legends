@@ -19,6 +19,7 @@ import { playoffGameName, type SeasonLeagues } from "@feat/leagues/utils/playoff
 import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
+import { problemText } from "@feat/space/problemText";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
@@ -121,8 +122,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
       else justSimulatedId.current = gameId;
     } catch (err: unknown) {
       appLog.error("[SeasonSchedulePage] simulate error:", err);
-      const message =
-        err instanceof Error ? err.message : "Unable to simulate the game. Please try again.";
+      const message = problemText(err, "Unable to simulate the game. Please try again.");
       setSimulateError({ gameId, message });
     } finally {
       setSimulatingId(null);

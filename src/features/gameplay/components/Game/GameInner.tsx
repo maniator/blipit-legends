@@ -61,9 +61,10 @@ import {
   readStartedGame,
   type StartedGame,
 } from "@feat/saves/storage/startedGame";
+import { createWithRetries } from "@feat/saves/utils/createWithRetries";
 import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
-import { unsavedText } from "@feat/space/unsavedText";
+import { unsavedText, unsavedTitle } from "@feat/space/unsavedText";
 import { useUnsaved } from "@feat/space/useUnsaved";
 import Icon from "@shared/components/Icon";
 import StatusBanner from "@shared/components/StatusBanner";
@@ -73,6 +74,7 @@ import { getSeed, peekSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/
 import { currentSeedStr } from "@shared/utils/saves";
 import { useLocalStorage } from "usehooks-ts";
 
+import { dismissUnsaved } from "@storage/deviceSpace";
 import { generateGameInstanceId, generateSaveId } from "@storage/generateId";
 import type { ExhibitionGameSetup } from "@storage/types";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
@@ -595,7 +597,9 @@ const GameInner: React.FunctionComponent<Props> = ({
     // One start at a time: the key changes together with the game.
   }, [gameKey, isNewEngineGame]);
   const unsaved = useUnsaved();
-  useWarnBeforeLeaving(newGameKeeper.notSaved !== null && !gameOver);
+  // The game's own save is made anew every time, so an open that failed counts too.
+  const gameUnsaved = gameActive && (unsaved.includes("game") || unsaved.includes("open"));
+  useWarnBeforeLeaving((newGameKeeper.notSaved !== null || gameUnsaved) && !gameOver);
 
   const handleStart = (
     start: ExhibitionGameSetup,
@@ -619,6 +623,8 @@ const GameInner: React.FunctionComponent<Props> = ({
     leaveGameBeingSaved();
     markOtherGameStarted();
     setNotOpened(null);
+    // What couldn't be saved of the game before says nothing about this one.
+    dismissUnsaved("game");
     // A fresh game is never "already final".
     setWasAlreadyFinalOnLoad(false);
     // Exhibition games (no seasonGameId) always allow manager mode.
@@ -669,14 +675,16 @@ const GameInner: React.FunctionComponent<Props> = ({
       keepStartedGame({ saveId, gameInstanceId, setup: { ...start, seed: currentSeedStr() } });
       const beingSaved: { leftAt?: GameProgress } = {};
       gameBeingSavedRef.current = beingSaved;
-      createSave(
-        {
-          homeTeamId: homeTeam,
-          awayTeamId: awayTeam,
-          seed: currentSeedStr(),
-          setup,
-        },
-        { id: saveId, name: `${awayTeamLabel} vs ${homeTeamLabel}` },
+      const gameSetup = {
+        homeTeamId: homeTeam,
+        awayTeamId: awayTeam,
+        seed: currentSeedStr(),
+        setup,
+      };
+      const meta = { id: saveId, name: `${awayTeamLabel} vs ${homeTeamLabel}` };
+      createWithRetries(
+        () => createSave(gameSetup, meta),
+        () => !beingSaved.leftAt,
       )
         .then(async (id) => {
           if (!beingSaved.leftAt) {
@@ -838,7 +846,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
 
   const noGame = nothingToContinue && !gameActive;
-  const gameUnsaved = unsaved.includes("game") && !unsaved.includes("erased");
+  const alsoUnsaved = unsaved.filter((kind) => kind !== "game" && kind !== "open");
 
   return (
     <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
@@ -864,19 +872,19 @@ const GameInner: React.FunctionComponent<Props> = ({
       {unsaved.length > 0 && (
         <GameNote
           variant="warn"
-          title={gameUnsaved ? "This game isn't being saved" : "This device is out of space"}
+          title={gameUnsaved ? "This game isn't being saved" : unsavedTitle(unsaved)}
           action={
             <ActionBtn type="button" onClick={() => setFreeSpaceOpen(true)}>
               Free up space
             </ActionBtn>
           }
         >
-          {gameUnsaved
-            ? "This device is out of space. You can play on, and BlipIt keeps trying to save. If you leave before it can, you may lose this game."
-            : unsavedText(unsaved)}
+          {gameUnsaved &&
+            "This device is out of space. BlipIt keeps trying to save. If you leave before it can, you may lose this game."}{" "}
+          {unsavedText(gameUnsaved ? alsoUnsaved : unsaved)}
         </GameNote>
       )}
-      {isNewEngineGame && newGameKeeper.notSaved === "failed" && !gameUnsaved && (
+      {isNewEngineGame && newGameKeeper.notSaved === "failed" && unsaved.length === 0 && (
         <GameNote variant="warn" title="This game isn't being saved">
           You can play on. This device may be out of space. What was saved before is still there.
         </GameNote>

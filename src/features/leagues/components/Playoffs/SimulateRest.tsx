@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { playAhead, simulatePlayoffs } from "@feat/league/storage/leagueStore";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
+import { problemText } from "@feat/space/problemText";
 import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
 
@@ -62,7 +63,7 @@ const SimulateRest: React.FunctionComponent<Props> = ({
       else await simulatePlayoffs({ seasonId, seasonTeamId, oneDay: choice === "day", signal });
     } catch (err: unknown) {
       appLog.error("[SimulateRest] could not play on:", err);
-      setProblem(err instanceof Error ? err.message : "Unable to simulate games. Try again.");
+      setProblem(problemText(err, "Unable to simulate games. Try again."));
     } finally {
       runRef.current = null;
       setRunning(null);

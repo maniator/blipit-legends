@@ -10,6 +10,7 @@ import {
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { problemText } from "@feat/space/problemText";
 import { estimatedFielding } from "@shared/utils/fielding";
 
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
@@ -262,7 +263,7 @@ export function useImportPlayerFile({
         } catch (err) {
           dispatch({
             type: "SET_ERROR",
-            error: `Failed to import player: ${err instanceof Error ? err.message : String(err)}`,
+            error: `Failed to import player: ${problemText(err, String(err))}`,
           });
         }
       };

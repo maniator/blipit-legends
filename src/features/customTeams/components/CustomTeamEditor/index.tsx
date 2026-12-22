@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { closestCenter, DndContext } from "@dnd-kit/core";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import { problemText } from "@feat/space/problemText";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { teamColorsOf } from "@shared/utils/teamColors";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
@@ -37,7 +38,7 @@ type Props = {
 const saveErrorText = (error: unknown): string => {
   if (error instanceof CustomTeamLockedError)
     return "This team is in an active season, so its roster can't change. To change only its colors or logo, reopen the team and pick them again.";
-  return error instanceof Error ? error.message : "Save failed.";
+  return problemText(error, "Save failed.");
 };
 
 const rosterText = ({ lineup, bench, pitchers }: EditorState): string =>

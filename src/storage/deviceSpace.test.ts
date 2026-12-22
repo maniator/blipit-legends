@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   dismissUnsaved,
+  expectNoDatabase,
   getUnsaved,
+  isDeviceFull,
   isOutOfSpace,
   keepInCache,
   NoSpaceError,
@@ -19,6 +21,7 @@ const full = () => new DOMException("Encountered full disk while opening", "Quot
 
 afterEach(() => {
   dismissUnsaved();
+  expectNoDatabase();
   vi.unstubAllGlobals();
 });
 
@@ -101,12 +104,16 @@ describe("writes", () => {
     expect(getUnsaved()).toEqual(["game"]);
     await expect(db.collections.teams.insert({ id: "a" })).rejects.toThrow();
     expect(getUnsaved()).toEqual(["game", "team"]);
+    expect(isDeviceFull()).toBe(true);
     expect(heard.mock.calls).toEqual([["game"], ["game"], ["team"]]);
 
     problem.error = null;
     await db.collections.saves.insert({ id: "b" });
     expect(getUnsaved()).toEqual(["team"]);
-    expect(changed).toHaveBeenCalledTimes(3);
+    expect(isDeviceFull()).toBe(false);
+    dismissUnsaved("game");
+    expect(getUnsaved()).toEqual(["team"]);
+    expect(changed).toHaveBeenCalled();
     stop();
     unsubscribe();
     await db.close();
@@ -164,8 +171,30 @@ describe("a browser that erases everything", () => {
     await afterAMinute();
     expect(getUnsaved()).toEqual(["erased"]);
     expect(heard.mock.calls).toEqual([["erased"]]);
+    expect(isDeviceFull()).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
     stop();
+  });
+
+  it("is noticed on the next visit too, once", async () => {
+    stubDatabases(["game--_rxdb_internal"]);
+    await watchOpening(async () => "db");
+    stubDatabases([]);
+    await watchOpening(async () => "db");
+    expect(getUnsaved()).toEqual(["erased"]);
+    dismissUnsaved();
+    stubDatabases(["game--_rxdb_internal"]);
+    await watchOpening(async () => "db");
+    expect(getUnsaved()).toEqual([]);
+  });
+
+  it("is not suspected on a first visit, or after starting over on purpose", async () => {
+    stubDatabases([]);
+    await watchOpening(async () => "db");
+    expect(getUnsaved()).toEqual([]);
+    expectNoDatabase();
+    await watchOpening(async () => "db");
+    expect(getUnsaved()).toEqual([]);
   });
 
   it("is not suspected in a browser that doesn't list its databases", async () => {

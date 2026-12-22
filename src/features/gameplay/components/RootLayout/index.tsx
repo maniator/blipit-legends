@@ -50,8 +50,9 @@ const RootLayout: React.FunctionComponent = () => {
   }
 
   const unsaved = useUnsaved();
-  // A game says it itself, clear of its controls, but there is none without the database.
-  const tellsOfSpace = unsaved.length > 0 && (!isGamePath(pathname) || unsaved.includes("open"));
+  // The game screen says it itself, clear of its controls. Some game pages need the database first.
+  const tellsOfSpace =
+    unsaved.length > 0 && (!isGamePath(pathname) || (unsaved.includes("open") && moment === null));
   const freeingSpace = React.useSyncExternalStore(subscribeToFreeSpace, isFreeSpaceOpen);
 
   return (

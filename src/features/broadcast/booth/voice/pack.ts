@@ -1,4 +1,4 @@
-import { VOICES_PREFIX } from "@feat/broadcast/offline/cacheNames";
+import { VOICES_INDEX, VOICES_PREFIX } from "@feat/broadcast/offline/cacheNames";
 
 import { keepInCache, NoSpaceError, removeCache } from "@storage/deviceSpace";
 
@@ -84,7 +84,7 @@ export const createVoicePack = (baseUrl = "/broadcast/voices/"): VoicePack => {
 
   const loadManifest = async (): Promise<PackManifest | null> => {
     const url = keyOf("manifest.json");
-    const index = await caches.open(`${VOICES_PREFIX}index`);
+    const index = await caches.open(VOICES_INDEX);
     try {
       const response = await fetch(url, { cache: "no-cache" });
       // Unknown paths fall back to the app's HTML, so a status of 200 proves nothing.
@@ -148,7 +148,7 @@ export const createVoicePack = (baseUrl = "/broadcast/voices/"): VoicePack => {
         const cache = await open();
         const present = await Promise.all(manifest.files.map((f) => cache.match(keyOf(f.name))));
         // Only one version is ever kept.
-        const current = [`${VOICES_PREFIX}${manifest.version}`, `${VOICES_PREFIX}index`];
+        const current = [`${VOICES_PREFIX}${manifest.version}`, VOICES_INDEX];
         for (const name of await caches.keys()) {
           if (name.startsWith(VOICES_PREFIX) && !current.includes(name)) await caches.delete(name);
         }

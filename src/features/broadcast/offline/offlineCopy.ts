@@ -64,6 +64,8 @@ export const isNewerThanPage = ({ page }: OfflineList): boolean => {
 
 let state: OfflineState = { status: "unknown" };
 let running: Promise<void> | null = null;
+/** Set to end the download that is running. */
+let stopping = false;
 const listeners = new Set<() => void>();
 const set = (next: OfflineState): void => {
   const step = downloadStep(state.status, next.status);
@@ -115,6 +117,7 @@ const save = async (): Promise<void> => {
       const kept = had.has(file.path + file.hash) && (await cache.match(url(file.path)));
       if (!kept) {
         const response = await fetch(url(file.path), { cache: "no-cache" });
+        if (stopping) throw new Error("Stopped");
         if (!response.ok) throw new Error(`${file.path}: ${response.status}`);
         if (isPage(response)) throw new Error(`${file.path}: not on the server`);
         await keepInCache(cache, url(file.path), response, "offline_3d");
@@ -144,6 +147,14 @@ const save = async (): Promise<void> => {
     queue.length = 0;
     set({ status: "failed", bytes, noSpace: error instanceof NoSpaceError });
   }
+};
+
+/** Call it before removing the copy. Ends a download, and from then on 3D counts as not saved. */
+export const stopOffline = async (): Promise<void> => {
+  stopping = true;
+  await running;
+  stopping = false;
+  if ("bytes" in state) set({ status: "available", bytes: state.bytes });
 };
 
 /** Saves whatever is missing. Calling it again while it runs, or after a failure, is fine. */

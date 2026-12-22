@@ -63,8 +63,9 @@ export const onOutOfSpace = (listener: (what: Unsaved | Download) => void): (() 
 const tellFull = (what: Unsaved | Download): void =>
   fullListeners.forEach((listener) => listener(what));
 
-/** The collections whose last write failed, or "open". */
+/** The collections whose last write failed, or "open" or "erased". */
 const failing = new Set<string>();
+let isFull = false;
 let unsaved: readonly Unsaved[] = [];
 const listeners = new Set<() => void>();
 
@@ -75,49 +76,97 @@ const update = (): void => {
   listeners.forEach((notify) => notify());
 };
 
+const noteRoom = (full: boolean): void => {
+  if (isFull === full) return;
+  isFull = full;
+  listeners.forEach((notify) => notify());
+};
+
 const noteFull = (name: string): void => {
   failing.add(name);
+  // The erasing itself made room.
+  if (name !== "erased") noteRoom(true);
   update();
   tellFull(KIND_OF[name] ?? "open");
 };
 
 const noteKept = (name: string): void => {
+  noteRoom(false);
   if (failing.delete(name)) update();
 };
 
 /** What could not be saved for lack of space, until it could be. Empty when all is well. */
 export const getUnsaved = (): readonly Unsaved[] => unsaved;
 
+/**
+ * Whether the last write of anything found no space. Something can still be unsaved when this is
+ * false: a change that failed is only made up for by the next one of its kind.
+ */
+export const isDeviceFull = (): boolean => isFull;
+
+/** Calls `notify` when `getUnsaved` or `isDeviceFull` changes. Returns the unsubscribe function. */
 export const subscribeToUnsaved = (notify: () => void): (() => void) => {
   listeners.add(notify);
   return () => listeners.delete(notify);
 };
 
-/** The player has read it. The next write that fails tells them again. */
-export const dismissUnsaved = (): void => {
-  failing.clear();
+/**
+ * The player has read it, or it is about something that is over. The next write that fails tells
+ * them again.
+ *
+ * @param kind Only this. Everything when left out.
+ */
+export const dismissUnsaved = (kind?: Unsaved): void => {
+  for (const name of [...failing]) if (!kind || KIND_OF[name] === kind) failing.delete(name);
   update();
 };
 
-/** RxDB's own database. The app never makes it again by itself, so it stays away once erased. */
+/**
+ * In localStorage, which Chrome spares: there is a database on this device. Without it a page that
+ * was closed or reloaded meanwhile could not tell an erased database from a first visit.
+ */
+const HAS_DATABASE = "ballgame:hasDatabase";
+/** RxDB's own database. The app only makes it again on the next page load. */
 const RXDB_OWN = /_rxdb_internal$/;
 const LOOK_EVERY_MS = 2_000;
 /** Chrome 159 erased everything within 20 seconds of the first write that failed. */
 const LOOK_FOR_MS = 60_000;
 
-/** The database that must be there, once we have seen it. */
-let ownDatabase: string | undefined;
 let lookUntil = 0;
 let looking: ReturnType<typeof setInterval> | undefined;
 
-const findOwnDatabase = async (): Promise<string | undefined> => {
-  const all = (await globalThis.indexedDB?.databases?.()) ?? [];
-  return all.find(({ name }) => RXDB_OWN.test(name ?? ""))?.name;
+const hasMark = (): boolean => {
+  try {
+    return localStorage.getItem(HAS_DATABASE) !== null;
+  } catch {
+    return false;
+  }
+};
+const setMark = (hasDatabase: boolean): void => {
+  try {
+    if (hasDatabase) localStorage.setItem(HAS_DATABASE, "1");
+    else localStorage.removeItem(HAS_DATABASE);
+  } catch {
+    // Blocked, or full too. Then an erasure can't be noticed.
+  }
 };
 
-const stopLooking = (): void => {
-  clearInterval(looking);
-  looking = undefined;
+/** Call it before deleting the database because the player asked for it. */
+export const expectNoDatabase = (): void => setMark(false);
+
+/** Notes it when the database that should be there is gone. */
+const checkForErasure = async (): Promise<void> => {
+  // Older browsers can't list databases.
+  if (!hasMark() || typeof globalThis.indexedDB?.databases !== "function") return;
+  try {
+    const all = await indexedDB.databases();
+    // Asked again: another tab may have started over on purpose, or have noticed it first.
+    if (all.some(({ name }) => RXDB_OWN.test(name ?? "")) || !hasMark()) return;
+  } catch {
+    return; // The browser can't say right now. The next look may tell.
+  }
+  setMark(false);
+  noteFull("erased");
 };
 
 /**
@@ -125,31 +174,27 @@ const stopLooking = (): void => {
  * first failed write often doesn't say that the disk is full, so any failure is a reason to look.
  */
 const lookForErasure = (): void => {
-  if (ownDatabase === undefined) return;
+  if (!hasMark()) return;
   lookUntil = Date.now() + LOOK_FOR_MS;
   looking ??= setInterval(() => {
-    if (Date.now() > lookUntil) stopLooking();
-    findOwnDatabase().then(
-      (found) => {
-        if (found !== undefined || ownDatabase === undefined) return;
-        ownDatabase = undefined;
-        stopLooking();
-        noteFull("erased");
-      },
-      () => undefined, // The browser can't say right now. The next look may tell.
-    );
+    if (Date.now() > lookUntil || !hasMark()) {
+      clearInterval(looking);
+      looking = undefined;
+    } else void checkForErasure();
   }, LOOK_EVERY_MS);
 };
 
 /** Runs `open`, and notes whether there was space to do it. */
 export const watchOpening = async <T>(open: () => Promise<T>): Promise<T> => {
+  await checkForErasure();
   try {
     const opened = await open();
     noteKept("open");
-    ownDatabase = await findOwnDatabase().catch(() => undefined);
+    setMark(true);
     return opened;
   } catch (error) {
     if (isOutOfSpace(error)) noteFull("open");
+    lookForErasure();
     throw error;
   }
 };
@@ -207,6 +252,7 @@ export const keepInCache = async (
     const isFull = isOutOfSpace(error) || (error as Error | null)?.name === "UnknownError";
     if (!isFull) throw error;
     tellFull(what);
+    lookForErasure();
     throw new NoSpaceError(error);
   }
 };

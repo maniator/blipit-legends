@@ -1,11 +1,12 @@
 import * as React from "react";
 
 import { type KeptDownload, keptDownloads, removeDownload } from "@feat/space/freeSpace";
-import { useUnsaved } from "@feat/space/useUnsaved";
+import { unsavedText } from "@feat/space/unsavedText";
+import { useDeviceFull, useUnsaved } from "@feat/space/useUnsaved";
 import ModalShell from "@shared/components/ModalShell";
 import { appLog } from "@shared/utils/logger";
 
-import type { Download } from "@storage/deviceSpace";
+import { dismissUnsaved, type Download } from "@storage/deviceSpace";
 
 import { About, Button, Downloads, Row, Text } from "./styles";
 
@@ -22,6 +23,7 @@ type Props = { onClose: () => void };
 /** How to make room on a full device, with what BlipIt itself can do without. */
 const FreeSpaceDialog: React.FunctionComponent<Props> = ({ onClose }) => {
   const unsaved = useUnsaved();
+  const isFull = useDeviceFull();
   const [downloads, setDownloads] = React.useState<KeptDownload[]>([]);
   const [removing, setRemoving] = React.useState(false);
   const [note, setNote] = React.useState("");
@@ -53,12 +55,29 @@ const FreeSpaceDialog: React.FunctionComponent<Props> = ({ onClose }) => {
   };
 
   const cannotOpen = unsaved.includes("open");
+  const close = () => {
+    // What is said here is over, and in a game nothing else would take the note away.
+    if (!isFull) dismissUnsaved();
+    onClose();
+  };
   return (
-    <ModalShell open title="Free up space" onClose={onClose}>
+    <ModalShell open title="Free up space" onClose={close}>
+      <Text role="status">
+        {!isFull && "BlipIt can save again."} {unsaved.includes("erased") && unsavedText(unsaved)}
+      </Text>
       <Text>
-        Your phone or computer has no room left, so BlipIt can&rsquo;t save. Delete photos, videos
-        or apps you don&rsquo;t need, and don&rsquo;t wait long: a browser may erase what BlipIt has
-        saved, teams and seasons too, when a device stays full.{" "}
+        {isFull ? (
+          <>
+            Your phone or computer has no room left, so BlipIt can&rsquo;t save. Delete photos,
+            videos or apps you don&rsquo;t need, and don&rsquo;t wait long: a browser may erase what
+            BlipIt has saved, teams and seasons too, when a device stays full.
+          </>
+        ) : (
+          <>
+            Your phone or computer may still have little room left. To keep this from happening
+            again, delete photos, videos or apps you don&rsquo;t need.
+          </>
+        )}{" "}
         {downloads.length > 0 && "You can also remove what BlipIt has downloaded:"}
       </Text>
       {downloads.length > 0 && (
@@ -81,9 +100,7 @@ const FreeSpaceDialog: React.FunctionComponent<Props> = ({ onClose }) => {
           ))}
         </Downloads>
       )}
-      <Text role="status">
-        {note} {unsaved.length === 0 && "BlipIt can save again."}
-      </Text>
+      <Text role="status">{note}</Text>
       {cannotOpen && (
         <Button type="button" onClick={() => window.location.reload()}>
           Reload

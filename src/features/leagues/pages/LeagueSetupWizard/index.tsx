@@ -15,6 +15,7 @@ import {
 import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import { useActiveSeason } from "@feat/leagues/hooks/useActiveSeason";
 import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
+import { problemText } from "@feat/space/problemText";
 import Icon from "@shared/components/Icon";
 import ModalShell from "@shared/components/ModalShell";
 import StatusBanner from "@shared/components/StatusBanner";
@@ -480,7 +481,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
       clearWizardState();
       navigate(`/leagues/${season.id}`);
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create season.");
+      setCreateError(problemText(err, "Failed to create season."));
       setCreating(false);
     }
   }, [state, navigate]);

@@ -51,13 +51,13 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 
 ### When the device is full
 
-`src/storage/deviceSpace.ts` notes every write that fails for lack of space, by wrapping the storage in `db.ts`, and is told by `keepInCache` about downloads. Nothing changes for the code that writes: the error is still thrown. The app side is `src/features/space/`: a banner below the pages, a note above a game (a tag on the picture in full screen), the "Free up space" window and the `storage_full` event. A kind of data counts as saved again after the next write to the same collection that works.
+`src/storage/deviceSpace.ts` notes every write that fails for lack of space, by wrapping the storage in `db.ts`, and is told by `keepInCache` about downloads. Nothing changes for the code that writes: the error is still thrown. The app side is `src/features/space/`: a banner below the pages, a note above a game (a tag on the picture in full screen), the "Free up space" window and the `storage_full` event. A kind of data counts as saved again after the next write to the same collection that works; `isDeviceFull` only tells whether the last write of anything found space. A game that starts on a full device tries every five seconds to make its save (`createWithRetries`). Show errors of a write with `problemText`, which hides the browser's jargon.
 
 - A full disk is not always a `QuotaExceededError`. `isOutOfSpace` knows the other wordings.
 - On a full disk Chrome refuses `caches.delete(name)`. Use `removeCache`, which deletes the files first.
 - Reading still works, but deleting a save does not: that is a write too.
 - There is no warning beforehand. `navigator.storage.estimate()` does not say how much space is left; Chrome answers what is used plus 10 GB.
-- On a disk with nothing left at all, Chrome 159 erased all databases and caches of the site within 2 to 20 seconds, `navigator.storage.persist()` or not. With 2 MB left it erased nothing in a minute. No page can stop that, which is why the window says not to wait. Writes work again afterwards, so after a failed write `deviceSpace.ts` looks for a minute whether RxDB's own database is still there, and says so (`erased`) when it isn't.
+- On a disk with nothing left at all, Chrome 159 erased all databases and caches of the site within 2 to 20 seconds, `navigator.storage.persist()` or not. With 2 MB left it erased nothing in a minute. No page can stop that, which is why the window says not to wait. Writes work again afterwards, so `deviceSpace.ts` looks for RxDB's own database, for a minute after a failed write and whenever the app opens, and says so (`erased`) when it is gone. `ballgame:hasDatabase` in localStorage, which Chrome spares, tells that from a first visit. Call `expectNoDatabase` before deleting the database on purpose.
 - To try it for real, start Chromium with its profile on a small `tmpfs` and fill that up. The quota override in DevTools does not reach IndexedDB there. `e2e/tests/device-full.spec.ts` makes the writes fail instead.
 
 ### Upgrade checklist

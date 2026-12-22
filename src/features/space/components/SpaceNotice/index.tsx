@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
-import { unsavedText } from "@feat/space/unsavedText";
+import { unsavedText, unsavedTitle } from "@feat/space/unsavedText";
 import Icon from "@shared/components/Icon";
 import {
   Actions,
@@ -19,13 +19,17 @@ type Props = { unsaved: readonly Unsaved[] };
 const SpaceNotice: React.FunctionComponent<Props> = ({ unsaved }) => (
   <Banner role="alert" data-testid="space-notice">
     <Message>
-      <Icon name="warning" /> <strong>This device is out of space.</strong> {unsavedText(unsaved)}
+      <Icon name="warning" /> <strong>{unsavedTitle(unsaved)}.</strong> {unsavedText(unsaved)}
     </Message>
     <Actions>
       <ReloadButton type="button" onClick={() => setFreeSpaceOpen(true)}>
         Free up space
       </ReloadButton>
-      <DismissButton type="button" onClick={dismissUnsaved} aria-label="Dismiss space notice">
+      <DismissButton
+        type="button"
+        onClick={() => dismissUnsaved()}
+        aria-label="Dismiss space notice"
+      >
         <Icon name="close" />
       </DismissButton>
     </Actions>

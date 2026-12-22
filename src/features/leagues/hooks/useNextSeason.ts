@@ -4,6 +4,7 @@ import { nextInLine } from "@blipit/league";
 import { playNextSeason } from "@feat/league/storage/leagueStore";
 import type { SeasonRecord } from "@feat/league/storage/types";
 import { nextSeasonName } from "@feat/league/utils/seasonName";
+import { problemText } from "@feat/space/problemText";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate } from "react-router";
 
@@ -40,7 +41,7 @@ export function useNextSeason(season: Pick<SeasonRecord, "id" | "featureFlags">)
       navigate(`/leagues/${id}`);
     } catch (err) {
       appLog.error("[useNextSeason] could not start the season:", err);
-      setProblem(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setProblem(problemText(err, "Something went wrong. Please try again."));
     }
     setStarting(false);
   };

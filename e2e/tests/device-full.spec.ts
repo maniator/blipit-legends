@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { setFull, useDeviceThatCanFill } from "../utils/deviceSpace";
-import { resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import { importTeamsFixture, resetAppState, startGameViaPlayBall } from "../utils/helpers";
 
 test("a game on a full device says it isn't saved, until it is again", async ({ page }) => {
   await useDeviceThatCanFill(page);
@@ -26,6 +26,7 @@ test("a game on a full device says it isn't saved, until it is again", async ({ 
   await expect(dialog).toContainText("freed about 2 MB");
   expect(await page.evaluate(() => caches.has("ballgame-booth-voices-1"))).toBe(false);
 
+  await expect(dialog).toContainText("can’t save");
   await setFull(page, false);
   await expect(dialog).toContainText("BlipIt can save again", { timeout: 30_000 });
   await dialog.getByRole("button", { name: "Close dialog" }).click();
@@ -40,6 +41,31 @@ test("a game on a full device says it isn't saved, until it is again", async ({ 
     ["storage_freed", undefined],
   ]);
 });
+
+for (const engine of ["classic", "new"]) {
+  test(`a game started on a full device is saved once there is room, ${engine} engine`, async ({
+    page,
+  }) => {
+    await useDeviceThatCanFill(page);
+    await resetAppState(page);
+    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+    await page.evaluate(
+      (on) => localStorage.setItem("_newEngine", on),
+      engine === "new" ? "1" : "0",
+    );
+    await page.goto("/exhibition/new");
+    await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("");
+    await setFull(page, true);
+    await page.getByTestId("play-ball-button").click();
+    await expect(page.locator(`[data-engine="${engine}"]`)).toHaveCount(1);
+    const note = page.getByRole("alert").filter({ hasText: "This game isn't being saved" });
+    await expect(note).toBeVisible({ timeout: 30_000 });
+    await setFull(page, false);
+    await expect(note).toBeHidden({ timeout: 30_000 });
+    await page.goto("/saves");
+    await expect(page.getByTestId("load-save-button")).toHaveCount(1);
+  });
+}
 
 test("the notice below a page leaves its buttons within reach on a small phone", async ({
   page,
@@ -56,7 +82,7 @@ test("the notice below a page leaves its buttons within reach on a small phone",
   page.on("dialog", (dialog) => void dialog.accept());
   await remove.click();
   const notice = page.getByTestId("space-notice");
-  await expect(notice).toContainText("Some changes to your teams weren’t saved.");
+  await expect(notice).toContainText("Some teams, or changes to them, weren’t saved.");
   await notice.getByRole("button", { name: "Free up space" }).click();
   await expect(page.getByRole("dialog")).toBeInViewport();
   await page.getByRole("button", { name: "Close dialog" }).click();

@@ -53,7 +53,7 @@ import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { currentSeedStr } from "@shared/utils/saves";
 import { useMediaQuery } from "usehooks-ts";
 
-import { getUnsaved } from "@storage/deviceSpace";
+import { isDeviceFull } from "@storage/deviceSpace";
 
 import { scoreboardFeed } from "./boardStats";
 import { excitementOf } from "./excitement";
@@ -196,7 +196,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     if (!ready || onRadio || saverMode()) return;
     const save = () => {
       // The game itself needs what little space there is.
-      if (getUnsaved().length === 0) void saveOffline();
+      if (!isDeviceFull()) void saveOffline();
     };
     const timer = window.setTimeout(save, SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);

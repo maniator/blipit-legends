@@ -159,7 +159,7 @@ describe("RootLayout", () => {
       });
       renderLayout();
       await act(() => failToSave("teams"));
-      expect(notice()).toHaveTextContent("Some changes to your teams weren\u2019t saved.");
+      expect(notice()).toHaveTextContent("Some teams, or changes to them, weren\u2019t saved.");
       expect(screen.queryByTestId("update-banner")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Dismiss space notice" }));
       expect(notice()).not.toBeInTheDocument();

@@ -19,6 +19,7 @@ import { isTheFinal, roundInText, roundNames } from "@feat/leagues/utils/playoff
 import type { SeasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { seriesStanding } from "@feat/leagues/utils/seriesStanding";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
+import { problemText } from "@feat/space/problemText";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import Icon from "@shared/components/Icon";
@@ -125,9 +126,7 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
       setProblem(simulationProblem(await simulateGame(game.seasonId, game.id)));
     } catch (err: unknown) {
       appLog.error("[SeriesCard] simulate error:", err);
-      setProblem(
-        err instanceof Error ? err.message : "Unable to simulate the game. Please try again.",
-      );
+      setProblem(problemText(err, "Unable to simulate the game. Please try again."));
     } finally {
       setIsSimulating(false);
     }

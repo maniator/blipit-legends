@@ -58,8 +58,10 @@ import {
 const NO_EXTRAS: readonly MoreItem[] = [];
 
 const spaceTagText = (unsaved: readonly Unsaved[]): string => {
-  if (unsaved.includes("erased")) return "Saves erased";
-  return unsaved.includes("game") ? "Game not saved" : "Not saved";
+  if (unsaved.includes("erased")) return "Saves were erased";
+  return unsaved.includes("game") || unsaved.includes("open")
+    ? "Game not saved: device full"
+    : "Not saved: device full";
 };
 
 /** Everything drawn over the 3D view. All essential information is ordinary, readable DOM. */
@@ -265,7 +267,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           {/* The note about it is above the picture, out of sight in full screen. */}
           {fullscreen.active && unsaved.length > 0 && (
             <SpaceTag type="button" onClick={() => setFreeSpaceOpen(true)}>
-              <Icon name="warning" /> {spaceTagText(unsaved)}: device full
+              <Icon name="warning" /> {spaceTagText(unsaved)}
             </SpaceTag>
           )}
         </BugSlot>
