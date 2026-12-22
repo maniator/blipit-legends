@@ -86,12 +86,12 @@ const CASES: Case[] = [
       },
     },
     answers: {
-      Contact: /contact strategy/,
-      Patient: /patient strategy/,
-      Power: /power strategy/,
-      Aggressive: /aggressive strategy/,
-      Balanced: /balanced strategy/,
       Skip: null,
+      Balanced: /balanced strategy/,
+      Aggressive: /aggressive strategy/,
+      Patient: /patient strategy/,
+      Contact: /contact strategy/,
+      Power: /power strategy/,
     },
   },
   {
@@ -118,7 +118,15 @@ test.describe("3D manager decisions match Classic", { tag: "@desktop-only" }, ()
           await loadScenario(page, scenario);
           await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
           const asked = await decisionText(page);
-          const texts = await decisionPanel(page).getByRole("button").allTextContents();
+          // A strategy's button also says what it does; its name is the part it is labelled by.
+          const texts = await decisionPanel(page)
+            .getByRole("button")
+            .evaluateAll((all) =>
+              all.map((button) => {
+                const label = button.getAttribute("aria-labelledby");
+                return (label && document.getElementById(label)?.textContent) || button.textContent;
+              }),
+            );
           // An icon in front of the words leaves a space.
           const buttons = texts.map((text) => text.trim());
           await decisionPanel(page).getByRole("button", { name: answer, exact: true }).click();
