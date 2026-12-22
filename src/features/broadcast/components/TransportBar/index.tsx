@@ -29,7 +29,7 @@ const TransportBar: React.FunctionComponent<Props> = ({
   openPanel,
   onTogglePanel,
 }) => {
-  const { paused, onPausedChange, onSkip, onReplay } = playback;
+  const { paused, onPausedChange, onSkip, onSkipAhead, onReplay } = playback;
   const pauseLabel = paused ? "Resume" : "Pause";
   const managerLabel = canManage ? "Manager" : "Simulation";
   return (
@@ -51,6 +51,15 @@ const TransportBar: React.FunctionComponent<Props> = ({
         title="Skip play"
       >
         <Icon name="skip" />
+      </IconButton>
+      <IconButton
+        type="button"
+        onClick={onSkipAhead ?? undefined}
+        disabled={!onSkipAhead}
+        aria-label="Skip to the next big moment"
+        title="Next big moment"
+      >
+        <Icon name="moment" />
       </IconButton>
       <IconButton
         type="button"

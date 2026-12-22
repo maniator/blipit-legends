@@ -14,7 +14,7 @@ import type { PresentationSource } from "./presentation";
 import { PresentationProvider, usePresentationGate } from "./presentation";
 
 const makeSource = () => {
-  let shown = { revealedSeq: 0, settled: true };
+  let shown: ReturnType<PresentationSource["snapshot"]> = { revealedSeq: 0, settled: true };
   const listeners = new Set<() => void>();
   const source: PresentationSource = {
     subscribe: (notify) => {
@@ -87,6 +87,17 @@ describe("PresentationProvider", () => {
 
     act(() => show({ revealedSeq: event.seq, settled: true }));
     expect(result.current.gate?.ready).toBe(true);
+  });
+
+  it("does not wait between pitches while plays are passed over", () => {
+    const { result } = setup(true);
+    const { source, show } = makeSource();
+    act(() => result.current.gate!.attach(source));
+    expect(result.current.gate?.instant).toBe(false);
+    act(() => show({ revealedSeq: 0, settled: true, skipping: true }));
+    expect(result.current.gate?.instant).toBe(true);
+    act(() => show({ revealedSeq: 0, settled: true }));
+    expect(result.current.gate?.instant).toBe(false);
   });
 
   it("offers a manager decision only once the field is settled", () => {

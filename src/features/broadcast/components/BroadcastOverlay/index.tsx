@@ -16,6 +16,7 @@ import { scorebugView, thirdOutView } from "../scorebugView";
 import { nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
+import SkipBar from "../SkipBar";
 import type { PanelName } from "../TransportBar";
 import TransportBar from "../TransportBar";
 import { useDocumentHidden } from "../useDocumentHidden";
@@ -26,6 +27,7 @@ import ViewActions from "../ViewActions";
 import {
   BugSlot,
   Caption,
+  Curtain,
   FinalSlot,
   Frame,
   LowerSlot,
@@ -67,6 +69,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     pacing: settings.pacing,
     held: playback.paused || replaying,
     unfolding: playback.unfolding,
+    skipping: playback.skipping !== null,
+    momentSeq: playback.momentSeq,
   });
 
   const playOnAir = graphic?.kind === "play" || graphic?.kind === "homerun";
@@ -98,9 +102,19 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       openerRef.current.focus({ preventScroll: true });
   }, [open]);
 
+  // An open panel covers the picture, and changing the lineup in it holds the game still.
+  const { onSkipAhead, skipping } = playback;
+  const skipAhead =
+    onSkipAhead &&
+    (() => {
+      setPanel(null);
+      onSkipAhead();
+    });
+
   useShortcuts(settings.shortcuts, {
     k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
     n: playback.onSkip,
+    b: skipping ? skipping.onStop : skipAhead,
     r: replay ? replay.onExit : playback.onReplay,
     c: () => onSettingsChange({ camera: nextCamera(settings.camera) }),
     f: fullscreen.onToggle,
@@ -109,7 +123,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   const controlsIdle = useIdleControls(
     overlayRef,
-    playback.paused || replaying || deciding || panel !== null || state.gameOver,
+    playback.paused ||
+      replaying ||
+      skipping !== null ||
+      deciding ||
+      panel !== null ||
+      state.gameOver,
   );
 
   const panelTitle =
@@ -117,6 +136,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
+      {skipping && <Curtain data-testid="broadcast-curtain" />}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
@@ -188,9 +208,11 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         >
           {replay ? (
             <ReplayBar replay={replay} />
+          ) : skipping ? (
+            <SkipBar onStop={skipping.onStop} />
           ) : (
             <TransportBar
-              playback={playback}
+              playback={{ ...playback, onSkipAhead: skipAhead }}
               settings={settings}
               onSettingsChange={onSettingsChange}
               canManage={controls !== null}
@@ -199,7 +221,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               onTogglePanel={togglePanel}
             />
           )}
-          {!replaying && <ViewActions fullscreen={fullscreen} floating={floating} />}
+          {!replaying && !skipping && <ViewActions fullscreen={fullscreen} floating={floating} />}
           {settings.camera === "free" && !deciding && panel === null && (
             <FreeViewBar
               onReset={picture.onResetView}

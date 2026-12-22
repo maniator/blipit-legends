@@ -14,6 +14,13 @@ export const Stage = styled.div`
   text-align: left;
 `;
 
+/** Hides a picture that has fallen behind the game while plays are passed over. */
+export const Curtain = styled.div`
+  position: absolute;
+  inset: 0;
+  background: ${({ theme }) => theme.colors.bgDecisionOverlay};
+`;
+
 export const Frame = styled.div<{ $busy: boolean }>`
   display: grid;
   grid-template:

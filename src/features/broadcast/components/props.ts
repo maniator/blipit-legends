@@ -15,6 +15,12 @@ export interface PlaybackControls {
   onSkip: (() => void) | null;
   /** Show the last play again. Null when there is nothing to replay. */
   onReplay: (() => void) | null;
+  /** Pass over plays until the next tense at-bat. Null when there is nothing to skip to. */
+  onSkipAhead: (() => void) | null;
+  /** Set while plays are being passed over. */
+  skipping: { onStop: () => void } | null;
+  /** The play after which skipping ahead stopped for a big moment. */
+  momentSeq: number | null;
   /** The latest result is known but its play has not finished. */
   unfolding: boolean;
 }

@@ -8,6 +8,7 @@ import type { AtBatHistory } from "./atBatHistory";
 import { EMPTY_HISTORY, extendHistory } from "./atBatHistory";
 import { buildGraphics } from "./buildGraphics";
 import type { BroadcastGraphic } from "./graphic";
+import { momentGraphic } from "./momentGraphic";
 
 /** Faster pacing shows fewer graphics for less time, so they never pile up. */
 const PACE: Record<Pacing, { scale: number; minWeight: number }> = {
@@ -24,6 +25,10 @@ interface Options {
   held: boolean;
   /** The revealed play is still going on, so the next hitter is not introduced yet. */
   unfolding: boolean;
+  /** Plays are being passed over, too fast for any graphic. */
+  skipping: boolean;
+  /** The play after which skipping ahead stopped for a big moment. */
+  momentSeq: number | null;
 }
 
 /**
@@ -35,6 +40,8 @@ export const useGraphicQueue = ({
   pacing,
   held,
   unfolding,
+  skipping,
+  momentSeq,
 }: Options): BroadcastGraphic | null => {
   const events = usePlayEvents();
   const [history, setHistory] = React.useState<AtBatHistory>(EMPTY_HISTORY);
@@ -42,13 +49,16 @@ export const useGraphicQueue = ({
   if (known !== history) setHistory(known);
 
   const { scale, minWeight } = PACE[pacing];
-  const queue = React.useMemo(
-    () =>
-      revealed
-        ? buildGraphics(revealed, known).filter((graphic) => graphic.weight >= minWeight)
-        : [],
-    [revealed, known, minWeight],
-  );
+  const queue = React.useMemo(() => {
+    if (!revealed || skipping) return [];
+    const graphics = buildGraphics(revealed, known);
+    // Say why the skipping stopped, not how a play ended that nobody saw.
+    const shown =
+      revealed.seq === momentSeq
+        ? [momentGraphic(revealed), ...graphics.filter(({ kind }) => kind === "matchup")]
+        : graphics;
+    return shown.filter((graphic) => graphic.weight >= minWeight);
+  }, [revealed, known, minWeight, skipping, momentSeq]);
 
   const [done, setDone] = React.useState<{ seq: number; ids: string[] }>({ seq: -1, ids: [] });
   const seq = revealed?.seq ?? -1;

@@ -14,6 +14,7 @@ import { Channel, Check, Field, Group, GroupTitle, Keys } from "./styles";
 const SHORTCUT_HELP = [
   ["K", "Pause or play"],
   ["N", "Next play"],
+  ["B", "Next big moment"],
   ["R", "Replay"],
   ["C", "Change camera"],
   ["F", "Full screen"],

@@ -4,6 +4,8 @@ import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { Cue, Pacing, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
+import { isBigMomentNext } from "./moment";
+
 /**
  * Owns presentation time. Events go in as the simulator produces them; scripts, cues and the
  * moment each outcome becomes public come out, always in order and each exactly once.
@@ -37,6 +39,10 @@ export interface DirectorSnapshot {
   replaying: boolean;
   canReplay: boolean;
   canSkip: boolean;
+  /** Passing over plays unseen until the next big moment. */
+  skipping: boolean;
+  /** The play after which skipping ahead stopped for a big moment. */
+  momentSeq: number | null;
 }
 
 /** Clock rate for each pace. Realistic plays at life speed. */
@@ -60,6 +66,9 @@ export class Director {
   /** A replay asked for while the game is paused still plays. */
   private replayPaused = false;
   private pacing: Pacing;
+  private skipping = false;
+  /** Plays have gone by since the picture was made. */
+  private outdated = false;
   private subscribers = new Set<() => void>();
   private current: DirectorSnapshot;
 
@@ -78,6 +87,8 @@ export class Director {
       replaying: false,
       canReplay: false,
       canSkip: false,
+      skipping: false,
+      momentSeq: null,
     };
   }
 
@@ -114,6 +125,7 @@ export class Director {
       replaying: this.replayState !== null,
       canReplay: this.lastPlay !== null && (this.script !== this.lastPlay || this.shownReveal),
       canSkip: this.playing,
+      skipping: this.skipping,
     };
     const keys = Object.keys(next) as (keyof DirectorSnapshot)[];
     if (keys.every((key) => next[key] === this.current[key])) return;
@@ -130,6 +142,7 @@ export class Director {
       }
       this.queue.push(event);
     }
+    if (this.skipping) this.passOver();
     if (this.pacing === "instant") this.settleAll();
     while (this.queue.length > MAX_QUEUE) this.settleOne(this.queue.shift()!);
     if (!this.playing) this.startNext();
@@ -142,7 +155,8 @@ export class Director {
     this.standBy(event);
     this.replayState = null;
     this.lastPlay = null;
-    this.publish({ revealed: null, revealedSeq: event.seq });
+    this.skipping = false;
+    this.publish({ revealed: null, revealedSeq: event.seq, momentSeq: null });
   }
 
   /**
@@ -156,11 +170,13 @@ export class Director {
     this.nextCue = this.script.cues.length;
     this.shownReveal = true;
     this.stage = null;
+    this.outdated = false;
   }
 
   /** Makes an outcome public without showing how it happened. */
   private settleOne(event: PlayEvent): void {
     this.stage = null;
+    this.outdated = true;
     this.publish({ revealed: event, revealedSeq: event.seq });
   }
 
@@ -238,7 +254,54 @@ export class Director {
     this.publish();
   }
 
+  /**
+   * Settles plays unseen, as fast as they arrive, until the situation calls for watching. Judged
+   * from what has already happened, never from what comes next.
+   */
+  skipAhead(): void {
+    if (this.skipping || this.current.revealed?.after.gameOver) return;
+    this.endReplay();
+    this.skipping = true;
+    // It belongs to a part of the game the viewer has left behind.
+    this.lastPlay = null;
+    this.publish({ momentSeq: null });
+    this.passOver();
+    // Plays that were already waiting when it stopped are shown as usual.
+    if (!this.skipping && !this.playing) this.startNext();
+    this.publish();
+  }
+
+  /** Goes back to showing plays, from wherever the game is now. */
+  stopSkipping(): void {
+    if (!this.skipping) return;
+    this.skipping = false;
+    const last = this.current.revealed;
+    if (last && this.outdated) this.standBy({ ...last, kind: "session", before: last.after });
+    this.publish();
+  }
+
+  private passOver(): void {
+    if (this.playing) {
+      const { event } = this.script!;
+      this.skipCurrent();
+      this.lastPlay = null;
+      this.stopIfTime(event);
+    }
+    while (this.skipping && this.queue.length > 0) {
+      const event = this.queue.shift()!;
+      this.settleOne(event);
+      this.stopIfTime(event);
+    }
+  }
+
+  private stopIfTime(event: PlayEvent): void {
+    const moment = isBigMomentNext(event);
+    if (moment || event.after.gameOver) this.stopSkipping();
+    if (moment) this.publish({ momentSeq: event.seq });
+  }
+
   setPaused(paused: boolean): void {
+    if (paused) this.stopSkipping();
     if (paused !== this.paused) this.replayPaused = paused;
     this.paused = paused;
     this.publish();

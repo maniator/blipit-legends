@@ -156,6 +156,19 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [status, onUnavailable]);
 
   const managing = manager.controls?.managerMode === true && !shown.gameOver;
+  const deciding = managing && shown.pendingDecision !== null;
+  // A decision is never passed over: the manager gets the field back to look at while choosing.
+  React.useEffect(() => {
+    if (deciding && show.skipping) director.stopSkipping();
+  }, [director, deciding, show.skipping]);
+  // A half-made lineup change holds the game still, and is finished or closed first.
+  const canSkipAhead = !shown.gameOver && !deciding && !show.skipping && gate?.held !== true;
+  const skipAhead = () => {
+    onPausedChange(false);
+    // Nobody could watch the big moment at a pace that shows nothing.
+    if (settings.pacing === "instant") setSettings({ pacing: "realistic" });
+    director.skipAhead();
+  };
   const floating = useFloatingWindow({
     host: stageRef,
     info: {
@@ -263,6 +276,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             paused,
             onPausedChange,
             onSkip: show.canSkip ? () => director.skip() : null,
+            onSkipAhead: canSkipAhead ? skipAhead : null,
+            skipping: show.skipping ? { onStop: () => director.stopSkipping() } : null,
+            momentSeq: show.momentSeq,
             onReplay: show.canReplay ? () => director.startReplay() : null,
             unfolding: show.unfolding,
           }}

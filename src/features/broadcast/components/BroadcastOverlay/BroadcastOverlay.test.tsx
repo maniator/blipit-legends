@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { isBigMomentNext } from "@feat/broadcast/director/moment";
 import type { ContextValue, DecisionType, PlayEvent } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
@@ -54,6 +55,9 @@ const setup = (
       paused: false,
       onPausedChange: vi.fn(),
       onSkip: vi.fn(),
+      onSkipAhead: vi.fn(),
+      skipping: null,
+      momentSeq: null,
       onReplay: vi.fn(),
       unfolding: false,
     },
@@ -386,6 +390,46 @@ describe("controls", () => {
     expect(screen.queryByTestId("broadcast-caption")).toBeNull();
     update({}, { caption, settings: { ...DEFAULT_BROADCAST_SETTINGS, captions: true } });
     expect(screen.getByTestId("broadcast-caption")).toHaveTextContent("JosieHe sat on that one.");
+  });
+});
+
+describe("skipping to the next big moment", () => {
+  const { events } = playGame(2);
+  const moment = events.find(isBigMomentNext) as PlayEvent;
+
+  it("closes an open panel first, and works from the keyboard", () => {
+    const { props } = setup();
+    press("Manager");
+    press("Skip to the next big moment");
+    expect(props.playback.onSkipAhead).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("broadcast-manager-panel")).toBeNull();
+    fireEvent.keyDown(document.body, { key: "b" });
+    expect(props.playback.onSkipAhead).toHaveBeenCalledTimes(2);
+  });
+
+  it("is off when there is nothing to skip to", () => {
+    const { props, update } = setup();
+    update({}, { playback: { ...props.playback, onSkipAhead: null } });
+    expect(screen.getByRole("button", { name: "Skip to the next big moment" })).toBeDisabled();
+  });
+
+  it("covers the picture and shows no cards on the way, then says why it stopped", () => {
+    const onStop = vi.fn();
+    const { props, update } = setup(moment.after, { revealed: moment });
+    const { playback } = props;
+    update(moment.after, { revealed: moment, playback: { ...playback, skipping: { onStop } } });
+    expect(screen.getByTestId("broadcast-curtain")).toBeInTheDocument();
+    expect(screen.getByTestId("broadcast-scorebug")).toBeInTheDocument();
+    expect(graphicKind()).toBeNull();
+    press("Stop here");
+    expect(onStop).toHaveBeenCalled();
+
+    update(moment.after, { revealed: moment, playback: { ...playback, momentSeq: moment.seq } });
+    expect(screen.queryByTestId("broadcast-curtain")).toBeNull();
+    expect(graphicKind()).toBe("moment");
+    expect(screen.getByTestId("broadcast-graphic")).toHaveTextContent(/(Top|Bottom) of the \d/);
+    act(() => vi.advanceTimersByTime(5100));
+    expect(graphicKind()).toBe("matchup");
   });
 });
 

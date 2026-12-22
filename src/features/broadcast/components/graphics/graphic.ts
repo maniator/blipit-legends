@@ -1,4 +1,4 @@
-export type GraphicKind = "pitch" | "play" | "homerun" | "roster" | "inning" | "matchup";
+export type GraphicKind = "pitch" | "play" | "homerun" | "roster" | "inning" | "matchup" | "moment";
 
 export interface GraphicPerson {
   role: string;

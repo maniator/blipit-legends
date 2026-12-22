@@ -16,6 +16,8 @@ export interface PresentationSource {
     revealedSeq: number;
     /** Nothing is left to show. */
     settled: boolean;
+    /** Plays are being passed over unseen, so there is nothing to wait for between pitches. */
+    skipping?: boolean;
   };
 }
 
@@ -65,6 +67,7 @@ export const PresentationProvider: React.FunctionComponent<{
 
   const waiting = shown ? events.find((event) => event.seq > shown.revealedSeq) : undefined;
   const ready = shown !== null && !waiting && shown.settled;
+  const hurried = instant || shown?.skipping === true;
 
   // Log lines have no event of their own; hold back whatever was added since the last reveal.
   const publicLog = React.useRef(live.log);
@@ -78,8 +81,8 @@ export const PresentationProvider: React.FunctionComponent<{
   else if (active && !ready) value = { ...live, pendingDecision: null };
 
   const gate = React.useMemo(
-    () => (active ? { ready, instant, held, hold, attach } : null),
-    [active, ready, instant, held, hold],
+    () => (active ? { ready, instant: hurried, held, hold, attach } : null),
+    [active, ready, hurried, held, hold],
   );
 
   return (
