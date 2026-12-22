@@ -236,6 +236,7 @@
     │       │   ├── reducer.ts          # Reducer factory; exports detectDecision(), re-exports stratMod
     │       │   ├── fieldingDecision.ts # detectFieldingDecision(): intentional walk for the team in the field
     │       │   ├── handlers/           # Action-specific reducer handlers (decisions, lifecycle, setup, sim)
+    │       │   ├── pitchLocation/      # Where each pitch crossed the plate (State.atBatPitches); never affects results
     │       │   └── pitchSimulation/    # Pitch simulation modules (battedBall, fatigue, swingDecision, swingOutcome)
     │       ├── hooks/
     │       │   ├── useAutoPlayScheduler.ts  # Speech-gated setTimeout scheduler; pauses on manager decisions
