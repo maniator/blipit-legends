@@ -1,6 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { createMixedManagedSeason, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import {
+  createMixedManagedSeason,
+  resetAppState,
+  skipDrawing,
+  startGameViaPlayBall,
+} from "../utils/helpers";
 
 const teamNames = (page: Page) =>
   page.getByTestId("scoreboard").locator("tbody tr td:first-child").allInnerTexts();
@@ -37,6 +42,11 @@ test.describe("Stuck games", () => {
     test(`a game reloaded before its first half inning ends keeps going (${view})`, async ({
       page,
     }) => {
+      // Two 3D starts are slow without a graphics card, and this is about the game, not the picture.
+      if (view === "broadcast") {
+        test.setTimeout(180_000);
+        await skipDrawing(page);
+      }
       await page.addInitScript(
         (view) => localStorage.setItem("gameView", JSON.stringify(view)),
         view,
@@ -50,7 +60,7 @@ test.describe("Stuck games", () => {
           ? page.getByTestId("scoreboard")
           : page.getByTestId("broadcast-scorebug");
       await expect(score).toContainText(view === "classic" ? "Visitors" : "VIS", {
-        timeout: 30_000,
+        timeout: view === "classic" ? 30_000 : 90_000,
       });
       await expect(page.getByText("Unknown Team")).toHaveCount(0);
     });

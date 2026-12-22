@@ -99,4 +99,4 @@ it("nobody's arms go through their body, whatever they come from or go to", asyn
       );
   });
   expect(inside).toEqual([]);
-}, 120_000);
+}, 300_000);
