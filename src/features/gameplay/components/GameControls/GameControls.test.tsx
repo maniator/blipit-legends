@@ -315,8 +315,13 @@ describe("GameControls", () => {
       );
 
     it("names the schedule as the place the buttons lead to", () => {
-      renderLeagueGame(<GameControls onBackToHome={vi.fn()} onNewGame={vi.fn()} />, true);
+      renderLeagueGame(<GameControls onBackToHome={vi.fn()} onNewGame={vi.fn()} />);
       expect(screen.getByTestId("back-to-home-button")).toHaveTextContent("← Schedule");
+    });
+
+    it("has a single way to the schedule once the game is over", () => {
+      renderLeagueGame(<GameControls onBackToHome={vi.fn()} onNewGame={vi.fn()} />, true);
+      expect(screen.queryByTestId("back-to-home-button")).not.toBeInTheDocument();
       expect(screen.getByTestId("new-game-button")).toHaveTextContent("Back to schedule");
     });
 

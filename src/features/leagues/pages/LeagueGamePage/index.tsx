@@ -9,7 +9,7 @@ import { continueLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
 import { loadLeagueGame, setUpLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { appLog } from "@shared/utils/logger";
-import { useLocation, useNavigate, useOutletContext, useParams } from "react-router";
+import { useLocation, useNavigate, useNavigation, useOutletContext, useParams } from "react-router";
 
 import { getDb } from "@storage/db";
 import type {
@@ -79,7 +79,12 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
     };
   }, [seasonGameId, choice]);
 
+  const isLeavingRef = React.useRef(false);
+  isLeavingRef.current = useNavigation().state !== "idle";
+
   const handleConsumeSetup = React.useCallback(() => {
+    // Navigating now would cancel a Back that is still loading the page it leads to.
+    if (isLeavingRef.current) return;
     navigate(location.pathname, { replace: true, state: null });
   }, [navigate, location.pathname]);
 

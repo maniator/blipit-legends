@@ -181,10 +181,13 @@ const GameControls: React.FunctionComponent<Props> = ({
     onOpenChange: handleDecisionPanelOpenChange,
   };
 
+  // After a league game both buttons would lead to the schedule.
+  const showBack = onBackToHome && !(leadsTo === "schedule" && gameOver && onNewGame);
+
   return (
     <>
       <Controls>
-        {onBackToHome && (
+        {showBack && (
           <Button
             $variant="home"
             onClick={onBackToHome}

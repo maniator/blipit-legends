@@ -42,7 +42,11 @@ vi.mock("@feat/gameplay/components/Game", () => ({
 
 const openGame = { seasonId: "s_1", awayName: "Owls", homeName: "Foxes", status: "open" } as const;
 
-const openPage = (state: unknown = null, id = "sg_1") => {
+const openPage = (
+  state: unknown = null,
+  id = "sg_1",
+  loadSlowPage: () => Promise<null> = async () => null,
+) => {
   const ctx = { onGameSessionStarted: vi.fn(), onGameOver: vi.fn() };
   const router = createMemoryRouter(
     [
@@ -50,6 +54,7 @@ const openPage = (state: unknown = null, id = "sg_1") => {
         element: <Outlet context={ctx} />,
         children: [
           { path: "/game/league/:seasonGameId", element: <LeagueGamePage /> },
+          { path: "/slow", loader: loadSlowPage, element: <div data-testid="elsewhere" /> },
           { path: "*", element: <div data-testid="elsewhere" /> },
         ],
       },
@@ -153,6 +158,20 @@ describe("LeagueGamePage", () => {
       pathname: "/game",
       state: { pendingLoadSave: save, pendingGameSetup: null },
     });
+  });
+
+  it("does not hold up a Back that is still loading its page", async () => {
+    let finishLoading = () => {};
+    const loading = new Promise<null>((resolve) => (finishLoading = () => resolve(null)));
+    const router = openPage({ choice: "watch" }, "sg_1", () => loading);
+    await screen.findByTestId("game");
+    void router.navigate("/slow");
+    await waitFor(() => expect(router.state.navigation.state).toBe("loading"));
+
+    fireEvent.click(screen.getByText("started"));
+    finishLoading();
+    expect(await screen.findByTestId("elsewhere")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/slow");
   });
 
   it("starts over for another league game", async () => {
