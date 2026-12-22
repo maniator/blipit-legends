@@ -1,5 +1,7 @@
 # Game Session Refactor — Pre-v2 Architecture Work
 
+> **No longer a gate, 2026-12-22.** What is kept from this plan is story 22.4 in [epics.md](../../_bmad-output/planning-artifacts/epics.md).
+
 > Status: **PLANNED** — implement this epic immediately after League v1 merges and before any v2 scope begins.
 
 ## Problem

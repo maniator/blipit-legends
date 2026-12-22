@@ -314,14 +314,14 @@ If the vars were defined only inside `[data-theme]`-scoped rules, they would be 
 
 ### WCAG 2.2 AA Compliance
 
-| Criterion                          | Requirement                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Normal text (< 18pt)               | 4.5:1 minimum contrast ratio in both themes                                                      |
-| Large text (≥ 18pt or ≥ 14pt bold) | 3:1 minimum                                                                                      |
-| UI components and graphics         | 3:1 minimum                                                                                      |
-| Focus Appearance (2.4.11 AA)       | Focus ring ≥ 2px solid, offset ≥ 2px                                                             |
-| Target Size (2.5.5 Target Size)    | 44×44px minimum touch target                                                                     |
-| Color not as sole indicator        | Game state (bases, BSO dots) must use shape + color — already true in dark mode, verify in light |
+| Criterion                                   | Requirement                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Normal text (< 18pt)                        | 4.5:1 minimum contrast ratio in both themes                                                      |
+| Large text (≥ 18pt or ≥ 14pt bold)          | 3:1 minimum                                                                                      |
+| UI components and graphics                  | 3:1 minimum                                                                                      |
+| Focus Appearance (2.4.13 AAA, our own rule) | Focus ring ≥ 2px solid, offset ≥ 2px                                                             |
+| Target Size (2.5.5 Target Size)             | 44×44px minimum touch target                                                                     |
+| Color not as sole indicator                 | Game state (bases, BSO dots) must use shape + color — already true in dark mode, verify in light |
 
 ### Known Risk: Orange on Light Background
 

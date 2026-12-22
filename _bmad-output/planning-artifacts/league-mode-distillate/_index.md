@@ -11,6 +11,8 @@ token_estimate: 14000
 parts: 6
 ---
 
+> **Replaced for order and rules, 2026-12-22.** The [league PRD](../league-module/prd.md) wins wherever the two differ. Use this only for details of later releases, and don't run the old prompts as they are.
+
 - Distillate of all 22 League Mode planning docs (v0–v4); ~92K source tokens compressed to ~14K; lossless for implementation use
 - **This is the sole canonical reference** — source docs (docs/league-mode/) were removed after v1 shipped
 - Consumer: bmad agents (John/PM planning, Winston/Architect CR gates, Amelia/Dev implementation, Buck/Baseball-Manager realism review, Sally/UX design sign-off)
