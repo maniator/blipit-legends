@@ -233,11 +233,13 @@ const pitchTokens = (
 };
 
 const outcomeBank = (event: PitchEvent): readonly string[] => {
-  const { result, outcome, endsGame, runs } = event;
+  const { result, outcome, endsGame, runs, recorded } = event;
   const walkOff = endsGame && event.battingTeam === 1 && runs > 0;
   if (walkOff) return result === "homerun" ? RES.WALK_OFF_HOMER : RES.WALK_OFF;
   if (result === "walk") {
     if (outcome === "intentional_walk") return PITCH.INTENTIONAL_WALK;
+    if (recorded?.call === "hitBatter")
+      return runs > 0 ? PITCH.HIT_BATTER_FORCES_RUN : PITCH.HIT_BATTER;
     return runs > 0 ? PITCH.WALK_FORCES_RUN : PITCH.WALK;
   }
   if (result === "strikeout") {

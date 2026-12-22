@@ -343,6 +343,8 @@ describe("catches, dives and tag-ups over whole games", () => {
           if (base === 2 && distance(at, bagSpot(3)) < 1) break;
           const when = `${id} ${track.role} ${(t - contactAt).toFixed(1)} s after contact`;
           expect(speed, when).toBeGreaterThan(5.4);
+          // Any faster than under a home run would give away that it is none.
+          if (base < 2) expect(speed, when).toBeLessThan(8.3);
         }
         seen[homer ? "homerun" : "caught"] += 1;
       }

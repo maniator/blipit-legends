@@ -202,16 +202,9 @@ def paint_leather(s):
     weave = np.maximum(np.cos(u * 2 * np.pi), np.cos(v * 2 * np.pi))
     s.height += lace * 0.0028 * np.clip(weave * 1.4, 0, 1)
     s.shade *= 1 - lace * 0.45 * np.clip(-weave * 2 - 0.2, 0, 1)
-    if s.part.name == "mitt":
-        ring = np.hypot(q[:, 0] + 0.02, (q[:, 1] - 0.105) * 0.9)
-        s.height -= palm * 0.0015 * line(ring - 0.076, 0.004)
-        angle = np.arctan2(q[:, 0] + 0.02, q[:, 1] - 0.105)
-        s.trim = line(ring - 0.098, 0.010) * np.clip(np.cos(angle * 26) * 4 - 1, 0, 1)
-        s.height += 0.002 * s.trim
-    else:
-        tips = q[:, 1] - 0.196 + 1.4 * np.clip(q[:, 0] - 0.03, 0, 1)
-        s.trim = palm * line(tips, 0.008) * (q[:, 0] > -0.045)
-        s.height += 0.0018 * s.trim
+    tips = q[:, 1] - 0.196 + 1.4 * np.clip(q[:, 0] - 0.03, 0, 1)
+    s.trim = palm * line(tips, 0.008) * (q[:, 0] > -0.045)
+    s.height += 0.0018 * s.trim
 
 
 def paint_wood(s):
@@ -234,10 +227,26 @@ def paint_padding(s):
         s.height -= 0.002 * line(np.abs(s.p[:, 0]) - 0.045, 0.004) * (y < 1.42)
 
 
+def paint_guard(s):
+    """Molded plates: a dark line under each lip, a colored edge, and two channels down the shin."""
+    from equipment import LIPS, plates
+
+    y, knee = s.p[:, 1], s.athlete.joints["calf_l"][1]
+    ankle, middle = s.athlete.joints["foot_l"], s.athlete.joints["calf_l"][0]
+    lip = plates(y, knee)
+    s.height += 0.0018 * lip + 0.0001 * s.grain[1]
+    s.shade *= 1 - 0.45 * sum(line(y - knee - at + 0.004, 0.009) for at in LIPS)
+    s.trim = np.clip(sum(line(y - knee - at - 0.0055, 0.006) for at in LIPS), 0, 1)
+    across = np.abs(s.p[:, 0] - np.interp(y, [ankle[1], knee], [ankle[0], middle]))
+    shin = ramp(-y, -knee + 0.075, -knee + 0.085) * ramp(y, ankle[1] + 0.045, ankle[1] + 0.055)
+    s.height -= 0.0022 * line(across - 0.027, 0.007) * shin
+    s.shade *= 1 - 0.35 * line(across - 0.027, 0.006) * shin
+
+
 PAINTERS = {
     "jersey": paint_jersey, "belt": paint_belt, "pants": paint_pants, "pants_high": paint_pants, "cap": paint_cap, "helmet": paint_helmet,
-    "catcher_helmet": paint_helmet, "shoe": paint_shoe, "sock": paint_sock, "glove": paint_leather, "mitt": paint_leather,
-    "bat": paint_wood, "chest_protector": paint_padding, "shin_guard": paint_padding,
+    "catcher_helmet": paint_helmet, "shoe": paint_shoe, "sock": paint_sock, "glove": paint_leather,
+    "bat": paint_wood, "chest_protector": paint_padding, "shin_guard": paint_guard,
 }  # fmt: skip
 
 
@@ -291,7 +300,7 @@ def paint(athlete, parts, near, size):
             crease = sum(hollows(part.v, part.f, part.n, steps) / depth for steps, depth in ((8, 0.0011), (40, 0.0050)))
             crease = gather(owner, bary, part.f, crease[:, None])[hit][:, 0]
             shade *= 1 - (0.27 if part.name.startswith("pants") else 0.20) * np.tanh(crease)
-        if part.name in ("glove", "mitt"):
+        if part.name == "glove":
             fold = sum(hollows(part.v, part.f, part.n, steps) / depth for steps, depth in ((6, 0.0006), (30, 0.0030)))
             shade *= 1 - 0.24 * np.clip(gather(owner, bary, part.f, fold[:, None])[hit][:, 0], -0.4, 1.8)
         rough = np.array([ROUGHNESS.get(z, 0.8) for z in ZONES])[sheet.z] + 0.03 * sheet.grain[2] * (rough_room := 1 - cloth)

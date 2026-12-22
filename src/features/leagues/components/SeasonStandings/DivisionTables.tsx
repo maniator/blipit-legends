@@ -2,6 +2,8 @@ import * as React from "react";
 
 import type { TeamStandingRow } from "@blipit/league";
 import { seasonTeamPath } from "@feat/leagues/utils/leaguePaths";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import { useNavigate } from "react-router";
 
 import {
@@ -10,6 +12,7 @@ import {
   StandingsRow,
   StandingsTable,
   StandingsTd,
+  StandingsTeam,
   StandingsTeamName,
   StandingsTh,
   YourTeam,
@@ -27,6 +30,7 @@ interface TableProps {
   table: Table;
   seasonId: string;
   nameById: ReadonlyMap<string, string>;
+  logos: ReadonlyMap<string, TeamWithLogo>;
   managedTeamId?: string;
 }
 
@@ -34,6 +38,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
   table,
   seasonId,
   nameById,
+  logos,
   managedTeamId,
 }) => {
   const navigate = useNavigate();
@@ -76,8 +81,13 @@ const TeamTable: React.FunctionComponent<TableProps> = ({
               title="View team"
             >
               <StandingsTd>
-                <StandingsTeamName>{nameById.get(row.seasonTeamId) ?? "—"}</StandingsTeamName>
-                {row.seasonTeamId === managedTeamId && <YourTeam> Your team</YourTeam>}
+                <StandingsTeam>
+                  <TeamLogo team={logos.get(row.seasonTeamId)} size={24} />
+                  <span>
+                    <StandingsTeamName>{nameById.get(row.seasonTeamId) ?? "—"}</StandingsTeamName>
+                    {row.seasonTeamId === managedTeamId && <YourTeam> Your team</YourTeam>}
+                  </span>
+                </StandingsTeam>
               </StandingsTd>
               <StandingsTd>{row.wins}</StandingsTd>
               <StandingsTd>{row.losses}</StandingsTd>

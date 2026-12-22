@@ -18,6 +18,10 @@ const NEW_ENGINE_SPECS = [
   "help-page",
   "home",
   "layout",
+  "league",
+  "league-box-score",
+  "league-game-page",
+  "league-qa-followup",
   "manage-teams-and-custom-game-flow",
   "manager-mode",
   "modals",
@@ -27,6 +31,7 @@ const NEW_ENGINE_SPECS = [
   "reload-game",
   "responsive-smoke",
   "save-load",
+  "skipped-games",
   "smoke",
   "speed-and-pause",
   "starting-pitcher-selection",
@@ -111,11 +116,13 @@ export default defineConfig({
     {
       name: "new-engine",
       testMatch: NEW_ENGINE_SPECS,
-      // League games stay on today's engine until the new one can keep their results.
       // A game has one save there, so none is left in the list after deleting it (new-engine.spec.ts).
       grepInvert: [
-        /@mobile-only|@iphone-15-only|@flaky|@league/,
+        /@mobile-only|@iphone-15-only|@flaky/,
         /delete button removes a save from the list/,
+        // A league game is kept by itself there, and "Save current game" makes no copy of it.
+        /a save of a league game that is over stays a copy/,
+        /a league game loaded from Saves goes on as the league game/,
       ],
       // The pictures hold today's play-by-play, which is another game. The rest still counts.
       ignoreSnapshots: true,

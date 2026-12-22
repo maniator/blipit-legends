@@ -21,6 +21,7 @@ import { BenchFormSection, LineupFormSection, PitchersSection } from "./RosterSe
 import { ButtonRow, CancelBtn, EditorContainer, EditorTitle, ErrorMsg, SaveBtn } from "./styles";
 import { TeamColorsSection } from "./TeamColorsSection";
 import { TeamInfoSection } from "./TeamInfoSection";
+import { TeamLogoSection } from "./TeamLogoSection";
 import { useEditorDragHandlers } from "./useEditorDragHandlers";
 import type { PendingPlayerImport } from "./useImportPlayerFile";
 import { useImportPlayerFile } from "./useImportPlayerFile";
@@ -35,7 +36,7 @@ type Props = {
 
 const saveErrorText = (error: unknown): string => {
   if (error instanceof CustomTeamLockedError)
-    return "This team is in an active season, so its roster can't change. To change only its colors, reopen the team and pick them again.";
+    return "This team is in an active season, so its roster can't change. To change only its colors or logo, reopen the team and pick them again.";
   return error instanceof Error ? error.message : "Save failed.";
 };
 
@@ -124,13 +125,14 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     const shown = teamColorsOf({ id: teamId, colors: state.colors });
     const before = teamColorsOf({ id: teamId, colors: saved.colors });
     const colorsChanged = shown.primary !== before.primary || shown.secondary !== before.secondary;
+    const logoChanged = state.mascot !== saved.mascot;
     // Compared by content, so an edit that was undone doesn't count. Adding a player always does:
     // removing an imported one again still has to reach the database.
     const rosterChanged = state.playerAdded || rosterText(state) !== rosterText(saved);
-    // Saving colors alone leaves the roster out. A team in an active season, or an imported one
-    // with roster problems, can then still change its colors.
-    const onlyColors = isEditMode && colorsChanged && !rosterChanged;
-    const err = onlyColors ? "" : validateEditorState(state);
+    // Saving looks alone leaves the roster out. A team in an active season, or an imported one
+    // with roster problems, can then still change its colors and logo.
+    const onlyLooks = isEditMode && (colorsChanged || logoChanged) && !rosterChanged;
+    const err = onlyLooks ? "" : validateEditorState(state);
     if (err) {
       dispatch({ type: "SET_ERROR", error: err });
       setTimeout(() => {
@@ -144,7 +146,8 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
       if (team) {
         await updateTeam(team.id, {
           ...(colorsChanged && { colors: input.colors }),
-          ...(!onlyColors && { roster: input.roster }),
+          ...(logoChanged && { logo: input.logo ?? null }),
+          ...(!onlyLooks && { roster: input.roster }),
         });
         onSave(team.id);
       } else {
@@ -171,6 +174,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
         state={state}
         dispatch={dispatch}
       />
+      <TeamLogoSection teamId={teamId} state={state} dispatch={dispatch} />
 
       {state.error && (
         <ErrorMsg
