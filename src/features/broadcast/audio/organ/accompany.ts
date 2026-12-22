@@ -23,6 +23,12 @@ const pedal = (chord: PlacedChord, at: number, length: number, fifth = false): N
   return { at, length, midi: fifth ? above : root, part: "bass" };
 };
 
+/** Next step of a walking line that starts on the chord's root. */
+const step = (chord: PlacedChord, beat: number): number => {
+  const [, third, fifth] = chord.intervals;
+  return bassNote(chord.root) + [0, third, fifth, fifth + 2][beat % 4];
+};
+
 const beats = (chord: PlacedChord): number[] =>
   Array.from({ length: Math.max(1, Math.round(chord.length)) }, (_, i) => chord.at + i);
 
@@ -38,10 +44,10 @@ const STYLES: Record<Accompaniment, (chord: PlacedChord, meter: number) => Note[
       const beat = Math.round(at) % meter;
       return beat === Math.round(chord.at) % meter ? [pedal(chord, at, 0.8)] : stab(chord, at, 0.4);
     }),
-  /** Off-beat eighth chords over a walking bass. */
+  /** Off-beat eighth chords over a walking bass: root, third, fifth, sixth. */
   stride: (chord) =>
     beats(chord).flatMap((at, i) => [
-      pedal(chord, at, 0.7, i % 2 === 1),
+      { at, length: 0.85, midi: step(chord, i), part: "bass" as const },
       ...stab(chord, at + 2 / 3, 0.25),
     ]),
   /** 6/8: two dotted beats of bass, chord. */

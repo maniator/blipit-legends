@@ -9,7 +9,6 @@ import {
   playerName,
 } from "@feat/broadcast/components/gameFacts";
 import type { ScoreboardFeed, TeamLook } from "@feat/broadcast/renderer/types";
-import type { Pacing } from "@feat/broadcast/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
 
@@ -21,7 +20,7 @@ const byTeam = (count: (team: 0 | 1) => number): Pair => [count(0), count(1)];
 export const scoreboardFeed = (
   state: State,
   looks: readonly [TeamLook, TeamLook],
-  about: { game: string; pacing: Pacing },
+  about: Pick<ScoreboardFeed, "game" | "pacing" | "moment">,
 ): ScoreboardFeed => {
   const batterId = currentBatterId(state);
   const pitcher = currentPitcher(state);

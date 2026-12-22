@@ -2,7 +2,8 @@
  * Shared styled-components for career stats tables.
  * Used by CareerStatsPage and PlayerCareerPage.
  */
-import styled from "styled-components";
+import { mq } from "@shared/utils/mediaQueries";
+import styled, { css } from "styled-components";
 
 /** Row of tab buttons. */
 export const TabBar = styled.div`
@@ -47,11 +48,22 @@ export const TableWrapper = styled.div`
   -webkit-overflow-scrolling: touch;
 `;
 
-/** Full-width stats table. */
-export const StatsTable = styled.table`
+/** Full-width stats table. A $compact one gets as narrow as its numbers, to fit on a phone. */
+export const StatsTable = styled.table<{ $compact?: boolean }>`
   width: 100%;
   border-collapse: collapse;
-  min-width: 600px;
+  min-width: ${({ $compact }) => ($compact ? 0 : "600px")};
+
+  ${({ $compact, theme }) =>
+    $compact &&
+    css`
+      ${mq.mobile} {
+        th,
+        td {
+          padding-inline: ${theme.spacing.xxs};
+        }
+      }
+    `}
 `;
 
 /** Table header cell. */

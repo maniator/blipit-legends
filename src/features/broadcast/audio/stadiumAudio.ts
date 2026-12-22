@@ -33,6 +33,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
   let suspending: ReturnType<typeof setTimeout> | null = null;
   let listener: Parameters<StadiumAudio["setListener"]>[0] = null;
   let excitement: number | null = null;
+  let onAir = true;
   const volumes = new Map<AudioChannel, number>();
   const musicListeners = new Set<Parameters<StadiumAudio["onMusic"]>[0]>();
 
@@ -74,6 +75,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
     });
     volumes.forEach((volume, channel) => engine?.setVolume(channel, volume));
     engine.setListener(listener);
+    engine.setOnAir(onAir);
     if (excitement !== null) engine.setExcitement(excitement);
     if (paused) engine.setOpen(false, 0);
   };
@@ -112,6 +114,10 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
     setListener: (pose) => {
       listener = pose;
       engine?.setListener(pose);
+    },
+    setOnAir: (next) => {
+      onAir = next;
+      engine?.setOnAir(next);
     },
     setExcitement: (level) => {
       excitement = level;

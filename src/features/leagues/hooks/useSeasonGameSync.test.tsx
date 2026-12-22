@@ -52,12 +52,12 @@ describe("useSeasonGameSync", () => {
       "sg_1",
       expect.objectContaining({ awayScore: 2, homeScore: 5 }),
     );
-    expect(readSeasonGameProgress()).toBeNull();
+    expect(readSeasonGameProgress("sg_1")).toBeNull();
   });
 
   it("keeps the game when its result cannot be stored", async () => {
     vi.mocked(applySeasonGameResult).mockRejectedValue(new Error("db down"));
     await finishGame();
-    expect(readSeasonGameProgress()).not.toBeNull();
+    expect(readSeasonGameProgress("sg_1")).not.toBeNull();
   });
 });

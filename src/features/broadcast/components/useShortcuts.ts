@@ -1,9 +1,10 @@
 import * as React from "react";
 
-const TYPING = "input, select, textarea, [contenteditable='true']";
+/** Somewhere keys mean something else: a field, or a dialog in front of the game. */
+const TYPING = "input, select, textarea, [contenteditable='true'], dialog[open]";
 
 /**
- * Single-key shortcuts, ignored while typing, choosing from a list or holding a modifier.
+ * Single-key shortcuts, ignored while typing, choosing from a list, in a dialog or holding a modifier.
  * Handlers may be null when the action is unavailable.
  */
 export const useShortcuts = (
