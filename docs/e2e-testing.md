@@ -138,7 +138,7 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 - Commits updated PNGs back to the branch; the commit triggers `playwright-e2e` to validate them.
 - Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request; every push to `master` keeps its own `ci` and `lint` run.
 
-Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base becomes `master`; the checks then start by themselves. Editing a title or description starts only the description check; the others show as skipped, never under the name of a required check.
+Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base is `master` and it then gets a push, or is closed and reopened. Changing the base alone starts nothing, and the pull request stays blocked until the required checks have run. The workflows must not listen for `edited`: a title or description edit then adds an empty run for the same commit, and GitHub blocks the merge although every required check has passed.
 
 ---
 

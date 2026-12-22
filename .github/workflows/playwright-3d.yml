@@ -12,9 +12,8 @@ on:
     branches:
       - master
   pull_request:
-    # "edited" is how GitHub announces that a pull request now points at master. It also
-    # fires for title and description edits; those start nothing (see the job's "if").
-    types: [opened, synchronize, reopened, edited]
+    # No "edited" here: a title or description edit would add an empty run for the same commit,
+    # and GitHub then blocks the merge although every required check has passed.
     branches:
       - master
     paths:
@@ -36,13 +35,12 @@ on:
 # On master a running run finishes, and only the newest waiting one follows it. Several merges
 # in a row would otherwise fill the line for machines with one full run each.
 concurrency:
-  group: playwright-3d-${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && github.run_id || github.ref }}
+  group: playwright-3d-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   broadcast:
     name: 3D (${{ matrix.name }})
-    if: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -109,7 +107,6 @@ jobs:
   # at once, so the other groups stay on Linux.
   picture:
     name: 3D (picture and controls)
-    if: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from }}
     runs-on: macos-latest
     timeout-minutes: 30
     permissions:
