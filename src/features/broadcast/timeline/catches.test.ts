@@ -37,6 +37,7 @@ const ENOUGH = {
   third: 1,
   gone: 2,
   first: 1,
+  twoOut: 1,
 };
 /** Games shown from start to end; of any more, only the rare plays are. */
 const WHOLE = 8;
@@ -133,6 +134,7 @@ describe("catches, dives and tag-ups over whole games", () => {
       third: 0,
       gone: 0,
       first: 0,
+      twoOut: 0,
     };
     const short = (): boolean =>
       (Object.keys(ENOUGH) as (keyof typeof ENOUGH)[]).some((kind) => seen[kind] < ENOUGH[kind]);
@@ -149,8 +151,8 @@ describe("catches, dives and tag-ups over whole games", () => {
         if (ball.effort === "dive" || ball.effort === "leap") seen[ball.effort] += 1;
         if (whoDid(script, AT_WALL).length > 0) seen.wall += 1;
         if (gone(event)) seen.gone += 1;
-        if (event.result === "homerun" && event.before.outs < 2 && event.before.baseLayout[0])
-          seen.first += 1;
+        if (event.result === "homerun" && event.before.baseLayout[0])
+          seen[event.before.outs < 2 ? "first" : "twoOut"] += 1;
         if (missesDive(script, ball)) seen.missed += 1;
         if (isWild({ event, ball })) seen.wild += 1;
         if (highWithThird({ script, event, ball })) seen.third += 1;
@@ -304,10 +306,10 @@ describe("catches, dives and tag-ups over whole games", () => {
   });
 
   it("gives no home run away before it is gone, and cuts no shot short", () => {
-    let held = 0;
+    let [held, ran] = [0, 0];
     for (const { id, script, event } of plays) {
       const { result, before } = event;
-      if (result !== "homerun" || before.outs === 2) continue;
+      if (result !== "homerun") continue;
       const contactAt = contactOf(script);
       const shots = script.shots.filter(({ t }) => t > contactAt);
       for (const [i, { t }] of shots.slice(1, 4).entries())
@@ -315,11 +317,20 @@ describe("catches, dives and tag-ups over whole games", () => {
       const first = script.actors.find(({ role }) => role === "runner_1");
       if (!before.baseLayout[0] || !first) continue;
       const from = sampleRoot(first, contactAt).at;
+      if (before.outs === 2) {
+        // Off as the ball is hit, as on any other with two outs, and no trot until it is gone.
+        expect(distance(sampleRoot(first, contactAt + 1.5).at, from), id).toBeGreaterThan(2);
+        const { speed } = sampleRoot(first, script.revealAt - 0.3);
+        expect(speed, id).toBeGreaterThan(5.6);
+        ran++;
+        continue;
+      }
       const gone = distance(sampleRoot(first, script.revealAt).at, from);
       expect(gone, id).toBeLessThan(4.5);
       held++;
     }
     expect(held).toBeGreaterThan(0);
+    expect(ran).toBeGreaterThan(0);
   });
 
   it("keeps every outfielder who catches a fly this side of the wall", () => {
@@ -366,6 +377,26 @@ describe("catches, dives and tag-ups over whole games", () => {
               );
           }),
         );
+      }
+    }
+  });
+
+  it("has no runner run into the fielder who has the ball, away from the bags", () => {
+    for (const { id, script } of plays) {
+      const who = script.hit?.fielder;
+      if (!who || who.endsWith("F") || who === "C") continue;
+      const fielder = actorOf(script, who);
+      const runners = script.actors.filter(({ role }) => /^(batter|runner)/.test(role));
+      for (let t = contactOf(script) + 1; t < script.revealAt; t += 0.05) {
+        const { at } = sampleRoot(fielder, t);
+        if (([0, 1, 2, 3] as const).some((bag) => distance(at, bagSpot(bag)) < 3)) continue;
+        for (const runner of runners) {
+          const { at: spot, speed } = sampleRoot(runner, t);
+          if (speed < 1) continue;
+          const gap = distance(at, spot);
+          const when = `${(t - contactOf(script)).toFixed(1)} s after contact`;
+          expect(gap, `${id} ${who} ${runner.role} ${when}`).toBeGreaterThan(0.55);
+        }
       }
     }
   });

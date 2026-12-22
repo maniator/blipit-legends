@@ -17,6 +17,7 @@ import {
   partWay,
   runAnyway,
   runBases,
+  runUntilGone,
   SCORED,
   settleOnBag,
   slidesAgainst,
@@ -41,6 +42,7 @@ import {
 import { quickestRelease, REACT, stepsAfter } from "./handling";
 import { keepApart } from "./keepApart";
 import type { Delivery } from "./pitchSequence";
+import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import { squaredBetween } from "./scriptDraft";
 import type { Stage } from "./stage";
@@ -278,7 +280,7 @@ const runTo = (
   runBases(ctx.draft, roleOf(move), {
     from: move.from,
     to: bag,
-    start: batter ? leaveBox(ctx) : ctx.contactAt + 0.22 + holds,
+    start: batter ? leaveBox(ctx) : ctx.contactAt + SETS_OFF + holds,
     ...run,
     slide: slideFor(ctx, move, bag),
     speed: batter ? OUT_OF_BOX : undefined,
@@ -480,8 +482,9 @@ const advanceSafely = (
     callAtBag(draft, bag, { t, call: "safe", from: contactAt + MOVES_IN, beaten: arrive, more });
     settledAt = Math.max(settledAt, t);
   });
-  const pickedUp = draft.get(plan.fielder).where(freeAt ?? caughtAt).at;
-  const around = infield ? pickedUp : undefined;
+  const holder = draft.get(plan.fielder);
+  const pickedUp = holder.where(freeAt ?? caughtAt).at;
+  const around = infield ? (t: number) => holder.where(t).at : undefined;
   for (const runner of safe) {
     const role = roleOf(runner.move);
     const waiting = waits(ctx, runner.move) && plan.fielded;
@@ -535,6 +538,16 @@ const SEES_IT_GONE = 0.4;
 /** At high speed the picture leaves the trot this long after the ball is gone. */
 const QUICK_TROT = 7;
 
+/** Seconds after contact that runners who don't wait for the ball set off. */
+const SETS_OFF = 0.22;
+
+/** Seconds at a trot from here over the bags that are left. */
+const trotHome = (here: GroundPoint, from: Bag | "batter"): number => {
+  const first = from === "batter" ? 0 : from + 1;
+  const bags = ([0, 1, 2, 3] as const).slice(first).map(bagSpot);
+  return routeLength([here, ...bags]) / TROT;
+};
+
 /** Everybody scores at a trot, in order, and is met at the plate. */
 const roundTheBases = (ctx: PlayContext): number => {
   const { draft, event, plan, contactAt, stage, pacing } = ctx;
@@ -546,8 +559,10 @@ const roundTheBases = (ctx: PlayContext): number => {
   event.moves.forEach((move) => {
     const role = roleOf(move);
     const batter = move.from === "batter";
-    const legs = batter ? 4 : 3 - (move.from as number);
-    let start = batter ? leaveBox(ctx) : contactAt + 1.2;
+    let start = batter ? leaveBox(ctx) : contactAt + SETS_OFF;
+    let from: Bag | "batter" = move.from;
+    let speed = batter ? OUT_OF_BOX : undefined;
+    let early: number | null = null;
     // On a bag or part way, they wait for this one to come down as for any other deep fly: a
     // runner who trots off at once would give it away.
     if (!batter && fly.kind === "flight" && event.before.outs < 2) {
@@ -556,16 +571,21 @@ const roundTheBases = (ctx: PlayContext): number => {
       if (waits(ctx, move)) waitOnBag(draft, role, { base, contactAt, lands, at: fly.to });
       else partWay(draft, role, { base, t: contactAt });
       start = Math.max(start, lands + SEES_IT_GONE);
+    } else if (!batter) {
+      const gone = (plan.clears ?? landsAt(plan)) + SEES_IT_GONE;
+      const running = runUntilGone(draft, role, { from: move.from as Bag, start, gone });
+      if (running) ({ from, start, speed } = running);
+      else early = naturalArrival(move.from, 3, contactAt);
     }
-    const arrive = start + (legs * 27.4) / TROT + 0.6;
+    const arrive = early ?? start + trotHome(draft.get(role).where(start).at, from) + 0.6;
     const actor = draft.get(role);
     runBases(draft, role, {
-      from: move.from,
+      from,
       to: 3,
       start,
       arrive,
       finish: met ? "stop" : "score",
-      speed: batter ? OUT_OF_BOX : undefined,
+      speed,
     });
     if (!met) headIn(draft, role, { t: arrive + SCORED, team: event.battingTeam, jog: true });
     last = Math.max(last, arrive);

@@ -100,8 +100,8 @@ export interface Run {
   finish: Finish;
   /** Speed carried in from a break, m/s. */
   speed?: number;
-  /** Where a fielder stands with the ball, whom runners have to go round. */
-  around?: GroundPoint;
+  /** Where a fielder is who has the ball or goes for it, whom runners have to go round. */
+  around?: (t: number) => GroundPoint;
   /** What a slide is up against, and where its variety comes from. */
   slide?: { against: SlideAgainst; vary: Cosmetic };
 }
@@ -187,19 +187,49 @@ const GOES_ROUND = 1.6;
 const SWINGS_WIDE = 3.4;
 const BY_BAG = 2.5;
 
-/** The way over the bags, with a bend round somebody who stands in it. */
-const goingRound = (way: GroundPoint[], start: GroundPoint, spot: GroundPoint): GroundPoint[] =>
-  way.flatMap((to, i) => {
-    const from = i ? way[i - 1] : start;
-    const metres = distance(from, to);
-    const [ux, uz] = [(to[0] - from[0]) / metres, (to[1] - from[1]) / metres];
+interface Leg {
+  from: GroundPoint;
+  to: GroundPoint;
+  t0: number;
+  t1: number;
+}
+/** Where on a leg a runner is nearest to a fielder: metres along it, and how far left he stands. */
+const meets = ({ from, to, t0, t1 }: Leg, spotAt: (t: number) => GroundPoint) => {
+  const metres = distance(from, to);
+  const [ux, uz] = [(to[0] - from[0]) / metres, (to[1] - from[1]) / metres];
+  let nearest = { ahead: 0, aside: Infinity, apart: Infinity };
+  for (let k = 0; k <= 1; k += 0.05) {
+    const spot = spotAt(t0 + (t1 - t0) * k);
     const [dx, dz] = [spot[0] - from[0], spot[1] - from[1]];
-    const ahead = dx * ux + dz * uz;
-    const aside = dx * uz - dz * ux;
-    if (ahead < BY_BAG || ahead > metres - BY_BAG || Math.abs(aside) >= SWINGS_WIDE) return [to];
-    const by = aside + (aside > 0 ? -GOES_ROUND : GOES_ROUND);
+    const [ahead, aside] = [dx * ux + dz * uz, dx * uz - dz * ux];
+    const apart = Math.hypot(ahead - metres * k, aside);
+    if (apart < nearest.apart) nearest = { ahead, aside, apart };
+  }
+  return { ...nearest, metres, ux, uz };
+};
+
+/** The way over the bags, with a bend round somebody who is in it as the runner comes by. */
+const goingRound = (
+  way: GroundPoint[],
+  start: GroundPoint,
+  { t0, t1, spotAt }: { t0: number; t1: number; spotAt: (t: number) => GroundPoint },
+): GroundPoint[] => {
+  const whole = routeLength([start, ...way]);
+  let gone = 0;
+  return way.flatMap((to, i) => {
+    const from = i ? way[i - 1] : start;
+    const at = t0 + ((t1 - t0) * gone) / whole;
+    gone += distance(from, to);
+    const leg = { from, to, t0: at, t1: t0 + ((t1 - t0) * gone) / whole };
+    const { ahead, aside, apart, metres, ux, uz } = meets(leg, spotAt);
+    if (ahead < BY_BAG || ahead > metres - BY_BAG || apart >= SWINGS_WIDE) return [to];
+    // The swing before a bag goes out to the right. Someone out there only has to be left there.
+    const inTheSwing = aside <= -GOES_ROUND && i < way.length - 1;
+    if (Math.abs(aside) >= GOES_ROUND && !inTheSwing) return [to];
+    const by = inTheSwing ? 0 : aside + (aside > 0 ? -GOES_ROUND : GOES_ROUND);
     return [[from[0] + ux * ahead + uz * by, from[1] + uz * ahead - ux * by], to];
   });
+};
 
 /** Runs the bases, touching each one, and arrives exactly on time. */
 export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void => {
@@ -211,7 +241,9 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
     ...bags.slice(0, -1).map(bagSpot),
     finish === "slide" ? slideEdge(to) : outerEdge(to),
   ];
-  const via = around ? goingRound(way, actor.where(start).at, around) : way;
+  const via = around
+    ? goingRound(way, actor.where(start).at, { t0: start, t1: arrive, spotAt: around })
+    : way;
   const bag = via[via.length - 1];
   const before = via.length > 1 ? via[via.length - 2] : actor.where(start).at;
   const heading = yawToward(before, bag);
@@ -236,6 +268,42 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
     return;
   }
   actor.go({ t0: start, t1: arrive, via, from: speed });
+};
+
+/** Metres a second on the way round with two outs. */
+const FLAT_OUT = 6.4;
+/** Metres from a bag within which nobody changes pace. */
+const NEAR_BAG = 4;
+
+/**
+ * With two outs everybody runs as the ball is hit, whatever becomes of it, until it is `gone`.
+ * Returns the bag last passed by then and the speed, for `runBases` to go on from; null for whoever
+ * is home before that.
+ */
+export const runUntilGone = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  { from, start, gone }: { from: Bag; start: number; gone: number },
+): { from: Bag; start: number; speed: number } | null => {
+  const actor = draft.get(role);
+  const bags = bagsBetween(from, 3);
+  let [here, left] = [actor.where(start).at, (gone - start) * FLAT_OUT];
+  const via: GroundPoint[] = [];
+  for (const bag of bags) {
+    const to = bagSpot(bag);
+    const metres = distance(here, to);
+    if (left > metres - NEAR_BAG && bag === 3) return null;
+    if (left < metres - NEAR_BAG) {
+      const k = Math.max(via.length ? NEAR_BAG : 0, left) / metres;
+      const stop: GroundPoint = [here[0] + (to[0] - here[0]) * k, here[1] + (to[1] - here[1]) * k];
+      actor.go({ t0: start, t1: gone, via: [...via, stop], carry: true, onward: to });
+      return { from: (bag - 1) as Bag, start: gone, speed: actor.speedAt(gone - 0.02) };
+    }
+    left -= metres;
+    via.push(to);
+    here = to;
+  }
+  return null;
 };
 
 /** Where a runner who is staying pulls up: metres past the bag, and outside the line. */
