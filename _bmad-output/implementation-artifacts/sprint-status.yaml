@@ -903,14 +903,13 @@ development_status:
     description: "Story 21.8: PR 413"
 
   21-9-better-colors-for-new-teams:
-    status: in-progress
-    priority: P2
-    description: "Story 21.9: Comes before 21.10, whose logos use these colors"
+    status: done
+    description: "Story 21.9: PR 428"
 
   21-10-a-logo-for-every-team:
     status: in-progress
     priority: P2
-    description: "Story 21.10: The owner picked mascots, with letters on caps. Work starts after 21.9"
+    description: "Story 21.10: Mascots show everywhere in the app. Left: 3D caps and jerseys"
 
   epic-21-retrospective:
     status: optional

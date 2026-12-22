@@ -1,9 +1,13 @@
 /**
  * Team colors: pick them in the editor, see them in the team list, and keep them after a reload.
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 
 import { resetAppState } from "../utils/helpers";
+
+/** The drawing itself. The numbers of its clip paths count up with every drawing. */
+const drawingIn = async (logo: Locator) =>
+  (await logo.getAttribute("src"))?.replace(/mascot-clip-\d+/g, "mascot-clip");
 
 test.describe("Team colors", () => {
   test("picked colors and mascot are saved and survive a reload", async ({ page }) => {
@@ -20,14 +24,17 @@ test.describe("Team colors", () => {
       .getByTestId("mascot-picker")
       .getByRole("radio", { name: "Fox", exact: true })
       .check();
+    const preview = page.getByTestId("team-logo-section").getByTestId("team-logo").first();
+    const purpleFox = await drawingIn(preview.locator("img"));
+    expect(purpleFox).toContain("svg");
     await page.getByTestId("custom-team-save-button").click();
 
     const row = page.getByTestId("custom-team-list-item").filter({ hasText: "Color Testers" });
     const logo = row.getByTestId("team-logo").locator("img");
-    await expect(logo).toHaveAttribute("src", /4b2a7b/i, { timeout: 15_000 });
+    await expect.poll(() => drawingIn(logo), { timeout: 15_000 }).toBe(purpleFox);
 
     await page.reload();
-    await expect(logo).toHaveAttribute("src", /4b2a7b/i, { timeout: 15_000 });
+    await expect.poll(() => drawingIn(logo), { timeout: 15_000 }).toBe(purpleFox);
     await row.getByTestId("custom-team-edit-button").click();
     const main = page.getByTestId("ct-color-main");
     await expect(main.getByRole("radio", { name: "Purple" })).toBeChecked();

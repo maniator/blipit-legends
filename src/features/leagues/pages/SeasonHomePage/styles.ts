@@ -161,7 +161,14 @@ export const StandingsRow = styled.tr<{ $rank: number }>`
   }
 `;
 
+export const StandingsTeam = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.s6};
+`;
+
 export const StandingsTeamName = styled.span`
+  overflow-wrap: anywhere;
   font-weight: 500;
   color: ${({ theme }) => theme.colors.textPrimary};
 `;

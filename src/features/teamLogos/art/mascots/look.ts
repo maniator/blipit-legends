@@ -9,10 +9,11 @@ const plainCapitals = (text: string): string =>
     .replace(/[\u0300-\u036f]/g, "")
     .toUpperCase();
 
-/** The words of a name in lower case, letters only. */
+/** The words of a name in lower case, letters only. Hot dogs are one word, or they would be dogs. */
 export const wordsOf = (name: string): string[] =>
   plainCapitals(name)
     .toLowerCase()
+    .replace(/\b(hot|corn|chili) (?=dogs?\b)\w+/g, "hotdog")
     .split(/[^a-z]+/)
     .filter(Boolean);
 

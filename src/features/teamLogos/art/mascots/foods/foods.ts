@@ -38,7 +38,7 @@ export const FOODS: Readonly<Record<string, FoodEntry>> = {
   },
   hotdog: {
     label: "Hot Dog",
-    words: ["hotdog", "sausage", "wiener", "frank", "bratwurst", "brat", "dog"],
+    words: ["hotdog", "sausage", "wiener", "frank", "bratwurst", "brat"],
     food: hotdog,
   },
   lemon: { label: "Lemon", words: ["lemon", "lime", "mango"], food: lemon },

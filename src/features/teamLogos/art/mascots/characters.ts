@@ -115,7 +115,7 @@ export const CHARACTERS: Readonly<Record<string, Character>> = {
   hothead: { label: "Hothead", words: ["fury", "rage", "madman"], draw: hothead },
   hound: {
     label: "Hound Dog",
-    words: ["hound", "bulldog", "beagle", "terrier", "pup", "puppy"],
+    words: ["hound", "bulldog", "beagle", "terrier", "pup", "puppy", "dog", "doggy"],
     draw: hound,
   },
   husky: { label: "Husky", words: ["husky", "malamute"], symmetric: true, draw: husky },
@@ -136,7 +136,7 @@ export const CHARACTERS: Readonly<Record<string, Character>> = {
   },
   lightning: {
     label: "Lightning",
-    words: ["thunder", "lightning", "bolt", "volt", "charger"],
+    words: ["thunder", "lightning", "thunderbolt", "bolt", "volt", "charger"],
     draw: lightning,
   },
   lion: { label: "Lion", words: ["lion"], symmetric: true, draw: lion },
@@ -222,7 +222,7 @@ export const CHARACTERS: Readonly<Record<string, Character>> = {
   whale: { label: "Whale", words: ["whale", "orca", "narwhal", "dolphin"], draw: whale },
   wildcat: {
     label: "Wildcat",
-    words: ["wildcat", "cat", "cougar", "puma", "bobcat", "catamount"],
+    words: ["wildcat", "cat", "cougar", "puma", "bobcat", "catamount", "kitten", "kitty"],
     symmetric: true,
     draw: wildcat,
   },

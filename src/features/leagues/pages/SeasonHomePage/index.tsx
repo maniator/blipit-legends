@@ -41,6 +41,7 @@ import {
   StandingsRow,
   StandingsTable,
   StandingsTd,
+  StandingsTeam,
   StandingsTeamName,
   StandingsTh,
 } from "./styles";
@@ -288,8 +289,10 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   title="View team"
                 >
                   <StandingsTd>
-                    <TeamLogo team={logos.get(row.seasonTeamId)} size={28} gap />
-                    <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
+                    <StandingsTeam>
+                      <TeamLogo team={logos.get(row.seasonTeamId)} size={24} />
+                      <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
+                    </StandingsTeam>
                   </StandingsTd>
                   <StandingsTd>{row.wins}</StandingsTd>
                   <StandingsTd>{row.losses}</StandingsTd>
