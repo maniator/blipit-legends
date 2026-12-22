@@ -10,7 +10,12 @@ import type {
   TeamLook,
   TimeOfDay,
 } from "@feat/broadcast/renderer/types";
-import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
+import {
+  gameBallShows,
+  sampleBall,
+  sampleRoot,
+  sampleSpareBall,
+} from "@feat/broadcast/timeline/sampling";
 import type { CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
@@ -22,7 +27,7 @@ import { type Focus, focusFor } from "../finish/focus";
 import { PictureFinish } from "../finish/PictureFinish";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
-import { comingDown } from "./comingDown";
+import { comingDown, outOfSight } from "./comingDown";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
 import { PortraitCamera } from "./PortraitCamera";
@@ -67,12 +72,15 @@ const PIXEL_RATIO: Record<QualityLevel, { min: number; max: number }> = {
 /** Ultra draws finer than an ordinary monitor shows, which steadies thin lines and faces. */
 const ULTRA_FINER_THAN_SCREEN = 1.5;
 
+/** As many as people ever warm up with at once: pitcher, infield and outfield. */
+const SPARE_BALLS = 3;
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
   readonly camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
   private readonly scene = new Scene();
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
+  private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
@@ -96,6 +104,7 @@ export class BroadcastScene {
     // One picture takes several passes; count them together.
     renderer.info.autoReset = false;
     this.ball = new BallView(scene);
+    this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene);
     this.actors = new ActorPool(scene, library, options.looks);
     this.portraits = new PortraitCamera(options.canvas, (id, picture) =>
@@ -281,10 +290,23 @@ export class BroadcastScene {
       this.camera.updateMatrixWorld();
       this.actors.update(frame.script, frame.time, this.camera);
       this.bat.update(frame.script, frame.time);
-      this.ball.update(frame.script, frame.time, this.camera);
-      const ball = sampleBall(frame.script, frame.time);
-      const soon = comingDown(frame.script, frame.time);
-      this.park.watchBall(ball, soon && { at: soon.at, seconds: soon.seconds / (frame.rate ?? 1) });
+      const { script, time } = frame;
+      const inPlay = gameBallShows(script, time) ? sampleBall(script, time) : null;
+      const seen = outOfSight(script, time) ? null : inPlay;
+      this.ball.update(seen, { ball: script.ball, time }, this.camera);
+      this.spares.forEach((view, n) =>
+        view.update(
+          sampleSpareBall(script, n, time),
+          { ball: script.spareBalls[n] ?? [], time },
+          this.camera,
+        ),
+      );
+      // The scoreboard follows the ball in play, never one that is only thrown to get loose.
+      const soon = comingDown(script, time);
+      this.park.watchBall(
+        inPlay,
+        soon && { at: soon.at, seconds: soon.seconds / (frame.rate ?? 1) },
+      );
     }
     this.park.update(this.clock, dt, this.camera);
     const focus = focusFor(this.rig.metres, this.camera.fov);
@@ -316,6 +338,7 @@ export class BroadcastScene {
     this.free?.dispose();
     this.actors.dispose();
     this.ball.dispose();
+    this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
     this.finish?.dispose();
     this.library.dispose();

@@ -1,13 +1,11 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
-import { sampleBall } from "@feat/broadcast/timeline/sampling";
 import type { BallSegment, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera, Scene } from "three";
 import { Mesh, MeshStandardMaterial, SphereGeometry } from "three";
 
 import { movesByItself } from "../finish/moving";
-import { outOfSight } from "./comingDown";
 
 /** Smallest share of the picture's height the ball may shrink to, so a phone can follow it. */
 const MIN_SCREEN = 0.0052;
@@ -35,7 +33,7 @@ const touchedAt = (
 };
 
 /** 0 where the ball has to fit a hand, a glove or the bat, 1 where it is on its own. */
-export const freedomOf = ({ ball }: PlayScript, t: number, at: Vec3): number => {
+export const freedomOf = ({ ball }: Pick<PlayScript, "ball">, t: number, at: Vec3): number => {
   let now = 0;
   while (now < ball.length - 1 && ball[now + 1].t0 <= t) now++;
   if (!ball[now] || ball[now].kind === "held") return 0;
@@ -60,8 +58,11 @@ export class BallView {
     scene.add(this.mesh);
   }
 
-  update(script: PlayScript, time: number, camera: PerspectiveCamera): void {
-    const at = outOfSight(script, time) ? null : sampleBall(script, time);
+  update(
+    at: Vec3 | null,
+    { ball, time }: Pick<PlayScript, "ball"> & { time: number },
+    camera: PerspectiveCamera,
+  ): void {
     this.mesh.visible = at !== null;
     if (!at) return;
     const [x, y, z] = at;
@@ -70,7 +71,7 @@ export class BallView {
     const pictureHeight = 2 * metres * Math.tan((camera.fov * Math.PI) / 360);
     const wanted = (MIN_SCREEN * pictureHeight) / (2 * BALL_RADIUS);
     const grown = Math.min(MAX_GROWTH, Math.max(1, wanted)) - 1;
-    const size = 1 + grown * freedomOf(script, time, at);
+    const size = 1 + grown * freedomOf({ ball }, time, at);
     this.mesh.scale.setScalar(size);
     // However large it is drawn, it lies on the ground and not in it.
     this.mesh.position.y = Math.max(BALL_RADIUS * size + groundHeight(x, z), y);

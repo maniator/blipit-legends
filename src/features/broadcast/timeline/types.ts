@@ -205,6 +205,8 @@ export interface PlayScript {
   highlight: readonly [from: number, to: number];
   actors: ActorTrack[];
   ball: BallSegment[];
+  /** Balls people warm up with between innings. Each is in the picture only while it has a segment. */
+  spareBalls: BallSegment[][];
   cues: Cue[];
   shots: Shot[];
   /** Where a batted ball goes; null when nothing was put in play. */

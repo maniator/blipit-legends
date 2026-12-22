@@ -2,6 +2,7 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
 import { pitchPoint } from "@feat/broadcast/field/strikeZone";
 import { getMotionInfo } from "@feat/broadcast/motion";
+import type { MotionName } from "@feat/broadcast/motion/types";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
@@ -75,10 +76,14 @@ const takeSign = (
   { set, armed, vary }: { set: number; armed: number; vary: Cosmetic },
 ): void => {
   const pitcher = draft.get("P");
-  const motion = vary.chance(0.25) ? "pitch_sign_shake" : "pitch_sign_nod";
-  const start = set - pitcher.lasts(motion);
   // Nobody takes a sign with their back to the catcher.
-  if (start < Math.max(armed + 0.8, 1.5, pitcher.arrival)) return;
+  const earliest = Math.max(armed + 0.8, 1.5, pitcher.arrival);
+  const fits = (sign: MotionName) => set - pitcher.lasts(sign) >= earliest;
+  // Shaking one off takes longer; without the time for it they agree at once.
+  const motion =
+    vary.chance(0.25) && fits("pitch_sign_shake") ? "pitch_sign_shake" : "pitch_sign_nod";
+  if (!fits(motion)) return;
+  const start = set - pitcher.lasts(motion);
   pitcher.play(motion, start, "pitch_set");
   const catcher = draft.get("C");
   const down = Math.max(0.5, set - SIGNING);
@@ -142,7 +147,7 @@ export const deliver = (
   const path = flight(release, caught, from, end, bend);
   const low = flightReaches(path, LOWEST_MITT);
 
-  draft.passToHand("P", release, release - lead);
+  draft.passToHand("P", release, { earliest: release - lead });
   if (low === null) draft.fly(path);
   else {
     // Off the dirt into the mitt; one that would only just land is scooped before it does.
