@@ -8,7 +8,8 @@ const recordDatabase = !!process.env.RECORD_DATABASE;
 // project and their own workflow (playwright-3d.yml), so the other tests don't wait for them.
 const BROADCAST_3D = "**/broadcast{,-*}.spec.ts";
 
-// Every spec that plays a game. Loading a save from before the new engine still uses today's.
+// Every spec that starts a game. A test in them that loads a save plays it on today's engine, so
+// new-engine.spec.ts has twins of those that matter to Manager Mode.
 const NEW_ENGINE_SPECS = [
   "audio",
   "batting-stats",
@@ -18,7 +19,6 @@ const NEW_ENGINE_SPECS = [
   "home",
   "layout",
   "manage-teams-and-custom-game-flow",
-  "manager-decision-tuning",
   "manager-mode",
   "modals",
   "new-engine",
@@ -147,6 +147,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
@@ -160,6 +161,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -174,6 +176,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -188,6 +191,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -202,6 +206,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -216,6 +221,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",

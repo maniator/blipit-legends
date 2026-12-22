@@ -3,20 +3,18 @@
  *
  * The other specs of the "new-engine" project start their games the same way. Those that load a
  * save with a waiting decision run on today's engine, whatever the switch says, so their twins are
- * here. In a game with the shift allowed the fielding manager is asked before the first pitch.
+ * here. Only that project runs this file (playwright.config.ts). In a game with the shift allowed the fielding manager is asked before the first pitch.
  */
 import { expect, type Page, test } from "@playwright/test";
 
 import { captureGameSignature, startGameViaPlayBall, waitForLogLines } from "../utils/helpers";
 
-test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== "new-engine", "needs the switch that this project turns on");
-});
-
 const panelOf = (page: Page) => page.getByTestId("manager-decision-panel");
 const logOf = (page: Page) => page.getByTestId("play-by-play-log");
 const secondsLeft = (page: Page) =>
   panelOf(page).getByRole("progressbar").getAttribute("aria-valuenow");
+
+const showLog = (page: Page) => page.getByRole("button", { name: /expand play-by-play/i }).click();
 
 /** A game that waits for its first decision: whether to play the shift. */
 const startWithQuestion = async (page: Page, seed = "asked"): Promise<void> => {
@@ -29,8 +27,6 @@ const startWithQuestion = async (page: Page, seed = "asked"): Promise<void> => {
     teamsFixture: "full-squad-teams.json",
   });
   await expect(panelOf(page)).toContainText(/shift/i, { timeout: 15_000 });
-  const showLog = page.getByRole("button", { name: /expand play-by-play/i });
-  if (await showLog.isVisible()) await showLog.click();
 };
 
 test.describe("Manager Mode on the new engine", () => {
@@ -38,6 +34,7 @@ test.describe("Manager Mode on the new engine", () => {
     await page.addInitScript(() => localStorage.setItem("speed", "0"));
     await page.clock.install();
     await startWithQuestion(page);
+    await showLog(page);
     await page.clock.runFor(5_000);
     await expect(logOf(page).locator("[data-log-index]")).toHaveCount(0);
 
@@ -72,14 +69,45 @@ test.describe("Manager Mode on the new engine", () => {
     await startWithQuestion(page);
     await page.getByRole("button", { name: /Decision Tuning/ }).click();
     await expect(panelOf(page)).toContainText("timer paused");
+    const left = await secondsLeft(page);
     await page.clock.runFor(30_000);
+    expect(await secondsLeft(page)).toBe(left);
     await page.keyboard.press("Escape");
     await expect(panelOf(page)).toContainText("auto-skip");
   });
 
+  for (const { variant, bunt } of [
+    { variant: "a", bunt: true },
+    { variant: "b", bunt: false },
+  ])
+    test(`Decision Tuning goes back to the starting values of variant ${variant}`, async ({
+      page,
+    }) => {
+      await page.addInitScript(
+        (name) => localStorage.setItem("__blip_ab_decision_variant", name),
+        variant,
+      );
+      await startGameViaPlayBall(page, { seed: "tuned", managedTeam: "0" });
+      await page.getByTestId("manager-decision-tuning-toggle").click();
+      const slider = page.getByTestId("manager-steal-min-pct-slider");
+      const steal = page.getByTestId("steal-enabled-toggle");
+      await slider.fill("80");
+      await steal.uncheck();
+
+      await page.getByTestId("manager-decision-tuning-reset").click();
+      await page.getByTestId("manager-decision-tuning-reset-cancel").click();
+      await expect(slider).toHaveValue("80");
+      await page.getByTestId("manager-decision-tuning-reset").click();
+      await page.getByTestId("manager-decision-tuning-reset-confirm").click();
+      await expect(slider).toHaveValue("72");
+      await expect(steal).toBeChecked();
+      await expect(page.getByTestId("bunt-enabled-toggle")).toBeChecked({ checked: bunt });
+    });
+
   test("pitchers and hitters change while a decision waits", async ({ page }) => {
     await page.clock.install();
     await startWithQuestion(page);
+    await showLog(page);
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     const button = page.getByRole("button", { name: /^substitution$/i });
 
@@ -122,6 +150,18 @@ test.describe("Manager Mode on the new engine", () => {
     await startGameViaPlayBall(page, { seed: "whole", teamsFixture: "full-squad-teams.json" });
     await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 75_000 });
     await waitForLogLines(page, 100);
+    const rows = await page
+      .getByTestId("scoreboard")
+      .locator("tbody tr")
+      .evaluateAll((teams) =>
+        teams.map((team) => [...team.querySelectorAll("td")].map((cell) => cell.textContent)),
+      );
+    expect(rows).toHaveLength(2);
+    for (const cells of rows) {
+      // The name, the innings, a divider, runs and hits. A half that wasn't played has no number.
+      const byInning = cells.slice(1, -3).map((runs) => Number(runs) || 0);
+      expect(byInning.reduce((sum, runs) => sum + runs, 0)).toBe(Number(cells.at(-2)));
+    }
     expect(problems).toEqual([]);
   });
 
