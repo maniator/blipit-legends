@@ -6,6 +6,8 @@ import AppShell from "@feat/gameplay/components/AppShell";
 import HomeScreen from "@feat/gameplay/components/HomeScreen";
 import RootLayout from "@feat/gameplay/components/RootLayout";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
+import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
+import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import { appLog } from "@shared/utils/logger";
 import {
@@ -113,9 +115,13 @@ function GameRoute() {
  */
 const resetStaleGamesLoader = async (): Promise<null> => {
   try {
-    await resetStaleInProgressGames();
+    // When games are being played nothing is stale, and the page should not wait for them.
+    await withSeasonLockIfFree(async () => {
+      await resetStaleInProgressGames();
+      await settleActiveSeasons(await getDb());
+    });
   } catch (err) {
-    appLog.warn("[leagues loader] resetStaleInProgressGames failed:", err);
+    appLog.warn("[leagues loader] could not recover interrupted season games:", err);
   }
   return null;
 };

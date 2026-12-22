@@ -240,15 +240,15 @@ describe("pitch locations over whole games", () => {
     expect(recorded.map((g) => g.everythingElse)).toEqual(plain.map((g) => g.everythingElse));
   });
 
-  it("announces and resolves a hit the same with or without its pitch type", () => {
-    const hit = (payload: object) => {
+  it("draws the same random numbers for a hit whatever the pitch type", () => {
+    // The type steers where the ball goes, so the play itself may differ.
+    const drawn = (payload: object) => {
       reinitSeed("hit");
-      const { reducer, logs } = makeReducer();
-      const { atBatPitches: _, ...game } = reducer(makeState(), { type: "hit", payload });
-      return { game, logs, random: getRngState() };
+      makeReducer().reducer(makeState(), { type: "hit", payload });
+      return getRngState();
     };
     const payload = { battedBallType: "line_drive", strategy: "balanced" };
-    expect(hit({ ...payload, pitchType: "slider" })).toEqual(hit(payload));
+    expect(drawn({ ...payload, pitchType: "slider" })).toEqual(drawn(payload));
   });
 
   it("resumes a save mid at-bat to the same pitches and the same game", () => {

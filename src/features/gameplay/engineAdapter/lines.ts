@@ -11,7 +11,7 @@ import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import { Hit } from "@shared/constants/hitTypes";
 
 import { hitOf } from "./history";
-import { contactOf, type Play, startOf, wasCaught } from "./play";
+import { contactOf, mistakeOf, type Play, positionOf, startOf, wasCaught, wasInAir } from "./play";
 import { nameOf, type Side } from "./teams";
 
 /*
@@ -82,11 +82,9 @@ const singleLine = (contact: ReturnType<typeof contactOf>): string => {
 const errorLines = (play: Play, before: State): string[] => {
   const [who] = play.over.errors;
   if (who === undefined) return [];
-  const { how } = play.misplayed.find(({ by }) => by === who) ?? { how: "drop" };
+  const how = mistakeOf(play, who);
   const fielding = (1 - play.over.batting) as Side;
-  const slot = before.lineupOrder[fielding].indexOf(who);
-  const isPitcher = who === play.over.pitcher;
-  const spot = isPitcher ? "P" : before.lineupPositions[fielding][slot];
+  const spot = positionOf(before, play, who);
   const name = POSITIONS[spot] ? `the ${POSITIONS[spot]}` : nameOf(before, fielding, who);
   const Name = `${name[0].toUpperCase()}${name.slice(1)}`;
   const hit = hitOf(play.over.ruling.batter) !== undefined;
@@ -95,7 +93,6 @@ const errorLines = (play: Play, before: State): string[] => {
   const safe = play.over.ruling.batter === "error" ? " The batter is safe." : "";
   return [`${Name} ${did}!`, `Error on ${name}.${safe}`];
 };
-const wasInAir = (play: Play): boolean => (contactOf(play) ?? "") in FLY_OUTS;
 
 /** Runners put out on the bases, apart from the force that the play's own line already tells. */
 const runnersOut = (outs: OutMade[], play: Play): string[] =>

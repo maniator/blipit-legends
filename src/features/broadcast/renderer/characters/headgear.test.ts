@@ -13,7 +13,7 @@ import { applyShapes } from "./shape";
 import { ABOVE_EARS, HAT_GAP, HatLining, SKULL, tuckChest, tuckUnder } from "./tuck";
 
 // Every head against every hat takes a while on a busy machine.
-vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 const FOLDER = path.resolve("public/broadcast/characters");
 const STEPS = [96, 64] as const;

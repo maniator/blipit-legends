@@ -12,6 +12,7 @@ import { removeTeamPlayerRecords, writePlayerRecords } from "./customTeamPlayerD
 import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
+  pinFielding,
   sanitizePlayer,
 } from "./customTeamSanitizers";
 
@@ -224,7 +225,7 @@ export async function importPlayerIntoTeam(
     ...targetTeam.roster.pitchers.map((p) => p.id),
   ]);
   const playerToInsert: TeamPlayer = allTargetIds.has(player.id)
-    ? { ...player, id: generatePlayerId() }
+    ? { ...pinFielding(player), id: generatePlayerId() }
     : player;
   const currentSection =
     section === "lineup"

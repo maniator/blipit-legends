@@ -31,8 +31,8 @@ const battedResult = (play: Play): BattedResult => {
   }
   if (outs.length >= 2) return "double_play";
   if (batter === "sacrificeBunt") return "sacrifice_bunt";
-  // The pictures have no error yet; a batter who is safe without a hit is the nearest thing.
-  if (batter === "fieldersChoice" || batter === "error") return "fielders_choice";
+  if (batter === "error") return "reached_on_error";
+  if (batter === "fieldersChoice") return "fielders_choice";
   if (outs[0] && outs[0].id !== play.over.batter) return "fielders_choice";
   return contact === "bunt" ? "bunt_out" : "ground_out";
 };
@@ -51,7 +51,7 @@ const movesIn = (play: Play, before: State): RunnerMove[] => {
   const move = (id: string, from: RunnerMove["from"]): RunnerMove => {
     const out = ruling.outs.find((one) => one.id === id);
     if (out) {
-      const at = out.at !== null && out.at < 4 ? { outAt: (out.at - 1) as BaseIndex } : {};
+      const at = out.at === null ? {} : { outAt: (out.at - 1) as BaseIndex | 3 };
       return { playerId: id, from, to: "out", ...at };
     }
     if (ruling.runs.some((run) => run.id === id)) return { playerId: id, from, to: "home" };

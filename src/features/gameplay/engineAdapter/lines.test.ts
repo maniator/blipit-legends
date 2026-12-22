@@ -26,6 +26,14 @@ const metres = (m: number, angle: number) =>
     over: { launch: { angle, speed: 35, spray: 0 }, landing: [0, m] },
   } as unknown as Play);
 
+/** Gives fly balls a runner who may tag up, when nobody is on. */
+const someoneOnSecond = ({ bases, batting, teams }: Situation): void => {
+  if (bases.some(Boolean)) return;
+  const [side, field] = [teams[batting], teams[1 - batting]];
+  const id = side.batting[(side.up + 8) % 9];
+  bases[1] = { id, pitcher: field.fielders.P, earned: true };
+};
+
 describe("how an out is told", () => {
   it("calls a high ball a pop-up only over the infield", () => {
     expect(metres(30, 60)).toBe("pop_up");
@@ -54,14 +62,15 @@ describe("how an out is told", () => {
 
   it("tells of nobody moving up on a catch that ends the half", () => {
     let [ends, tagged] = [0, 0];
-    // In the second game a runner tags up with fewer than two outs, and is still told of.
-    for (const seed of [1, 38]) {
+    // Until a runner has also tagged up with fewer than two outs, which is still told of.
+    for (let seed = 1; seed <= 80 && (ends === 0 || tagged === 0); seed++) {
       const game = startNewEngineGame(seed);
       let said = 0;
       game.playOut(() => {
         const event = game.events().at(-1);
         const lines = game.log.slice(said);
         said = game.log.length;
+        game.arrange(someoneOnSecond);
         if (event?.kind !== "pitch" || !/^(fly|pop|line)_out$/.test(event.result ?? "")) return;
         const tags = lines.some((line) => line.startsWith("Runner tags up from second"));
         if (!event.endsHalf) return void (tagged += Number(tags));

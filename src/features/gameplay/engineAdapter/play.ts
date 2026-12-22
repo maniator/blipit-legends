@@ -34,6 +34,22 @@ export const contactOf = ({ over, bunt }: Play): BattedBallType | "bunt" | null 
   return far >= 95 ? "deep_fly" : "medium_fly";
 };
 
+/** Where a fielder was playing. */
+export const positionOf = (before: State, { over }: Play, id: string): string => {
+  if (id === over.pitcher) return "P";
+  const side = over.batting === 0 ? 1 : 0;
+  return before.lineupPositions[side][before.lineupOrder[side].indexOf(id)] ?? "";
+};
+
+/** What a fielder who is charged with an error did wrong. */
+export const mistakeOf = ({ misplayed }: Play, id: string): "drop" | "throw" =>
+  misplayed.find(({ by }) => by === id)?.how ?? "drop";
+
+const IN_THE_AIR = ["pop_up", "line_drive", "medium_fly", "deep_fly"];
+
+/** Was the ball hit where a fielder could take it before it bounced? */
+export const wasInAir = (play: Play): boolean => IN_THE_AIR.includes(contactOf(play) ?? "");
+
 /** Did a fielder take the ball out of the air? */
 export const wasCaught = ({ over }: Play): boolean =>
   over.ruling.outs.some((out) => out.how === "caught" || out.how === "infieldFly");

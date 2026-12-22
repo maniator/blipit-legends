@@ -35,6 +35,10 @@ export const REACTION: Partial<Record<BattedResult | "strikeout" | "walk", strin
     "Watch how quick that turn was. That's a lot of ground balls in practice.",
     "Boy, that takes the air right out of an inning.",
   ],
+  reached_on_error: [
+    "They'd like that one back.",
+    "You can't give a big-league lineup an extra out.",
+  ],
   fielders_choice: ["Good decision. Take the out they give you."],
   line_out: [
     "Baseball's not fair sometimes. That was hit on the screws.",

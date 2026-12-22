@@ -17,6 +17,7 @@ import {
  */
 
 const GAMES = 6;
+const POSITIONS_IN_FIELD = ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"];
 
 const fastTeams = () => {
   const { playerOverrides } = makeNewEngineTeams();
@@ -102,6 +103,7 @@ describe("whole games on the new engine", () => {
           walksAllowed: line.bb,
           strikeoutsRecorded: line.so,
           runsAllowed: line.r,
+          earnedRuns: line.er,
           homersAllowed: line.hr,
         });
       }
@@ -115,6 +117,26 @@ describe("whole games on the new engine", () => {
       expect(score).toEqual([teams[0].runs, teams[1].runs]);
       expect(inningRuns).toEqual([teams[0].line, teams[1].line]);
     }
+  });
+
+  it("the scoreboard's errors match the box score, player by player", () => {
+    let seen = 0;
+    for (const game of games) {
+      const { errorLog, outLog } = game.view();
+      const { teams } = game.session().running.book;
+      for (const side of [0, 1] as const) {
+        const errors = errorLog.filter(({ team }) => team === side);
+        expect(errors).toHaveLength(teams[side].errors);
+        for (const [id, line] of Object.entries(teams[side].fielders))
+          expect(errors.filter(({ playerId }) => playerId === id)).toHaveLength(line.errors);
+      }
+      expect(errorLog.every(({ position }) => POSITIONS_IN_FIELD.includes(position))).toBe(true);
+      expect(outLog.filter((entry) => entry.reachedOnError).length).toBeLessThanOrEqual(
+        errorLog.length,
+      );
+      seen += errorLog.length;
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 
   it("every play event tells the same story as the score", () => {

@@ -1,4 +1,5 @@
-import type { LineupSpot, Player, Setup, TeamSheet } from "@blipit/engine";
+import type { LineupSpot, Player, Setup, TeamSheet, Weather } from "@blipit/engine";
+import type { Weather as GameWeather } from "@feat/gameplay/context/ballInPlay";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import {
   resolvePitcherHandedness,
@@ -6,6 +7,7 @@ import {
 } from "@feat/gameplay/context/handednessMatchup";
 import type { PlayerCustomization } from "@feat/gameplay/context/playerTypes";
 import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
+import { AVERAGE_FIELDING, estimatedFielding } from "@shared/utils/fielding";
 
 export type Side = 0 | 1;
 export const SIDES = [0, 1] as const;
@@ -16,6 +18,10 @@ export const nameOf = (state: State, side: Side, id: string): string =>
 /** Only a pitcher marked as a starter may not come in from the bullpen. */
 const canRelieve = (player: PlayerCustomization | undefined): boolean =>
   player?.pitchingRole !== "SP";
+
+/** From 0-100 to the engine's scale, where 0 is average and 20 the best there is. */
+const gloveRating = (fielding: number): number =>
+  Math.max(-20, Math.min(20, (fielding - AVERAGE_FIELDING) / 2));
 
 const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Player => {
   const hand = state.handednessByTeam[side][id];
@@ -34,7 +40,7 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
       velocity: mods.velocityMod,
       control: mods.controlMod,
       movement: mods.movementMod,
-      fielding: 0,
+      fielding: gloveRating(state.playerOverrides[side][id]?.fielding ?? estimatedFielding(id)),
     },
   };
 };
@@ -59,6 +65,18 @@ const sheetFrom = (state: State, side: Side): TeamSheet => {
   };
 };
 
+const METRES_A_SECOND = 0.44704;
+
+/** The same wind and temperature that the play-by-play announces, in the engine's units. */
+const weatherFrom = ({ temperatureF, windMph, windTowardDeg }: GameWeather): Weather => {
+  const speed = windMph * METRES_A_SECOND;
+  const toward = (windTowardDeg * Math.PI) / 180;
+  return {
+    wind: [Math.sin(toward) * speed, -Math.cos(toward) * speed],
+    celsius: ((temperatureF - 32) * 5) / 9,
+  };
+};
+
 /** What the engine needs to know before the first pitch, from the state that `setTeams` made. */
 export const setupFrom = (state: State, seed: number): Setup => ({
   gameId: state.gameInstanceId ?? "",
@@ -66,5 +84,6 @@ export const setupFrom = (state: State, seed: number): Setup => ({
   teams: [sheetFrom(state, 0), sheetFrom(state, 1)],
   rules: { innings: 9, extraInningRunner: true },
   umpires: state.umpires,
+  ...(state.weather && { weather: weatherFrom(state.weather) }),
   tracks: false,
 });

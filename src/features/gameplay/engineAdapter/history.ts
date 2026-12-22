@@ -1,5 +1,5 @@
 import type { BatterResult, EventOf } from "@blipit/engine";
-import type { PlayLogEntry, StrikeoutEntry } from "@feat/gameplay/context/gameLogTypes";
+import type { ErrorEntry, PlayLogEntry, StrikeoutEntry } from "@feat/gameplay/context/gameLogTypes";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import {
   resolveEffectiveBatterSide,
@@ -10,7 +10,7 @@ import { createPitcherLogEntry, pushPitcherLogEntry } from "@feat/gameplay/conte
 import type { PitchRecord, RecordedPitchOutcome } from "@feat/gameplay/context/pitchLocation";
 import { Hit } from "@shared/constants/hitTypes";
 
-import { battedIn, type Play } from "./play";
+import { battedIn, mistakeOf, type Play, positionOf, wasInAir } from "./play";
 import { nameOf, type Side } from "./teams";
 
 const REACHED: Partial<Record<BatterResult, Hit>> = {
@@ -72,6 +72,19 @@ export const pitchRecord = (view: State, play: Play): PitchRecord => {
   };
 };
 
+/** The errors of one play, as the scoreboard counts them. */
+const errorsIn = (view: State, play: Play): ErrorEntry[] =>
+  play.over.errors.map((id) => {
+    const dropped = wasInAir(play) ? "drop" : "bobble";
+    return {
+      inning: view.inning,
+      team: (1 - play.over.batting) as Side,
+      playerId: id,
+      position: positionOf(view, play, id),
+      kind: mistakeOf(play, id) === "throw" ? "throw" : dropped,
+    };
+  });
+
 /** Writes one play into the lists that the stats, the hit log and the box score read. */
 export const recordPlay = (view: State, play: Play): State => {
   const { batting, batter, pitcher, ruling } = play.over;
@@ -99,16 +112,24 @@ export const recordPlay = (view: State, play: Play): State => {
       ...entry,
       ...(result === "sacrificeFly" && { isSacFly: true }),
       ...((result === "sacrificeBunt" || result === "hitByPitch") && { noAtBat: true }),
+      ...(result === "error" && { reachedOnError: true }),
       ...((rbi > 0 || result === "sacrificeFly") && { rbi }),
     };
     next.outLog = [...view.outLog, other];
     if (result === "strikeout") next.strikeoutLog = [...view.strikeoutLog, entry];
   }
 
+  next.errorLog = [...view.errorLog, ...errorsIn(view, play)];
+
   const pitchers = view.pitcherGameLog[pitching].map((line) => {
     // A run counts against whoever let the runner on, even after leaving.
-    const runs = ruling.runs.filter((run) => run.pitcher === line.pitcherId).length;
-    const charged = runs > 0 ? { ...line, runsAllowed: line.runsAllowed + runs } : line;
+    const runs = ruling.runs.filter((run) => run.pitcher === line.pitcherId);
+    const unearned = runs.filter((run) => !run.earned).length;
+    const charged = {
+      ...line,
+      runsAllowed: line.runsAllowed + runs.length,
+      unearnedRuns: (line.unearnedRuns ?? 0) + unearned,
+    };
     if (line.pitcherId !== pitcher) return charged;
     const one = (yes: boolean) => (yes ? 1 : 0);
     return {

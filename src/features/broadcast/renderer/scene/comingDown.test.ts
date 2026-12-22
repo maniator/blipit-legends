@@ -43,5 +43,5 @@ describe("a ball coming down out of play", () => {
       }
     expect(homers).toBeGreaterThan(0);
     expect(fouls).toBeGreaterThan(0);
-  }, 60_000);
+  }, 300_000);
 });

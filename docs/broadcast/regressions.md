@@ -35,6 +35,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Ball back to the pitcher goes through a runner          | `regressions/fieldwork`                              |
 | Tag on a steal reaches behind the back                  | `regressions/tags`                                   |
 | Pitcher lands above the dirt of the mound               | `timeline/smoothness`, `regressions/pitching`        |
+| Catcher's sign hand in the thigh, signs cut off         | `regressions/ownBody`, `regressions/pitching`        |
 | Ball goes through the glove                             | `regressions/glove`                                  |
 | Ball clips in the glove, off the bat and on the ground  | `regressions/clipping`                               |
 | Pitch thrown while the last runner is leaving           | `timeline/fieldReady`                                |

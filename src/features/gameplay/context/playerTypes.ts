@@ -20,6 +20,8 @@ export type PlayerCustomization = {
   staminaMod?: ModPreset;
   /** What a pitcher may be used for. Only starters can't come in from the bullpen. */
   pitchingRole?: "SP" | "RP" | "SP/RP";
+  /** Glove rating, 0-100. Absent until someone sets it: the game then uses the player's estimate. */
+  fielding?: number;
 };
 
 export type TeamCustomPlayerOverrides = Record<string, PlayerCustomization>;

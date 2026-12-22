@@ -33,8 +33,8 @@ export type StrikeoutEntry = {
    */
   isSacFly?: boolean;
   /**
-   * RBI credited on this play. Today's engine sets it only when `isSacFly` is true; the new one
-   * also for a groundout that brings a run in.
+   * RBI credited on this play: a sacrifice fly, a run on a ground out, or a run that would
+   * have scored without the error. Omitted when nobody was driven in.
    */
   rbi?: number;
   /**
@@ -42,6 +42,22 @@ export type StrikeoutEntry = {
    * batter. Set by the new engine only.
    */
   noAtBat?: boolean;
+  /**
+   * Set to `true` when the batter reached base on a fielding error. It is an at-bat without a
+   * hit, so it lives in this log, but nobody was put out.
+   */
+  reachedOnError?: boolean;
+};
+
+/** One fielding error, charged to the player who made it. */
+export type ErrorEntry = {
+  inning: number;
+  /** The team in the field. */
+  team: 0 | 1;
+  /** Roster player ID, or an empty string when the fielder is unknown. */
+  playerId: string;
+  position: string;
+  kind: "bobble" | "throw" | "drop";
 };
 
 /**
@@ -70,5 +86,7 @@ export type PitcherLogEntry = {
   walksAllowed: number;
   strikeoutsRecorded: number;
   runsAllowed: number;
+  /** Runs in `runsAllowed` that scored because of errors. Absent in older saves. */
+  unearnedRuns?: number;
   homersAllowed: number;
 };

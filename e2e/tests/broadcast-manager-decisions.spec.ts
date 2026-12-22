@@ -56,12 +56,15 @@ const CASES: Case[] = [
   },
   {
     name: "intentional walk",
-    scenario: { state: { outs: 2, pendingDecision: { kind: "ibb" } } },
+    scenario: { managedTeam: 1, state: { outs: 2, pendingDecision: { kind: "ibb" } } },
     answers: { "Yes, walk them": /intentional/i, Skip: null },
   },
   {
     name: "intentional walk or steal",
-    scenario: { state: { pendingDecision: { kind: "ibb_or_steal", base: 1, successPct: 81 } } },
+    scenario: {
+      managedTeam: 1,
+      state: { pendingDecision: { kind: "ibb_or_steal", base: 1, successPct: 81 } },
+    },
     answers: {
       "🥾 Intentional Walk": /intentional/i,
       "⚡ Steal! (81%)": /steal/i,
