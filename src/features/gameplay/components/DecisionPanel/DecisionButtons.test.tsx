@@ -498,4 +498,31 @@ describe("pinch_hitter — selectedCandidateId resets when decision changes", ()
     rerender(ui(["b1", "b3"]));
     expect(screen.getByTestId("pinch-hitter-select")).toHaveValue("b3");
   });
+
+  it("offers to challenge a call, showing how it looked and the challenges left", async () => {
+    const onDispatch = vi.fn();
+    const onSkip = vi.fn();
+    render(
+      <DecisionButtons
+        pendingDecision={{
+          kind: "challenge",
+          call: "strike",
+          callNumber: 3,
+          look: "wrong",
+          missed: false,
+          teamIdx: 0,
+          challengesLeft: 1,
+        }}
+        strategy="balanced"
+        onSkip={onSkip}
+        onDispatch={onDispatch}
+      />,
+    );
+    expect(screen.getByText("Called strike 3. Challenge it?")).toBeInTheDocument();
+    expect(screen.getByText("Looked like a miss · 1 challenge left")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Challenge" }));
+    expect(onDispatch).toHaveBeenCalledWith({ type: "challenge_call" });
+    await userEvent.click(screen.getByRole("button", { name: "Accept call" }));
+    expect(onSkip).toHaveBeenCalledOnce();
+  });
 });

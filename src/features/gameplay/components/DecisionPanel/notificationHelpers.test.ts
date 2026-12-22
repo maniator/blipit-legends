@@ -203,4 +203,26 @@ describe("getNotificationActions – new decision types", () => {
       { action: "skip", title: "⏭ Skip" },
     ]);
   });
+
+  it("offers a challenge without giving away whether the call was missed", () => {
+    const challenge = (missed: boolean, look: "close" | "wrong") =>
+      ({
+        kind: "challenge",
+        call: "strike",
+        callNumber: 3,
+        look,
+        missed,
+        teamIdx: 0,
+        challengesLeft: 2,
+      }) as const;
+    expect(getNotificationActions(challenge(true, "close")).map((a) => a.action)).toEqual([
+      "challenge",
+      "skip",
+    ]);
+    expect(getNotificationBody(challenge(true, "close"))).toMatch(/called strike.*close/i);
+    expect(getNotificationBody(challenge(true, "wrong"))).toMatch(/looked like a miss/i);
+    expect(getNotificationBody(challenge(true, "close"))).toBe(
+      getNotificationBody(challenge(false, "close")),
+    );
+  });
 });

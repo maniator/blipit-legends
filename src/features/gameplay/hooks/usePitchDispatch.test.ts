@@ -635,4 +635,62 @@ describe("usePitchDispatch — AI steal threshold gate (aiStealThreshold)", () =
       expect.objectContaining({ type: expect.stringMatching(/^(strike|foul|hit|wait)$/) }),
     );
   });
+
+  describe("ball/strike challenges", () => {
+    const pitchTo = (overrides: Partial<Parameters<typeof usePitchDispatch>[0]> = {}) => {
+      const dispatch = vi.fn();
+      vi.spyOn(rngModule, "random").mockReturnValue(0.99);
+      const { result } = renderHook(() =>
+        usePitchDispatch({
+          dispatch,
+          currentState: makeState({ defensiveShiftOffered: true }),
+          managerMode: true,
+          strategy: "balanced",
+          managedTeam: 1,
+          skipDecision: true,
+          allTeamPitcherRoles: [{}, {}],
+          ...overrides,
+        }),
+      );
+      act(() => result.current());
+      return dispatch;
+    };
+    const takenPitch = (dispatch: ReturnType<typeof vi.fn>) =>
+      dispatch.mock.calls.map(([a]) => a).find((a) => a.type === "wait");
+
+    it("puts the managed team's challenges to the manager", () => {
+      expect(takenPitch(pitchTo()).payload.challenges).toEqual({ humanTeam: 1 });
+    });
+
+    it("leaves both teams' challenges to the AI without Manager Mode", () => {
+      expect(takenPitch(pitchTo({ managerMode: false })).payload.challenges).toEqual({
+        humanTeam: null,
+      });
+    });
+
+    it("lets every call stand when challenges are turned off", () => {
+      const dispatch = pitchTo({
+        decisionValues: { ...DEFAULT_MANAGER_DECISION_VALUES, challengesEnabled: false },
+      });
+      expect(takenPitch(dispatch).payload).not.toHaveProperty("challenges");
+    });
+
+    it("settles a held call instead of throwing another pitch once Manager Mode is off", () => {
+      const dispatch = pitchTo({
+        managerMode: false,
+        currentState: makeState({
+          pendingDecision: {
+            kind: "challenge",
+            call: "strike",
+            callNumber: 3,
+            look: "close",
+            missed: false,
+            teamIdx: 0,
+            challengesLeft: 2,
+          },
+        }),
+      });
+      expect(dispatch.mock.calls).toEqual([[{ type: "skip_decision" }]]);
+    });
+  });
 });

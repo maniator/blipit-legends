@@ -4,6 +4,7 @@ import { createPitcherLogEntry, pushPitcherLogEntry } from "../pitcherLog";
 import type { Strategy } from "../playerTypes";
 import type { ReducerCtx } from "../reducerHelpers";
 import { withDecisionLog } from "../reducerHelpers";
+import { settleChallenge } from "../umpireChallenge";
 
 /**
  * Resolves what happens to a waiting decision when a bench player enters the lineup.
@@ -21,6 +22,18 @@ const pendingDecisionAfterBatterSub = (
   if (pending.lineupIdx === lineupIdx) return null;
   return { ...pending, candidates: pending.candidates.filter((c) => c.id !== benchPlayerId) };
 };
+
+/**
+ * True when a substitution removes the batter or pitcher of a held call. The pitch was
+ * theirs, so the call has to be settled before they leave.
+ */
+const replacesPlayerInHeldCall = (
+  state: State,
+  { teamIdx, kind, lineupIdx }: { teamIdx: 0 | 1; kind: "batter" | "pitcher"; lineupIdx?: number },
+): boolean =>
+  kind === "batter"
+    ? teamIdx === state.atBat && lineupIdx === state.batterIndex[teamIdx]
+    : teamIdx !== state.atBat;
 
 /**
  * Handles manager/UI decision state actions.
@@ -44,7 +57,10 @@ export const handleDecisionsAction = (
       return withDecisionLog(state, result, `${state.pitchKey}:${action.payload}`);
     }
     case "skip_decision": {
-      const result = { ...state, pendingDecision: null };
+      const result =
+        state.pendingDecision?.kind === "challenge"
+          ? settleChallenge(state, log, state.pendingDecision, false)
+          : { ...state, pendingDecision: null };
       return withDecisionLog(state, result, `${state.pitchKey}:skip`);
     }
     case "set_pending_decision": {
@@ -104,6 +120,10 @@ export const handleDecisionsAction = (
         reason?: string;
       };
       const { teamIdx, kind } = p;
+      if (state.pendingDecision?.kind === "challenge" && replacesPlayerInHeldCall(state, p)) {
+        const settled = handleDecisionsAction(state, { type: "skip_decision" }, ctx) ?? state;
+        return settled.gameOver ? settled : handleDecisionsAction(settled, action, ctx);
+      }
       const getPlayerName = (id: string): string =>
         state.playerOverrides[teamIdx][id]?.nickname ?? id.slice(0, 8);
 

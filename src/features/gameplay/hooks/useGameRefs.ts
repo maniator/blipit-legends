@@ -27,7 +27,10 @@ export const useGameRefs = ({
   const prevPendingDecision = React.useRef<DecisionType | null>(pendingDecision);
 
   React.useEffect(() => {
-    if (prevPendingDecision.current !== null && pendingDecision === null) {
+    // A challenge is about the pitch just thrown, so it must not use up the tactical
+    // decisions still to come in the same at-bat.
+    const resolved = pendingDecision === null ? prevPendingDecision.current : null;
+    if (resolved !== null && resolved.kind !== "challenge") {
       setSkipDecision(true);
     }
     prevPendingDecision.current = pendingDecision;

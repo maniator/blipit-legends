@@ -222,13 +222,18 @@ const HelpContent: React.FunctionComponent = () => (
         </Li>
         <Li>
           The game keeps running between decisions. At key moments it pauses and asks — steal, bunt,
-          intentional walk, pinch-hitter, or defensive shift.
+          intentional walk, pinch-hitter, defensive shift, or challenging a call.
         </Li>
         <Li>
           On a <strong>0-2 count</strong>, the game pauses to ask whether to{" "}
           <strong>Protect</strong> (a contact-first defensive swing that trades power for
           bat-on-ball, reducing strikeout risk) or swing normally. Protecting is generally smart
           when a strikeout would end a rally.
+        </Li>
+        <Li>
+          Umpires miss a few <strong>ball and strike calls</strong>. When a call against your team
+          looks close or wrong, you can <strong>Challenge</strong> it. Each team starts with 2
+          challenges, keeps the ones it wins, and gets one in each extra inning if it has none left.
         </Li>
         <Li>
           A chime sounds and a browser notification appears (if allowed) when a decision is ready.
@@ -286,6 +291,10 @@ const HelpContent: React.FunctionComponent = () => (
         <Li>
           <strong>Defensive shift</strong> — defaults to <strong>off</strong> to reflect the 2023
           MLB shift restriction. Turn it on for a pre-2023 / old-school experience.
+        </Li>
+        <Li>
+          <strong>Ball/strike challenges</strong> — when off, every call stands and neither team can
+          challenge.
         </Li>
         <Li>
           <strong>AI pitching aggressiveness</strong> — controls how quickly the unmanaged AI pulls

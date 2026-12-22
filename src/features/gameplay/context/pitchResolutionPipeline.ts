@@ -19,11 +19,14 @@ import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 import type { OnePitchModifier } from "./decisionTypes";
 import type { GameAction, State } from "./gameStateTypes";
 import type { Strategy } from "./playerTypes";
+import type { ChallengeRules } from "./umpireChallenge";
 
 export interface ResolvePitchOptions {
   currentState: State;
   effectiveStrategy: Strategy;
   onePitchMod: OnePitchModifier;
+  /** Who may challenge ball/strike calls. Omit to play without challenges. */
+  challenges?: ChallengeRules;
   dispatch: (action: GameAction) => void;
 }
 
@@ -36,6 +39,7 @@ export function resolvePitch({
   currentState,
   effectiveStrategy,
   onePitchMod,
+  challenges,
   dispatch,
 }: ResolvePitchOptions): void {
   const currentStrikes = currentState.strikes;
@@ -137,6 +141,7 @@ export function resolvePitch({
         pitchType,
         walkRateMultiplier: matchupMods.walkRateMultiplier,
         calledStrikeRateMultiplier: matchupMods.calledStrikeRateMultiplier,
+        ...(challenges && { challenges }),
       },
     });
   }

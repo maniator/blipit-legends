@@ -271,6 +271,7 @@ describe("SaveStore.updateProgress", () => {
         ibbEnabled: true,
         pinchHitterEnabled: true,
         defensiveShiftEnabled: true,
+        challengesEnabled: false,
         aiPitchingChangeAggressiveness: 90,
       },
     };
@@ -1029,6 +1030,7 @@ describe("SaveStore export/import — decisionValues round-trip (#233-F3)", () =
       ibbEnabled: false,
       pinchHitterEnabled: true,
       defensiveShiftEnabled: true,
+      challengesEnabled: false,
       aiPitchingChangeAggressiveness: 60,
     };
     const saveId = await store.createSave(

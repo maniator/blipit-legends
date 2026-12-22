@@ -231,7 +231,8 @@
     │       │   ├── playerOut.ts        # playerOut — handles out count, 3-out half-inning transitions
     │       │   ├── hitBall.ts          # hitBall — pop-out check, callout log, run scoring
     │       │   ├── buntAttempt.ts      # buntAttempt — fielder's choice, sacrifice bunt, bunt single, pop-out
-    │       │   ├── playerActions.ts    # playerStrike, playerBall, playerWait, stealAttempt
+    │       │   ├── playerActions.ts    # playerStrike, playerBall, playerWait, rollCall, stealAttempt
+    │       │   ├── umpireChallenge.ts  # Missed calls and ball/strike challenges
     │       │   ├── reducer.ts          # Reducer factory; exports detectDecision(), re-exports stratMod
     │       │   ├── handlers/           # Action-specific reducer handlers (decisions, lifecycle, setup, sim)
     │       │   └── pitchSimulation/    # Pitch simulation modules (battedBall, fatigue, swingDecision, swingOutcome)

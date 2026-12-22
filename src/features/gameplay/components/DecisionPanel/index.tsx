@@ -62,6 +62,9 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
       )
         return;
       switch (action) {
+        case "challenge":
+          dispatch({ type: "challenge_call" });
+          break;
         case "steal":
           dispatch({ type: "steal_attempt", payload });
           break;

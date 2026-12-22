@@ -56,6 +56,11 @@ export const nextHalfInning = (state: State, log: (msg: string) => void): State 
   }
 
   const isExtra = newInning > 9;
+  // Each extra inning gives a team that has run out of challenges one more.
+  const challengesRemaining: [number, number] =
+    isExtra && newHalfInning === 0
+      ? [Math.max(1, next.challengesRemaining[0]), Math.max(1, next.challengesRemaining[1])]
+      : next.challengesRemaining;
   let extraRunnerId: string | null = null;
   if (isExtra) {
     const lineupSize = Math.max(1, next.lineupOrder[newHalfInning].length);
@@ -65,6 +70,7 @@ export const nextHalfInning = (state: State, log: (msg: string) => void): State 
   const nextWithBase = isExtra
     ? {
         ...next,
+        challengesRemaining,
         baseLayout: [0, 1, 0] as [number, number, number],
         baseRunnerIds: [null, extraRunnerId, null] as [string | null, string | null, string | null],
       }

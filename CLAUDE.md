@@ -72,7 +72,7 @@ Routes are defined in `src/router.tsx` using `createBrowserRouter`. `AppShell` i
 `src/features/gameplay/context/` is the core simulation engine. State lives in React Context backed by `useReducer` — not Redux. A separate `logReducer` tracks play-by-play announcements.
 
 **Cycle-free module order (enforced — do not break):**
-`strategy` → `advanceRunners` → `gameOver` → `playerOut` → `hitBall` → `buntAttempt` → `playerActions` → `reducer`
+`strategy` → `advanceRunners` → `gameOver` → `playerOut` → `hitBall` → `buntAttempt` → `playerActions` → `umpireChallenge` → `reducer`
 
 No module may import from a module later in this chain.
 

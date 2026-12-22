@@ -116,6 +116,10 @@ export interface State {
    * Falls back to [[],[]] for older saves (backfilled by backfillRestoredState).
    */
   pitcherGameLog: [PitcherLogEntry[], PitcherLogEntry[]];
+  /** Ball/strike challenges each team has left. [away, home] */
+  challengesRemaining: [number, number];
+  /** Called pitches in 1000 that this game's plate umpire gets wrong. Absent = average. */
+  umpireMissRate?: number;
 }
 
 export interface ContextValue extends State {

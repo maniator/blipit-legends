@@ -16,6 +16,8 @@ export interface ManagerNotificationData {
 
 export const getNotificationBody = (d: DecisionType): string => {
   switch (d.kind) {
+    case "challenge":
+      return `Called ${d.call} ${d.callNumber} — ${d.look === "wrong" ? "it looked like a miss" : "it was close"}. Challenge it?`;
     case "steal":
       return `Steal from ${d.base === 0 ? "1st" : "2nd"} base? (${d.successPct}% success)`;
     case "bunt":
@@ -45,6 +47,11 @@ export const getNotificationBody = (d: DecisionType): string => {
 
 export const getNotificationActions = (d: DecisionType): { action: string; title: string }[] => {
   switch (d.kind) {
+    case "challenge":
+      return [
+        { action: "challenge", title: "✋ Challenge" },
+        { action: "skip", title: "✅ Accept call" },
+      ];
     case "steal":
       return [
         { action: "steal", title: "⚾ Yes, steal!" },

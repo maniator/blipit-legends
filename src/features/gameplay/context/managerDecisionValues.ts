@@ -94,6 +94,12 @@ export interface ManagerDecisionValues {
   defensiveShiftEnabled: boolean;
 
   /**
+   * Whether teams can challenge the umpire's ball and strike calls. Default: true.
+   * When false, every call stands and neither you nor the AI can challenge.
+   */
+  challengesEnabled: boolean;
+
+  /**
    * How aggressively the AI pulls a tired pitcher. Range: 0–100. Default: 50.
    *
    *  0 = very conservative (1990s complete-game era, ~110–125 pitch threshold)
@@ -120,6 +126,7 @@ export const DEFAULT_MANAGER_DECISION_VALUES: ManagerDecisionValues = {
   ibbEnabled: true,
   pinchHitterEnabled: true,
   defensiveShiftEnabled: false,
+  challengesEnabled: true,
   aiPitchingChangeAggressiveness: 50,
 };
 
@@ -235,6 +242,10 @@ export const sanitizeManagerDecisionValues = (
       typeof raw.defensiveShiftEnabled === "boolean"
         ? raw.defensiveShiftEnabled
         : defaults.defensiveShiftEnabled,
+    challengesEnabled:
+      typeof raw.challengesEnabled === "boolean"
+        ? raw.challengesEnabled
+        : defaults.challengesEnabled,
     aiPitchingChangeAggressiveness: aggressiveness,
   };
 };

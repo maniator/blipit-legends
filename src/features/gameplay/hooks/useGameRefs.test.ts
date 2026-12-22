@@ -92,4 +92,24 @@ describe("useGameRefs", () => {
     game.pitch();
     expect(game.result.current.state.pendingDecision).toEqual({ kind: "bunt" });
   });
+
+  it("still offers tactical decisions after a challenge in the same at-bat", () => {
+    const game = setup({
+      ...buntState(),
+      pendingDecision: {
+        kind: "challenge",
+        call: "strike",
+        callNumber: 3,
+        look: "close",
+        missed: false,
+        teamIdx: 0,
+        challengesLeft: 2,
+      },
+    });
+    game.send({ type: "skip_decision" });
+    expect(game.result.current.state.strikes).toBe(1);
+    expect(game.result.current.skipDecision).toBe(false);
+    game.pitch();
+    expect(game.result.current.state.pendingDecision).toEqual({ kind: "bunt" });
+  });
 });

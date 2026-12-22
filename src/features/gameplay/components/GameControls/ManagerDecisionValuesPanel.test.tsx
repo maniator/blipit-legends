@@ -124,8 +124,8 @@ describe("ManagerDecisionValuesPanel", () => {
     render(<ManagerDecisionValuesPanel {...defaultProps} />);
     await userEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));
     const triggers = screen.getAllByRole("button").filter((b) => b.textContent?.includes("ⓘ"));
-    // 8 tooltip rows in normal mode.
-    expect(triggers.length).toBe(8);
+    // 9 tooltip rows in normal mode.
+    expect(triggers.length).toBe(9);
     const first = triggers[0]!;
     expect(first.getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(first);

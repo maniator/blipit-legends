@@ -3,7 +3,7 @@ import { pitchName, pitchStrikeZoneMod } from "@feat/gameplay/constants/pitchTyp
 import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 import { Hit } from "@shared/constants/hitTypes";
 
-import type { OnePitchModifier } from "./decisionTypes";
+import type { OnePitchModifier, PitchCall } from "./decisionTypes";
 import type { State } from "./gameStateTypes";
 import { hitBall } from "./hitBall";
 import { updateActivePitcherLog } from "./pitcherLog";
@@ -116,7 +116,7 @@ const computeWaitOutcome = (
     walkRateMultiplier = 1,
     calledStrikeRateMultiplier = 1,
   }: ComputeWaitOutcomeOptions,
-): "ball" | "strike" => {
+): PitchCall => {
   const zoneMod = pitchType ? pitchStrikeZoneMod(pitchType) : 1.0;
   // Higher control = pitcher more likely to throw strikes; higher velocity = harder to draw walks.
   // Clamp all thresholds to [0, 999] to stay within the getRandomInt(1000) RNG range.
@@ -152,14 +152,17 @@ interface PlayerWaitOptions {
   calledStrikeRateMultiplier?: number;
 }
 
-export const playerWait = (
+/**
+ * Rolls the umpire's call on a pitch the batter takes, without applying it.
+ * Returns the roll too, so later questions about the same pitch can be derived from it.
+ */
+export const rollCall = (
   state: State,
-  log: (msg: string) => void,
   strategy: Strategy = "balanced",
   modifier: OnePitchModifier = null,
   pitchType?: PitchType,
   { walkRateMultiplier = 1, calledStrikeRateMultiplier = 1 }: PlayerWaitOptions = {},
-): State => {
+): { call: PitchCall; callRoll: number } => {
   const random = getRandomInt(1000);
   // Look up active pitcher's control and velocity mods
   const pitchingTeam = (1 - (state.atBat as number)) as 0 | 1;
@@ -182,7 +185,7 @@ export const playerWait = (
   const fatigueControlPenalty = Math.round((fatigueFactor - 1) * 20);
   const effectiveControlMod = pitcherControlMod - fatigueControlPenalty;
 
-  const outcome = computeWaitOutcome(random, {
+  const call = computeWaitOutcome(random, {
     strategy,
     modifier,
     pitchType,
@@ -191,7 +194,32 @@ export const playerWait = (
     walkRateMultiplier,
     calledStrikeRateMultiplier,
   });
-  return outcome === "ball"
+  return { call, callRoll: random };
+};
+
+/** Applies a ball or called strike to the count. */
+export const applyPitchCall = (
+  state: State,
+  log: (msg: string) => void,
+  call: PitchCall,
+  pitchType?: PitchType,
+): State =>
+  call === "ball"
     ? playerBall(state, log, pitchType)
     : playerStrike(state, log, false, false, pitchType);
-};
+
+/** Rolls and applies the call on a taken pitch, with no chance to challenge it. */
+export const playerWait = (
+  state: State,
+  log: (msg: string) => void,
+  strategy: Strategy = "balanced",
+  modifier: OnePitchModifier = null,
+  pitchType?: PitchType,
+  options: PlayerWaitOptions = {},
+): State =>
+  applyPitchCall(
+    state,
+    log,
+    rollCall(state, strategy, modifier, pitchType, options).call,
+    pitchType,
+  );

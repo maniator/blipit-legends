@@ -19,6 +19,22 @@ const DecisionButtons: React.FunctionComponent<Props> = ({
   onDispatch,
 }) => {
   switch (pendingDecision.kind) {
+    case "challenge": {
+      const { call, callNumber, look, challengesLeft } = pendingDecision;
+      return (
+        <>
+          <Prompt>{`Called ${call} ${callNumber}. Challenge it?`}</Prompt>
+          <Odds>
+            {look === "wrong" ? "Looked like a miss" : "Close pitch"} · {challengesLeft}{" "}
+            {challengesLeft === 1 ? "challenge" : "challenges"} left
+          </Odds>
+          <ActionButton onClick={() => onDispatch({ type: "challenge_call" })}>
+            Challenge
+          </ActionButton>
+          <SkipButton onClick={onSkip}>Accept call</SkipButton>
+        </>
+      );
+    }
     case "steal": {
       const { base, successPct } = pendingDecision;
       return (

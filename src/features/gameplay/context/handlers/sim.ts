@@ -6,11 +6,13 @@ import { checkWalkoff } from "../gameOver";
 import type { GameAction, State } from "../gameStateTypes";
 import { handleBallInPlay, hitBall } from "../hitBall";
 import type { BattedBallType } from "../pitchSimulation";
-import { buntAttempt, playerStrike, playerWait, stealAttempt } from "../playerActions";
+import { buntAttempt, playerStrike, rollCall, stealAttempt } from "../playerActions";
 import { incrementPitchCount } from "../playerOut";
 import type { Strategy } from "../playerTypes";
 import type { ReducerCtx } from "../reducerHelpers";
 import { withDecisionLog, withStrikeoutLog } from "../reducerHelpers";
+import type { ChallengeRules } from "../umpireChallenge";
+import { resolveCalledPitch, settleChallenge } from "../umpireChallenge";
 
 /**
  * Handles simulation (on-field) actions.
@@ -64,10 +66,10 @@ export const handleSimAction = (
         pitchType?: PitchType;
         walkRateMultiplier?: number;
         calledStrikeRateMultiplier?: number;
+        challenges?: ChallengeRules;
       };
-      const result = playerWait(
+      const { call, callRoll } = rollCall(
         state,
-        log,
         wp?.strategy ?? "balanced",
         state.onePitchModifier,
         wp?.pitchType,
@@ -76,10 +78,17 @@ export const handleSimAction = (
           calledStrikeRateMultiplier: wp?.calledStrikeRateMultiplier,
         },
       );
-      // checkWalkoff is required here: a 4th ball (walk) can score the game-winning run
-      // in the bottom of the 9th or later (e.g. bases-loaded walk in extra innings).
-      // Without it, tie games would continue past the walkoff pitch instead of ending immediately.
-      return checkWalkoff(withStrikeoutLog(state, result), log);
+      return resolveCalledPitch(
+        state,
+        log,
+        { call, callRoll, pitchType: wp?.pitchType },
+        wp?.challenges,
+      );
+    }
+    case "challenge_call": {
+      if (state.pendingDecision?.kind !== "challenge") return state;
+      const result = settleChallenge(state, log, state.pendingDecision, true);
+      return withDecisionLog(state, result, `${state.pitchKey}:challenge`);
     }
     case "steal_attempt": {
       const { successPct, base } = action.payload as { successPct: number; base: 0 | 1 };

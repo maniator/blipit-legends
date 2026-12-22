@@ -47,6 +47,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 ## Manager Mode & Decision System
 
 - **Decision detection** (`detectDecision` from `src/features/gameplay/context/reducer.ts`) — evaluated before each pitch in `usePitchDispatch`. Returns one of: `steal`, `bunt`, `count30`, `count02`, `ibb`, `ibb_or_steal`, `pinch_hitter`, `defensive_shift`, or `null`.
+- **Ball/strike challenges** (`umpireChallenge.ts`) — the exception to "before each pitch". When a call goes against the managed team and looks close or wrong, the `wait` action holds the call as a `challenge` decision and applies nothing. `challenge_call` or `skip_decision` then settles it. Anything else that clears a `challenge` decision would lose the pitch. Whether the call was missed is derived from the call's own roll and never draws from the PRNG, so games without a won challenge match games with challenges off. `missed` sits on the decision and must not be shown before the challenge.
 - `DecisionPanel/index.tsx` renders the panel, plays a chime, shows a browser notification via service worker, and runs a 10-second countdown bar.
 
 ### `managerModeAllowed` semantics

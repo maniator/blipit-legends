@@ -48,6 +48,24 @@ test.describe("Manager Mode", () => {
     await expect(page.getByTestId("manager-decision-panel")).not.toBeVisible({ timeout: 5_000 });
   });
 
+  test("challenging a missed strike three keeps the batter up", async ({ page }) => {
+    // A held "called strike three" on the managed team that the umpire got wrong.
+    await loadFixture(page, "pending-decision-challenge.json");
+
+    const panel = page.getByTestId("manager-decision-panel");
+    await expect(panel.getByText("Called strike 3. Challenge it?")).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(panel.getByText("Looked like a miss · 2 challenges left")).toBeVisible();
+    await panel.getByRole("button", { name: "Challenge", exact: true }).click();
+
+    await expect(panel).not.toBeVisible({ timeout: 5_000 });
+    await page.getByRole("button", { name: "Expand play-by-play" }).click();
+    const log = page.getByTestId("play-by-play-log");
+    await expect(log.getByText("Call overturned! It was a ball.")).toBeVisible();
+    await expect(log.getByText(/strike three/i)).toHaveCount(0);
+  });
+
   test("pinch hitter decision shows handedness matchup context", async ({ page }) => {
     await loadFixture(
       page,

@@ -102,6 +102,7 @@ describe("sanitizeManagerDecisionValues", () => {
       ibbEnabled: false,
       pinchHitterEnabled: true,
       defensiveShiftEnabled: true,
+      challengesEnabled: false,
       aiPitchingChangeAggressiveness: 75,
     };
     const result = sanitizeManagerDecisionValues(input);

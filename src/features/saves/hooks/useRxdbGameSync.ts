@@ -12,6 +12,7 @@ const GAME_EVENT_TYPES = new Set([
   "strike",
   "foul",
   "wait",
+  "challenge_call",
   "steal_attempt",
   "bunt_attempt",
   "intentional_walk",

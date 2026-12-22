@@ -340,6 +340,20 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                       data-testid="defensive-shift-enabled-toggle"
                     />
                   </DecisionToggleRow>
+
+                  <DecisionToggleRow>
+                    <label htmlFor="challenges-enabled">
+                      Ball/strike challenges
+                      <TouchTooltip label="Each team can challenge the umpire's ball and strike calls. You start with 2 and keep the ones you win. Off = every call stands." />
+                    </label>
+                    <input
+                      id="challenges-enabled"
+                      type="checkbox"
+                      checked={values.challengesEnabled}
+                      onChange={(e) => set("challengesEnabled", e.target.checked)}
+                      data-testid="challenges-enabled-toggle"
+                    />
+                  </DecisionToggleRow>
                 </DecisionPanelSection>
               </>
             )}

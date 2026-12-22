@@ -41,6 +41,11 @@ export const usePitchDispatch = ({
   const handlePitch = React.useCallback(() => {
     if (currentState.gameOver) return;
     if (managerMode && currentState.pendingDecision) return;
+    // Manager Mode was switched off while a call was held: let the call stand.
+    if (currentState.pendingDecision?.kind === "challenge") {
+      dispatch({ type: "skip_decision" });
+      return;
+    }
 
     // Defensive shift: offered once per half-inning when the managed team is FIELDING.
     // Respects the defensiveShiftEnabled knob.
@@ -221,6 +226,9 @@ export const usePitchDispatch = ({
       currentState,
       effectiveStrategy,
       onePitchMod,
+      challenges: decisionValues.challengesEnabled
+        ? { humanTeam: managerMode ? managedTeam : null }
+        : undefined,
       dispatch,
     });
   }, [
