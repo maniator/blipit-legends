@@ -5,6 +5,7 @@ import type { MotionName } from "@feat/broadcast/motion/types";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
+import { pullUp } from "./celebration/crossPlate";
 import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
 import { wayHome } from "./dugoutWay";
@@ -31,6 +32,8 @@ export const naturalArrival = (from: Bag | "batter", to: Bag, t: number): number
   return t + (from === "batter" ? TO_FIRST : FROM_LEAD) + (legs - 1) * PER_BASE;
 };
 
+/** Seconds after contact that runners who don't wait for the ball set off. */
+export const SETS_OFF = 0.22;
 /** Seconds longer from a standing start on the bag than from a lead. */
 export const FROM_BAG = 0.4;
 /** Seconds up from which a runner on second or third goes back to the bag for a ball hit past the
@@ -70,22 +73,6 @@ export const leaveBag = (draft: ScriptDraft, role: ActorRole, t: number) => ({
   speed: 7.2,
 });
 
-/** With two out nobody waits for a catch: on the way until it is made, and then pulling up. */
-export const runAnyway = (
-  draft: ScriptDraft,
-  role: ActorRole,
-  { base, contactAt, lands }: { base: Bag; contactAt: number; lands: number },
-): void => {
-  const actor = draft.get(role);
-  const t0 = contactAt + 0.25;
-  const from = actor.setsOffFrom(t0).at;
-  const next = bagSpot((base + 1) as Bag);
-  const metres = Math.min(distance(from, next) - 4, (lands + 0.3 - t0 - 0.5) * 6.4);
-  if (metres < 2) return;
-  const k = metres / distance(from, next);
-  const stop: GroundPoint = [from[0] + (next[0] - from[0]) * k, from[1] + (next[1] - from[1]) * k];
-  actor.go({ t0, t1: t0 + 0.5 + metres / 6.4, via: [stop] });
-};
 /** Seconds after the catch that the push off the bag begins. */
 const LEAVES = 0.12;
 
@@ -270,10 +257,21 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
   actor.go({ t0: start, t1: arrive, via, from: speed });
 };
 
-/** Metres a second on the way round with two outs. */
-const FLAT_OUT = 6.4;
+/** Metres a second on the way round with two outs, and the seconds lost getting up to it. */
+const FLAT_OUT = 7;
+const GETS_GOING = 0.35;
+/** Seconds after a catch that whoever is running sees it. */
+const SEES_CATCH = 0.1;
+/** Seconds below which there is no time to get going. */
+const NO_TIME = 0.6;
 /** Metres from a bag within which nobody changes pace. */
 const NEAR_BAG = 4;
+
+interface UntilGone extends Pick<Run, "around"> {
+  from: Bag;
+  start: number;
+  gone: number;
+}
 
 /**
  * With two outs everybody runs as the ball is hit, whatever becomes of it, until it is `gone`.
@@ -283,11 +281,11 @@ const NEAR_BAG = 4;
 export const runUntilGone = (
   draft: ScriptDraft,
   role: ActorRole,
-  { from, start, gone }: { from: Bag; start: number; gone: number },
+  { from, start, gone, around }: UntilGone,
 ): { from: Bag; start: number; speed: number } | null => {
   const actor = draft.get(role);
   const bags = bagsBetween(from, 3);
-  let [here, left] = [actor.where(start).at, (gone - start) * FLAT_OUT];
+  let [here, left] = [actor.where(start).at, (gone - start - GETS_GOING) * FLAT_OUT];
   const via: GroundPoint[] = [];
   for (const bag of bags) {
     const to = bagSpot(bag);
@@ -296,7 +294,16 @@ export const runUntilGone = (
     if (left < metres - NEAR_BAG) {
       const k = Math.max(via.length ? NEAR_BAG : 0, left) / metres;
       const stop: GroundPoint = [here[0] + (to[0] - here[0]) * k, here[1] + (to[1] - here[1]) * k];
-      actor.go({ t0: start, t1: gone, via: [...via, stop], carry: true, onward: to });
+      const way = [...via, stop];
+      actor.go({
+        t0: start,
+        t1: gone,
+        via: around
+          ? goingRound(way, actor.where(start).at, { t0: start, t1: gone, spotAt: around })
+          : way,
+        carry: true,
+        onward: to,
+      });
       return { from: (bag - 1) as Bag, start: gone, speed: actor.speedAt(gone - 0.02) };
     }
     left -= metres;
@@ -304,6 +311,25 @@ export const runUntilGone = (
     here = to;
   }
   return null;
+};
+
+/**
+ * With two out nobody waits for a catch. They run as if it were a hit or a home run until it is
+ * made, and only then pull up.
+ */
+export const runAnyway = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  { from, start, lands, around }: Omit<UntilGone, "gone"> & { lands: number },
+): void => {
+  const gone = lands + SEES_CATCH;
+  if (gone - start < NO_TIME) return;
+  if (runUntilGone(draft, role, { from, start, gone, around })) {
+    pullUp(draft.get(role), gone);
+    return;
+  }
+  const arrive = naturalArrival(from, 3, start - SETS_OFF);
+  runBases(draft, role, { from, to: 3, start, arrive, finish: "score" });
 };
 
 /** Where a runner who is staying pulls up: metres past the bag, and outside the line. */

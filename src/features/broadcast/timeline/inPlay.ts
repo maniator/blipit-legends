@@ -19,6 +19,7 @@ import {
   runBases,
   runUntilGone,
   SCORED,
+  SETS_OFF,
   settleOnBag,
   slidesAgainst,
   slideVariety,
@@ -167,6 +168,10 @@ const pivotSpot = (
   return actor.spotFor("field_pivot", "touch", [x, 0, z], yaw);
 };
 
+/** Whoever fields the ball in the infield, for runners to go round. */
+const fielderInWay = ({ draft, plan }: PlayContext): Run["around"] =>
+  plan.fielder.endsWith("F") ? undefined : (t) => draft.get(plan.fielder).where(t).at;
+
 /** Fielders retire runners on the bases, one throw after another. */
 const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
   const { draft, event, plan, contactAt } = ctx;
@@ -176,6 +181,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
   let holder: DefensivePosition = plan.fielder;
   let ready = quickestRelease(caughtAt, plan.fielded?.motion ?? "field_ground");
   let settledAt = caughtAt;
+  const around = fielderInWay(ctx);
   outs.forEach((move, i) => {
     const bag = move.outAt as Bag;
     const more = i < outs.length - 1;
@@ -245,7 +251,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     // Nobody runs into a fielder who is still on the bag with the ball.
     const margin = unassisted ? 0.6 : 0.22;
     const beaten = Math.max(naturalArrival(move.from, bag, contactAt), arrive + margin);
-    runTo(ctx, move, { bag, arrive: beaten, finish: bag === 0 ? "through" : "slide" });
+    runTo(ctx, move, { bag, arrive: beaten, finish: bag === 0 ? "through" : "slide", around });
     // Umpires let the runner get there before they call it, unless the ball wins by a mile.
     const close = !more && beaten - arrive < CLOSE;
     const calledAt = close ? Math.max(beaten + 0.25, arrive + 0.75) : arrive + (more ? 0.5 : 0.75);
@@ -484,7 +490,7 @@ const advanceSafely = (
   });
   const holder = draft.get(plan.fielder);
   const pickedUp = holder.where(freeAt ?? caughtAt).at;
-  const around = infield ? (t: number) => holder.where(t).at : undefined;
+  const around = fielderInWay(ctx);
   for (const runner of safe) {
     const role = roleOf(runner.move);
     const waiting = waits(ctx, runner.move) && plan.fielded;
@@ -494,7 +500,7 @@ const advanceSafely = (
     }
     if (runner.stays) {
       if (CAUGHT.has(event.result ?? "") && event.before.outs === 2)
-        runAnyway(draft, role, { base: runner.bag, contactAt, lands });
+        runAnyway(draft, role, { from: runner.bag, start: contactAt + SETS_OFF, lands, around });
       // Whoever tagged up and thinks better of it comes off a few steps all the same.
       else {
         // With the ball right in front of him he holds where he is until it is thrown.
@@ -538,9 +544,6 @@ const SEES_IT_GONE = 0.4;
 /** At high speed the picture leaves the trot this long after the ball is gone. */
 const QUICK_TROT = 7;
 
-/** Seconds after contact that runners who don't wait for the ball set off. */
-const SETS_OFF = 0.22;
-
 /** Seconds at a trot from here over the bags that are left. */
 const trotHome = (here: GroundPoint, from: Bag | "batter"): number => {
   const first = from === "batter" ? 0 : from + 1;
@@ -555,7 +558,7 @@ const roundTheBases = (ctx: PlayContext): number => {
   const met = pacing !== "fast" || event.endsGame;
   let last = contactAt;
   let hitterHome = contactAt;
-  const runners: { actor: ActorDraft; home: number }[] = [];
+  const runners: { actor: ActorDraft; home: number; past?: number }[] = [];
   event.moves.forEach((move) => {
     const role = roleOf(move);
     const batter = move.from === "batter";
@@ -584,13 +587,14 @@ const roundTheBases = (ctx: PlayContext): number => {
       to: 3,
       start,
       arrive,
-      finish: met ? "stop" : "score",
+      // Over the plate before the ball is gone, it is a run like any other.
+      finish: met && early === null ? "stop" : "score",
       speed,
     });
     if (!met) headIn(draft, role, { t: arrive + SCORED, team: event.battingTeam, jog: true });
     last = Math.max(last, arrive);
     if (batter) hitterHome = arrive;
-    else runners.push({ actor, home: arrive });
+    else runners.push({ actor, home: arrive, past: early === null ? undefined : actor.arrival });
   });
   if (!met) return last;
   return celebrateHomeRun(draft, event, { runners, home: hitterHome, stage, pacing });

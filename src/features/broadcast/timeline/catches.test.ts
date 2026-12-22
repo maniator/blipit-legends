@@ -306,7 +306,7 @@ describe("catches, dives and tag-ups over whole games", () => {
   });
 
   it("gives no home run away before it is gone, and cuts no shot short", () => {
-    let [held, ran] = [0, 0];
+    let held = 0;
     for (const { id, script, event } of plays) {
       const { result, before } = event;
       if (result !== "homerun") continue;
@@ -315,22 +315,40 @@ describe("catches, dives and tag-ups over whole games", () => {
       for (const [i, { t }] of shots.slice(1, 4).entries())
         expect(t - shots[i].t, `${id} shot ${i}`).toBeGreaterThan(0.8);
       const first = script.actors.find(({ role }) => role === "runner_1");
-      if (!before.baseLayout[0] || !first) continue;
+      if (!before.baseLayout[0] || before.outs === 2 || !first) continue;
       const from = sampleRoot(first, contactAt).at;
-      if (before.outs === 2) {
-        // Off as the ball is hit, as on any other with two outs, and no trot until it is gone.
-        expect(distance(sampleRoot(first, contactAt + 1.5).at, from), id).toBeGreaterThan(2);
-        const { speed } = sampleRoot(first, script.revealAt - 0.3);
-        expect(speed, id).toBeGreaterThan(5.6);
-        ran++;
-        continue;
-      }
       const gone = distance(sampleRoot(first, script.revealAt).at, from);
       expect(gone, id).toBeLessThan(4.5);
       held++;
     }
     expect(held).toBeGreaterThan(0);
-    expect(ran).toBeGreaterThan(0);
+  });
+
+  it("has everybody run with two outs, whether the ball is gone, down or caught", () => {
+    const seen = { homerun: 0, caught: 0 };
+    for (const { id, script, event, ball } of plays) {
+      const { result, before } = event;
+      const homer = result === "homerun";
+      const deep = homer || (ball.caught && script.hit?.fielder?.endsWith("F"));
+      if (before.outs !== 2 || !deep) continue;
+      const contactAt = contactOf(script);
+      const until = homer ? script.revealAt : flyOf(script).t1;
+      if (until - contactAt < 3) continue;
+      for (const [base, on] of before.baseLayout.entries()) {
+        if (!on) continue;
+        const track = actorOf(script, `runner_${base + 1}`);
+        for (let t = contactAt + 1.5; t < until; t += 0.1) {
+          const { at, speed } = sampleRoot(track, t);
+          // Whoever was on third may be over the plate by then.
+          if (base === 2 && distance(at, bagSpot(3)) < 1) break;
+          const when = `${id} ${track.role} ${(t - contactAt).toFixed(1)} s after contact`;
+          expect(speed, when).toBeGreaterThan(5.4);
+        }
+        seen[homer ? "homerun" : "caught"] += 1;
+      }
+    }
+    expect(seen.homerun).toBeGreaterThan(0);
+    expect(seen.caught).toBeGreaterThan(0);
   });
 
   it("keeps every outfielder who catches a fly this side of the wall", () => {

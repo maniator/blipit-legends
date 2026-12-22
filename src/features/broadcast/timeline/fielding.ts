@@ -242,6 +242,9 @@ export const fieldBall = (
   return null;
 };
 
+/** Metres from a bag within which the fielder with the ball has it to himself. */
+const TAKES_THE_BAG = 2;
+
 /** Everyone without the ball still moves with the play. */
 export const supportPlay = (
   draft: ScriptDraft,
@@ -261,7 +264,11 @@ export const supportPlay = (
     const actor = draft.get(who);
     const t0 = contactAt + breaksFor(bag, who);
     // A runner waiting to tag up has the near side of the bag.
-    const spot = tagging.includes(bag) ? behindBag(bag) : offBag(bag);
+    // So has whoever picks the ball up right there: they throw from the bag, or step on it.
+    const taken =
+      plan.fielded &&
+      distance(offBag(bag), [plan.fielded.at[0], plan.fielded.at[2]]) < TAKES_THE_BAG;
+    const spot = taken || tagging.includes(bag) ? behindBag(bag) : offBag(bag);
     const metres = distance(actor.setsOffFrom(t0).at, spot);
     if (metres < 0.4) continue;
     const from = plan.fielded ? plan.fielded.at : ([0, 0, -60] as const);
