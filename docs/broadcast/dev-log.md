@@ -2,6 +2,18 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Swings that match measured hitters
+
+- The swing was compared with twelve adult hitters measured by Escamilla and others ("A comparison of age level on baseball hitting kinematics", Journal of Applied Biomechanics, 2009). Ours had a soft front leg, a back leg that hardly drove, bent arms at contact, a slow bat and a stop at the end.
+- Now, in every stance and for a ball hit up the middle, knees, elbows, hips and shoulders at landing and at contact are within two standard deviations of theirs. Pulled, low and high balls move the trunk and hands away from that on purpose. The front foot lands 0.07 s before the hands go, contact comes 0.14 s after that, and the bat meets the ball at 24 to 34 m/s. `motion/batting.test.ts` holds it there.
+- The bat slows down gradually and ends over the front shoulder, behind the back. A third of hitters let the top hand go while the bat is still moving, and run or recover from there.
+- After a miss the body starts to unwind as the bat comes to rest. It used to hold the finish for about half a second.
+- A hitter who takes the pitch strides the same way as one who swings, to within 3 cm, so the stride doesn't give the decision away.
+- The hands sit closer together on the handle.
+- Found by tests over whole games on the way: a pitcher who covered first started again from the rubber and twisted, and a hitter on a home run trotted through the edge of the first baseman. The pitcher now sets off once, and infielders step back for a trot.
+- The practice swing beside the box no longer lengthens breaks between innings: 29.0 s to 26.9 s on average over a simulated game. It shows only when there is time for it.
+- The paper's numbers are used as limits in a test; none of its text, pictures or data files are included. No download added.
+
 ## 2026-12-22 — Slides and dives that fit the play
 
 - Runners now have four ways into a bag: feet first and staying down until the call, a pop-up slide, a hook slide away from the tag, and a headfirst dive with a hand kept on the bag. Before this every slide was the same feet-first one.

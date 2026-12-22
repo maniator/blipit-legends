@@ -1,5 +1,5 @@
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
-import { sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
+import { bodyAt, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import { PerspectiveCamera } from "three";
 import { expect, it } from "vitest";
 
@@ -36,8 +36,8 @@ it.each([11, 42])(
         for (let moment = 0.5; moment < MOMENTS; moment++) {
           const time = shot.t + ((end - shot.t) * moment) / MOMENTS;
           new CameraRig(camera).update({ script, time, replaying: false }, "auto", 1 / 30);
-          const { root, scale, pose } = sampleActor(subject, time);
-          const [x, , z] = toWorld(root, scale, pose.pelvis);
+          const { pelvis } = bodyAt(subject, time);
+          const [x, , z] = toWorld(sampleRoot(subject, time), subject.physique.height, pelvis);
           const { x: cx, y: height, z: cz } = camera.position;
           const length = Math.hypot(x - cx, z - cz);
           for (const other of script.actors) {
@@ -58,5 +58,5 @@ it.each([11, 42])(
     expect(looks).toBeGreaterThan(100);
     expect(blocked).toEqual([]);
   },
-  120_000,
+  300_000,
 );

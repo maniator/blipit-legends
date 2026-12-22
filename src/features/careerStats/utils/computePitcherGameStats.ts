@@ -23,7 +23,7 @@ export type PitcherGameResult = {
   strikeoutsRecorded: number;
   runsAllowed: number;
   homersAllowed: number;
-  /** Equal to runsAllowed in v1 (no error tracking yet). */
+  /** Runs allowed that did not score because of an error. */
   earnedRuns: number;
   saves: number;
   holds: number;
@@ -104,6 +104,7 @@ export const computePitcherGameStats = (
         existing.walksAllowed += entry.walksAllowed;
         existing.strikeoutsRecorded += entry.strikeoutsRecorded;
         existing.runsAllowed += entry.runsAllowed;
+        existing.unearnedRuns = (existing.unearnedRuns ?? 0) + (entry.unearnedRuns ?? 0);
         existing.homersAllowed += entry.homersAllowed;
       }
     }
@@ -122,7 +123,7 @@ export const computePitcherGameStats = (
           strikeoutsRecorded: entry.strikeoutsRecorded,
           runsAllowed: entry.runsAllowed,
           homersAllowed: entry.homersAllowed,
-          earnedRuns: entry.runsAllowed,
+          earnedRuns: entry.runsAllowed - (entry.unearnedRuns ?? 0),
           saves: svhb.saves,
           holds: svhb.holds,
           blownSaves: svhb.blownSaves,

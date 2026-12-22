@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
+import { describeWeather } from "@feat/gameplay/context/ballInPlay";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
@@ -20,6 +21,7 @@ import {
   TeamTd,
   TeamTh,
   Th,
+  WeatherLine,
   Wrapper,
 } from "./styles";
 
@@ -53,6 +55,8 @@ const LineScore: React.FunctionComponent = () => {
     balls,
     strikes,
     outs,
+    errorLog,
+    weather,
   } = useGameContext();
   const awayTeamDoc = useTeamWithRoster(teams[0]);
   const homeTeamDoc = useTeamWithRoster(teams[1]);
@@ -88,6 +92,7 @@ const LineScore: React.FunctionComponent = () => {
   const inningCols = Array.from({ length: totalInnings }, (_, i) => i + 1);
   const hits = (team: 0 | 1) =>
     playLog.filter((e) => e.team === team && e.event !== Hit.Walk).length;
+  const errors = (team: 0 | 1) => errorLog.filter((e) => e.team === team).length;
   const countText = `Count: ${balls} ball${balls !== 1 ? "s" : ""}, ${strikes} strike${strikes !== 1 ? "s" : ""}, ${outs} out${outs !== 1 ? "s" : ""}`;
 
   return (
@@ -104,6 +109,9 @@ const LineScore: React.FunctionComponent = () => {
             <DividerTd as="th" />
             <Th $accent>R</Th>
             <Th $accent>H</Th>
+            <Th $accent aria-label="Errors">
+              E
+            </Th>
           </tr>
         </thead>
         <tbody>
@@ -124,6 +132,7 @@ const LineScore: React.FunctionComponent = () => {
               <DividerTd />
               <Td $accent>{score[team]}</Td>
               <Td $accent>{hits(team)}</Td>
+              <Td $accent>{errors(team)}</Td>
             </tr>
           ))}
         </tbody>
@@ -151,6 +160,7 @@ const LineScore: React.FunctionComponent = () => {
         {inning > 9 && !gameOver && <ExtraInningsBanner>EXTRA INNINGS</ExtraInningsBanner>}
         {gameOver && <GameOverBanner data-testid="game-over-banner">FINAL</GameOverBanner>}
       </BsoRow>
+      {weather && <WeatherLine data-testid="weather">{describeWeather(weather)}</WeatherLine>}
     </Wrapper>
   );
 };

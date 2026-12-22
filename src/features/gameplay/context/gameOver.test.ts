@@ -140,6 +140,13 @@ describe("nextHalfInning — extra-inning tiebreak rule", () => {
 });
 
 describe("nextHalfInning extra innings runner ID", () => {
+  it("counts the runner as unearned, also for a team without a set lineup", () => {
+    const { log } = makeLogs();
+    const next = nextHalfInning(makeState({ inning: 10, atBat: 0, lineupOrder: [[], []] }), log);
+    expect(next.baseRunnerIds[1]).toEqual(expect.any(String));
+    expect(next.unearnedRunnerIds).toEqual([next.baseRunnerIds[1]]);
+  });
+
   it("places the last batter's ID as the runner on 2nd in extra innings", () => {
     const baseState = makeState({
       inning: 9,

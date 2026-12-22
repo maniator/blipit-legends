@@ -84,9 +84,18 @@ export function useCareerStatsData() {
     };
   }, []);
 
+  // The router shows a new address a moment after it is asked to. Until then the URL still has no
+  // team, and the redirect below must not replace the one just picked.
+  const picked = React.useRef(false);
+  const selectTeam = (id: string) => {
+    picked.current = true;
+    navigate(`/stats/${encodeURIComponent(id)}`);
+  };
+
   // When there's no teamId in the URL yet and teams are available, redirect to the first team.
   React.useEffect(() => {
-    if (teamsLoading || selectableTeamIds.length === 0 || selectedTeamId) return;
+    if (selectedTeamId) picked.current = false;
+    if (teamsLoading || selectableTeamIds.length === 0 || selectedTeamId || picked.current) return;
     navigate(`/stats/${selectableTeamIds[0]}`, { replace: true });
   }, [teamsLoading, selectableTeamIds, selectedTeamId, navigate]);
 
@@ -189,6 +198,7 @@ export function useCareerStatsData() {
     pitchingRows,
     rbiLeader,
     savesLeader,
+    selectTeam,
     selectableTeamIds,
     selectedCustomTeam,
     selectedTeamId,

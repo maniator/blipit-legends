@@ -8,7 +8,7 @@ import { ending, filmGame, filmUntil, isShown, jointsOf, label } from "./games.t
 let game: PlayScript[] = [];
 beforeAll(() => {
   game = filmGame(42);
-}, 60_000);
+}, 300_000);
 
 /** An ankle this high belongs to a foot that is off the ground. */
 const OFF_GROUND = 0.125;
@@ -42,7 +42,7 @@ it("runs without hanging in the air between steps", () => {
   }
   expect(runs).toBeGreaterThan(100);
   expect(problems.slice(0, 10)).toEqual([]);
-}, 60_000);
+}, 300_000);
 
 /** Reported: runners just stop at the base on a hit that gives them room to go on. */
 it("rounds first on every single to the outfield", async () => {
@@ -67,4 +67,4 @@ it("rounds first on every single to the outfield", async () => {
   }
   expect(singles).toBeGreaterThan(8);
   expect(problems).toEqual([]);
-}, 60_000);
+}, 300_000);

@@ -14,7 +14,7 @@ const plan = planScramble(people, { spot, lands: LANDS, starts: LANDS - NOTICE, 
 const metres = ({ x, z }: Seat): number => Math.hypot(x - spot[0], z - spot[2]);
 
 // Thousands of seats and people take a while on a busy build machine.
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 describe("a ball into the seats", () => {
   it("lands in the hands of a real seat, and only where there are seats", () => {

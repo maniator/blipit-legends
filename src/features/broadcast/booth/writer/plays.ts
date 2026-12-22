@@ -326,13 +326,14 @@ export const stealResult = (booth: Booth, event: StealEvent): BoothLine[] => {
   const view = buildView(settledState(event));
   const move = event.moves.find((m) => (event.success ? m.to !== m.from : m.to === "out"));
   const target = event.success ? move?.to : move?.outAt;
+  // Nobody steals home, so the base is always one of the three with a name.
   const runner = move?.playerId
     ? spokenPlayer(view.state, view.batting, move.playerId).short
     : "the runner";
   const tokens: Tokens = {
     ...viewTokens(view),
     runner,
-    base: typeof target === "number" ? BASE[target] : undefined,
+    base: typeof target === "number" && target !== 3 ? BASE[target] : undefined,
     outNumber: OUT_NUMBER[event.before.outs + event.outs] || undefined,
   };
   const bank = event.success ? RES.STEAL.safe : RES.STEAL.out;
