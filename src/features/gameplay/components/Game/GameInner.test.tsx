@@ -2,6 +2,8 @@ import * as React from "react";
 
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import type { NewEngine } from "@feat/gameplay/context/newEngine";
+import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
@@ -11,7 +13,7 @@ import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SaveRecord } from "@storage/types";
 import { makeContextValue, makeState } from "@test/testHelpers";
@@ -25,6 +27,7 @@ HTMLDialogElement.prototype.close = vi.fn();
 
 // A started game is kept there until it is saved.
 beforeEach(() => sessionStorage.clear());
+afterEach(() => localStorage.removeItem(NEW_ENGINE_KEY));
 
 vi.mock("@feat/leagues/hooks/useSeasonGameSync", () => ({ useSeasonGameSync: vi.fn() }));
 
@@ -657,6 +660,59 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       );
     });
     expect(onConsumeGameSetup).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { game: "an exhibition game", seasonGameId: undefined, onNew: true },
+    { game: "a league game", seasonGameId: "sg_new", onNew: false },
+  ])("with the new engine switched on, $game is played by it: $onNew", async (start) => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const createSave = vi.fn().mockResolvedValue("save_1");
+    vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
+    localStorage.setItem(NEW_ENGINE_KEY, "1");
+    const newEngine: NewEngine = {
+      start: vi.fn((state) => ({ view: { ...state } })),
+      act: (game) => ({ game, lines: [], events: [] }),
+    };
+    const { container } = render(
+      <GameProviderWrapper newEngine={newEngine}>
+        <GameInner pendingGameSetup={{ ...pendingSetup, seasonGameId: start.seasonGameId }} />
+      </GameProviderWrapper>,
+    );
+    await act(async () => {});
+    const engine = container.querySelector("[data-engine]")?.getAttribute("data-engine");
+    expect(engine).toBe(start.onNew ? "new" : "classic");
+    // getSeed is mocked at the top of this file.
+    if (start.onNew) expect(newEngine.start).toHaveBeenCalledWith(expect.anything(), 12345);
+    else expect(newEngine.start).not.toHaveBeenCalled();
+    // Its games can't be saved yet.
+    expect(createSave).toHaveBeenCalledTimes(start.onNew ? 0 : 1);
+  });
+
+  it.each([
+    { why: "could not be loaded", newEngine: null },
+    {
+      why: "can't play these teams",
+      newEngine: {
+        start: () => {
+          throw new Error("no catcher");
+        },
+        act: vi.fn(),
+      },
+    },
+  ])("saves the game once when the new engine $why and today's plays", async ({ newEngine }) => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const createSave = vi.fn().mockResolvedValue("save_1");
+    vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
+    localStorage.setItem(NEW_ENGINE_KEY, "1");
+    const { container } = render(
+      <GameProviderWrapper newEngine={newEngine}>
+        <GameInner pendingGameSetup={pendingSetup} />
+      </GameProviderWrapper>,
+    );
+    await act(async () => {});
+    expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "classic");
+    expect(createSave).toHaveBeenCalledTimes(1);
   });
 
   it("does not auto-start twice for the same pendingGameSetup reference", () => {

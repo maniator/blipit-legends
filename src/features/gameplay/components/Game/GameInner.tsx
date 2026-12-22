@@ -27,7 +27,9 @@ import {
   sanitizeManagerDecisionValues,
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { PresentationProvider } from "@feat/gameplay/context/presentation";
+import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
@@ -404,6 +406,17 @@ const GameInner: React.FunctionComponent<Props> = ({
     onGameSessionStarted,
   ]);
 
+  // The new engine's games can't be saved yet. Where it is switched on but could not be loaded,
+  // or can't play these teams, today's engine plays, and that game is saved like any other.
+  const isNewEngineGame = useIsNewEngineGame();
+  const saveIfClassicRef = React.useRef<(() => void) | null>(null);
+  React.useEffect(() => {
+    const save = saveIfClassicRef.current;
+    saveIfClassicRef.current = null;
+    if (!isNewEngineGame) save?.();
+    // One start at a time: the key changes together with the game.
+  }, [gameKey, isNewEngineGame]);
+
   const handleStart = (
     start: ExhibitionGameSetup,
     { saveId, gameInstanceId }: Pick<StartedGame, "saveId" | "gameInstanceId"> = {
@@ -421,6 +434,8 @@ const GameInner: React.FunctionComponent<Props> = ({
       seasonGameId,
       umpires,
     } = start;
+    // League games stay on today's engine until the new one can keep their results.
+    const onNewEngine = isNewEngineOn() && seasonGameId === undefined;
     leaveGameBeingSaved();
     markOtherGameStarted();
     // A fresh game is never "already final".
@@ -436,17 +451,22 @@ const GameInner: React.FunctionComponent<Props> = ({
     dispatchLog({ type: "reset" });
     dispatch({
       type: "setTeams",
-      payload: buildSetTeamsPayload({
-        homeTeam,
-        awayTeam,
-        homeTeamLabel,
-        awayTeamLabel,
-        playerOverrides,
-        seasonGameId,
-        umpires: umpires ?? umpiresForSeed(currentSeedStr()),
-        gameInstanceId,
-      }),
+      payload: {
+        ...buildSetTeamsPayload({
+          homeTeam,
+          awayTeam,
+          homeTeamLabel,
+          awayTeamLabel,
+          playerOverrides,
+          seasonGameId,
+          umpires: umpires ?? umpiresForSeed(currentSeedStr()),
+          gameInstanceId,
+        }),
+        ...(onNewEngine && { newEngineSeed: getSeed() ?? 0 }),
+      },
     });
+    // Until its own save is there, nothing may be written to an older one.
+    if (onNewEngine) rxSaveIdRef.current = null;
 
     dispatchLog({ type: "log", payload: describeWeather(weatherForSeed(peekSeed())) });
 
@@ -456,7 +476,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     // Skip for league season games (pendingGameSetup.disableSave === true) —
     // those are tracked via seasonGames records and must not appear in the
     // general Load Saved Game list. Career stats still commit via gameInstanceId.
-    if (!pendingGameSetup?.disableSave) {
+    const saveNewGame = () => {
       const setup: GameSaveSetup = {
         strategy,
         managedTeam,
@@ -489,6 +509,10 @@ const GameInner: React.FunctionComponent<Props> = ({
         .catch((err: unknown) => {
           appLog.error("GameInner: could not save the new game", err);
         });
+    };
+    if (!pendingGameSetup?.disableSave) {
+      if (onNewEngine) saveIfClassicRef.current = saveNewGame;
+      else saveNewGame();
     }
 
     setGameActive(true);
@@ -734,7 +758,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           </button>
         </StealClampNotice>
       )}
-      <GameDiv $broadcast={inBroadcast}>
+      <GameDiv $broadcast={inBroadcast} data-engine={isNewEngineGame ? "new" : "classic"}>
         {!inBroadcast && <LineScore />}
         <GameControls
           key={gameKey}

@@ -107,14 +107,14 @@ for (const [screen, use] of Object.entries(SCREENS)) {
       await expect(decisionPanel(page)).toContainText("auto-skip");
       expect(await secondsLeft(page)).toBeLessThanOrEqual(left);
       await press(page, pauseButton(page));
-      await pressDecision(page, "Shift On (pop-outs ↑)");
+      await pressDecision(page, "Shift On");
       await expect(decisionPanel(page)).toHaveCount(0);
       await expect(resumeButton(page)).toBeVisible();
       await expectNoNewPitch(page, 2);
 
       await press(page, resumeButton(page));
       await expect.poll(() => pitchCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
-      expect((await playByPlay(page))[0]).toContain("Defensive shift deployed");
+      expect((await playByPlay(page))[0]).toContain("Defensive shift on");
     });
 
     test("a substitution asked for during a pitch reaches the next one", async ({ page }) => {
@@ -156,11 +156,11 @@ for (const [screen, use] of Object.entries(SCREENS)) {
       await press(page, panel.getByRole("button", { name: "Change Pitcher" }));
       await expect(scorebug(page)).toContainText("S. Setup pitching", { timeout: 30_000 });
       await expect(decisionPanel(page)).toBeVisible();
-      await pressDecision(page, "Shift On (pop-outs ↑)");
+      await pressDecision(page, "Shift On");
       await expect(decisionPanel(page)).toHaveCount(0);
       const { lines } = await playOn(page, 2);
       expect(lines.join()).toContain("S. Setup now pitching");
-      expect(lines.join()).toContain("Defensive shift deployed");
+      expect(lines.join()).toContain("Defensive shift on");
     });
 
     test("a pitching change shows the new pitcher", async ({ page }) => {

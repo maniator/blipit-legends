@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { deriveScheduledGameSeed } from "./deriveScheduledGameSeed";
+import { deriveScheduledGameSeed } from "./scheduledGameSeed";
 
 describe("deriveScheduledGameSeed", () => {
   it("produces a consistent golden vector for a known input", () => {
