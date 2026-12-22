@@ -1,4 +1,4 @@
-import { kneeOf, type Placed, placedFoot, turnTrunk } from "./footwork";
+import { kneeOf, kneeTowards, type Placed, placedFoot, turnTrunk } from "./footwork";
 import { ankleOver, hipDrop } from "./frame";
 import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "./skeleton";
 import { solveJoint } from "./solver";
@@ -48,7 +48,8 @@ const footAt = (side: Side, { stood, lands, swing, heel }: PushOff): Placed => {
   const up = lerp(from.pitch, Math.max(from.pitch, PUSHING), smooth(heel[side]));
   // A foot pivots on its ball once the heel is up.
   const pivot = smooth((heel[side] - 0.4) / 0.6) * 0.35;
-  if (k <= 0) return { ball: from.ball, yaw: from.yaw + round * pivot, pitch: up };
+  const { loose } = from;
+  if (k <= 0) return { ball: from.ball, yaw: from.yaw + round * pivot, pitch: up, loose };
   const along = smooth(k);
   const far = Math.hypot(to.ball[0] - from.ball[0], to.ball[2] - from.ball[2]);
   const [x, y, z] = mix(from.ball, to.ball, along);
@@ -58,6 +59,7 @@ const footAt = (side: Side, { stood, lands, swing, heel }: PushOff): Placed => {
     ball: [x, y + high * Math.sin(Math.PI * k), z],
     yaw: from.yaw + round * lerp(pivot, 1, along),
     pitch: lerp(up, to.pitch, along) + trailing,
+    loose: lerp(loose, to.loose, along),
   };
 };
 
@@ -100,15 +102,16 @@ export const applyPushOff = (pose: BodyPose, work: PushOff): BodyPose => {
   const { l, r } = feet;
   return {
     ...sunk,
+    footLoose: [l ? l.loose : (pose.footLoose?.[0] ?? 0), r ? r.loose : (pose.footLoose?.[1] ?? 0)],
     ...(l && {
       footL: ankleOver(l),
       footRotL: [l.yaw, l.pitch] as const,
-      kneeL: kneeOf(sunk, "l", l),
+      kneeL: kneeTowards(sunk, "l", l, smooth((work.swing.l - 0.6) / 0.4)),
     }),
     ...(r && {
       footR: ankleOver(r),
       footRotR: [r.yaw, r.pitch] as const,
-      kneeR: kneeOf(sunk, "r", r),
+      kneeR: kneeTowards(sunk, "r", r, smooth((work.swing.r - 0.6) / 0.4)),
     }),
   };
 };
@@ -116,6 +119,9 @@ export const applyPushOff = (pose: BodyPose, work: PushOff): BodyPose => {
 /** How far a foot can be turned from the hips, and how high a heel is before the foot can pivot. */
 const FOOT_FROM_HIPS = 52 * DEG;
 const PIVOTS = 13 * DEG;
+
+/** A correction this large also decides where the knee points. */
+const CORRECTED = 10 * DEG;
 
 /** As far as an ankle stretches. */
 const POINTED = 55 * DEG;
@@ -158,19 +164,29 @@ export const easeLegs = (pose: BodyPose, share = 1): BodyPose => {
     const foot = { ...feet[side], yaw: feet[side].yaw - over[side] };
     return {
       ...foot,
-      pitch: lerp(foot.pitch, withinAnkle(body, side, foot).pitch, share * free(side)),
+      pitch: lerp(
+        foot.pitch,
+        withinAnkle(body, side, foot).pitch,
+        share * free(side) * (1 - foot.loose),
+      ),
     };
   };
   const [l, r] = [ease("l"), ease("r")];
   const same = l.pitch === feet.l.pitch && r.pitch === feet.r.pitch;
   if (hips === 0 && over.l === 0 && over.r === 0 && same) return pose;
+  // A leg that is hardly corrected keeps its own knee, so nothing jumps as the correction ends.
+  const asIs = (side: Side, foot: Placed): number =>
+    1 -
+    smooth(
+      (Math.abs(hips) + Math.abs(over[side]) + Math.abs(foot.pitch - feet[side].pitch)) / CORRECTED,
+    );
   return {
     ...body,
     footL: ankleOver(l),
     footR: ankleOver(r),
     footRotL: [l.yaw, l.pitch],
     footRotR: [r.yaw, r.pitch],
-    kneeL: kneeOf(body, "l", l),
-    kneeR: kneeOf(body, "r", r),
+    kneeL: kneeTowards(body, "l", l, asIs("l", l)),
+    kneeR: kneeTowards(body, "r", r, asIs("r", r)),
   };
 };
