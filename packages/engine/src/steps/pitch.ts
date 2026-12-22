@@ -263,13 +263,14 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
     decided,
     pitcherNow(game).id,
   );
+  const steal = stealOf(play, now.going);
   go(work, {
     at: "dead",
     ruling,
     pitch,
     play: {
-      away: play.away,
-      steal: stealOf(play, now.going),
+      away: gotSomewhere(play, steal?.runner) ? play.away : null,
+      steal,
       errors: errorsIn(play, ruling.batter).map((e) => e.id),
       fieldedBy: play.fielders.find((f) => f.id === play.firstUp)?.spot ?? null,
       track: play.track,
@@ -277,8 +278,12 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
   });
 };
 
+/** A pitch that got away counts only when someone moved up on it, a stolen base aside. */
+const gotSomewhere = (play: At<"live">["play"], stealing: PlayerId | undefined): boolean =>
+  play.runners.some((r) => r.done !== "out" && r.touched > r.from + (r.id === stealing ? 1 : 0));
+
 const stealOf = (play: At<"live">["play"], going: PlayerId | null) => {
-  if (play.start !== "steal" || !going) return null;
+  if (play.start === "contact" || !going) return null;
   const runner = play.runners.find((r) => r.id === going)!;
   const safe = runner.touched > runner.from;
   // Went back in time, or never had to finish: neither a steal nor caught.

@@ -1,5 +1,15 @@
 import { openBook, writeBook } from "../book";
-import type { Advance, Book, Game, GameEvent, PlayerId, Setup, Side } from "../contract";
+import type {
+  Advance,
+  Book,
+  Game,
+  GameEvent,
+  Phase,
+  PlayerId,
+  Setup,
+  Side,
+  TeamNow,
+} from "../contract";
 import { sheetProblem } from "../people";
 import { ENGINE_VERSION } from "../steps";
 
@@ -103,7 +113,38 @@ export type Opened =
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
-const PHASES = ["between", "set", "delivery", "flight", "plate", "live", "dead"];
+const isWholeTeam = (team: TeamNow): boolean =>
+  team.batting.length === 9 &&
+  [team.bench, team.bullpen, team.used].every(Array.isArray) &&
+  [team.up, team.pitches, team.battersFaced, team.allowed].every(Number.isFinite) &&
+  [team.fielders, team.turns, team.settings].every(isObject);
+
+const isWholePhase = (phase: Phase): boolean => {
+  switch (phase.at) {
+    case "between":
+    case "set":
+      return true;
+    case "delivery":
+      return isObject(phase.plan.target);
+    case "flight":
+      return isObject(phase.flight.spot);
+    case "plate":
+      return isObject(phase.flight.spot) && isObject(phase.swing);
+    case "live": {
+      const { ball, fielders, runners, control, intents, tick } = phase.play;
+      return (
+        [ball, control, intents, phase.pitch].every(isObject) &&
+        fielders.length === 9 &&
+        Array.isArray(runners) &&
+        Number.isFinite(tick)
+      );
+    }
+    case "dead":
+      return phase.ruling.bases.length === 3 && Array.isArray(phase.ruling.outs);
+    default:
+      return false;
+  }
+};
 
 /** Has everything a game needs to go on. Throws, or says no, when something is missing. */
 const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
@@ -113,10 +154,11 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
     setup.teams.every((sheet) => sheetProblem(sheet) === null) &&
     [setup.seed, setup.rules.innings, now.inning, now.outs, now.pitchNo].every(Number.isFinite) &&
     now.teams.length === 2 &&
-    now.teams.every((team) => team.batting.length === 9 && isObject(team.fielders)) &&
+    now.teams.every(isWholeTeam) &&
     now.bases.length === 3 &&
+    now.bases.every((r) => r === null || typeof r.id === "string") &&
     now.score.every(Number.isFinite) &&
-    PHASES.includes(phase.at) &&
+    isWholePhase(phase) &&
     [held, waiting, now.asked, current, book.plays, book.decisions].every(Array.isArray) &&
     book.teams.every((team) => Array.isArray(team.mound) && isObject(team.batters)) &&
     // The book and the game are saved together, so they must have counted the same events.

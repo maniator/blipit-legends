@@ -8,14 +8,13 @@ import type {
   PitchPlan,
   PlayerId,
   Setup,
-  Side,
   StopAt,
   SwingAnswer,
 } from "../contract";
 import { playerOf, sheetProblem, startingTeam } from "../people";
 import { afterPlay } from "../referee";
 import { askManagers, newBatter, takeAnswer } from "./decide";
-import { applyWaiting, changePitcher, refuseWaiting, takeOrders } from "./orders";
+import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
 import { atThePlate, choosePitch, chooseSwing, deliver, tickLive } from "./pitch";
 import { AFTER_WALK, FRESH_HALF, unmark } from "./seats";
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
@@ -57,11 +56,6 @@ export const createGame = (setup: Setup): Game => {
     waiting: [],
     nextEvent: 0,
   };
-};
-
-const isPitcher = (game: Game, side: Side, id: PlayerId): boolean => {
-  const sheet = game.setup.teams[side];
-  return id === sheet.startingPitcher || sheet.bullpen.includes(id);
 };
 
 const startHalf = (work: Work): void => {
@@ -124,9 +118,15 @@ const finishPlay = (work: Work): void => {
   now.bases = ruling.bases;
   now.balls = ruling.count.balls;
   now.strikes = ruling.count.strikes;
-  if (ruling.batter === "error") now.missedOuts++;
-  now.order = null;
-  now.going = null;
+  const struckOutButSafe =
+    ruling.batter === "strikeout" && !ruling.outs.some((out) => out.id === batter);
+  if (ruling.batter === "error" || (struckOutButSafe && play?.away === "passedBall"))
+    now.missedOuts++;
+  // A bunt stays on until it is down or there are two strikes, and a steal until the runner has
+  // had the chance to finish it: a foul sends them back.
+  const again = ruling.batter === null;
+  if (!(again && now.order === "bunt" && now.strikes < 2)) now.order = null;
+  if (!(again && phase.pitch?.call === "foul")) now.going = null;
   now.asked = now.asked.filter((mark) => mark !== AFTER_WALK);
   emit(work, {
     type: "playOver",
@@ -159,6 +159,7 @@ const finishPlay = (work: Work): void => {
   const next = afterPlay(now, setup.rules);
   if (next === "goOn") return go(work, { at: "between" });
   mound.shift = false;
+  if (next !== "halfOver") refuseWaiting(work);
   emit(work, { type: "halfEnd", inning: now.inning, batting: now.batting });
   if (next === "halfOver") {
     startHalf(work);
@@ -166,7 +167,6 @@ const finishPlay = (work: Work): void => {
   }
   const walkOff = now.batting === 1 && now.score[1] > now.score[0];
   emit(work, { type: "gameEnd", score: now.score, walkOff });
-  refuseWaiting(work);
   go(work, { at: "final" });
 };
 

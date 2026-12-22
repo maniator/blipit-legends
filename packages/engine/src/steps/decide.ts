@@ -59,7 +59,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     side: "fielding",
     context: (game) => {
       const { now } = game;
-      return now.teams[fielding(game)].settings.shift && now.balls === 0 && now.strikes === 0
+      const { settings, shift } = now.teams[fielding(game)];
+      return settings.shift && !shift && now.balls === 0 && now.strikes === 0
         ? { batter: batterId(game) }
         : null;
     },
@@ -218,7 +219,8 @@ const settle = <K extends ManagerKind>(
 ): void => {
   const chance = "chance" in context ? context.chance : null;
   emit(work, { type: "decided", seat: manager(side), kind, by, value, chance });
-  PROMPTS[kind].apply(work, side, value, context);
+  // Nobody answered: that is no order, so whatever was ordered before still stands.
+  if (by === "person" || by === "computer") PROMPTS[kind].apply(work, side, value, context);
 };
 
 /** Puts one kind of prompt to its manager. True when the game has to stop here for now. */

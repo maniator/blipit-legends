@@ -43,7 +43,7 @@ export const runnerBrain = (
   if (view.forced[id]) return GO;
   // The runner behind has this bag now.
   if (view.runners.some((r) => r.along < me.along && r.touched === me.touched)) return GO;
-  if (view.going === id && me.touched === me.from) return GO;
+  if (view.going === id && me.touched === me.from && !view.caught) return GO;
   if (next > 4) return STAY;
   const now = view.intents[id]?.do;
   const ahead = view.runners.filter((r) => r.along > me.along);

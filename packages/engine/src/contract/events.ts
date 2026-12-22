@@ -56,6 +56,8 @@ export type EventBody =
       in: PlayerId;
       as: "bat" | "run" | "field" | "pitch";
       by: "person" | "computer";
+      /** A pitcher who leaves the mound but bats on, as the designated hitter. */
+      stays: boolean;
     }
   /** The computer changed its team's strategy. A person's change is an `ordered` event. */
   | { type: "strategy"; side: Side; value: Strategy }

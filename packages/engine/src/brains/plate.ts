@@ -54,8 +54,9 @@ export const batterBrain = (
 ): SwingAnswer => {
   const { seen, balls, strikes, sign } = sees;
   if (sign === "take") return { swing: false };
-  if (sign === "bunt") return { swing: "bunt" };
   const off = Math.max(Math.abs(seen.x), Math.abs(seen.y));
+  // Told to bunt, but not at one far outside.
+  if (sign === "bunt") return off > 1.4 ? { swing: false } : { swing: "bunt" };
   let limit = 0.99 + EAGER[strategy] + mood * 0.22;
   if (strikes === 2) limit += 0.2;
   else if (strikes === 0 && balls === 0) limit -= 0.34;

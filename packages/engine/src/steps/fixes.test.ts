@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { Answer, Game, GameEvent, Order, Setup } from "../contract";
 import { playerOf } from "../people";
-import { keepUp, startRunning, workloads } from "../save";
+import { thrownPath } from "../physics";
+import { keepUp, openSaved, saveGame, startRunning, workloads } from "../save";
 import { playGame, problemsIn, testSetup } from "../testing";
 import { stealChance } from "./forecast";
 import { advance, createGame } from "./index";
@@ -328,5 +329,226 @@ describe("what is filed away", () => {
       expect(decisions.some((d) => d.kind === "strategy")).toBe(true);
     }
     expect(hitters).toBeGreaterThan(0);
+  });
+});
+
+describe("a steal or a bunt that hasn't happened yet", () => {
+  const styled = (want: "steal" | "bunt", answer: unknown) => {
+    // Play on from the question until the batter fouls one off.
+    for (let seed = 1; seed < 400; seed++) {
+      let game = createGame(testSetup(seed, { spread: 20 }));
+      let give: Order[] = [
+        ...seats,
+        ...([0, 1] as const).map(
+          (side): Order => ({
+            do: "settings",
+            side,
+            value: {
+              stealAt: 0.5,
+              pinchHitter: false,
+              steal: want === "steal",
+              bunt: want === "bunt",
+            },
+          }),
+        ),
+      ];
+      let said = false;
+      while (game.phase.at !== "final") {
+        const reply: Answer | undefined = game.open
+          ? game.open.kind === want
+            ? yes(game, answer)
+            : { question: game.open.id, by: "skip" }
+          : undefined;
+        if (game.open?.kind === want) said = true;
+        const next = advance(game, { orders: give, answer: reply, until: "phase" });
+        give = [];
+        for (const e of next.events) {
+          if (e.type !== "playOver" || !said) continue;
+          const fouled =
+            game.phase.at === "dead" &&
+            game.phase.pitch?.call === "foul" &&
+            e.ruling.batter === null &&
+            next.game.now.strikes < 2;
+          if (fouled) return next.game;
+          said = false;
+        }
+        game = next.game;
+      }
+    }
+    throw new Error("Never came up");
+  };
+
+  it("stays on after a foul", () => {
+    expect(styled("bunt", "bunt").now.order).toBe("bunt");
+    const running = styled("steal", "go");
+    expect(running.now.bases.some((r) => r?.id === running.now.going)).toBe(true);
+    expect(running.now.going).not.toBeNull();
+  });
+
+  it("is asked again when the other side brings in a new pitcher", () => {
+    const game = styled("steal", "go");
+    const side = game.now.batting === 0 ? 1 : 0;
+    const on = game.now.teams[side].bullpen[0]!;
+    const next = advance(game, {
+      orders: [{ do: "changePitcher", side, in: on }],
+      until: "phase",
+    });
+    expect(next.game.now.going).toBeNull();
+  });
+});
+
+describe("a runner who is going when the ball is caught", () => {
+  it("goes back and stays there", () => {
+    for (const [seed, spread] of [
+      [1, 15],
+      [4, 15],
+      [15, 15],
+    ] as const) {
+      let game = createGame(testSetup(seed, { spread }));
+      let home = false;
+      while (game.phase.at !== "final") {
+        if (game.phase.at === "live" && game.phase.play.caught && game.phase.play.going) {
+          const { play } = game.phase;
+          const runner = play.runners.find((r) => r.id === play.going)!;
+          if (home) expect(play.intents[runner.id]?.do).not.toBe("advance");
+          home = !runner.mustReturn;
+        } else home = false;
+        game = advance(game, { until: game.phase.at === "live" ? "tick" : "phase" }).game;
+      }
+    }
+  });
+});
+
+describe("a pitch that gets away", () => {
+  it("is in the play list exactly when someone moves up on it", () => {
+    let away = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const { events } = advance(createGame(testSetup(seed, { spread: 15 })), { until: "final" });
+      const { book } = playGame(testSetup(seed, { spread: 15 }));
+      const plays = events.flatMap((e) => (e.type === "playOver" && e.away ? [e] : []));
+      away += plays.length;
+      const listed = book.plays.filter((p) => p.away).map((p) => p.n);
+      expect(listed).toEqual(plays.map((p) => p.n));
+      for (const p of plays)
+        expect(p.ruling.runs.length > 0 || p.after.bases.some(Boolean)).toBe(true);
+    }
+    expect(away).toBeGreaterThan(0);
+  });
+});
+
+describe("orders from outside", () => {
+  it("that make no sense are refused, never thrown on", () => {
+    const { game } = advance(createGame(testSetup(1)), { until: "phase" });
+    const id = game.now.teams[1].fielders.CF;
+    const bad = [
+      null,
+      "bunt",
+      { do: "fly", side: 0 },
+      { do: "settings", side: 0, value: null },
+      { do: "takeSeat" },
+      { do: "takeSeat", seat: { side: 0, role: "player", id: "nobody" } },
+      { do: "takeSeat", seat: { side: 0, role: "player", id: "toString" } },
+      { do: "strategy", side: 5, value: "power" },
+      { do: "substitute", side: 2, out: id, in: id },
+      { do: "changePitcher", side: 0, in: "nobody" },
+      { do: "field", side: 1, id, intent: { do: "go" } },
+      { do: "field", side: 1, id, intent: { do: "throw", to: id } },
+      { do: "run", side: 0, id },
+    ] as unknown as Order[];
+    for (const order of bad) {
+      const { events, game: next } = advance(game, { orders: [order], until: "tick" });
+      expect(events[0]).toMatchObject({ type: "refused", reason: "notAnOption" });
+      expect(next.held).toEqual([]);
+    }
+  });
+
+  it("can't set the style of a team the computer runs", () => {
+    const { game } = advance(createGame(testSetup(1)), { until: "phase" });
+    const between: Game = { ...game, phase: { at: "between" } };
+    const order: Order = { do: "strategy", side: 0, value: "power" };
+    const { events } = advance(between, { orders: [order], until: "phase" });
+    expect(events).toContainEqual({ ...events[0], type: "refused", reason: "seatNotHeld", order });
+  });
+
+  it("for a shift stand when nobody answers the shift prompt", () => {
+    const on = ([0, 1] as const).map(
+      (side): Order => ({ do: "settings", side, value: { shift: true } }),
+    );
+    const game = find((g) => g.open?.kind === "shift", { orders: [...seats, ...on] });
+    const { side } = game.open!.seat;
+    const { game: next } = advance(game, {
+      orders: [{ do: "shift", side, on: true }],
+      answer: { question: game.open!.id, by: "timeout" },
+      until: "phase",
+    });
+    expect(next.now.teams[side].shift).toBe(true);
+  });
+});
+
+describe("pitchers who bat", () => {
+  it("go on as the designated hitter when they are relieved", () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const setup = testSetup(seed);
+      const teams = setup.teams.map((team) => ({
+        ...team,
+        lineup: team.lineup.map((e) => (e.spot === "DH" ? { ...e, id: team.startingPitcher } : e)),
+      }));
+      const { game, book } = playGame({ ...setup, teams: [teams[0]!, teams[1]!] });
+      expect(problemsIn(game, book)).toEqual([]);
+      for (const side of [0, 1] as const)
+        for (const id of setup.teams[side].bullpen)
+          expect(book.teams[side].batters[id]).toBeUndefined();
+    }
+  });
+
+  it("aren't replaced in the box when a pinch hitter is up for them", () => {
+    const game = find(
+      (g) => {
+        const { batting, up, fielders, bench } = g.now.teams[g.now.batting];
+        return g.phase.at === "between" && !g.open && batting[up] === fielders.P && !!bench[0];
+      },
+      { setup: noDh, orders: seats },
+    );
+    const side = game.now.batting;
+    const team = game.now.teams[side];
+    const [hitter, arm] = [team.bench[0]!, team.bullpen[0]!];
+    const orders: Order[] = [
+      { do: "substitute", side, out: team.fielders.P, in: hitter },
+      { do: "changePitcher", side, in: arm },
+    ];
+    let { game: next } = advance(game, { orders, until: "phase" });
+    expect(next.now.teams[side].batting[team.up]).toBe(hitter);
+    while (next.now.batting === side) {
+      const answer: Answer | undefined = next.open
+        ? { question: next.open.id, by: "skip" }
+        : undefined;
+      next = advance(next, { answer, until: "phase" }).game;
+    }
+    while (next.phase.at === "between" && !next.open) next = advance(next, { until: "phase" }).game;
+    expect(next.now.teams[side].fielders.P).toBe(arm);
+  });
+});
+
+describe("a throw to where the thrower stands", () => {
+  it("still has a direction, so the play can end", () => {
+    const path = thrownPath([3, -4], [3, -4], 30, 0, 0);
+    expect([...path.dir, path.carry].every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe("a broken save", () => {
+  it("is refused, whichever part of a team or phase is missing", () => {
+    const { game } = advance(createGame(testSetup(1)), { until: "phase" });
+    const good = saveGame(startRunning(createGame(testSetup(1))));
+    const { now } = good.snapshot!;
+    for (const part of ["bench", "bullpen", "used", "settings", "turns", "pitches"] as const) {
+      const teams = [{ ...now.teams[0], [part]: undefined }, now.teams[1]];
+      expect(
+        openSaved({ ...good, snapshot: { ...good.snapshot, now: { ...now, teams } } }).ok,
+      ).toBe(false);
+    }
+    expect(game.phase.at).toBe("set");
+    for (const at of ["delivery", "flight", "plate", "live", "dead", "final", "odd"])
+      expect(openSaved({ ...good, snapshot: { ...good.snapshot, phase: { at } } }).ok).toBe(false);
   });
 });

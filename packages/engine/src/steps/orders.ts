@@ -2,6 +2,7 @@ import type { Game, Order, PlayerId, RefusalReason, Side } from "../contract";
 import {
   FRESH_HALF,
   isHeld,
+  manager,
   markOf,
   ONCE_A_BATTER,
   playerSeat,
@@ -67,8 +68,14 @@ export const bringIn = (
     in: on,
     as: !atBat ? "field" : ran ? "run" : "bat",
     by,
+    stays: false,
   });
   return null;
+};
+
+export const isPitcher = (game: Game, side: Side, id: PlayerId): boolean => {
+  const sheet = game.setup.teams[side];
+  return id === sheet.startingPitcher || sheet.bullpen.includes(id);
 };
 
 export const changePitcher = (
@@ -83,16 +90,26 @@ export const changePitcher = (
   if (!has(team.bullpen, on)) return "notInGame";
   const out = team.fielders.P;
   const slot = team.batting.indexOf(out);
-  if (slot >= 0) team.batting[slot] = on;
+  // A pitcher who is also the designated hitter goes on batting.
+  const stays = slot >= 0 && game.setup.teams[side].lineup[slot]!.spot === "DH";
   team.fielders.P = on;
   team.bullpen = team.bullpen.filter((id) => id !== on);
-  team.used.push(out);
   newArm(team);
-  takeOverRunner(game, out, on);
+  if (!stays) {
+    if (slot >= 0) team.batting[slot] = on;
+    team.used.push(out);
+    takeOverRunner(game, out, on);
+    if (side === batting(game) && slot === team.up) game.now.style = game.now.order = null;
+  }
+  if (side === fielding(game) && game.now.going) {
+    // The chance was for the arm that has just left.
+    game.now.going = null;
+    unmark(game, markOf("steal"), ONCE_A_BATTER);
+  }
   // The runner who starts an extra inning on second is on whoever throws its first pitch.
   if (side === fielding(game) && has(game.now.asked, FRESH_HALF))
     for (const runner of game.now.bases) if (runner) runner.pitcher = on;
-  emit(work, { type: "changed", side, out, in: on, as: "pitch", by });
+  emit(work, { type: "changed", side, out, in: on, as: "pitch", by, stays });
   return null;
 };
 
@@ -103,14 +120,31 @@ const STYLES: unknown[] = ["balanced", "aggressive", "patient", "contact", "powe
 const ON_OFF: unknown[] = ["steal", "bunt", "intentionalWalk", "pinchHitter", "shift"];
 const SHARES: unknown[] = ["stealAt", "computerStealAt", "quickHook"];
 
+const isObject = (value: unknown): boolean => value !== null && typeof value === "object";
+const isSide = (value: unknown): boolean => value === 0 || value === 1;
+const isOn = (game: Game, side: Side, id: PlayerId): boolean =>
+  Object.keys(game.setup.teams[side].players).includes(id);
+
 /** Is this something the engine can act on? Orders come from outside, so nothing is trusted. */
 const isSound = (game: Game, order: Order): boolean => {
+  if (!isObject(order)) return false;
+  if (order.do === "takeSeat" || order.do === "leaveSeat") {
+    const { seat } = order;
+    if (!isObject(seat) || !isSide(seat.side)) return false;
+    return seat.role === "manager" || (seat.role === "player" && isOn(game, seat.side, seat.id));
+  }
+  if (!isSide(order.side)) return false;
   switch (order.do) {
+    case "substitute":
+      return isOn(game, order.side, order.out) && isOn(game, order.side, order.in);
+    case "changePitcher":
+      return isOn(game, order.side, order.in);
     case "strategy":
       return STYLES.includes(order.value);
     case "shift":
       return typeof order.on === "boolean";
     case "settings":
+      if (!isObject(order.value)) return false;
       return Object.entries(order.value).every(([name, value]) =>
         ON_OFF.includes(name)
           ? typeof value === "boolean"
@@ -120,17 +154,19 @@ const isSound = (game: Game, order: Order): boolean => {
       return ["hold", "advance", "retreat"].includes(order.intent?.do);
     case "field": {
       const { intent } = order;
-      if (intent?.do === "go") return intent.to.length === 2 && intent.to.every(isNumber);
+      if (intent?.do === "go")
+        return Array.isArray(intent.to) && intent.to.length === 2 && intent.to.every(isNumber);
       if (intent?.do === "cover") return BAGS.includes(intent.bag);
       if (intent?.do === "throw")
         return (
           BAGS.includes(intent.to) ||
-          Object.values(game.now.teams[order.side].fielders).some((id) => id === intent.to)
+          (intent.to !== order.id &&
+            Object.values(game.now.teams[order.side].fielders).some((id) => id === intent.to))
         );
       return intent?.do === "hold";
     }
     default:
-      return true;
+      return false;
   }
 };
 
@@ -169,7 +205,11 @@ const applyBetween = (work: Work, order: Order): RefusalReason | null => {
   if (order.do === "changePitcher") return changePitcher(work, order.side, order.in, "person");
   const team = "side" in order ? work.game.now.teams[order.side] : null;
   if (!team) return null;
-  if (order.do === "strategy") team.strategy = order.value;
+  if (order.do === "strategy") {
+    // The computer picks a style for every batter of the teams it runs.
+    if (!isHeld(work.game, manager(order.side))) return "seatNotHeld";
+    team.strategy = order.value;
+  }
   if (order.do === "shift") team.shift = order.on;
   if (order.do === "settings") team.settings = { ...team.settings, ...order.value };
   return null;
@@ -205,6 +245,13 @@ export const applyWaiting = (work: Work): void => {
   const waiting = game.waiting;
   game.waiting = [];
   for (const order of waiting) {
+    if (order.do === "changePitcher" && batting(game) === order.side) {
+      // Someone is batting or running for the pitcher: the new one comes in with the next half.
+      if (!isPitcher(game, order.side, game.now.teams[order.side].fielders.P)) {
+        game.waiting.push(order);
+        continue;
+      }
+    }
     const reason = applyBetween(work, order);
     // A prompt about someone who has just left makes no sense; it is worked out again.
     if (!reason && (order.do === "substitute" || order.do === "changePitcher")) withdraw(game);

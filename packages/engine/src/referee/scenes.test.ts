@@ -235,7 +235,9 @@ describe("over many games", () => {
     const results = new Set(plays.map((p) => p.ruling.batter));
     expect(results).toContain("hitByPitch");
     expect(plays.some((p) => p.away === "wildPitch")).toBe(true);
-    const ran = plays.filter((p) => p.ruling.batter === "strikeout" && p.away !== null);
+    const ran = plays.filter(
+      (p) => p.ruling.batter === "strikeout" && !p.ruling.outs.some((o) => o.how === "strikeout"),
+    );
     expect(ran.length).toBeGreaterThan(0);
   });
 
@@ -247,6 +249,22 @@ describe("over many games", () => {
 
   it("a runner starts on second in extra innings, and that run isn't earned", () => {
     const extra = games.flat().filter((e) => e.type === "halfStart" && e.inning > 9);
+    expect(extra.length).toBeGreaterThan(0);
     for (const e of extra) expect(e).toMatchObject({ runnerOnSecond: expect.any(String) });
+    let scored = 0;
+    for (const events of games) {
+      let runner: string | null = null;
+      for (const e of events) {
+        if (e.type === "halfStart") runner = e.runnerOnSecond;
+        if (e.type === "changed" && e.out === runner && !e.stays) runner = e.in;
+        if (e.type !== "playOver" || runner === null) continue;
+        const run = e.ruling.runs.find((r) => r.id === runner);
+        if (!run) continue;
+        scored++;
+        expect(run.earned).toBe(false);
+        runner = null;
+      }
+    }
+    expect(scored).toBeGreaterThan(0);
   });
 });

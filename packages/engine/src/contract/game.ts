@@ -89,11 +89,11 @@ export interface Situation {
   teams: [TeamNow, TeamNow];
   /** Counts up with every pitch; part of the key for every random draw. */
   pitchNo: number;
-  /** Order for the next pitch only. */
+  /** Order for the next pitch only, but a bunt stays on until two strikes. */
   order: PitchOrder;
   /** How this one batter should hit, when a pinch hitter was sent up with a style. */
   style: Strategy | null;
-  /** Runner told to go on the next pitch. */
+  /** Runner told to go on the next pitch, and again after a foul. */
   going: PlayerId | null;
   /** Manager questions already answered for this batter, by side and group. */
   asked: string[];

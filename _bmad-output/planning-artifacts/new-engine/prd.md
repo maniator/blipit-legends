@@ -700,7 +700,8 @@ Piece 1 goes alone until its interfaces are merged. Then 2, 3 and 4 run together
 Four reviewers read the code and watched games. What they called a bug is fixed, with a test for each. These are things piece 1 was never meant to finish, written down so that nobody has to find them again.
 
 - **Piece 2.** Strikeouts are low and home runs high, and too many homers come off soft contact. The computer steals mostly on the first pitch of an at-bat.
-- **Piece 3.** Too many double plays. Infielders sometimes throw to third when turning two is better, the pitcher takes too many throws in front of home plate, and few balls go for doubles and triples down the lines. Still missing: relays, dives, foul pop-ups that get caught, balls played off the wall, infielders in or back, longer leads, and runners moving up on ordinary groundouts.
+- **Piece 3.** Too many double plays. Infielders sometimes throw to third when turning two is better, the pitcher takes too many throws in front of home plate, and few balls go for doubles and triples down the lines. Still missing: relays, dives, foul pop-ups that get caught, balls played off the wall, infielders in or back, longer leads, and runners moving up on ordinary groundouts. Runners are too careful: from second they score on an outfield single 8% of the time with fewer than two outs, go first to third about 8% of the time, and often stay on third on a deep fly. Triple plays come up about once in 30 games, far too often.
+- **Piece 5.** A reliever who comes in with a small lead and gets only the last out or two earns no save. Today's game has the same gap.
 - **Piece 6.** A picture track for the pitch itself, before contact, and the trot around the bases after a home run.
 - **Before the switch.** Play the same 100 games in Firefox and Safari. Chromium and the test machine already agree on every one.
 

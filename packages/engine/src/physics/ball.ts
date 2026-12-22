@@ -88,7 +88,8 @@ export const thrownPath = (
   startTick: number,
 ): BallPath => {
   const dx = to[0] - from[0];
-  const dz = to[1] - from[1];
+  // Dropped where the thrower stands, it still has to go some way.
+  const dz = dx === 0 && to[1] === from[1] ? -0.5 : to[1] - from[1];
   const far = Math.max(0.5, hypot(dx, dz));
   const aimX = dx / far - (dz / far) * (offLine / far);
   const aimZ = dz / far + (dx / far) * (offLine / far);

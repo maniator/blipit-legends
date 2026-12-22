@@ -112,6 +112,8 @@ export interface Book {
   now: {
     inning: number;
     batting: Side;
+    /** No pitch yet in this half inning. */
+    fresh: boolean;
     onBase: PlayerId[];
     /** Batters who have come up and neither scored nor been put out this half inning. */
     left: number;

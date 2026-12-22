@@ -101,13 +101,14 @@ export const ruleOnPlay = (
     play.outs.filter((o) => o.tick <= tick).length +
     (reachedOnError ? 1 : 0);
   const firstError = play.away === "passedBall" ? 0 : (errorsIn(play, result)[0]?.tick ?? Infinity);
+  const gift = reachedOnError || play.away === "passedBall";
   const bases: Situation["bases"] = [null, null, null];
   for (const runner of play.runners)
     if (runner.done === null && runner.touched >= 1 && runner.touched <= 3) {
       const before = was(runner.id);
       bases[runner.touched - 1] = {
         ...before,
-        earned: before.earned && !(runner.from === 0 && reachedOnError),
+        earned: before.earned && !(runner.from === 0 && gift),
       };
     }
   if (result === "fieldersChoice") {

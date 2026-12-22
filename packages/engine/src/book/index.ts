@@ -73,7 +73,7 @@ export const openBook = (setup: Setup): Book => ({
   walkOff: false,
   plays: [],
   decisions: [],
-  now: { inning: 0, batting: 0, onBase: [], left: 0, toWin: null, toLose: null },
+  now: { inning: 0, batting: 0, fresh: true, onBase: [], left: 0, toWin: null, toLose: null },
 });
 
 const last = <T>(list: readonly T[]): T | undefined => list[list.length - 1];
@@ -84,7 +84,10 @@ const lead = (book: Book, side: Side) => book.teams[side].runs - book.teams[othe
 const onMound = (book: Book, side: Side, id: PlayerId): PitcherLine => {
   const team = book.teams[side];
   if (last(team.mound) !== id) team.mound.push(id);
-  return (team.pitchers[id] ??= pitcherLine(lead(book, side), book.now.onBase.length));
+  // The runner who starts an extra inning on second belongs to whoever throws its first pitch.
+  const inherited = book.now.fresh ? 0 : book.now.onBase.length;
+  book.now.fresh = false;
+  return (team.pitchers[id] ??= pitcherLine(lead(book, side), inherited));
 };
 
 const writePlay = (book: Book, e: EventOf<"playOver">): void => {
@@ -170,7 +173,7 @@ const writePlay = (book: Book, e: EventOf<"playOver">): void => {
     if (before === -1) book.now.toWin = book.now.toLose = null;
   }
 
-  if (result !== null || e.steal || ruling.runs.length > 0 || ruling.outs.length > 0)
+  if (result !== null || e.steal || e.away || ruling.runs.length > 0 || ruling.outs.length > 0)
     book.plays.push({
       n: e.n,
       inning: book.now.inning,
@@ -238,6 +241,7 @@ const write = (book: Book, e: GameEvent): void => {
     case "halfStart":
       now.inning = e.inning;
       now.batting = e.batting;
+      now.fresh = true;
       now.onBase = e.runnerOnSecond ? [e.runnerOnSecond] : [];
       now.left = now.onBase.length;
       book.innings = e.inning;
@@ -256,9 +260,11 @@ const write = (book: Book, e: GameEvent): void => {
     }
     case "changed": {
       const team = book.teams[e.side];
-      const slot = team.order.find((held) => last(held) === e.out);
-      if (slot) slot.push(e.in);
-      now.onBase = now.onBase.map((id) => (id === e.out ? e.in : id));
+      if (!e.stays) {
+        const slot = team.order.find((held) => last(held) === e.out);
+        if (slot) slot.push(e.in);
+        now.onBase = now.onBase.map((id) => (id === e.out ? e.in : id));
+      }
       const { side, out, as, by } = e;
       // A pinch hitter sent up from the prompt is already in the log.
       const before = book.decisions[book.decisions.length - 1];
