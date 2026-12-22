@@ -60,10 +60,9 @@ const ColorField: React.FunctionComponent<ColorFieldProps> = ({ id, label, value
           onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
             onChange(e.target.value.toLowerCase())
           }
-          aria-label={`Custom ${label.toLowerCase()}`}
           data-testid={`${id}-custom`}
         />
-        Pick any other color
+        Pick any other {label.toLowerCase()}
       </CustomColorLabel>
     </ColorFieldset>
   );
@@ -100,14 +99,9 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
         value={colors.secondary}
         onChange={(secondary) => setColors({ secondary })}
       />
-      {colorsLookAlike(colors.primary, colors.secondary) && (
-        <FieldHint role="status">
-          These two colors look alike, so the accent will be hard to see.
-        </FieldHint>
-      )}
-      <FieldHint>
-        If both teams in a game have similar main colors, the road team changes its colors for that
-        game.
+      <FieldHint role="status">
+        {colorsLookAlike(colors.primary, colors.secondary) &&
+          "These two colors look alike, so the accent will be hard to see."}
       </FieldHint>
       {!isAutomatic && (
         <ResetRow>

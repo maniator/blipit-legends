@@ -8,6 +8,7 @@ import type { TeamWithRoster } from "@storage/types";
 
 import {
   editorReducer,
+  type EditorState,
   editorStateToCreateInput,
   initEditorState,
   validateEditorState,
@@ -27,6 +28,9 @@ type Props = {
   onSave: (id: string) => void;
   onCancel: () => void;
 };
+
+const rosterText = ({ lineup, bench, pitchers }: EditorState): string =>
+  JSON.stringify([lineup, bench, pitchers]);
 
 const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCancel }) => {
   const [state, dispatch] = React.useReducer(editorReducer, team, initEditorState);
@@ -90,7 +94,14 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
   });
 
   const handleSave = async () => {
-    const err = validateEditorState(state);
+    const saved = initialState.current;
+    const colorsChanged = state.colors !== saved.colors;
+    // Compared by content, so an edit that was undone doesn't count.
+    const rosterChanged = rosterText(state) !== rosterText(saved);
+    // Saving colors alone leaves the roster out. A team in an active season, or an imported one
+    // with roster problems, can then still change its colors.
+    const onlyColors = isEditMode && colorsChanged && !rosterChanged;
+    const err = onlyColors ? "" : validateEditorState(state);
     if (err) {
       dispatch({ type: "SET_ERROR", error: err });
       setTimeout(() => {
@@ -102,16 +113,9 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     try {
       const input = editorStateToCreateInput(state);
       if (team) {
-        const saved = initialState.current;
-        const colorsChanged = state.colors !== saved.colors;
-        const rosterChanged =
-          state.lineup !== saved.lineup ||
-          state.bench !== saved.bench ||
-          state.pitchers !== saved.pitchers;
         await updateTeam(team.id, {
           ...(colorsChanged && { colors: input.colors }),
-          // Leaving an untouched roster out lets a team in an active season change its colors.
-          ...((rosterChanged || !colorsChanged) && { roster: input.roster }),
+          ...(!onlyColors && { roster: input.roster }),
         });
         onSave(team.id);
       } else {

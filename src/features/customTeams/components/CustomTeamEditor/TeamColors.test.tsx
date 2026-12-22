@@ -90,6 +90,26 @@ describe("team colors in the editor", () => {
     });
   });
 
+  it("saves only the colors when a roster edit was undone", async () => {
+    show(team);
+    const select = screen.getAllByTestId<HTMLSelectElement>(
+      "custom-team-player-position-select",
+    )[0];
+    const original = select.value;
+    fireEvent.change(select, { target: { value: original === "C" ? "SS" : "C" } });
+    fireEvent.change(select, { target: { value: original } });
+    fireEvent.click(swatch("main", "Teal"));
+    await save();
+    expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["colors"]);
+  });
+
+  it("saves colors for an imported team whose roster the editor would reject", async () => {
+    show({ ...team, abbreviation: undefined });
+    fireEvent.click(swatch("main", "Teal"));
+    await save();
+    expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["colors"]);
+  });
+
   it("does not save colors that nobody picked", async () => {
     show(team);
     await save();

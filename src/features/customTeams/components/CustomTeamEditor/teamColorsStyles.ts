@@ -64,6 +64,8 @@ export const SwatchLabel = styled.label`
 `;
 
 export const Swatch = styled.span`
+  /* High contrast themes would otherwise paint every swatch the same. */
+  forced-color-adjust: none;
   width: ${({ theme }) => theme.sizes.inputMd};
   height: ${({ theme }) => theme.sizes.inputMd};
   border: 1px solid ${({ theme }) => theme.colors.borderWhiteAlpha};

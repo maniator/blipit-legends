@@ -82,7 +82,8 @@ describe("team colors in the store", () => {
     await expect(store.updateCustomTeam(id, { colors: COLORS, city: "Reno" })).rejects.toThrow(
       CustomTeamLockedError,
     );
-    await expect(store.updateCustomTeam(id, {})).rejects.toThrow(CustomTeamLockedError);
+    for (const empty of [{}, { colors: undefined }])
+      await expect(store.updateCustomTeam(id, empty)).rejects.toThrow(CustomTeamLockedError);
   });
 });
 

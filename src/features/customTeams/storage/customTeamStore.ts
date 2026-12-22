@@ -224,7 +224,7 @@ function buildStore(getDbFn: GetDb) {
       if (!doc) throw new Error(`Custom team not found: ${id}`);
 
       // Enforce the roster-edit lock for teams in active seasons.
-      const onlyColors = Object.keys(updates).join() === "colors";
+      const onlyColors = updates.colors !== undefined && Object.keys(updates).join() === "colors";
       if (!onlyColors) await assertTeamNotLocked(db, id, ctx);
 
       const patch: Partial<TeamRecord> = {

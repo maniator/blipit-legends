@@ -56,7 +56,7 @@ const UniformPreview: React.FunctionComponent<Props> = ({ colors, abbreviation }
                 fontWeight="800"
                 fill={uniform.capLetter}
               >
-                {letters[0]}
+                {Array.from(letters)[0]}
               </text>
             </UniformSvg>
             <UniformCaption>{label}</UniformCaption>
