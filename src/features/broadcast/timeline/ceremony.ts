@@ -84,8 +84,10 @@ export const changePitcher = (
   }: { stage: Stage | null; pacing: Shown; fromStands: boolean; plans?: PitchingPlans },
 ): number => {
   const { team, inId: playerId } = event;
-  const from = calledFrom(event, { stage, plans });
-  const mound: GroundPoint = [0.9, -17.6];
+  const from = calledFrom(draft, event, { stage, plans });
+  // While their own side bats, whoever is called in waits by the dugout.
+  const pitching = team !== event.before.atBat;
+  const mound: GroundPoint = pitching ? [0.9, -17.6] : dugoutSpot(team);
   const out = wayFromPen(team, from.at);
   const gate = out[out.length - 1];
   const t0 = SETS_OFF[pacing];
@@ -93,8 +95,11 @@ export const changePitcher = (
   const there = through + distance(gate, mound) / JOG_IN;
   const usual = LENGTH[pacing].change;
   const shown = fromStands ? there - CUT_SHORT / JOG_IN : 0;
-  const seconds =
-    pacing === "realistic" ? there + 3 : pacing === "brisk" ? Math.max(usual, shown) : usual;
+  const seconds = {
+    realistic: there + 3,
+    brisk: Math.max(usual, shown, through + 2.5),
+    fast: usual,
+  }[pacing];
   // Sides may not have changed over yet: only show the walk if the team is in the field.
   const old = draft.actors.get("P");
   const onMound =
@@ -125,13 +130,13 @@ export const changePitcher = (
   draft.cue({ t: 0.3, kind: "organ", piece: "pitching_change", maxDuration: seconds - 1 });
   // Out of the bullpen first, then the run in.
   const calls = Math.max(1.6, Math.min(t0 - 0.2, seconds * 0.3));
-  const runs = Math.min(through + 0.2, seconds * 0.6);
+  const runs = through + 0.2;
   // Between innings the old pitcher is in the dugout already, and the mound is empty.
   const visit = onMound && pacing !== "fast";
   if (visit) draft.shot({ t: 0, kind: "mound_visit", subject: "P" });
   draft.shot(penShot(team, visit ? calls : 0, "relief"));
   if (pacing !== "fast") draft.shot({ t: runs, kind: "runner", subject: "relief" });
-  if (pacing === "realistic") {
+  if (pacing === "realistic" && pitching) {
     // It is a long way in: the whole field, and then the mound as they get there.
     draft.shot({ t: (runs + there) / 2 - 2, kind: "wide", subject: null });
     draft.shot({ t: there - 2.6, kind: "mound_visit", subject: "relief" });

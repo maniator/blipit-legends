@@ -50,12 +50,18 @@ const STAYS_PUT = /^(bench|pen)_/;
 const CARRIED = 0.8;
 
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
-  const lasts = script.spareBalls.map((ball) => ball[ball.length - 1]);
+  // Whoever has a ball at that moment, or is about to catch it.
+  const holders = new Set(
+    script.spareBalls.map((ball) => {
+      const next = ball.find(({ kind, t1 }) => kind === "held" && t1 > t);
+      return next?.kind === "held" ? next.by : null;
+    }),
+  );
   const players = script.actors.flatMap((track): StagePlayer[] => {
     // Coaches keep to their boxes, so nobody has to bring them back.
     if (track.team === null || track.visible[1] <= t || track.role.startsWith("coach_")) return [];
     const { role, team, playerId, throws, equipment } = track;
-    const hasBall = lasts.some((ball) => ball?.kind === "held" && ball.by === role && ball.t1 > t);
+    const hasBall = holders.has(role);
     // Nobody in the dugout or the bullpen slides or swings, so their spot is enough.
     if (STAYS_PUT.test(role)) {
       const { at, yaw } = sampleRoot(track, t);

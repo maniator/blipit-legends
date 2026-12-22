@@ -25,6 +25,8 @@ export const PEN = {
   bench: { out: 7.5, from: -3.8, to: 4.6 },
   /** The rail by the wall that people lean on to watch the game. */
   rail: { out: 0.85, from: -5.4, to: 4.4 },
+  /** The door in the wall at the back, to the clubhouse. */
+  door: -7.4,
 } as const;
 
 /** Width of the gate, and how far it is from the end of the pen, metres. */

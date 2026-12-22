@@ -1,5 +1,5 @@
 import { gateSteps, PEN, penPoint, penSpotAt } from "@feat/broadcast/field/bullpen";
-import { distance } from "@feat/broadcast/field/geometry";
+import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 import { distanceToWall } from "@feat/broadcast/renderer/ballpark/layout";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { gateOpen } from "@feat/broadcast/timeline/bullpen";
@@ -10,7 +10,7 @@ import type { ActorTrack, Pacing, PlayScript } from "@feat/broadcast/timeline/ty
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { playUntil } from "@test/helpers/broadcast";
+import { makeMatchupState, playGame, playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 /** Reported: nobody in the bullpen, and a new pitcher out of thin air on the outfield grass. */
@@ -57,6 +57,25 @@ const threwIn = (script: PlayScript, playerId: string | null): boolean =>
       track.playerId === playerId &&
       track.segments.some(({ motion, t0 }) => motion === "pitch_stretch" && t0 < script.duration),
   );
+
+/** People in a bullpen, or on the way out of it, who are inside one another. */
+const crowded = (script: PlayScript): string[] => {
+  const problems: string[] = [];
+  for (const team of [0, 1] as const) {
+    const people = script.actors.filter(
+      (track) => track.team === team && (inPen(track) || track.role === "relief"),
+    );
+    for (let t = 0; t < script.duration; t += 0.25) {
+      const here = people.map((track) => ({ role: track.role, at: sampleRoot(track, t).at }));
+      here.forEach((a, i) => {
+        for (const b of here.slice(i + 1))
+          if (distance(a.at, b.at) < 0.5)
+            problems.push(`#${script.event.seq} at ${t}: ${a.role} and ${b.role}`);
+      });
+    }
+  }
+  return problems;
+};
 
 describe("the bullpens from the stands", () => {
   let reels: PlayScript[][] = [];
@@ -158,26 +177,7 @@ describe("the bullpens from the stands", () => {
   });
 
   it("keep people from walking through each other", () => {
-    for (const script of reels.flat())
-      for (const team of [0, 1] as const) {
-        const people = [
-          ...teamInPen(script, team),
-          ...script.actors.filter((t) => t.role === "relief" && t.team === team),
-        ];
-        for (let t = 0; t < script.duration; t += 0.25) {
-          const spots = people.map((track) => sampleRoot(track, t).at);
-          spots.forEach((a, i) =>
-            spots
-              .slice(i + 1)
-              .forEach((b, k) =>
-                expect(
-                  distance(a, b),
-                  `#${script.event.seq} at ${t}: ${people[i].role}, ${people[i + 1 + k].role}`,
-                ).toBeGreaterThan(0.5),
-              ),
-          );
-        }
-      }
+    for (const script of reels.flat()) expect(crowded(script)).toEqual([]);
   });
 
   it("have balls that go from hand to glove along the lanes and nowhere else", () => {
@@ -272,4 +272,82 @@ it("the two bullpens are mirror images", () => {
   const [a, b] = ([0, 1] as const).map((team) => penPoint(team, { along: 9.2, out: 2.7 }));
   expect(a[0]).toBeCloseTo(-b[0], 2);
   expect(a[1]).toBeCloseTo(b[1], 2);
+});
+
+/** A manual change to any pitcher, seen in the plays round it, with this many relievers. */
+describe.each([1, 4, 6, 8])("with %i relievers", (relievers) => {
+  const initial = makeMatchupState(undefined, undefined, { relievers });
+  const events = Array.from({ length: 30 }, (_, i) => 4100 + i)
+    .values()
+    .map((seed) => playGame(seed, initial).events)
+    .find((plays) => plays.some(isChange))!;
+  const i = events.findIndex(isChange);
+  const real = events[i];
+  if (real.kind !== "pitching_change") throw new Error("not a change");
+  const staff = real.before.rosterPitchers![real.team];
+  const isFree = (id: string) => id !== real.outId;
+  const calls = staff
+    .filter(isFree)
+    .flatMap((inId) =>
+      [true, false].flatMap((tired) =>
+        [true, false].map((fromStands) => ({ inId, tired, fromStands })),
+      ),
+    );
+
+  it.each(calls)("$inId comes in, tired: $tired, from the stands: $fromStands", (call) => {
+    const { inId, tired, fromStands } = call;
+    const counts: [number, number] = tired ? [90, 90] : [3, 3];
+    const pacing = tired ? "realistic" : "fast";
+    let stage: Stage | null = null;
+    const show = (event: PlayEvent): PlayScript => {
+      const before = { ...event.before, pitcherPitchCount: counts };
+      const script = buildPlayScript({ ...event, before }, { stage, pacing, fromStands });
+      stage = stageAfter(script);
+      return script;
+    };
+    const plays = events.slice(i - 3, i).map(show);
+    const change = show({ ...real, inId });
+    for (const script of [...plays, change]) expect(crowded(script)).toEqual([]);
+    const ids = change.actors.filter(inPen).flatMap(({ playerId }) => playerId ?? []);
+    expect(ids).not.toContain(inId);
+    expect(new Set(ids).size).toBe(ids.length);
+    // Nobody turns into somebody else.
+    const last = plays[plays.length - 1];
+    for (const track of change.actors.filter(inPen)) {
+      const was = last.actors.find(({ role }) => role === track.role);
+      if (was && fromStands) expect(was.playerId).toBe(track.playerId);
+    }
+  });
+});
+
+it("a pitcher called in while their own side bats waits by the dugout", () => {
+  const [events] = playUntil(4100, { wanted: isChange, count: 1 });
+  const real = events.find(isChange)!;
+  if (real.kind !== "pitching_change") throw new Error("not a change");
+  const event = { ...real, before: { ...real.before, atBat: real.team } };
+  const script = buildPlayScript(event, { stage: null, pacing: "realistic", fromStands: true });
+  const { at } = sampleRoot(reliefOf(script), script.duration);
+  expect(distance(at, dugoutSpot(real.team))).toBeLessThan(0.1);
+  expect(script.shots.map(({ kind }) => kind)).not.toContain("mound_visit");
+});
+
+it("nobody goes through the wall after a change that was cut short", async () => {
+  for (const pacing of ["brisk", "fast"] as const)
+    for (const reel of await filmChanges(pacing, { lead: 1, count: 3 })) {
+      const i = reel.findLastIndex(({ event }) => isChange(event));
+      const relief = reliefOf(reel[i]);
+      const next = reel[i + 1]?.actors.find((track) => track.playerId === relief.playerId);
+      if (!next) continue;
+      const { inside, outside } = gateSteps(relief.team!);
+      let last = distanceToWall(...next.path[0].at);
+      for (let t = 0; t < reel[i + 1].duration; t += 0.02) {
+        const { at } = sampleRoot(next, t);
+        const now = distanceToWall(...at);
+        if (last < 0 && now >= 0) {
+          expect(distance(at, inside) + distance(at, outside)).toBeLessThan(3.2);
+          expect(gateOpen(reel[i + 1], relief.team!, t)).toBeGreaterThan(0.5);
+        }
+        last = now;
+      }
+    }
 });

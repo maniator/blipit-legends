@@ -6,6 +6,7 @@ import { groundHeight } from "@feat/broadcast/field/ground";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import { BEHIND_RAIL } from "@feat/broadcast/motion/clips/railSpot";
 import type { MotionName } from "@feat/broadcast/motion/types";
+import { BULLPEN } from "@feat/broadcast/renderer/ballpark/layout";
 import {
   derivePitchCountThresholds,
   isPitcherEligibleForChange,
@@ -20,10 +21,11 @@ import { flight } from "./ballistics";
 import { pitchingHand } from "./cast";
 import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
+import { keepApart } from "./keepApart";
 import { routeLength } from "./route";
 import { sampleRoot, toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
-import type { Stage, StagePlayer } from "./stage";
+import type { Stage } from "./stage";
 import type { ActorRole, PlayScript, Shot, ShotKind } from "./types";
 
 /**
@@ -58,6 +60,11 @@ const RELIEVERS = 4;
 /** Fewer relievers than this would leave the bullpen looking deserted. */
 const COMPANY = 3;
 const LOOSE = 0.12;
+/** Along the pen, a pitcher farther than this is on the mound. */
+const LANE_FROM = 5;
+/** Along the pen, there is nobody beyond this. */
+const PEN_ENDS = 14;
+const LANE_WIDTH = PEN.lanes[1] - PEN.lanes[0];
 /** Metres in front of the middle of the bench that somebody sitting on it has their feet. */
 const SEATED = 0.3;
 
@@ -76,6 +83,12 @@ const placeOf = (team: 0 | 1, place: number): Post => {
   };
   return { spot, at: penPoint(team, spot), yaw: penYaw(team, "field"), idle: rest };
 };
+
+/** Whoever has no place yet comes into the pen by the door behind the bench. */
+const byTheDoor = (team: 0 | 1): Placement => ({
+  at: penPoint(team, { along: PEN.door, out: BULLPEN.depth - 0.5 }),
+  yaw: penYaw(team, "field"),
+});
 
 /** Metres behind the plate that a catcher squats, as in the game. */
 const BEHIND_PLATE = 1.75;
@@ -133,33 +146,30 @@ const warmingUp = (state: State, team: 0 | 1, plans: PitchingPlans): string[] =>
 
 type Seats = (string | null | undefined)[];
 
+interface Seating {
+  plans: PitchingPlans;
+  stage: Stage | null;
+  /** On the field or in the dugout during this play. */
+  gone: ReadonlySet<string | null>;
+}
+
 /**
  * Who has which place: a name, nobody in particular (`null`), or an empty seat (`undefined`).
- * Whoever had one in the last play keeps it.
+ * Whoever had one in the last play keeps it. After that only somebody who has to warm up joins them,
+ * by the door.
  */
-const seatRelievers = (
-  state: State,
-  team: 0 | 1,
-  {
-    plans,
-    stage,
-    gone,
-  }: { plans: PitchingPlans; stage: Stage | null; gone: ReadonlySet<string | null> },
-): Seats => {
+const seatRelievers = (state: State, team: 0 | 1, { plans, stage, gone }: Seating): Seats => {
   const before = Array.from(
     { length: RELIEVERS },
     (_, place) => stage?.players.find(({ role }) => role === roleFor(team, place))?.playerId,
   );
   const free = available(state, team, plans).filter((id) => !gone.has(id));
   const wanted = likely(state, team, plans).filter((id) => free.includes(id));
-  const known = before.filter((id): id is string => typeof id === "string" && free.includes(id));
-  const chosen = [...new Set([...wanted, ...known, ...free])].slice(0, RELIEVERS);
-  const seats: Seats = before.map((id) => (id && chosen.includes(id) ? id : undefined));
-  for (const id of chosen) {
-    if (seats.includes(id)) continue;
-    // Not on somebody without a name, nor where somebody has just got up.
+  const seats: Seats = before.map((id) => (id && free.includes(id) ? id : undefined));
+  const joining = isManned(stage, team) ? wanted : [...wanted, ...free];
+  for (const id of new Set(joining)) {
     const empty = seats.findIndex((taken, i) => taken === undefined && before[i] === undefined);
-    seats[empty >= 0 ? empty : seats.indexOf(undefined)] = id;
+    if (!seats.includes(id) && empty >= 0) seats[empty] = id;
   }
   // Counted from the whole staff, so that nobody turns up when somebody else is called in.
   const { roles } = plans;
@@ -173,6 +183,38 @@ const seatRelievers = (
   return seats;
 };
 
+/** Somebody could be seen in this pen as the last play ended. */
+const isManned = (stage: Stage | null, team: 0 | 1): boolean =>
+  stage?.players.some((player) => player.team === team && player.role.startsWith("pen_")) ?? false;
+
+/** Everybody of a team who is in the picture somewhere else. */
+const elsewhere = (draft: ScriptDraft, team: 0 | 1): Set<string | null> =>
+  new Set(
+    [...draft.actors.values()]
+      .filter(({ track }) => track.team === team)
+      .map(({ track }) => track.playerId),
+  );
+
+/** Who throws in which lane. Whoever is in one already stays there. */
+const lanesOf = (
+  ids: readonly string[],
+  team: 0 | 1,
+  stage: Stage | null,
+): (string | undefined)[] => {
+  const lanes: (string | undefined)[] = PEN.lanes.map((out) =>
+    ids.find((id) => {
+      const was = stage?.players.find((p) => p.team === team && p.playerId === id);
+      const spot = was && penSpotAt(team, was.at);
+      return spot && spot.along > LANE_FROM && Math.abs(spot.out - out) < LANE_WIDTH / 2;
+    }),
+  );
+  for (const id of ids) {
+    const empty = lanes.indexOf(undefined);
+    if (!lanes.includes(id) && empty >= 0) lanes[empty] = id;
+  }
+  return lanes;
+};
+
 /* ---------------------------------------------------------------- getting about */
 
 const WALK = 1.6;
@@ -182,29 +224,55 @@ const OFF = 0.35;
 const BEHIND = { mound: 11.5, catcher: -12.1 } as const;
 /** Along the pen, people farther from its middle than this are at one end of a lane. */
 const LANE_ENDS = 8.6;
-/** Where people walk past the bench and past the rail, clear of knees and of the ball. */
-const PASSAGE = { bench: 6.25, rail: 1.85 } as const;
-const passage = ({ out }: PenSpot): number => (out > 3.9 ? PASSAGE.bench : PASSAGE.rail);
+/**
+ * Where people walk past the bench and past the rail: clear of knees in the middle of the pen, and
+ * nearer to its sides at the ends, clear of whoever is pitching or catching.
+ */
+interface Passage {
+  middle: number;
+  ends: number;
+}
+const PASSAGES: { bench: Passage; rail: Passage } = {
+  bench: { middle: 6.25, ends: 6.9 },
+  rail: { middle: 2, ends: 1.3 },
+};
+/** Along the pen, from the one to the other. */
+const [MIDDLE, ENDS] = [4.5, 6.5];
+const passageOf = ({ out }: PenSpot): Passage => (out > 3.9 ? PASSAGES.bench : PASSAGES.rail);
+
+/** Down a passage from somewhere in the middle of the pen to one end of it. */
+const toEnd = ({ along }: PenSpot, end: number, { middle, ends }: Passage): PenSpot[] => {
+  const way = Math.sign(end);
+  return [
+    { along: way * MIDDLE, out: middle },
+    { along: way * ENDS, out: ends },
+    { along: end, out: ends },
+  ].filter((turn) => turn.along * way > along * way);
+};
 
 /** From one place in the pen to another without crossing a lane. Starts after `from`. */
 const walkway = (from: PenSpot, to: PenSpot): PenSpot[] => {
   const atEnd = (spot: PenSpot) => Math.abs(spot.along) > LANE_ENDS;
   const endOf = (spot: PenSpot) => (spot.along > 0 ? BEHIND.mound : BEHIND.catcher);
-  const leave: PenSpot[] = atEnd(from)
-    ? [{ along: endOf(from), out: from.out }]
-    : [{ along: from.along, out: passage(from) }];
-  const side = atEnd(from) && !atEnd(to) ? passage(to) : passage(from);
+  const side = passageOf(atEnd(from) && !atEnd(to) ? to : from);
+  const leave = { along: from.along, out: side.middle };
   const turns: PenSpot[] = [];
-  if (atEnd(from)) turns.push({ along: endOf(from), out: side });
+  if (atEnd(from)) turns.push({ along: endOf(from), out: from.out });
+  else turns.push(leave);
   if (atEnd(to)) {
-    turns.push({ along: endOf(to), out: side }, { along: endOf(to), out: to.out });
+    if (atEnd(from)) turns.push({ along: endOf(from), out: side.ends });
+    else turns.push(...toEnd(from, endOf(to), side));
+    turns.push({ along: endOf(to), out: side.ends }, { along: endOf(to), out: to.out });
   } else {
-    if (side !== passage(to))
-      turns.push({ along: BEHIND.mound, out: side }, { along: BEHIND.mound, out: passage(to) });
-    turns.push({ along: to.along, out: passage(to) });
+    const other = passageOf(to);
+    // From the bench to the rail and back they go round behind the mounds.
+    const end = atEnd(from) ? endOf(from) : BEHIND.mound;
+    if (!atEnd(from) && side !== other) turns.push(...toEnd(from, end, side));
+    if (atEnd(from) || side !== other) turns.push(...toEnd(to, end, other).reverse());
+    turns.push({ along: to.along, out: other.middle });
   }
   // Somebody picked up in the middle of a walk may be past a turn, or right at it.
-  return [...leave, ...turns, to].filter(
+  return [...turns, to].filter(
     (spot, i, all) => gap(spot, i ? all[i - 1] : from) > 0.25 || i === all.length - 1,
   );
 };
@@ -215,11 +283,11 @@ const gap = (a: PenSpot, b: PenSpot): number => Math.hypot(a.along - b.along, a.
 export const wayFromPen = (team: 0 | 1, from: GroundPoint): GroundPoint[] => {
   const { inside, outside } = gateSteps(team);
   const spot = penSpotAt(team, from);
-  const behind = { along: BEHIND.mound, out: passage(spot) };
+  const side = passageOf(spot);
   const way =
     spot.along > LANE_ENDS
       ? [{ along: BEHIND.mound, out: spot.out }]
-      : [{ along: spot.along, out: passage(spot) }, behind];
+      : [{ along: spot.along, out: side.middle }, ...toEnd(spot, BEHIND.mound, side)];
   return [...way.map((at) => penPoint(team, at)), inside, outside];
 };
 
@@ -236,7 +304,7 @@ const takePost = (
     was,
     start,
     wait,
-  }: { post: Post; seat: Post; was?: StagePlayer; start: number; wait: number },
+  }: { post: Post; seat: Post; was?: Placement; start: number; wait: number },
 ): { actor: ActorDraft; there: number } => {
   const from = was ?? post;
   const resting = distance(from.at, seat.at) < OFF;
@@ -409,9 +477,10 @@ const LOOK_IN = 0.3;
 
 /** Now and then the broadcast looks in on whoever is warming up, instead of somewhere else. */
 const lookIn = (draft: ScriptDraft, team: 0 | 1, vary: Cosmetic): void => {
-  const pitching = draft.shots.findIndex(({ kind }) => kind === "center_field");
-  const looks = draft.shots.filter(
-    ({ t, kind }, i) => i < pitching && LOOKS.has(kind) && draft.shots[i + 1].t - t >= LONG_ENOUGH,
+  const shots = [...draft.shots].sort((a, b) => a.t - b.t);
+  const pitching = shots.findIndex(({ kind }) => kind === "center_field");
+  const looks = shots.filter(
+    ({ t, kind }, i) => i < pitching && LOOKS.has(kind) && shots[i + 1].t - t >= LONG_ENOUGH,
   );
   if (!looks.length || !vary.chance(LOOK_IN)) return;
   const i = draft.shots.indexOf(vary.pick(looks));
@@ -430,8 +499,20 @@ export const penShot = (team: 0 | 1, t: number, subject: ActorRole | null): Shot
 /** Seconds between the call and the first of them getting up. */
 const GETS_UP = 0.8;
 const NEXT_UP = 0.9;
-/** Seconds that the others stay where they are, out of the way of whoever is called in. */
-const SEES_OFF = 4;
+const STEP = 0.25;
+
+const isInPen = (team: 0 | 1, at: GroundPoint): boolean => {
+  const { along, out } = penSpotAt(team, at);
+  return out > 0 && out < BULLPEN.depth && Math.abs(along) < PEN_ENDS;
+};
+
+/** The others stay where they are until whoever is called in is out of the gate. */
+const seesOff = (draft: ScriptDraft, team: 0 | 1, seconds: number): number => {
+  const relief = draft.actors.get("relief");
+  let t = 0;
+  while (relief && t < seconds && isInPen(team, relief.where(t).at)) t += STEP;
+  return t;
+};
 
 const fillOne = (
   draft: ScriptDraft,
@@ -455,13 +536,16 @@ const fillOne = (
   const called = event.kind === "pitching_change" && event.team === team;
   // The phone has rung: from now on everybody knows who is next.
   const state = called ? event.after : event.before;
-  const gone = new Set(
-    [...draft.actors.values()]
-      .filter(({ track }) => track.team === team)
-      .map(({ track }) => track.playerId),
+  const gone = elsewhere(draft, team);
+  if (called) gone.delete(event.inId);
+  // As they sat before the call, so that nobody is on the place that the new pitcher gets up from.
+  const seats = seatRelievers(event.before, team, { plans, stage, gone }).map((id) =>
+    called && id === event.inId ? undefined : id,
   );
-  const seats = seatRelievers(state, team, { plans, stage, gone });
-  const up = warmingUp(state, team, plans).filter((id) => seats.includes(id));
+  const throwing = warmingUp(state, team, plans).filter((id) => seats.includes(id));
+  const up = lanesOf(throwing, team, stage);
+  const manned = isManned(stage, team);
+  const wait = called ? seesOff(draft, team, seconds) : 0;
   const vary = cosmeticFor(`pen:${team}:${event.seq}`);
   const scored = event.kind === "pitch" && event.runs > 0 && event.battingTeam === team;
   const cheers =
@@ -477,7 +561,9 @@ const fillOne = (
   ): void => {
     const role = roleFor(team, place);
     const seat = placeOf(team, place);
-    const was = stage?.players.find((player) => player.role === role);
+    const was =
+      stage?.players.find((player) => player.role === role && player.playerId === playerId) ??
+      (manned ? byTheDoor(team) : undefined);
     const { actor, there } = takePost(
       draft,
       { role, team, playerId, side },
@@ -485,8 +571,8 @@ const fillOne = (
         post: post ?? seat,
         seat,
         was,
-        start: GETS_UP + NEXT_UP * (place % RELIEVERS),
-        wait: called ? SEES_OFF : 0,
+        start: wait + GETS_UP + NEXT_UP * (place % RELIEVERS),
+        wait,
       },
     );
     ready.set(role, there);
@@ -505,10 +591,11 @@ const fillOne = (
     settle(RELIEVERS + lane, {
       playerId: null,
       side: "R",
-      post: lane < up.length ? plateOf(team, lane) : null,
+      post: up[lane] ? plateOf(team, lane) : null,
     });
 
   up.forEach((playerId, lane) => {
+    if (playerId === undefined) return;
     const pitcher = roleFor(team, seats.indexOf(playerId));
     const catcher = roleFor(team, RELIEVERS + lane);
     const both = Math.max(ready.get(pitcher)!, ready.get(catcher)!);
@@ -526,6 +613,11 @@ const fillOne = (
       audible,
     });
   });
+  const people = [...draft.actors.values()].filter(
+    ({ track }) => track.team === team && isInPen(team, track.path[0].at),
+  );
+  // Whoever is called in has to hit the gate, so the others step round them.
+  keepApart(people, { until: seconds, movable: (role) => role.startsWith("pen_") });
 };
 
 export interface PenOptions {
@@ -555,19 +647,21 @@ export const fillPens = (
 
 /** Where the pitcher who is called in is at that moment, and what they are doing. */
 export const calledFrom = (
+  draft: ScriptDraft,
   event: SubstitutionEvent,
   { stage, plans = NO_PLANS }: Pick<PenOptions, "stage" | "plans">,
 ): Placement & { idle: MotionName; warm: boolean } => {
   const { before, team, inId } = event;
-  const lane = warmingUp(before, team, plans).indexOf(inId);
-  const was = stage?.players.find((p) => p.team === team && p.playerId === inId);
-  const place = was?.role.startsWith("pen_")
-    ? Number(was.role.slice(4)) % PLACES.length
-    : seatRelievers(before, team, { plans, stage, gone: new Set() }).indexOf(inId);
-  // Somebody the bullpen has no seat for, such as a starter who helps out, gets one all the same.
-  const seat = placeOf(team, Math.max(0, place));
-  const { at, yaw } = was ?? (lane < 0 ? seat : rubberOf(team, lane));
-  const resting = distance(at, seat.at) < OFF;
+  const gone = elsewhere(draft, team);
+  const place = seatRelievers(before, team, { plans, stage, gone }).indexOf(inId);
+  const lane = lanesOf(warmingUp(before, team, plans), team, stage).indexOf(inId);
+  const was = stage?.players.find(
+    (p) => p.team === team && p.playerId === inId && p.role.startsWith("pen_"),
+  );
+  // Somebody the bullpen has no seat for, such as a starter who helps out, comes from inside.
+  const seat = place < 0 ? null : placeOf(team, place);
+  const { at, yaw } = was ?? (lane >= 0 ? rubberOf(team, lane) : (seat ?? byTheDoor(team)));
+  const resting = seat !== null && distance(at, seat.at) < OFF;
   return { at, yaw, idle: resting ? seat.idle : "stand", warm: lane >= 0 };
 };
 
