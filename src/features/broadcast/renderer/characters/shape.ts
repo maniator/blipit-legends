@@ -1,4 +1,5 @@
 import type { PartGeometry } from "./assets";
+import { ballplayerOffsets, frameOf } from "./frame";
 
 /** Vertices that share a position, so shading stays smooth across texture seams. */
 const welds = new WeakMap<PartGeometry, Uint32Array>();
@@ -53,11 +54,14 @@ export const applyShapes = (
   part: PartGeometry,
   amounts: Readonly<Record<string, number>>,
 ): Pick<PartGeometry, "position" | "normal"> => {
-  const active = [...part.shapes].filter(([name]) => (amounts[name] ?? 0) !== 0);
-  if (active.length === 0) return part;
+  const active = [...part.shapes]
+    .filter(([name]) => (amounts[name] ?? 0) !== 0)
+    .map(([name, offsets]) => [amounts[name], offsets] as const);
   const position = part.position.slice();
-  for (const [name, offsets] of active) {
-    const amount = amounts[name];
+  for (const [amount, offsets] of [
+    ...active,
+    [frameOf(amounts), ballplayerOffsets(part)] as const,
+  ]) {
     for (let i = 0; i < position.length; i++) position[i] += offsets[i] * amount;
   }
   // The stored normals come from the full-resolution model, so only add what the shape changed.
