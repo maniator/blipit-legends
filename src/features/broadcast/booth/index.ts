@@ -24,6 +24,7 @@ export const boothIsRecorded = async (style: CommentaryStyle): Promise<boolean> 
 /** The recordings for one game, to share between its writer and its voices. */
 export const gameRecordings = (): GameRecordings => forOneGame(recordings());
 
+export { canReadLineups } from "./writer/index";
 export const createCommentaryWriter = (clips: GameRecordings): CommentaryWriter =>
   createWriter(createDeviceHistory(), clips);
 

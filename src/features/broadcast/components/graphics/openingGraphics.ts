@@ -19,7 +19,7 @@ const starter = (state: State, team: 0 | 1, careers: CareerBook): BoardPlayer =>
 
 const lineupGraphic = (
   state: State,
-  { team, page }: { team: 0 | 1; page: number | null },
+  { team, page }: { team: 0 | 1; page: number },
 ): BroadcastGraphic => ({
   id: `${state.gameInstanceId ?? ""}-lineup-${team}`,
   kind: "lineup",
@@ -40,7 +40,7 @@ const lineupGraphic = (
   weight: 0,
 });
 
-/** The introductions before the first pitch. They turn over with the announcers, not by a clock. */
+/** The introductions before the first pitch. The pregame turns them over, not a clock of their own. */
 export const pregameGraphic = (
   state: State,
   { board, careers }: { board: PregameBoard; careers: CareerBook },

@@ -15,14 +15,12 @@ import { ordinal, secondsFor } from "./words";
 
 /** Introductions before the first pitch. */
 
-/** Told once the starting pitchers have been introduced, so nobody does it again. */
+/** Told once both starting pitchers have been introduced on the air, so nobody does it again. */
 export const STARTERS_TOLD = "starting pitchers";
 /** Hitters in one breath, and in one caption. The graphics turn over at the same places. */
 const IN_ONE_BREATH = 3;
 /** Seconds between two lines on the air. */
 const GAP = 0.15;
-/** With fewer names than this in an order there is nothing to read out. */
-const WORTH_READING = 5;
 
 /** Under the names the deck swaps for surnames when the booth is recorded. */
 const nameTokens = (key: string, player: SpokenPlayer | null, recorded: boolean): Tokens =>
@@ -48,13 +46,7 @@ export const starters = (booth: Booth, state: State): BoothLine[] => {
   const fit = { maxSeconds: available, strict: true };
   const text =
     (style === "radio" ? deck.draw(PRE.STARTERS_RADIO, tokens, fit) : null) ??
-    deck.draw(
-      PRE.STARTERS.filter((line) => line.includes("{homePitcher")),
-      tokens,
-      fit,
-    ) ??
     deck.draw(PRE.STARTERS, tokens, fit);
-  if (text) deck.tell(STARTERS_TOLD);
   return pbp(text, "engaged", PRIORITY.setup);
 };
 
@@ -88,7 +80,7 @@ export const lineup = (booth: Booth, state: State, team: 0 | 1): BoothLine[] => 
     };
     return { named: player.named, slot, tokens };
   });
-  if (hitters.filter(({ named }) => named).length < WORTH_READING) return [];
+  if (!hitters.every(({ named }) => named)) return [];
 
   const heading =
     deck.draw(

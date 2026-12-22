@@ -1,6 +1,6 @@
-import { RUNDOWN } from "@feat/broadcast/timeline/pregame";
+import { buildPregame, RUNDOWN } from "@feat/broadcast/timeline/pregame";
 import type { BoothBeat } from "@feat/broadcast/timeline/types";
-import type { State } from "@feat/gameplay/context/index";
+import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
 import { makeMatchupState } from "@test/helpers/broadcast";
@@ -9,7 +9,7 @@ import type { ClipLibrary } from "../recorded/library";
 import { keyOf, sentencesOf } from "../recorded/library";
 import { makeNamedMatchup } from "../testing/transcript";
 import type { CommentaryStyle } from "../types";
-import { createCommentaryWriter } from "./index";
+import { canReadLineups, createCommentaryWriter } from "./index";
 import { surname } from "./names";
 import { secondsFor } from "./words";
 
@@ -34,7 +34,7 @@ const introduce = (state: State, style: CommentaryStyle = "television", library?
       style,
       significance: 0,
     });
-  return { say };
+  return { say, writer };
 };
 const surnames = (state: State, team: 0 | 1) =>
   state.lineupOrder[team].map((id) => surname(state.playerOverrides[team][id]!.nickname!));
@@ -55,7 +55,7 @@ describe("the introductions", () => {
   it("name both starting pitchers, and do not introduce one again before the first pitch", () => {
     for (const seed of SEEDS) {
       const state = makeNamedMatchup(seed);
-      const { say } = introduce(state);
+      const { say, writer } = introduce(state);
       const said = say("starters")
         .map(({ text }) => text)
         .join(" ");
@@ -63,8 +63,35 @@ describe("the introductions", () => {
         surname(state.playerOverrides[team][state.rosterPitchers[team][0]]!.nickname!),
       );
       for (const name of names) expect(said).toContain(name);
+      writer.aired!("starters");
       const next = say("matchup").map(({ text }) => text);
       expect(next.join(" ")).not.toMatch(/makes the start|gets the ball|On the mound for/);
+    }
+  });
+
+  it("leave the starter for the first hitter when they were skipped before anybody named him", () => {
+    const state = makeNamedMatchup(1);
+    const { say } = introduce(state);
+    say("starters");
+    const pitcher = surname(state.playerOverrides[1][state.rosterPitchers[1][0]]!.nickname!);
+    expect(say("matchup")[0].text).toContain(pitcher);
+  });
+
+  it("turn over with the cards, give or take a few words", () => {
+    const { boards } = buildPregame(
+      { kind: "session", seq: 0, before: makeNamedMatchup(1) } as PlayEvent,
+      { pacing: "realistic" },
+    );
+    const turns = [1, 2].map(
+      (page) =>
+        boards!.find(({ board }) => board?.kind === "lineup" && board.page === page)!.t -
+        plan.away!,
+    );
+    for (const seed of SEEDS) {
+      const lines = introduce(makeNamedMatchup(seed)).say("lineup_away");
+      turns.forEach((turn, i) =>
+        expect(Math.abs(secondsFor(lines.slice(0, i + 1)) - turn)).toBeLessThan(3),
+      );
     }
   });
 
@@ -95,6 +122,9 @@ describe("the introductions", () => {
 
   it("do not read out an order without names", () => {
     expect(introduce(makeMatchupState()).say("lineup_away")).toEqual([]);
+    const options = { style: "radio", seconds: 28 } as const;
+    expect(canReadLineups(makeMatchupState(), options)).toBe(false);
+    expect(canReadLineups(makeNamedMatchup(1), options)).toBe(true);
   });
 
   describe("with recorded announcers", () => {
@@ -160,6 +190,10 @@ describe("the introductions", () => {
       const { say } = introduce(makeNamedMatchup(1), "radio", recordedWith([]));
       expect(say("starters")).toEqual([]);
       expect(say("lineup_away")).toEqual([]);
+      const recordings = recordedWith([]);
+      expect(canReadLineups(makeNamedMatchup(1), { style: "radio", seconds: 28, recordings })).toBe(
+        false,
+      );
     });
   });
 });

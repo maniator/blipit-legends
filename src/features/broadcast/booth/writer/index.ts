@@ -124,6 +124,26 @@ const isPublic = ({ beat, event }: WriterRequest): boolean =>
   event.kind === "defensive_shift" ||
   event.kind === "session";
 
+/** Whether both batting orders of this game can be read out in the seconds they get. */
+export const canReadLineups = (
+  state: State,
+  {
+    style,
+    seconds,
+    recordings,
+  }: { style: CommentaryStyle; seconds: number; recordings?: ClipLibrary },
+): boolean => {
+  // A writer of its own, so the one on the air has used up none of its words.
+  const writer = createCommentaryWriter(createHistory(), recordings);
+  writer.reset(state);
+  const event = { kind: "session", seq: 0, before: state, after: state } as const;
+  const request = { event: { ...event, inning: 1, battingTeam: 0 as const }, presented: state };
+  return (["lineup_away", "lineup_home"] as const).every(
+    (beat) =>
+      writer.write({ ...request, beat, available: seconds, style, significance: 0 }).length > 0,
+  );
+};
+
 const seedOf = (state: State | null): string =>
   state ? (state.gameInstanceId ?? state.teamLabels.join("|")) : "booth";
 
@@ -171,6 +191,9 @@ export const createCommentaryWriter = (
     reset(state) {
       staysRecorded = false;
       opened = fresh(state);
+    },
+    aired(beat) {
+      if (beat === "starters") opened?.deck.tell(pregame.STARTERS_TOLD);
     },
     write(request) {
       const booth = (opened ??= fresh(null));

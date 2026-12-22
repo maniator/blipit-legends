@@ -51,7 +51,11 @@ const TransportBar: React.FunctionComponent<Props> = ({
         title={pregame ? "Skip intro" : "Skip play"}
       >
         <Icon name="skip" />
-        {pregame && <SkipLabel>Skip intro</SkipLabel>}
+        {pregame && (
+          <SkipLabel>
+            Skip<span> intro</span>
+          </SkipLabel>
+        )}
       </IconButton>
       {settings.watching !== "radio" && (
         <IconButton

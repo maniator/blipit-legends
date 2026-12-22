@@ -18,6 +18,7 @@ import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden"
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
 import { Director } from "@feat/broadcast/director/Director";
+import { rememberIntroduced, wasIntroduced } from "@feat/broadcast/director/introduced";
 import { replaysFor } from "@feat/broadcast/director/replays";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
 import { useAutoReplay } from "@feat/broadcast/hooks/useAutoReplay";
@@ -106,6 +107,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
+  // Spectators have no manager controls, and their game starts by itself.
+  const startedRef = React.useRef(true);
+  startedRef.current = manager.controls?.gameStarted ?? true;
   const [laundry] = React.useState(() => new Laundry());
   const deciding = live.pendingDecision !== null;
   const replayOptions = React.useRef({ pacing: settings.pacing, enabled: false, deciding });
@@ -124,6 +128,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
         onRevised: (script, time) => soundRef.current.onRevised(script, time),
+        mayIntroduce: (state) => startedRef.current && !wasIntroduced(state),
+        readsLineups: (state) => soundRef.current.readsLineups(state),
         onOver: (script) => replaysFor(script, replayOptions.current),
         onFlush: () => soundRef.current.onFlush(),
       },
@@ -135,6 +141,12 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     return created;
   });
   const show = React.useSyncExternalStore(director.subscribe, director.snapshot);
+  const introducing = show.pregame !== null;
+  const wasIntroducing = React.useRef(false);
+  React.useEffect(() => {
+    if (wasIntroducing.current && !introducing) rememberIntroduced(liveRef.current);
+    wasIntroducing.current = introducing;
+  }, [introducing]);
 
   const looks = teamLooks(live, savedLooks);
   const status = useBroadcastScene({
@@ -247,8 +259,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   useStuckReport({
     show,
     last,
-    // Spectators have no manager controls, and their game starts by itself.
-    started: manager.controls?.gameStarted ?? true,
+    started: startedRef.current,
     popOut: floating.active,
     waitingForSomeone:
       !ready ||
@@ -369,7 +380,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             tooFast={settings.pacing === "instant"}
             reducedMotion={reducedMotion}
             game={shown.teamLabels ?? shown.teams}
-            pregame={show.pregame !== null}
+            pregame={introducing}
           />
         )}
         {status.phase === "ready" && !reducedMotion && <ReplayWipe show={show} home={looks[1]} />}

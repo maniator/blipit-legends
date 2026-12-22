@@ -22,7 +22,7 @@ vi.mock("@shared/hooks/useTeamWithRoster", () => ({ useTeamWithRoster: () => nul
 
 /** Stands in for the 3D view: a play stays on screen until the test finishes it. */
 const makeStage = () => {
-  let shown = { revealedSeq: 0, settled: true };
+  let shown: ReturnType<PresentationSource["snapshot"]> = { revealedSeq: 0, settled: true };
   const listeners = new Set<() => void>();
   const source: PresentationSource = {
     subscribe: (notify) => {
@@ -33,6 +33,10 @@ const makeStage = () => {
   };
   return {
     source,
+    introduce: (seq: number) => {
+      shown = { revealedSeq: seq, settled: false, pregame: {} };
+      listeners.forEach((notify) => notify());
+    },
     finish: (seq: number) => {
       shown = { revealedSeq: seq, settled: true };
       listeners.forEach((notify) => notify());
@@ -124,6 +128,16 @@ describe("substitutions in 3D Broadcast", () => {
     act(() => stage.finish(seen.lastSeq));
     expect(screen.queryByTestId("substitution-wait")).toBeNull();
     expect(subIn()).toBeEnabled();
+  });
+
+  it("can be made at once while the teams are introduced", () => {
+    const { stage, seen, batter } = setup(true);
+    act(() => stage.introduce(seen.lastSeq));
+    expect(seen.gate).toMatchObject({ ready: false, open: true });
+    openPanel();
+    expect(screen.queryByTestId("substitution-wait")).toBeNull();
+    fireEvent.click(subIn());
+    expect(seen.live.lineupOrder[0][0]).not.toBe(batter);
   });
 
   it("holds the next pitch while the panel is open and lets it go afterwards", () => {

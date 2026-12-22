@@ -147,18 +147,10 @@ export const Players = styled.ol<{ $grid: boolean; $turns: boolean }>`
     column-gap: ${({ theme }) => theme.spacing.s6};
     padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.s6};
   }
-  /* Whole names matter more than positions, so those show only where there is plenty of room. */
+  /* Nine names and positions fit only where there is plenty of room. Elsewhere three have the card. */
   ${({ $grid }) =>
     $grid &&
     css`
-      ${Note} {
-        display: none;
-      }
-      ${cq.roomy} {
-        ${Note} {
-          display: inline;
-        }
-      }
       ${cq.slim} {
         column-gap: ${({ theme }) => theme.spacing.xs};
         padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.xs};
@@ -170,14 +162,11 @@ export const Players = styled.ol<{ $grid: boolean; $turns: boolean }>`
     css`
       ${cq.narrow} {
         font-size: ${({ theme }) => theme.fontSizes.md};
-        ${Note} {
-          display: inline;
-        }
       }
     `}
 `;
 
-/** While an order is read out, three hitters at a time: a narrow stage shows only those three. */
+/** An order goes three hitters at a time: without room for all nine, only those three show. */
 export const Player = styled.li<{ $read: boolean }>`
   display: flex;
   align-items: baseline;
@@ -185,11 +174,11 @@ export const Player = styled.li<{ $read: boolean }>`
   min-width: 0;
 
   ${({ $read, theme }) =>
-    !$read && `${Name} { color: ${theme.colors.textBody}; font-weight: 500; }`}
+    !$read && `${Name} { color: ${theme.colors.textScoreHeader}; font-weight: 400; }`}
   ${cq.phone} {
     gap: ${({ theme }) => theme.spacing.xs};
   }
-  ${cq.narrow} {
+  ${cq.notRoomy} {
     ${({ $read }) => !$read && "display: none;"}
   }
 `;

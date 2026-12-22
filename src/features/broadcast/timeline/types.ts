@@ -243,8 +243,8 @@ export interface PlayScript {
   boards?: readonly PregameMoment[];
 }
 
-/** The matchup with its starting pitchers, or a batting order. `page` is the third being read. */
-export type PregameBoard = { kind: "title" } | { kind: "lineup"; team: 0 | 1; page: number | null };
+/** The matchup with its starting pitchers, or a batting order. `page` is the three hitters whose turn it is. */
+export type PregameBoard = { kind: "title" } | { kind: "lineup"; team: 0 | 1; page: number };
 
 export interface PregameMoment {
   t: number;

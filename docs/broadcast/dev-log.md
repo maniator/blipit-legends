@@ -53,11 +53,14 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 
 ## 2026-12-22 — A pregame before the first pitch
 
-- A new game opens with a pregame: the stadium's welcome, the announcers' welcome, both starting pitchers, both batting orders with positions, and "play ball". About 92 s at Realistic, 33 s at Brisk (cards only, no orders read) and 7 s at Fast (title only). None at Instant.
-- `timeline/pregame.ts` owns the order and timing (`RUNDOWN`). It is a play script like any other, played by the Director before the first event (`introduce`), so cards, cameras and words share one clock. The cards moved from the queue's own timers to the script (`PlayScript.boards`), so they stay up as long as somebody reads them.
-- "Skip intro" ends all of it and nothing else: the first pitch is played in full. A game with a pitch already thrown never gets one. Manager moves show at once and correct the cards and the words that follow.
-- The words are ready and not recorded yet. An order is read whole or not at all, so until then the recorded announcers welcome everybody and leave the rest to the cards.
-- Lineup cards show three hitters at a time on narrow stages, with their positions, in step with the reading. Wide stages show all nine and light up the three being read.
+- A new game opens with a pregame: the stadium's welcome, the announcers' welcome, both starting pitchers, both batting orders with positions, and "play ball". 92 s at Realistic with the orders read out, 52 s when nobody can be heard reading them (not recorded yet, or the announcers muted), 24 s from a stadium seat, about 34 s at Brisk (cards only) and 4 s at Fast (title only). None at Instant.
+- `timeline/pregame.ts` owns the order and timing (`RUNDOWN`). It is a play script like any other, played by the Director before the first event (`introduce`), so cards, cameras and words share one clock. The cards moved from the queue's own timers to the script (`PlayScript.boards`).
+- "Skip intro" ends all of it and nothing else: the first pitch is played in full, and a quick second press is ignored. A game with a pitch already thrown never gets one, and neither does a game this tab has already introduced (`director/introduced.ts`).
+- Substitutions and pitching changes can be made during it, without pausing. A player who comes in before his introduction is simply part of it. One who comes in later is still shown and announced before the first pitch.
+- A quicker pace or a seat in the stands shortens it at once.
+- The words are ready and not recorded yet. An order is read whole or not at all; `canReadLineups` decides beforehand, so the long version starts by itself once the recordings are in.
+- Lineup cards go three hitters at a time, at the speed an order is usually read. Wide stages show all nine and light up those three; every other stage shows the three, so there is room for positions.
+- Reviewed with the BMAD code review and an independent game review. From them came substitutions during it, the guard against a double tap, the shorter versions, positions on every screen and more varied replies from Josie. Left for later: lineups on the stadium's big screen, and a score box that waits for the first hitter.
 - To come: both teams loosening up (`timeline/loosenUp.ts`) and the starters in the bullpens.
 
 ## 2026-12-22 — More TV graphics

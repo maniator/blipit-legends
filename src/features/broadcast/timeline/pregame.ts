@@ -30,7 +30,9 @@ interface Rundown {
   ready: number;
 }
 
-export const RUNDOWN: Record<Exclude<Pacing, "instant">, Rundown> = {
+type RundownName = Exclude<Pacing, "instant"> | "unread" | "seat";
+
+export const RUNDOWN: Record<RundownName, Rundown> = {
   // The stadium's own welcome comes first, and the announcers let it finish.
   realistic: {
     welcome: 8,
@@ -47,10 +49,32 @@ export const RUNDOWN: Record<Exclude<Pacing, "instant">, Rundown> = {
     title: 1,
     starters: 11,
     away: 19,
-    home: 25,
+    home: 27,
     read: false,
-    clear: 31,
-    ready: 33,
+    clear: 35,
+    ready: 37,
+  },
+  // At the realistic pace too, nobody waits through a reading that is not there to be heard.
+  unread: {
+    welcome: 8,
+    title: 5,
+    starters: 23,
+    away: 31,
+    home: 40,
+    read: false,
+    clear: 49,
+    ready: 52,
+  },
+  // The stands have no graphics to look at. They watch the home side take the field.
+  seat: {
+    welcome: 8,
+    title: 5,
+    starters: null,
+    away: null,
+    home: null,
+    read: false,
+    clear: 21,
+    ready: 24,
   },
   fast: {
     welcome: 0.2,
@@ -64,12 +88,26 @@ export const RUNDOWN: Record<Exclude<Pacing, "instant">, Rundown> = {
   },
 };
 
-/** The order goes up three hitters at a time, in step with whoever reads it out. */
+/** The order goes up three hitters at a time, at the speed it is usually read. */
 const PER_BOARD = 3;
-/** Seconds of a batting order before its first name. */
+/** Seconds of a batting order before its first name, and those that three hitters take. */
 const HEADING = 2;
+const READING = 7.2;
 
-/** No pitch has been thrown and nobody has batted, so a game resumed from a save never opens again. */
+export interface PregameOptions {
+  pacing: Exclude<Pacing, "instant">;
+  fromStands?: boolean;
+  /** Someone can be heard reading the batting orders. */
+  read?: boolean;
+}
+
+const planFor = ({ pacing, fromStands, read = true }: PregameOptions): Rundown => {
+  if (pacing !== "realistic") return RUNDOWN[pacing];
+  if (fromStands) return RUNDOWN.seat;
+  return read ? RUNDOWN.realistic : RUNDOWN.unread;
+};
+
+/** No pitch has been thrown and nobody has batted. */
 export const isUntouched = (state: State): boolean =>
   state.inning === 1 &&
   state.atBat === 0 &&
@@ -82,12 +120,12 @@ export const isUntouched = (state: State): boolean =>
 const boardsOf = (state: State, plan: Rundown): PregameMoment[] => {
   const lineup = (team: 0 | 1, from: number | null, until: number | null): PregameMoment[] => {
     if (from === null || until === null) return [];
-    if (!plan.read) return [{ t: from, board: { kind: "lineup", team, page: null } }];
     const size = state.lineupOrder?.[team]?.length || 9;
     const boards = Math.ceil(size / PER_BOARD);
-    const start = from + HEADING;
+    const timeOf = (page: number) =>
+      plan.read ? from + HEADING + page * READING : from + (page * (until - from)) / boards;
     return Array.from({ length: boards }, (_, page) => ({
-      t: page === 0 ? from : start + (page * (until - start)) / boards,
+      t: page === 0 ? from : timeOf(page),
       board: { kind: "lineup", team, page },
     }));
   };
@@ -136,12 +174,10 @@ const shotsOf = (state: State, plan: Rundown): Shot[] => {
 };
 
 /** Everything before the first pitch, from the two teams taking the field. Reveals nothing. */
-export const buildPregame = (
-  event: PlayEvent,
-  { pacing, fromStands = false }: { pacing: Exclude<Pacing, "instant">; fromStands?: boolean },
-): PlayScript => {
+export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScript => {
   const state = event.before;
-  const plan = RUNDOWN[pacing];
+  const { pacing, fromStands } = options;
+  const plan = planFor(options);
   const draft = new ScriptDraft(state);
   const assembly = assemble(draft, state, { stage: null, pacing, wait: plan.ready });
   const duration = Math.max(plan.ready, assembly.ready);

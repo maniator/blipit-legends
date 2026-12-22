@@ -221,26 +221,89 @@ describe("Director", () => {
       expect(director.snapshot().pregame).not.toBeNull();
     });
 
-    it("count a manager's move at once, and rewrite what is still to be said", () => {
-      const { director, listener } = introduced();
-      run(director, 25);
-      const after = { ...events[0].before, activePitcherIdx: [0, 1] as [number, number] };
-      const move = {
+    const substitution = (kind: string, seq = 1): PlayEvent =>
+      ({
         ...events[0],
-        seq: 1,
-        kind: "pinch_hitter",
+        seq,
+        kind,
         team: 0,
         inId: "in",
         outId: "out",
-      };
-      director.enqueue([{ ...move, after } as unknown as PlayEvent]);
+        after: { ...events[0].before, substitutedOut: [["out"], []] },
+      }) as unknown as PlayEvent;
+
+    it("come for the game that was loaded, not for the one before it", () => {
+      const late = { ...events[0].before, inning: 4 };
+      const { director } = introduced();
+      director.enqueue([{ ...opening(), seq: 50, after: late }]);
+      expect(director.snapshot().pregame).toBeNull();
+      director.enqueue([{ ...opening({ inning: 4 }), seq: 51, after: events[0].before }]);
+      expect(director.snapshot().pregame).not.toBeNull();
+    });
+
+    it("take one press of Skip for one, and a later one for the pitch", () => {
+      const { director } = introduced();
+      run(director, 10);
+      director.skip();
+      director.enqueue([events[0]]);
+      run(director, 0.25);
+      director.skip();
+      expect(director.snapshot().revealed).toBeNull();
+      run(director, 1);
+      director.skip();
+      expect(director.snapshot().revealed).toBe(events[0]);
+    });
+
+    it("go on with a player who came in before his turn, and act nothing out later", () => {
+      const { director, listener } = introduced();
+      run(director, 25);
+      const move = substitution("pinch_hitter");
+      director.enqueue([move]);
       expect(director.snapshot()).toMatchObject({ revealedSeq: 1, settled: false });
       expect(director.snapshot().pregame).not.toBeNull();
       const [script, time] = listener.onRevised.mock.calls[0];
-      expect(script.event.before).toBe(after);
+      expect(script.event.before).toBe(move.after);
       expect(time).toBeCloseTo(25);
       run(director, 99);
       expect(director.snapshot().settled).toBe(true);
+      expect(listener.onScript).toHaveBeenCalledOnce();
+    });
+
+    it("still show and announce a change made after the player was introduced", () => {
+      const { director, listener } = introduced();
+      run(director, 45);
+      const move = substitution("pinch_hitter");
+      director.enqueue([move]);
+      expect(director.snapshot()).toMatchObject({ revealedSeq: 1 });
+      run(director, 50);
+      expect(listener.onScript.mock.calls.at(-1)![0].event).toBe(move);
+    });
+
+    it("start with the changes made while the announcers were getting ready", () => {
+      const director = new Director("realistic");
+      director.standBy(opening());
+      director.enqueue([substitution("pinch_hitter")]);
+      director.introduce(opening());
+      expect(director.snapshot()).toMatchObject({ revealedSeq: 1 });
+      expect(director.snapshot().pregame).not.toBeNull();
+    });
+
+    it("get shorter at once at a quicker pace or from a seat", () => {
+      const { director, listener } = introduced();
+      run(director, 5);
+      director.setPacing("brisk");
+      expect(director.frame()!.script.duration).toBeCloseTo(37, 0);
+      expect(listener.onRevised).toHaveBeenCalledOnce();
+      run(director, 20);
+      director.setPacing("realistic");
+      director.setFromStands(true);
+      expect(director.snapshot()).toMatchObject({ settled: true, pregame: null });
+    });
+
+    it("are left out where the stage has its reasons", () => {
+      const director = new Director("realistic", { mayIntroduce: () => false });
+      director.introduce(opening());
+      expect(director.snapshot().pregame).toBeNull();
     });
   });
 

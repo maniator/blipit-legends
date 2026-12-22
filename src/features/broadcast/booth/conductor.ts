@@ -165,6 +165,7 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
       const next = planned[index];
       planned = planned.slice(index + 1);
       if (next.lines.length === 0) return;
+      writer.aired?.(beat);
       yieldFloor(Math.max(...next.lines.map((l) => l.priority)));
       const turn = new AbortController();
       currentTurn = turn;

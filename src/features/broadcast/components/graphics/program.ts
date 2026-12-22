@@ -47,7 +47,8 @@ export const programGraphics = (
   const own = buildGraphics(revealed, history, careers);
   if (revealed === play) return own;
   const boards = boardsAround(play, revealed.after);
-  if (boards.length === 0) return own;
+  const opening = play === null && isUntouched(revealed.after);
+  if (boards.length === 0 && !opening) return own;
   const intro = own.find(introduces) ?? careerGraphic(revealed.after, careers);
   return [...own.filter((graphic) => !introduces(graphic)), ...boards, ...(intro ? [intro] : [])];
 };

@@ -38,6 +38,26 @@ describe("the pregame", () => {
     }
   });
 
+  it("wastes nobody's time on a reading that cannot be heard, or on graphics a seat does not have", () => {
+    const [first] = games[0];
+    const length = (options: object) =>
+      buildPregame(sessionFor(first), { pacing: "realistic", ...options }).duration;
+    expect(length({ read: false })).toBeCloseTo(RUNDOWN.unread.ready, 1);
+    expect(length({ fromStands: true })).toBeCloseTo(RUNDOWN.seat.ready, 1);
+  });
+
+  it("gives every three hitters their turn on the screen, whoever reads them", () => {
+    for (const pacing of ["realistic", "brisk"] as const)
+      for (const read of [true, false]) {
+        const { boards } = buildPregame(sessionFor(games[0][0]), { pacing, read });
+        const turns = boards!.flatMap(({ t, board }, i) =>
+          board?.kind === "lineup" ? [boards![i + 1].t - t] : [],
+        );
+        expect(turns).toHaveLength(6);
+        expect(Math.min(...turns)).toBeGreaterThan(2.5);
+      }
+  });
+
   it("shows the pitcher getting loose the whole time", () => {
     for (const [first] of games) {
       const { spareBalls, duration } = buildPregame(sessionFor(first), { pacing: "realistic" });

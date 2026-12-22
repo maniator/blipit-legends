@@ -6,13 +6,11 @@
 export const STARTERS = [
   "Your starting pitchers. {awayPitcherFull} for {away}, and {homePitcherFull} for {home}.",
   "On the mound today, {awayPitcherFull} goes for {away}. {homePitcherFull} gets the ball for {home}.",
-  "{ifRecorded}Let's meet the starting pitchers. On the mound for the visitors. {awayPitcher}. And for the home team. {homePitcher}.",
-  // The graphic names the other one.
-  "{ifRecorded}Let's meet the starting pitchers. On the mound for the visitors. {awayPitcher}.",
+  "{ifRecorded}Let's meet the starting pitchers. Starting for the visitors. {awayPitcher}. And for the home team. {homePitcher}.",
 ];
 /** Nobody can see him on the radio. */
 export const STARTERS_RADIO = [
-  "Your starting pitchers. {awayPitcherFull} for {away}, and {homePitcherFull} for {home}. He's out on the mound now, getting loose.",
+  "Your starting pitchers. {awayPitcherFull} for {away}, and {homePitcherFull} for {home}. {homePitcher} is out on the mound now, getting loose.",
   "{homePitcherFull} is out there now, taking his warm-up pitches for {home}. {awayPitcherFull} will go for {away}.",
 ];
 
@@ -32,7 +30,14 @@ export const LINEUP_UNNAMED = {
   1: "{ifRecorded}Here's the batting order for the home team.",
 } as const;
 export const LINEUP_END = ["{ifRecorded}And that's the lineup."];
-export const LINEUP_REPLY = ["That's a tough group to pitch to.", "I like the top of that order."];
+export const LINEUP_REPLY = [
+  "That's a tough group to pitch to.",
+  "I like the top of that order.",
+  "Get the leadoff man on, and everybody behind him has it easier.",
+  "I'll be watching the first three.",
+  "Let's see which one of them gets the first hit.",
+  "The bottom of the order can hurt you too.",
+];
 
 /** Where each hitter plays, the way it is read out. */
 export const PLAYS: Record<string, string> = {

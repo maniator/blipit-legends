@@ -115,6 +115,27 @@ for (const watching of ["tv", "radio"])
     },
   );
 
+test(
+  "a substitution during the introductions is in the lineup at once",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("managerMode", "true"));
+    await enter3D(page, { muted: { booth: true } });
+    await startGameIn3D(page, { managedTeam: "0", teamsFixture: "full-squad-teams.json" });
+    await press(page, "Manager");
+    await press(page, "Substitution");
+    const bench = page.getByLabel("Bench player to bring in");
+    await bench.selectOption({ index: 1 });
+    const change = page.getByRole("button", { name: "Sub In" });
+    await expect(change).toBeEnabled();
+    await change.dispatchEvent("click");
+    await expect(change).toHaveCount(0);
+    // The introductions go on, and nobody acts the change out before them.
+    await expect(introButton(page)).toBeAttached();
+    await expect(page.getByTestId("broadcast-graphic")).toBeVisible();
+  },
+);
+
 /** Names of the buttons over the picture that are cut off or too small to touch. */
 const badButtons = (page: Page) =>
   page.getByTestId("broadcast-stage").evaluate((frame) => {
