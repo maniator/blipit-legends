@@ -111,7 +111,7 @@ function playSeason(teams: GeneratedLeagueTeam[], games: ScheduledGame[], dice: 
       claimedBy: null,
     });
   }
-  return { rest, standings: deriveStandings(completed, teams.map(seasonTeamId)) };
+  return { rest, standings: deriveStandings(completed, teams.map(seasonTeamId), RULESET_VERSION) };
 }
 
 function pitcherAppearance(

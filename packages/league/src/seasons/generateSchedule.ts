@@ -15,6 +15,7 @@
  *     (no PRNG calls for seriesId assignment).
  */
 import { fnv1a, seededRandom } from "../base";
+import { divisionRounds } from "./divisionRounds";
 import { evenHomeRounds } from "./evenHomeRounds";
 import { EVEN_HOME_GAMES_RULESET } from "./rulesetVersion";
 import { deriveScheduledGameSeed } from "./scheduledGameSeed";
@@ -100,6 +101,8 @@ export interface GenerateScheduleInput {
    * Pass all team IDs for the season (all leagues combined if multi-league).
    */
   teamIds: string[];
+  /** The same teams by division, when rivals meet more often. Without it everyone meets equally. */
+  divisions?: string[][];
   gamesPerTeam: number;
   seriesLength: number;
   seasonId: string;
@@ -116,6 +119,55 @@ export interface GenerateScheduleResult {
   games: Omit<SeasonGameRecord, "claimedBy">[];
 }
 
+/** Rounds in which everyone meets everyone equally often, and how many of them make one pass. */
+function roundRobin(
+  sorted: string[],
+  { rulesetVersion, gamesPerTeam, seriesLength }: GenerateScheduleInput,
+  random: () => number,
+): { rounds: ScheduleRound[]; roundsPerPass: number } {
+  const n = sorted.length;
+  // Each team plays against every other team.
+  const opponents = n - 1;
+
+  // seriesPerPair: how many times each pair meets.
+  // Must be a positive integer — validate and throw early.
+  if (gamesPerTeam % (opponents * seriesLength) !== 0) {
+    throw new Error(
+      `[generateSchedule] gamesPerTeam=${gamesPerTeam} is not evenly divisible by ` +
+        `(opponents=${opponents} × seriesLength=${seriesLength}). ` +
+        `Choose a gamesPerTeam that satisfies: gamesPerTeam % ${opponents * seriesLength} === 0`,
+    );
+  }
+
+  const seriesPerPair = gamesPerTeam / (opponents * seriesLength);
+  const makeRounds = rulesetVersion >= EVEN_HOME_GAMES_RULESET ? evenHomeRounds : coinFlipRounds;
+  const rounds = makeRounds(sorted, seriesPerPair, random);
+  return { rounds, roundsPerPass: rounds.length / seriesPerPair };
+}
+
+/** Rounds in which the rivals of a division meet more often. They count as one pass. */
+function byDivision(
+  sorted: string[],
+  divisions: string[][],
+  { gamesPerTeam, seriesLength }: GenerateScheduleInput,
+  random: () => number,
+): { rounds: ScheduleRound[]; roundsPerPass: number } {
+  if (divisions.flat().sort().join() !== sorted.join()) {
+    throw new Error("[generateSchedule] The divisions must hold every team of the league once");
+  }
+  const rounds = divisionRounds(
+    divisions.map((ids) => [...ids].sort()),
+    random,
+  );
+  if (rounds.length * seriesLength !== gamesPerTeam) {
+    throw new Error(
+      `[generateSchedule] Two divisions play ${rounds.length} series each, which is not ` +
+        `gamesPerTeam=${gamesPerTeam} in series of ${seriesLength}`,
+    );
+  }
+  return { rounds, roundsPerPass: rounds.length };
+}
+
 /**
  * Generates a balanced round-robin schedule with no-double-booking guarantee.
  *
@@ -124,15 +176,15 @@ export interface GenerateScheduleResult {
  *
  * Throws if:
  *   - `teamIds` has fewer than 2 entries
- *   - `gamesPerTeam` is not achievable with the given team count and seriesLength
+ *   - `gamesPerTeam` is not achievable with the given team count, divisions and seriesLength
+ *   - `divisions` does not hold exactly the teams of `teamIds`
  *   - any teamId is missing from `seasonTeamIdByCustomTeamId`
  */
 export function generateSchedule(input: GenerateScheduleInput): GenerateScheduleResult {
   const {
     masterSeed,
-    rulesetVersion,
     teamIds,
-    gamesPerTeam,
+    divisions,
     seriesLength,
     seasonId,
     seasonTeamIdByCustomTeamId,
@@ -155,30 +207,14 @@ export function generateSchedule(input: GenerateScheduleInput): GenerateSchedule
     }
   }
 
-  const n = sorted.length;
-  // Each team plays against every other team.
-  const opponents = n - 1;
-
-  // seriesPerPair: how many times each pair meets.
-  // Must be a positive integer — validate and throw early.
-  if (gamesPerTeam % (opponents * seriesLength) !== 0) {
-    throw new Error(
-      `[generateSchedule] gamesPerTeam=${gamesPerTeam} is not evenly divisible by ` +
-        `(opponents=${opponents} × seriesLength=${seriesLength}). ` +
-        `Choose a gamesPerTeam that satisfies: gamesPerTeam % ${opponents * seriesLength} === 0`,
-    );
-  }
-
-  const seriesPerPair = gamesPerTeam / (opponents * seriesLength);
-
   // Build sub-PRNG for schedule generation (isolated — does not touch global PRNG).
   const schedSeedHex = fnv1a(`${masterSeed}:schedule`);
   const schedSeedUint32 = parseInt(schedSeedHex, 16) >>> 0;
   const schedRng = seededRandom(schedSeedUint32);
 
-  const makeRounds = rulesetVersion >= EVEN_HOME_GAMES_RULESET ? evenHomeRounds : coinFlipRounds;
-  const rounds = makeRounds(sorted, seriesPerPair, schedRng);
-  const roundsPerPass = rounds.length / seriesPerPair;
+  const { rounds, roundsPerPass } = divisions
+    ? byDivision(sorted, divisions, input, schedRng)
+    : roundRobin(sorted, input, schedRng);
 
   const games: Omit<SeasonGameRecord, "claimedBy">[] = [];
 

@@ -1,6 +1,7 @@
 import type { TeamRecord } from "@feat/customTeams/storage/types";
-import type { State, Strategy } from "@feat/gameplay/context/index";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
+import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import type {
   SeasonGameRecord,
   SeasonPlayerStateRecord,
@@ -58,6 +59,8 @@ export interface SaveRecord {
   /** Full game State + rngState captured on each half-inning, for restore. */
   stateSnapshot?: StateSnapshot;
   schemaVersion: number;
+  /** A game on the new engine. It is stored in `engineGames`; this is how the lists show it. */
+  onNewEngine?: true;
 }
 
 /** Append-only event document (one per game event). */
