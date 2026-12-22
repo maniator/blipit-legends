@@ -1,0 +1,167 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { BASES } from "@feat/broadcast/field/geometry";
+import { solePoint } from "@feat/broadcast/motion/reach";
+import { REST_SKELETON } from "@feat/broadcast/motion/skeleton";
+import { solveTorso } from "@feat/broadcast/motion/solver";
+import { rotate } from "@feat/broadcast/motion/vec";
+import { handPoint, sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
+import type { ActorSegment, ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import { beforeAll, expect, it } from "vitest";
+
+import { takeTurn } from "@test/helpers/takeTurn";
+
+import { degreesBetween, distance, filmGame, label } from "./games.testHelper";
+
+const FRAME = 1 / 60;
+const FIELDER = /^(P|C|[123]B|SS|[LCR]F)$/;
+
+interface Seen {
+  where: string;
+  value: number;
+}
+/** How much the pocket of a mitt that takes a low pitch looks at the pitcher, -1 to 1. */
+const lowPockets: Seen[] = [];
+/** Degrees between the chest of whoever turns a double play and where the ball goes. */
+const pivots: Seen[] = [];
+/** Metres from the back foot of a double-play turn, as the ball arrives, to the middle of the nearest bag. */
+const onTheBag: Seen[] = [];
+/** Fastest the shoulders of a catcher come up to throw, m/s. */
+const risings: Seen[] = [];
+/** Fastest the hips of someone go down for a tag, m/s. */
+const drops: Seen[] = [];
+/** Fastest a foot moves in a throw, m/s. */
+const strides: Seen[] = [];
+/** Seconds someone who just stopped running stands with one foot in the air. */
+const frozen: Seen[] = [];
+/** Fastest anybody still runs a moment before throwing the ball back to the pitcher, m/s. */
+const stops: Seen[] = [];
+
+const FEET = ["l", "r"] as const;
+type Point = "hips" | "shoulders" | "l" | "r";
+const placesAt = (track: ActorTrack, t: number): Record<Point, Vec3> => {
+  const { pose, root, scale } = sampleActor(track, t);
+  const at = (point: Vec3): Vec3 => toWorld(root, scale, point);
+  return {
+    hips: at(pose.pelvis),
+    shoulders: at(solveTorso(pose, REST_SKELETON).chestOrigin),
+    l: at(solePoint(pose, "l")),
+    r: at(solePoint(pose, "r")),
+  };
+};
+
+const fastest = (
+  track: ActorTrack,
+  points: readonly Point[],
+  [from, to]: readonly [number, number],
+): number => {
+  let most = 0;
+  let last = placesAt(track, from);
+  for (let t = from + FRAME; t < to; t += FRAME) {
+    const now = placesAt(track, t);
+    for (const point of points) most = Math.max(most, distance(now[point], last[point]) / FRAME);
+    last = now;
+  }
+  return most;
+};
+
+const watchPivot = (script: PlayScript, track: ActorTrack, { t0 }: ActorSegment): void => {
+  const thrown = script.ball.find(({ kind, t0: at }) => kind === "flight" && at > t0 + 0.4);
+  if (thrown?.kind !== "flight") return;
+  const { pose, root } = sampleActor(track, thrown.t0);
+  const [x, , z] = rotate(solveTorso(pose, REST_SKELETON).chest, [0, 0, 1]);
+  const goes = Math.atan2(thrown.to[0] - thrown.from[0], thrown.to[2] - thrown.from[2]);
+  const where = label(script, track.role, thrown.t0);
+  pivots.push({ where, value: Math.abs(degreesBetween(root.yaw + Math.atan2(x, z), goes)) });
+  const back = placesAt(track, t0 + 0.22)[track.throws === "R" ? "r" : "l"];
+  const metres = BASES.map((bag) => Math.hypot(back[0] - bag[0], back[2] - bag[1]));
+  onTheBag.push({ where, value: Math.min(...metres) });
+};
+
+const watchStop = (script: PlayScript, track: ActorTrack, t1: number): void => {
+  let [longest, now] = [0, 0];
+  let last = placesAt(track, t1 - 0.5);
+  for (let t = t1 - 0.5 + FRAME; t < t1 + 0.6; t += FRAME) {
+    const places = placesAt(track, t);
+    // On the toes of one foot at least, with the body as good as standing.
+    const pace = distance(places.hips, last.hips) / FRAME;
+    const moves = Math.max(...FEET.map((foot) => distance(places[foot], last[foot]) / FRAME));
+    const lifted = Math.abs(places.l[1] - places.r[1]) > 0.06;
+    now = lifted && pace < 1.5 && moves < 1.7 ? now + FRAME : 0;
+    longest = Math.max(longest, now);
+    last = places;
+  }
+  frozen.push({ where: label(script, track.role, t1), value: longest });
+};
+
+const watch = (script: PlayScript, track: ActorTrack): void =>
+  track.segments.forEach((seg, i) => {
+    const { motion, t0, t1 } = seg;
+    const add = (list: Seen[], value: number) =>
+      list.push({ where: label(script, track.role, t0), value });
+    if (motion === "catcher_receive") {
+      const caught = t0 + 0.45 - seg.offset;
+      const { palmL, palmR } = sampleActor(track, caught).pose;
+      const palm = track.throws === "R" ? palmL : palmR;
+      if (handPoint(track, caught, "glove")[1] < 0.55) add(lowPockets, palm[2]);
+    }
+    if (motion === "catcher_throw") add(risings, fastest(track, ["shoulders"], [t0, t0 + 0.6]));
+    if (motion === "field_tag") add(drops, fastest(track, ["hips"], [t0, t1]));
+    if (motion === "field_throw") {
+      add(strides, fastest(track, ["l", "r"], [t0, t0 + 0.6]));
+      const [before] = track.segments.slice(Math.max(0, i - 1));
+      if (t0 < 5 && /^(walk|jog|run)$/.test(before.motion))
+        add(stops, sampleRoot(track, t0 - 0.05).speed);
+    }
+    if (motion === "field_pivot") watchPivot(script, track, seg);
+    const next = track.segments[i + 1];
+    if (/^(jog|run)$/.test(motion) && /^(stand|field_ready)$/.test(next?.motion ?? ""))
+      watchStop(script, track, t1);
+  });
+
+beforeAll(async () => {
+  for (const seed of [42, 7])
+    for (const script of filmGame(seed)) {
+      await takeTurn();
+      for (const track of script.actors) if (FIELDER.test(track.role)) watch(script, track);
+    }
+}, 120_000);
+
+it("sees enough of everything in two games", () => {
+  expect(lowPockets.length).toBeGreaterThan(40);
+  expect(pivots.length).toBeGreaterThan(1);
+  expect(risings.length).toBeGreaterThan(12);
+  expect(drops.length).toBeGreaterThan(12);
+  expect(strides.length).toBeGreaterThan(80);
+  expect(frozen.length).toBeGreaterThan(800);
+});
+
+it("a catcher takes a low pitch with the pocket to the pitcher, not to the ground", () => {
+  expect(lowPockets.filter(({ value }) => value < 0.5)).toEqual([]);
+});
+
+it("whoever turns a double play touches the bag and throws the way they face", () => {
+  expect(onTheBag.filter(({ value }) => value > 0.3)).toEqual([]);
+  expect(pivots.filter(({ value }) => value > 45)).toEqual([]);
+});
+
+it("the catcher rises to throw instead of popping up", () => {
+  expect(risings.filter(({ value }) => value > 4)).toEqual([]);
+});
+
+it("nobody's hips jump on the way down to a tag", () => {
+  expect(drops.filter(({ value }) => value > 5.5)).toEqual([]);
+});
+
+it("the front foot strides into a throw instead of flicking across", () => {
+  expect(strides.filter(({ value }) => value > 16)).toEqual([]);
+});
+
+it("nobody stops running with a foot in the air", () => {
+  expect(frozen.filter(({ value }) => value > 0.28)).toEqual([]);
+  const moments = frozen.filter(({ value }) => value > 0.2);
+  expect(moments.length / frozen.length).toBeLessThan(0.01);
+});
+
+it("nobody stops dead to throw the ball back to the pitcher", () => {
+  expect(stops.filter(({ value }) => value > 2)).toEqual([]);
+});

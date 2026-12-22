@@ -47,8 +47,18 @@ export const catcherCrouch: ClipBuilder = ({ style }) => ({
   waves: [{ on: "chest", at: 1, size: 0.9, cycles: 3 }],
 });
 
-export const catcherReceive: ClipBuilder = () => {
+/** At the knees the elbow comes up and the fingers point across, or the pocket would face the dirt. */
+const across = pin("l", [0.06, 0.6, 0.5], { elbow: [0.9, 0.2, -0.3], turn: 88, flex: -28 });
+/** At the shins and below it is caught from underneath: fingers down, the pocket forward and up. */
+const scoop = pin("l", [0.06, 0.4, 0.5], { elbow: [0.5, -0.6, -0.6], turn: -90, flex: -54 });
+
+export const catcherReceive: ClipBuilder = ({ height = "chest" }) => {
   const c = 0.45;
+  const { caught, deep } = {
+    chest: { caught: mittOut, deep: mittDeep },
+    knees: { caught: across, deep: across },
+    shins: { caught: scoop, deep: scoop },
+  }[height];
   return {
     duration: 1.1,
     loop: false,
@@ -62,9 +72,9 @@ export const catcherReceive: ClipBuilder = () => {
       [0, mittOut],
       // A small relaxing dip before the mitt fires out to the ball, then it sticks the pitch.
       [0.2, pin("l", [0.08, 0.5, 0.46], { elbow: [0.7, -0.7, 0], turn: 72, flex: -26 })],
-      [c, mittOut],
-      [c + 0.06, mittDeep],
-      [0.85, mittDeep],
+      [c, caught],
+      [c + 0.06, deep],
+      [0.85, deep],
       [1.05, mittOut],
     ],
     armR: [
@@ -84,40 +94,44 @@ const aside = (keys: Keys, from: number, to: number): Keys =>
 /** Up and throwing past the batter: each foot goes over while it is in the air anyway. */
 const steppingClear = (clip: AuthoredClip): AuthoredClip => ({
   ...clip,
-  pelvis: aside(clip.pelvis, 0.05, 0.42),
-  footL: aside(clip.footL, 0.05, 0.5),
-  footR: aside(clip.footR, 0.05, 0.38),
+  pelvis: aside(clip.pelvis, 0.06, 0.46),
+  footL: aside(clip.footL, 0.2, 0.4),
+  footR: aside(clip.footR, 0.05, 0.23),
   exit: clip.exit && { ...clip.exit, x: clip.exit.x + CLEAR },
 });
 
 export const catcherThrow: ClipBuilder = ({ clear }) =>
   clear ? steppingClear(upAndThrow()) : upAndThrow();
 
-/** Ball already in the mitt: up through the legs, quick transfer beside the ear, throw. */
+/**
+ * Ball already in the mitt: up through the legs, the back foot turning under first, quick transfer beside the ear, throw.
+ */
 const upAndThrow = (): AuthoredClip => {
-  const release = 0.72;
-  const start = 0.17;
-  const body = throwBody(start, release, 1.55);
+  const release = 0.97;
+  const start = 0.42;
+  const end = 1.8;
+  const body = throwBody(start, release, end);
   const ear = hand("r", [0.02, -0.06, 0.24], { elbow: [0.8, -0.5, -0.3], turn: 20, flex: 15 });
   const earL = hand("l", [-0.2, -0.08, 0.26], { elbow: [0.8, -0.5, -0.1], turn: 15, flex: 20 });
-  const arms = throwArms(start, release, 1.55, earL, ear);
+  const arms = throwArms(start, release, end, earL, ear);
   return {
     ...body,
-    pelvis: [key(0, CROUCH.pelvis), [0.1, -0.01, 0.58, -0.2], ...body.pelvis],
-    hips: [key(0, CROUCH.hips), [0.1, -24, 28, 0], ...body.hips],
-    chest: [key(0, CROUCH.chest), [0.1, -8, 20, 0], ...body.chest],
+    pelvis: [key(0, CROUCH.pelvis), [0.2, -0.02, 0.6, -0.17], ...body.pelvis],
+    hips: [key(0, CROUCH.hips), [0.2, -26, 28, 0], ...body.hips],
+    chest: [key(0, CROUCH.chest), [0.2, -8, 20, 0], ...body.chest],
     armL: [[0, mittDeep], ...arms.armL],
     armR: [[0, bareSafe], ...arms.armR],
     footL: [
       key(0, CROUCH.footL),
-      [0.04, ...CROUCH.footL],
-      [0.11, 0.32, 0.05, 0.22, -5, 12],
+      [0.2, ...CROUCH.footL],
+      [0.3, 0.32, 0.05, 0.22, -8, 12],
       ...body.footL,
     ],
     footR: [
       key(0, CROUCH.footR),
-      [0.03, ...CROUCH.footR],
-      [0.1, -0.36, 0.03, 0.06, -48, 18],
+      [0.05, ...CROUCH.footR],
+      [0.14, -0.39, 0.05, 0.04, -50, 16],
+      [0.23, -0.36, 0, 0.06, -62, 9],
       ...body.footR,
     ],
   };

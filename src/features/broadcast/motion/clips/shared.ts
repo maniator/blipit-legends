@@ -24,6 +24,9 @@ export interface ClipContext {
   slide?: MotionParams["slide"];
   running?: boolean;
   clear?: boolean;
+  turn?: number;
+  /** `catcher_receive`: how high the pitch comes in. */
+  height?: "chest" | "knees" | "shins";
 }
 export interface MotionExit {
   x: number;

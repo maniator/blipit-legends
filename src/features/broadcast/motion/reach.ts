@@ -88,9 +88,11 @@ const legsAllow = (pose: BodyPose, shift: Vec3): Vec3 => {
       const before = add(pose.pelvis, rotate(rotation, boneOffset(REST_SKELETON, `thigh_${side}`)));
       return length(sub(ankle, hip)) <= Math.max(LEG_REACH * 0.99, length(sub(ankle, before)));
     });
-  let k = 1;
-  while (k > 0.01 && !fits(k)) k -= 0.1;
-  return scale(shift, Math.max(0, k));
+  if (fits(1)) return shift;
+  // Halved down to it: a coarser search would have the hips jump from one step to the next.
+  let [k, step] = [0, 0.5];
+  for (let i = 0; i < 9; i += 1, step /= 2) if (fits(k + step)) k += step;
+  return scale(shift, k);
 };
 
 interface WristAngles {

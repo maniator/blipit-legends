@@ -1,6 +1,9 @@
 import { hand, joints } from "../arms";
 import { pin } from "../clip";
-import type { ClipBuilder } from "./shared";
+import { rise } from "../recorded/fielding";
+import type { Keys } from "../tracks";
+import { DEG } from "../vec";
+import type { AuthoredClip, ClipBuilder } from "./shared";
 import {
   BALL_LOOK,
   DROP,
@@ -89,7 +92,9 @@ export const fieldStretchFirst: ClipBuilder = () => {
 /** Straddle the base, take the ball and sweep the glove down onto the runner. */
 export const fieldTag: ClipBuilder = () => {
   const c = 0.36;
-  const touch = 0.62;
+  const touch = 0.68;
+  /** The body is down before the glove is: legs that drop at the last moment look like a fall. */
+  const down = 0.62;
   return {
     duration: 1.4,
     loop: false,
@@ -97,25 +102,25 @@ export const fieldTag: ClipBuilder = () => {
     reach: { marker: "touch", with: "glove", before: 0.2, after: 0.25 },
     pelvis: [
       key(0, READY.pelvis),
-      [c, 0, 0.8, -0.08],
-      [touch, 0.04, 0.56, -0.08],
-      [touch + 0.14, 0.04, 0.56, -0.08],
+      [c, 0, 0.7, -0.1],
+      [down, 0.04, 0.46, -0.1],
+      [touch + 0.14, 0.04, 0.46, -0.1],
       [1.1, 0, 0.88, -0.02],
       key(1.4, STAND.pelvis),
     ],
     hips: [
       key(0, READY.hips),
-      [c, 0, 18, 0],
-      [touch, 10, 42, 0],
-      [touch + 0.14, 10, 42, 0],
+      [c, 0, 26, 0],
+      [down, 10, 40, 0],
+      [touch + 0.14, 10, 40, 0],
       [1.1, 0, 12, 0],
       key(1.4, STAND.hips),
     ],
     chest: [
       key(0, READY.chest),
-      [c, 0, 8, 0],
-      [touch, 8, 30, -6],
-      [touch + 0.14, 8, 30, -6],
+      [c, 0, 14, 0],
+      [down, 8, 24, -6],
+      [touch + 0.14, 8, 24, -6],
       [1.1, 0, 6, 0],
       key(1.4, STAND.chest),
     ],
@@ -156,14 +161,50 @@ export const fieldTag: ClipBuilder = () => {
   };
 };
 
-/** Double-play turn: catch, drag across the bag at the origin, throw. */
-export const fieldPivot: ClipBuilder = () => {
+/** Keys turned to the left about the bag by as much as `by` says, headings included. */
+const turned = (
+  keys: Keys,
+  by: (t: number) => number,
+  { spot, heading }: { spot: boolean; heading?: number },
+): Keys =>
+  keys.map(([t, ...row]) => {
+    const angle = by(t);
+    const next = [...row];
+    if (spot) {
+      next[0] = row[0] * Math.cos(angle) + row[2] * Math.sin(angle);
+      next[2] = row[2] * Math.cos(angle) - row[0] * Math.sin(angle);
+    }
+    if (heading !== undefined) next[heading] += angle / DEG;
+    return [t, ...next];
+  });
+
+/** Comes round from where the ball was caught to where it is thrown; each foot in its own step. */
+const turning = (clip: AuthoredClip, turn: number, [t0, r]: readonly [number, number]) => {
+  if (!turn || !clip.exit) return clip;
+  const before = (seconds: number): number => r - (seconds * (r - t0)) / 0.55;
+  const over = (from: number, to: number) => (t: number) => turn * rise(t, from, to);
+  const body = over(t0 - 0.1, before(0.2));
+  const { x, z } = clip.exit;
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  return {
+    ...clip,
+    exit: { x: x * c + z * s, z: z * c - x * s, yaw: turn },
+    pelvis: turned(clip.pelvis, body, { spot: true }),
+    hips: turned(clip.hips, body, { spot: false, heading: 0 }),
+    look: turned(clip.look, over(t0 - 0.1, before(0.35)), { spot: true }),
+    footL: turned(clip.footL, over(before(0.38), before(0.17)), { spot: true, heading: 3 }),
+    footR: turned(clip.footR, over(t0, before(0.32)), { spot: true, heading: 3 }),
+  };
+};
+
+/** Double-play turn: catch, drag across the bag at the origin, turn to the next base and throw. */
+export const fieldPivot: ClipBuilder = ({ turn = 0 }) => {
   const c = 0.22;
   const start = 0.34;
   const release = 0.86;
   const body = throwBody(start, release, 1.65);
   const arms = throwArms(start, release, 1.65, gatherL, gatherR);
-  return {
+  const straight: AuthoredClip = {
     ...body,
     reach: { marker: "catch", with: "glove", before: 0.2, after: 0.12 },
     markers: { ...body.markers, catch: c, touch: start },
@@ -189,4 +230,5 @@ export const fieldPivot: ClipBuilder = () => {
       ...body.footR,
     ],
   };
+  return turning(straight, turn, [start, release]);
 };

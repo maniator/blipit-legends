@@ -6,7 +6,7 @@ import { batCarry } from "./clips/batting";
 import { RUN_CATCH } from "./clips/fieldAir";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
-import { type Footfall, gaitFrame, planFootfalls, WALK } from "./gait";
+import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
@@ -55,6 +55,14 @@ const stepSlide = ({ slide, side }: MotionParams): MotionParams["slide"] => {
   };
 };
 
+const TURN_STEP = Math.PI / 12;
+/** To the next 15 degrees, in the authored frame; whoever plans one turns the body by the rest. */
+const stepTurn = ({ turn = 0, side }: MotionParams): number =>
+  Math.round(((side === "L" ? -1 : 1) * turn) / TURN_STEP) * TURN_STEP + 0;
+
+const heightOf = ([, y]: Vec3): ClipContext["height"] =>
+  y < 0.5 ? "shins" : y < 0.68 ? "knees" : "chest";
+
 type ClipName = Exclude<MotionName, LocomotionName>;
 const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip => {
   const slides = name === "field_shuffle";
@@ -64,9 +72,11 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
   const slide = slides ? stepSlide(params) : undefined;
   const way = slide && Object.values(slide).map((v) => v.toFixed(2));
+  const turn = name === "field_pivot" ? stepTurn(params) : undefined;
+  const height = name === "catcher_receive" && target ? heightOf(target) : undefined;
   const running = params.running && name === "field_backhand";
   const clear = params.clear && name === "catcher_throw";
-  const id = `${name}|${running}|${clear}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}|${way}`;
+  const id = `${name}|${running}|${clear}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}|${way}|${turn}|${height}`;
   const kept = slides ? slideCache : cache;
   let ready = kept.get(id);
   if (!ready) {
@@ -78,6 +88,8 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       slide,
       running,
       clear,
+      turn,
+      height,
     };
     ready = compileClip(CLIPS[name](context)) as ReadyClip;
     const { reach, markers } = ready.clip;
@@ -182,7 +194,8 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     speed,
     style: params.style ?? 0.5,
     footfalls: params.footfalls,
-    turning: params.side === "L" ? -(params.turning ?? 0) : params.turning,
+    turning: params.turning,
+    way: params.way,
   });
   if (name === "bat_walk") {
     const { pelvis } = frame;
@@ -207,19 +220,30 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
 /**
  * The steps of a walk, jog or run between two times, for `MotionParams.footfalls`. `distanceAt` is
  * the same running total that is passed as `travelled`. Empty for motions that stay in place.
+ * `touches` are distances at which a foot has to come down, `rise` high, as on a bag.
  */
 export const planMotionSteps = (
   name: MotionName,
   distanceAt: (t: number) => number,
-  t0: number,
-  t1: number,
-): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, t0, t1) : []);
+  journey: Journey,
+): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, journey) : []);
+
+/** The way ahead as someone who does everything the other way round sees it. */
+const mirrorWay = ({ way, turning }: MotionParams): Pick<MotionParams, "way" | "turning"> => ({
+  turning: turning && -turning,
+  way:
+    way &&
+    ((ahead) => {
+      const { x, z, yaw } = way(ahead);
+      return { x: -x, z, yaw: -yaw };
+    }),
+});
 
 export const sampleMotion: SampleMotion = (name, t, params) => {
   const mirrored = params.side === "L";
   const target = params.target && mirrored ? mirrorVec(params.target) : params.target;
   const pose = isLocomotion(name)
-    ? sampleLocomotion(name, t, params, target)
+    ? sampleLocomotion(name, t, mirrored ? { ...params, ...mirrorWay(params) } : params, target)
     : sampleAuthored(name, t, params, target);
   return mirrored ? mirrorPose(pose) : pose;
 };

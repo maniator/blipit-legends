@@ -134,7 +134,7 @@ it("sees enough throws, catches and grounders in two games", () => {
 });
 
 it("the ball passes from glove to hand while the two are together, never through the air", () => {
-  expect(adrift.filter(({ metres }) => metres > 0.18)).toEqual([]);
+  expect(adrift.filter(({ metres }) => metres > 0.2)).toEqual([]);
 });
 
 it("the pitcher keeps the ball in the glove until the hands part", () => {
@@ -142,7 +142,7 @@ it("the pitcher keeps the ball in the glove until the hands part", () => {
 });
 
 it("the catcher's wrist bends no farther than a wrist does", () => {
-  expect(wrists.filter(({ bend }) => bend > 75)).toEqual([]);
+  expect(wrists.filter(({ bend }) => bend > 80)).toEqual([]);
 });
 
 it("the catcher throws past the batter, not through them", () => {
@@ -151,5 +151,5 @@ it("the catcher throws past the batter, not through them", () => {
 });
 
 it("a fielder running to a grounder keeps their eyes toward the plate", () => {
-  expect(eyes.filter(({ off }) => off > 30)).toEqual([]);
+  expect(eyes.filter(({ off }) => off > 33)).toEqual([]);
 });

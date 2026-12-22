@@ -3,6 +3,7 @@ import { DEFENSIVE_POSITIONS, distance, yawToward } from "@feat/broadcast/field/
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
+import type { ActorDraft } from "./actorDraft";
 import { throwTime } from "./ballistics";
 import { besideBag, bluff, headIn, naturalArrival, runBases, settleOnBag } from "./baserunning";
 import type { BattedPlan } from "./battedBall";
@@ -21,6 +22,7 @@ import {
 import type { Delivery } from "./pitchSequence";
 import { callIt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
+import { squaredBetween } from "./scriptDraft";
 import type { ActorRole } from "./types";
 
 const roleOf = (move: RunnerMove): ActorRole =>
@@ -48,13 +50,27 @@ interface PlayContext {
 const OUT_OF_BOX = 7;
 
 /** Drops the bat and gets out of the box. */
-const leaveBox = ({ draft, contactAt }: PlayContext): number => {
+const leaveBox = ({ draft, event, contactAt }: PlayContext): number => {
   const batter = draft.get("batter");
   const t = contactAt + 0.35;
-  const end = batter.play("bat_drop_run", t, "run");
+  const end = batter.play(event.contact === "bunt" ? "bat_bunt_run" : "bat_drop_run", t, "run");
   batter.track.equipment.batUntil = t + 0.3;
   draft.sound(t + 0.75, "bat_drop", [0.8, 0, 0.3], 0.35);
   return end;
+};
+
+/** Metres from the middle of a bag to where a foot drags across its edge. */
+const BAG_EDGE = 0.17;
+/** Where the back foot of a double-play turn comes down on the bag. */
+const pivotSpot = (
+  actor: ActorDraft,
+  { bag, from, onward }: { bag: Bag; from: GroundPoint; onward: GroundPoint },
+): GroundPoint => {
+  const [middle, front] = [bagSpot(bag), inFrontOf(bag)];
+  const out = BAG_EDGE / distance(middle, front);
+  const at = (n: 0 | 1): number => middle[n] + (front[n] - middle[n]) * out;
+  const { yaw } = squaredBetween(yawToward(middle, from), yawToward(middle, onward));
+  return actor.spotFor("field_pivot", "touch", [at(0), 0, at(1)], yaw);
 };
 
 /** Fielders retire runners on the bases, one throw after another. */
@@ -70,8 +86,9 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     const bag = move.outAt as Bag;
     const more = i < outs.length - 1;
     const cover = coverFor(bag, plan.fielder);
-    const spot = inFrontOf(bag);
     const from = draft.get(holder).where(ready).at;
+    const onward = more ? bagSpot(outs[i + 1].outAt as Bag) : undefined;
+    const spot = onward ? pivotSpot(draft.get(cover), { bag, from, onward }) : inFrontOf(bag);
     const metres = distance(from, spot);
     let arrive: number;
     if (metres < 7 && i === 0 && !more) {
@@ -93,7 +110,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
           ? "field_stretch_first"
           : "field_catch_high";
       const throwMotion = i > 0 ? null : "field_throw";
-      draft.throwTo({ from: holder, to: cover, release, arrive, throwMotion, catchMotion });
+      draft.throwTo({ from: holder, to: cover, release, arrive, throwMotion, catchMotion, onward });
       holder = cover;
       if (more) {
         const pivot = getMotionInfo("field_pivot").markers;

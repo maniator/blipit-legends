@@ -10,7 +10,7 @@ repository's GPL-3.0 license.
 NSF EIA-0196217." Subject 124, trial 7 (swinging); subject 9, trials 4, 7, 9 and 11, subject 35, trials 20, 22
 and 24, and subject 102, trial 10 (running); subject 124, trials 1 and 2 (pitching, also behind every hard throw),
 subject 26, trial 9 (reaching for the ground) and subject 34, trial 1 (an easy throw). Free for research and commercial projects; the data may not be resold
-directly, even in converted form. Changes: hip and chest angles of two swings were measured and re-timed; single
+directly, even in converted form. Taken from the BVH copy at https://github.com/una-dinosauria/cmu-mocap. Changes: hip and chest angles of two swings were measured and re-timed; single
 strides were cut out, averaged and fitted to another skeleton; pitches, throws and the reach were cut out, re-timed,
 lengthened and fitted to another skeleton, one of them mirrored.
 

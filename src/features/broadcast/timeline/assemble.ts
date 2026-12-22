@@ -418,14 +418,14 @@ const returnBall = (
   const metres = distance(draft.get(holder).where(1).at, FIELDER_SPOTS.P);
   // Wait for the pitcher to finish walking back to the mound.
   const settled = draft.get("P").idleFrom;
-  const release = Math.max(1.1, settled + 0.8);
+  const release = Math.max(1.5, settled + 0.8);
   const arrive = release + Math.max(0.6, metres / 21);
   if (arrive > ready - 0.8 && pacing !== "realistic") {
     draft.hold(0, "P", "glove");
     return 0;
   }
   draft.hold(0, holder, "throwing");
-  draft.throwTo({ from: holder, to: "P", release, arrive });
+  draft.throwTo({ from: holder, to: "P", release, arrive, unhurried: true });
   // Throwing stops whoever was on the way back to their position; send them on again.
   const post = cast.find((member) => member.role === holder);
   if (!post) return arrive;

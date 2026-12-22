@@ -33,7 +33,7 @@ const keyOf = (track: ActorTrack): string => {
 };
 
 /** Left-handed hitters hold the knob end in the right hand, whichever hand they throw with. */
-const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
+export const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
   segments[0]?.params.side === "L" ? "r" : "l";
 
 /** Turns actor tracks into posed characters, reusing one character per player and outfit. */

@@ -44,9 +44,9 @@ export const inFrontOf = beside([
 
 /** The side of the bag a runner goes for, away from the fielder's foot. */
 export const outerEdge = beside([
-  [0.17, 0.17],
+  [0.06, 0.06],
   [0.14, -0.14],
-  [-0.14, -0.14],
+  [-0.06, -0.06],
   [-0.12, 0.12],
 ]);
 

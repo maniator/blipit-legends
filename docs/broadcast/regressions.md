@@ -13,6 +13,10 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Catcher's wrist folds back; throws through the batter   | `regressions/hands`                                  |
 | Fielders look away from a grounder as they reach it     | `regressions/hands`                                  |
 | Throw on a steal goes past behind the fielder           | `regressions/tags`                                   |
+| Catcher holds the mitt upside down on low pitches       | `regressions/fieldwork`                              |
+| Double play thrown with the back to first               | `regressions/fieldwork`                              |
+| Catcher pops up to throw; hips jump into a tag          | `regressions/fieldwork`                              |
+| Runs end frozen with a foot in the air                  | `regressions/fieldwork`                              |
 | Ball goes through the glove                             | `regressions/glove`                                  |
 | Ball clips in the glove, off the bat and on the ground  | `regressions/clipping`                               |
 | Pitch thrown while the last runner is leaving           | `timeline/fieldReady`                                |
@@ -37,6 +41,12 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Hats float, helmets clip                                | `renderer/characters/headgear`                       |
 | Fans' hands come off, people in the aisles split        | `renderer/ballpark/crowd/joined`                     |
 | Page cannot scroll, controls cut off on phones          | `e2e/tests/broadcast.spec.ts`                        |
+| Runs with the knees up at the hands                     | `motion/motion`, `timeline/limbs`                    |
+| Leg breaks at a bag                                     | `timeline/limbs`                                     |
+| Substitute walks on like a robot                        | `timeline/arms`, `timeline/afterSwing`               |
+| Arms glitch round the body in a swing                   | `timeline/arms`, `timeline/poseBlend`                |
+| Choppy movement, arms in odd directions                 | `timeline/smoothness`, `timeline/poseBlend`          |
+| Dropped bat changes hands                               | `renderer/scene/LooseBat`                            |
 
 ## Only a person can judge
 
