@@ -180,8 +180,12 @@ test.describe("League Mode", () => {
 
       // The rows are close together for a mouse, and tall enough for a thumb on a touch screen.
       const mouse = await page.evaluate(() => matchMedia("(hover: hover)").matches);
-      for (const link of await teamPage.getByRole("listitem").getByRole("link").all()) {
-        const { height = 0 } = (await link.boundingBox()) ?? {};
+      const players = teamPage.getByRole("listitem").getByRole("link");
+      await expect(players.first()).toBeVisible();
+      const results = teamPage.getByRole("table", { name: "Game results" }).getByRole("row");
+      await expect(results).toHaveCount(2);
+      for (const row of [...(await players.all()), results.last()]) {
+        const { height = 0 } = (await row.boundingBox()) ?? {};
         expect(height).toBeGreaterThanOrEqual(mouse ? 24 : 43);
         if (mouse) expect(height).toBeLessThanOrEqual(32);
       }

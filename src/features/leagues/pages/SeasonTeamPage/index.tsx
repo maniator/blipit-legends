@@ -15,7 +15,11 @@ import {
   type GameBreakdownLocationState,
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
-import { seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
+import {
+  type SeasonPlayerLocationState,
+  seasonPlayerPath,
+  seasonTeamPath,
+} from "@feat/leagues/utils/leaguePaths";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import EmptyState from "@shared/components/EmptyState";
@@ -27,13 +31,26 @@ import { GameLink, PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow,
 
 const UNKNOWN_OPPONENT: SeasonTeamNames = { full: "Opponent", short: "OPP" };
 
+const RESULT_WORDS = { W: "won", L: "lost", T: "tied" };
+
 const gameRowId = (gameId: string) => `team-game-${gameId}`;
 
+type RosterPlayerProps = {
+  id: unknown;
+  name: string;
+  role: string;
+  teamName: string;
+  /** Gets the id of the element that was opened, to return to it. */
+  onOpen: (event: React.MouseEvent, elementId: string) => void;
+};
+
 /** A player's name and position, which open the player's stats. */
-const RosterPlayer: React.FunctionComponent<{ id: unknown; name: string; role: string }> = ({
+const RosterPlayer: React.FunctionComponent<RosterPlayerProps> = ({
   id,
   name,
   role,
+  teamName,
+  onOpen,
 }) => {
   const { seasonId = "", seasonTeamId = "" } = useParams();
   const label = (
@@ -44,7 +61,19 @@ const RosterPlayer: React.FunctionComponent<{ id: unknown; name: string; role: s
   );
   // Without an ID there are no stats to look up.
   if (typeof id !== "string" || !id) return label;
-  return <PlayerLink to={seasonPlayerPath(seasonId, seasonTeamId, id)}>{label}</PlayerLink>;
+  const elementId = `team-player-${id}`;
+  const back = { to: seasonTeamPath(seasonId, seasonTeamId), label: teamName };
+  const state: SeasonPlayerLocationState = { back };
+  return (
+    <PlayerLink
+      id={elementId}
+      to={seasonPlayerPath(seasonId, seasonTeamId, id)}
+      state={state}
+      onClick={(event) => onOpen(event, elementId)}
+    >
+      {label}
+    </PlayerLink>
+  );
 };
 
 // ---------------------------------------------------------------------------
@@ -93,13 +122,13 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
   );
 
   const allLoaded = !loading && !gamesLoading && !playerStatesLoading;
-  const { pageRef, rememberSpot } = useReturnToSpot(allLoaded ? games.length : 0);
+  const { pageRef, rememberSpot } = useReturnToSpot(allLoaded ? 1 : 0);
 
-  const handleOpenGame = (event: React.MouseEvent, gameId: string) => {
+  const handleOpen = (event: React.MouseEvent, elementId: string) => {
     // The second tap of a double tap would open the page twice, and Back would seem stuck.
     if (event.detail > 1) event.preventDefault();
     const opensElsewhere = event.ctrlKey || event.metaKey || event.shiftKey;
-    if (!opensElsewhere) rememberSpot(gameRowId(gameId));
+    if (!opensElsewhere) rememberSpot(elementId);
   };
 
   if (!allLoaded) {
@@ -136,6 +165,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     );
   }
 
+  const teamName = seasonTeamName(teamRecord);
   const snap = teamRecord.rosterSnapshot as Record<string, unknown>;
   const completedGames = games.filter((g) => g.status === "completed");
 
@@ -185,7 +215,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <PageTitle>{seasonTeamName(teamRecord)}</PageTitle>
+      <PageTitle>{teamName}</PageTitle>
       <RecordLine>
         {wins}–{losses}
         {ties > 0 ? `–${ties}` : ""}
@@ -200,7 +230,13 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
               const position = typeof player.position === "string" ? player.position : "";
               return (
                 <PitcherRow key={`lineup-${i}`}>
-                  <RosterPlayer id={player.id} name={playerName} role={position} />
+                  <RosterPlayer
+                    id={player.id}
+                    name={playerName}
+                    role={position}
+                    teamName={teamName}
+                    onOpen={handleOpen}
+                  />
                 </PitcherRow>
               );
             })}
@@ -217,7 +253,13 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
               const position = typeof player.position === "string" ? player.position : "";
               return (
                 <PitcherRow key={`bench-${i}`}>
-                  <RosterPlayer id={player.id} name={playerName} role={position} />
+                  <RosterPlayer
+                    id={player.id}
+                    name={playerName}
+                    role={position}
+                    teamName={teamName}
+                    onOpen={handleOpen}
+                  />
                 </PitcherRow>
               );
             })}
@@ -245,7 +287,13 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
               const pillTooltip = `${daysRest} day${daysRest === 1 ? "" : "s"} rest · availability ${Math.round(availability * 100)}%`;
               return (
                 <PitcherRow key={playerId || pitcherName}>
-                  <RosterPlayer id={playerId} name={pitcherName} role={role} />
+                  <RosterPlayer
+                    id={playerId}
+                    name={pitcherName}
+                    role={role}
+                    teamName={teamName}
+                    onOpen={handleOpen}
+                  />
                   <StatusPill variant={pillVariant} title={pillTooltip} />
                 </PitcherRow>
               );
@@ -254,6 +302,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
         </>
       )}
 
+      <SectionHeading>Results</SectionHeading>
       {completedGames.length === 0 ? (
         <EmptyState
           title="No games played yet"
@@ -287,18 +336,18 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
 
               const day = g.gameDay + 1;
               const score = finalScore ? `${myScore}–${oppScore}` : "—";
-              const state: GameBreakdownLocationState = { fromTeam: seasonTeamName(teamRecord) };
+              const state: GameBreakdownLocationState = { openedFrom: teamName };
 
               return (
-                <ResultsTr key={g.id} id={gameRowId(g.id)}>
+                <ResultsTr key={g.id} id={gameRowId(g.id)} $opens={finalScore !== null}>
                   <ResultsTd>{day}</ResultsTd>
                   <ResultsTd>
                     {finalScore ? (
                       <GameLink
                         to={gameBreakdownPath(season.id, g.id)}
                         state={state}
-                        onClick={(event) => handleOpenGame(event, g.id)}
-                        aria-label={`Day ${day}, ${opponent.full}, ${score}. Open the box score`}
+                        onClick={(event) => handleOpen(event, gameRowId(g.id))}
+                        aria-label={`Day ${day}, ${opponent.full}, ${score}, ${RESULT_WORDS[result]}. Open the box score`}
                       >
                         <TeamName names={opponent} />
                       </GameLink>
@@ -308,7 +357,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                   </ResultsTd>
                   <ResultsTd>{score}</ResultsTd>
                   <ResultsTd>
-                    <ResultChip $result={result}>{result}</ResultChip>
+                    {finalScore && <ResultChip $result={result}>{result}</ResultChip>}
                   </ResultsTd>
                 </ResultsTr>
               );

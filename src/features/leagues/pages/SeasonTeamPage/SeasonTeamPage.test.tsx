@@ -73,10 +73,10 @@ describe("SeasonTeamPage", () => {
   it("opens a finished game's box score, which knows the way back", () => {
     open([game("sg_1", 0, { boxscore: { homeScore: 3, awayScore: 1 } })]);
     fireEvent.click(
-      screen.getByRole("link", { name: "Day 1, Harbor Gulls, 3–1. Open the box score" }),
+      screen.getByRole("link", { name: "Day 1, Harbor Gulls, 3–1, won. Open the box score" }),
     );
     expect(screen.getByRole("status")).toHaveTextContent(
-      `${gameBreakdownPath(SEASON, "sg_1")} {"fromTeam":"Gumbo Nibblers"}`,
+      `${gameBreakdownPath(SEASON, "sg_1")} {"openedFrom":"Gumbo Nibblers"}`,
     );
   });
 
@@ -94,7 +94,7 @@ describe("SeasonTeamPage", () => {
 
   it("has nothing to open for a game without a saved score", () => {
     open([game("sg_1", 0, { boxscore: null })]);
-    expect(screen.getByRole("cell", { name: /Harbor Gulls/ })).toBeInTheDocument();
+    expect(scoresAndResults()).toEqual([["—", ""]]);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });

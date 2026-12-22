@@ -204,12 +204,6 @@ describe("SeasonGamePage", () => {
     expect(screen.getByRole("status")).toHaveTextContent("/before");
   });
 
-  it("goes back to the team it was opened from", () => {
-    open(playedGame, { fromTeam: "Boise Owls" });
-    fireEvent.click(screen.getByRole("button", { name: "Back to Boise Owls" }));
-    expect(screen.getByRole("status")).toHaveTextContent("/before");
-  });
-
   it("goes to the season's schedule when it was opened from a link", () => {
     open(playedGame);
     fireEvent.click(screen.getByRole("button", { name: "Back to schedule" }));

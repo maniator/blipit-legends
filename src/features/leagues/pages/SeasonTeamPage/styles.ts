@@ -127,12 +127,16 @@ export const ResultsTd = styled.td`
   ${resultsColumn}
 `;
 
-export const ResultsTr = styled.tr`
+export const ResultsTr = styled.tr<{ $opens: boolean }>`
   position: relative;
   height: ${({ theme }) => theme.sizes.btnLg};
 
   ${mq.canHover} {
     height: ${({ theme }) => theme.sizes.inputSm};
+  }
+
+  &:hover {
+    background: ${({ $opens, theme }) => ($opens ? theme.colors.bgSurface : "none")};
   }
 
   &:last-child td {
