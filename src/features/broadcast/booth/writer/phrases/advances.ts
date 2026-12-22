@@ -4,7 +4,7 @@ export const TAGGED_UP = {
     "And the runner tags up, and moves to third.",
     "The runner tags, and takes third.",
     "And that moves the runner over to third.",
-    "The runner on second tags up, and makes it to third.",
+    "{ifFromSecond}The runner on second tags up, and makes it to third.",
     "{runner} tags up, and takes third.",
   ],
   second: [

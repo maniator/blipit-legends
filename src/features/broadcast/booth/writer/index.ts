@@ -90,6 +90,8 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
       if (event.kind === "steal") return plays.runnerGoes(booth);
       if (event.kind !== "pitch" || !event.contact) return [];
       return plays.contact(booth, presented, event.contact, request.ball);
+    case "caught":
+      return event.kind === "pitch" ? plays.catchMade(booth, event, request.ball) : [];
     case "result":
       // For anything but a play, the news is the move itself.
       if (isSubstitution(event)) return substitution(booth, event);
@@ -119,6 +121,7 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
 /** Beats that follow the reveal. A pending decision or a windup still has a secret to keep. */
 const isPublic = ({ beat, event }: WriterRequest): boolean =>
   beat === "result" ||
+  beat === "caught" ||
   beat === "aftermath" ||
   beat === "substitution" ||
   event.kind === "defensive_shift" ||
@@ -181,6 +184,7 @@ export const createCommentaryWriter = (
     style: "television" as CommentaryStyle,
     recorded: repertoire.active,
     available: 0,
+    caught: null,
     sinceReset: 0,
     remarks: 0,
     lastRemark: new Map(),

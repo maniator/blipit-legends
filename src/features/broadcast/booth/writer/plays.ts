@@ -1,6 +1,7 @@
 import type { BoothLine, Energy } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
-import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+import type { BattedResult, PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
+import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 import { ADVANCE_SECONDS, advanceLine, hasAdvance, outOnFly } from "./advances";
 import type { BattedBall, Booth, PitchSpot } from "./context";
@@ -237,12 +238,16 @@ const pitchTokens = (
     ifInside: flag(spot === "inside"),
     ifOutside: flag(spot === "outside"),
     ifNoRuns: flag(event.runs === 0),
+    ifRocket: flag((battedBallOf(event)?.exitVelocity ?? 0) >= ROCKET_MPH),
     ifSecond: flag(event.moves.some((m) => m.outAt === 1)),
     ifEmpty: flag(!event.before.baseLayout.some(Boolean)),
     ifMiddle: flag(spot === "middle"),
     ifCorner: flag(spot !== undefined && spot !== "middle"),
   };
 };
+
+/** Off the bat at this speed, a ball is hit about as hard as anybody hits one. */
+const ROCKET_MPH = 95;
 
 const outcomeBank = (event: PitchEvent): readonly string[] => {
   const { result, outcome, endsGame, runs, recorded } = event;
@@ -283,6 +288,24 @@ const callEnergy = (event: PitchEvent): Energy => {
   return "calm";
 };
 
+/** The catch itself, called when it is made. What the runners do with it is still to be seen. */
+export const catchMade = (booth: Booth, event: PitchEvent, ball?: BattedBall): BoothLine[] => {
+  if (!event.result) return [];
+  const view = buildView(settledState(event));
+  const tokens = pitchTokens(booth, view, event, ball);
+  const { deck, available: maxSeconds } = booth;
+  const great = ball?.great;
+  const special = great ? deck.draw(GREAT_PLAY[great], tokens, { maxSeconds }) : null;
+  const plain = event.result === "sacrifice_fly" ? "fly_out" : (event.result as BattedResult);
+  const lines = pbp(
+    special ?? deck.draw(RES.RESULT[plain], tokens, { maxSeconds }),
+    great ? "electric" : "engaged",
+    PRIORITY.call,
+  );
+  if (lines.length) booth.caught = event.seq;
+  return lines;
+};
+
 export const pitchResult = (
   booth: Booth,
   event: PitchEvent,
@@ -295,8 +318,8 @@ export const pitchResult = (
 
   const { deck, available } = booth;
   // With a run in, who scored matters more than the catch.
-  const great = event.runs === 0 ? ball?.great : null;
-  const energy = great ? "electric" : callEnergy(event);
+  const great = event.runs === 0 && !outOnFly(event) ? ball?.great : null;
+  const energy = great && great !== "turn" ? "electric" : callEnergy(event);
   const walkOff = event.endsGame && event.battingTeam === 1 && event.runs > 0;
   const scoring = event.runs > 0 && !walkOff && event.result !== "homerun";
   // Leave room to say that a run came in, and for the score too when it ties the game or
@@ -308,16 +331,18 @@ export const pitchResult = (
     ? deck.draw(GREAT_PLAY[great], tokens, {
         maxSeconds:
           available - (event.endsHalf || event.endsGame ? LAST_OUT_SECONDS : Math.max(0, spare)),
-        strict: true,
       })
     : null;
+  const isCalled = booth.caught === event.seq;
   let lines = pbp(
-    special ?? deck.draw(outcomeBank(event), tokens, { maxSeconds: available - room }),
+    isCalled
+      ? null
+      : (special ?? deck.draw(outcomeBank(event), tokens, { maxSeconds: available - room })),
     energy,
     PRIORITY.call,
   );
   const play = event.result && RES.RUN_IN_ONE[event.result as keyof typeof RES.RUN_IN_ONE];
-  if (scoring && play && available - secondsFor(lines) < RUN_SECONDS) {
+  if (scoring && play && !isCalled && available - secondsFor(lines) < RUN_SECONDS) {
     booth.sinceReset = 0;
     const tail = RES.RUN_IN_ONE_TAIL[event.runs === 1 ? "one" : "many"];
     const both = pbp(deck.draw(tail, { ...tokens, play }), energy, PRIORITY.call);

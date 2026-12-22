@@ -16,6 +16,8 @@ export interface Booth {
   /** Only recorded words can be said, and players go by their surnames. */
   recorded(): boolean;
   available: number;
+  /** The play whose catch has been called, while a runner was still on his way. */
+  caught: number | null;
   /** Matchups since the score was last given. */
   sinceReset: number;
   /** Remarks made so far, for spacing out the same kind. */

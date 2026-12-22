@@ -66,7 +66,11 @@ export const canRunNeuralVoices = (): boolean =>
   typeof caches !== "undefined" &&
   typeof crypto?.subtle?.digest === "function";
 
-export const createVoicePack = (baseUrl = "/broadcast/voices/"): VoicePack => {
+/** `needs` names the files this build cannot do without, which an older pack may lack. */
+export const createVoicePack = (
+  baseUrl = "/broadcast/voices/",
+  needs: readonly string[] = [],
+): VoicePack => {
   let state: PackState = { status: "unavailable" };
   let manifest: PackManifest | null = null;
   let running: Promise<PackState> | null = null;
@@ -95,7 +99,10 @@ export const createVoicePack = (baseUrl = "/broadcast/voices/"): VoicePack => {
       // Offline, or not part of this build. The cached copy decides.
     }
     const saved: unknown = await (await index.match(url))?.json();
-    return isManifest(saved) ? saved : null;
+    if (!isManifest(saved)) return null;
+    // Offline with an older version's list: it would call itself complete without what we need.
+    const names = new Set(saved.files.map(({ name }) => name));
+    return needs.every((name) => names.has(name)) ? saved : null;
   };
 
   /** A new version often changes one small file. Whatever stayed the same moves over. */
@@ -105,7 +112,10 @@ export const createVoicePack = (baseUrl = "/broadcast/voices/"): VoicePack => {
       const blob = await (await from.match(keyOf(name)))?.blob();
       if (blob?.size !== bytes) continue;
       const digest = hex(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
-      if (digest === sha256) await into.put(keyOf(name), new Response(blob));
+      if (digest !== sha256) continue;
+      // The blob is in hand, and storage may not have room for two of it.
+      await from.delete(keyOf(name));
+      await into.put(keyOf(name), new Response(blob));
     }
   };
 
@@ -157,7 +167,11 @@ export const createVoicePack = (baseUrl = "/broadcast/voices/"): VoicePack => {
         const current = [`${PREFIX}${manifest.version}`, `${PREFIX}index`];
         for (const name of await caches.keys()) {
           if (!name.startsWith(PREFIX) || current.includes(name)) continue;
-          await adoptUnchanged(await caches.open(name), cache, manifest.files);
+          try {
+            await adoptUnchanged(await caches.open(name), cache, manifest.files);
+          } catch {
+            // Storage is full. What did not move over is downloaded again.
+          }
           await caches.delete(name);
         }
         const present = await Promise.all(manifest.files.map((f) => cache.match(keyOf(f.name))));

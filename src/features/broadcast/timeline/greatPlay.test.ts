@@ -4,14 +4,17 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import type { BoothLine } from "../booth/types";
 import type { AiredBeat } from "../booth/testing/transcript";
 import { airGame, makeNamedMatchup } from "../booth/testing/transcript";
+import { hasAdvance } from "../booth/writer/advances";
 import { CHASE, GREAT_PLAY } from "../booth/writer/phrases/greatPlays";
 import { buildPlayScript } from "./buildScript";
 
 const GAMES = 6;
 const greatCalls = Object.values(GREAT_PLAY).flat();
 /** Lines with a name in them are left out: they are not written the way they are said. */
+const wordsOf = (lines: BoothLine[]) => lines.map(({ text }) => text).join(" ");
 const isGreatCall = (text: string) => greatCalls.some((words) => text.includes(words));
 
 describe("great plays, over whole games", () => {
@@ -61,9 +64,13 @@ describe("great plays, over whole games", () => {
       ({ beat, event, request }) =>
         beat === "result" && event.kind === "pitch" && event.runs === 0 && request.ball,
     );
-    const calls = results.map(({ lines, request }) => ({
+    // With a runner on his way, the catch has a call of its own.
+    const catches = new Map(
+      aired.filter(({ beat }) => beat === "caught").map(({ event, lines }) => [event, lines]),
+    );
+    const calls = results.map(({ event, lines, request }) => ({
       great: request.ball?.great,
-      text: lines.map(({ text }) => text).join(" "),
+      text: `${wordsOf(catches.get(event) ?? [])} ${wordsOf(lines)}`,
     }));
     const special = calls.filter(({ great }) => great);
     expect(special.filter(({ text }) => isGreatCall(text)).length / special.length).toBeGreaterThan(
@@ -93,7 +100,10 @@ describe("great plays, over whole games", () => {
   it("are not always called the same way", () => {
     const calls = aired.filter(
       ({ beat, request, event }) =>
-        beat === "result" && request.ball?.great && event.kind === "pitch" && event.runs === 0,
+        (beat === "result" || beat === "caught") &&
+        request.ball?.great &&
+        event.kind === "pitch" &&
+        event.runs === 0,
     );
     const used = new Set(
       calls.flatMap(({ lines }) =>
@@ -120,6 +130,19 @@ describe("great plays, over whole games", () => {
   it("are called to the end before anybody talks about them", () => {
     const calls = aired.filter(({ beat, request }) => beat === "result" && request.ball?.great);
     expect(calls.filter(({ lines, heard }) => lines.length > 0 && !heard.length)).toEqual([]);
+  });
+
+  it("are over before the runner who tagged up is called, and he is nearly always called", () => {
+    const plays = aired.filter(
+      ({ beat, event }) =>
+        beat === "result" && event.kind === "pitch" && hasAdvance(event) && event.runs === 0,
+    );
+    expect(plays.length).toBeGreaterThan(5);
+    const silent = plays.filter(({ heard }) => !/third|second|move/.test(wordsOf(heard)));
+    expect(silent.length / plays.length).toBeLessThan(0.1);
+    const catches = aired.filter(({ beat }) => beat === "caught");
+    expect(catches.length).toBeGreaterThan(0);
+    expect(catches.filter(({ heard }) => !heard.length)).toEqual([]);
   });
 
   it("leave every cue inside its own play", () => {

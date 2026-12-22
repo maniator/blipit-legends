@@ -1,5 +1,7 @@
 import type { Announcer, Energy } from "@feat/broadcast/booth/types";
 
+import type { VoiceName } from "./voiceNames";
+
 /** Pure pieces of the Kokoro-82M pipeline, shared by the worker and the sample renderer. */
 
 export const SAMPLE_RATE = 24000;
@@ -24,8 +26,6 @@ export const tokenize = (phonemes: string): number[] => {
   return [0, ...ids.slice(0, STYLE_ROWS - 2), 0];
 };
 
-export type VoiceName = "am_fenrir" | "am_michael" | "am_eric";
-export const VOICE_NAMES: readonly VoiceName[] = ["am_fenrir", "am_michael", "am_eric"];
 export type VoiceBank = Record<VoiceName, Float32Array>;
 
 interface Delivery {

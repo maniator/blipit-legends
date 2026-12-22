@@ -1,3 +1,4 @@
+import type { GreatPlay } from "@feat/broadcast/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -7,6 +8,7 @@ import { playGame } from "@test/helpers/broadcast";
 import { makeNamedMatchup } from "../testing/transcript";
 import { hasAdvance, isTagUp, outOnFly } from "./advances";
 import { createCommentaryWriter } from "./index";
+import { GREAT_PLAY } from "./phrases/greatPlays";
 
 const initial = makeNamedMatchup(4);
 let games: PlayedGame[];
@@ -17,7 +19,11 @@ beforeAll(() => {
 const eachPlay = () =>
   games.flatMap(({ events }) => events.filter((e): e is PitchEvent => e.kind === "pitch"));
 
-const call = (event: PitchEvent, beat: "result" | "aftermath" = "result"): string => {
+const call = (
+  event: PitchEvent,
+  beat: "result" | "aftermath" = "result",
+  great: GreatPlay | null = null,
+): string => {
   const writer = createCommentaryWriter();
   writer.reset(initial);
   const lines = writer.write({
@@ -27,7 +33,7 @@ const call = (event: PitchEvent, beat: "result" | "aftermath" = "result"): strin
     available: 5.5,
     style: "television",
     significance: 0.4,
-    ball: { toward: "center", fielder: "CF", great: null },
+    ball: { toward: "center", fielder: "CF", great },
   });
   return lines.map(({ text }) => text).join(" ");
 };
@@ -67,5 +73,39 @@ describe("what the runners do with an out", () => {
     expect(call(caughtOff(2))).toMatch(/(out|in time)! Double play/);
     expect(call(caughtOff(1))).toMatch(/can't get back|double off/);
     expect(outOnFly(fly)).toBeNull();
+    // The engine files these under the catch, and the catch may have been a great one.
+    const asLiner: PitchEvent = { ...caughtOff(1), result: "line_out", contact: "line_drive" };
+    expect(call(asLiner, "result", "snag")).toMatch(/can't get back|double off/);
+    const noBase = {
+      ...caughtOff(1),
+      moves: caughtOff(1).moves.map((m) => ({ ...m, outAt: undefined })),
+    };
+    expect(call(noBase)).toMatch(/can't get back|double off/);
+    // A run is the bigger news, and three outs are no double play.
+    expect(outOnFly({ ...caughtOff(2), runs: 1 })).toBeNull();
+    expect(outOnFly({ ...caughtOff(2), outs: 3 })).toBeNull();
+  });
+
+  it("calls a catch when it is made, and the runner when he gets there", () => {
+    const [event] = eachPlay().filter((e) => isTagUp(e) && hasAdvance(e) && e.runs === 0);
+    const writer = createCommentaryWriter();
+    writer.reset(initial);
+    const say = (beat: "caught" | "result") =>
+      writer
+        .write({
+          beat,
+          event,
+          presented: beat === "caught" ? event.before : event.after,
+          available: 4.5,
+          style: "television",
+          significance: 0.4,
+          ball: { toward: "center", fielder: "CF", great: "run" },
+        })
+        .map(({ text }) => text)
+        .join(" ");
+    const [caught, result] = [say("caught"), say("result")];
+    expect(GREAT_PLAY.run).toContain(caught);
+    expect(result).toMatch(/\btags?\b.*third|over to third/);
+    expect(result).not.toMatch(/catch|caught/i);
   });
 });

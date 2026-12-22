@@ -9,7 +9,7 @@ import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
 import { postCoaches } from "./coaches";
 import { cosmeticFor } from "./cosmetic";
-import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
+import { directBuildUp, directContact, directResult, showFeeling, talkUntil } from "./direction";
 import { withFieldCalls } from "./fieldCalls";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
@@ -117,6 +117,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
   if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
+  over = Math.max(over, talkUntil(draft, event, pacing));
   const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
   // Before a celebration is planned, so that nobody runs through them.
   postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });

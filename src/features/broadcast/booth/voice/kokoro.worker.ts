@@ -1,5 +1,6 @@
 import type { VoiceBank } from "./kokoro";
-import { deliveryFor, finish, styleFor, tokenize, VOICE_NAMES } from "./kokoro";
+import { deliveryFor, finish, styleFor, tokenize } from "./kokoro";
+import { VOICE_NAMES, voiceFile } from "./voiceNames";
 import { phonemize } from "./phonemes";
 import type { FromWorker, SpeechJob, ToWorker } from "./protocol";
 
@@ -55,7 +56,7 @@ const start = async ({ files, threads }: Extract<ToWorker, { type: "init" }>): P
     await Promise.all(
       VOICE_NAMES.map(async (name) => [
         name,
-        new Float32Array(await files[`${name}.bin`].arrayBuffer()),
+        new Float32Array(await files[voiceFile(name)].arrayBuffer()),
       ]),
     ),
   ) as VoiceBank;

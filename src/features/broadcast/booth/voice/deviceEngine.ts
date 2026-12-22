@@ -67,7 +67,9 @@ export const pickDeviceVoices = (
   const isMan = walt !== null && isKnownMale(walt);
   const others = (from: SpeechSynthesisVoice[]) => men(from).filter((v) => v !== walt);
   const partner = best(MALE, FEMALE, others(english)) ?? best(MALE, FEMALE, others(anyEnglish));
-  const stranger = isMan ? null : (english.find((v) => v !== walt) ?? null);
+  // Without a man to raise, a voice nobody can place may still tell the two apart.
+  const unplaced = (v: SpeechSynthesisVoice) => v !== walt && !FEMALE.test(labelOf(v));
+  const stranger = isMan ? null : (english.find(unplaced) ?? null);
   return { play_by_play: walt, color: partner ?? stranger ?? walt };
 };
 

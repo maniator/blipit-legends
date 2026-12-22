@@ -6,6 +6,7 @@ import { pbp, PRIORITY } from "./context";
 import { spokenPlayer } from "./names";
 import * as MOVED from "./phrases/advances";
 import type { Tokens } from "./tokens";
+import { flag } from "./tokens";
 import type { BoothView } from "./view";
 
 /** Time kept free for saying what the runners did. */
@@ -49,11 +50,11 @@ export const advanceLine = (
   const bank = hasAdvance(event) && bankFor(event);
   if (!bank) return [];
   const moved = event.moves.filter(tookABase);
-  const [{ playerId, to }] = moved;
+  const [{ playerId, from, to }] = moved;
   const runner = playerId ? spokenPlayer(view.state, view.batting, playerId) : null;
   const text = deck.draw(
     bank[moved.length > 1 ? "both" : to === 2 ? "third" : "second"],
-    { ...tokens, runner: runner?.named ? runner.short : undefined },
+    { ...tokens, runner: runner?.named ? runner.short : undefined, ifFromSecond: flag(from === 1) },
     { maxSeconds, strict: true },
   );
   return pbp(text, "engaged", PRIORITY.run);
@@ -61,10 +62,11 @@ export const advanceLine = (
 
 /** A caught ball that cost a runner too, or null when nobody was caught off the bag. */
 export const outOnFly = (event: PitchEvent): readonly string[] | null => {
-  if (!isInTheAir(event)) return null;
+  // A run comes first, and nobody has words here for three at once.
+  if (!isInTheAir(event) || event.outs !== 2 || event.runs > 0) return null;
   const out = event.moves.find(({ from, to }) => typeof from === "number" && to === "out");
-  if (!out || event.outs < 2) return null;
-  return out.outAt === out.from
+  if (!out) return null;
+  return out.outAt === undefined || out.outAt === out.from
     ? MOVED.RUNNER_OUT_ON_FLY.offTheBag
     : MOVED.RUNNER_OUT_ON_FLY.tagging;
 };

@@ -60,6 +60,7 @@ const TIME: Record<BoothBeat, number> = {
   between_pitches: 7,
   windup: 2.2,
   contact: 2.2,
+  caught: 3,
   result: 6,
   aftermath: 7,
   substitution: 12,

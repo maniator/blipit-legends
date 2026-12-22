@@ -18,7 +18,9 @@ export const boothRequests = (
       style,
       significance,
       // How the out was made is not known before it is.
-      ...(hit && beat !== "windup" ? { ball: t < revealAt ? { ...hit, great: null } : hit } : {}),
+      ...(hit && beat !== "windup"
+        ? { ball: t < revealAt && beat !== "caught" ? { ...hit, great: null } : hit }
+        : {}),
     };
   });
 };

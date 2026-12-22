@@ -6,6 +6,8 @@ import { createVoicePack } from "./pack";
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const BASE = "/broadcast/voices/";
 
+let isFull = false;
+
 const createFakeCaches = () => {
   const stores = new Map<string, Map<string, Response>>();
   return {
@@ -15,7 +17,11 @@ const createFakeCaches = () => {
       stores.set(name, store);
       return {
         match: async (key: string) => store.get(key)?.clone(),
-        put: async (key: string, value: Response) => void store.set(key, value),
+        put: async (key: string, value: Response) => {
+          if (isFull) throw new DOMException("no room", "QuotaExceededError");
+          store.set(key, value);
+        },
+        delete: async (key: string) => store.delete(key),
       };
     },
     keys: async () => [...stores.keys()],
@@ -41,7 +47,7 @@ describe("voice pack", () => {
 
   beforeEach(() => {
     publish("1");
-    offline = false;
+    offline = isFull = false;
     fetched = [];
     fakeCaches = createFakeCaches();
     vi.stubGlobal("Worker", class {});
@@ -97,6 +103,29 @@ describe("voice pack", () => {
     expect(fetched).toEqual(["manifest.json", "b.bin"]);
     expect(await (await pack.read("a.bin")).text()).toBe("alpha");
     content["b.bin"] = "bravo!";
+  });
+
+  it("clears an older version even when there is no room to move its files over", async () => {
+    await createVoicePack().download();
+    const [old] = [...fakeCaches.stores.keys()].filter((name) => name.endsWith("-1"));
+    content["b.bin"] = "bravo two";
+    publish("2");
+    // The list itself still fits, as it does in a browser where only the big files do not.
+    const index = await fakeCaches.open("ballgame-booth-voices-index");
+    await index.put(`${BASE}manifest.json`, new Response(site["manifest.json"]));
+    offline = isFull = true;
+    expect((await createVoicePack().check()).status).toBe("available");
+    expect(fakeCaches.stores.has(old)).toBe(false);
+    content["b.bin"] = "bravo!";
+  });
+
+  it("does not call an older version ready, offline, when it lacks a voice we need", async () => {
+    await createVoicePack().download();
+    offline = true;
+    expect((await createVoicePack().check()).status).toBe("ready");
+    expect((await createVoicePack(BASE, ["a.bin"]).check()).status).toBe("ready");
+    expect((await createVoicePack(BASE, ["a.bin", "c.bin"]).check()).status).toBe("unavailable");
+    expect([...fakeCaches.stores.keys()].some((name) => name.endsWith("-1"))).toBe(true);
   });
 
   it("clears an older version and can be removed", async () => {

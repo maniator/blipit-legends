@@ -11,7 +11,7 @@ import { INSIGHT } from "./phrases/insights";
 import * as OPEN from "./phrases/opening";
 import { FIRST_PITCH_RADIO, WINDUP_RADIO, WINDUP_TV } from "./phrases/pitches";
 import { STARTERS_TOLD } from "./pregame";
-import { viewTokens } from "./tokens";
+import { flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
 import { buildView, leverage } from "./view";
 import { estimateSeconds } from "./words";
@@ -96,15 +96,18 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
     lines.push(...pbp(deck.draw(bank, tokens, budget), energy, PRIORITY.setup + 1));
   } else {
     const appearances = view.line.atBats + view.line.walks + view.line.sacFlies;
-    const intro =
+    const named =
       (appearances === 0 ? deck.draw(OPEN.INTRODUCE, tokens, budget) : null) ??
       deck.draw(OPEN.RETURNING, tokens, budget) ??
       deck.draw(OPEN.WALKED_EARLIER, tokens, budget) ??
-      deck.draw(OPEN.RETURNING_PLAIN, tokens, budget) ??
-      deck.draw(OPEN.INTRODUCE_BY_POSITION, tokens, budget);
-    const scene = view.runnersOn > 0 ? OPEN.TRAFFIC : radio ? OPEN.EMPTY : null;
+      deck.draw(OPEN.RETURNING_PLAIN, tokens, budget);
+    const facts = { ...tokens, ifOuts: flag(state.outs > 0 && view.runnersOn === 0) };
+    const withOuts = named ? null : deck.draw(OPEN.INTRODUCE_WITH_OUTS, facts, budget);
+    const intro = withOuts ?? named ?? deck.draw(OPEN.INTRODUCE_BY_POSITION, tokens, budget);
+    const scene = view.runnersOn > 0 ? OPEN.TRAFFIC : radio && !withOuts ? OPEN.EMPTY : null;
     const setting = scene && deck.draw(scene, tokens);
-    const said = [intro, setting].filter(Boolean).join(" ");
+    // The situation first: "That brings up the third baseman. Two outs." sounds like an afterthought.
+    const said = [setting, intro].filter(Boolean).join(" ");
     lines.push(...pbp(said || null, energy, PRIORITY.setup + 1));
     if (booth.sinceReset >= (radio ? 3 : 5)) {
       booth.sinceReset = 0;

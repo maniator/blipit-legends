@@ -54,6 +54,10 @@ export const INTRODUCE_BY_POSITION = [
   "{ifRecorded}Here comes the {position}.",
   "{ifRecorded}That brings up the {position}.",
 ];
+/** The same, when there is nobody on base and an out or two to mention. */
+export const INTRODUCE_WITH_OUTS = [
+  "{ifRecorded}{ifOuts}With {outs}, that brings up the {position}.",
+];
 /** Later trips, with what the hitter has done. */
 export const RETURNING = [
   "{batter} is {line}.",
@@ -83,7 +87,7 @@ export const RETURNING_PLAIN = [
   "{ifRecorded}Here comes {batter}.",
   "{batter} takes a last practice swing and steps in.",
 ];
-/** Appended when there is traffic. */
+/** Said before the hitter's name when there is traffic. */
 export const TRAFFIC = [
   "{runners}, {outs}.",
   "{outs}, {runners}.",

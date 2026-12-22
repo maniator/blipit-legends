@@ -46,7 +46,7 @@ export const GREAT_PLAY: Record<GreatPlay, string[]> = {
   ],
   snag: [
     "Snagged it! What a pair of hands!",
-    "He speared it! That ball was a rocket!",
+    "{ifRocket}He speared it! That ball was a rocket!",
     "Got it! He hardly had time to move!",
     "What a stab! He took a hit away!",
     "Snagged! {batter} is robbed.",

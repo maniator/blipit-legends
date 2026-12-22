@@ -159,6 +159,8 @@ export type BoothBeat =
   | "between_pitches"
   | "windup"
   | "contact"
+  /** The ball is caught, and a runner is still on his way. */
+  | "caught"
   | "result"
   | "aftermath"
   | "substitution"

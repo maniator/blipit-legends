@@ -48,6 +48,8 @@ const roleOf = (move: RunnerMove): ActorRole =>
   move.from === "batter" ? "batter" : `runner_${(move.from + 1) as 1 | 2 | 3}`;
 const bagOf = (to: RunnerMove["to"]): Bag => (to === "home" ? 3 : (to as Bag));
 
+/** With less than this between the catch and the runner, one call tells both. */
+const CALLS_APART = 1.5;
 const CAUGHT = new Set(["fly_out", "line_out", "pop_out", "sacrifice_fly"]);
 
 interface Outcome {
@@ -493,6 +495,10 @@ export const playBall = (
   // A game is won when the run scores, wherever everybody else is by then.
   const won = event.outs === 0 && safe.wonAt !== null;
   if (won) draft.revealAt = Math.min(draft.revealAt, safe.wonAt! + 0.1);
+  // The catch is called when it is made, and the runner when he gets there.
+  const waits = draft.revealAt - caughtAt > CALLS_APART;
+  if (CAUGHT.has(event.result ?? "") && event.outs === 1 && waits)
+    draft.cue({ t: caughtAt + 0.15, kind: "booth", beat: "caught" });
   draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.2];
   // Not over while the ball is still on its way to somebody.
   const lastCatch = Math.max(...draft.ball.map((b) => (b.kind === "flight" ? b.t1 : 0)));

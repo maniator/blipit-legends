@@ -438,6 +438,13 @@ describe("device voices", () => {
     expect(picked.color?.name).toContain(jim);
   });
 
+  it("never gives Jim a voice known to be a woman's", () => {
+    const [plain, woman] = [voice("English One"), voice("Samantha")];
+    expect(pickDeviceVoices([plain, woman]).color).toBe(plain);
+    const other = voice("English Two");
+    expect(pickDeviceVoices([plain, woman, other]).color).toBe(other);
+  });
+
   it("copes with one voice or none", () => {
     const only = voice("Default");
     expect(pickDeviceVoices([only])).toEqual({ play_by_play: only, color: only });
