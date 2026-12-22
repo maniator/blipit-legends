@@ -8,6 +8,8 @@ import RootLayout from "@feat/gameplay/components/RootLayout";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
+import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
+import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import { appLog } from "@shared/utils/logger";
 import {
@@ -124,6 +126,9 @@ const resetStaleGamesLoader = async (): Promise<null> => {
       await resetStaleInProgressGames();
       await settleActiveSeasons(await getDb());
     });
+    const db = await getDb();
+    await countFinishedLeagueGames(db);
+    await noteKeptEngineGames(db);
   } catch (err) {
     appLog.warn("[leagues loader] could not recover interrupted season games:", err);
   }

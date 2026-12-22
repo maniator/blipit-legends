@@ -796,7 +796,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
 
   it.each([
     { game: "an exhibition game", seasonGameId: undefined, onNew: true },
-    { game: "a league game", seasonGameId: "sg_new", onNew: false },
+    { game: "a league game", seasonGameId: "sg_new", onNew: true },
   ])("with the new engine switched on, $game is played by it: $onNew", async (start) => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const createSave = vi.fn().mockResolvedValue("save_1");

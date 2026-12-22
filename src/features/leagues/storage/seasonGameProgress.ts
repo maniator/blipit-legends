@@ -1,6 +1,10 @@
+import { removeEngineGame } from "@feat/engineGames/storage/engineSaves";
+import type { EngineGameRecord } from "@feat/engineGames/storage/types";
+import type { LeftGame } from "@feat/saves/storage/leftGame";
 import { appLog } from "@shared/utils/logger";
 
 import { type BallgameDb, getDb } from "@storage/db";
+import { findStoredDocs } from "@storage/storedDocs";
 import type { GameSaveSetup, StateSnapshot } from "@storage/types";
 
 /**
@@ -10,7 +14,7 @@ import type { GameSaveSetup, StateSnapshot } from "@storage/types";
  * They live in localStorage and not with the saves: season games must not show up in the saves
  * list or use one of its slots, and a page that is closing can only write synchronously.
  */
-export interface SeasonGameProgress {
+export interface SeasonGameProgress extends Pick<LeftGame, "engineGame"> {
   seed: string;
   setup: GameSaveSetup & { seasonGameId: string };
   stateSnapshot: StateSnapshot;
@@ -114,12 +118,40 @@ const keptSeasonGameIds = (): string[] =>
     .filter((key) => key.startsWith(KEY_PREFIX))
     .map((key) => key.slice(KEY_PREFIX.length));
 
+/** Live league games in the new engine's database, which has them also after a crash. */
+const liveEngineGames = async (db: BallgameDb): Promise<EngineGameRecord[]> =>
+  (await findStoredDocs<EngineGameRecord>(db.engineGames, { status: "live" })).filter(
+    ({ seasonGameId }) => seasonGameId !== "",
+  );
+
+/** Notes the league games on the new engine that are kept, but whose note could not be written. */
+export const noteKeptEngineGames = async (db: BallgameDb): Promise<void> => {
+  const last = lastSeasonGameId();
+  for (const { id, body } of await liveEngineGames(db)) {
+    const { view, setup, seed, name = "", createdAt = 0 } = body.app;
+    if (!view || !setup || seed === undefined || readSeasonGameProgress(id)) continue;
+    writeSeasonGameProgress({
+      seed,
+      setup: { ...setup, seasonGameId: id },
+      stateSnapshot: { state: view, rngState: null },
+      engineGame: { game: body.game, stored: true, name, createdAt },
+    });
+  }
+  // Noting a game doesn't make it the last one played.
+  if (last === null) markOtherGameStarted();
+  else localStorage.setItem(LAST_GAME_KEY, last);
+};
+
 /** Drops kept games that can't go on: they were finished another way, or their season ended. */
 export const dropClosedSeasonGames = async (
   getDbFn: () => Promise<BallgameDb> = getDb,
 ): Promise<void> => {
   for (const id of keptSeasonGameIds()) {
     if (!(await isSeasonGameOpen(id, getDbFn))) clearSeasonGameProgress(id);
+  }
+  const db = await getDbFn();
+  for (const { id } of await liveEngineGames(db)) {
+    if (!(await isSeasonGameOpen(id, getDbFn))) await removeEngineGame(db, id);
   }
 };
 
