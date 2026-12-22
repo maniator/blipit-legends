@@ -120,7 +120,7 @@ When an intentional UI change requires new baselines, you have two options:
 
 **Option 2 — Use the `update-visual-snapshots` GitHub Actions workflow:**
 
-- It fires **automatically** on every push to any non-master branch.
+- It fires **automatically** on every push to a pull request into `master` (not without one, and not while it has a merge conflict).
 - For manual control: **Actions → "Update Visual Snapshots" → Run workflow → select your branch → Run workflow**.
 - The workflow runs inside the same Playwright container as CI, regenerates all snapshot PNGs, and commits them back to your branch (without `[skip ci]`), so `playwright-e2e.yml` runs against the updated baselines on that commit.
 
@@ -145,13 +145,15 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 
 `.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. See `e2e/README.md`.
 
-`.github/workflows/update-visual-snapshots.yml` — snapshot regeneration workflow (auto-triggers on every push to non-master branches):
+`.github/workflows/update-visual-snapshots.yml` — snapshot regeneration workflow (auto-triggers on pull requests into `master`):
 
 - Runs inside the **same** `mcr.microsoft.com/playwright:v1.58.2-noble` container as `playwright-e2e.yml`.
-- **Auto-trigger:** every push to any non-master branch.
+- **Auto-trigger:** every push to a pull request into `master` (not without one, and not while it has a merge conflict).
 - **Manual trigger:** Actions → "Update Visual Snapshots" → Run workflow → select branch.
 - Commits updated PNGs back to the branch; the commit triggers `playwright-e2e` to validate them.
 - Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request; every push to `master` keeps its own `ci` and `lint` run.
+
+Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base becomes `master`; the checks then start by themselves. Editing a title or description starts only the description check; the others show as skipped, never under the name of a required check.
 
 ---
 
