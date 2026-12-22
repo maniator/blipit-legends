@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   enter3D,
   fastForward,
+  importDecision,
   loadDecision,
   SOFTWARE_3D,
   stage,
@@ -339,7 +340,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     const surnames = "Walsh Santos Martinez O'Brien Montgomery Nguyen Fernandez McCoy Flores".split(
       " ",
     );
-    await loadDecision(page, undefined, {
+    await importDecision(page, undefined, {
       editState: (state) => {
         const named = (ids: string[]) =>
           Object.fromEntries(ids.map((id, i) => [id, { nickname: `Leo ${surnames[i]}` }]));
@@ -358,6 +359,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
         });
       },
     });
+    await waitForPicture(page);
     await expectSlimCards(page, ["title", "lineup"]);
   });
 
@@ -365,13 +367,14 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await enter3D(page);
     await fastForward(page);
     await pauseOn(page, ["inning", "due"]);
-    await loadDecision(page, undefined, {
+    await importDecision(page, undefined, {
       editState: (state) => {
         const innings = Array.from({ length: 11 }, () => 1);
         Object.assign(state, { pendingDecision: null, inning: 12, outs: 2, strikes: 2 });
         Object.assign(state, { inningRuns: [innings, innings], score: [11, 11] });
       },
     });
+    await waitForPicture(page);
     await expectSlimCards(page, ["inning", "due"]);
   });
 
@@ -432,6 +435,9 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await page.getByRole("button", { name: "Manager", exact: true }).click();
       await page.getByRole("button", { name: "Skip", exact: true }).click();
       // The pitch is on its way, and its result is already decided.
+      await expect(
+        page.getByRole("button", { name: "Skip to the end of this play" }),
+      ).toBeEnabled();
       await page.getByRole("button", { name: "Substitution" }).click();
       const panel = page.getByTestId("substitution-panel");
       const send = panel.getByRole("button", { name: "Sub In" });
