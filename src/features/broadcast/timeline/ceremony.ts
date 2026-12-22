@@ -90,6 +90,48 @@ const PASSING = [13.5, 0.6] as const;
 /** Seconds the one coming out is through the door before the other gets to it. */
 const AHEAD = 2.5;
 
+/** Seconds between two people going in by the same door. */
+const NEXT_IN = 1.6;
+
+/**
+ * Whoever is still on the way off from the last play goes in by the door that the new hitter comes
+ * out of: after them, past them on the grass and one by one.
+ */
+const letThrough = (
+  draft: ScriptDraft,
+  team: 0 | 1,
+  { by, out }: { by: GroundPoint; out: number },
+): void => {
+  const way = wayIn(team, "batter");
+  const [outside, inside] = way;
+  const late = [...draft.actors.values()].filter(({ track, arrival }) => {
+    const end = track.path[track.path.length - 1].at;
+    const sameDoor = track.role.startsWith("exit_") && distance(end, inside) < 0.1;
+    return track.team === team && sameDoor && arrival > out - 1;
+  });
+  late.forEach(({ track }, i) => {
+    const [{ at, yaw = yawToward(at, by) }] = track.path;
+    if (distance(at, outside) < distance(by, outside)) return;
+    const { role, playerId, throws, equipment } = track;
+    const side = throws;
+    const actor = draft.add({
+      role,
+      team,
+      playerId,
+      at,
+      yaw,
+      side,
+      throws,
+      equipment,
+      idle: "stand",
+    });
+    const seconds = routeLength([at, by, ...way]) / WALK_OFF;
+    const t0 = Math.max(0.1, out + AHEAD + NEXT_IN * (i + 1) - seconds);
+    actor.go({ t0, t1: t0 + seconds, via: [by, ...way] });
+    actor.hide(t0 + seconds);
+  });
+};
+
 /** The hitter due up goes back and someone else walks out with a bat. */
 export const pinchHit = (
   draft: ScriptDraft,
@@ -126,17 +168,18 @@ export const pinchHit = (
   hitter.go({ t0: 0, t1: walk, via, gait: "bat_walk", then: "bat_rest" });
   if (swings) hitter.play("bat_loosen", walk, "bat_rest");
   const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
+  // Both use the same door: the one coming out is through it first, and they pass on the grass.
+  const by: GroundPoint = [Math.sign(deck[0]) * PASSING[0], PASSING[1]];
+  const until = (routeLength([start, ...via.slice(0, -1)]) * walk) / routeLength([start, ...via]);
   // At Fast it is over before he gets that far.
   if (leaving && pacing === "fast") headIn(draft, leaving.track.role, { t: 0.3, team: event.team });
   else if (leaving) {
-    // Both use the same door: the one coming out is through it first, and they pass on the grass.
-    const by: GroundPoint = [Math.sign(deck[0]) * PASSING[0], PASSING[1]];
     const [door] = wayIn(event.team, "batter");
     const { at } = leaving.where(0);
-    const until = (routeLength([start, ...via.slice(0, -1)]) * walk) / routeLength([start, ...via]);
     const t = Math.max(0.3, until + AHEAD - routeLength([at, by, door]) / WALK_OFF);
     headIn(draft, leaving.track.role, { t, team: event.team, by });
   }
+  if (pacing !== "fast") letThrough(draft, event.team, { by, out: until });
   draft.shot({ t: 0, kind: "dugout", subject: "relief" });
   draft.shot({ t: seconds * 0.4, kind: "batter_close", subject: "relief" });
   draft.revealAt = Math.min(1.2, seconds * 0.2);
