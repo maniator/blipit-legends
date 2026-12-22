@@ -19,6 +19,7 @@ import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
 
+import type { OwnBody } from "../eyes/person";
 import { Laundry } from "./dirt";
 import { personId } from "./rosters";
 import { Shirts } from "./shirts";
@@ -51,13 +52,6 @@ export const paceOf = (track: ActorTrack, time: number): number => {
   const [from, to] = [-0.5, 0.5].map((k) => sampleRoot(track, time + k * PACE_SECONDS).at);
   return Math.hypot(to[0] - from[0], to[1] - from[1]) / PACE_SECONDS;
 };
-
-/** The person whose eyes the camera has. */
-export interface OwnBody {
-  track: ActorTrack;
-  /** Leaves out all of them, and not just the head. */
-  unseen: boolean;
-}
 
 /** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 export class ActorPool {
