@@ -5,9 +5,10 @@ import {
   PITCHER_STAT_CAP,
 } from "@feat/customTeams/statBudget";
 import { estimatedFielding } from "@shared/utils/fielding";
+import { parseTeamColors } from "@shared/utils/teamColors";
 
 import { generatePlayerId } from "@storage/generateId";
-import type { TeamPlayer, TeamRoster } from "@storage/types";
+import type { TeamColors, TeamPlayer, TeamRoster } from "@storage/types";
 
 import { buildPlayerSig } from "./customTeamSignatures";
 
@@ -71,6 +72,12 @@ export function sanitizeAbbreviation(value: string): string {
     throw new Error(`abbreviation must be 2–3 characters (got "${abbr}")`);
   }
   return abbr;
+}
+
+export function requireTeamColors(value: unknown): TeamColors {
+  const colors = parseTeamColors(value);
+  if (!colors) throw new Error("Team colors must be two #rrggbb values");
+  return colors;
 }
 
 /**
