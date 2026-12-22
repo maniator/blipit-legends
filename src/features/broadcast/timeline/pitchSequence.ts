@@ -91,7 +91,8 @@ const takeSign = (
   const down = Math.max(0.5, set - SIGNING);
   if (catcher.idleFrom > down) return false;
   catcher.loop("catcher_crouch", down);
-  catcher.idle("catcher", `signs:${set.toFixed(1)}`, { from: down + 0.2, until: set });
+  // First all the way down: a hand that sets off sooner has to turn back on the way.
+  catcher.idle("catcher", `signs:${set.toFixed(1)}`, { from: down + 0.4, until: set });
   return true;
 };
 

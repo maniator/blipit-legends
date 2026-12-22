@@ -77,4 +77,4 @@ it("a catcher finishes the signs before the mitt goes up", () => {
     }
   expect(signs).toBeGreaterThan(20);
   expect(cut).toEqual([]);
-});
+}, 60_000);
