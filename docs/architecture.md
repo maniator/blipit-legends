@@ -49,6 +49,14 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 - **Decision detection** (`detectDecision` from `src/features/gameplay/context/reducer.ts`) — evaluated before each pitch in `usePitchDispatch`. Returns one of: `steal`, `bunt`, `count30`, `count02`, `ibb`, `ibb_or_steal`, `pinch_hitter`, `defensive_shift`, or `null`.
 - `DecisionPanel/index.tsx` renders the panel, plays a chime, shows a browser notification via service worker, and runs a 10-second countdown bar.
 
+### The new engine, behind a hidden switch
+
+`packages/engine` is the engine that will replace today's. With `_newEngine` set to `1` in localStorage, exhibition games are played by it, on the same screens:
+
+- `context/newEngine.ts` is the only place where the app touches it. `withNewEngine` wraps today's reducer and hands every action of such a game to the engine's side. It imports types only.
+- `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as today's `State`, play-by-play lines and play events. `Game/index.tsx` loads it when the switch is on, and the build keeps it in `assets/new-engine/`, out of the first install.
+- `useIsNewEngineGame()` tells whether such a game is on screen. Nothing of it is stored yet.
+
 ### `managerModeAllowed` semantics
 
 `GameInner` holds `managerModeAllowed: boolean` state that gates the manager-mode toggle in `GameControls`. The rule is:
