@@ -5,6 +5,7 @@ import { recordedStroll } from "./recorded/people";
 import { recordedFeet, recordedRun } from "./recorded/running";
 import type { Side } from "./skeleton";
 import { buildTrack, type Keys, sampleTrack, type Track } from "./tracks";
+import type { MotionParams } from "./types";
 import { clamp, DEG, lerp, smooth } from "./vec";
 
 /**
@@ -101,7 +102,33 @@ export interface Footfall {
   speed: number;
   /** Change of speed, m/s². */
   push: number;
+  /** Height of whatever is stepped on, metres. */
+  rise?: number;
+  /** How far to the left of its usual place the foot comes down. */
+  aside?: number;
 }
+
+/** What `planFootfalls` lays steps over. */
+export interface Journey {
+  t0: number;
+  t1: number;
+  touches?: readonly Touch[];
+  /** Start on the right foot, so the left one swings first. */
+  onRight?: boolean;
+}
+
+/** Something on the way that a foot comes down on, such as a bag. */
+export interface Touch {
+  /** Metres along the way. */
+  at: number;
+  rise: number;
+  /** Metres to the left of the way. */
+  left: number;
+}
+/** Farther than this from its usual place, metres, a foot would have to be dragged there. */
+const MOST_ASIDE = 0.2;
+/** Something this far off to one side is for the foot on that side. */
+const OFF_CENTRE = 0.03;
 
 /** Everything about a step that depends on speed. */
 interface Step extends Footfall {
@@ -135,14 +162,14 @@ export const stepLength = (gait: Gait, speed: number, push = 0): number => {
 
 /**
  * Lays out the steps of one journey ahead of time. `distanceAt` never decreases. The left foot
- * lands at the start, and a whole number of steps fits exactly, so the journey ends in a landing;
- * at speed it ends on the left foot, which is how a slide begins.
+ * lands at the start, or the right one, and a whole number of steps fits exactly, so the journey
+ * ends in a landing; at speed it ends on the left foot, which is how a slide begins. Steps before
+ * and after a touch are all a little longer or shorter, so that one comes down right on it.
  */
 export const planFootfalls = (
   gait: Gait,
   distanceAt: (t: number) => number,
-  t0: number,
-  t1: number,
+  { t0, t1, touches = [], onRight = false }: Journey,
 ): Footfall[] => {
   // Distance is read once at even moments; everything else comes from those readings.
   const count = Math.max(2, Math.ceil((t1 - t0) / 0.05));
@@ -167,17 +194,58 @@ export const planFootfalls = (
     steps.push(steps[i - 1] + ((at[i] - at[i - 1]) * 2) / (lengths[i - 1] + lengths[i]));
   }
   const raw = steps[count];
+  // The left foot's steps are the even ones, counted from the one it would have started with.
+  const lead = onRight ? 1 : 0;
   const whole =
-    speed[count] > 3 && raw > 3 ? 2 * Math.round(raw / 2) : Math.max(1, Math.round(raw));
+    speed[count] > 3 && raw > 3
+      ? 2 * Math.round((raw + lead) / 2) - lead
+      : Math.max(1, Math.round(raw));
+  // Whole steps, and where on the way, counted in raw ones, each of them falls.
+  const anchors: { n: number; raw: number; rise?: number; aside?: number }[] = [{ n: 0, raw: 0 }];
+  for (const { at: spot, rise, left } of touches) {
+    let near = 0;
+    while (near < count - 1 && at[near + 1] < spot) near += 1;
+    const landing = spot - strikeAt(gait, speed[near]);
+    if (landing <= at[0] || landing >= at[count]) continue;
+    while (near > 0 && at[near] > landing) near -= 1;
+    const x = near + (landing - at[near]) / Math.max(1e-9, at[near + 1] - at[near]);
+    const last = anchors[anchors.length - 1];
+    const here = between(steps, x);
+    const taken = last.n + (here - last.raw) * (whole / raw);
+    const odd = Number(left < 0 !== onRight);
+    const n =
+      Math.abs(left) < OFF_CENTRE ? Math.round(taken) : 2 * Math.round((taken - odd) / 2) + odd;
+    const aside = left - ((n + lead) % 2 ? -1 : 1) * gait.width;
+    if (Math.abs(aside) > MOST_ASIDE) continue;
+    // Too close to an end to fit in without a stumble.
+    if (n - last.n >= 2 && whole - n >= 2) anchors.push({ n, raw: here, rise, aside });
+  }
+  anchors.push({ n: whole, raw });
   const falls: Footfall[] = [];
   let i = 0;
+  let leg = 1;
   for (let n = 0; n <= whole; n += 1) {
-    const goal = (raw * n) / whole;
+    while (n > anchors[leg].n) leg += 1;
+    const [a, b] = [anchors[leg - 1], anchors[leg]];
+    const goal = lerp(a.raw, b.raw, (n - a.n) / (b.n - a.n));
     while (i < count - 1 && steps[i + 1] < goal) i += 1;
     const x = n === whole ? count : i + (goal - steps[i]) / Math.max(1e-9, steps[i + 1] - steps[i]);
-    falls.push({ at: between(at, x), speed: between(speed, x), push: between(push, x) });
+    falls.push({
+      at: between(at, x),
+      speed: between(speed, x),
+      push: between(push, x),
+      ...(n === b.n && { rise: b.rise, aside: b.aside }),
+    });
   }
-  return falls;
+  return onRight ? [{ ...falls[0], at: 2 * falls[0].at - falls[1].at }, ...falls] : falls;
+};
+
+/** How far ahead of the body a foot lands. */
+const strikeAt = (gait: Gait, speed: number): number => {
+  const k = urgency(gait, speed);
+  const own = gait === WALK ? WALK : JOG;
+  const reach = clamp(stepLength(gait, speed) / lerp(own.stride / 2, RUN.stride / 2, k), 0.3, 1.1);
+  return lerp(own.strike, RUN.strike, k) * reach;
 };
 
 /** Steps before, inside and after a plan; without one, steps of the gait's own length. */
@@ -221,7 +289,7 @@ const footAt = (
   side: Side,
   vigor: number,
 ): FootGoal => {
-  const x = (side === "l" ? 1 : -1) * gait.width;
+  const usual = (side === "l" ? 1 : -1) * gait.width;
   const yaw = (side === "l" ? 5 : -5) * DEG;
   const gone = at - from.at;
   const k = urgency(gait, from.speed);
@@ -230,14 +298,39 @@ const footAt = (
     // Flat out, people push off right through the toes.
     const pitch = sampleBoth(gait, "roll", spent, k)[0] + 14 * drive(from.speed) * spent ** 3;
     const heel = pitch < 0 ? 0.13 * Math.sin(-pitch * DEG) : 0;
-    return { ball: [x, heel, from.strike - gone], yaw, pitch: pitch * DEG };
+    return {
+      ball: [usual + (from.aside ?? 0), heel + (from.rise ?? 0), from.strike - gone],
+      yaw,
+      pitch: pitch * DEG,
+    };
   }
   const u = clamp((gone - from.contact) / (to.at - from.at - from.contact), 0, 1);
   const [height, along, lift] = sampleBoth(gait, "swing", u, lerp(k, urgency(gait, to.speed), u));
   const pitch = lift + 14 * drive(from.speed) * Math.max(0, 1 - 2 * u) ** 2;
   const z = lerp(from.strike - from.contact, to.strike, along);
   const heel = pitch < 0 ? 0.13 * Math.sin(-pitch * DEG) : 0;
-  return { ball: [x, Math.max(0, height * vigor) + heel, z], yaw, pitch: pitch * DEG };
+  const ground = lerp(from.rise ?? 0, to.rise ?? 0, smooth(u * 1.6 - 0.3));
+  const x = usual + lerp(from.aside ?? 0, to.aside ?? 0, smooth(u));
+  const y = Math.max(0, height * vigor) + heel + ground;
+  return { ball: [x, y, z], yaw, pitch: pitch * DEG };
+};
+
+/**
+ * Puts a foot that was placed along a straight line down along the way as it really goes. In the
+ * air it leans into the turn with the rest of the leg.
+ */
+const alongWay = (
+  { ball: [side, y, z], yaw, pitch }: FootGoal,
+  { way, bank }: { way: MotionParams["way"]; bank: number },
+): FootGoal => {
+  const x = side + y * Math.tan(bank);
+  if (!way) return { ball: [x, y, z], yaw, pitch };
+  const spot = way(z);
+  return {
+    ball: [spot.x + x * Math.cos(spot.yaw), y, spot.z - x * Math.sin(spot.yaw)],
+    yaw: yaw + spot.yaw,
+    pitch,
+  };
 };
 
 export interface GaitMoment {
@@ -246,6 +339,7 @@ export interface GaitMoment {
   style: number;
   footfalls?: readonly Footfall[];
   turning?: number;
+  way?: MotionParams["way"];
 }
 
 /** Steepest anyone leans into a turn, radians, and the sideways pull, m/s², that comes close to it. */
@@ -256,7 +350,7 @@ const RECORDED_PACE = 0.95;
 
 export const gaitFrame = (
   gait: Gait,
-  { travelled, speed, style, footfalls, turning = 0 }: GaitMoment,
+  { travelled, speed, style, footfalls, turning = 0, way }: GaitMoment,
 ): Frame => {
   // The step under way: the last landing at or before this point.
   let n = Math.floor((2 * travelled) / gait.stride);
@@ -282,8 +376,10 @@ export const gaitFrame = (
   const [before, after] = [step(n - 1), step(n + 2)];
   const standing = { from: now, to: after, at: travelled };
   const swinging = { from: before, to: next, at: travelled };
-  const footL = footAt(gait, onLeft ? standing : swinging, "l", vigor);
-  const footR = footAt(gait, onLeft ? swinging : standing, "r", vigor);
+  const bank = BANK.most * Math.tanh((pace * turning) / BANK.pull);
+  const bend = { way, bank };
+  const footL = alongWay(footAt(gait, onLeft ? standing : swinging, "l", vigor), bend);
+  const footR = alongWay(footAt(gait, onLeft ? swinging : standing, "r", vigor), bend);
   const push = lerp(now.push, next.push, progress);
   if (gait === WALK) {
     // Feet are placed by the plan, the rest of the body is someone's real walk in the same phase.
@@ -320,7 +416,6 @@ export const gaitFrame = (
   // The faster someone runs, the flatter.
   const height =
     RUNNING_HEIGHT + (pelvis[1] - RUNNING_HEIGHT) * (1 - 0.12 * k - 0.2 * drive(pace)) - sink;
-  const bank = BANK.most * Math.tanh((pace * turning) / BANK.pull);
   const trunk = {
     // Our feet are a little longer than theirs; further forward, the hips open as far as theirs did.
     pelvis: [

@@ -1,3 +1,4 @@
+import * as afterSwing from "./clips/afterSwing";
 import * as batting from "./clips/batting";
 import * as betweenBat from "./clips/betweenBat";
 import * as betweenField from "./clips/betweenField";
@@ -46,7 +47,8 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   bat_swing: batting.batSwing,
   bat_take: batting.batTake,
   bat_bunt: batting.batBunt,
-  bat_practice: batting.batPractice,
+  bat_recover: afterSwing.batRecover,
+  bat_bunt_run: afterSwing.batBuntRun,
   bat_drop_run: batting.batDropRun,
   field_ready: ground.fieldReady,
   field_ground: ground.fieldGround,

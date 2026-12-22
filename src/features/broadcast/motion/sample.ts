@@ -7,7 +7,7 @@ import { GREETING } from "./clips/celebrating";
 import { RUN_CATCH } from "./clips/fieldAir";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
-import { type Footfall, gaitFrame, planFootfalls, WALK } from "./gait";
+import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
@@ -145,6 +145,7 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     style: params.style ?? 0.5,
     footfalls: params.footfalls,
     turning: params.turning,
+    way: params.way,
   });
   if (name === "bat_walk") {
     const { pelvis } = frame;
@@ -173,19 +174,30 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
 /**
  * The steps of a walk, jog or run between two times, for `MotionParams.footfalls`. `distanceAt` is
  * the same running total that is passed as `travelled`. Empty for motions that stay in place.
+ * `touches` are distances at which a foot has to come down, `rise` high, as on a bag.
  */
 export const planMotionSteps = (
   name: MotionName,
   distanceAt: (t: number) => number,
-  t0: number,
-  t1: number,
-): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, t0, t1) : []);
+  journey: Journey,
+): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, journey) : []);
+
+/** The way ahead as someone who does everything the other way round sees it. */
+const mirrorWay = ({ way, turning }: MotionParams): Pick<MotionParams, "way" | "turning"> => ({
+  turning: turning && -turning,
+  way:
+    way &&
+    ((ahead) => {
+      const { x, z, yaw } = way(ahead);
+      return { x: -x, z, yaw: -yaw };
+    }),
+});
 
 export const sampleMotion: SampleMotion = (name, t, params) => {
   const mirrored = params.side === "L";
   const target = params.target && mirrored ? mirrorVec(params.target) : params.target;
   const pose = isLocomotion(name)
-    ? sampleLocomotion(name, t, params, target)
+    ? sampleLocomotion(name, t, mirrored ? { ...params, ...mirrorWay(params) } : params, target)
     : sampleAuthored(name, t, params, target);
   return mirrored ? mirrorPose(pose) : pose;
 };
