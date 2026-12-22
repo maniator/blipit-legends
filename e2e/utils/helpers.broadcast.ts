@@ -7,13 +7,14 @@ import { importTeamsFixture, startGameViaPlayBall } from "./helpers.flows";
 import { computeSaveSignature } from "./helpers.gameplay";
 
 /**
- * Helpers for 3D Broadcast. CI has no graphics card, so spec files start with
+ * Helpers for 3D Broadcast. Most machines in CI have no graphics card, so spec files start with
  * `test.use({ launchOptions: SOFTWARE_3D })` and are tagged `@desktop-only`: Chromium covers
- * every screen size by setting the viewport.
+ * every screen size by setting the viewport. On GitHub's Macs, `E2E_MAC_GRAPHICS` draws with the
+ * machine's graphics instead; only the full Chromium can do that, not the headless shell.
  */
-export const SOFTWARE_3D = {
-  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
-};
+export const SOFTWARE_3D = process.env.E2E_MAC_GRAPHICS
+  ? { channel: "chromium", args: ["--use-angle=metal"] }
+  : { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] };
 
 export type Decision = { kind: string; [key: string]: unknown };
 
@@ -44,10 +45,10 @@ export const skipDrawing = (page: Page): Promise<void> =>
 /**
  * Opens the app in 3D, with any broadcast settings given. Call it before the first page load.
  * The choice is stored once per tab, so changes made during the test survive a reload. The
- * picture stays blank: see `skipDrawing`.
+ * picture stays blank (see `skipDrawing`), except on GitHub's Macs, which have graphics.
  */
 export const enter3D = async (page: Page, settings: object = {}): Promise<void> => {
-  await skipDrawing(page);
+  if (!process.env.E2E_MAC_GRAPHICS) await skipDrawing(page);
   await page.addInitScript((stored) => {
     if (sessionStorage.getItem("e2e3D")) return;
     sessionStorage.setItem("e2e3D", "1");
@@ -72,6 +73,8 @@ export const startGameIn3D = async (page: Page, options: GameConfig = {}): Promi
 interface LoadDecisionOptions {
   /** Changes the saved game before it is signed, for example the bases or the count. */
   editState?: (state: SavedState) => void;
+  /** Runs on the home screen once both teams exist, before the game is loaded. */
+  prepareTeams?: () => Promise<void>;
 }
 
 /**
@@ -81,7 +84,7 @@ interface LoadDecisionOptions {
 export const importDecision = async (
   page: Page,
   decision?: Decision,
-  { editState }: LoadDecisionOptions = {},
+  { editState, prepareTeams }: LoadDecisionOptions = {},
 ): Promise<boolean> => {
   const file = path.resolve(__dirname, "../fixtures/pending-decision-pinch-hitter.json");
   const save = JSON.parse(readFileSync(file, "utf8"));
@@ -90,6 +93,7 @@ export const importDecision = async (
   editState?.(state);
   await resetAppState(page);
   await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");
+  await prepareTeams?.();
   save.sig = await computeSaveSignature(page, save.header, save.events);
   await page.getByTestId("home-load-saves-button").click();
   await page.getByTestId("import-save-file-input").setInputFiles({

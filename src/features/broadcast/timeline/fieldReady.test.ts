@@ -1,4 +1,4 @@
-import { coachSpot, distance } from "@feat/broadcast/field/geometry";
+import { coachSpot, distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
 
@@ -9,6 +9,7 @@ import { buildPlayScript } from "./buildScript";
 import { sampleActor, sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { castFor, stageAfter } from "./stage";
+import { CLOSE_ENOUGH } from "./warmups";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -28,7 +29,8 @@ it.each(["realistic", "brisk", "fast"] as const)(
         stage = stageAfter(script);
         const note = (text: string) => problems.push(`${seed}#${event.seq} ${text}`);
         const pitcher = script.actors.find((a) => a.role === "P");
-        const windup = pitcher?.segments.find((s) => WINDUPS.has(s.motion));
+        // Any before the last one are warm-up pitches.
+        const windup = pitcher?.segments.filter((s) => WINDUPS.has(s.motion)).pop();
         if (!windup) continue;
         pitches++;
         const t = windup.t0;
@@ -44,11 +46,16 @@ it.each(["realistic", "brisk", "fast"] as const)(
           }
           // Teammates watching from the dugout are not on the field.
           if (!post) {
-            if (!track.role.startsWith("bench_")) note(`${track.role} is still on the field`);
+            const seated = distance(sampleRoot(track, t).at, dugoutSpot(track.team)) < 7;
+            if (!/^(bench|mate)_/.test(track.role) || !seated)
+              note(`${track.role} is still on the field`);
             continue;
           }
           const metres = distance(sampleActor(track, t).root.at, post.at);
-          if (metres > 0.45) note(`${track.role} is ${metres.toFixed(1)} m from their post`);
+          // A fielder this near is where they want to be; the others have marks to stand on.
+          const mark = /^(P$|C$|batter|runner)/.test(track.role);
+          if (metres > (mark ? 0.45 : CLOSE_ENOUGH))
+            note(`${track.role} is ${metres.toFixed(1)} m from their post`);
           const doing = track.segments.filter((s) => s.t0 <= t).slice(-1)[0].motion;
           if (TRAVELLING.has(doing)) note(`${track.role} is still moving`);
         }

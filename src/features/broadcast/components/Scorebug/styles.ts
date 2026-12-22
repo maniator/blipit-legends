@@ -67,6 +67,7 @@ export const TeamRow = styled.div<{ $color: string; $ink: string }>`
 `;
 
 export const Abbreviation = styled.span`
+  color: inherit;
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -77,6 +78,7 @@ export const Abbreviation = styled.span`
 `;
 
 export const Score = styled.span`
+  color: inherit;
   min-width: 1.2em;
   text-align: right;
   font-size: ${({ theme }) => theme.fontSizes.f20};

@@ -69,7 +69,8 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
   };
 
   const [broadcastSettings, setBroadcastSettings] = useBroadcastSettings();
-  const in3D = view === "broadcast" && !broadcastProblem;
+  const onRadio = broadcastSettings.watching === "radio";
+  const inBroadcast = view === "broadcast" && (onRadio || !broadcastProblem);
 
   // Derive starting-pitcher selector values once (avoids IIFE in JSX).
   const isAwayManaged = managed === "0";
@@ -142,18 +143,18 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
         <FieldGroup>
           <SectionLabel>How do you want to watch?</SectionLabel>
           <ViewSwitcher
-            view={broadcastProblem ? "classic" : view}
+            view={view}
             onViewChange={handleViewChange}
             unavailableReason={broadcastProblem}
           />
           <SeedHint>You can switch at any time during the game.</SeedHint>
-          {in3D && (
+          {inBroadcast && (
             <>
               <AnnouncerField settings={broadcastSettings} onChange={setBroadcastSettings} />
               {announcerChoice(broadcastSettings) !== "off" && <VoicePackSection />}
             </>
           )}
-          {in3D && <OfflineSection />}
+          {inBroadcast && !onRadio && <OfflineSection />}
         </FieldGroup>
 
         <FieldGroup>
