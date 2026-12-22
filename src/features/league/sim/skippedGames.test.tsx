@@ -238,19 +238,20 @@ describe.each([
   });
 
   it("writes every stat row once when an interrupted game is played again", async () => {
-    await skip("sg_1");
-    const first = await readGame("sg_1");
+    // The app closes after the stats and before the result.
+    const teams = vi.spyOn(db.seasonTeams, "findByIds").mockImplementation(() => {
+      throw new Error("the app closed");
+    });
+    await expect(skip("sg_1")).rejects.toThrow("the app closed");
+    teams.mockRestore();
+    expect(await readGame("sg_1")).toMatchObject({ status: "scheduled", boxscore: null });
     const rows = async () => (await db.batterGameStats.find().exec()).map((row) => row.toJSON());
     const firstRows = await rows();
+    expect(firstRows.length).toBeGreaterThan(17);
 
-    // As left by an app that closed after the stats and before the result.
-    await db.seasonGames
-      .findOne("sg_1")
-      .patch({ status: "scheduled", boxscore: null, claimedBy: null });
     await skip("sg_1");
 
-    const again = (await readGame("sg_1")).boxscore as Record<string, unknown>;
-    expect(again.homeScore).toBe((first.boxscore as Record<string, unknown>).homeScore);
+    expect(await readGame("sg_1")).toMatchObject({ status: "completed" });
     expect(await rows()).toEqual(firstRows);
   });
 

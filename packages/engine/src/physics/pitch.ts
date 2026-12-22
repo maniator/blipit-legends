@@ -1,8 +1,20 @@
-import type { Hand, PitchFlight, PitchPlan, PlateSpot, Ratings, SeenPitch } from "../contract";
+import type {
+  Hand,
+  PitchFlight,
+  PitchKind,
+  PitchPlan,
+  PlateSpot,
+  Ratings,
+  SeenPitch,
+} from "../contract";
 import { clamp, keep } from "../math";
 import type { Dice } from "../random";
 
-const TYPICAL_SPEED = { fastball: 42, curveball: 35, slider: 37.5, changeup: 37.5 };
+/** Metres a second out of an average hand: 94.6, 93.5, 89.5, 85.5, 80.3, 86 and 86.8 mph. */
+const TYPICAL_SPEED: Record<PitchKind, number> = {
+  ...{ fastball: 42.3, sinker: 41.8, cutter: 40, slider: 38.2 },
+  ...{ curveball: 35.9, changeup: 38.4, splitter: 38.8 },
+};
 /** Seconds from the first move to the release. */
 export const WINDUP = 0.9;
 
@@ -13,15 +25,21 @@ export const freshness = (pitches: number, stamina: number): number =>
 /** How far a pitch ends up from where it was aimed, for an average pitcher. */
 const SCATTER = { x: 0.62, y: 0.62 };
 /** How much higher than it ends up a pitch looks on the way in, and how hard it is to read. */
-const LOOK = {
-  fastball: { drop: -0.04, blur: 0.27 },
-  slider: { drop: 0.12, blur: 0.36 },
-  curveball: { drop: 0.16, blur: 0.36 },
-  changeup: { drop: 0.12, blur: 0.34 },
+const LOOK: Record<PitchKind, { drop: number; blur: number }> = {
+  fastball: { drop: -0.08, blur: 0.295 },
+  sinker: { drop: 0.075, blur: 0.25 },
+  cutter: { drop: -0.01, blur: 0.32 },
+  slider: { drop: 0.015, blur: 0.385 },
+  curveball: { drop: 0.05, blur: 0.365 },
+  changeup: { drop: 0.055, blur: 0.37 },
+  splitter: { drop: 0.075, blur: 0.395 },
 };
 
 /** How much harder each pitch is to read from the side the batter stands on, and easier from the other. */
-const SIDE = { fastball: 0.05, slider: 0.12, curveball: 0.07, changeup: 0.01 };
+const SIDE: Record<PitchKind, number> = {
+  ...{ fastball: 0.05, sinker: 0.09, cutter: 0.03, slider: 0.12 },
+  ...{ curveball: 0.07, changeup: 0.01, splitter: 0.01 },
+};
 
 export interface PitchBy {
   pitcher: Ratings;
@@ -66,7 +84,10 @@ export const throwPitch = (
 /** How far the last pitch pulls a batter's timing toward its own speed. */
 const LEAN = 0.08;
 /** Seconds a batter's timing is off, for a pitch of ordinary speed. */
-const TIMING = { fastball: 0.0136, slider: 0.0142, curveball: 0.0152, changeup: 0.0152 };
+const TIMING: Record<PitchKind, number> = {
+  ...{ fastball: 0.0136, sinker: 0.013, cutter: 0.0138, slider: 0.0142 },
+  ...{ curveball: 0.0152, changeup: 0.0152, splitter: 0.0152 },
+};
 
 /**
  * The batter's guess of when the ball gets there. Harder pitches leave less time to judge, and a

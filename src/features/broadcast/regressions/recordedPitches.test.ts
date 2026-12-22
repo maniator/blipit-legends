@@ -33,13 +33,22 @@ type Flight = Extract<BallSegment, { kind: "flight" }>;
 
 const isHit = (event: PlayEvent) => event.kind === "pitch" && event.recorded?.call === "hitBatter";
 
+/** A foul that comes down where a fielder can run after it. */
+const isPop = ({ recorded, script, release }: Shown): boolean =>
+  recorded.call === "foul" &&
+  recorded.track !== null &&
+  recorded.path!.lands > 90 &&
+  sampleBall(script, script.revealAt)![1] < 0.6 &&
+  script.revealAt > release;
+
 const games: PlayEvent[][] = [];
+const hitBatters = () => games.flat().filter(isHit).length;
 const shown: Shown[] = [];
 beforeAll(async () => {
-  // Two games at least, and more until batters have been hit: that is rare.
-  for (let seed = 3; games.length < 2 || games.flat().filter(isHit).length < 2; seed++) {
+  // Two games at least, and more until batters have been hit and a foul stayed up: both are rare.
+  for (let seed = 3; games.length < 2 || hitBatters() < 2 || !shown.some(isPop); seed++) {
     const events = await playNewEngineGame(seed);
-    if (games.length >= 1 && !events.some(isHit)) continue;
+    if (games.length >= 1 && hitBatters() < 2 && !events.some(isHit)) continue;
     games.push(events);
     let stage: Stage | null = null;
     for (const event of events) {
@@ -230,14 +239,7 @@ it("tells a foul only once it is down, and never lets one end in fair ground", (
 });
 
 it("sends fielders after a foul that stays up over the field", () => {
-  const pops = shown.filter(
-    ({ recorded, script, release }) =>
-      recorded.call === "foul" &&
-      recorded.track &&
-      recorded.path!.lands > 90 &&
-      sampleBall(script, script.revealAt)![1] < 0.6 &&
-      script.revealAt > release,
-  );
+  const pops = shown.filter(isPop);
   expect(pops.length).toBeGreaterThan(0);
   for (const { script } of pops) {
     const ran = script.actors.filter(({ path, team }) => {

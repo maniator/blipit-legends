@@ -1,4 +1,4 @@
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 
 import type { BattedBallType } from "../pitchSimulation";
 import type { Strategy } from "../playerTypes";
@@ -16,7 +16,7 @@ export interface Launch {
 
 /** The pitch that was hit. Location: x grows toward first base, ±1 is the edge of the zone. */
 export interface HitPitch {
-  pitchType?: PitchType;
+  pitchType?: OldPitchType;
   location?: { x: number; y: number };
 }
 
@@ -47,7 +47,7 @@ const CONTACT_SHAPES: Record<BattedBallType, ContactShape> = {
 };
 
 /** Timing: a batter is late on a fastball and out in front of slower pitches. */
-const PITCH_PULL: Record<PitchType, number> = {
+const PITCH_PULL: Record<OldPitchType, number> = {
   fastball: -2,
   slider: 1,
   curveball: 3,

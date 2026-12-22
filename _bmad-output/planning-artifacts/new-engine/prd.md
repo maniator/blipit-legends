@@ -574,7 +574,20 @@ Compared with the 2026 major league season, all 2,429 games, worked out from [Re
 | Won by five or more           | 28.6%  | 20 to 31%    |
 | Extra innings                 | 8.6%   | 7 to 13%     |
 
-The last three are wider than they should be, because games here are still a little too close. They are to be tightened when that is solved.
+And pitch by pitch, from Statcast's 2026 numbers. They come from search results, not yet from their [source page](https://baseballsavant.mlb.com/league):
+
+| Over all pitches                      | Majors   | Accept        |
+| ------------------------------------- | -------- | ------------- |
+| Four-seam fastballs, speed            | 94.7 mph | 93.9 to 95.5  |
+| Speed off the bat, bunts left out     | 88.6 mph | 87 to 90      |
+| Grounders, share of balls in play     | 44.2%    | 42.5 to 47.5% |
+| Four-seam fastballs, share of pitches | 30.4%    | 27 to 35%     |
+| Sinkers                               | 16.6%    | 13 to 20%     |
+| Cutters                               | 7.8%     | 6 to 10%      |
+| Sliders, sweepers and curveballs      | 30.9%    | 28 to 34%     |
+| Changeups and splitters               | 14.3%    | 11 to 17%     |
+
+The three about close games are wider than they should be, because games here are still a little too close. They are to be tightened when that is solved.
 
 `majors.ts` in `packages/engine/src/testing` holds this table, and two tests fail when a number leaves its range: `majors.test.ts` beside it for average and made-up teams, and `engineAdapter/majors.test.ts` in the app for teams from the league generator. They play a few games on every change, with room for luck. **Every change to the engine that can move a number is measured in full before it is merged**, with `ENGINE_GAMES=1500`, which prints the table.
 
@@ -787,7 +800,7 @@ Four reviewers read the code and watched games. What they called a bug is fixed,
 ### Left by piece 2
 
 - **Piece 3.** Done: the ball flies for real, and .295 of balls in play fall for hits.
-- **Later, when a person can bat.** The question "swing?" gives the exact arrival time, and the `pitch` event the exact place. A person should get a guess, as the computer's batter does. Pitchers also all throw the same four pitches in about the same shares.
+- **Later, when a person can bat.** The question "swing?" gives the exact arrival time, and the `pitch` event the exact place. A person should get a guess, as the computer's batter does.
 - **Not settled.** What share of pitches is swung at or in the zone on each count is our own estimate, except 3-0. The totals are measured against Baseball Savant's league row for 2026, which we read in search results and not at the source.
 
 ## Still open
