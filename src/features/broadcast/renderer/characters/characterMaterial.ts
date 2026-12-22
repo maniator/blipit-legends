@@ -44,6 +44,8 @@ export interface Surface {
   uniforms: Record<string, IUniform>;
   /** Uniforms and varyings. */
   head: string;
+  /** The same for the vertex shader, and what it works out once the bones are known. */
+  vertex?: { head: string; body: string };
   /** Replaces three's direct lighting. */
   light: string;
   /** Works out `diffuseColor`, and whatever `rough` and `metal` read. */
@@ -61,12 +63,12 @@ const spelled = (shader: string): string =>
   shader.replace("#include <normal_fragment_begin>", ShaderChunk.normal_fragment_begin);
 
 export const applySurface = (material: MeshStandardMaterial, surface: Surface): void => {
-  const { name, uniforms, head, light, color, rough, metal, bumps, also = [] } = surface;
+  const { name, uniforms, head, light, color, rough, metal, bumps, vertex, also = [] } = surface;
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}`)
-      .replace("#include <begin_vertex>", VERTEX_BODY);
+      .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}${vertex?.head ?? ""}`)
+      .replace("#include <begin_vertex>", `${VERTEX_BODY}${vertex?.body ?? ""}`);
     const fragment = spelled(shader.fragmentShader)
       .replace("#include <common>", `#include <common>\n${FRAGMENT_HEAD}${head}`)
       .replace(
