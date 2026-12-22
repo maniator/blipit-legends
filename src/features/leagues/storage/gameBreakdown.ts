@@ -20,8 +20,9 @@ import type {
 } from "@storage/types";
 
 export interface TeamBreakdown {
-  names: SeasonTeamNames;
+  seasonTeamId: string;
   customTeamId: string;
+  names: SeasonTeamNames;
   runs: number;
   /** Null when hits were not saved with the game. */
   hits: number | null;
@@ -29,6 +30,11 @@ export interface TeamBreakdown {
   batters: BatterGameStatRecord[];
   /** In the order they pitched when that was saved, otherwise in roster order. */
   pitchers: PitcherGameStatRecord[];
+  /**
+   * Players whose season page counts this game. In older games some have none: their rows were
+   * saved under the id of the run, or they joined the team after the season locked its roster.
+   */
+  playersWithSeasonPage: ReadonlySet<string>;
 }
 
 /** Why a game has less to show than its final score suggests. */
@@ -123,7 +129,8 @@ export async function loadGameBreakdown(
   if (!away || !home) return null;
 
   const run = await findCompletedGame(db, game, [away, home], saved);
-  const rowsOfRun = { selector: { gameId: run?.id ?? game.id } };
+  const runId = run?.id ?? game.id;
+  const rowsOfRun = { selector: { gameId: runId } };
   const [batterDocs, pitcherDocs] = await Promise.all([
     db.batterGameStats.find(rowsOfRun).exec(),
     db.pitcherGameStats.find(rowsOfRun).exec(),
@@ -134,8 +141,9 @@ export async function loadGameBreakdown(
   const breakDown = (team: SeasonTeamRecord, side: 0 | 1): TeamBreakdown => {
     const isOurs = ({ teamId }: { teamId: string }) => teamId === team.customTeamId;
     return {
-      names: seasonTeamNames(team),
+      seasonTeamId: team.id,
       customTeamId: team.customTeamId,
+      names: seasonTeamNames(team),
       runs: side === 0 ? saved.awayScore : saved.homeScore,
       hits: saved.hits?.[side] ?? null,
       batters: inOrderOf(batters.filter(isOurs), [
@@ -145,6 +153,11 @@ export async function loadGameBreakdown(
       pitchers: inOrderOf(
         pitchers.filter(isOurs),
         saved.pitchers?.[side] ?? playerIdsOf(team, "pitchers"),
+      ),
+      playersWithSeasonPage: new Set(
+        runId === game.id
+          ? ["lineup", "bench", "pitchers"].flatMap((group) => playerIdsOf(team, group))
+          : [],
       ),
     };
   };

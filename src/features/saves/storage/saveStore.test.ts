@@ -1,3 +1,4 @@
+import { type SeasonRecord, seasonsOfSameLeague } from "@blipit/league";
 import { makeSaveStore } from "@feat/saves/storage/saveStore";
 import { Hit } from "@shared/constants/hitTypes";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -141,6 +142,16 @@ describe("SaveStore.createSave", () => {
     const id = await store.createSave(makeSetup());
     await Promise.all([store.updateProgress(id, 1), store.updateProgress(id, 2)]);
     expect((await store.listSaves())[0].progressIdx).toBe(2);
+  });
+
+  it("lets no old tab that is left take a save back, but lets a loaded save go back", async () => {
+    const id = await store.createSave(makeSetup());
+    const progress = async () => (await store.listSaves())[0].progressIdx;
+    await store.updateProgress(id, 280);
+    await store.updateProgress(id, 100, undefined, { unlessAhead: true });
+    expect(await progress()).toBe(280);
+    await store.updateProgress(id, 100);
+    expect(await progress()).toBe(100);
   });
 
   it("stops keeping the started game with its first snapshot, whichever write that is", async () => {
@@ -1428,6 +1439,48 @@ describe("SaveStore.importRxdbSaveV2", () => {
     expect(allSeasons).toHaveLength(2);
     const importedSeason = allSeasons.find((s) => s.id.includes("imported"));
     expect(importedSeason).toBeDefined();
+  });
+
+  it("keeps imported copies of a league's seasons together, apart from the ones here", async () => {
+    const makeSeason = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      name: id,
+      status: "complete" as const,
+      createdAt: 1,
+      preset: "mini" as const,
+      seasonLength: "sprint" as const,
+      masterSeed: id,
+      leagues: [],
+      currentGameDay: 13,
+      rulesetVersion: 1,
+      ...extra,
+    });
+    const first = makeSeason("s_first");
+    const second = makeSeason("s_second", {
+      featureFlags: { line: { firstSeasonId: "s_first", number: 2 } },
+    });
+    await db.seasons.bulkInsert([first, second]);
+
+    await store.importRxdbSaveV2(
+      await makeV2Bundle({
+        saves: [],
+        events: [],
+        customTeams: [],
+        seasons: [first, second],
+        seasonTeams: [],
+        seasonGames: [],
+        seasonPlayerState: [],
+        seasonTransactions: [],
+        gameHistory: [],
+      }),
+    );
+
+    const seasons = (await db.seasons.find().exec()).map((doc) => doc.toJSON() as SeasonRecord);
+    const copy = seasons.find(({ id }) => id.startsWith("s_second-imported"))!;
+    const idsWith = (season: SeasonRecord) =>
+      seasonsOfSameLeague(season, seasons).map(({ id }) => id);
+    expect(idsWith(copy)).toEqual([expect.stringMatching(/^s_first-imported/), copy.id]);
+    expect(idsWith(second)).toEqual(["s_first", "s_second"]);
   });
 
   it("imports and upserts custom teams", async () => {

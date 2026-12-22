@@ -15,7 +15,7 @@ import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorOptions } from "./actorDraft";
-import { battingSide, defenseOf, pitchingHand, throwingHand } from "./cast";
+import { battingSide, defenseOf, helmetOf, pitchingHand, throwingHand } from "./cast";
 import { sampleActor, sampleRoot, toWorld } from "./sampling";
 import type { ActorRole, ActorTrack, PlayScript } from "./types";
 
@@ -175,7 +175,7 @@ export const castFor = (state: State): CastMember[] => {
       yaw: bats === "R" ? Math.PI / 2 : -Math.PI / 2,
       side: bats,
       throws: "R",
-      equipment: { glove: "none", head: "helmet", batUntil: Infinity },
+      equipment: { glove: "none", ...helmetOf(state, batterId), batUntil: Infinity },
     },
     {
       role: "on_deck",
@@ -185,7 +185,7 @@ export const castFor = (state: State): CastMember[] => {
       yaw: yawToward(deck, FIELDER_SPOTS.P),
       side: battingSide(state, nextId),
       throws: "R",
-      equipment: { glove: "none", head: "helmet", batUntil: Infinity },
+      equipment: { glove: "none", ...helmetOf(state, nextId), batUntil: Infinity },
     },
   ];
   const runners = ([0, 1, 2] as const)
@@ -198,7 +198,7 @@ export const castFor = (state: State): CastMember[] => {
         ...leadOff(base),
         side: "R",
         throws: "R",
-        equipment: { glove: "none", head: "helmet" },
+        equipment: { glove: "none", ...helmetOf(state, state.baseRunnerIds?.[base] ?? null) },
       }),
     );
   return [...fielders, ...offense, ...runners];

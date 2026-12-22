@@ -5,6 +5,7 @@ import SaveSlotList from "@feat/saves/components/SaveSlotList";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import Icon from "@shared/components/Icon";
 import { useNavigate, useOutletContext } from "react-router";
 
 import { teamsCollection } from "@storage/db";
@@ -37,7 +38,7 @@ import {
  */
 const SavesPage: React.FunctionComponent = () => {
   const navigate = useNavigate();
-  const { onLoadSave, hasActiveSession, onResumeCurrent } =
+  const { onLoadSave, onSaveDeleted, hasActiveSession, onResumeCurrent } =
     useOutletContext<AppShellOutletContext>();
   const [saves, setSaves] = React.useState<SaveRecord[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -77,7 +78,10 @@ const SavesPage: React.FunctionComponent = () => {
   const { handleDelete, handleExport } = useSaveSlotActions({
     deleteSave: (id) => SaveStore.deleteSave(id),
     exportSave: (id) => SaveStore.exportRxdbSave(id),
-    onDeleted: (id) => setSaves((prev) => prev.filter((s) => s.id !== id)),
+    onDeleted: (id) => {
+      setSaves((prev) => prev.filter((s) => s.id !== id));
+      onSaveDeleted();
+    },
   });
 
   return (
@@ -103,7 +107,9 @@ const SavesPage: React.FunctionComponent = () => {
         )}
       </PageHeader>
 
-      <PageTitle>💾 Saves</PageTitle>
+      <PageTitle>
+        <Icon name="saves" /> Saves
+      </PageTitle>
 
       {loading ? (
         <LoadingState>Loading saves…</LoadingState>
@@ -124,6 +130,7 @@ const SavesPage: React.FunctionComponent = () => {
           <ImportSectionTitle>Import from file</ImportSectionTitle>
           <FileInput
             type="file"
+            aria-label="Import save from file"
             accept=".json,application/json"
             onChange={handleFileImport}
             disabled={importing}

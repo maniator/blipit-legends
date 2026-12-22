@@ -114,6 +114,9 @@ export const RadioLabel = styled.label`
   color: ${({ theme }) => theme.colors.textBody};
 
   & input[type="radio"] {
+    width: 24px;
+    height: 24px;
+    margin: 0;
     accent-color: ${({ theme }) => theme.colors.accentPrimary};
     cursor: pointer;
   }

@@ -264,6 +264,20 @@ export const MetaGroup = styled.div`
   min-width: 0;
 `;
 
+/** Wide enough for "Auto", as tall as the selects beside it. */
+export const NumberInput = styled(TextInput)`
+  width: 64px;
+  min-height: ${({ theme }) => theme.sizes.inputMd};
+  padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.sm};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+`;
+
+export const NumberError = styled.p`
+  color: ${({ theme }) => theme.colors.textWarn};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  margin: 0 0 ${({ theme }) => theme.spacing.s6};
+`;
+
 export const ButtonRow = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.md};

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,6 +24,7 @@ vi.mock("@storage/db", () => ({
 }));
 
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
+import { setGameMoment } from "@shared/utils/gameMoment";
 
 import { getDbUpgradeError } from "@storage/db";
 
@@ -39,6 +40,7 @@ function renderLayout(path = "/") {
       <Routes>
         <Route element={<RootLayout />}>
           <Route path="/" element={<div data-testid="child">child</div>} />
+          <Route path="/game" element={<div>game</div>} />
           <Route path="/contact" element={<div data-testid="contact">contact</div>} />
         </Route>
       </Routes>
@@ -109,5 +111,30 @@ describe("RootLayout", () => {
     renderLayout();
     fireEvent.click(screen.getByRole("button", { name: /reload app/i }));
     expect(mockReload).toHaveBeenCalledOnce();
+  });
+
+  it("waits for a break in the game, then stays, but never covers a decision", () => {
+    mockUseUpdate.mockReturnValue({
+      updateAvailable: true,
+      dismiss: mockDismiss,
+      reload: mockReload,
+    });
+    renderLayout("/game");
+    const banner = () => screen.queryByTestId("update-banner");
+    // The game page is still loading and has not told anything.
+    expect(banner()).not.toBeInTheDocument();
+    for (const moment of ["opening", "play", "decision"] as const) {
+      act(() => setGameMoment(moment));
+      expect(banner()).not.toBeInTheDocument();
+    }
+    act(() => setGameMoment("break"));
+    expect(banner()).toHaveTextContent("goes on from the same pitch");
+    act(() => setGameMoment("play"));
+    expect(banner()).toBeInTheDocument();
+    act(() => setGameMoment("decision"));
+    expect(banner()).not.toBeInTheDocument();
+    act(() => setGameMoment("over"));
+    expect(banner()).toHaveTextContent("your game is finished and saved");
+    act(() => setGameMoment(null));
   });
 });

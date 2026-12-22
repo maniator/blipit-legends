@@ -154,7 +154,8 @@ describe("railings", () => {
       }
     }
     expect(open).toEqual([]);
-  }, 30_000);
+    // A slow machine takes twice as long as usual, just over 30 seconds.
+  }, 120_000);
 
   const sees = (eye: Vec3, spot: Vec3): boolean => {
     const toward = new Vector3(...spot).sub(new Vector3(...eye));

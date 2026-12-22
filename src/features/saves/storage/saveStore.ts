@@ -1,3 +1,4 @@
+import { type SeasonRecord, withRemappedLine } from "@blipit/league";
 import { withNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
 
 import { type BallgameDb, getDb } from "@storage/db";
@@ -234,16 +235,18 @@ function buildStore(getDbFn: GetDb) {
      * Updates the progress cursor and optional snapshot fields on a save header.
      * Silently no-ops if the save is not found (e.g. deleted between game start and
      * game over) rather than throwing, to avoid spurious console errors in that case.
+     * With `unlessAhead` it also does nothing when the save already holds a later pitch.
      */
     async updateProgress(
       saveId: string,
       progressIdx: number,
       summary?: ProgressSummary,
+      { unlessAhead = false }: { unlessAhead?: boolean } = {},
     ): Promise<void> {
       return inTurn(async () => {
         const db = await getDbFn();
         const doc = await db.saves.findOne(saveId).exec();
-        if (!doc) return;
+        if (!doc || (unlessAhead && doc.progressIdx > progressIdx)) return;
         await doc.patch({
           progressIdx,
           updatedAt: Date.now(),
@@ -550,9 +553,10 @@ function buildStore(getDbFn: GetDb) {
         for (const season of incomingSeasons) {
           const originalId = season["id"] as string;
           const rewrittenId = idRemap.get(originalId) ?? originalId;
-          await db.seasons.upsert({ ...season, id: rewrittenId } as unknown as Parameters<
-            typeof db.seasons.upsert
-          >[0]);
+          await db.seasons.upsert({
+            ...withRemappedLine(season as unknown as SeasonRecord, idRemap),
+            id: rewrittenId,
+          });
         }
 
         // Rewrites seasonId AND id fields for all child collections.

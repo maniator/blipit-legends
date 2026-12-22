@@ -1,6 +1,12 @@
 import * as React from "react";
 
-import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
+import {
+  advanceSeason,
+  manageTeam,
+  playAhead,
+  simulateGame,
+  simulateNextDay,
+} from "@feat/league/storage/leagueStore";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -16,7 +22,9 @@ vi.mock("@feat/leagues/context/SeasonContext", () => ({
 }));
 vi.mock("@feat/league/storage/leagueStore", () => ({
   advanceSeason: vi.fn(),
+  manageTeam: vi.fn(),
   renameSeason: vi.fn(),
+  playAhead: vi.fn(),
   simulateGame: vi.fn(),
   simulateNextDay: vi.fn(),
 }));
@@ -26,9 +34,9 @@ vi.mock("@feat/leagues/utils/leftGames", () => ({ mayReplayLeftGames: vi.fn() })
 const seasonTeams = [{ id: "mine", customTeamId: "ct_mine", rosterSnapshot: { name: "Mine" } }];
 let season: Record<string, unknown> = {};
 
-const openSeason = (userCustomTeamId: string | null) => {
-  season = { id: "s_1", name: "Spring", status: "active", currentGameDay: 0, userCustomTeamId };
-  render(
+const openSeason = (userCustomTeamId: string | null, status = "active") => {
+  season = { id: "s_1", name: "Spring", status, currentGameDay: 0, userCustomTeamId };
+  return render(
     <MemoryRouter initialEntries={["/leagues/s_1"]}>
       <Routes>
         <Route path="/leagues/:seasonId" element={<SeasonHomePage />} />
@@ -95,5 +103,89 @@ describe("SeasonHomePage", () => {
     expect(screen.getByTestId("next-game-ready-msg")).toHaveTextContent("waits in inning 5");
     expect(screen.getByTestId(button)).toHaveTextContent("Continue");
     expect(screen.getAllByText(/Continue/)).toHaveLength(1);
+  });
+
+  it("keeps the next game on offer when the player would rather finish it than play ahead", async () => {
+    vi.stubGlobal("confirm", () => true);
+    openSeason("ct_mine");
+    await click("simulate-day-button");
+    vi.mocked(mayReplayLeftGames).mockResolvedValue(false);
+    await click("play-to-end-button");
+    expect(playAhead).not.toHaveBeenCalled();
+    expect(screen.getByTestId("play-next-game-button")).toBeEnabled();
+
+    vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
+    vi.mocked(playAhead).mockResolvedValue({ gamesSimulated: 4 });
+    await click("play-to-end-button");
+    expect(screen.queryByTestId("play-next-game-button")).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  describe("the managed team", () => {
+    const pick = async (value: string) => {
+      fireEvent.change(screen.getByTestId("pick-team-select"), { target: { value } });
+      await click("pick-team-button");
+    };
+
+    it("is named", () => {
+      openSeason("ct_mine");
+      expect(screen.getByTestId("managed-team")).toHaveTextContent("Your team: Mine");
+      expect(screen.queryByTestId("pick-team-form")).toBeNull();
+    });
+
+    it("can be picked in a season that was only watched", async () => {
+      openSeason(null);
+      expect(screen.getByTestId("simulate-day-button")).toHaveTextContent("Simulate Next Day");
+      expect(screen.getByTestId("pick-team-button")).toBeDisabled();
+      await pick("mine");
+      expect(manageTeam).toHaveBeenCalledExactlyOnceWith("s_1", "mine");
+    });
+
+    it("can't be picked while games are simulated", async () => {
+      let finish = () => {};
+      vi.mocked(simulateNextDay).mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => resolve({ gamesSimulated: 4, seasonComplete: false });
+        }),
+      );
+      openSeason(null);
+      fireEvent.change(screen.getByTestId("pick-team-select"), { target: { value: "mine" } });
+      await click("simulate-day-button");
+      expect(screen.getByTestId("pick-team-select")).toBeDisabled();
+      expect(screen.getByTestId("pick-team-button")).toBeDisabled();
+      await act(async () => finish());
+      expect(screen.getByTestId("pick-team-button")).toBeEnabled();
+    });
+
+    it("can't be picked while games are played ahead", async () => {
+      vi.stubGlobal("confirm", () => true);
+      let finish = () => {};
+      vi.mocked(playAhead).mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => resolve({ gamesSimulated: 4 });
+        }),
+      );
+      openSeason(null);
+      fireEvent.change(screen.getByTestId("pick-team-select"), { target: { value: "mine" } });
+      await click("play-to-end-button");
+      expect(screen.getByTestId("pick-team-button")).toBeDisabled();
+      await act(async () => finish());
+      expect(screen.getByTestId("pick-team-button")).toBeEnabled();
+      vi.unstubAllGlobals();
+    });
+
+    it("says why it could not be picked, and can be tried again", async () => {
+      vi.mocked(manageTeam).mockRejectedValueOnce(new Error("Reload the page"));
+      openSeason(null);
+      await pick("mine");
+      expect(screen.getByRole("alert")).toHaveTextContent("Reload the page");
+      await click("pick-team-button");
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("is not offered once the season is over", () => {
+      openSeason(null, "complete");
+      expect(screen.queryByTestId("pick-team-form")).toBeNull();
+    });
   });
 });

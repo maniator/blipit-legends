@@ -2,12 +2,15 @@ import REST from "@feat/broadcast/motion/skeletonRest.json";
 import { BufferAttribute, BufferGeometry, Color } from "three";
 
 import type { PartGeometry, PartSet } from "./assets";
+import { withCuff } from "./battingGlove";
 import { DECAL_TILES } from "./decals";
 import { isOnHead, LARGER, settleHead } from "./head";
+import { markAt } from "./leagueMark";
 import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
 import { ABOVE_EARS, goesUnder, HatLining, HATS, tuckChest, tuckUnder } from "./tuck";
+import { turnedBat } from "./turnedBat";
 
 const TILES = Object.values(DECAL_TILES);
 const TILE = Object.fromEntries(Object.keys(DECAL_TILES).map((name, i) => [name, i]));
@@ -84,7 +87,10 @@ export const assemble = (
 ): BufferGeometry => {
   const chosen = pieces.flatMap((piece) => {
     const part = parts.get(piece.part);
-    return part ? [{ piece, part }] : [];
+    if (!part) return [];
+    const cuffed = piece.part === "hand" && outfit.paints.hand?.covers;
+    if (piece.part === "bat") return [{ piece, part: turnedBat(part) }];
+    return [{ piece, part: cuffed ? withCuff(part) : part }];
   });
   const vertices = chosen.reduce((n, c) => n + c.part.count, 0);
   const corners = chosen.reduce((n, c) => n + c.part.index.length, 0);
@@ -98,6 +104,7 @@ export const assemble = (
   const rest = new Float32Array(vertices * 4);
   const sheet = new Uint8Array(vertices);
   const decal = lettering ? new Float32Array(vertices * 3) : null;
+  const mark = lettering ? new Uint8Array(vertices) : null;
   const movable = chosen.some(({ part }) => live.some((name) => part.shapes.has(name)));
   const moves = movable ? live.map(() => new Float32Array(vertices * 3)) : [];
   const index = vertices > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
@@ -142,6 +149,7 @@ export const assemble = (
       trim[(v + i) * 4 + 3] = extra;
       // Lettering is placed on the unshaped body, so it stretches with a bigger chest.
       decal?.set(decalAt(piece.part, x * flip, y, z), at);
+      if (mark) mark[v + i] = markAt(piece.part, ZONES[part.zone[i]], part.normal[i * 3 + 2]);
     }
     for (let t = 0; t < part.index.length; t += 3) {
       index[f + t] = v + part.index[t];
@@ -175,6 +183,7 @@ export const assemble = (
     geometry.morphTargetsRelative = true;
   }
   if (decal) geometry.setAttribute("decal", new BufferAttribute(decal, 3));
+  if (mark) geometry.setAttribute("mark", new BufferAttribute(mark, 1));
   return geometry;
 };
 

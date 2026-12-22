@@ -24,7 +24,7 @@ export default defineConfig({
     starlight({
       title: "How to Play",
       description: "How to watch, manage and build teams in BlipIt Baseball Legends.",
-      favicon: "/images/blipit-32.png",
+      favicon: "/images/favicon.svg",
       // The app answers unknown addresses under /help itself (HelpFallbackPage).
       disable404Route: true,
       expressiveCode: false,

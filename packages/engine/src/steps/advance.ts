@@ -42,6 +42,7 @@ export const createGame = (setup: Setup): Game => {
       going: null,
       asked: [],
       missedOuts: 0,
+      spared: false,
     },
     phase: { at: "between" },
     held: [],
@@ -62,6 +63,7 @@ const startHalf = (work: Work): void => {
     balls: 0,
     strikes: 0,
     missedOuts: 0,
+    spared: false,
     thrown: [],
     asked: [FRESH_HALF],
     style: null,
@@ -119,8 +121,16 @@ const finishPlay = (work: Work): void => {
   now.strikes = ruling.count.strikes;
   const struckOutButSafe =
     ruling.batter === "strikeout" && !ruling.outs.some((out) => out.id === batter);
-  if (ruling.batter === "error" || (struckOutButSafe && play?.away === "passedBall"))
+  // One out was given away, however many times this batter was let off.
+  const reached = ruling.batter !== null && !ruling.outs.some((out) => out.id === batter);
+  if (
+    ruling.batter === "error" ||
+    (struckOutButSafe && play?.away === "passedBall") ||
+    (reached && now.spared)
+  )
     now.missedOuts++;
+  const dropped = phase.pitch?.call === "foul" && (play?.errors.length ?? 0) > 0;
+  now.spared = ruling.batter === null && (now.spared || dropped);
   // A bunt stays on until it is down or there are two strikes, and a steal until the runner has
   // had the chance to finish it: a foul sends them back.
   const again = ruling.batter === null;
@@ -142,6 +152,7 @@ const finishPlay = (work: Work): void => {
     errors: play?.errors ?? [],
     launch: play?.launch ?? null,
     landing: play?.landing ?? null,
+    ...(play?.robbed && { robbed: play.robbed }),
     fieldedBy: play?.fieldedBy ?? null,
     track: play?.track ?? null,
     after: {

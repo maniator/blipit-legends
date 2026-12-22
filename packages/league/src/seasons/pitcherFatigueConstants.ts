@@ -67,6 +67,7 @@ const V1_CONSTANTS: PitcherFatigueConstants = {
 export function getPitcherFatigueConstants(rulesetVersion: number): PitcherFatigueConstants {
   switch (rulesetVersion) {
     case 1:
+    case 2:
       return V1_CONSTANTS;
     default:
       // Unknown version — return v1 as a safe fallback.

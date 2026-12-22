@@ -9,14 +9,16 @@ This document is the visual source of truth for BlipIt Legends.
 
 ## Sprint 1 audited contrast tokens (F6 Tier 1)
 
+The Legend retinted these at the same brightness, then lightened `textHint`, `textNavFaint` and `textDisabled` so that they reach 4.5:1 where they are used.
+
 These are the high-impact contrast tokens tracked in Sprint 1.
 This list is updated incrementally as additional contrast tiers are audited in later sprints.
 
-- `theme.colors.textHint` (`#6e88b1`) — audited in Sprint 1
-- `theme.colors.textNavFaint` (`#5f7694`) — audited in Sprint 1
-- `theme.colors.textScoreDim` (`#8fa6bf`) — audited in Sprint 1
+- `theme.colors.textHint` (`#7d9e97`) — audited in Sprint 1
+- `theme.colors.textNavFaint` (`#6d8e87`) — audited in Sprint 1
+- `theme.colors.textScoreDim` (`#aba391`) — audited in Sprint 1
 - `theme.colors.textScore` (`#e8d5a3`) — scoreboard numerics tracked in Sprint 1
-- `theme.colors.textScoreHeader` (`#8abadf`) — scoreboard heading contrast tracked in Sprint 1
+- `theme.colors.textScoreHeader` (`#5bc6b7`) — scoreboard heading contrast tracked in Sprint 1
 
 Previous pre-audit values for these three tokens were darker and failed the Sprint 1 WCAG
 targets; they were replaced for compliance.
@@ -28,6 +30,25 @@ targets; they were replaced for compliance.
 3. Use `mq` helpers only; do not write raw `@media` queries.
 4. Use `dvh` for viewport-constrained modal height.
 5. For non-HTML styled props, use transient `$prop` names.
+
+## The Legend: logo, icons and colors
+
+The look comes from the logo: a cap over a handlebar mustache with baseball stitches.
+
+- **Logo:** `public/images/logo.svg`, for dark backgrounds. `scripts/brand/logo-light.svg` is for light ones. Don't recolor or stretch it, and don't show it under 110px wide.
+- **Mark alone:** `logo-mark.svg` has a dark edge, so it reads on any picture. `logo-mark-white.svg` is one color, for a corner of the screen.
+- **App icons and link picture:** drawn from the SVG files in `scripts/brand/` by `yarn brand:icons`. Rename a file when its picture changes. Installed apps keep the old icon until its address changes.
+- **Colors:** mustard (`accentPrimary`) for what matters most, tomato (`btnActionBg`) for the few buttons that need to shout, deep teal for every surface, cream for body text and light teal for links. Team colors are the teams' own.
+
+### Icons
+
+Use `Icon` from `@shared/components/Icon`. Never use an emoji as an icon: each phone draws its own.
+
+- Left to itself, an icon takes the size and color of the text beside it. `size` sets it in pixels.
+- Icons are hidden from screen readers. Put words beside one, or an `aria-label` on its button.
+- Some have a second part in the accent color. On a button filled with the accent color, set `--icon-accent: currentColor`.
+- New ones go in `shapes.ts`: a 24 by 24 grid, solid shapes, rounded ends, readable at 16px.
+- In the help, use `help-site/src/components/Icon.astro`, which draws the same shapes.
 
 ## Breakpoints
 
@@ -48,21 +69,21 @@ Use tokens by semantic role, not by hex.
 | Token                    | Value     | Typical use                |
 | ------------------------ | --------- | -------------------------- |
 | `theme.colors.bgVoid`    | `#000000` | App shell/background       |
-| `theme.colors.bgSurface` | `#0F1E34` | Cards, panels, dialogs     |
-| `theme.colors.bgInput`   | `#1C2E4A` | Text input fields          |
-| `theme.colors.bgInputSm` | `#1a2440` | Compact controls           |
-| `theme.colors.bgGame`    | `#0a1628` | Line score and game panels |
-| `theme.colors.bgDeep`    | `#0a0a1a` | Deep background sections   |
+| `theme.colors.bgSurface` | `#08221f` | Cards, panels, dialogs     |
+| `theme.colors.bgInput`   | `#0c3430` | Text input fields          |
+| `theme.colors.bgInputSm` | `#0b2a26` | Compact controls           |
+| `theme.colors.bgGame`    | `#061917` | Line score and game panels |
+| `theme.colors.bgDeep`    | `#030e0c` | Deep background sections   |
 
 ### Borders
 
 | Token                       | Value     |
 | --------------------------- | --------- |
-| `theme.colors.borderPanel`  | `#2a3a5a` |
-| `theme.colors.borderCard`   | `#2a3f60` |
-| `theme.colors.borderForm`   | `#4a6090` |
-| `theme.colors.borderSubtle` | `#2a2a3a` |
-| `theme.colors.borderDark`   | `#1e3050` |
+| `theme.colors.borderPanel`  | `#14413d` |
+| `theme.colors.borderCard`   | `#134641` |
+| `theme.colors.borderForm`   | `#256c64` |
+| `theme.colors.borderSubtle` | `#12312d` |
+| `theme.colors.borderDark`   | `#0d3732` |
 | `theme.colors.borderAccent` | `#994200` |
 | `theme.colors.borderDanger` | `#883333` |
 
@@ -71,27 +92,27 @@ Use tokens by semantic role, not by hex.
 | Token                            | Value     | Typical use                  |
 | -------------------------------- | --------- | ---------------------------- |
 | `theme.colors.textPrimary`       | `#ffffff` | Headings and primary text    |
-| `theme.colors.textBody`          | `#cce0ff` | Body copy                    |
-| `theme.colors.textDialog`        | `#e0f0ff` | Dialog content               |
-| `theme.colors.textMuted`         | `#BFC7CF` | Secondary copy               |
-| `theme.colors.textDimmer`        | `#8a9aaa` | Quiet metadata               |
-| `theme.colors.textHint`          | `#6e88b1` | Labels/hints                 |
-| `theme.colors.textLink`          | `#aaccff` | Link and CTA secondary text  |
-| `theme.colors.textSecondaryLink` | `#88bbee` | Secondary interactive labels |
+| `theme.colors.textBody`          | `#eeddb9` | Body copy                    |
+| `theme.colors.textDialog`        | `#faedd2` | Dialog content               |
+| `theme.colors.textMuted`         | `#cac6ba` | Secondary copy               |
+| `theme.colors.textDimmer`        | `#a09883` | Quiet metadata               |
+| `theme.colors.textHint`          | `#7d9e97` | Labels/hints                 |
+| `theme.colors.textLink`          | `#8fd8ce` | Link and CTA secondary text  |
+| `theme.colors.textSecondaryLink` | `#61c8ba` | Secondary interactive labels |
 | `theme.colors.textScore`         | `#e8d5a3` | Score numerics               |
-| `theme.colors.textScoreHeader`   | `#8abadf` | Scoreboard headers           |
-| `theme.colors.textScoreDim`      | `#8fa6bf` | Dim scoreboard text          |
-| `theme.colors.textNavFaint`      | `#5f7694` | Faint nav copy               |
+| `theme.colors.textScoreHeader`   | `#5bc6b7` | Scoreboard headers           |
+| `theme.colors.textScoreDim`      | `#aba391` | Dim scoreboard text          |
+| `theme.colors.textNavFaint`      | `#6d8e87` | Faint nav copy               |
 
 ### Accent and status
 
 | Token                         | Value     |
 | ----------------------------- | --------- |
-| `theme.colors.accentPrimary`  | `#FF9A1F` |
-| `theme.colors.accentBright`   | `#F2C14E` |
-| `theme.colors.btnPrimaryText` | `#0b1a38` |
+| `theme.colors.accentPrimary`  | `#f6a62a` |
+| `theme.colors.accentBright`   | `#ffcb66` |
+| `theme.colors.btnPrimaryText` | `#0a2624` |
 | `theme.colors.statusSuccess`  | `#4ade80` |
-| `theme.colors.statusWarn`     | `#FF9A1F` |
+| `theme.colors.statusWarn`     | `#f6a62a` |
 | `theme.colors.textDanger`     | `#ff7070` |
 | `theme.colors.bgDanger`       | `#b30000` |
 
@@ -172,7 +193,7 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 ### Color swatches
 
 - `TeamColorsSection` (team editor): 32px round swatches, each in a 44px label around a visually hidden radio, so arrow keys and screen readers work as in any radio group.
-- Team colors are data, not theme tokens. They come from `src/shared/utils/teamColors.ts` and are the one place a component may paint with a hex value from outside the theme. Give every swatch a border, because dark colors vanish on the app background.
+- Team colors are data, not theme tokens. They come from `src/shared/utils/teamColors.ts`, and those of generated teams from `packages/league/src/teams/clubColors.ts`. They are the one place a component may paint with a hex value from outside the theme. Give every swatch a border, because dark colors vanish on the app background.
 
 ### Modals and dialogs
 

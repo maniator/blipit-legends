@@ -15,6 +15,8 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Reported                                                | Test                                                 |
 | ------------------------------------------------------- | ---------------------------------------------------- |
 | Pitch and mitt not where the game says it went          | `regressions/pitchLocation`                          |
+| Ear guard of a left-handed hitter on the wrong ear      | `regressions/helmets`                                |
+| Left-handed reliever with the glove on his left hand    | `regressions/gloveHand`                              |
 | Pitcher throws toward second                            | `regressions/pitching`, `timeline/facing`            |
 | Pitches, throws and the crouch look keyed by hand       | `regressions/throwing`                               |
 | Backhand drops to a knee; side steps cross the feet     | `regressions/sidesteps`                              |
@@ -60,6 +62,9 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Substitute walks on like a robot                        | `timeline/arms`, `timeline/afterSwing`               |
 | Arms glitch round the body in a swing                   | `timeline/arms`, `timeline/poseBlend`                |
 | Choppy movement, arms in odd directions                 | `timeline/smoothness`, `timeline/poseBlend`          |
+| Fingers all over the place on the bat                   | `renderer/characters/hands`                          |
+| Bat goes through hips and legs                          | `regressions/ownBat`, `motion/closeOnBat`            |
+| Black specks on helmets                                 | `renderer/scene/nearPlane`                           |
 | Dropped bat changes hands                               | `renderer/scene/LooseBat`                            |
 | Pixelated picture                                       | `regressions/picture`                                |
 | Blank frame when the picture changes size               | `regressions/picture`                                |
@@ -75,10 +80,21 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | "FINAL/10" touches the score on phones                  | `e2e/tests/broadcast.spec.ts`                        |
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                         |
 | Radio stops with the phone locked or in another app     | `lockScreen/useLockScreen`                           |
+| The same in a continued game, before anybody has spoken | `recorded/recorded`, `e2e/tests/broadcast-watch`     |
+| Second score cut off in the phone's player              | `lockScreen/lockScreenText`                          |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
 | Nobody in the bullpen; new pitcher out of nowhere       | `regressions/bullpen`                                |
+| Announcers stop inside a word ("Price is aboa-")        | `booth/recorded/endings`                             |
+| View through somebody's eyes shakes or whirls round     | `renderer/eyes/eyes`                                 |
 | Players walk through or stand inside each other         | `timeline/keepApart`                                 |
 | Big screen makes watching from a seat choppy            | `renderer/seat/LiveFeed`, `ballpark/crowd/crowd`     |
+| Coaches without names, teammates in the same number     | `renderer/scene/shirts`                              |
+| Fans' legs and backs go through seats                   | `renderer/ballpark/crowd/seated`                     |
+| Fans' hands hover, claps miss, phones held oddly        | `renderer/ballpark/crowd/seated`, `crowd/joined`     |
+| A viewer sits inside a fan                              | `renderer/ballpark/crowd/clearance`                  |
+| The same face three times near a seat                   | `renderer/ballpark/crowd/neighbours`                 |
+| Eyes in a seat zoom like a telescope                    | `renderer/seat/SeatView`                             |
+| A dropped bat after a walk is followed as a hit         | `renderer/seat/SeatView`                             |
 
 ## Only a person can judge
 
@@ -89,6 +105,10 @@ right. Look at these on a real screen after every change to people or movement:
 - whether the players' movement still feels robotic
 - how fingers sit around the bat
 - whether clapping looks natural
+- whether the view through a player's eyes makes anybody queasy
+
+The photo booth (`docs/e2e-testing.md`) puts still pictures from before and after a pull request side
+by side. It shows no movement.
 
 ## Adding one
 

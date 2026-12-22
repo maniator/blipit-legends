@@ -21,9 +21,14 @@ import { createView } from "./visibility";
 
 const HALF = SEAT_WIDTH / 2 - 0.035;
 
+/** Fans are posed to fit this chair: see `CHAIR` in `scripts/broadcast/ballpark/fans/poses.py`. */
+export const CHAIR = {
+  back: [[-0.26, 0.42], [-0.33, 0.62], [-0.37, 0.86]],
+  thick: 0.025,
+} as const; // prettier-ignore
+
 const nearSeat = (color: string): BufferGeometry => {
   const b = new MeshBuilder();
-  const back = [[-0.26, 0.42], [-0.33, 0.62], [-0.37, 0.86]] as const; // prettier-ignore
   const pan = [[-0.24, 0.4], [-0.02, 0.4], [0.16, 0.44], [0.18, 0.41]] as const; // prettier-ignore
   const ribbon = (line: readonly (readonly [number, number])[], tint: string): void => {
     for (let i = 1; i < line.length; i++) {
@@ -34,11 +39,11 @@ const nearSeat = (color: string): BufferGeometry => {
       b.quad([HALF, y0 - 0.01, z0 - 0.025], [-HALF, y0 - 0.01, z0 - 0.025], [-w, y1 - 0.01, z1 - 0.025], [w, y1 - 0.01, z1 - 0.025], shade(tint, 0.8)); // prettier-ignore
     }
   };
-  ribbon(back, color);
+  ribbon(CHAIR.back, color);
   ribbon([...pan].reverse(), shade(color, 1.1));
   for (const x of [-1, 1]) {
     b.box([x * (HALF + 0.025), 0, -0.2], [0.016, 0.2, 0.06], 0, "#2b2f30");
-    b.box([x * (HALF + 0.025), 0.58, -0.12], [0.022, 0.016, 0.16], 0, "#33383a");
+    b.box([x * (HALF + 0.025), 0.58, -0.09], [0.024, 0.016, 0.2], 0, "#33383a");
   }
   return b.build();
 };

@@ -8,8 +8,10 @@ import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import VoicePackSection from "@feat/broadcast/components/VoicePackSection";
 import { broadcastSupport } from "@feat/broadcast/support";
+import EngineTestNote from "@feat/exhibition/components/EngineTestNote";
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
 import SaveLimitNotice from "@feat/saves/components/SaveLimitNotice";
+import Icon from "@shared/components/Icon";
 import { useNavigate, useOutletContext } from "react-router";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -92,7 +94,10 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
           ← Back to Home
         </BackBtn>
       </PageHeader>
-      <PageTitle>⚾ New Exhibition Game</PageTitle>
+      <PageTitle>
+        <Icon name="ball" /> New Exhibition Game
+      </PageTitle>
+      <EngineTestNote />
       <form onSubmit={handleSubmit}>
         <CustomTeamMatchup
           teams={customTeams}
@@ -104,7 +109,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
         />
         {(teamValidationError || isSameTeam) && (
           <TeamValidationError role="alert" data-testid="team-validation-error">
-            ⚠{" "}
+            <Icon name="warning" />{" "}
             {teamValidationError
               ? teamValidationError
               : "Away and home teams must be different — choose two different teams."}

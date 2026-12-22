@@ -85,7 +85,7 @@ test.describe(
 
 // ─── Manager Mode Controls — Decision Tuning panel ───────────────────────────
 //
-// Captures the expanded "⚙️ Decision Tuning" panel inside the Manager Mode
+// Captures the expanded "Decision Tuning" panel inside the Manager Mode
 // Controls sidebar.  The panel is collapsed by default; this test clicks the
 // toggle to expand it and screenshots the resulting panel.
 // Uses the pending-decision.json fixture which already carries managerMode=true,
@@ -102,7 +102,7 @@ test.describe(
 
     /**
      * Loads the pending-decision fixture (managerMode=true) and expands the
-     * "⚙️ Decision Tuning ▼" collapsible panel inside the Manager Mode Controls.
+     * "Decision Tuning ▼" collapsible panel inside the Manager Mode Controls.
      * Screenshots the expanded panel element for visual regression coverage.
      */
     test("decision tuning panel expands and shows controls", async ({ page }) => {

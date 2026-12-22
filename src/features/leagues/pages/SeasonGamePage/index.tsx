@@ -12,6 +12,7 @@ import type {
   TeamBreakdown,
 } from "@feat/leagues/storage/gameBreakdown";
 import type { GameBreakdownLocationState } from "@feat/leagues/utils/gameBreakdownPath";
+import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -47,12 +48,13 @@ const pitchersWithResults = ({ teams, pitchersOfRecord }: GameBreakdown) => {
   ].filter(({ name }) => name !== undefined);
 };
 
-const playerPath = ({ customTeamId }: TeamBreakdown, playerId: string) =>
+/** The page with every game a player was in, also the ones their season page leaves out. */
+const careerPath = ({ customTeamId }: TeamBreakdown, playerId: string) =>
   `/stats/${encodeURIComponent(customTeamId)}/players/${encodeURIComponent(playerId)}`;
 
 type BreakdownProps = {
   breakdown: GameBreakdown;
-  onOpenPlayer: (path: string, rowId: string) => void;
+  onOpenPlayer: (team: TeamBreakdown, playerId: string, rowId: string) => void;
 };
 
 const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenPlayer }) => {
@@ -94,10 +96,10 @@ const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenP
         (team) =>
           team.batters.length + team.pitchers.length > 0 && (
             <TeamBox
-              key={team.customTeamId}
+              key={team.seasonTeamId}
               team={team}
               pitchersOfRecord={pitchersOfRecord}
-              onOpenPlayer={(playerId, rowId) => onOpenPlayer(playerPath(team, playerId), rowId)}
+              onOpenPlayer={(playerId, rowId) => onOpenPlayer(team, playerId, rowId)}
             />
           ),
       )}
@@ -127,7 +129,8 @@ const Content: React.FunctionComponent<ContentProps> = ({ loaded, onOpenPlayer }
 
 const SeasonGamePage: React.FunctionComponent = () => {
   const navigate = useNavigate();
-  const { state } = useLocation();
+  const openedFrom = (useLocation().state as GameBreakdownLocationState)?.openedFrom;
+  const backLabel = openedFrom ?? "Schedule";
   const { seasonId = "", seasonGameId = "" } = useParams<{
     seasonId: string;
     seasonGameId: string;
@@ -136,22 +139,26 @@ const SeasonGamePage: React.FunctionComponent = () => {
 
   const { pageRef, rememberSpot } = useReturnToSpot(loaded.status === "ready" ? 1 : 0);
 
-  const openPlayer = (path: string, rowId: string) => {
+  const openPlayer = (team: TeamBreakdown, playerId: string, rowId: string) => {
     rememberSpot(rowId);
-    navigate(path);
+    const playerState: SeasonPlayerLocationState = { openedFrom: "Box score" };
+    if (team.playersWithSeasonPage.has(playerId)) {
+      navigate(seasonPlayerPath(seasonId, team.seasonTeamId, playerId), { state: playerState });
+    } else {
+      navigate(careerPath(team, playerId));
+    }
   };
 
   const goBack = () => {
-    const { fromSchedule } = (state ?? {}) as GameBreakdownLocationState;
-    if (fromSchedule) navigate(-1);
+    if (openedFrom) navigate(-1);
     else navigate(`/leagues/${encodeURIComponent(seasonId)}/schedule`);
   };
 
   return (
     <PageContainer ref={pageRef} data-testid="season-game">
       <PageHeader>
-        <BackBtn type="button" onClick={goBack} aria-label="Back to schedule">
-          ← Schedule
+        <BackBtn type="button" onClick={goBack} aria-label={`Back to ${backLabel}`}>
+          ← {backLabel}
         </BackBtn>
       </PageHeader>
       <Content loaded={loaded} onOpenPlayer={openPlayer} />
