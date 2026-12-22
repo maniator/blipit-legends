@@ -9,6 +9,8 @@ import type { ExhibitionGameSetup } from "@storage/types";
  */
 export interface StartedGame {
   saveId: string;
+  /** The id its career stats are stored under, so that starting it again counts it once. */
+  gameInstanceId: string;
   setup: ExhibitionGameSetup & { seed: string };
 }
 
@@ -25,7 +27,9 @@ export const keepStartedGame = (game: StartedGame): void => {
 export const readStartedGame = (): StartedGame | null => {
   try {
     const game = JSON.parse(sessionStorage.getItem(STARTED_KEY) ?? "null");
-    return game?.saveId && game.setup?.seed && game.setup.playerOverrides ? game : null;
+    return game?.saveId && game.gameInstanceId && game.setup?.seed && game.setup.playerOverrides
+      ? game
+      : null;
   } catch {
     return null;
   }
