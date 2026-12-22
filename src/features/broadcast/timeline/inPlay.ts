@@ -79,7 +79,7 @@ const MOVES_IN = 0.5;
 const CLOSE = 1.1;
 
 /** Speed at the end of the first strides from the plate, m/s. */
-const OUT_OF_BOX = 7;
+const OUT_OF_BOX = 6.5;
 
 /** Drops the bat and gets out of the box. */
 const leaveBox = ({ draft, event, contactAt }: PlayContext): number => {

@@ -107,7 +107,8 @@ def cycle(P, Q, flat, first, second):
 
     grid = np.arange(len(hips))
     pick = lambda v, at: np.stack([np.interp(at, grid, c) for c in v.T], -1)
-    phases = np.arange(PHASES) / PHASES
+    # The next landing comes along as one row more, to close the cycle by.
+    phases = np.arange(PHASES + 1) / PHASES
     times = np.interp(phases, [0, 0.5, 1], [a, r, b])
     # Where someone would be who covered the same ground at one steady speed.
     line = lambda at: (np.asarray(at) - a) / FPS * speed
@@ -124,20 +125,17 @@ def cycle(P, Q, flat, first, second):
     socket = np.array([0, REST["pelvis"]["position"][1] - REST["thigh_l"]["position"][1], 0])
     middle = hips * leg + np.einsum("nij,j->ni", pelvis, socket)
     across = pick(hips, times)[:, [0, 2]] @ side
-    across -= np.linspace(across[0], across[0] + way @ side, PHASES)
+    across -= across[0] + phases * (way @ side)
     lift = pick(middle, times)[:, 1] - floor * leg + BALL
     fore = (ahead(hips, times) - centre) * leg
     turns = pick(np.concatenate([turned, bend, gaze], 1), times)
+    arms = [pick(arm(P, Q, Q["Chest"], s), times) for s in "LR"]
+    body = np.concatenate([np.stack([across * leg, lift, fore], -1) * 1000, turns * 10, *arms], 1)
+    # Nobody takes the same step twice: what changed from one stride to the next is spread over the
+    # cycle, or it would all come at once with every landing of the left foot.
+    body = (body - (phases[:, None] - 0.5) * (body[-1] - body[0]))[:-1]
     # Straight ahead on average: whatever is left over is how the camera volume was laid out.
-    turns -= turns.mean(0) * np.array([1, 0, 1, 1, 0, 1, 1, 0])
-    body = np.concatenate(
-        [
-            np.stack([(across - across.mean()) * leg, lift, fore], -1) * 1000,
-            turns * 10,
-            *(pick(arm(P, Q, Q["Chest"], s), times) for s in "LR"),
-        ],
-        1,
-    )
+    body[:, :11] -= body[:, :11].mean(0) * np.array([1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 0])
 
     feet = []
     for s, down, off, again in (("L", a, left_off, b), ("R", r, right_off, None)):

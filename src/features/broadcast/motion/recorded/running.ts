@@ -72,6 +72,8 @@ export interface RunningMoment {
   style: number;
   /** How far everything swings, as a share of the recording. */
   size: number;
+  /** 0 to 1: how hard the arms are driven. The quick runner was not flat out; people here get there. */
+  arms: number;
 }
 
 /** Columns that turn and tip the chest over the hips. */
@@ -96,14 +98,29 @@ const leansAside = (hips: readonly number[], chest: readonly number[]): number =
   return Math.atan2(x, y) / DEG;
 };
 
+/** How much farther than recorded the hands go at full speed, and how much higher in front, metres. */
+const PUMP = { swing: 0.35, up: 0.16 };
+/** Columns of a wrist, from the shoulder: up, and forward. */
+const [UP, AHEAD] = [1, 2];
+/** Swings an arm as hard as somebody does who sprints: far back, and up to the chin in front. */
+const pumped = (row: number[], mean: number[], { from, arms }: { from: number; arms: number }) => {
+  const out = [...row];
+  const swing = 1 + PUMP.swing * arms;
+  for (const c of [from + UP, from + AHEAD]) out[c] = mean[c] + (row[c] - mean[c]) * swing;
+  const ahead = Math.max(0, row[from + AHEAD] - mean[from + AHEAD]) / 1000;
+  out[from + UP] += 1000 * PUMP.up * arms * Math.min(1, ahead / 0.25);
+  return out;
+};
+
 /** Everything above the feet of someone running. */
-export const recordedRun = ({ phase, urgency, style, size }: RunningMoment): RunningBody => {
+export const recordedRun = ({ phase, urgency, style, size, arms }: RunningMoment): RunningBody => {
   const sampled = (runner: Runner): number[] => {
     const { track, mean } = cycleOf(runner);
-    return sampleTrack(track, phase - Math.floor(phase)).map(
+    const row = sampleTrack(track, phase - Math.floor(phase)).map(
       (v, c) =>
         mean[c] + (v - mean[c]) * (TRUNK.has(c) ? Math.min(1, size) * STEADIER[runner] : size),
     );
+    return [LEFT_ARM, RIGHT_ARM].reduce((out, from) => pumped(out, mean, { from, arms }), row);
   };
   const mixed = (a: number[], b: number[], k: number): number[] =>
     a.map((v, c) => lerp(v, b[c], k));

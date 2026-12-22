@@ -12,6 +12,9 @@ const TURN_RADIUS = 6;
 /** Bends smaller than this, radians, are simply run through. */
 const STRAIGHT_ON = 0.12;
 
+/** How hard someone who has been running slows down, m/s²: a hard stop, but one people make. */
+const PULLS_UP = 5;
+
 /** A waypoint, or the circle someone turns on to pass it. `radius` is positive in one sense. */
 interface Turn {
   centre: GroundPoint;
@@ -134,7 +137,7 @@ export const travel = (
   if (total < 0.05 || span <= 0.02) return null;
 
   const up = Math.min(0.9, span * 0.35);
-  const down = carry ? 0 : Math.min(0.6, span * 0.3);
+  const down = carry ? 0 : Math.min(Math.max(0.6, total / span / PULLS_UP), span * 0.33);
   const start = Math.min(from, (total / span) * 1.5);
   const top = (total - (start * up) / 2) / (span - up / 2 - down / 2);
   const covered = (s: number): number => {

@@ -177,6 +177,8 @@ export interface MotionInfo {
   /** Seconds at natural athletic speed. Looping motions report one cycle. */
   duration: number;
   loop: boolean;
+  /** Seconds that the movement goes on past its end, for whatever takes over to blend with. */
+  runsOn?: number;
   /** Motion-local times of the physical contacts that everything else synchronizes to. */
   markers: Partial<Record<MotionMarker, number>>;
 }
