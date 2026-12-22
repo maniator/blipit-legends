@@ -17,6 +17,7 @@ vi.mock("@feat/leagues/context/SeasonContext", () => ({
 vi.mock("@feat/league/storage/leagueStore", () => ({
   advanceSeason: vi.fn(),
   renameSeason: vi.fn(),
+  playAhead: vi.fn(),
   simulateGame: vi.fn(),
   simulateNextDay: vi.fn(),
 }));

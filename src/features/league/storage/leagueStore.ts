@@ -15,6 +15,7 @@ import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateL
 import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
 import { generateSchedule } from "@feat/league/schedule/generateSchedule";
 import { advanceToUserGame } from "@feat/league/sim/advanceToUserGame";
+import { playDay } from "@feat/league/sim/playDay";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import type { HeadlessGameOutcome } from "@feat/league/sim/runHeadlessGame";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
@@ -32,6 +33,7 @@ import {
   assertSeasonUpToDate,
   isSeasonActive,
   patchStored,
+  readStored,
   withSeasonLock,
 } from "@feat/league/utils/seasonLock";
 import { QUICK_START_SEASON_NAME, seasonNameOr } from "@feat/league/utils/seasonName";
@@ -99,6 +101,21 @@ export interface SimulateNextDayResult {
   gamesSimulated: number;
   /** True when no scheduled or in-progress games remain. */
   seasonComplete: boolean;
+}
+
+export interface PlayAheadProgress {
+  played: number;
+  /** How many games there are to play in all, with the ones already played. */
+  total: number;
+}
+
+export interface PlayAheadInput {
+  seasonId: string;
+  /** How many game days to play. Left out, the season is played to the end. */
+  days?: number;
+  /** Aborting it stops after the game that is being played. */
+  signal?: AbortSignal;
+  onProgress?: (progress: PlayAheadProgress) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -508,10 +525,9 @@ function buildStore(getDbFn: GetDb) {
      * Simulates all scheduled games for the current game day.
      *
      * Games are run headlessly in id-ASC order (same deterministic order as
-     * advanceToUserGame). When all games for the day complete, `runHeadlessGame`
-     * (step 10) automatically advances `seasons.currentGameDay`. If the final
-     * day completes, champion declaration runs here and status is set to
-     * "complete".
+     * advanceToUserGame). When all games for the day are complete, `playDay` moves
+     * `seasons.currentGameDay` on, and after the final day it crowns the champion and
+     * sets the status to "complete".
      *
      * Safe to call when the season is already complete — returns immediately
      * with `{ gamesSimulated: 0, seasonComplete: true }`.
@@ -528,49 +544,51 @@ function buildStore(getDbFn: GetDb) {
           return { gamesSimulated: 0, seasonComplete: season.status === "complete" };
         }
 
-        const currentDay = season.currentGameDay;
-
-        // All scheduled/in_progress games for today.
-        const pendingOnDay = await db.seasonGames
-          .find({
-            selector: {
-              seasonId,
-              gameDay: currentDay,
-              status: { $in: ["scheduled", "in_progress"] },
-            },
-          })
-          .exec();
-
-        if (pendingOnDay.length === 0) {
-          // Today is already done, yet the day has not moved on: settling moves it.
-          await settleSeason(db, seasonId);
-          return {
-            gamesSimulated: 0,
-            seasonComplete: await completeSeasonIfFinished(db, seasonId),
-          };
-        }
-
-        const claimToken = nanoid(12);
-        let gamesSimulated = 0;
-
-        // Sort by id ASC — deterministic, matches advanceToUserGame ordering.
-        const sorted = [...pendingOnDay].sort((a, b) => a.id.localeCompare(b.id));
-
-        for (const game of sorted) {
-          // The season can be abandoned from another page while this is still running.
-          if (!(await isSeasonActive(db, seasonId)))
-            return { gamesSimulated, seasonComplete: false };
-
-          const outcome = await runHeadlessGame({ seasonGameId: game.id, claimToken });
-          if (outcome.status === "completed") {
-            gamesSimulated++;
-          }
-        }
-
-        const seasonComplete = await completeSeasonIfFinished(db, seasonId);
-
-        return { gamesSimulated, seasonComplete };
+        return playDay(db, { seasonId, gameDay: season.currentGameDay });
       });
+    },
+
+    /**
+     * Plays the coming days of a season, or all that are left, also the games of the team the
+     * player manages. It takes its turn a day at a time, so nothing else waits for all of it.
+     *
+     * Every game counts as soon as it is played, so stopping it, or closing the app, loses none.
+     */
+    async playAhead(input: PlayAheadInput): Promise<{ gamesSimulated: number }> {
+      const { seasonId, days = Infinity, signal, onProgress } = input;
+      let played = 0;
+      let lastDay: number | null = null;
+
+      const playNextDay = async (db: BallgameDb): Promise<"more" | "done"> => {
+        if (!(await isSeasonActive(db, seasonId))) return "done";
+        const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId });
+        const left = games.filter(({ status }) => status !== "completed");
+        if (left.length === 0) {
+          await settleSeason(db, seasonId);
+          return "done";
+        }
+        const gameDay = Math.min(...left.map((game) => game.gameDay));
+        lastDay ??= gameDay + days - 1;
+        const end = lastDay;
+        if (gameDay > end) return "done";
+
+        const total = played + left.filter((game) => game.gameDay <= end).length;
+        onProgress?.({ played, total });
+        const { gamesSimulated, seasonComplete } = await playDay(db, {
+          seasonId,
+          gameDay,
+          signal,
+          onGamePlayed: () => onProgress?.({ played: ++played, total }),
+        });
+        if (seasonComplete || signal?.aborted) return "done";
+        if (gamesSimulated === 0 && (await isSeasonActive(db, seasonId))) {
+          throw new Error("The next games could not be played. Please try again.");
+        }
+        return "more";
+      };
+
+      while (!signal?.aborted && (await playInTurn(seasonId, playNextDay)) === "more");
+      return { gamesSimulated: played };
     },
 
     /** Returns all season team records for a given season. */
@@ -617,6 +635,7 @@ export const {
   createSeason,
   quickStart,
   advanceSeason,
+  playAhead,
   recordResult,
   renameSeason,
   simulateGame,

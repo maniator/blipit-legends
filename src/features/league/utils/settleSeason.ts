@@ -34,15 +34,17 @@ async function patchChanged<T extends object>(
  *
  * Every write is a final value ("9 wins") and not a step ("one more win"). It can therefore run
  * again at any time, and it finishes the job when the app was closed right after a game ended.
+ *
+ * @returns Whether the season has no games left to play.
  */
-export async function settleSeason(db: BallgameDb, seasonId: string): Promise<void> {
+export async function settleSeason(db: BallgameDb, seasonId: string): Promise<boolean> {
   // From the disk: another tab may have played games that this one doesn't know about.
   const [seasonDoc, storedGames, teamDocs] = await Promise.all([
     db.seasons.findOne(seasonId).exec(),
     readStored<SeasonGameRecord>(db.seasonGames, { seasonId }),
     db.seasonTeams.find({ selector: { seasonId } }).exec(),
   ]);
-  if (!seasonDoc) return;
+  if (!seasonDoc) return false;
 
   const { standings, pitcherRest, nextGameDay } = deriveSeasonValues(
     storedGames,
@@ -72,7 +74,7 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
   }
 
   // ── Champion, if that was the last game ───────────────────────────────────
-  await completeSeasonIfFinished(db, seasonId, storedGames);
+  return completeSeasonIfFinished(db, seasonId, storedGames);
 }
 
 /** Finishes what a closed app left undone in the seasons that are being played. */

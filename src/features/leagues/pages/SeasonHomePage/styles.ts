@@ -237,6 +237,16 @@ export const GameActionRow = styled.div`
   margin-top: ${({ theme }) => theme.spacing.xs};
 `;
 
+export const SkipAheadSection = styled.div`
+  margin-top: ${({ theme }) => theme.spacing.md};
+`;
+
+export const SkipAheadMsg = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textBody};
+  margin: ${({ theme }) => theme.spacing.xs} 0;
+`;
+
 export const RenameForm = styled.form`
   display: flex;
   flex-wrap: wrap;
