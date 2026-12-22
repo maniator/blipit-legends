@@ -56,6 +56,24 @@ it("reports once more when the page closes, unless nothing was added", () => {
   expect(sendEvent.mock.calls).toEqual([["session_end", { seconds: 3, final: true }]]);
 });
 
+it("reports the time watched in a window over other apps when that window closes", () => {
+  const popOut = (open: boolean) =>
+    vi
+      .spyOn(document, "pictureInPictureElement", "get")
+      .mockReturnValue(open ? document.body : null);
+  Object.defineProperty(document, "pictureInPictureElement", { get: () => null, configurable: true }); // prettier-ignore
+  play();
+  pass(10);
+  popOut(true);
+  show(true);
+  pass(20);
+  popOut(false);
+  act(() => void document.dispatchEvent(new Event("leavepictureinpicture")));
+  pass(50);
+  const seconds = sendEvent.mock.calls.filter(([name]) => name === "session_end");
+  expect(seconds.map(([, details]) => details.seconds)).toEqual([10, 30]);
+});
+
 it("says nothing about a page where no game ran", () => {
   play(false);
   pass(100);

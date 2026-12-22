@@ -135,12 +135,8 @@
 
   let began = Date.now();
   let nextFrom = arrivedFrom();
+  let visit = visitAround() ?? newVisit();
   const report = (event, details, page) => {
-    // PostHog keeps no visit longer than a day, and an installed game can stay open for weeks.
-    if (Date.now() - began > DAY_MS) {
-      report.visit = newVisit();
-      began = Date.now();
-    }
     const properties = {
       ...details,
       ...about,
@@ -161,12 +157,18 @@
     // Beacons still arrive when the page is being closed.
     navigator.sendBeacon(`${SERVER}/i/v0/e/`, body);
   };
-  report.visit = visitAround() ?? newVisit();
   /** The recorder names its visits itself; events then belong to the one being recorded. */
-  report.follow = (visit) => {
-    report.visit = visit;
+  report.follow = (next) => {
+    visit = next;
     began = Date.now();
   };
+  Object.defineProperty(report, "visit", {
+    get() {
+      // PostHog keeps no visit longer than a day, and an installed game can stay open for weeks.
+      if (Date.now() - began > DAY_MS) report.follow(newVisit());
+      return visit;
+    },
+  });
   const { answer, visitor } = keptAnswer();
   report.answer = answer;
   report.visitor = visitor;

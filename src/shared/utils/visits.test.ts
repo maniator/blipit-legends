@@ -166,10 +166,20 @@ it("starts another visit after a day", () => {
   const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 25 * 60 * 60 * 1000);
   page.blipitReport!("two", {}, "/");
   page.blipitReport!("three", {}, "/");
+  const { visit: shown } = page.blipitReport!;
   now.mockRestore();
   const [one, two, three] = sent().map(({ distinct_id }) => distinct_id);
   expect(two).not.toBe(one);
   expect(three).toBe(two);
+  expect(shown).toBe(two);
+});
+
+it("tells the game about a new visit before anything is sent to it", () => {
+  const { page } = visit("https://blipit.net/");
+  const before = page.blipitReport!.visit;
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 25 * 60 * 60 * 1000);
+  expect(page.blipitReport!.visit).not.toBe(before);
+  now.mockRestore();
 });
 
 it("sets no cookie and removes those Google Analytics left", () => {

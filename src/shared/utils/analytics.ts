@@ -17,7 +17,7 @@ export interface Reporter {
   /** Looks up the answer again, which another tab may have changed. */
   readAnswer: () => void;
   /** The random id of this visit, and the one kept for a player who said yes. */
-  visit: string;
+  readonly visit: string;
   visitor?: string;
   follow: (visit: string) => void;
   project: { token: string; server: string };

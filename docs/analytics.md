@@ -21,8 +21,9 @@ Every event also carries whether it runs as an installed app (`installed`: `yes`
 | `game_finished` | The last out of a game played here, including one continued from a save        | `manager` (`on`, `off`), `view` (`classic`, `broadcast`) |
 
 - `came_from` says whether a page load is an arrival. The first page of a load goes by the site before it, and a page that is loaded again counts as a move inside the site. Pages opened later in the same load are always `game`.
-- `seconds` is the time so far in this page load during which a game was running where the player could see it, in Classic or 3D. Paused, finished and hidden games don't count; a decision that waits for an answer does. The event is sent again each time the page is hidden, so use the highest number of a visit and never add them up.
+- `seconds` is the time so far in this page load during which a game was running where the player could see it, in Classic or 3D. Paused, finished and hidden games don't count; a decision that waits for an answer does. The event is sent again each time the page is hidden, so use the highest number of a visit and never add them up. `final` says that the page was closing when this was sent. Many pages, most of all on phones, are hidden first and closed later without another report, so don't count closed pages with it.
 - An order (`command`) is an answer to a manager's question or a substitution. Skipping a question is not one.
+- A page that stays open for more than a day, or starts to be recorded, goes on as another visit, without a second `engaged`. The share of engaged visits is therefore a little low.
 
 League games simulated without being opened are not counted.
 

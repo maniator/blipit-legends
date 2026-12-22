@@ -55,6 +55,8 @@ const start = (): (() => void) => {
     window.clearTimeout(engagedTimer);
     playedMs = totalMs();
     runningSince = undefined;
+    // The window over other apps was closed, and the page may never be seen again.
+    if (document.hidden) reportTime(false);
   };
 };
 
