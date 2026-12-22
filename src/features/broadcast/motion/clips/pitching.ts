@@ -60,7 +60,7 @@ export const pitchSet: ClipBuilder = ({ style }) => ({
   footL: still(SET.footL),
   footR: still(SET.footR),
   gripL: [[0, 0.5]],
-  gripR: [[0, 0.7]],
+  gripR: [[0, 0.45]],
   waves: [{ on: "chest", at: 1, size: 0.8, cycles: 3 }],
 });
 
