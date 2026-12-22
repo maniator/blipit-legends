@@ -363,8 +363,13 @@ describe("GameInner — auto-save resume", () => {
       ["newer", "This game was saved by a newer version of the app"],
       ["damaged", "This game can't be opened"],
     ] as const)("says why it can't be opened (%s)", async (why, title) => {
+      vi.mocked(analytics.sendEvent).mockClear();
       await resume([onNew], async () => ({ ok: false, why }));
       expect(await screen.findByText(title)).toBeInTheDocument();
+      const failed = ["save_failed", { action: "open", reason: why }];
+      expect(vi.mocked(analytics.sendEvent).mock.calls).toEqual(
+        why === "elsewhere" ? [] : [failed],
+      );
     });
 
     it("points to the schedule when a league game can't be opened", async () => {
@@ -829,7 +834,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     // onConsumeGameSetup must be called to clear the pending setup
     expect(onConsumeGameSetup).toHaveBeenCalled();
     expect(vi.mocked(analytics.sendEvent).mock.calls).toEqual([
-      ["game_started", { manager: "off", view: "classic" }],
+      ["game_started", { manager: "off", view: "classic", engine: "classic" }],
     ]);
     // No new-game-dialog should exist (it has been removed)
     expect(screen.queryByTestId("new-game-dialog")).not.toBeInTheDocument();
@@ -895,6 +900,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       begin,
     });
     const setup = { ...pendingSetup, seasonGameId: start.seasonGameId };
+    vi.mocked(analytics.sendEvent).mockClear();
     const { container } = render(
       <GameProviderWrapper newEngine={newEngine}>
         <GameInner pendingGameSetup={setup} />
@@ -905,6 +911,9 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
     const engine = container.querySelector("[data-engine]")?.getAttribute("data-engine");
     expect(engine).toBe(start.onNew ? "new" : "classic");
+    expect(vi.mocked(analytics.sendEvent).mock.calls).toEqual([
+      ["game_started", { manager: "off", view: "classic", engine }],
+    ]);
     // getSeed is mocked at the top of this file.
     if (start.onNew) expect(newEngine.start).toHaveBeenCalledWith(expect.anything(), 12345);
     else expect(newEngine.start).not.toHaveBeenCalled();
@@ -1544,7 +1553,9 @@ describe("GameInner — usage reports", () => {
     expect(sent()).toEqual([]);
     rerender(game(true));
     rerender(game(true));
-    expect(sent()).toEqual([["game_finished", { manager: "on", view: "classic" }]]);
+    expect(sent()).toEqual([
+      ["game_finished", { manager: "on", view: "classic", engine: "classic", continued: "yes" }],
+    ]);
   });
 
   it("reports nothing for a save that was already finished", async () => {
@@ -1579,6 +1590,8 @@ describe("GameInner — usage reports", () => {
         </GameProviderWrapper>,
       );
     });
-    expect(sent()).toEqual([["game_started", { manager: "on", view: "classic" }]]);
+    expect(sent()).toEqual([
+      ["game_started", { manager: "on", view: "classic", engine: "classic" }],
+    ]);
   });
 });

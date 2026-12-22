@@ -1386,6 +1386,13 @@ The numbers can't tell an arrival from a page opened inside the site, or a game 
 - **Done when:** Every event says whether the app is installed. Page views say where they came from. The time a game runs in front of the player is reported, in Classic too. The link to the studio's site is counted. Errors on the help pages arrive. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
 - **Depends on:** 22.9, 22.12
 
+### Story 22.19: Know what managers, leagues and teams do, and leave tests out
+
+The rest of the gaps found for 22.18, and the owner's wish of 2026-12-22 that visits by tests and AI don't count, on the live site, staging or a preview.
+
+- **Done when:** The answers to the manager's questions, seasons that start, end or are given up, saved teams, saves that fail and games that get stuck are reported, and every game says which engine played it. Tests, previews, robots and pages opened with `?count=off` send nothing, and `?count=test` sends with a mark. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
+- **Depends on:** 22.18
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.

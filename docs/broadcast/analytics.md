@@ -2,7 +2,7 @@
 
 What the game tells PostHog about 3D Broadcast, so that fixes start with what players really run into.
 
-- Only the live site (`blipit.net`) reports. Staging, previews, local builds and tests do not, see [../analytics.md](../analytics.md).
+- Previews, local builds, tests and AI visits do not report, see [../analytics.md](../analytics.md#tests-and-ai-visits).
 - Nothing is sent when PostHog is blocked or the device is offline. A start that fails because the player is offline is therefore missing from the reports.
 - No player, team or save names, no seeds, nothing anybody typed. Values are fixed codes, numbers and yes/no. `sendEvent` drops any text with a space or a capital letter.
 - Every event also says the device type, browser and system.
@@ -22,6 +22,7 @@ What the game tells PostHog about 3D Broadcast, so that fixes start with what pl
 | `broadcast_choice`        | A setting changes, full screen, pop out and Manager Mode included. Volumes and shortcuts are not reported                       | `setting`, `choice`                                                                                                                                                                              |
 | `broadcast_moment`        | A play is skipped or replayed                                                                                                   | `moment` (skip or replay), `play` (homerun, strikeout, …)                                                                                                                                        |
 | `broadcast_download`      | Announcer voices or the offline copy start, finish, fail or are stopped                                                         | `item` (voices or offline_3d), `step`                                                                                                                                                            |
+| `broadcast_voices_failed` | This device's announcer voices were given up in this game                                                                       | `reason`: slow, broken                                                                                                                                                                           |
 | `broadcast_game_finished` | A game reaches its end in 3D                                                                                                    | `pace`, `manager`                                                                                                                                                                                |
 | `broadcast_closed`        | 3D is left or given up on; not sent when the browser closes the page first                                                      | `visit_seconds`, `finished`                                                                                                                                                                      |
 
@@ -32,6 +33,7 @@ Reading them right:
 - For how many people finish a game, compare `broadcast_game_finished` with `broadcast_opened`. `broadcast_closed` is missing for everyone who just closed the tab. With `pace` instant, finished does not mean watched.
 - The offline copy saves itself 10 seconds after 3D opens, and again after an update. It says whether downloads work, not whether people want them.
 - `load_seconds` and `visit_seconds` include time in another tab. Look at the middle value, not the average.
+- A device that was once far too slow for the voices is not tried again, so it reports `broadcast_voices_failed` only once.
 - When the player files cannot be loaded, 3D shows simple figures and still reports `broadcast_ready`.
 
 ## Seeing them

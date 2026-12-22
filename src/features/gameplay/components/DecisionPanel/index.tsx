@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { decisionEnded, decisionShown } from "@feat/gameplay/analytics/managerDecisions";
 import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import { Strategy, useGameContext } from "@feat/gameplay/context/index";
 import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
@@ -46,16 +47,21 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
   const answer: typeof dispatch = React.useCallback(
     (action) => {
       reportCommand();
+      decisionEnded("answered");
       dispatch(action);
     },
     [dispatch],
   );
+  const skip = React.useCallback(() => {
+    decisionEnded("passed");
+    dispatch({ type: "skip_decision" });
+  }, [dispatch]);
 
   // Listen for actions dispatched from the service worker (notification button taps).
   // Validate the message origin so only same-origin SW messages are processed.
   // SW-to-page postMessages have event.origin === "" (empty string), so we only
   // reject messages whose origin is explicitly a different, non-empty origin.
-  // Registered once with [dispatch, answer] (stable) — reads pitchKey/pendingDecision from refs.
+  // Registered once with [answer, skip] (stable) — reads pitchKey/pendingDecision from refs.
   React.useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const handler = (event: MessageEvent) => {
@@ -106,7 +112,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
           answer({ type: "intentional_walk" });
           break;
         case "skip":
-          dispatch({ type: "skip_decision" });
+          skip();
           break;
         case "ph_contact":
           answer({ type: "set_pinch_hitter_strategy", payload: "contact" });
@@ -135,7 +141,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     };
     navigator.serviceWorker.addEventListener("message", handler);
     return () => navigator.serviceWorker.removeEventListener("message", handler);
-  }, [dispatch, answer]);
+  }, [answer, skip]);
 
   // Countdown timer + chime + notification on new decision
   React.useEffect(() => {
@@ -145,6 +151,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       return;
     }
     appLog.log("pendingDecision set:", pendingDecision.kind);
+    decisionShown(`${gameInstanceId} ${pitchKey} ${pendingDecision.kind}`);
     setSecondsLeft(DECISION_TIMEOUT_SEC);
 
     // Sound alert (respects mute)
@@ -171,6 +178,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       if (countdownPausedRef.current) return;
       setSecondsLeft((s) => {
         if (s <= 1) {
+          decisionEnded("timed_out");
           // The new engine's log tells an answer that never came from a skip.
           dispatch({ type: "skip_decision", ...(isNewEngineGame && { payload: TIMED_OUT }) });
           return DECISION_TIMEOUT_SEC;
@@ -186,7 +194,6 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
 
   if (!pendingDecision) return null;
 
-  const skip = () => dispatch({ type: "skip_decision" });
   const dueUpSides =
     pendingDecision.kind === "defensive_shift" ? describeDueUpSides(game) : undefined;
   const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;

@@ -50,6 +50,7 @@ import {
   type SeasonGameProgress,
 } from "@feat/leagues/storage/seasonGameProgress";
 import { isLeagueCopy, leagueCopyId, leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
+import { reportSaveFailed } from "@feat/saves/analytics/saveReports";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { type GameProgress, useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -326,12 +327,16 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
   useSeasonGameSync(seasonGameIdRef);
   useSeasonGameProgress(seasonGameIdRef, management, gameKey);
+  const isNewEngineGame = useIsNewEngineGame();
+  const [continued, setContinued] = React.useState(false);
   useGameFinishedReport({
     gameActive,
     gameOver,
     wasAlreadyFinalOnLoad,
     managed: managerMode,
     view: gameView,
+    isNewEngine: isNewEngineGame,
+    continued,
   });
 
   React.useEffect(() => {
@@ -476,6 +481,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         seasonGameIdRef.current = setup.seasonGameId;
         // If its result was counted already, history sync must not do it again.
         setWasAlreadyFinalOnLoad(gameOver);
+        setContinued(true);
         setNotOpened(null);
         setGameActive(true);
         onGameSessionStarted?.();
@@ -489,6 +495,8 @@ const GameInner: React.FunctionComponent<Props> = ({
           setLeftGame(null);
           return false;
         }
+        // A game that is open in another tab is safe there.
+        if (why !== "elsewhere") reportSaveFailed("open", why === "no engine" ? "no_engine" : why);
         setNotOpened({ why, name: game.name, isLeagueGame: Boolean(game.setup.seasonGameId) });
         setNothingToContinue(true);
         return false;
@@ -582,13 +590,16 @@ const GameInner: React.FunctionComponent<Props> = ({
   }, [rxAutoSave, customTeamsLoading, showSave]);
 
   // Where the new engine is switched on but could not be loaded, or can't play these teams,
-  // today's engine plays. So who saves a game is known once it has started.
-  const isNewEngineGame = useIsNewEngineGame();
+  // today's engine plays. So who saves a game, and what to report, is known once it has started.
   const saveStartedRef = React.useRef<((isNew: boolean) => void) | null>(null);
+  const reportStartedRef = React.useRef<((isNewEngine: boolean) => void) | null>(null);
   React.useEffect(() => {
     const save = saveStartedRef.current;
+    const report = reportStartedRef.current;
     saveStartedRef.current = null;
+    reportStartedRef.current = null;
     save?.(isNewEngineGame);
+    report?.(isNewEngineGame);
     // One start at a time: the key changes together with the game.
   }, [gameKey, isNewEngineGame]);
   useWarnBeforeLeaving(newGameKeeper.notSaved !== null && !gameOver);
@@ -617,6 +628,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     setNotOpened(null);
     // A fresh game is never "already final".
     setWasAlreadyFinalOnLoad(false);
+    setContinued(false);
     // Exhibition games (no seasonGameId) always allow manager mode.
     // League spectator games (seasonGameId set, managedTeam null) do not allow manager mode.
     setManagerModeAllowed(seasonGameId == null || managedTeam !== null);
@@ -704,7 +716,8 @@ const GameInner: React.FunctionComponent<Props> = ({
     }
 
     setGameActive(true);
-    reportGameStarted(managedTeam !== null, gameView);
+    reportStartedRef.current = (isNewEngine) =>
+      reportGameStarted({ managed: managedTeam !== null, view: gameView, isNewEngine });
     onGameSessionStarted?.();
     setGameKey((k) => k + 1);
   };

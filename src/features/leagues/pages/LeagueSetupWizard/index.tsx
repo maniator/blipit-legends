@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
+import { reportLeagueStarted } from "@feat/league/analytics/leagueReports";
 import { generateSeasonTeams } from "@feat/league/autogen/generateSeasonTeams";
 import { createSeason, quickStart } from "@feat/league/storage/leagueStore";
 import { storedTeamIds } from "@feat/league/storage/storedTeams";
@@ -477,6 +478,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
           playoffFormat: state.playoffFormat,
         });
       }
+      reportLeagueStarted(season, state.teamMode === "allAutogen" ? "generated" : "picked");
       clearWizardState();
       navigate(`/leagues/${season.id}`);
     } catch (err) {

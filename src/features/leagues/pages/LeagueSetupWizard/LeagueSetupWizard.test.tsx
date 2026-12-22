@@ -8,6 +8,7 @@ import {
   saveWizardState,
   type WizardState,
 } from "@feat/leagues/wizard/wizardReducer";
+import { sendEvent } from "@shared/utils/analytics";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -20,6 +21,7 @@ import LeagueSetupWizard from "./index";
 
 const deletedElsewhere = vi.hoisted(() => new Set<string>());
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
@@ -192,7 +194,19 @@ describe("LeagueSetupWizard, the team to manage", () => {
     const last = selectedTeamIds.length + count - 1;
     const name = labels()[last];
     fireEvent.click(options()[last]);
+    vi.mocked(sendEvent).mockClear();
     const team = await createSeason();
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      [
+        "league_started",
+        {
+          teams: 8,
+          games: expect.any(Number),
+          managed: "yes",
+          how: teamMode === "allAutogen" ? "generated" : "picked",
+        },
+      ],
+    ]);
     expect(`${team!.city} ${team!.name}`).toBe(name);
     expect(team!.autogen).toBeTruthy();
   });
