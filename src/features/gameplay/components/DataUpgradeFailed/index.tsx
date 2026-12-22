@@ -1,6 +1,8 @@
 import * as React from "react";
+import { flushSync } from "react-dom";
 
 import { PageContainer } from "@shared/components/PageLayout/styles";
+import { DEMO_SEED_DONE_KEY } from "@shared/hooks/useSeedDemoTeams";
 import { appLog } from "@shared/utils/logger";
 
 import { deleteRawDatabases, readRawBackup } from "@storage/rawIndexedDb";
@@ -14,17 +16,36 @@ interface Props {
   onUpdate: () => void;
 }
 
-type Notice = "copied" | "copy-failed" | "erase-failed";
+type Notice = "still-failing" | "copied" | "copy-failed" | "erase-failed";
 
 const NOTICES: Record<Notice, string> = {
-  copied:
-    "The copy was sent to your downloads. The game can't load it back in yet, so keep your data here too.",
+  "still-failing": "It still can't be opened. Your data hasn't changed.",
+  copied: "The copy was sent to your downloads. Keep it in case it is needed to help you.",
   "copy-failed": "The copy could not be made. Your data is still here, untouched.",
   "erase-failed":
     "Not everything could be erased. Close other tabs with the game open and try again.",
 };
 
+const RETRIED_KEY = "ballgame:dataUpgradeRetried";
+
 const reload = () => window.location.reload();
+
+/** Whether this page is here again after "Try again". */
+const wasRetried = (): boolean => {
+  try {
+    return sessionStorage.getItem(RETRIED_KEY) !== null;
+  } catch {
+    return false;
+  }
+};
+
+const rememberRetry = () => {
+  try {
+    sessionStorage.setItem(RETRIED_KEY, "1");
+  } catch {
+    // Only the message after the reload is lost.
+  }
+};
 
 /** The error's short code, such as DM4, for a bug report. */
 const describeError = (error: unknown): string => {
@@ -39,10 +60,15 @@ const describeError = (error: unknown): string => {
 const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) => {
   const [busy, setBusy] = React.useState(false);
   const [confirmingErase, setConfirmingErase] = React.useState(false);
-  const [notice, setNotice] = React.useState<Notice | null>(null);
+  const [notice, setNotice] = React.useState<Notice | null>(() =>
+    wasRetried() ? "still-failing" : null,
+  );
+  const eraseButtonRef = React.useRef<HTMLButtonElement>(null);
+  const code = describeError(error);
 
   const handleRetry = async () => {
     setBusy(true);
+    rememberRetry();
     // A plain reload would keep running this version while a newer one is waiting.
     const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
     if (registration?.waiting) onUpdate();
@@ -64,10 +90,17 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
     }
   };
 
+  const handleKeep = () => {
+    flushSync(() => setConfirmingErase(false));
+    eraseButtonRef.current?.focus();
+  };
+
   const handleErase = async () => {
     setBusy(true);
     try {
       await deleteRawDatabases();
+      // Starting over includes the two teams that every new player gets.
+      localStorage.removeItem(DEMO_SEED_DONE_KEY);
       reload();
     } catch (err: unknown) {
       appLog.error("[DataUpgradeFailed] could not erase the data:", err);
@@ -82,7 +115,8 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
         <Title>Your data is safe, but it can&apos;t be opened yet</Title>
         <Text>
           This version of the game can&apos;t open the teams, saves, seasons and stats on this
-          device. Nothing was deleted. Try again, or come back later: the next version may fix it.
+          device. Nothing was deleted. Try again, or come back in a few days: the game updates
+          itself, and an update may fix this.
         </Text>
         <Actions>
           <ActionButton
@@ -114,7 +148,7 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
               <ActionButton
                 type="button"
                 $variant="secondary"
-                onClick={() => setConfirmingErase(false)}
+                onClick={handleKeep}
                 disabled={busy}
                 autoFocus
               >
@@ -134,6 +168,7 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
         ) : (
           <Actions>
             <ActionButton
+              ref={eraseButtonRef}
               type="button"
               $variant="danger"
               onClick={() => setConfirmingErase(true)}
@@ -145,8 +180,8 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
           </Actions>
         )}
         <Details>
-          Problem code: {describeError(error)}.{" "}
-          <a href="/contact?source=data-upgrade">Report this problem</a>
+          Problem code: {code}.{" "}
+          <a href={`/contact?source=data-upgrade&code=${code}`}>Report this problem</a>
         </Details>
       </main>
     </PageContainer>

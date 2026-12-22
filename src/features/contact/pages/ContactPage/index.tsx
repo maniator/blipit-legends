@@ -41,24 +41,26 @@ If applicable, add screenshots to help explain your problem.
 
 **Environment (auto-filled)**`;
 
-function buildEnvLines(fromErrorBoundary: boolean, reportedUrl?: string): string {
-  return [
+interface Report {
+  source: string;
+  url?: string;
+  code?: string;
+}
+
+function buildReport({ source, url, code }: Report): string {
+  const lines = [
     `- Browser/UA: ${navigator.userAgent}`,
-    `- URL: ${reportedUrl ?? window.location.href}`,
-    `- Source: ${fromErrorBoundary ? "error-boundary" : "contact-page"}`,
-  ].join("\n");
+    `- URL: ${url ?? window.location.href}`,
+    `- Source: ${source}`,
+    ...(code ? [`- Problem code: ${code}`] : []),
+  ];
+  return encodeURIComponent(`${ISSUE_BODY_TEMPLATE}\n${lines.join("\n")}`);
 }
 
-function buildMailtoUrl(fromErrorBoundary: boolean, reportedUrl?: string): string {
-  const body = encodeURIComponent(
-    `${ISSUE_BODY_TEMPLATE}\n${buildEnvLines(fromErrorBoundary, reportedUrl)}`,
-  );
-  return `mailto:${CONTACT_EMAIL}?subject=${EMAIL_SUBJECT}&body=${body}`;
-}
+const buildMailtoUrl = (report: Report): string =>
+  `mailto:${CONTACT_EMAIL}?subject=${EMAIL_SUBJECT}&body=${buildReport(report)}`;
 
-function buildIssueUrl(fromErrorBoundary: boolean, reportedUrl?: string): string {
-  return `${BUG_REPORT_BASE}&body=${encodeURIComponent(`${ISSUE_BODY_TEMPLATE}\n${buildEnvLines(fromErrorBoundary, reportedUrl)}`)}`;
-}
+const buildIssueUrl = (report: Report): string => `${BUG_REPORT_BASE}&body=${buildReport(report)}`;
 
 const ContactPage: React.FunctionComponent = () => {
   const navigate = useNavigate();
@@ -78,7 +80,12 @@ const ContactPage: React.FunctionComponent = () => {
 
   const source = searchParams.get("source");
   const fromErrorBoundary = source === "error-boundary";
-  const reportedUrl = searchParams.get("url") ?? undefined;
+  const fromDataUpgrade = source === "data-upgrade";
+  const report: Report = {
+    source: source !== null && (fromErrorBoundary || fromDataUpgrade) ? source : "contact-page",
+    url: searchParams.get("url") ?? undefined,
+    code: /^\w{1,20}$/.exec(searchParams.get("code") ?? "")?.[0],
+  };
 
   return (
     <PageContainer data-testid="contact-page">
@@ -109,12 +116,19 @@ const ContactPage: React.FunctionComponent = () => {
         </Card>
       )}
 
+      {fromDataUpgrade && (
+        <Card data-testid="contact-page-data-upgrade-hint">
+          <SubTitle>Your data can&apos;t be opened?</SubTitle>
+          <Copy>
+            {report.code && `The problem code ${report.code} is filled in for you. `}
+            Please keep your data on this device while I look into it.
+          </Copy>
+        </Card>
+      )}
+
       <Card>
         <SubTitle>Email me directly</SubTitle>
-        <ContactLink
-          href={buildMailtoUrl(fromErrorBoundary, reportedUrl)}
-          data-testid="contact-page-email-link"
-        >
+        <ContactLink href={buildMailtoUrl(report)} data-testid="contact-page-email-link">
           {CONTACT_EMAIL}
         </ContactLink>
       </Card>
@@ -128,7 +142,7 @@ const ContactPage: React.FunctionComponent = () => {
         </Copy>
         {isOnline ? (
           <SecondaryLink
-            href={buildIssueUrl(fromErrorBoundary, reportedUrl)}
+            href={buildIssueUrl(report)}
             target="_blank"
             rel="noopener noreferrer"
             data-testid="contact-page-issue-link"

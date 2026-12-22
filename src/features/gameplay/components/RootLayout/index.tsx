@@ -20,7 +20,7 @@ import { getDbUpgradeError, subscribeToDbUpgradeError } from "@storage/db";
  * guaranteed to be served.
  *
  * When the stored data can't be upgraded, `DataUpgradeFailed` replaces every route but the
- * contact page.
+ * contact page. (Help and Credits don't open the database, so the failure isn't known there.)
  */
 const RootLayout: React.FunctionComponent = () => {
   const { updateAvailable, dismiss, reload } = useServiceWorkerUpdate();

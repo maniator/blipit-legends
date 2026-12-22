@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deleteRawDatabases, readRawBackup } from "@storage/rawIndexedDb";
@@ -20,6 +20,7 @@ const getRegistration = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionStorage.clear();
   getRegistration.mockResolvedValue(undefined);
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
@@ -68,13 +69,31 @@ describe("DataUpgradeFailed", () => {
     expect(screen.getByTestId("download-data-copy")).toBeEnabled();
   });
 
-  it("erases only after a confirmation", async () => {
+  it("says so when trying again did not help", async () => {
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+    cleanup();
+
+    render(<DataUpgradeFailed error={{ code: "DM4" }} onUpdate={onUpdate} />);
+    expect(screen.getByRole("status")).toHaveTextContent("still can't be opened");
+  });
+
+  it("goes back to the erase button when the player keeps the data", () => {
+    fireEvent.click(screen.getByTestId("erase-data"));
+    fireEvent.click(screen.getByRole("button", { name: "Keep my data" }));
+    expect(screen.getByTestId("erase-data")).toHaveFocus();
+  });
+
+  it("erases only after a confirmation, and brings the starter teams back", async () => {
+    localStorage.setItem("ballgame:demoSeedDone", "1");
     fireEvent.click(screen.getByTestId("erase-data"));
     expect(deleteRawDatabases).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("confirm-erase-data"));
 
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(deleteRawDatabases).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem("ballgame:demoSeedDone")).toBeNull();
   });
 
   it("does not reload when erasing fails", async () => {

@@ -18,11 +18,17 @@ import { appLog } from "@shared/utils/logger";
 import {
   addRxPlugin,
   createRxDatabase,
+  getSingleDocument,
+  newRxError,
   type RxCollection,
   type RxDatabase,
   type RxStorage,
+  type RxStorageInstance,
 } from "rxdb";
-import { RxDBMigrationSchemaPlugin } from "rxdb/plugins/migration-schema";
+import {
+  RxDBMigrationSchemaPlugin,
+  type RxMigrationStatusDocument,
+} from "rxdb/plugins/migration-schema";
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 
 // Register the migration-schema plugin once at module load.
@@ -73,6 +79,8 @@ async function restoreHiddenTeams(db: BallgameDb): Promise<void> {
   }
 }
 
+const UPGRADE_STOPPED_CODE = "UPGRADE_STOPPED";
+
 const COLLECTION_CONFIGS = {
   saves: savesV1CollectionConfig,
   events: eventsV1CollectionConfig,
@@ -86,6 +94,45 @@ const COLLECTION_CONFIGS = {
   seasonGames: seasonGamesCollectionConfig,
   seasonPlayerState: seasonPlayerStateCollectionConfig,
 };
+
+const withoutAutoMigrate = <T extends Record<string, object>>(configs: T): T =>
+  Object.fromEntries(
+    Object.entries(configs).map(([name, config]) => [name, { ...config, autoMigrate: false }]),
+  ) as T;
+
+/**
+ * Upgrades the records of every collection to its current schema version.
+ *
+ * RxDB does this by itself in `addCollections`, but then waits forever if the upgrade stops
+ * outside the part that it watches, such as when the disk is too full to write down a failure.
+ */
+async function upgradeCollections(db: BallgameDb): Promise<void> {
+  await Promise.all(
+    Object.values(db.collections).map(async (collection) => {
+      const upgrade = collection.getMigrationState();
+      if (!(await upgrade.mustMigrate)) return;
+      try {
+        await upgrade.startMigration();
+      } catch (error: unknown) {
+        throw Object.assign(new Error(`The upgrade of ${collection.name} stopped`), {
+          code: UPGRADE_STOPPED_CODE,
+          cause: error,
+        });
+      }
+      const result = await getSingleDocument<RxMigrationStatusDocument>(
+        db.internalStore as unknown as RxStorageInstance<
+          RxMigrationStatusDocument,
+          unknown,
+          unknown
+        >,
+        upgrade.statusDocId,
+      );
+      if (result?.data.status !== "DONE") {
+        throw newRxError("DM4", { collection: collection.name, error: result?.data.error });
+      }
+    }),
+  );
+}
 
 async function initDb(
   storage: RxStorage<unknown, unknown>,
@@ -110,7 +157,8 @@ async function initDb(
         Object.entries(COLLECTION_CONFIGS).map(([key, { schema }]) => [key, schema.version]),
       ),
     );
-    await db.addCollections(COLLECTION_CONFIGS);
+    await db.addCollections(withoutAutoMigrate(COLLECTION_CONFIGS));
+    await upgradeCollections(db);
     await restoreHiddenTeams(db);
     return db;
   } catch (err) {
@@ -164,14 +212,19 @@ export const _resetDbSingletonForTests = async (): Promise<void> => {
  * - DB6: schema hash mismatch (schema changed without bumping version)
  * - COL12: no migration strategy for a version
  * - DM*: a migration failed
+ * - UPGRADE_STOPPED: an upgrade could not go on, for example because the disk is full
  * - NEWER_DATA: the data was saved by a newer version of the app
  *
  * Other errors (quota exceeded, blocked IndexedDB, etc.) can pass, so they may be retried.
  */
+const UPGRADE_FAILURE_CODES = new RegExp(
+  `^(DB6|COL12|DM\\d+|${UPGRADE_STOPPED_CODE}|${NEWER_DATA_CODE})$`,
+);
+
 const isUpgradeFailure = (err: unknown): boolean => {
   if (!err || typeof err !== "object") return false;
   const { code } = err as { code?: unknown };
-  return code === NEWER_DATA_CODE || (typeof code === "string" && /^(DB6|COL12|DM\d+)$/.test(code));
+  return typeof code === "string" && UPGRADE_FAILURE_CODES.test(code);
 };
 
 /**

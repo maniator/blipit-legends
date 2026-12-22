@@ -240,6 +240,21 @@ describe("a database upgrade that fails", () => {
     await expectEverythingBack(await loadApp({ teams: [works] }));
   });
 
+  it("reports an upgrade that stops where RxDB doesn't watch, instead of waiting forever", async () => {
+    const app = await loadApp({ teams: [works] });
+    const { RxMigrationState } = await import("rxdb/plugins/migration-schema");
+    vi.spyOn(RxMigrationState.prototype, "countAllDocuments").mockRejectedValueOnce(
+      new Error("the disk can't be read"),
+    );
+
+    await expect(app.getDb()).rejects.toMatchObject({ code: "UPGRADE_STOPPED" });
+    expect(app.getDbUpgradeError()).toMatchObject({ code: "UPGRADE_STOPPED" });
+    vi.restoreAllMocks();
+    await closeApp(app);
+
+    await expectEverythingBack(await loadApp({ teams: [works] }));
+  });
+
   it("works in a browser that can't list its databases", async () => {
     const databases = indexedDB.databases;
     Reflect.deleteProperty(Object.getPrototypeOf(indexedDB), "databases");
