@@ -11,7 +11,7 @@ import type { AuthoredClip, ClipBuilder, ClipContext } from "./shared";
  */
 const BENT = { pelvis: [0, -0.055, -0.13], hips: [0, 23, 0], chest: [0, 17, 0] } as const;
 /** Someone propped on both arms sways less than someone standing free. */
-const STEADIED = 0.45;
+const STEADIED = 0.8;
 
 const bent = (keys: Keys, by: readonly number[]): Keys => {
   const [, ...rest] = keys[0];
@@ -39,7 +39,9 @@ const leaning = (
     turn: 70,
     flex: 20,
   });
-  const times = take.pelvis.filter((_, i) => i % 3 === 0).map(([t]) => t);
+  const times = take.pelvis
+    .filter((_, i, all) => i % 3 === 0 || i === all.length - 1)
+    .map(([t]) => t);
   const { pelvis, hips, chest } = take;
   return {
     duration: take.duration,

@@ -47,14 +47,28 @@ export const habitSpit: ClipBuilder = ({ style }) => {
 
 /** Breathing hard is the same movement as breathing, only quicker and deeper. */
 const PANTING = { pace: 1.9, depth: 3.2 };
+/** Two or three breaths: any longer would not fit between two pitches. */
+const SPENT_SECONDS = 4;
+/** Seconds in which he straightens up again. */
+const UPRIGHT = 0.8;
 /** Hands on the hips, head down, getting his breath back. */
 export const pitchSpent: ClipBuilder = () => {
   const { armL, armR, ...body } = standingHabit("breathe", 0);
-  const duration = body.duration / PANTING.pace;
-  const quicker = (keys: Keys): Keys => keys.map(([t, ...row]) => [t / PANTING.pace, ...row]);
+  const duration = SPENT_SECONDS;
+  const quicker = (keys: Keys): Keys => {
+    const [, ...rest] = keys[0];
+    const kept = keys
+      .map(([t, ...row]) => [t / PANTING.pace, ...row])
+      .filter(([t]) => t < duration)
+      .map(([t, ...row]) => {
+        const share = Math.min(1, (duration - t) / UPRIGHT);
+        return [t, ...row.map((v, i) => rest[i] + (v - rest[i]) * share)];
+      });
+    return [...kept, [duration, ...rest]];
+  };
   const [, , rested] = body.chest[0];
   const { hipL, hipR } = HANDS_ON_HIPS;
-  const eased = (t: number) => Math.min(1, t / 0.8, (duration - t) / 0.8);
+  const eased = (t: number) => Math.min(1, t / UPRIGHT, (duration - t) / UPRIGHT);
   return {
     ...played({ ...body, armL, armR }),
     duration,
@@ -74,7 +88,33 @@ export const pitchSpent: ClipBuilder = () => {
   };
 };
 
-export const sitBench = seated("sit", true);
+/** Turns, tilts and glances laid over someone sitting still: degrees, and metres at 15 m. */
+const RESTLESS = { turn: 1.6, bow: 1.3, tilt: 0.9, glance: 1.5, nod: 0.45 };
+/** Sitting about. The recorded people sat for a camera; a ballplayer never keeps quite so still. */
+export const sitBench: ClipBuilder = (context) => {
+  const clip = seated("sit", true)(context);
+  const { style } = context;
+  // Whole numbers of turns, so that it begins and ends in the sitting pose.
+  const times = (seconds: number) => Math.max(1, Math.round(clip.duration / seconds));
+  const slow = times(6.5 + 3 * style);
+  const quick = times(4.2 - 0.8 * style);
+  const swing = (t: number, turns: number) => Math.sin((2 * Math.PI * turns * t) / clip.duration);
+  return {
+    ...clip,
+    chest: clip.chest.map(([t, yaw, pitch, roll]) => [
+      t,
+      yaw + RESTLESS.turn * swing(t, slow),
+      pitch + RESTLESS.bow * swing(t, quick),
+      roll + RESTLESS.tilt * swing(t, slow + 1),
+    ]),
+    look: clip.look.map(([t, x, y, z]) => [
+      t,
+      x + RESTLESS.glance * swing(t, slow + 1),
+      y + RESTLESS.nod * swing(t, quick),
+      z,
+    ]),
+  };
+};
 export const sitHabit = seated("sit_habit");
 export const sitLaugh = seated("sit_laugh");
 export const sitTalkLeft = seated("sit_talk_left");

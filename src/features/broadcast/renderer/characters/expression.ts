@@ -130,8 +130,10 @@ export class LivingFace {
     const passed = this.at === null ? Infinity : cue.time < this.at ? 1 / 30 : cue.time - this.at;
     this.at = cue.time;
     const fresh = passed > 0.5;
+    // Moods come and go slowly; only gum, seeds and words make the mouth quick.
+    const busy = cue.mood !== "shouting" && Boolean(cue.habit?.act ?? cue.habit?.chewing);
     for (const name of EXPRESSIONS) {
-      const rate = EYES.has(name) ? 30 : QUICK.has(name) ? 22 : 5;
+      const rate = EYES.has(name) ? 30 : busy && QUICK.has(name) ? 22 : 5;
       const share = fresh || name === "blink" ? 1 : 1 - Math.exp(-passed * rate);
       this.values[name] += (target[name] - this.values[name]) * share;
     }

@@ -234,7 +234,9 @@ export const planIdle = (
   // Resting loops carry real, recorded movement, so they play to their end. Cutting one short
   // after a moment would bring everyone back to the same pose over and over.
   const watched = (seconds: number) => seenAt.some((at) => at >= t && at < t + seconds);
-  if (random.chance(0.5)) {
+  // Someone short of breath doesn't stand about first.
+  const breathless = worn > 0 && random.chance(1.4 * worn);
+  if (random.chance(0.5) && !breathless) {
     const style = random.next();
     if (!watched(lengthOf(rest, style))) add(rest, style, lengthOf(rest, style));
   }
@@ -255,7 +257,10 @@ export const planIdle = (
         t + lengthOf(motion, style) < until,
     );
     // Sometimes just wait: a whole turn of the resting loop, which has a life of its own.
-    const idle = random.chance(0.45) && !watched(lengthOf(rest, style));
+    const idle =
+      random.chance(0.45) &&
+      !(breathless && entries.length === 0) &&
+      !watched(lengthOf(rest, style));
     if (fits.length === 0 || idle) {
       add(rest, style, lengthOf(rest, style));
       continue;

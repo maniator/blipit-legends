@@ -91,7 +91,7 @@ const act = (chews: "gum" | "seeds", t: number, vary: Cosmetic): Planned => {
 const plan = (script: PlayScript, track: ActorTrack): readonly Planned[] => {
   const id = track.playerId ?? track.role;
   const chews = chewOf(id);
-  if (!chews || track.equipment.head === "mask") return [];
+  if (!chews || track.team === null || track.equipment.head === "mask") return [];
   const vary = cosmeticFor(`mouth:${script.event.seq}:${id}`);
   const wanted: Planned[] = [];
   for (const { t, kind, subject } of script.shots)

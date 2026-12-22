@@ -46,7 +46,6 @@ SEATED = {
     "sit_habit": [
         ("sit-chair-idle-touch-face", 0, 7.2, 12),
         ("sit-chair-idle-look-around", 0, 8.6, 10),
-        ("sit-chair-idle-scratch-head", 0, 6.4, 12),
         ("sit-chair-gestic-thoughtful", 0, 16.3, 8),
         ("sit-chair-idle-roll-head", 0, 9.9, 10),
         ("sit-chair-idle-touch-hair", 0, 7.3, 12),
