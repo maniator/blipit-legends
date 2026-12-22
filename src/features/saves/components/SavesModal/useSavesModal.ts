@@ -30,8 +30,11 @@ interface Params {
   decisionValues?: ManagerDecisionValues;
   currentSaveId: string | null;
   onSaveIdChange: (id: string | null) => void;
-  /** Called when the user loads a save; GameInner owns the actual restore logic. */
-  onLoadSave?: (slot: SaveRecord) => void;
+  /**
+   * Opens the save. `onLoaded` is for when it has taken the place of the game on screen, which may
+   * be later or never.
+   */
+  onLoadSave?: (slot: SaveRecord, onLoaded: () => void) => void;
 }
 
 export interface SavesModalState {
@@ -184,9 +187,12 @@ export const useSavesModal = ({
       ? slot
       : { ...slot, stateSnapshot: snap };
 
-    onSaveIdChange(slot.id);
-    onLoadSave?.(slotWithSnapshot);
-    log(`Loaded: ${slot.name}`);
+    const onLoaded = () => {
+      onSaveIdChange(slot.id);
+      log(`Loaded: ${slot.name}`);
+    };
+    if (onLoadSave) onLoadSave(slotWithSnapshot, onLoaded);
+    else onLoaded();
     close();
   };
 

@@ -62,8 +62,8 @@ export const writeSeasonGameProgress = (progress: SeasonGameProgress): boolean =
   const { seasonGameId } = progress.setup;
   try {
     moveSingleGame();
-    localStorage.setItem(LAST_GAME_KEY, seasonGameId);
     localStorage.setItem(KEY_PREFIX + seasonGameId, JSON.stringify(progress));
+    localStorage.setItem(LAST_GAME_KEY, seasonGameId);
     return true;
   } catch (err) {
     appLog.warn("[seasonGameProgress] could not keep the season game:", err);

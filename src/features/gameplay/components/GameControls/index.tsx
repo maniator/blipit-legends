@@ -98,10 +98,11 @@ const GameControls: React.FunctionComponent<Props> = ({
   } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
   const { leadsTo, openSave } = useGamePlace();
-  const handleLoadSave = (slot: SaveRecord) => {
+  const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
     const loadHere = () => {
       onLoadSave?.(slot);
       notifySaveLoaded();
+      onLoaded();
     };
     if (openSave) openSave(slot, loadHere);
     else loadHere();

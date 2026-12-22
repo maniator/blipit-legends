@@ -29,7 +29,7 @@ interface Props {
   decisionValues?: ManagerDecisionValues;
   currentSaveId: string | null;
   onSaveIdChange: (id: string | null) => void;
-  onLoadSave?: (slot: SaveRecord) => void;
+  onLoadSave?: (slot: SaveRecord, onLoaded: () => void) => void;
   /** When true a real game session is active and "Save current game" is shown. */
   gameStarted?: boolean;
 }

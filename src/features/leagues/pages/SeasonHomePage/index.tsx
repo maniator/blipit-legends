@@ -6,7 +6,7 @@ import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
-import { mayReplayLeftGames, replayQuestion } from "@feat/leagues/utils/leftGames";
+import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -62,11 +62,16 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   }, [season, seasonTeams]);
 
   const handleSimulateDay = React.useCallback(async () => {
-    if (!seasonId || !(await mayReplayLeftGames(seasonId, userSeasonTeamId))) return;
+    if (!seasonId) return;
+    // Before anything is awaited, so that a second click can't play another day.
+    setSimulating(true);
+    if (!(await mayReplayLeftGames({ seasonId, userSeasonTeamId }))) {
+      setSimulating(false);
+      return;
+    }
     setSimError(null);
     setNextGameReady(false);
     setNextGameId(null);
-    setSimulating(true);
     try {
       if (userSeasonTeamId) {
         const result = await advanceSeason({ seasonId, userSeasonTeamId });
@@ -97,8 +102,11 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
   const handleAutoSimNextGame = React.useCallback(async () => {
     if (!nextGameId || !seasonId || launchingGame) return;
-    if (keptLeagueGame(nextGameId) && !window.confirm(replayQuestion(1))) return;
     setLaunchingGame(true);
+    if (!(await mayReplayLeftGames({ seasonId, userSeasonTeamId, ownGameId: nextGameId }))) {
+      setLaunchingGame(false);
+      return;
+    }
     setSimError(null);
     try {
       const simResult = await simulateGame(seasonId, nextGameId);

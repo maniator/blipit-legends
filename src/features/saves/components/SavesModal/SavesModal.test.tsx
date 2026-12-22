@@ -202,7 +202,10 @@ describe("SavesModal", () => {
     renderModal({ onSaveIdChange, onLoadSave });
     await openPanel();
     fireEvent.click(screen.getAllByRole("button", { name: /^load$/i })[0]);
-    expect(onLoadSave).toHaveBeenCalledWith(slot);
+    expect(onLoadSave).toHaveBeenCalledWith(slot, expect.any(Function));
+    // Until the save is on screen, "Update save" must not write over it.
+    expect(onSaveIdChange).not.toHaveBeenCalled();
+    act(() => onLoadSave.mock.calls[0][1]());
     expect(onSaveIdChange).toHaveBeenCalledWith(slot.id);
   });
 
@@ -220,6 +223,7 @@ describe("SavesModal", () => {
     fireEvent.click(screen.getAllByRole("button", { name: /^load$/i })[0]);
     expect(onLoadSave).toHaveBeenCalledWith(
       expect.objectContaining({ id: slot.id, setup: slot.setup }),
+      expect.any(Function),
     );
   });
 
@@ -254,7 +258,9 @@ describe("SavesModal", () => {
         id: slotWithoutSnapshot.id,
         stateSnapshot: slotWithSnapshot.stateSnapshot,
       }),
+      expect.any(Function),
     );
+    act(() => onLoadSave.mock.calls[0][1]());
     expect(onSaveIdChange).toHaveBeenCalledWith(slotWithoutSnapshot.id);
   });
 
@@ -383,7 +389,7 @@ describe("SavesModal", () => {
     renderModal({ onLoadSave });
     await openPanel();
     fireEvent.click(screen.getAllByRole("button", { name: /^load$/i })[0]);
-    expect(onLoadSave).toHaveBeenCalledWith(slot);
+    expect(onLoadSave).toHaveBeenCalledWith(slot, expect.any(Function));
   });
 
   it("auto-loads imported save after successful paste import", async () => {
@@ -405,7 +411,7 @@ describe("SavesModal", () => {
       fireEvent.click(screen.getByRole("button", { name: /import from text/i }));
       await vi.waitFor(() => expect(onLoadSave).toHaveBeenCalled());
     });
-    expect(onLoadSave).toHaveBeenCalledWith(importedSlot);
+    expect(onLoadSave).toHaveBeenCalledWith(importedSlot, expect.any(Function));
   });
 
   it("auto-loads imported save after successful file import", async () => {
@@ -438,7 +444,7 @@ describe("SavesModal", () => {
       fireEvent.change(fileInput);
       await vi.waitFor(() => expect(onLoadSave).toHaveBeenCalled());
     });
-    expect(onLoadSave).toHaveBeenCalledWith(importedSlot);
+    expect(onLoadSave).toHaveBeenCalledWith(importedSlot, expect.any(Function));
   });
 
   it("defaults close button label to 'Close'", async () => {

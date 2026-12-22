@@ -72,6 +72,16 @@ describe("season game progress", () => {
     expect(readSeasonGameProgress("sg_1")).not.toBeNull();
   });
 
+  it("leaves the last game alone when a game can't be kept", () => {
+    writeSeasonGameProgress(inInning("sg_1", 4));
+    const full = vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
+      throw new Error("full");
+    });
+    expect(writeSeasonGameProgress(inInning("sg_2", 7))).toBe(false);
+    full.mockRestore();
+    expect(lastSeasonGameId()).toBe("sg_1");
+  });
+
   it.each(["", "not json", "{}", '{"setup":{"seasonGameId":"sg_1"}}'])(
     "ignores unusable stored text %j",
     (stored) => {

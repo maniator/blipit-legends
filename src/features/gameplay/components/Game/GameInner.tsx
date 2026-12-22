@@ -131,7 +131,7 @@ const resolveInstanceId = ({ id, setup }: Pick<ResumableGame, "id" | "setup">, s
 /** Stores right away that a save goes on as a copy, so that a reload finds it as one. */
 const keepAsLeagueCopy = (save: SaveRecord) => {
   const snapshot = save.stateSnapshot;
-  if (!snapshot || snapshot.state.gameOver || leagueGameIdOfSave(save) === null) return;
+  if (!snapshot || leagueGameIdOfSave(save) === null) return;
   const state = { ...snapshot.state, gameInstanceId: resolveInstanceId(save, snapshot.state) };
   SaveStore.updateProgress(save.id, state.pitchKey, {
     stateSnapshot: { ...snapshot, state },

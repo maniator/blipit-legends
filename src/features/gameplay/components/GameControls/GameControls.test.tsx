@@ -36,11 +36,15 @@ vi.mock("@feat/gameplay/hooks/useGameRefs", () => ({
   useGameRefs: vi.fn(() => ({ skipDecision: false })),
 }));
 
+const onLoaded = vi.hoisted(() => vi.fn());
 vi.mock("@feat/saves/components/SavesModal", () => ({
-  default: (props: { managedTeam: unknown; onLoadSave?: (slot: unknown) => void }) => (
+  default: (props: {
+    managedTeam: unknown;
+    onLoadSave?: (slot: unknown, onLoaded: () => void) => void;
+  }) => (
     <button
       data-managed-team={String(props.managedTeam)}
-      onClick={() => props.onLoadSave?.({ id: "save_1" })}
+      onClick={() => props.onLoadSave?.({ id: "save_1" }, onLoaded)}
     >
       Load test save
     </button>
@@ -339,11 +343,16 @@ describe("GameControls", () => {
     });
 
     it("hands a loaded save to the page instead of replacing the league game", async () => {
+      onLoaded.mockClear();
       const onLoadSave = vi.fn();
       renderLeagueGame(<GameControls gameStarted onLoadSave={onLoadSave} />);
       fireEvent.click(await screen.findByText("Load test save"));
       expect(openSave).toHaveBeenCalledWith({ id: "save_1" }, expect.any(Function));
       expect(onLoadSave).not.toHaveBeenCalled();
+      // The panel must not take the save for the game on screen, or it would write over it.
+      expect(onLoaded).not.toHaveBeenCalled();
+      openSave.mock.calls[0][1]();
+      expect(onLoaded).toHaveBeenCalledOnce();
     });
   });
 

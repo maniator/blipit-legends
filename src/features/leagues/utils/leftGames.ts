@@ -5,30 +5,44 @@ import { appLog } from "@shared/utils/logger";
 
 import { getDb } from "@storage/db";
 
-export const replayQuestion = (count: number): string =>
+const replayQuestion = (count: number): string =>
   count === 1
     ? "You left a league game partway. Simulating plays it again from the start. Continue?"
     : `You left ${count} league games partway. Simulating plays them again from the start. Continue?`;
 
+interface Simulation {
+  seasonId: string;
+  /** The team the player manages. Its games are not simulated, and nothing after its next one. */
+  userSeasonTeamId: string | null;
+  /** The exception: a game of the player's team that is simulated first. */
+  ownGameId?: string;
+}
+
+/** The games that `simulateGame`, `advanceSeason` and `simulateNextDay` are about to play. */
+const gamesToSimulate = (
+  games: SeasonGameRecord[],
+  { userSeasonTeamId, ownGameId }: Simulation,
+): SeasonGameRecord[] => {
+  const pending = games
+    .filter(({ status }) => status !== "completed")
+    .sort((a, b) => a.gameDay - b.gameDay || (a.id < b.id ? -1 : 1));
+  const next = pending.findIndex(
+    ({ id, homeSeasonTeamId, awaySeasonTeamId }) =>
+      id !== ownGameId && [homeSeasonTeamId, awaySeasonTeamId].includes(userSeasonTeamId ?? ""),
+  );
+  return pending.filter(({ id }, i) => id === ownGameId || next === -1 || i < next);
+};
+
 /**
- * Asks before a day is simulated that has games the player left partway.
+ * Asks before games are simulated that the player left partway.
  *
- * @param userSeasonTeamId - The team the player manages, whose games are not simulated.
  * @returns False when the player would rather finish them first.
  */
-export const mayReplayLeftGames = async (
-  seasonId: string,
-  userSeasonTeamId: string | null,
-): Promise<boolean> => {
+export const mayReplayLeftGames = async (simulation: Simulation): Promise<boolean> => {
+  const { seasonId } = simulation;
   try {
     const games = await readStored<SeasonGameRecord>((await getDb()).seasonGames, { seasonId });
-    const left = games.filter(
-      ({ id, status, homeSeasonTeamId, awaySeasonTeamId }) =>
-        status !== "completed" &&
-        homeSeasonTeamId !== userSeasonTeamId &&
-        awaySeasonTeamId !== userSeasonTeamId &&
-        keptLeagueGame(id) !== null,
-    );
+    const left = gamesToSimulate(games, simulation).filter(({ id }) => keptLeagueGame(id) !== null);
     return left.length === 0 || window.confirm(replayQuestion(left.length));
   } catch (err) {
     // Simulating reads the same games and reports what is wrong.
