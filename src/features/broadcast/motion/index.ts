@@ -1,4 +1,5 @@
 export { blendArms } from "./blendArms";
+export { borrowArm, reachWithArm } from "./borrowArm";
 export type { ArmShift } from "./clearBody";
 export { armShift, shiftArms, UNMOVED } from "./clearBody";
 export type { Footwork } from "./footwork";

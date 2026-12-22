@@ -231,6 +231,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         </React.Suspense>
         {onViewChange && (
           <ViewSwitcher
+            compact
             view={view}
             onViewChange={onViewChange}
             unavailableReason={broadcastProblem}
@@ -286,6 +287,7 @@ const GameControls: React.FunctionComponent<Props> = ({
       </Controls>
       {inBroadcast && (
         <BroadcastGate
+          teams={teams}
           manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
           alerts={{
             volume: alertVolume,
@@ -298,6 +300,7 @@ const GameControls: React.FunctionComponent<Props> = ({
           onNewGame={onNewGame}
           isCommitting={isCommitting}
           onUnavailable={onBroadcastUnavailable}
+          pictureProblem={broadcastProblem}
         />
       )}
       {!inBroadcast && gameStarted && managerMode && (

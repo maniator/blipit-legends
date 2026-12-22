@@ -42,13 +42,16 @@ export interface PlayedGame {
   log: string[];
 }
 
+/** Set to run the broadcast tests on other games than usual: this is added to every seed. */
+const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
+
 /** Plays a full AI-vs-AI game through the production pitch-dispatch path. */
 export const playGame = (
   seed: number,
   initial: State = makeMatchupState(),
   decisionValues = DEFAULT_MANAGER_DECISION_VALUES,
 ): PlayedGame => {
-  reinitSeed(seed.toString(36));
+  reinitSeed((seed + OTHER_GAMES).toString(36));
   const log: string[] = [];
   const step = withPlayEvents(
     reducerFactory((a) => {
@@ -83,4 +86,25 @@ export const playGame = (
   }
   unmount();
   return { events, actions, final: sim.game, log };
+};
+
+/** More games than this without a kind of play means that it no longer happens. */
+const MOST_GAMES = 30;
+
+/**
+ * Games starting at a seed, as many as it takes to see `count` of the plays a test is about. A
+ * change to the odds deals every seed another game, which may have none of them.
+ */
+export const playUntil = (
+  seed: number,
+  { wanted, count }: { wanted: (event: PlayEvent) => boolean; count: number },
+): PlayEvent[][] => {
+  const games: PlayEvent[][] = [];
+  let found = 0;
+  while (found < count && games.length < MOST_GAMES) {
+    const { events } = playGame(seed + games.length);
+    found += events.filter(wanted).length;
+    games.push(events);
+  }
+  return games;
 };

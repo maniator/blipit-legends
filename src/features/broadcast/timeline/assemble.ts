@@ -81,26 +81,6 @@ const kindOf = (state: State, stage: Stage | null, batterId: string | null): Pre
   return was?.playerId === batterId ? "same_batter" : "new_batter";
 };
 
-const addUmpires = (draft: ScriptDraft): void => {
-  const spots = [
-    ["ump_plate", UMPIRE_SPOTS.plate],
-    ["ump_first", UMPIRE_SPOTS.first],
-    ["ump_third", UMPIRE_SPOTS.third],
-  ] as const;
-  for (const [role, at] of spots) {
-    draft.add({
-      role,
-      team: null,
-      playerId: role,
-      at,
-      yaw: role === "ump_plate" ? Math.PI : yawToward(at, [0, -14]),
-      side: "R",
-      equipment: { glove: "none", head: role === "ump_plate" ? "mask" : "cap" },
-      idle: "stand",
-    });
-  }
-};
-
 /** Unhurried travel time: a walk for a few steps, a jog across the field. */
 const strollSeconds = (metres: number): number =>
   metres < 0.3 ? 0 : metres / (metres < 9 ? WALK : metres > 60 ? 5.4 : JOG) + 0.6;
@@ -169,6 +149,47 @@ const leisurely = (metres: number): number => metres / (metres > 20 ? JOG : 2.4)
 /** Seconds someone leaving the field needs, at an unhurried pace. */
 const exitSeconds = (player: StagePlayer): number => {
   return leisurely(routeLength([player.at, ...wayIn(player.team, player.role)]));
+};
+
+/** Metres a second at most for an umpire who has to be back before the next pitch. */
+const AMBLE = 3.4;
+
+/**
+ * Where to pick an umpire up when there is no time for the whole walk back. The camera opens on a
+ * cutaway, so this is an edit, not a teleport.
+ */
+const backToPost = (from: GroundPoint, to: GroundPoint, seconds: number): GroundPoint => {
+  const metres = distance(from, to);
+  const k = 1 - Math.min(1, (Math.max(0, seconds) * AMBLE) / Math.max(0.1, metres));
+  return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
+};
+
+/** The crew, on the way back to their posts from wherever the last play took them. */
+const addUmpires = (draft: ScriptDraft, stage: Stage | null, ready: number): void => {
+  const posts = [
+    ["ump_plate", UMPIRE_SPOTS.plate],
+    ["ump_first", UMPIRE_SPOTS.first],
+    ["ump_second", UMPIRE_SPOTS.second],
+    ["ump_third", UMPIRE_SPOTS.third],
+  ] as const;
+  for (const [role, at] of posts) {
+    const plate = role === "ump_plate";
+    const yaw = plate ? Math.PI : yawToward(at, [0, -14]);
+    const was = stage?.umpires?.find((umpire) => umpire.role === role);
+    const start = 0.3;
+    const deadline = Math.max(start + 0.1, ready - 0.6);
+    const actor = draft.add({
+      role,
+      team: null,
+      playerId: role,
+      at: was ? backToPost(was.at, at, deadline - start) : at,
+      yaw: was?.yaw ?? yaw,
+      side: "R",
+      equipment: { glove: "none", head: plate ? "mask" : "cap" },
+      idle: "stand",
+    });
+    if (was) bring(actor, { at, yaw }, { start, deadline });
+  }
 };
 
 /** On the bench, or close enough to it to need the opening to get out. */
@@ -267,6 +288,27 @@ const wayToBox = (
   ];
 };
 
+/** Metres from the plate that leave the umpire, the catcher and both boxes alone. */
+const ROUND_PLATE = 11;
+
+/** The jog in from the outfield to the on-deck circle, on the near side of the plate. */
+export const jogIn = (from: GroundPoint, deck: GroundPoint): GroundPoint[] => {
+  const metres = distance(from, deck);
+  const [dx, dz] = [(deck[0] - from[0]) / metres, (deck[1] - from[1]) / metres];
+  // How far along the straight way the plate is, and how close that way comes to it.
+  const along = -(from[0] * dx + from[1] * dz);
+  const miss = Math.hypot(from[0] + dx * along, from[1] + dz * along);
+  if (along <= 0 || along >= metres || miss >= ROUND_PLATE - 1) return [deck];
+  return [[Math.sign(deck[0]) * 13, -5], deck];
+};
+
+/** The whole jog to the on-deck circle, out of the dugout first if that is where it starts. */
+const jogWay = (from: GroundPoint, lane: GroundPoint[], deck: GroundPoint): GroundPoint[] => [
+  from,
+  ...lane,
+  ...jogIn(lane[lane.length - 1] ?? from, deck),
+];
+
 interface WalkUp {
   /** Where a jog in from the outfield ends and the walk begins. */
   jogTo: GroundPoint | null;
@@ -293,7 +335,7 @@ const planWalkUp = (
   const reach = Math.max(0.5, walking) * WALK;
   if (routeLength(route) > reach) return { jogTo: null, route: lastPart(route, reach), stops };
   const spare = walking - routeLength(route) / WALK;
-  if (jogTo && spare < strollSeconds(routeLength([...(lane.length ? lane : [from]), jogTo])))
+  if (jogTo && spare < strollSeconds(routeLength(jogWay(from, lane.slice(1, -1), jogTo))))
     return { jogTo: null, route, stops };
   return { jogTo, route, stops, lane: lane.slice(1, -1) };
 };
@@ -302,7 +344,7 @@ const planWalkUp = (
 const walkUpSeconds = (from: GroundPoint, post: CastMember, lane: GroundPoint[] = []): number => {
   const { jogTo, route } = planWalkUp(from, post, Infinity, lane);
   // Corners are rounded wide, which adds a little to the way.
-  const jog = jogTo ? strollSeconds(routeLength([from, ...lane.slice(1, -1), jogTo])) : 0;
+  const jog = jogTo ? strollSeconds(routeLength(jogWay(from, lane.slice(1, -1), jogTo))) : 0;
   return jog + walkSeconds(routeLength(route) * 1.03) + PRACTICE + STEP_IN + 0.1;
 };
 
@@ -367,8 +409,9 @@ const comeToBat = (
   let t0 = start;
   if (jogTo) {
     const from = batter.where(start).at;
-    t0 += strollSeconds(routeLength([from, ...lane, jogTo]));
-    batter.go({ t0: start, t1: t0, via: [...lane, jogTo], then: "bat_rest" });
+    const way = jogWay(from, lane, jogTo);
+    t0 += strollSeconds(routeLength(way));
+    batter.go({ t0: start, t1: t0, via: way.slice(1), then: "bat_rest" });
   }
   const latest = deadline - (stops ? STEP_IN : 0);
   // Corners are rounded wide, which adds a little to the way.
@@ -467,10 +510,13 @@ export const assemble = (
       Math.max(0, deadline - start) * HUSTLE,
     );
     const at = plan ? (plan.jogTo ? source : plan.route[0]) : edited;
+    // Picked up along the way, someone is already facing where they go.
+    const cutTo = distance(source, at) > 0.3;
+    const next = plan && !plan.jogTo ? plan.route[1] : (still[0] ?? member.at);
     const actor = draft.add({
       ...member,
       at,
-      yaw: origin?.yaw ?? (inPlace ? member.yaw : yawToward(at, still[0])),
+      yaw: (cutTo ? null : origin?.yaw) ?? (inPlace ? member.yaw : yawToward(at, next)),
       idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",
     });
     if (staying) resetInBox(actor, member, { from: start + 0.5, until: deadline, vary });
@@ -516,7 +562,7 @@ export const assemble = (
     .forEach((player, index) =>
       sendOff(draft, player, { index, gone: ready * 0.94, others: posted, arrivals }),
     );
-  addUmpires(draft);
+  addUmpires(draft, stage, ready);
   if (!inPlace)
     keepApart(draft.actors.values(), {
       until: ready,

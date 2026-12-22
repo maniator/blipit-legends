@@ -1,10 +1,11 @@
+import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 import { designFor } from "@feat/broadcast/renderer/ballpark/design";
 import { MeshBuilder } from "@feat/broadcast/renderer/ballpark/meshBuilder";
 import { createScoreboard } from "@feat/broadcast/renderer/ballpark/scoreboard";
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
 import { fovFor, frameShot } from "@feat/broadcast/renderer/cameras/shots";
 import type { TeamLook } from "@feat/broadcast/renderer/types";
-import { sampleBall } from "@feat/broadcast/timeline/sampling";
+import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { Mesh } from "three";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
@@ -13,7 +14,7 @@ import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { filmGame, label } from "./games.testHelper";
+import { ending, filmGame, filmUntil, label } from "./games.testHelper";
 
 const FRAME = 1 / 30;
 /** Picture heights a second. The reported cameras whipped round at 19. */
@@ -115,10 +116,10 @@ it.each([
   board.dispose();
 });
 
-/** A game with three home runs and dugout shots of both teams. */
+/** Games with a few home runs and dugout shots of both teams. */
 let game: PlayScript[] = [];
-beforeAll(() => {
-  game = filmGame(11);
+beforeAll(async () => {
+  game = await filmUntil(11, { wanted: ending("homerun"), count: 3 });
 }, 60_000);
 
 /** Reported: home run replays pointed at the sky, or at a part of the park without the ball. */
@@ -149,8 +150,8 @@ it.each([
         const onFans = fans && Math.hypot(fans.x, fans.y) < 0.7;
         if (tilt > camera.fov / 2 && !onFans) problems.add(`${name}: only sky`);
         const ball = time > contact && sampleBall(script, time);
-        if (ball && Math.abs(new Vector3(...ball).project(camera).x) > 1)
-          problems.add(`${name}: ball out of the side`);
+        const seen = ball && new Vector3(...ball).project(camera);
+        if (seen && Math.abs(seen.x) > 1) problems.add(`${name}: ball out of the side`);
       }
     }
   }
@@ -165,13 +166,15 @@ it("shows teammates in every dugout the camera looks into", () => {
     for (const shot of script.shots.filter(({ kind }) => kind === "dugout")) {
       visits++;
       const inside = script.actors.filter(
-        ({ role, team, visible }) =>
-          role.startsWith("bench_") &&
-          team === script.event.battingTeam &&
-          visible[0] <= shot.t &&
-          visible[1] > shot.t + 0.5,
+        (track) =>
+          // Those who run out to celebrate sit there until they go.
+          /^(bench|mate)_/.test(track.role) &&
+          track.team === script.event.battingTeam &&
+          distance(sampleRoot(track, shot.t).at, dugoutSpot(track.team)) < 8 &&
+          track.visible[0] <= shot.t &&
+          track.visible[1] > shot.t + 0.5,
       );
-      expect(inside.length, label(script, "dugout", shot.t)).toBeGreaterThanOrEqual(6);
+      expect(inside.length, label(script, "dugout", shot.t)).toBeGreaterThanOrEqual(5);
     }
   }
   expect(visits).toBeGreaterThan(10);

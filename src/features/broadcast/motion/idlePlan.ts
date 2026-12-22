@@ -252,6 +252,9 @@ export const planIdle = (
   const watched = (seconds: number) => seenAt.some((at) => at >= t && at < t + seconds);
   // Someone short of breath doesn't stand about first.
   const breathless = worn > 0 && random.chance(1.4 * worn);
+  // If the camera comes to him later, he gets his breath back then and not before.
+  const spentLater = (style: number) =>
+    breathless && seenAt.some((at) => at > t + lengthOf("pitch_spent", style) && at < until - 3);
   // Nobody spits every time there is a moment to.
   const spits = random.chance(SPITS);
   if (random.chance(0.5) && !breathless) {
@@ -273,6 +276,7 @@ export const planIdle = (
         (motion !== last || habits.length === 1) &&
         !(ONCE.has(motion) && used.has(motion)) &&
         (spits || motion !== "habit_spit") &&
+        (motion !== "pitch_spent" || !spentLater(style)) &&
         t + lengthOf(motion, style) < until,
     );
     // Sometimes just wait: a whole turn of the resting loop, which has a life of its own.

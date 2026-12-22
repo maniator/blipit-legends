@@ -126,6 +126,8 @@ export type LoadCharacterLibrary = (options: {
   rosters?: readonly TeamRoster[];
   quality: QualityLevel;
   baseUrl: string;
+  /** Fetch only these faces, for a picture of a few known people. */
+  faces?: readonly string[];
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal;
 }) => Promise<CharacterLibrary>;

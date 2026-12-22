@@ -1,6 +1,8 @@
 import { drawShow } from "@feat/broadcast/bigscreen";
+import { inkOn } from "@feat/broadcast/components/teamInk";
 
 import type { ScoreboardFeed, TeamLook } from "../types";
+import { shade } from "./bowl";
 import type { Page, Shout } from "./screenShow";
 
 /** Paints the big screen's pages and the line score under it. All sizes are in a fixed layout. */
@@ -44,15 +46,19 @@ const write = (g: Ink, text: string, x: number, y: number, style: TextStyle): vo
   g.fillText(text, x, y);
 };
 
+/** A team's color, deepened when it is too light for the screen's pale letters. */
+const underPaleInk = (color: string): string =>
+  inkOn(color) === inkOn("#000000") ? color : shade(color, 0.42);
+
 /** The club's colour, darkened toward the edges as on a printed card. */
 const backdrop = (g: Ink, color: string, x: number, w: number): void => {
   const { height } = SCREEN;
-  g.fillStyle = color;
+  g.fillStyle = underPaleInk(color);
   g.fillRect(x, 0, w, height);
-  const shade = g.createLinearGradient(0, 0, 0, height);
-  shade.addColorStop(0, "rgba(0,0,0,0.25)");
-  shade.addColorStop(1, "rgba(0,0,0,0.68)");
-  g.fillStyle = shade;
+  const falloff = g.createLinearGradient(0, 0, 0, height);
+  falloff.addColorStop(0, "rgba(0,0,0,0.25)");
+  falloff.addColorStop(1, "rgba(0,0,0,0.68)");
+  g.fillStyle = falloff;
   g.fillRect(x, 0, w, height);
 };
 
@@ -134,7 +140,7 @@ const welcomePage = (g: Ink, { teams, park }: PageContext): void => {
 const party = (g: Ink, { teams, t }: PageContext, lines: readonly string[], beat: number): void => {
   const [, home] = teams;
   const { width, height } = SCREEN;
-  g.fillStyle = home.primary;
+  g.fillStyle = underPaleInk(home.primary);
   g.fillRect(0, 0, width, height);
   const step = 180;
   g.fillStyle = "rgba(0,0,0,0.34)";
@@ -238,7 +244,7 @@ export const drawStrip = (g: Ink, feed: ScoreboardFeed, teams: Teams, between: b
   write(g, "H", 734, 20, head);
   teams.forEach((team, i) => {
     const y = 60 + i * 54;
-    g.fillStyle = team.primary;
+    g.fillStyle = underPaleInk(team.primary);
     g.fillRect(8, y - 24, 140, 48);
     write(g, team.abbreviation, 78, y + 2, { size: 40, room: 124, align: "center" });
     for (let k = 0; k < INNINGS; k++) {

@@ -52,6 +52,8 @@ of more than one and a half picture heights.
   how the play ends. A cut that only came on hits would give them away.
 - The camera on a pitch does not move before bat meets ball, not even on a foul.
 - After an out, the fielder who made it.
+- Celebrations at the plate, on the mound and in the dugout (`gathering`, `greeting`) come from the
+  low camera across the field. `casting.ts` knows that a dugout hides whoever walks in beside it.
 - Never two crowd pictures in a row.
 
 ## Replays

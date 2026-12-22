@@ -16,7 +16,9 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
   const casting = new Casting(rosters);
   const facesOf = (ids: readonly string[]) =>
     ids.map((id) => casting.lookOf({ id, kind: "player" }).face);
-  const first = rosters && [...facesOf(rosters.flatMap((r) => r.playing)), ...VETERAN_FACES];
+  const first = rosters
+    ? [...facesOf(rosters.flatMap((r) => r.playing)), ...VETERAN_FACES]
+    : options.faces;
   const assets = await loadCharacterAssets({ ...options, faces: first });
   const cast = new Set<Character>();
   let open = true;

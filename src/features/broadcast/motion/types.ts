@@ -57,6 +57,8 @@ export type MotionName =
   | "umpire_strikeout"
   | "umpire_out"
   | "umpire_safe"
+  | "umpire_foul"
+  | "umpire_fair"
   // Batter
   | "bat_stance"
   | "bat_swing"
@@ -87,11 +89,15 @@ export type MotionName =
   | "walk"
   | "jog"
   | "run"
+  | "walk_greet"
   // Everyone
   | "stand"
   | "celebrate"
   | "dejected"
   | "high_five"
+  | "clap"
+  | "hop"
+  | "handshake"
   | "sit_bench"
   | "warmup_throw"
   // Between plays: one-shots that start and end in a neutral pose (see clips/neutral.ts)

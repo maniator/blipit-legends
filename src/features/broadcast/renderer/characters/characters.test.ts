@@ -584,6 +584,18 @@ describe("loading", () => {
     fetched.mockRestore();
   });
 
+  it("fetches only the faces asked for when there is no game", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch");
+    const { face } = createIdentity(player);
+    const some = await loadCharacterLibrary({ quality: "medium", baseUrl: "/", faces: [face] });
+    const faces = fetched.mock.calls.map(([url]) => String(url)).filter((u) => /faces/.test(u));
+    expect(faces.length).toBeGreaterThan(0);
+    expect(faces.every((url) => url.includes(`/${face}`))).toBe(true);
+    expect(some.create(player).outdated).toBeUndefined();
+    some.dispose();
+    fetched.mockRestore();
+  });
+
   it("gives people who came in too early their own face once it is there", async () => {
     const everyone = Array.from({ length: 14 }, (_, i) => `Harbor:p${i}`);
     const some = await loadCharacterLibrary({

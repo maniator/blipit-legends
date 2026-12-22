@@ -27,7 +27,10 @@ afterEach(() => vi.restoreAllMocks());
 
 it("reports a 3D view that breaks and still leaves it to the app's error page", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  const props = { onUnavailable: vi.fn() } as unknown as React.ComponentProps<typeof BroadcastGate>;
+  const props = {
+    onUnavailable: vi.fn(),
+    teams: ["away", "home"],
+  } as unknown as React.ComponentProps<typeof BroadcastGate>;
   render(
     <AppPage>
       <BroadcastGate {...props} />

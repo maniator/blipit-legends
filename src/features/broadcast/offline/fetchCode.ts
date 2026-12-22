@@ -3,8 +3,14 @@ import { isPage } from "./isPage";
 import type { OfflineList } from "./offlineCopy";
 import { isNewerThanPage, LIST, listIn, savedList, url } from "./offlineCopy";
 
-const codeIn = ({ files }: OfflineList): string[] =>
-  files.map((file) => file.path).filter((path) => /^assets\/broadcast\/.*\.js$/.test(path));
+/** The picture's own code, which radio never needs. */
+const PICTURE = /^assets\/broadcast\/stadium-[^/]*\.js$/;
+
+const codeIn = ({ files }: OfflineList, picture: boolean): string[] =>
+  files
+    .map((file) => file.path)
+    .filter((path) => /^assets\/broadcast\/.*\.js$/.test(path))
+    .filter((path) => picture || !PICTURE.test(path));
 
 const savedCode = async (): Promise<Set<string>> => {
   if (typeof caches === "undefined" || !(await caches.has(CODE_CACHE))) return new Set();
@@ -16,12 +22,13 @@ const savedCode = async (): Promise<Set<string>> => {
  * Makes sure the 3D view's code can be reached before it is imported. Some browsers (Chrome 145
  * for one) remember a failed `import()` until the page is reloaded, so trying again could never
  * work; a failed `fetch` is forgotten at once. Rejects with a TypeError when the code cannot be
- * had, like `fetch` itself.
+ * had, like `fetch` itself. Without `picture` it leaves out what only the picture needs.
  */
-export const fetchCode = async (): Promise<void> => {
+export const fetchCode = async ({ picture }: { picture: boolean }): Promise<void> => {
   const saved = await savedCode().catch(() => new Set<string>());
   const copy = saved.size > 0 ? await savedList().catch(() => null) : null;
-  if (copy && !isNewerThanPage(copy) && codeIn(copy).every((path) => saved.has(url(path)))) return;
+  const complete = copy && codeIn(copy, picture).every((path) => saved.has(url(path)));
+  if (complete && !isNewerThanPage(copy)) return;
 
   let list: OfflineList | null;
   try {
@@ -35,7 +42,7 @@ export const fetchCode = async (): Promise<void> => {
   // A development server has no list, and a newer build's list does not name this page's files.
   if (!list || isNewerThanPage(list)) return;
   await Promise.all(
-    codeIn(list).map(async (path) => {
+    codeIn(list, picture).map(async (path) => {
       const response = await fetch(url(path));
       // A server may answer for a missing file with the app's page. The status goes last, where
       // the usage reports look for it.
