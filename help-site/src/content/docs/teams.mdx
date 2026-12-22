@@ -4,7 +4,7 @@ description: "Build a team, spend stat points and share it."
 ---
 
 import StackedTable from "../../components/StackedTable.astro";
-import { HITTER_STAT_CAP, PITCHER_STAT_CAP } from "@feat/customTeams/statBudget";
+import { HITTER_BAT_BUDGET, HITTER_STAT_CAP, PITCHER_STAT_CAP } from "@feat/customTeams/statBudget";
 
 Make your own teams in [Manage Teams](/teams). A team ready to play has nine hitters, one for each position, and at least one pitcher.
 
@@ -25,14 +25,14 @@ Make your own teams in [Manage Teams](/teams). A team ready to play has nine hit
 Once a team is saved, its name, abbreviation and city are fixed. So are its players' names and main stats. Check them before you press Save Team.
 :::
 
-- You can still change batting order, positions, batting and throwing hands and Stamina.
+- You can still change batting order, positions, batting and throwing hands, Stamina and Fielding.
 - You can add and remove players at any time.
 - You can change the team's colors at any time, even during an active season.
 - While a team is in an active [season](/help/leagues/), changes to its roster can't be saved.
 
 ## What each stat does
 
-Each stat runs from 0 to 100. A hitter's three stats can add up to {HITTER_STAT_CAP}. A pitcher's can add up to {PITCHER_STAT_CAP}.
+Each stat runs from 0 to 100. A hitter's Contact, Power, Speed and half of Fielding can add up to {HITTER_STAT_CAP}. A pitcher's Velocity, Control and Movement can add up to {PITCHER_STAT_CAP}.
 
 <StackedTable>
 
@@ -44,9 +44,20 @@ Each stat runs from 0 to 100. A hitter's three stats can add up to {HITTER_STAT_
 | Velocity | Pitchers | Harder to hit well.                                                                             |
 | Control  | Pitchers | More strikes, fewer walks.                                                                      |
 | Movement | Pitchers | Weaker contact and easier outs.                                                                 |
+| Fielding | Everyone | Covers more ground and makes fewer errors. Free for pitchers.                                   |
 | Stamina  | Everyone | Stays sharp longer in a game. It doesn't use up points, and it is full again for the next game. |
 
 </StackedTable>
+
+## Fielding and the limit
+
+- Every 2 points of Fielding use 1 point, so an average glove (60) leaves {HITTER_BAT_BUDGET} for the other three.
+- Fielding matters most at shortstop, third and second, and not at all for a DH.
+- Some players start with a glove good enough to put them over the limit. That is allowed.
+
+:::caution[Watch out]
+If you lower a glove like that and save, you can't raise it back over the limit.
+:::
 
 :::tip
 A new player starts over the limit. Lower something before you save.

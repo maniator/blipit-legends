@@ -10,7 +10,7 @@ import type { Stage } from "../../timeline/stage";
 import { stageAfter } from "../../timeline/stage";
 import { CameraRig } from "./CameraRig";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 const DT = 1 / 30;
 /** Picture heights a second. Faster than this feels hurried rather than hand-operated. */

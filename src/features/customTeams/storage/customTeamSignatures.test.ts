@@ -69,6 +69,12 @@ describe("buildTeamFingerprint", () => {
 // ── buildPlayerSig ───────────────────────────────────────────────────────────
 
 describe("buildPlayerSig", () => {
+  it("ignores the fielding rating, which is filled in when a player gets a new ID", () => {
+    const player = makePlayer({ role: "batter" });
+    const rated = { ...player, batting: { ...player.batting!, fielding: 71 } } as TeamPlayer;
+    expect(buildPlayerSig(rated)).toBe(buildPlayerSig(player));
+  });
+
   it("returns an 8-char hex string", () => {
     const p = makePlayer();
     expect(buildPlayerSig(p)).toMatch(/^[0-9a-f]{8}$/);

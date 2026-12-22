@@ -20,10 +20,7 @@ const makePlayerState = (overrides: Partial<SeasonPlayerStateRecord>): SeasonPla
 const BASE_INPUT = {
   seasonId: "s_season01",
   rulesetVersion: 1,
-  winnerSeasonTeamId: "st_home",
-  loserSeasonTeamId: "st_away",
-  winnerStartingPitcherId: "p_sp_home",
-  loserStartingPitcherId: "p_sp_away",
+  startingPitcherIds: ["p_sp_home", "p_sp_away"],
   rosterSnapshotBySeasonTeamId: {
     st_home: {
       pitchers: [
@@ -117,6 +114,18 @@ describe("computePitcherFatigueUpdates", () => {
     expect(patch?.pitcherAvailability).toBeCloseTo(1.0);
   });
 
+  it("an SP who pitches in relief gets tired without being credited with a start", () => {
+    const states = [makePlayerState({ playerId: "p_sp_home", pitcherStartsThisSeason: 2 })];
+    const [patch] = computePitcherFatigueUpdates({
+      ...BASE_INPUT,
+      startingPitcherIds: [],
+      reliefPitcherIds: ["p_sp_home"],
+      allPlayerStates: states,
+    });
+
+    expect(patch).toMatchObject({ pitcherDaysRest: 0, pitcherStartsThisSeason: 2 });
+  });
+
   it("'SP/RP' role is treated as SP for recovery curve", () => {
     const states = [
       makePlayerState({
@@ -176,7 +185,7 @@ describe("computePitcherFatigueUpdates", () => {
     // Make the RP the winner's starter for this test.
     const patches = computePitcherFatigueUpdates({
       ...BASE_INPUT,
-      winnerStartingPitcherId: "p_rp_home",
+      reliefPitcherIds: ["p_rp_home"],
       allPlayerStates: states,
     });
     const patch = patches.find((p) => p.id === "sps_p_rp_home");
@@ -195,8 +204,7 @@ describe("computePitcherFatigueUpdates", () => {
     // SP is NOT in the pitched set for this test.
     const patches = computePitcherFatigueUpdates({
       ...BASE_INPUT,
-      winnerStartingPitcherId: "p_someone_else",
-      loserStartingPitcherId: "p_sp_away",
+      startingPitcherIds: ["p_someone_else", "p_sp_away"],
       allPlayerStates: states,
     });
     const patch = patches.find((p) => p.id === "sps_p_sp_home");
@@ -216,7 +224,7 @@ describe("computePitcherFatigueUpdates", () => {
     ];
     const patches = computePitcherFatigueUpdates({
       ...BASE_INPUT,
-      winnerStartingPitcherId: "p_rp_home", // RP appears today too
+      reliefPitcherIds: ["p_rp_home"], // RP appears today too
       allPlayerStates: states,
     });
     const patch = patches.find((p) => p.id === "sps_p_rp_home");

@@ -378,10 +378,23 @@ describe("DecisionButtons", () => {
           onDispatch={noop}
         />,
       );
-      expect(screen.getByText(/deploy defensive shift/i)).toBeTruthy();
+      expect(screen.getByText(/shift the infield/i)).toBeTruthy();
       expect(screen.getByRole("button", { name: /shift on/i })).toBeTruthy();
       expect(screen.getByRole("button", { name: /normal alignment/i })).toBeTruthy();
       expect(screen.getByRole("button", { name: /skip/i })).toBeTruthy();
+    });
+
+    it("says who the shift helps against and how the next batters hit", () => {
+      render(
+        <DecisionButtons
+          pendingDecision={decision}
+          strategy="balanced"
+          dueUpSides="L, R, L"
+          onSkip={noop}
+          onDispatch={noop}
+        />,
+      );
+      expect(screen.getByText(/helps against lefties only.*due up: L, R, L/i)).toBeTruthy();
     });
 
     it("calls onDispatch with set_defensive_shift true on Shift On click", async () => {

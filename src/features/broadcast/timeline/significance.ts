@@ -9,6 +9,7 @@ const BY_RESULT: Record<string, number> = {
   strikeout: 0.32,
   sacrifice_fly: 0.35,
   single: 0.25,
+  reached_on_error: 0.35,
   walk: 0.15,
 };
 

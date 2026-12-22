@@ -1,8 +1,8 @@
 """Turns the cached equipment parts into the shipped textures and models.
 
-People, uniforms and hats come from people.py, which also writes the rig description.
+Faces, arms and hats come from people.py, which also writes the rig description.
 
-Run: python build.py <anny data dir> <work dir>
+Run: python build.py <anny data dir> <work dir> <folder of scans>
 """
 
 import pickle
@@ -12,7 +12,9 @@ from pathlib import Path
 import numpy as np
 import occlusion
 import paint_kit
+import scans
 from athlete import MORPHS, REST, Athlete
+from equipment import Hand
 from glb import Writer
 from lod import LEVELS, STANDOFF, budget, ordered, simplify
 from PIL import Image
@@ -22,8 +24,10 @@ from unwrap import pack
 ROOT = REST.parents[4]
 OUT = ROOT / "public/broadcast/characters"
 KIT = 2048
-# The rest of the atlas was made for clothes that people.py has replaced.
-SHIPPED = ("sock", "shoe", "catcher_helmet", "mask", "glove", "mitt", "chest_protector", "shin_guard", "bat")
+CLOTH = 2048
+# Everything on the gear atlas, then everything on the cloth atlas.
+GEAR = ("belt", "sock", "shoe", "catcher_helmet", "mask", "glove", "mitt", "chest_protector", "shin_guard", "bat")
+GARMENTS = ("jersey", "pants", "pants_high")
 
 
 def save(name, image, quality=90):
@@ -53,24 +57,32 @@ if __name__ == "__main__":
     bones = helpers(athlete, athlete.vertices)
     contract = list(athlete.joints)
     names = contract + [b[0] for b in bones]
-    kit = [p for p in parts.values() if p.atlas == "kit"]
-    pack(kit, KIT)
+    parts["glove"] = scans.glove(sys.argv[3], Hand(athlete), contract, len(MORPHS))
+    parts["shoe"] = scans.cleat(sys.argv[3], parts["shoe"], len(MORPHS))
+    gear, cloth = ([parts[name] for name in names] for names in (GEAR, GARMENTS))
+    pack(gear, KIT)
+    density = max(r[4] for r in pack(cloth, CLOTH).values())
+    print("cloth texture is", round(CLOTH / density, 3), "m wide")
+    # kitMaterial.ts spaces its pinstripes and threads by this.
+    assert abs(CLOTH / density - 2.5) < 0.15, "change PINSTRIPES and THREADS in kitMaterial.ts to match"
     weights = {
-        p.name: full_weights(names, np.pad(p.w, ((0, 0), (0, len(bones)))), p.v, athlete) for p in kit
+        p.name: full_weights(names, np.pad(p.w, ((0, 0), (0, len(bones)))), p.v, athlete) for p in gear + cloth
     }
     levels = {
-        level: {p.name: simplify(p, budget(p, level), weights[p.name], names) for p in kit}
+        level: {p.name: simplify(p, budget(p, level), weights[p.name], names) for p in gear + cloth}
         for level in LEVELS
     }
 
-    normal, mask, _ = paint_kit.paint(athlete, kit, levels["near"], KIT)
+    normal, mask, _ = paint_kit.paint(athlete, gear, levels["near"], KIT)
     save("kit-normal", normal_image(normal)), save("kit-mask", mask, 88)
+    normal, mask, _ = paint_kit.paint(athlete, cloth, levels["near"], CLOTH)
+    save("cloth-normal", normal_image(normal), 86), save("cloth", mask[..., :1].repeat(3, -1), 84)
     for level, faces in levels.items():
-        writer = Writer()
-        for part in (parts[name] for name in SHIPPED):
+        writer = Writer("GPL-3.0; glove and shoe CC BY 4.0, see docs/broadcast/assets.md")
+        for part in gear + cloth:
             keep, f = ordered(faces[part.name], len(part.v))
             joints, share = top_four(weights[part.name][keep])
             v = part.v + part.n * STANDOFF.get(level, {}).get(part.name, 0)
             writer.mesh(part.name, f, v[keep], part.n[keep], part.uv[keep], joints, share, part.z[keep], part.m[keep], MORPHS)
         size = writer.save(OUT / f"equipment-{level}.glb")
-        print(f"equipment-{level}.glb {size / 1024:7.0f} KB ", {k: len(faces[k]) for k in SHIPPED})
+        print(f"equipment-{level}.glb {size / 1024:7.0f} KB ", {k: len(f) for k, f in faces.items()})

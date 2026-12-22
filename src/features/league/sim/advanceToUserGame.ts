@@ -16,6 +16,7 @@
  * The user's own game is NOT simulated headlessly — it is returned as `nextGameId`
  * for the caller to handle (either watch mode or quick-sim).
  */
+import { isSeasonActive } from "@feat/league/utils/seasonLock";
 import { appLog } from "@shared/utils/logger";
 import { nanoid } from "nanoid";
 
@@ -105,8 +106,7 @@ export async function advanceToUserGame(
     let madeProgress = false;
     for (const game of headlessBefore) {
       // The season can be abandoned from another page while this is still running.
-      const season = await db.seasons.findOne(seasonId).exec();
-      if (season?.status === "abandoned") return { nextGameId: null, gamesSimulated };
+      if (!(await isSeasonActive(db, seasonId))) return { nextGameId: null, gamesSimulated };
 
       const outcome = await runHeadlessGame({
         seasonGameId: game.id,

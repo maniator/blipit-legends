@@ -71,6 +71,8 @@ export const startGameIn3D = async (page: Page, options: GameConfig = {}): Promi
 };
 
 interface LoadDecisionOptions {
+  /** Who the user manages; the saved game has the away team, at bat. */
+  managedTeam?: 0 | 1;
   /** Changes the saved game before it is signed, for example the bases or the count. */
   editState?: (state: SavedState) => void;
   /** Runs on the home screen once both teams exist, before the game is loaded. */
@@ -84,12 +86,13 @@ interface LoadDecisionOptions {
 export const importDecision = async (
   page: Page,
   decision?: Decision,
-  { editState, prepareTeams }: LoadDecisionOptions = {},
+  { editState, managedTeam, prepareTeams }: LoadDecisionOptions = {},
 ): Promise<boolean> => {
   const file = path.resolve(__dirname, "../fixtures/pending-decision-pinch-hitter.json");
   const save = JSON.parse(readFileSync(file, "utf8"));
   const { state } = save.header.stateSnapshot;
   if (decision) state.pendingDecision = decision;
+  if (managedTeam !== undefined) save.header.setup.managedTeam = managedTeam;
   editState?.(state);
   await resetAppState(page);
   await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");

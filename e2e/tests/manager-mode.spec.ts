@@ -213,18 +213,19 @@ test.describe("Manager Mode", () => {
     })),
   };
 
-  const DECISIONS: [string, Decision][] = [
-    ["pinch hitter for a tired batter", TIRED_BATTER],
-    ["intentional walk or steal", { kind: "ibb_or_steal", base: 1, successPct: 81 }],
+  // The away team is at bat, and a walk is for the manager in the field to decide.
+  const DECISIONS: [string, Decision, 0 | 1][] = [
+    ["pinch hitter for a tired batter", TIRED_BATTER, 0],
+    ["intentional walk or steal", { kind: "ibb_or_steal", base: 1, successPct: 81 }, 1],
   ];
 
-  for (const [name, decision] of DECISIONS) {
+  for (const [name, decision, managedTeam] of DECISIONS) {
     test(`everything is in reach on phones: ${name}`, async ({ page }, testInfo) => {
       // It sets its own sizes, so one Chromium and one WebKit project are enough.
       test.skip(!["desktop", "iphone-15"].includes(testInfo.project.name));
       await page.setViewportSize({ width: 390, height: 664 });
       await page.clock.install();
-      await importDecision(page, decision);
+      await importDecision(page, decision, { managedTeam });
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toBeVisible({ timeout: 10_000 });
       // Stops the ten-second countdown, so that every size sees the same decision.

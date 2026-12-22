@@ -124,7 +124,7 @@ export const solveJoint = (
 
 type LimbBones = readonly [root: BoneName, mid: BoneName, end: BoneName];
 
-const solveLimb = (
+export const solveLimb = (
   rest: SkeletonRest,
   [a, b, c]: LimbBones,
   root: Vec3,
