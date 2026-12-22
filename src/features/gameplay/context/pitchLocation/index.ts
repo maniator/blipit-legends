@@ -6,5 +6,5 @@
  */
 export type { LocatePitchOptions } from "./locatePitch";
 export { locatePitch } from "./locatePitch";
-export { recordPitch } from "./recordPitch";
+export { describePitch, recordPitch } from "./recordPitch";
 export type { PitchLocation, PitchRecord, RecordedPitchOutcome } from "./types";

@@ -51,36 +51,42 @@ const pitchOutcome = (
 };
 
 /**
- * Adds the pitch just thrown, with its location, to `after.atBatPitches`.
+ * Describes the pitch that `action` throws, with its location. Pure: the same pitch gives
+ * the same record however often it is asked for, so a handler may call this to learn where
+ * the ball was before it resolves the play, and `recordPitch` will store the same answer.
  *
- * Everything about the matchup is read from `before`, because `after` may already show
- * the next batter or half-inning. Draws nothing from the game's own random sequence.
+ * `before` is the state as the action found it; `after` may already show the next batter.
  */
-export const recordPitch = (before: State, action: GameAction, after: State): State => {
-  const outcome = pitchOutcome(before, action, after);
-  if (!outcome) return after;
-
+export const describePitch = (
+  before: State,
+  action: GameAction,
+  outcome: RecordedPitchOutcome,
+): PitchRecord => {
   const { pitchType = null, battedBallType = null } = (action.payload ?? {}) as PitchPayload;
   const { balls, strikes, atBat: battingTeam } = before;
   const pitchKey = before.pitchKey ?? 0;
   const pitchingTeam = (1 - battingTeam) as 0 | 1;
-  const batterId = resolveBatterPlayerId(before, battingTeam, before.batterIndex[battingTeam]);
+  const slot = before.batterIndex[battingTeam];
+  // Same fallback as resolvePitch: an unknown player bats and throws right.
+  const lineupId = before.lineupOrder?.[battingTeam]?.[slot];
   const pitcherId =
     before.rosterPitchers?.[pitchingTeam]?.[before.activePitcherIdx?.[pitchingTeam] ?? 0] ?? null;
   const pitcherHand = pitcherId
     ? resolvePitcherHandedness(before.handednessByTeam?.[pitchingTeam]?.[pitcherId], pitcherId)
     : "R";
   const batterSide = resolveEffectiveBatterSide(
-    resolvePlayerHandedness(before.handednessByTeam?.[battingTeam]?.[batterId], batterId),
+    lineupId
+      ? resolvePlayerHandedness(before.handednessByTeam?.[battingTeam]?.[lineupId], lineupId)
+      : "R",
     pitcherHand,
   );
   const { controlMod, staminaMod } =
     (pitcherId && before.resolvedMods?.[pitchingTeam]?.[pitcherId]) || ZERO_MODS;
   const bunt = action.type === "bunt_attempt";
 
-  const record: PitchRecord = {
+  return {
     pitchKey,
-    batterId,
+    batterId: resolveBatterPlayerId(before, battingTeam, slot),
     pitcherId,
     batterSide,
     pitcherHand,
@@ -106,9 +112,17 @@ export const recordPitch = (before: State, action: GameAction, after: State): St
       ),
     }),
   };
+};
 
+/**
+ * Adds the pitch just thrown to `after.atBatPitches`. Draws nothing from the game's own
+ * random sequence and changes nothing else.
+ */
+export const recordPitch = (before: State, action: GameAction, after: State): State => {
+  const outcome = pitchOutcome(before, action, after);
+  if (!outcome) return after;
   // Every pitch either moves the count or ends the at-bat, so 0-0 always means a new one.
-  const startsAtBat = balls === 0 && strikes === 0;
+  const startsAtBat = before.balls === 0 && before.strikes === 0;
   const earlier = startsAtBat ? [] : (before.atBatPitches ?? []);
-  return { ...after, atBatPitches: [...earlier, record] };
+  return { ...after, atBatPitches: [...earlier, describePitch(before, action, outcome)] };
 };

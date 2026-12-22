@@ -119,6 +119,22 @@ describe("locatePitch", () => {
     expect(pitches(3)).toBeLessThan(pitches(0));
   });
 
+  it("never lines misses up along the edge of the box", () => {
+    const missed = [
+      ...situations.flatMap((s) => [
+        { ...s, outcome: "ball" as const },
+        { ...s, outcome: "swinging_strike" as const },
+      ]),
+      { outcome: "ball", pitchType: "fastball", balls: 3, controlMod: 20 },
+      { outcome: "in_play", bunt: true, controlMod: 20 },
+    ] satisfies LocatePitchOptions[];
+    for (const options of missed) {
+      const misses = throwMany(options, 2000).filter((p) => !inZone(p));
+      const onEdge = ({ x, y }: PitchLocation) => Math.max(Math.abs(x), Math.abs(y)) === MIN_MISS;
+      expect(share(misses, onEdge)).toBeLessThan(0.05);
+    }
+  });
+
   it("throws intentional balls far outside, away from the batter", () => {
     expect(locatePitch(createPitchStream(1, 1), { outcome: "intentional_walk" }).x).toBe(3);
     const lefty = { outcome: "intentional_walk", batterSide: "L" } as const;

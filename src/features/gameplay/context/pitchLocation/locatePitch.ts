@@ -19,6 +19,7 @@ export const MAX_MISS_INSIDE = 1.9;
 /** Farthest from the middle a batter still offers at. */
 export const MAX_CHASE = 1.9;
 
+/** Beyond every other limit: a display should say "intentional walk" rather than draw a dot. */
 const INTENTIONAL_WALK: PitchLocation = { x: 3, y: 0.5 };
 
 const MAX_TRIES = 12;
@@ -100,21 +101,24 @@ const pushOut = ({ x, y }: PitchLocation): PitchLocation =>
     ? { x: x < 0 ? -MIN_MISS : MIN_MISS, y }
     : { x, y: y < 0 ? -MIN_MISS : MIN_MISS };
 
-const aimPitch = ({
-  pitchType,
-  batterSide = "R",
-  pitcherHand = "R",
-  balls = 0,
-  strikes = 0,
-  controlMod = 0,
-  fatigueFactor = 1,
-}: LocatePitchOptions): Aim => {
+const aimPitch = (
+  {
+    pitchType,
+    batterSide = "R",
+    pitcherHand = "R",
+    balls = 0,
+    strikes = 0,
+    controlMod = 0,
+    fatigueFactor = 1,
+  }: LocatePitchOptions,
+  inZone: boolean,
+): Aim => {
   const type = pitchType ?? "fastball";
   const base = PITCH_AIM[type];
   const x = pitcherHand === "R" ? base.x[batterSide] : -base.x[batterSide === "R" ? "L" : "R"];
   const hang = type === "fastball" ? 0 : (fatigueFactor - 1) * 0.5;
-  // Behind 3-0 or 3-1 he needs a strike and goes for the middle.
-  const needsStrike = balls === 3 && strikes < 2;
+  // Behind 3-0 or 3-1 he goes for the middle, unless this is one that got away.
+  const needsStrike = inZone && balls === 3 && strikes < 2;
   const pull = needsStrike ? 0.6 : 1;
   const scatter =
     (1 - controlMod / 100) * (1 + (fatigueFactor - 1) * 0.4) * (needsStrike ? 0.85 : 1);
@@ -153,9 +157,10 @@ const chanceInZone = ({
 };
 
 const chooseAim = (options: LocatePitchOptions, inZone: boolean): Aim => {
-  const aim = aimPitch(options);
+  const aim = aimPitch(options, inZone);
   const { outcome, bunt, battedBallType, balls = 0, strikes = 0 } = options;
-  if (outcome === "in_play" && bunt) return { x: 0, y: 0.1, spreadX: 0.6, spreadY: 0.6 };
+  if (outcome === "in_play" && bunt)
+    return inZone ? { x: 0, y: 0.1, spreadX: 0.6, spreadY: 0.6 } : { ...aim, y: 0.1 };
   if (outcome === "in_play" && battedBallType) {
     const contact = CONTACT_AIM[battedBallType];
     // Contact off the plate needs the pitch's own wider scatter to get there.
@@ -184,18 +189,22 @@ export const locatePitch = (next: () => number, options: LocatePitchOptions): Pi
     x: away * clamp(x * away, -Math.min(farthest, MAX_MISS_INSIDE), farthest),
     y: clamp(y, -farthest, farthest),
   });
-  const throwOne = (): PitchLocation => ({
-    x: round(aim.x + bell(next) * aim.spreadX),
-    y: round(aim.y + bell(next) * aim.spreadY),
-  });
+  // A miss by an accurate pitcher can take a few throws, so let it wander a little more each time.
+  const throwOne = (tries: number): PitchLocation => {
+    const wander = inZone ? 1 : 1 + tries * 0.1;
+    return {
+      x: round(aim.x + bell(next) * aim.spreadX * wander),
+      y: round(aim.y + bell(next) * aim.spreadY * wander),
+    };
+  };
   const isPossible = (spot: PitchLocation): boolean => {
     const { x, y } = limit(spot);
     return x === spot.x && y === spot.y && (inZone ? isInZone(spot) : isClearMiss(spot));
   };
 
   // Throwing again, rather than trimming, keeps pitches from piling up along the limits.
-  let spot = throwOne();
-  for (let tries = 1; tries < MAX_TRIES && !isPossible(spot); tries++) spot = throwOne();
+  let spot = throwOne(0);
+  for (let tries = 1; tries < MAX_TRIES && !isPossible(spot); tries++) spot = throwOne(tries);
   if (isPossible(spot)) return spot;
   if (inZone) return { x: clamp(spot.x, -1, 1), y: clamp(spot.y, -1, 1) };
   const nearest = limit(spot);
