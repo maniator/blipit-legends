@@ -1,10 +1,11 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { distance } from "@feat/broadcast/field/geometry";
+import { turnSeconds } from "@feat/broadcast/motion";
 import type { Pacing, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it, vi } from "vitest";
 
 import { filmGame } from "../regressions/games.testHelper";
-import { sampleActor, sampleRoot, sampleSpareBall, toWorld } from "./sampling";
+import { sampleActor, sampleRoot, sampleSpareBall, toWorld, turnBy } from "./sampling";
 import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
 
@@ -171,6 +172,26 @@ it("moves nobody faster than they can run", () => {
         was = now;
       }
     }
+  expect(problems.slice(0, 10)).toEqual([]);
+});
+
+/** Seen in a clip: the pitcher whipped half round in a quarter of a second as the ball came in. */
+it("gives people time to turn round before they throw or catch", () => {
+  const warming = new Set(["warmup_throw", "field_catch_chest", "field_catch_high", "field_tag"]);
+  const problems: string[] = [];
+  let turns = 0;
+  for (const script of breaks)
+    for (const { role, path, segments } of script.actors)
+      path.slice(1).forEach((key, i) => {
+        const from = path[i];
+        const turn = Math.abs(turnBy(0, (key.yaw ?? 0) - (from.yaw ?? 0), 1));
+        if (key.t > releaseOf(script) || distance(from.at, key.at) > 0.02 || turn < 1.2) return;
+        const { motion } = segments.filter(({ t0 }) => t0 <= key.t + 0.02).pop()!;
+        turns += 1;
+        if (warming.has(motion) && key.t - from.t < 0.7 * turnSeconds(turn))
+          problems.push(`${label(script, role, key.t)}: ${motion}, ${turn.toFixed(1)} radians`);
+      });
+  expect(turns).toBeGreaterThan(100);
   expect(problems.slice(0, 10)).toEqual([]);
 });
 

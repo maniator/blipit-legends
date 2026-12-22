@@ -88,19 +88,26 @@ const settle = (draft: ScriptDraft, role: ActorRole, post: Post, from: number): 
   else actor.go({ t0, t1: t0 + walkBack(metres), via: [post.at], yaw: post.yaw });
 };
 
-/** Turns to someone in good time, so nobody has to whip round as the ball arrives. */
-const turnTo = (draft: ScriptDraft, role: ActorRole, other: ActorRole, t: number): void => {
+/** A turn right round takes this long, and whoever catches or throws has to have made it. */
+const TURNED_BEFORE = 1.9;
+
+/** Turns to where someone will be, in time, so nobody has to whip round as the ball arrives. */
+const turnTo = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  other: ActorRole,
+  { from, by }: { from: number; by: number },
+): void => {
   const actor = draft.get(role);
-  const t0 = Math.max(t, actor.idleFrom);
-  actor.face(t0, draft.get(other).where(t0).at);
+  actor.face(Math.max(from, actor.idleFrom), draft.get(other).where(by).at);
 };
 
 /* ---------------------------------------------------------------- pitcher and catcher */
 
 /** Seconds a warm-up pitch is in the air: easier than any in the game. */
 const PITCH_SECONDS = 0.6;
-/** The catcher looks at it, stands up and lobs it back. */
-const RETURN_AFTER = 1.6;
+/** The catcher stands up and waits for the pitcher to walk back and turn round, then lobs it. */
+const RETURN_AFTER = 2.6;
 const LOB = 1;
 /** From the ball coming back until the pitcher comes set again. */
 const BREATH = 0.7;
@@ -175,7 +182,7 @@ const throwDown = (bag: "2B" | "SS", corner?: "3B"): Ending => ({
 /** In front of the bag, where the throw comes in. */
 const BAG: GroundPoint = [SECOND[0] + 0.5, SECOND[1] + 0.9];
 /** How long before the last pitch whoever covers second leaves for the bag. */
-const COVER_BEFORE = 1;
+const COVER_BEFORE = 1.7;
 
 const finishWith = (
   draft: ScriptDraft,
@@ -204,14 +211,14 @@ const finishWith = (
     ball,
   });
   // Everyone turns with the ball as it goes round.
-  turnTo(draft, "P", bag, release);
+  turnTo(draft, "P", bag, { from: release, by: arrive });
   const moments: WarmupMoment[] = [
     { t: caught - PITCH_SECONDS - 1.6, until: arrive + 1.4, subject: bag, what: "throw_to_second" },
   ];
   let holder: ActorRole = bag;
   let free = arrive + AT_THE_BAG;
   if (corner) {
-    turnTo(draft, corner, bag, arrive);
+    turnTo(draft, corner, bag, { from: arrive - 0.4, by: free });
     draft.throwTo({
       from: bag,
       to: corner,
@@ -224,7 +231,7 @@ const finishWith = (
     settle(draft, bag, spotOf(posts, bag), free + 0.7);
     holder = corner;
     free += 0.9 + CATCH_TO_THROW;
-    turnTo(draft, "P", corner, free - CATCH_TO_THROW);
+    turnTo(draft, "P", corner, { from: free - CATCH_TO_THROW, by: free });
   }
   draft.throwTo({
     from: holder,
@@ -329,7 +336,7 @@ const rollGrounders = (
   const plan = (role: DefensivePosition, wait: number) => {
     const metres = distance(first.where(free).at, spotOf(posts, role).at);
     const rolling = LANDS_AFTER + Math.max(6, metres - 6) / ROLL;
-    const release = Math.max(free + 1.2, draft.get(role).idleFrom + 1.4 - rolling) + wait;
+    const release = Math.max(free + 1.6, draft.get(role).idleFrom + TURNED_BEFORE - rolling) + wait;
     const fielded = release + rolling;
     // Up and throwing in one movement.
     const back = fielded + 1.15;
@@ -350,8 +357,8 @@ const rollGrounders = (
     if (!next) break;
     const { role, release, fielded, back, arrive } = next;
     ball ??= draft.spareBall();
-    if (!taken.get(role)) turnTo(draft, role, "1B", release - 1);
-    turnTo(draft, "1B", role, Math.max(free, release - 2));
+    turnTo(draft, role, "1B", { from: release - 1, by: release });
+    turnTo(draft, "1B", role, { from: Math.max(free, release - 2), by: release });
     draft.get(role).loop("field_ready", Math.max(release - 0.2, draft.get(role).idleFrom));
     if (!moments.length) ball.hold(free, "1B", "glove");
     draft.throwTo({
@@ -440,7 +447,7 @@ const longToss = (
   for (;;) {
     const next: Outfielder = holder === "CF" ? corners[turn % 2] : "CF";
     const seconds = distance(spotOf(posts, holder).at, spotOf(posts, next).at) / LONG_TOSS;
-    const release = Math.max(free, there(next) + 1.2 - seconds);
+    const release = Math.max(free, there(next) + TURNED_BEFORE - seconds);
     const arrive = release + seconds;
     if (arrive + CATCH_TO_THROW + leaving(next) > until) break;
     thrown.push({ from: holder, to: next, release, arrive });
@@ -452,8 +459,8 @@ const longToss = (
   const ball = draft.spareBall();
   ball.hold(there(thrown[0].from), thrown[0].from, "glove");
   for (const { from, to, release, arrive } of thrown) {
-    turnTo(draft, from, to, release - 1.7);
-    turnTo(draft, to, from, arrive - 1.2);
+    turnTo(draft, from, to, { from: release - TURNED_BEFORE, by: arrive });
+    turnTo(draft, to, from, { from: arrive - TURNED_BEFORE, by: arrive });
     const motions = { throwMotion: "warmup_throw", catchMotion: "field_catch_high" } as const;
     draft.throwTo({ from, to, release, arrive, ...motions, ball, gain: QUIET });
     if (from !== "CF") settle(draft, from, spotOf(posts, from), release + 1);
@@ -577,7 +584,6 @@ export const roundTheHorn = (
   draft: ScriptDraft,
   { ready, posts, vary }: Omit<WarmupOptions, "occupied" | "crossing">,
 ): number | null => {
-  const pitcher = draft.get("P");
   const first = Math.max(1.1, draft.get("C").idleFrom + 0.8);
   const timed = (way: readonly DefensivePosition[]) => {
     const stops: ActorRole[] = ["C", ...way, "P"];
@@ -599,10 +605,10 @@ export const roundTheHorn = (
   draft.hold(0, "C", "throwing");
   legs.forEach(({ from, to, release, arrive }, i) => {
     const after = legs[i + 1]?.to;
-    if (to === "P") turnTo(draft, "P", from, Math.max(pitcher.idleFrom, release - 1.2));
-    else turnTo(draft, to, from, Math.max(0.3, release - 1));
+    if (to === "P") turnTo(draft, "P", from, { from: release - 1.2, by: release });
+    else turnTo(draft, to, from, { from: Math.max(0.3, release - 1), by: release });
     draft.throwTo({ from, to, release, arrive, gain: 0.5, ...EASY });
-    if (after) turnTo(draft, to, after, arrive + 0.35);
+    if (after) turnTo(draft, to, after, { from: arrive + 0.35, by: arrive + SNAPPY });
     settle(draft, from, spotOf(posts, from), release + 0.8);
   });
   return legs[legs.length - 1].arrive;
