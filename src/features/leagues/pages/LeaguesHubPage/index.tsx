@@ -214,7 +214,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
         {wonSeasons.length > 0 && (
           <section aria-labelledby="champions">
             <SectionHeading id="champions">Your champions</SectionHeading>
-            <ChampionBanners seasons={wonSeasons} roomForNext />
+            <ChampionBanners seasons={wonSeasons} playOnAfter={lastSeason} />
           </section>
         )}
         {/* Won seasons already have a banner that opens them. */}
@@ -226,8 +226,8 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
   // State 3 — Active season, no historical
   // State 4 — Active season + historical
   if (activeSeason) {
-    const { day, totalDays, isInFinal } = seasonProgressOf(activeSeason);
-    const progressText = `Continue: ${activeSeason.name} · ${isInFinal ? "The final" : `Day ${day} / ${totalDays}`}`;
+    const { day, totalDays, playoffs } = seasonProgressOf(activeSeason);
+    const progressText = `Continue: ${activeSeason.name} · ${playoffs ?? `Day ${day} / ${totalDays}`}`;
     const progressId = "hub-season-progress";
 
     return (

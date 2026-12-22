@@ -64,11 +64,9 @@ it("creates, plays and saves the same season", async () => {
     autogenOptions: { count: 8, theme: "classic", parity: "mixed" },
   });
   const created = await savedRows();
-  let days = 0;
-  for (let seasonComplete = false; !seasonComplete; days++) {
-    ({ seasonComplete } = await LeagueStore.simulateNextDay(id));
-  }
-  expect(days).toBe(DAYS_IN_SEASON + GAMES_IN_FINAL);
+  for (let day = 0; day < DAYS_IN_SEASON; day++) await LeagueStore.simulateNextDay(id);
+  const final = await LeagueStore.playAhead({ seasonId: id, withPlayoffs: true });
+  expect(final.gamesSimulated).toBe(GAMES_IN_FINAL);
   const finished = await savedRows();
 
   const before = new Set(created);

@@ -35,6 +35,7 @@ import {
 } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
+import { usePitchingPlans } from "@feat/broadcast/hooks/usePitchingPlans";
 import { useStandIn } from "@feat/broadcast/hooks/useStandIn";
 import { lockScreenText } from "@feat/broadcast/lockScreen/lockScreenText";
 import { useLockScreen } from "@feat/broadcast/lockScreen/useLockScreen";
@@ -215,6 +216,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
   React.useEffect(() => director.setFromStands(isInPark(watching)), [director, watching]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
+  const plans = usePitchingPlans(live.teams, manager.tuning.values.aiPitchingChangeAggressiveness);
+  React.useEffect(() => director.setPlans(plans), [director, plans]);
 
   React.useEffect(() => {
     if (status.phase === "failed") onUnavailable(status.reason);
@@ -428,6 +431,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           <BroadcastOverlay
             teams={looks}
             revealed={show.revealed}
+            thrown={show.thrown}
             settings={settings}
             onSettingsChange={setSettings}
             playback={{

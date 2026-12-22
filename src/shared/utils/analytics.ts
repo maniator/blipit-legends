@@ -1,5 +1,5 @@
 /**
- * Sends events to Google Analytics, which src/index.html loads on the live site only. Everywhere
+ * Sends events to PostHog through public/visits.js, which works on the live site only. Everywhere
  * else, and when it is blocked or the device is offline, this does nothing.
  *
  * Never send anything a person typed or named: no players, teams, saves or seeds. Describe each
@@ -10,7 +10,7 @@ export type EventParams = Record<string, EventValue>;
 
 declare global {
   interface Window {
-    gtag?: (command: "event", name: string, params: EventParams) => void;
+    blipitReport?: (name: string, params: EventParams, page: string) => void;
   }
 }
 
@@ -23,16 +23,18 @@ export const MOST_PER_NAME = 1000;
 const CODE = /^[a-z0-9_]{1,40}$/;
 const LATEST_MS = 2000;
 
-let waiting: [string, EventParams][] = [];
+let waiting: [name: string, params: EventParams, page: string][] = [];
+/** The route that is open. Kept up to date even when nothing can be sent. */
+let page = "/";
 let listening = false;
 const sent = new Map<string, number>();
 
 const flush = (): void => {
   const batch = waiting;
   waiting = [];
-  for (const [name, params] of batch) {
+  for (const event of batch) {
     try {
-      window.gtag?.("event", name, params);
+      window.blipitReport?.(...event);
     } catch {
       // Statistics are never worth an error in the game.
     }
@@ -52,8 +54,8 @@ const allowed = ([, value]: [string, EventValue]): boolean =>
     ? CODE.test(value)
     : typeof value === "boolean" || Number.isFinite(value);
 
-export const sendEvent = (name: string, params: EventParams = {}): void => {
-  if (typeof window.gtag !== "function" || !navigator.onLine) return;
+const send = (name: string, params: EventParams): void => {
+  if (typeof window.blipitReport !== "function" || !navigator.onLine) return;
   const count = sent.get(name) ?? 0;
   if (count >= MOST_PER_NAME) return;
   sent.set(name, count + 1);
@@ -61,6 +63,15 @@ export const sendEvent = (name: string, params: EventParams = {}): void => {
     listening = true;
     document.addEventListener("visibilitychange", () => document.hidden && flush());
   }
-  waiting.push([name, Object.fromEntries(Object.entries(params).filter(allowed))]);
+  waiting.push([name, params, page]);
   if (waiting.length === 1 || document.hidden) schedule();
+};
+
+export const sendEvent = (name: string, params: EventParams = {}): void =>
+  send(name, Object.fromEntries(Object.entries(params).filter(allowed)));
+
+/** A page was opened. Pass the route as it is written, `/teams/:teamId/edit`, never a real id. */
+export const sendPageView = (route: string): void => {
+  page = route;
+  send("$pageview", {});
 };

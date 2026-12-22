@@ -4,9 +4,9 @@ import {
   type BestGame,
   bestGames,
   deriveStandings,
-  type FinalSeries,
-  finalSeriesOf,
-  isFinalGame,
+  isPlayoffGame,
+  type PlayoffSeries,
+  playoffSeriesOf,
   type SeasonLeader,
   seasonLeaders,
   type TeamStandingRow,
@@ -36,8 +36,8 @@ export interface SeasonRecapData {
   games: SeasonGameRecord[];
   /** Of the regular season. */
   standings: TeamStandingRow[];
-  /** Null for a season that the best record won. */
-  finalSeries: FinalSeries | null;
+  /** The playoffs, the final last. Empty for a season that the best record won. */
+  series: PlayoffSeries[];
   /** Of the regular season, as in the record books. */
   leaders: SeasonLeader[];
   bestGames: BestGame[];
@@ -52,7 +52,8 @@ const isForfeit = ({ boxscore }: SeasonGameRecord): boolean =>
 export function useSeasonRecap({
   id: seasonId,
   rulesetVersion,
-}: Pick<SeasonRecord, "id" | "rulesetVersion">): SeasonRecapData {
+  playoffFormat,
+}: Pick<SeasonRecord, "id" | "rulesetVersion" | "playoffFormat">): SeasonRecapData {
   const ofSeason = React.useMemo(() => ({ selector: { seasonId } }), [seasonId]);
   const { records: seasonTeams, loading: teamsLoading } = useStoredRecords<SeasonTeamRecord>(
     "seasonTeams",
@@ -84,7 +85,7 @@ export function useSeasonRecap({
 
   return React.useMemo(() => {
     const clubById = new Map(clubs.map((club) => [club.id, club]));
-    const regularGames = games.filter((game) => !isFinalGame(game));
+    const regularGames = games.filter((game) => !isPlayoffGame(game));
     const regularIds = new Set(regularGames.map(({ id }) => id));
     const isRegular = ({ gameId }: { gameId: string }) => regularIds.has(gameId);
     const recorded = new Set(batterLines.map(({ gameId }) => gameId));
@@ -101,7 +102,7 @@ export function useSeasonRecap({
         seasonTeams.map(({ id }) => id),
         rulesetVersion,
       ),
-      finalSeries: finalSeriesOf(games),
+      series: playoffSeriesOf(games, { playoffFormat }),
       leaders: seasonLeaders(batterLines.filter(isRegular), pitcherLines.filter(isRegular)),
       bestGames: bestGames(games),
       gamesWithoutStats: regularGames.filter(
@@ -112,6 +113,7 @@ export function useSeasonRecap({
     seasonTeams,
     games,
     rulesetVersion,
+    playoffFormat,
     clubs,
     batterLines,
     pitcherLines,

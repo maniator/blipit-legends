@@ -151,7 +151,7 @@ describe("HomeScreen", () => {
     const link = screen.getByRole("link", { name: "Report a bug or idea" });
     expect(link).toHaveAttribute(
       "href",
-      "https://github.com/maniator/blipit-legends/issues/new/choose",
+      "https://github.com/gumlark/blipit-legends/issues/new/choose",
     );
     expect(link).toHaveAttribute("target", "_blank");
   });
