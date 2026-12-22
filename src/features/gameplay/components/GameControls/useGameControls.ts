@@ -160,6 +160,12 @@ export const useGameControls = ({
     stopTune();
   }, [away, broadcasting]);
 
+  // A tune that has begun doesn't follow the volume, and shouldn't outlast the view it is for.
+  React.useEffect(() => {
+    if (broadcasting || alertVolume === 0) stopTune();
+  }, [broadcasting, alertVolume]);
+  React.useEffect(() => stopTune, []);
+
   const userLost = safeManagerMode && score[safeManagedTeam] < score[1 - safeManagedTeam];
   useGameAudio(inning, atBat, gameOver, dispatchLog, { enabled: !broadcasting, userLost });
 
