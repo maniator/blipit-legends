@@ -100,6 +100,8 @@ export interface Run {
   finish: Finish;
   /** Speed carried in from a break, m/s. */
   speed?: number;
+  /** Where a fielder stands with the ball, whom runners have to go round. */
+  around?: GroundPoint;
   /** What a slide is up against, and where its variety comes from. */
   slide?: { against: SlideAgainst; vary: Cosmetic };
 }
@@ -179,16 +181,37 @@ const slideEdge = (to: Bag): GroundPoint => {
   return to === 3 ? [-0.08, -0.14] : [x, z];
 };
 
+/** Metres from a fielder that a runner goes by, and from a bag that there is room to do so. */
+const GOES_ROUND = 1.6;
+/** Runners swing wide before a bag, so a fielder this far from the line is in the way too. */
+const SWINGS_WIDE = 3.4;
+const BY_BAG = 2.5;
+
+/** The way over the bags, with a bend round somebody who stands in it. */
+const goingRound = (way: GroundPoint[], start: GroundPoint, spot: GroundPoint): GroundPoint[] =>
+  way.flatMap((to, i) => {
+    const from = i ? way[i - 1] : start;
+    const metres = distance(from, to);
+    const [ux, uz] = [(to[0] - from[0]) / metres, (to[1] - from[1]) / metres];
+    const [dx, dz] = [spot[0] - from[0], spot[1] - from[1]];
+    const ahead = dx * ux + dz * uz;
+    const aside = dx * uz - dz * ux;
+    if (ahead < BY_BAG || ahead > metres - BY_BAG || Math.abs(aside) >= SWINGS_WIDE) return [to];
+    const by = aside + (aside > 0 ? -GOES_ROUND : GOES_ROUND);
+    return [[from[0] + ux * ahead + uz * by, from[1] + uz * ahead - ux * by], to];
+  });
+
 /** Runs the bases, touching each one, and arrives exactly on time. */
 export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void => {
-  const { from, to, start, arrive, finish, speed } = run;
+  const { from, to, start, arrive, finish, speed, around } = run;
   const actor = draft.get(role);
   const bags = bagsBetween(from, to);
   if (!bags.length) return;
-  const via = [
+  const way = [
     ...bags.slice(0, -1).map(bagSpot),
     finish === "slide" ? slideEdge(to) : outerEdge(to),
   ];
+  const via = around ? goingRound(way, actor.where(start).at, around) : way;
   const bag = via[via.length - 1];
   const before = via.length > 1 ? via[via.length - 2] : actor.where(start).at;
   const heading = yawToward(before, bag);
@@ -289,25 +312,41 @@ const slideInto = (
 /** Back to first behind the bag, metres from the middle of it. */
 const ROUND_FIRST: GroundPoint = [0.45, -1.3];
 
-/** Takes a few steps, `ways` metres toward the next bag, reads the ball, and returns. */
-export const bluff = (
+interface PartWay {
+  base: Bag;
+  t: number;
+  ways?: number;
+}
+/** A few steps, `ways` metres, off a lead to see what becomes of the ball. Returns where to. */
+export const partWay = (
   draft: ScriptDraft,
   role: ActorRole,
-  { base, t, ways = 3.2 }: { base: Bag; t: number; ways?: number },
-): void => {
+  { base, t, ways = 3.2 }: PartWay,
+): GroundPoint => {
   const actor = draft.get(role);
-  const home = bagSpot(base);
-  const next = bagSpot((base + 1) as Bag);
+  const [home, next] = [bagSpot(base), bagSpot((base + 1) as Bag)];
   const from = actor.where(t).at;
   const k = ways / distance(home, next);
   const out: GroundPoint = [from[0] + (next[0] - home[0]) * k, from[1] + (next[1] - home[1]) * k];
   actor.go({ t0: t + 0.2, t1: t + 1.5, via: [out] });
+  return out;
+};
+
+/** Takes a few steps, `ways` metres toward the next bag, reads the ball, and returns once the way is `clear`. */
+export const bluff = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  { base, t, ways, clear = t }: PartWay & { clear?: number },
+): void => {
+  const actor = draft.get(role);
+  const home = bagSpot(base);
+  const out = partWay(draft, role, { base, t, ways });
   const spot = besideBag(base);
   // Whoever takes a throw at first stands on the infield side of it.
   const via: GroundPoint[] =
     base === 0 ? [[home[0] + ROUND_FIRST[0], home[1] + ROUND_FIRST[1]], spot] : [spot];
   // A hitter who runs through first is past it by then.
-  const back = t + (base === 0 ? 3.5 : 2.6);
+  const back = Math.max(clear, t + (base === 0 ? 3.5 : 2.6));
   const t1 = back + routeLength([out, ...via]) / 2.6;
   actor.go({ t0: back, t1, via, yaw: yawToward(spot, [0, -14]) });
 };

@@ -138,6 +138,9 @@ const chaseAt = (contactAt: number, down: number, caught: boolean): number | nul
 /** Seconds the picture stays on a catch before it goes to the runner who leaves on it. */
 const CATCH_SEEN = 0.3;
 
+/** Seconds that the look at the outfielder lasts even if the ball is gone before. */
+const SHORTEST = 1;
+
 /** Seconds after contact to look at a runner who waits on the bag, and for how long. */
 const LOOKS = { at: 1.8, lasts: 1.5 };
 
@@ -182,7 +185,8 @@ export const directContact = (
     const back = waiting ? contactAt + LOOKS.at + LOOKS.lasts : chase;
     draft.shot({ t: back, kind: "outfield_high", subject: under });
     // Over the wall it goes: where does it land?
-    if (event.result === "homerun") draft.shot({ t: draft.revealAt, kind: cover, subject: "ball" });
+    if (event.result === "homerun")
+      draft.shot({ t: Math.max(draft.revealAt, back + SHORTEST), kind: cover, subject: "ball" });
   }
   // A runner who tags up goes the moment the ball is caught: that is where the play is now.
   const tagging = leadDoing(draft, "runner_tag_break");

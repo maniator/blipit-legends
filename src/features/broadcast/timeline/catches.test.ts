@@ -27,7 +27,17 @@ const LEAPS: ReadonlySet<MotionName> = new Set(["field_leap", "field_wall_leap"]
 const AT_WALL: ReadonlySet<MotionName> = new Set(["field_wall_catch", "field_wall_leap"]);
 /** Games enough to see every kind of catch, whichever games they are. */
 const FIRST = 103;
-const ENOUGH = { dive: 4, leap: 2, wall: 2, missed: 1, tagging: 2, wild: 2, third: 1, gone: 2 };
+const ENOUGH = {
+  dive: 4,
+  leap: 2,
+  wall: 2,
+  missed: 1,
+  tagging: 2,
+  wild: 2,
+  third: 1,
+  gone: 2,
+  first: 1,
+};
 /** Games shown from start to end; of any more, only the rare plays are. */
 const WHOLE = 8;
 const MOST_GAMES = 60;
@@ -62,7 +72,7 @@ const isRare = (event: PitchEvent): boolean => {
   if (!ball) return false;
   const { effort, missedDive } = ball;
   if (effort === "dive" || effort === "leap" || missedDive || isWild({ event, ball })) return true;
-  if (gone(event)) return true;
+  if (event.result === "homerun" && event.before.baseLayout.some(Boolean)) return true;
   return event.moves.some(({ from, to }) => from === 2 && to === "home") && ball.caught;
 };
 
@@ -113,7 +123,17 @@ const highWithThird = ({ script, event }: Pick<Play, "script" | "event" | "ball"
 describe("catches, dives and tag-ups over whole games", () => {
   const plays: Play[] = [];
   beforeAll(async () => {
-    const seen = { dive: 0, leap: 0, wall: 0, missed: 0, tagging: 0, wild: 0, third: 0, gone: 0 };
+    const seen = {
+      dive: 0,
+      leap: 0,
+      wall: 0,
+      missed: 0,
+      tagging: 0,
+      wild: 0,
+      third: 0,
+      gone: 0,
+      first: 0,
+    };
     const short = (): boolean =>
       (Object.keys(ENOUGH) as (keyof typeof ENOUGH)[]).some((kind) => seen[kind] < ENOUGH[kind]);
     for (let seed = FIRST; short() && seed < FIRST + MOST_GAMES; seed += 1) {
@@ -129,6 +149,8 @@ describe("catches, dives and tag-ups over whole games", () => {
         if (ball.effort === "dive" || ball.effort === "leap") seen[ball.effort] += 1;
         if (whoDid(script, AT_WALL).length > 0) seen.wall += 1;
         if (gone(event)) seen.gone += 1;
+        if (event.result === "homerun" && event.before.outs < 2 && event.before.baseLayout[0])
+          seen.first += 1;
         if (missesDive(script, ball)) seen.missed += 1;
         if (isWild({ event, ball })) seen.wild += 1;
         if (highWithThird({ script, event, ball })) seen.third += 1;
@@ -279,6 +301,25 @@ describe("catches, dives and tag-ups over whole games", () => {
       if (result === "homerun") homers++;
     }
     expect(homers).toBeGreaterThan(0);
+  });
+
+  it("gives no home run away before it is gone, and cuts no shot short", () => {
+    let held = 0;
+    for (const { id, script, event } of plays) {
+      const { result, before } = event;
+      if (result !== "homerun" || before.outs === 2) continue;
+      const contactAt = contactOf(script);
+      const shots = script.shots.filter(({ t }) => t > contactAt);
+      for (const [i, { t }] of shots.slice(1, 4).entries())
+        expect(t - shots[i].t, `${id} shot ${i}`).toBeGreaterThan(0.8);
+      const first = script.actors.find(({ role }) => role === "runner_1");
+      if (!before.baseLayout[0] || !first) continue;
+      const from = sampleRoot(first, contactAt).at;
+      const gone = distance(sampleRoot(first, script.revealAt).at, from);
+      expect(gone, id).toBeLessThan(4.5);
+      held++;
+    }
+    expect(held).toBeGreaterThan(0);
   });
 
   it("keeps every outfielder who catches a fly this side of the wall", () => {

@@ -14,6 +14,7 @@ import {
   headIn,
   leaveBag,
   naturalArrival,
+  partWay,
   runAnyway,
   runBases,
   SCORED,
@@ -150,6 +151,9 @@ const stepOff = (
   return [spot[0] + uz * by, spot[1] - ux * by];
 };
 
+/** Metres from second within which a ball picked up leaves no room between it and the bag. */
+const CLOSE_BY = 4;
+
 /** Where the back foot of a double-play turn comes down on the bag. */
 const pivotSpot = (
   actor: ActorDraft,
@@ -268,15 +272,14 @@ const slideFor = ({ event }: PlayContext, { from }: RunnerMove, to: Bag): Run["s
 const runTo = (
   ctx: PlayContext,
   move: RunnerMove,
-  { bag, arrive, finish, holds = 0 }: Pick<Run, "arrive" | "finish"> & { bag: Bag; holds?: number }, // prettier-ignore
+  { bag, holds = 0, ...run }: Pick<Run, "arrive" | "finish" | "around"> & { bag: Bag; holds?: number }, // prettier-ignore
 ): void => {
   const batter = move.from === "batter";
   runBases(ctx.draft, roleOf(move), {
     from: move.from,
     to: bag,
     start: batter ? leaveBox(ctx) : ctx.contactAt + 0.22 + holds,
-    arrive,
-    finish,
+    ...run,
     slide: slideFor(ctx, move, bag),
     speed: batter ? OUT_OF_BOX : undefined,
   });
@@ -477,6 +480,8 @@ const advanceSafely = (
     callAtBag(draft, bag, { t, call: "safe", from: contactAt + MOVES_IN, beaten: arrive, more });
     settledAt = Math.max(settledAt, t);
   });
+  const pickedUp = draft.get(plan.fielder).where(freeAt ?? caughtAt).at;
+  const around = infield ? pickedUp : undefined;
   for (const runner of safe) {
     const role = roleOf(runner.move);
     const waiting = waits(ctx, runner.move) && plan.fielded;
@@ -489,9 +494,11 @@ const advanceSafely = (
         runAnyway(draft, role, { base: runner.bag, contactAt, lands });
       // Whoever tagged up and thinks better of it comes off a few steps all the same.
       else {
-        // The ball is right in front of him: back toward second, not into the shortstop.
-        const ways = infield && !waiting && runner.bag === 1 ? -1.6 : undefined;
-        bluff(draft, role, { base: runner.bag, t: waiting ? lands : contactAt, ways });
+        // With the ball right in front of him he holds where he is until it is thrown.
+        const holds = infield && !waiting && runner.bag === 1;
+        const ways = !holds ? undefined : distance(pickedUp, bagSpot(1)) < CLOSE_BY ? 0.4 : -1.6;
+        const clear = holds ? (freeAt ?? contactAt) + 1.6 : undefined;
+        bluff(draft, role, { base: runner.bag, t: waiting ? lands : contactAt, ways, clear });
       }
       continue;
     }
@@ -507,7 +514,7 @@ const advanceSafely = (
     } else {
       const finish = finishFor(runner, { close: runner === close, plan });
       const { bag, arrive, holds } = runner;
-      runTo(ctx, runner.move, { bag, arrive, holds, finish });
+      runTo(ctx, runner.move, { bag, arrive, holds, finish, around });
     }
     settledAt = Math.max(settledAt, runner.arrive + 0.15);
     if (runner.bag === 3) {
@@ -523,7 +530,7 @@ const advanceSafely = (
 };
 
 const TROT = 5.1;
-/** Seconds after the ball clears the wall that a runner on a bag sets off. */
+/** Seconds after the ball clears the wall that a runner sets off. */
 const SEES_IT_GONE = 0.4;
 /** At high speed the picture leaves the trot this long after the ball is gone. */
 const QUICK_TROT = 7;
@@ -541,12 +548,14 @@ const roundTheBases = (ctx: PlayContext): number => {
     const batter = move.from === "batter";
     const legs = batter ? 4 : 3 - (move.from as number);
     let start = batter ? leaveBox(ctx) : contactAt + 1.2;
-    // Whoever waits for a deep fly to come down waits for this one too, until it is gone: a runner
-    // who trots off at once would give it away.
-    if (fly.kind === "flight" && waits(ctx, move)) {
+    // On a bag or part way, they wait for this one to come down as for any other deep fly: a
+    // runner who trots off at once would give it away.
+    if (!batter && fly.kind === "flight" && event.before.outs < 2) {
+      const base = move.from as Bag;
       const lands = plan.clears ?? landsAt(plan);
-      waitOnBag(draft, role, { base: move.from as Bag, contactAt, lands, at: fly.to });
-      start = lands + SEES_IT_GONE;
+      if (waits(ctx, move)) waitOnBag(draft, role, { base, contactAt, lands, at: fly.to });
+      else partWay(draft, role, { base, t: contactAt });
+      start = Math.max(start, lands + SEES_IT_GONE);
     }
     const arrive = start + (legs * 27.4) / TROT + 0.6;
     const actor = draft.get(role);
