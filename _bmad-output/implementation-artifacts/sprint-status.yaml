@@ -855,6 +855,16 @@ development_status:
     priority: P2
     description: "Story 21.8: PR 413"
 
+  21-9-better-colors-for-new-teams:
+    status: in-progress
+    priority: P2
+    description: "Story 21.9: Comes before 21.10, whose logos use these colors"
+
+  21-10-a-logo-for-every-team:
+    status: in-progress
+    priority: P2
+    description: "Story 21.10: The owner picked mascots, with letters on caps. Work starts after 21.9"
+
   epic-21-retrospective:
     status: optional
     description: "Epic 21 retrospective"
