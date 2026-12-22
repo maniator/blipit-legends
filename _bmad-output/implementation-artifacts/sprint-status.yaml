@@ -1004,6 +1004,11 @@ development_status:
     status: done
     description: "Story 22.14: Three charts on the PostHog dashboard, no code"
 
+  22-15-run-only-the-checks-a-change-needs:
+    status: review
+    priority: P2
+    description: "Story 22.15: PR 495"
+
   epic-22-retrospective:
     status: optional
     description: "Epic 22 retrospective"
