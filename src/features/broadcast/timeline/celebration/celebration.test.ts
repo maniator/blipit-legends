@@ -330,6 +330,22 @@ describe("celebrations", () => {
     expect(pairs.filter((pair, i) => pairs.indexOf(pair) !== i)).toEqual([]);
   });
 
+  it("keeps those who walk in after a home run out of each other", () => {
+    const inside: string[] = [];
+    for (const script of homers) {
+      const scorers = script.actors.filter((a) => /^(batter|runner_\d)$/.test(a.role));
+      for (let t = script.revealAt + 1; t < script.duration; t += 0.1)
+        scorers.forEach((a, i) =>
+          scorers.slice(i + 1).forEach((b) => {
+            if (!shownAt(a, t) || !shownAt(b, t)) return;
+            if (distance(at(a, t), at(b, t)) < 0.28)
+              inside.push(`${label(script)} ${a.role} ${b.role} ${t.toFixed(1)}`);
+          }),
+        );
+    }
+    expect(inside).toEqual([]);
+  });
+
   it("sends the losers to their own dugout", () => {
     for (const script of [...wins, ...walkOffs]) {
       const { event } = script;

@@ -152,7 +152,12 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
     walkers: [
       { actor: hero, enters: arrives, until: through },
       ...runners.map(({ actor }, i) =>
-        followIn(actor, { side, from: leaves + 0.7, at: arrives + (i + 1) * BEHIND }),
+        followIn(actor, {
+          side,
+          from: leaves + 0.7,
+          at: arrives + (i + 1) * BEHIND,
+          place: i + 1,
+        }),
       ),
     ],
   });

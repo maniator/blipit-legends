@@ -67,13 +67,13 @@ export const walkIn = (actor: ActorDraft, t0: number, side: 1 | -1, last = FAR_E
   return { actor, enters, until };
 };
 
-/** Somebody he drove in walks in after him, to be at the first of them at `at` or soon after. */
+/** Somebody he drove in walks in as number `place` after him, to be at the first at `at` or later. */
 export const followIn = (
   actor: ActorDraft,
-  { side, from, at }: { side: 1 | -1; from: number; at: number },
+  { side, from, at, place }: { side: 1 | -1; from: number; at: number; place: number },
 ): Walker => {
   // Everybody stops a little short of the man in front.
-  const last = FAR_END - 0.95 * (Number(actor.track.role.slice(-1)) || 1);
+  const last = FAR_END - 0.95 * place;
   const way = metresOf(actor.where(from).at, wayIn(side, last).slice(0, -1));
   const t0 = Math.max(from, actor.idleFrom + 0.3, at - way / OFF_THE_FIELD - 0.3);
   return walkIn(actor, t0, side, last);
