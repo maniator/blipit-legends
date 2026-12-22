@@ -412,3 +412,52 @@ describe("final card", () => {
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
   });
 });
+
+describe("photo mode", () => {
+  const photo = (open: boolean): BroadcastOverlayProps["photo"] => ({
+    open,
+    onOpenChange: vi.fn(),
+    take: () => document.createElement("canvas"),
+    lens: () => 30,
+    onLensChange: vi.fn(),
+  });
+
+  it("opens from its button, and during a replay too", () => {
+    const { props, update } = setup();
+    press("Take a photo");
+    expect(props.photo.onOpenChange).toHaveBeenLastCalledWith(true);
+    update(
+      {},
+      { replay: { position: 0, onSeek: vi.fn(), rate: 1, onRateChange: vi.fn(), onExit: vi.fn() } },
+    );
+    press("Take a photo");
+    expect(props.photo.onOpenChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts the graphics away and ignores their shortcuts until it closes", () => {
+    const open = photo(true);
+    const { props, update } = setup({}, { photo: open });
+    expect(screen.getByTestId("photo-mode")).toBeInTheDocument();
+    expect(screen.getByTestId("broadcast-scorebug")).not.toBeVisible();
+    fireEvent.keyDown(document, { key: "k" });
+    fireEvent.keyDown(document, { key: "n" });
+    expect(props.playback.onPausedChange).not.toHaveBeenCalled();
+    expect(props.playback.onSkip).not.toHaveBeenCalled();
+    press("Back to game");
+    expect(open.onOpenChange).toHaveBeenCalledWith(false);
+    update({}, { photo: photo(false) });
+    expect(screen.getByTestId("broadcast-scorebug")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Take a photo" })).toHaveFocus();
+  });
+
+  it("never covers a manager decision", () => {
+    const waiting: Partial<ContextValue> = { pendingDecision: { kind: "defensive_shift" } };
+    const { props, update } = setup(waiting);
+    expect(screen.getByRole("button", { name: "Take a photo" })).toBeDisabled();
+    fireEvent.keyDown(document, { key: "p" });
+    expect(props.photo.onOpenChange).not.toHaveBeenCalled();
+    const open = photo(true);
+    update(waiting, { photo: open });
+    expect(open.onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
