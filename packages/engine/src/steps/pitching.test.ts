@@ -153,8 +153,9 @@ describe("pitches", () => {
     const of = (kind: PitchKind) => {
       const these = seen.filter(({ flight }) => flight.kind === kind);
       const hit = these.flatMap(({ launch }) => launch ?? []);
+      const exit = hit.reduce((sum, { speed }) => sum + speed, 0) / hit.length / 0.44704;
       const mph = these.reduce((sum, { flight }) => sum + flight.speed, 0) / these.length / 0.44704;
-      return { mph, whiff: ratesOf(these).whiff, grounders: share(hit, (l) => l.angle < 10) };
+      return { mph, exit, whiff: ratesOf(these).whiff, grounders: share(hit, (l) => l.angle < 10) };
     };
     const [straight, sinker, cutter, splitter] = [
       ...[of("fastball"), of("sinker"), of("cutter"), of("splitter")],
@@ -165,9 +166,14 @@ describe("pitches", () => {
     between(splitter!.mph, 85.5, 88);
     // A sinker is beaten into the ground and rarely missed, a splitter is missed most.
     expect(sinker!.grounders).toBeGreaterThan(straight!.grounders + 0.12);
+    // It isn't hit any harder than a straight one, or whoever throws it would be worse for it.
+    expect(sinker!.exit).toBeLessThan(straight!.exit + 1);
     expect(cutter!.grounders).toBeGreaterThan(straight!.grounders + 0.02);
     expect(sinker!.whiff).toBeLessThan(straight!.whiff - 0.03);
     expect(splitter!.whiff).toBeGreaterThan(straight!.whiff + 0.1);
+    between(of("slider").mph, 84.5, 86.5);
+    between(of("curveball").mph, 79, 81.5);
+    between(of("changeup").mph, 85, 87);
     for (const kind of ["slider", "curveball", "changeup"] as const) {
       expect(of(kind).whiff).toBeLessThan(splitter!.whiff);
       expect(of(kind).whiff).toBeGreaterThan(cutter!.whiff);

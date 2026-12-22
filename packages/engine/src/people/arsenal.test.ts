@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PitchKind, Player } from "../contract";
 import { testSetup } from "../testing";
-import { arsenalOf } from "./index";
+import { arsenalOf, kindsOf } from "./index";
 
 const [someone] = Object.values(testSetup(1).teams[0].players) as [Player];
 const pitcher = (i: number, change: Partial<Player> = {}): Player => ({
@@ -10,10 +10,6 @@ const pitcher = (i: number, change: Partial<Player> = {}): Player => ({
   ...{ id: `p${i}` },
   ...change,
 });
-const kindsOf = (player: Player): PitchKind[] => {
-  const { hard, soft } = arsenalOf(player);
-  return [...hard, ...soft].map(({ kind }) => kind);
-};
 
 describe("what a pitcher throws", () => {
   it("stays the same for good, whatever else about him changes", () => {
@@ -22,6 +18,16 @@ describe("what a pitcher throws", () => {
       const later = pitcher(i, { name: "Someone Else", condition: 0.4, ratings });
       expect(arsenalOf(later)).toEqual(arsenalOf(pitcher(i)));
     }
+  });
+
+  it("is the same in every version of the engine", () => {
+    // Change these and pitchers in every league lose the pitches they are known for.
+    expect(["p1", "p2", "p3", "p4"].map((id) => kindsOf({ ...someone, id }).join(" "))).toEqual([
+      "sinker slider changeup",
+      "fastball sinker cutter slider splitter",
+      "sinker slider changeup",
+      "fastball sinker splitter",
+    ]);
   });
 
   it("is three to six pitches, with a fastball and something slower", () => {

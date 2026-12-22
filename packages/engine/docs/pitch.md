@@ -24,7 +24,7 @@ The steps are in `src/steps/pitch.ts` and `src/steps/advance.ts`.
 
 `pitcherBrain` (`src/brains/plate.ts`) picks a kind and a target. There are seven kinds: fastball (the four-seam one), sinker, cutter, slider, curveball, changeup, and splitter. It goes by:
 
-- **What this pitcher throws.** `arsenalOf` (`src/people/arsenal.ts`) gives each one three to six kinds and how much they lean on each. It follows from the player's id alone, so it never changes and nobody stores it.
+- **What this pitcher throws.** `arsenalOf` (`src/people/arsenal.ts`) gives each one three to six kinds and how much they lean on each. It follows from the player's id alone, so it stays the same in every game and season and nobody stores it. A copy of a player that gets a new id, as when a team is imported a second time, throws other pitches.
 - **The count.** Behind in the count means more fastballs in the zone. Ahead means more pitches to chase, just off the zone.
 - **Which hand** each of them uses. A same-side batter sees more sinkers and sliders, an opposite-side one more changeups and splitters.
 - **Velocity.** Hard throwers use the fastball more.

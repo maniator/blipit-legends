@@ -28,8 +28,8 @@ const [SPLITTER, CHANGEUP] = [0.2, 0.78];
 const known = new WeakMap<Player, Arsenal>();
 
 /**
- * Three to six pitches. They follow from who the pitcher is and nothing else, so they are the same
- * in every game and every season, and nobody has to store them.
+ * Three to six pitches. They follow from the pitcher's id and nothing else, so they are the same in
+ * every game and every season, and nobody has to store them. A copy under a new id throws others.
  */
 export const arsenalOf = (player: Player): Arsenal => {
   const before = known.get(player);
@@ -57,4 +57,10 @@ export const arsenalOf = (player: Player): Arsenal => {
   const arsenal = { hard, soft };
   known.set(player, arsenal);
   return arsenal;
+};
+
+/** The kinds alone, his first pitch first. */
+export const kindsOf = (player: Player): PitchKind[] => {
+  const { hard, soft } = arsenalOf(player);
+  return [...hard, ...soft].map(({ kind }) => kind);
 };

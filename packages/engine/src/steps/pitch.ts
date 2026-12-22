@@ -12,7 +12,7 @@ import type {
   SwingAnswer,
 } from "../contract";
 import { keep } from "../math";
-import { arsenalOf, batSide, pitcherShape, playerOf } from "../people";
+import { arsenalOf, batSide, kindsOf, pitcherShape, playerOf } from "../people";
 import {
   battedPath,
   buntAt,
@@ -69,8 +69,7 @@ export const choosePitch = (work: Work): void => {
   if (!plan) {
     const seat = playerSeat(fielding(game), pitcher.id);
     if (isHeld(game, seat)) {
-      const { hard, soft } = arsenalOf(pitcher);
-      const kinds = [...hard, ...soft].map(({ kind }) => kind);
+      const kinds = kindsOf(pitcher);
       game.open = {
         id: `q${game.nextEvent}`,
         kind: "pitch",

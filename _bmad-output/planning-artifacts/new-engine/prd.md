@@ -800,7 +800,7 @@ Four reviewers read the code and watched games. What they called a bug is fixed,
 ### Left by piece 2
 
 - **Piece 3.** Done: the ball flies for real, and .295 of balls in play fall for hits.
-- **Later, when a person can bat.** The question "swing?" gives the exact arrival time, and the `pitch` event the exact place. A person should get a guess, as the computer's batter does. Pitchers also all throw the same four pitches in about the same shares.
+- **Later, when a person can bat.** The question "swing?" gives the exact arrival time, and the `pitch` event the exact place. A person should get a guess, as the computer's batter does.
 - **Not settled.** What share of pitches is swung at or in the zone on each count is our own estimate, except 3-0. The totals are measured against Baseball Savant's league row for 2026, which we read in search results and not at the source.
 
 ## Still open

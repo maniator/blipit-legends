@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { Answer, Order } from "../contract";
 import { advance, createGame, ENGINE_VERSION } from "../steps";
 import { playGame, testSetup } from "../testing";
 import { keepUp, openSaved, SAVE_FORMAT, saveGame, startRunning, workloads } from "./index";
@@ -49,6 +50,25 @@ describe("a saved game", () => {
     expect(opened.running.game).toMatchObject({ engine: "0", continuedBy: [ENGINE_VERSION] });
     const again = openSaved(saveGame(opened.running));
     expect(again.ok && again.running.game.continuedBy).toEqual([ENGINE_VERSION]);
+  });
+
+  it("from before pitchers had their own pitches lists them for a person who has to choose one", () => {
+    const setup = testSetup(1);
+    const id = setup.teams[1].startingPitcher;
+    const orders: Order[] = [{ do: "takeSeat", seat: { side: 1, role: "player", id } }];
+    const fresh = startRunning(createGame(setup));
+    const asked = keepUp(fresh, advance(fresh.game, { orders, until: "pitch" }));
+    const now = saveGame(asked);
+    const context = { batter: setup.teams[0].lineup[0]!.id };
+    const ifSilent = { kind: "fastball", target: { x: 0, y: 0 } };
+    const open = { ...now.snapshot!.open!, context, ifSilent };
+    const opened = openSaved({ ...now, format: 1, snapshot: { ...now.snapshot, open } });
+    if (!opened.ok) throw new Error(opened.why);
+    expect(opened.running.game.open).toEqual(asked.game.open);
+    const answer: Answer = { question: open.id, by: "skip" };
+    expect(advance(opened.running.game, { answer, until: "pitch" }).events.length).toBeGreaterThan(
+      1,
+    );
   });
 
   it("in the middle of a play says from which tick the picture goes on", () => {

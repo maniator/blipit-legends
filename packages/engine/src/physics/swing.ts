@@ -29,10 +29,12 @@ const ROOM = { y: 0.525, x: 1.1, at: 0.04 };
 const TURN = 4600;
 /** Share of its angle that a ball hit almost straight keeps; at the lines it keeps all of it. */
 const MIDDLE = 0.5;
-/** How much lower than dead center the bat hits a ball hardest, in full misses. */
+/** How far over the middle of the ball the bat hits it hardest, in full misses. */
 const LOW = 0.11;
 /** What each metre a second of the pitch above or below the usual one adds to a ball hit flush. */
 const PACE = { usual: 40.3, gives: 0.18 };
+/** Metres a second a sinker takes off the ball, because it runs in off the thick of the bat. */
+const JAMS = 1.1;
 /** Degrees toward the batter's own side: any ball, one hit on top, and one hit hard in the air. */
 const PULLED = { any: 3, onTop: 13, hard: 5 };
 /** Degrees a ball goes up or down for each full miss: a bat over the ball beats it into the ground. */
@@ -81,11 +83,12 @@ export const swingAt = (
   const square = under + LOW;
   const flush = 1 - 1.05 * square * square - 0.3 * beside * beside - 0.35 * off * off;
   const speed = clamp(
-    17.7 +
+    17.9 +
       (27 + PACE.gives * (flight.speed - PACE.usual)) * flush +
       batter.power * 0.12 +
       style.drive +
-      cut.drive +
+      cut.drive -
+      (flight.kind === "sinker" ? JAMS : 0) +
       dice.normal("exit") * 5.6,
     12,
     53,

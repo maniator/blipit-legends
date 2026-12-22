@@ -115,7 +115,7 @@ export const pitcherBrain = (view: PitcherView, mood: PitchMood): PitchPlan => {
   // glove, the others toward the arm.
   const home = rises ? away : ["sinker", "changeup", "splitter"].includes(kind) ? -glove : glove;
   // The other side from last time, more often than not.
-  const stays = (isHard ? 0.6 : 0.75) - (last && last.x * home > 0.3 ? 0.15 : 0);
+  const stays = (rises ? 0.6 : 0.75) - (last && last.x * home > 0.3 ? 0.15 : 0);
   const side = mood.side < stays ? home : -home;
   const waste = at(WASTES, view);
   const chase = at(CHASES, view);
@@ -124,7 +124,7 @@ export const pitcherBrain = (view: PitcherView, mood: PitchMood): PitchPlan => {
     target.x = side * 0.9;
     target.y = rises ? 2 : -2.1;
   } else if (mood.plan < waste + chase) {
-    if (isHard && mood.height < 0.5) {
+    if (rises && mood.height < 0.5) {
       target.x = away * 1.3;
       target.y = mood.height * 2 - 0.6;
     } else {

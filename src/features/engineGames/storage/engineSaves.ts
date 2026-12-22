@@ -65,7 +65,7 @@ export const removeEngineGame = async (db: BallgameDb, id: string): Promise<void
 const EXPORT_KEY = "ballgame:engine-game:v3";
 export const ENGINE_EXPORT_VERSION = 3;
 /** The engine's `SAVE_FORMAT`, which can't be imported here. */
-export const KNOWN_SAVE_FORMAT = 1;
+export const KNOWN_SAVE_FORMAT = 2;
 
 const signatureOf = (header: unknown, events: unknown): string =>
   fnv1a(EXPORT_KEY + JSON.stringify({ header, events }));

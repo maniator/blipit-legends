@@ -12,7 +12,7 @@ import type {
 } from "../contract";
 import { clamp } from "../math";
 
-export { type Arsenal, arsenalOf, PITCH_KINDS, type Weapon } from "./arsenal";
+export { type Arsenal, arsenalOf, kindsOf, PITCH_KINDS, type Weapon } from "./arsenal";
 
 export const FIELD_SPOTS = ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const;
 export const isOutfield = (spot: string): boolean =>
