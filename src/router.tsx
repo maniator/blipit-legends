@@ -27,6 +27,7 @@ const ExhibitionSetupPage = React.lazy(() => import("@feat/exhibition/pages/Exhi
 const GamePage = React.lazy(() => import("@feat/gameplay/pages/GamePage"));
 const CreditsPage = React.lazy(() => import("@feat/help/pages/CreditsPage"));
 const HelpFallbackPage = React.lazy(() => import("@feat/help/pages/HelpFallbackPage"));
+const LeagueGamePage = React.lazy(() => import("@feat/leagues/pages/LeagueGamePage"));
 const LeagueSetupWizard = React.lazy(() => import("@feat/leagues/pages/LeagueSetupWizard"));
 const LeaguesHubPage = React.lazy(() => import("@feat/leagues/pages/LeaguesHubPage"));
 const PlayerCareerPage = React.lazy(() => import("@feat/careerStats/pages/PlayerCareerPage"));
@@ -134,6 +135,7 @@ const resetStaleGamesLoader = async (): Promise<null> => {
  *     AppShell – layout; provides outlet context for child routes
  *       /                         → HomeRoute        → HomeScreen
  *       /game                     → GameRoute        → GamePage → Game
+ *       /game/league/:seasonGameId → LeagueGamePage → Game (one league game)
  *       /teams                    → TeamsRoute       → ManageTeamsScreen (list)
  *       /teams/new                → TeamsRoute       → ManageTeamsScreen (create editor)
  *       /teams/:teamId/edit       → TeamsRoute       → ManageTeamsScreen (edit editor)
@@ -153,6 +155,14 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <HomeRoute /> },
           { path: "game", element: <GameRoute /> },
+          {
+            path: "game/league/:seasonGameId",
+            element: (
+              <LazyRoute>
+                <LeagueGamePage />
+              </LazyRoute>
+            ),
+          },
           { path: "teams", element: <TeamsRoute /> },
           { path: "teams/new", element: <TeamsRoute /> },
           {

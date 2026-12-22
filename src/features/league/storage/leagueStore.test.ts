@@ -491,3 +491,49 @@ describe("recordResult fatigue", () => {
     expect(awaySpDoc?.pitcherDaysRest).toBe(0);
   });
 });
+
+describe("season names", () => {
+  const start = (seasonName?: string) =>
+    store.quickStart({
+      masterSeed: "names",
+      dhEnabled: true,
+      seasonName,
+      autogenOptions: { count: MINI_TEAM_COUNT, theme: "classic", parity: "balanced" },
+    });
+
+  it("uses the player's name for a quick start, or the standard one", async () => {
+    expect((await start("  Spring  ")).name).toBe("Spring");
+    expect((await start("  ")).name).toBe("Quick Start Season");
+    expect((await start()).name).toBe("Quick Start Season");
+  });
+
+  it("renames a season, also after it has ended", async () => {
+    const { id } = await start();
+    const doc = await db.seasons.findOne(id).exec();
+    await doc!.patch({ status: "complete" });
+    await store.renameSeason(id, "  Summer  ");
+    const renamed = await db.seasons.findOne(id).exec();
+    expect(renamed!.toJSON()).toMatchObject({ name: "Summer", status: "complete" });
+  });
+
+  it("refuses an empty name and an unknown season", async () => {
+    const { id } = await start();
+    await expect(store.renameSeason(id, " ")).rejects.toThrow("needs a name");
+    await expect(store.renameSeason("s_gone", "Summer")).rejects.toThrow("not found");
+    expect((await db.seasons.findOne(id).exec())!.name).toBe("Quick Start Season");
+  });
+});
+
+describe("a season with a team that is gone", () => {
+  it("does not start, and leaves nothing behind", async () => {
+    await insertTeam(db, "ct_here", "Here");
+    await expect(store.createSeason(makeSeasonInput(["ct_here", "ct_gone"]))).rejects.toThrow(
+      "One of the chosen teams no longer exists",
+    );
+    expect(await db.seasons.find().exec()).toHaveLength(0);
+    expect(await db.seasonTeams.find().exec()).toHaveLength(0);
+    expect(await db.seasonGames.find().exec()).toHaveLength(0);
+    const team = await db.teams.findOne("ct_here").exec();
+    expect(team!.toJSON().activeLeagueIds ?? []).toEqual([]);
+  });
+});
