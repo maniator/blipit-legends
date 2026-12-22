@@ -69,8 +69,9 @@ const startGame = async (page: Page): Promise<void> => {
   await page.getByTestId("play-ball-button").click();
 };
 
-const choose = (page: Page, view: "Classic" | "3D"): Promise<void> =>
-  page.getByRole("radio", { name: view === "3D" ? /3D/ : view }).check({ force: true });
+/** A click, not a check: offline, the choice is back on Classic before a check could see it. */
+const choose3D = (page: Page): Promise<void> =>
+  page.getByRole("radio", { name: /3D/ }).click({ force: true });
 
 const openSettings = async (page: Page): Promise<Locator> => {
   await page.keyboard.press("Shift");
@@ -216,7 +217,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await startGame(page);
     await expectClassicWithMessage(page);
     await context.setOffline(false);
-    await choose(page, "3D");
+    await choose3D(page);
     await picture(page);
   });
 
@@ -229,10 +230,10 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await expect(page.getByTestId("scoreboard")).toBeVisible();
     await waitForLogLines(page, 3);
     await goOffline(page, context);
-    await choose(page, "3D");
+    await choose3D(page);
     await expectClassicWithMessage(page);
     await context.setOffline(false);
-    await choose(page, "3D");
+    await choose3D(page);
     await picture(page);
   });
 });
@@ -243,7 +244,7 @@ test.describe("Saved games in 3D", { tag: "@desktop-only" }, () => {
     await prepare(page);
     await loadFixture(page, "mid-game-with-rbi.json");
     await pauseGame(page);
-    await choose(page, "3D");
+    await choose3D(page);
     await picture(page);
     const bug = page.getByTestId("broadcast-scorebug");
     await expect(bug.getByTestId("bug-inning")).toHaveText("5");

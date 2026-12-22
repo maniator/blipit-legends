@@ -81,8 +81,11 @@ const hearMore = async (
   page: Page,
   count: number,
   by: Spoken["by"] = "device",
+  first?: () => Promise<void>,
 ): Promise<Spoken[]> => {
   const from = await lineCount(page);
+  // Counting starts before this, or a line that begins at once would be missed.
+  await first?.();
   const since = async () => (await spokenLines(page)).slice(from);
   await expect(async () => {
     const heard = await since();
@@ -147,24 +150,23 @@ const studioGame = async (
 
 test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
   test("a pause holds the line, and resuming says it again", async ({ page }) => {
-    await startGame(page, {}, UNHURRIED);
-    await hearMore(page, 1);
+    await startGame(page, { pacing: "realistic" }, UNHURRIED);
+    // The welcome: long, and the first pitch is far enough away not to talk over it.
     const held = await interruptLine(page, () => pressControl(page, "Pause"));
     await expectSilence(page);
-    await pressControl(page, "Resume");
-    expect((await hearMore(page, 1))[0].text).toBe(held);
+    const resumed = await hearMore(page, 1, "device", () => pressControl(page, "Resume"));
+    expect(resumed[0].text).toBe(held);
     await hearMore(page, 2);
   });
 
   test("leaving for another app holds the line, and coming back says it again", async ({
     page,
   }) => {
-    await startGame(page, {}, UNHURRIED);
-    await hearMore(page, 1);
-    // A glance at another app: the same moment of the game is still on.
+    await startGame(page, { pacing: "realistic" }, UNHURRIED);
+    // The welcome: long, and the first pitch is far enough away not to talk over it.
     const held = await interruptLine(page, () => leaveForAnotherApp(page));
-    await comeBack(page);
-    expect((await hearMore(page, 1))[0].text).toBe(held);
+    const back = await hearMore(page, 1, "device", () => comeBack(page));
+    expect(back[0].text).toBe(held);
     await hearMore(page, 1);
     // Longer away, the game has moved on, and so may the announcers. Twice, as one visit used to
     // be enough to silence them for good.
@@ -304,7 +306,6 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     await expect(setup).toContainText("Studio voices are downloaded");
     expect(download.requested).toEqual([...STUDIO_FILES, ...STUDIO_FILES]);
     await playBall(page);
-    await hearMore(page, 1, "device");
     await hearMore(page, 1, "studio");
   });
 
