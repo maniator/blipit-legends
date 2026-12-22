@@ -1,4 +1,5 @@
 import { groundHeight } from "@feat/broadcast/field/ground";
+import { getMotionInfo } from "@feat/broadcast/motion";
 import { solePoint } from "@feat/broadcast/motion/reach";
 import { handPoint, sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { BallSegment } from "@feat/broadcast/timeline/types";
@@ -46,8 +47,10 @@ it("a pitcher lands on the dirt, not above it", () => {
   let landings = 0;
   for (const script of filmGame(42)) {
     const track = script.actors.find(({ role }) => role === "P")!;
-    for (const { motion, t1 } of track.segments) {
+    for (const { motion, offset, t0, t1 } of track.segments) {
       if (!/^pitch_(windup|stretch)$/.test(motion) || t1 > script.duration) continue;
+      // Between innings some walk back out of the follow-through, before that foot is down.
+      if (offset + t1 - t0 < getMotionInfo(motion).duration - 0.05) continue;
       landings++;
       const { root, scale, pose } = sampleActor(track, t1 - 0.02);
       const soles = (["l", "r"] as const).map((s) => toWorld(root, scale, solePoint(pose, s)));
