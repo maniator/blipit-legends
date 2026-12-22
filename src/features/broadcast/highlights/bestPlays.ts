@@ -9,7 +9,7 @@ const KEEP = 40;
 const MOST = 8;
 const FEWEST = 5;
 /** Big enough to be shown for its own sake, and big enough to fill a short reel. */
-const WORTH_SHOWING = 0.32;
+const WORTH_SHOWING = 0.33;
 const WORTH_KEEPING = 0.2;
 /** No more than this many of one kind, so a pitchers' duel is not eight strikeouts. */
 const MOST_ALIKE = 2;

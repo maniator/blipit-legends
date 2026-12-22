@@ -77,6 +77,8 @@ describe("the reel", () => {
         expect(to).toBeGreaterThan(script.revealAt);
         expect(to).toBeLessThanOrEqual(script.duration);
         expect(rate).toBe(1);
+        // No other picture flashes by before the pitch.
+        expect(script.shots.filter(({ t }) => t > from && t <= script.highlight[0])).toEqual([]);
       }
       const seconds = reel.reduce((sum, { from, to }) => sum + to - from, 0);
       expect(seconds).toBeGreaterThan(25);

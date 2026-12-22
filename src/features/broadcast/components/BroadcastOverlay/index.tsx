@@ -128,7 +128,11 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   const controlsIdle = useIdleControls(
     overlayRef,
-    playback.paused || replaying || deciding || panel !== null || state.gameOver,
+    playback.paused ||
+      replay !== null ||
+      deciding ||
+      panel !== null ||
+      (state.gameOver && highlights === null),
   );
 
   const panelTitle =
