@@ -236,7 +236,7 @@ development_status:
   12-20-dives-catches-at-the-wall-and-tag-ups:
     status: review
     priority: P1
-    description: "Story 12.20: PR 447. Merges after the 3D code moves into its package"
+    description: "Story 12.20: PR 447"
 
   12-21-the-league-mark-on-every-uniform:
     status: done
