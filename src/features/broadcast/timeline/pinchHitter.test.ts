@@ -15,9 +15,12 @@ const step = withPlayEvents(reducerFactory(() => {}));
 it.each(["realistic", "brisk", "fast"] as const)(
   "a hitter replaced while still in the dugout stays in it, %s",
   (pacing) => {
-    const { events } = playGame(42);
     let stayed = 0;
-    for (const last of events) {
+    // As many games as it takes to see somebody still inside.
+    const plays = function* () {
+      for (let seed = 42; seed < 72 && !stayed; seed++) yield* playGame(seed).events;
+    };
+    for (const last of plays()) {
       const game = last.after;
       const team = game.atBat;
       if (game.gameOver || !("battingTeam" in last) || last.battingTeam === team) continue;
