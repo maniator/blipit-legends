@@ -173,6 +173,7 @@ describe("HomeScreen", () => {
     const studioLink = screen.getByRole("link", { name: "A Gumlark game" });
     expect(studioLink).toHaveAttribute("href", "https://gumlark.com/?utm_source=blipit");
     expect(studioLink).toHaveAttribute("target", "_blank");
+    expect(studioLink).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.queryByText(/created by/i)).toBeNull();
   });
 

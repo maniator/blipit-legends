@@ -213,8 +213,16 @@ export const Attribution = styled.p`
 `;
 
 export const AttributionLink = styled.a`
+  position: relative;
   color: ${({ theme }) => theme.colors.textLink};
   text-underline-offset: 2px;
+
+  /* A finger needs 44px. Less of it below, where the recording line has its own button. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -16px -${({ theme }) => theme.spacing.md} -12px;
+  }
 
   &:hover {
     color: ${({ theme }) => theme.colors.textSecondaryLink};
