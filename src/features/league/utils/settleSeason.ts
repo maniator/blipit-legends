@@ -5,6 +5,7 @@ import type {
 } from "@feat/league/storage/types";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
+import { readStored } from "@feat/league/utils/seasonLock";
 
 import type { BallgameDb } from "@storage/db";
 
@@ -39,16 +40,15 @@ async function patchIfChanged<T extends object>(
  * again at any time, and it finishes the job when the app was closed right after a game ended.
  */
 export async function settleSeason(db: BallgameDb, seasonId: string): Promise<void> {
-  const [seasonDoc, gameDocs, teamDocs] = await Promise.all([
+  // From the disk: another tab may have played games that this one doesn't know about.
+  const [seasonDoc, storedGames, teamDocs] = await Promise.all([
     db.seasons.findOne(seasonId).exec(),
-    db.seasonGames.find({ selector: { seasonId } }).exec(),
+    readStored<SeasonGameRecord>(db.seasonGames, { seasonId }),
     db.seasonTeams.find({ selector: { seasonId } }).exec(),
   ]);
   if (!seasonDoc) return;
 
-  const games = gameDocs
-    .map((doc) => doc.toJSON() as unknown as SeasonGameRecord)
-    .sort((a, b) => a.gameDay - b.gameDay);
+  const games = storedGames.sort((a, b) => a.gameDay - b.gameDay);
   const completed = games.filter((game) => game.status === "completed");
 
   // ── Team records ──────────────────────────────────────────────────────────

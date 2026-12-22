@@ -1,7 +1,6 @@
 import * as React from "react";
 
-import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
-import { advanceSeason, simulateNextDay } from "@feat/league/storage/leagueStore";
+import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
@@ -11,7 +10,6 @@ import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { appLog } from "@shared/utils/logger";
-import { nanoid } from "nanoid";
 import { useNavigate, useParams } from "react-router";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 
@@ -135,7 +133,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     setLaunchingGame(true);
     setSimError(null);
     try {
-      const simResult = await runHeadlessGame({ seasonGameId: nextGameId, claimToken: nanoid(12) });
+      const simResult = await simulateGame(seasonId, nextGameId);
       if (simResult.status !== "completed" && simResult.status !== "already_complete") {
         const reason =
           simResult.status === "already_claimed"

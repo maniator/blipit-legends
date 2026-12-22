@@ -106,6 +106,12 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         ...APACHE,
       },
       {
+        what: "Real applause, cheers, crowds and clapping hands",
+        by: "Freesound recordings by eeease, FoolBoyMedia, cognito perceptu, phillyfan972, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion, from the FSD50K collection. Cut and mixed.",
+        source: "https://freesound.org",
+        ...CC0,
+      },
+      {
         what: "Studio announcer voices and the crowd singing",
         by: "Kokoro-82M voice model by hexgrad, with kokoro-js.",
         source: "https://huggingface.co/hexgrad/Kokoro-82M",

@@ -1,3 +1,4 @@
+import type { GameUmpires } from "../../umpires/types";
 import type { PitcherLogEntry } from "../gameLogTypes";
 import type { GameAction, State } from "../gameStateTypes";
 import { createPitcherLogEntry, pushPitcherLogEntry } from "../pitcherLog";
@@ -37,6 +38,8 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
             handednessByTeam?: [Record<string, Handedness>, Record<string, Handedness>];
             /** Override the starting pitcher index per team. null = use 0 (default). */
             startingPitcherIdx?: [number | null, number | null];
+            umpires?: GameUmpires;
+            gameInstanceId?: string;
           };
       if (Array.isArray(p)) {
         return { ...state, teams: p, teamLabels: p };
@@ -138,6 +141,8 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
         resolvedMods: newResolvedMods,
         handednessByTeam: newHandednessByTeam,
         pitcherGameLog: newPitcherGameLog,
+        umpires: p.umpires,
+        gameInstanceId: p.gameInstanceId ?? state.gameInstanceId,
       };
     }
     default:

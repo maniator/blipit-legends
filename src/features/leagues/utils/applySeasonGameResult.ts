@@ -7,11 +7,13 @@
  * each pitcher. `settleSeason` then updates the rest of the season from it, and does so
  * again when a season is opened, in case the app was closed in between.
  *
- * Idempotent: does nothing if the game is already 'completed'.
+ * Idempotent: does nothing if the game is already 'completed', also when another tab did it.
+ * Call it inside `withSeasonLock`.
  */
 import type { GameSummary } from "@feat/gameplay/sim/headless";
 import { computePitcherFatigueUpdates } from "@feat/league/sim/updatePitcherFatigue";
-import type { SeasonPlayerStateRecord } from "@feat/league/storage/types";
+import type { SeasonGameRecord, SeasonPlayerStateRecord } from "@feat/league/storage/types";
+import { readStored } from "@feat/league/utils/seasonLock";
 import type { PitcherRest } from "@feat/league/utils/settleSeason";
 import { settleSeason } from "@feat/league/utils/settleSeason";
 import { appLog } from "@shared/utils/logger";
@@ -31,12 +33,11 @@ async function computePitcherRest(
   pitchers: GameSummary["pitchers"],
 ): Promise<Record<string, PitcherRest[]>> {
   const teamIds = [awaySeasonTeamId, homeSeasonTeamId];
-  const [seasonDoc, teamDocs, stateDocs] = await Promise.all([
+  const [seasonDoc, teamDocs, states] = await Promise.all([
     db.seasons.findOne(seasonId).exec(),
     db.seasonTeams.findByIds(teamIds).exec(),
-    db.seasonPlayerState.find({ selector: { seasonTeamId: { $in: teamIds } } }).exec(),
+    readStored<SeasonPlayerStateRecord>(db.seasonPlayerState, { seasonTeamId: { $in: teamIds } }),
   ]);
-  const states = stateDocs.map((doc) => doc.toJSON() as unknown as SeasonPlayerStateRecord);
   const updates = computePitcherFatigueUpdates({
     seasonId,
     rulesetVersion: seasonDoc?.rulesetVersion ?? 1,
@@ -63,7 +64,10 @@ export async function applySeasonGameResult(
     appLog.warn(`[applySeasonGameResult] seasonGame not found: ${seasonGameId}`);
     return;
   }
-  if (gameDoc.status === "completed") return;
+  const isFinal = (await readStored<SeasonGameRecord>(db.seasonGames, { id: seasonGameId })).some(
+    ({ status }) => status === "completed",
+  );
+  if (isFinal) return;
 
   const pitcherRest = await computePitcherRest(db, gameDoc, result.pitchers);
   await gameDoc.incrementalPatch({

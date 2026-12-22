@@ -13,6 +13,7 @@
  */
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
+import type { GameSummary } from "@feat/gameplay/sim/headless";
 import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
@@ -55,6 +56,19 @@ const pitcherRolesOf = (team: TeamWithRoster | null) =>
     ),
   );
 
+/**
+ * Seasons from before rosters were locked can hold a team that was deleted since. It loses its
+ * games 9-0, the official score of a forfeit, so that the other teams can play on.
+ */
+const forfeitedBy = (side: "home" | "away"): GameSummary => ({
+  homeScore: side === "home" ? 0 : 9,
+  awayScore: side === "home" ? 9 : 0,
+  innings: 9,
+  lineScore: [[], []],
+  hits: [0, 0],
+  pitchers: [[], []],
+});
+
 /** Plays the game and stores everything that comes out of it. */
 async function playAndRecord(
   db: BallgameDb,
@@ -62,11 +76,16 @@ async function playAndRecord(
   homeTeam: SeasonTeamRecord,
   awayTeam: SeasonTeamRecord,
 ): Promise<{ homeScore: number; awayScore: number }> {
-  const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
   const rosters = await Promise.all([
     loadSeasonTeamRoster(db, awayTeam),
     loadSeasonTeamRoster(db, homeTeam),
   ]);
+  if (!rosters[0] || !rosters[1]) {
+    const forfeit = forfeitedBy(rosters[1] ? "away" : "home");
+    await applySeasonGameResult(db, game.id, forfeit);
+    return forfeit;
+  }
+  const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
 
   const { finalState, rngState } = runHeadlessGameSim({
     setup: { ...setup, seed: game.derivedSeed },
@@ -106,7 +125,7 @@ async function playAndRecord(
 // ---------------------------------------------------------------------------
 
 /**
- * Runs a single scheduled season game headlessly.
+ * Runs a single scheduled season game headlessly. Call it inside `withSeasonLock`.
  * Returns the outcome — callers should handle all variants.
  */
 export async function runHeadlessGame(input: RunHeadlessGameInput): Promise<HeadlessGameOutcome> {
@@ -118,7 +137,6 @@ export async function runHeadlessGame(input: RunHeadlessGameInput): Promise<Head
   if (gameDoc.status === "completed") return { status: "already_complete" };
   if (gameDoc.status === "in_progress") return { status: "already_claimed" };
 
-  // Not an atomic compare-and-set, but multiInstance:false means a single session writes.
   await gameDoc.incrementalPatch({ status: "in_progress", claimedBy: claimToken });
   const release = () => gameDoc.incrementalPatch({ status: "scheduled", claimedBy: null });
 

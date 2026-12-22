@@ -110,14 +110,14 @@ describe("season finish", () => {
     expect(season.championTeamId).toBe(await standingsLeader());
   });
 
-  it("does not end a managed season while a game is stuck in progress", async () => {
+  it("plays a game that was left in progress before it ends a managed season", async () => {
     await addGame("sg_1_other", 0, B, C);
     await db.seasonGames.findOne("sg_1_other").patch({ status: "in_progress" });
 
     const result = await store.advanceSeason({ seasonId: SEASON_ID, userSeasonTeamId: USER });
 
-    expect(result).toEqual({ nextGameId: null, gamesSimulated: 0, seasonComplete: false });
-    expect((await readSeason()).status).toBe("active");
+    expect(result).toEqual({ nextGameId: null, gamesSimulated: 1, seasonComplete: true });
+    expect((await readSeason()).status).toBe("complete");
   });
 
   it("crowns a champion as soon as the last game has been watched", async () => {

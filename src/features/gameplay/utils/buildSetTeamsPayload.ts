@@ -2,7 +2,13 @@ import type { ExhibitionGameSetup } from "@storage/types";
 
 type TeamsForGame = Pick<
   ExhibitionGameSetup,
-  "homeTeam" | "awayTeam" | "homeTeamLabel" | "awayTeamLabel" | "playerOverrides"
+  | "homeTeam"
+  | "awayTeam"
+  | "homeTeamLabel"
+  | "awayTeamLabel"
+  | "playerOverrides"
+  | "seasonGameId"
+  | "umpires"
 >;
 
 /** Turns a game setup into the `setTeams` payload that both watched and skipped games start from. */
@@ -12,6 +18,8 @@ export const buildSetTeamsPayload = ({
   homeTeamLabel,
   awayTeamLabel,
   playerOverrides,
+  seasonGameId,
+  umpires,
 }: TeamsForGame) => ({
   teams: [awayTeam, homeTeam] as [string, string],
   teamLabels: [awayTeamLabel, homeTeamLabel] as [string, string],
@@ -32,4 +40,7 @@ export const buildSetTeamsPayload = ({
   ...(playerOverrides.startingPitcherIdx !== undefined && {
     startingPitcherIdx: playerOverrides.startingPitcherIdx,
   }),
+  umpires,
+  // A season game keeps one id however it is played, so its career stats count once.
+  ...(seasonGameId !== undefined && { gameInstanceId: seasonGameId }),
 });

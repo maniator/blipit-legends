@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { useGameContext } from "@feat/gameplay/context/index";
 import { summarizeGame } from "@feat/gameplay/sim/headless";
+import { withSeasonLock } from "@feat/league/utils/seasonLock";
 import { clearSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { appLog } from "@shared/utils/logger";
@@ -56,7 +57,7 @@ export const useSeasonGameSync = (
     const summary = summarizeGame(gameStateRef.current);
 
     getDb()
-      .then((db) => applySeasonGameResult(db, seasonGameId, summary))
+      .then((db) => withSeasonLock(() => applySeasonGameResult(db, seasonGameId, summary)))
       .then(() => clearSeasonGameProgress(seasonGameId))
       .catch((err) => {
         appLog.error("[useSeasonGameSync] failed to apply season game result", err);

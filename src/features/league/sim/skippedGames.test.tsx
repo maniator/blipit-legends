@@ -173,13 +173,15 @@ describe("playing a skipped game", () => {
   it.each(["sg_1", "sg_2", "sg_3"])("ends %s exactly as if it had been watched", async (id) => {
     const setup = await buildSetup(id);
 
-    const { gameInstanceId: _a, ...watched } = watch(setup);
-    const { gameInstanceId: _b, ...skipped } = runHeadlessGameSim({
+    const watched = watch(setup);
+    const skipped = runHeadlessGameSim({
       setup: { ...setup, seed: setup.seed! },
       pitcherRoles,
     }).finalState;
 
     expect(watched.gameOver).toBe(true);
+    // Career stats are stored under this id, so a game counts once however it is played.
+    expect(watched.gameInstanceId).toBe(id);
     expect(skipped).toEqual(watched);
   });
 
@@ -252,9 +254,11 @@ describe("what a skipped game leaves behind", () => {
   });
 
   it("frees the game again when it cannot be played", async () => {
-    await db.seasonTeams.findOne(HOME).patch({ rosterSnapshot: {} });
+    vi.spyOn(db.seasonPlayerState, "find").mockImplementationOnce(() => {
+      throw new Error("db down");
+    });
 
-    await expect(skip("sg_1")).rejects.toThrow(/Could not load team docs/);
+    await expect(skip("sg_1")).rejects.toThrow("db down");
 
     expect(await readGame("sg_1")).toMatchObject({ status: "scheduled", claimedBy: null });
   });
