@@ -37,7 +37,7 @@ it("sends what went wrong and where in the game's code", async () => {
   expect(await sent()).toMatchObject([
     {
       type: "TypeError",
-      value: "Cannot read properties of undefined (reading 'inning')",
+      value: "Cannot read properties of undefined",
       mechanism: { handled: false },
       stacktrace: {
         type: "raw",
@@ -50,8 +50,13 @@ it("sends what went wrong and where in the game's code", async () => {
 it.each([
   [new Error("Team Babe Ruth's Boys not found"), "(message left out)"],
   [new SyntaxError(`Unexpected token 'a', ..."name":"Babe Ru"...`), "(message left out)"],
-  [new TypeError("Cannot read properties of undefined (reading 'Babe Ruth')"), "(reading '…')"],
-  [new TypeError("Failed to parse https://blipit.net/teams/Babe"), "Failed to parse (address)"],
+  [
+    new TypeError("Cannot read properties of undefined (reading 'Babe Ruth')"),
+    "Cannot read properties of undefined",
+  ],
+  [new TypeError("Failed to parse https://blipit.net/teams/Babe"), "(message left out)"],
+  [new TypeError("Cannot use 'in' operator to search for 'a' in Babe"), "(message left out)"],
+  [new TypeError("can't access property \"Babe O'Neil\", t is undefined"), "can't access property"],
   [Object.assign(new Error("COL20 {name: 'Babe'}"), { code: "COL20" }), "COL20"],
 ])("keeps names out of the message: %s", async (error, expected) => {
   reportError(thrown(error));
@@ -68,10 +73,13 @@ it("keeps names out of the error behind an error too", async () => {
 });
 
 it("sends nothing about other people's code, or things that are not errors", async () => {
-  reportError(thrown(new TypeError("no"), "chrome-extension://abc/x.js"));
+  for (let i = 0; i < 20; i++)
+    reportError(thrown(new TypeError(`no ${i}`), "chrome-extension://abc/x.js"));
   reportError("Babe Ruth");
   reportError(undefined);
   await nothingSent();
+  reportError(thrown(new TypeError("ours")));
+  expect(await sent()).toHaveLength(1);
 });
 
 it("sends the same error once, and no more than ten in all", async () => {
@@ -90,6 +98,15 @@ it("hears about errors and promises that nothing catches", async () => {
   });
   window.dispatchEvent(rejection);
   await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(2));
+});
+
+it("hears about errors that the game logs and goes on after", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  reportErrors();
+  const { appLog } = await import("./logger");
+  appLog.error("[autoplay] threw:", thrown(new TypeError("a")));
+  expect(console.error).toHaveBeenCalled();
+  expect(await sent()).toMatchObject([{ mechanism: { handled: true } }]);
 });
 
 it("stays quiet where nothing is reported", async () => {

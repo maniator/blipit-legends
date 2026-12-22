@@ -30,10 +30,10 @@ League games simulated without being opened are not counted.
 
 ## Errors
 
-`src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, and about those behind the "something went wrong" page. They are sent like the events above: live site only, no cookies, nothing for a browser that asks not to be tracked.
+`src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, those behind the "something went wrong" page, and those the game logs with `appLog.error` before it goes on. They are sent like the events above: live site only, no cookies, nothing for a browser that asks not to be tracked.
 
-- An error is sent as its type, the place in our code and, for errors the browser itself words, the message without anything in quotes that isn't a plain word of the code. The game's own messages and the database's can hold names or a whole save, so they are left out; the place in the code tells them apart.
-- Errors from browser extensions are not sent. A page load sends each error once, and ten at most.
+- An error is sent as its type, the place in our code and a short fixed text: the beginning of a message that browsers write themselves, or an error code. Anything else can hold a name or a whole save, so it is left out; the place in the code tells those errors apart.
+- Errors from browser extensions are not sent. Errors inside workers and on the help pages are not covered yet. A page load sends each error once, and ten at most.
 - PostHog reads the source maps from the live site, so no upload key is needed. They are public, like the code. After a new release the maps of the old one are gone, so an error first seen from an old copy of the game stays unreadable.
 - The first 100,000 errors a month are free, shared by all of the studio's projects.
 
@@ -43,7 +43,7 @@ League games simulated without being opened are not counted.
 
 - Before a yes, and after a no, everything stays as described above. A no given in one tab also stops the others. Only the answer itself is kept, for 180 days, under `blipit:recordingAnswer`. The player can change it on the home screen at any time.
 - After a yes, `visits.js` keeps one random id with the answer, so returning players can be told from new ones, and `recorder.ts` loads PostHog's recorder (about 150 KB) from our own files.
-- `masking.ts` hides all text but numbers of up to three digits (scores, counts, averages), all fields and every attribute that isn't needed to draw the page. Words that are always the same can be shown with `SHOWN_IN_RECORDINGS`; never use it where a name can appear. The 3D picture is not recorded.
+- `masking.ts` hides all text but numbers (scores, counts, averages; no more than three digits in one piece of text), all fields and every attribute that isn't needed to draw the page. Words that are always the same can be shown with `SHOWN_IN_RECORDINGS`; never use it where a name can appear. The 3D picture is not recorded.
 
 PostHog records only while session replay is on in its project settings. The free recordings are shared by all of the studio's projects, so keep a spending limit on them. Children: the UK's Children's Code covers online games that children are likely to use and wants the private choice as the default, which it is here; the US children's law (COPPA) covers sites aimed at children, or that know a user is under 13, which as we read it is not this one. So the question tells anyone under 16 to say no. This was read on 2026-12-22 and is not legal advice.
 

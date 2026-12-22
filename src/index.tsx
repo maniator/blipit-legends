@@ -1,3 +1,4 @@
+import "./watchErrors";
 import "@fontsource-variable/inter";
 import "./index.scss";
 
@@ -7,7 +8,6 @@ import { createRoot } from "react-dom/client";
 import { followEngineLink } from "@feat/gameplay/engineAdapter/switch";
 import { startRecordingIfAllowed } from "@feat/recording/recording";
 import { theme } from "@shared/theme";
-import { reportErrors } from "@shared/utils/reportErrors";
 import { reportPages } from "@shared/utils/reportPages";
 import { initSeed } from "@shared/utils/rng";
 import { Analytics } from "@vercel/analytics/react";
@@ -18,7 +18,6 @@ import { router } from "./router";
 
 followEngineLink();
 initSeed();
-reportErrors();
 reportPages(router);
 startRecordingIfAllowed();
 
