@@ -104,7 +104,7 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     await loadScenario(page, QUIET);
     const panel = await openManager(page);
     await panel.getByTestId("strategy-button").click();
-    await panel.getByRole("button", { name: "Power", exact: true }).click();
+    await panel.getByRole("button", { name: /^Power/ }).click();
     await panel.getByLabel("Team").selectOption({ label: "Locals" });
     await panel.getByTestId("manager-decision-tuning-toggle").click();
     await panel.getByTestId("manager-steal-min-pct-slider").fill("80");

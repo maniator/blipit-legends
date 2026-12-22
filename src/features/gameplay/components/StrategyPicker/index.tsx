@@ -16,6 +16,7 @@ import {
   Picker,
   Sheet,
   SheetHeader,
+  SheetTitle,
 } from "./styles";
 
 /** How long a press meant for the sheet can still land after it has gone. */
@@ -31,7 +32,7 @@ type Props = {
 /**
  * The team's strategy, and a list of them all to change it. A phone's own list has no room to say
  * what each one does. On phones the list is a sheet from the bottom of the screen, where all five
- * fit; elsewhere it opens in place. Neither is a dialog, because the game goes on behind it, and
+ * fit; elsewhere it opens in place. Neither blocks the page, because the game goes on behind it, and
  * neither moves elsewhere in the page, because 3D in full screen shows only what is in the stage.
  */
 const StrategyPicker: React.FunctionComponent<Props> = ({
@@ -107,9 +108,10 @@ const StrategyPicker: React.FunctionComponent<Props> = ({
 
   const list = (
     <>
-      <Effect>Counts from the next pitch, whenever your team bats.</Effect>
+      <Effect id={`${id}-hint`}>Counts from the next pitch, whenever your team bats.</Effect>
       <StrategyChoices
         label="Strategy"
+        describedBy={`${id}-hint`}
         value={strategy}
         onChoose={(chosen) => {
           onChange(chosen);
@@ -130,6 +132,7 @@ const StrategyPicker: React.FunctionComponent<Props> = ({
         ref={buttonRef}
         type="button"
         aria-expanded={open}
+        aria-haspopup={asSheet ? "dialog" : undefined}
         aria-controls={open ? `${id}-list` : undefined}
         aria-describedby={open ? undefined : `${id}-effect`}
         onClick={() => setOpen((was) => !was)}
@@ -145,9 +148,16 @@ const StrategyPicker: React.FunctionComponent<Props> = ({
       {(!open || asSheet) && <Effect id={`${id}-effect`}>{current.effect}</Effect>}
       {open && !asSheet && <div id={`${id}-list`}>{list}</div>}
       {open && asSheet && (
-        <Sheet ref={sheetRef} id={`${id}-list`} popover="manual" data-testid="strategy-sheet">
+        <Sheet
+          ref={sheetRef}
+          id={`${id}-list`}
+          popover="manual"
+          role="dialog"
+          aria-labelledby={`${id}-title`}
+          data-testid="strategy-sheet"
+        >
           <SheetHeader>
-            Strategy
+            <SheetTitle id={`${id}-title`}>Strategy</SheetTitle>
             <CloseButton type="button" aria-label="Close strategies" onClick={close}>
               <Icon name="close" />
             </CloseButton>

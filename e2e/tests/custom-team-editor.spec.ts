@@ -278,7 +278,7 @@ test.describe("Custom Team Editor — team abbreviation field", () => {
     const summary = page.getByTestId("custom-team-editor-error-summary");
     await expect(summary).toBeVisible({ timeout: 10_000 });
     const text = await summary.textContent();
-    expect(text?.toLowerCase()).toMatch(/abbreviation/i);
+    expect(text?.toLowerCase()).toMatch(/short name/i);
   });
 
   test("save error hint appears near Save/Cancel buttons on failed submit (mobile-friendly UX)", async ({

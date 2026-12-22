@@ -2,6 +2,9 @@ import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
 const focusRing = css`
+  /* Tabbing backwards must not leave it under the panel's sticky title. */
+  scroll-margin: ${({ theme }) => `calc(${theme.sizes.btnLg} + ${theme.spacing.lg})`} 0
+    ${({ theme }) => theme.spacing.sm};
   &:focus-visible {
     outline: 3px solid ${({ theme }) => theme.colors.accentBright};
     outline-offset: 2px;
@@ -158,6 +161,11 @@ export const SheetHeader = styled.div`
   align-items: center;
   justify-content: space-between;
   background: ${({ theme }) => theme.colors.bgSurface};
+`;
+
+export const SheetTitle = styled.h2`
+  margin: 0;
+  color: ${({ theme }) => theme.colors.textPrimary};
   font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
   font-weight: 700;
 `;

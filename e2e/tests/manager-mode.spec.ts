@@ -34,8 +34,7 @@ test.describe("Manager Mode", () => {
     await expect(strategy).toHaveText(/Balanced/, { timeout: 5_000 });
     await expect(strategy).toHaveAccessibleDescription(/\w+ \w+/);
     await strategy.click();
-    const contact = page.getByRole("button", { name: "Contact", exact: true });
-    await expect(contact).toHaveAccessibleDescription(/\w+ \w+/);
+    const contact = page.getByRole("button", { name: /^Contact \w+ \w+/ });
     await contact.click();
     await expect(strategy).toHaveText(/Contact/);
   });

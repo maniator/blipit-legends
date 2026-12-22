@@ -67,6 +67,9 @@ const broadcastFrame = css`
 /** On phones the field comes before the controls, or a small one shows a game without its field. */
 const classicFrame = css`
   ${mq.mobile} {
+    /* A control that gets focus is scrolled clear of the stats over the bottom. */
+    scroll-padding-bottom: calc(${MOBILE_LOG_HEIGHT} + 16px);
+
     > ${Controls}, > ${DecisionArea} {
       order: 1;
     }

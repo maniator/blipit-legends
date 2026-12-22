@@ -27,7 +27,9 @@ const Game: React.FunctionComponent<{
 
 const button = () => screen.getByTestId("strategy-button");
 const choice = (name: string) =>
-  within(screen.getByRole("group", { name: "Strategy" })).getByRole("button", { name });
+  within(screen.getByRole("group", { name: "Strategy" })).getByRole("button", {
+    name: new RegExp(`^${name}`),
+  });
 
 describe("StrategyPicker", () => {
   it("says what the strategy in use does before it is opened", () => {
@@ -42,7 +44,7 @@ describe("StrategyPicker", () => {
     render(<Game />);
     await userEvent.click(button());
     for (const { name, effect } of STRATEGIES) {
-      expect(choice(name)).toHaveAccessibleDescription(effect);
+      expect(choice(name)).toHaveAccessibleName(`${name} ${effect}`);
       expect(choice(name)).toHaveAttribute("aria-pressed", String(name === "Power"));
     }
     expect(choice("Power")).toHaveFocus();

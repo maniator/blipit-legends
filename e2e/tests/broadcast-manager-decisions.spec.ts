@@ -118,18 +118,14 @@ test.describe("3D manager decisions match Classic", { tag: "@desktop-only" }, ()
           await loadScenario(page, scenario);
           await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
           const asked = await decisionText(page);
-          // A strategy's button also says what it does; its name is the part it is labelled by.
-          const texts = await decisionPanel(page)
-            .getByRole("button")
-            .evaluateAll((all) =>
-              all.map((button) => {
-                const label = button.getAttribute("aria-labelledby");
-                return (label && document.getElementById(label)?.textContent) || button.textContent;
-              }),
-            );
+          // A strategy's button also says what it does, after its name.
+          const all = decisionPanel(page).getByRole("button");
+          const texts = await all.evaluateAll((elements) =>
+            elements.map((button) => (button.querySelector("span > span") ?? button).textContent),
+          );
           // An icon in front of the words leaves a space.
           const buttons = texts.map((text) => text.trim());
-          await decisionPanel(page).getByRole("button", { name: answer, exact: true }).click();
+          await all.nth(buttons.indexOf(answer)).click();
           const after = await playOn(page, LINES);
           await context.close();
           return { asked, buttons, ...after };
