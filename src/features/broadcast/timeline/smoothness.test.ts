@@ -38,7 +38,7 @@ const runner = (yaw = 0): ActorDraft =>
       equipment: { glove: "field", head: "cap" },
       idle: "stand",
     },
-    { height: 1, lean: 0, heavy: 0, power: 0 },
+    { height: 1, heavy: 0, lean: 0, power: 0 },
   );
 
 /** How far the chest is out to the left of the hips, metres. */

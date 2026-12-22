@@ -57,6 +57,13 @@ export interface FaceCue {
   time: number;
 }
 
+export interface BatCarry {
+  /** Presentation seconds. */
+  time: number;
+  /** How fast its holder moves over the ground, in metres a second. */
+  pace: number;
+}
+
 export interface Character {
   /** Add to the scene; position and rotation.y are set by the scene runner. */
   object: Object3D;
@@ -65,9 +72,14 @@ export interface Character {
   applyPose(pose: SolvedPose): void;
   /**
    * Show or hide the bat, held in the bottom hand along the pose's bat direction. `hand` is the
-   * bottom hand; without it, the hand nearer the knob.
+   * bottom hand; without it, the hand nearer the knob. `carry` says how it is carried, so that it
+   * hangs beside the leg of someone at rest; without it, that happens at once.
    */
-  setBat(direction: readonly [number, number, number] | null, hand?: "l" | "r"): void;
+  setBat(
+    direction: readonly [number, number, number] | null,
+    hand?: "l" | "r",
+    carry?: BatCarry,
+  ): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** How dirty the uniform is. */
