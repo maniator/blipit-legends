@@ -10,6 +10,8 @@ import { loadHomeTheme, playHomeTheme } from "./homeTheme";
 export const HOME_LOOP_DURATION = 16 * HOME_BEAT;
 /** The recording opens with a drum roll, so it only needs a fade short enough to avoid a click. */
 export const HOME_THEME_FADE_IN_SEC = 0.05;
+/** On a connection slower than this, the simple version plays instead. */
+export const HOME_THEME_WAIT_MS = 4000;
 /** Seconds to ramp the master gain from 0 → target when the simple version starts. */
 export const HOME_FADE_IN_SEC = 1.5;
 /** Seconds to ramp the master gain from current → 0 on stop. */
@@ -20,19 +22,23 @@ const FADE_OUT_BUFFER_MS = 50;
 let _homeCtx: AudioContext | null = null;
 let _localMasterGain: GainNode | null = null;
 let _homeLoopId: ReturnType<typeof setTimeout> | null = null;
-/** Removes document interaction listeners added for autoplay-policy recovery. */
-let _homeCleanup: (() => void) | null = null;
 
-/** Quiet while the app is out of sight: nobody expects a home screen to play in their pocket. */
-const onVisibilityChange = (): void => {
+/** Browsers hold sound back until one of these. */
+const GESTURES = ["click", "keydown", "touchstart"] as const;
+
+/**
+ * Lets the music run in view and pauses it out of sight: nobody expects a home screen to play in
+ * their pocket. Also runs on every tap, because sound can stay stopped after a phone call.
+ */
+const runWhileVisible = (): void => {
   if (!_homeCtx) return;
-  const change = document.hidden ? _homeCtx.suspend() : _homeCtx.resume();
-  change.catch(() => {});
+  if (document.hidden) _homeCtx.suspend().catch(() => {});
+  else if (_homeCtx.state !== "running") _homeCtx.resume().catch(() => {});
 };
 
 /**
  * Start looping home-screen music: the recorded theme, or its simple built-in version when the
- * recording can't be loaded. Volume is controlled by alert volume via master gain.
+ * recording can't be loaded in time. Volume is controlled by alert volume via master gain.
  */
 export const startHomeScreenMusic = (): void => {
   stopHomeScreenMusic();
@@ -80,8 +86,11 @@ export const startHomeScreenMusic = (): void => {
 
     const ctx = _homeCtx;
     const out = _localMasterGain;
+    // The download carries on, so the recording is there next time.
+    const tooSlow = () =>
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), HOME_THEME_WAIT_MS));
     const startPlaying = async (): Promise<void> => {
-      const theme = await loadHomeTheme(ctx).catch(() => null);
+      const theme = await Promise.race([loadHomeTheme(ctx), tooSlow()]).catch(() => null);
       // Muted, or gone to a game, while it was loading.
       if (_homeCtx !== ctx) return;
       if (theme) {
@@ -92,55 +101,32 @@ export const startHomeScreenMusic = (): void => {
       }
     };
 
-    // Single entry point for starting the music — called when the context reaches "running",
+    // Single entry point for starting the music — called whenever the context reaches "running",
     // which also happens each time the app comes back into view.
     let started = false;
     const onContextRunning = (): void => {
       if (_homeCtx !== ctx || ctx.state !== "running" || started) return;
+      if (document.hidden) {
+        runWhileVisible();
+        return;
+      }
       started = true;
-      _homeCleanup?.();
-      _homeCleanup = null;
       startPlaying().catch(() => {
         // Playing failed (e.g. context closed mid-start) — silently ignore.
       });
     };
-    document.addEventListener("visibilitychange", onVisibilityChange);
 
-    // onstatechange fires on every state transition (suspended → running, running → closed, …).
-    // We explicitly filter for "running" inside onContextRunning, so non-running transitions
-    // (e.g. running → closed triggered by stopHomeScreenMusic) are harmlessly ignored.
-    // This is more reliable than relying solely on the resume() promise — Chrome can resolve
-    // resume() while the context is still suspended if there is no user gesture yet.
-    _homeCtx.onstatechange = () => onContextRunning();
+    // onstatechange fires on every state transition. This is more reliable than relying on the
+    // resume() promise — Chrome can resolve resume() while the context is still suspended if
+    // there is no user gesture yet. The listeners stay until the music stops, so a tap that
+    // fails to start it can be followed by one that does.
+    ctx.onstatechange = onContextRunning;
+    document.addEventListener("visibilitychange", runWhileVisible);
+    for (const gesture of GESTURES) document.addEventListener(gesture, runWhileVisible);
 
-    // Kick off a resume attempt. In autoplay-allowed environments the context is already
-    // running and onContextRunning() will fire immediately via onstatechange (or the explicit
-    // call below). In autoplay-blocked browsers this is a no-op until a user gesture unlocks
-    // it; the interaction listeners below then call resume() again to trigger the transition.
-    _homeCtx.resume().catch(() => {});
-
-    if (_homeCtx.state === "running") {
-      // Context already running (autoplay allowed) — start the loop right now.
-      onContextRunning();
-    } else {
-      // Context is suspended (autoplay blocked). Install listeners so the very next user
-      // gesture calls resume(), which transitions state and fires onstatechange → onContextRunning.
-      // Listeners are intentionally NOT removed here — cleanup happens inside onContextRunning
-      // once the context is confirmed "running", ensuring a retry is possible if the first
-      // gesture triggers resume() but the context remains suspended.
-      const onInteraction = () => {
-        _homeCtx?.resume().catch(() => {});
-      };
-      const cleanup = () => {
-        document.removeEventListener("click", onInteraction);
-        document.removeEventListener("keydown", onInteraction);
-        document.removeEventListener("touchstart", onInteraction);
-      };
-      _homeCleanup = cleanup;
-      document.addEventListener("click", onInteraction);
-      document.addEventListener("keydown", onInteraction);
-      document.addEventListener("touchstart", onInteraction);
-    }
+    // Where autoplay is allowed the context runs already, or will after this.
+    if (!document.hidden) ctx.resume().catch(() => {});
+    onContextRunning();
   } catch {
     // AudioContext unavailable — silently ignore
   }
@@ -148,9 +134,8 @@ export const startHomeScreenMusic = (): void => {
 
 /** Stop and tear down the home-screen music with a short fade-out. */
 export const stopHomeScreenMusic = (): void => {
-  document.removeEventListener("visibilitychange", onVisibilityChange);
-  _homeCleanup?.();
-  _homeCleanup = null;
+  document.removeEventListener("visibilitychange", runWhileVisible);
+  for (const gesture of GESTURES) document.removeEventListener(gesture, runWhileVisible);
   _setHomeMasterGain(null);
   if (_homeLoopId !== null) {
     clearTimeout(_homeLoopId);

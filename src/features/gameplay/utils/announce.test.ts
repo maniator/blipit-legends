@@ -510,8 +510,8 @@ describe("startHomeScreenMusic", () => {
 
   it("keeps interaction listeners alive while context remains suspended", async () => {
     mockSuspendedAudioContext();
-    const removeEventSpy = vi.spyOn(document, "removeEventListener");
     startHomeScreenMusic();
+    const removeEventSpy = vi.spyOn(document, "removeEventListener");
     // Flush the resume() .catch() microtask — listeners must NOT be removed yet.
     await Promise.resolve();
     const removedTypes = removeEventSpy.mock.calls.map(([type]) => type);

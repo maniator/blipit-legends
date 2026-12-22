@@ -12,8 +12,10 @@ The tune is the game's own. `score.py` has it as `MELODY`, note for note the sam
 You need `ffmpeg`, a C compiler, `sfizz_render` built from [sfizz](https://github.com/sfztools/sfizz), and Python with `numpy`, `scipy`, `mido` and `soundfile`. Keep all of it outside the repository.
 
 ```bash
-git clone --depth 1 -b SFZ https://github.com/sgossner/VSCO-2-CE /tmp/music/orchestra
+git clone -b SFZ https://github.com/sgossner/VSCO-2-CE /tmp/music/orchestra
+git -C /tmp/music/orchestra checkout 6dd651d5
 git clone https://github.com/pantherb/setBfree /tmp/music/setBfree
+git -C /tmp/music/setBfree checkout 39a21064
 sh scripts/music/build_organ.sh /tmp/music/setBfree /tmp/music/organ
 python scripts/music/render.py /tmp/music/orchestra <sfizz_render> /tmp/music/organ /tmp/music/mix.wav
 sh scripts/music/finish.sh /tmp/music/mix.wav src/features/gameplay/assets/main-theme.mp3

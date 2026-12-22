@@ -1,7 +1,7 @@
 """The score of the main theme, in beats.
 
 A note is (start beat, length in beats, MIDI pitch) with an optional change in strength.
-MELODY is the tune the game has always had: the same pitches, beats and lengths as
+MELODY is the tune the game has always had: the same pitches on the same beats as
 HOME_MELODY_NOTES in src/features/gameplay/utils/homeMusicNotes.ts. Do not change it.
 """
 

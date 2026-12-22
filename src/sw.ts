@@ -116,8 +116,8 @@ registerRoute(
 );
 
 // ---------------------------------------------------------------------------
-// Main theme — kept once it has played, so it also plays offline. Its name changes with its
-// content, and only the newest one stays. Muted visitors never download it.
+// Main theme — kept from the first time it loads through here (usually the second visit), so it
+// also plays offline. Its name changes with its content, and only the newest one stays. Muted visitors never download it.
 // ---------------------------------------------------------------------------
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && /\/assets\/main-theme-[^/]+\.mp3$/.test(url.pathname),

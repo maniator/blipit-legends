@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setAlertVolume, startHomeScreenMusic, stopHomeScreenMusic } from "./announce";
+import { HOME_THEME_WAIT_MS } from "./homeMusic";
 
 const param = () => ({
   value: 1,
@@ -90,6 +91,39 @@ describe("recorded main theme", () => {
     expect(ctx.createOscillator).toHaveBeenCalled();
   });
 
+  it("plays the simple version on a very slow connection", async () => {
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    startHomeScreenMusic();
+    await vi.advanceTimersByTimeAsync(HOME_THEME_WAIT_MS - 1);
+    expect(ctx.createOscillator).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ctx.createOscillator).toHaveBeenCalled();
+  });
+
+  it("waits to be seen when it opens in a background tab", async () => {
+    setHidden(true);
+    startHomeScreenMusic();
+    await settle();
+    expect(ctx.suspend).toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    ctx.state = "suspended";
+    setHidden(false);
+    expect(ctx.resume).toHaveBeenCalledOnce();
+    ctx.state = "running";
+    ctx.onstatechange?.();
+    await settle();
+    expect(ctx.source.start).toHaveBeenCalledOnce();
+  });
+
+  it("comes back on a tap when the phone kept the sound stopped", async () => {
+    startHomeScreenMusic();
+    await settle();
+    ctx.state = "suspended";
+    ctx.resume.mockClear();
+    document.dispatchEvent(new Event("click"));
+    expect(ctx.resume).toHaveBeenCalledOnce();
+  });
+
   it("downloads nothing until the browser lets music play", async () => {
     use(makeContext("suspended"));
     startHomeScreenMusic();
@@ -115,8 +149,10 @@ describe("recorded main theme", () => {
     setHidden(true);
     expect(ctx.suspend).toHaveBeenCalledOnce();
     ctx.resume.mockClear();
+    ctx.state = "suspended";
     setHidden(false);
     expect(ctx.resume).toHaveBeenCalledOnce();
+    ctx.state = "running";
     ctx.onstatechange?.();
     await settle();
     expect(ctx.source.start).toHaveBeenCalledOnce();
