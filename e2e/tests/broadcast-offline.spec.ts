@@ -25,7 +25,7 @@ import {
  * network at all, for the page and for the service worker.
  */
 test.use({
-  viewport: { width: 1000, height: 600 },
+  viewport: { width: 1000, height: 760 },
   video: "off",
   launchOptions: SOFTWARE_3D,
 });
