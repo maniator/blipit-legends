@@ -438,7 +438,7 @@ describe("character", () => {
       character.dispose();
       return aim.angleTo(straight);
     };
-    const [slim, big] = [sink({}), sink({ heavy: 0.4, power: 0.6 })];
+    const [slim, big] = [sink({}), sink({ heavy: 1, power: 1 })];
     expect(big).toBeGreaterThan(slim + 0.01);
     expect(big).toBeLessThan(0.51);
   });
