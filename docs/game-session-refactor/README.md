@@ -1,6 +1,6 @@
 # Game Session Refactor — Pre-v2 Architecture Work
 
-> Status: **PLANNED** — implement this epic immediately after League v1 merges and before any v2 scope begins.
+> Status: **REPLACED**, 2026-12-22. Kept for reference; don't implement it as written. What was built instead, and what still waits, is in [`docs/pre-v2-backlog.md`](../pre-v2-backlog.md), Block A.
 
 ## Problem
 

@@ -1,5 +1,7 @@
 # Future task: fix Big-O issues identified in codebase audit
 
+> **Checked against the code, 2026-12-22.** Only item 1 is still worth doing, as part of story 19.12 in [epics.md](../../_bmad-output/planning-artifacts/epics.md).
+
 ## Background
 
 A codebase-wide Big-O audit was performed during PR #191 (custom-team store

@@ -1,13 +1,10 @@
 import * as React from "react";
 
 import Game from "@feat/gameplay/components/Game";
-import {
-  useBeforeUnload,
-  useBlocker,
-  useLocation,
-  useNavigate,
-  useOutletContext,
-} from "react-router";
+import GamePageWrapper from "@feat/gameplay/components/GamePageWrapper";
+import { lastLeagueGameId } from "@feat/leagues/storage/keptLeagueGame";
+import { leagueGamePath } from "@shared/utils/gamePath";
+import { Navigate, useLocation, useNavigate, useOutletContext } from "react-router";
 
 import type {
   AppShellOutletContext,
@@ -15,8 +12,6 @@ import type {
   GameLocationState,
   SaveRecord,
 } from "@storage/types";
-
-import { SavingBanner } from "./styles";
 
 const GamePage: React.FunctionComponent = () => {
   const ctx = useOutletContext<AppShellOutletContext>();
@@ -29,6 +24,9 @@ const GamePage: React.FunctionComponent = () => {
     gameState?.pendingGameSetup ?? null,
   );
   const pendingLoadRef = React.useRef<SaveRecord | null>(gameState?.pendingLoadSave ?? null);
+
+  // With nothing new to play, the last game continues, and a league game has its own page.
+  const [leagueGameId] = React.useState(() => (gameState ? null : lastLeagueGameId()));
 
   // Guard prevents re-clearing on subsequent renders if location.state changes.
   const hasClearedStateRef = React.useRef(false);
@@ -54,51 +52,24 @@ const GamePage: React.FunctionComponent = () => {
     navigate("/exhibition/new");
   }, [navigate]);
 
-  const [isCommitting, setIsCommitting] = React.useState(false);
-
-  const blocker = useBlocker(isCommitting);
-
-  // When a navigation attempt occurs while isCommitting is true, the blocker
-  // captures it and enters "blocked" state. The blocker predicate alone won't
-  // auto-proceed — we must call blocker.proceed() once the commit finishes so
-  // the deferred navigation can continue.
-  React.useEffect(() => {
-    if (blocker.state === "blocked" && !isCommitting) {
-      blocker.proceed?.();
-    }
-  }, [blocker, isCommitting]);
-
-  useBeforeUnload(
-    React.useCallback(
-      (event) => {
-        if (isCommitting) {
-          event.preventDefault();
-          event.returnValue = "";
-        }
-      },
-      [isCommitting],
-    ),
-  );
+  if (leagueGameId !== null) return <Navigate to={leagueGamePath(leagueGameId)} replace />;
 
   return (
-    <>
-      <Game
-        onBackToHome={ctx.onBackToHome}
-        onNewGame={handleNewGame}
-        onGameSessionStarted={ctx.onGameSessionStarted}
-        pendingGameSetup={pendingSetupRef.current}
-        onConsumeGameSetup={handleConsumeSetup}
-        pendingLoadSave={pendingLoadRef.current}
-        onConsumePendingLoad={handleConsumeLoad}
-        onSavingStateChange={setIsCommitting}
-        onGameOver={ctx.onGameOver}
-      />
-      {blocker.state === "blocked" && (
-        <SavingBanner role="status" aria-live="polite" data-testid="saving-stats-banner">
-          💾 Saving stats… Navigation will continue automatically.
-        </SavingBanner>
+    <GamePageWrapper>
+      {(onSavingStateChange) => (
+        <Game
+          onBackToHome={ctx.onBackToHome}
+          onNewGame={handleNewGame}
+          onGameSessionStarted={ctx.onGameSessionStarted}
+          pendingGameSetup={pendingSetupRef.current}
+          onConsumeGameSetup={handleConsumeSetup}
+          pendingLoadSave={pendingLoadRef.current}
+          onConsumePendingLoad={handleConsumeLoad}
+          onSavingStateChange={onSavingStateChange}
+          onGameOver={ctx.onGameOver}
+        />
       )}
-    </>
+    </GamePageWrapper>
   );
 };
 

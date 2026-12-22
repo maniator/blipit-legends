@@ -11,6 +11,8 @@ export interface WizardState {
   step: 1 | 2 | 3 | 5 | 6;
   preset: "mini";
   seasonLength: "sprint";
+  /** Empty when the player leaves the name to us. */
+  seasonName: string;
   leagueCount: 1 | 2;
   leagues: WizardLeague[];
   teamMode: "handpick" | "mixed" | "allAutogen";
@@ -27,6 +29,8 @@ export type WizardAction =
   | { type: "SET_LEAGUE_COUNT"; count: 1 | 2 }
   | { type: "SET_TEAM_MODE"; mode: WizardState["teamMode"] }
   | { type: "TOGGLE_TEAM_SELECT"; teamId: string }
+  /** Drops chosen teams that are not among these: they have no checkbox to untick. */
+  | { type: "KEEP_TEAMS"; teamIds: string[] }
   | { type: "SET_AUTOGEN_THEME"; theme: WizardState["autogenTheme"] }
   | { type: "SET_AUTOGEN_PARITY"; parity: number }
   | { type: "REROLL_AUTOGEN_SEED" }
@@ -38,6 +42,7 @@ export type WizardAction =
   | { type: "NEXT_STEP" }
   | { type: "PREV_STEP" }
   | { type: "SET_USER_TEAM"; customTeamId: string | null }
+  | { type: "SET_SEASON_NAME"; name: string }
   | { type: "RESET" };
 
 const STEP_ORDER: Array<WizardState["step"]> = [1, 2, 3, 5, 6];
@@ -50,6 +55,7 @@ export function makeInitialState(): WizardState {
     step: 1,
     preset: "mini",
     seasonLength: "sprint",
+    seasonName: "",
     leagueCount: 1,
     leagues: DEFAULT_LEAGUES,
     teamMode: "mixed",
@@ -104,6 +110,18 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
           : [...state.selectedTeamIds, teamId],
       };
     }
+    case "KEEP_TEAMS": {
+      const selectedTeamIds = state.selectedTeamIds.filter((id) => action.teamIds.includes(id));
+      if (selectedTeamIds.length === state.selectedTeamIds.length) return state;
+      const { userCustomTeamId } = state;
+      const managedTeamIsKept =
+        userCustomTeamId !== null && action.teamIds.includes(userCustomTeamId);
+      return {
+        ...state,
+        selectedTeamIds,
+        userCustomTeamId: managedTeamIsKept ? userCustomTeamId : null,
+      };
+    }
     case "SET_AUTOGEN_THEME": {
       return { ...state, autogenTheme: action.theme };
     }
@@ -140,6 +158,9 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
     case "SET_USER_TEAM": {
       return { ...state, userCustomTeamId: action.customTeamId };
     }
+    case "SET_SEASON_NAME": {
+      return { ...state, seasonName: action.name };
+    }
     case "RESET": {
       return makeInitialState();
     }
@@ -158,7 +179,8 @@ export function loadWizardState(): WizardState | null {
     const parsed = JSON.parse(raw) as unknown;
     if (typeof parsed !== "object" || parsed === null) return null;
     if ((parsed as { _v?: unknown })._v !== 1) return null;
-    return parsed as WizardState;
+    // A setup begun before seasons had names has no name in it.
+    return { seasonName: "", ...parsed } as WizardState;
   } catch {
     return null;
   }

@@ -1,5 +1,7 @@
 # League v2 Prep — Planning Artifacts
 
+> **Replaced, 2026-12-22.** D-01 shipped in [#358](https://github.com/maniator/blipit-legends/pull/358). D-02 and D-03 are story 19.10 in [epics.md](../epics.md).
+
 These artifacts close out the three items deferred from League v1 (D-01, D-02, D-03) and must
 merge before v2 feature work begins. The authoritative backlog entry is
 [`docs/pre-v2-backlog.md`](../../../docs/pre-v2-backlog.md).
