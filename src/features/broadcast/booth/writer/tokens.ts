@@ -6,7 +6,7 @@ import { ordinal, plural, spell } from "./words";
 /** Values a template may use. A template naming a missing value is simply not eligible. */
 export type Tokens = Record<string, string | undefined>;
 
-const BASE_WORDS = ["first", "second", "third"] as const;
+export const BASE_WORDS = ["first", "second", "third"] as const;
 
 export const teamTokens = (key: string, team: SpokenTeam): Tokens => ({
   [key]: team.short,

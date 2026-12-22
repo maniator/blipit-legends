@@ -21,7 +21,6 @@ import type { Side } from "@feat/broadcast/motion/skeleton";
 import type { BodyPose, MotionName } from "@feat/broadcast/motion/types";
 
 import { flightPosition } from "./ballistics";
-import { heightScaleOf } from "./cosmetic";
 import { blendPoses, movePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
 
@@ -124,7 +123,13 @@ const segmentIndex = (segments: ActorSegment[], t: number): number => {
 const RUNS = new Set<MotionName>(["jog", "run", "field_catch_run"]);
 /** Starts that end in the stride a run begins with, and what can take over from a run's last one. */
 const INTO_RUN = new Set<MotionName>([...RUNS, "bat_drop_run", "bat_bunt_run", "runner_break"]);
-const FROM_RUN = new Set<MotionName>([...RUNS, "slide_feet", "slide_head"]);
+const FROM_RUN = new Set<MotionName>([
+  ...RUNS,
+  "slide_feet",
+  "slide_popup",
+  "slide_hook",
+  "slide_head",
+]);
 /** Slower than this, metres a second, someone has all but stopped and steps off anew. */
 const UNDER_WAY = 2;
 
@@ -140,6 +145,11 @@ const strideGoesOn = (track: ActorTrack, before: ActorSegment, after: ActorSegme
   // A slide or a sprint out of the box moves the body itself, so its root stands still.
   return Math.max(...[-0.05, 0.05].map((d) => sampleRoot(track, t0 + d).speed)) > UNDER_WAY;
 };
+
+/** Side steps leave from the ready stance and end in it, and place their own feet. */
+const slidesOn = (before: ActorSegment, after: ActorSegment): boolean =>
+  (before.motion === "field_ready" && after.motion === "field_shuffle") ||
+  before.motion === "field_shuffle";
 
 /** All the runs and jogs that make up one journey with this one. */
 const journeyOf = (
@@ -177,7 +187,7 @@ const BAGS: readonly GroundPoint[] = [
 /** The bags a runner goes over, where a foot has to come down. */
 const touchesOf = (track: ActorTrack, seg: ActorSegment, until: number): Touch[] => {
   if (track.role !== "batter" && !track.role.startsWith("runner")) return [];
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const table = travelTable(track);
   const touches = BAGS.flatMap((bag): Touch[] => {
     let miss = NEAR_BAG;
@@ -254,6 +264,9 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
   return falls;
 };
 
+const clamp01 = (k: number): number => Math.min(1, Math.max(0, k));
+const smooth = (k: number): number => k * k * (3 - 2 * k);
+
 const TURN_REACH = 0.3;
 /** Too little ground to tell a direction from, metres. */
 const HARDLY = 0.4;
@@ -271,6 +284,14 @@ const turningAt = (track: ActorTrack, { seg, t }: { seg: ActorSegment; t: number
   const before = Math.atan2(b[0] - a[0], b[1] - a[1]);
   const sure = smooth(clamp01(Math.min(came, goes) / HARDLY - 1));
   return (sure * turnBy(0, Math.atan2(c[0] - b[0], c[1] - b[1]) - before, 1)) / TURN_REACH;
+};
+
+/** Where the eyes go, seen by someone who is turning all the while. */
+const watched = ({ watch }: ActorSegment, root: Root): Pick<ActorSegment["params"], "target"> => {
+  if (!watch) return {};
+  const [x, z] = [watch[0] - root.at[0], watch[1] - root.at[1]];
+  const aside = turnBy(0, Math.atan2(x, z) - root.yaw, 1);
+  return { target: [12 * Math.sin(aside), 0.6, 12 * Math.cos(aside)] };
 };
 
 /** Where someone is, and faces, at a distance along the path. */
@@ -328,9 +349,10 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
   if (!isLocomotion(seg.motion))
     return sampleMotion(seg.motion, seg.offset + (t - seg.t0), seg.params);
   // Poses are for the reference height, so distances are measured in the same units.
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
     ...seg.params,
+    ...watched(seg, root),
     speed: root.speed / scale,
     travelled: root.travelled / scale,
     footfalls: footfallsOf(track, seg, scale),
@@ -355,8 +377,12 @@ const carriedRoot = (track: ActorTrack, endedAt: number, now: Root): Root => {
   return { ...old, at: [old.at[0] + now.at[0] - at[0], old.at[1] + now.at[1] - at[1]] };
 };
 
-const clamp01 = (k: number): number => Math.min(1, Math.max(0, k));
-const smooth = (k: number): number => k * k * (3 - 2 * k);
+/** The path under a run that has just ended, less any facing the next motion took on at once. */
+const ridingRoot = (track: ActorTrack, endedAt: number, now: Root): Root => ({
+  ...now,
+  yaw:
+    now.yaw - turnBy(0, sampleRoot(track, endedAt).yaw - sampleRoot(track, endedAt - 1e-4).yaw, 1),
+});
 
 export type HandKind = "glove" | "throwing";
 
@@ -390,7 +416,14 @@ interface Change {
   /** End of the crossfade from the motion before; `t0` when the motion stays the same. */
   blended: number;
   /** Null when both feet are fine where they are. */
-  steps: { from: Root; before: BodyPose; after: BodyPose; turn: number; travel: Ground2 } | null;
+  steps: {
+    from: Root;
+    before: BodyPose;
+    after: BodyPose;
+    turn: number;
+    travel: Ground2;
+    stopping: boolean;
+  } | null;
   /** The first two steps of a run, instead. */
   off?: { from: Root; before: BodyPose; feet: Record<Side, FirstStep> };
 }
@@ -423,6 +456,7 @@ const CREEPING = 0.5;
 const HURRIED = 0.46;
 /** A turn that begins this soon after a new motion belongs to it. */
 const TOGETHER = 0.3;
+const FINE = 0.04;
 /** Too short to be seen as a wait or a turn of its own before the next motion. */
 const BRIEF = 0.2;
 
@@ -446,20 +480,49 @@ const turnsOf = ({ path, segments }: ActorTrack): [from: number, until: number][
   return turns;
 };
 
+/** Slower than this, m/s, a run has no next stride in it, only a last step into standing. */
+const LAST_STEP = 1.7;
+const PULLS_UP = 0.4;
+/** Whoever still has farther than this to come round, radians, does it in the stride. */
+const SPUN = 0.6;
+/**
+ * When someone who runs up to a place begins to settle there. Distance drives a run's feet, so on
+ * the last few inches the one in the air would hang there.
+ */
+const settlesFrom = (track: ActorTrack, before: ActorSegment, { t0, motion }: ActorSegment) => {
+  if (!RUNS.has(before.motion) || isLocomotion(motion)) return t0;
+  let from = t0;
+  while (
+    from - FINE > Math.max(before.t0 + BRIEF, t0 - PULLS_UP) &&
+    sampleRoot(track, from - FINE).speed < LAST_STEP &&
+    Math.abs(turnedSince(track, from - FINE, t0)) < SPUN
+  )
+    from -= FINE;
+  return from;
+};
+
 /** One start for each new motion; a moment's idling between two movements is skipped. */
-const motionStarts = ({ segments }: ActorTrack): Start[] =>
-  segments.slice(1).reduce<Start[]>((starts, { t0, motion, offset, params }, n) => {
+const motionStarts = (track: ActorTrack): Start[] => {
+  const { segments } = track;
+  return segments.slice(1).reduce<Start[]>((starts, seg, n) => {
+    const { t0, motion, offset, params } = seg;
     const before = segments[n];
     // Cut in two for some other reason, such as the bat leaving the hands, but still going on.
     const same = motion === before.motion && params.style === before.params.style;
     if (same && Math.abs(before.offset + t0 - before.t0 - offset) < 1e-4) return starts;
     const last = starts[starts.length - 1];
     const idled = last && t0 - last.t < BRIEF && getMotionInfo(segments[n].motion).loop;
-    const start = { t: t0, segment: n + 1, leaving: n, turnsUntil: t0 };
+    const start = {
+      t: settlesFrom(track, before, seg),
+      segment: n + 1,
+      leaving: n,
+      turnsUntil: t0,
+    };
     return idled
       ? [...starts.slice(0, -1), { ...start, t: last.t, leaving: last.leaving }]
       : [...starts, start];
   }, []);
+};
 
 const changeStarts = (track: ActorTrack): Start[] => {
   const starts = motionStarts(track);
@@ -491,6 +554,8 @@ const turnedSince = ({ path }: ActorTrack, from: number, until: number): number 
 };
 
 const LOOPS_ON = 1e5;
+/** Hips lower than this, metres, are in a crouch. */
+const UPRIGHT = 0.75;
 /** No change takes longer than this once the path has stopped turning. */
 const LONGEST = 1.6;
 
@@ -508,7 +573,7 @@ const pushOff = (
   { from, before, next }: { from: Root; before: BodyPose; next: number },
 ): Change["off"] => {
   if (!RUNS.has(seg.motion)) return undefined;
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const falls = footfallsOf(track, seg, scale);
   const stands = standsOn(track, seg);
   const start = falls.findIndex((fall) => fall.at >= from.travelled / scale - 1e-3);
@@ -545,7 +610,7 @@ const pushOff = (
 };
 
 const planChange = (track: ActorTrack, start: Start, next: number): Change => {
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const t0 = start.t;
   const from = sampleRoot(track, t0);
   const earlier = t0 - 1e-4;
@@ -553,15 +618,23 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
   const { segments } = track;
   const seg = segments[start.segment < 0 ? segmentIndex(segments, t0) : start.segment];
   const settles = !isLocomotion(seg.motion) && seg.t1 > LOOPS_ON;
+  const stops = start.segment > 0 && RUNS.has(segments[start.leaving].motion);
   const end = (seconds: number) =>
     Math.min(next, Math.max(start.turnsUntil, t0 + Math.min(seconds, LONGEST)));
   const reach = (t1: number) => {
-    const to = sampleRoot(track, t1);
-    const after = withBatOf(track, t1)(segmentPose(track, seg, Math.max(seg.t0, t1 - 1e-4), to));
+    // A motion that carries its own displacement hands it to the path as it ends: look just before.
+    const last = Math.max(seg.t0, t1 - 1e-4);
+    const to = sampleRoot(track, t1 === next ? last : t1);
+    const after = withBatOf(track, t1)(segmentPose(track, seg, last, to));
     const [x, , z] = toLocal(from, scale, [to.at[0], groundHeight(...from.at), to.at[1]]);
-    return { from, before, after, turn: turnedSince(track, t0, t1), travel: [x, z] as const };
+    const turn = turnedSince(track, t0, t1);
+    // Into a crouch the heel stays up, and into another run the foot swings on.
+    const stopping = stops && !isLocomotion(seg.motion) && after.pelvis[1] > UPRIGHT;
+    return { from, before, after, turn, travel: [x, z] as const, stopping };
   };
-  const goesOn = start.segment > 0 && strideGoesOn(track, segments[start.leaving], seg);
+  const goesOn =
+    start.segment > 0 &&
+    (strideGoesOn(track, segments[start.leaving], seg) || slidesOn(segments[start.leaving], seg));
   let t1 = end(HURRIED);
   let steps = reach(t1);
   if (goesOn || !needsSteps(steps.before, steps.after, steps.turn, steps.travel)) {
@@ -616,7 +689,7 @@ const withBatOf = (track: ActorTrack, t: number) =>
 /** The body with its feet as the motions, and the changes between them, have it. */
 const steppingAt = (track: ActorTrack, t: number): BodyPose => {
   const root = sampleRoot(track, t);
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const equip = withBatOf(track, t);
   const { segments } = track;
   const now = changeAt(track, t);
@@ -627,7 +700,9 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
   if (t < change.blended) {
     // A finished motion stays where it ended even though the path has moved on under it.
     const previous = segments[start.leaving];
-    const old = isLocomotion(previous.motion) ? root : carriedRoot(track, start.t, root);
+    const old = isLocomotion(previous.motion)
+      ? ridingRoot(track, start.t, root)
+      : carriedRoot(track, start.t, root);
     const outgoing = rebasePose(equip(segmentPose(track, previous, t, old)), old, root, scale);
     // Let it ride along with the new motion, so the crossfade adds no speed of its own.
     const first = segmentPose(track, seg, seg.t0, root).pelvis;
@@ -650,7 +725,7 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     });
   }
   if (!change.steps) return pose;
-  const { from, before, after, turn, travel } = change.steps;
+  const { from, before, after, turn, travel, stopping } = change.steps;
   const [x, , z] = toLocal(from, scale, [root.at[0], groundHeight(...from.at), root.at[1]]);
   return applyFootwork(pose, {
     before,
@@ -659,6 +734,8 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     travel,
     turned: turnedSince(track, change.t0, t),
     travelled: [x, z],
+    watching: seg.watch !== undefined,
+    stopping,
     progress: (t - change.t0) / (change.t1 - change.t0),
     seconds: change.t1 - change.t0,
   });
@@ -679,25 +756,69 @@ const bodyAt = (track: ActorTrack, t: number): BodyPose => {
   return easeLegs(pose, 1 - smooth(clamp01((t - t0) / Math.max(1e-6, t1 - t0))));
 };
 
+/**
+ * Motions are made for level ground. On the mound each foot comes down on the dirt below it, and
+ * the body goes down the slope with the hips instead of hanging at the height of the rubber.
+ */
+const onSlope = (pose: BodyPose, root: Root, scale: number): BodyPose => {
+  const from = groundHeight(...root.at);
+  const drop = (p: Vec3): number => {
+    const [x, , z] = toWorld(root, scale, p);
+    return (groundHeight(x, z) - from) / scale;
+  };
+  const [under, left, right] = [pose.pelvis, pose.footL, pose.footR].map(drop);
+  // Hips sink a little more for a foot that comes down lower, or its leg would be too short.
+  const hips = Math.min(under, (under + Math.min(left, right)) / 2);
+  if (!hips && !left && !right) return pose;
+  const lower = ([x, y, z]: Vec3, by: number): Vec3 => [x, y + by, z];
+  return {
+    ...pose,
+    pelvis: lower(pose.pelvis, hips),
+    handL: lower(pose.handL, hips),
+    handR: lower(pose.handR, hips),
+    footL: lower(pose.footL, left),
+    footR: lower(pose.footR, right),
+  };
+};
+
+/** The points a hand is on its way to or from, and how much each has of it. */
+const pullsOn = (track: ActorTrack, hand: HandKind, t: number): { target: Vec3; share: number }[] =>
+  track.reaches.flatMap((reach) => {
+    const off = Math.abs(t - reach.t);
+    const ease = easeToward(track, reach, t);
+    if (reach.hand !== hand || reach.like || !reach.target || off >= ease) return [];
+    return [{ target: reach.target, share: smooth(1 - off / ease) }];
+  });
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const { throws } = track;
-  let pose = bodyAt(track, t);
+  let pose = onSlope(bodyAt(track, t), root, scale);
+  for (const hand of ["glove", "throwing"] as const) {
+    // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
+    let [pull, goal]: [number, Vec3] = [0, [0, 0, 0]];
+    for (const { target, share } of pullsOn(track, hand, t)) {
+      pull += share;
+      goal = goal.map((v, n) => v + target[n] * share) as unknown as Vec3;
+    }
+    if (pull <= 0) continue;
+    const target = toLocal(root, scale, goal.map((v) => v / pull) as unknown as Vec3);
+    pose = applyReach(pose, hand, target, Math.min(1, pull), throws);
+  }
   for (const reach of track.reaches) {
+    if (!reach.like) continue;
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
     if (off >= ease) continue;
-    const target = reach.target && toLocal(root, scale, reach.target);
-    const weight = smooth(1 - off / ease);
-    if (reach.like) {
-      const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
-      const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
-      pose = borrowArm(pose, model, side, Math.min(1, weight * 1.4));
-      // The arm comes up by itself; only the last bit is aimed, and nothing drags it back after.
-      const aim = smooth(clamp01(1 - off / Math.min(ease, AIMED)));
-      if (target) pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
-    } else if (target) pose = applyReach(pose, reach.hand, target, weight, throws);
+    const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
+    const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
+    pose = borrowArm(pose, model, side, Math.min(1, smooth(1 - off / ease) * 1.4));
+    if (!reach.target) continue;
+    // The arm comes up by itself; only the last bit is aimed, and nothing drags it back after.
+    const aim = smooth(clamp01(1 - off / Math.min(ease, AIMED)));
+    const target = toLocal(root, scale, reach.target);
+    pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
   return { root, scale, pose, hasBat: holdsBat(track, t) };
 };
@@ -709,7 +830,7 @@ export const handPoint = (track: ActorTrack, t: number, hand: HandKind): Vec3 =>
 };
 
 /** Seconds a ball takes to pass between a player's own hands. */
-const HAND_CHANGE = 0.16;
+const HAND_CHANGE = 0.07;
 
 const heldAt = (script: PlayScript, seg: BallSegment, t: number): Vec3 | null => {
   if (seg.kind !== "held") return null;

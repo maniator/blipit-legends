@@ -15,19 +15,29 @@ import {
 
 import { assemble, liningOf } from "./assemble";
 import type { CharacterAssets, Level } from "./assets";
+import {
+  clearOfLeg,
+  EasedOffset,
+  LEG_BONES,
+  type LegBone,
+  type Limb,
+  measureLegs,
+  STROLL,
+} from "./clearance";
 import { createDecals } from "./decals";
 import { EXPRESSIONS, LivingFace } from "./expression";
 import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
-import { createIdentity } from "./identity";
-import { createKitMaterial, createSkinMaterial } from "./materials";
+import type { Identity } from "./identity";
+import { createKitMaterial } from "./kitMaterial";
 import { createOutfit } from "./outfit";
 import { CharacterRig } from "./rig";
+import { createSkinMaterial } from "./skinMaterial";
 import { HAT_GAP } from "./tuck";
 
 /** Metres at which each level gives way to the next, for a normal (50 degree) lens. */
 const REACH: Record<QualityLevel, Record<Level, number>> = {
-  low: { near: 0, mid: 16, far: Infinity },
+  low: { near: 4, mid: 16, far: Infinity },
   medium: { near: 6, mid: 24, far: Infinity },
   high: { near: 10, mid: 34, far: Infinity },
   ultra: { near: 16, mid: 50, far: Infinity },
@@ -44,7 +54,7 @@ const DECAL_WIDTH: Record<QualityLevel, number> = {
 const REACHABLE = 1.9;
 const UP = new Vector3(0, 1, 0);
 /** Between the eyes, from the head joint. */
-const EYES = new Vector3(0, 1.715, 0.1).sub(new Vector3(...skeletonRest.bones.head.position));
+const EYES = new Vector3(0, 1.7, 0.103).sub(new Vector3(...skeletonRest.bones.head.position));
 
 /** Both hands on the handle are closer together than this. */
 const TWO_HANDED = 0.24;
@@ -69,17 +79,16 @@ export const chooseLevel = (
 
 export const createCharacter = (
   assets: CharacterAssets,
-  spec: CharacterSpec,
+  { spec, identity }: { spec: CharacterSpec; identity: Identity },
   quality: QualityLevel,
 ): Character => {
-  const identity = createIdentity(spec);
   const outfit = createOutfit(spec, identity);
   const face = assets.faces.get(identity.face);
   if (!face) throw new Error(`Unknown face ${identity.face}`);
   const rig = new CharacterRig();
   const decals = createDecals(spec, outfit, DECAL_WIDTH[quality]);
   const kit = createKitMaterial(assets.textures, decals, outfit.paints.belt.base);
-  const skin = createSkinMaterial(assets.textures, face, identity.tint);
+  const skin = createSkinMaterial({ textures: assets.textures, face, identity, hat: spec.head });
 
   const object = new Group();
   object.name = `character-${spec.id}`;
@@ -136,15 +145,41 @@ export const createCharacter = (
   const along = new Vector3();
   const handTurn = new Quaternion();
 
-  /** Rotation and position of a hand in the actor's frame, from the bone chain alone. */
-  const locate = (side: "l" | "r", rotation: Quaternion) => {
+  /** Rotation and position of a bone in the actor's frame, from the bone chain alone. */
+  const trace = (from: typeof hands.l, position: Vector3, rotation: Quaternion) => {
     rotation.identity();
-    at[side].set(0, 0, 0);
-    for (let bone = hands[side]; ; bone = bone.parent as typeof bone) {
-      at[side].applyQuaternion(bone.quaternion).add(bone.position);
+    position.set(0, 0, 0);
+    for (let bone = from; ; bone = bone.parent as typeof bone) {
+      position.applyQuaternion(bone.quaternion).add(bone.position);
       rotation.premultiply(bone.quaternion);
       if (bone === rig.root) break;
     }
+  };
+  const locate = (side: "l" | "r", rotation: Quaternion) => trace(hands[side], at[side], rotation);
+
+  const grip = new Vector3();
+  const asked = new Vector3();
+  const aside = new EasedOffset();
+  const outward = new Vector3();
+  const legs = Object.fromEntries(
+    LEG_BONES.map((name) => [
+      name,
+      { bone: rig.bone(name), at: new Vector3(), turn: new Quaternion() },
+    ]),
+  ) as Record<LegBone, { bone: ReturnType<typeof rig.bone>; at: Vector3; turn: Quaternion }>;
+  let limbs: Record<LegBone, Limb> | null = null;
+  /** Turns `along` out of the leg beside the hand that holds the bat. */
+  const keepClear = (side: "l" | "r") => {
+    const pants = (assets.levels.get("mid") ?? assets.levels.get("near")!).get("pants")!;
+    const measured = (limbs ??= measureLegs(pants, identity.shapes));
+    for (const { bone, at, turn } of Object.values(legs)) trace(bone, at, turn);
+    const [own, other] = side === "l" ? (["l", "r"] as const) : (["r", "l"] as const);
+    outward.copy(legs[`thigh_${own}`].at).sub(legs[`thigh_${other}`].at).normalize();
+    const posed = ([`thigh_${own}`, `calf_${own}`] as const).map((name) => ({
+      limb: measured[name],
+      ...legs[name],
+    }));
+    clearOfLeg(along, grip, posed, outward);
   };
 
   const living = new LivingFace(spec.id);
@@ -177,9 +212,10 @@ export const createCharacter = (
       mouth?.update(cue);
       EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
     },
-    setBat: (direction, held) => {
+    setBat: (direction, held, carry) => {
       if (!direction) {
         if (bat) bat.visible = false;
+        aside.reset();
         return;
       }
       if (!bat) {
@@ -202,6 +238,14 @@ export const createCharacter = (
       const hand = hands[bottom];
       if (bat.parent !== hand) hand.add(bat);
       locate(bottom, handTurn);
+      asked.copy(along);
+      // Only a bat that points down can meet a leg, and at a run the leg swings past it.
+      if (along.y < 0 && (carry?.pace ?? 0) < STROLL[1]) {
+        grip.copy(GRIPS[bottom]).applyQuaternion(handTurn).add(at[bottom]);
+        keepClear(bottom);
+      }
+      aside.ease(along.sub(asked), carry);
+      along.add(asked).normalize();
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },

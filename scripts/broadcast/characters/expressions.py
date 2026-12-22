@@ -21,4 +21,6 @@ EXPRESSIONS = {
         "AK_46_MouthStretchLeft": 0.7, "AK_47_MouthStretchRight": 0.7, "AK_48_MouthUpperUpLeft": 0.5, "AK_49_MouthUpperUpRight": 0.5,
         "AK_50_NoseSneerLeft": 0.6, "AK_51_NoseSneerRight": 0.6,
     },
+    "pucker": {"AU_18_LipPuckerer": 1, "AK_38_MouthPucker": 1, "AK_32_MouthFunnel": 0.5},
+    "puff": {"SR_01_Cheek_Puff_Left": 1, "SR_02_Cheek_Puff_Right": 1, "AK_06_CheekPuff": 0.6},
 }  # fmt: skip

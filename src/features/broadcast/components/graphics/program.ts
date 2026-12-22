@@ -1,4 +1,5 @@
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
 import type { AtBatHistory } from "./atBatHistory";
 import { dueUpGraphic, inningGraphic } from "./breakGraphics";
@@ -15,9 +16,7 @@ export interface Program {
 }
 
 const isManagersMove = (event: PlayEvent): boolean =>
-  event.kind === "pitching_change" ||
-  event.kind === "pinch_hitter" ||
-  event.kind === "defensive_shift";
+  isSubstitution(event) || event.kind === "defensive_shift";
 
 /** A manager's move is a note in the program; everything else starts a new one. */
 export const nextProgram = (program: Program, revealed: PlayEvent | null): Program => ({

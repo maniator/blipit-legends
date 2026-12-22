@@ -1,5 +1,6 @@
 export { blendArms } from "./blendArms";
 export { borrowArm, reachWithArm } from "./borrowArm";
+export { slideSeconds } from "./clips/fieldShuffle";
 export type { Footwork } from "./footwork";
 export { applyFootwork, footworkSeconds, needsSteps, turnSeconds } from "./footwork";
 export type { Footfall, Touch } from "./gait";
