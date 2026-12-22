@@ -26,7 +26,7 @@ ALIKE = {"owen won": "oh and one", "owing to": "oh and two", "send foul": "sent 
          "scent foul": "sent foul", "outta": "out of", "missus": "misses",
          "o1": "oh one", "o2": "oh two",
          "comes wynn": "comes nguyen", "right is next": "wright is next", "here's zealus": "here's ellis",
-         "it's baseball and ": "it's baseball in ", "in surrey's": "in ceres", "the goals ": "the gulls "}
+         "it's baseball and ": "it's baseball in ", "in series": "in ceres", "alan is": "allen is"}
 
 
 def words_of(text):
@@ -47,7 +47,21 @@ def facts_of(words):
 
 
 def agrees(text, heard):
-    return facts_of(words_of(text)) == facts_of(words_of(heard))
+    return facts_of(words_of(text)) == facts_of(heard.split())
+
+
+NAMED = re.compile(r"^(?:here's|here comes|the|it's baseball in) (.+?)(?: (?:lead it|win it|are coming to bat))?$|^(.+) is next$")
+
+
+def names_of(texts):
+    """Every word of a team, city or player in these lines."""
+    found = [NAMED.match(" ".join(words_of(text))) for text in texts]
+    return {word for m in found if m for word in (m[1] or m[2]).split()} - FACTS
+
+
+def mistaken(text, heard, names):
+    """"Houston" for "Boston" looks nearly right too, and is another team's city."""
+    return bool(names_of([text]) and (set(heard.split()) - set(words_of(text))) & names)
 
 
 def same_count(text, heard):
@@ -170,10 +184,12 @@ def main():
     # Takes already in the report were cut before.
     done = json.load(open(report)) if report and os.path.exists(report) else []
     cut = {row["take"] for row in done}
+    lines = [text for take in takes for _, text in take["lines"]]
+    names = names_of(t for t in lines if re.search(r"^(Here's|Here comes) [A-Z]|is next|lead it|win it|to bat|baseball in", t))
     # The rules may have become stricter since.
     for row in done:
         if "bad" in row: continue
-        if not agrees(row["text"], row["heard"]): row["bad"] = "facts"
+        if not agrees(row["text"], row["heard"]) or mistaken(row["text"], row["heard"], names): row["bad"] = "facts"
         elif not row["pitch"][0]: row["bad"] = "pitch"
     for take in takes:
         if not os.path.exists(take["out"]) or os.path.basename(take["out"]) in cut: continue
@@ -209,7 +225,7 @@ def main():
             row["pitch"] = [round(p) for p in tone]; row["seconds"] = round(len(clip) / sr, 2)
             row["rate"] = round(len(text) / row["seconds"], 1)
             if row["match"] < .88 and not same_count(text, row["heard"]): row["bad"] = "words"
-            elif not agrees(text, row["heard"]): row["bad"] = "facts"
+            elif not agrees(text, row["heard"]) or mistaken(text, row["heard"], names): row["bad"] = "facts"
             # No measurable pitch means a whisper or a breath.
             elif high(tone) or not tone[0]: row["bad"] = "pitch"
             elif row["rate"] < 5 and len(text) > 14: row["bad"] = "slow"
