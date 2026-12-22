@@ -1,5 +1,7 @@
 # D-01 Implementation Prompt — Autogen Team Deduplication
 
+> **Do not run this prompt.** D-01 shipped in [#358](https://github.com/maniator/blipit-legends/pull/358) without a database index, and the [league PRD](../league-module/prd.md) rules the upgrade below out.
+
 > Copy-paste this prompt verbatim into a new Copilot agent session.  
 > All architectural constraints, amendments, and test requirements are embedded below.  
 > Winston CR sign-off is required before the PR is created.
