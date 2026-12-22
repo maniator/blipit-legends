@@ -28,6 +28,8 @@ export const Band = styled.div<{
   bottom: 0;
   left: ${({ $leaving }) => ($leaving ? "110%" : "-30%")};
   display: grid;
+  /* Without this the row grows to the logo's own height, and the logo sits low on wide screens. */
+  grid-template-rows: 100%;
   place-items: center;
   width: 160%;
   box-sizing: border-box;

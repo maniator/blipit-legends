@@ -807,7 +807,7 @@ describe("a replay the broadcast shows by itself", () => {
 
 describe("the station's logo", () => {
   const logo = () => screen.queryByTestId("station-logo");
-  const watching = (where: "tv" | "seat" | "radio") => ({
+  const watching = (where: "tv" | "seat" | "radio" | "eyes") => ({
     settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: where },
   });
 
@@ -817,6 +817,8 @@ describe("the station's logo", () => {
     update({}, watching("seat"));
     expect(logo()).toBeNull();
     update({}, watching("radio"));
+    expect(logo()).toBeNull();
+    update({}, watching("eyes"));
     expect(logo()).toBeNull();
     update({}, { ...watching("tv"), picture: null });
     expect(logo()).toBeNull();
