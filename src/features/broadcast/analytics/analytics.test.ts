@@ -76,7 +76,7 @@ const play = (frame: () => void, seconds: number) => {
 
 describe("a visit to 3D", () => {
   it("reports the loading time from the moment 3D was asked for, with the choices", () => {
-    openVisit();
+    leave = openVisit();
     vi.advanceTimersByTime(1000);
     const view = visit({ settings: { commentary: "radio" } });
     vi.advanceTimersByTime(2500);

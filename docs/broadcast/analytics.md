@@ -27,6 +27,13 @@ What the game tells Google Analytics about 3D Broadcast, so that fixes start wit
 
 Add up `watch_seconds` for time spent: it survives a closed page, `visit_seconds` does not. It leaves out time spent paused, after the final out or out of sight, and includes the pop-out window, for which there is no frame rate.
 
+## Seeing them
+
+Google Analytics lists events by name under Reports, Realtime (last 30 minutes) and Reports, Engagement, Events (after a day or so). To see details, register them once under Admin, Data display, Custom definitions, with scope "Event". They count from then on, not backwards.
+
+- As dimensions: `reason`, `quality`, `fps`, `setting`, `value`, `view`, `moment`, `play`, `item`, `step`, `finished`, `waiting_for`, `stage`
+- As metrics: `watch_seconds` and `load_seconds` (seconds), `freezes` (standard)
+
 ## Adding an event
 
 1. Add it to `BroadcastEvents` in `src/features/broadcast/analytics/events.ts`, with exact values, never `string`.
