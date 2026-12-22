@@ -1,16 +1,18 @@
 # Recorded movement
 
-`people.json`, `running.json` and `swing.ts` hold recorded human movement, converted by the scripts in
+`people.json`, `running.json`, `fielding.json` and `swing.ts` hold recorded human movement, converted by the scripts in
 `scripts/broadcast/motion/recorded/`. The recordings keep their own licenses and are not covered by this
 repository's GPL-3.0 license.
 
-## Swinging and running: Carnegie Mellon motion capture
+## Swinging, running, pitching and fielding: Carnegie Mellon motion capture
 
 "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from
 NSF EIA-0196217." Subject 124, trial 7 (swinging); subject 9, trials 4, 7, 9 and 11, subject 35, trials 20, 22
-and 24, and subject 102, trial 10 (running). Free for research and commercial projects; the data may not be resold
+and 24, and subject 102, trial 10 (running); subject 124, trials 1 and 2 (pitching, also behind every hard throw),
+subject 26, trial 9 (reaching for the ground) and subject 34, trial 1 (an easy throw). Free for research and commercial projects; the data may not be resold
 directly, even in converted form. Changes: hip and chest angles of two swings were measured and re-timed; single
-strides were cut out, averaged and fitted to another skeleton.
+strides were cut out, averaged and fitted to another skeleton; pitches, throws and the reach were cut out, re-timed,
+lengthened and fitted to another skeleton, one of them mirrored.
 
 ## Walking: 100STYLE
 

@@ -21,9 +21,9 @@ import {
   heldReady,
   key,
   READY,
-  STAND,
   readyArmL,
   readyArmR,
+  STAND,
   still,
   stillArm,
 } from "./shared";

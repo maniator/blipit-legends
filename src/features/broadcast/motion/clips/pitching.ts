@@ -81,6 +81,18 @@ interface Tempo {
 }
 
 const RUBBER = -0.1;
+/**
+ * The recorded men stride 66 percent of their height, professionals 75 to 85 (Fleisig et al. 1999):
+ * everything goes this much farther toward the plate, on lower hips.
+ */
+const LONGER = 1.16;
+const LOWER = 0.09;
+const strided = (row: readonly number[], lower = 0): number[] => {
+  const [x, y, z, ...rest] = row;
+  return [x + RUBBER, y - lower, z * LONGER, ...rest];
+};
+/** How far the throw carries the pitcher past where the front foot landed. */
+const CARRY = 0.26;
 /** Where the lifted leg hangs at the top: knee up, shin down, as professionals carry it. */
 const HANGING = (kick: number): readonly number[] => [-0.42, kick, 0.12, -98, 24];
 
@@ -105,10 +117,10 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     [end, events.land + 0.2],
   ];
   const landed = recordedMoment(take, events.land);
-  // The front foot stays where it came down, so that is where the fielding position is taken up.
+  // The throw carries him on: the back foot comes down past the front one, which has to catch up.
   const exit = {
     x: landed.footL[0] + RUBBER - READY.footL[0],
-    z: landed.footL[2] - READY.footL[2],
+    z: landed.footL[2] * LONGER - READY.footL[2] + CARRY,
     yaw: 0,
   };
   const ready: Moment = {
@@ -123,9 +135,12 @@ const delivery = (tempo: Tempo): AuthoredClip => {
   const shape = (recorded: Moment, t: number): Moment => {
     let moment: Moment = {
       ...recorded,
-      pelvis: at(0, recorded.pelvis, RUBBER).slice(1),
-      footL: at(0, recorded.footL, RUBBER).slice(1),
-      footR: at(0, recorded.footR, RUBBER).slice(1),
+      pelvis: strided(
+        recorded.pelvis,
+        LOWER * rise(t, top, plant - 0.05) * (1 - rise(t, r + 0.1, land)),
+      ),
+      footL: strided(recorded.footL),
+      footR: strided(recorded.footR),
       armR: throwingWrist(recorded.armR, t - r),
     };
     // The recorded men kick the leg out straight; the foot is brought in under the knee.
@@ -144,13 +159,22 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     const joined = 1 - rise(t, 0, rocker ? lift * 0.8 : lift + 0.18);
     const front = rocker ? 1 : 1 - rise(t, 0.05, top);
     moment = mixMoment(moment, setMoment, { body: joined, footL: rocker ? 0 : front, footR: 0 });
-    // Into the fielding position, the back foot coming down level with the front one.
-    const settled = rise(t, r + 0.22, end - 0.1);
-    return mixMoment(moment, ready, {
-      body: settled,
-      footL: rise(t, land - 0.05, end - 0.05),
-      footR: rise(t, r + 0.2, land - 0.05),
+    // Into the fielding position.
+    const settled = mixMoment(moment, ready, {
+      body: rise(t, r + 0.18, end - 0.14),
+      footL: rise(t, land + 0.03, end - 0.09),
+      footR: rise(t, r + 0.2, land - 0.02),
     });
+    const [x, y, ...rest] = settled.footL;
+    const step = 0.06 * rise(t, land - 0.03, land + 0.12) * (1 - rise(t, land + 0.18, end - 0.06));
+    // The back foot stays clear of the dirt until it is where it is going.
+    const [backX, backY, ...turned] = settled.footR;
+    const clear = 0.03 * rise(t, r + 0.2, r + 0.3) * (1 - rise(t, land - 0.12, land - 0.02));
+    return {
+      ...settled,
+      footL: [x, y + step, ...rest],
+      footR: [backX, backY + clear, ...turned],
+    };
   };
   const played = playTake({ take, pace, from: 0, to: end, shape });
   return {

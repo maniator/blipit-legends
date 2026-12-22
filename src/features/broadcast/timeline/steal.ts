@@ -13,7 +13,7 @@ import { callIt, receivePitch } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** Seconds from a runner's first step to the bag, slide included. */
-const STEAL_TIME = 4;
+const STEAL_TIME = 3.7;
 
 /**
  * Break, delivery, receipt, throw, slide, tag, call. The simulator resolves a steal between
@@ -32,8 +32,8 @@ export const playSteal = (
   const runner = draft.get(role);
 
   receivePitch(draft, delivery);
-  // The first step comes as the pitcher commits home, well before the ball is released.
-  const breakAt = delivery.release - vary.range(0.4, 0.55);
+  // The first step comes as the pitcher's front foot leaves the ground.
+  const breakAt = delivery.release - vary.range(0.78, 0.92);
   const off = runner.play("runner_break", breakAt, "run");
 
   const cover = bag === 1 ? (vary.chance(0.6) ? "SS" : "2B") : "3B";
@@ -46,9 +46,13 @@ export const playSteal = (
   const metres = distance(draft.get("C").where(delivery.caught).at, bagSpot(bag));
   const ball = throwAt + throwTime(metres, 35);
   const natural = breakAt + STEAL_TIME * (bag === 2 ? 0.96 : 1);
-  const margin = vary.range(0.12, 0.4);
-  const arrive = event.success ? natural : Math.max(natural, ball + margin);
-  const ballAt = event.success ? Math.max(ball, arrive + margin) : ball;
+  // Catch and tag are one movement, so the ball is always there first.
+  const tag = getMotionInfo("field_tag").markers;
+  const sweep = (tag.touch ?? 0.6) - (tag.catch ?? 0.35);
+  const early = sweep + vary.range(0, 0.1);
+  const arrive = event.success ? natural : Math.max(natural, ball + early);
+  const ballAt = event.success ? Math.max(ball, arrive + vary.range(0, 0.2)) : arrive - early;
+  const tagAt = ballAt + sweep;
 
   const spot = inFrontOf(bag);
   fielder.go({
@@ -65,9 +69,8 @@ export const playSteal = (
     release: ballAt - throwTime(metres, 35),
     arrive: ballAt,
     throwMotion: "catcher_throw",
+    catchMotion: "field_tag",
   });
-  const tagAt = Math.max(ballAt + 0.16, event.success ? arrive + 0.2 : arrive);
-  fielder.sync({ motion: "field_tag", marker: "touch", at: tagAt });
   const shin = runner.frame(tagAt);
   const foot = shin.pose.footR;
   const c = Math.cos(shin.root.yaw);

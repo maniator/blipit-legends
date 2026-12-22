@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns recorded pitching, throwing, catching and bending into rows for the broadcast's fielders.
+"""Turns recorded pitching, throwing, tossing and bending into rows for the broadcast's fielders.
 
     python3 scripts/broadcast/motion/recorded/fielding.py --cache /tmp/cmu
 
@@ -35,10 +35,7 @@ TAKES = {
     # Reaches down with one hand from bent knees and comes up again; mirrored to the glove hand.
     "scoop": {"from": "26_09", "span": (1.0, 3.5), "rate": 30, "heading": 90, "mirror": True,
               "origin": ("R", 1.4), "events": {"low": 2.25}},
-    # Catches a ball at the chest with both hands and takes it in.
-    "catch": {"from": "34_01", "span": (2.25, 3.0), "rate": 30, "heading": 0, "origin": ("R", 2.3),
-              "events": {"catch": 2.68}},
-    # An easy throw from the chest, hardly a step, by the same person.
+    # An easy throw from the chest, hardly a step.
     "toss": {"from": "34_01", "span": (5.1, 6.2), "heading": 0, "origin": ("R", 5.1),
              "events": {"release": 5.62}},
 }  # fmt: skip

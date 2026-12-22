@@ -188,6 +188,13 @@ export const callIt = (
 export const returnToPitcher = (draft: ScriptDraft, release: number): number => {
   const arrive = release + 1;
   draft.get("P").loop("stand", Math.max(0, release - 1));
-  draft.throwTo({ from: "C", to: "P", release, arrive, throwMotion: "field_toss" });
+  draft.throwTo({
+    from: "C",
+    to: "P",
+    release,
+    arrive,
+    throwMotion: "field_toss",
+    catchMotion: "field_catch_chest",
+  });
   return arrive;
 };

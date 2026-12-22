@@ -6,7 +6,7 @@ import fielding from "./fielding.json";
 import { armOf, LEFT_ARM, RIGHT_ARM, unpack } from "./people";
 
 /**
- * Real people pitching, catching and reaching for the ground: motion capture from Carnegie Mellon
+ * Real people pitching, throwing and reaching for the ground: motion capture from Carnegie Mellon
  * University, baked by `scripts/broadcast/motion/recorded/fielding.py`, which documents the rows.
  */
 export type TakeName = keyof typeof fielding;
@@ -151,13 +151,21 @@ const wrist = buildTrack(WRIST);
  */
 const laidBack = joints("r", { raise: 94, forward: 2, external: 172, bend: 88 });
 const LAY_BACK = 0.6;
+/**
+ * As it leaves, a professional's upper arm is square to the trunk and the elbow almost straight
+ * (abduction 93 degrees, flexion 23, Fleisig et al. 1999). The recorded men drop the elbow by 25,
+ * so this overshoots a little to bring the mix there.
+ */
+const letGo = joints("r", { raise: 118, forward: 40, external: 50, bend: 20 });
+const LET_GO = 0.9;
 /** The throwing hand of a recorded throw, `since` seconds after the ball leaves it. `effort` 1 is flat out. */
 export const throwingWrist = (arm: ArmGoal, since: number, effort = 1): ArmGoal => {
   const [turn, flex] = sampleTrack(wrist, since);
   const w = rise(since, -0.45, -0.3) * (1 - rise(since, 0.35, 0.6));
-  const back = effort * LAY_BACK * rise(since, -0.13, -0.045) * (1 - rise(since, -0.045, 0.005));
+  const back = effort * LAY_BACK * rise(since, -0.12, -0.03) * (1 - rise(since, -0.03, 0.025));
+  const high = effort * LET_GO * rise(since, -0.12, 0.01) * (1 - rise(since, 0.02, 0.16));
   return {
-    ...mixArm(arm, laidBack, back),
+    ...mixArm(mixArm(arm, letGo, high), laidBack, back),
     turn: lerp(arm.turn, turn, w),
     flex: lerp(arm.flex, flex, w),
   };
