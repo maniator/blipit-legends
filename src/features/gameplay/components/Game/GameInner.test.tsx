@@ -11,6 +11,7 @@ import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
 import { forgetLeftGame, keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { readStartedGame } from "@feat/saves/storage/startedGame";
+import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
@@ -329,6 +330,13 @@ describe("GameInner — auto-save resume", () => {
         await resume([slot], open, { carryOver });
         expect(await screen.findByText(shownBefore)).toBeInTheDocument();
         expect(rngModule.restoreRng).toHaveBeenCalled();
+      });
+
+      it("says that it is gone when it was deleted", async () => {
+        const carryOver = () => Promise.reject(new SaveIsGone(slot.id));
+        await resume([slot], open, { carryOver });
+        expect(await screen.findByText("This game isn't there any more")).toBeInTheDocument();
+        expect(rngModule.restoreRng).not.toHaveBeenCalled();
       });
 
       it("opens nothing when the page was left while it moved", async () => {

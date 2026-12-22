@@ -95,10 +95,12 @@ export const useGameHistorySync = (
     // Fall back to saveId as a safeguard. If both are absent bail out.
     const gameId = seasonGameIdRef?.current ?? state.countsAs ?? state.gameInstanceId ?? saveId;
     if (!gameId) return;
+    // Two games on the new engine can count as one, and each of them has to be settled.
+    const ownId = state.gameInstanceId ?? gameId;
     const inFlight = inFlightRef.current;
-    if (committedRef.current === gameId || inFlight.has(gameId)) return;
+    if (committedRef.current === ownId || inFlight.has(ownId)) return;
 
-    inFlight.add(gameId);
+    inFlight.add(ownId);
     setIsCommitting(true);
 
     const gameMeta = {
@@ -132,13 +134,13 @@ export const useGameHistorySync = (
     counted
       .then(() => {
         const { gameOver: isOver, gameInstanceId: idNow } = gameStateRef.current;
-        if (isOver && idNow === state.gameInstanceId) committedRef.current = gameId;
-        inFlight.delete(gameId);
+        if (isOver && idNow === state.gameInstanceId) committedRef.current = ownId;
+        inFlight.delete(ownId);
         setIsCommitting(inFlight.size > 0);
       })
       .catch((err) => {
         appLog.error("useGameHistorySync: failed to commit completed game", err);
-        inFlight.delete(gameId);
+        inFlight.delete(ownId);
         setIsCommitting(inFlight.size > 0);
         // Increment retry nonce so this effect re-fires automatically.
         // Capped at 3 to prevent an infinite loop on persistent DB errors.

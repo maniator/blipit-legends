@@ -59,6 +59,21 @@ function isConflictError(err: unknown): boolean {
 
 type GetDb = () => Promise<BallgameDb>;
 
+type Result = Pick<
+  CompletedGameRecord,
+  "homeScore" | "awayScore" | "innings" | "rngState" | "committedBySaveId"
+>;
+
+/** Whether two results can be of one game that was played once. */
+const isSameRun = (a: Result, b: Result): boolean =>
+  a.homeScore === b.homeScore &&
+  a.awayScore === b.awayScore &&
+  a.innings === b.innings &&
+  (a.rngState ?? null) === (b.rngState ?? null);
+
+const isSameSave = (a: Result, b: Result): boolean =>
+  !a.committedBySaveId || !b.committedBySaveId || a.committedBySaveId === b.committedBySaveId;
+
 type NewCompletedGame = Omit<CompletedGameRecord, "id" | "schemaVersion"> &
   Partial<Pick<CompletedGameRecord, "schemaVersion">>;
 
@@ -78,11 +93,12 @@ function buildStore(getDbFn: GetDb) {
     const { schemaVersion = HISTORY_SCHEMA_VERSION } = gameMeta;
 
     // Of two games that go on from saves of the same one, the first to end counts.
-    const isOfAnother = (counted: CompletedGameRecord | undefined): boolean =>
-      schemaVersion === NEW_ENGINE_HISTORY_VERSION &&
-      !!counted?.committedBySaveId &&
-      !!gameMeta.committedBySaveId &&
-      counted.committedBySaveId !== gameMeta.committedBySaveId;
+    const isOfAnother = (counted: CompletedGameRecord | undefined): boolean => {
+      if (!counted) return false;
+      if (versionOf(counted) !== versionOf({ schemaVersion })) return true;
+      if (schemaVersion !== NEW_ENGINE_HISTORY_VERSION) return false;
+      return !isSameRun(counted, gameMeta) || !isSameSave(counted, gameMeta);
+    };
     const readCounted = async () => (await readStoredDocs(db.completedGames, [gameInstanceId]))[0];
 
     const existing = await readCounted();
@@ -166,11 +182,9 @@ function buildStore(getDbFn: GetDb) {
     const [gameId, gameMeta] = args;
     const db = await getDbFn();
     const earlier = await db.completedGames.findOne(gameId).exec();
-    const isSameRun =
-      earlier?.homeScore === gameMeta.homeScore &&
-      earlier.awayScore === gameMeta.awayScore &&
-      earlier.rngState === gameMeta.rngState;
-    if (earlier && !isSameRun) await removeCompletedGame(gameId);
+    const isAnotherRun =
+      earlier && (!isSameRun(earlier, gameMeta) || versionOf(earlier) !== versionOf(gameMeta));
+    if (isAnotherRun) await removeCompletedGame(gameId);
     await commitCompletedGame(...args);
   }
 

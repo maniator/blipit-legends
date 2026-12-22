@@ -79,13 +79,22 @@ const dropOldNote = (seasonGameId: string): void => {
   }
 };
 
+/**
+ * A game that couldn't move to the new engine goes on on the old one. What the player chose holds
+ * until it does move.
+ */
+const isStillChosen = ({ engineGame, setup }: SeasonGameProgress): boolean =>
+  !engineGame &&
+  parseProgress(localStorage.getItem(KEY_PREFIX + setup.seasonGameId))?.chosen === true;
+
 /** @returns False when there was no room for it, or storage is blocked. */
 export const writeSeasonGameProgress = (progress: SeasonGameProgress): boolean => {
   const { seasonGameId } = progress.setup;
   unwritten.delete(seasonGameId);
   try {
     moveSingleGame();
-    localStorage.setItem(KEY_PREFIX + seasonGameId, JSON.stringify(progress));
+    const note = isStillChosen(progress) ? { ...progress, chosen: true } : progress;
+    localStorage.setItem(KEY_PREFIX + seasonGameId, JSON.stringify(note));
     localStorage.setItem(LAST_GAME_KEY, seasonGameId);
     return true;
   } catch (err) {
