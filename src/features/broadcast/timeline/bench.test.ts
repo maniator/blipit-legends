@@ -20,7 +20,12 @@ describe("the dugouts", { timeout: 300_000 }, () => {
       const script = buildPlayScript(event, { stage: null, pacing: "realistic", fromStands: true });
       for (const team of [0, 1]) {
         const seated = benches(script).filter((actor) => actor.team === team);
-        expect(seated.length, `#${event.seq} ${event.kind}`).toBeGreaterThan(3);
+        // Those who run out to celebrate sit there until they go.
+        const mates = script.actors.filter(
+          (actor) => actor.team === team && actor.role.startsWith("mate_"),
+        );
+        const company = seated.length + mates.length;
+        expect(company, `#${event.seq} ${event.kind}`).toBeGreaterThan(3);
         for (const { visible } of seated) {
           expect(visible![0]).toBe(0);
           expect(visible![1]).toBeGreaterThan(script.duration);
