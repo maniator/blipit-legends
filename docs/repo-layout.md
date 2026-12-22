@@ -86,6 +86,7 @@
     │   └── types.ts                # Central re-export hub — feature-owned types live in their feature's
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
     ├── features/                   # Feature-first domain code (preferred destination for new code)
+    │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
     │   ├── exhibition/             # /exhibition/new route — New Game setup
     │   │   ├── pages/ExhibitionSetupPage/
     │   │   │   ├── index.tsx           # Full-page Exhibition Setup — primary New Game entry point (/exhibition/new)
@@ -111,6 +112,7 @@
     │   │   │   ├── index.tsx           # Save management overlay: list, create, load, delete, export, import
     │   │   │   ├── styles.ts           # Styled components for saves modal
     │   │   │   └── useSavesModal.ts    # Hook: calls useSaveStore for all save CRUD operations
+    │   │   ├── components/SaveLimitNotice/  # Warns before a new game replaces the oldest save
     │   │   ├── components/SaveSlotList/
     │   │   │   ├── index.tsx           # Save row list UI + Load/Export/Delete buttons
     │   │   │   └── styles.ts           # Styled components for save slot list
@@ -238,6 +240,7 @@
     │       │   ├── buntAttempt.ts      # buntAttempt — fielder's choice, sacrifice bunt, bunt single, pop-out
     │       │   ├── playerActions.ts    # playerStrike, playerBall, playerWait, stealAttempt
     │       │   ├── reducer.ts          # Reducer factory; exports detectDecision(), re-exports stratMod
+    │       │   ├── fieldingDecision.ts # detectFieldingDecision(): intentional walk for the team in the field
     │       │   ├── handlers/           # Action-specific reducer handlers (decisions, lifecycle, setup, sim)
     │       │   ├── pitchLocation/      # Where each pitch crossed the plate (State.atBatPitches); never affects results
     │       │   └── pitchSimulation/    # Pitch simulation modules (battedBall, fatigue, swingDecision, swingOutcome)

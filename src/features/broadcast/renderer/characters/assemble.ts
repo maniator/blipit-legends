@@ -3,10 +3,11 @@ import { BufferAttribute, BufferGeometry, Color } from "three";
 
 import type { PartGeometry, PartSet } from "./assets";
 import { DECAL_TILES } from "./decals";
+import { isOnHead, LARGER, settleHead } from "./head";
 import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
-import { ABOVE_EARS, goesUnder, HatLining, HATS, tuckUnder } from "./tuck";
+import { ABOVE_EARS, goesUnder, HatLining, HATS, tuckChest, tuckUnder } from "./tuck";
 
 const TILES = Object.values(DECAL_TILES);
 const TILE = Object.fromEntries(Object.keys(DECAL_TILES).map((name, i) => [name, i]));
@@ -114,12 +115,12 @@ export const assemble = (
   for (const { piece, part } of chosen) {
     const shaped = applyShapes(part, shapes);
     const flip = piece.mirrored ? -1 : 1;
-    position.set(
-      hat && goesUnder(piece.part)
-        ? tuckUnder(shaped.position, hat.lining, hat.gap, hat.helmet ? ABOVE_EARS : undefined)
-        : shaped.position,
-      v * 3,
-    );
+    let placed = shaped.position;
+    if (hat && goesUnder(piece.part))
+      placed = tuckUnder(placed, hat.lining, hat.gap, hat.helmet ? ABOVE_EARS : undefined);
+    if (piece.part === "head") placed = tuckChest(placed, shapes.lean);
+    if (isOnHead(piece.part)) placed = settleHead(placed);
+    position.set(placed, v * 3);
     normal.set(shaped.normal, v * 3);
     uv.set(part.uv, v * 2);
     skinWeight.set(part.skinWeight, v * 4);
@@ -149,7 +150,10 @@ export const assemble = (
     }
     moves.forEach((move, k) => {
       const offsets = part.shapes.get(live[k]);
-      if (offsets) move.set(offsets, v * 3);
+      if (!offsets) return;
+      // Expressions grow with the face, or eyelids would stop short of closing.
+      const grown = piece.part === "head" ? offsets.map((d) => d * (1 + LARGER)) : offsets;
+      move.set(grown, v * 3);
     });
     v += part.count;
     f += part.index.length;

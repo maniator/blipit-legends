@@ -63,6 +63,37 @@ describe("a move as the broadcast shows it", () => {
   });
 });
 
+it("calls a pinch runner a runner, never a hitter", () => {
+  const initial = makeNamedMatchup(3);
+  const said = playGame(3, initial)
+    .events.filter(({ after }) => !after.gameOver)
+    .map(({ after }, i) => {
+      const team = after.atBat;
+      const event: PlayEvent = {
+        kind: "pinch_runner",
+        seq: 100 + i,
+        before: after,
+        after,
+        inning: after.inning,
+        battingTeam: team,
+        team,
+        base: 0,
+        inId: after.rosterBench[team][0],
+        outId: after.lineupOrder[team][0],
+      };
+      const lines = narrate([event], after).find(({ beat }) => beat === "result")?.lines ?? [];
+      return { inning: after.inning, words: lines.map(({ text }) => text).join(" ") };
+    });
+  // Nobody has sat "all game" in the second inning.
+  const sat = said.filter(({ words }) => words.includes("You sit all game"));
+  expect(sat.length).toBeGreaterThan(0);
+  expect(Math.min(...sat.map(({ inning }) => inning))).toBeGreaterThanOrEqual(6);
+  for (const { words } of said) {
+    expect(words).toMatch(/pinch-run|will run|running for/);
+    expect(words).not.toMatch(/pinch-hit|bat for|batting for/);
+  }
+});
+
 describe("the manager's moves", () => {
   it("remembers a pinch-hitter only until that at-bat is over", () => {
     const sub: PlayEvent = {

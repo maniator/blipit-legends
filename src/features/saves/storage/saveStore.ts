@@ -15,7 +15,7 @@ import type {
 } from "@storage/types";
 
 import { canonicalJSON } from "./canonicalJSON";
-import { MAX_SAVES } from "./saveLimits";
+import { saveToReplace } from "./saveLimit";
 import { forgetStartedGame } from "./startedGame";
 import type { V2BundleCollections } from "./types";
 
@@ -124,9 +124,9 @@ function buildStore(getDbFn: GetDb) {
     if (meta?.id && (await db.saves.findOne(id).exec())) return id;
 
     // Enforce max-saves rule: evict the oldest save before inserting a new one.
-    const allSaves = await db.saves.find({ sort: [{ updatedAt: "asc" }] }).exec();
-    if (allSaves.length >= MAX_SAVES) {
-      const oldest = allSaves[0];
+    // The UI warns about this beforehand (SaveLimitNotice, useSavesModal).
+    const oldest = saveToReplace(await db.saves.find().exec());
+    if (oldest) {
       nextIdxMap.delete(oldest.id);
       appendQueues.delete(oldest.id);
       await oldest.remove();

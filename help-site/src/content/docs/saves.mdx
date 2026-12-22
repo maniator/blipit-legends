@@ -4,14 +4,14 @@ description: "Where games are kept, and how not to lose one."
 ---
 
 import StackedTable from "../../components/StackedTable.astro";
-import { MAX_SAVES } from "@feat/saves/storage/saveLimits";
+import { MAX_SAVES } from "@feat/saves/storage/saveLimit";
 
 Exhibition games save themselves, but only {MAX_SAVES} are kept. Export any game you want to keep for good.
 
 ## Where did my save go?
 
 :::caution[Watch out]
-Only {MAX_SAVES} saves are kept. Starting another exhibition game, or pressing **Save current game**, removes the one you haven't played for longest, without asking.
+Only {MAX_SAVES} saves are kept. Starting another exhibition game, or pressing **Save current game**, removes the one you haven't played for longest. The game tells you first which one that is, so you can export it.
 :::
 
 Other reasons a save might not be there:

@@ -49,7 +49,7 @@ it.each(SHOWN)("nobody who scores stops on the plate or runs through the umpire,
       for (const { from, to } of event.moves) {
         if (to !== "home" || from === "batter") continue;
         const track = trackOf(script, `runner_${from + 1}`);
-        if (track.segments.some(({ motion }) => motion === "slide_feet")) continue;
+        if (track.segments.some(({ motion }) => motion.startsWith("slide_"))) continue;
         const name = `seed ${seed} #${event.seq} runner_${from + 1}`;
         const walked = event.result === "walk";
         let t = 0;
@@ -99,7 +99,7 @@ it("whoever scores the winning run is the hero of the picture, and never jumps b
         event.outs ? 7 : 1.3,
       );
       if (scorers > 1) seen.second += 1;
-      if (track.segments.some(({ motion }) => motion === "slide_feet")) seen.slides += 1;
+      if (track.segments.some(({ motion }) => motion.startsWith("slide_"))) seen.slides += 1;
       let last = hipsAt(track, script.revealAt - 1);
       for (let t = script.revealAt - 1; t < script.revealAt + 6; t += 1 / 30) {
         const next = hipsAt(track, t);

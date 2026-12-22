@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { takeTurn } from "../../takeTurn";
 import type { Answer, Game, Order, Question } from "../contract";
 import { draw } from "../random";
 import { keepUp, startRunning } from "../save";
@@ -23,9 +24,10 @@ const between = (value: number, low: number, high: number) => {
 };
 
 describe("whole games", () => {
-  it("finish by the rules, with books that add up and no play cut short", () => {
+  it("finish by the rules, with books that add up and no play cut short", async () => {
     const wrong: string[] = [];
     for (let seed = 1; seed <= GAMES; seed++) {
+      await takeTurn();
       const { game, book, closed } = playGame(testSetup(seed, { spread: seed % 2 ? 20 : 0 }));
       wrong.push(...problemsIn(game, book).map((problem) => `${seed}: ${problem}`));
       const events = closed.flatMap((half) => half.events);
@@ -34,9 +36,10 @@ describe("whole games", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("keep sacrifice bunts out of at-bats, and replaced hitters in the book", () => {
+  it("keep sacrifice bunts out of at-bats, and replaced hitters in the book", async () => {
     let [bunts, replaced] = [0, 0];
     for (let seed = 1; seed <= 20; seed++) {
+      await takeTurn();
       const { book } = playGame(testSetup(seed));
       for (const { batters, order } of book.teams) {
         for (const b of Object.values(batters))
@@ -54,7 +57,7 @@ describe("whole games", () => {
 
   it.each(["average", "starter", "generated", "strong"] as const)(
     "have the strikeouts, walks and called strikes of real baseball, with %s teams",
-    (kind) => {
+    async (kind) => {
       const total = {
         pa: 0,
         so: 0,
@@ -70,6 +73,7 @@ describe("whole games", () => {
       };
       const spread = kind === "average" ? 0 : TEAM_KINDS[kind];
       for (let seed = 1; seed <= GAMES; seed++) {
+        await takeTurn();
         const { book, closed } = playGame(testSetup(seed, { spread }));
         for (const e of closed.flatMap((half) => half.events)) {
           if (e.type !== "call") continue;
@@ -112,12 +116,13 @@ describe("whole games", () => {
 
   it.each(["aggressive", "patient", "contact", "power"] as const)(
     "aren't won by always telling a team to be %s",
-    (value) => {
+    async (value) => {
       // The full set is 4,000 games for each strategy.
       const games = GAMES >= 1000 ? GAMES * 4 : GAMES;
       const off = { steal: false, bunt: false, intentionalWalk: false, pinchHitter: false };
       let won = 0;
       for (let seed = 1; seed <= games; seed++) {
+        await takeTurn();
         const mine = (seed % 2) as 0 | 1;
         const first = ([0, 1] as const).flatMap((side): Order[] => [
           { do: "takeSeat", seat: { side, role: "manager" } },
@@ -157,8 +162,9 @@ describe("the same game", () => {
     },
   );
 
-  it("goes on exactly when saved, closed and reopened after every single step", () => {
+  it("goes on exactly when saved, closed and reopened after every single step", async () => {
     for (const seed of [11, 12]) {
+      await takeTurn();
       const one = testSetup(seed, { spread: 20 });
       const { game, book } = playGame(one, { until: "tick", reopen: true });
       const never = playGame(one);
@@ -167,9 +173,10 @@ describe("the same game", () => {
     }
   });
 
-  it("goes on exactly when it is reopened after every pitch, over many games", () => {
+  it("goes on exactly when it is reopened after every pitch, over many games", async () => {
     // Seeds that came out differently before the chance of a steal counted every runner.
     for (const seed of [63, 67, 109, 124, 126, 150, 179, 180, 190, 243]) {
+      await takeTurn();
       const one = testSetup(seed, { spread: 20 });
       const { game } = playGame(one, { until: "pitch", reopen: true });
       expect(game).toEqual(playGame(one).game);
@@ -189,11 +196,12 @@ describe("the same game", () => {
     }
   });
 
-  it("goes on exactly after a save halfway through a throw, in extra innings and with a prompt open", () => {
+  it("goes on exactly after a save halfway through a throw, in extra innings and with a prompt open", async () => {
     const seat: Order = { do: "takeSeat", seat: { side: 1, role: "manager" } };
     const skip = (q: Question) => ({ question: q.id, by: "skip" }) as const;
     const moments = new Set<string>();
     for (let seed = 1; moments.size < 3 && seed < 80; seed++) {
+      await takeTurn();
       const one = testSetup(seed);
       let game = advance(createGame(one), { orders: [seat], until: "phase" }).game;
       while (game.phase.at !== "final") {
@@ -263,9 +271,10 @@ describe("a scripted person", () => {
       ),
     ]);
 
-  it("bats, pitches, fields, runs and manages through full games", () => {
+  it("bats, pitches, fields, runs and manages through full games", async () => {
     const seen = new Set<string>();
     for (const seed of [21, 22]) {
+      await takeTurn();
       const one = testSetup(seed, { spread: 20 });
       const steer = (game: Game): Order[] => {
         if (game.phase.at !== "live") return [];
@@ -320,9 +329,10 @@ describe("a scripted person", () => {
     expect(book.plays.every((p) => p.steal === null)).toBe(true);
   });
 
-  it("who sends runners and fielders anywhere never makes a player vanish", () => {
+  it("who sends runners and fielders anywhere never makes a player vanish", async () => {
     let steered = 0;
     for (let seed = 1; seed <= 6; seed++) {
+      await takeTurn();
       const one = testSetup(seed, { spread: 20 });
       let running = startRunning(createGame(one));
       let give = everyone(one);

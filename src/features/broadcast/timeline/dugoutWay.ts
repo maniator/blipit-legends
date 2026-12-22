@@ -1,5 +1,11 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, dugoutDoor, dugoutSpot, onDeckSpot } from "@feat/broadcast/field/geometry";
+import {
+  benchSpot,
+  distance,
+  dugoutDoor,
+  dugoutSpot,
+  onDeckSpot,
+} from "@feat/broadcast/field/geometry";
 
 import type { ActorRole } from "./types";
 
@@ -12,7 +18,7 @@ import type { ActorRole } from "./types";
 type Door = "plate" | "outfield";
 
 export const doorFor = (role: ActorRole): Door =>
-  /^(batter|on_deck|runner|relief|coach)/.test(role) ? "plate" : "outfield";
+  /^(batter|on_deck|runner|relief|coach|mate)/.test(role) ? "plate" : "outfield";
 
 /** Metres between people waiting inside a door. */
 const APART = 1;
@@ -23,12 +29,12 @@ export const wayIn = (team: 0 | 1, role: ActorRole): [GroundPoint, GroundPoint] 
   return [outside, inside];
 };
 
-/** On the bench side of the rail, or in one of its openings. */
+/** On the bench side of the rail, at it, or in one of its openings. */
 export const behindRail = (at: GroundPoint, team: 0 | 1): boolean => {
   const { outside, inside } = dugoutDoor(team, "plate");
   const [x, z] = [inside[0] - outside[0], inside[1] - outside[1]];
   const [front, back] = [(inside[0] + outside[0]) / 2, (inside[1] + outside[1]) / 2];
-  return distance(at, dugoutSpot(team)) < 7 && (at[0] - front) * x + (at[1] - back) * z > 0;
+  return distance(at, dugoutSpot(team)) < 7 && (at[0] - front) * x + (at[1] - back) * z > -0.3;
 };
 
 /** Metres somebody walking by leaves the hitter in the on-deck circle. */
@@ -56,6 +62,15 @@ export const wayOut = (team: 0 | 1, role: ActorRole, place = 0): GroundPoint[] =
     inside[1] + along[1] * APART * place,
   ];
   return place > 0 ? [spot, inside, outside] : [inside, outside];
+};
+
+/** From a place in the dugout, between the bench and the rail, where nobody's legs are. */
+export const alongBench = (from: GroundPoint, team: 0 | 1): GroundPoint => {
+  const [bench, rail] = [false, true].map((standing) => benchSpot(team, { seat: 0, standing }).at);
+  const side = Math.sign(bench[0]);
+  const [x, z] = [(bench[0] + rail[0]) / 2, (bench[1] + rail[1]) / 2];
+  const seat = ((from[0] - x) * side - (from[1] - z)) / 2;
+  return [x + side * seat, z - seat];
 };
 
 /** The last `metres` of a route. */

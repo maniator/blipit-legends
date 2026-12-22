@@ -14,7 +14,7 @@ def key_of(text):
 
 
 # Lines that name a player, a team or a city. The game does not save them all on a device.
-NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|the .+ (lead it|win it|are coming to bat)|it's baseball in .+)$")
+NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|(that's a base hit|base hit|a single) for [\w']+|(?!everybody|nobody)[\w']+ (is on with a (base hit|single)|is aboard|goes down on strikes|strikes out|is out on strikes)|the .+ (lead it|win it|are coming to bat)|it's baseball in .+)$")
 
 
 def main():

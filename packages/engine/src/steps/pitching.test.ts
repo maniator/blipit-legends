@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { takeTurn } from "../../takeTurn";
 import { batterBrain, isPitchToRunOn } from "../brains";
 import type {
   Game,
@@ -60,9 +61,10 @@ describe("pitches", () => {
     between(rates.hitBatters, 0.007, 0.014);
   });
 
-  it("lead to real shares of strikeouts, walks and called strikes, for every kind of team", () => {
+  it("lead to real shares of strikeouts, walks and called strikes, for every kind of team", async () => {
     const setups = Object.values(TEAM_KINDS).map((spread) => testSetup(5, { spread }));
     for (const one of [setup, ...setups]) {
+      await takeTurn();
       const rates = ratesOf(throwAtBats(one, 12_000));
       // The ranges in the requirements, with three standard errors of luck. Nobody on and no
       // strategy here, which adds a point or two of strikeouts to a whole game's.
@@ -266,8 +268,9 @@ describe("a call", () => {
 
   it.each(["tight", "average", "wide"] as const)(
     "is missed as often as a %s umpire misses, and in that direction",
-    (zone) => {
+    async (zone) => {
       for (const missRate of [50, 70, 90]) {
+        await takeTurn();
         const plate: Umpire = { id: "u", name: "U", missRate, zone };
         const umpires = { plate, first: plate, second: plate, third: plate };
         const pitches = throwAtBats({ ...setup, umpires }, 8000);

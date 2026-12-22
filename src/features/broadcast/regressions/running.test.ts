@@ -28,7 +28,7 @@ it("runs without hanging in the air between steps", () => {
         if (!isShown(track, from) || !isShown(track, from + 1)) continue;
         const metres = sampleRoot(track, from + 1).travelled - sampleRoot(track, from).travelled;
         // A flat-out sprint does spend most of its time in the air.
-        if (metres < 3.5 || metres > 5.6) continue;
+        if (metres < 3.5 || metres > 6.5) continue;
         runs++;
         let air = 0;
         for (let i = 0; i < 60; i++) {

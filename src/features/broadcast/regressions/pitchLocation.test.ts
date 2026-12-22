@@ -1,5 +1,4 @@
 import { pitchPoint } from "@feat/broadcast/field/strikeZone";
-import { heightScaleOf } from "@feat/broadcast/timeline/cosmetic";
 import { sampleBall } from "@feat/broadcast/timeline/sampling";
 import type { BallSegment, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
@@ -45,7 +44,8 @@ it("throws every pitch where the game says it went", () => {
   for (const play of thrown) {
     const { event, script } = play;
     expect(event.location, label(script, "location", 0)).not.toBeNull();
-    const want = pitchPoint(event.location!, heightScaleOf(event.batterId), CONTACT_Z);
+    const batter = script.actors.find((actor) => actor.role === "batter")!;
+    const want = pitchPoint(event.location!, batter.physique.height, CONTACT_Z);
     const gap = distance(crossingOf(play), want);
     if (gap > 0.01) problems.push(`${label(script, event.outcome, 0)}: ${gap.toFixed(3)} m off`);
   }

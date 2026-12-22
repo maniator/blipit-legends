@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { takeTurn } from "../../takeTurn";
 import type { Game, GameEvent, Order } from "../contract";
 import { playerOf } from "../people";
 import { advance, createGame } from "../steps";
@@ -20,10 +21,11 @@ const decisions = (game: Game) => {
 };
 
 describe("the computer manager", () => {
-  it("rolls no dice: another seed and another pitch number change none of its decisions", () => {
+  it("rolls no dice: another seed and another pitch number change none of its decisions", async () => {
     const kinds = new Set<unknown>();
     let compared = 0;
     for (let seed = 1; seed <= 12; seed++) {
+      await takeTurn();
       let game = createGame(testSetup(seed, { spread: 20 }));
       while (game.phase.at !== "final") {
         const here = decisions(game);
@@ -60,9 +62,10 @@ describe("the computer manager", () => {
     expect(starters(1)).toBeLessThan(starters(0) - 15);
   });
 
-  it("never runs, bunts or walks anyone when that is turned off", () => {
+  it("never runs, bunts or walks anyone when that is turned off", async () => {
     const off = { steal: false, bunt: false, intentionalWalk: false, pinchHitter: false };
     for (let seed = 1; seed <= 6; seed++) {
+      await takeTurn();
       const first = ([0, 1] as const).map((side): Order => ({ do: "settings", side, value: off }));
       const { book } = playGame(testSetup(seed, { spread: 20 }), { first });
       const made = book.decisions.map((d) => d.kind);
@@ -71,9 +74,10 @@ describe("the computer manager", () => {
     }
   });
 
-  it("sends a pinch hitter only when it makes the matchup clearly better", () => {
+  it("sends a pinch hitter only when it makes the matchup clearly better", async () => {
     let sent = 0;
     for (let seed = 1; seed <= 25; seed++) {
+      await takeTurn();
       let game = createGame(testSetup(seed, { spread: 20 }));
       while (game.phase.at !== "final") {
         const next = advance(game, { until: "phase" });
