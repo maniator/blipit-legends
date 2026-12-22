@@ -49,8 +49,9 @@ export interface SceneFrame {
   script: PlayScript;
   time: number;
   replaying: boolean;
-  /** Set for clips: how long this one has been on, and its own camera if it has one. */
+  /** Set for clips: how long this one has been on, its last moment, and its own camera if any. */
   elapsed?: number;
+  until?: number;
   shot?: Omit<Shot, "t">;
 }
 

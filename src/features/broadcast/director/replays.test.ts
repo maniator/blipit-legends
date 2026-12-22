@@ -1,9 +1,11 @@
 import { sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
+import { PerspectiveCamera } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { filmGame } from "../regressions/games.testHelper";
+import { CameraRig } from "../renderer/cameras/CameraRig";
 import { castPlanned, castReplay } from "../renderer/cameras/casting";
 import { STATIONS } from "../renderer/cameras/stations";
 import type { DirectorListener } from "./Director";
@@ -67,6 +69,19 @@ describe("Plays shown again by themselves", () => {
         expect(Math.sign(x)).toBe(-Math.sign(at[0]));
       }
     expect(bases).toBeGreaterThan(0);
+  });
+
+  it("are shown by the cameras they were planned for", () => {
+    const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
+    for (const script of big)
+      for (const { from, to, shot } of replaysFor(script, LIKE_TV)!) {
+        const rig = new CameraRig(camera);
+        const view = { script, until: to, replaying: true, shot };
+        rig.update({ ...view, time: from + 0.1, elapsed: 0.1 }, "auto", 0.1);
+        const planned = STATIONS[castReplay(script, { t: from, ...shot! }, to)!];
+        const metres = Math.hypot(...camera.position.toArray().map((v, i) => v - planned[i]));
+        expect(metres, `#${script.event.seq} ${shot!.kind}`).toBeLessThan(0.1);
+      }
   });
 
   it("are left out at Fast and Instant, on request, and while a manager has to decide", () => {

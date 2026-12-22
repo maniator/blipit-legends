@@ -13,6 +13,8 @@ interface View {
   replaying: boolean;
   /** Seconds since this script or clip came on. */
   elapsed?: number;
+  /** The last moment a clip shows. */
+  until?: number;
   /** One camera for a whole clip, instead of any other. */
   shot?: Omit<Shot, "t">;
 }
@@ -87,11 +89,13 @@ export class CameraRig {
     const shot: Shot = directing ? directed : { t: directed.t, kind, subject: "ball" };
 
     const upright = this.camera.aspect < 0.85;
-    const until = script.shots.find(({ t }) => t > directed.t)?.t ?? Infinity;
+    const next = script.shots.find(({ t }) => t > directed.t)?.t ?? Infinity;
+    // A clip ends where it ends, whatever was on the air when.
+    const until = own ? (view.until ?? Infinity) : directing ? next : Infinity;
     const assignment = {
       script,
       shot,
-      until: directing && !own ? until : Infinity,
+      until,
       upright,
       fresh: directing,
       again: replaying,

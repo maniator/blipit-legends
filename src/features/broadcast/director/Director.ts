@@ -94,6 +94,8 @@ export interface DirectorFrame {
   time: number;
   /** Seconds since this script or clip came on. */
   elapsed: number;
+  /** Set for clips: the last moment they show. */
+  until?: number;
   /** Use the replay cameras. */
   replaying: boolean;
   /** The camera to use instead of any other. */
@@ -166,8 +168,9 @@ export class Director {
   /** What to draw this frame. */
   frame(): DirectorFrame | null {
     if (this.replayState) {
-      const { script, time, from, look, shot } = this.replayState;
-      return { script, time, elapsed: time - from, replaying: look === "replay", shot };
+      const { script, time, from, to, look, shot } = this.replayState;
+      const replaying = look === "replay";
+      return { script, time, elapsed: time - from, until: to, replaying, shot };
     }
     const { script, time } = this;
     return script ? { script, time, elapsed: time, replaying: false } : null;
