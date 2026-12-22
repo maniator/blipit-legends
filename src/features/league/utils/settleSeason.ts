@@ -57,7 +57,7 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<bo
   // ── The final, once the regular season is over ────────────────────────────
   const addedGames =
     seasonDoc.status === "active"
-      ? playoffGamesToAdd({ season: seasonDoc, games: storedGames, teams: teamDocs })
+      ? playoffGamesToAdd({ season: seasonDoc.toJSON() as SeasonRecord, games: storedGames, teams: teamDocs })
       : [];
   if (addedGames.length > 0) await db.seasonGames.bulkInsert(addedGames);
 

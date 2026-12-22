@@ -36,9 +36,11 @@ export {
   hasSemifinals,
   playoffFormatFor,
   playoffGamesToAdd,
+  playoffPlaces,
   type PlayoffSeries,
   playoffSeriesOf,
   type SeasonRules,
+  TWO_LEAGUE_FORMAT,
 } from "./playoffs";
 export { findSeasonFormat, getTotalGameDays, SEASON_FORMATS, type SeasonFormat } from "./presets";
 export { type RotationPolicyInput, type RotationPolicyResult, selectPitchers } from "./rotation";

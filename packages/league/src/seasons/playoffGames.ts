@@ -1,7 +1,23 @@
 import type { SeasonGameRecord } from "./types";
 
-/** The series of a playoff. First place meets fourth in the first semifinal. */
-export type PlayoffRound = "semi1" | "semi2" | "final";
+/**
+ * The series of all playoffs. First place meets fourth in a first semifinal, and second place
+ * meets third in a second one. With two leagues, each has its own semifinals and final.
+ */
+const ROUNDS = [
+  "semi1",
+  "semi2",
+  "east-semi1",
+  "east-semi2",
+  "west-semi1",
+  "west-semi2",
+  "east-final",
+  "west-final",
+  "final",
+] as const;
+export type PlayoffRound = (typeof ROUNDS)[number];
+
+const GAME_ID = new RegExp(`:(${ROUNDS.join("|")}):(\\d+)$`);
 
 export interface PlayoffGame {
   round: PlayoffRound;
@@ -15,7 +31,7 @@ export const playoffGameId = (seasonId: string, { round, number }: PlayoffGame):
 
 /** Which playoff game this is, or null for a game of the regular season. */
 export const playoffGameOf = ({ id }: Pick<SeasonGameRecord, "id">): PlayoffGame | null => {
-  const [, round, number] = /:(semi1|semi2|final):(\d+)$/.exec(id) ?? [];
+  const [, round, number] = GAME_ID.exec(id) ?? [];
   return round === undefined ? null : { round: round as PlayoffRound, number: Number(number) };
 };
 
