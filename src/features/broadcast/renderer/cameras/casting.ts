@@ -20,6 +20,8 @@ const GROUP = 2.2;
 const HEAD = 2;
 /** Turned farther than this from the camera, a face starts to disappear, radians. */
 const THREE_QUARTER = 0.95;
+/** Seats nearer than this are the camera's own surroundings, metres. */
+const NEXT_DOOR = 25;
 
 const COST = { blocked: 6, turned: 1, order: 0.12, again: 0.7, askew: 5, sameSide: 0.5 };
 
@@ -104,7 +106,8 @@ const costOf = (
       // Stands and dugouts face the infield: look into them, not along them.
       const away = Math.hypot(at[0] - cx, at[1] - cz) * Math.hypot(at[0], at[1] + 20);
       const into = ((at[0] - cx) * at[0] + (at[1] - cz) * (at[1] + 20)) / away;
-      cost += COST.askew * share * Math.max(0, 0.6 - into);
+      const near = Math.hypot(at[0] - cx, at[1] - cz) < NEXT_DOOR;
+      cost += COST.askew * share * (near ? 2 : Math.max(0, 0.6 - into));
     }
     // From across the field, a fielder coming in and throwing faces the camera.
     if (station.startsWith("high_") && at[0] * cx > 0) cost += COST.sameSide * share;
