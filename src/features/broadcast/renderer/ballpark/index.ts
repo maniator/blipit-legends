@@ -86,14 +86,16 @@ const assemble = (
   buildBowl(builders, design);
   buildDugouts(teams, builders, design);
   const fences = own(createFences(design, sheet, builders.painted, builders.metal));
+  const crowd = own(createCrowd({ library, quality, teams, identity }));
   const board = own(
-    createScoreboard(
+    createScoreboard({
       design,
       teams,
-      builders.painted,
-      builders.metal,
-      timeOfDay === "day" ? 1.1 : 0.95,
-    ),
+      builders,
+      brightness: timeOfDay === "day" ? 1.1 : 0.95,
+      small: quality === "low" || quality === "medium",
+      onNoise: () => crowd.react("applause", 0.9, 1),
+    }),
   );
   const around = own(
     createSurroundings(design, atmosphere, detail, photos, builders, quality === "low" ? 0.55 : 1),
@@ -110,7 +112,6 @@ const assemble = (
   });
   const windows = new Mesh(own(builders.glow.build()), glow);
   const seats = own(createSeats(design, quality));
-  const crowd = own(createCrowd({ library, quality, teams, identity }));
 
   root.add(sky, lighting.group, ground.group, fences.group, board.group, around.group);
   root.add(...structures, windows, seats.group, crowd.group);
@@ -128,11 +129,14 @@ const assemble = (
       around.update(camera);
       seats.update(camera);
       crowd.update(time, camera);
-      board.update(time, still);
+      board.update(time, still, camera);
     },
     react: crowd.react,
     keepTime: crowd.keepTime,
     setScoreboard: board.show,
+    setPortrait: board.setPortrait,
+    setLivePicture: board.setLivePicture,
+    keepClear: crowd.keepClear,
     setReducedMotion: (reduced) => {
       still = reduced;
       crowd.setReducedMotion(reduced);

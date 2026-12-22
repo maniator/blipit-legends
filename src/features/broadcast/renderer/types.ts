@@ -1,7 +1,7 @@
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
-import type { Camera, Object3D, Scene, WebGLRenderer } from "three";
+import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
 
@@ -80,6 +80,25 @@ export interface ScoreboardFeed {
   balls: number;
   strikes: number;
   outs: number;
+  /** Missing until a game is on. */
+  stats?: BoardStats;
+}
+
+/** What the stadium screen says beyond the score. Pairs are [away, home]. */
+export interface BoardStats {
+  /** Runs by inning, from the first. */
+  runs: readonly [readonly number[], readonly number[]];
+  hits: readonly [number, number];
+  homers: readonly [number, number];
+  /** Strikeouts by each side's pitchers. */
+  strikeouts: readonly [number, number];
+  /** `today` reads "2-for-3, HR, 2 RBI", or null before a first completed turn at bat. */
+  batter: { id: string; name: string; today: string | null };
+  /** Strikeouts are null when a save does not know them. */
+  pitcher: { name: string; pitches: number; strikeouts: number | null };
+  /** A runner on second or third. */
+  scoringPosition: boolean;
+  final: boolean;
 }
 
 export interface Ballpark {
@@ -93,6 +112,12 @@ export interface Ballpark {
    */
   keepTime(music: CrowdMusic | null): void;
   setScoreboard(feed: ScoreboardFeed): void;
+  /** A picture for a batter's card on the big screen. It is shown only while they are up. */
+  setPortrait(playerId: string, picture: CanvasImageSource): void;
+  /** Shows this on the big screen instead of its own pages. Null gives the screen back. */
+  setLivePicture(picture: Texture | null): void;
+  /** Leaves out the fan at this spot and those just in front of it, for someone watching there. */
+  keepClear(seat: readonly [number, number, number] | null): void;
   setReducedMotion(reduced: boolean): void;
   dispose(): void;
 }

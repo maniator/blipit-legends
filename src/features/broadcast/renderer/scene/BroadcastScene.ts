@@ -27,6 +27,7 @@ import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
+import { PortraitCamera } from "./PortraitCamera";
 import { createSketchLibrary } from "./sketchCharacters";
 import { warmUp } from "./warmUp";
 
@@ -76,6 +77,7 @@ export class BroadcastScene {
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
   private readonly finish: PictureFinish | null;
+  private readonly portraits: PortraitCamera;
   private free: FreeCamera | null = null;
   private clock = 0;
   private size: readonly [number, number] | null = null;
@@ -95,6 +97,9 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.bat = new LooseBat(scene);
     this.actors = new ActorPool(scene, library, options.looks);
+    this.portraits = new PortraitCamera(options.canvas, (id, picture) =>
+      park.setPortrait(id, picture),
+    );
     this.governor = new FrameGovernor(this.pixelRatios, () => (this.resized = true));
     options.canvas.addEventListener("webglcontextlost", this.handleLost);
     // Something worth looking at until the first play is ready.
@@ -239,6 +244,11 @@ export class BroadcastScene {
     }
     this.park.update(this.clock, dt, this.camera);
     this.renderer.info.reset();
+    this.draw();
+    if (frame) this.portraits.watch(frame, this.camera);
+  }
+
+  private draw(): void {
     if (!this.finish) {
       this.renderer.render(this.scene, this.camera);
       return;

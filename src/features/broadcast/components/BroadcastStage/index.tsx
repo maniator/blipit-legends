@@ -29,6 +29,7 @@ import {
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useMediaQuery } from "usehooks-ts";
 
+import { scoreboardFeed } from "./boardStats";
 import { excitementOf } from "./excitement";
 import { Loading, StageFrame } from "./styles";
 
@@ -187,23 +188,12 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     return () => observer.disconnect();
   }, [status, onlyFloating, floatingSize]);
 
-  const { score, inning, atBat, balls, strikes, outs } = shown;
-  const [awayScore, homeScore] = score;
   React.useEffect(() => {
     if (status.phase !== "ready") return;
-    status.scene.setScoreboard({
-      away: looks[0].abbreviation,
-      home: looks[1].abbreviation,
-      score: [awayScore, homeScore],
-      inning,
-      half: atBat,
-      balls,
-      strikes,
-      outs,
-    });
+    status.scene.setScoreboard(scoreboardFeed(shown, looks));
     sound.audio()?.setExcitement(excitementOf(shown));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, awayScore, homeScore, inning, atBat, balls, strikes, outs]);
+  }, [status, shown]);
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);

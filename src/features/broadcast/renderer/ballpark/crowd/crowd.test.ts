@@ -158,6 +158,25 @@ describe("createCrowd", () => {
     crowd.dispose();
   });
 
+  it("leaves a seat and the view from it clear, and fills it again afterwards", () => {
+    const crowd = open("medium");
+    crowd.update(5, nearStands);
+    const full = crowd.shown.reduce((a, b) => a + b);
+    // Seats a few metres from this camera, well inside the picture.
+    const seat = buildSeats().find(
+      ({ x, y, z }) => Math.hypot(x - 5.5, y - 2.5, z - 20.5) < 1 && y > 1.5,
+    )!;
+    crowd.keepClear([seat.x, seat.y, seat.z]);
+    crowd.update(5, nearStands);
+    const without = full - crowd.shown.reduce((a, b) => a + b);
+    expect(without).toBeGreaterThan(0);
+    expect(without).toBeLessThan(9);
+    crowd.keepClear(null);
+    crowd.update(5, nearStands);
+    expect(crowd.shown.reduce((a, b) => a + b)).toBe(full);
+    crowd.dispose();
+  });
+
   it("looks where it is told to", () => {
     const crowd = open("low");
     crowd.update(20, nearStands);

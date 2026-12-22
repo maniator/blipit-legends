@@ -3,7 +3,7 @@ import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import { type Camera, Color, type Group, Matrix4, Vector2, Vector3 } from "three";
 
 import type { QualityLevel, TeamLook } from "../../types";
-import { buildSeats, SECTIONS } from "../stands";
+import { buildSeats, type Seat, SECTIONS } from "../stands";
 import { pick, seedOf } from "../variety";
 import { createView, sharpness, type VisibleSection } from "../visibility";
 import { type Batch, createBatches, FLOATS } from "./batches";
@@ -26,6 +26,8 @@ export interface Crowd {
   keepTime(music: CrowdMusic | null): void;
   /** Where to look. Null returns eyes to the batter and pitcher. */
   setFocus(point: readonly [number, number, number] | null): void;
+  /** Leaves out whoever sits at this spot and just in front of it. Null brings them back. */
+  keepClear(seat: readonly [number, number, number] | null): void;
   setReducedMotion(reduced: boolean): void;
   /** People on screen at each level of detail, nearest first. */
   readonly shown: readonly number[];
@@ -69,6 +71,17 @@ const packMouth = (open = 0, round = 0.5): number =>
   (Math.round(Math.min(1, open) * 63) + (Math.round(round * 62) + 0.5) / 64) / 64;
 
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v));
+
+/** Whether someone in this seat would be in the lap, or in the way, of a viewer at `spot`. */
+const blocks = (seat: Seat, [x, y, z]: readonly [number, number, number]): boolean => {
+  const dx = seat.x - x;
+  const dz = seat.z - z;
+  if (Math.abs(seat.y - y) > 2.5) return false;
+  const forward = dx * Math.sin(seat.yaw) + dz * Math.cos(seat.yaw);
+  const aside = Math.abs(dx * Math.cos(seat.yaw) - dz * Math.sin(seat.yaw));
+  // Two rows ahead, a little wider than the seat itself; people beside the viewer stay.
+  return forward > -0.4 && forward < 2.1 && aside < (forward < 0.4 ? 0.3 : 0.62);
+};
 
 export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions): Crowd => {
   const seed = seedOf(`crowd:${identity}`);
@@ -117,6 +130,7 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
   let music: Music | null = null;
   let now = 0;
   let still = false;
+  let away = new Set<number>();
   let drawnAt = -1;
   let drawnFrom = "";
   let drawnFov = 0;
@@ -211,7 +225,7 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
       for (let i = start; i < start + count; i++) {
         const person = people[i]!;
         const { x, y, z } = person.seat;
-        if (!inPicture(x, y, z)) continue;
+        if (!inPicture(x, y, z) || away.has(i)) continue;
         let level = coarse;
         if (coarse < 3) {
           const own = zoom / Math.max(0.5, Math.hypot(x - eye.x, y + 0.8 - eye.y, z - eye.z));
@@ -316,6 +330,10 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
     setFocus: (point) => {
       if (point) focus.set(...point);
       else focus.copy(INFIELD);
+    },
+    keepClear: (seat) => {
+      away = new Set(seat ? people.flatMap((p, i) => (blocks(p.seat, seat) ? [i] : [])) : []);
+      changed = true;
     },
     setReducedMotion: (reduced) => {
       still = reduced;

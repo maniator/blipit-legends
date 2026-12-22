@@ -264,7 +264,7 @@ const crown = (seed: number): BufferGeometry => {
     const out = Math.sqrt(Math.max(0.05, 1 - (rise * 0.85) ** 2)) * 0.55;
     const size = 0.42 + pick(seed, i, 70) * 0.22;
     const middle = new Vector3(Math.sin(turn) * out, rise, Math.cos(turn) * out);
-    const bough = new IcosahedronGeometry(size, 1).toNonIndexed().getAttribute("position");
+    const bough = new IcosahedronGeometry(size, 1).getAttribute("position");
     for (let v = 0; v < bough.count; v++) {
       const p = new Vector3().fromBufferAttribute(bough, v);
       // Half its own roundness, half the whole crown's, as light falls on foliage.
