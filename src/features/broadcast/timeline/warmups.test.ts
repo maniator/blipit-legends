@@ -138,6 +138,25 @@ it("throws the way people face, and never through anybody", () => {
   expect(problems.slice(0, 15)).toEqual([]);
 });
 
+it("lets the side going off pass the fielders without running into them", () => {
+  const problems = new Set<string>();
+  for (const script of breaks) {
+    const leaving = script.actors.filter(({ role }) => role.startsWith("exit_"));
+    const posted = script.actors.filter(({ role }) => /^(P|C|1B|2B|3B|SS|LF|CF|RF)$/.test(role));
+    for (const exit of leaving)
+      for (const fielder of posted)
+        for (let t = exit.visible[0]; t < exit.visible[1]; t += 0.1) {
+          const [a, b] = [sampleRoot(exit, t), sampleRoot(fielder, t)];
+          // Two people on the move can step aside for each other; one standing still can't.
+          if (b.speed < 0.1 && distance(a.at, b.at) < 0.7)
+            problems.add(
+              `#${script.event.seq} inning ${script.event.inning} ${exit.role} ${fielder.role}`,
+            );
+        }
+  }
+  expect([...problems].slice(0, 10)).toEqual([]);
+});
+
 it("moves nobody faster than they can run", () => {
   const problems: string[] = [];
   const step = 0.1;

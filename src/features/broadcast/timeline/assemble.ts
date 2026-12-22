@@ -172,7 +172,7 @@ const exitSeconds = (player: StagePlayer): number => {
 const sendOff = (
   draft: ScriptDraft,
   player: StagePlayer,
-  { index, gone }: { index: number; gone: number },
+  { index, gone, others }: { index: number; gone: number; others: readonly GroundPoint[] },
 ): void => {
   if (nearDugout(player)) return;
   const dugout = dugoutSpot(player.team);
@@ -190,7 +190,7 @@ const sendOff = (
     idle: "stand",
   });
   const t1 = Math.min(gone, t0 + exitSeconds({ ...player, at }));
-  actor.go({ t0, t1, via: [dugout] });
+  actor.go({ t0, t1, via: [...around(at, dugout, others), dugout] });
   actor.hide(t1);
 };
 
@@ -413,7 +413,13 @@ export const assemble = (
       bring(actor, member, { start, deadline: start + runOut(at, member.at), others });
     else if (!inPlace) bring(actor, member, { start, deadline, others: runner ? [] : others });
   }
-  leaving.forEach((player, index) => sendOff(draft, player, { index, gone: ready * 0.94 }));
+  // The side going off runs round the fielders already at their posts.
+  const posted = BREAKS.has(kind)
+    ? cast.filter((m) => m.team !== state.atBat).map((m) => m.at)
+    : [];
+  leaving.forEach((player, index) =>
+    sendOff(draft, player, { index, gone: ready * 0.94, others: posted }),
+  );
   addUmpires(draft);
   const armed = returnBall(draft, stage, { kind, ready, pacing, cast, state, vary });
   if (!BREAKS.has(kind)) return { kind, ready: Math.max(ready, armed + 0.9), armed, moments: [] };
