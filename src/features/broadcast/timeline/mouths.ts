@@ -6,6 +6,7 @@ import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor, personOf } from "./cosmetic";
 import { sampleRoot } from "./sampling";
 import type { ActorSegment, ActorTrack, PlayScript, ShotKind } from "./types";
+import { weariness } from "./weariness";
 
 /**
  * What players do with their mouths: gum and its bubbles, sunflower seeds and their shells,
@@ -52,6 +53,7 @@ const SHELL = { before: 0.35, after: 1.1 };
 /** The hand is at the mouth, or the head goes with something else. */
 const BUSY: ReadonlySet<MotionName> = new Set<MotionName>([
   "habit_face",
+  "idle_cap",
   "habit_think",
   "habit_spit",
   "sit_habit",
@@ -77,6 +79,8 @@ const BUSY: ReadonlySet<MotionName> = new Set<MotionName>([
   "dejected",
 ]);
 const STROLLING = 2.5;
+/** A pitcher this worn out needs his breath for himself. */
+const WINDED = 0.2;
 
 const segmentAt = ({ segments }: ActorTrack, t: number): ActorSegment | undefined => {
   let found: ActorSegment | undefined;
@@ -104,6 +108,7 @@ const plan = (script: PlayScript, track: ActorTrack): readonly Planned[] => {
   const id = personOf(track);
   const chews = chewsNow(track);
   if (!chews || track.equipment.head === "mask") return [];
+  if (track.role === "P" && weariness(script.event.before) > WINDED) return [];
   const vary = cosmeticFor(`mouth:${script.event.seq}:${id}`);
   const wanted: Planned[] = [];
   for (const { t, kind, subject } of script.shots)

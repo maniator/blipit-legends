@@ -135,6 +135,21 @@ const mouths = async (): Promise<Seen[]> => {
   return seen;
 };
 
+it("leaves the bubbles to pitchers with breath to spare", () => {
+  const chewer = Array.from({ length: 20 }, (_, i) => `p${i}`).find((id) => chewOf(id) === "gum");
+  const blown = { fresh: 0, tired: 0 };
+  for (const script of filmGame(3)) {
+    const pitcher = script.actors.find(({ role }) => role === "P");
+    if (!pitcher || !chewer) continue;
+    const track = { ...pitcher, playerId: chewer };
+    const how = weariness(script.event.before) > 0.2 ? "tired" : "fresh";
+    for (let t = 0; t < script.duration; t += 0.5)
+      if (mouthFor(script, track, t).act?.kind === "bubble") blown[how] += 1;
+  }
+  expect(blown.fresh).toBeGreaterThan(0);
+  expect(blown.tired).toBe(0);
+}, 60_000);
+
 it("blows bubbles, spits shells and talks, with no bubble or shell while the ball is live", async () => {
   const seen = await mouths();
   const kinds = new Set(seen.map(({ act }) => act.kind));
