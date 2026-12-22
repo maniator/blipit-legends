@@ -1,0 +1,109 @@
+# Decision log: new game engine
+
+## Naftali's decisions
+
+- 2026-12-21 8:01 PM ET: replace the engine (decision card). Manager Mode is rebuilt, every seed plays differently, balance is redone.
+- 8:01 PM: "the ui and how everything looks is separate." Screens stay.
+- 8:00 PM: skipped league games must be really played.
+- 8:02 PM: write a GDS PRD, debate it in party mode with a swarm; publish as an artifact with architecture diagrams.
+- 8:16 PM: build it, as a monorepo with the engine as its own package, and eventually retire the old engine.
+- 8:17 PM: remove the old engine as soon as the new one is ready, since this is a beta. No 90-day wait. Unfinished old games become view and export only.
+- 8:17 PM: spell out the database and leagues, and commit the requirements to the repository.
+- 8:23 PM: asked whether to use an open source event emitter. Answer below.
+- 8:34 PM: "Lgtm too" to the database and leagues section and its league changes (no restart, rotation, all games tire pitchers; for new seasons tired pitchers do worse, head-to-head tiebreak, even home games, pitchers bat with the DH off).
+- 8:34 PM: leaving a league game loses it today. The new engine gets its own requirement for that, FR-36.
+- 8:36 PM: "The engine is the gameplay, not the stats etc." Teams, stats and leagues become a second package with its own PRD.
+- Earlier: playing it yourself is not V1 but must be supportable. Challenges approved, then paused.
+
+## Settled in party mode, round 2 (Samus, Cloud, Buck, John, Link; Sally in round 1)
+
+- Silence on a manager prompt = no order, never the AI manager. On a managed team nobody steals or bunts without a yes.
+- Future person gone quiet: no swing = take; on a fielder or runner the AI keeps the body moving but makes no daring choice. Cloud prefers standing still. Playtest when built. Seat contract supports both.
+- The live ball starts at delivery (Buck), not at contact.
+- Steal % is a forecast from the same race rules, 256 spare dice sets, computed once and stored in the question.
+- One rule set for watched and skipped games. A quiet pitch ends the live part at once. League days run in a background worker, one game at a time.
+- Structure from the per-player prototype; rules, ratings and tuning from "Add real hit locations and fielding" (branch claude/project-thread-eugq1t, context/ballInPlay, policy.ts, src/test/calibration).
+- Manager Mode is built early. Contract tests are permanent; rate tests are redone when pitches and races are real.
+- V1 rules in: groundout advances, relay double play, errors, HBP, WP/PB, dropped third strike, infield fly, tag-ups, time plays, ground-rule double, simple rundown, one relay man, walk-off scoring, extra-inning runner. If time: throws to first. After: challenges first, pickoffs, long rundowns, balks, steal of home, interference.
+- Snapshot restores a game; recorded answers replay on the same engine version only. New collections, old `saves` schema untouched.
+- Two seams: read-only screen view, and records that read the new game directly.
+- Own math functions (no Math.sin etc. inside the engine), lookups for random draws, 20 ms steps, brains think every 100 ms.
+- 3D track: about 5 KB a play, in memory only (arithmetic, not built).
+
+## Settled in party mode, rounds 3 and 4 (Cloud, Link, Samus, Buck, John), 2026-12-21
+
+- Two new collections, `engineGames` and `engineEvents`. No existing collection changes its layout; `schemaVersion: 2` marks finished games and player rows made by the new engine.
+- Each collection is its own IndexedDB database, so nothing can be written to two of them as one step. A pitch is therefore one write to one record. Events move to `engineEvents` between half innings.
+- A league game's `engineGames` id is its `seasonGames` id, so one fixture can't have two games. A live record beats the schedule's status.
+- A finished game is one record holding everything that follows from it. The rest is updated from it in a fixed order with finished values, and repeated on startup until it is marked settled.
+- Only key, status, updated, season game and format are declared fields; everything else is in one open `body`, so it can grow without an upgrade.
+- An answer is saved before its result shows, so closing the app can't undo a decision.
+- The code that wipes the database after a failed upgrade goes before the new collections ship.
+- A begun league game can't be restarted. Season rules (tired pitchers, tiebreaks, even home games, the DH setting) change only for new seasons, through the rules version each season already stores.
+- Events: no emitter inside the engine, which returns an ordered list. Around it, Nano Events 10.0.0 (MIT) in a small wrapper, two channels, _happened_ and _shown_. Records get the list directly. Tested against Mitt 3.0.1 (no release since 2023; same failure behavior), RxJS 7.8.2 (3 KB if RxDB ever goes; Link preferred it, because it is already there and isolates errors) and EventTarget (not typed by kind).
+- Disagreements kept: Buck wants pitch counts to drive rest in version 1 (stored now, used later) and a one-game playoff for ties (head-to-head instead).
+- "Fix intentional walks and other game bugs" agreed: season code stays, only the part that plays one game is swapped (`gameplay/sim/headless.ts`).
+
+## Measured by the party
+
+- Prototype: 1.4 ms per ball in play and 0.85 ms per steal in Node; steal safe 23% (majors 77%). Estimated 15-game day on a phone: 6 to 9 s with quiet exit, 17 to 26 s without.
+
+- Saving one 55 KB record: 11 ms on desktop Chromium, 36 ms at four times slower. Two records: 20 and 63 ms.
+- Confirmed by test: a failed upgrade wipes the database; closing at the day's last result blocks a season with no team of your own.
+
+## Reviews
+
+- GDS PRD validator (independent): 14 findings, all applied.
+
+## Interfaces
+
+In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` returns `{ game, events }`. An open question pauses the game. Folders: `packages/engine/src/{contract,math,random,people,physics,brains,referee,steps,book,testing}`; in the app, `src/features/gameplay/engineAdapter`, `src/storage/engine` and `src/features/league/engineSim`.
+
+## Backlog league plans, checked 2026-12-21
+
+- Sources: `league-mode-distillate/`, `docs/pre-v2-backlog.md`, `docs/league-v1-followup/08-deferred-to-v2.md`. None is blocked.
+- RxDB 17.7.2 allows 13 open collections, against 16 in our 17.0.0-beta.7. After the old engine goes, `saves` and `events` are opened only on demand.
+- Seasons of 480 to 1,440 games are planned, so skipped games keep no play list, and totals are recounted only for the two teams that played.
+- Replaying a game from its seed works only on the engine version that played it. Later, the stored play list is shown.
+- Awards need putouts, assists and errors per fielder and inherited runners per pitcher, so the book records them.
+
+## After the approval, 2026-12-21 evening
+
+- Naftali: "make sure the new engine has all the other fixes we are working on (or just make all of them there instead of doing 2x the work)". Written fixes finish in today's game, everything not yet written goes only into the new engine, and prd.md lists each fix with its test as a condition for removing the old engine.
+- Pull request 331 finishes in today's game. Both threads recommend it: it is hours from done, and piece 3 starts from its rules. "Add real hit locations and fielding" then takes piece 3.
+- Naftali: "ai manager should be deterministic as possible". The computer manager rolls no dice (FR-37). It sends a runner when the forecast clears its threshold, higher with nobody out or the game apart; bunts from the 7th with nobody out, tied or down one, a runner on and a below-average bat; walks a batter only when the next one is clearly worse; and changes pitchers at a fixed count that trouble lowers.
+- Steal forecasts use one fixed set of spare dice, so the same people in the same places always show the same chance.
+- Pitchers' and batters' own choices keep seeded variety.
+
+## Piece 1 measured, 2026-12-21, after the review fixes
+
+- 1,000 full games: all finish, every book adds up, no play hits the time limit (longest 14.3 s of play).
+- Per team per game, average teams, before tuning: 4.11 runs, .259 average, .325 on base, .286 on balls in play, 18.3% strikeouts (42% looking), 8.6% walks, 1.45 home runs, 0.44 errors, 1.30 double plays, 3.67 pitches per batter, 8.6% of taken pitches called wrong, 36% called strikes. Pieces 2 and 3 tune these.
+- Steals, 200 games each: none between teams where everybody is exactly average, 0.82 tries at 79% when players differ by up to 10 points, 1.5 at 82% at 20 points.
+- About 0.18 s a game with four running at once on the test machine, more than half of it steal forecasts.
+- Sizes over 300 games: book 16 to 35 KB, finished save 24 to 42 KB, live save at most 70 KB, setup 8 KB, events 170 to 425 KB.
+- 100 games with picture tracks come out the same, byte for byte, in Node and Chromium 159. Firefox and Safari not tried: this machine has neither.
+
+## Reviews of piece 1, 2026-12-21
+
+Three code reviews (one with no context, one hunting edge cases, one against the requirements) and a game review.
+
+- Fixed, each with a test: a caught fly let a runner who left early score; two runners could end on one bag; a steal's chance ignored the runner on third; an open question could be lost when the other side changed pitchers; a pitcher who never threw was listed as the starter; orders waiting at the end of a game vanished; nonsense orders were accepted; a half inning could be filed twice; earned runs, runs batted in, errors and fielder's choices were scored too loosely; anyone could take the mound; a stranded runner could freeze a play until the time limit.
+- Computer manager: steals, bunts and walks look at the score and the inning; the best reliever pitches the save; a starter who is being hit comes out; a pinch hitter must be clearly better.
+- Added to the interfaces, so later pieces change no shape: throws to a player as well as a bag, umpires, weather, four pitch types, a bunt as an answer to "swing?", the manager's sign shown to a person at bat, the call and pitch kept while a ruling can still be reviewed, and the version that continued an old save.
+- The fixes were then reviewed again, code and game. That found 14 more, also fixed with tests: a runner who was going on a caught fly went back and then ran off again, into a double play; a bunt sign or a steal was forgotten after one foul; a wild pitch was announced when nobody moved; an unanswered shift prompt cancelled a standing order; a throw to oneself froze a play; damaged saves and orders with missing parts got through; a pitcher who is his own designated hitter lost his bat when relieved; a new pitcher could replace the pinch hitter in the box. Their fixes are tested but had no third review.
+- Settled there: a bunt stays on until two strikes, a steal is tried again after a foul, a batter told to bunt lets a pitch far outside go, and a pitching change ordered while someone bats for the pitcher waits for the next half inning.
+- Layers are enforced: each folder of the engine may import only from the ones below it.
+
+## Shapes settled for piece 3, 2026-12-21
+
+"Add real hit locations and fielding" read the interfaces before the merge and asked for five changes. All are in, with tests:
+
+- `BallPath` is a list of points (tick, x, height, z) with straight lines between them, plus when it lands. A plain arc is sampled every tenth of a second, which is never more than 2 cm off.
+- Foul pop-ups: the call waits until the ball is caught or down (`LivePlay.foul`, `over: "foul"`). Swings don't produce them yet.
+- `Effort` (routine, running, dive, leap) is on every fielded ball and mistake. Only a routine chance can be an error, by rule 9.12, so a fly bobbled on the run is a hit. Picking a ball up off the ground counts as routine.
+- `dive` and `leap` are things a fielder can do. One that comes up empty is a `missed` event, never an error.
+- `playOver` carries the launch and the landing spot.
+- FR-14: a player who does something that isn't routine gives a reason, a chance and the alternative, in a `chose` event. Runners taking an extra base do so already.
+- This change was reviewed, code and game. It found no blocker and nine smaller things: eight are fixed with tests, such as a throw ordered during a dive being lost and a bunt sign that could carry over to the other team. The ninth, unearned runs after a dropped foul fly, is on piece 3's list.
+- After it, 1,000 games are clean, and errors are 0.49 a team per game.

@@ -5,6 +5,7 @@ export {
   playDecisionChime,
   playVictoryFanfare,
   setAlertVolume,
+  stopTune,
 } from "./audio";
 export * from "./homeMusic";
 export * from "./tts";

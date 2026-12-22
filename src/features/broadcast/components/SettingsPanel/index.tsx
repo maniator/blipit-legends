@@ -70,7 +70,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       </SelectBox>
     </Field>
   );
-  const toggle = (key: "captions" | "shortcuts", label: string) => (
+  const toggle = (key: "captions" | "shortcuts" | "replays", label: string) => (
     <Check>
       {label}
       <input
@@ -93,6 +93,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
         <GroupTitle>Broadcast</GroupTitle>
         {choice("pacing", "Speed", PACING_OPTIONS)}
         {settings.watching === "tv" && choice("camera", "Camera", CAMERA_OPTIONS)}
+        {settings.watching === "tv" && toggle("replays", "Show replays automatically")}
         {hasKeyboard && (
           <>
             {toggle("shortcuts", "Keyboard shortcuts")}

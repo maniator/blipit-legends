@@ -10,8 +10,13 @@ import type {
   TeamLook,
   TimeOfDay,
 } from "@feat/broadcast/renderer/types";
-import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
+import {
+  gameBallShows,
+  sampleBall,
+  sampleRoot,
+  sampleSpareBall,
+} from "@feat/broadcast/timeline/sampling";
+import type { BallSegment, CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import type { Seat } from "../ballpark/stands";
@@ -56,6 +61,10 @@ export interface SceneFrame {
   script: PlayScript;
   time: number;
   replaying: boolean;
+  /** Set for clips: how long this one has been on, its last moment, and its own camera if any. */
+  elapsed?: number;
+  until?: number;
+  shot?: Omit<Shot, "t">;
   /** Seconds of play in each second of the viewer's: 1 unless told otherwise. */
   rate?: number;
 }
@@ -70,12 +79,18 @@ const PIXEL_RATIO: Record<QualityLevel, { min: number; max: number }> = {
 /** Ultra draws finer than an ordinary monitor shows, which steadies thin lines and faces. */
 const ULTRA_FINER_THAN_SCREEN = 1.5;
 
+/** As many as people ever warm up with at once: pitcher, infield and outfield. */
+const SPARE_BALLS = 3;
+const isHeld = (ball: readonly BallSegment[], t: number): boolean =>
+  ball.some((s) => s.kind === "held" && s.t0 <= t && t < s.t1);
+
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
   readonly camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
   private readonly scene = new Scene();
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
+  private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
@@ -104,6 +119,7 @@ export class BroadcastScene {
     // One picture takes several passes; count them together.
     renderer.info.autoReset = false;
     this.ball = new BallView(scene);
+    this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene);
     this.actors = new ActorPool(scene, library, options.looks);
     this.seat = new SeatView(this.camera, options.canvas, (seat) => this.takeSeat(seat));
@@ -118,6 +134,7 @@ export class BroadcastScene {
     this.camera.fov = 48;
     this.camera.updateProjectionMatrix();
     this.calm = options.reducedMotion;
+    this.rig.steady = options.reducedMotion;
     park.setReducedMotion(options.reducedMotion);
     this.seat.setStill(options.reducedMotion);
   }
@@ -254,6 +271,7 @@ export class BroadcastScene {
   setReducedMotion(reduced: boolean): void {
     this.seat.setStill(reduced);
     this.calm = reduced;
+    this.rig.steady = reduced;
     this.park.setReducedMotion(reduced);
   }
 
@@ -292,8 +310,8 @@ export class BroadcastScene {
   render(frame: SceneFrame | null, mode: CameraMode, dt: number, passed = dt): void {
     this.applySize();
     this.clock += passed;
-    // Replays are for the television cameras, wherever the viewer sits.
-    const seated = this.seat.taken && !frame?.replaying;
+    // Whatever is shown again is for the television cameras, wherever the viewer sits.
+    const seated = this.seat.taken && !frame?.replaying && frame?.until === undefined;
     const shot = this.seat.taken && mode === "free" ? "auto" : mode;
     this.setFree(shot === "free");
     this.seat.setActive(seated);
@@ -316,9 +334,10 @@ export class BroadcastScene {
         });
       this.pose(frame, this.camera);
       const { script, time, rate = 1 } = frame;
+      // The scoreboard follows the ball in play, never one that is only thrown to get loose.
       const soon = comingDown(script, time);
       this.park.watchBall(
-        sampleBall(script, time),
+        gameBallShows(script, time) ? sampleBall(script, time) : null,
         soon && { at: soon.at, seconds: soon.seconds / rate },
       );
     }
@@ -335,8 +354,15 @@ export class BroadcastScene {
   private pose({ script, time }: SceneFrame, camera: PerspectiveCamera): void {
     this.actors.update(script, time, camera);
     this.bat.update(script, time);
-    const held = script.ball.some((s) => s.kind === "held" && s.t0 <= time && time < s.t1);
-    this.ball.update(outOfSight(script, time) ? null : sampleBall(script, time), held, camera);
+    const shows = gameBallShows(script, time) && !outOfSight(script, time);
+    this.ball.update(shows ? sampleBall(script, time) : null, isHeld(script.ball, time), camera);
+    this.spares.forEach((view, n) =>
+      view.update(
+        sampleSpareBall(script, n, time),
+        isHeld(script.spareBalls[n] ?? [], time),
+        camera,
+      ),
+    );
   }
 
   private draw(focus: Focus, dt: number): void {
@@ -363,6 +389,7 @@ export class BroadcastScene {
     this.feed?.dispose();
     this.actors.dispose();
     this.ball.dispose();
+    this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
     this.finish?.dispose();
     this.library.dispose();

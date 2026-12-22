@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { AudioChannel } from "@feat/broadcast/audio/types";
-import type { CommentaryStyle } from "@feat/broadcast/booth/types";
+import type { CommentaryStyle, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { SeatChoice } from "@feat/broadcast/renderer/seat/seats";
 import type { QualityLevel, TimeOfDay } from "@feat/broadcast/renderer/types";
 import type { Pacing, ShotKind } from "@feat/broadcast/timeline/types";
@@ -24,6 +24,8 @@ export interface BroadcastSettings {
   seat: SeatChoice | null;
   pacing: Pacing;
   camera: CameraChoice;
+  /** Slow-motion replays of big plays without being asked. */
+  replays: boolean;
   quality: QualityChoice;
   timeOfDay: TimeOfDay;
   commentary: CommentaryStyle;
@@ -101,6 +103,7 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   seat: null,
   pacing: "realistic",
   camera: "auto",
+  replays: true,
   quality: "auto",
   timeOfDay: "day",
   commentary: "television",
@@ -141,6 +144,7 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     seat: seatOf(source.seat),
     pacing: pick(PACING_OPTIONS, source.pacing, defaults.pacing),
     camera: pick(CAMERA_OPTIONS, source.camera, defaults.camera),
+    replays: flag(source.replays, defaults.replays),
     quality: pick(QUALITY_OPTIONS, source.quality, defaults.quality),
     timeOfDay: pick(TIME_OPTIONS, source.timeOfDay, defaults.timeOfDay),
     commentary: pick(COMMENTARY_OPTIONS, source.commentary, defaults.commentary),
@@ -171,6 +175,20 @@ export const effectiveVolume = (settings: BroadcastSettings, channel: AudioChann
 /** "Off" is the commentary channel muted, so this and the volume control always agree. */
 export const announcerChoice = (settings: BroadcastSettings): AnnouncerChoice =>
   effectiveVolume(settings, "booth") === 0 ? "off" : settings.commentary;
+
+/**
+ * Radio can be followed without looking, as long as its voice may speak behind another app.
+ * Browsers silence the device's own voice there, and at Instant pace nobody speaks at all. On the
+ * radio any announcers will do, and even the park alone; from a seat there is a park to look at.
+ */
+export const playsAsRadio = (settings: BroadcastSettings, voice: VoiceEngineKind): boolean => {
+  const { watching, pacing } = settings;
+  if (watching === "seat" || pacing === "instant") return false;
+  const announcers = announcerChoice(settings);
+  if (watching === "radio" && announcers === "off") return true;
+  if (watching === "tv" && announcers !== "radio") return false;
+  return voice !== "device" && voice !== "silent";
+};
 
 export const chooseAnnouncers = (
   settings: BroadcastSettings,

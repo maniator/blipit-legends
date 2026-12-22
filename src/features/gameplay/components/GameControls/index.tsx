@@ -65,6 +65,7 @@ const GameControls: React.FunctionComponent<Props> = ({
   broadcastFailure = null,
   onBroadcastUnavailable = ignoreProblem,
 }) => {
+  const [playsUnseen, setPlaysUnseen] = React.useState(false);
   const {
     speed,
     setSpeed,
@@ -93,7 +94,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     setCurrentSaveId,
     notifySaveLoaded,
     pendingDecision,
-  } = useGameControls({ gameStarted, managerModeAllowed });
+  } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
   const handleLoadSave = (slot: SaveRecord) => {
     onLoadSave?.(slot);
@@ -294,6 +295,7 @@ const GameControls: React.FunctionComponent<Props> = ({
           }}
           paused={paused}
           onPausedChange={setPaused}
+          onPlaysUnseenChange={setPlaysUnseen}
           onNewGame={onNewGame}
           isCommitting={isCommitting}
           onUnavailable={onBroadcastUnavailable}

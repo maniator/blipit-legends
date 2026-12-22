@@ -60,6 +60,32 @@ test.describe("Radio", { tag: "@desktop-only" }, () => {
   });
 });
 
+for (const { watching, goesOn } of [
+  { watching: "radio", goesOn: true },
+  { watching: "seat", goesOn: false },
+])
+  test(
+    `${goesOn ? "goes on" : "waits"} while another app is in front (${watching})`,
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      // The park alone, because this machine has only the device's voices, which may not go on.
+      await enter3D(page, { watching, pacing: "fast", muted: { booth: true } });
+      await startGameIn3D(page);
+      const situation = () => page.getByTestId("broadcast-scorebug").textContent();
+      await page.evaluate(() => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await page.waitForTimeout(3000);
+      const left = await situation();
+      if (goesOn) await expect.poll(situation, { timeout: 60_000 }).not.toBe(left);
+      else {
+        await page.waitForTimeout(15_000);
+        expect(await situation()).toBe(left);
+      }
+    },
+  );
+
 /** Names of the buttons over the picture that are cut off or too small to touch. */
 const badButtons = (page: Page) =>
   page.getByTestId("broadcast-stage").evaluate((frame) => {

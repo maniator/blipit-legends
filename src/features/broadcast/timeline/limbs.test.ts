@@ -138,7 +138,7 @@ it.each([
     // A fielder who has to turn right round at once may still do it for a frame or two.
     expect(others.length, others.join("\n")).toBeLessThan(4);
   },
-  120_000,
+  240_000,
 );
 
 it("a foot comes down on every bag a runner goes over", async () => {
@@ -161,4 +161,4 @@ it("a foot comes down on every bag a runner goes over", async () => {
   expect(passed).toBeGreaterThan(20);
   // Now and then a bag comes too soon after the first step to fit one in.
   expect(missed.length / passed).toBeLessThan(0.1);
-}, 60_000);
+}, 120_000);

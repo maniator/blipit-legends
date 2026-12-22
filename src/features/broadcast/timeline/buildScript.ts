@@ -51,7 +51,7 @@ const keyOf = (event: PlayEvent): string => {
 /** Turns one typed event into the complete, synchronized picture of it. Pure. */
 export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const { stage, pacing, fromStands = false } = options;
-  const bench = { stage, always: fromStands };
+  const bench = (over: number) => ({ stage, throughout: fromStands ? over : null });
   const draft = new ScriptDraft();
   draft.significance = significanceOf(event);
 
@@ -69,7 +69,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
-    if (fromStands || event.kind === "pinch_hitter") fillBench(draft, event, bench);
+    if (fromStands || event.kind === "pinch_hitter") fillBench(draft, event, bench(seconds));
     return draft.finish(event, seconds);
   }
 
@@ -82,7 +82,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.shot({ t: 0, kind: "wide", subject: null });
     const end = awardFirst(draft, event, { t, hurried: pacing === "fast" });
     directResult(draft, event, pacing);
-    if (fromStands) fillBench(draft, event, bench);
+    if (fromStands) fillBench(draft, event, bench(end));
     return draft.finish(event, end);
   }
 
@@ -100,7 +100,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   } else {
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
-  if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event));
+  if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
   if (event.endsGame) over = finale(draft, event, { over, pacing });
   else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
   // A ball over the fence or a runner safe at the bag leaves nothing to crouch for.
@@ -110,8 +110,8 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   if (contactAt !== null) watchPlay(draft, { contactAt, until: relaxed });
   standDown(draft, relaxed);
   postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
-  fillBench(draft, event, bench);
   const duration = over + (settled ? 0.2 : 0);
+  fillBench(draft, event, bench(duration));
   draft.quiet.push([relaxed, duration]);
   return draft.finish(event, duration);
 };

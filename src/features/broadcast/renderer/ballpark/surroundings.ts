@@ -360,7 +360,9 @@ export const createSurroundings = (
   const skyline = city(design, a, photos.facades, Math.round(130 * amount));
   const wood = trees(design, detail, Math.round(230 * amount), night);
   const land = new Mesh(
-    new PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
+    // Farther than any camera sees, in pieces: two enormous triangles are clipped so coarsely that
+    // from some angles they came out in front of the field.
+    new PlaneGeometry(2400, 2400, 24, 24).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
     new MeshStandardMaterial({
       color: night ? "#0a0b0a" : "#3f4636",
       roughness: 1,
