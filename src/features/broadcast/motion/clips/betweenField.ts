@@ -209,8 +209,8 @@ export const idleCap: ClipBuilder = ({ style }) => {
 };
 
 export const HANDS_ON_HIPS = {
-  hipL: pin("l", [0.26, 1.04, 0.02], { elbow: [0.9, 0, -0.5], turn: 60, flex: 30 }),
-  hipR: pin("r", [-0.26, 1.04, 0.02], { elbow: [0.9, 0, -0.5], turn: 60, flex: 30 }),
+  hipL: pin("l", [0.215, 1.04, 0.03], { elbow: [0.9, 0, -0.5], turn: 0, flex: -45 }),
+  hipR: pin("r", [-0.215, 1.04, 0.03], { elbow: [0.9, 0, -0.5], turn: 0, flex: -45 }),
 };
 /** Hands on the hips, weight from one leg to the other, a look around. */
 export const idleHips: ClipBuilder = ({ style }) => {
