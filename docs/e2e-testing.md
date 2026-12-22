@@ -60,6 +60,16 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `computeTeamsSignature(page, payload)`               | Evaluate `fnv1a(TEAMS_EXPORT_KEY + JSON.stringify(payload))` in the browser page context                                             |
 | `importTeamsFixture(page, fixtureName)`              | Navigate to `/teams`, set `import-teams-file-input` to fixture path, wait for `import-teams-success`                                 |
 
+`e2e/utils/helpers.voices.ts` holds what the announcer tests need, and is imported directly:
+
+| Helper                                                  | Purpose                                                                                      |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `installVoices(page, msPerWord?)`                       | Stand-in for the browser's speech that records every line. Copies Chrome's habits on Android |
+| `serveStudioVoices(context, options?)`                  | Small studio voice download; can hold, break, repair or cut off files, be too slow, or crash |
+| `spokenLines`, `lineOnAir`, `timesCut`                  | What was said and by which voice, what is being said now, and how often a line was cut off   |
+| `installAppSwitching`, `leaveForAnotherApp`, `comeBack` | Hide the page as another app would, and show it again                                        |
+| `skipDrawing(page)`                                     | Runs 3D without drawing, for tests that listen rather than look                              |
+
 ### `data-testid` reference
 
 All stable test selectors added to the app:

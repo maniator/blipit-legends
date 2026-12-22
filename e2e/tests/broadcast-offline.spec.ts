@@ -50,10 +50,26 @@ const watch3DRequests = (context: BrowserContext): string[] => {
   return seen;
 };
 
+/** Requests for 3D that the saved copy could not answer. Listen once the old page is gone. */
+const watchMissing = (page: Page): string[] => {
+  const missing: string[] = [];
+  const note = (url: string) => {
+    const { pathname } = new URL(url);
+    if (FOR_3D.test(pathname) && !NEWER.includes(pathname)) missing.push(pathname);
+  };
+  page.on("requestfailed", (request) => note(request.url()));
+  page.on("response", (response) => response.status() >= 400 && note(response.url()));
+  return missing;
+};
+
+/** How every opening of the broadcast greets the audience. */
+const WELCOME =
+  /welcome to the ballpark|it is time for baseball|glad you could join us|Walt Brannigan/i;
+
 const prepare = async (page: Page, view?: "broadcast"): Promise<void> => {
   await skipDrawing(page);
   if (view) await enter3D(page, { pacing: "fast" });
-  await page.addInitScript(() => localStorage.setItem("speed", "350"));
+  await page.addInitScript(() => localStorage.setItem("speed", "150"));
   await resetAppState(page);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -63,6 +79,7 @@ const prepare = async (page: Page, view?: "broadcast"): Promise<void> => {
 const startGame = async (page: Page): Promise<void> => {
   await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
   await page.getByTestId("home-new-game-button").click();
+  await page.getByTestId("seed-input").fill("offline");
   await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("", {
     timeout: 20_000,
   });
@@ -107,6 +124,8 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await page.waitForTimeout(18_000);
     await waitForLogLines(page, 3);
     expect(requests).toEqual([]);
+    const stores = await page.evaluate(() => caches.keys());
+    expect(stores.filter((name) => name.includes("broadcast"))).toEqual([]);
     const kept = await page.evaluate(async () => {
       const stores = await Promise.all((await caches.keys()).map((name) => caches.open(name)));
       const files = await Promise.all(stores.map((store) => store.keys()));
@@ -114,9 +133,15 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     });
     expect(kept).toContain("/index.html");
     expect(kept.filter((file) => FOR_3D.test(file))).toEqual([]);
+    // The same watcher does see 3D once it is asked for.
+    await choose3D(page);
+    await picture(page);
+    expect(requests).not.toEqual([]);
   });
 
   test("after one visit, a game opens and plays in 3D offline", async ({ page, context }) => {
+    // Any route turns off the browser's own cache, which could hide a file that was not saved.
+    await context.route("**/no-such-file", (route) => route.continue());
     await prepare(page, "broadcast");
     await startGame(page);
     await picture(page);
@@ -124,17 +149,13 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await expect(settings).toContainText(SAVED, { timeout: 60_000 });
 
     await goOffline(page, context);
-    const failed: string[] = [];
-    page.on("requestfailed", (request) => {
-      const { pathname } = new URL(request.url());
-      if (FOR_3D.test(pathname) && !NEWER.includes(pathname)) failed.push(pathname);
-    });
     await page.goto("/");
+    const missing = watchMissing(page);
     await startGame(page);
     await picture(page);
     await waitForLogLines(page, 4, 90_000);
     await expect(await openSettings(page)).toContainText(SAVED);
-    expect(failed).toEqual([]);
+    expect(missing).toEqual([]);
   });
 
   test("a saved game opens in 3D offline", async ({ page, context }) => {
@@ -144,12 +165,15 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await expect(await openSettings(page)).toContainText(SAVED, { timeout: 60_000 });
     await goOffline(page, context);
     await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+    const missing = watchMissing(page);
     await page.getByTestId("home-load-saves-button").click();
     await page
       .getByTestId("import-save-file-input")
       .setInputFiles(path.resolve(__dirname, "../fixtures/mid-game-with-rbi.json"));
     await picture(page);
+    await expect(page.getByTestId("bug-inning")).toHaveText("5");
     await waitForLogLines(page, 3, 90_000);
+    expect(missing).toEqual([]);
   });
 
   test("a download that is cut off can be finished later", async ({ page, context }) => {
@@ -256,9 +280,15 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await startGame(page);
     await expect(page.getByTestId("scoreboard")).toBeVisible();
     await waitForLogLines(page, 3);
+    const log = page.getByTestId("play-by-play-log").locator("[data-log-index]");
+    const firstLine = page.getByTestId("play-by-play-log").locator('[data-log-index="0"]');
+    const opening = await firstLine.textContent();
+    const lines = await log.count();
     await goOffline(page, context);
     await choose3D(page);
     await expectClassicWithMessage(page);
+    await waitForLogLines(page, lines + 3);
+    await expect(firstLine).toHaveText(opening!);
     await context.setOffline(false);
     await choose3D(page);
     await picture(page);
@@ -269,19 +299,27 @@ test.describe("Saved games in 3D", { tag: "@desktop-only" }, () => {
   test("a saved game opens where it was left, and plays on", async ({ page }) => {
     await installVoices(page);
     await prepare(page);
+    await page.addInitScript(() => localStorage.setItem("speed", "1200"));
     await loadFixture(page, "mid-game-with-rbi.json");
     await pauseGame(page);
+    // Classic says where it stopped: a pitch may be thrown before the pause.
+    const count = await page.getByRole("status", { name: /^Count:/ }).getAttribute("aria-label");
+    const [balls, strikes, outs] = count!.match(/\d/g)!;
+    const saidInClassic = (await spokenLines(page)).length;
     await choose3D(page);
     await picture(page);
     const bug = page.getByTestId("broadcast-scorebug");
     await expect(bug.getByTestId("bug-inning")).toHaveText("5");
     await expect(bug.getByTestId("bug-score-0")).toHaveText("3");
     await expect(bug.getByTestId("bug-score-1")).toHaveText("2");
+    await expect(bug.getByTestId("bug-count")).toHaveText(`${balls}-${strikes}`);
+    await expect(bug.getByTestId("bug-outs")).toHaveAttribute("data-outs", outs);
     // Joined in the fifth inning, nobody welcomes the audience to the ballpark.
     await page.getByRole("button", { name: "Resume", exact: true }).click();
     await expect
       .poll(async () => (await spokenLines(page)).length, { timeout: 60_000 })
-      .toBeGreaterThan(1);
-    expect((await spokenLines(page))[0].text).not.toMatch(/welcome (back )?to the ballpark/i);
+      .toBeGreaterThan(saidInClassic + 2);
+    const said = (await spokenLines(page)).slice(saidInClassic).map(({ text }) => text);
+    expect(said.join(" ")).not.toMatch(WELCOME);
   });
 });

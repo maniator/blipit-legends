@@ -13,6 +13,7 @@ import {
   installVoices,
   leaveForAnotherApp,
   lineOnAir,
+  linesAskedWhileAway,
   serveStudioVoices,
   skipDrawing,
   type Spoken,
@@ -20,6 +21,7 @@ import {
   STUDIO_FILES,
   type StudioDownload,
   type StudioOptions,
+  timesCut,
 } from "../utils/helpers.voices";
 
 /**
@@ -31,7 +33,7 @@ test.use({
   video: "off",
   launchOptions: SOFTWARE_3D,
 });
-test.describe.configure({ timeout: 240_000 });
+test.describe.configure({ timeout: 300_000 });
 
 /** Slow enough that a line is still being said when a test interrupts it. */
 const UNHURRIED = 300;
@@ -49,6 +51,7 @@ const open3DNewGame = async (page: Page, settings: object = {}, pace?: number): 
 const goToNewGame = async (page: Page): Promise<void> => {
   await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
   await page.getByTestId("home-new-game-button").click();
+  await page.getByTestId("seed-input").fill("booth");
   await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("", {
     timeout: 20_000,
   });
@@ -111,8 +114,10 @@ const interruptLine = async (page: Page, interrupt: () => Promise<void>): Promis
       { timeout: 90_000, intervals: [50] },
     )
     .toBe(true);
+  const cuts = await timesCut(page);
   await interrupt();
   await expect.poll(() => lineOnAir(page)).toBeNull();
+  expect(await timesCut(page), "the line should be cut off, not finished").toBe(cuts + 1);
   return line!;
 };
 
@@ -122,10 +127,12 @@ const pressControl = async (page: Page, name: "Pause" | "Resume"): Promise<void>
   await page.getByRole("button", { name, exact: true }).click();
 };
 
-const expectSilence = async (page: Page): Promise<void> => {
+/** Silent now, and for longer than the announcers usually leave between lines. */
+const expectSilence = async (page: Page, forMs = 5000): Promise<void> => {
   await expect.poll(() => lineOnAir(page)).toBeNull();
   const before = await lineCount(page);
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(forMs);
+  expect(await lineOnAir(page)).toBeNull();
   expect(await lineCount(page)).toBe(before);
 };
 
@@ -137,7 +144,7 @@ const voiceInUse = async (panel: Locator, name: string): Promise<void> => {
     const heard = (await spokenLines(panel.page())).map(
       (line) => `${line.by} at ${Math.round(line.at / 1000)} s`,
     );
-    expect(await voice.textContent(), `heard: ${heard.join(", ")}`).toBe(name);
+    expect(await voice.textContent({ timeout: 2000 }), `heard: ${heard.join(", ")}`).toBe(name);
   }).toPass({ timeout: 150_000 });
 };
 
@@ -183,6 +190,7 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
       await comeBack(page);
       await hearMore(page, 2);
     }
+    expect(await linesAskedWhileAway(page)).toBe(0);
   });
 
   test("a game paused before leaving stays paused, then talks again", async ({ page }) => {
@@ -190,6 +198,7 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
     await interruptLine(page, () => pressControl(page, "Pause"));
     await leaveForAnotherApp(page);
     await page.waitForTimeout(1000);
+    expect(await linesAskedWhileAway(page)).toBe(0);
     await comeBack(page);
     await expectSilence(page);
     await pressControl(page, "Resume");
@@ -207,13 +216,15 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
       await hearMore(page, 2);
     }
     await announcers.selectOption("off");
-    await expectSilence(page);
+    await expectSilence(page, 15_000);
     await announcers.selectOption("radio");
     await hearMore(page, 2);
-    await page.reload();
-    expect(
-      await page.evaluate(() => JSON.parse(localStorage.getItem("broadcastSettings")!)),
-    ).toMatchObject({ commentary: "radio", muted: { booth: false } });
+    // The next game starts with what was chosen in this one.
+    await goToNewGame(page);
+    await playBall(page);
+    await hearMore(page, 1);
+    await openSettings(page);
+    await expect(announcers).toHaveValue("radio");
   });
 
   test("going to Classic and back brings the announcers back", async ({ page }) => {
@@ -264,6 +275,10 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     const panel = await openSettings(page);
     await expect(panel.getByRole("button", { name: /^Download \(/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Not now" })).toHaveCount(0);
+    await goToNewGame(page);
+    await playBall(page);
+    await hearMore(page, 1);
+    await expect(page.getByTestId("voice-question")).toHaveCount(0);
     expect(download.requested).toEqual([]);
   });
 
@@ -272,6 +287,8 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     context,
   }) => {
     const { download, panel } = await studioGame(page, context);
+    // Nobody has answered yet, so the game asks.
+    await expect(page.getByTestId("voice-question")).toBeAttached();
     const from = await lineCount(page);
     await pressIn(panel, /^Download \(/);
     await hearMore(page, 3, "studio");
@@ -353,6 +370,26 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     });
   }
 
+  test("on New Game, a download can be stopped, and one that fails tried again", async ({
+    page,
+    context,
+  }) => {
+    const download = await serveStudioVoices(context);
+    download.hold("af_heart.bin");
+    await open3DNewGame(page);
+    const setup = page.getByTestId("broadcast-voices");
+    await pressIn(setup, /^Download/);
+    await expect.poll(() => download.requested.at(-1)).toBe("af_heart.bin");
+    await pressIn(setup, "Stop download");
+    download.release();
+    download.breakFile("model.part0", "missing");
+    await pressIn(setup, /^Download/);
+    await expect(setup.getByRole("alert")).toContainText("The download stopped");
+    download.repair();
+    await pressIn(setup, "Try again");
+    await expect(setup).toContainText("Studio voices are downloaded");
+  });
+
   test("a device too slow for the studio voices keeps its own, and remembers", async ({
     page,
     context,
@@ -385,6 +422,20 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     await hearMore(page, 3, "device");
   });
 
+  test("voices that stop working during the game hand back to the device's voice", async ({
+    page,
+    context,
+  }) => {
+    const { panel } = await studioGame(page, context, { clipsBeforeCrash: 8 });
+    await pressIn(panel, /^Download \(/);
+    await hearMore(page, 1, "studio");
+    await expect(panel).toContainText("The voice model stopped unexpectedly.", {
+      timeout: 120_000,
+    });
+    await voiceInUse(panel, "This device's voice");
+    await hearMore(page, 3, "device");
+  });
+
   test("voices that never finish loading leave the device's voice talking", async ({
     page,
     context,
@@ -396,7 +447,10 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     await voiceInUse(panel, "This device's voice");
   });
 
-  test("studio voices hold for a pause and for another app", async ({ page, context }) => {
+  test("studio voices fall silent for a pause, and talk on behind another app", async ({
+    page,
+    context,
+  }) => {
     const { panel } = await studioGame(page, context);
     await pressIn(panel, /^Download \(/);
     await hearMore(page, 1, "studio");
@@ -405,7 +459,8 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     await pressControl(page, "Resume");
     await hearMore(page, 2, "studio");
     await leaveForAnotherApp(page);
-    await page.waitForTimeout(2000);
+    // Like a radio, unlike the device's voice, which browsers cut off there.
+    await hearMore(page, 2, "studio");
     await comeBack(page);
     await hearMore(page, 2, "studio");
   });
@@ -435,7 +490,10 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     await expect(setup.getByRole("progressbar")).toBeVisible();
     await connect("cellular");
     await expect(setup.getByRole("status")).toContainText("when you\u2019re on Wi-Fi");
+    const onWifi = download.requested.length;
     download.release();
+    await page.waitForTimeout(1000);
+    expect(download.requested.length, "files asked for on mobile data").toBe(onWifi);
     await connect("wifi");
     await expect(setup).toContainText("Studio voices are downloaded");
   });

@@ -18,7 +18,9 @@ interface VoiceLog {
   spoken: Spoken[];
   /** Times at which speech that was still going was cut off. */
   cuts: number[];
-  /** The line being said, or null. */
+  /** Lines the booth asked the browser to say while nobody was on the page. */
+  askedWhileAway: number;
+  /** The line being said, "studio clip" while one of those plays, or null. */
   speaking: () => string | null;
 }
 type VoiceWindow = Window & { __voices: VoiceLog };
@@ -31,7 +33,14 @@ type VoiceWindow = Window & { __voices: VoiceLog };
  */
 export const installVoices = async (page: Page, msPerWord = 90): Promise<void> => {
   await page.addInitScript((pace) => {
-    const log: VoiceLog = { spoken: [], cuts: [], speaking: () => current?.line.text ?? null };
+    const clips = new Set<AudioBufferSourceNode>();
+    const clipAudible = () => [...clips].some(({ context }) => context.state === "running");
+    const log: VoiceLog = {
+      spoken: [],
+      cuts: [],
+      askedWhileAway: 0,
+      speaking: () => current?.line.text ?? (clipAudible() ? "studio clip" : null),
+    };
     (window as unknown as VoiceWindow).__voices = log;
 
     type Entry = { line: SpeechSynthesisUtterance; timer?: number };
@@ -78,12 +87,18 @@ export const installVoices = async (page: Page, msPerWord = 90): Promise<void> =
     const synth = {
       getVoices: () => voices,
       speak: (line: SpeechSynthesisUtterance) => {
+        if (document.hidden) log.askedWhileAway++;
         queue.push({ line });
         next();
       },
       cancel: () => {
+        const canceled = [...(current ? [current] : []), ...queue];
         queue = [];
         drop();
+        // Browsers report this a moment later, when the booth may already be on its next line.
+        canceled.forEach(({ line }) =>
+          window.setTimeout(() => line.onerror?.(new Event("error") as SpeechSynthesisErrorEvent)),
+        );
       },
       pause: () => {
         paused = true;
@@ -101,8 +116,12 @@ export const installVoices = async (page: Page, msPerWord = 90): Promise<void> =
     // Studio clips are the only sound made at the voice model's own rate.
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (this.buffer?.sampleRate === 24_000)
-        log.spoken.push({ text: "", by: "studio", at: performance.now() });
+      if (this.buffer?.sampleRate === 24_000 && this.context.state === "running") {
+        clips.add(this);
+        this.addEventListener("ended", () => clips.delete(this));
+        // One that starts partway in is the same clip going on after a pause.
+        if (!args[1]) log.spoken.push({ text: "", by: "studio", at: performance.now() });
+      }
       return start.apply(this, args);
     };
   }, msPerWord);
@@ -111,21 +130,36 @@ export const installVoices = async (page: Page, msPerWord = 90): Promise<void> =
 export const spokenLines = (page: Page): Promise<Spoken[]> =>
   page.evaluate(() => (window as unknown as VoiceWindow).__voices.spoken);
 
-/** What the browser's own speech is saying at this moment, or null. */
+/** What is being said at this moment ("studio clip" for the studio voices), or null. */
 export const lineOnAir = (page: Page): Promise<string | null> =>
   page.evaluate(() => (window as unknown as VoiceWindow).__voices.speaking());
+
+/** How many times speech that was still going has been cut off. */
+export const timesCut = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as VoiceWindow).__voices.cuts.length);
+
+/** How many lines the browser was asked to say while the page was hidden. */
+export const linesAskedWhileAway = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as VoiceWindow).__voices.askedWhileAway);
 
 export interface StudioOptions {
   /** How long a line takes to make, as a share of how long it plays. Over 0.6 is too slow. */
   effort?: number;
   /** "never" starts and then says nothing more; "crashes" cannot start at all. */
   starts?: "normally" | "never" | "crashes";
+  /** The voice model stops for good after making this many clips. */
+  clipsBeforeCrash?: number;
 }
 
 const SPEECH_RATE = 24_000;
 
 /** The two libraries the voice worker loads from the download, cut down to what it calls. */
-const runtime = ({ effort = 0.05, starts = "normally" }: StudioOptions): string => `
+const runtime = ({
+  effort = 0.05,
+  starts = "normally",
+  clipsBeforeCrash = 1e6,
+}: StudioOptions): string => `
+let clips = 0;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const env = { wasm: {} };
 export class Tensor {
@@ -137,6 +171,10 @@ export const InferenceSession = {
     if (${starts === "never"}) await new Promise(() => {});
     return {
       async run({ input_ids }) {
+        if (++clips > ${clipsBeforeCrash}) {
+          setTimeout(() => { throw new Error("out of memory"); });
+          await new Promise(() => {});
+        }
         const seconds = Math.max(0.4, input_ids.data.length * 0.015);
         await wait(seconds * ${effort} * 1000);
         const data = new Float32Array(Math.round(seconds * ${SPEECH_RATE}));
@@ -151,10 +189,10 @@ export interface StudioDownload {
   /** Names of the voice files asked for so far, in order. The manifest is not one of them. */
   requested: string[];
   /** Makes files from this one on wait until `release` is called, as on a slow connection. */
-  hold: (name: string) => void;
+  hold: (name: StudioFile) => void;
   release: () => void;
   /** Answers this file with something wrong until `repair` is called. */
-  breakFile: (name: string, how: "missing" | "damaged") => void;
+  breakFile: (name: StudioFile, how: "missing" | "damaged") => void;
   repair: () => void;
   /** The connection is gone. Playwright would otherwise still answer for the site. */
   disconnect: () => void;
@@ -171,6 +209,7 @@ export const STUDIO_FILES = [
   "model.part0",
   "model.part1",
 ] as const;
+type StudioFile = (typeof STUDIO_FILES)[number];
 
 /** Puts a small studio voice download on the site. */
 export const serveStudioVoices = async (
@@ -200,11 +239,11 @@ export const serveStudioVoices = async (
   let broken: { name: string; how: "missing" | "damaged" } | null = null;
 
   await context.route("**/broadcast/voices/**", async (route) => {
-    if (!connected) return route.abort("internetdisconnected");
     const name = new URL(route.request().url()).pathname.split("/").pop()!;
+    if (name !== "manifest.json") requested.push(name);
+    if (!connected) return route.abort("internetdisconnected");
     if (name === "manifest.json") return route.fulfill({ json: manifest });
-    requested.push(name);
-    if (STUDIO_FILES.indexOf(name as (typeof STUDIO_FILES)[number]) >= heldFrom) await gate;
+    if (STUDIO_FILES.indexOf(name as StudioFile) >= heldFrom) await gate;
     const wrong = broken?.name === name ? broken.how : null;
     // A stopped download is no longer there to answer.
     await route
@@ -219,7 +258,7 @@ export const serveStudioVoices = async (
   return {
     requested,
     hold(name) {
-      heldFrom = STUDIO_FILES.indexOf(name as (typeof STUDIO_FILES)[number]);
+      heldFrom = STUDIO_FILES.indexOf(name);
       gate = new Promise((resolve) => (open = resolve));
     },
     release() {
@@ -245,6 +284,8 @@ export const installAppSwitching = async (page: Page): Promise<void> => {
     });
     const request = window.requestAnimationFrame.bind(window);
     const waiting = new Map<number, FrameRequestCallback>();
+    /** Frames asked for while away, by the number they got on coming back. */
+    const moved = new Map<number, number>();
     let id = 1e9;
     window.requestAnimationFrame = (callback) => {
       if (!hidden) return request(callback);
@@ -253,14 +294,15 @@ export const installAppSwitching = async (page: Page): Promise<void> => {
     };
     const cancel = window.cancelAnimationFrame.bind(window);
     window.cancelAnimationFrame = (handle) => {
-      if (!waiting.delete(handle)) cancel(handle);
+      if (!waiting.delete(handle)) cancel(moved.get(handle) ?? handle);
     };
     Object.assign(window, {
       __setHidden(next: boolean) {
         hidden = next;
         document.dispatchEvent(new Event("visibilitychange"));
         if (next) return;
-        waiting.forEach((callback) => request(callback));
+        moved.clear();
+        waiting.forEach((callback, asked) => moved.set(asked, request(callback)));
         waiting.clear();
       },
     });
