@@ -31,6 +31,8 @@ export interface CharacterSpec {
   jerseyName: string;
   jerseyNumber: string;
   head: "cap" | "helmet" | "mask";
+  /** The ear that a batting helmet covers; the left one if not said. */
+  earFlap?: "l" | "r";
   glove: "none" | "field" | "mitt";
   throws: "L" | "R";
   catcherGear: boolean;

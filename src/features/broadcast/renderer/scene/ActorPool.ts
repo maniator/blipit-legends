@@ -37,8 +37,8 @@ const FACES_WITHIN = 16;
 const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
 
 const keyOf = (track: ActorTrack): string => {
-  const { head, glove } = track.equipment;
-  return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
+  const { head, glove, earFlap } = track.equipment;
+  return [track.team ?? "ump", track.playerId ?? track.role, head, glove, earFlap].join(":");
 };
 
 /** Metres a second over the ground, measured across a moment so that it changes smoothly. */
@@ -83,6 +83,7 @@ export class ActorPool {
       jerseyName: name.split(/\s+/).pop()?.toUpperCase() ?? "",
       jerseyNumber: String(1 + Math.floor(cosmeticFor(`number:${id}`).next() * 68)),
       head: equipment.head,
+      earFlap: equipment.earFlap,
       glove: equipment.glove,
       throws,
       catcherGear: equipment.glove === "mitt",
