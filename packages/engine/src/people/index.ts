@@ -28,13 +28,16 @@ export const batSide = (batter: Player, pitcher: Player): Hand =>
 
 const tired = (player: Player): number => 1 - clamp(player.condition ?? 1, 0, 1);
 
+/** Turns at bat that stamina adds or takes away, at the same points as in Manager Mode's prompt. */
+const staminaSteps = (size: number): number => (size < 1 ? 0 : size < 5 ? 1 : 2);
+
 /**
  * Ratings at the plate. A hitter who starts the day worn out is about 5% worse. From the fourth
  * turn at bat or so on, each one costs a little more, by the numbers that Manager Mode shows.
  */
 export const battingRatings = (player: Player, turns = 0): Ratings => {
   const { contact, power, stamina } = player.ratings;
-  const fresh = 3 + Math.sign(stamina) * Math.round(Math.abs(stamina) / 10);
+  const fresh = 3 + Math.sign(stamina) * staminaSteps(Math.abs(stamina));
   const long = Math.min(8, Math.max(0, turns - fresh));
   const lost = 4 * tired(player);
   if (lost === 0 && long === 0) return player.ratings;

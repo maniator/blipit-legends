@@ -97,7 +97,7 @@ describe("generateLeagueTeams", () => {
     "supports %s parity and stamps the autogen marker",
     (parity) => {
       const teams = generate("classic", parity);
-      expect(teams.every((team) => team.autogen.version === 1)).toBe(true);
+      expect(teams.every((team) => team.autogen.version === 3)).toBe(true);
       expect(teams.every((team) => team.autogen.parity === parity)).toBe(true);
       expect(
         teams.every((team) => team.autogen.baseSeed === "phase3-master-seed:autogen:subseed-a"),
@@ -194,7 +194,7 @@ describe("names for 16 teams", () => {
       parity: "mixed",
       masterSeed: seed,
       autogenSubSeed: "names",
-      version: 2,
+      version: 4,
       rosterMinimums: minimums,
       idFactory: deterministicIds(),
     });
@@ -210,14 +210,14 @@ describe("names for 16 teams", () => {
         for (const { city, name, autogen } of teams) {
           expect(`${city} ${name}`).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
           expect(name.slice(0, 3)).not.toBe(city.slice(0, 3));
-          expect(autogen.version).toBe(2);
+          expect(autogen.version).toBe(4);
         }
       }
     },
   );
 
   it("are only used by a season of more than eight teams", () => {
-    expect([8, 16].map(autogenVersionFor)).toEqual([1, 2]);
-    expect(generate()[0].autogen.version).toBe(1);
+    expect([8, 16].map(autogenVersionFor)).toEqual([3, 4]);
+    expect(generate()[0].autogen.version).toBe(3);
   });
 });

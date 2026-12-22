@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BallgameDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
 
+import { autogenVersionFor } from "../autogen/generateLeagueTeams";
 import { makeLeagueStore } from "./leagueStore";
 import type { SeasonRecord } from "./types";
 
@@ -563,7 +564,7 @@ describe("quickStart", () => {
     for (const doc of teamDocs) {
       const team = doc.toJSON() as unknown as { autogen?: { version: number } };
       expect(team.autogen).toBeDefined();
-      expect(team.autogen!.version).toBe(1);
+      expect(team.autogen!.version).toBe(autogenVersionFor(MINI_TEAM_COUNT));
     }
 
     // Season should have 8 enrolled teams

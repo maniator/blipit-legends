@@ -739,7 +739,7 @@ Piece 1 goes alone until its interfaces are merged. Then 2, 3 and 4 run together
 
 ### How editor ratings become engine ratings
 
-The editor's fielding runs from 0 to 100 with 60 as average; the engine's ratings run from -20 to 20 around 0. Whoever makes the team sheet uses (rating - 60) / 3, which keeps 0 and 100 inside the range. How much a point is worth on the field is set by the win rates in the list above: about 58% at 100 and 41% at 0, against the same team at 60.
+The editor's numbers run from 0 to 100 with 60 as average; the engine's ratings run from -20 to 20 around 0. Whoever makes the team sheet uses (rating - 60) / 3, which keeps 0 and 100 inside the range. This goes for every rating, and it takes the number itself, not the preset that today's game rounds it to. How much a point of fielding is worth is set by the win rates in the list above: about 58% at 100 and 41% at 0, against the same team at 60.
 
 ### Left for later pieces by the reviews of piece 1
 
@@ -752,6 +752,7 @@ Four reviewers read the code and watched games. What they called a bug is fixed,
   - **Later: scoring.** A batter who takes second while the throw goes elsewhere is credited with a double. An outfielder's wild throw after a catch that gives a runner a base isn't an error. Infield flies are called up to 52 m from the plate, and a few that infielders catch farther out are not.
   - **Later: the computer's steals.** It never runs with two outs, and whether it runs changes in steps with the score and the batter, not little by little. It could need more to spare for slow teams, whose tries are safe only 65% to 69% of the time.
   - **Later: steal questions.** They also come up in lopsided games, and again for a runner who was already held.
+  - **Later: steals that succeed less often than forecast.** In league games the computer's steals were safe 71% of the time (110 of 156) where the forecast said 75% on average. It looks again on every pitch, so it may go when a forecast happens to be high. To check with FR-19.
   - **Later: lopsided games.** Games are a little too close. In 12,148 real games (Retrosheet, 2021 to 2025) 28.4% were won by one run and 27.9% by five or more. Before the last fixes, 758 games here gave 33.5% and 20.2%, and extra innings came up in 12.0% instead of 8.7%. Shutouts are right (13.3% against 13.2%).
   - **Later: the bat.** Too many balls leave at more than 115 mph (1.5% of fair ones) and too few at 95 to 105.
   - **Later: fielding.** A slow roller past the mound is mostly a single. A pitcher doesn't cover home on a wild pitch any faster than anyone else. Height will change how far a fielder reaches (`REACH` in `physics/move.ts` is the place for it). The check of FR-13, that hidden facts never change a choice, isn't a test yet, and it would fail: how fast a runner's legs are on this play and how quickly a fielder reacts are rolled before it, and everyone sees them. FR-3's limit of one chase and one throw isn't enforced; a chase ends after four throws. FR-11 is checked for fielding and speed on 260 balls, and the other ratings wait for piece 2.
@@ -759,7 +760,7 @@ Four reviewers read the code and watched games. What they called a bug is fixed,
 - **Piece 6, from the review of piece 4.** The play events that 3D reads can't say everything the new engine does: a runner thrown out at home or tagged between bases, a batter who reaches first on a dropped third strike, runners who move up on a wild pitch or a passed ball, and a hit batter, who looks like a walk. The score, the bases and the play-by-play are right; only the 3D picture is wrong. It has to come from the engine's own track.
 - **Piece 5.** A reliever who comes in with a small lead and gets only the last out or two earns no save. Today's game has the same gap.
 - **Piece 6.** A picture of a home run taken away: `robbed` on the finished play marks one, and the glove is up to 3.4 m high, over a fence of 2.6. A picture track for the pitch itself, before contact, and the trot around the bases after a home run.
-- **Before the switch.** Play the same 100 games in Firefox and Safari. Chromium and the test machine already agree on every one.
+- **Before the switch.** How tired a pitcher looks in 3D (`weariness.ts`) still follows today's rounded stamina. With stamina far from 60 he looks tired up to 20 pitches after or 10 before the new engine tires him. Play the same 100 games in Firefox and Safari. Chromium and the test machine already agree on every one.
 
 ### Left by piece 2
 

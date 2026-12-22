@@ -113,6 +113,16 @@ describe("saveGeneratedTeams", () => {
     expect(await readTeams()).toHaveLength(2);
   });
 
+  it("leaves a team from an older version of the generator as it was, names included", async () => {
+    const [team] = generate("one", { count: 1 });
+    const { id: _id, ...input } = { ...team, autogen: { ...team.autogen, version: 1 } };
+    const oldId = await store.createCustomTeam(input);
+    const old = await readTeam(oldId);
+    const [newId] = await saveGeneratedTeams(db, generate("one", { count: 1 }));
+    expect(newId).not.toBe(oldId);
+    expect(await readTeam(oldId)).toEqual(old);
+  });
+
   it("does not put a team the user picked in the season twice", async () => {
     const [id] = await saveGeneratedTeams(db, generate("one", { count: 1 }));
     const [other] = await saveGeneratedTeams(db, generate("one", { count: 1 }), [id]);
