@@ -68,6 +68,8 @@ describe("the live picture on the big screen", () => {
     park.wantsLivePicture.mockReturnValue(false);
     update();
     expect(renderer.render).not.toHaveBeenCalled();
+    // Or the last one would flash up before the next is filmed.
+    expect(park.setLivePicture).toHaveBeenLastCalledWith(null);
     park.wantsLivePicture.mockReturnValue(true);
     update();
     expect(renderer.render).toHaveBeenCalledOnce();
@@ -103,6 +105,18 @@ describe("the live picture on the big screen", () => {
     // A phone that has cooled down gets its smoother screen back.
     picturesIn(3, false);
     expect(picturesIn(10, false)).toBeGreaterThan(50);
+  });
+
+  it("does not mind one missed refresh on a fast display", () => {
+    const { renderer, update } = setUp("medium", SCREEN.centre);
+    for (let t = 0, last = 0; t < 10; ) {
+      const drew = renderer.render.mock.calls.length > last;
+      last = renderer.render.mock.calls.length;
+      const dt = drew ? 2 / 120 : 1 / 120;
+      update(dt);
+      t += dt;
+    }
+    expect(renderer.render.mock.calls.length).toBeGreaterThan(50);
   });
 
   it("keeps to its rate and gives the screen back at the end", () => {

@@ -144,7 +144,8 @@ const assemble = (
     film: (time, camera) => {
       camera.updateMatrixWorld();
       const back = [seats.film(camera), crowd.film(time, camera)];
-      around.setTrees(false);
+      around.update(camera);
+      around.setTrees(quality === "high" || quality === "ultra");
       return () => {
         around.setTrees(true);
         back.forEach((restore) => restore());

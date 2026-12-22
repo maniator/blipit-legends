@@ -199,10 +199,35 @@ describe("createCrowd", () => {
     const [own, light] = crowd.group.children;
     expect([own!.visible, light!.visible]).toEqual([false, true]);
     expect(triangles(crowd, 1)).toBeGreaterThan(10_000);
-    expect(triangles(crowd, 1)).toBeLessThan(90_000);
+    expect(triangles(crowd, 1)).toBeLessThan(140_000);
     restore();
     expect([own!.visible, light!.visible]).toEqual([true, false]);
     expect(snapshot(crowd)).toEqual(before);
+    crowd.dispose();
+  });
+
+  it("shows a second camera whole people up close, and the same ones as it pans", () => {
+    const crowd = open("medium");
+    const close = cameraAt([0, 6, 0], [0, 6, 30], 4);
+    crowd.film(20, close)();
+    // Three levels for each body; the last is for people a few pixels tall.
+    const used = batchesOf(crowd, 1).flatMap((child, k) => (child.visible ? [k % 3] : []));
+    expect(used.length).toBeGreaterThan(5);
+    expect(used).not.toContain(2);
+    const filmedAt = (turn: number): Set<number> => {
+      crowd.film(20, cameraAt([0, 6, 0], [turn, 6, -90], 40))();
+      return new Set(
+        batchesOf(crowd, 1).flatMap((child) => {
+          const g = (child as Mesh).geometry as InstancedBufferGeometry;
+          const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
+          return Array.from({ length: child.visible ? g.instanceCount : 0 }, (_, i) => pose.data.array[i * pose.data.stride]!); // prettier-ignore
+        }),
+      );
+    };
+    const before = filmedAt(0);
+    const after = filmedAt(0.5);
+    expect(before.size).toBeGreaterThan(300);
+    expect([...before].filter((i) => after.has(i)).length).toBeGreaterThan(before.size * 0.9);
     crowd.dispose();
   });
 

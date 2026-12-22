@@ -25,6 +25,8 @@ const STRAINED = 3;
 const SLOW = 1 / 27;
 /** How much longer than usual a frame may last after a picture before that counts as a stumble. */
 const STUMBLE = 1.5;
+/** A frame shorter than this is no stumble, whatever a fast display usually manages. */
+const FINE = 1 / 40;
 /** Frames in which a stumble shows: the graphics card can be one behind. */
 const AFTERMATH = 2;
 /** Metres round the middle of the screen that must be in view for it to be worth filling. */
@@ -80,7 +82,12 @@ export class LiveFeed {
     this.time(Math.min(dt, 0.1));
     const strained = this.pace > SLOW || this.stumble > STUMBLE;
     const wait = 1 / (strained ? Math.min(rate, STRAINED) : rate);
-    if (this.waited < wait || !park.wantsLivePicture() || !this.seenBy(viewer)) return false;
+    if (!park.wantsLivePicture()) {
+      // The screen has moved on to something else: an old picture must not flash up after it.
+      park.setLivePicture(null);
+      return false;
+    }
+    if (this.waited < wait || !this.seenBy(viewer)) return false;
     this.rig.update({ ...frame, replaying: false }, "auto", Math.min(this.waited, 0.25));
     this.waited = 0;
     this.targets ??= [this.target(), this.target()];
@@ -110,8 +117,9 @@ export class LiveFeed {
       return;
     }
     this.worst = Math.max(this.worst, dt);
-    if (this.sinceDrawn === AFTERMATH)
-      this.stumble += (Math.min(this.worst / this.pace, 3) - this.stumble) * 0.3;
+    if (this.sinceDrawn < AFTERMATH) return;
+    const times = this.worst < FINE ? 1 : Math.min(this.worst / this.pace, 3);
+    this.stumble += (times - this.stumble) * 0.3;
   }
 
   private target(): WebGLRenderTarget {

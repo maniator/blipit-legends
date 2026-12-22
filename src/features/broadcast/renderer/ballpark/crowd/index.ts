@@ -22,8 +22,8 @@ export interface Crowd {
   group: Group;
   update(time: number, camera: Camera): void;
   /**
-   * The simplest bodies, fewer of them, for a second camera with a small picture. The viewer's own
-   * crowd is untouched, and back once the function it returns is called.
+   * Simpler bodies, and fewer of them when there are many, for a second camera with a small picture.
+   * The viewer's own crowd is untouched, and back once the function it returns is called.
    */
   film(time: number, camera: Camera): () => void;
   react(kind: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
@@ -82,9 +82,18 @@ const HEAD_HEIGHT = 1.15;
  * it, and rounding alone would swap their body back and forth as the lens drifts.
  */
 const KEEP = 0.08;
-/** The most people in a second camera's small picture, and seconds between their movements. */
-const FILMED = 600;
+/** Triangles for the people in a second camera's picture, and seconds between their movements. */
+const FILMED: Record<QualityLevel, number> = {
+  low: 0,
+  medium: 130_000,
+  high: 400_000,
+  ultra: 600_000,
+};
 const FILMED_PACE = 0.4;
+/** That picture is about a quarter as tall as the screen that `STEPS` speak of. */
+const FILMED_SMALLER = 3.5;
+/** People come and go from it an eighth of the crowd at a time, and always the same ones. */
+const SHARES = 8;
 /** Seconds after which nobody is still up for a ball that came their way. */
 const FORGOTTEN = 14;
 
@@ -165,7 +174,8 @@ export const createCrowd = ({
 
   // Made when somebody first films, which only happens from a seat.
   let extras: ReturnType<typeof createBatches> | null = null;
-  let filmed: (Batch | null)[] = [];
+  let filmed: (Batch | null)[][] = [];
+  const triangles = library.bodies.map((b) => b.levels.map((g) => g.index!.count / 3));
   const group = new Group();
   group.add(batches.group);
 
@@ -335,38 +345,47 @@ export const createCrowd = ({
       const made = createBatches();
       extras = made;
       group.add(made.group);
-      filmed = bodies.map(
-        (count, body) =>
-        count ? made.add({ ...base, body, level: LEVELS - 1, capacity: FILMED, rich: false }) : null, // prettier-ignore
+      filmed = bodies.map((count, body) =>
+        Array.from({ length: LEVELS }, (_, level) =>
+          count && level > 0
+            ? made.add({ ...base, body, level, capacity: count, rich: rich && level < 3 })
+            : null,
+        ),
       );
     }
     const visible = view.sections(camera);
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     scale.set(camera.projectionMatrix.elements[0]!, camera.projectionMatrix.elements[5]!);
-    const seen: number[] = [];
-    for (const { id } of visible) {
+    const [, middle, far] = STEPS[quality];
+    const seen: { i: number; level: number }[] = [];
+    // What everyone would cost with at best a middling body, and with at best a simple one.
+    const cost = [0, 0, 0];
+    for (const { id, pixels } of visible) {
+      const size = pixels / FILMED_SMALLER;
+      const level = size > middle ? 1 : size > far / 2 ? 2 : 3;
       const { start, count } = ranges[id]!;
       for (let i = start; i < start + count; i++) {
-        const { x, y, z } = people[i]!.seat;
-        if (inPicture(x, y, z)) seen.push(i);
+        const { seat, body } = people[i]!;
+        if (!inPicture(seat.x, seat.y, seat.z)) continue;
+        seen.push({ i, level });
+        for (const best of [1, 2]) cost[best]! += triangles[body]![Math.max(best, level)]!;
       }
     }
-    for (const batch of filmed) if (batch) batch.count = 0;
-    // Too many to draw leaves gaps all over the stands, not a section that nobody came to.
-    const step = Math.max(1, seen.length / FILMED);
-    for (let k = 0; k < seen.length; k += step) {
-      const i = seen[Math.floor(k)]!;
+    const best = cost[1]! > FILMED[quality] ? 2 : 1;
+    const share = Math.max(1, Math.floor((FILMED[quality] / cost[best]!) * SHARES)) / SHARES;
+    for (const levels of filmed) for (const batch of levels) if (batch) batch.count = 0;
+    for (const { i, level } of seen) {
+      if (seeds[i]! >= share * 4294967296) continue;
       const person = people[i]!;
-      const batch = filmed[person.body]!;
-      if (batch.count >= batch.capacity) continue;
       if (Math.abs(time - doneAt[i]!) > FILMED_PACE) {
         think(i, person, time);
         doneAt[i] = time;
       }
+      const batch = filmed[person.body]![Math.max(best, level)]!;
       const o = batch.count++ * FLOATS;
       for (let n = 0; n < FLOATS; n++) batch.data[o + n] = doing[i * FLOATS + n]!;
     }
-    for (const batch of filmed) batch?.flush();
+    for (const levels of filmed) for (const batch of levels) batch?.flush();
     const { group: theirs } = extras;
     batches.group.visible = false;
     theirs.visible = true;
