@@ -22,20 +22,21 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 ├── playwright.config.ts            # Playwright E2E config: 9 projects (determinism + broadcast + new-engine + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
-├── scripts/                        # Build and check scripts; broadcast/ makes the 3D models, sounds and voices
+├── scripts/                        # Build and check scripts; broadcast/ makes the sounds and voices of 3D and films it
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
 ├── packages/                       # Parts that run without the app, checked by `yarn packages:check`
 │   ├── engine/                     # @blipit/engine: one game, pitch by pitch
-│   └── league/                     # @blipit/league: the rules between games. No database, page or clock. New IDs are handed in
-│       └── src/
-│           ├── teams/              # Making and checking teams and players, stat caps, fingerprints
-│           ├── stats/              # Pitching lines, saves and holds, career totals, leaders
-│           ├── seasons/            # Schedule, standings, rest, starters, what a season is worth so far
-│           └── base/               # Hash and seeded numbers
+│   ├── league/                     # @blipit/league: the rules between games. No database, page or clock. New IDs are handed in
+│   │   └── src/
+│   │       ├── teams/              # Making and checking teams and players, stat caps, fingerprints
+│   │       ├── stats/              # Pitching lines, saves and holds, career totals, leaders
+│   │       ├── seasons/            # Schedule, standings, rest, starters, what a season is worth so far
+│   │       └── base/               # Hash and seeded numbers
+│   └── scene3d/                    # @blipit/scene3d: 3D players, movements, ballpark and cameras, with their models and the scripts that build them
 ├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # What an installed app is called, its icons and splash color
-│   ├── broadcast/                  # 3D Broadcast models, sounds and recorded announcers; sources in docs/broadcast/assets.md
+│   ├── broadcast/                  # 3D Broadcast sounds and recorded announcers (models: packages/scene3d/public); sources in docs/broadcast/assets.md
 │   ├── share.png                   # Picture shown with a shared link, 1200×630
 │   └── images/                     # PNGs are drawn from scripts/brand/ by `yarn brand:icons`
 │       ├── logo.svg                # Home screen logo
@@ -132,6 +133,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   ├── components/CustomTeamMatchup/
     │   │   │   └── index.tsx       # Custom team matchup selector (home/away + managed-team tabs)
     │   │   └── styles.ts           # Shared styled components for exhibition (CustomTeamMatchup tab styles)
+    │   ├── recording/              # Asks to record the screen, and records; see docs/analytics.md
     │   ├── help/                   # In-game help window (the help itself is in help-site/)
     │   │   ├── helpAddress.ts          # Addresses and the close message shared with help-site/
     │   │   ├── pages/HelpFallbackPage/ # /help addresses that are not a help page
@@ -326,7 +328,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │           └── computeBattingStatsFromLogs.ts  # Batting stat aggregation (used by gameplay + careerStats)
 ```
 
-Code that runs without the app lives in `packages/`, and each package has a README: [engine](../packages/engine/README.md), [league](../packages/league/README.md). See also [Packages](architecture.md#packages).
+Code that runs without the app lives in `packages/`, and each package has a README: [engine](../packages/engine/README.md), [league](../packages/league/README.md), [scene3d](../packages/scene3d/README.md). See also [Packages](architecture.md#packages).
 
 Tests are **co-located** next to their source files (e.g. `src/features/gameplay/context/strategy.test.ts`, `src/features/gameplay/hooks/useGameAudio.test.ts`, `src/features/gameplay/components/Ball/Ball.test.tsx`). The only test files that do NOT live next to a source file are the shared helpers in `src/test/` and `src/test/safetyNet/`, which checks recorded leagues and old databases and must not move with the code it checks.
 

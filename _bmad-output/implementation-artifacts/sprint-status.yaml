@@ -242,6 +242,11 @@ development_status:
     status: done
     description: "Story 12.21: PR 427"
 
+  12-22-baseball-pants-that-look-sewn:
+    status: in-progress
+    priority: P1
+    description: "Story 12.22: PR 482, a draft"
+
   epic-12-retrospective:
     status: optional
     description: "Epic 12 retrospective"
@@ -386,7 +391,7 @@ development_status:
     description: "Story 14.13: PRs 395 and 408"
 
   14-14-a-pregame-with-starters-lineups-and-warm-ups:
-    status: review
+    status: in-progress
     priority: P1
     description: "Story 14.14: Introductions are in. Left: their recordings, team warm-ups and starters in the bullpens"
 
@@ -625,12 +630,12 @@ development_status:
   18-11-real-gloves-weather-and-errors-reach-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.11: Gloves and weather are in (PR 374). Rest and tired hitters are PR 479, a draft"
+    description: "Story 18.11: The engine takes rest into account (PR 479). Left: the league code passes it on, and the proof that each rating counts"
 
   18-12-tune-the-whole-engine-to-mlb-averages:
     status: in-progress
     priority: P1
-    description: "Story 18.12: Ratings are on the right scale (PR 441). Runs and steals are PR 479, a draft"
+    description: "Story 18.12: Runs, steals, strikeouts and walks match the majors (PRs 441, 479). Left: too many one-run games and extra innings"
 
   18-13-proof-at-full-size:
     status: backlog
@@ -640,12 +645,11 @@ development_status:
   18-14-speed-on-a-real-phone:
     status: in-progress
     priority: P1
-    description: "Story 18.14: Faster skipping is PR 479, a draft. Then the run on a real phone"
+    description: "Story 18.14: A whole game is about three times faster to skip (PR 479). Left: the run on a real phone"
 
   18-15-old-saves-stay-readable:
-    status: in-progress
-    priority: P1
-    description: "Story 18.15: PR 474, a draft, carries unfinished games over"
+    status: done
+    description: "Story 18.15: PR 474"
 
   18-16-tell-sound-announcers-and-score-when-a-play-is-shown:
     status: backlog
@@ -911,14 +915,12 @@ development_status:
     description: "Story 21.12: PR 418"
 
   21-13-a-link-to-our-studio:
-    status: in-progress
-    priority: P3
-    description: "Story 21.13: PR 463, a draft. Waits until gumlark.com is secure"
+    status: done
+    description: "Story 21.13: PR 463"
 
   21-14-the-studios-intro-on-the-first-visit:
-    status: in-progress
-    priority: P3
-    description: "Story 21.14: PR 461, a draft. Waits for the same as 21.13"
+    status: done
+    description: "Story 21.14: PR 461"
 
   21-8-report-forms-on-github:
     status: done
@@ -974,7 +976,7 @@ development_status:
   22-11-3d-players-in-their-own-package:
     status: in-progress
     priority: P1
-    description: "Story 22.11: Started, stacked on the open 3D work. No pull request yet"
+    description: "Story 22.11: Draft pull request from claude/project-thread-xuxx4n, on top of batch 8 (483)"
 
   22-8-shared-lists-stop-causing-conflicts:
     status: backlog
@@ -983,12 +985,17 @@ development_status:
 
   22-9-posthog-instead-of-google-analytics:
     status: done
-    description: "Story 22.9: PR 475"
+    description: "Story 22.9: Cookie-free, in BlipIt's own PostHog project"
 
   22-10-ask-before-cookies-and-recordings:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 22.10: 22.9 is in, so it can start. Off until the owner approves pictures of it"
+    description: "Story 22.10: The owner approved the question and what a recording shows"
+
+  22-12-see-the-errors-players-run-into:
+    status: review
+    priority: P2
+    description: "Story 22.12: Uncaught errors in PostHog, without names"
 
   epic-22-retrospective:
     status: optional
