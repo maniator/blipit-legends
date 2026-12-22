@@ -1005,3 +1005,33 @@ The BB% gap from the target (~8–9%) remains, but the take-base lever is exhaus
 | ~38           | 9.0%       | 23.6%      |
 | ~73           | 10.1%      | 22.9%      |
 | **100**       | **10.20%** | **23.21%** |
+
+---
+
+## Pass 12: called third strikes (2026-12-21)
+
+**Problem:** 60% of strikeouts were looking. In MLB it is about 25%. Swing and called-strike odds barely
+depended on the count, so a two-strike batter took hittable pitches as often as at 0-0.
+
+**Change:** swing base rates 360/450/580 → 390/520/700. Called-strike base 500 → 560, and 220 with two
+strikes. Whiff/foul base 22/33 → 27/37. A 0-2 "protect" swing now also whiffs 15% less often; without
+that, swinging more would no longer have been worth choosing.
+
+**Result:** 500 games with the `metrics-teams.json` teams, through the real `resolvePitch`:
+
+| Metric                        | Before | After | MLB target |
+| ----------------------------- | ------ | ----- | ---------- |
+| Strikeouts looking            | 60%    | 25%   | ~25%       |
+| K%                            | 22.1%  | 21.8% | ~22%       |
+| BB%                           | 10.1%  | 8.4%  | 8–9%       |
+| Batting average               | .291   | .297  | ~.245      |
+| HR per team per game          | 0.79   | 0.82  | ~1.1       |
+| Runs per team per game        | 4.69   | 4.68  | ~4.4       |
+| 0-2 count: K% without protect | 53.0%  | 46.8% |            |
+| 0-2 count: K% with protect    | 47.7%  | 39.8% |            |
+
+Batting average and home runs depend on what happens after contact, which this pass leaves alone.
+Teams without player ratings (`simHarness.test.ts`) go from 29.8% to 27.6% K and 3.3% to 3.0% BB. They
+can't be picked in the app.
+
+`customTeamMetrics.test.ts` now fails if K%, BB% or the looking share leaves its band.
