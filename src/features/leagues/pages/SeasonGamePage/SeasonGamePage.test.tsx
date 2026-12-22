@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { GameBreakdown, TeamBreakdown } from "@feat/leagues/storage/gameBreakdown";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -57,10 +57,13 @@ const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => 
   names: { full: `${key} Club`, short: key },
   seasonTeamId: `st_${key}`,
   customTeamId: `ct_${key}`,
+  logo: { id: `ct_${key}`, name: `${key} Club` },
   playersWithSeasonPage: new Set(["h1"]),
   runs: 0,
   hits: 0,
+  errors: null,
   batters: [],
+  substitutes: new Set(),
   pitchers: [],
   ...overrides,
 });
@@ -158,6 +161,33 @@ describe("SeasonGamePage", () => {
     ]);
     expect(screen.getByText("Name h1", { selector: "p" })).toHaveTextContent("HR: Name h1");
     expect(screen.getByText("Name a1 2", { selector: "p" })).toHaveTextContent("2B: Name a1 2");
+  });
+
+  it("sets a substitute a little to the right of the player they came in for", () => {
+    const [away, home] = playedGame.teams;
+    open({ ...playedGame, teams: [away, { ...home, substitutes: new Set(["h2"]) }] });
+    const batting = within(screen.getByRole("table", { name: "HOM Club batting" }));
+    const left = (name: string) =>
+      getComputedStyle(batting.getByText(name).closest("td")!).paddingLeft;
+    expect(parseFloat(left("Name h1"))).toBe(0);
+    expect(parseFloat(left("Name h2"))).toBeGreaterThan(0);
+  });
+
+  it("shows errors only for games that kept them", () => {
+    open(playedGame);
+    expect(screen.queryByRole("columnheader", { name: "Errors" })).not.toBeInTheDocument();
+    cleanup();
+    const [away, home] = playedGame.teams;
+    open({
+      ...playedGame,
+      teams: [
+        { ...away, errors: 2 },
+        { ...home, errors: 0 },
+      ],
+    });
+    const lineScore = within(screen.getByRole("table", { name: "Runs by inning" }));
+    expect(lineScore.getByRole("columnheader", { name: "Errors" })).toHaveTextContent("E");
+    expect(cellsOf(lineScore.getByRole("row", { name: /AWY/ })).at(-1)).toBe("2");
   });
 
   it("opens a player's season stats from their name", () => {

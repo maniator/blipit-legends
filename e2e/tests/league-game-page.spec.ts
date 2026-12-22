@@ -163,11 +163,10 @@ test.describe("League game page", { tag: "@league" }, () => {
   });
 
   test("an address alone never starts a game, nor plays a finished one again", async ({ page }) => {
-    await openNextGame(page, "watch");
-    const address = page.url();
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("season-schedule")).toBeVisible();
-    await dropKeptGames(page);
+    await page.goto(`${page.url()}/schedule`);
+    const watchButton = page.locator('[data-testid^="watch-game-"]').first();
+    const id = (await watchButton.getAttribute("data-testid"))!.slice("watch-game-".length);
+    const address = `/game/league/${id}`;
 
     await page.goto(address);
     const notice = page.getByTestId("league-game-notice");

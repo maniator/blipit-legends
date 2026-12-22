@@ -106,6 +106,10 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     ├── features/                   # Feature-first domain code (preferred destination for new code)
     │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
     │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
+    │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
+    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt only
+    │   │   ├── components/TeamLogo/  # The one component that shows a logo
+    │   │   └── hooks/              # useLogoArt, useSavedTeams
     │   ├── contact/pages/ContactPage/  # /contact route
     │   ├── league/                 # League rules and storage, no pages
     │   │   ├── autogen/            # Generated teams

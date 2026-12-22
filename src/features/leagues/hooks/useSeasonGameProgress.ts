@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { useGameContext } from "@feat/gameplay/context/index";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import {
   dropClosedSeasonGames,
   writeSeasonGameProgress,
@@ -27,12 +28,16 @@ export const useSeasonGameProgress = (
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { inning, atBat } = gameState;
 
-  const latestRef = React.useRef({ gameState, setup });
-  latestRef.current = { gameState, setup };
+  // Those games are kept by useNewGameKeeper.
+  const isNewEngineGame = useIsNewEngineGame();
+
+  const latestRef = React.useRef({ gameState, setup, isNewEngineGame });
+  latestRef.current = { gameState, setup, isNewEngineGame };
 
   const write = React.useCallback(() => {
     const seasonGameId = seasonGameIdRef.current;
-    const { gameState: state, setup: latestSetup } = latestRef.current;
+    const { gameState: state, setup: latestSetup, isNewEngineGame: isNew } = latestRef.current;
+    if (isNew) return;
     // While a kept game opens, the state is still the empty one from before it. Writing that would
     // send the game back to its first pitch.
     if (!seasonGameId || state.gameInstanceId !== seasonGameId || state.gameOver) return;

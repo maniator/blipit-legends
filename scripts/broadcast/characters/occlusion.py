@@ -29,7 +29,7 @@ def bake(parts):
     local = hemisphere()
     wearing = {
         "pants_high": ("pants", "pants_high"), "helmet": ("cap", "helmet"), "catcher_helmet": ("cap", "catcher_helmet"),
-        "glove": ("hand", "glove"), "mitt": ("hand", "mitt"),
+        "glove": ("hand", "glove"),
     }  # fmt: skip
     base = tree([parts[n] for n in OUTFIT])
     # The bare arms are thicker than the sleeves that were draped without them.

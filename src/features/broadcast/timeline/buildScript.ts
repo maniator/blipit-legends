@@ -12,7 +12,8 @@ import { withFieldCalls } from "./fieldCalls";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import type { Delivery } from "./pitchSequence";
-import { deliver, returnToPitcher, swingAt } from "./pitchSequence";
+import { deliver, returnToPitcher, swingAsRecorded, swingAt } from "./pitchSequence";
+import { recordedPitchOf } from "./recordedPitch";
 import { ScriptDraft } from "./scriptDraft";
 import { significanceOf } from "./significance";
 import type { Stage } from "./stage";
@@ -139,10 +140,13 @@ const act = (
   if (event.kind === "steal") return playSteal(draft, event, context);
   if (event.outcome === "foul") return playFoul(draft, event, context);
   if (event.outcome !== "in_play") return playTaken(draft, event, context);
-  swingAt(draft, context.delivery, {
-    motion: event.contact === "bunt" ? "bat_bunt" : "bat_swing",
-    loft: LOFT[event.contact ?? "bunt"],
-  });
+  const recorded = recordedPitchOf(event);
+  if (recorded) swingAsRecorded(draft, context.delivery, recorded);
+  else
+    swingAt(draft, context.delivery, {
+      motion: event.contact === "bunt" ? "bat_bunt" : "bat_swing",
+      loft: LOFT[event.contact ?? "bunt"],
+    });
   const over = playBall(draft, event, context);
   const { delivery, vary, pacing } = context;
   directContact(draft, event, { contactAt: delivery.cross, vary, pacing });

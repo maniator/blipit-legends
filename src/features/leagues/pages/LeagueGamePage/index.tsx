@@ -7,6 +7,7 @@ import GamePageWrapper from "@feat/gameplay/components/GamePageWrapper";
 import type { GamePlace } from "@feat/gameplay/context/gamePlace";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import { continueLeagueGame, keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
 import {
   loadLeagueGame,
@@ -66,6 +67,8 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       if (game.status === "unknown") return { name: "notice", game };
       seasonId = game.seasonId;
       if (game.status !== "open") return { name: "notice", game };
+      // On the new engine the database has the game that was left, also when its note is gone.
+      await noteKeptEngineGames(db);
       // In the final, the player also says who starts for their team, unless the game has begun.
       const mayChooseStarter =
         game.finalGame !== null && game.playersSide !== null && !keptLeagueGame(seasonGameId);

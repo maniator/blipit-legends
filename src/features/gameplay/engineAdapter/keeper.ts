@@ -40,7 +40,11 @@ const makeKeeper = ({ id, claim, onSaving, begin }: KeeperOptions): GameKeeper =
   let ended: Promise<void> | null = null;
   const store: Parameters<typeof createGameSaver>[0]["store"] = {
     create: async (game) => {
-      isStored = await SaveStore.storeEngineGame(id, () => EngineGameStore.create(game));
+      // A league game is no save, so it takes the place of none.
+      const seasonGameId = begin?.setup.seasonGameId;
+      isStored = seasonGameId
+        ? await EngineGameStore.create({ ...game, seasonGameId })
+        : await SaveStore.storeEngineGame(id, () => EngineGameStore.create(game));
       return isStored;
     },
     keep: async (running, app) => {

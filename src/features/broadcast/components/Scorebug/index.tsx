@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+
 import { shortName } from "../gameFacts";
 import type { ScorebugView } from "../scorebugView";
 import { describeCount, describeSituation } from "../scorebugView";
@@ -11,6 +13,7 @@ import {
   Abbreviation,
   BasesButton,
   Bug,
+  BugLogo,
   Cell,
   Count,
   FinalCell,
@@ -60,6 +63,9 @@ const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames }) =>
               $ink={inkOn(teams[team].primary)}
               title={teamNames[team]}
             >
+              <BugLogo>
+                <TeamLogo team={teams[team].logo} size={24} />
+              </BugLogo>
               <Abbreviation>{teams[team].abbreviation}</Abbreviation>
               <Score data-testid={`bug-score-${team}`}>{view.score[team]}</Score>
             </TeamRow>

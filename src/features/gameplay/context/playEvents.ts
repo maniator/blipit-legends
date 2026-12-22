@@ -1,3 +1,4 @@
+import type { BallPath, Call, Launch, PitchFlight, SwingAnswer, Track } from "@blipit/engine";
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import { Hit } from "@shared/constants/hitTypes";
 import { appLog } from "@shared/utils/logger";
@@ -64,6 +65,20 @@ interface PlayEventBase {
   battingTeam: 0 | 1;
 }
 
+/** What the new engine worked out about one pitch, for a picture that shows it as it was. */
+export interface RecordedPitch {
+  flight: PitchFlight;
+  call: Call;
+  /** Where the bat went and when, or that it was a bunt or a pitch taken. */
+  swing: SwingAnswer;
+  /** How the ball left the bat; null for a miss, and for a foul the engine says no more about. */
+  launch: Launch | null;
+  /** The way it went from there, in ticks of a fiftieth of a second; null without a launch. */
+  path: BallPath | null;
+  /** Where everybody was while the ball was in play; null when it never was. */
+  track: Track | null;
+}
+
 export interface PitchEvent extends PlayEventBase {
   kind: "pitch";
   batterId: string;
@@ -79,6 +94,8 @@ export interface PitchEvent extends PlayEventBase {
   /** How the ball came off the bat; null when it was not put in play. */
   contact: BattedBallType | "bunt" | null;
   result: BattedResult | "walk" | "strikeout" | null;
+  /** Only in games on the new engine. */
+  recorded?: RecordedPitch;
   moves: RunnerMove[];
   outs: number;
   runs: number;

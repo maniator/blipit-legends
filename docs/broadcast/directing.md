@@ -67,7 +67,9 @@ of more than one and a half picture heights.
 `director/replays.ts` picks the plays, `director/Director.ts` shows them. Home runs, extra-base
 hits, steals, big outs and some strikeouts come back in slow motion from a camera that was not on
 the air, nor right beside it. Plays at first and third are seen from across the field, because the
-net in front of the near seats would cut through the picture. A band in the home team's colors covers the cut.
+net in front of the near seats would cut through the picture. A band with the BlipIt logo sweeps across to
+cover the cut, unless the viewer prefers less motion. On TV a small white logo also stays in the
+top right corner; from a seat or on radio there is none.
 
 A replay never comes from a camera that had the play live. A base seen live from above is shown
 again from eye level where a low camera has a clear view of it, and a catch in the outfield from the other corner.

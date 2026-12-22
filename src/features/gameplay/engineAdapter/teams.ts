@@ -102,5 +102,6 @@ export const setupFrom = (state: State, seed: number): Setup => ({
   rules: { innings: 9, extraInningRunner: true },
   umpires: state.umpires,
   ...(state.weather && { weather: weatherFrom(state.weather) }),
-  tracks: false,
+  // For the 3D picture. Saves leave them out.
+  tracks: true,
 });

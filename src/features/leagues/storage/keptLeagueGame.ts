@@ -1,8 +1,8 @@
 /**
  * The league games that were left before their end, for the pages around them.
  *
- * The only place where pages ask this. Today they are kept in localStorage. Games of the new
- * engine are to be kept in the engineGames collection.
+ * The only place where pages ask this. They are kept in localStorage. Games of the new
+ * engine are in the engineGames collection, and have a note here (`seasonGameProgress.ts`).
  */
 import { loadLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";

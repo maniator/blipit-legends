@@ -1,6 +1,6 @@
 import { fnv1a } from "@storage/hash";
 
-/** Set to "1" in this browser to play exhibition games on the new engine. For tests and previews. */
+/** Set to "1" in this browser to play new games on the new engine. For tests and previews. */
 export const NEW_ENGINE_KEY = "_newEngine";
 
 export const isNewEngineOn = (): boolean => {
@@ -34,8 +34,8 @@ export const setEngineTrial = (on: boolean): void => {
 };
 
 /**
- * Opening any page with `?engine=new` switches this browser to the new engine for exhibition
- * games, and `?engine=today` switches it back. The address is cleaned up afterwards.
+ * Opening any page with `?engine=new` switches this browser to the new engine, league
+ * games included, and `?engine=today` switches it back. The address is cleaned up afterwards.
  */
 export const followEngineLink = (): void => {
   const url = new URL(window.location.href);

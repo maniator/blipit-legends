@@ -38,6 +38,7 @@ export {
   type GenerateLeagueTeamsOptions,
   type RosterMinimums,
 } from "./generateLeagueTeams";
+export { MASCOT_ID_LENGTH, parseTeamLogo } from "./logos";
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
 export {

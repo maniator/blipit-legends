@@ -28,7 +28,7 @@ const EngineTestNote: React.FunctionComponent = () => {
         </ActionBtn>
       }
     >
-      Games you start here run on the new engine. League games stay on today&apos;s.
+      Games you start run on the new engine, league games too.
     </Note>
   );
 };

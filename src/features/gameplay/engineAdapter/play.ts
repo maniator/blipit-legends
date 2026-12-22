@@ -1,4 +1,4 @@
-import type { Call, EventOf } from "@blipit/engine";
+import type { BallPath, Call, EventOf } from "@blipit/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { BattedBallType } from "@feat/gameplay/context/pitchSimulation";
 import type { BaseIndex, MoveOrigin } from "@feat/gameplay/context/playEvents";
@@ -9,6 +9,7 @@ export interface Play {
   /** Null for an intentional walk, which needs no pitch. */
   pitch: EventOf<"pitch"> | null;
   call: Call | null;
+  swing: EventOf<"swing"> | null;
   /** The batter was told to bunt and squared, whether or not they went for this pitch. */
   squared: boolean;
   /** They went for it, instead of pulling the bat back. */
@@ -16,6 +17,8 @@ export interface Play {
   /** Base a runner left with the pitch. */
   goingFrom: 0 | 1 | null;
   misplayed: EventOf<"misplayed">[];
+  /** Where a hit ball went until somebody touched it, or would have gone. */
+  path: BallPath | null;
 }
 
 /** Metres from home plate to where the outfield grass begins. */

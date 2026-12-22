@@ -8,6 +8,8 @@ import RootLayout from "@feat/gameplay/components/RootLayout";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
+import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
+import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
 import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { appLog } from "@shared/utils/logger";
 import {
@@ -121,10 +123,18 @@ function GameRoute() {
 const resetStaleGamesLoader = async (): Promise<null> => {
   try {
     // When games are being played nothing is stale, and the page should not wait for them.
+    let isBusy = true;
     await withSeasonLockIfFree(async () => {
+      isBusy = false;
       await resetStaleInProgressGames();
       await settleActiveSeasons(await getDb());
     });
+    const db = await getDb();
+    const counted = countFinishedLeagueGames(db).catch((err: unknown) => {
+      appLog.warn("[leagues loader] could not count finished league games:", err);
+    });
+    if (!isBusy) await counted;
+    await noteKeptEngineGames(db);
   } catch (err) {
     appLog.warn("[leagues loader] could not recover interrupted season games:", err);
   }

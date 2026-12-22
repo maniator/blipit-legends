@@ -9,6 +9,20 @@ export const Card = styled.section`
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;
 
+export const CardHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing.md};
+`;
+
+export const Opponents = styled.span`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  color: ${({ theme }) => theme.colors.textHint};
+`;
+
 export const CardTitle = styled.h2`
   font-size: ${({ theme }) => theme.fontSizes.h2};
   color: ${({ theme }) => theme.colors.textPrimary};

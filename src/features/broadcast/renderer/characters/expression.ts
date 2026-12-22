@@ -34,6 +34,7 @@ const MOODS: Record<Mood, Face> = {
   // An open mouth is a black hole, so even a shout barely parts them.
   happy: { smile: 0.8, frown: -1, squint: 0.6, brow_up: 0.1 },
   annoyed: { brow_down: 1.1, frown: 0.9, press: 0.5, squint: 0.35, wince: 0.4 },
+  hurt: { wince: 0.95, squint: 0.9, brow_down: 0.8, press: 0.6, frown: 0.4 },
   tired: { open: 0.32, brow_up: 0.5, squint: 0.2 },
   shouting: { open: 0.16, smile: 0.9, frown: -1, brow_up: 0.25, squint: 0.6 },
 };

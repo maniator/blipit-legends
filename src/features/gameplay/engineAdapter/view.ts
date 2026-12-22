@@ -1,6 +1,6 @@
 import type { Running, Situation } from "@blipit/engine";
 import type { OnePitchModifier } from "@feat/gameplay/context/decisionTypes";
-import type { State } from "@feat/gameplay/context/gameStateTypes";
+import type { OfficialScore, State } from "@feat/gameplay/context/gameStateTypes";
 
 import type { Side } from "./teams";
 
@@ -43,6 +43,18 @@ const scoreboard = ({ game, book }: Running): Scoreboard => {
   };
 };
 
+const officialScore = ({ teams }: Running["book"]): OfficialScore => {
+  const pitcherWith = (decision: "win" | "loss") =>
+    teams
+      .flatMap(({ pitchers }) => Object.entries(pitchers))
+      .find(([, line]) => line.decision === decision)?.[0] ?? "";
+  return {
+    errors: [teams[0].errors, teams[1].errors],
+    winnerId: pitcherWith("win"),
+    loserId: pitcherWith("loss"),
+  };
+};
+
 /** Reads where the engine's game stands into the state that today's screens show. */
 export const show = (view: State, running: Running): State => {
   const { game, book } = running;
@@ -53,6 +65,7 @@ export const show = (view: State, running: Running): State => {
   return {
     ...view,
     ...board,
+    ...(board.gameOver && { officialScore: officialScore(book) }),
     score: [now.score[0], now.score[1]],
     inningRuns: both((side) => book.teams[side].line),
     batterIndex: both((side) => now.teams[side].up),

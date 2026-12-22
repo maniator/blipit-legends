@@ -9,12 +9,13 @@ import {
   type NewGame,
   showNewGame,
 } from "@feat/gameplay/context/newEngine";
+import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
 /** What stays the same for as long as a game lasts. */
-export type GameName = Omit<GameLabels, "setup">;
+export type GameName = Omit<GameLabels, "setup"> & Pick<GameSaveSetup, "seasonGameId">;
 
 export type NotOpened = Extract<OpenedGame, { ok: false }>["why"] | "no engine";
 
@@ -69,13 +70,39 @@ export const useNewGameKeeper = (
 
   const labelsOf = React.useCallback(({ view }: NewGame): GameLabels => {
     const [awayTeam, homeTeam] = view.teams;
-    return { ...nameRef.current, setup: { ...managementRef.current, awayTeam, homeTeam } };
+    const { seasonGameId, ...name } = nameRef.current;
+    const setup = { ...managementRef.current, awayTeam, homeTeam };
+    return { ...name, setup: seasonGameId ? { ...setup, seasonGameId } : setup };
   }, []);
   /** Between two games the keeper may be of the other one. */
   const keeperOf = React.useCallback(({ view }: NewGame): GameKeeper | null => {
     const keeper = keeperRef.current;
     return keeper?.id === view.gameInstanceId ? keeper : null;
   }, []);
+
+  /** Notes where the game stands in the browser's own storage, which is written at once. */
+  const notePosition = React.useCallback(
+    (now: NewGame) => {
+      const position = keeperOf(now)?.position(now, labelsOf(now));
+      if (!position) return;
+      const { seasonGameId } = position.setup;
+      if (seasonGameId) {
+        writeSeasonGameProgress({ ...position, setup: { ...position.setup, seasonGameId } });
+      } else keepLeftGame(position);
+    },
+    [keeperOf, labelsOf],
+  );
+
+  // The season's pages go by this note, so a league game that was begun always has one.
+  const notedHalf = React.useRef("");
+  React.useEffect(() => {
+    if (!game || !nameRef.current.seasonGameId) return;
+    const { gameInstanceId, inning, atBat } = game.view;
+    const half = `${gameInstanceId}:${inning}:${atBat}`;
+    if (half === notedHalf.current || !keeperOf(game)) return;
+    notedHalf.current = half;
+    notePosition(game);
+  }, [game, keeperOf, notePosition]);
 
   React.useEffect(() => {
     if (!game) return;
@@ -97,8 +124,7 @@ export const useNewGameKeeper = (
       const now = gameRef.current;
       const keeper = now && keeperOf(now);
       if (!keeper) return;
-      const position = keeper.position(now, labelsOf(now));
-      if (position) keepLeftGame(position);
+      notePosition(now);
       void keeper.flush();
     };
     const latestOpening = opening;
@@ -115,7 +141,7 @@ export const useNewGameKeeper = (
       void keeperRef.current?.stop();
       keeperRef.current = null;
     };
-  }, [keeperOf, labelsOf]);
+  }, [keeperOf, notePosition]);
 
   const actions = React.useMemo<Omit<NewGameKeeper, "notSaved">>(() => {
     /** The last write of a game that was left must not say anything about the next one. */
@@ -134,6 +160,7 @@ export const useNewGameKeeper = (
       setNotSaved(null);
       keeperRef.current =
         engine?.begin(now, labelsOf(now), tellFor(now.view.gameInstanceId)) ?? null;
+      if (nameRef.current.seasonGameId) notePosition(now);
     };
     return {
       begin: (name) => {
@@ -165,8 +192,8 @@ export const useNewGameKeeper = (
         onLeaving?.();
         leave();
         keeperRef.current = opened.keeper;
-        const { setup: _setup, ...name } = opened.labels;
-        nameRef.current = name;
+        const { setup, ...name } = opened.labels;
+        nameRef.current = { ...name, seasonGameId: setup.seasonGameId };
         dispatch(showNewGame(opened.game));
         return opened;
       },
@@ -187,7 +214,7 @@ export const useNewGameKeeper = (
       },
       current: () => keeperRef.current,
     };
-  }, [engine, dispatch, keeperOf, labelsOf]);
+  }, [engine, dispatch, keeperOf, labelsOf, notePosition]);
 
   return { ...actions, notSaved };
 };

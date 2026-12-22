@@ -804,3 +804,54 @@ describe("a replay the broadcast shows by itself", () => {
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
   });
 });
+
+describe("the station's logo", () => {
+  const logo = () => screen.queryByTestId("station-logo");
+  const watching = (where: "tv" | "seat" | "radio" | "eyes") => ({
+    settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: where },
+  });
+
+  it("is on television only", () => {
+    const { update } = setup({}, watching("tv"));
+    expect(logo()).toBeInTheDocument();
+    update({}, watching("seat"));
+    expect(logo()).toBeNull();
+    update({}, watching("radio"));
+    expect(logo()).toBeNull();
+    update({}, watching("eyes"));
+    expect(logo()).toBeNull();
+    update({}, { ...watching("tv"), picture: null });
+    expect(logo()).toBeNull();
+  });
+
+  it("makes way for the buttons of free view while they show", () => {
+    setup({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, camera: "free" } });
+    expect(logo()).toBeNull();
+    act(() => vi.advanceTimersByTime(8100));
+    expect(logo()).toBeInTheDocument();
+  });
+
+  it("stays on a replay somebody asked for, whose controls leave the corner free", () => {
+    const replay = {
+      position: 0,
+      rate: 0.5,
+      onSeek: vi.fn(),
+      onRateChange: vi.fn(),
+      onExit: vi.fn(),
+    };
+    const { update } = setup();
+    const makingWay = logo()!.className;
+    update({}, { replay });
+    expect(logo()!.className).not.toBe(makingWay);
+  });
+
+  it("leaves the corner to an open panel and to a manager decision", () => {
+    const { update } = setup();
+    press(/settings/i);
+    expect(logo()).toBeNull();
+    press(/close broadcast settings/i);
+    expect(logo()).toBeInTheDocument();
+    update({ pendingDecision: { kind: "bunt" } as DecisionType });
+    expect(logo()).toBeNull();
+  });
+});

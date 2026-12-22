@@ -13,6 +13,10 @@ import SeasonSchedulePage from "./index";
 
 vi.mock("rxdb/plugins/react", () => ({ useLiveRxQuery: vi.fn() }));
 vi.mock("@feat/league/storage/leagueStore", () => ({ simulateGame: vi.fn() }));
+vi.mock("@feat/teamLogos/hooks/useSavedTeams", () => ({ useSavedTeams: () => new Map() }));
+vi.mock("@feat/teamLogos/components/TeamLogo", () => ({
+  default: ({ team }: { team?: { name: string } }) => <i>{`[${team?.name}]`}</i>,
+}));
 vi.mock("@feat/leagues/context/SeasonContext", () => ({
   SeasonContextProvider: ({ children }: React.PropsWithChildren) => children,
   useSeasonContext: () => ({ season, seasonTeams, loading: false, error: null }),
@@ -129,10 +133,10 @@ describe("SeasonSchedulePage", () => {
     expect(screen.queryByTestId("watch-game-sg_1")).not.toBeInTheDocument();
   });
 
-  it("has both the full and the short name of each team", () => {
+  it("has the logo, the short and the full name of each team", () => {
     openSchedule("active");
     const row = screen.getByTestId("game-row-sg_1");
-    expect(row).toHaveTextContent("FOXFoxes@OWLBoise Owls");
+    expect(row).toHaveTextContent("[Foxes]FOXFoxes@[Owls]OWLBoise Owls");
   });
 
   it("opens the box score of a finished game", () => {

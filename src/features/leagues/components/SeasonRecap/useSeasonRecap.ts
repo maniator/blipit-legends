@@ -13,6 +13,8 @@ import {
 } from "@blipit/league";
 import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
+import { seasonTeamLogo } from "@feat/leagues/utils/seasonTeamLogo";
+import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import { teamColorsOf } from "@shared/utils/teamColors";
 
 import type {
@@ -25,6 +27,7 @@ import type {
 export interface RecapTeam {
   record: SeasonTeamRecord;
   colors: TeamColors;
+  logo: TeamWithLogo;
 }
 
 export interface SeasonRecapData {
@@ -87,11 +90,11 @@ export function useSeasonRecap({
     const recorded = new Set(batterLines.map(({ gameId }) => gameId));
     return {
       loading: teamsLoading || gamesLoading || clubsLoading || battersLoading || pitchersLoading,
-      teams: seasonTeams.map((record) => ({
-        record,
-        // A deleted team keeps the colors its id stands for.
-        colors: teamColorsOf(clubById.get(record.customTeamId) ?? { id: record.customTeamId }),
-      })),
+      teams: seasonTeams.map((record) => {
+        // A deleted team keeps the colors its id stands for, and the logo of its name.
+        const logo = clubById.get(record.customTeamId) ?? seasonTeamLogo(record);
+        return { record, logo, colors: teamColorsOf(logo) };
+      }),
       games,
       standings: deriveStandings(
         games,

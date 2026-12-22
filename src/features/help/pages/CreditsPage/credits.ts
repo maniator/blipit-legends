@@ -217,6 +217,13 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         source: "https://github.com/docrepair-fonts/caprasimo-fonts",
         licenseUrl: "https://openfontlicense.org",
       },
+      {
+        what: "Letters in team logos",
+        by: "Titan One by Rodrigo Fuenzalida and Alfa Slab One by JM Solé. Turned into shapes.",
+        license: "SIL Open Font License 1.1",
+        source: "https://github.com/google/fonts/tree/main/ofl",
+        licenseUrl: "https://openfontlicense.org",
+      },
     ],
   },
 ];

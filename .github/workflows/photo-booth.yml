@@ -7,6 +7,8 @@ name: 3D Photo Booth
 on:
   pull_request:
     # No "edited" here, for the reason given in playwright-3d.yml.
+    # Drafts skip this workflow, so leaving draft has to start it, and going back stops it.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches:
       - master
     paths:
@@ -32,6 +34,7 @@ concurrency:
 jobs:
   pictures:
     name: 3D photo booth
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
