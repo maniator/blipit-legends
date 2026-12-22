@@ -69,6 +69,7 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `installVoices(page, msPerWord?)`                       | Stand-in for the browser's speech that records every line. Copies Chrome's habits on Android |
 | `serveStudioVoices(context, options?)`                  | Small studio voice download; can hold, break, repair or cut off files, be too slow, or crash |
 | `spokenLines`, `lineOnAir`, `timesCut`                  | What was said and by which voice, what is being said now, and how often a line was cut off   |
+| `floatPicture(page)`                                    | Tells the page its picture is in a floating window (picture-in-picture)                      |
 | `installAppSwitching`, `leaveForAnotherApp`, `comeBack` | Hide the page as another app would, and show it again                                        |
 | `skipDrawing(page)`                                     | Runs 3D without drawing, for tests that listen rather than look                              |
 

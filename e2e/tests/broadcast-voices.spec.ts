@@ -9,6 +9,7 @@ import {
 } from "../utils/helpers";
 import {
   comeBack,
+  floatPicture,
   installAppSwitching,
   installVoices,
   leaveForAnotherApp,
@@ -447,7 +448,7 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     await voiceInUse(panel, "This device's voice");
   });
 
-  test("studio voices fall silent for a pause, and talk on behind another app", async ({
+  test("studio voices fall silent for a pause, and talk on in a floating window", async ({
     page,
     context,
   }) => {
@@ -462,8 +463,9 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
       await pressControl(page, "Resume");
     }
     await hearMore(page, 2, "studio");
+    await floatPicture(page);
     await leaveForAnotherApp(page);
-    // Like a radio, unlike the device's voice, which browsers cut off there.
+    // Unlike the device's voice, which browsers cut off behind another app.
     await hearMore(page, 2, "studio");
     await comeBack(page);
     await hearMore(page, 2, "studio");

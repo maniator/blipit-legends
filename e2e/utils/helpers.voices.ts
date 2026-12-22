@@ -320,6 +320,14 @@ const setHidden = (page: Page, hidden: boolean): Promise<void> =>
 export const leaveForAnotherApp = (page: Page): Promise<void> => setHidden(page, true);
 export const comeBack = (page: Page): Promise<void> => setHidden(page, false);
 
+/** Puts the picture in a floating window, as far as the page can tell. */
+export const floatPicture = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const video = document.createElement("video");
+    Object.defineProperty(document, "pictureInPictureElement", { get: () => video });
+    document.dispatchEvent(new Event("enterpictureinpicture"));
+  });
+
 /**
  * For tests that listen rather than look: 3D runs as usual but nothing is drawn, and only about
  * twenty times a second. Drawing in software would take most of the time.
