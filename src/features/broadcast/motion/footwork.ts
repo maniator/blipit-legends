@@ -77,12 +77,12 @@ const pairsFor = (turn: number): number => Math.max(1, Math.ceil(Math.abs(turn) 
 export const turnSeconds = (turn: number): number =>
   Math.abs(turn) < ALIGNED ? 0.25 : 0.16 + pairsFor(turn) * 0.4 + Math.abs(turn) * 0.13;
 
-interface Placed {
+export interface Placed {
   ball: Vec3;
   yaw: number;
   pitch: number;
 }
-const placedFoot = (pose: BodyPose, side: Side): Placed => {
+export const placedFoot = (pose: BodyPose, side: Side): Placed => {
   const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
   return { ball: solePoint(pose, side), yaw, pitch };
 };
@@ -207,7 +207,7 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   };
 };
 
-const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
+export const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
   const body = fromYawPitchRoll(pose.pelvisRot);
   const out = side === "l" ? 1 : -1;
   const outward = rotate(body, [out, 0, 0]);
@@ -217,7 +217,7 @@ const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
 };
 
 /** Hips, and the shoulders a little further, turned with arms and bat over the feet. */
-const turnTrunk = (pose: BodyPose, hips: number, shoulders: number): BodyPose => {
+export const turnTrunk = (pose: BodyPose, hips: number, shoulders: number): BodyPose => {
   const yaw = hips + shoulders;
   const about = (v: Vec3): Vec3 => add(pose.pelvis, spin(sub(v, pose.pelvis), yaw));
   const aim = (v: Vec3): Vec3 => spin(v, yaw);
