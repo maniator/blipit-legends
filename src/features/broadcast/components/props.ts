@@ -46,6 +46,8 @@ export interface PictureControls {
 
 /** Watching from the stands. */
 export interface SeatControls {
+  /** A panel covers the lower half of an upright picture, or no longer does. */
+  onCover: (covered: boolean) => void;
   onLook: (at: "play" | "screen") => void;
   attention: () => Attention;
   subscribe: (listener: () => void) => () => void;

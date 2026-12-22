@@ -116,6 +116,16 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       openerRef.current.focus({ preventScroll: true });
   }, [open]);
 
+  // The view from a new seat has to be in sight while it is being chosen.
+  const seatRef = React.useRef(seat);
+  seatRef.current = seat;
+  const choosingSeat = panel === "watch" && seat !== null;
+  React.useEffect(() => {
+    if (!choosingSeat) return;
+    seatRef.current?.onCover(true);
+    return () => seatRef.current?.onCover(false);
+  }, [choosingSeat]);
+
   useShortcuts(settings.shortcuts, {
     k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
     n: playback.onSkip,
@@ -179,7 +189,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             />
           )}
           {panel && (
-            <Panel ref={panelRef} $yields={!inFront} aria-label={panelTitle}>
+            <Panel ref={panelRef} $yields={!inFront} $low={choosingSeat} aria-label={panelTitle}>
               <PanelHeader>
                 <h2>{panelTitle}</h2>
                 <IconButton

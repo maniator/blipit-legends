@@ -22,6 +22,8 @@ export interface BuildOptions {
   /** Where the previous script left everyone; null when the broadcast joins the game here. */
   stage: Stage | null;
   pacing: Exclude<Pacing, "instant">;
+  /** Somebody watches from the stands, so the dugouts are in view the whole time. */
+  fromStands?: boolean;
 }
 
 /** How long the picture stays on the play once it is over. */
@@ -48,7 +50,8 @@ const keyOf = (event: PlayEvent): string => {
 
 /** Turns one typed event into the complete, synchronized picture of it. Pure. */
 export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
-  const { stage, pacing } = options;
+  const { stage, pacing, fromStands = false } = options;
+  const bench = { stage, always: fromStands };
   const draft = new ScriptDraft();
   draft.significance = significanceOf(event);
 
@@ -66,7 +69,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
-    if (event.kind === "pinch_hitter") fillBench(draft, event, stage);
+    if (fromStands || event.kind === "pinch_hitter") fillBench(draft, event, bench);
     return draft.finish(event, seconds);
   }
 
@@ -79,6 +82,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.shot({ t: 0, kind: "wide", subject: null });
     const end = awardFirst(draft, event, { t, hurried: pacing === "fast" });
     directResult(draft, event, pacing);
+    if (fromStands) fillBench(draft, event, bench);
     return draft.finish(event, end);
   }
 
@@ -106,7 +110,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   if (contactAt !== null) watchPlay(draft, { contactAt, until: relaxed });
   standDown(draft, relaxed);
   postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
-  fillBench(draft, event, stage);
+  fillBench(draft, event, bench);
   const duration = over + (settled ? 0.2 : 0);
   draft.quiet.push([relaxed, duration]);
   return draft.finish(event, duration);

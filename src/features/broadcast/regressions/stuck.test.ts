@@ -81,3 +81,19 @@ it("moves on when the cast is never complete", () => {
   expect(time).toBeGreaterThan(1);
   unmount();
 }, 30_000);
+
+/** Radio has no frames to draw, and phones stop frames as soon as they show something else. */
+it("keeps a radio game going without animation frames", () => {
+  vi.useFakeTimers({ toFake: ["performance", "setInterval", "clearInterval"] });
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  let time = 0;
+  const director = { advance: (seconds: number) => (time += seconds) };
+  const { unmount } = renderHook(() =>
+    useBroadcastLoop({ director, status: { phase: "sound" }, camera: "auto" } as never),
+  );
+  vi.advanceTimersByTime(3000);
+  expect(time).toBeCloseTo(3, 1);
+  unmount();
+  vi.advanceTimersByTime(3000);
+  expect(time).toBeCloseTo(3, 1);
+});

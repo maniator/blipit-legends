@@ -45,7 +45,7 @@ export const Way = styled.label`
 `;
 
 export const Hint = styled.p`
-  margin: ${({ theme }) => theme.spacing.sm} 0;
+  margin: ${({ theme }) => theme.spacing.xs} 0;
   color: ${({ theme }) => theme.colors.textMuted};
   font-size: ${({ theme }) => theme.fontSizes.base};
 `;
@@ -112,6 +112,15 @@ export const Favorites = styled.div`
   gap: ${({ theme }) => theme.spacing.sm};
   padding: ${({ theme }) => theme.spacing.xs} 0 ${({ theme }) => theme.spacing.sm};
   overflow-x: auto;
+  /* Fades out at the edges, where there is more to scroll to. */
+  mask-image: linear-gradient(to right, transparent, #000 16px calc(100% - 16px), transparent);
+  scroll-padding: 0 16px;
+
+  &::before,
+  &::after {
+    content: "";
+    flex: 0 0 4px;
+  }
 
   button {
     flex-shrink: 0;

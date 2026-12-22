@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+
+import { playGame } from "@test/helpers/broadcast";
+
+import { buildPlayScript } from "./buildScript";
+import type { PlayScript } from "./types";
+
+const { events } = playGame(11);
+const benches = ({ actors }: PlayScript) =>
+  actors
+    .filter(({ role }) => role.startsWith("bench_"))
+    .map(({ team, visible }) => ({ team, visible }));
+
+describe("the dugouts", () => {
+  it("are never empty for somebody in the stands, whatever is going on", () => {
+    for (const event of events.filter(({ kind }) => kind !== "session").slice(0, 120)) {
+      const script = buildPlayScript(event, { stage: null, pacing: "realistic", fromStands: true });
+      for (const team of [0, 1]) {
+        const seated = benches(script).filter((actor) => actor.team === team);
+        expect(seated.length, `#${event.seq} ${event.kind}`).toBeGreaterThan(3);
+        for (const { visible } of seated) {
+          expect(visible![0]).toBe(0);
+          expect(visible![1]).toBeGreaterThan(script.duration);
+        }
+      }
+    }
+  });
+
+  it("change nothing about the play itself", () => {
+    for (const event of events.slice(0, 60)) {
+      const onTv = buildPlayScript(event, { stage: null, pacing: "realistic" });
+      const inPark = buildPlayScript(event, { stage: null, pacing: "realistic", fromStands: true });
+      expect(inPark.cues).toEqual(onTv.cues);
+      expect(inPark.ball).toEqual(onTv.ball);
+      expect(inPark.duration).toBe(onTv.duration);
+    }
+  });
+});

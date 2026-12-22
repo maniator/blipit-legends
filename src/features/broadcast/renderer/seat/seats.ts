@@ -1,6 +1,6 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 
-import { angleOf, fenceAt, HOME_PLATE_U, offsetPoint } from "../ballpark/layout";
+import { angleOf, BATTERS_EYE, fenceAt, HOME_PLATE_U, offsetPoint } from "../ballpark/layout";
 import type { Seat, Section, TierName } from "../ballpark/stands";
 import { buildSeats, rowPath, SECTIONS } from "../ballpark/stands";
 
@@ -112,8 +112,8 @@ const beside = (x: number, z: number): number =>
 /** Good seats for someone who does not want to study a map: front rows, with nobody in the way. */
 export const FAVORITE_SEATS: readonly { label: string; seat: SeatChoice }[] = [
   { label: "Behind home plate", seat: { section: sectionAt("lower", HOME_PLATE_U), row: 0, place: 0.25 } }, // prettier-ignore
-  { label: "First-base line", seat: { section: sectionAt("lower", beside(34, -16)), row: 0, place: 0.3 } }, // prettier-ignore
-  { label: "Third-base line", seat: { section: sectionAt("lower", beside(-34, -16)), row: 0, place: 0.7 } }, // prettier-ignore
+  { label: "First-base line", seat: { section: sectionAt("lower", beside(30, -8)), row: 0, place: 0.15 } }, // prettier-ignore
+  { label: "Third-base line", seat: { section: sectionAt("lower", beside(-30, -8)), row: 0, place: 0.85 } }, // prettier-ignore
   { label: "Upper deck", seat: { section: sectionAt("upper", HOME_PLATE_U + 14), row: 0, place: 0.8 } }, // prettier-ignore
   { label: "Right-field bleachers", seat: { section: sectionAt("bleacher", fenceAt(0.36)), row: 0, place: 0.5 } }, // prettier-ignore
 ];
@@ -134,6 +134,32 @@ export const seesScreen = (seat: Seat): boolean => {
   const [dx, dz] = [seat.x - SCREEN.centre[0], seat.z - SCREEN.centre[2]];
   const ahead = dx * SCREEN.facing[0] + dz * SCREEN.facing[1];
   return ahead > Math.cos(WIDEST) * Math.hypot(dx, dz);
+};
+
+/** How far the big screen reaches above and below its middle, with the count and the outs. */
+const HALF_HEIGHT = 7;
+const EYE_WALL = [-1, -0.5, 0, 0.5, 1].map((share) =>
+  offsetPoint(fenceAt(share * BATTERS_EYE.half), BATTERS_EYE.out),
+);
+
+/** Whether the dark wall in center field stands before part of the big screen. */
+export const wallHidesScreen = (seat: Seat): boolean => {
+  const [x, y, z] = eyeAt(seat);
+  const [cx, cy, cz] = SCREEN.centre;
+  return [-1, 1].some((side) => {
+    const dx = cx - side * SCREEN.facing[1] * (SCREEN.width / 2) - x;
+    const dz = cz + side * SCREEN.facing[0] * (SCREEN.width / 2) - z;
+    return EYE_WALL.slice(1).some(([bx, bz], i) => {
+      const [ax, az] = EYE_WALL[i]!;
+      const [wx, wz] = [bx - ax, bz - az];
+      const turn = dx * wz - dz * wx;
+      if (Math.abs(turn) < 1e-6) return false;
+      const along = ((ax - x) * wz - (az - z) * wx) / turn;
+      const across = ((ax - x) * dz - (az - z) * dx) / turn;
+      if (along <= 0 || along >= 1 || across < 0 || across > 1) return false;
+      return y + (cy - HALF_HEIGHT - y) * along < BATTERS_EYE.top;
+    });
+  });
 };
 
 /** On a map the upper decks move outward, so they do not cover the seats below them. */

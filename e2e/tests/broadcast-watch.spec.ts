@@ -42,15 +42,56 @@ test.describe("Radio", { tag: "@desktop-only" }, () => {
     await enter3D(page, { watching: "radio" });
     await startGameIn3D(page);
     await press(page, "Ways to watch");
+    const picture: string[] = [];
+    page.on(
+      "request",
+      (request) => FOR_THE_PICTURE.test(request.url()) && picture.push(request.url()),
+    );
     await page.getByTestId("broadcast-watch").getByText("TV", { exact: true }).click();
     await expect(stage(page).locator("canvas:not([hidden])")).toBeVisible({ timeout: 120_000 });
     await expect(stage(page)).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
+    // Television does ask for what the test above looks for and must not find.
+    expect(picture.length).toBeGreaterThan(3);
     await press(page, "Ways to watch");
     await page.getByTestId("broadcast-watch").getByText("Radio").dispatchEvent("click");
     await expect(page.getByTestId("radio-screen")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
   });
 });
+
+/** Names of the buttons over the picture that are cut off or too small to touch. */
+const badButtons = (page: Page) =>
+  page.getByTestId("broadcast-stage").evaluate((frame) => {
+    const edge = frame.getBoundingClientRect();
+    return [...frame.querySelectorAll("button")]
+      .filter((button) => button.checkVisibility({ visibilityProperty: true }))
+      .filter((button) => {
+        const box = button.getBoundingClientRect();
+        const inside =
+          box.left >= edge.left - 1 &&
+          box.right <= edge.right + 1 &&
+          box.top >= edge.top - 1 &&
+          box.bottom <= edge.bottom + 1;
+        return !inside || box.width < 40 || box.height < 40;
+      })
+      .map((button) => button.ariaLabel ?? button.textContent);
+  });
+
+const SMALL = [[320, 568], [360, 640], [390, 844], [568, 320], [740, 360]] as const; // prettier-ignore
+for (const watching of ["seat", "radio"] as const)
+  test(
+    `every control fits on small phones (${watching})`,
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await enter3D(page, { watching });
+      await startGameIn3D(page);
+      for (const [width, height] of SMALL) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(() => badButtons(page), `${width} by ${height}`).toEqual([]);
+        await expect(page.getByRole("button", { name: "Broadcast settings" })).toBeAttached();
+      }
+    },
+  );
 
 const SCREENS = { phone: [390, 844], sideways: [844, 390], desktop: [1280, 800] } as const;
 for (const [screen, [width, height]] of Object.entries(SCREENS))

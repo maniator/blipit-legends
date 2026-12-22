@@ -77,6 +77,7 @@ export class Director {
   /** A replay asked for while the game is paused still plays. */
   private replayPaused = false;
   private pacing: Pacing;
+  private fromStands = false;
   private subscribers = new Set<() => void>();
   private current: DirectorSnapshot;
 
@@ -190,7 +191,7 @@ export class Director {
   standBy(event: PlayEvent): void {
     const pacing = this.pacing === "instant" ? "realistic" : this.pacing;
     this.script = attempt("setting the field", () =>
-      buildPlayScript(event, { stage: null, pacing }),
+      buildPlayScript(event, { stage: null, pacing, fromStands: this.fromStands }),
     );
     this.time = this.script?.duration ?? 0;
     this.nextCue = this.script?.cues.length ?? 0;
@@ -218,12 +219,13 @@ export class Director {
   private startNext(): void {
     const event = this.queue.shift();
     if (!event || this.pacing === "instant") return;
-    const { script: last, time, pacing } = this;
+    const { script: last, time, pacing, fromStands } = this;
     const script = attempt("building a play", () => {
       const joining = !last || last.event.kind === "session";
       return buildPlayScript(event, {
         stage: joining ? this.stage : stageAfter(last, time),
         pacing,
+        fromStands,
       });
     });
     if (!script) {
@@ -305,6 +307,11 @@ export class Director {
     this.paused = paused;
     this.revealManagerMoves();
     this.publish();
+  }
+
+  /** Counts from the next play on: the one being shown is already cast. */
+  setFromStands(fromStands: boolean): void {
+    this.fromStands = fromStands;
   }
 
   setPacing(pacing: Pacing): void {

@@ -21,7 +21,7 @@ import {
 } from "three";
 
 import type { ParkDesign } from "./design";
-import { fenceAt, HOME_PLATE_U, offsetPoint, WALL_LENGTH } from "./layout";
+import { BATTERS_EYE, fenceAt, HOME_PLATE_U, offsetPoint, WALL_LENGTH } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { FACADES, type Photos } from "./photos";
 import type { Atmosphere } from "./sky";
@@ -37,8 +37,8 @@ export interface Surroundings {
 }
 
 const batterEye = (painted: MeshBuilder, masonry: MeshBuilder): void => {
-  const from = fenceAt(-0.19);
-  const to = fenceAt(0.19);
+  const from = fenceAt(-BATTERS_EYE.half);
+  const to = fenceAt(BATTERS_EYE.half);
   const path = (out: number, y: number): Point[] => {
     // The centre of the fence is where the wall line starts and ends.
     const left = rowPath(from, WALL_LENGTH, out, 3);
@@ -47,8 +47,8 @@ const batterEye = (painted: MeshBuilder, masonry: MeshBuilder): void => {
   };
   masonry.strip(path(0.34, 0.5), path(8, 2.2), "#3c5a2b");
   // Kept low where the pitching camera looks over it, and tall behind that camera.
-  painted.strip(path(14, 0), path(14, 13), "#10241b");
-  masonry.strip(path(8, 2.2), path(14, 2.6), "#33502a");
+  painted.strip(path(BATTERS_EYE.out, 0), path(BATTERS_EYE.out, BATTERS_EYE.top), "#10241b");
+  masonry.strip(path(8, 2.2), path(BATTERS_EYE.out, 2.6), "#33502a");
 };
 
 const towers = (metal: MeshBuilder, design: ParkDesign): { at: Point; aim: Point }[] => {

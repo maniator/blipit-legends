@@ -4,13 +4,14 @@ import type { PerspectiveCamera } from "three";
 import type { Seat } from "../ballpark/stands";
 import type { Attention, Gaze } from "./gaze";
 import {
+  aboveCover,
+  awaitPitch,
   drift,
   ease,
   followBall,
   gazeAt,
   lensFor,
   lensForScreen,
-  spotToWatch,
   zoomed,
 } from "./gaze";
 import { eyeAt, SCREEN } from "./seats";
@@ -42,6 +43,8 @@ export class SeatCamera {
   private readonly before: { tabIndex: number; touch: string; hidden: string | null };
   /** False while the television cameras have the picture, as in a replay. */
   private active = true;
+  /** Something covers the lower half of an upright picture, such as the seat map. */
+  covered = false;
   attention: Attention = "play";
 
   constructor(
@@ -87,8 +90,11 @@ export class SeatCamera {
     this.onAttention(attention);
   }
 
-  /** `ball` is where a batted ball is, or null while there is none to follow. */
-  update(ball: Vec3 | null, dt: number): void {
+  /**
+   * `ball` is where a batted ball is, or null while there is none to follow. `running` is somebody
+   * stealing a base, which needs the whole infield.
+   */
+  update(ball: Vec3 | null, dt: number, running = false): void {
     const { aspect } = this.camera;
     const usual = lensFor(this.eye, aspect, 1);
     let wanted = { gaze: this.gaze, fov: usual };
@@ -102,7 +108,10 @@ export class SeatCamera {
       wanted =
         ball && !this.still
           ? followBall(this.eye, ball, { fov: usual, aspect })
-          : { gaze: gazeAt(this.eye, spotToWatch(null)), fov: usual };
+          : awaitPitch(this.eye, aspect);
+    // With motion turned off the view holds still, so it has to suit the pitch and the play.
+    if (this.attention === "play" && (this.still || running)) wanted.fov = usual;
+    if (this.covered) wanted.gaze = aboveCover(wanted.gaze, wanted.fov, aspect);
     const atOnce = this.jump || this.still;
     if (this.attention !== "own")
       this.gaze = atOnce ? wanted.gaze : drift(this.gaze, wanted.gaze, dt);

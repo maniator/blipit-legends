@@ -64,6 +64,43 @@ describe("watching from a seat", () => {
     expect(camera.getWorldDirection(new Vector3()).angleTo(before)).toBeGreaterThan(0.01);
   });
 
+  it("keeps following after a tap, and ignores the right mouse button", () => {
+    canvas.dispatchEvent(pointer("pointerdown", 100, 100));
+    canvas.dispatchEvent(pointer("pointermove", 104, 103));
+    canvas.dispatchEvent(pointer("pointerup", 104, 103));
+    expect(view.attention()).toBe("play");
+    canvas.dispatchEvent(Object.assign(pointer("pointerdown", 100, 100), { button: 2 }));
+    canvas.dispatchEvent(pointer("pointermove", 200, 100));
+    expect(view.attention()).toBe("play");
+  });
+
+  it("lets go of a drag that the browser took away", () => {
+    canvas.dispatchEvent(pointer("pointerdown", 100, 100));
+    canvas.dispatchEvent(pointer("lostpointercapture", 100, 100));
+    canvas.dispatchEvent(pointer("pointermove", 200, 100));
+    expect(view.attention()).toBe("play");
+  });
+
+  it("does not turn the head while a replay has the picture", () => {
+    view.setActive(false);
+    canvas.dispatchEvent(pointer("pointerdown", 100, 100));
+    canvas.dispatchEvent(pointer("pointermove", 200, 100));
+    canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+    expect(view.attention()).toBe("play");
+    view.setActive(true);
+    canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+    expect(view.attention()).toBe("own");
+    canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "Home" }));
+    expect(view.attention()).toBe("play");
+  });
+
+  it("cannot be sat in once the ballpark is gone", () => {
+    view.dispose();
+    view.sit(DEFAULT_SEAT);
+    expect(view.taken).toBe(false);
+    expect(canvas.style.touchAction).toBe("");
+  });
+
   it("zooms with two fingers without turning the head", () => {
     const { fov } = camera;
     canvas.dispatchEvent(pointer("pointerdown", 100, 100, 1));

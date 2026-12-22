@@ -41,6 +41,17 @@ describe("ViewSwitcher", () => {
     expect(names()).toEqual(["classic", "broadcast"]);
     rerender(ui("No WebGL 2."));
     expect(names()).toEqual(["classic", "broadcast", "radio"]);
+    rerender(
+      <ThemeProvider theme={theme}>
+        <ViewSwitcher
+          compact
+          view="classic"
+          onViewChange={vi.fn()}
+          lastFailure="Lost connection."
+        />
+      </ThemeProvider>,
+    );
+    expect(names()).toContain("radio");
     unmount();
     localStorage.setItem("broadcastSettings", JSON.stringify({ watching: "radio" }));
     render(ui(null));

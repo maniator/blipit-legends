@@ -166,6 +166,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [director, events]);
 
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
+  React.useEffect(() => director.setFromStands(watching === "seat"), [director, watching]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
   React.useEffect(() => {
     if (status.phase === "failed") onUnavailable(status.reason);
@@ -324,6 +325,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             seat={
               seated
                 ? {
+                    onCover: (covered) => status.scene.seat.setCovered(covered),
                     onLook: (at) => status.scene.seat.look(at),
                     attention: status.scene.seat.attention,
                     subscribe: status.scene.seat.subscribe,

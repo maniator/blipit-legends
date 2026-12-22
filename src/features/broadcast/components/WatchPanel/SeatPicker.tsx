@@ -14,6 +14,7 @@ import {
   sectionName,
   seesScreen,
   stepsFor,
+  wallHidesScreen,
 } from "@feat/broadcast/renderer/seat/seats";
 
 import { QuietButton, SelectBox, TextButton } from "../shared.styles";
@@ -58,6 +59,9 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
   const steps = stepsFor(choice);
   const place = Math.round(choice.place * steps.places);
   const pick = (patch: Partial<SeatChoice>) => onChoose({ ...choice, ...patch });
+  const screen = !seesScreen(here)
+    ? "The big screen is out of sight from here."
+    : wallHidesScreen(here) && "The wall in center field hides part of the big screen from here.";
   const [screenX, , screenZ] = SCREEN.centre;
   return (
     <div data-testid="seat-picker">
@@ -70,28 +74,16 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
               key={label}
               type="button"
               aria-pressed={chosen}
-              onClick={() => onChoose(favorite)}
+              onClick={(e) => {
+                e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "center" });
+                onChoose(favorite);
+              }}
             >
               {label}
             </Favorite>
           );
         })}
       </Favorites>
-      <Map viewBox={VIEW} aria-hidden="true">
-        <Grass d={FIELD} />
-        <Infield d={DIAMOND} />
-        <Video x={screenX - 13} y={screenZ - 4} width={26} height={8} rx={2} />
-        {SHAPES.map(({ id, path }) => (
-          <SectionShape
-            key={id}
-            d={path}
-            data-section={id}
-            $chosen={id === here.section}
-            onClick={() => pick({ section: id })}
-          />
-        ))}
-        <Here cx={here.x} cy={here.z} r={4} />
-      </Map>
       <Sections>
         <SelectBox
           value={here.section}
@@ -127,7 +119,26 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
           aria-valuetext={`Seat ${place + 1}`}
         />
       </Slider>
-      {!seesScreen(here) && <Hint>The big screen is out of sight from here.</Hint>}
+      <Map viewBox={VIEW} aria-hidden="true">
+        <Grass d={FIELD} />
+        <Infield d={DIAMOND} />
+        <Video x={screenX - 13} y={screenZ - 4} width={26} height={8} rx={2} />
+        {SHAPES.map(({ id, path }) => (
+          <SectionShape
+            key={id}
+            d={path}
+            data-section={id}
+            $chosen={id === here.section}
+            onClick={() => pick({ section: id })}
+          />
+        ))}
+        <Here cx={here.x} cy={here.z} r={4} />
+      </Map>
+      {screen && <Hint>{screen}</Hint>}
+      <Hint>
+        You hear the crowd, the organ and the stadium announcer. Drag the picture to look around,
+        and pinch or scroll to zoom in.
+      </Hint>
     </div>
   );
 };

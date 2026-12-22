@@ -30,6 +30,17 @@ const LEASH = 0.45;
 /** Share of the width that the big screen fills when somebody looks at it. */
 const SCREEN_SHARE = 0.72;
 
+/** An upright phone is too narrow for the infield and a batter big enough to see, so it shows less. */
+const CLOSE_HALF = 10;
+/** Room beside the batter and the pitcher, as an angle. */
+const ELBOW_ROOM = (4 * Math.PI) / 180;
+/** How far the view moves up while something covers the lower half, as a share of the height. */
+const COVERED = 0.3;
+/** How far below the middle the players stand, as a share of the height: less empty grass. */
+const LOWERED = 0.1;
+const BATTER: Vec3 = [0, 1, 0];
+const PITCHER: Vec3 = [0, 1.2, -18.4];
+
 export const spotToWatch = (ball: Vec3 | null): Vec3 =>
   ball ? (DIAMOND.map((v, i) => v + (ball[i] - v) * TOWARD_BALL) as unknown as Vec3) : DIAMOND;
 
@@ -52,9 +63,12 @@ export const drift = (gaze: Gaze, wanted: Gaze, dt: number): Gaze => ({
 });
 
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
+const metresToDiamond = (eye: Vec3): number => Math.hypot(...DIAMOND.map((v, i) => eye[i] - v));
 const degrees = (radians: number): number => (radians * 180) / Math.PI;
 
-const widestFor = (aspect: number): number => (aspect < 0.85 ? UPRIGHT_WIDEST : WIDEST);
+/** Pictures narrower than this are an upright phone's. */
+const UPRIGHT = 0.95;
+const widestFor = (aspect: number): number => (aspect < UPRIGHT ? UPRIGHT_WIDEST : WIDEST);
 
 /**
  * Head and lens for a ball in the air. The field keeps the bottom of the picture, so a high fly
@@ -81,6 +95,25 @@ export const followBall = (
   };
 };
 
+/** Head and lens while everybody waits for a pitch. */
+export const awaitPitch = (eye: Vec3, aspect: number): { gaze: Gaze; fov: number } => {
+  const usual = lensFor(eye, aspect, 1);
+  if (aspect >= UPRIGHT) return { gaze: gazeAt(eye, DIAMOND), fov: usual };
+  const [batter, pitcher] = [gazeAt(eye, BATTER), gazeAt(eye, PITCHER)];
+  const between = shortest(pitcher.yaw - batter.yaw);
+  const half = Math.max(
+    Math.abs(between) / 2 + ELBOW_ROOM,
+    Math.atan(CLOSE_HALF / metresToDiamond(eye)),
+  );
+  const fov = Math.min(usual, degrees(Math.atan(Math.tan(half) / aspect)) * 2);
+  const pitch = (batter.pitch + pitcher.pitch) / 2 + radians(fov) * LOWERED;
+  return { gaze: { yaw: batter.yaw + between / 2, pitch }, fov };
+};
+
+/** An upright picture whose lower half is covered: the same view, moved up into the rest. */
+export const aboveCover = (gaze: Gaze, fov: number, aspect: number): Gaze =>
+  aspect < UPRIGHT ? { ...gaze, pitch: gaze.pitch - radians(fov) * COVERED } : gaze;
+
 /** Vertical lens angle that shows `width` metres of screen from this far away. */
 export const lensForScreen = (metres: number, width: number, aspect: number): number =>
   degrees(Math.atan(width / 2 / metres / SCREEN_SHARE / aspect)) * 2;
@@ -89,9 +122,8 @@ export const zoomed = (fov: number, zoom: number): number =>
   degrees(Math.atan(Math.tan(radians(fov) / 2) / zoom)) * 2;
 
 /** Vertical lens angle in degrees. Far seats lean in a little; `zoom` is the viewer's own. */
-export const lensFor = ([x, y, z]: Vec3, aspect: number, zoom: number): number => {
-  const metres = Math.hypot(x - DIAMOND[0], y - DIAMOND[1], z - DIAMOND[2]);
-  const half = HALF_FIELD / metres / Math.min(1.6, aspect);
+export const lensFor = (eye: Vec3, aspect: number, zoom: number): number => {
+  const half = HALF_FIELD / metresToDiamond(eye) / Math.min(1.6, aspect);
   const own = Math.min(widestFor(aspect), Math.max(NARROWEST, degrees(Math.atan(half)) * 2));
   return zoomed(own, zoom);
 };

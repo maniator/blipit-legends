@@ -13,6 +13,7 @@ import {
   seatFor,
   sectionName,
   seesScreen,
+  wallHidesScreen,
 } from "./seats";
 
 describe("seats", () => {
@@ -53,6 +54,17 @@ describe("seats", () => {
     expect(seesScreen({ ...behind, x: x - fx * 10, z: z - fz * 10 })).toBe(false);
     expect(seesScreen({ ...behind, x: x + fz * 10, z: z - fx * 10 })).toBe(false);
     expect(seesScreen({ ...behind, x: x + fx * 10, z: z + fz * 10 })).toBe(true);
+  });
+
+  it("warns where the wall in center field covers part of the screen", () => {
+    const seats = SECTIONS.filter(({ tier }) => tier.name === "bleacher").map(({ id }) =>
+      seatFor({ section: id, row: 0, place: 0.5 }),
+    );
+    expect(wallHidesScreen(seatFor(DEFAULT_SEAT))).toBe(false);
+    const blocked = seats.filter((seat) => seesScreen(seat) && wallHidesScreen(seat));
+    expect(blocked.length).toBeGreaterThan(0);
+    // All of them look across center field from the right.
+    for (const seat of blocked) expect(seat.x).toBeGreaterThan(0);
   });
 
   it.each([16 / 9, 412 / 915])("shows home plate and the mound at once at shape %f", (aspect) => {

@@ -1,6 +1,6 @@
 import { benchSpot } from "@feat/broadcast/field/geometry";
 import type { State } from "@feat/gameplay/context/index";
-import type { PitchEvent, StealEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import { throwingHand } from "./cast";
@@ -52,12 +52,12 @@ const seatPlan = (waiting: string[], team: 0 | 1, stage: Stage | null): (string 
 /**
  * Fills the dugouts with teammates who are not on the field, for as long as a camera may see
  * them. Nobody is animated where no camera looks. Someone still on the way in from the last play
- * takes a seat after this one.
+ * takes a seat after this one. `always` is for somebody in the stands, who can look at any time.
  */
 export const fillBench = (
   draft: ScriptDraft,
-  event: PitchEvent | StealEvent | SubstitutionEvent,
-  stage: Stage | null,
+  event: PlayEvent,
+  { stage, always = false }: { stage: Stage | null; always?: boolean },
 ): void => {
   const { before } = event;
   const shots = [...draft.shots].sort((a, b) => a.t - b.t);
@@ -67,15 +67,15 @@ export const fillBench = (
 
   for (const team of [AWAY, HOME] as const) {
     const visits = shots.filter((shot) => seenIn(shot, before.atBat).includes(team));
-    if (!visits.length) continue;
-    const from = visits[0].t;
-    const last = visits[visits.length - 1].t;
-    const until = Math.min(shots.find(({ t }) => t > last)?.t ?? Infinity, last + LINGER);
+    if (!visits.length && !always) continue;
+    const last = visits[visits.length - 1]?.t ?? 0;
+    const next = shots.find(({ t }) => t > last)?.t ?? Infinity;
+    const [from, until] = always ? [0, Infinity] : [visits[0].t, Math.min(next, last + LINGER)];
     const happy =
       team === event.battingTeam &&
       event.kind === "pitch" &&
       event.runs > 0 &&
-      last > draft.revealAt;
+      (always || last > draft.revealAt);
     seatPlan(waitingFor(before, team, busy), team, stage).forEach((playerId, i) => {
       const standing = i >= SEATS - STANDING;
       const actor = draft.add({

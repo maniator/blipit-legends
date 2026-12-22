@@ -2,18 +2,18 @@ import * as React from "react";
 
 import { DEFAULT_SEAT, FAVORITE_SEATS } from "@feat/broadcast/renderer/seat/seats";
 import { theme } from "@shared/theme";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { announcerChoice, useBroadcastSettings } from "../settings";
 import WatchPanel from ".";
 
-const Harness: React.FunctionComponent = () => {
+const Harness: React.FunctionComponent<{ problem?: string }> = ({ problem }) => {
   const [settings, setSettings] = useBroadcastSettings();
   return (
     <ThemeProvider theme={theme}>
-      <WatchPanel settings={settings} onChange={setSettings} />
+      <WatchPanel settings={settings} onChange={setSettings} pictureProblem={problem} />
       <output>{JSON.stringify({ ...settings, announcers: announcerChoice(settings) })}</output>
     </ThemeProvider>
   );
@@ -39,6 +39,25 @@ describe("ways to watch", () => {
     expect(saved()).toMatchObject({ watching: "seat", announcers: "off" });
     fireEvent.click(way("TV"));
     expect(saved()).toMatchObject({ watching: "tv", announcers: "television" });
+  });
+
+  it("remembers the announcers that each way was left with", () => {
+    cleanup();
+    localStorage.setItem("broadcastSettings", JSON.stringify({ muted: { booth: true } }));
+    render(<Harness />);
+    fireEvent.click(way("Radio"));
+    expect(saved()).toMatchObject({ announcers: "radio" });
+    fireEvent.click(way("TV"));
+    expect(saved()).toMatchObject({ watching: "tv", announcers: "off" });
+  });
+
+  it("offers only radio where 3D cannot run, and says why", () => {
+    cleanup();
+    render(<Harness problem="No WebGL 2 here." />);
+    expect(way("TV")).toBeDisabled();
+    expect(way("Stadium seat")).toBeDisabled();
+    expect(way("Radio")).toBeEnabled();
+    expect(screen.getByText("No WebGL 2 here.")).toBeInTheDocument();
   });
 
   it("chooses a seat by section, row, map or favorite", () => {

@@ -26,6 +26,7 @@ export class SeatView {
   private view: SeatCamera | null = null;
   private listeners = new Set<() => void>();
   private still = false;
+  private covered = false;
   private disposed = false;
   private last = 0;
   private readonly usualNear: number;
@@ -59,6 +60,7 @@ export class SeatView {
     this.onSeat(seat);
     const notify = () => this.listeners.forEach((listener) => listener());
     this.view ??= new SeatCamera(this.camera, this.canvas, notify, this.still);
+    this.view.covered = this.covered;
     this.view.sit(seat);
     this.camera.near = OWN_BODY;
   }
@@ -72,6 +74,11 @@ export class SeatView {
   /** False while a replay has the picture, so that input meant for it does not turn the head. */
   setActive(active: boolean): void {
     this.view?.setActive(active);
+  }
+
+  setCovered(covered: boolean): void {
+    this.covered = covered;
+    if (this.view) this.view.covered = covered;
   }
 
   look(attention: Exclude<Attention, "own">): void {
@@ -90,7 +97,11 @@ export class SeatView {
     const now = performance.now();
     const seconds = dt || Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    this.view?.update(frame && ballToFollow(frame.script, frame.time), seconds);
+    this.view?.update(
+      frame && ballToFollow(frame.script, frame.time),
+      seconds,
+      frame?.script.event.kind === "steal",
+    );
   }
 
   dispose(): void {

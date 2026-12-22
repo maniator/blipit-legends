@@ -12,10 +12,9 @@ type Props = {
   pictureProblem?: string | null;
 };
 
-const HINTS: Record<Watching, string> = {
+const HINTS: Record<Exclude<Watching, "seat">, string> = {
   tv: "The broadcast cameras and the television announcers.",
   radio: "Only the sound, with the radio announcers. Easy on battery and data.",
-  seat: "Pick a seat and hear the park: the crowd, the organ and the stadium announcer.",
 };
 
 /** How to follow the game: on television, on the radio, or from a seat in the ballpark. */
@@ -43,7 +42,7 @@ const WatchPanel: React.FunctionComponent<Props> = ({
           </Way>
         ))}
       </Ways>
-      <Hint>{HINTS[watching]}</Hint>
+      {watching !== "seat" && <Hint>{HINTS[watching]}</Hint>}
       {pictureProblem && <Hint>{pictureProblem}</Hint>}
       {watching === "seat" && (
         <SeatPicker seat={settings.seat} onChoose={(seat) => onChange({ seat })} />
