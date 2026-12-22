@@ -8,17 +8,20 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 ### Projects
 
-`playwright.config.ts` defines **7 projects**:
+`playwright.config.ts` defines **8 projects**:
 
 | Project             | Browser                    | Viewport | Runs                             |
 | ------------------- | -------------------------- | -------- | -------------------------------- |
 | `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only       |
+| `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only   |
 | `desktop`           | Desktop Chrome             | 1280×800 | all except `determinism.spec.ts` |
 | `tablet`            | WebKit (iPad gen 7)        | 820×1180 | all except `determinism.spec.ts` |
 | `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | all except `determinism.spec.ts` |
 | `iphone-15`         | WebKit (iPhone 15)         | 393×659  | all except `determinism.spec.ts` |
 | `pixel-7`           | Chromium (Pixel 7)         | 412×839  | all except `determinism.spec.ts` |
 | `pixel-5`           | Chromium (Pixel 5)         | 393×727  | all except `determinism.spec.ts` |
+
+The device projects also leave out the 3D specs, which set their own viewports.
 
 The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
 
@@ -39,7 +42,7 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 - **Seeded games** — seeds are set via the seed input field in the New Game form, which calls `reinitSeed(seedStr)` on submit. The seed is not written to the URL. E2E tests use `configureNewGame(page, { seed: "..." })` to fill the input field.
 - **`data-log-index` on log entries** — each play-by-play `<Log>` element has `data-log-index={log.length - 1 - arrayIndex}` (0 = oldest event). `captureGameSignature` reads indices 0–4 to get a stable deterministic signature regardless of how many new entries autoplay has prepended.
 - **Fresh context per determinism run** — `browser.newContext()` gives each game run its own IndexedDB, preventing the auto-save from the first run from restoring mid-game state in the second run and breaking seed reproducibility.
-- **Responsive CSS assertions: always use the mobile (minimum) value** — when a styled-component overrides a CSS value inside a `${mq.mobile}` block (e.g. `::before` inset), Playwright's 7 device projects include mobile emulations (Pixel-5, Pixel-7, iPhone) where that override applies. Always assert against the smallest breakpoint value. For example, if `::before { inset: -5px }` on desktop and `-3px` on mobile, assert `top <= -3` (not `-5`) so all projects pass.
+- **Responsive CSS assertions: always use the mobile (minimum) value** — when a styled-component overrides a CSS value inside a `${mq.mobile}` block (e.g. `::before` inset), Playwright's 6 device projects include mobile emulations (Pixel-5, Pixel-7, iPhone) where that override applies. Always assert against the smallest breakpoint value. For example, if `::before { inset: -5px }` on desktop and `-3px` on mobile, assert `top <= -3` (not `-5`) so all projects pass.
 
 ### Helper functions (`e2e/utils/helpers.ts`)
 
@@ -112,8 +115,10 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 `.github/workflows/playwright-e2e.yml` — pure test runner; does **not** regenerate or commit snapshots:
 
 1. `yarn build` — produces `dist/` for `vite preview`
-2. `npx playwright test` — runs all projects headlessly (browser binaries pre-installed in the container)
+2. `npx playwright test` — runs all projects except `broadcast` headlessly (browser binaries pre-installed in the container)
 3. Uploads `playwright-report/` + `test-results/` as artifacts on failure
+
+`.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. See `e2e/README.md`.
 
 `.github/workflows/update-visual-snapshots.yml` — snapshot regeneration workflow (auto-triggers on every push to non-master branches):
 
@@ -121,7 +126,7 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 - **Auto-trigger:** every push to any non-master branch.
 - **Manual trigger:** Actions → "Update Visual Snapshots" → Run workflow → select branch.
 - Commits updated PNGs back to the branch; the commit triggers `playwright-e2e` to validate them.
-- Concurrency group: cancels stale queued runs when a newer push arrives.
+- Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request; every push to `master` keeps its own `ci` and `lint` run.
 
 ---
 
