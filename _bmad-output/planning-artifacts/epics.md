@@ -434,11 +434,11 @@ Pitches already land where the engine says ([#354](https://github.com/maniator/b
 - **Done when:** A picked pair shows in the game, and a road team that looks alike changes its colors.
 - **Pull request:** [#359](https://github.com/maniator/blipit-legends/pull/359)
 
-### Story 14.11: Strike-zone box
+### Story 14.11: Close pitches with the strike zone
 
-A small box with a dot for each pitch of the at-bat.
+The owner asked on 2026-12-22 for replays of called third strikes and other close pitches, "or what the announcers think is close": the zone and the pitch coming in, while the announcers discuss whether it was a strike, like on TV. This replaces the small box with a dot for each pitch.
 
-- **Done when:** Every dot matches the engine's place and call, and appears only after the call. The box never covers the batter, a manager decision or the score box at 360x640, and it can be turned off. The code reads typed play events only, so that the new engine can feed it.
+- **Done when:** On the new engine, a close pitch shows the zone over the live picture for a moment after the call, and the big ones get a slow replay with the zone. The announcers say what they thought before the picture shows it, and can be wrong. What is drawn and said always matches the engine's record, checked by tests, and nothing gives a call away early. The same game has the same talk, and the game itself never changes. A manager's decision comes before a replay, any press ends one, and the replay setting turns them off. Every line is recorded in the announcers' own voices.
 
 ### Story 14.12: Announcers who sound like people
 

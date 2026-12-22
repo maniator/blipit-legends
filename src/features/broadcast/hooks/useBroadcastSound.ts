@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { Cue } from "@blipit/scene3d/timeline/types";
+import type { BoothBeat, Cue } from "@blipit/scene3d/timeline/types";
 import { createStadiumAudio } from "@feat/broadcast/audio";
 import type { AudioChannel, CrowdMusic, StadiumAudio } from "@feat/broadcast/audio/types";
 import { walkingUp } from "@feat/broadcast/audio/walkUps";
@@ -15,7 +15,7 @@ import {
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import { effectiveVolume, isInPark } from "@feat/broadcast/components/settings";
-import { RATE } from "@feat/broadcast/director/Director";
+import { type Clip, RATE } from "@feat/broadcast/director/Director";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { RUNDOWN } from "@feat/broadcast/timeline/pregame";
 import { checkStudioVoices, studioVoicePack } from "@feat/broadcast/voices/studioVoices";
@@ -33,7 +33,10 @@ const BOOTH_PATIENCE_MS = 6000;
 const STALE = { sound: 0.4, umpire: 0.8, player: 0.4, crowd: 1.5, organ: 2, booth: 1.5 } as const;
 
 export interface BroadcastSound {
-  onScript: (script: PlayScript) => void;
+  /** `breakdown` is the close pitch as it will be shown again, if it will. */
+  onScript: (script: PlayScript, breakdown?: Clip | null) => void;
+  /** The announcers speak up during a clip. */
+  onTalk: (beat: BoothBeat, script: PlayScript) => void;
   onCue: (cue: Cue, script: PlayScript, late: number) => void;
   /** Whether the batting orders of this game will be heard. */
   readsLineups: (state: State) => boolean;
@@ -195,12 +198,17 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     boothRef.current?.setPaused(paused);
   }, [paused]);
 
-  const onScript = React.useCallback((script: PlayScript) => {
+  const onScript = React.useCallback((script: PlayScript, breakdown: Clip | null = null) => {
     started.current = true;
     // Between plays, so nobody changes voice in the middle of a call.
     nextVoice.current?.();
     const { commentary, pacing } = latest.current.settings;
-    boothRef.current?.plan(boothRequests(script, { style: commentary, rate: RATE[pacing] }));
+    const broadcast = { style: commentary, rate: RATE[pacing], breakdown };
+    boothRef.current?.plan(boothRequests(script, broadcast));
+  }, []);
+
+  const onTalk = React.useCallback((beat: BoothBeat, script: PlayScript) => {
+    boothRef.current?.cue(script.event.seq, beat);
   }, []);
 
   const onRevised = React.useCallback((script: PlayScript, time: number) => {
@@ -268,6 +276,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const audio = React.useCallback(() => audioRef.current, []);
   return {
     onScript,
+    onTalk,
     onCue,
     onRevised,
     readsLineups,

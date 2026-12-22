@@ -159,6 +159,10 @@ export type BoothBeat =
   | "contact"
   | "result"
   | "aftermath"
+  /** A close pitch is about to be shown again: what did it look like? */
+  | "breakdown"
+  /** The replay has stopped with the ball at the zone: what was it? */
+  | "verdict"
   | "substitution"
   | "decision"
   | "half_break"
@@ -178,6 +182,8 @@ export type Cue = { t: number } & (
 
 export type ShotKind =
   | "center_field"
+  /** Close on the plate from the outfield, for a pitch and the strike zone. */
+  | "plate_zone"
   | "behind_plate"
   | "behind_pitcher"
   | "batter_close"
@@ -222,6 +228,8 @@ export interface Shot {
   size?: FigureSize;
   /** Starts wider than `size` and closes in gently. On the pitching shot, starts on the infield. */
   opens?: boolean;
+  /** Metres from the middle of the plate that a replayed pitch crosses it, toward first base. */
+  pitchX?: number;
 }
 
 export interface BattedDirection {
