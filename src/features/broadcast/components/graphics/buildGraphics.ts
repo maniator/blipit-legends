@@ -1,5 +1,6 @@
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
 import {
   battingLine,
@@ -94,8 +95,16 @@ const stealGraphic = (event: StealEvent): BroadcastGraphic => {
   };
 };
 
+const ROSTER_TITLE: Record<SubstitutionEvent["kind"], string> = {
+  pitching_change: "Pitching change",
+  pinch_hitter: "Substitution",
+  pinch_runner: "Pinch runner",
+};
+
 const rosterGraphic = (event: SubstitutionEvent, careers: CareerBook): BroadcastGraphic => {
   const pitching = event.kind === "pitching_change";
+  const running = event.kind === "pinch_runner";
+  const replaced = playerName(event.before, event.team, event.outId);
   const pitcher = pitcherPerson(event.after, event.team, event.inId);
   const incoming = pitching
     ? {
@@ -103,13 +112,16 @@ const rosterGraphic = (event: SubstitutionEvent, careers: CareerBook): Broadcast
         role: "Now pitching",
         line: pitcher.line ?? careers.pitchers[event.inId] ?? null,
       }
-    : { ...batterPerson(event.after, event.team, event.inId), role: "Now batting" };
+    : {
+        ...batterPerson(event.after, event.team, event.inId),
+        role: running ? "Now running" : "Now batting",
+      };
   return {
     id: `${event.seq}-roster`,
     kind: "roster",
     team: event.team,
-    title: pitching ? "Pitching change" : "Substitution",
-    detail: `Replaces ${playerName(event.before, event.team, event.outId)}`,
+    title: ROSTER_TITLE[event.kind],
+    detail: running ? `For ${replaced} at ${BASE_NAMES[event.base]}` : `Replaces ${replaced}`,
     people: [incoming],
     hold: 6,
     weight: 2,
@@ -173,9 +185,7 @@ export const buildGraphics = (
   if (event.kind === "pitch")
     graphics.push(event.result ? playGraphic(event) : pitchGraphic(event));
   if (event.kind === "steal") graphics.push(stealGraphic(event));
-  if (event.kind === "pitching_change" || event.kind === "pinch_hitter") {
-    graphics.push(rosterGraphic(event, careers));
-  }
+  if (isSubstitution(event)) graphics.push(rosterGraphic(event, careers));
   if (event.kind === "defensive_shift") {
     graphics.push({
       id: `${event.seq}-shift`,

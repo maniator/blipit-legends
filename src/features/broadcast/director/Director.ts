@@ -3,6 +3,7 @@ import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { Cue, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { appLog } from "@shared/utils/logger";
 
 /**
@@ -81,8 +82,8 @@ const MAX_QUEUE = 8;
 const MAX_STEP = 5;
 const REPLAY_RATE = 0.5;
 /** Moves a manager makes between plays. They spoil nothing, so they can be public at once. */
-const isManagerMove = ({ kind }: PlayEvent): boolean =>
-  kind === "pitching_change" || kind === "pinch_hitter" || kind === "defensive_shift";
+const isManagerMove = (event: PlayEvent): boolean =>
+  isSubstitution(event) || event.kind === "defensive_shift";
 /** Seconds from the end of a play to its automatic replay, while something covers the cut. */
 export const REPLAY_COMES_IN = 0.4;
 /** Seconds a clip starts and ends behind the cover. */
