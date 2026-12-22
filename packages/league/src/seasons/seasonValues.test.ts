@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { SeasonRules } from "./final";
+import type { SeasonRules } from "./playoffs";
 import { deriveSeasonValues, isSeasonOver, pickChampion, type PitcherRest } from "./seasonValues";
 import type { SeasonGameRecord } from "./types";
 
