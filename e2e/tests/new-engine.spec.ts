@@ -36,7 +36,9 @@ test.describe("Manager Mode on the new engine", () => {
     await startWithQuestion(page);
     await showLog(page);
     await page.clock.runFor(5_000);
-    await expect(logOf(page).locator("[data-log-index]")).toHaveCount(0);
+    // The weather is announced before the game; nothing else happens until there is an answer.
+    await expect(logOf(page).locator("[data-log-index]")).toHaveCount(1);
+    await expect(logOf(page)).toContainText(/\d+ degrees, .*wind/);
 
     await panelOf(page)
       .getByRole("button", { name: /shift on/i })
@@ -158,9 +160,10 @@ test.describe("Manager Mode on the new engine", () => {
       );
     expect(rows).toHaveLength(2);
     for (const cells of rows) {
-      // The name, the innings, a divider, runs and hits. A half that wasn't played has no number.
-      const byInning = cells.slice(1, -3).map((runs) => Number(runs) || 0);
-      expect(byInning.reduce((sum, runs) => sum + runs, 0)).toBe(Number(cells.at(-2)));
+      // The name, the innings, a divider, runs, hits and errors. A half that wasn't played has none.
+      const byInning = cells.slice(1, -4).map((runs) => Number(runs) || 0);
+      expect(byInning.reduce((sum, runs) => sum + runs, 0)).toBe(Number(cells.at(-3)));
+      expect(cells.at(-1)).toMatch(/^\d+$/);
     }
     expect(problems).toEqual([]);
   });

@@ -729,7 +729,6 @@ Four reviewers read the code and watched games. What they called a bug is fixed,
 ### Left by piece 2
 
 - **Piece 3.** The ball's flight in `battedPath` is still a stand-in. Its hang time and carry were only brought close to today's game (100 mph at 28 degrees goes about 380 feet, no longer 450). More balls in play than in the majors fall for hits with today's simple fielders: .315 against .290. About 11 fouls a game, both teams together, now go up high enough to be caught, and 1.2 are; the majors catch about 2.
-- **Piece 4.** The umpires of a game go into the setup from today's `umpiresForSeed`. Without them the engine uses one average umpire.
 - **Later, when a person can bat.** The question "swing?" gives the exact arrival time, and the `pitch` event the exact place. A person should get a guess, as the computer's batter does. Pitchers also all throw the same four pitches in about the same shares.
 - **Not settled.** What share of pitches is swung at or in the zone on each count is our own estimate, except 3-0. The totals are measured against Baseball Savant's league row for 2026, which we read in search results and not at the source.
 
