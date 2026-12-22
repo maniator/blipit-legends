@@ -37,7 +37,13 @@ const LIMBS: [BoneName, BoneName][] = [
   ["calf_r", "foot_r"],
 ];
 /** Sliding along the dirt is the point of these. */
-const SLIDES = new Set<MotionName>(["slide_feet", "slide_head", "field_dive"]);
+const SLIDES = new Set<MotionName>([
+  "slide_feet",
+  "slide_popup",
+  "slide_hook",
+  "slide_head",
+  "field_dive",
+]);
 
 describe.each(ALL_MOTIONS)("%s", (name) => {
   const moments = play(name, RIGHT);
@@ -195,8 +201,12 @@ describe("neighboring motions", () => {
     ["runner_lead", "runner_break"],
     ["runner_break", "run"],
     ["run", "slide_feet"],
+    ["run", "slide_popup"],
+    ["run", "slide_hook"],
     ["run", "slide_head"],
     ["slide_feet", "stand"],
+    ["slide_popup", "stand"],
+    ["slide_hook", "stand"],
     ["slide_head", "stand"],
     ["pitch_sign_nod", "pitch_set"],
     ["pitch_sign_shake", "pitch_set"],

@@ -5,7 +5,7 @@ import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
 import { throwTime } from "./ballistics";
-import type { Finish } from "./baserunning";
+import type { Finish, Run } from "./baserunning";
 import {
   besideBag,
   bluff,
@@ -14,6 +14,8 @@ import {
   runBases,
   SCORED,
   settleOnBag,
+  slidesAgainst,
+  slideVariety,
 } from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
@@ -138,10 +140,19 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
   return { settledAt };
 };
 
+/** The same for runners who will be safe and who will be out, so a slide gives nothing away. */
+const slideFor = ({ event }: PlayContext, { from }: RunnerMove, to: Bag): Run["slide"] => ({
+  // Once the ball is caught nobody is forced anywhere.
+  against: CAUGHT.has(event.result ?? "")
+    ? "throw"
+    : slidesAgainst({ from, to }, event.before.baseLayout),
+  vary: slideVariety(event, from),
+});
+
 const runTo = (
   ctx: PlayContext,
   move: RunnerMove,
-  { bag, arrive, finish }: { bag: Bag; arrive: number; finish: Finish },
+  { bag, arrive, finish }: Pick<Run, "arrive" | "finish"> & { bag: Bag },
 ): void => {
   const batter = move.from === "batter";
   runBases(ctx.draft, roleOf(move), {
@@ -150,6 +161,7 @@ const runTo = (
     start: batter ? leaveBox(ctx) : ctx.contactAt + 0.22,
     arrive,
     finish,
+    slide: slideFor(ctx, move, bag),
     speed: batter ? OUT_OF_BOX : undefined,
   });
 };
@@ -261,6 +273,7 @@ const advanceSafely = (
         start,
         arrive: runner.arrive,
         finish: finishFor(runner, { close: runner === close, plan }),
+        slide: slideFor(ctx, runner.move, runner.bag),
       });
     } else {
       const finish = finishFor(runner, { close: runner === close, plan });
@@ -268,8 +281,10 @@ const advanceSafely = (
     }
     settledAt = Math.max(settledAt, runner.arrive + 0.15);
     if (runner.bag === 3) {
-      // Nobody goes in after the run that wins it: they turn round for the hitter.
-      if (!draft.wonBy) headIn(draft, role, { t: runner.arrive + SCORED, team, jog: true });
+      // Nobody gets up from a slide before it is over, and nobody goes in after the run that wins
+      // it: they turn round for the hitter.
+      const upAt = runner.arrive + (runner === close ? 1.85 : SCORED);
+      if (!draft.wonBy) headIn(draft, role, { t: upAt, team, jog: true });
     } else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
   }
   return { settledAt, wonAt };

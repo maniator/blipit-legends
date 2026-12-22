@@ -169,6 +169,7 @@ const api = {
     library = await loadCharacterLibrary({ quality: "high", baseUrl: "/" });
   },
   infoOf: getMotionInfo,
+  hipsAt: (name: MotionName, t: number): number => sampleMotion(name, t, { side: "R" }).pelvis[2],
   planIdle,
   runFrame: (journey: Journey, t: number, w: number, h: number): string => {
     const distanceAt = progressOf(journey);

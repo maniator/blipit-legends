@@ -49,7 +49,7 @@ it.each(SHOWN)("nobody who scores stops on the plate or runs through the umpire,
       for (const { from, to } of event.moves) {
         if (to !== "home" || from === "batter") continue;
         const track = trackOf(script, `runner_${from + 1}`);
-        if (track.segments.some(({ motion }) => motion === "slide_feet")) continue;
+        if (track.segments.some(({ motion }) => motion.startsWith("slide_"))) continue;
         const name = `seed ${seed} #${event.seq} runner_${from + 1}`;
         const walked = event.result === "walk";
         let t = 0;
