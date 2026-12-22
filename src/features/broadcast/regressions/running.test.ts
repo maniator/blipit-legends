@@ -204,3 +204,28 @@ it("has no fielder run faster than a ballplayer can", () => {
     }
   expect(problems.slice(0, 10)).toEqual([]);
 }, 300_000);
+
+/** Found in review: whoever scored stood still for a moment and only then went in. */
+it("keeps going past the plate after scoring, and never brakes on it", () => {
+  const problems: string[] = [];
+  let scored = 0;
+  for (const script of [...game, ...filmGame(3), ...filmGame(11)]) {
+    for (const track of script.actors) {
+      if (!/^(batter|runner_)/.test(track.role)) continue;
+      const over = track.segments.find(({ motion, t0 }) => {
+        const { at, speed } = sampleRoot(track, t0);
+        return (motion === "run" || motion === "jog") && Math.hypot(...at) < 0.9 && speed > 4;
+      });
+      if (!over) continue;
+      scored++;
+      const where = label(script, track.role, over.t0);
+      for (let t = over.t0 + 0.1; t < over.t0 + 2.6; t += 0.1) {
+        const [was, now] = [t - 0.1, t].map((at) => sampleRoot(track, at).speed);
+        if (now < 0.3) problems.push(`${where} stands still ${(t - over.t0).toFixed(1)} s after`);
+        if (was - now > 1.6) problems.push(`${where} from ${was.toFixed(1)} to ${now.toFixed(1)}`);
+      }
+    }
+  }
+  expect(scored).toBeGreaterThan(2);
+  expect(problems).toEqual([]);
+}, 300_000);

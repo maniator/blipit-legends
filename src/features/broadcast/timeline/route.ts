@@ -141,18 +141,19 @@ export const travel = (
   const span = t1 - t0;
   if (total < 0.05 || span <= 0.02) return null;
 
-  const up = ramp ? Math.min(ramp, span) : Math.min(0.9, span * 0.35);
   // Someone who brakes evenly to a stop starts at twice the pace they average.
   const start = Math.min(from, (total / span) * 1.9);
+  const usual = Math.min(0.9, span * 0.35);
   // A gentle stop leaves less time for the rest: not when somebody would have to run too fast.
-  const spare = 2 * (span - up / 2 - (total - (start * up) / 2) / FASTEST);
+  const spare = 2 * (span - usual / 2 - (total - (start * usual) / 2) / FASTEST);
   const gentle = Math.max(QUICKEST_STOP, Math.min(total / span / PULLS_UP, spare));
   const down = carry ? 0 : Math.min(gentle, span * 0.33);
+  const up = ramp ? Math.min(ramp, span - down) : usual;
   const top = (total - (start * up) / 2) / (span - up / 2 - down / 2);
   const covered = (s: number): number => {
     if (s < up) return start * s + ((top - start) * s * s) / (2 * up);
-    const ramp = ((start + top) * up) / 2;
-    if (s <= span - down) return ramp + top * (s - up);
+    const first = ((start + top) * up) / 2;
+    if (s <= span - down) return first + top * (s - up);
     const left = span - s;
     return total - (top * left * left) / (2 * down);
   };
