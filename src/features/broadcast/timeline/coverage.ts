@@ -99,8 +99,13 @@ export const coverWait = (
   const room = Math.max(1, Math.round(seconds / crew.patience));
 
   if (occasion === "stretch") {
-    const middle = [crowdLook(vary), look("dugout"), crowdLook(vary), look("wide")];
-    const tour = shuffle(vary, [...middle, look("skyline"), look("scoreboard")], room - 2);
+    const places = (["dugout", "wide", "skyline", "scoreboard"] as const).map((kind) => look(kind));
+    const tour = shuffle(vary, [crowdLook(vary), ...places], room - 2);
+    if (tour.length < room - 2) {
+      // Time for the fans once more, as far from the first time as can be.
+      const early = tour.findIndex(({ kind }) => kind === "crowd") < tour.length / 2;
+      tour.splice(early ? tour.length : 0, 0, crowdLook(vary));
+    }
     return [look("overview"), ...tour, look("pitcher_close", "P")].slice(-Math.max(1, room));
   }
   if (occasion === "break") return coverBreak(vary, room);

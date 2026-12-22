@@ -1,3 +1,4 @@
+import { isSlide } from "@feat/broadcast/timeline/baserunning";
 import { contactOf } from "@feat/broadcast/timeline/contact";
 import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import type { ActorRole, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
@@ -42,17 +43,31 @@ const clip = (
 const swing = (script: PlayScript, contact: number): Clip =>
   clip(script, [contact - SWING.before, contact + SWING.after], { rate: SWING.rate, shot: BATTER });
 
-/** Arriving at the bag, or being beaten to it: seen from above, where live it was at eye level. */
+/** The live picture of a play at a base came from high up, across the field. */
+const fromAbove = ({ shots, revealAt }: PlayScript): Shot | undefined =>
+  shots.find(({ kind, t }, i) => {
+    const until = shots[i + 1]?.t ?? Infinity;
+    return kind === "infield_high" && t < revealAt + 0.5 && until > revealAt - 1.5;
+  });
+
+/** Arriving at the bag, or being beaten to it: from above, or at eye level if live was above. */
 const atTheBag = (script: PlayScript, subject: ActorRole): Clip =>
   clip(script, [script.revealAt - 1.5, script.revealAt + 0.5], {
     rate: 0.45,
-    shot: { kind: "infield_high", subject },
+    shot: { kind: fromAbove(script) ? "runner" : "infield_high", subject },
   });
+
+/** Whoever slid last, whom the last call was about. */
+const lastToSlide = ({ actors }: PlayScript): ActorRole | undefined => {
+  const all = actors.flatMap(({ role, segments }) =>
+    segments.filter(({ motion }) => isSlide(motion)).map(({ t0 }) => ({ role, t0 })),
+  );
+  return all.sort((a, b) => b.t0 - a.t0)[0]?.role;
+};
 
 const slides = ({ actors }: PlayScript, who: ActorRole): boolean =>
   actors.some(
-    ({ role, segments }) =>
-      role === who && segments.some(({ motion }) => motion.startsWith("slide_")),
+    ({ role, segments }) => role === who && segments.some(({ motion }) => isSlide(motion)),
   );
 
 const clipsOf = (script: PlayScript): Clip[] => {
@@ -86,13 +101,19 @@ const clipsOf = (script: PlayScript): Clip[] => {
     return slides(script, "batter")
       ? [swing(script, contact), atTheBag(script, "batter")]
       : [swing(script, contact)];
-  if (event.outs > 0)
+  if (event.outs > 0) {
+    const above = fromAbove(script);
+    const who = above && (lastToSlide(script) ?? above.subject);
+    if (who && who !== "ball") return [atTheBag(script, who)];
+    // A catch out there is seen again from the other corner, with room round the ball.
+    const deep = script.shots.some(({ kind }) => kind === "outfield_high");
     return [
       clip(script, [revealAt - 2.6, revealAt + 0.4], {
         rate: 0.55,
-        shot: { kind: "infield_high", subject: "ball" },
+        shot: { kind: deep ? "outfield_high" : "infield_high", subject: "ball" },
       }),
     ];
+  }
   return [swing(script, contact)];
 };
 

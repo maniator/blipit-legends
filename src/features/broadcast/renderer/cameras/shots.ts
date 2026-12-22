@@ -142,6 +142,9 @@ const pitching: Frame = (context) => {
   return { position, target, span: [span[0] * k, span[1] * k] };
 };
 
+/** How close a play at a base is seen while its umpire makes the call. */
+const WITH_UMPIRE = 0.88;
+
 const FRAMES: Record<ShotKind, Frame> = {
   center_field: pitching,
   behind_plate: fixed([1.6, 3.6, 13.5], [0, 1.3, -14], [13, 9]),
@@ -157,7 +160,7 @@ const FRAMES: Record<ShotKind, Frame> = {
   }),
   // For a call at a base the umpire has to fit in beside the bag, on a phone too.
   infield_action: (context) =>
-    chase("high_home", context, [13, 8], context.size === "full" ? 0.88 : undefined),
+    chase("high_home", context, [13, 8], context.size === "full" ? WITH_UMPIRE : undefined),
   outfield_track: (context) => chase("high_home", context, [15, 9]),
   runner: (context) => {
     const { subject, upright, station } = context;
@@ -180,7 +183,11 @@ const FRAMES: Record<ShotKind, Frame> = {
   },
   outfield_high: (context) => chase("high_first", context, [15, 9]),
   // On a person it is the replay of a play at a base, where the tag has to be seen.
-  infield_high: (context) => chase("high_first", context, [13, 8], 0.46),
+  // At a base on a phone, the umpire stands further to the side than he does from home.
+  infield_high: (context) => {
+    const full = context.upright ? 1 : WITH_UMPIRE;
+    return chase("high_first", context, [13, 8], context.size === "full" ? full : 0.46);
+  },
   first_base_side: () => ({
     position: STATIONS.low_first,
     target: [0, 1.15, 0.5],

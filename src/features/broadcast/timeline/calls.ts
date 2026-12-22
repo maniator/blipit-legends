@@ -147,6 +147,10 @@ export const callFair = (
 
 /** The camera up behind the plate: from there every umpire stands just behind their bag. */
 const INFIELD: ShotKind = "infield_action";
+/** Pictures that come, or may come, from the camera high behind the plate. */
+const FROM_HOME: readonly ShotKind[] = [INFIELD, "outfield_track", "runner"];
+/** Metres from a bag within which whoever has the ball is in the same picture as the runner. */
+const NEAR_BAG = 5;
 /** Metres from a bag within which a fielder counts as covering it. */
 const COVERS = 1.5;
 
@@ -172,9 +176,13 @@ export const showCall = (draft: ScriptDraft): void => {
   const now = showing(landed);
   const follows = now !== undefined && now.subject !== null && now.kind === INFIELD;
   // Anywhere but at first there is a runner sliding in, whom the camera on the ball would miss
-  // while an infielder still has it.
-  const stays = bag === 0 && landed <= t - LANDED && follows;
-  let on = stays ? landed + LANDED : Math.min(t - CUT.call, beaten - CUT.runner);
+  // while an infielder still has it somewhere else.
+  const slides = beaten - CUT.runner;
+  const holding = draft.ball.find(({ t0, t1 }) => slides >= t0 && slides < t1);
+  const near =
+    holding?.kind === "held" && distance(draft.get(holding.by).where(slides).at, base) < NEAR_BAG;
+  const stays = (bag === 0 || near) && landed <= t - LANDED && follows;
+  let on = stays ? landed + LANDED : Math.min(t - CUT.call, slides);
   const last = showing(on);
   if (!stays && last && last.t > on - SETTLED) {
     // Two cuts in a row are one too many. One that was about to show the runner becomes this one.
@@ -183,5 +191,8 @@ export const showCall = (draft: ScriptDraft): void => {
   }
   const kept = draft.shots.filter((shot) => shot.t < on || shot.t >= until);
   draft.shots.splice(0, draft.shots.length, ...kept);
-  draft.shot({ t: on, kind: INFIELD, subject, size: "full" });
+  // A cut goes to another camera: the one that is on already would seem to jump.
+  const before = showing(on)?.kind;
+  const same = !stays && before !== undefined && FROM_HOME.includes(before);
+  draft.shot({ t: on, kind: same ? "infield_high" : INFIELD, subject, size: "full" });
 };

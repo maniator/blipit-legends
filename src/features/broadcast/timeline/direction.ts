@@ -134,7 +134,7 @@ const ON_SCREEN = 0.4;
 export const directContact = (
   draft: ScriptDraft,
   event: PitchEvent,
-  { contactAt, vary }: { contactAt: number; vary: Cosmetic },
+  { contactAt, vary, pacing }: { contactAt: number; vary: Cosmetic; pacing: Pacing },
 ): void => {
   draft.cue({ t: contactAt, kind: "booth", beat: "contact" });
   const deep = draft.hit?.fielder?.endsWith("F") === true || event.result === "homerun";
@@ -177,7 +177,8 @@ export const directContact = (
     // Its own source of chance, so that cutting differently never changes what the players do.
     const { before, seq, battingTeam } = event;
     const taste = cosmeticFor(`trot:${before.gameInstanceId ?? ""}:${seq}`);
-    const onScreen = battingTeam === 1 && taste.chance(ON_SCREEN);
+    // At the fastest speed the play is over before the picture could come back to the hitter.
+    const onScreen = battingTeam === 1 && pacing !== "fast" && taste.chance(ON_SCREEN);
     for (const { after, look } of coverTrot(vary, onScreen))
       draft.shot({ t: draft.revealAt + after, ...look });
   }

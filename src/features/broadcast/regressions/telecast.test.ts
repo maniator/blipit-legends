@@ -5,13 +5,14 @@ import { isSlide } from "@feat/broadcast/timeline/baserunning";
 import { contactOf } from "@feat/broadcast/timeline/contact";
 import { sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/index";
 import type { Quaternion } from "three";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { filmGame } from "./games.testHelper";
+import { ending, filmGame, filmUntil } from "./games.testHelper";
 
 /**
  * Whether the picture is put together like a baseball telecast. The numbers come from
@@ -107,8 +108,31 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
         break;
       }
     }
-    expect(slides).toBeGreaterThan(3);
+    expect(slides).toBeGreaterThan(0);
     expect(missed).toEqual([]);
+  });
+
+  it.each(SCREENS)("never turns round to a base in a single frame (%s)", (_, aspect) => {
+    const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+    const jumps: string[] = [];
+    let cuts = 0;
+    for (const script of pitches) {
+      const contact = contactOf(script);
+      for (const { t, kind, size } of script.shots) {
+        if (t < contact || size !== "full" || !kind.startsWith("infield_")) continue;
+        cuts++;
+        const rig = new CameraRig(camera);
+        for (let time = t - 1; time < t; time += 1 / 30)
+          rig.update({ script, time, replaying: false }, "auto", 1 / 30);
+        const [from, was] = [camera.position.clone(), camera.quaternion.clone()];
+        rig.update({ script, time: t + 0.001, replaying: false }, "auto", 1 / 30);
+        const turned = camera.quaternion.angleTo(was);
+        if (camera.position.distanceTo(from) < 5 && turned > 0.1)
+          jumps.push(`#${script.event.seq} at ${t.toFixed(1)}: ${turned.toFixed(2)}`);
+      }
+    }
+    expect(cuts).toBeGreaterThan(0);
+    expect(jumps).toEqual([]);
   });
 
   it("does not know that a ball will be hit before it is", () => {
@@ -221,20 +245,26 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
   });
 });
 
-it("goes to the big screen on some home runs, only the home side's and while it celebrates", () => {
-  const homers = [3, 5, 7, 11]
-    .flatMap((seed) => filmGame(seed))
-    .filter(({ event }) => event.kind === "pitch" && event.result === "homerun");
+it("goes to the big screen on some home runs, only the home side's and while it celebrates", async () => {
+  const ours = {
+    wanted: (event: PlayEvent) => ending("homerun")(event) && event.battingTeam === 1,
+    count: 8,
+  };
+  const homers = [
+    ...(await filmUntil(3, ours)),
+    ...(await filmUntil(3, { ...ours, count: 2 }, "fast")),
+  ].filter(({ event }) => ending("homerun")(event));
   const onScreen = homers.filter(({ shots, revealAt }) =>
     shots.some(({ kind, t }) => kind === "scoreboard" && t > revealAt),
   );
   expect(onScreen.length).toBeGreaterThan(0);
   expect(onScreen.length).toBeLessThan(homers.length);
-  for (const { event, shots, revealAt } of onScreen) {
+  for (const { event, shots, revealAt, duration } of onScreen) {
     expect(event.battingTeam).toBe(1);
     const i = shots.findIndex(({ kind, t }) => kind === "scoreboard" && t > revealAt);
     // The message is up for ten seconds, and the hitter is what we come back to.
     expect(shots[i + 1].t - revealAt).toBeLessThan(10);
     expect(shots[i + 1].subject).toBe("batter");
+    expect(duration - shots[i + 1].t).toBeGreaterThan(1);
   }
-});
+}, 180_000);

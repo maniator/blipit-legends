@@ -52,10 +52,12 @@ of more than one and a half picture heights.
   how the play ends. A cut that only came on hits would give them away.
 - The camera on a pitch does not move before bat meets ball, not even on a foul.
 - When a runner has to slide on a batted ball, a cut to that base a second before he gets there,
-  safe or out, even while the ball is still on its way.
+  safe or out, even while the ball is still on its way. If the camera behind the plate had the ball,
+  the base comes from a high corner across the field, so that no camera seems to jump.
 - After an out, the fielder who made it.
 - During a home run trot by the home side, sometimes (four in ten) one look at the big screen while
-  it celebrates. The hitter stays the main picture.
+  it celebrates, except on Fast, which has no time to come back to him. The hitter stays the main
+  picture.
 - Celebrations at the plate, on the mound and in the dugout (`gathering`, `greeting`) come from the
   low camera across the field. `casting.ts` knows that a dugout hides whoever walks in beside it.
 - Never two crowd pictures in a row.
@@ -66,6 +68,9 @@ of more than one and a half picture heights.
 hits, steals, big outs and some strikeouts come back in slow motion from a camera that was not on
 the air, nor right beside it. Plays at first and third are seen from across the field, because the
 net in front of the near seats would cut through the picture. A band in the home team's colors covers the cut.
+
+A replay never comes from a camera that had the play live. A base seen live from above is shown
+again at eye level, and a catch in the outfield from the other corner.
 
 They never run while a manager has to decide, at Fast or Instant, in a camera the viewer picked,
 while the page is hidden, or for the end of the game. Any press ends one, and still does what it normally does. "Show replays
