@@ -136,6 +136,7 @@ const build = async () => {
     }
     notices.push(`${source.name}@${source.version}: ${source.license}`);
   }
+  notices.push("", "Full license texts and source code: /broadcast/third-party-licenses.txt");
   writeFileSync(path.join(staging, "NOTICES.txt"), `${notices.join("\n")}\n`);
   writeFileSync(
     path.join(staging, "manifest.json"),

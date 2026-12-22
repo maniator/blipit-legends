@@ -6,8 +6,9 @@ import {
   withPlayEvents,
 } from "@feat/gameplay/context/playEvents";
 import reducerFactory from "@feat/gameplay/context/reducer";
+import { appLog } from "@shared/utils/logger";
 import { reinitSeed, restoreRng } from "@shared/utils/rng";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
@@ -182,6 +183,20 @@ describe("derivePlayEvent on specific plays", () => {
     const state = makeMatchupState();
     expect(apply(state, { type: "set_pending_decision", payload: { kind: "bunt" } })).toBeNull();
     expect(apply(state, { type: "set_one_pitch_modifier", payload: "take" })).toBeNull();
+  });
+
+  it("keeps the game's result when a move cannot be described", () => {
+    const logged = vi.spyOn(appLog, "error").mockImplementation(() => {});
+    const before = makeMatchupState();
+    const after = { ...before, outs: 1 };
+    // A steal without its payload: the game accepted it, but nobody knows who ran.
+    const sim = withPlayEvents(() => after)({ game: before, events: [], nextSeq: 4 }, {
+      type: "steal_attempt",
+    } as GameAction);
+    expect(sim.game).toBe(after);
+    expect(sim.nextSeq).toBe(5);
+    expect(sim.events).toMatchObject([{ kind: "session", seq: 4, after }]);
+    expect(logged).toHaveBeenCalledOnce();
   });
 
   it("bounds the event buffer", () => {

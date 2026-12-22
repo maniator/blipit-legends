@@ -60,6 +60,7 @@ export const LongLabel = styled.span`
 `;
 
 export const Beta = styled.span`
+  color: inherit;
   font-weight: 400;
 `;
 
