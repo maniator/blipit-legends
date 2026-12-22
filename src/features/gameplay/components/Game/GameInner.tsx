@@ -17,7 +17,7 @@ import LineScore from "@feat/gameplay/components/LineScore";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
 import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
-import type { GameAction, Strategy } from "@feat/gameplay/context/index";
+import type { GameAction, State, Strategy } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import {
@@ -27,6 +27,7 @@ import {
 } from "@feat/gameplay/context/managerDecisionValues";
 import { PresentationProvider } from "@feat/gameplay/context/presentation";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
+import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import {
@@ -108,6 +109,15 @@ const findMatchedSave = (saves: SaveRecord[]): SaveRecord | null => {
     if (anySnapshot == null) anySnapshot = s; // first snapshot fallback
   }
   return anySnapshot;
+};
+
+/**
+ * The id under which a restored game's career stats are stored. A save made during a season game
+ * is a copy: its stats must not take the place of the season game's own.
+ */
+const resolveInstanceId = ({ id, setup }: Pick<ResumableGame, "id" | "setup">, state: State) => {
+  if (setup.seasonGameId) return setup.seasonGameId;
+  return state.gameInstanceId?.startsWith("sg_") ? id : state.gameInstanceId;
 };
 
 /** What it takes to continue a game: a save, or a season game with an empty id. */
@@ -222,7 +232,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     actionBufferRef.current.length = 0;
   }, [captureProgress, actionBufferRef]);
 
-  const { isCommitting } = useGameHistorySync(rxSaveIdRef, wasAlreadyFinalOnLoad);
+  const { isCommitting } = useGameHistorySync(rxSaveIdRef, wasAlreadyFinalOnLoad, seasonGameIdRef);
   useSeasonGameSync(seasonGameIdRef);
   useSeasonGameProgress(
     seasonGameIdRef,
@@ -342,6 +352,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       payload: {
         ...snap.state,
         teamLabels: resolveRestoreLabels(snap.state, customTeams),
+        gameInstanceId: resolveInstanceId(rxAutoSave, snap.state),
       },
     });
     setStrategy(setup.strategy);
@@ -405,29 +416,16 @@ const GameInner: React.FunctionComponent<Props> = ({
     dispatchLog({ type: "reset" });
     dispatch({
       type: "setTeams",
-      payload: {
-        teams: [awayTeam, homeTeam],
-        teamLabels: [awayTeamLabel, homeTeamLabel],
-        playerOverrides: [playerOverrides.away, playerOverrides.home],
-        lineupOrder: [playerOverrides.awayOrder, playerOverrides.homeOrder],
-        ...(playerOverrides.awayBench !== undefined &&
-          playerOverrides.homeBench !== undefined && {
-            rosterBench: [playerOverrides.awayBench, playerOverrides.homeBench],
-          }),
-        ...(playerOverrides.awayPitchers !== undefined &&
-          playerOverrides.homePitchers !== undefined && {
-            rosterPitchers: [playerOverrides.awayPitchers, playerOverrides.homePitchers],
-          }),
-        ...(playerOverrides.awayHandedness !== undefined &&
-          playerOverrides.homeHandedness !== undefined && {
-            handednessByTeam: [playerOverrides.awayHandedness, playerOverrides.homeHandedness],
-          }),
-        ...(playerOverrides.startingPitcherIdx !== undefined && {
-          startingPitcherIdx: playerOverrides.startingPitcherIdx,
-        }),
+      payload: buildSetTeamsPayload({
+        homeTeam,
+        awayTeam,
+        homeTeamLabel,
+        awayTeamLabel,
+        playerOverrides,
+        seasonGameId,
         umpires: umpires ?? umpiresForSeed(currentSeedStr()),
         gameInstanceId,
-      },
+      }),
     });
 
     // Create a new RxDB save for this session (fire-and-forget).
@@ -572,6 +570,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       payload: {
         ...snap.state,
         teamLabels: resolveRestoreLabels(snap.state, customTeams),
+        gameInstanceId: resolveInstanceId(pendingLoadSave, snap.state),
       },
     });
 
@@ -637,6 +636,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         payload: {
           ...snap.state,
           teamLabels: resolveRestoreLabels(snap.state, customTeams),
+          gameInstanceId: resolveInstanceId(slot, snap.state),
         },
       });
 
