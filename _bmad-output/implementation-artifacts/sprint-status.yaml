@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-22T14:15:00.000Z"
+last_updated: "2026-12-22T14:25:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -209,7 +209,7 @@ development_status:
   12-13-hands-hips-and-grip-look-right:
     status: in-progress
     priority: P1
-    description: "Story 12.13: PR 391 is in. PR 397 fixes the wrists, PR 388 the hips; the fingers follow in their own"
+    description: "Story 12.13: PRs 391 and 397 are in. PR 388 fixes the hips; the fingers follow in their own"
 
   12-14-a-catchers-mitt-that-looks-like-one:
     status: backlog
@@ -219,12 +219,22 @@ development_status:
   12-15-feet-follow-the-leg-in-slides-and-dives:
     status: in-progress
     priority: P1
-    description: "Story 12.15: Fixed and filmed, in a last review. Pull request follows 397"
+    description: "Story 12.15: Fixed and filmed, in a last review. No pull request yet"
 
   12-16-nobody-overlaps-in-ordinary-plays:
-    status: in-progress
+    status: review
     priority: P1
     description: "Story 12.16: PR 402"
+
+  12-17-players-built-like-athletes:
+    status: backlog
+    priority: P1
+    description: "Story 12.17: Right after the hips of 12.13 (PR 388), by the same thread"
+
+  12-18-the-ear-guard-faces-the-pitcher:
+    status: in-progress
+    priority: P1
+    description: "Story 12.18: Fixed and tested, goes in with the fingers of 12.13. No pull request yet"
 
   epic-12-retrospective:
     status: optional
@@ -359,6 +369,16 @@ development_status:
     priority: P1
     description: "Story 14.13: Main theme is in (PR 395). Organ, break music and walk-up songs are approved and being built"
 
+  14-15-radio-plays-on-with-the-phone-locked:
+    status: in-progress
+    priority: P1
+    description: "Story 14.15: Cause found and first fix made, no pull request yet"
+
+  14-16-a-tap-shows-or-hides-the-controls:
+    status: in-progress
+    priority: P1
+    description: "Story 14.16: Started, no pull request yet"
+
   epic-14-retrospective:
     status: optional
     description: "Epic 14 retrospective"
@@ -405,7 +425,7 @@ development_status:
   15-9-3d-browser-tests-that-can-be-trusted:
     status: in-progress
     priority: P1
-    description: "Story 15.9: Ten Manager Mode tests fail on master; PR 403 fixes them. After 22.3"
+    description: "Story 15.9: Ten Manager Mode tests fail on master; PR 403, ready to merge, fixes them. After 22.3"
 
   15-10-whole-app-on-phones-mob-2:
     status: backlog
@@ -565,7 +585,7 @@ development_status:
   18-9-skipped-season-games-on-the-new-engine:
     status: backlog
     priority: P1
-    description: "Story 18.9: After 18.3 and 19.11"
+    description: "Story 18.9: After 18.3"
 
   18-10-watched-and-managed-season-games-on-the-new-engine:
     status: backlog
@@ -667,7 +687,7 @@ development_status:
   19-9-teams-keep-their-history:
     status: backlog
     priority: P2
-    description: "Story 19.9: After 19.11"
+    description: "Story 19.9: 19.11 is in, so it can start"
 
   19-10-finding-your-way-in-leagues:
     status: backlog
@@ -675,8 +695,7 @@ development_status:
     description: "Story 19.10: Can start; small"
 
   19-11-league-package:
-    status: review
-    priority: P1
+    status: done
     description: "Story 19.11: PR 396"
 
   19-12-storage-package:
@@ -703,6 +722,16 @@ development_status:
     status: backlog
     priority: P2
     description: "Story 19.16: Can start"
+
+  19-17-a-league-players-stats-one-tap-from-the-team:
+    status: in-progress
+    priority: P1
+    description: "Story 19.17: Built, in review. No pull request yet"
+
+  19-18-a-page-for-every-finished-league-game:
+    status: in-progress
+    priority: P1
+    description: "Story 19.18: Built, being tested. No pull request yet"
 
   epic-19-retrospective:
     status: optional
@@ -804,7 +833,7 @@ development_status:
   22-7-readme-and-architecture-docs-match-the-code:
     status: review
     priority: P2
-    description: "Story 22.7: PRs 398 and 399. 398 waits for 374 and 396"
+    description: "Story 22.7: PR 399 is in. PR 398 waits for 374"
 
   22-8-shared-lists-stop-causing-conflicts:
     status: backlog
@@ -852,7 +881,7 @@ development_status:
   23-7-screens-in-their-own-package:
     status: backlog
     priority: P3
-    description: "LATER: after 18.7, or once the open pull requests are in if the owner says so. Story 23.7"
+    description: "LATER: after 18.7, agreed with the owner on 2026-12-22. Story 23.7"
 
   23-8-light-and-dark-mode:
     status: backlog

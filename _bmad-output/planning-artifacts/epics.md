@@ -162,7 +162,7 @@ Players keep apart at the dugout door and on a home run trot, and the catcher's 
 The owner on 2026-12-22: "The hands holding the bat look unnatural with fingers all over the place", and hands still clip through hips, gloves and bats. Later that day: "Still broken finger look", about a batter's free hand.
 
 - **Done when:** Fingers wrap the handle in every stance, for left and right-handed batters, and the ball sits in the pitcher's fingers. An empty hand hangs relaxed. A test fails when a wrist bends past its limit. Over 20 full games, no hand, glove or bat goes deeper into a body than the limits in `ownBody.test.ts`. The owner has seen a new close-up of the stance they sent.
-- **Pull requests:** [#391](https://github.com/maniator/blipit-legends/pull/391), merged: a hand closes only on a ball that is there. [#397](https://github.com/maniator/blipit-legends/pull/397) for the wrists and the bat's way round the body, [#388](https://github.com/maniator/blipit-legends/pull/388) for the hips. The fingers follow in their own pull request, after 397
+- **Pull requests:** [#391](https://github.com/maniator/blipit-legends/pull/391), merged: a hand closes only on a ball that is there. [#397](https://github.com/maniator/blipit-legends/pull/397), merged: the wrists and the bat's way round the body. [#388](https://github.com/maniator/blipit-legends/pull/388) for the hips. The fingers follow in their own pull request
 
 ### Story 12.14: A catcher's mitt that looks like one
 
@@ -176,7 +176,6 @@ Up close, the mitt looks like a lump, and there is a gap at the shin guard.
 The owner on 2026-12-22, about the clip of the slides from [#369](https://github.com/maniator/blipit-legends/pull/369): "First and last slide look like their feet broke". In the headfirst slide the feet bent up to 74°, where an ankle stops at around 40°, and in the hook the trailing foot was twisted about 105°.
 
 - **Done when:** Tests over whole games keep every foot in every slide and dive within what an ankle can do. The owner has seen the feet close up.
-- **Pull request:** follows [#397](https://github.com/maniator/blipit-legends/pull/397)
 
 ### Story 12.16: Nobody overlaps in ordinary plays
 
@@ -184,6 +183,20 @@ The owner on 2026-12-22, about the clip of the slides from [#369](https://github
 
 - **Done when:** The whole-game test in `timeline/keepApart.test.ts` passes: nobody stays inside anybody else, and there are at most two brief brushes in a game.
 - **Pull request:** [#402](https://github.com/maniator/blipit-legends/pull/402)
+
+### Story 12.17: Players built like athletes
+
+The owner on 2026-12-22: "why do all the players have such large chests and wide hips?" The batting stance has its own fix (12.13). This is about every player, in every pose: how much comes from the body, and how much from the loose clothes around it.
+
+- **Depends on:** the hips of 12.13, because both change the same shapes
+- **Done when:** Chest, waist, hip and thigh widths are measured against photos of real major leaguers, body and clothes apart. Most players look lean and athletic, and a shortstop, a catcher and a slugger differ clearly. A fresh reviewer has compared standing, walking and batting players with real photos. The owner has seen a line-up before and after.
+
+### Story 12.18: The ear guard faces the pitcher
+
+The owner on 2026-12-22: "need to fix left helmet, no? The ear guard on the wrong side". The game picked the side from the hand a player throws with, so everyone who bats left and throws right had it on the wrong ear.
+
+- **Done when:** Tests find the guard on the ear toward the pitcher for batters, players on deck, pinch hitters and switch hitters, and runners keep the helmet they batted in. The team letter isn't mirrored.
+- **Pull request:** goes in with the fingers of 12.13
 
 ## Epic 13: A ballpark and picture that pass for television
 
@@ -377,6 +390,18 @@ The recorded claps and cheers stay as they are. The regular game is 21.5 and 21.
 
 - **Done when:** The approved music is in the game. TV and radio have the break music, and a stadium seat doesn't. Every piece is original or openly licensed, with its source and license in `docs/broadcast/assets.md`, and works offline.
 - **Pull request:** [#395](https://github.com/maniator/blipit-legends/pull/395)
+
+### Story 14.15: Radio plays on with the phone locked
+
+The owner on 2026-12-22: "radio sounds stop when I leave the app or when I lock the phone". This is on Android, with the recorded announcers. The game's sound never tells the phone that it is media, so the phone silences it.
+
+- **Done when:** Radio goes on with the screen locked and in other apps, until the game ends or it is paused, with play, pause and the score on the lock screen. A manager decision still waits as long as it does today, and the lock screen says so. It stops for a phone call and carries on afterwards. The owner has tried it on their phone, because a test browser can't lock one.
+
+### Story 14.16: A tap shows or hides the controls
+
+The owner on 2026-12-22: "tap on the 3d screen should hide icons like on YouTube etc, no?" Today a tap only shows them, and they fade by themselves after about four seconds.
+
+- **Done when:** A tap on the picture shows the controls and the next one hides them, on TV, from a seat and with the free camera, tested at phone sizes. Dragging to look around doesn't count as a tap. The score stays. A waiting manager decision or an open panel never disappears, and a tap on a button only presses it. Keyboard and screen reader users still reach everything.
 
 ## Epic 15: 3D that is fast, stable and tested
 
@@ -842,6 +867,19 @@ The PRD measures "no season ends stuck" and how many started seasons get finishe
 
 - **Done when:** Starting, finishing and abandoning a season each send one report. Opening a season that is stuck, has no champion or doesn't add up sends one too. No names or ids.
 
+### Story 19.17: A league player's stats, one tap from the team
+
+The owner on 2026-12-22: "From clicking on a team in a league, why cant I click player to see stats?" The team page only printed the names.
+
+- **Done when:** Every name on a league team's page opens that player, with this season's stats first and the career one tap away. Back returns to the page the reader came from. It also works for a player without games and for a deleted team.
+
+### Story 19.18: A page for every finished league game
+
+The owner on 2026-12-22: "how do I see a game breakdown from the league history page?" and "on wider screen shouldn't I see the full team names?" A finished score in the schedule opened nothing, and a phone held sideways still showed three-letter names.
+
+- **Done when:** Every finished game in the schedule opens its own page, with runs by inning, batting and pitching for both teams, and the winning and losing pitcher. For older skipped games, where only the score was saved, the page says so. Player names open the page of 19.17. The schedule shows full team names wherever they fit.
+- **Left for the new engine:** errors, the order in which substitutes came in, and saves, which today's records don't have (18.9 and 18.10)
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.
@@ -963,7 +1001,7 @@ First step of a move from RxDB to Dexie. Closed without merging on 2026-12-22, b
 The owner asked on 2026-12-22 whether they are kept up to date. They didn't mention 3D or the packages, and the page on how saves are stored had old names and left out leagues.
 
 - **Done when:** Both are merged, with the README also covering [#374](https://github.com/maniator/blipit-legends/pull/374) and [#396](https://github.com/maniator/blipit-legends/pull/396), and the two paragraphs on spotting duplicate players and teams in `docs/rxdb-persistence.md` corrected.
-- **Pull requests:** [#398](https://github.com/maniator/blipit-legends/pull/398), which waits for 374 and 396, and [#399](https://github.com/maniator/blipit-legends/pull/399)
+- **Pull requests:** [#399](https://github.com/maniator/blipit-legends/pull/399), merged, and [#398](https://github.com/maniator/blipit-legends/pull/398), which waits for 374
 
 ### Story 22.8: Shared lists stop causing conflicts
 
@@ -1017,11 +1055,11 @@ New games open in 3D.
 
 ### Story 23.7: Screens in their own package
 
-Move the screens and 3D to their own package in the monorepo. The engine already has one, and the rules for teams, stats and seasons get theirs with 19.11.
+Move the screens and 3D to their own package in the monorepo. The engine already has one, and the rules for teams, stats and seasons have theirs since 19.11.
 
-The plan was to wait until the old engine is gone, so that the old code isn't moved first. On 2026-12-22 the owner asked when it happens, and Claude proposed to do it sooner: once the open pull requests are in, as one pull request that changes nothing else, with new 3D work paused meanwhile, because it renames nearly every file. The owner hasn't decided.
+On 2026-12-22 the owner agreed to wait until the new engine is in. The move renames nearly every file, so new 3D work would have to pause for it, and the old code would be moved only to be deleted.
 
-- **Depends on:** 18.7, unless the owner says sooner
+- **Depends on:** 18.7
 - **Done when:** The app builds from the new package with no visible change.
 
 ### Story 23.8: Light and dark mode
