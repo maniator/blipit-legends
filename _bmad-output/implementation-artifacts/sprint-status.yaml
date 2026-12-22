@@ -314,6 +314,11 @@ development_status:
     priority: P1
     description: "Story 13.13: Goes first. Cause found, no pull request yet"
 
+  13-14-see-the-game-through-a-players-or-umpires-eyes:
+    status: review
+    priority: P2
+    description: "Story 13.14: Asked for on 2026-12-22. The owner's phone decides whether it is smooth and comfortable"
+
   13-15-railings-wherever-a-fan-could-fall:
     status: review
     priority: P1

@@ -12,7 +12,7 @@ import {
 } from "@feat/broadcast/booth";
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
-import { effectiveVolume } from "@feat/broadcast/components/settings";
+import { effectiveVolume, isInPark } from "@feat/broadcast/components/settings";
 import { RATE } from "@feat/broadcast/director/Director";
 import type { Cue, PlayScript } from "@feat/broadcast/timeline/types";
 import { checkStudioVoices, studioVoicePack } from "@feat/broadcast/voices/studioVoices";
@@ -74,7 +74,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     const { settings: now } = latest.current;
     for (const channel of CHANNELS)
       audioRef.current?.setVolume(channel, effectiveVolume(now, channel));
-    audioRef.current?.setOnAir(now.watching !== "seat");
+    audioRef.current?.setOnAir(!isInPark(now.watching));
     engineRef.current?.setVolume(effectiveVolume(now, "booth"));
   }, []);
 

@@ -1,6 +1,6 @@
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
-import { assemble } from "./assemble";
+import { addUmpires, assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
 import { celebrateWin } from "./celebration";
@@ -69,6 +69,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
             : event.kind === "defensive_shift"
               ? shiftDefense(draft, event, pacing)
               : 0.5;
+    addUmpires(draft, stage, seconds);
     draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
