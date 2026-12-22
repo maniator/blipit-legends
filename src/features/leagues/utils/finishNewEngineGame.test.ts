@@ -1,0 +1,159 @@
+import "fake-indexeddb/auto";
+
+import { newEngine } from "@feat/gameplay/engineAdapter";
+import {
+  dropClosedSeasonGames,
+  lastSeasonGameId,
+  noteKeptEngineGames,
+  readSeasonGameProgress,
+  writeSeasonGameProgress,
+} from "@feat/leagues/storage/seasonGameProgress";
+import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { BallgameDb } from "@storage/db";
+import { readStoredDocs } from "@storage/storedDocs";
+import type { GameSaveSetup } from "@storage/types";
+import { createTestDb } from "@test/helpers/db";
+import { makeRosterSnapshot } from "@test/helpers/league";
+import { startNewEngineGame } from "@test/helpers/newEngine";
+
+import { countFinishedLeagueGames } from "./finishNewEngineGame";
+
+const disk = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@storage/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@storage/db")>()),
+  getDb: async () => disk.db,
+}));
+
+let db: BallgameDb;
+const setup: GameSaveSetup = {
+  strategy: "balanced",
+  managedTeam: null,
+  managerMode: false,
+  awayTeam: "ct_away",
+  homeTeam: "ct_home",
+};
+
+const addGame = async (id: string) => {
+  await db.seasonGames.insert({
+    id,
+    seasonId: "s_1",
+    gameDay: 0,
+    homeSeasonTeamId: "st_home",
+    awaySeasonTeamId: "st_away",
+    seriesId: "ser",
+    status: "scheduled",
+    boxscore: null,
+    derivedSeed: "a1",
+    completedAt: null,
+    claimedBy: null,
+  });
+};
+
+/** A league game as the game page stores it, left after `pitches` or played to its end. */
+const keepGame = async (id: string, pitches: number) => {
+  const teams: [string, string] = ["ct_away", "ct_home"];
+  const game = startNewEngineGame(1, { teams, gameInstanceId: id });
+  const labels = { name: id, seed: "a1", createdAt: 5, setup: { ...setup, seasonGameId: id } };
+  const keeper = newEngine.begin(game.session(), labels, () => {})!;
+  if (pitches === Infinity) game.playOut();
+  else for (let i = 0; i < pitches; i++) game.pitch();
+  keeper.keep(game.session(), labels);
+  await keeper.stop();
+  return game.view();
+};
+
+const statusOf = async (id: string) => (await readStoredDocs(db.engineGames, [id]))[0]?.status;
+
+beforeEach(async () => {
+  localStorage.clear();
+  db = await createTestDb(getRxStorageMemory());
+  disk.db = db;
+  await db.seasons.insert({
+    id: "s_1",
+    name: "Spring",
+    status: "active",
+    createdAt: 1,
+    preset: "mini",
+    seasonLength: "sprint",
+    masterSeed: "m",
+    leagues: [],
+    currentGameDay: 0,
+    rulesetVersion: 1,
+  });
+  for (const key of ["home", "away"])
+    await db.seasonTeams.insert({
+      id: `st_${key}`,
+      seasonId: "s_1",
+      customTeamId: `ct_${key}`,
+      leagueId: "lg",
+      rosterSnapshot: makeRosterSnapshot(key),
+      wins: 0,
+      losses: 0,
+      ties: 0,
+      runDifferential: 0,
+    });
+});
+
+afterEach(async () => {
+  await db.close();
+});
+
+describe("league games on the new engine, when the league pages open", () => {
+  it("counts one that was over when the app closed, once", async () => {
+    // An id that doesn't look like those of other league games.
+    const id = "s_1:final:1";
+    await addGame(id);
+    await addGame("sg_later");
+    const { score } = await keepGame(id, Infinity);
+    expect(await statusOf(id)).toBe("final");
+
+    await countFinishedLeagueGames(db);
+    await countFinishedLeagueGames(db);
+
+    const [result] = await readStoredDocs(db.seasonGames, [id]);
+    expect(result).toMatchObject({
+      status: "completed",
+      boxscore: { awayScore: score[0], homeScore: score[1], officialScore: expect.anything() },
+    });
+    expect(await db.completedGames.find().exec()).toHaveLength(1);
+    expect(await db.batterGameStats.find().exec()).not.toHaveLength(0);
+    expect(await statusOf(id)).toBe("settled");
+    const teams = await readStoredDocs(db.seasonTeams, ["st_away", "st_home"]);
+    expect(teams.map(({ wins }) => wins).sort()).toEqual([0, 1]);
+  }, 30_000);
+
+  it("finds a game that was left when only the database still has it", async () => {
+    await addGame("sg_1");
+    const { pitchKey } = await keepGame("sg_1", 20);
+    expect(readSeasonGameProgress("sg_1")).toBeNull();
+
+    await noteKeptEngineGames(db);
+    const note = readSeasonGameProgress("sg_1")!;
+    expect(note.stateSnapshot.state.pitchKey).toBe(pitchKey);
+    expect(note.engineGame?.stored).toBe(true);
+    // Finding it doesn't make it the game that was played last.
+    expect(lastSeasonGameId()).toBeNull();
+
+    // What the page noted when it closed may be further than the database.
+    writeSeasonGameProgress({ ...note, seed: "noted" });
+    await noteKeptEngineGames(db);
+    expect(readSeasonGameProgress("sg_1")?.seed).toBe("noted");
+    await countFinishedLeagueGames(db);
+    expect(await statusOf("sg_1")).toBe("live");
+  });
+
+  it("drops a game that was left once it has another result, note or no note", async () => {
+    await addGame("sg_1");
+    await keepGame("sg_1", 20);
+    await dropClosedSeasonGames();
+    expect(await statusOf("sg_1")).toBe("live");
+    const doc = await db.seasonGames.findOne("sg_1").exec();
+    await doc!.patch({ status: "completed", boxscore: { homeScore: 1, awayScore: 0 } });
+    await dropClosedSeasonGames();
+    expect(await statusOf("sg_1")).toBeUndefined();
+    await noteKeptEngineGames(db);
+    expect(readSeasonGameProgress("sg_1")).toBeNull();
+  });
+});

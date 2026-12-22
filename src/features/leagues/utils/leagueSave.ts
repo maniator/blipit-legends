@@ -19,7 +19,9 @@ export const leagueGameIdOfSave = ({
   setup,
   stateSnapshot,
 }: Pick<SaveRecord, "setup" | "stateSnapshot">): string | null => {
-  const id = setup?.seasonGameId ?? stateSnapshot?.state?.gameInstanceId;
+  // Not every league game's id looks alike, but only a league game is named here.
+  if (setup?.seasonGameId) return setup.seasonGameId;
+  const id = stateSnapshot?.state?.gameInstanceId;
   return id?.startsWith(LEAGUE_GAME) ? id : null;
 };
 

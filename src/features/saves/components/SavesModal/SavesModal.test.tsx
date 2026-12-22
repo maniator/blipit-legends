@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { NewEngineGameContext, SaveNewGameContext } from "@feat/gameplay/context/newEngine";
@@ -518,6 +519,37 @@ describe("SavesModal", () => {
     expect(store.createSave).not.toHaveBeenCalled();
     expect(onSaveIdChange.mock.calls).toEqual(id ? [[id]] : []);
     expect(screen.queryAllByText("This game couldn't be saved.")).toHaveLength(id ? 0 : 1);
+  });
+
+  it("stores a league game on the new engine without asking for the place of a save", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const saves = ["1", "2", "3"].map((id) => makeSaveDoc({ id }));
+    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ saves }));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const saveNewGame = vi.fn(async () => "sg_1");
+    render(
+      <GamePlaceProvider value={{ leadsTo: "schedule" }}>
+        <NewEngineGameContext.Provider value={someNewGame}>
+          <SaveNewGameContext.Provider value={saveNewGame}>
+            <GameContext.Provider value={makeContextValue()}>
+              <SavesModal
+                strategy="balanced"
+                managedTeam={0}
+                managerMode={false}
+                currentSaveId={null}
+                onSaveIdChange={vi.fn()}
+                gameStarted
+              />
+            </GameContext.Provider>
+          </SaveNewGameContext.Provider>
+        </NewEngineGameContext.Provider>
+      </GamePlaceProvider>,
+    );
+    await openPanel();
+    expect(screen.getByText(/Continue it from the schedule/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("save-game-button"));
+    expect(saveNewGame).toHaveBeenCalledOnce();
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   it("handleSave stores no function fields in the state snapshot (regression: DataCloneError)", async () => {

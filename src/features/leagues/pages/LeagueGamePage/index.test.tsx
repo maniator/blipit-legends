@@ -13,6 +13,7 @@ import LeagueGamePage from "./index";
 
 vi.mock("@storage/db", () => ({ getDb: vi.fn().mockResolvedValue({}) }));
 vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({ continueLeagueGame: vi.fn() }));
+vi.mock("@feat/leagues/storage/seasonGameProgress", () => ({ noteKeptEngineGames: vi.fn() }));
 vi.mock("@feat/leagues/utils/leagueGame", () => ({
   loadLeagueGame: vi.fn(),
   setUpLeagueGame: vi.fn(),

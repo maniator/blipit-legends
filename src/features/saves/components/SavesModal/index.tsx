@@ -48,6 +48,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
     close,
     handleSave,
     saveError,
+    isKeptLeagueGame,
     handleLoad,
     handleDelete,
     handleExport,
@@ -103,6 +104,9 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
           <SmallButton onClick={handleSave} data-testid="save-game-button">
             {props.currentSaveId ? "Update save" : "Save current game"}
           </SmallButton>
+        )}
+        {isKeptLeagueGame && (
+          <EmptyMsg>This league game is kept by itself. Continue it from the schedule.</EmptyMsg>
         )}
         {saveError && <ErrorMsg role="alert">{saveError}</ErrorMsg>}
 

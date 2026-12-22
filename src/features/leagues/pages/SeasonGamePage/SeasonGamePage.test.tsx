@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { GameBreakdown, TeamBreakdown } from "@feat/leagues/storage/gameBreakdown";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -58,6 +58,7 @@ const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => 
   customTeamId: `ct_${key}`,
   runs: 0,
   hits: 0,
+  errors: null,
   batters: [],
   pitchers: [],
   ...overrides,
@@ -155,6 +156,23 @@ describe("SeasonGamePage", () => {
     ]);
     expect(screen.getByText("Name h1", { selector: "p" })).toHaveTextContent("HR: Name h1");
     expect(screen.getByText("Name a1 2", { selector: "p" })).toHaveTextContent("2B: Name a1 2");
+  });
+
+  it("shows errors only for games that kept them", () => {
+    open(playedGame);
+    expect(screen.queryByRole("columnheader", { name: "Errors" })).not.toBeInTheDocument();
+    cleanup();
+    const [away, home] = playedGame.teams;
+    open({
+      ...playedGame,
+      teams: [
+        { ...away, errors: 2 },
+        { ...home, errors: 0 },
+      ],
+    });
+    const lineScore = within(screen.getByRole("table", { name: "Runs by inning" }));
+    expect(lineScore.getByRole("columnheader", { name: "Errors" })).toHaveTextContent("E");
+    expect(cellsOf(lineScore.getByRole("row", { name: /AWY/ })).at(-1)).toBe("2");
   });
 
   it("opens a player's stats from their name", () => {

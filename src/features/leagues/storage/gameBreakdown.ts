@@ -8,6 +8,7 @@
  * - Older skipped games: only a score, which was drawn at random.
  * Nothing is filled in: what was not saved comes back as null or an empty list.
  */
+import type { OfficialScore } from "@feat/gameplay/context/gameStateTypes";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { findPitchersOfRecord, type PitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
@@ -25,7 +26,9 @@ export interface TeamBreakdown {
   runs: number;
   /** Null when hits were not saved with the game. */
   hits: number | null;
-  /** In lineup order, substitutes last. */
+  /** Null when errors were not saved with the game. */
+  errors: number | null;
+  /** In lineup order. Substitutes follow the one they came in for, or stand last if not known. */
   batters: BatterGameStatRecord[];
   /** In the order they pitched when that was saved, otherwise in roster order. */
   pitchers: PitcherGameStatRecord[];
@@ -57,6 +60,8 @@ interface SavedBoxscore {
   lineScore?: [number[], number[]];
   hits?: [number, number];
   pitchers?: [string[], string[]];
+  officialScore?: OfficialScore;
+  battingOrder?: [string[][], string[][]];
 }
 
 /** The final score of a finished game, or null while there is none. */
@@ -70,9 +75,19 @@ export const finalScoreOf = ({
     ? (boxscore as unknown as SavedBoxscore)
     : null;
 
+/** As the official scorer decided, or worked out for games that have no such decision. */
+const pitchersOfRecordIn = (
+  { officialScore }: SavedBoxscore,
+  lineScore: GameBreakdown["lineScore"],
+  [away, home]: GameBreakdown["teams"],
+): PitchersOfRecord | null => {
+  if (officialScore) return { winnerId: officialScore.winnerId, loserId: officialScore.loserId };
+  return lineScore && findPitchersOfRecord({ lineScore, pitchers: [away.pitchers, home.pitchers] });
+};
+
 /** Puts rows in the order of `playerIds`. Players who aren't listed come last. */
 const inOrderOf = <Row extends { playerId: string }>(rows: Row[], playerIds: string[]): Row[] => {
-  const rank = new Map(playerIds.map((id, index) => [id, index]));
+  const rank = new Map([...playerIds].reverse().map((id, i) => [id, playerIds.length - 1 - i]));
   const rankOf = ({ playerId }: Row) => rank.get(playerId) ?? playerIds.length;
   return [...rows].sort((a, b) => rankOf(a) - rankOf(b));
 };
@@ -138,7 +153,9 @@ export async function loadGameBreakdown(
       customTeamId: team.customTeamId,
       runs: side === 0 ? saved.awayScore : saved.homeScore,
       hits: saved.hits?.[side] ?? null,
+      errors: saved.officialScore?.errors[side] ?? null,
       batters: inOrderOf(batters.filter(isOurs), [
+        ...(saved.battingOrder?.[side].flat() ?? []),
         ...playerIdsOf(team, "lineup"),
         ...playerIdsOf(team, "bench"),
       ]),
@@ -170,10 +187,7 @@ export async function loadGameBreakdown(
       isForfeit || wasNeverPlayed ? null : (saved.innings ?? (run ? inningsOfOlderRun(run) : null)),
     lineScore,
     teams,
-    pitchersOfRecord:
-      lineScore && hasStats
-        ? findPitchersOfRecord({ lineScore, pitchers: [teams[0].pitchers, teams[1].pitchers] })
-        : null,
+    pitchersOfRecord: hasStats ? pitchersOfRecordIn(saved, lineScore, teams) : null,
     missing,
   };
 }
