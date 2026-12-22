@@ -1,0 +1,162 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { distance } from "@feat/broadcast/field/geometry";
+import type { Pacing, PlayScript } from "@feat/broadcast/timeline/types";
+import { beforeAll, expect, it, vi } from "vitest";
+
+import { filmGame } from "../regressions/games.testHelper";
+import { sampleActor, sampleRoot, sampleSpareBall, toWorld } from "./sampling";
+import { castFor } from "./stage";
+
+/** Between innings: people throw and catch for real, stay out of the way and hold nothing up. */
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+const SEEDS = [11, 42, 777];
+const film = (pacing: Exclude<Pacing, "instant">): PlayScript[] =>
+  SEEDS.flatMap((seed) => filmGame(seed, pacing));
+
+const releaseOf = ({ actors }: PlayScript): number => {
+  const pitcher = actors.find(({ role }) => role === "P")!;
+  const delivery = pitcher.segments.filter(({ motion }) => /^pitch_(windup|stretch)/.test(motion));
+  return delivery[delivery.length - 1]?.t0 ?? 0;
+};
+const isBreak = ({ cues }: PlayScript): boolean =>
+  cues.some(
+    (cue) => cue.kind === "booth" && ["half_break", "stretch", "welcome"].includes(cue.beat),
+  );
+const label = ({ event }: PlayScript, what: string, t: number): string =>
+  `#${event.seq} inning ${event.inning} ${what} at ${t.toFixed(1)}`;
+const apart = (a: Vec3, b: Vec3): number => Math.hypot(...a.map((v, i) => v - b[i]));
+
+let scripts: PlayScript[];
+let breaks: PlayScript[];
+beforeAll(() => {
+  scripts = film("realistic");
+  breaks = scripts.filter(isBreak);
+});
+
+it("gets pitcher, infield and outfield loose in nearly every break", () => {
+  const share = (test: (script: PlayScript) => boolean) =>
+    breaks.filter(test).length / breaks.length;
+  const starts = (role: string) => (script: PlayScript) =>
+    script.spareBalls.some(([first]) => first.kind === "held" && first.by === role);
+  expect(breaks.length).toBeGreaterThan(45);
+  expect(share(starts("P"))).toBeGreaterThan(0.9);
+  expect(share(starts("1B"))).toBeGreaterThan(0.8);
+  expect(share((s) => starts("LF")(s) || starts("RF")(s))).toBeGreaterThan(0.6);
+  expect(share((s) => s.spareBalls.length <= 3)).toBe(1);
+});
+
+it("clears every ball away before the pitcher starts the first delivery", () => {
+  for (const script of breaks)
+    for (const ball of script.spareBalls) {
+      const end = ball[ball.length - 1].t1;
+      expect(end, label(script, "ball", end)).toBeLessThan(releaseOf(script) + 0.6);
+    }
+});
+
+it("has everyone back in place for it", () => {
+  const problems: string[] = [];
+  for (const script of breaks) {
+    const t = releaseOf(script);
+    for (const { role, at } of castFor(script.event.before)) {
+      const track = script.actors.find((a) => a.role === role);
+      const off = track ? distance(sampleRoot(track, t).at, at) : 0;
+      if (role !== "on_deck" && off > 0.6)
+        problems.push(`${label(script, role, t)}: ${off.toFixed(1)} m`);
+    }
+  }
+  expect(problems.slice(0, 10)).toEqual([]);
+});
+
+it("moves each ball from hand to glove without a jump", () => {
+  const problems: string[] = [];
+  for (const script of breaks)
+    script.spareBalls.forEach((ball, n) =>
+      ball.slice(1).forEach(({ t0, kind }) => {
+        const [a, b] = [-1e-4, 1e-4].map((d) => sampleSpareBall(script, n, t0 + d)!);
+        if (apart(a, b) > 0.3)
+          problems.push(`${label(script, kind, t0)}: ${apart(a, b).toFixed(2)} m`);
+      }),
+    );
+  expect(problems.slice(0, 10)).toEqual([]);
+});
+
+it("throws the way people face, and never through anybody", () => {
+  const problems: string[] = [];
+  const horn = scripts.filter((s) => !isBreak(s));
+  for (const script of [...breaks, ...horn]) {
+    const live = releaseOf(script);
+    [script.ball, ...script.spareBalls].forEach((ball) =>
+      ball.forEach((seg, i) => {
+        if (seg.kind !== "flight" || seg.t0 > live) return;
+        const [from, to] = [ball[i - 1], ball.slice(i).find((s) => s.kind === "held")];
+        if (from?.kind === "held") {
+          const { yaw } = sampleRoot(script.actors.find((a) => a.role === from.by)!, seg.t0);
+          const off = Math.atan2(seg.to[0] - seg.from[0], seg.to[2] - seg.from[2]) - yaw;
+          const turned = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) * (180 / Math.PI);
+          if (turned > 25)
+            problems.push(`${label(script, from.by, seg.t0)}: ${turned.toFixed(0)}° off`);
+        }
+        const thrower = ball
+          .slice(0, i)
+          .filter((s) => s.kind === "held")
+          .pop();
+        const busy = [thrower, to].map((s) => (s?.kind === "held" ? s.by : null));
+        for (let t = seg.t0; t < seg.t1; t += 0.03) {
+          const k = (t - seg.t0) / (seg.t1 - seg.t0);
+          const x = seg.from[0] + (seg.to[0] - seg.from[0]) * k;
+          const z = seg.from[2] + (seg.to[2] - seg.from[2]) * k;
+          const d = seg.t1 - seg.t0;
+          const y =
+            seg.from[1] + (seg.to[1] - seg.from[1]) * k + 0.5 * seg.accel[1] * d * d * (k * k - k);
+          for (const track of script.actors) {
+            if (busy.includes(track.role) || t < track.visible[0] || t > track.visible[1]) continue;
+            const { at } = sampleRoot(track, t);
+            if (y < 2.1 && Math.hypot(at[0] - x, at[1] - z) < 0.6) {
+              problems.push(`${label(script, `${busy[0]}→${busy[1]}`, t)} hits ${track.role}`);
+              return;
+            }
+          }
+        }
+      }),
+    );
+  }
+  expect(problems.slice(0, 15)).toEqual([]);
+});
+
+it("moves nobody faster than they can run", () => {
+  const problems: string[] = [];
+  const step = 0.1;
+  for (const script of breaks.filter((_, n) => n % 4 === 0))
+    for (const track of script.actors) {
+      let was: Vec3 | null = null;
+      for (let t = track.visible[0]; t < Math.min(releaseOf(script), track.visible[1]); t += step) {
+        const { root, scale, pose } = sampleActor(track, t);
+        const now = toWorld(root, scale, pose.pelvis);
+        const speed = was ? Math.hypot(now[0] - was[0], now[2] - was[2]) / step : 0;
+        if (speed > 8) problems.push(`${label(script, track.role, t)}: ${speed.toFixed(1)} m/s`);
+        was = now;
+      }
+    }
+  expect(problems.slice(0, 10)).toEqual([]);
+});
+
+it("sends the ball round the infield after a strikeout with nobody on", () => {
+  const horns = scripts.filter((script) => {
+    const early = script.ball.filter((s) => s.t0 < releaseOf(script) - 1);
+    return !isBreak(script) && early.filter((s) => s.kind === "flight").length >= 3;
+  });
+  expect(horns.length).toBeGreaterThan(5);
+  for (const { event } of horns) {
+    expect(event.before.outs).toBeGreaterThan(0);
+    expect(event.before.baseLayout.some(Boolean)).toBe(false);
+  }
+});
+
+it("adds nothing to a break, and leaves the faster speeds alone", () => {
+  const waits = breaks.filter(({ event }) => event.inning > 1 && event.inning !== 7);
+  for (const script of waits) expect(releaseOf(script), label(script, "pitch", 0)).toBeLessThan(36);
+  for (const script of film("fast")) expect(script.spareBalls).toEqual([]);
+  for (const script of film("brisk").filter(isBreak))
+    if (script.event.inning !== 7) expect(releaseOf(script)).toBeLessThan(11);
+});

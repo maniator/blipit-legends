@@ -8,8 +8,13 @@ import type {
   TeamLook,
   TimeOfDay,
 } from "@feat/broadcast/renderer/types";
-import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
+import {
+  gameBallShows,
+  sampleBall,
+  sampleRoot,
+  sampleSpareBall,
+} from "@feat/broadcast/timeline/sampling";
+import type { BallSegment, CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
 import {
   ACESFilmicToneMapping,
   PCFSoftShadowMap,
@@ -65,12 +70,18 @@ const PIXEL_RATIO: Record<QualityLevel, { min: number; max: number }> = {
 /** Ultra draws finer than an ordinary monitor shows, which steadies thin lines and faces. */
 const ULTRA_FINER_THAN_SCREEN = 1.5;
 
+/** As many as people ever warm up with at once: pitcher, infield and outfield. */
+const SPARE_BALLS = 3;
+const isHeld = (ball: readonly BallSegment[], t: number): boolean =>
+  ball.some((s) => s.kind === "held" && s.t0 <= t && t < s.t1);
+
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
   readonly camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
   private readonly scene = new Scene();
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
+  private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
@@ -92,6 +103,7 @@ export class BroadcastScene {
     // One picture takes several passes; count them together.
     renderer.info.autoReset = false;
     this.ball = new BallView(scene);
+    this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene);
     this.actors = new ActorPool(scene, library, options.looks);
     this.governor = new FrameGovernor(this.pixelRatios, () => (this.resized = true));
@@ -227,10 +239,16 @@ export class BroadcastScene {
       this.camera.updateMatrixWorld();
       this.actors.update(frame.script, frame.time, this.camera);
       this.bat.update(frame.script, frame.time);
-      const held = frame.script.ball.some(
-        (s) => s.kind === "held" && s.t0 <= frame.time && frame.time < s.t1,
+      const { script, time } = frame;
+      const inPlay = gameBallShows(script, time) ? sampleBall(script, time) : null;
+      this.ball.update(inPlay, isHeld(script.ball, time), this.camera);
+      this.spares.forEach((view, n) =>
+        view.update(
+          sampleSpareBall(script, n, time),
+          isHeld(script.spareBalls[n] ?? [], time),
+          this.camera,
+        ),
       );
-      this.ball.update(sampleBall(frame.script, frame.time), held, this.camera);
     }
     this.park.update(this.clock, dt, this.camera);
     this.renderer.info.reset();
@@ -258,6 +276,7 @@ export class BroadcastScene {
     this.free?.dispose();
     this.actors.dispose();
     this.ball.dispose();
+    this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
     this.finish?.dispose();
     this.library.dispose();

@@ -4,8 +4,9 @@ import type { MotionName } from "@feat/broadcast/motion/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorOptions } from "./actorDraft";
-import { ActorDraft, FOREVER } from "./actorDraft";
-import { flight, flightPosition } from "./ballistics";
+import { ActorDraft } from "./actorDraft";
+import { BallDraft } from "./ballDraft";
+import { flight } from "./ballistics";
 import type { HandKind } from "./sampling";
 import type {
   ActorRole,
@@ -30,6 +31,12 @@ interface Throw {
   catchMotion?: MotionName | null;
   /** What each of them does afterwards. */
   then?: MotionName;
+  /** Another ball than the one the game is played with. */
+  ball?: BallDraft;
+  /** The way from hand to glove, when it isn't straight through the air. */
+  path?: (from: Vec3, to: Vec3) => BallSegment[];
+  /** How loud the catch is. */
+  gain?: number;
 }
 
 /** Seconds before release that the ball leaves the glove. */
@@ -38,7 +45,8 @@ const TRANSFER = 0.4;
 /** Everything one script needs while it is being written. */
 export class ScriptDraft {
   readonly actors = new Map<ActorRole, ActorDraft>();
-  ball: BallSegment[] = [];
+  private readonly gameBall = new BallDraft();
+  private readonly spares: BallDraft[] = [];
   readonly cues: Cue[] = [];
   readonly shots: Shot[] = [];
   revealAt = 0;
@@ -72,29 +80,28 @@ export class ScriptDraft {
     this.shots.push(shot);
   }
 
-  private closeBall(t: number): void {
-    this.ball = this.ball
-      .filter((s) => s.t0 < t - 1e-6)
-      .map((s) => {
-        if (s.t1 <= t) return s;
-        // Same trajectory, ended early: the end point moves along the path already flown.
-        return s.kind === "flight" ? { ...s, t1: t, to: flightPosition(s, t) } : { ...s, t1: t };
-      });
+  /** The ball the game is played with. */
+  get ball(): BallSegment[] {
+    return this.gameBall.segments;
+  }
+
+  /** One more ball, for people warming up. It is gone once its last segment is over. */
+  spareBall(): BallDraft {
+    const ball = new BallDraft();
+    this.spares.push(ball);
+    return ball;
   }
 
   hold(t0: number, by: ActorRole, hand: HandKind): void {
-    this.closeBall(t0);
-    this.ball.push({ t0, t1: FOREVER, kind: "held", by, hand });
+    this.gameBall.hold(t0, by, hand);
   }
 
   fly(...segments: BallSegment[]): void {
-    this.closeBall(segments[0].t0);
-    this.ball.push(...segments);
+    this.gameBall.fly(...segments);
   }
 
   dead(t0: number, at: Vec3): void {
-    this.closeBall(t0);
-    this.ball.push({ t0, t1: FOREVER, kind: "dead", at });
+    this.gameBall.dead(t0, at);
   }
 
   /** One player throws and another catches: motions, ball, glove and sound all meet. */
@@ -106,6 +113,9 @@ export class ScriptDraft {
     throwMotion = "field_throw",
     catchMotion = "field_catch_high",
     then = "stand",
+    ball = this.gameBall,
+    path = (hand, glove) => [flight(release, arrive, hand, glove)],
+    gain = 0.7,
   }: Throw): Vec3 {
     const thrower = this.get(from);
     const catcher = this.get(to);
@@ -115,10 +125,10 @@ export class ScriptDraft {
       thrower.face(start, yawToward(thrower.where(start).at, catcher.where(arrive).at), 0.3);
       thrower.sync({ motion: throwMotion, marker: "release", at: release, then });
     }
-    this.hold(Math.max(0, release - TRANSFER), from, "throwing");
-    this.fly(flight(release, arrive, thrower.hand("throwing", release), target));
-    this.hold(arrive, to, "glove");
-    this.sound(arrive, "glove_catch", target, 0.7);
+    ball.hold(Math.max(0, release - TRANSFER), from, "throwing");
+    ball.fly(...path(thrower.hand("throwing", release), target));
+    ball.hold(arrive, to, "glove");
+    this.sound(arrive, "glove_catch", target, gain);
     return target;
   }
 
@@ -155,6 +165,7 @@ export class ScriptDraft {
         fillWaits(track, { quiet: this.quiet, seed: `${event.seq}`, duration }),
       ),
       ball: this.ball,
+      spareBalls: this.spares.map(({ segments }) => segments),
       cues: [...this.cues].sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,

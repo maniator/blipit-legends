@@ -28,7 +28,8 @@ it.each(["realistic", "brisk", "fast"] as const)(
         stage = stageAfter(script);
         const note = (text: string) => problems.push(`${seed}#${event.seq} ${text}`);
         const pitcher = script.actors.find((a) => a.role === "P");
-        const windup = pitcher?.segments.find((s) => WINDUPS.has(s.motion));
+        // Any before the last one are warm-up pitches.
+        const windup = pitcher?.segments.filter((s) => WINDUPS.has(s.motion)).pop();
         if (!windup) continue;
         pitches++;
         const t = windup.t0;

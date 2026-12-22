@@ -18,6 +18,8 @@ import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
 import { castFor, matchStage, nearDugout } from "./stage";
 import type { Pacing } from "./types";
+import type { WarmupMoment } from "./warmups";
+import { roundTheHorn, warmUp } from "./warmups";
 
 type CastMember = ReturnType<typeof castFor>[number];
 type PreKind = "same_batter" | "new_batter" | "new_half" | "stretch" | "opening" | "first_pitch";
@@ -47,6 +49,9 @@ const JOG = 4.6;
 const HUSTLE = 6.2;
 const WALK = 1.7;
 
+/** The side in the field comes out and has time to get loose. */
+const BREAKS: ReadonlySet<PreKind> = new Set<PreKind>(["new_half", "stretch", "first_pitch"]);
+
 /** What kind of wait comes before the pitch, and who has to move during it. */
 export interface Assembly {
   kind: PreKind;
@@ -54,6 +59,8 @@ export interface Assembly {
   ready: number;
   /** When the pitcher has the ball. */
   armed: number;
+  /** What people warming up are doing, for the cameras to choose from. */
+  moments: WarmupMoment[];
 }
 
 const kindOf = (state: State, stage: Stage | null, batterId: string | null): PreKind => {
@@ -325,6 +332,12 @@ const comeToBat = (
   if (stops) batter.play("bat_step_in", deadline - batter.lasts("bat_step_in"), "bat_stance");
 };
 
+/** Seconds a fielder needs to their position at the start of a half inning. */
+const runOut = (from: GroundPoint, to: GroundPoint): number => {
+  const metres = distance(from, to);
+  return metres < 0.3 ? 0 : metres / (metres > 60 ? 6.2 : 4.9) + 0.6;
+};
+
 /** Teammates come up the dugout steps in file, not all out of the same spot. */
 const inFile = (from: GroundPoint, to: GroundPoint, place: number): GroundPoint => {
   const k = Math.min(0.5, (place * 1.2) / Math.max(1, distance(from, to)));
@@ -355,9 +368,13 @@ export const assemble = (
   const others = runners.flatMap(({ role, at }) => [at, origins.get(role)?.at ?? at]);
   const fresh = cast.filter(({ role }) => !origins.has(role)).map(({ role }) => role);
 
+  // With time to get loose, the side in the field doesn't dawdle on the way out.
+  const runsOut = BREAKS.has(kind) && pacing === "realistic";
   for (const member of cast) {
     const origin = origins.get(member.role);
-    const start = vary.range(0.05, kind === "same_batter" ? 0.4 : SET_OFF) * Math.min(1, ready / 5);
+    const eager = runsOut && member.team !== state.atBat;
+    const start =
+      vary.range(0.05, kind === "same_batter" || eager ? 0.4 : SET_OFF) * Math.min(1, ready / 5);
     const runner = member.role.startsWith("runner");
     const deadline = Math.max(
       start + 0.4,
@@ -387,13 +404,21 @@ export const assemble = (
       idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",
     });
     if (staying) resetInBox(actor, member, { from: start + 0.5, until: deadline, vary });
-    else if (plan) comeToBat(actor, member, { plan, start, deadline });
+    else if (plan) {
+      // The first hitter keeps clear of the plate while the pitcher warms up.
+      const late = runsOut && !plan.jogTo ? deadline - walkUpSeconds(source, member) - 0.5 : 0;
+      comeToBat(actor, member, { plan, start: Math.max(start, late), deadline });
+    } else if (eager)
+      bring(actor, member, { start, deadline: start + runOut(at, member.at), others });
     else if (!inPlace) bring(actor, member, { start, deadline, others: runner ? [] : others });
   }
   leaving.forEach((player, index) => sendOff(draft, player, { index, gone: ready * 0.94 }));
   addUmpires(draft);
-  const armed = returnBall(draft, stage, { kind, ready, pacing, cast });
-  return { kind, ready: Math.max(ready, armed + 0.9), armed };
+  const armed = returnBall(draft, stage, { kind, ready, pacing, cast, state, vary });
+  if (!BREAKS.has(kind)) return { kind, ready: Math.max(ready, armed + 0.9), armed, moments: [] };
+  const posts = new Map(cast.map((member) => [member.role, member]));
+  const occupied = state.baseLayout.some(Boolean);
+  return { kind, ready, ...warmUp(draft, { ready, posts, occupied, vary }) };
 };
 
 /** Gets the ball back to the pitcher from whoever ended the last play with it. Says when. */
@@ -405,12 +430,26 @@ const returnBall = (
     ready,
     pacing,
     cast,
-  }: Pick<Assembly, "kind" | "ready"> & { pacing: Pacing; cast: ReturnType<typeof castFor> },
+    state,
+    vary,
+  }: Pick<Assembly, "kind" | "ready"> & {
+    pacing: Pacing;
+    cast: ReturnType<typeof castFor>;
+    state: State;
+    vary: Cosmetic;
+  },
 ): number => {
   const holder = kind === "same_batter" || kind === "new_batter" ? stage?.holder : null;
   if (!holder || holder === "P" || !draft.actors.has(holder) || ready < 2.4) {
     draft.hold(0, "P", "glove");
     return 0;
+  }
+  // The catcher has it, one more is out and nobody is on: a strikeout, or as good as one.
+  const celebrates = holder === "C" && state.outs > 0 && !state.baseLayout.some(Boolean);
+  if (celebrates && kind === "new_batter" && pacing === "realistic") {
+    const posts = new Map(cast.map((member) => [member.role, member]));
+    const back = roundTheHorn(draft, { ready, posts, vary });
+    if (back !== null) return back;
   }
   const metres = distance(draft.get(holder).where(1).at, FIELDER_SPOTS.P);
   // Wait for the pitcher to finish walking back to the mound.
