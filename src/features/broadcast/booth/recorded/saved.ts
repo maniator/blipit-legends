@@ -22,12 +22,13 @@ const onMeteredPlan = (): boolean =>
   (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 /**
- * Saves the whole set, one small file at a time so the game never notices, and drops recordings
+ * Saves these recordings, one small file at a time so the game never notices, and drops recordings
  * that have since been replaced. The list is saved too: the service worker does not see the first
  * visit. False if it stopped early, to be carried on another time.
  */
 export const saveClips = async (
-  { urls, list }: { urls: readonly string[]; list: string },
+  /** `known` is everything on the list, wanted on this device or not. */
+  { urls, list, known }: { urls: readonly string[]; list: string; known: readonly string[] },
   /** Waits for a good moment. False to stop. */
   quiet: () => Promise<boolean>,
 ): Promise<boolean> => {
@@ -45,7 +46,7 @@ export const saveClips = async (
   const names = await fetch(list).catch(() => null);
   if (!names?.ok || isPage(names)) return false;
   await cache.put(absolute(list), names);
-  const wanted = new Set(urls.map(absolute));
+  const wanted = new Set(known.map(absolute));
   const old = (await cache.keys()).filter(({ url }) => url.endsWith(".mp3") && !wanted.has(url));
   await Promise.all(old.map((request) => cache.delete(request)));
   return true;

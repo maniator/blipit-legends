@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 
 import { loadFixture, startGameViaPlayBall } from "../utils/helpers";
 
-const TOPIC_COUNT = 12;
+const TOPIC_COUNT = 13;
 
 const topicPaths = (page: Page): Promise<string[]> =>
   page

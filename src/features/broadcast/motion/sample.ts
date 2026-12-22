@@ -25,13 +25,17 @@ import { add, addScaled, clamp, length, lerp, normalize, scale, smooth, sub } fr
 
 /** Styles are quantized so a whole roster shares a small set of compiled clips. */
 const STYLE_STEPS = 16;
-interface ReadyClip extends CompiledClip {
-  clip: AuthoredClip;
+interface ReadyClip extends CompiledClip<AuthoredClip> {
   /** Contact point at the marker with no target. */
   contact?: Vec3;
   /** For the latest ball swung at: how far the hips go out to it and how much the back bends. */
   lean?: { key: string; hips: Vec3; bend: number };
 }
+/** The way to first base differs by hand; everything else is mirrored after it is sampled. */
+export const ONE_SIDED: ReadonlySet<MotionName> = new Set<MotionName>([
+  "bat_drop_run",
+  "bat_bunt_run",
+]);
 const cache = new Map<string, ReadyClip>();
 /** Hardly two slides are alike, so only the latest are kept. */
 const SLIDES_KEPT = 32;
@@ -62,7 +66,7 @@ const TURN_STEP = Math.PI / 12;
 const stepTurn = ({ turn = 0, side }: MotionParams): number =>
   Math.round(((side === "L" ? -1 : 1) * turn) / TURN_STEP) * TURN_STEP + 0;
 
-const heightOf = ([, y]: Vec3): ClipContext["height"] =>
+const heightOf = ([, y]: Vec3): ClipContext["level"] =>
   y < 0.5 ? "shins" : y < 0.68 ? "knees" : "chest";
 
 type ClipName = Exclude<MotionName, LocomotionName>;
@@ -75,25 +79,28 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const slide = slides ? stepSlide(params) : undefined;
   const way = slide && Object.values(slide).map((v) => v.toFixed(2));
   const turn = name === "field_pivot" ? stepTurn(params) : undefined;
-  const height = name === "catcher_receive" && target ? heightOf(target) : undefined;
+  const level = name === "catcher_receive" && target ? heightOf(target) : undefined;
   const running = params.running && name === "field_backhand";
   const clear = params.clear && name === "catcher_throw";
-  const id = `${name}|${running}|${clear}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}|${way}|${turn}|${height}`;
+  const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
+  const side = ONE_SIDED.has(name) ? params.side : "R";
+  const id = `${name}|${running}|${clear}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${way}|${turn}|${level}|${height}`;
   const kept = slides ? slideCache : cache;
   let ready = kept.get(id);
   if (!ready) {
     const context: ClipContext = {
       style,
-      side: params.side,
+      side,
       target: far ? [-1, 0, 0] : undefined,
       aim,
       slide,
       running,
       clear,
       turn,
+      level,
       height,
     };
-    ready = compileClip(CLIPS[name](context)) as ReadyClip;
+    ready = compileClip(CLIPS[name](context));
     const { reach, markers } = ready.clip;
     if (reach) {
       const pose = finishFrame(sampleClip(ready, markers[reach.marker] ?? 0));

@@ -20,6 +20,7 @@ import type {
 } from "./types";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
+import { weariness } from "./weariness";
 
 /** Radians: how far round to the next base someone already stands as the ball comes. */
 const HALF_OPEN = 0.7;
@@ -208,7 +209,13 @@ export class ScriptDraft {
       significance: this.significance,
       highlight: this.highlight,
       actors: [...this.actors.values()].map(({ track }) =>
-        fillWaits(track, { quiet: this.quiet, seed: `${event.seq}`, duration }),
+        fillWaits(track, {
+          quiet: this.quiet,
+          seed: `${event.seq}`,
+          duration,
+          shots: this.shots,
+          worn: weariness(event.before),
+        }),
       ),
       ball: this.ball,
       spareBalls: this.spares.map(({ segments }) => segments),

@@ -13,6 +13,10 @@ def key_of(text):
     return re.sub(r"[^a-z0-9']+", " ", text.lower().replace("’", "'")).strip()
 
 
+# Lines that name a player, a team or a city. The game does not save them all on a device.
+NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|the .+ (lead it|are coming to bat)|it's baseball in .+)$")
+
+
 def main():
     report, clips, out, styles = json.load(open(sys.argv[1])), *sys.argv[2:5]
     good = [r for r in report if "bad" not in r]
@@ -32,6 +36,7 @@ def main():
         best = min(rows, key=lambda r: abs(r["pitch"][0] - usual[speaker, r["text"].endswith("!")]))
         manifest["clips"][speaker][key] = best["file"]
         shutil.copy(f"{clips}/{best['file']}.mp3", new); size += best["bytes"]; seconds += best["seconds"]
+    manifest["names"] = sorted({f for k, f in manifest["clips"]["play_by_play"].items() if NAMING.match(k)})
     json.dump(manifest, open(f"{new}/manifest.json", "w"), indent=0, sort_keys=True)
     shutil.rmtree(out, ignore_errors=True); os.replace(new, out)
     print(f"{len(takes)} lines, {size / 1e6:.2f} MB, {seconds / 60:.1f} minutes, usual pitch {usual}")

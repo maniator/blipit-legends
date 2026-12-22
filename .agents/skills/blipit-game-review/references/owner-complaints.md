@@ -49,3 +49,4 @@ Approved, so keep it: the recorded claps and cheers, the original stadium announ
 - Short freezes while something slides in.
 - Imported teams that vanish.
 - Any loss of Manager Mode in 3D.
+- The game playing on, with sound, behind another app. It should float, or pause; radio plays on.

@@ -2,11 +2,12 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { describe, expect, it } from "vitest";
 
 import { solePoint } from "./reach";
-import { GAITS, isLocomotion } from "./registry";
+import { CLIPS, GAITS, isLocomotion } from "./registry";
 import {
   getMotionExit,
   getMotionInfo,
   getMotionPoint,
+  ONE_SIDED,
   planMotionSteps,
   sampleMotion,
 } from "./sample";
@@ -158,6 +159,25 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
     sampleMotion(name, 0.9, LEFT);
     expect(sampleMotion(name, 0.3, RIGHT)).toEqual(before);
   });
+});
+
+describe("left and right", () => {
+  // Compiled movements are shared by both hands, so whatever differs by hand has to say so.
+  it.each(Object.keys(CLIPS) as (keyof typeof CLIPS)[])("%s is told apart if need be", (name) => {
+    const built = (["R", "L"] as const).map((side) =>
+      JSON.stringify(CLIPS[name]({ side, style: 0.5 })),
+    );
+    expect(built[0] !== built[1]).toBe(ONE_SIDED.has(name));
+  });
+});
+
+it("keeps the elbow at the ribs while the ball is hidden behind the back", () => {
+  for (const name of ["pitch_sign_nod", "pitch_sign_shake"] as const)
+    for (const t of [0.75, 1.1, 1.5]) {
+      const { joints } = momentOf(name, t, { side: "R", style: 0.5 });
+      // Level with the shoulder, the shoulder bulges and the sleeve tears.
+      expect(joints.lowerarm_r[1]).toBeLessThan(joints.upperarm_r[1] - 0.12);
+    }
 });
 
 describe("neighboring motions", () => {

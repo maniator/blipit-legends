@@ -1,5 +1,5 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, dugoutDoor } from "@feat/broadcast/field/geometry";
+import { distance, dugoutDoor, dugoutSpot, onDeckSpot } from "@feat/broadcast/field/geometry";
 
 import type { ActorRole } from "./types";
 
@@ -21,6 +21,31 @@ const APART = 1;
 export const wayIn = (team: 0 | 1, role: ActorRole): [GroundPoint, GroundPoint] => {
   const { outside, inside } = dugoutDoor(team, doorFor(role));
   return [outside, inside];
+};
+
+/** On the bench side of the rail, or in one of its openings. */
+export const behindRail = (at: GroundPoint, team: 0 | 1): boolean => {
+  const { outside, inside } = dugoutDoor(team, "plate");
+  const [x, z] = [inside[0] - outside[0], inside[1] - outside[1]];
+  const [front, back] = [(inside[0] + outside[0]) / 2, (inside[1] + outside[1]) / 2];
+  return distance(at, dugoutSpot(team)) < 7 && (at[0] - front) * x + (at[1] - back) * z > 0;
+};
+
+/** Metres somebody walking by leaves the hitter in the on-deck circle. */
+const DECK_BERTH = 1.7;
+
+/** Into the dugout from the diamond, round the next hitter if they are in the way. */
+export const wayHome = (from: GroundPoint, team: 0 | 1, role: ActorRole): GroundPoint[] => {
+  const [outside, inside] = wayIn(team, role);
+  if (behindRail(from, team)) return [inside];
+  const deck = onDeckSpot(team);
+  const metres = Math.max(1e-6, distance(from, outside));
+  const [dx, dz] = [(outside[0] - from[0]) / metres, (outside[1] - from[1]) / metres];
+  const [x, z] = [deck[0] - from[0], deck[1] - from[1]];
+  const along = x * dx + z * dz;
+  const aside = z * dx - x * dz;
+  if (along < 1 || along > metres || Math.abs(aside) > DECK_BERTH) return [outside, inside];
+  return [[deck[0], deck[1] - DECK_BERTH], outside, inside];
 };
 
 /** Out of the dugout, from the `place`th spot behind the opening. */

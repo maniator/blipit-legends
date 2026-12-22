@@ -15,7 +15,7 @@ import type { ActorDraft } from "./actorDraft";
 import { coachCrosses } from "./coachWalk";
 import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
-import { doorFor, lastPart, wayIn, wayOut } from "./dugoutWay";
+import { behindRail, doorFor, lastPart, wayIn, wayOut } from "./dugoutWay";
 import { keepApart } from "./keepApart";
 import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
@@ -173,7 +173,7 @@ const exitSeconds = (player: StagePlayer): number => {
 
 /** On the bench, or close enough to it to need the opening to get out. */
 const isInDugout = (player: StagePlayer): boolean =>
-  player.role.startsWith("bench_") || nearDugout(player);
+  player.role.startsWith("bench_") || nearDugout(player) || behindRail(player.at, player.team);
 
 /** Seconds between two people going through the same opening. */
 const IN_TURN = 0.5;
@@ -410,6 +410,9 @@ export const assemble = (
   const inPlace = kind === "opening";
   const matched = matchStage(cast, stage ?? { players: [], holder: null });
   const { origins, leaving } = matched;
+  // Someone the last play only kept in the dugout, unseen, comes out in file like the others.
+  for (const [role, { team, at }] of origins)
+    if (team !== state.atBat && distance(at, dugoutSpot(team)) < 0.01) origins.delete(role);
   const usual = LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12);
   // In a realistic broadcast the game waits for people. Shorter ones cut away and pick them up
   // farther along, so the field is just as clear when the pitch is thrown.
@@ -421,8 +424,13 @@ export const assemble = (
   const farthest = (a: CastMember, b: CastMember): number =>
     distance(wayIn(b.team!, b.role)[0], b.at) - distance(wayIn(a.team!, a.role)[0], a.at);
   const fresh = cast.filter(({ role }) => !origins.has(role)).sort(farthest);
-  /** Behind the coaches, the next hitter in front of the first, or in file. */
+  /** From their seat, or behind the coaches, the next hitter in front of the first, or in file. */
   const comingOut = ({ role, team, at }: CastMember): GroundPoint[] => {
+    const seat = origins.get(role);
+    if (seat) {
+      const out = [seat.at, ...wayOut(team!, role)];
+      return role === "batter" ? [...out, waitingSpot(team!), at] : [...out, at];
+    }
     if (role === "batter") return [...wayOut(team!, role, 2), waitingSpot(team!), at];
     if (role === "on_deck") return [...wayOut(team!, role, 1), at];
     const mates = fresh.filter((m) => doorFor(m.role) === doorFor(role) && m.team === team);
@@ -443,11 +451,7 @@ export const assemble = (
       ready - (runner ? 0.4 : SETTLE) * Math.min(1, ready / 5),
     );
     const seated = origin && isInDugout(origin);
-    const out = seated
-      ? [origin.at, ...comingOut(member).slice(member.role === "batter" ? 1 : 0)]
-      : origin || inPlace
-        ? null
-        : comingOut(member);
+    const out = seated ? comingOut(member) : origin || inPlace ? null : comingOut(member);
     const source = origin?.at ?? out?.[0] ?? member.at;
     const lane = out?.slice(1, -1) ?? [];
     // During a pitching change the hitter may have wandered off, and walks up again.
@@ -516,8 +520,8 @@ export const assemble = (
   if (!inPlace)
     keepApart(draft.actors.values(), {
       until: ready,
-      // Hitters keep their pace on the way to the box; everybody else steps round them.
-      movable: (role) => role !== "batter",
+      // Hitters keep to their walk up to the box; everybody else steps round them.
+      movable: (role, motion) => role !== "batter" || motion !== "bat_walk",
     });
   const armed = returnBall(draft, stage, { kind, ready, pacing, cast, state, vary });
   if (!BREAKS.has(kind)) return { kind, ready: Math.max(ready, armed + 0.9), armed, moments: [] };

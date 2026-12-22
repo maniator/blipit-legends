@@ -96,7 +96,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   } else {
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
-  if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event));
+  if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
   if (event.endsGame) over = finale(draft, event, { over, pacing });
   else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
   // A ball over the fence or a runner safe at the bag leaves nothing to crouch for.

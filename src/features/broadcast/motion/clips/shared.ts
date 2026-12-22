@@ -26,7 +26,9 @@ export interface ClipContext {
   clear?: boolean;
   turn?: number;
   /** `catcher_receive`: how high the pitch comes in. */
-  height?: "chest" | "knees" | "shins";
+  level?: "chest" | "knees" | "shins";
+  /** Height relative to the reference athlete. */
+  height?: number;
 }
 export interface MotionExit {
   x: number;

@@ -10,8 +10,10 @@ import * as base from "./clips/fieldBase";
 import { fieldDive } from "./clips/fieldDive";
 import * as ground from "./clips/fieldGround";
 import { fieldShuffle } from "./clips/fieldShuffle";
+import * as habits from "./clips/habits";
 import * as liveBall from "./clips/liveBall";
 import * as pitching from "./clips/pitching";
+import * as rail from "./clips/rail";
 import * as running from "./clips/running";
 import type { ClipBuilder } from "./clips/shared";
 import * as sliding from "./clips/sliding";
@@ -69,10 +71,20 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   celebrate: everyone.celebrate,
   dejected: everyone.dejected,
   high_five: everyone.highFive,
-  sit_bench: everyone.sitBench,
+  sit_bench: habits.sitBench,
+  sit_habit: habits.sitHabit,
+  sit_laugh: habits.sitLaugh,
+  sit_talk_left: habits.sitTalkLeft,
+  sit_talk_right: habits.sitTalkRight,
+  sit_listen_left: habits.sitListenLeft,
+  sit_listen_right: habits.sitListenRight,
+  rail_lean: rail.railLean,
+  rail_talk_left: rail.railTalkLeft,
+  rail_talk_right: rail.railTalkRight,
+  rail_listen_left: rail.railListenLeft,
+  rail_listen_right: rail.railListenRight,
   warmup_throw: everyone.warmupThrow,
   pitch_rub: battery.pitchRub,
-  pitch_wipe: battery.pitchWipe,
   pitch_rosin: battery.pitchRosin,
   pitch_sign_nod: battery.pitchSignNod,
   pitch_sign_shake: battery.pitchSignShake,
@@ -99,6 +111,11 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   idle_stretch: betweenField.idleStretch,
   idle_look: betweenField.idleLook,
   idle_fidget: betweenField.idleFidget,
+  pitch_spent: habits.pitchSpent,
+  habit_face: habits.habitFace,
+  habit_cap: habits.habitCap,
+  habit_think: habits.habitThink,
+  habit_spit: habits.habitSpit,
   umpire_rise: betweenField.umpireRise,
   umpire_crouch: betweenField.umpireCrouch,
   umpire_dust: betweenField.umpireDust,

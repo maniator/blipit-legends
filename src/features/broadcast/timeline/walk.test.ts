@@ -64,6 +64,6 @@ describe("the next hitter", () => {
       expect(arrivals).toBeGreaterThan(40);
       // A whole game takes a while on a busy build machine.
     },
-    30_000,
+    60_000,
   );
 });

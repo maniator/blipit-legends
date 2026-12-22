@@ -3,7 +3,7 @@ import { distance, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 
 import type { ActorDraft } from "./actorDraft";
-import { wayIn } from "./dugoutWay";
+import { wayHome } from "./dugoutWay";
 import type { Bag } from "./fielding";
 import { bagSpot, outerEdge } from "./fielding";
 import { routeLength } from "./route";
@@ -144,7 +144,7 @@ export const headIn = (
   { t, team, jog = false }: { t: number; team: 0 | 1; jog?: boolean },
 ): number => {
   const actor = draft.get(role);
-  const via = wayIn(team, role);
+  const via = wayHome(actor.where(t).at, team, role);
   const t1 = t + routeLength([actor.where(t).at, ...via]) / (jog ? 3.6 : 2);
   actor.go({ t0: t, t1, via });
   actor.hide(t1);

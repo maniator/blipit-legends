@@ -52,13 +52,13 @@ const across = pin("l", [0.06, 0.6, 0.5], { elbow: [0.9, 0.2, -0.3], turn: 88, f
 /** At the shins and below it is caught from underneath: fingers down, the pocket forward and up. */
 const scoop = pin("l", [0.06, 0.4, 0.5], { elbow: [0.5, -0.6, -0.6], turn: -90, flex: -54 });
 
-export const catcherReceive: ClipBuilder = ({ height = "chest" }) => {
+export const catcherReceive: ClipBuilder = ({ level = "chest" }) => {
   const c = 0.45;
   const { caught, deep } = {
     chest: { caught: mittOut, deep: mittDeep },
     knees: { caught: across, deep: across },
     shins: { caught: scoop, deep: scoop },
-  }[height];
+  }[level];
   return {
     duration: 1.1,
     loop: false,
