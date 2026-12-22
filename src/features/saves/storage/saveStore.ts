@@ -16,6 +16,7 @@ import type {
 
 import { canonicalJSON } from "./canonicalJSON";
 import { MAX_SAVES } from "./saveLimits";
+import { forgetStartedGame } from "./startedGame";
 import type { V2BundleCollections } from "./types";
 
 // DOC_SCHEMA_VERSION is the schemaVersion field on SaveRecord/EventRecord rows —
@@ -107,10 +108,12 @@ function buildStore(getDbFn: GetDb) {
      * Team IDs are stored as provided and validated on import by DB existence checks.
      * GameInner sources these from customTeamToGameId() which returns team.id directly.
      */
-    async createSave(setup: GameSetup, meta?: { name?: string }): Promise<string> {
+    async createSave(setup: GameSetup, meta?: { name?: string; id?: string }): Promise<string> {
       const db = await getDbFn();
       const now = Date.now();
-      const id = generateSaveId();
+      const id = meta?.id ?? generateSaveId();
+      // A game that is started again after a reload keeps the save it may already have.
+      if (meta?.id && (await db.saves.findOne(id).exec())) return id;
 
       // Enforce max-saves rule: evict the oldest save before inserting a new one.
       const allSaves = await db.saves.find({ sort: [{ updatedAt: "asc" }] }).exec();
@@ -135,7 +138,13 @@ function buildStore(getDbFn: GetDb) {
         setup: setup.setup,
         schemaVersion: DOC_SCHEMA_VERSION,
       };
-      await db.saves.insert(doc);
+      try {
+        await db.saves.insert(doc);
+      } catch (err) {
+        // The player left the game and came back while its save was still being made.
+        if (meta?.id && (err as { code?: string } | null)?.code === "CONFLICT") return id;
+        throw err;
+      }
       // New save has no events — seed counter at 0 to skip the DB-query path.
       nextIdxMap.set(id, 0);
       return id;
@@ -221,6 +230,8 @@ function buildStore(getDbFn: GetDb) {
         ...(summary?.stateSnapshot !== undefined && { stateSnapshot: summary.stateSnapshot }),
         ...(summary?.setup !== undefined && { setup: summary.setup }),
       });
+      // From here on a reload continues the save instead of starting the game again.
+      if (summary?.stateSnapshot) forgetStartedGame(saveId);
     },
 
     /**

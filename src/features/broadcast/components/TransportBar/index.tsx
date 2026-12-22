@@ -7,7 +7,7 @@ import { CAMERA_OPTIONS, PACING_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
 import { Bar, ManagerLabel, QuickSelects } from "./styles";
 
-export type PanelName = "manager" | "settings";
+export type PanelName = "manager" | "settings" | "more";
 
 type Props = {
   playback: PlaybackControls;
@@ -16,6 +16,8 @@ type Props = {
   /** False in spectator games, where the panel only tunes the AI. */
   canManage: boolean;
   gameOver: boolean;
+  /** There are extras to list. */
+  hasMore: boolean;
   openPanel: PanelName | null;
   onTogglePanel: (panel: PanelName) => void;
 };
@@ -26,6 +28,7 @@ const TransportBar: React.FunctionComponent<Props> = ({
   onSettingsChange,
   canManage,
   gameOver,
+  hasMore,
   openPanel,
   onTogglePanel,
 }) => {
@@ -106,6 +109,17 @@ const TransportBar: React.FunctionComponent<Props> = ({
       >
         <Icon name="settings" />
       </IconButton>
+      {hasMore && (
+        <IconButton
+          type="button"
+          onClick={() => onTogglePanel("more")}
+          aria-expanded={openPanel === "more"}
+          aria-label="More"
+          title="More"
+        >
+          <Icon name="more" />
+        </IconButton>
+      )}
     </Bar>
   );
 };

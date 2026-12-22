@@ -343,6 +343,7 @@ it("tells failures apart", () => {
   expect(failureReason(new TypeError("The network connection was lost."))).toBe("download");
   expect(failureReason(new Error("Unable to preload CSS for /a.css"))).toBe("download");
   expect(failureReason(new Error("Crowd file unavailable (404)"))).toBe("download");
+  expect(failureReason(new TypeError("assets/broadcast/a.js: not on the server"))).toBe("download");
   expect(failureReason(new TypeError("x.load is not a function"))).toBe("crash");
 });
 

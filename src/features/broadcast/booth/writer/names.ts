@@ -6,6 +6,8 @@ export interface SpokenPlayer {
   id: string;
   /** Usual reference: a surname, or "the catcher" when the roster has no names. */
   short: string;
+  /** The surname, also when somebody else on the field shares it. */
+  last?: string;
   /** First reference: full name, or "the Foxes catcher". */
   full: string;
   named: boolean;
@@ -110,6 +112,7 @@ export const spokenPlayer = (state: State, team: 0 | 1, id: string): SpokenPlaye
     return {
       id,
       short: isAmbiguous(state, id, last) ? nickname : last,
+      last,
       full: nickname,
       named: true,
     };

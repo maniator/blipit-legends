@@ -134,6 +134,17 @@ describe("ContactPage", () => {
     );
   });
 
+  it("fills in the problem code when the data can't be upgraded", () => {
+    renderPage("/contact?source=data-upgrade&code=DM4");
+
+    expect(screen.getByTestId("contact-page-data-upgrade-hint")).toHaveTextContent("DM4");
+    for (const id of ["contact-page-email-link", "contact-page-issue-link"]) {
+      const report = decodeURIComponent(screen.getByTestId(id).getAttribute("href") ?? "");
+      expect(report).toContain("Source: data-upgrade");
+      expect(report).toContain("Problem code: DM4");
+    }
+  });
+
   describe("Back", () => {
     const comeFrom = (referrer: string, pagesInTab: number) => {
       vi.spyOn(document, "referrer", "get").mockReturnValue(referrer);
@@ -160,16 +171,5 @@ describe("ContactPage", () => {
       comeFrom(helpPage, 1);
       expect(close).toHaveBeenCalledOnce();
     });
-  });
-
-  it("fills in the problem code when the data can't be upgraded", () => {
-    renderPage("/contact?source=data-upgrade&code=DM4");
-
-    expect(screen.getByTestId("contact-page-data-upgrade-hint")).toHaveTextContent("DM4");
-    for (const id of ["contact-page-email-link", "contact-page-issue-link"]) {
-      const report = decodeURIComponent(screen.getByTestId(id).getAttribute("href") ?? "");
-      expect(report).toContain("Source: data-upgrade");
-      expect(report).toContain("Problem code: DM4");
-    }
   });
 });

@@ -68,6 +68,24 @@ export class MeshBuilder {
     return this.quad(at(-1, 0, -1), at(1, 0, -1), at(1, 0, 1), at(-1, 0, 1), color);
   }
 
+  /** A round thing standing on `base`: rings of `[radius, height]`, from the bottom up. */
+  turned(
+    base: Point,
+    rings: readonly (readonly [number, number])[],
+    color: string,
+    sides = 10,
+  ): this {
+    const at = (ring: number, i: number): Point => {
+      const [r, y] = rings[ring]!;
+      const a = (i / sides) * Math.PI * 2;
+      return [base[0] + Math.sin(a) * r, base[1] + y, base[2] + Math.cos(a) * r];
+    };
+    for (let ring = 1; ring < rings.length; ring++)
+      for (let i = 0; i < sides; i++)
+        this.quad(at(ring - 1, i), at(ring - 1, i + 1), at(ring, i + 1), at(ring, i), color);
+    return this;
+  }
+
   /** Square bar between two points. */
   beam(from: Point, to: Point, thickness: number, color: string): this {
     const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const;

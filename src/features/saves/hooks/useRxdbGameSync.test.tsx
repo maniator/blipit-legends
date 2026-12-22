@@ -3,6 +3,11 @@ import * as React from "react";
 import type { ContextValue, GameAction } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import * as saveStoreModule from "@feat/saves/storage/saveStore";
+import {
+  keepStartedGame,
+  readStartedGame,
+  type StartedGame,
+} from "@feat/saves/storage/startedGame";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,6 +48,15 @@ const renderSync = (
 describe("useRxdbGameSync", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("never lets a finished game start again, even one that could not be saved", () => {
+    keepStartedGame({
+      saveId: "save_1",
+      setup: { seed: "a", playerOverrides: {} } as StartedGame["setup"],
+    });
+    renderSync(makeRefs(null), { gameOver: true });
+    expect(readStartedGame()).toBeNull();
   });
 
   it("does not flush on initial render", () => {

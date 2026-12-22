@@ -21,6 +21,9 @@ export const LINE_AT_BREAK = [
   "{ifRecorded}And that's the {point} of the {inning}.",
 ];
 export const DUE_UP = [
+  "{ifRecorded}Here's {firstUp}.",
+  "{ifRecorded}{firstUp} is next.",
+  "{ifRecorded}Here comes {firstUp}.",
   "Due up for {next}: {due}.",
   "Coming up for {next}, {due}.",
   "It'll be {due} for {next}.",

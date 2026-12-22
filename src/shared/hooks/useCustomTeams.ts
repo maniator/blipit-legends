@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { onDemoTeamsSeeded } from "@shared/hooks/useSeedDemoTeams";
 import { appLog } from "@shared/utils/logger";
 
 import type { CreateCustomTeamInput, TeamWithRoster, UpdateCustomTeamInput } from "@storage/types";
@@ -42,7 +43,8 @@ export function useCustomTeams(): CustomTeamsHook {
     CustomTeamStore.listCustomTeams()
       .then((list) => {
         if (!cancelled) {
-          setTeams(list);
+          // Seasons add many generated teams; the user's own come first.
+          setTeams([...list.filter((t) => !t.autogen), ...list.filter((t) => t.autogen)]);
           setLoading(false);
           hasLoaded.current = true;
         }
@@ -61,6 +63,9 @@ export function useCustomTeams(): CustomTeamsHook {
   }, [tick]);
 
   const refresh = React.useCallback(() => setTick((t) => t + 1), []);
+
+  // On the first launch the demo teams arrive after this list was read.
+  React.useEffect(() => onDemoTeamsSeeded(refresh), [refresh]);
 
   const createTeam = React.useCallback(
     async (input: CreateCustomTeamInput, meta?: { id?: string }): Promise<string> => {

@@ -8,7 +8,7 @@ import type { GameEvent, GameSetup, ProgressSummary, SaveRecord } from "@storage
 export interface SaveStoreHook {
   /** Reactively-updated list of all saves, sorted by most recently updated. */
   saves: SaveRecord[];
-  createSave: (setup: GameSetup, meta?: { name?: string }) => Promise<string>;
+  createSave: (setup: GameSetup, meta?: { name?: string; id?: string }) => Promise<string>;
   appendEvents: (saveId: string, events: GameEvent[]) => Promise<void>;
   updateProgress: (saveId: string, progressIdx: number, summary?: ProgressSummary) => Promise<void>;
   deleteSave: (saveId: string) => Promise<void>;
@@ -40,7 +40,7 @@ export const useSaveStore = (): SaveStoreHook => {
   );
 
   const createSave = React.useCallback(
-    (setup: GameSetup, meta?: { name?: string }) => SaveStore.createSave(setup, meta),
+    (setup: GameSetup, meta?: { name?: string; id?: string }) => SaveStore.createSave(setup, meta),
     [],
   );
 
