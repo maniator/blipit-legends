@@ -19,7 +19,13 @@ export const Curtain = styled.div`
 `;
 
 /** Wide enough to hide the whole picture at the moment it changes. */
-export const Band = styled.div<{ $color: string; $edge: string; $ink: string; $leaving: boolean }>`
+export const Band = styled.div<{
+  $color: string;
+  $edge: string;
+  $ink: string;
+  $leaving: boolean;
+  $there: boolean;
+}>`
   position: absolute;
   top: 0;
   bottom: 0;
@@ -36,12 +42,13 @@ export const Band = styled.div<{ $color: string; $edge: string; $ink: string; $l
   font-size: clamp(48px, 14vmin, 150px);
   font-weight: 900;
   letter-spacing: 0.04em;
-  ${({ $leaving }) =>
+  ${({ $leaving, $there }) =>
     $leaving
       ? css`
           animation: ${goOut} 0.35s ease-in;
         `
-      : css`
+      : !$there &&
+        css`
           animation: ${comeIn} 0.35s ease-out;
         `}
 `;

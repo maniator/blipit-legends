@@ -303,6 +303,31 @@ describe("play7thInningStretch", () => {
     play7thInningStretch();
     expect(window.AudioContext).not.toHaveBeenCalled();
   });
+
+  it("plays the notes of the song in waltz time", () => {
+    const notes: { hz: number; at: number }[] = [];
+    const param = { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() }; // prettier-ignore
+    (window.AudioContext as ReturnType<typeof vi.fn>).mockImplementationOnce(function () {
+      return {
+        currentTime: 0,
+        destination: {},
+        createGain: () => ({ connect: vi.fn(), gain: param }),
+        createOscillator: () => {
+          const frequency = { value: 0 };
+          const start = (at: number) => notes.push({ hz: Math.round(frequency.value), at });
+          return { connect: vi.fn(), frequency, start, stop: vi.fn() };
+        },
+        close: () => Promise.resolve(),
+      };
+    });
+    setAlertVolume(1);
+    play7thInningStretch();
+    // C C A G E G D, then the same again up to the long G.
+    const line = [262, 523, 440, 392, 330, 392];
+    expect(notes.map(({ hz }) => hz)).toEqual([...line, 294, ...line]);
+    const beats = notes.map(({ at }) => Math.round((at * 156) / 60));
+    expect(beats).toEqual([0, 2, 3, 4, 5, 6, 9, 12, 14, 15, 16, 17, 18]);
+  });
 });
 
 // ---------------------------------------------------------------------------

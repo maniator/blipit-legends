@@ -8,11 +8,13 @@ type Props = {
   seat: SeatControls;
   /** The other controls have stepped out of the picture. */
   idle: boolean;
+  /** The viewer tapped them away. */
+  dismissed: boolean;
   onChangeSeat: () => void;
 };
 
 /** Where to look from a seat. Dragging looks anywhere else, and these lead back. */
-const SeatBar: React.FunctionComponent<Props> = ({ seat, idle, onChangeSeat }) => {
+const SeatBar: React.FunctionComponent<Props> = ({ seat, idle, dismissed, onChangeSeat }) => {
   const attention = React.useSyncExternalStore(seat.subscribe, seat.attention);
   const Play = attention === "play" ? TextButton : QuietButton;
   const Screen = attention === "screen" ? TextButton : QuietButton;
@@ -22,7 +24,7 @@ const SeatBar: React.FunctionComponent<Props> = ({ seat, idle, onChangeSeat }) =
       aria-label="Your seat"
       data-testid="broadcast-seat"
       // Whoever looks away keeps the way back in sight.
-      $hidden={idle && attention === "play"}
+      $hidden={dismissed || (idle && attention === "play")}
     >
       <Play type="button" aria-pressed={attention === "play"} onClick={() => seat.onLook("play")}>
         Watch the play

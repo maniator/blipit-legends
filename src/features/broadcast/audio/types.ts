@@ -32,13 +32,22 @@ export interface StadiumAudio {
   flush(): void;
   /** Listener follows the camera in 3D; null = plain stereo for Classic. */
   setListener(pose: { position: Vec3; forward: Vec3 } | null): void;
+  /**
+   * On TV or radio, field microphones bring the action close and the broadcast's own music opens
+   * a break. Off it, the listener sits in the park: the farther the seat, the quieter, duller and
+   * later the field sounds, with the crowd all round.
+   */
+  setOnAir(onAir: boolean): void;
   /** Baseline crowd energy 0–1 from the game situation. */
   setExcitement(level: number): void;
   playSound(sound: SoundId, at: Vec3 | null, gain: number): void;
   playUmpire(call: UmpireCall): void;
   playCrowd(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
-  /** Resolves to seconds the piece will last; it fades out by `maxDuration`. */
-  playOrgan(piece: OrganPiece, options: { maxDuration: number }): number;
+  /**
+   * Returns the seconds the piece will last; it fades out by `maxDuration`. When a home hitter
+   * walks up, named by place in the order, their own song plays instead if all of it fits.
+   */
+  playOrgan(piece: OrganPiece, options: { maxDuration: number; walkUp?: number | null }): number;
   /** Fade whatever the organ is playing, e.g. as the pitcher comes set. */
   fadeOrgan(seconds: number): void;
   /**

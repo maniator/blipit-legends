@@ -67,14 +67,18 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Free view leaves the park, no way back                  | `renderer/cameras/FreeCamera`                        |
 | Hats float, helmets clip                                | `renderer/characters/headgear`                       |
 | Fans' hands come off, people in the aisles split        | `renderer/ballpark/crowd/joined`                     |
+| Seats end at an open edge with no railing               | `renderer/ballpark/railings`                         |
 | Umpire heard but no signal seen                         | `regressions/umpires`                                |
 | Someone else's back in a close-up                       | `regressions/blocked`, `renderer/cameras/clearView`  |
 | Cameras perfectly still, too many cuts                  | `regressions/telecast`                               |
 | Page cannot scroll, controls cut off on phones          | `e2e/tests/broadcast.spec.ts`                        |
 | "FINAL/10" touches the score on phones                  | `e2e/tests/broadcast.spec.ts`                        |
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                         |
+| Radio stops with the phone locked or in another app     | `lockScreen/useLockScreen`                           |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
 | Announcers stop inside a word ("Price is aboa-")        | `booth/recorded/endings`                             |
+| Players walk through or stand inside each other         | `timeline/keepApart`                                 |
+| Big screen makes watching from a seat choppy            | `renderer/seat/LiveFeed`, `ballpark/crowd/crowd`     |
 
 ## Only a person can judge
 
