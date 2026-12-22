@@ -800,7 +800,7 @@ const askedAt = (track: ActorTrack, asked: Looks, look: number): ArmShift => {
   return remember(asked, look, armShift(pose, { build, throws, glove: equipment.glove }));
 };
 /** Seconds around contact in which a swing goes exactly where the ball is. */
-const CONTACT = 0.12;
+const CONTACT = 0.08;
 /** How much the arms may be moved, 0 when the bat meets the ball. */
 const freeToMove = ({ segments }: ActorTrack, t: number): number => {
   const { motion, params, t0, offset } = segments[segmentIndex(segments, t)];

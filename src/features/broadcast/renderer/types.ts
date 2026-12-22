@@ -189,6 +189,8 @@ export interface Ballpark {
    * they sing with the organ and not with the announcement. Without it they keep their own time.
    */
   keepTime(music: CrowdMusic | null): void;
+  /** Swings the gate of a team's bullpen: 0 is shut, 1 is wide open. */
+  openGate(team: 0 | 1, share: number): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**

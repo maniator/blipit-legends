@@ -6,6 +6,7 @@ import type {
   CharacterSpec,
   TeamLook,
 } from "@feat/broadcast/renderer/types";
+import { isPenCatcher } from "@feat/broadcast/timeline/bullpen";
 import { faceFor } from "@feat/broadcast/timeline/moods";
 import {
   bottomHand,
@@ -64,6 +65,8 @@ export class ActorPool {
   private readonly frustum = new Frustum();
   private readonly matrix = new Matrix4();
   private readonly sphere = new Sphere(new Vector3(), 2.2);
+  /** Wherever a slide or a dive may have carried somebody from their spot on the path. */
+  private readonly reach = new Sphere(new Vector3(), 7);
   private frameNumber = 0;
   /** Where everyone is at one moment, which two cameras may ask for in the same frame. */
   private readonly sampled = new Map<ActorTrack, ReturnType<typeof sampleActor>>();
@@ -85,10 +88,11 @@ export class ActorPool {
     const { team, playerId, equipment, throws } = track;
     const own = playerId ?? track.role;
     const id = team === null ? `ump:${own}` : personId(script.event.before, team, own);
+    const staff = track.role.startsWith("coach_") || isPenCatcher(track.role);
     return {
       id,
       physique: track.physique,
-      kind: team === null ? "umpire" : track.role.startsWith("coach_") ? "coach" : "player",
+      kind: team === null ? "umpire" : staff ? "coach" : "player",
       look: team === null ? null : this.looks[team],
       ...this.shirts.wornBy(track, script),
       head: equipment.head,
@@ -200,7 +204,7 @@ export class ActorPool {
     }
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;
-    if (this.entries.size > KEEP) this.evict(script);
+    if (this.entries.size > this.keep(script)) this.evict(script);
   }
 
   /** Returns how far away the person appears to be; infinitely far when out of the picture. */
@@ -211,10 +215,15 @@ export class ActorPool {
     camera: PerspectiveCamera,
     smaller: number,
   ): number {
+    const { object } = character;
+    // Posing a body is the costly part, so nobody far outside the picture gets that far.
+    const [near, far] = sampleRoot(track, time).at;
+    this.reach.center.set(near, 1, far);
+    object.visible = this.frustum.intersectsSphere(this.reach);
+    if (!object.visible) return Infinity;
     const sample = this.sampled.get(track) ?? sampleActor(track, time);
     this.sampled.set(track, sample);
     const { root, scale, pose, hasBat, onBall } = sample;
-    const { object } = character;
     const ground = groundHeight(...root.at);
     object.position.set(root.at[0], ground, root.at[1]);
     object.rotation.y = root.yaw;
@@ -235,13 +244,18 @@ export class ActorPool {
     return distance;
   }
 
+  /** Whoever is in the bullpens comes on top of everybody else. */
+  private keep(script: PlayScript): number {
+    return KEEP + script.actors.filter(({ role }) => role.startsWith("pen_")).length;
+  }
+
   /** Lets the longest unused go, but never anyone in this play: the clock waits for its cast. */
   private evict(script: PlayScript): void {
     const cast = new Set(script.actors.map(keyOf));
     const old = [...this.entries]
       .filter(([key]) => !cast.has(key))
       .sort((a, b) => a[1].usedAt - b[1].usedAt);
-    for (const [key, entry] of old.slice(0, this.entries.size - KEEP)) {
+    for (const [key, entry] of old.slice(0, this.entries.size - this.keep(script))) {
       this.root.remove(entry.character.object);
       entry.character.dispose();
       this.entries.delete(key);
