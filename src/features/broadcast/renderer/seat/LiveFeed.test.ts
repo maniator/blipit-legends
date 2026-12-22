@@ -19,7 +19,12 @@ const setUp = (quality: QualityLevel, looking: readonly [number, number, number]
     render: vi.fn(() => order.push("render")),
   };
   const park = {
-    update: vi.fn(() => order.push("crowd")),
+    film: vi.fn(() => {
+      order.push("light stands");
+      return () => void order.push("own stands");
+    }),
+    update: vi.fn(),
+    wantsLivePicture: vi.fn(() => true),
     setLivePicture: vi.fn(),
   };
   const viewer = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
@@ -42,7 +47,9 @@ describe("the live picture on the big screen", () => {
   it("shows the players its own camera sees, not only those the viewer sees", () => {
     const { order, park, pose, update, viewer } = setUp("high", SCREEN.centre);
     update();
-    expect(order).toEqual(["pose", "crowd", "render"]);
+    expect(order).toEqual(["pose", "light stands", "render", "own stands"]);
+    // Working out the viewer's crowd again for this camera is what made phones stumble.
+    expect(park.update).not.toHaveBeenCalled();
     expect(pose.mock.calls[0]![0]).not.toBe(viewer);
     expect(park.setLivePicture).toHaveBeenCalledOnce();
   });
@@ -56,12 +63,56 @@ describe("the live picture on the big screen", () => {
     expect(low.renderer.render).not.toHaveBeenCalled();
   });
 
+  it("films nothing while the screen has something else to show", () => {
+    const { park, renderer, update } = setUp("high", SCREEN.centre);
+    park.wantsLivePicture.mockReturnValue(false);
+    update();
+    expect(renderer.render).not.toHaveBeenCalled();
+    park.wantsLivePicture.mockReturnValue(true);
+    update();
+    expect(renderer.render).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a struggling device more time for the viewer's own picture", () => {
+    const pictures = (dt: number): number => {
+      const { renderer, update } = setUp("medium", SCREEN.centre);
+      for (let t = 0; t < 10; t += dt) update(dt);
+      return renderer.render.mock.calls.length;
+    };
+    expect(pictures(1 / 60)).toBeGreaterThan(50);
+    expect(pictures(1 / 20)).toBeLessThan(35);
+  });
+
+  it("draws fewer pictures where each one makes the viewer's own stumble", () => {
+    const { renderer, update } = setUp("medium", SCREEN.centre);
+    let last = 0;
+    const picturesIn = (seconds: number, stumbles: boolean): number => {
+      const before = renderer.render.mock.calls.length;
+      for (let t = 0; t < seconds; ) {
+        const drew = renderer.render.mock.calls.length > last;
+        last = renderer.render.mock.calls.length;
+        const dt = drew && stumbles ? 1 / 25 : 1 / 60;
+        update(dt);
+        t += dt;
+      }
+      return renderer.render.mock.calls.length - before;
+    };
+    expect(picturesIn(10, false)).toBeGreaterThan(50);
+    picturesIn(3, true);
+    expect(picturesIn(10, true)).toBeLessThan(35);
+    // A phone that has cooled down gets its smoother screen back.
+    picturesIn(3, false);
+    expect(picturesIn(10, false)).toBeGreaterThan(50);
+  });
+
   it("keeps to its rate and gives the screen back at the end", () => {
     const { feed, park, renderer, update } = setUp("medium", SCREEN.centre);
-    update();
-    update(0.05);
+    const run = (frames: number): void => {
+      for (let i = 0; i < frames; i++) update(1 / 60);
+    };
+    run(9);
     expect(renderer.render).toHaveBeenCalledOnce();
-    update(0.2);
+    run(3);
     expect(renderer.render).toHaveBeenCalledTimes(2);
     feed.dispose();
     expect(park.setLivePicture).toHaveBeenLastCalledWith(null);

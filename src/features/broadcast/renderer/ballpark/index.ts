@@ -140,6 +140,16 @@ const assemble = (
     },
     setPortrait: board.setPortrait,
     setLivePicture: board.setLivePicture,
+    wantsLivePicture: board.wantsLivePicture,
+    film: (time, camera) => {
+      camera.updateMatrixWorld();
+      const back = [seats.film(camera), crowd.film(time, camera)];
+      around.setTrees(false);
+      return () => {
+        around.setTrees(true);
+        back.forEach((restore) => restore());
+      };
+    },
     keepClear: crowd.keepClear,
     setReducedMotion: (reduced) => {
       still = reduced;

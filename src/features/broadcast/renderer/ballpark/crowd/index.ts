@@ -1,7 +1,7 @@
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
-import { type Camera, Color, type Group, Matrix4, Vector2, Vector3 } from "three";
+import { type Camera, Color, Group, Matrix4, Vector2, Vector3 } from "three";
 
 import type { QualityLevel, TeamLook } from "../../types";
 import { buildSeats, type Seat, SECTIONS } from "../stands";
@@ -21,6 +21,11 @@ import { createWalkers, stepOf } from "./walkers";
 export interface Crowd {
   group: Group;
   update(time: number, camera: Camera): void;
+  /**
+   * The simplest bodies, fewer of them, for a second camera with a small picture. The viewer's own
+   * crowd is untouched, and back once the function it returns is called.
+   */
+  film(time: number, camera: Camera): () => void;
   react(kind: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
   /**
    * Music they can hear, `startsIn` seconds from now, or null when it stops. Tell them before a
@@ -77,6 +82,9 @@ const HEAD_HEIGHT = 1.15;
  * it, and rounding alone would swap their body back and forth as the lens drifts.
  */
 const KEEP = 0.08;
+/** The most people in a second camera's small picture, and seconds between their movements. */
+const FILMED = 600;
+const FILMED_PACE = 0.4;
 /** Seconds after which nobody is still up for a ball that came their way. */
 const FORGOTTEN = 14;
 
@@ -154,6 +162,12 @@ export const createCrowd = ({
       batches.add({ ...base, body, level: 1, capacity: walkers.length, walking: true }),
     );
   }
+
+  // Made when somebody first films, which only happens from a seat.
+  let extras: ReturnType<typeof createBatches> | null = null;
+  let filmed: (Batch | null)[] = [];
+  const group = new Group();
+  group.add(batches.group);
 
   const view = createView();
   const eye = new Vector3();
@@ -316,14 +330,61 @@ export const createCrowd = ({
     for (const batch of walking.values()) batch.flush();
   };
 
+  const film = (time: number, camera: Camera): (() => void) => {
+    if (!extras) {
+      const made = createBatches();
+      extras = made;
+      group.add(made.group);
+      filmed = bodies.map(
+        (count, body) =>
+        count ? made.add({ ...base, body, level: LEVELS - 1, capacity: FILMED, rich: false }) : null, // prettier-ignore
+      );
+    }
+    const visible = view.sections(camera);
+    clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    scale.set(camera.projectionMatrix.elements[0]!, camera.projectionMatrix.elements[5]!);
+    const seen: number[] = [];
+    for (const { id } of visible) {
+      const { start, count } = ranges[id]!;
+      for (let i = start; i < start + count; i++) {
+        const { x, y, z } = people[i]!.seat;
+        if (inPicture(x, y, z)) seen.push(i);
+      }
+    }
+    for (const batch of filmed) if (batch) batch.count = 0;
+    // Too many to draw leaves gaps all over the stands, not a section that nobody came to.
+    const step = Math.max(1, seen.length / FILMED);
+    for (let k = 0; k < seen.length; k += step) {
+      const i = seen[Math.floor(k)]!;
+      const person = people[i]!;
+      const batch = filmed[person.body]!;
+      if (batch.count >= batch.capacity) continue;
+      if (Math.abs(time - doneAt[i]!) > FILMED_PACE) {
+        think(i, person, time);
+        doneAt[i] = time;
+      }
+      const o = batch.count++ * FLOATS;
+      for (let n = 0; n < FLOATS; n++) batch.data[o + n] = doing[i * FLOATS + n]!;
+    }
+    for (const batch of filmed) batch?.flush();
+    const { group: theirs } = extras;
+    batches.group.visible = false;
+    theirs.visible = true;
+    return () => {
+      batches.group.visible = true;
+      theirs.visible = false;
+    };
+  };
+
   const note = (reaction: Reaction): void => {
     reactions.push(reaction);
     if (reactions.length > MAX_REACTIONS) reactions.shift();
   };
 
   return {
-    group: batches.group,
+    group,
     shown,
+    film,
     update: (time, camera) => {
       const passed = time - now;
       now = time;
@@ -414,6 +475,7 @@ export const createCrowd = ({
     },
     dispose: () => {
       batches.dispose();
+      extras?.dispose();
       texture.dispose();
       letters.dispose();
     },
