@@ -66,9 +66,9 @@ const CASES: Case[] = [
       state: { pendingDecision: { kind: "ibb_or_steal", base: 1, successPct: 81 } },
     },
     answers: {
-      "🥾 Intentional Walk": /intentional/i,
-      "⚡ Steal! (81%)": /steal/i,
-      "⏭ Skip": null,
+      "Intentional Walk": /intentional/i,
+      "Steal! (81%)": /steal/i,
+      Skip: null,
     },
   },
   {

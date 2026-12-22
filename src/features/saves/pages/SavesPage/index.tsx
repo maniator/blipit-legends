@@ -5,6 +5,7 @@ import SaveSlotList from "@feat/saves/components/SaveSlotList";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import Icon from "@shared/components/Icon";
 import { useNavigate, useOutletContext } from "react-router";
 
 import { teamsCollection } from "@storage/db";
@@ -103,7 +104,9 @@ const SavesPage: React.FunctionComponent = () => {
         )}
       </PageHeader>
 
-      <PageTitle>💾 Exhibition Saves</PageTitle>
+      <PageTitle>
+        <Icon name="saves" /> Exhibition Saves
+      </PageTitle>
 
       {loading ? (
         <LoadingState>Loading saves…</LoadingState>

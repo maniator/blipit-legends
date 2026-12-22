@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { useBackFromHelp } from "@feat/help/hooks/useBackFromHelp";
+import Icon from "@shared/components/Icon";
 import { useSearchParams } from "react-router";
 
 import {
@@ -101,7 +102,9 @@ const ContactPage: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <PageTitle>📬 Contact / Report Bug</PageTitle>
+      <PageTitle>
+        <Icon name="contact" /> Contact / Report Bug
+      </PageTitle>
       <Copy>
         If you spot something odd in the app, please send me a quick report so I can reproduce and
         fix it.
@@ -152,7 +155,8 @@ const ContactPage: React.FunctionComponent = () => {
           </SecondaryLink>
         ) : (
           <OfflineNote data-testid="contact-page-offline-note">
-            🔌 You appear to be offline. Connect to the internet to open a GitHub issue.
+            <Icon name="offline" /> You appear to be offline. Connect to the internet to open a
+            GitHub issue.
           </OfflineNote>
         )}
         <List>

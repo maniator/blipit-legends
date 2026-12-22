@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { renameSeason } from "@feat/league/storage/leagueStore";
 import { SEASON_NAME_MAX_LENGTH } from "@feat/league/utils/seasonName";
+import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
 
 import type { SeasonRecord } from "@storage/types";
@@ -75,7 +76,7 @@ const SeasonName: React.FunctionComponent<Props> = ({ season }) => {
           title="Rename season"
           data-testid="rename-season-button"
         >
-          ✏️
+          <Icon name="edit" />
         </RenameIconButton>
       </SeasonTitle>
     );
@@ -100,10 +101,10 @@ const SeasonName: React.FunctionComponent<Props> = ({ season }) => {
         data-testid="season-name-input"
       />
       <RenameIconButton type="submit" disabled={saving} aria-label="Save season name">
-        ✓
+        <Icon name="check" />
       </RenameIconButton>
       <RenameIconButton type="button" onClick={close} disabled={saving} aria-label="Cancel">
-        ✕
+        <Icon name="close" />
       </RenameIconButton>
       {problem !== null && <RenameError id={problemId}>{problem}</RenameError>}
     </RenameForm>

@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { HELP_CLOSE_MESSAGE, HELP_FRAME_NAME, HELP_HOME } from "@feat/help/helpAddress";
+import Icon from "@shared/components/Icon";
 
 import { CloseXButton, Dialog, DialogHeader, DialogTitle, HelpButton, HelpFrame } from "./styles";
 
@@ -55,7 +56,7 @@ const InstructionsModal: React.FunctionComponent<Props> = ({ openAt, onOpenChang
   return (
     <>
       <HelpButton onClick={open} aria-label="How to play" data-testid="instructions-help-button">
-        ?
+        <Icon name="help" size={20} />
       </HelpButton>
 
       <Dialog
@@ -67,9 +68,11 @@ const InstructionsModal: React.FunctionComponent<Props> = ({ openAt, onOpenChang
         data-testid="instructions-modal"
       >
         <DialogHeader>
-          <DialogTitle>⚾ Help</DialogTitle>
+          <DialogTitle>
+            <Icon name="help" /> Help
+          </DialogTitle>
           <CloseXButton onClick={close} aria-label="Close" data-testid="instructions-close-button">
-            ✕
+            <Icon name="close" />
           </CloseXButton>
         </DialogHeader>
         {frame && (

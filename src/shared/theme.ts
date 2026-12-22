@@ -2,25 +2,25 @@ export const theme = {
   colors: {
     // Backgrounds
     bgVoid: "#000000",
-    bgSurface: "#0F1E34",
-    bgInput: "#1C2E4A",
-    bgInputSm: "#1a2440",
-    bgGame: "#0a1628",
-    bgDeep: "#0a0a1a",
-    bgGameDeep: "#071020",
-    bgSurfaceAlt: "#1a1a2e",
-    bgPlayerDetail: "#0d1117",
-    bgImport: "#0a1525",
+    bgSurface: "#08221f",
+    bgInput: "#0c3430",
+    bgInputSm: "#0b2a26",
+    bgGame: "#061917",
+    bgDeep: "#030e0c",
+    bgGameDeep: "#041311",
+    bgSurfaceAlt: "#0c201e",
+    bgPlayerDetail: "#071311",
+    bgImport: "#061816",
     bgDropdown: "#111111",
-    bgPaginationHover: "#25254a",
+    bgPaginationHover: "#0f2e2a",
     bgSuccess: "#1a1400",
 
     // Borders
-    borderPanel: "#2a3a5a",
-    borderCard: "#2a3f60",
-    borderForm: "#4a6090",
-    borderSubtle: "#2a2a3a",
-    borderDark: "#1e3050",
+    borderPanel: "#14413d",
+    borderCard: "#134641",
+    borderForm: "#256c64",
+    borderSubtle: "#12312d",
+    borderDark: "#0d3732",
     borderAccent: "#994200",
     borderDanger: "#883333",
     borderLog: "#333333",
@@ -28,49 +28,49 @@ export const theme = {
     borderMid: "#444444",
     borderGameError: "#884e4e",
     borderGameSection: "#2a2a2a",
-    borderLineScore: "#1e3a5f",
-    borderLineScoreCell: "#0f2540",
-    borderLineScoreOff: "#2e4a6f",
-    borderTableRow: "#1a1a2a",
+    borderLineScore: "#0f413c",
+    borderLineScoreCell: "#0a2a26",
+    borderLineScoreOff: "#15524b",
+    borderTableRow: "#0c1f1d",
     borderWarn: "#886600",
     borderSavesDanger: "#7a3030",
     borderWhiteAlpha: "rgba(255, 255, 255, 0.4)",
-    borderFormAlpha35: "rgba(74, 96, 144, 0.35)",
-    borderFormAlpha40: "rgba(74, 96, 144, 0.4)",
-    borderFormAlpha30: "rgba(74, 96, 144, 0.3)",
+    borderFormAlpha35: "rgba(37, 108, 100, 0.35)",
+    borderFormAlpha40: "rgba(37, 108, 100, 0.4)",
+    borderFormAlpha30: "rgba(37, 108, 100, 0.3)",
 
     // Text
     textPrimary: "#ffffff",
-    textBody: "#cce0ff",
-    textBodyAlt: "#cce8ff",
-    textDialog: "#e0f0ff",
-    textMuted: "#BFC7CF",
+    textBody: "#eeddb9",
+    textBodyAlt: "#f2e3c5",
+    textDialog: "#faedd2",
+    textMuted: "#cac6ba",
     textSemiLight: "#bbbbbb",
     textLight: "#cccccc",
     textDisabled: "#555555",
-    textDimmer: "#8a9aaa",
+    textDimmer: "#a09883",
     textDropdown: "#dddddd",
-    textHint: "#6e88b1",
-    textLink: "#aaccff",
-    textSecondaryLink: "#88bbee",
+    textHint: "#6d8e87",
+    textLink: "#8fd8ce",
+    textSecondaryLink: "#61c8ba",
     textScore: "#e8d5a3",
-    textScoreHeader: "#8abadf",
-    textScoreDim: "#8fa6bf",
-    textNav: "#6ab0e0",
-    textNavDim: "#4a8abe",
-    textNavFaint: "#5f7694",
-    textFaint: "#a0b4d0",
-    textModalLink: "#7a9abf",
-    textReadOnly: "#8899bb",
-    textNavMid: "#7798cc",
-    textAccent: "#FF9A1F",
+    textScoreHeader: "#5bc6b7",
+    textScoreDim: "#aba391",
+    textNav: "#42bbaa",
+    textNavDim: "#349487",
+    textNavFaint: "#5e7a74",
+    textFaint: "#b8b2a3",
+    textModalLink: "#809e98",
+    textReadOnly: "#a19884",
+    textNavMid: "#3ba798",
+    textAccent: "#f6a62a",
     textTeamInfo: "#C99A2E",
 
-    // Accent — anchored to the newest logo palette (orange #FF9A1F and gold #F2C14E)
-    accentPrimary: "#FF9A1F",
-    accentBright: "#F2C14E",
+    // Accent: the mustard of the logo, and a lighter shade of it
+    accentPrimary: "#f6a62a",
+    accentBright: "#ffcb66",
     /** High-contrast dark text on gold/amber accent buttons */
-    btnPrimaryText: "#0b1a38",
+    btnPrimaryText: "#0a2624",
 
     // Status / interactive
     btnPrimaryBg: "#2a1200",
@@ -78,22 +78,22 @@ export const theme = {
     btnPrimaryBgActive: "#180a00",
     textDanger: "#ff7070",
     bgDanger: "#b30000",
-    bgNavActive: "#0f4880",
+    bgNavActive: "#135049",
     bgWarn: "#7A3300",
-    btnActionBg: "#FF6A00",
-    btnActionBgHover: "#CC5500",
+    btnActionBg: "#e8512b",
+    btnActionBgHover: "#d9451f",
     statusSuccess: "#4ade80",
-    statusWarn: "#FF9A1F",
+    statusWarn: "#f6a62a",
 
-    // BSO indicators — strike uses SVG gold, ball uses teal, out stays red
+    // BSO indicators: green balls, gold strikes, red outs
     bsoBall: "#44cc88",
-    bsoStrike: "#F2C14E",
+    bsoStrike: "#ffcb66",
     bsoOut: "#ff7070",
     /** Inner box-shadow on active BSO dots for grayscale/CVD distinguishability. */
     bsoDotInset: "rgba(0, 0, 0, 0.35)",
 
     // Countdown bar states
-    countdownWarn: "#FF9A1F",
+    countdownWarn: "#f6a62a",
     countdownDanger: "#ff4444",
 
     // Diamond / field indicators
@@ -112,23 +112,23 @@ export const theme = {
     errorBgTransparent: "rgba(80, 0, 0, 0.3)",
     textError: "#ff8080",
     bgSavesDangerHover: "rgba(120, 48, 48, 0.4)",
-    bgFormAlpha40: "rgba(74, 96, 144, 0.4)",
+    bgFormAlpha40: "rgba(37, 108, 100, 0.4)",
     textWarn: "#ff8888",
     textWarnStrong: "#ff9977",
-    textWarnSubtle: "#FF9A1F",
-    textWarnBold: "#F2C14E",
+    textWarnSubtle: "#f6a62a",
+    textWarnBold: "#ffcb66",
     bgWarnSurface: "#1a1a00",
 
     // Fatigue level indicators
     textFatigueHigh: "#ff6b6b",
-    textFatigueMed: "#F2C14E",
+    textFatigueMed: "#ffcb66",
 
     // Decision panel
-    bgDecisionOverlay: "rgba(0, 30, 60, 0.92)",
-    bgDecisionSection: "#1a2030",
-    bgDecisionButton: "#3a4a6a",
+    bgDecisionOverlay: "rgba(8, 34, 31, 0.92)",
+    bgDecisionSection: "#0e2422",
+    bgDecisionButton: "#1f524c",
     textDecisionActive: "#fef9e7",
-    textDecisionHighlight: "#F2C14E",
+    textDecisionHighlight: "#ffcb66",
 
     // Overlays
     overlayDark: "rgba(0, 0, 0, 0.75)",
@@ -137,16 +137,16 @@ export const theme = {
     shadowDark: "rgba(0, 0, 0, 0.9)",
 
     // Navigation / help button
-    helpButtonBg: "rgba(47, 63, 105, 0.7)",
-    helpButtonBgHover: "rgba(74, 96, 144, 0.9)",
-    navGroupBg: "rgba(47, 63, 105, 0.5)",
-    bgNavSection: "rgba(47, 63, 105, 0.35)",
-    bgFormAlpha15: "rgba(74, 96, 144, 0.15)",
-    bgFormAlpha60: "rgba(74, 96, 144, 0.6)",
+    helpButtonBg: "rgba(21, 72, 66, 0.7)",
+    helpButtonBgHover: "rgba(37, 108, 100, 0.9)",
+    navGroupBg: "rgba(21, 72, 66, 0.5)",
+    bgNavSection: "rgba(21, 72, 66, 0.35)",
+    bgFormAlpha15: "rgba(37, 108, 100, 0.15)",
+    bgFormAlpha60: "rgba(37, 108, 100, 0.6)",
 
     // Player selection highlights
-    bgPlayerSelected: "rgba(106, 176, 224, 0.12)",
-    bgPlayerHover: "rgba(106, 176, 224, 0.18)",
+    bgPlayerSelected: "rgba(58, 187, 175, 0.12)",
+    bgPlayerHover: "rgba(58, 187, 175, 0.18)",
     bgSubtle: "rgba(255, 255, 255, 0.04)",
 
     // Exhibition error
@@ -154,19 +154,19 @@ export const theme = {
     borderExhibitionError: "rgba(220, 40, 40, 0.4)",
 
     // Subdued text (between textMuted and textDimmer)
-    textSubdued: "#8895A2",
+    textSubdued: "#9b937e",
 
     // Chip / pill status backing colors
     chipSuccessBg: "rgba(74, 222, 128, 0.15)",
     chipSuccessBorder: "rgba(74, 222, 128, 0.3)",
-    chipWarnBg: "rgba(242, 193, 78, 0.15)",
-    chipWarnBorder: "rgba(242, 193, 78, 0.3)",
+    chipWarnBg: "rgba(255, 203, 102, 0.15)",
+    chipWarnBorder: "rgba(255, 203, 102, 0.3)",
     chipDangerBg: "rgba(255, 107, 107, 0.15)",
     chipDangerBorder: "rgba(255, 107, 107, 0.3)",
-    chipAccentBg: "rgba(255, 154, 31, 0.15)",
-    chipAccentBorder: "rgba(255, 154, 31, 0.3)",
-    chipNeutralBg: "rgba(160, 180, 208, 0.15)",
-    chipNeutralBorder: "rgba(160, 180, 208, 0.3)",
+    chipAccentBg: "rgba(246, 166, 42, 0.15)",
+    chipAccentBorder: "rgba(246, 166, 42, 0.3)",
+    chipNeutralBg: "rgba(96, 195, 185, 0.15)",
+    chipNeutralBorder: "rgba(96, 195, 185, 0.3)",
   },
   fonts: {
     sans: '"Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -260,11 +260,10 @@ export const theme = {
     bottomBar: "80px",
     /** Minimum height for the import/export paste textarea. */
     pasteTextarea: "80px",
-    /** Home-screen logo image — desktop, standard mobile, and compact mobile sizes. */
-    logoMd: "200px",
-    logoSm: "160px",
-    /** Compact mobile logo (home screen, small viewports). */
-    logoXs: "110px",
+    /** Home-screen logo width: desktop, short desktop windows, phones. */
+    logoMd: "264px",
+    logoSm: "200px",
+    logoXs: "176px",
   },
 } as const;
 

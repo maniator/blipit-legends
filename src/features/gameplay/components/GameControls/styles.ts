@@ -112,6 +112,9 @@ export const BatterUpButton = styled(Button)`
 `;
 
 export const HelpButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: ${({ theme }) => theme.colors.helpButtonBg};
   color: ${({ theme }) => theme.colors.textLink};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
@@ -331,6 +334,7 @@ export const DecisionTuningPanel = styled.div`
     left: 0;
     right: 0;
     z-index: 201;
+    background: ${({ theme }) => theme.colors.bgSurface};
     min-width: 0;
     max-width: 100%;
     max-height: 75dvh;

@@ -14,6 +14,7 @@ import {
 } from "@feat/league/utils/seasonName";
 import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import { useActiveSeason } from "@feat/leagues/hooks/useActiveSeason";
+import Icon from "@shared/components/Icon";
 import ModalShell from "@shared/components/ModalShell";
 import StatusBanner from "@shared/components/StatusBanner";
 import { appLog } from "@shared/utils/logger";
@@ -209,7 +210,9 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
       {errors.length > 0 && (
         <ErrorList role="status" aria-live="polite">
           {errors.map((err) => (
-            <ErrorText key={err}>⚠ {err}</ErrorText>
+            <ErrorText key={err}>
+              <Icon name="warning" /> {err}
+            </ErrorText>
           ))}
         </ErrorList>
       )}
@@ -310,7 +313,9 @@ function Step5({ state, dispatch, errors }: Step5Props): React.ReactElement {
       {errors.length > 0 && (
         <ErrorList role="status" aria-live="polite">
           {errors.map((err) => (
-            <ErrorText key={err}>⚠ {err}</ErrorText>
+            <ErrorText key={err}>
+              <Icon name="warning" /> {err}
+            </ErrorText>
           ))}
         </ErrorList>
       )}
@@ -431,7 +436,9 @@ function Step6({
       {errors.length > 0 && (
         <ErrorList aria-live="polite" role="status">
           {errors.map((err) => (
-            <ErrorText key={err}>⚠ {err}</ErrorText>
+            <ErrorText key={err}>
+              <Icon name="warning" /> {err}
+            </ErrorText>
           ))}
         </ErrorList>
       )}

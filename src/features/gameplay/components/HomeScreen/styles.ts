@@ -36,18 +36,20 @@ export const HomeContainer = styled.div`
 
 export const HomeLogo = styled.h1`
   width: ${({ theme }) => theme.sizes.logoMd};
-  height: ${({ theme }) => theme.sizes.logoMd};
   margin: 0;
 
   img {
     width: 100%;
-    height: 100%;
+    height: auto;
     display: block;
+  }
+
+  ${mq.shortNotMobile} {
+    width: ${({ theme }) => theme.sizes.logoSm};
   }
 
   ${mq.mobile} {
     width: ${({ theme }) => theme.sizes.logoXs};
-    height: ${({ theme }) => theme.sizes.logoXs};
   }
 `;
 

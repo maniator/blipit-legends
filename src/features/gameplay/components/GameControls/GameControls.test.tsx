@@ -356,7 +356,7 @@ describe("GameControls", () => {
     // Click once to pause
     fireEvent.click(btn);
     expect(btn).toHaveAttribute("aria-label", "Resume game");
-    expect(btn).toHaveTextContent("▶");
+    expect(btn.querySelector("[data-icon=play]")).toBeInTheDocument();
   });
 
   it("pause button shows Pause label when game is playing", () => {
@@ -364,7 +364,7 @@ describe("GameControls", () => {
     // Fresh render starts unpaused
     const btn = screen.getByTestId("pause-play-button");
     expect(btn).toHaveAttribute("aria-label", "Pause game");
-    expect(btn).toHaveTextContent("⏸");
+    expect(btn.querySelector("[data-icon=pause]")).toBeInTheDocument();
   });
 
   it("pausing the game stops the countdown of a waiting decision", async () => {

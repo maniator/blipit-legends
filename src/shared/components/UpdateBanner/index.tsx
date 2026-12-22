@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import Icon from "@shared/components/Icon";
+
 import { Actions, Banner, DismissButton, Message, ReloadButton } from "./styles";
 
 interface Props {
@@ -19,15 +21,15 @@ interface Props {
 const UpdateBanner: React.FunctionComponent<Props> = ({ onDismiss, onReload }) => (
   <Banner role="alert" data-testid="update-banner">
     <Message>
-      <span aria-hidden="true">⚠️ </span>A new version of BlipIt Baseball Legends is available.
-      Running an outdated version may cause unexpected game behavior — reload now to update.
+      <Icon name="warning" /> A new version of BlipIt Baseball Legends is available. Running an
+      outdated version may cause unexpected game behavior — reload now to update.
     </Message>
     <Actions>
       <ReloadButton onClick={onReload}>
-        <span aria-hidden="true">🔄 </span>Reload app
+        <Icon name="replay" /> Reload app
       </ReloadButton>
       <DismissButton onClick={onDismiss} aria-label="Dismiss update notice">
-        ✕
+        <Icon name="close" />
       </DismissButton>
     </Actions>
   </Banner>

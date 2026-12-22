@@ -350,7 +350,7 @@ describe("manager decisions", () => {
     [{ kind: "count30" }, "Swing away", { type: "set_one_pitch_modifier", payload: "swing" }],
     [{ kind: "count02" }, "Normal swing", { type: "set_one_pitch_modifier", payload: "normal" }],
     [{ kind: "ibb" }, "Yes, walk them", { type: "intentional_walk" }],
-    [{ kind: "ibb_or_steal", ...steal }, "⏭ Skip", { type: "skip_decision" }],
+    [{ kind: "ibb_or_steal", ...steal }, "Skip", { type: "skip_decision" }],
     [
       { kind: "defensive_shift" },
       "Normal Alignment",

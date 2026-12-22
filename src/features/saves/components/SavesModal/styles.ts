@@ -108,6 +108,10 @@ export const ErrorMsg = styled.p`
   margin: ${({ theme }) => theme.spacing.xs} 0 0;
 `;
 
+export const SuccessMsg = styled(ErrorMsg)`
+  color: ${({ theme }) => theme.colors.statusSuccess};
+`;
+
 export const Row = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.s6};

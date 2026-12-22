@@ -34,14 +34,16 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
 │           └── base/               # Hash and seeded numbers
 ├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
-│   ├── manifest.webmanifest        # PWA manifest: name "Ballgame", icons, theme_color #000000
-│   ├── og-image.png                # OG / Twitter card image (stable URL: /og-image.png)
-│   └── images/
-│       ├── blipit.svg              # SVG app icon (lossless wrapper around the 512 PNG)
-│       ├── blipit-192.png          # PWA icon 192×192
-│       ├── blipit-512.png          # PWA icon 512×512 / maskable
-│       ├── blipit-180.png          # Apple touch icon 180×180
-│       └── blipit-32.png           # Fallback favicon 32×32
+│   ├── manifest.webmanifest        # What an installed app is called, its icons and splash color
+│   ├── share.png                   # Picture shown with a shared link, 1200×630
+│   └── images/                     # All but logo.svg and favicon.svg are drawn by `yarn brand:icons`
+│       ├── logo.svg                # Home screen logo
+│       ├── favicon.svg, favicon-32.png
+│       ├── icon-192.png, icon-512.png    # Installed app
+│       ├── icon-maskable-512.png   # Installed app on Android, which cuts its own shape
+│       ├── icon-monochrome-512.png # Android's one-color themed icons
+│       ├── apple-touch-icon.png    # iPhone and iPad home screen, 180×180
+│       └── notification-badge.png  # Android's status bar
 ├── dist/                           # Build output (gitignored)
 ├── e2e/                            # Playwright E2E tests
 │   ├── fixtures/

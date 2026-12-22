@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import InstalledAppOffer from "@feat/broadcast/components/InstalledAppOffer";
+import Icon from "@shared/components/Icon";
 
 import { Attribution, AttributionLink, GhostBtn, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, SecondaryBtn, SecondaryQuietBtn, SectionLabel } from "./styles"; // prettier-ignore
 
@@ -41,12 +42,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
 }) => (
   <HomeContainer data-testid="home-screen">
     <HomeLogo>
-      <img
-        src="/images/blipit-512.png"
-        srcSet="/images/blipit-192.png 192w, /images/blipit-512.png 512w"
-        sizes="(max-width: 768px) 110px, 200px"
-        alt="BlipIt Baseball Legends"
-      />
+      <img src="/images/logo.svg" width={867} height={722} alt="BlipIt Baseball Legends" />
     </HomeLogo>
     <HomeSubtitle>Self-playing baseball simulator</HomeSubtitle>
     <InstalledAppOffer />
@@ -55,7 +51,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
     {activeSeasonId != null && onContinueSeason != null ? (
       <LeagueTeaserBox data-testid="league-play-teaser">
         <LeagueTeaserTitle>
-          <span aria-hidden="true">🏆</span> Continue Season
+          <Icon name="trophy" /> Continue Season
         </LeagueTeaserTitle>
         <LeagueTeaserSub>{activeSeasonLabel}</LeagueTeaserSub>
         <PrimaryBtn
@@ -69,7 +65,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
     ) : (
       <LeagueTeaserBox data-testid="league-play-teaser">
         <LeagueTeaserTitle>
-          <span aria-hidden="true">🏆</span> League Mode
+          <Icon name="trophy" /> League Mode
         </LeagueTeaserTitle>
         {onStartLeague != null ? (
           <>
@@ -97,33 +93,33 @@ const HomeScreen: React.FunctionComponent<Props> = ({
     <MenuGroup>
       {onResumeCurrent && (
         <PrimaryBtn onClick={onResumeCurrent} data-testid="home-resume-current-game-button">
-          ▶ Resume Current Game
+          <Icon name="play" /> Resume Current Game
         </PrimaryBtn>
       )}
       <SecondaryBtn onClick={onNewGame} data-testid="home-new-game-button">
-        New Exhibition Game
+        <Icon name="ball" /> New Exhibition Game
       </SecondaryBtn>
       <SecondaryBtn onClick={onLoadSaves} data-testid="home-load-saves-button">
-        Load Saved Game
+        <Icon name="saves" /> Load Saved Game
       </SecondaryBtn>
       {onCareerStats && (
         <SecondaryBtn onClick={onCareerStats} data-testid="home-career-stats-button">
-          Career Stats
+          <Icon name="stats" /> Career Stats
         </SecondaryBtn>
       )}
       <SecondaryBtn onClick={onManageTeams} data-testid="home-manage-teams-button">
-        Manage Teams
+        <Icon name="teams" /> Manage Teams
       </SecondaryBtn>
       {onHelp && (
         <SecondaryQuietBtn onClick={onHelp} data-testid="home-help-button">
-          How to Play
+          <Icon name="help" /> How to Play
         </SecondaryQuietBtn>
       )}
       {onContact && (
         <>
           <MenuDivider />
           <GhostBtn onClick={onContact} data-testid="home-contact-button">
-            Contact / Report Bug
+            <Icon name="contact" /> Contact / Report Bug
           </GhostBtn>
         </>
       )}

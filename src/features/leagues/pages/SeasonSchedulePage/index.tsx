@@ -4,6 +4,7 @@ import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/ty
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import EmptyState from "@shared/components/EmptyState";
+import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { useNavigate, useParams } from "react-router";
@@ -172,7 +173,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                               data-testid={`play-game-${game.id}`}
                               aria-label={`Play ${awayAbbrev} @ ${homeAbbrev} in Manager Mode`}
                             >
-                              ▶ Play
+                              <Icon name="play" /> Play
                             </GameActionBtn>
                           )}
                           <GameActionBtn
@@ -182,7 +183,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                             data-testid={`watch-game-${game.id}`}
                             aria-label={`Watch ${awayAbbrev} @ ${homeAbbrev}`}
                           >
-                            👁 Watch
+                            <Icon name="watch" /> Watch
                           </GameActionBtn>
                         </GameRowActions>
                       </>
