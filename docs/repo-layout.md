@@ -15,10 +15,11 @@
 ├── eslint.config.mjs               # ESLint flat config (TS + React + import-sort + Prettier + e2e overrides)
 ├── tsconfig.json                   # TypeScript config with path aliases (jsx: react-jsx)
 ├── vite.config.ts                  # Vite + Vitest config: React plugin, path aliases, vite-plugin-pwa, test section
-├── playwright.config.ts            # Playwright E2E config: 7 projects (determinism + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
+├── playwright.config.ts            # Playwright E2E config: 8 projects (determinism + broadcast + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
+├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # PWA manifest: name "Ballgame", icons, theme_color #000000
 │   ├── og-image.png                # OG / Twitter card image (stable URL: /og-image.png)
@@ -96,15 +97,11 @@
     │   │   ├── components/CustomTeamMatchup/
     │   │   │   └── index.tsx       # Custom team matchup selector (home/away + managed-team tabs)
     │   │   └── styles.ts           # Shared styled components for exhibition (CustomTeamMatchup tab styles)
-    │   ├── help/                   # /help route + in-game modal
-    │   │   ├── pages/HelpPage/
-    │   │   │   ├── index.tsx           # Standalone How to Play page at /help
-    │   │   │   └── styles.ts           # Styled components for help page
-    │   │   ├── components/HelpContent/
-    │   │   │   ├── index.tsx           # All help sections JSX (reused by HelpPage + InstructionsModal)
-    │   │   │   └── styles.ts           # Section + list styled components for help content
+    │   ├── help/                   # In-game help window (the help itself is in help-site/)
+    │   │   ├── helpAddress.ts          # Addresses and the close message shared with help-site/
+    │   │   ├── pages/HelpFallbackPage/ # /help addresses that are not a help page
     │   │   └── components/InstructionsModal/
-    │   │       ├── index.tsx           # Full-screen scrollable <dialog>; collapsible <details> sections; ✕ close button
+    │   │       ├── index.tsx           # "?" button and the window that frames /help/
     │   │       └── styles.ts           # Styled components for modal; HelpButton re-exported from GameControls/styles
     │   ├── saves/                  # /saves route + save persistence
     │   │   ├── pages/SavesPage/
@@ -170,6 +167,7 @@
     │   │       ├── schema.ts               # customTeamsSchema v3 (v0→v1→v2→v3 migrations)
     │   │       └── types.ts                # CustomTeamDoc, TeamPlayer, CreateCustomTeamInput, …
     │   └── gameplay/               # Gameplay simulation engine, shell components, hooks, and pages
+    │       ├── analytics/          # Reports game starts and finishes; see docs/analytics.md
     │       ├── components/
     │       │   ├── AppShell/
     │       │   │   └── index.tsx       # Pure layout component: renders <Outlet context={outletContext} />; provides AppShellOutletContext
@@ -217,11 +215,18 @@
     │       │   │   └── index.tsx       # Live batting stats table
     │       │   ├── RootLayout/index.tsx  # Top-level layout wrapper with ErrorBoundary
     │       │   ├── SubstitutionPanel/index.tsx  # Pinch hitter substitution UI
-    │       │   └── TeamTabBar/
-    │       │       ├── styles.ts       # Styled components for team tab bar
-    │       │       └── index.tsx       # Tab bar for switching between home/away team stats
+    │       │   ├── TeamTabBar/
+    │       │   │   ├── styles.ts       # Styled components for team tab bar
+    │       │   │   └── index.tsx       # Tab bar for switching between home/away team stats
+    │       │   └── UmpireCrew/
+    │       │       ├── styles.ts       # Styled components for the umpire list
+    │       │       └── index.tsx       # Names the four umpires working the game
     │       ├── constants/
     │       │   └── pitchTypes.ts       # PitchType enum + selectPitchType, pitchName helpers
+    │       ├── umpires/                # Who umpires each game (never touches the shared PRNG)
+    │       │   ├── types.ts            # Umpire, GameUmpires
+    │       │   ├── pool.ts             # 40 invented umpires in 10 crews; list order is part of the seed contract
+    │       │   └── assignUmpires.ts    # umpiresForSeed (exhibition), umpiresForSeasonGame (series crews, daily rotation)
     │       ├── context/                # Simulation engine — strict cycle-free dependency order
     │       │   ├── index.tsx           # GameContext, useGameContext(), State, ContextValue, GameProviderWrapper
     │       │   │                       #   Exports: LogAction, GameAction, Strategy, DecisionType, OnePitchModifier
@@ -261,6 +266,7 @@
     │   ├── hooks/
     │   │   └── useCustomTeams.ts   # useLiveRxQuery wrapper for the customTeams RxDB collection
     │   └── utils/
+    │       ├── analytics.ts        # sendEvent: fixed codes to Google Analytics, live site only
     │       ├── logger.ts           # Shared colored console logger; exports createLogger(tag) + appLog singleton
     │       ├── mediaQueries.ts     # Breakpoints + mq helpers: mq.mobile, mq.desktop, mq.tablet, mq.notMobile
     │       ├── rng.ts              # Seeded PRNG (mulberry32): initSeed, reinitSeed, random, getSeed, getRngState, restoreRng, restoreSeed, generateFreshSeed

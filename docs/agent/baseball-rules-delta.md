@@ -44,6 +44,16 @@ The PM Agent must consult this document for every baseball-rule question. Respon
 
 ---
 
+## Umpires
+
+| Rule area   | Official MLB                                                | Ballgame implementation                                                                                                             | Status         | Source                                           |
+| ----------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------ |
+| Crew        | Four umpires; the plate umpire calls balls and strikes      | Four named umpires per game, stored in `State.umpires`. Simulated season games get none until the headless sim runs the real engine | ⚠️ Delta       | `src/features/gameplay/umpires/`                 |
+| Rotation    | A crew stays for a series; first base takes the plate next  | Same in seasons. Exhibition games pick a crew from the seed                                                                         | ✅ Matches MLB | `src/features/gameplay/umpires/assignUmpires.ts` |
+| Zone habits | Umpires with wide or tight zones shift strikeouts and walks | Every call is correct for now. `missRate` and `zone` are stored for umpire challenges and affect nothing yet                        | ⚠️ Delta       | `src/features/gameplay/umpires/types.ts`         |
+
+---
+
 ## Runner advancement
 
 ### Hit-type outcomes (deterministic base rules)
@@ -144,11 +154,12 @@ Real baseball resolves each batted ball with full fielder positioning, reaction 
 
 ### Pinch hitter
 
-| Rule area                 | Official MLB                                                       | Ballgame implementation                                                                                                 | Status                              | Source               |
-| ------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | -------------------- |
-| Pinch-hitter substitution | Manager may substitute any bench player for any batter at any time | Only offered in Manager Mode: inning ≥ 7, <2 outs, runner on 2nd or 3rd, 0-0 count; bench player not already subbed out | ⚠️ Delta (constrained availability) | `reducer.ts:91-100`  |
-| Substitution permanence   | Substituted player may not re-enter                                | Subbed player tracked in `substitutedOut`; excluded from future pinch-hitter candidate lists                            | ✅ Matches MLB                      | `reducer.ts:102-103` |
-| Candidate ranking         | Manager's choice                                                   | Candidates sorted by `contactMod * 0.6 + powerMod * 0.4 + matchupDeltaPct` (handedness-aware)                           | ⚠️ Delta (automated ranking)        | `reducer.ts:146-153` |
+| Rule area                 | Official MLB                                                                                  | Ballgame implementation                                                                                                                                                                                                                                                                                                                                        | Status                              | Source                  |
+| ------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------- |
+| Pinch-hitter substitution | Manager may substitute any bench player for any batter at any time                            | Only offered in Manager Mode: inning ≥ 7, <2 outs, runner on 2nd or 3rd, 0-0 count; bench player not already subbed out                                                                                                                                                                                                                                        | ⚠️ Delta (constrained availability) | `reducer.ts:91-100`     |
+| Pinch runner              | Manager may replace any runner at any time; the substitute takes the base and the lineup slot | A lineup substitution for a player on base, through the 🔄 Substitution panel. The substitute takes the base in `baseRunnerIds` and a waiting steal gets their odds. The AI never pinch-runs. Exceptions: a batter who reached on a bunt fielder's choice has no identity on base and cannot be replaced, and a pinch runner who never bats gets no stats line | ⚠️ Delta (human manager only)       | `handlers/decisions.ts` |
+| Substitution permanence   | Substituted player may not re-enter                                                           | Subbed player tracked in `substitutedOut`; excluded from future pinch-hitter candidate lists                                                                                                                                                                                                                                                                   | ✅ Matches MLB                      | `reducer.ts:102-103`    |
+| Candidate ranking         | Manager's choice                                                                              | Candidates sorted by `contactMod * 0.6 + powerMod * 0.4 + matchupDeltaPct` (handedness-aware)                                                                                                                                                                                                                                                                  | ⚠️ Delta (automated ranking)        | `reducer.ts:146-153`    |
 
 ### Defensive shift
 

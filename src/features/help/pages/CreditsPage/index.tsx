@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { useNavigate } from "react-router";
+import { useBackFromHelp } from "@feat/help/hooks/useBackFromHelp";
 
 import { CREDITS } from "./credits";
 import {
@@ -20,11 +20,11 @@ import {
 
 /** The people whose work is in the game, and the licenses they share it under. */
 const CreditsPage: React.FunctionComponent = () => {
-  const navigate = useNavigate();
+  const handleBack = useBackFromHelp("/help");
   return (
     <PageContainer data-testid="credits-page">
       <PageHeader>
-        <BackBtn type="button" onClick={() => navigate("/help")} aria-label="Go back to help">
+        <BackBtn type="button" onClick={handleBack} aria-label="Go back to help">
           ← Back
         </BackBtn>
       </PageHeader>

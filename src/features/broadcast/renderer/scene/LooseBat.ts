@@ -5,6 +5,9 @@ import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { Scene } from "three";
 import { LatheGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3 } from "three";
 
+import { movesByItself } from "../finish/moving";
+import { bottomHand } from "./ActorPool";
+
 /** Radius along a 33.5 inch bat, from the knob up, in metres. */
 const PROFILE: readonly (readonly [radius: number, along: number])[] = [
   [0, 0],
@@ -32,7 +35,7 @@ export class LooseBat {
     const outline = PROFILE.map(([r, y]) => new Vector2(r, y));
     this.mesh = new Mesh(
       new LatheGeometry(outline, 14),
-      new MeshStandardMaterial({ color: "#b98a52", roughness: 0.42 }),
+      movesByItself(new MeshStandardMaterial({ color: "#b98a52", roughness: 0.42 })),
     );
     this.mesh.castShadow = true;
     this.mesh.visible = false;
@@ -45,7 +48,9 @@ export class LooseBat {
     this.mesh.visible = dropped !== undefined && Number.isFinite(dropped) && time >= dropped;
     if (!batter || dropped === undefined || !this.mesh.visible) return;
     const { pose, root } = sampleActor(batter, dropped - 1e-3);
-    const from: Vec3 = handPoint(batter, dropped - 1e-3, "throwing");
+    // It falls from the hand that has the knob end.
+    const holding = (bottomHand(batter) === "l") === (batter.throws === "R") ? "glove" : "throwing";
+    const from: Vec3 = handPoint(batter, dropped - 1e-3, holding);
     const [x, y, z] = pose.batDir ?? [0, -1, 0];
     const c = Math.cos(root.yaw);
     const s = Math.sin(root.yaw);

@@ -133,4 +133,43 @@ describe("ContactPage", () => {
       "https://example.com/game",
     );
   });
+
+  it("fills in the problem code when the data can't be upgraded", () => {
+    renderPage("/contact?source=data-upgrade&code=DM4");
+
+    expect(screen.getByTestId("contact-page-data-upgrade-hint")).toHaveTextContent("DM4");
+    for (const id of ["contact-page-email-link", "contact-page-issue-link"]) {
+      const report = decodeURIComponent(screen.getByTestId(id).getAttribute("href") ?? "");
+      expect(report).toContain("Source: data-upgrade");
+      expect(report).toContain("Problem code: DM4");
+    }
+  });
+
+  describe("Back", () => {
+    const comeFrom = (referrer: string, pagesInTab: number) => {
+      vi.spyOn(document, "referrer", "get").mockReturnValue(referrer);
+      vi.spyOn(window.history, "length", "get").mockReturnValue(pagesInTab);
+      renderPage();
+      fireEvent.click(screen.getByTestId("contact-page-back-button"));
+    };
+    const helpPage = `${window.location.origin}/help/troubleshooting/`;
+
+    it("goes to the home screen", () => {
+      comeFrom("", 3);
+      expect(screen.getByTestId("home-page-mock")).toBeInTheDocument();
+    });
+
+    it("returns to the help page that linked here", () => {
+      const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+      comeFrom(helpPage, 2);
+      expect(back).toHaveBeenCalledOnce();
+      expect(screen.getByTestId("contact-page")).toBeInTheDocument();
+    });
+
+    it("closes the tab that the help opened during a game", () => {
+      const close = vi.spyOn(window, "close").mockImplementation(() => {});
+      comeFrom(helpPage, 1);
+      expect(close).toHaveBeenCalledOnce();
+    });
+  });
 });

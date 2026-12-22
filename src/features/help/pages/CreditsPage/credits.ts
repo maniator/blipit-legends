@@ -57,7 +57,7 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
       },
       {
-        what: "Swinging",
+        what: "Running and swinging",
         by: "Carnegie Mellon University motion capture database, mocap.cs.cmu.edu, created with funding from NSF EIA-0196217. Shortened and fitted to our players.",
         license: "Free to use, not to be resold as recordings",
         source: "http://mocap.cs.cmu.edu",
@@ -104,6 +104,12 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         by: "Invented with the Qwen3-TTS voice model by the Qwen team. No real person's voice is copied.",
         source: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
         ...APACHE,
+      },
+      {
+        what: "Real applause, cheers, crowds and clapping hands",
+        by: "Freesound recordings by eeease, FoolBoyMedia, cognito perceptu, phillyfan972, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion, from the FSD50K collection. Cut and mixed.",
+        source: "https://freesound.org",
+        ...CC0,
       },
       {
         what: "Studio announcer voices and the crowd singing",

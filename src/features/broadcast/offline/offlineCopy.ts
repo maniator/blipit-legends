@@ -1,3 +1,5 @@
+import { downloadStep, track } from "@feat/broadcast/analytics/events";
+
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
 import { isPage } from "./isPage";
 
@@ -10,7 +12,7 @@ interface OfflineFile {
   bytes: number;
   hash: string;
 }
-interface OfflineList {
+export interface OfflineList {
   files: OfflineFile[];
   /** The script the build's page starts with, which changes whenever any code does. */
   page?: string;
@@ -24,19 +26,19 @@ export type OfflineState =
   | { status: "saved"; bytes: number }
   | { status: "failed"; bytes: number };
 
-const LIST = "broadcast/offline.json";
+export const LIST = "broadcast/offline.json";
 const AT_ONCE = 4;
 
-const url = (path: string): string => new URL(`${import.meta.env.BASE_URL}${path}`, location.href).href; // prettier-ignore
+export const url = (path: string): string => new URL(`${import.meta.env.BASE_URL}${path}`, location.href).href; // prettier-ignore
 const cacheFor = (path: string): string => (path.startsWith("assets/") ? CODE_CACHE : MEDIA_CACHE);
 const total = (files: readonly OfflineFile[]): number => files.reduce((n, f) => n + f.bytes, 0);
 
-const listIn = async (response: Response | undefined): Promise<OfflineList | null> => {
+export const listIn = async (response: Response | undefined): Promise<OfflineList | null> => {
   if (!response?.ok) return null;
   const list = (await response.json().catch(() => null)) as OfflineList | null;
   return Array.isArray(list?.files) && list.files.length > 0 ? list : null;
 };
-const savedList = async (): Promise<OfflineList | null> =>
+export const savedList = async (): Promise<OfflineList | null> =>
   // Opening a cache makes it, and nobody who stays in Classic should have one.
   (await caches.has(MEDIA_CACHE))
     ? listIn(await (await caches.open(MEDIA_CACHE)).match(url(LIST)))
@@ -53,7 +55,7 @@ const same = (a: readonly OfflineFile[], b: readonly OfflineFile[]): boolean => 
  * A tab left open across an update still runs the build before it. The newer build's files may not
  * suit it, so its own copy is left alone until the page is reloaded.
  */
-const isNewerThanPage = ({ page }: OfflineList): boolean => {
+export const isNewerThanPage = ({ page }: OfflineList): boolean => {
   const running = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src;
   return Boolean(page && running && url(page) !== running);
 };
@@ -62,8 +64,10 @@ let state: OfflineState = { status: "unknown" };
 let running: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 const set = (next: OfflineState): void => {
+  const step = downloadStep(state.status, next.status);
   state = next;
   listeners.forEach((notify) => notify());
+  if (step) track("broadcast_download", { item: "offline_3d", step });
 };
 
 export const offlineState = (): OfflineState => state;

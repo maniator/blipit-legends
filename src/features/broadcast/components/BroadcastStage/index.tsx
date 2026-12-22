@@ -1,5 +1,8 @@
 import * as React from "react";
 
+import { playName, track } from "@feat/broadcast/analytics/events";
+import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
+import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
 import MatchupStrip from "@feat/broadcast/components/MatchupStrip";
 import type {
@@ -19,6 +22,7 @@ import {
   useBroadcastScene,
 } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
+import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
@@ -28,8 +32,10 @@ import {
   usePlayEvents,
 } from "@feat/gameplay/context/index";
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
+import { currentSeedStr } from "@shared/utils/saves";
 import { useMediaQuery } from "usehooks-ts";
 
+import { scoreboardFeed } from "./boardStats";
 import { excitementOf } from "./excitement";
 import { Loading, StageFrame } from "./styles";
 
@@ -72,15 +78,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const liveRef = React.useRef(live);
   liveRef.current = live;
   const identity = live.teams[1];
+  const sceneRef = React.useRef<BroadcastScene | null>(null);
   const sound = useBroadcastSound({
     identity,
     game: live.teams.join(" at "),
     settings,
     paused,
     state: React.useCallback(() => liveRef.current, []),
+    onMusic: (music) => sceneRef.current?.keepTime(music),
   });
 
-  const sceneRef = React.useRef<BroadcastScene | null>(null);
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
   const [director] = React.useState(() => {
@@ -114,20 +121,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
 
-  // The simulator may only continue once there is a picture to show it in.
-  const attach = gate?.attach;
   const ready = status.phase === "ready";
-  const { whenReady } = sound;
-  React.useEffect(() => {
-    if (!attach || !ready) return;
-    let live = true;
-    // The park is on screen meanwhile; the first pitch waits so the welcome is not cut off.
-    void whenReady().then(() => live && attach(director));
-    return () => {
-      live = false;
-      attach(null);
-    };
-  }, [attach, director, ready, whenReady]);
+  const park = JSON.stringify([identity, looks]);
+  useHeldBack({ gate, source: director, park, ready, whenReady: sound.whenReady });
 
   // From now on 3D should work without a connection too. The game's own loading comes first.
   React.useEffect(() => {
@@ -169,6 +165,36 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     onPausedChange,
   });
 
+  const last = events[events.length - 1];
+  const countFrame = useBroadcastAnalytics({
+    settings,
+    status,
+    fullScreen: fullscreen.active,
+    popOut: floating.active,
+    paused,
+    managing: manager.controls?.managerMode === true,
+    gameOver: shown.gameOver,
+    // A finished game loaded from a save was not watched here.
+    finalPlay: shown.gameOver && last && "endsGame" in last && last.endsGame ? last.seq : null,
+  });
+  useStuckReport({
+    show,
+    last,
+    // Spectators have no manager controls, and their game starts by itself.
+    started: manager.controls?.gameStarted ?? true,
+    popOut: floating.active,
+    waitingForSomeone:
+      !ready ||
+      paused ||
+      (live.gameOver && show.settled) ||
+      !!live.pendingDecision ||
+      gate?.held === true,
+  });
+  const reportMoment = (moment: "skip" | "replay") => {
+    const script = director.frame()?.script;
+    if (script) track("broadcast_moment", { moment, play: playName(script.event) });
+  };
+
   // While only the floating window can be seen, draw no more than it shows.
   const { size: floatingSize } = floating;
   const onlyFloating = useDocumentHidden() && floating.active;
@@ -187,23 +213,17 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     return () => observer.disconnect();
   }, [status, onlyFloating, floatingSize]);
 
-  const { score, inning, atBat, balls, strikes, outs } = shown;
-  const [awayScore, homeScore] = score;
   React.useEffect(() => {
     if (status.phase !== "ready") return;
-    status.scene.setScoreboard({
-      away: looks[0].abbreviation,
-      home: looks[1].abbreviation,
-      score: [awayScore, homeScore],
-      inning,
-      half: atBat,
-      balls,
-      strikes,
-      outs,
-    });
+    const { scene } = status;
+    const about = { game: currentSeedStr(), pacing: settings.pacing };
+    const wantsNoise = scene.setScoreboard(scoreboardFeed(shown, looks, about));
     sound.audio()?.setExcitement(excitementOf(shown));
+    if (!wantsNoise) return;
+    scene.react("applause", 0.9, 1);
+    sound.audio()?.playCrowd("applause", 0.9, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, awayScore, homeScore, inning, atBat, balls, strikes, outs]);
+  }, [status, shown]);
 
   const [clip, setClip] = React.useState<{ position: number; rate: number } | null>(null);
   const refreshed = React.useRef(0);
@@ -213,6 +233,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     camera: settings.camera,
     floating: floating.active,
     onFrame: (scene) => {
+      countFrame();
       if (status.phase === "ready") floating.paint(status.canvas);
       const { position } = scene.camera;
       const forward = scene.camera.getWorldDirection(position.clone());
@@ -264,8 +285,18 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             playback={{
               paused,
               onPausedChange,
-              onSkip: show.canSkip ? () => director.skip() : null,
-              onReplay: show.canReplay ? () => director.startReplay() : null,
+              onSkip: show.canSkip
+                ? () => {
+                    director.skip();
+                    reportMoment("skip");
+                  }
+                : null,
+              onReplay: show.canReplay
+                ? () => {
+                    director.startReplay();
+                    reportMoment("replay");
+                  }
+                : null,
               unfolding: show.unfolding,
             }}
             replay={replay}

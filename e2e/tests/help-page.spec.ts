@@ -1,114 +1,197 @@
 /**
- * Regression tests for the Help page (/help) — specifically guards against
- * the mobile scrolling regression where flex children shrank to fit the fixed
- * 100dvh container height, making long content unscrollable.
- *
- * The "container scrollable" and "body overflow" tests are mobile-only because
- * on desktop the page uses normal document flow (min-height, no fixed height)
- * so the body scrolls naturally.  On mobile (≤768 px) body has overflow:hidden
- * and the PageContainer must act as the scroll container.
+ * The help: a static site at /help/ (help-site/), also shown in a frame during a game.
+ * Links between its pages are checked by `yarn build:help`.
  */
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { disableAnimations, resetAppState } from "../utils/helpers";
+import { loadFixture, startGameViaPlayBall } from "../utils/helpers";
 
-// Includes the two League Mode sections added with the Mini Sprint season docs.
-const HELP_SECTION_COUNT = 13;
+const TOPIC_COUNT = 12;
 
-/** Open every closed <details> in the help page and wait until all sections are open. */
-async function expandAllSections(page: Page): Promise<void> {
-  const closedSummaries = page.locator('[data-testid="help-page"] details:not([open]) > summary');
-  while ((await closedSummaries.count()) > 0) {
-    await closedSummaries.first().click();
-  }
-  await expect(page.locator('[data-testid="help-page"] details[open]')).toHaveCount(
-    HELP_SECTION_COUNT,
-  );
-}
+const topicPaths = (page: Page): Promise<string[]> =>
+  page
+    .locator("main .sl-link-card a")
+    .evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
 
-test.describe("Help page — all sections present", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-    await disableAnimations(page);
-    await page.getByTestId("home-help-button").click();
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
+test.describe("Help pages", () => {
+  test("every topic has its own page, which fits the screen", async ({ page }) => {
+    await page.goto("/help/");
+    const paths = await topicPaths(page);
+    expect(new Set(paths).size).toBe(TOPIC_COUNT);
+
+    for (const path of paths) {
+      const response = await page.goto(path);
+      // The words are in the HTML itself, not drawn by a script.
+      expect(await response!.text(), path).toContain("Read next");
+      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(1);
+    }
   });
 
-  test("all accordion sections are present", async ({ page }) => {
-    const sections = page.locator('[data-testid="help-page"] details');
-    await expect(sections).toHaveCount(HELP_SECTION_COUNT);
+  test("an address without the final slash still reaches its section", async ({ page }) => {
+    await page.goto("/help/saves#where-everything-is-stored");
+    await expect(page).toHaveURL(/\/help\/saves\/#where-everything-is-stored$/);
+    await expect(page.getByRole("heading", { name: "Where everything is stored" })).toBeInViewport({
+      timeout: 15_000,
+    });
   });
 
-  test("all sections can be expanded and show content", async ({ page }) => {
-    await expandAllSections(page);
-    // After expanding, every section body must have visible list items.
-    const listItems = page.locator('[data-testid="help-page"] details[open] li');
-    await expect(listItems.first()).toBeVisible();
-    const count = await listItems.count();
-    expect(count).toBeGreaterThan(0);
+  test("search finds the answer", async ({ page }) => {
+    await page.goto("/help/");
+    await page.getByRole("button", { name: "Search" }).click();
+    const search = page.getByRole("dialog", { name: "Search" });
+    await search.getByRole("textbox").pressSequentially("lost save");
+    await search.getByRole("link", { name: "Where did my save go?" }).click();
+    await expect(page).toHaveURL(/\/help\/saves\/.*#where-did-my-save-go$/);
+    await expect(page.getByRole("heading", { name: "Where did my save go?" })).toBeInViewport();
+  });
+
+  test("an unknown topic says so and leads to the topic list", async ({ page }) => {
+    await page.goto("/help/no-such-page/");
+    await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("link", { name: "See all help topics" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible();
   });
 });
 
-test.describe("Help page — mobile scrollability regression", { tag: "@mobile-only" }, () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-    await disableAnimations(page);
-    await page.getByTestId("home-help-button").click();
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
+test("Report a bug goes straight to the report page", async ({ page }) => {
+  await page.goto("/help/");
+  await page.getByRole("link", { name: "Report a bug" }).click();
+  await expect(page.getByTestId("contact-page-issue-link")).toBeVisible();
+  await page.getByTestId("contact-page-back-button").click();
+  await expect(page).toHaveURL(/\/help\/$/);
+});
+
+test("Credits are one tap from the help, and go back there", async ({ page }) => {
+  await page.goto("/help/");
+  await page.getByRole("link", { name: "Credits and licenses" }).click();
+  await expect(page.getByRole("heading", { name: "Credits" })).toBeVisible();
+  await page.getByRole("button", { name: "Go back to help" }).click();
+  await expect(page).toHaveURL(/\/help\/$/);
+});
+
+test.describe("Help during a game", () => {
+  test("a link into the app opens beside the game, which stays as it was", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "helpbug" });
+    await page.getByTestId("instructions-help-button").click();
+    const opened = page.waitForEvent("popup");
+    await page
+      .frameLocator('[data-testid="instructions-frame"]')
+      .getByRole("link", { name: "Report a bug" })
+      .click();
+    const report = await opened;
+    await expect(report.getByTestId("contact-page-issue-link")).toBeVisible();
+    const closed = report.waitForEvent("close");
+    await report.getByTestId("contact-page-back-button").click();
+    await closed;
+
+    await expect(page).toHaveURL(/\/game$/);
+    await page.getByTestId("instructions-close-button").click();
+    await expect(page.getByTestId("pause-play-button")).toHaveAttribute("aria-label", "Pause game");
   });
 
-  /**
-   * On mobile (≤768 px) body has overflow:hidden.  The PageContainer must be
-   * the scroll container (scrollHeight > clientHeight) rather than squishing
-   * its flex children into the fixed 100dvh height.
-   *
-   * Before the fix, flex-shrink:1 caused children to compress to fit 100dvh,
-   * so scrollHeight == clientHeight and scrolling was impossible.
-   */
-  test("PageContainer is scrollable when all sections are expanded", async ({ page }) => {
-    await expandAllSections(page);
-
-    const helpPage = page.getByTestId("help-page");
-    const { scrollHeight, clientHeight } = await helpPage.evaluate((el) => ({
-      scrollHeight: el.scrollHeight,
-      clientHeight: el.clientHeight,
-    }));
-
-    // Container must overflow and be scrollable.
-    expect(scrollHeight).toBeGreaterThan(clientHeight);
+  test("no link leads to a second game, which would change this one's settings", async ({
+    page,
+  }) => {
+    await startGameViaPlayBall(page, { seed: "helplinks" });
+    await page.getByTestId("instructions-help-button").click();
+    const main = page.frameLocator('[data-testid="instructions-frame"]').getByRole("main");
+    await main.getByRole("link", { name: "Start here" }).click();
+    await expect(main.getByText("Open New Exhibition Game")).toBeVisible();
+    await expect(main.getByRole("link", { name: "New Exhibition Game" })).toBeHidden();
+    await expect(main.getByRole("link", { name: "Load Saved Game" })).toBeHidden();
   });
 
-  /**
-   * Confirms the PageContainer can actually be scrolled on mobile after all
-   * sections are expanded — scrollTop advances from 0, proving the container
-   * is the scroll host.
-   */
-  test("can scroll PageContainer to the bottom with all sections open", async ({ page }) => {
-    await expandAllSections(page);
+  test("the game waits while help is open and carries on after", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "helpwaits" });
+    const pauseButton = page.getByTestId("pause-play-button");
+    const modal = page.getByTestId("instructions-modal");
+    const help = page.frameLocator('[data-testid="instructions-frame"]');
 
-    const helpPage = page.getByTestId("help-page");
-    await helpPage.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await page.getByTestId("instructions-help-button").click();
+    await expect(pauseButton).toHaveAttribute("aria-label", "Resume game");
+    // This would leave the game.
+    await expect(help.getByRole("link", { name: "← Home" })).toBeHidden();
 
-    const scrollTop = await helpPage.evaluate((el) => el.scrollTop);
-    expect(scrollTop).toBeGreaterThan(0);
+    const historyLength = await page.evaluate(() => window.history.length);
+    await help.getByRole("main").getByRole("link", { name: "Manager Mode" }).click();
+    await expect(help.getByRole("heading", { level: 1 })).toHaveText("Manager Mode");
+    await expect(page).toHaveURL(/\/game$/);
+    expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
+
+    // Escape closes the search first, then the help.
+    await help.getByRole("button", { name: "Search" }).click();
+    await expect(help.getByRole("textbox")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(help.getByRole("textbox")).toBeHidden();
+    await expect(modal).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+    await expect(pauseButton).toHaveAttribute("aria-label", "Pause game");
+  });
+});
+
+test("Resume Current Game is still there after reading the help", async ({ page }) => {
+  await startGameViaPlayBall(page, { seed: "helpresume" });
+  await page.getByTestId("back-to-home-button").click();
+  await page.getByTestId("home-help-button").click();
+  await page.getByRole("link", { name: "← Home" }).click();
+  await page.getByTestId("home-resume-current-game-button").click();
+  await expect(page.getByTestId("scoreboard")).toBeVisible();
+});
+
+test("a waiting decision holds its countdown and opens its own explanation", async ({ page }) => {
+  await loadFixture(page, "pending-decision.json");
+  const panel = page.getByTestId("manager-decision-panel");
+  await expect(panel).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId("instructions-help-button").click();
+  await expect(
+    page
+      .frameLocator('[data-testid="instructions-frame"]')
+      .getByRole("heading", { name: "Deploy defensive shift?" }),
+  ).toBeInViewport();
+  // On narrow screens a bar names the section being read.
+  const sectionBar = page
+    .frameLocator('[data-testid="instructions-frame"]')
+    .locator(".display-current");
+  if (await sectionBar.isVisible()) await expect(sectionBar).toHaveText("Deploy defensive shift?");
+  await expect(panel.getByText("timer paused")).toBeVisible();
+  await page.getByTestId("instructions-close-button").click();
+  await expect(panel.getByText("timer paused")).toBeHidden();
+  await panel.getByRole("button", { name: "Normal Alignment" }).click();
+  await expect(panel).toBeHidden();
+});
+
+test.describe("Help on a phone", { tag: "@mobile-only" }, () => {
+  test("the page scrolls to its end, and long tables turn into blocks", async ({ page }) => {
+    await page.goto("/help/manager-mode/");
+    const question = page.getByRole("rowheader", { name: "Balanced" });
+    const [cell, table] = await Promise.all([
+      question.boundingBox(),
+      page.getByRole("table").last().boundingBox(),
+    ]);
+    expect(cell!.width).toBeGreaterThan(table!.width * 0.9);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByRole("heading", { name: "Read next" })).toBeInViewport();
   });
 
-  /**
-   * On mobile the body must not grow to fit expanded content.
-   * body { overflow: hidden } is applied at ≤768 px, so body.scrollHeight
-   * must stay at or near window.innerHeight.
-   */
-  test("body does not grow beyond viewport when all sections are open", async ({ page }) => {
-    await expandAllSections(page);
-
-    const { bodyScrollHeight, viewportHeight } = await page.evaluate(() => ({
-      bodyScrollHeight: document.body.scrollHeight,
-      viewportHeight: window.innerHeight,
-    }));
-
-    // 2px tolerance for sub-pixel rounding.
-    expect(bodyScrollHeight).toBeLessThanOrEqual(viewportHeight + 2);
+  test("Escape closes the topic menu before the help itself", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "helpmenu" });
+    await page.getByTestId("instructions-help-button").click();
+    const help = page.frameLocator('[data-testid="instructions-frame"]');
+    const topic = help
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Glossary" });
+    await help.getByRole("button", { name: "Menu" }).click();
+    await expect(topic).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(topic).toBeHidden();
+    await expect(page.getByTestId("instructions-modal")).toBeVisible();
   });
 });

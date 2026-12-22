@@ -80,6 +80,14 @@ export interface TeamRoster {
   pitchers: TeamPlayer[];
 }
 
+/** The two colors a team wears, as lowercase "#rrggbb". */
+export interface TeamColors {
+  /** Cap and road jersey. */
+  primary: string;
+  /** Lettering and trim. */
+  secondary: string;
+}
+
 /** Freeform metadata on a custom team document. */
 export interface CustomTeamMetadata {
   notes?: string;
@@ -105,6 +113,8 @@ export interface TeamRecord {
   nickname?: string;
   city?: string;
   slug?: string;
+  /** Chosen colors. Absent until somebody picks some: read them through `teamColorsOf`. */
+  colors?: TeamColors;
   metadata: CustomTeamMetadata;
   /** Optional future hint for stat generation (e.g. "balanced", "power"). */
   statsProfile?: string;
@@ -182,6 +192,7 @@ export interface CreateCustomTeamInput {
   nickname?: string;
   city?: string;
   slug?: string;
+  colors?: TeamColors;
   roster: {
     lineup: TeamPlayer[];
     bench?: TeamPlayer[];
@@ -204,6 +215,7 @@ export interface UpdateCustomTeamInput {
   nickname?: string;
   city?: string;
   slug?: string;
+  colors?: TeamColors;
   roster?: {
     lineup?: TeamPlayer[];
     bench?: TeamPlayer[];
