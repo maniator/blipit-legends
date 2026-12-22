@@ -9,6 +9,10 @@ import {
   playersV1CollectionConfig,
   teamsV1CollectionConfig,
 } from "@feat/customTeams/storage/schemaV1";
+import {
+  engineEventsCollectionConfig,
+  engineGamesCollectionConfig,
+} from "@feat/engineGames/storage/schema";
 import { seasonGamesCollectionConfig } from "@feat/league/storage/seasonGamesSchema";
 import { seasonPlayerStateCollectionConfig } from "@feat/league/storage/seasonPlayerStateSchema";
 import { seasonsCollectionConfig } from "@feat/league/storage/seasonsSchema";
@@ -38,6 +42,8 @@ addRxPlugin(RxDBMigrationSchemaPlugin);
 import type {
   BatterGameStatRecord,
   CompletedGameRecord,
+  EngineEventsRecord,
+  EngineGameRecord,
   EventRecord,
   PitcherGameStatRecord,
   PlayerRecord,
@@ -62,6 +68,8 @@ export type DbCollections = {
   seasonTeams: RxCollection<SeasonTeamRecord>;
   seasonGames: RxCollection<SeasonGameRecord>;
   seasonPlayerState: RxCollection<SeasonPlayerStateRecord>;
+  engineGames: RxCollection<EngineGameRecord>;
+  engineEvents: RxCollection<EngineEventsRecord>;
 };
 
 export type BallgameDb = RxDatabase<DbCollections>;
@@ -93,6 +101,8 @@ const COLLECTION_CONFIGS = {
   seasonTeams: seasonTeamsCollectionConfig,
   seasonGames: seasonGamesCollectionConfig,
   seasonPlayerState: seasonPlayerStateCollectionConfig,
+  engineGames: engineGamesCollectionConfig,
+  engineEvents: engineEventsCollectionConfig,
 };
 
 const withoutAutoMigrate = <T extends Record<string, object>>(configs: T): T =>

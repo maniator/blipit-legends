@@ -1592,7 +1592,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@blipit/engine@workspace:packages/engine":
+"@blipit/engine@workspace:*, @blipit/engine@workspace:packages/engine":
   version: 0.0.0-use.local
   resolution: "@blipit/engine@workspace:packages/engine"
   languageName: unknown
@@ -5325,6 +5325,7 @@ __metadata:
   dependencies:
     "@astrojs/check": "npm:^0.9.12"
     "@astrojs/starlight": "npm:^0.43.4"
+    "@blipit/engine": "workspace:*"
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/sortable": "npm:^10.0.0"
     "@dnd-kit/utilities": "npm:^3.2.2"
