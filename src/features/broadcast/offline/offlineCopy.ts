@@ -31,7 +31,10 @@ const filesOf = async (response: Response | undefined): Promise<OfflineFile[] | 
   return Array.isArray(list?.files) && list.files.length > 0 ? list.files : null;
 };
 const savedList = async (): Promise<OfflineFile[] | null> =>
-  filesOf(await (await caches.open(MEDIA_CACHE)).match(url(LIST)));
+  // Opening a cache makes it, and nobody who stays in Classic should have one.
+  (await caches.has(MEDIA_CACHE))
+    ? filesOf(await (await caches.open(MEDIA_CACHE)).match(url(LIST)))
+    : null;
 const currentList = async (): Promise<OfflineFile[] | null> =>
   filesOf(await fetch(url(LIST), { cache: "no-cache" }).catch(() => undefined));
 

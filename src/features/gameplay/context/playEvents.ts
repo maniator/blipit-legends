@@ -1,5 +1,6 @@
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import { Hit } from "@shared/constants/hitTypes";
+import { appLog } from "@shared/utils/logger";
 
 import type { GameAction, State } from "./gameStateTypes";
 import type { BattedBallType } from "./pitchSimulation";
@@ -411,13 +412,30 @@ export interface SimulationState {
   nextSeq: number;
 }
 
+/** Events only describe the game, so failing to describe a move must never stop it. */
+const describe: typeof derivePlayEvent = (before, action, after, seq) => {
+  try {
+    return derivePlayEvent(before, action, after, seq);
+  } catch (error) {
+    appLog.error(`[play events] could not describe "${action.type}":`, error);
+    return {
+      seq,
+      before,
+      after,
+      inning: before.inning,
+      battingTeam: before.atBat,
+      kind: "session",
+    };
+  }
+};
+
 /** Lifts a pure game reducer so each transition also records its typed play event. */
 export const withPlayEvents =
   (gameReducer: (state: State, action: GameAction) => State) =>
   (sim: SimulationState, action: GameAction): SimulationState => {
     const game = gameReducer(sim.game, action);
     if (game === sim.game) return sim;
-    const event = derivePlayEvent(sim.game, action, game, sim.nextSeq);
+    const event = describe(sim.game, action, game, sim.nextSeq);
     if (!event) return { ...sim, game };
     return {
       game,

@@ -33,8 +33,11 @@ const BROADCAST_PITCH_DELAY = 60;
 /** Wires all game-controls hooks and localStorage state into a single value. */
 export const useGameControls = ({
   gameStarted = false,
+  managerModeAllowed = true,
 }: {
   gameStarted?: boolean;
+  /** False when only watching. The stored setting may belong to a game in another tab. */
+  managerModeAllowed?: boolean;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
   const { pendingDecision, teams, inning, atBat, batterIndex, gameOver } = currentState;
@@ -62,7 +65,7 @@ export const useGameControls = ({
   const safeStrategy: Strategy = VALID_STRATEGIES.includes(strategy) ? strategy : "balanced";
   const safeManagedTeam: 0 | 1 = managedTeam === 0 || managedTeam === 1 ? managedTeam : 0;
   const safeSpeed = VALID_SPEEDS.includes(speed) ? speed : SPEED_NORMAL;
-  const safeManagerMode = typeof managerMode === "boolean" ? managerMode : false;
+  const safeManagerMode = managerModeAllowed && managerMode === true;
   const safeAnnouncementVolume =
     typeof announcementVolume === "number" && announcementVolume >= 0 && announcementVolume <= 1
       ? announcementVolume
