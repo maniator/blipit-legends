@@ -48,7 +48,49 @@ export const takesExtraBase = ({ margin, strategy, outs, base }: ExtraBaseSituat
   if (base === 2) needed -= 0.25;
   // Never make the first or third out at third base.
   if (base === 3 && outs !== 1) needed += 0.1;
-  return margin >= needed;
+  // However bold, nobody runs into a throw that beats them.
+  return margin >= Math.max(0, needed);
+};
+
+export interface GroundBallSituation {
+  outs: number;
+  /** Feet toward the first-base side of where the ball is picked up. */
+  ballX: number;
+  /** Seconds after contact when the fielder has the ball. */
+  fieldedAt: number;
+}
+
+/** A runner on second who isn't forced goes when the ball is behind them or slow. */
+export const advancesOnGrounder = ({ outs, ballX, fieldedAt }: GroundBallSituation): boolean =>
+  outs === 2 || ballX > 5 || fieldedAt > 2.6;
+
+/** A runner tags up from second or third on a ball an outfielder caught. Nobody does from first. */
+export const looksToTagUp = ({
+  from,
+  outs,
+  caughtByOutfielder,
+}: {
+  from: number;
+  outs: number;
+  caughtByOutfielder: boolean;
+}): boolean => from >= 2 && outs < 2 && caughtByOutfielder;
+
+export interface ForceTarget {
+  base: number;
+  margin: number;
+}
+
+/** Which force the defense would go for, before weighing it against the out at first. */
+export const choosesLeadForce = <T extends ForceTarget>(
+  forces: T[],
+  { outs, closeToHome }: { outs: number; closeToHome: boolean },
+): T | null => {
+  if (outs === 2) {
+    return forces.reduce<T | null>((best, f) => (!best || f.margin > best.margin ? f : best), null);
+  }
+  const atHome = forces.find((f) => f.base === 4);
+  if (atHome && atHome.margin > 0.3 && closeToHome) return atHome;
+  return forces.find((f) => f.base === 2) ?? null;
 };
 
 export type InfieldTarget = "first" | "lead" | "none";

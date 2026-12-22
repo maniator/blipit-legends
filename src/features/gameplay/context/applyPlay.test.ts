@@ -240,6 +240,44 @@ describe("applyPlay — errors and earned runs", () => {
     expect(next.unearnedRunnerIds).toContain("b1");
   });
 
+  it("a runner who left the bases starts clean the next time up", () => {
+    const { next } = apply(
+      makeGame({
+        baseLayout: [0, 0, 1],
+        baseRunnerIds: [null, null, "b9"],
+        unearnedRunnerIds: ["b9"],
+      }),
+      {
+        outcome: "hit",
+        hit: Hit.Single,
+        moves: [
+          { id: "b9", from: 3, to: 4 },
+          { id: "b1", from: 0, to: 1 },
+        ],
+      },
+    );
+    expect(next.unearnedRunnerIds).toEqual([]);
+  });
+
+  it("a run on the out that should have ended the inning is unearned", () => {
+    const { pitcher } = apply(
+      makeGame({
+        outs: 1,
+        missedOuts: 1,
+        baseLayout: [0, 0, 1],
+        baseRunnerIds: [null, null, "b9"],
+      }),
+      {
+        moves: [
+          { id: "b9", from: 3, to: 4 },
+          { id: "b1", from: 0, to: "out" },
+        ],
+        rbi: 1,
+      },
+    );
+    expect(pitcher).toMatchObject({ runsAllowed: 1, unearnedRuns: 1 });
+  });
+
   it("the next half-inning starts clean", () => {
     const { next } = apply(makeGame({ outs: 2, missedOuts: 1, unearnedRunnerIds: ["b9"] }), {});
     expect(next).toMatchObject({ atBat: 1, missedOuts: 0, unearnedRunnerIds: [] });

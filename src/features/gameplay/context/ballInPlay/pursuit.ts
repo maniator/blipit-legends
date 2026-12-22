@@ -33,6 +33,8 @@ export interface PursuitOptions {
 
 /** Everyone reaches equally far until players have a height. Then these belong on `Fielder`. */
 const STANDING_REACH_FT = 3.5;
+/** A pitcher follows through off balance, so only a ball right at them is theirs. */
+const PITCHER_REACH_FT = 1.5;
 const DIVE_REACH_FT = 9;
 const CATCH_HEIGHT_FT = 7.5;
 const LEAP_HEIGHT_FT = 10;
@@ -53,7 +55,10 @@ interface Chance {
 const arrivalAt = (fielder: Fielder, point: Point, reach: number): number =>
   firstStep(fielder) + runningTime(distanceBetween(fielder.spot, point) - reach, fielder.sprint);
 
-/** Who calls for a fly several players can reach. */
+/**
+ * Who calls for a fly several players can reach. The nearest one takes it, and these
+ * seconds of preference let an outfielder call off an infielder who is backing up.
+ */
 const FLY_PRIORITY: Record<FieldPosition, number> = {
   CF: 0.8,
   LF: 0.6,
@@ -63,7 +68,7 @@ const FLY_PRIORITY: Record<FieldPosition, number> = {
   "3B": 0.2,
   "1B": 0.2,
   C: -0.6,
-  P: -1.5,
+  P: -2.5,
 };
 
 /** The moment in the air that gives this fielder the most time to spare. */
@@ -137,8 +142,8 @@ const tryAirCatch = ({
     const chance =
       flight.hangTime >= CAMPED_HANG_S
         ? standing.reduce((best, c) =>
-            Math.min(c.slack, 1) + FLY_PRIORITY[c.fielder.position] >
-            Math.min(best.slack, 1) + FLY_PRIORITY[best.fielder.position]
+            c.slack + FLY_PRIORITY[c.fielder.position] >
+            best.slack + FLY_PRIORITY[best.fielder.position]
               ? c
               : best,
           )
@@ -221,7 +226,7 @@ export const pursueBall = (options: PursuitOptions): Fielded => {
     presentChances(
       defense.map((f) =>
         firstGroundChance(f, ground, {
-          reach: STANDING_REACH_FT,
+          reach: f.position === "P" ? PITCHER_REACH_FT : STANDING_REACH_FT,
           delay: f === missedDive ? MISSED_DIVE_DELAY_S : 0,
         }),
       ),

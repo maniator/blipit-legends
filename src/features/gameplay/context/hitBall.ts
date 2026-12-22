@@ -7,7 +7,7 @@ import { advanceRunners } from "./advanceRunners";
 import type { HitPitch, PlayResult } from "./ballInPlay";
 import { buildPlayInput, describePlay, resolveBallInPlay, toBattedBallRecord } from "./ballInPlay";
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
-import { countUnearnedRuns, runnersGone } from "./earnedRuns";
+import { countUnearnedRuns, passUnearnedStatus, runnersGone } from "./earnedRuns";
 import type { PlayLogEntry } from "./gameLogTypes";
 import type { State } from "./gameStateTypes";
 import { updateActivePitcherLog } from "./pitcherLog";
@@ -120,6 +120,7 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
               countUnearnedRuns(state, {
                 runs: runsScored,
                 scorerIds: runnersGone([null, null, oldRunnerIds[2]], fcRunnerIds),
+                outsOnPlay: 1,
               }),
           }))
         : state.pitcherGameLog;
@@ -128,6 +129,10 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
         ...groundedState,
         baseLayout: fcBase,
         baseRunnerIds: fcRunnerIds,
+        unearnedRunnerIds: passUnearnedStatus(state, {
+          forcedOutId: oldRunnerIds[0],
+          batterId,
+        }),
         score: newScore,
         pitcherGameLog,
       },
@@ -396,18 +401,20 @@ export const applyPlay = (
   }
   if (runs > 0) log(runs === 1 ? "One run scores!" : `${runs} runs score!`);
 
-  const outsWereMissed = state.outs + (state.missedOuts ?? 0) >= 3;
-  const unearnedRuns = outsWereMissed
-    ? runs
-    : play.unearnedFrom.length + countUnearnedRuns(state, { runs, scorerIds });
+  const outsOnPlay = play.outsRecorded + play.outsLost;
+  const unearnedRuns = Math.min(
+    runs,
+    play.unearnedFrom.length + countUnearnedRuns(state, { runs, scorerIds, outsOnPlay }),
+  );
 
   // Runs from here on are unearned if the runner should not have been on base. A batter
   // who reaches while that runner is forced out takes over the status.
-  const forcedOutId = play.moves.find((m) => m.to === "out" && m.from !== 0)?.id;
-  const tainted = state.unearnedRunnerIds ?? [];
-  const inheritsStatus =
-    play.outcome === "fielders_choice" && forcedOutId != null && tainted.includes(forcedOutId);
-  const batterIsUnearned = play.outcome === "reached_on_error" || inheritsStatus;
+  const forcedOutId = play.moves.find((m) => m.to === "out" && m.from !== 0)?.id ?? null;
+  let unearnedRunnerIds = state.unearnedRunnerIds ?? [];
+  if (play.outcome === "reached_on_error") unearnedRunnerIds = [...unearnedRunnerIds, batterId];
+  if (play.outcome === "fielders_choice") {
+    unearnedRunnerIds = passUnearnedStatus(state, { forcedOutId, batterId });
+  }
 
   const score: [number, number] = [...state.score];
   score[battingTeam] += runs;
@@ -425,7 +432,7 @@ export const applyPlay = (
       baseRunnerIds,
       score,
       lastBattedBall: toBattedBallRecord(play, { contact, pitchKey: state.pitchKey ?? 0 }),
-      unearnedRunnerIds: batterIsUnearned ? [...tainted, batterId] : tainted,
+      unearnedRunnerIds,
       missedOuts: (state.missedOuts ?? 0) + play.outsLost,
       errorLog: play.error
         ? [
@@ -542,18 +549,13 @@ export const hitBall = (
   const popOutThreshold = Math.round(
     750 *
       stratMod(strategy, "contact") *
-      (state.defensiveShift ? 0.85 : 1) *
       contactFactor *
       Math.max(0.5, pitchingFactor) *
       fatigueFactor,
   );
 
   if (randomNumber >= popOutThreshold && type !== Hit.Homerun && type !== Hit.Walk) {
-    const powerBonus = Math.round(15 * (1 + batterMods.powerMod / 100));
-    if (strategy === "power" && getRandomInt(100) < powerBonus) {
-      type = Hit.Homerun;
-      log("Power hitter turns it around — Home Run!");
-    } else if (getRandomInt(100) < 40) {
+    if (getRandomInt(100) < 40) {
       // ~40% of non-HR outs are ground balls; rest are fly balls / pop-ups.
       return handleGrounder(state, log, pitchKey);
     } else {

@@ -160,7 +160,7 @@ const LineScore: React.FunctionComponent = () => {
         {inning > 9 && !gameOver && <ExtraInningsBanner>EXTRA INNINGS</ExtraInningsBanner>}
         {gameOver && <GameOverBanner data-testid="game-over-banner">FINAL</GameOverBanner>}
       </BsoRow>
-      <WeatherLine data-testid="weather">{describeWeather(weather)}</WeatherLine>
+      {weather && <WeatherLine data-testid="weather">{describeWeather(weather)}</WeatherLine>}
     </Wrapper>
   );
 };

@@ -5,7 +5,7 @@ import type { Strategy } from "../playerTypes";
 import type { Fielder } from "./defense";
 import { baseRunningTime } from "./defense";
 import type { FieldPosition } from "./field";
-import { fenceDistance, isOutfielder } from "./field";
+import { isOutfielder, isWarningTrack } from "./field";
 import type { BallFlight } from "./flight";
 import { flyBall } from "./flight";
 import type { BasePlay } from "./groundPlay";
@@ -15,7 +15,7 @@ import { launchBall } from "./launch";
 import { clamp, distanceBetween } from "./playMath";
 import type { PlayRng } from "./playRng";
 import { createPlayRng, rollBell } from "./playRng";
-import { takesExtraBase } from "./policy";
+import { looksToTagUp, takesExtraBase } from "./policy";
 import type { Fielded } from "./pursuit";
 import { pursueBall } from "./pursuit";
 import type { Runner, RunnerMove } from "./runners";
@@ -112,7 +112,7 @@ const TAG_S = 0.35;
 const GROUND_RULE_CHANCE = 0.08;
 
 const errorChance = (base: number, { position, glove }: Fielder): number =>
-  base * ERROR_RISK[position] * Math.max(0.3, 1 - glove * 0.028);
+  base * ERROR_RISK[position] * Math.max(0.3, 1 - glove * 0.07);
 
 type PlayCore = Pick<
   PlayResult,
@@ -197,8 +197,9 @@ const playFlyOut = ({ input, flight, fielded, everyone }: PlayContext): PlayCore
     }
     let to = from as 1 | 2 | 3 | 4;
     const next = (from + 1) as 2 | 3 | 4;
-    // From the bag, once the ball is caught. Nobody tags up from first.
-    if (from >= 2 && input.outs < 2 && next < ahead && isOutfielder(fielder.position)) {
+    // From the bag, once the ball is caught.
+    const caughtByOutfielder = isOutfielder(fielder.position);
+    if (next < ahead && looksToTagUp({ from, outs: input.outs, caughtByOutfielder })) {
       const arrival = time + baseRunningTime(88, runner.sprint);
       const margin = release + throwTime(fielder, spot, next) + TAG_S - arrival;
       if (takesExtraBase({ margin, strategy: input.strategy, outs: input.outs, base: next })) {
@@ -264,7 +265,7 @@ const playGrounder = (context: PlayContext, withErrors: boolean): PlayCore => {
   }
 
   const hurry = effort === "routine" ? 1 : 1.6;
-  if (roll() < errorChance(WILD_THROW_CHANCE * hurry, fielder)) {
+  if (!clean.unassisted && roll() < errorChance(WILD_THROW_CHANCE * hurry, fielder)) {
     const safe = everyone.map((runner): RunnerMove => {
       const held = clean.moves.find((m) => m.from === runner.from)!;
       const movesUp =
@@ -306,8 +307,9 @@ const playOut = (context: PlayContext, withErrors: boolean): PlayCore => {
   }
   if (!isOutfielder(fielder.position)) return playGrounder(context, withErrors);
 
-  const toWall = fenceDistance(launch.angle) - flight.distance;
-  const canHop = !flight.hitsWall && toWall > 10 && toWall < 80;
+  // Only a ball nobody cut off before the warning track can hop the wall.
+  const pickedUpAt = Math.sqrt(fielded.spot.x * fielded.spot.x + fielded.spot.y * fielded.spot.y);
+  const canHop = !flight.hitsWall && isWarningTrack(launch.angle, pickedUpAt);
   if (canHop && rng("ground-rule")() < GROUND_RULE_CHANCE) {
     return {
       ...plain,

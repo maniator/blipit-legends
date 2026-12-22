@@ -29,6 +29,8 @@ const POSITION_NAMES: Record<FieldPosition, string> = {
 
 const HIT_WORDS: Record<number, string> = { 1: "single", 2: "double", 3: "triple" };
 
+const BASE_NAMES: Record<number, string> = { 1: "first", 2: "second", 3: "third", 4: "home" };
+
 const midSentence = (name: string): string =>
   name.startsWith("The ") ? `the ${name.slice(4)}` : name;
 
@@ -41,9 +43,21 @@ const ballWord = ({ launch, flight, fielded }: PlayResult): string => {
   return flight.distance > 320 ? "Deep fly ball" : "Fly ball";
 };
 
+/** Tag-ups on a fly out. A run is announced on its own line. */
+const tagUpLines = ({ moves, isSacFly }: PlayResult): string[] => {
+  if (isSacFly) return ["Sacrifice fly."];
+  return moves.some((m) => m.from === 2 && m.to === 3) ? ["The runner tags and takes third."] : [];
+};
+
+/** A runner who took two bases on a single. A run is announced on its own line. */
+const extraBaseLines = ({ moves }: PlayResult, batterBases: number): string[] =>
+  batterBases === 1 && moves.some((m) => m.from === 1 && m.to === 3)
+    ? ["The runner goes first to third."]
+    : [];
+
 /**
  * The call for one ball in play: a single short line, plus a second one for an
- * error. It is read aloud and paces the game, so routine plays stay plain.
+ * error or a runner's extra base. It is read aloud and paces the game, so routine plays stay plain.
  *
  * @param nameOf Display name of a fielder, or undefined to use the position.
  */
@@ -75,13 +89,15 @@ export const describePlay = (
   }
 
   switch (outcome) {
-    case "fly_out":
+    case "fly_out": {
+      const tagUp = tagUpLines(play);
       if (play.infieldFly) return ["Pop-up on the infield. Infield fly rule, the batter is out."];
-      if (dive) return [`${ball} to ${to}. ${who} dives... and makes the catch!`];
-      if (effort === "leap") return [`${ball} to ${to}. ${who} leaps and grabs it!`];
-      if (effort === "running") return [`${ball} to ${to}. ${who} makes the catch on the run.`];
+      if (dive) return [`${ball} to ${to}. ${who} dives... and makes the catch!`, ...tagUp];
+      if (effort === "leap") return [`${ball} to ${to}. ${who} leaps and grabs it!`, ...tagUp];
+      if (effort === "running")
+        return [`${ball} to ${to}. ${who} makes the catch on the run.`, ...tagUp];
       if (isWarningTrack(launch.angle, flight.distance)) {
-        return [`${ball} to ${to}. ${who} hauls it in at the warning track.`];
+        return [`${ball} to ${to}. ${who} hauls it in at the warning track.`, ...tagUp];
       }
       return [
         pick([
@@ -89,7 +105,9 @@ export const describePlay = (
           `${ball} to ${to}, caught by ${midSentence(who)}.`,
           `${ball} to ${to}. ${who} puts it away.`,
         ]),
+        ...tagUp,
       ];
+    }
     case "ground_out":
       if (dive) return [`Diving stop by ${midSentence(who)}! The throw... out at first!`];
       if (fielder.position === "1B") {
@@ -109,7 +127,9 @@ export const describePlay = (
           : `${ball} to ${to}. ${who} starts it... double play!`,
       ];
     case "fielders_choice":
-      return [`${ball} to ${to}. ${who} gets the lead runner, fielder's choice.`];
+      return [
+        `${ball} to ${to}. ${who} gets the runner at ${BASE_NAMES[play.plays[0]?.base ?? 2]}, fielder's choice.`,
+      ];
     default:
       break;
   }
@@ -148,6 +168,7 @@ export const describePlay = (
         : `${ball} to ${to}, and there's no play. Infield single!`,
     );
   }
+  if (!play.error) lines.push(...extraBaseLines(play, bases));
   if (play.error) lines.push(`${who} misplays it! Error, and everyone moves up.`);
   return lines;
 };

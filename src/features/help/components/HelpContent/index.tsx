@@ -286,7 +286,8 @@ const HelpContent: React.FunctionComponent = () => (
         <Li>
           <strong>Defensive shift</strong> — defaults to <strong>off</strong> to reflect the 2023
           MLB shift restriction. Turn it on for a pre-2023 / old-school experience. The infielders
-          move to the batter&apos;s pull side, which helps most against power hitters.
+          move to the batter&apos;s pull side. It helps against left-handed batters and not against
+          right-handed ones, so check who is due up.
         </Li>
         <Li>
           <strong>AI pitching aggressiveness</strong> — controls how quickly the unmanaged AI pulls

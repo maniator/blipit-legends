@@ -5,7 +5,7 @@ import { FIELD_POSITIONS, isOutfielder, startingSpot } from "./field";
 import type { Point } from "./playMath";
 import { clamp } from "./playMath";
 
-/** A player in the field, with ratings as offsets from average (roughly -25 to 25). */
+/** A player in the field, with ratings as offsets from average. */
 export interface Fielder {
   position: FieldPosition;
   /** Empty when nobody on the roster is known to play here. */
@@ -13,7 +13,7 @@ export interface Fielder {
   spot: Point;
   /** Top running speed in feet per second. */
   sprint: number;
-  /** Glove: first step, catching, dives and errors. */
+  /** Glove, from -15 to 10: first step, catching, dives and errors. */
   glove: number;
   /** Throwing speed in feet per second. */
   arm: number;
@@ -22,9 +22,15 @@ export interface Fielder {
 const OUT_OF_POSITION_PENALTY = 6;
 
 /**
- * Feet per second at full speed. Rosters share a cap across three stats, so a
- * typical player sits below 60. That player should run at the big-league average
- * of 27.
+ * Turns the 0-100 rating into the glove offset. Fielding is free to raise in the
+ * team editor, so a team of 100s must stay beatable.
+ */
+const GLOVE_PER_POINT = 0.25;
+
+/**
+ * Feet per second at full speed. A rating of 60 runs 28. Rosters share a cap across
+ * three stats, so the typical player is rated near 50 and runs the big-league
+ * average of 27.
  */
 export const sprintSpeed = (speedMod: number): number => clamp(28 + speedMod * 0.09, 24, 30.5);
 
@@ -45,6 +51,8 @@ export interface DefenderInput {
   playerId: string;
   /** Lineup position, such as "SS" or "DH". May be empty in old saves. */
   position: string;
+  /** The position on the player's own card, when they have one. */
+  naturalPosition?: string;
   speedMod: number;
   /** 0-100, or undefined to use the player's estimate. */
   fielding?: number;
@@ -57,6 +65,12 @@ export interface DefenseInput extends StartingSpotOptions {
 
 const isFieldPosition = (position: string): position is FieldPosition =>
   (FIELD_POSITIONS as readonly string[]).includes(position);
+
+/** Outfielders trade spots freely. Anywhere else, a new position is a harder one. */
+const isAwayFromHome = (position: FieldPosition, natural: string | undefined): boolean => {
+  if (!natural || natural === position) return false;
+  return !(isFieldPosition(natural) && isOutfielder(natural) && isOutfielder(position));
+};
 
 /**
  * Puts nine players on the field, one per position, whatever the lineup says.
@@ -75,7 +89,8 @@ export const setDefense = ({ lineup, pitcher, ...situation }: DefenseInput): Fie
       player.position !== "P" &&
       !assigned.has(player.position)
     ) {
-      assigned.set(player.position, { player, outOfPosition: false });
+      const outOfPosition = isAwayFromHome(player.position, player.naturalPosition);
+      assigned.set(player.position, { player, outOfPosition });
     } else {
       spare.push(player);
     }
@@ -98,7 +113,7 @@ export const setDefense = ({ lineup, pitcher, ...situation }: DefenseInput): Fie
       spot: startingSpot(position, situation),
       sprint: sprintSpeed(player?.speedMod ?? 0),
       glove:
-        clamp((rating - AVERAGE_FIELDING) * 0.8, -25, 25) -
+        (rating - AVERAGE_FIELDING) * GLOVE_PER_POINT -
         (entry?.outOfPosition ? OUT_OF_POSITION_PENALTY : 0),
       arm: ARM_FPS[position],
     };
@@ -126,7 +141,8 @@ export const baseRunningTime = (distance: number, sprint: number): number =>
 
 /** Seconds before a fielder is moving the right way. */
 export const firstStep = ({ position, glove }: Fielder): number => {
+  // A pitcher has to finish the delivery first.
   const base =
-    position === "P" ? 0.65 : position === "C" ? 0.6 : isOutfielder(position) ? 0.4 : 0.22;
-  return Math.max(0.05, base - glove * 0.006);
+    position === "P" ? 0.8 : position === "C" ? 0.6 : isOutfielder(position) ? 0.4 : 0.16;
+  return Math.max(0.05, base - glove * 0.004);
 };

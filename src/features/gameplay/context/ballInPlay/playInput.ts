@@ -58,6 +58,7 @@ export const buildPlayInput = (
   const defenderFor = (playerId: string, position: string): DefenderInput => ({
     playerId,
     position,
+    naturalPosition: state.playerOverrides?.[fielding]?.[playerId]?.position,
     speedMod: modsOf(fielding, playerId).speedMod,
     fielding: state.playerOverrides?.[fielding]?.[playerId]?.fielding,
   });

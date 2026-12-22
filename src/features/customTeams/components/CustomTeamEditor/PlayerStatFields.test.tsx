@@ -236,12 +236,11 @@ describe("PlayerStatFields — fielding", () => {
     const slider = screen.getByRole("slider", { name: /fielding/i }) as HTMLInputElement;
     expect(Number(slider.value)).toBe(estimatedFielding(player.id));
     expect(screen.getByText(/estimated for this player/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /use the estimate/i })).not.toBeInTheDocument();
     fireEvent.change(slider, { target: { value: "75" } });
     expect(onChange).toHaveBeenCalledWith({ fielding: 75 });
   });
 
-  it("goes back to the estimate, also for a pitcher whose core stats are locked", () => {
+  it("stays adjustable when core stats are locked, and claims nothing about who set it", () => {
     const onChange = vi.fn();
     render(
       <PlayerStatFields
@@ -251,8 +250,8 @@ describe("PlayerStatFields — fielding", () => {
       />,
     );
     expect(screen.getByRole("slider", { name: /fielding/i })).not.toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: /use the estimate/i }));
-    expect(onChange).toHaveBeenCalledWith({ fielding: undefined });
+    expect(screen.queryByText(/estimated for this player|set by you/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/not at all for a DH/i)).toBeInTheDocument();
   });
 
   it("does not count toward the stat cap", () => {

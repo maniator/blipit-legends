@@ -265,6 +265,11 @@ describe("LineScore — errors and weather", () => {
     expect(errorsByRow).toEqual(["0", "2"]);
   });
 
+  it("shows no weather for a save from before games had any", () => {
+    renderWithContext(<LineScore />, makeContextValue({ weather: null }));
+    expect(screen.queryByTestId("weather")).not.toBeInTheDocument();
+  });
+
   it("shows the weather", () => {
     renderWithContext(
       <LineScore />,

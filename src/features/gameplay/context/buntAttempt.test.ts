@@ -37,6 +37,22 @@ describe("buntAttempt — fielder's choice", () => {
     expect(logs.some((l) => l.includes("Fielder's choice"))).toBe(true);
   });
 
+  it("FC: the batter takes the forced runner's place, unearned status included", () => {
+    vi.spyOn(rngModule, "random").mockReturnValueOnce(0.15);
+    const { log } = makeLogs();
+    const next = buntAttempt(
+      makeState({
+        baseLayout: [1, 0, 0],
+        baseRunnerIds: ["b9", null, null],
+        lineupOrder: [["b1"], []],
+        unearnedRunnerIds: ["b9"],
+      }),
+      log,
+    );
+    expect(next.baseRunnerIds[0]).toBe("b1");
+    expect(next.unearnedRunnerIds).toEqual(["b1"]);
+  });
+
   it("FC: runner on 1st + 3rd — 3rd scores, batter safe", () => {
     vi.spyOn(rngModule, "random").mockReturnValueOnce(0.15);
     const { log } = makeLogs();

@@ -48,7 +48,6 @@ test.describe("Hits and fielding", () => {
     await slider.scrollIntoViewIfNeeded();
     await expect(page.getByText(/estimated for this player/i).first()).toBeVisible();
     await slider.fill("91");
-    await expect(page.getByRole("button", { name: /use the estimate/i }).first()).toBeVisible();
 
     const save = page.getByTestId("custom-team-save-button");
     await dispatchClickUntil(save, async () => {

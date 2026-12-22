@@ -228,14 +228,16 @@ describe("hitBall — handleGrounder (ground ball out paths)", () => {
     expect(logs.some((l) => l.includes("out at first"))).toBe(true);
   });
 
-  it("power strategy: pop-out zone with roll < 15 → homerun override", () => {
-    vi.spyOn(rngModule, "random")
-      .mockReturnValueOnce(0.999) // main roll → pop-out zone (power threshold = 600)
-      .mockReturnValueOnce(0.1); // power homerun check: 10 < 15 → homerun
-    const { logs, log } = makeLogs();
-    const next = hitBall(Hit.Single, makeState({ score: [0, 0], atBat: 0 }), log, "power");
-    expect(next.score[0]).toBe(1);
-    expect(logs.some((l) => l.includes("Home Run"))).toBe(true);
+  it("a bunt that isn't a clean single is an out, never a home run", () => {
+    vi.spyOn(rngModule, "random").mockReturnValueOnce(0.999).mockReturnValue(0.1);
+    const next = hitBall(Hit.Single, makeState({ atBat: 0 }), noop, "power");
+    expect(next).toMatchObject({ score: [0, 0], outs: 1 });
+  });
+
+  it("the defensive shift does nothing to a bunt single", () => {
+    vi.spyOn(rngModule, "random").mockReturnValue(0.7);
+    const next = hitBall(Hit.Single, makeState({ defensiveShift: true }), noop);
+    expect(next.baseLayout).toEqual([1, 0, 0]);
   });
 });
 

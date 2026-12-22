@@ -16,10 +16,6 @@ import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 import type { EditorAction, EditorPlayer } from "./editorState";
 import { makePlayerId } from "./editorState";
 
-/** Leaves the key out when there is no rating, so signatures match players saved without one. */
-const withFielding = (fielding: number | undefined): { fielding?: number } =>
-  fielding === undefined ? {} : { fielding };
-
 export type PendingPlayerImport = {
   player: EditorPlayer;
   section: "lineup" | "bench" | "pitchers";
@@ -188,7 +184,6 @@ export function useImportPlayerFile({
                     control: importedPlayer.pitching?.control ?? 60,
                     movement: importedPlayer.pitching?.movement ?? 60,
                     stamina: importedPlayer.pitching?.stamina ?? DEFAULT_PITCHING_STAMINA,
-                    ...withFielding(importedPlayer.pitching?.fielding),
                   },
                 })
               : buildPlayerSig({
@@ -199,7 +194,6 @@ export function useImportPlayerFile({
                     power: importedPlayer.batting?.power ?? 40,
                     speed: importedPlayer.batting?.speed ?? 40,
                     stamina: importedPlayer.batting?.stamina ?? DEFAULT_BATTING_STAMINA,
-                    ...withFielding(importedPlayer.batting?.fielding),
                   },
                 });
 
@@ -213,7 +207,6 @@ export function useImportPlayerFile({
                   control: p.control ?? 60,
                   movement: p.movement ?? 60,
                   stamina: p.stamina ?? DEFAULT_PITCHING_STAMINA,
-                  ...withFielding(p.fielding),
                 },
               });
             }
@@ -225,7 +218,6 @@ export function useImportPlayerFile({
                 power: p.power,
                 speed: p.speed,
                 stamina: p.stamina ?? DEFAULT_BATTING_STAMINA,
-                ...withFielding(p.fielding),
               },
             });
           };

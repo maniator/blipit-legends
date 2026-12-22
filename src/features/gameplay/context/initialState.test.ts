@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { makeState } from "@test/testHelpers";
 
-import { NEUTRAL_WEATHER } from "./ballInPlay";
 import type { PlayLogEntry } from "./gameLogTypes";
 import type { State } from "./gameStateTypes";
 import { backfillRestoredState, createFreshGameState, RULES_VERSION } from "./initialState";
@@ -88,7 +87,7 @@ describe("createFreshGameState", () => {
 });
 
 describe("backfillRestoredState", () => {
-  it("marks a save from before balls had a location, and gives it calm weather and no errors", () => {
+  it("marks a save from before balls had a location, and gives it no weather and no errors", () => {
     const {
       rulesVersion: _rulesVersion,
       weather: _weather,
@@ -100,7 +99,7 @@ describe("backfillRestoredState", () => {
       inning: 6,
       score: [3, 2],
       rulesVersion: 1,
-      weather: NEUTRAL_WEATHER,
+      weather: null,
       errorLog: [],
       lastBattedBall: null,
     });

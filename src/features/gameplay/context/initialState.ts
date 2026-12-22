@@ -1,6 +1,5 @@
 import { generateGameInstanceId } from "@storage/generateId";
 
-import { NEUTRAL_WEATHER } from "./ballInPlay";
 import type { ErrorEntry, PitcherLogEntry, PlayLogEntry } from "./gameLogTypes";
 import type { State } from "./gameStateTypes";
 import type { Handedness, ResolvedPlayerMods, TeamCustomPlayerOverrides } from "./playerTypes";
@@ -64,7 +63,7 @@ export const createFreshGameState = (
   handednessByTeam: [{}, {}] as [Record<string, Handedness>, Record<string, Handedness>],
   pitcherGameLog: [[], []] as [PitcherLogEntry[], PitcherLogEntry[]],
   rulesVersion: RULES_VERSION,
-  weather: NEUTRAL_WEATHER,
+  weather: null,
   lastBattedBall: null,
   errorLog: [] as ErrorEntry[],
   unearnedRunnerIds: [] as string[],
@@ -149,7 +148,7 @@ export const backfillRestoredState = (restored: State): State => {
     handednessByTeam: base.handednessByTeam ?? [{}, {}],
     pitcherGameLog: base.pitcherGameLog ?? [[], []],
     rulesVersion: restored.rulesVersion ?? RULES_BEFORE_BALL_LOCATIONS,
-    weather: base.weather ?? NEUTRAL_WEATHER,
+    weather: base.weather ?? null,
     lastBattedBall: base.lastBattedBall ?? null,
     errorLog: base.errorLog ?? [],
     unearnedRunnerIds: base.unearnedRunnerIds ?? [],

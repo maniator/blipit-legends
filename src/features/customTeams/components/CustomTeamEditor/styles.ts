@@ -389,28 +389,6 @@ export const StaminaSectionLabel = styled.p`
   margin: 0 0 ${({ theme }) => theme.spacing.xxs};
 `;
 
-/** Text button that clears a fielding rating and goes back to the estimate. */
-export const UseEstimateBtn = styled.button`
-  background: transparent;
-  border: none;
-  color: ${({ theme }) => theme.colors.textSecondaryLink};
-  cursor: pointer;
-  font-family: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  min-height: 44px;
-  padding: 0;
-  text-decoration: underline;
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.textLink};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-  }
-`;
-
 /** Import-player button — ghost blue style, mirrors AddPlayerBtn. */
 export const ImportPlayerBtn = styled(AddPlayerBtn)`
   color: ${({ theme }) => theme.colors.textSecondaryLink};

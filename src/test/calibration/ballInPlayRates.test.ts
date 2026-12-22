@@ -39,19 +39,20 @@ describe("ball-in-play rates", () => {
       const rates = measureRates(GAMES, metricsMatchup);
       report("Custom teams", rates);
       expectWithin(rates, {
-        runs: [4.0, 5.0],
-        singles: [4.9, 6.1],
-        doubles: [1.4, 2.0],
-        triples: [0.08, 0.25],
-        homers: [0.95, 1.4],
+        runs: [4.1, 5.0],
+        singles: [4.9, 5.9],
+        doubles: [1.4, 1.9],
+        triples: [0.08, 0.24],
+        homers: [0.95, 1.35],
         errors: [0.35, 0.65],
         reachedOnError: [0.2, 0.42],
         doublePlays: [0.5, 0.9],
-        infieldHits: [0.4, 1.0],
+        infieldHits: [0.5, 1.05],
         diveAttempts: [0.8, 1.8],
         sacFlies: [0.12, 0.35],
+        hitsPerPa: [0.207, 0.235],
         average: [0.225, 0.265],
-        babip: [0.275, 0.315],
+        babip: [0.28, 0.31],
         walkPct: [0.08, 0.12],
         strikeoutPct: [0.2, 0.26],
       });
@@ -67,7 +68,7 @@ describe("ball-in-play rates", () => {
     () => {
       const rates = measureRates(GAMES);
       report("Stock teams", rates);
-      // Stock teams walk half as often as real ones, so fewer runners are on for double plays.
+      // Stock teams walk a third as often as real ones, so fewer runners are on for double plays.
       expectWithin(rates, {
         runs: [3.5, 4.7],
         singles: [4.3, 5.8],

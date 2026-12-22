@@ -7,7 +7,12 @@ import type { Point } from "./playMath";
 import { clamp, distanceBetween } from "./playMath";
 import type { PlayRng } from "./playRng";
 import { rollBell } from "./playRng";
-import { choosesInfieldThrow, takesExtraBase } from "./policy";
+import {
+  advancesOnGrounder,
+  choosesInfieldThrow,
+  choosesLeadForce,
+  takesExtraBase,
+} from "./policy";
 import type { Effort } from "./pursuit";
 import type { Runner, RunnerMove } from "./runners";
 import { forcedBase, throwTime, timeToBase } from "./runners";
@@ -37,13 +42,18 @@ export interface GroundPlay {
   moves: RunnerMove[];
   /** The throws in order. Empty when the fielder had no play. */
   plays: BasePlay[];
+  /** The fielder beat the runner to the bag alone, so there was no throw to go wild. */
+  unassisted: boolean;
 }
 
-const TRANSFER_S: Record<Effort, number> = { routine: 0.8, running: 1.05, dive: 1.45, leap: 1.1 };
+const TRANSFER_S: Record<Effort, number> = { routine: 0.8, running: 0.98, dive: 1.45, leap: 1.1 };
 const PIVOT_S = 0.62;
 const RELAY_FPS = 114;
 const HOME_PLAY_RANGE_FT = 80;
 const TAG_S = 0.3;
+
+const timeToRunToBag = (fielder: Fielder, spot: Point, base: BaseNumber): number =>
+  0.25 + runningTime(distanceToBase(spot, base) - 3, fielder.sprint);
 
 /** Seconds from picking the ball up to an out at `base`: a throw, or a run to the bag. */
 const timeToRetire = (
@@ -51,10 +61,7 @@ const timeToRetire = (
   spot: Point,
   { base, transfer }: { base: BaseNumber; transfer: number },
 ): number =>
-  Math.min(
-    transfer + throwTime(fielder, spot, base),
-    0.25 + runningTime(distanceToBase(spot, base) - 3, fielder.sprint),
-  );
+  Math.min(transfer + throwTime(fielder, spot, base), timeToRunToBag(fielder, spot, base));
 
 /** An infielder has a ball that was not caught in the air. Who is out, and who moves up? */
 export const resolveGroundPlay = ({
@@ -87,17 +94,10 @@ export const resolveGroundPlay = ({
       return { runner, base, margin: marginAt(base, runnerTime) };
     });
 
-  const strongest = forces.reduce<(typeof forces)[number] | null>(
-    (best, f) => (!best || f.margin > best.margin ? f : best),
-    null,
-  );
-  const atHome = forces.find((f) => f.base === 4);
-  const atSecond = forces.find((f) => f.base === 2) ?? null;
-  let lead = atSecond;
-  if (outs === 2) lead = strongest;
-  else if (atHome && atHome.margin > 0.3 && distanceToBase(spot, 4) < HOME_PLAY_RANGE_FT) {
-    lead = atHome;
-  }
+  const lead = choosesLeadForce(forces, {
+    outs,
+    closeToHome: distanceToBase(spot, 4) < HOME_PLAY_RANGE_FT,
+  });
 
   let relayMargin = -1;
   if (lead && outs < 2) {
@@ -125,7 +125,7 @@ export const resolveGroundPlay = ({
       const margin = throwHome - timeToBase(runner, 4);
       return outs === 2 || takesExtraBase({ margin, strategy, outs, base: 4 });
     }
-    return outs === 2 || spot.x > 5 || time > 2.6;
+    return advancesOnGrounder({ outs, ballX: spot.x, fieldedAt: time });
   };
 
   const moves: RunnerMove[] = [];
@@ -157,5 +157,9 @@ export const resolveGroundPlay = ({
   if (isDoublePlay) kind = "double_play";
   else if (forcedOut) kind = "fielders_choice";
   else if (batterOut) kind = "out";
-  return { kind, moves, plays };
+  const firstOut = forcedOut && lead ? lead.base : 1;
+  const unassisted =
+    !isDoublePlay &&
+    timeToRunToBag(fielder, spot, firstOut) <= transfer + throwTime(fielder, spot, firstOut);
+  return { kind, moves, plays, unassisted };
 };

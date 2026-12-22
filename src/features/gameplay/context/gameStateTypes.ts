@@ -123,8 +123,11 @@ export interface State {
    * location carry 1. They finish under the current rules.
    */
   rulesVersion: number;
-  /** Temperature and wind for this game, worked out from its seed when the teams are set. */
-  weather: Weather;
+  /**
+   * Temperature and wind for this game, worked out from its seed when the teams are set.
+   * Null in saves from before games had weather, which play on in neutral conditions.
+   */
+  weather: Weather | null;
   /** The most recent ball in play, or null before the first one. */
   lastBattedBall: BattedBallRecord | null;
   /** Every fielding error in the game. The scoreboard's E column counts these. */

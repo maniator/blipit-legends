@@ -8,6 +8,8 @@ import { ActionButton, Odds, Prompt, SkipButton } from "./styles";
 type Props = {
   pendingDecision: DecisionType;
   strategy: Strategy;
+  /** Which side the next batters hit from, for example "left, right, right". */
+  dueUpSides?: string;
   onSkip: () => void;
   onDispatch: (action: { type: string; payload?: unknown }) => void;
 };
@@ -15,6 +17,7 @@ type Props = {
 const DecisionButtons: React.FunctionComponent<Props> = ({
   pendingDecision,
   strategy,
+  dueUpSides,
   onSkip,
   onDispatch,
 }) => {
@@ -126,7 +129,10 @@ const DecisionButtons: React.FunctionComponent<Props> = ({
       return (
         <>
           <Prompt>Shift the infield this half-inning?</Prompt>
-          <Odds>Crowds each batter&apos;s pull side. Best against power hitters.</Odds>
+          <Odds>
+            Helps against left-handed batters, not right-handed ones.
+            {dueUpSides ? ` Due up: ${dueUpSides}.` : ""}
+          </Odds>
           <ActionButton onClick={() => onDispatch({ type: "set_defensive_shift", payload: true })}>
             Shift On
           </ActionButton>

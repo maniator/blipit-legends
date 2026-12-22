@@ -2,13 +2,14 @@ import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 import { Hit } from "@shared/constants/hitTypes";
 
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
-import { countUnearnedRuns, runnersGone } from "./earnedRuns";
+import { countUnearnedRuns, passUnearnedStatus, runnersGone } from "./earnedRuns";
 import { checkWalkoff } from "./gameOver";
 import type { State } from "./gameStateTypes";
 import { addInningRuns, hitBall } from "./hitBall";
 import { updateActivePitcherLog } from "./pitcherLog";
 import { incrementPitchCount, playerOut } from "./playerOut";
 import type { Strategy } from "./playerTypes";
+import { resolveBatterPlayerId } from "./resolveBatterPlayerId";
 
 export const buntAttempt = (
   state: State,
@@ -48,7 +49,12 @@ export const buntAttempt = (
     const fcOldIds =
       stateWithPitch.baseRunnerIds ??
       ([null, null, null] as [string | null, string | null, string | null]);
-    const fcNewRunnerIds: [string | null, string | null, string | null] = [null, null, null];
+    const batterId = resolveBatterPlayerId(
+      stateWithPitch,
+      stateWithPitch.atBat,
+      stateWithPitch.batterIndex[stateWithPitch.atBat],
+    );
+    const fcNewRunnerIds: [string | null, string | null, string | null] = [batterId, null, null];
     if (oldBase[0]) {
       // lead runner on 1st is out; if runner on 2nd, they move to 3rd
       if (oldBase[1]) fcNewRunnerIds[2] = fcOldIds[1];
@@ -57,7 +63,6 @@ export const buntAttempt = (
     } else if (oldBase[1]) {
       // lead runner on 2nd is out; runner on 3rd scores (ID drops)
     }
-    // batter goes to 1st — ID unknown here (null)
     // Track pitcher: runs scored only. battersFaced is incremented by playerOut(…, true) below.
     const pitchingTeam = (1 - (stateWithPitch.atBat as number)) as 0 | 1;
     const pitcherLogAfterFC = updateActivePitcherLog(
@@ -71,6 +76,7 @@ export const buntAttempt = (
           countUnearnedRuns(stateWithPitch, {
             runs: runsScored,
             scorerIds: runnersGone([null, null, fcOldIds[2]], fcNewRunnerIds),
+            outsOnPlay: 1,
           }),
       }),
     );
@@ -80,6 +86,10 @@ export const buntAttempt = (
         baseLayout: newBase,
         score: newScore,
         baseRunnerIds: fcNewRunnerIds,
+        unearnedRunnerIds: passUnearnedStatus(stateWithPitch, {
+          forcedOutId: oldBase[0] ? fcOldIds[0] : fcOldIds[1],
+          batterId,
+        }),
         pendingDecision: null as DecisionType | null,
         onePitchModifier: null as OnePitchModifier,
         strikes: 0,
@@ -125,6 +135,7 @@ export const buntAttempt = (
           countUnearnedRuns(stateWithPitch, {
             runs: runsScored,
             scorerIds: runnersGone([null, null, sacOldIds[2]], sacNewRunnerIds),
+            outsOnPlay: 1,
           }),
       }),
     );

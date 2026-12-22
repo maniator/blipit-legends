@@ -26,7 +26,6 @@ import {
   StatRow,
   StatsGrid,
   StatValue,
-  UseEstimateBtn,
 } from "./styles";
 
 type Props = {
@@ -165,16 +164,10 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
       <StaminaSectionLabel>In the field</StaminaSectionLabel>
       {renderRow("Fielding", fielding, fieldingId, (n) => ({ fielding: n }), false)}
       <FieldHint>
-        {isEstimate
-          ? "Estimated for this player. Move the slider to set your own. "
-          : "Set by you. "}
-        Higher means more range and fewer errors. It doesn&apos;t count toward the cap.
+        {isEstimate && "Estimated for this player. Move the slider to change it. "}
+        Higher means more range and fewer errors. It matters most at shortstop, second and center
+        field, and not at all for a DH. It doesn&apos;t count toward the cap.
       </FieldHint>
-      {!isEstimate && (
-        <UseEstimateBtn type="button" onClick={() => onChange({ fielding: undefined })}>
-          Use the estimate
-        </UseEstimateBtn>
-      )}
     </>
   );
 };

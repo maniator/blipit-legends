@@ -6,6 +6,7 @@ import { appLog } from "@shared/utils/logger";
 
 import { DECISION_TIMEOUT_SEC } from "./constants";
 import DecisionButtons from "./DecisionButtons";
+import { describeDueUpSides } from "./dueUpSides";
 import {
   closeManagerNotification,
   type ManagerNotificationData,
@@ -18,7 +19,8 @@ type Props = {
 };
 
 const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
-  const { dispatch, gameInstanceId, pendingDecision, pitchKey } = useGameContext();
+  const game = useGameContext();
+  const { dispatch, gameInstanceId, pendingDecision, pitchKey } = game;
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
 
   // Keep refs current so the SW message handler (registered once) always reads
@@ -163,6 +165,8 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
   if (!pendingDecision) return null;
 
   const skip = () => dispatch({ type: "skip_decision" });
+  const dueUpSides =
+    pendingDecision.kind === "defensive_shift" ? describeDueUpSides(game) : undefined;
   const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;
 
   return (
@@ -170,6 +174,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
       <DecisionButtons
         pendingDecision={pendingDecision}
         strategy={strategy}
+        dueUpSides={dueUpSides}
         onSkip={skip}
         onDispatch={dispatch}
       />

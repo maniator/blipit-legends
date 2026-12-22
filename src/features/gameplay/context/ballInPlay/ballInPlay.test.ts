@@ -18,7 +18,7 @@ import { launchBall } from "./launch";
 import { buildPlayInput } from "./playInput";
 import { cosDeg, sinDeg } from "./playMath";
 import { createStream, rollBell } from "./playRng";
-import { choosesInfieldThrow, choosesToDive, takesExtraBase } from "./policy";
+import { choosesInfieldThrow, choosesLeadForce, choosesToDive, takesExtraBase } from "./policy";
 import type { BallInPlayInput, PlayResult } from "./resolveBallInPlay";
 import { resolveBallInPlay } from "./resolveBallInPlay";
 import { describeWeather, NEUTRAL_WEATHER, weatherForSeed } from "./weather";
@@ -228,6 +228,23 @@ describe("the defense", () => {
     expect(at("SS").glove).toBeGreaterThan(at("UTIL").glove);
   });
 
+  it("a substitute away from their own position is a worse fielder, unless between outfield spots", () => {
+    const gloveAt = (position: string, naturalPosition?: string) =>
+      setDefense({
+        ...situation,
+        lineup: [{ playerId: "sub", position, naturalPosition, speedMod: 0, fielding: 60 }],
+        pitcher: null,
+      }).find((f) => f.playerId === "sub")!.glove;
+    expect(gloveAt("SS", "LF")).toBeLessThan(gloveAt("SS", "SS"));
+    expect(gloveAt("CF", "RF")).toBe(gloveAt("CF"));
+  });
+
+  it("every point of fielding counts, from 0 to 100", () => {
+    const glove = (fielding: number) => makeDefense({ fielding })[0].glove;
+    expect(glove(5)).toBeGreaterThan(glove(0));
+    expect(glove(100)).toBeGreaterThan(glove(95));
+  });
+
   it("the shift moves infielders to the pull side and leaves the outfield alone", () => {
     const spot = (position: "2B" | "SS" | "CF", batterSide: "R" | "L", shift: boolean) =>
       startingSpot(position, { ...situation, batterSide, shift });
@@ -258,12 +275,45 @@ describe("choices", () => {
     expect(takesExtraBase({ ...chance, strategy: "patient" })).toBe(false);
   });
 
+  it("nobody runs into a throw that beats them", () => {
+    expect(takesExtraBase({ margin: -0.05, strategy: "aggressive", outs: 1, base: 2 })).toBe(false);
+  });
+
+  it("the defense forces the runner at home, at second, or wherever is surest with two outs", () => {
+    const forces = [
+      { base: 4, margin: 0.5 },
+      { base: 2, margin: 0.2 },
+      { base: 3, margin: 0.9 },
+    ];
+    expect(choosesLeadForce(forces, { outs: 0, closeToHome: true })?.base).toBe(4);
+    expect(choosesLeadForce(forces, { outs: 0, closeToHome: false })?.base).toBe(2);
+    expect(choosesLeadForce(forces, { outs: 2, closeToHome: true })?.base).toBe(3);
+  });
+
   it("infielders go for two, take the sure out, or hold the ball", () => {
     const grounder = { outs: 0, marginAtFirst: 0.5, marginOnLead: 0.1, doublePlayLikely: false };
     expect(choosesInfieldThrow({ ...grounder, doublePlayLikely: true })).toBe("lead");
     expect(choosesInfieldThrow(grounder)).toBe("first");
     expect(choosesInfieldThrow({ ...grounder, marginAtFirst: -1, marginOnLead: -1 })).toBe("none");
     expect(choosesInfieldThrow({ ...grounder, outs: 2, marginOnLead: 0.9 })).toBe("lead");
+  });
+});
+
+describe("who fields the ball", () => {
+  const plays = playMany({}, CONTACTS, 6000);
+  const fieldedBy = (position: string, outcome: string) =>
+    count(plays, (p) => p.outcome === outcome && p.fielded?.fielder.position === position);
+
+  it("the middle infielders share the pop-ups", () => {
+    const [short, second] = [fieldedBy("SS", "fly_out"), fieldedBy("2B", "fly_out")];
+    expect(second).toBeGreaterThan(short * 0.6);
+    expect(short).toBeGreaterThan(second * 0.6);
+  });
+
+  it("the pitcher makes far fewer ground outs than any infielder", () => {
+    for (const position of ["1B", "2B", "3B", "SS"]) {
+      expect(fieldedBy("P", "ground_out")).toBeLessThan(fieldedBy(position, "ground_out") * 0.6);
+    }
   });
 });
 
@@ -404,7 +454,8 @@ describe("the call", () => {
       for (const play of playMany({ outs, runners }, CONTACTS, 1500)) {
         outcomes.add(play.outcome);
         const lines = describePlay(play, nameOf);
-        expect(lines.length).toBe(play.error ? 2 : 1);
+        expect(lines.length).toBeLessThanOrEqual(2);
+        if (play.error) expect(lines.length).toBe(2);
         for (const line of lines) {
           expect(line).not.toMatch(/undefined|NaN/);
           expect(line.split(" ").length).toBeLessThanOrEqual(14);
@@ -412,6 +463,25 @@ describe("the call", () => {
       }
     }
     expect(outcomes.size).toBe(7);
+  });
+
+  it("mentions a runner who takes an extra base", () => {
+    const from = (base: 1 | 2 | 3) => ({ runners: [{ id: "r", from: base, sprint: 29 }] });
+    const sayFor = (overrides: Partial<BallInPlayInput>, wanted: (p: PlayResult) => boolean) =>
+      describePlay(playMany(overrides).find(wanted)!, nameOf)[1];
+    const took = (play: PlayResult, outcome: string, to: number) =>
+      play.outcome === outcome && !play.error && play.moves[0].to === to;
+    expect(sayFor(from(1), (p) => took(p, "hit", 3) && p.hit === Hit.Single)).toMatch(
+      /first to third/,
+    );
+    expect(sayFor(from(2), (p) => took(p, "fly_out", 3))).toMatch(/tags and takes third/);
+    expect(sayFor(from(3), (p) => took(p, "fly_out", 4))).toBe("Sacrifice fly.");
+  });
+
+  it("names the base where the lead runner is out", () => {
+    const runners = [{ id: "r", from: 1 as const, sprint: 27 }];
+    const play = playMany({ runners }).find((p) => p.outcome === "fielders_choice")!;
+    expect(describePlay(play, nameOf)[0]).toMatch(/gets the runner at second/);
   });
 
   it("uses the position when nobody knows the fielder's name", () => {

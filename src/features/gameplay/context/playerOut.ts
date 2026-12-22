@@ -1,3 +1,4 @@
+import { pruneUnearnedRunners } from "./earnedRuns";
 import type { StrikeoutEntry } from "./gameLogTypes";
 import { checkGameOver, nextHalfInning } from "./gameOver";
 import type { State } from "./gameStateTypes";
@@ -32,7 +33,11 @@ export const incrementPitchCount = (state: State): State => {
 export const nextBatter = (state: State): State => {
   const newBatterIndex: [number, number] = [state.batterIndex[0], state.batterIndex[1]];
   newBatterIndex[state.atBat as 0 | 1] = (newBatterIndex[state.atBat as 0 | 1] + 1) % 9;
-  return { ...state, batterIndex: newBatterIndex };
+  return {
+    ...state,
+    batterIndex: newBatterIndex,
+    unearnedRunnerIds: pruneUnearnedRunners(state),
+  };
 };
 
 /**
