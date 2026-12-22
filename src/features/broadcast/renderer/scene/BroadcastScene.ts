@@ -8,7 +8,7 @@ import type {
   TeamLook,
   TimeOfDay,
 } from "@feat/broadcast/renderer/types";
-import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
+import { sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
 import {
   ACESFilmicToneMapping,
@@ -227,10 +227,7 @@ export class BroadcastScene {
       this.camera.updateMatrixWorld();
       this.actors.update(frame.script, frame.time, this.camera);
       this.bat.update(frame.script, frame.time);
-      const held = frame.script.ball.some(
-        (s) => s.kind === "held" && s.t0 <= frame.time && frame.time < s.t1,
-      );
-      this.ball.update(sampleBall(frame.script, frame.time), held, this.camera);
+      this.ball.update(frame.script, frame.time, this.camera);
     }
     this.park.update(this.clock, dt, this.camera);
     this.renderer.info.reset();

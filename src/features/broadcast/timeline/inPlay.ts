@@ -257,7 +257,7 @@ const roundTheBases = (ctx: PlayContext): number => {
 };
 
 /** How a swing finishes: -1 for a ball on the ground, 1 for one in the air. */
-const LOFT: Partial<Record<NonNullable<PitchEvent["contact"]>, number>> = {
+export const LOFT: Partial<Record<NonNullable<PitchEvent["contact"]>, number>> = {
   weak_grounder: -1,
   hard_grounder: -0.5,
   medium_fly: 0.5,

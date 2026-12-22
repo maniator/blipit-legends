@@ -111,9 +111,9 @@ export const playFoul = (
   { delivery, vary, hurried }: { delivery: Delivery; vary: Cosmetic; hurried: boolean },
 ): number => {
   const { cross, crossing } = delivery;
-  swingAt(draft, delivery);
   const late = batterSpot("R")[0] * draft.get("batter").where(cross).at[0] > 0 ? 1 : -1;
   const kind = vary.pick(["back", "back", "stands", "chopper"] as const);
+  swingAt(draft, delivery, { loft: kind === "chopper" ? -1 : 1 });
   const hang = { back: 1.1, stands: vary.range(2.6, 3.8), chopper: 1.6 }[kind];
   const to = {
     back: [vary.range(-6, 6), vary.range(5, 9), 17] as const,

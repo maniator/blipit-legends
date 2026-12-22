@@ -4,34 +4,35 @@ Every picture and movement bug that Naftali or a review reported has a test that
 `src/features/broadcast/regressions/` film complete simulated games and measure positions, speeds
 and timing. Every one was run on the version that had the bug, and failed there.
 
-| Reported                                          | Test                                                 |
-| ------------------------------------------------- | ---------------------------------------------------- |
-| Pitcher throws toward second                      | `regressions/pitching`, `timeline/facing`            |
-| Pitches, throws and the crouch look keyed by hand | `regressions/throwing`                               |
-| Throw on a steal goes past behind the fielder     | `regressions/tags`                                   |
-| Ball goes through the glove                       | `regressions/glove`                                  |
-| Pitch thrown while the last runner is leaving     | `timeline/fieldReady`                                |
-| Batter's bat disappears and comes back            | `timeline/equipment`                                 |
-| Everyone stands in a semi T-pose                  | `regressions/waiting`                                |
-| Stiff between plays                               | `regressions/waiting`                                |
-| Hopping run                                       | `regressions/running`, `motion/motion`               |
-| Pitcher turns without moving their feet           | `timeline/footing`                                   |
-| Runners stop dead at first                        | `regressions/running`                                |
-| Walked batter is not shown walking                | `timeline/walk`, `regressions/reported`              |
-| Game stops for good between innings               | `regressions/stuck`, `e2e/tests/broadcast-games`     |
-| Nobody in the picture on long hits                | `regressions/reported`                               |
-| Zippy cameras, lens snapping back after a foul    | `regressions/cameras`, `renderer/cameras/cameraWork` |
-| Next batter runs in and spins round               | `regressions/arrivals`                               |
-| Legs jump when leaving the box                    | `regressions/arrivals`                               |
-| Home run replay shows the sky or an empty field   | `regressions/cameras`                                |
-| Empty dugouts                                     | `regressions/cameras`, `regressions/reported`        |
-| Scoreboard cut off on an upright phone            | `regressions/cameras`                                |
-| Pixelated picture                                 | `regressions/picture`                                |
-| Blank frame when the picture changes size         | `regressions/picture`                                |
-| Free view leaves the park, no way back            | `renderer/cameras/FreeCamera`                        |
-| Hats float, helmets clip                          | `renderer/characters/headgear`                       |
-| Fans' hands come off, people in the aisles split  | `renderer/ballpark/crowd/joined`                     |
-| Page cannot scroll, controls cut off on phones    | `e2e/tests/broadcast.spec.ts`                        |
+| Reported                                               | Test                                                 |
+| ------------------------------------------------------ | ---------------------------------------------------- |
+| Pitcher throws toward second                           | `regressions/pitching`, `timeline/facing`            |
+| Pitches, throws and the crouch look keyed by hand      | `regressions/throwing`                               |
+| Throw on a steal goes past behind the fielder          | `regressions/tags`                                   |
+| Ball goes through the glove                            | `regressions/glove`                                  |
+| Ball clips in the glove, off the bat and on the ground | `regressions/clipping`                               |
+| Pitch thrown while the last runner is leaving          | `timeline/fieldReady`                                |
+| Batter's bat disappears and comes back                 | `timeline/equipment`                                 |
+| Everyone stands in a semi T-pose                       | `regressions/waiting`                                |
+| Stiff between plays                                    | `regressions/waiting`                                |
+| Hopping run                                            | `regressions/running`, `motion/motion`               |
+| Pitcher turns without moving their feet                | `timeline/footing`                                   |
+| Runners stop dead at first                             | `regressions/running`                                |
+| Walked batter is not shown walking                     | `timeline/walk`, `regressions/reported`              |
+| Game stops for good between innings                    | `regressions/stuck`, `e2e/tests/broadcast-games`     |
+| Nobody in the picture on long hits                     | `regressions/reported`                               |
+| Zippy cameras, lens snapping back after a foul         | `regressions/cameras`, `renderer/cameras/cameraWork` |
+| Next batter runs in and spins round                    | `regressions/arrivals`                               |
+| Legs jump when leaving the box                         | `regressions/arrivals`                               |
+| Home run replay shows the sky or an empty field        | `regressions/cameras`                                |
+| Empty dugouts                                          | `regressions/cameras`, `regressions/reported`        |
+| Scoreboard cut off on an upright phone                 | `regressions/cameras`                                |
+| Pixelated picture                                      | `regressions/picture`                                |
+| Blank frame when the picture changes size              | `regressions/picture`                                |
+| Free view leaves the park, no way back                 | `renderer/cameras/FreeCamera`                        |
+| Hats float, helmets clip                               | `renderer/characters/headgear`                       |
+| Fans' hands come off, people in the aisles split       | `renderer/ballpark/crowd/joined`                     |
+| Page cannot scroll, controls cut off on phones         | `e2e/tests/broadcast.spec.ts`                        |
 
 ## Only a person can judge
 

@@ -1,4 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
@@ -21,6 +22,10 @@ const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
 /** Depth of the contact plane, just in front of the plate. */
 const CONTACT_Z = -0.5;
 const MITT_Z = 1.15;
+/** Half the thickness of the bat where it meets the ball. */
+const BARREL = 0.031;
+/** How far round the ball, in radians, the bat meets one that is hit straight up or down. */
+const SQUARE_TO = 1.25;
 
 export interface Delivery {
   release: number;
@@ -150,12 +155,19 @@ export const receivePitch = (draft: ScriptDraft, { caught }: Delivery): void => 
 export const swingAt = (
   draft: ScriptDraft,
   { cross, crossing }: Delivery,
-  options: { motion?: "bat_swing" | "bat_bunt"; miss?: number } = {},
+  options: { motion?: "bat_swing" | "bat_bunt"; miss?: number; loft?: number } = {},
 ): number => {
   const batter = draft.get("batter");
   const { root } = batter.frame(cross);
-  const { motion = "bat_swing", miss = 0 } = options;
-  const point: Vec3 = [crossing[0], crossing[1] + miss, crossing[2]];
+  const { motion = "bat_swing", miss = 0, loft = 0 } = options;
+  // Their surfaces meet, not their middles: under a fly ball, behind a liner, over a grounder.
+  const under = loft * SQUARE_TO;
+  const apart = BARREL + BALL_RADIUS;
+  const point: Vec3 = [
+    crossing[0],
+    crossing[1] + miss - Math.sin(under) * apart,
+    crossing[2] + Math.cos(under) * apart,
+  ];
   return batter.sync({
     motion,
     marker: "contact",
