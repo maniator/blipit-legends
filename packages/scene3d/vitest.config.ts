@@ -10,6 +10,8 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.ts"],
       exclude: ["src/**/*.test.ts", "src/**/*.testHelper.ts", "src/**/types.ts"],
+      // The app's tests of whole games and the browser tests cover much of the drawing code.
+      thresholds: { lines: 80, functions: 80, branches: 90, statements: 80 },
     },
   },
 });
