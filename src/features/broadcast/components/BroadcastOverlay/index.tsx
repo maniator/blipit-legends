@@ -87,18 +87,29 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const hasKeyboard = useHasKeyboard();
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const openerRef = React.useRef<Element | null>(null);
+  const panelRef = React.useRef<HTMLElement>(null);
+  // Opened while this decision waits, so on small stages the panel goes in front of it.
+  const [openedOver, setOpenedOver] = React.useState<typeof state.pendingDecision>(null);
+  const inFront = panel !== null && (!deciding || openedOver === state.pendingDecision);
   const togglePanel = (name: PanelName) => {
-    if (panel === null) openerRef.current = document.activeElement;
-    setPanel(panel === name ? null : name);
+    const covered =
+      panelRef.current !== null && getComputedStyle(panelRef.current).display === "none";
+    const opening = panel === null || covered;
+    if (opening) {
+      openerRef.current = document.activeElement;
+      setOpenings((count) => count + 1);
+    }
+    setPanel(panel === name && !covered ? null : name);
+    setOpenedOver(deciding ? state.pendingDecision : null);
   };
   // On upright phones the panel covers the button that opened it, so focus goes along.
-  const wasOpen = React.useRef(false);
+  const [openings, setOpenings] = React.useState(0);
+  React.useEffect(() => {
+    if (openings > 0) closeRef.current?.focus({ preventScroll: true });
+  }, [openings]);
   const open = panel !== null;
   React.useEffect(() => {
-    if (open === wasOpen.current) return;
-    wasOpen.current = open;
-    if (open) closeRef.current?.focus({ preventScroll: true });
-    else if (openerRef.current instanceof HTMLElement)
+    if (!open && openerRef.current instanceof HTMLElement)
       openerRef.current.focus({ preventScroll: true });
   }, [open]);
 
@@ -141,7 +152,10 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
         </BugSlot>
-        <LowerSlot $covered={deciding || panel !== null} $clear={controlsIdle}>
+        <LowerSlot
+          $covered={deciding || panel !== null}
+          $clear={controlsIdle && !settings.captions}
+        >
           {graphic && !replaying && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
@@ -155,16 +169,17 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             />
           </FinalSlot>
         )}
-        <SideSlot $tall={panel !== null && !deciding}>
+        <SideSlot $tall={inFront}>
           {managing && (
             <DecisionDock
               controls={controls}
               countdownPaused={playback.paused || replaying || pageHidden}
+              yields={inFront}
               overlayRef={overlayRef}
             />
           )}
           {panel && (
-            <Panel $yields={deciding} aria-label={panelTitle}>
+            <Panel ref={panelRef} $yields={!inFront} aria-label={panelTitle}>
               <PanelHeader>
                 <h2>{panelTitle}</h2>
                 <IconButton
@@ -203,7 +218,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         <TransportSlot
           $idle={controlsIdle}
           $deciding={deciding}
-          $covered={panel !== null && !deciding}
+          $covered={inFront}
           data-idle={controlsIdle}
         >
           {replay ? (

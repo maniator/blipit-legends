@@ -52,6 +52,9 @@ const MAX_QUEUE = 8;
 /** A hidden tab may wake once a second or less; never swallow more than this at once. */
 const MAX_STEP = 5;
 const REPLAY_RATE = 0.5;
+/** Moves a manager makes between plays. They spoil nothing, so they can be public at once. */
+const isManagerMove = ({ kind }: PlayEvent): boolean =>
+  kind === "pitching_change" || kind === "pinch_hitter" || kind === "defensive_shift";
 
 export class Director {
   private queue: PlayEvent[] = [];
@@ -115,11 +118,31 @@ export class Director {
     return this.script !== null && this.time < this.script.duration;
   }
 
+  /** Everything not fully shown yet, in order. */
+  private waiting(): PlayEvent[] {
+    return this.playing ? [this.script!.event, ...this.queue] : this.queue;
+  }
+
+  /**
+   * A paused game acts nothing out, yet a manager may make several changes in a row. Each counts
+   * as soon as it is made; it is still shown and announced when play resumes.
+   */
+  private revealManagerMoves(): void {
+    if (!this.paused) return;
+    for (const event of this.waiting()) {
+      if (event.seq <= this.current.revealedSeq) continue;
+      if (!isManagerMove(event)) return;
+      this.publish({ revealed: event, revealedSeq: event.seq });
+    }
+  }
+
   private publish(patch: Partial<DirectorSnapshot> = {}): void {
     const next: DirectorSnapshot = {
       ...this.current,
       ...patch,
-      settled: this.queue.length === 0 && !this.playing,
+      settled: this.waiting().every(
+        (event) => this.paused && event.seq <= (patch.revealedSeq ?? this.current.revealedSeq),
+      ),
       unfolding: this.playing && this.shownReveal,
       paused: this.paused,
       replaying: this.replayState !== null,
@@ -146,6 +169,7 @@ export class Director {
     if (this.pacing === "instant") this.settleAll();
     while (this.queue.length > MAX_QUEUE) this.settleOne(this.queue.shift()!);
     if (!this.playing) this.startNext();
+    this.revealManagerMoves();
     this.publish();
   }
 
@@ -177,7 +201,13 @@ export class Director {
   private settleOne(event: PlayEvent): void {
     this.stage = null;
     this.outdated = true;
-    this.publish({ revealed: event, revealedSeq: event.seq });
+    this.makePublic(event);
+  }
+
+  /** Never steps back: a change made during a pause is public before its turn comes. */
+  private makePublic(event: PlayEvent): void {
+    const known = event.seq <= this.current.revealedSeq;
+    this.publish(known ? {} : { revealed: event, revealedSeq: event.seq });
   }
 
   private settleAll(): void {
@@ -235,7 +265,7 @@ export class Director {
     this.shownReveal = true;
     const { event } = script;
     if (event.kind === "pitch" || event.kind === "steal") this.lastPlay = script;
-    this.publish({ revealed: event, revealedSeq: event.seq });
+    this.makePublic(event);
   }
 
   private skipCurrent(): void {
@@ -304,6 +334,7 @@ export class Director {
     if (paused) this.stopSkipping();
     if (paused !== this.paused) this.replayPaused = paused;
     this.paused = paused;
+    this.revealManagerMoves();
     this.publish();
   }
 
