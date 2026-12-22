@@ -162,6 +162,15 @@ describe("left and right", () => {
   });
 });
 
+it("keeps the elbow at the ribs while the ball is hidden behind the back", () => {
+  for (const name of ["pitch_sign_nod", "pitch_sign_shake"] as const)
+    for (const t of [0.75, 1.1, 1.5]) {
+      const { joints } = momentOf(name, t, { side: "R", style: 0.5 });
+      // Level with the shoulder, the shoulder bulges and the sleeve tears.
+      expect(joints.lowerarm_r[1]).toBeLessThan(joints.upperarm_r[1] - 0.12);
+    }
+});
+
 describe("neighboring motions", () => {
   const chains: [MotionName, MotionName][] = [
     ["pitch_set", "pitch_windup"],

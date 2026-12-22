@@ -136,7 +136,7 @@ const signs = (shakes: number, side: number): ReturnType<ClipBuilder> => {
   const go = agreed + 0.75;
   const lean = { pelvis: [0, 0.93, -0.13], hips: [-6, 36, 0], chest: [0, 10, 0] };
   const glove = pin("l", [0.2, 0.68, 0.2], { elbow: [0.9, 0, -0.5], turn: 50, flex: 10 });
-  const hidden = hand("r", [-0.02, -0.42, -0.14], { elbow: [0.9, -0.2, -0.5], turn: 60 });
+  const hidden = hand("r", [-0.08, -0.46, -0.05], { elbow: [1, -0.5, 0.3], turn: 100 });
   return gesture({
     from: STANDING,
     to: COME_SET,
