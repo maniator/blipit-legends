@@ -100,7 +100,7 @@ export const handleDecisionsAction = (
       }
       const fieldingTeam = state.teamLabels[(1 - (state.atBat as number)) as 0 | 1];
       if (shiftOn)
-        log(`${fieldingTeam} manager: Defensive shift deployed — outfield repositioned.`);
+        log(`${fieldingTeam} manager: Defensive shift on. The infield moves to the pull side.`);
       else log(`${fieldingTeam} manager: Normal alignment restored.`);
       const result = {
         ...state,
@@ -244,6 +244,14 @@ export const handleDecisionsAction = (
           pitcherBattersFaced: newBattersFaced,
           pitcherPitchCount: newPitchCount,
           pitcherGameLog: newPitcherGameLog,
+          // A reliever gets no credit for outs that errors cost before coming in, but
+          // runners who were on after the inning should have ended stay unearned.
+          unearnedRunnerIds:
+            teamIdx !== state.atBat && state.outs + (state.missedOuts ?? 0) >= 3
+              ? state.baseRunnerIds.filter((id): id is string => id !== null)
+              : state.unearnedRunnerIds,
+          missedOuts: teamIdx === state.atBat ? state.missedOuts : 0,
+          missedOutRunnerIds: teamIdx === state.atBat ? state.missedOutRunnerIds : [],
         };
       }
 

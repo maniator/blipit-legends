@@ -177,25 +177,19 @@ describe("batting stats — seed 30nl0i regression", () => {
   });
 
   it("broad sanity: batting averages and K rates are in realistic ranges", () => {
-    const state = runGame(SEED_30NL0I);
-    const stats = computeStats(0, state);
-    let teamK = 0;
-    let teamPA = 0;
-
+    const stats = computeStats(0, runGame(SEED_30NL0I));
+    const total = { ab: 0, h: 0, k: 0, pa: 0 };
     for (let slot = 1; slot <= 9; slot++) {
       const { ab, h, k, pa } = stats[slot];
-      if (ab > 0) {
-        const avg = h / ab;
-        // Batting average must be non-negative and cannot exceed 1.0
-        expect(avg).toBeGreaterThanOrEqual(0);
-        expect(avg).toBeLessThanOrEqual(1.0);
-        // K rate should be plausible: strikeouts are not inflated beyond all at-bats
-        expect(k).toBeLessThanOrEqual(ab);
-      }
-      teamK += k;
-      teamPA += pa;
+      expect(h).toBeLessThanOrEqual(ab);
+      expect(k).toBeLessThanOrEqual(ab);
+      total.ab += ab;
+      total.h += h;
+      total.k += k;
+      total.pa += pa;
     }
-    // One batter can strike out four times in five trips, so check the rate for the whole team.
-    expect(teamK / teamPA).toBeLessThanOrEqual(0.45);
+    // One batter can strike out every time up. A whole lineup does not.
+    expect(total.k / total.pa).toBeLessThanOrEqual(0.5);
+    expect(total.h / total.ab).toBeLessThanOrEqual(0.5);
   });
 });

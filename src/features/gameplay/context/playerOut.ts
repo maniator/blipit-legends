@@ -1,3 +1,4 @@
+import { pruneUnearnedRunners } from "./earnedRuns";
 import type { StrikeoutEntry } from "./gameLogTypes";
 import { checkGameOver, nextHalfInning } from "./gameOver";
 import type { State } from "./gameStateTypes";
@@ -32,7 +33,11 @@ export const incrementPitchCount = (state: State): State => {
 export const nextBatter = (state: State): State => {
   const newBatterIndex: [number, number] = [state.batterIndex[0], state.batterIndex[1]];
   newBatterIndex[state.atBat as 0 | 1] = (newBatterIndex[state.atBat as 0 | 1] + 1) % 9;
-  return { ...state, batterIndex: newBatterIndex };
+  return {
+    ...state,
+    batterIndex: newBatterIndex,
+    ...pruneUnearnedRunners(state),
+  };
 };
 
 /**
@@ -73,7 +78,7 @@ export interface PlayerOutOptions {
    * Sac flies count as PA but not AB; the batter earns RBI.
    */
   isSacFly?: boolean;
-  /** Number of RBI credited on this plate appearance. Only meaningful when `isSacFly` is true. */
+  /** Number of RBI credited on this plate appearance. */
   rbi?: number;
 }
 
@@ -102,7 +107,7 @@ export const playerOut = (
         team: battingTeam,
         batterNum: slotIdx + 1,
         playerId,
-        ...(isSacFly ? { isSacFly: true, rbi: rbi ?? 1 } : {}),
+        ...(isSacFly ? { isSacFly: true, rbi: rbi ?? 1 } : rbi ? { rbi } : {}),
       }
     : null;
   const stateWithOut = outEntry ? { ...state, outLog: [...state.outLog, outEntry] } : state;
@@ -162,4 +167,36 @@ export const playerOut = (
         }
       : {}),
   };
+};
+
+/**
+ * Complete the at-bat of a batter who reached on an error: an at-bat with no hit
+ * and no out. The caller has already moved the runners.
+ */
+export const reachOnError = (
+  state: State,
+  { rbi = 0, isSacFly = false }: PlayerOutOptions = {},
+): State => {
+  const battingTeam = state.atBat;
+  const slotIdx = state.batterIndex[battingTeam];
+  const playerId = resolveBatterPlayerId(state, battingTeam, slotIdx);
+  const entry: StrikeoutEntry = {
+    team: battingTeam,
+    batterNum: slotIdx + 1,
+    playerId,
+    reachedOnError: true,
+    ...(isSacFly ? { isSacFly: true, rbi } : rbi ? { rbi } : {}),
+  };
+  const logged: State = {
+    ...state,
+    outLog: [...state.outLog, entry],
+    pitcherGameLog: updateActivePitcherLog(
+      state.pitcherGameLog ?? [[], []],
+      (1 - battingTeam) as 0 | 1,
+      (log) => ({ ...log, battersFaced: log.battersFaced + 1 }),
+    ),
+  };
+  return nextBatter(
+    incrementPitcherFatigue(incrementBatterPlateAppearances(logged, battingTeam, playerId)),
+  );
 };

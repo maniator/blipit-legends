@@ -251,6 +251,36 @@ in the realistic 7–9 R/game band. BB% and K% are both within acceptable range.
 
 ---
 
+## Section 7 — Round 2: balls in play get a location (2026-12)
+
+The table that rolled a hit type for each batted-ball type is gone. Hits now come from where the ball goes and who can field it (`src/features/gameplay/context/ballInPlay/`), so the numbers were tuned again. Swings, strikeouts and walks were left alone.
+
+1,000 seeded in-process games per row, per team per game. "Before" is master at `335c635`.
+
+| Metric           | Target    | Custom before | Custom after | Stock before | Stock after |
+| ---------------- | --------- | ------------- | ------------ | ------------ | ----------- |
+| Runs             | 4.1–4.9   | 4.80          | 4.65         | 3.64         | 4.15        |
+| Singles          | 5.0–5.9   | 7.21          | 5.40         | 6.47         | 5.02        |
+| Doubles          | 1.4–1.9   | 2.09          | 1.68         | 1.92         | 1.65        |
+| Triples          | 0.08–0.22 | 0.59          | 0.19         | 0.55         | 0.29        |
+| Home runs        | 0.95–1.35 | 0.78          | 1.19         | 0.73         | 1.50        |
+| BABIP            | .285–.310 | .373          | .290         | .370         | .304        |
+| H/PA             | .212–.235 | .264          | .217         | .258         | .231        |
+| Double plays     | 0.6–0.9   | 1.10          | 0.61         | 0.54         | 0.31        |
+| Errors           | 0.40–0.65 | none          | 0.50         | none         | 0.45        |
+| Reached on error | 0.20–0.36 | none          | 0.34         | none         | 0.32        |
+| Infield hits     | 0.5–1.05  | not tracked   | 0.94         | not tracked  | 1.28        |
+| Dives (made)     | 0.8–1.8   | none          | 1.12 (42%)   | none         | 1.06 (42%)  |
+| BB% / K%         | not tuned | see round 1   | 10.1 / 22.7  | 3.5 / 30.1   | 3.2 / 30.3  |
+
+Custom teams are the tuning target. Stock teams have no ratings at all and walk a third as often as real ones, which is where their extra home runs and missing double plays come from.
+
+The Fielding slider is outside the stat cap, so it was kept modest. Over 1,000 games, a home team with every fielder at 100 wins 58% against the same team at 60, and allows 4.2 runs instead of 4.7. At 0 it wins 41% and allows 5.8.
+
+`src/test/calibration/ballInPlayRates.test.ts` holds the bands. `BALANCE_GAMES=1000` in front of it prints this table's numbers.
+
+---
+
 ## Notes
 
 - All browser runs use `metrics-teams.json` fixture (same 5 teams, same 10 matchup combos).

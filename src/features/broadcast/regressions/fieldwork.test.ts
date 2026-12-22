@@ -1,9 +1,9 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { BASES } from "@feat/broadcast/field/geometry";
 import { solePoint } from "@feat/broadcast/motion/reach";
 import { REST_SKELETON } from "@feat/broadcast/motion/skeleton";
 import { solveTorso } from "@feat/broadcast/motion/solver";
 import { rotate } from "@feat/broadcast/motion/vec";
+import { bagSpot } from "@feat/broadcast/timeline/fielding";
 import { handPoint, sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorSegment, ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it } from "vitest";
@@ -105,7 +105,7 @@ const watchUnassisted = (script: PlayScript): void => {
   if (ball.slice(struck).some((b, i, rest) => b.kind === "flight" && rest[i - 1]?.kind === "held"))
     return;
   const track = script.actors.find(({ role }) => role === last.by)!;
-  const [x, z] = BASES[out.outAt];
+  const [x, z] = bagSpot(out.outAt);
   const runner = script.actors.find(
     ({ role }) => role === (out.from === "batter" ? "batter" : `runner_${out.from + 1}`),
   );

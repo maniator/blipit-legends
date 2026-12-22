@@ -127,6 +127,7 @@ export function resolvePitch({
         pitcherMovementMod: pitcherMods.movementMod,
         fatigueFactor,
         hardContactMultiplier: matchupMods.hardContactMultiplier,
+        pitchType,
       });
       dispatch({
         type: "hit",

@@ -11,18 +11,21 @@ import type { PlayerCustomization, ResolvedPlayerMods } from "./playerTypes";
  * ### Batter stats
  * | Stat       | Stored | resolvedMods | Used in sim                                   |
  * |------------|--------|--------------|-----------------------------------------------|
- * | contact    | ✓      | contactMod   | hitBall: pop-out threshold (+/- hit chance)   |
- * | power      | ✓      | powerMod     | hitBall: HR bonus probability                 |
- * | speed      | ✓      | speedMod     | reducer steal success % + hitBall baserunning/DP/tag-up/stretch logic |
+ * | contact    | ✓      | contactMod   | pitchSimulation: whiffs and contact; hitBall (bunts) |
+ * | power      | ✓      | powerMod     | pitchSimulation: hard contact; ballInPlay: exit speed and pull |
+ * | speed      | ✓      | speedMod     | reducer steal success %; ballInPlay: running the bases and in the field |
  * | stamina    | ✓      | staminaMod   | batter fatigue: contact/power penalties over PA |
+ * | fielding   | ✓ (optional) | none: read from `playerOverrides` | ballInPlay: first step, catching, dives, errors |
  *
  * ### Pitcher stats
  * | Stat       | Stored | resolvedMods  | Used in sim                                   |
  * |------------|--------|---------------|-----------------------------------------------|
- * | velocity   | ✓      | velocityMod   | hitBall: pop-out threshold; playerWait: strike ↑ |
+ * | velocity   | ✓      | velocityMod   | pitchSimulation: whiffs, contact quality; ballInPlay: less pull; playerWait: strike ↑ |
  * | control    | ✓      | controlMod    | playerWait: strike probability ↑              |
- * | movement   | ✓      | movementMod   | hitBall: pop-out threshold (hit difficulty ↑) |
+ * | movement   | ✓      | movementMod   | pitchSimulation: whiffs, contact quality      |
  * | stamina    | ✓      | staminaMod    | pitcher fatigue: effectiveness decays with workload |
+ *
+ * Pitchers also have an optional `fielding`, used the same way as a batter's.
  *
  * ### Partially wired / intentionally deferred fields
  * - `handedness` (batter/pitcher): stored in TeamPlayer and used by pitch-resolution

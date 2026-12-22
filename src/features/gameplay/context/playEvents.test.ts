@@ -209,6 +209,35 @@ describe("derivePlayEvent on specific plays", () => {
     expect(e.moves).toContainEqual({ playerId: e.batterId, from: "batter", to: 0 });
   });
 
+  it("says where a force away from second was made", () => {
+    const state = withRunners(true, true, true);
+    const e = findOutcome(
+      state,
+      { type: "hit", payload: { battedBallType: "weak_grounder", strategy: "balanced" } },
+      (ev) =>
+        ev.result === "fielders_choice" && ev.moves.some((m) => m.from === 2 && m.to === "out"),
+    );
+    const fromThird = { playerId: state.baseRunnerIds[2], from: 2, to: "out", outAt: 3 };
+    expect(e.moves).toContainEqual(fromThird);
+    expect(e.runs).toBe(0);
+  });
+
+  it("tells an error from a hit, with nobody out", () => {
+    const e = findOutcome(makeMatchupState(), grounder, (ev) => ev.result === "reached_on_error");
+    expect(e).toMatchObject({ outs: 0, outcome: "in_play" });
+    expect(e.moves).toHaveLength(1);
+    expect(e.moves[0].to).not.toBe("out");
+  });
+
+  it("calls a low ball caught before it bounced a liner, not a grounder or a fly", () => {
+    const e = findOutcome(
+      makeMatchupState(),
+      { type: "hit", payload: { battedBallType: "weak_grounder", strategy: "balanced" } },
+      (ev) => ev.after.lastBattedBall?.caught ?? false,
+    );
+    expect(e).toMatchObject({ contact: "line_drive", result: "line_out", outs: 1 });
+  });
+
   it("scores the runner from third on a sacrifice fly", () => {
     const fly = { type: "hit", payload: { battedBallType: "deep_fly", strategy: "balanced" } };
     const e = findOutcome(

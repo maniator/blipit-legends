@@ -28,8 +28,11 @@ export const Table = styled.table`
   }
 `;
 
+/** Squeezes the space between digits, never the digits, so nine innings fit a 320px phone. */
+const PHONE_CELL_SPACING = "clamp(2px, 1vw, 6px)";
+
 export const Th = styled.th<{ $accent?: boolean }>`
-  padding: ${({ theme }) => theme.spacing.s3} ${({ theme }) => theme.spacing.s6};
+  padding: ${({ theme }) => theme.spacing.s3} ${PHONE_CELL_SPACING};
   text-align: center;
   color: ${({ $accent, theme }) =>
     $accent ? theme.colors.accentPrimary : theme.colors.textScoreHeader};
@@ -59,7 +62,7 @@ export const TeamTh = styled(Th)`
 `;
 
 export const Td = styled.td<{ $active?: boolean; $accent?: boolean; $dim?: boolean }>`
-  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.s6};
+  padding: ${({ theme }) => theme.spacing.xs} ${PHONE_CELL_SPACING};
   text-align: center;
   font-weight: ${({ $accent }) => ($accent ? "bold" : "normal")};
   color: ${({ $active, $accent, $dim, theme }) =>
@@ -116,6 +119,15 @@ export const BsoRow = styled.div`
   ${mq.notMobile} {
     font-size: ${({ theme }) => theme.fontSizes.label};
   }
+`;
+
+/** Tonight's temperature and wind, in small type under the count. */
+export const WeatherLine = styled.p`
+  background: ${({ theme }) => theme.colors.bgGame};
+  color: ${({ theme }) => theme.colors.textScoreHeader};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  margin: 0;
+  padding: 0 ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xs};
 `;
 
 export const BsoGroup = styled.div`

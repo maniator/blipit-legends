@@ -5,6 +5,8 @@ export interface TeamPlayerBatting {
   speed: number;
   /** Stamina (0–100). Drives per-game batter fatigue: higher values reduce contact/power penalties as plate appearances accumulate. */
   stamina: number;
+  /** Fielding (0–100): range, catching, dives and errors. Absent until someone sets it. */
+  fielding?: number;
 }
 
 /** Pitching statistics for a custom team pitcher. */
@@ -14,6 +16,8 @@ export interface TeamPlayerPitching {
   movement: number;
   /** Stamina (0–100). Higher values keep pitchers effective for longer before fatigue sets in. */
   stamina: number;
+  /** Fielding (0–100): range, catching, dives and errors. Absent until someone sets it. */
+  fielding?: number;
 }
 
 /** A single player on a custom team roster. */
