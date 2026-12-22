@@ -28,10 +28,11 @@ export {
   makeAbbreviation,
 } from "./generateDefaultTeam";
 export {
-  AUTOGEN_VERSION,
   type AutogenMarker,
   type AutogenParity,
   type AutogenTheme,
+  type AutogenVersion,
+  autogenVersionFor,
   type GeneratedLeagueTeam,
   generateLeagueTeams,
   type GenerateLeagueTeamsOptions,

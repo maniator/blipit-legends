@@ -53,14 +53,11 @@ File names are relative to `src/features/broadcast/`.
 
 Only crashes, lost data and wrong scores are still fixed in today's engine. Everything else goes on the list "Fixes that must carry over" in the [new engine PRD](../planning-artifacts/new-engine/prd.md), which is the only copy.
 
-Still to be added to that list, once [#374](https://github.com/maniator/blipit-legends/pull/374), which changes the same table, is merged. The first who edits the PRD after that moves them and deletes them here:
-
-- Every league game you leave is kept, and a save of one goes on in its season (story 16.14). The PRD has only the first half, under "Brought over from pull request 270".
-- A reload, also for a new version of the app, comes back to the same pitch, with an open decision still open (story 16.15).
-
 Idea, not decided: allow another manager decision in the same at-bat after a successful steal.
 
 From the review of [#437](https://github.com/maniator/blipit-legends/pull/437): after a league game ends, `/game` opens no save in its place, on purpose. So an exhibition game that was left earlier isn't offered by "Resume Current Game" after a reload, only by "Load Saved Game". Now that league games have their own page, that rule could go.
+
+In a Mixed season, a generated team can get the same nickname or abbreviation as one of the player's own teams, which look alike on a phone's schedule. Let the next version of the team generator (19.15) skip the words those teams use.
 
 ## Usage reports
 

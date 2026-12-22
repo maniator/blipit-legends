@@ -6,3 +6,6 @@ export const saveToReplace = <T extends { updatedAt: number }>(saves: readonly T
   saves.length < MAX_SAVES
     ? null
     : saves.reduce((oldest, save) => (save.updatedAt < oldest.updatedAt ? save : oldest));
+
+export const lastPlayedFirst = <T extends { updatedAt: number }>(saves: readonly T[]): T[] =>
+  [...saves].sort((a, b) => b.updatedAt - a.updatedAt);

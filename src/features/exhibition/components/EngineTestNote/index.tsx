@@ -28,8 +28,7 @@ const EngineTestNote: React.FunctionComponent = () => {
         </ActionBtn>
       }
     >
-      Games you start here run on the new engine. They can&apos;t be saved yet: leaving the game,
-      even for the home screen, ends it.
+      Games you start here run on the new engine. League games stay on today&apos;s.
     </Note>
   );
 };

@@ -65,6 +65,16 @@ describe("hasGameToResume", () => {
     expect(await hasGameToResume()).toBe(false);
   });
 
+  it.each([
+    { stored: false, found: true },
+    { stored: true, found: false },
+  ])("knows a game on the new engine without a save (had one: $stored)", async (left) => {
+    const { id, seed, setup, stateSnapshot } = saveAt("mine", false);
+    const engineGame = { game: {} as never, stored: left.stored, name: id, createdAt: 1 };
+    keepLeftGame({ id, seed, setup, progressIdx: 1, stateSnapshot: stateSnapshot!, engineGame });
+    expect(await hasGameToResume()).toBe(left.found);
+  });
+
   it("finds a game whose first save was cut off", async () => {
     const setup = { seed: "abc", playerOverrides: {} } as Parameters<
       typeof keepStartedGame
