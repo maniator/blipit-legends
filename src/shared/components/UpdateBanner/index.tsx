@@ -3,6 +3,8 @@ import * as React from "react";
 import { Actions, Banner, DismissButton, Message, ReloadButton } from "./styles";
 
 interface Props {
+  /** Says that the game goes on after the reload. */
+  inGame?: boolean;
   onDismiss: () => void;
   onReload: () => void;
 }
@@ -16,11 +18,13 @@ interface Props {
  * the waiting SW receives SKIP_WAITING before the page reloads — ensuring the
  * new assets are served rather than the old cached ones.
  */
-const UpdateBanner: React.FunctionComponent<Props> = ({ onDismiss, onReload }) => (
+const UpdateBanner: React.FunctionComponent<Props> = ({ inGame = false, onDismiss, onReload }) => (
   <Banner role="alert" data-testid="update-banner">
     <Message>
-      <span aria-hidden="true">⚠️ </span>A new version of BlipIt Baseball Legends is available.
-      Running an outdated version may cause unexpected game behavior — reload now to update.
+      <span aria-hidden="true">⚠️ </span>A new version of BlipIt Baseball Legends is available.{" "}
+      {inGame
+        ? "Reload when you like: your game goes on from the same pitch."
+        : "Running an outdated version may cause unexpected game behavior — reload now to update."}
     </Message>
     <Actions>
       <ReloadButton onClick={onReload}>

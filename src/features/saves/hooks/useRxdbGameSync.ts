@@ -2,12 +2,14 @@ import * as React from "react";
 
 import type { GameAction } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
+import { keepLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { forgetStartedGame } from "@feat/saves/storage/startedGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
+import { currentSeedStr } from "@shared/utils/saves";
 
-import type { ProgressSummary } from "@storage/types";
+import type { GameSaveSetup, ProgressSummary } from "@storage/types";
 
 /** Action types that represent meaningful game events (stored in the event log). */
 const GAME_EVENT_TYPES = new Set([
@@ -26,9 +28,14 @@ const GAME_EVENT_TYPES = new Set([
 ]);
 
 /** Where a game stands, as `SaveStore.updateProgress` stores it. */
-export type GameProgress = { pitchKey: number; summary: ProgressSummary };
+export type GameProgress = {
+  pitchKey: number;
+  summary: ProgressSummary & Required<Pick<ProgressSummary, "stateSnapshot" | "setup">>;
+};
 
 type UseRxdbGameSyncOptions = {
+  /** How the game is managed right now, which may differ from how it was started. */
+  setup: Omit<GameSaveSetup, "homeTeam" | "awayTeam">;
   /** When true, skips the game-over updateProgress write (save is already FINAL). */
   wasAlreadyFinalOnLoad?: boolean;
 };
@@ -37,7 +44,9 @@ type UseRxdbGameSyncOptions = {
  * Wires the RxDB event store into the live game loop:
  * - flushes game actions to SaveStore.appendEvents() whenever pitchKey advances
  * - calls SaveStore.updateProgress() (with full stateSnapshot) on half-inning
- *   transitions and game end so saves can be restored deterministically
+ *   transitions, on game end and whenever the page may be going away
+ * - keeps the exact position in session storage in that last case, because a page
+ *   that reloads may not live long enough for the database write
  *
  * All RxDB writes are fire-and-forget (errors are swallowed) so failures never
  * block the UI.
@@ -45,7 +54,7 @@ type UseRxdbGameSyncOptions = {
 export const useRxdbGameSync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
   actionBufferRef: React.MutableRefObject<GameAction[]>,
-  { wasAlreadyFinalOnLoad = false }: UseRxdbGameSyncOptions = {},
+  { setup, wasAlreadyFinalOnLoad = false }: UseRxdbGameSyncOptions,
 ): { captureProgress: () => GameProgress } => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver } = gameState;
@@ -53,6 +62,8 @@ export const useRxdbGameSync = (
   // Always-current ref of game state — read by effects without re-creating them.
   const gameStateRef = React.useRef(gameState);
   gameStateRef.current = gameState;
+  const setupRef = React.useRef(setup);
+  setupRef.current = setup;
 
   // Always-current ref for wasAlreadyFinalOnLoad so the gameOver effect can read
   // the latest value without being in its dependency array.  The value can change
@@ -76,9 +87,20 @@ export const useRxdbGameSync = (
         scoreSnapshot: { away: state.score[0], home: state.score[1] },
         inningSnapshot: { inning: state.inning, atBat: state.atBat },
         stateSnapshot: { state, rngState: rngStateRef.current },
+        setup: { ...setupRef.current, awayTeam: state.teams[0], homeTeam: state.teams[1] },
       },
     };
   }, []);
+
+  const saveProgress = React.useCallback(
+    (saveId: string, when: string) => {
+      const { pitchKey: position, summary } = captureProgress();
+      SaveStore.updateProgress(saveId, position, summary).catch((err) => {
+        appLog.error(`useRxdbGameSync: failed to update progress (${when}) saveId=${saveId}`, err);
+      });
+    },
+    [captureProgress],
+  );
 
   const prevPitchKeyRef = React.useRef<number | null>(null);
 
@@ -147,18 +169,8 @@ export const useRxdbGameSync = (
     const saveId = rxSaveIdRef.current;
     if (!saveId) return;
 
-    const state = gameStateRef.current;
-    SaveStore.updateProgress(saveId, state.pitchKey, {
-      scoreSnapshot: { away: state.score[0], home: state.score[1] },
-      inningSnapshot: { inning: state.inning, atBat: state.atBat },
-      stateSnapshot: {
-        state: state,
-        rngState: getRngState(),
-      },
-    }).catch((err) => {
-      appLog.error("useRxdbGameSync: failed to update progress (half-inning)", err);
-    });
-  }, [halfKey, rxSaveIdRef]);
+    saveProgress(saveId, "half-inning");
+  }, [halfKey, rxSaveIdRef, saveProgress]);
 
   // Update progress when the game ends.
   React.useEffect(() => {
@@ -170,41 +182,35 @@ export const useRxdbGameSync = (
     if (wasAlreadyFinalOnLoadRef.current) return;
     const saveId = rxSaveIdRef.current;
     if (!saveId) return;
-    const state = gameStateRef.current;
-    SaveStore.updateProgress(saveId, state.pitchKey, {
-      scoreSnapshot: { away: state.score[0], home: state.score[1] },
-      stateSnapshot: {
-        state: state,
-        rngState: getRngState(),
-      },
-    }).catch((err) => {
-      appLog.error(`useRxdbGameSync: failed to update progress (game over) saveId=${saveId}`, err);
-    });
-  }, [gameOver, rxSaveIdRef]);
+    saveProgress(saveId, "game over");
+  }, [gameOver, rxSaveIdRef, saveProgress]);
 
-  // Save current state when the component unmounts (SPA navigation away from /game).
-  // This fires when React Router unmounts the GamePage route element.  It is NOT
-  // a replacement for useBeforeUnload (which fires on tab-close/browser-refresh);
-  // those are handled by the half-inning save above.  Refs are used here so the
-  // cleanup always captures the latest values without re-creating the effect.
+  // Save the exact position whenever the page may be going away: a reload, a closed or hidden tab,
+  // or another screen of the app.
   React.useEffect(() => {
-    return () => {
-      const saveId = rxSaveIdRef.current; // eslint-disable-line react-hooks/exhaustive-deps -- intentional: reading latest ref value at unmount
-      if (!saveId || !gameStateRef.current) return;
-      const state = gameStateRef.current;
-      SaveStore.updateProgress(saveId, state.pitchKey, {
-        scoreSnapshot: { away: state.score[0], home: state.score[1] },
-        inningSnapshot: { inning: state.inning, atBat: state.atBat },
-        stateSnapshot: {
-          state: state,
-          rngState: getRngState(),
-        },
-      }).catch((err) => {
-        appLog.error("useRxdbGameSync: failed to save state on unmount", err);
-      });
+    const keepPosition = () => {
+      const saveId = rxSaveIdRef.current;
+      // A finished game was saved at the final out. If that write is cut off, the last position
+      // before it is played out again, so that the result still counts.
+      if (!saveId || gameStateRef.current.gameOver) return;
+      const { pitchKey: progressIdx, summary } = captureProgress();
+      const { stateSnapshot, setup: latestSetup } = summary;
+      const position = { id: saveId, seed: currentSeedStr(), progressIdx, setup: latestSetup };
+      // The position says more than the start of the game does.
+      if (keepLeftGame({ ...position, stateSnapshot })) forgetStartedGame(saveId);
+      saveProgress(saveId, "leaving");
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: cleanup-only effect; refs always have latest values
-  }, []);
+    const keepIfHidden = () => {
+      if (document.visibilityState === "hidden") keepPosition();
+    };
+    window.addEventListener("pagehide", keepPosition);
+    document.addEventListener("visibilitychange", keepIfHidden);
+    return () => {
+      window.removeEventListener("pagehide", keepPosition);
+      document.removeEventListener("visibilitychange", keepIfHidden);
+      keepPosition();
+    };
+  }, [rxSaveIdRef, captureProgress, saveProgress]);
 
   return { captureProgress };
 };

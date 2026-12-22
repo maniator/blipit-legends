@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,6 +24,7 @@ vi.mock("@storage/db", () => ({
 }));
 
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
+import { holdUpdateNotice } from "@shared/utils/updateNotice";
 
 import { getDbUpgradeError } from "@storage/db";
 
@@ -39,6 +40,7 @@ function renderLayout(path = "/") {
       <Routes>
         <Route element={<RootLayout />}>
           <Route path="/" element={<div data-testid="child">child</div>} />
+          <Route path="/game" element={<div>game</div>} />
           <Route path="/contact" element={<div data-testid="contact">contact</div>} />
         </Route>
       </Routes>
@@ -109,5 +111,24 @@ describe("RootLayout", () => {
     renderLayout();
     fireEvent.click(screen.getByRole("button", { name: /reload app/i }));
     expect(mockReload).toHaveBeenCalledOnce();
+  });
+
+  it("waits for a break in the game, and then stays", () => {
+    mockUseUpdate.mockReturnValue({
+      updateAvailable: true,
+      dismiss: mockDismiss,
+      reload: mockReload,
+    });
+    const release = holdUpdateNotice();
+    renderLayout("/game");
+    expect(screen.queryByTestId("update-banner")).not.toBeInTheDocument();
+    act(release);
+    expect(screen.getByTestId("update-banner")).toHaveTextContent("goes on from the same pitch");
+    let releaseNext = () => {};
+    act(() => {
+      releaseNext = holdUpdateNotice();
+    });
+    expect(screen.getByTestId("update-banner")).toBeInTheDocument();
+    act(releaseNext);
   });
 });
