@@ -343,19 +343,26 @@ const planWalkUp = (
   return { jogTo, route, stops, lane: lane.slice(1, -1) };
 };
 
-/** Time a hitter needs from `from` until the bat is up. */
-const walkUpSeconds = (from: GroundPoint, post: CastMember, lane: GroundPoint[] = []): number => {
+/** Time a hitter needs from `from` until the bat is up, with a practice swing or without. */
+const walkUpSeconds = (
+  from: GroundPoint,
+  post: CastMember,
+  { lane, swings }: { lane: GroundPoint[]; swings: boolean },
+): number => {
   const { jogTo, route } = planWalkUp(from, post, Infinity, lane);
   // Corners are rounded wide, which adds a little to the way.
   const jog = jogTo ? strollSeconds(routeLength(jogWay(from, lane.slice(1, -1), jogTo))) : 0;
-  return jog + walkSeconds(routeLength(route) * 1.03) + PRACTICE + STEP_IN + 0.1;
+  return jog + walkSeconds(routeLength(route) * 1.03) + (swings ? PRACTICE : 0) + STEP_IN + 0.1;
 };
 
 /** How long the field needs before a pitch may be thrown, if nobody is to be hurried. */
 const secondsNeeded = (
   cast: ReturnType<typeof castFor>,
   { origins, leaving }: ReturnType<typeof matchStage>,
+  kind: PreKind,
 ): number => {
+  // Breaks between innings are long enough: a practice swing has to fit, not stretch them.
+  const swings = kind !== "new_half";
   const arriving = cast.map((member) => {
     const origin = origins.get(member.role);
     const from = origin?.at ?? dugoutSpot(member.team!);
@@ -367,7 +374,7 @@ const secondsNeeded = (
     const stays = roams(member.role) && metres < CLOSE_ENOUGH;
     const travel =
       member.role === "batter" && metres > 1
-        ? walkUpSeconds(from, member, lane)
+        ? walkUpSeconds(from, member, { lane, swings })
         : strollSeconds(stays ? 0 : metres);
     return SET_OFF + travel + SETTLE;
   });
@@ -463,7 +470,9 @@ export const assemble = (
   // In a realistic broadcast the game waits for people. Shorter ones cut away and pick them up
   // farther along, so the field is just as clear when the pitch is thrown.
   const ready =
-    pacing === "realistic" && !inPlace ? Math.max(usual, secondsNeeded(cast, matched)) : usual;
+    pacing === "realistic" && !inPlace
+      ? Math.max(usual, secondsNeeded(cast, matched, kind))
+      : usual;
 
   const runners = cast.filter(({ role }) => role.startsWith("runner"));
   const others = runners.flatMap(({ role, at }) => [at, origins.get(role)?.at ?? at]);

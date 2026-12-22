@@ -274,15 +274,28 @@ it("sends the ball round the infield after a strikeout with nobody on", () => {
 
 it("adds nothing to a game, and leaves the faster speeds alone", () => {
   for (const pacing of ["realistic", "brisk", "fast"] as const) {
-    const lengths = () => filmGame(42, pacing).map(({ duration }) => duration);
+    const lengths = () =>
+      filmGame(42, pacing).map(({ duration, ball }) => ({
+        duration,
+        // Whose hands the ball goes through in the play itself.
+        hands: ball
+          .flatMap((s) => (s.kind === "held" ? [s.by] : []))
+          .slice(-2)
+          .join(),
+      }));
     const lively = lengths();
     still.on = true;
     const quiet = lengths();
     still.on = false;
     // After a throw round the infield, fielders start the next play a step from where they would
     // have been, and reach the ball a moment sooner or later.
-    const extra = lively.map((seconds, i) => seconds - quiet[i]);
-    extra.forEach((seconds) => expect(Math.abs(seconds)).toBeLessThan(1));
+    const extra = lively.map(({ duration }, i) => duration - quiet[i].duration);
+    // That step can also decide whether a fielder takes the ball to the bag or throws it there.
+    const others = lively.filter(({ hands }, i) => hands !== quiet[i].hands);
+    expect(others.length).toBeLessThan(3);
+    extra.forEach((seconds, i) =>
+      expect(Math.abs(seconds)).toBeLessThan(lively[i].hands === quiet[i].hands ? 1 : 2),
+    );
     expect(Math.abs(extra.reduce((sum, seconds) => sum + seconds, 0))).toBeLessThan(2);
   }
   for (const script of filmGame(42, "fast")) expect(script.spareBalls).toEqual([]);
