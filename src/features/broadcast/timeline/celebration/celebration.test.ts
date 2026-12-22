@@ -191,6 +191,24 @@ describe("celebrations", () => {
     }
   });
 
+  it("keeps the high fives after a home run in the dugout: nobody comes out on the field", () => {
+    // The owner: "why did the player go back on the field after grandslam?"
+    for (const script of homers) {
+      // Behind the rail, which runs at 45 degrees to both axes.
+      const inside = (track: ActorTrack, t: number) =>
+        Math.abs(at(track, t)[0]) + at(track, t)[1] > 23.4;
+      for (const mate of mates(script))
+        for (let t = mate.visible[0]; t < script.duration; t += 0.25)
+          expect(inside(mate, t), `${label(script)} ${mate.role} ${t.toFixed(1)}`).toBe(true);
+      const hitter = script.actors.find(({ role }) => role === "batter")!;
+      let t = script.revealAt;
+      while (t < script.duration && !inside(hitter, t)) t += 0.1;
+      expect(t, label(script)).toBeLessThan(script.duration);
+      for (; t < Math.min(script.duration, hitter.visible[1]); t += 0.1)
+        expect(inside(hitter, t), `${label(script)} ${t.toFixed(1)}`).toBe(true);
+    }
+  });
+
   it("lets nobody turn round at home on a grand slam: the others wait where he is going", () => {
     // The owner: "The weird turn around at the grand slam is still awkward".
     for (const script of slams) {

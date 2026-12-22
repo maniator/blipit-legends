@@ -26,12 +26,14 @@ export const breakUp = (people: readonly ActorDraft[], t: number): void =>
   people.forEach((actor, i) => goIn(actor, t + 1 + ((i * 5) % 7) * 0.9, 1.5));
 
 /** Umpires get out of the way of a crowd at the plate. */
-export const clearPlate = (draft: ScriptDraft, side: 1 | -1): void => {
-  const umpire = draft.actors.get("ump_plate");
-  const to: GroundPoint = [-side * 7, 6];
-  umpire?.go({
-    t0: draft.revealAt + 4,
-    t1: draft.revealAt + 10,
+export const clearPlate = (
+  draft: ScriptDraft,
+  to: GroundPoint,
+  [from, until]: readonly [number, number] = [4, 10],
+): void => {
+  draft.actors.get("ump_plate")?.go({
+    t0: draft.revealAt + from,
+    t1: draft.revealAt + until,
     via: [to],
     yaw: yawToward(to, [0, 0]),
   });

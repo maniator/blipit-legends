@@ -27,7 +27,6 @@ export const awardFirst = (
   else {
     draft.shot({ t: t + 0.3, kind: "player_close", subject: "batter" });
     draft.shot({ t: t + 3.4, kind: "runner", subject: lead ? "runner_3" : "batter" });
-    if (lead) draft.shot({ t: t + 7, kind: "runner", subject: "batter" });
   }
   batter.track.equipment.batUntil = t + 0.5;
   draft.sound(t + 0.8, "bat_drop", [0.8, 0, 0.3], 0.3);
@@ -50,6 +49,8 @@ export const awardFirst = (
     else actor.go({ t0: start, t1: arrive, via, carry: bag === 3 });
     if (bag === 3) headIn(draft, role, { t: arrive, team: event.battingTeam });
     else settleOnBag(draft, role, bag, arrive);
+    // The picture stays on a run until it is in.
+    if (bag === 3 && !hurried) draft.shot({ t: arrive + 0.6, kind: "runner", subject: "batter" });
     last = Math.max(last, arrive);
   }
   return last;

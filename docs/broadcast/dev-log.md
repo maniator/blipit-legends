@@ -4,7 +4,7 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 
 ## 2026-12-22 — Celebrations
 
-- Home runs: teammates come out and line up in front of the dugout; four runs get a party at the plate first. Walk-offs: the whole team piles on. Wins in the field: pitcher and catcher shake hands, then two files pass with a slap for everybody. The losing side hangs its heads and walks in.
+- Home runs: a short greeting at the plate, a few seconds of jumping about for four runs, then everybody goes in and the high fives are in the dugout. Nobody comes out on the field. Walk-offs: the whole team piles on. Wins in the field: pitcher and catcher shake hands, then two files pass with a slap for everybody. The losing side hangs its heads and walks in.
 - All of it is recorded human movement (67 KB); the hand-keyed cheer, high five and sulk are gone.
 - Everyone leaves and enters the dugout through the gaps in its rail, and people on the move walk round each other.
 - `scripts/broadcast/motion/play/shoot.mjs --sound` films a planned play with its stadium sound.

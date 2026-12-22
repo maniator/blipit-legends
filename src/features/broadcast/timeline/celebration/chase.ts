@@ -34,6 +34,17 @@ const meetingPlace = (
   return { at: at(d), t: turns + 0.3 + d / MEETS };
 };
 
+/** The way to a place for somebody who may be running: round in a curve, not on his heel. */
+const roundTo = (actor: ActorDraft, t: number, to: GroundPoint) => {
+  const { at, yaw } = actor.where(t);
+  const speed = actor.speedAt(t - 0.02);
+  const ahead: GroundPoint = [
+    at[0] + Math.sin(yaw) * speed * 0.3,
+    at[1] + Math.cos(yaw) * speed * 0.3,
+  ];
+  return { via: speed > 2 ? [ahead, to] : [to], from: speed };
+};
+
 /** Any other hit or walk that wins it: they run him down wherever he is. */
 export const chaseHero = (
   draft: ScriptDraft,
@@ -45,15 +56,13 @@ export const chaseHero = (
   const vary = quirks(event, "walk-off");
   const start = draft.revealAt + 0.3;
   const batter = draft.get("batter");
-  const scorer = event.moves.find(({ to }) => to === "home")?.from;
-  const chased = event.kind === "steal" && typeof scorer === "number" ? scorer + 1 : null;
-  const hero = chased ? draft.get(`runner_${chased as 1 | 2 | 3}`) : batter;
-
   const winner = draft.wonBy;
+  // Nobody runs after a hitter who made an out: then it is whoever came home on it.
+  const hero = winner && event.kind === "pitch" && event.outs > 0 ? draft.get(winner) : batter;
 
   // Nobody turns off before the base he has to touch for the run to count.
   const first = hero === batter ? touches(hero, FIRST, start) : null;
-  const turns = Math.max(start + 2.4, (first ?? 0) + 0.2);
+  const turns = Math.max(start + 2.4, (first ?? 0) + 0.2, hero === batter ? 0 : hero.idleFrom);
   const mates = callOut(draft, event, { team, stage, count: TEAM_SIZE });
   const others = [...draft.actors.values()].filter(
     ({ track }) =>
@@ -63,15 +72,7 @@ export const chaseHero = (
   if (deck) deck.track.equipment.batUntil = draft.revealAt + CUT;
 
   const { at: middle, t: caught } = meetingPlace(hero.where(turns).at, { turns, start, side });
-  // He was still running: round in a curve, not on his heel.
-  const running = hero.where(turns);
-  const speed = hero.speedAt(turns - 0.02);
-  const round: GroundPoint = [
-    running.at[0] + Math.sin(running.yaw) * speed * 0.3,
-    running.at[1] + Math.cos(running.yaw) * speed * 0.3,
-  ];
-  const via = speed > 2 ? [round, middle] : [middle];
-  hero.go({ t0: turns, t1: caught, via, from: speed, carry: true });
+  hero.go({ t0: turns, t1: caught, ...roundTo(hero, turns, middle), carry: true });
   hero.loop("celebrate", caught);
 
   // Everybody runs straight to a place round him and starts jumping when he gets there.
@@ -95,7 +96,7 @@ export const chaseHero = (
     const yaw = yawToward(to, middle);
     if (mates.includes(actor)) return runOut(actor, { t, to, yaw, pace: FLOOD });
     const t1 = t + distance(actor.where(t).at, to) / 5 + 0.6;
-    actor.go({ t0: t, t1, via: [to], yaw, from: actor.speedAt(t) });
+    actor.go({ t0: t, t1, ...roundTo(actor, t, to), yaw });
     return t1;
   });
   const inOrder = [...arrivals].sort((a, b) => a - b);

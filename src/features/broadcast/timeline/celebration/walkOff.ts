@@ -43,7 +43,7 @@ export const pileAtPlate = (
     const arrives = runOut(mate, { t, to, yaw: yawToward(to, [-6, -6]), pace: FLOOD });
     mate.loop(vary.chance(0.3) ? "hop" : "celebrate", arrives + 0.3);
   });
-  clearPlate(draft, side);
+  clearPlate(draft, [-side * 7, 6]);
   sulk(draft, {
     team: (1 - team) as 0 | 1,
     from: draft.revealAt + 1,

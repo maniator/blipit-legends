@@ -7,7 +7,7 @@ import { offsetBy } from "../route";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 import { handOn } from "./greeting";
-import { sulk } from "./losers";
+import { doneWithBall, sulk } from "./losers";
 import { callOut, goIn, quirks, runOut, sideOf } from "./teammates";
 
 /** Two files pass right shoulder to right shoulder. */
@@ -135,7 +135,11 @@ export const winningLine = (
     const t0 =
       position === "P" || position === "C"
         ? shaken + (position === "P" ? 0 : 0.3)
-        : Math.max(from + vary.range(0.1, 0.9), Math.min(actor.arrival, from + 1.5));
+        : Math.max(
+            from + vary.range(0.1, 0.9),
+            Math.min(actor.arrival, from + 1.5),
+            doneWithBall(draft, position),
+          );
     const far = distance(actor.where(t0).at, head) > 30;
     return { actor, joined: fallIn(actor, fielders, i, { t0, pace: far ? 5.8 : 2.6 }) };
   });

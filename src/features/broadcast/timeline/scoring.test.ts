@@ -81,20 +81,23 @@ it("whoever scores the winning run is the hero of the picture, and never jumps b
     inningRuns: [[4], [3]] as [number[], number[]],
     baseLayout: [1, 1, 1] as [0 | 1, 0 | 1, 0 | 1],
   };
-  const seen = { hits: 0, slides: 0, second: 0 };
+  const seen = { hits: 0, slides: 0, second: 0, outs: 0 };
   for (let seed = 1; seed <= 40; seed += 1)
     await film(playGame(seed, behind).events.slice(-3), "realistic", (script, event) => {
-      if (event.kind !== "pitch" || !event.endsGame || event.outs || event.result === "homerun")
-        return;
+      if (event.kind !== "pitch" || !event.endsGame || event.result === "homerun") return;
       const scorers = event.moves.filter(({ to }) => to === "home").length;
       if (!scorers || event.after.score[1] <= event.after.score[0]) return;
       const shot = [...script.shots].reverse().find(({ t }) => t <= script.revealAt)!;
       if (event.result === "walk") return;
       seen.hits += 1;
+      if (event.outs) seen.outs += 1;
       const name = `seed ${seed} #${event.seq}`;
       expect(shot, name).toMatchObject({ kind: "runner" });
       const track = trackOf(script, shot.subject!);
-      expect(distance(hipsAt(track, script.revealAt), HOME), name).toBeLessThan(1.3);
+      // On an out the call comes last, so by then he may have run on.
+      expect(distance(hipsAt(track, script.revealAt), HOME), name).toBeLessThan(
+        event.outs ? 7 : 1.3,
+      );
       if (scorers > 1) seen.second += 1;
       if (track.segments.some(({ motion }) => motion === "slide_feet")) seen.slides += 1;
       let last = hipsAt(track, script.revealAt - 1);
@@ -109,5 +112,6 @@ it("whoever scores the winning run is the hero of the picture, and never jumps b
     });
   expect(seen.hits).toBeGreaterThan(8);
   expect(seen.second).toBeGreaterThan(2);
+  expect(seen.outs).toBeGreaterThan(0);
   expect(seen.slides).toBeGreaterThan(1);
 });

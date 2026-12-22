@@ -12,7 +12,7 @@ import { goIn } from "./teammates";
 const STARE = { pitcher: [4.2, 5.4], batter: [2.8, 3.8], others: [0.6, 2.4] } as const;
 
 /** When somebody has let go of the ball, or has had a moment with it in his glove. */
-const doneWithBall = (draft: ScriptDraft, role: ActorRole): number =>
+export const doneWithBall = (draft: ScriptDraft, role: ActorRole): number =>
   Math.max(
     0,
     ...draft.ball.map((part) =>

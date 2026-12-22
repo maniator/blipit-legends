@@ -183,7 +183,7 @@ const advanceSafely = (
   const moving = safe.filter((s) => !s.stays);
   const won = winningRun(event, moving);
   const wonAt = won?.arrive ?? null;
-  if (won && event.outs === 0) draft.wonBy = roleOf(won.move);
+  if (won) draft.wonBy = roleOf(won.move);
   // The throw goes after the lead runner it could plausibly get.
   const target = moving
     .filter((s) => s.arrive > (freeAt ?? 0) - 1 && (wonAt === null || s.bag === 3))

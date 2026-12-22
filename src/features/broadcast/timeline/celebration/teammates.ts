@@ -17,7 +17,7 @@ export const sideOf = (team: 0 | 1): 1 | -1 => (team === 1 ? 1 : -1);
 const RUSH = 4.8;
 
 /** The two gaps in the dugout rail, each as a point behind it and one in front of it. */
-const DOORS: readonly { inside: GroundPoint; outside: GroundPoint }[] = [
+export const DOORS: readonly { inside: GroundPoint; outside: GroundPoint }[] = [
   { inside: [18.3, 7.1], outside: [16.7, 5.5] },
   { inside: [28.1, -3.1], outside: [26.5, -4.6] },
 ];
