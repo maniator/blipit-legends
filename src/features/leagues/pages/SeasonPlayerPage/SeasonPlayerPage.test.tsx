@@ -146,6 +146,8 @@ const addStats = (gameId: string, hits: number, strikeouts: number) => {
   );
 };
 
+const PAGE_BEFORE = "/leagues/s_1/games/sg_1";
+
 const open = (path: string, state: SeasonPlayerLocationState = null) => {
   const router = createMemoryRouter(
     [
@@ -156,7 +158,7 @@ const open = (path: string, state: SeasonPlayerLocationState = null) => {
       },
       { path: "*", element: <p>Elsewhere</p> },
     ],
-    { initialEntries: [{ pathname: path, state }] },
+    { initialEntries: [PAGE_BEFORE, { pathname: path, state }], initialIndex: 1 },
   );
   render(<RouterProvider router={router} />);
   return router;
@@ -252,8 +254,7 @@ describe("SeasonPlayerPage", () => {
   });
 
   it("goes through the team without adding steps to Back", async () => {
-    const back = { to: "/leagues/s_1/games/sg_1", label: "Box score" };
-    const router = open(zion, { back });
+    const router = open(zion, { openedFrom: "Box score" });
     expect(await screen.findByRole("button", { name: "Previous player" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Next player" }));
     fireEvent.click(await screen.findByRole("button", { name: "Next player" }));
@@ -263,7 +264,9 @@ describe("SeasonPlayerPage", () => {
     expect(router.state.historyAction).toBe("REPLACE");
 
     fireEvent.click(screen.getByRole("button", { name: "Back to Box score" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(back.to));
+    await waitFor(() => expect(router.state.location.pathname).toBe(PAGE_BEFORE));
+    // Not a new visit, which would open at the top.
+    expect(router.state.historyAction).toBe("POP");
   });
 
   it("says so when the player isn't on the team", async () => {

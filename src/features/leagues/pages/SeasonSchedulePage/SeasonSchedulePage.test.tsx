@@ -122,7 +122,9 @@ describe("SeasonSchedulePage", () => {
     const row = screen.getByRole("link", { name: "Foxes 2, Boise Owls 5. Open the box score" });
     expect(row).toHaveTextContent("2–5");
     fireEvent.click(row);
-    expect(screen.getByText('/leagues/s_1/games/sg_1 {"fromSchedule":true}')).toBeInTheDocument();
+    expect(
+      screen.getByText('/leagues/s_1/games/sg_1 {"openedFrom":"Schedule"}'),
+    ).toBeInTheDocument();
   });
 
   it("ignores the second tap of a double tap", () => {
