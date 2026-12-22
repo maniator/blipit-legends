@@ -58,6 +58,8 @@ class Scan:
 def bake_source(tree):
     """The photograph: whatever image feeds the color, or the only one of an unlit scan."""
     images = [n for n in tree.nodes if n.type == "TEX_IMAGE" and n.image]
+    if not images:
+        raise SystemExit("the scan has no color photograph")
     lit = next((n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
     links = lit.inputs["Base Color"].links if lit else ()
     return next((n for n in images if links and links[0].from_node == n), images[0])

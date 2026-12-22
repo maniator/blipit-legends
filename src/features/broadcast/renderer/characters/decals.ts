@@ -41,7 +41,8 @@ export const decalInks = ({ paints: { jersey, cap } }: Outfit): Color[] =>
 /** Block letters where the alphabet has them; anything else falls back to a font on the device. */
 const letter = (g: CanvasRenderingContext2D, options: BlockText) => {
   if (canDraw(options.text)) return drawBlock(g, options);
-  const { text, x, y, height, maxWidth, layers } = options;
+  const { x, y, height, maxWidth, layers } = options;
+  const text = options.text.toUpperCase();
   g.save();
   g.font = `900 ${height * 1.2}px ${FONT}`;
   g.textAlign = "center";

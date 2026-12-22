@@ -65,7 +65,8 @@ def paint_jersey(s):
         at = notch - 0.025 - 0.078 * k
         r = np.hypot(x - 0.001, y - at)
         s.height += front * 0.0022 * np.clip((0.0058 - r) / 0.0012, 0, 1) - front * 0.0010 * np.clip((0.0022 - r) / 0.0006, 0, 1)
-        s.shade *= 1 - 0.25 * front * line(r - 0.0060, 0.0016)
+        s.shade *= 1 - front * (0.45 * line(r - 0.0062, 0.0020) + 0.10 * (r < 0.0055))
+    s.shade *= 1 - placket * (0.40 * line(x - 0.0190, 0.0030) + 0.14 * line(x + 0.0150, 0.0014) + 0.14 * line(x - 0.0155, 0.0014))
     piping = placket * np.maximum(line(x - 0.0225, 0.0052), line(x + 0.0225, 0.0052))
     neck = ~s.on("+sleeve") * np.clip((0.013 - neck_edge(s)) / 0.0015, 0, 1)
     arm = np.where(s.on("+sleeve"), sleeve(s.athlete, s.p), 0)
@@ -105,11 +106,33 @@ def paint_pants(s):
     outer = np.abs(x) > leg
     s.trim = outer * line(z - middle, 0.011)
     s.height += 0.0007 * s.trim - 0.0006 * ~outer * line(z - middle, 0.002)
-    fly = (z > 0.02) & (y > 0.92)
-    s.height -= 0.0010 * fly * line(x, 0.0022) + 0.0006 * fly * line(x - 0.030, 0.0018)
-    pocket = (z < -0.02) & (np.abs(np.abs(x) - 0.092) < 0.052)
-    s.height -= pocket * 0.0011 * line(y - 0.985 - 0.06 * (np.abs(x) - 0.09), 0.0030)
-    s.height -= 0.0008 * (z < -0.02) * (y > 0.88) * line(x, 0.0022)
+
+    def seam(where, distance, width=0.0022, deep=0.0012):
+        """A sewn join: cloth folded under on one side, a groove, and a row of stitches beside it."""
+        ridge = np.clip(1 - np.abs(distance - 0.005) / 0.004, 0, 1)
+        s.height += where * (0.0007 * ridge - deep * line(distance, width) - 0.0004 * line(distance - 0.0085, 0.0014))
+        s.shade *= 1 - where * (0.34 * line(distance, width) + 0.10 * line(distance - 0.0085, 0.0014))
+
+    away = np.abs(x)
+    seam(outer & (y < 1.03), z - middle + 0.0075)
+    seam(~outer & (y < 0.84), z - middle)
+    front, back = z > 0.0, z < -0.02
+    # The fly folds over from the wearer's left and curves in at its foot.
+    seam(front & (y > 0.90), x, deep=0.0018)
+    edge = 0.034 * np.sqrt(np.clip((y - 0.905) / 0.045, 0, 1))
+    seam(front & (y > 0.905) & (x > 0), x - edge, 0.0016, 0.0006)
+    # Front pockets open on a slant from the belt to the side seam.
+    slant = (away - 0.112) * 0.90 + (y - 1.03) * 0.43
+    seam(front & (z > middle + 0.004) & (y > 0.885) & (y < 1.035), slant, 0.0036, 0.0026)
+    # Welted back pockets, and the yoke seam down the middle.
+    pocket = back & (np.abs(away - 0.090) < 0.058)
+    welt = y - 0.965 - 0.05 * (away - 0.09)
+    seam(pocket, welt, 0.0036, 0.0022)
+    seam(pocket, welt + 0.014, 0.0018, 0.0008)
+    s.shade *= 1 - 0.7 * back * (x < 0) * np.clip((0.0045 - np.hypot(away - 0.090, welt + 0.028)) / 0.001, 0, 1)
+    seam(back & (y > 0.86), x)
+    if s.part.name == "pants":
+        seam(np.ones(len(x), bool), y - 0.103, 0.0018, 0.0006)
 
 
 def paint_cap(s):
@@ -267,7 +290,7 @@ def paint(athlete, parts, near, size):
         if garment:  # creases gather shadow, ridges catch light
             crease = sum(hollows(part.v, part.f, part.n, steps) / depth for steps, depth in ((8, 0.0011), (40, 0.0050)))
             crease = gather(owner, bary, part.f, crease[:, None])[hit][:, 0]
-            shade *= 1 - 0.18 * np.tanh(crease)
+            shade *= 1 - (0.27 if part.name.startswith("pants") else 0.20) * np.tanh(crease)
         if part.name in ("glove", "mitt"):
             fold = sum(hollows(part.v, part.f, part.n, steps) / depth for steps, depth in ((6, 0.0006), (30, 0.0030)))
             shade *= 1 - 0.24 * np.clip(gather(owner, bary, part.f, fold[:, None])[hit][:, 0], -0.4, 1.8)

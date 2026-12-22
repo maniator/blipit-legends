@@ -1,8 +1,8 @@
-"""Builds the people: photo faces, arms, hands, uniforms and hats, at three levels of detail.
+"""Builds the people: photo faces, arms, hands, collars and hats, at three levels of detail.
 
 Run: python people.py <anny data dir> <folder of Rocketbox engine .glb files> <work dir> [--clothes]
 `--clothes` skips the faces and beards, and needs only the avatar named in BODY.
-Writes people-{near,mid,far}.glb, faces/*, cloth and arm textures, and people.json and rig.json.
+Writes people-{near,mid,far}.glb, faces/*, arm and beard textures, and people.json and rig.json.
 """
 
 import json

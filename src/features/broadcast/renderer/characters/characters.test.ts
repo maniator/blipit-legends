@@ -3,18 +3,27 @@ import { BONES, type SolvedPose } from "@feat/broadcast/motion/types";
 import type { CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { type Bone, Quaternion, type SkinnedMesh, Texture, TextureLoader, Vector3 } from "three";
+import {
+  type Bone,
+  type Mesh,
+  type MeshStandardMaterial,
+  Quaternion,
+  type SkinnedMesh,
+  Texture,
+  TextureLoader,
+  Vector3,
+} from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { alongArm, DECAL_RECTS, decalAt } from "./assemble";
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
 import { chooseLevel } from "./character";
-import { DECAL_TILES } from "./decals";
+import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
 import { ballplayerOffsets, frameOf } from "./frame";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
-import { contrasting, createOutfit, letterColor } from "./outfit";
+import { contrasting, createOutfit, letterColor, trimmingOf } from "./outfit";
 import people from "./people.json";
 import { CharacterRig, MIRRORED_BONES, RIG_BONES } from "./rig";
 import { applyShapes } from "./shape";
@@ -213,7 +222,76 @@ describe("outfit", () => {
   });
 });
 
+describe("dirt", () => {
+  it("reaches the cloth, and leaves the bat clean", async () => {
+    serveFiles();
+    const library = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      rosters: [],
+      signal: new AbortController().signal,
+    });
+    const { character, meshes } = visible(library, { ...player, head: "helmet" });
+    character.setBat([0, 1, 0], null as never);
+    character.setDirt?.({ worn: 0.2, hip: 0.7, chest: 0.1 });
+    const uniforms: Record<string, { value: unknown }> = {};
+    const shader = { uniforms, vertexShader: "", fragmentShader: "" };
+    const kit = meshes.map((m) => m.material as MeshStandardMaterial);
+    kit.forEach((material) => material.onBeforeCompile(shader as never, null as never));
+    expect(uniforms.dirt.value).toEqual(new Vector3(0.2, 0.7, 0.1));
+    const bats: Mesh[] = [];
+    character.object.traverse((o) => {
+      if ((o as Mesh).isMesh && !(o as SkinnedMesh).isSkinnedMesh) bats.push(o as Mesh);
+    });
+    expect(bats).toHaveLength(1);
+    const { rest: heights } = bats[0].geometry.attributes;
+    for (let i = 0; i < heights.count; i++) expect(heights.getY(i)).toBeGreaterThan(1.5);
+    library.dispose();
+  });
+});
+
+describe("club styles", () => {
+  const clubs = Array.from({ length: 60 }, (_, i) => ({
+    ...player.look!,
+    primary: `#${(i * 40503 + 4096).toString(16).padStart(6, "0")}`,
+  }));
+
+  it("gives every club one style, with pinstripes only at home", () => {
+    const home = clubs.map((look) => trimmingOf(look));
+    expect(home).toEqual(clubs.map((look) => trimmingOf({ ...look })));
+    expect(new Set(home.map(String)).size, "styles in use").toBe(4);
+    clubs.forEach((look, i) => {
+      const road = trimmingOf({ ...look, home: false });
+      expect(road[2]).toBe(0);
+      if (!home[i][2]) expect(road).toEqual(home[i]);
+    });
+  });
+
+  it("borders letters in a color that stands out from the letter's jersey", () => {
+    for (const look of clubs) {
+      const outfit = createOutfit({ ...player, look }, createIdentity(player));
+      const [border, ink] = decalInks(outfit).map((c) => c.getHex());
+      expect(ink).toBe(outfit.paints.jersey.trim);
+      expect(border).not.toBe(ink);
+    }
+  });
+});
+
 describe("lettering", () => {
+  it("writes other alphabets in capitals too", () => {
+    const written: string[] = [];
+    const g = new Proxy({} as Record<string, unknown>, {
+      get: (own, name: string) =>
+        own[name] ?? ((text: string) => void (name === "fillText" && written.push(text))),
+    });
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue(g as unknown as null);
+    createDecals({ ...player, jerseyName: "Иванов" }, 256);
+    getContext.mockRestore();
+    expect(written).toEqual(["ИВАНОВ"]);
+  });
+
   const read = (name: "back" | "chest", u: number) => {
     const [x, , w] = DECAL_RECTS[Object.keys(DECAL_TILES).indexOf(name)];
     return x + (u + 0.5) * w;

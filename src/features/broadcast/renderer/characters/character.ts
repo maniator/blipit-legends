@@ -40,6 +40,8 @@ const DECAL_WIDTH: Record<QualityLevel, number> = {
   high: 1024,
   ultra: 1024,
 };
+/** Metres; above everything that gets dirty. */
+const OFF_THE_GROUND = 3;
 /** Radius around the pelvis that holds the figure in any stretch, with its bat or glove. */
 const REACHABLE = 1.9;
 const UP = new Vector3(0, 1, 0);
@@ -78,7 +80,7 @@ export const createCharacter = (
   const rig = new CharacterRig();
   const decals = createDecals(spec, DECAL_WIDTH[quality]);
   const lettering = decals && { map: decals, inks: decalInks(outfit) };
-  const dirt = { value: 0 };
+  const dirt = { value: new Vector3() };
   const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, {
     amount: dirt,
     seed: trait(spec.id, "dirt"),
@@ -186,6 +188,9 @@ export const createCharacter = (
         // Built from the finest level: it is small, and the eye follows it.
         const parts = assets.levels.get("near") ?? assets.levels.get("mid")!;
         const geometry = assemble(parts, [{ part: "bat" }], outfit, {}, true);
+        // Clay is laid on by height above the ground, which a bat in the hands does not have.
+        const { rest } = geometry.attributes;
+        for (let i = 0; i < rest.count; i++) rest.setY(i, rest.getY(i) + OFF_THE_GROUND);
         bat = new Mesh(geometry, kit);
         bat.castShadow = true;
       }
@@ -205,8 +210,8 @@ export const createCharacter = (
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },
-    setDirt: (amount) => {
-      dirt.value = amount;
+    setDirt: ({ worn, hip, chest }) => {
+      dirt.value.set(worn, hip, chest);
     },
     setDistance,
     dispose: () => {

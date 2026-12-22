@@ -1,9 +1,9 @@
 # Character pipeline
 
-Builds the players, coaches and umpires in `public/broadcast/characters/`. Faces, arms, hands and
-uniform cloth are cut from Microsoft Rocketbox avatars (MIT; keep `LICENSE-rocketbox.txt` beside the
-files). The skeleton and body shapes come from MakeHuman's CC0 base mesh. Hats, gloves, protective
-gear and the bat are modeled by these scripts. No paid tool or proprietary runtime is involved.
+Builds the players, coaches and umpires in `public/broadcast/characters/`. Faces, arms
+and hands are cut from Microsoft Rocketbox avatars (MIT; keep `LICENSE-rocketbox.txt` beside the
+files). The jersey and pants are simulated by `garments.py`, over the torso of one of those avatars. The skeleton and body shapes come from MakeHuman's CC0 base mesh. Hats, protective
+gear and the bat are modeled by these scripts; the glove and shoes come from two scans (CC BY 4.0). No paid tool or proprietary runtime is involved.
 
 ## Rebuild
 

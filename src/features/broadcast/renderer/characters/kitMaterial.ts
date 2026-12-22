@@ -15,6 +15,7 @@ import { applySurface } from "./characterMaterial";
 
 /** Pinstripes across the cloth texture, which is 2.5 m wide: one every 28 mm. */
 const PINSTRIPES = "90.0";
+const THREADS = "1000.0";
 
 const KIT_HEAD = /* glsl */ `
 uniform sampler2D kitMask;
@@ -24,7 +25,8 @@ uniform sampler2D decalMap;
 uniform float lettered;
 /** Strength of the piping, the cuff stripes and the pinstripes. */
 uniform vec3 trimming;
-uniform float dirt;
+/** Wear, and clay from falls on the hip and the chest. */
+uniform vec3 dirt;
 uniform vec3 dirtSeed;
 uniform vec4 decalRects[ ${DECAL_RECTS.length} ];
 uniform vec3 decalInks[ 4 ];
@@ -64,7 +66,7 @@ if ( vSheet > 2.5 ) {
   // The six panels of a cap meet at stitched seams, and rows of stitching stiffen its bill.
   float seam = min( abs( vRest.x ), min( abs( vRest.x * 0.5 + ( vRest.z - 0.045 ) * 0.866 ), abs( vRest.x * 0.5 - ( vRest.z - 0.045 ) * 0.866 ) ) );
   float crown = step( 1.765, vRest.y ) * step( vRest.z, 0.15 ) * step( 0.85, vTrim.a );
-  detail.r -= 0.35 * crown * smoothstep( 0.0014, 0.0004, seam );
+  detail.r -= 0.35 * crown * ( 1.0 - smoothstep( 0.0004, 0.0014, seam ) );
   float brim = step( 0.152, vRest.z ) * step( 0.85, vTrim.a );
   float row = ( vRest.z + 6.0 * vRest.x * vRest.x ) / 0.0065;
   float wide = fwidth( row );
@@ -85,7 +87,11 @@ if ( vSheet > 2.5 ) {
     float stripe = vRest.z - mix( 0.018, 0.012, vRest.y );
     trimmed = band( stripe, 0.0055 ) * step( 0.12, abs( vRest.x ) ) * step( vRest.y, 1.03 ) * trimming.x;
   }
-  detail = vec3( drape * 1.05, max( trimmed, stripes ), 0.92 );
+  // Threads cross every 2.5 mm, seen only from close by.
+  vec2 thread = vNormalMapUv * ${THREADS};
+  vec2 apart = fwidth( thread );
+  float weave = sin( thread.x * 6.2832 ) * sin( thread.y * 6.2832 ) * clamp( 1.0 - 2.0 * max( apart.x, apart.y ), 0.0, 1.0 );
+  detail = vec3( drape * ( 1.05 + 0.10 * weave ), max( trimmed, stripes ), 0.92 );
   metal = 0.0;
 }
 diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
@@ -106,14 +112,18 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
   detail.b = mix( detail.b, min( detail.b, 0.78 ), sewn );
 }
 diffuseColor.rgb *= detail.r;
-if ( dirt > 0.0 && vRest.y < 1.5 ) {
-  // Infield clay: hems and shoes first, then knees and seat, then a smear up one side from a slide.
+if ( dirt.x + dirt.y + dirt.z > 0.0 && vRest.y < 1.5 ) {
+  // Infield clay: hems, shoes and knees wear through the day; slides mark a hip, dives the chest.
   vec3 spot = vRest.xyz + dirtSeed;
   float grain = 0.65 * cloud( spot * vec3( 21.0, 13.0, 21.0 ) ) + 0.35 * cloud( spot * 74.0 );
+  float fell = max( dirt.y, dirt.z );
   float low = 1.0 - smoothstep( 0.02, 0.26, vRest.y );
   float knee = exp( - pow( ( vRest.y - 0.50 ) / 0.075, 2.0 ) ) * smoothstep( 0.0, 0.05, vRest.z );
-  float side = smoothstep( 0.07, 0.17, vRest.x * sign( dirtSeed.x - 3.0 ) ) * smoothstep( 1.20, 0.95, vRest.y ) * smoothstep( 0.42, 0.62, vRest.y ) * step( abs( vRest.x ), 0.34 );
-  float worn = 0.55 * low * smoothstep( 0.0, 0.35, dirt ) + 0.62 * knee * smoothstep( 0.2, 0.8, dirt ) + 0.72 * side * smoothstep( 0.45, 1.0, dirt );
+  float seat = exp( - pow( ( vRest.y - 0.90 ) / 0.10, 2.0 ) ) * smoothstep( 0.02, 0.09, - vRest.z );
+  float side = smoothstep( 0.05, 0.15, vRest.x * sign( dirtSeed.x - 3.0 ) ) * ( 1.0 - smoothstep( 1.02, 1.22, vRest.y ) ) * smoothstep( 0.36, 0.58, vRest.y ) * step( abs( vRest.x ), 0.34 );
+  float belly = smoothstep( 0.02, 0.09, vRest.z ) * smoothstep( 0.78, 1.0, vRest.y ) * ( 1.0 - smoothstep( 1.24, 1.40, vRest.y ) ) * step( abs( vRest.x ), 0.24 );
+  float worn = 0.55 * low * smoothstep( 0.0, 0.35, dirt.x + 0.3 * fell ) + 0.68 * knee * smoothstep( 0.06, 0.42, dirt.x + 0.35 * fell );
+  worn += 0.80 * max( side, 0.8 * seat ) * smoothstep( 0.0, 0.75, dirt.y ) + 0.74 * belly * smoothstep( 0.0, 0.75, dirt.z );
   float clay = smoothstep( 0.55, 1.15, worn + 0.62 * grain ) * min( 1.0, worn * 1.5 ) * 0.8;
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.300, 0.150, 0.078 ) * ( 0.7 + 0.5 * grain ), clay );
   detail.b = mix( detail.b, 0.96, clay );
@@ -150,7 +160,7 @@ export const createKitMaterial = (
   textures: CharacterTextures,
   decals: { map: Texture; inks: Color[] } | null,
   trimming: readonly [piping: number, cuffs: number, pinstripes: number],
-  dirt: { amount: IUniform<number>; seed: number },
+  dirt: { amount: IUniform<Vector3>; seed: number },
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({
     vertexColors: true,

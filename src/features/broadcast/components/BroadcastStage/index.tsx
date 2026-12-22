@@ -21,6 +21,7 @@ import {
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
+import { Laundry } from "@feat/broadcast/renderer/scene/dirt";
 import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
 import {
   useAuthoritativeGameContext,
@@ -84,12 +85,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const sceneRef = React.useRef<BroadcastScene | null>(null);
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
+  const [laundry] = React.useState(() => new Laundry());
   const [director] = React.useState(() => {
     const seq = events[events.length - 1]?.seq ?? 0;
     const created = new Director(
       settings.pacing,
       {
-        onScript: (script) => soundRef.current.onScript(script),
+        onScript: (script) => {
+          laundry.watch(script);
+          soundRef.current.onScript(script);
+        },
         onCue: (cue, script, late) => {
           soundRef.current.onCue(cue, script, late);
           if (cue.kind === "crowd")
@@ -113,6 +118,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     identity,
     state: currentState,
     reducedMotion,
+    laundry,
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
 

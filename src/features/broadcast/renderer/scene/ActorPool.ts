@@ -45,7 +45,6 @@ export class ActorPool {
   private readonly frustum = new Frustum();
   private readonly matrix = new Matrix4();
   private readonly sphere = new Sphere(new Vector3(), 2.2);
-  private readonly laundry = new Laundry();
   private frameNumber = 0;
   private current: PlayScript | null = null;
   private earlier: PlayScript | null = null;
@@ -54,6 +53,7 @@ export class ActorPool {
     private readonly root: Object3D,
     private readonly library: CharacterLibrary,
     private readonly looks: readonly [TeamLook, TeamLook],
+    private readonly laundry = new Laundry(),
   ) {}
 
   private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {

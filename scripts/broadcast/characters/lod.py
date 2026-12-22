@@ -21,7 +21,7 @@ NEAR = {
     "chest_protector": 800, "shin_guard": 420, "bat": 320,
 }  # fmt: skip
 LEVELS = {"near": 1.0, "mid": 0.32, "far": 0.085}
-# Hard shells and shoes fall apart sooner than cloth, so they keep more of their budget.
+# From afar, hard shells fall apart sooner than cloth and get more; the dense scans can spare some.
 FIRMER = {"shoe": 0.82, "glove": 0.75, "helmet": 1.6, "catcher_helmet": 2.4, "cap": 1.4, "eyes": 1.5, "mask": 4.0, "chest_protector": 3.0}
 # Coarse cloth can bulge through what is worn over it, so that stands further off at a distance.
 STANDOFF = {

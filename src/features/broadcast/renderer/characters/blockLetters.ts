@@ -207,8 +207,8 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
   ],
   I: [
     [
-      [1, 0],
-      [1, 4],
+      [0.3, 0],
+      [0.3, 4],
     ],
   ],
   J: [
@@ -384,14 +384,23 @@ const GLYPHS: Record<string, readonly Stroke[]> = {
 };
 
 const CUT = 0.62;
+const LIGATURES: Record<string, string> = {
+  Ø: "O",
+  Ł: "L",
+  Đ: "D",
+  Ð: "D",
+  Æ: "AE",
+  Œ: "OE",
+  Þ: "TH",
+};
 /** Accents and ligatures that have no block form of their own become plain letters. */
 const plain = (text: string) =>
   text
     .toUpperCase()
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
-    .replaceAll("Ø", "O")
-    .replaceAll("Ł", "L");
+    .replace(/[\u2018\u2019`]/g, "'")
+    .replace(/[ØŁĐÐÆŒÞ]/g, (c) => LIGATURES[c]);
 
 export const canDraw = (text: string): boolean => [...plain(text)].every((c) => c in GLYPHS);
 

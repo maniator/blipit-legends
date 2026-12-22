@@ -61,7 +61,10 @@ if __name__ == "__main__":
     parts["shoe"] = scans.cleat(sys.argv[3], parts["shoe"], len(MORPHS))
     gear, cloth = ([parts[name] for name in names] for names in (GEAR, GARMENTS))
     pack(gear, KIT)
-    print("cloth texels per metre", {k[0]: round(r[4]) for k, r in pack(cloth, CLOTH).items()})
+    density = max(r[4] for r in pack(cloth, CLOTH).values())
+    print("cloth texture is", round(CLOTH / density, 3), "m wide")
+    # kitMaterial.ts spaces its pinstripes and threads by this.
+    assert abs(CLOTH / density - 2.5) < 0.15, "change PINSTRIPES and THREADS in kitMaterial.ts to match"
     weights = {
         p.name: full_weights(names, np.pad(p.w, ((0, 0), (0, len(bones)))), p.v, athlete) for p in gear + cloth
     }

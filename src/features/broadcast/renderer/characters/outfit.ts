@@ -32,8 +32,12 @@ export interface Outfit {
   trimming: Trimming;
 }
 
-const PLAIN: Trimming = [0, 0, 0];
-const STYLES: readonly Trimming[] = [[1, 1, 0], [0, 1, 0], [0, 0, 1], PLAIN, [1, 0, 0]];
+const STYLES: readonly Trimming[] = [
+  [1, 1, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+  [1, 0, 0],
+];
 /** Every club keeps one style. Only home whites have pinstripes. */
 export const trimmingOf = (look: TeamLook): Trimming => {
   const club = `${look.primary}${look.secondary}${look.abbreviation}`;
@@ -138,7 +142,9 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
     trimming: umpire ? [0, 1, 0] : trimmingOf(spec.look!),
     paints: {
       arm: sleeve ? { base: primary, trim: primary, covers: true } : bare,
-      hand: gloves ? { base: batting, trim: accent, covers: true } : bare,
+      hand: gloves
+        ? { base: batting, trim: contrasting(batting, secondary, primary), covers: true }
+        : bare,
       jersey: { base: cloth, trim },
       collar: { base: umpire || !edged ? cloth : trim, trim, rough: 0.9 },
       undershirt: { base: primary, trim: primary, rough: 0.9 },

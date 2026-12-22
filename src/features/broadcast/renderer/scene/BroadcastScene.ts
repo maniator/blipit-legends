@@ -25,6 +25,7 @@ import { FreeCamera } from "../cameras/FreeCamera";
 import { focusFor, PictureFinish } from "../finish/PictureFinish";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
+import type { Laundry } from "./dirt";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
 import { createSketchLibrary } from "./sketchCharacters";
@@ -47,6 +48,8 @@ export interface SceneOptions {
   rosters?: readonly TeamRoster[];
   baseUrl: string;
   reducedMotion: boolean;
+  /** How dirty everyone is, which outlives a change of quality. */
+  laundry?: Laundry;
   signal: AbortSignal;
   onProgress?: (fraction: number) => void;
   onContextLost: () => void;
@@ -96,7 +99,7 @@ export class BroadcastScene {
     renderer.info.autoReset = false;
     this.ball = new BallView(scene);
     this.bat = new LooseBat(scene);
-    this.actors = new ActorPool(scene, library, options.looks);
+    this.actors = new ActorPool(scene, library, options.looks, options.laundry);
     this.governor = new FrameGovernor(this.pixelRatios, () => (this.resized = true));
     options.canvas.addEventListener("webglcontextlost", this.handleLost);
     // Something worth looking at until the first play is ready.
