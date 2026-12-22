@@ -31,6 +31,7 @@ export type {
   TeamWithRoster,
   UpdateCustomTeamInput,
 } from "@feat/customTeams/storage/types";
+export type { EngineEventsRecord, EngineGameRecord } from "@feat/engineGames/storage/types";
 export type {
   SeasonGameRecord,
   SeasonLeague,
