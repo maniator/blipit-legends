@@ -38,6 +38,11 @@ export type StrikeoutEntry = {
    */
   rbi?: number;
   /**
+   * A plate appearance that is neither an at-bat nor a sacrifice fly: a sacrifice bunt or a hit
+   * batter. Set by the new engine only.
+   */
+  noAtBat?: boolean;
+  /**
    * Set to `true` when the batter reached base on a fielding error. It is an at-bat without a
    * hit, so it lives in this log, but nobody was put out.
    */

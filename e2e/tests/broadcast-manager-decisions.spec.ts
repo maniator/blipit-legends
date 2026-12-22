@@ -98,7 +98,7 @@ const CASES: Case[] = [
     name: "defensive shift",
     scenario: { managedTeam: 1, state: { pendingDecision: { kind: "defensive_shift" } } },
     answers: {
-      "Shift On (pop-outs ↑)": /Defensive shift deployed/,
+      "Shift On": /Defensive shift on/,
       "Normal Alignment": null,
       Skip: null,
     },
