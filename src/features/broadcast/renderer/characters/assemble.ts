@@ -3,6 +3,7 @@ import { BufferAttribute, BufferGeometry, Color } from "three";
 
 import type { PartGeometry, PartSet } from "./assets";
 import { DECAL_TILES } from "./decals";
+import { isOnHead, settleHead } from "./head";
 import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
@@ -118,6 +119,7 @@ export const assemble = (
     if (hat && goesUnder(piece.part))
       placed = tuckUnder(placed, hat.lining, hat.gap, hat.helmet ? ABOVE_EARS : undefined);
     if (piece.part === "head") placed = tuckChest(placed, shapes.lean);
+    if (isOnHead(piece.part)) placed = settleHead(placed);
     position.set(placed, v * 3);
     normal.set(shaped.normal, v * 3);
     uv.set(part.uv, v * 2);

@@ -55,6 +55,8 @@ export class ActorPool {
   private frameNumber = 0;
   private current: PlayScript | null = null;
   private earlier: PlayScript | null = null;
+  /** Kept out of sight until the end: shaders go when the last person wearing them does. */
+  private extras: Character[] = [];
 
   constructor(
     private readonly root: Object3D,
@@ -101,7 +103,7 @@ export class ActorPool {
 
   /** Puts one of each kind of person in the scene while their materials are being prepared. */
   async rehearse(prepare: () => Promise<void>): Promise<void> {
-    const extras = (["cap", "helmet", "mask"] as const).map((head) =>
+    this.extras = (["cap", "helmet", "mask"] as const).map((head) =>
       this.library.create({
         id: `rehearsal:${head}`,
         passing: true,
@@ -115,14 +117,15 @@ export class ActorPool {
         catcherGear: false,
       }),
     );
-    extras.forEach(({ object }) => this.root.add(object));
+    for (const extra of this.extras) {
+      // A bat in hand is drawn differently from anything people wear.
+      extra.setBat([0, 1, 0]);
+      this.root.add(extra.object);
+    }
     try {
       await prepare();
     } finally {
-      for (const extra of extras) {
-        this.root.remove(extra.object);
-        extra.dispose();
-      }
+      for (const { object } of this.extras) this.root.remove(object);
     }
   }
 
@@ -215,6 +218,8 @@ export class ActorPool {
   }
 
   dispose(): void {
+    for (const extra of this.extras) extra.dispose();
+    this.extras = [];
     for (const { character } of this.entries.values()) {
       this.root.remove(character.object);
       character.dispose();

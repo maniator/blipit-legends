@@ -22,6 +22,7 @@ import {
 import type { CameraMode } from "../cameras/CameraRig";
 import { CameraRig } from "../cameras/CameraRig";
 import { FreeCamera } from "../cameras/FreeCamera";
+import type { Focus } from "../finish/PictureFinish";
 import { focusFor, PictureFinish } from "../finish/PictureFinish";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
@@ -126,6 +127,7 @@ export class BroadcastScene {
     const scene = new Scene();
     let park: Ballpark | null = null;
     let library: CharacterLibrary | null = null;
+    let created: BroadcastScene | null = null;
     try {
       const { looks: teams, timeOfDay, identity, baseUrl, rosters } = options;
       const people = parts.loadCharacterLibrary
@@ -146,19 +148,42 @@ export class BroadcastScene {
       ]);
       signal.throwIfAborted();
       onProgress?.(0.9);
-      const created = new BroadcastScene(renderer, park, library, options, scene);
-      await created.actors.rehearse(() =>
-        warmUp(renderer, { scene, camera: created.camera, signal }),
-      );
+      const opened = new BroadcastScene(renderer, park, library, options, scene);
+      created = opened;
+      await opened.actors.rehearse(async () => {
+        const into = opened.finish?.exposure ?? null;
+        await warmUp(renderer, { scene, camera: opened.camera, into, signal });
+        signal.throwIfAborted();
+        opened.rehearse();
+      });
       signal.throwIfAborted();
       onProgress?.(1);
-      return created;
+      return opened;
     } catch (error) {
-      park?.dispose();
-      library?.dispose();
-      renderer.dispose();
+      if (created) created.dispose();
+      else {
+        park?.dispose();
+        library?.dispose();
+        renderer.dispose();
+      }
       throw error;
     }
+  }
+
+  /**
+   * Draws one picture behind the loading bar. Shadows, the finish and geometry only get ready by
+   * being drawn, and doing it now keeps that work out of the first picture of the game.
+   */
+  private rehearse(): void {
+    const { clientWidth, clientHeight } = this.options.canvas;
+    this.resize(clientWidth, clientHeight);
+    this.applySize();
+    this.park.update(this.clock, 0, this.camera);
+    // A soft background takes a pass of its own, so ask for one.
+    this.draw({ metres: this.rig.metres, strength: 1 });
+    // The stand-ins are not part of the show.
+    this.renderer.setRenderTarget(null);
+    this.renderer.clear();
   }
 
   private handleLost = (event: Event): void => {
@@ -240,14 +265,15 @@ export class BroadcastScene {
       this.ball.update(sampleBall(frame.script, frame.time), held, this.camera);
     }
     this.park.update(this.clock, dt, this.camera);
-    this.renderer.info.reset();
-    if (!this.finish) {
-      this.renderer.render(this.scene, this.camera);
-      return;
-    }
     const focus = focusFor(this.rig.metres, this.camera.fov);
     // Whoever flies the camera decides what to look at, so nothing is left soft.
-    this.finish.render(this.scene, this.camera, this.free ? { ...focus, strength: 0 } : focus);
+    this.draw(this.free ? { ...focus, strength: 0 } : focus);
+  }
+
+  private draw(focus: Focus): void {
+    this.renderer.info.reset();
+    if (this.finish) this.finish.render(this.scene, this.camera, focus);
+    else this.renderer.render(this.scene, this.camera);
   }
 
   /** Real frame durations in, resolution changes out. */

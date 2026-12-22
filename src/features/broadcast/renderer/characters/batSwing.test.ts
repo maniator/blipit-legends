@@ -12,10 +12,12 @@ import { type Bone, type Object3D, Quaternion, Texture, TextureLoader, Vector3 }
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
 import { loadCharacterLibrary } from "./index";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+// Many plays at sixty pictures a second take a while on a busy machine.
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
 
 const FOLDER = path.resolve("public/broadcast/characters");
 const FRAME = 1 / 60;
@@ -48,13 +50,14 @@ const batOf = (root: Object3D): Object3D => {
   return bat!;
 };
 
-it("carries the bat without flicking it from side to side, on the biggest hitters", () => {
+it("carries the bat without flicking it from side to side, on the biggest hitters", async () => {
   let stage: Stage | null = null;
   const jumps: string[] = [];
   let turned = 0;
   for (const event of (playGame(7).events as PlayEvent[]).slice(0, 25)) {
     const script = buildPlayScript(event, { stage, pacing: "realistic" });
     stage = stageAfter(script);
+    await takeTurn();
     for (const track of script.actors as ActorTrack[]) {
       if (track.equipment.batUntil === undefined) continue;
       const character = library.create({

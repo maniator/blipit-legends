@@ -23,6 +23,8 @@ const TRIM: Record<AudioChannel, number> = {
 };
 /** How far each bed drops while the announcers talk. */
 const DUCK = { crowd: 0.42, music: 0.62 };
+/** And while the stadium announcer does, who has a whole park to talk over. */
+const HUSH = 0.55;
 /** When and where the announcer's voice comes back from the other side of the park. */
 const FAR_DECKS = [
   { seconds: 0.13, loudness: 0.42, side: -0.7 },
@@ -134,8 +136,7 @@ export const createMixer = (ctx: BaseAudioContext, hallSeconds: number): Mixer =
     [crowdDuck, DUCK.crowd],
     [musicDuck, DUCK.music],
   ]);
-  // The park hushes a little for its announcer, but stays around the voice.
-  listen(faders.pa, [[crowdDuck, DUCK.crowd * 0.6]]);
+  listen(faders.pa, [[crowdDuck, HUSH]]);
 
   const horns = (destination: AudioNode, dry: number, wet: number): AudioNode => {
     const input = filter(ctx, "highpass", 95);

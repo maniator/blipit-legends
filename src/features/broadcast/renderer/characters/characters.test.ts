@@ -21,7 +21,7 @@ import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometr
 import { chooseLevel } from "./character";
 import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
-import { ballplayerOffsets, frameOf } from "./frame";
+import { ballplayerOffsets, frameOf, waistOf, waistOffsets } from "./frame";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
 import { contrasting, createOutfit, letterColor, trimmingOf } from "./outfit";
@@ -379,7 +379,9 @@ describe("shapes", () => {
     const jersey = assets.levels.get("mid")!.get("jersey") as PartGeometry;
     const { position, normal } = applyShapes(jersey, { heavy: 0.5 });
     const offsets = jersey.shapes.get("heavy")!;
-    const frame = ballplayerOffsets(jersey)[3] * frameOf({ heavy: 0.5 });
+    const frame =
+      ballplayerOffsets(jersey)[3] * frameOf({ heavy: 0.5 }) +
+      waistOffsets(jersey)[3] * waistOf({ heavy: 0.5 });
     expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5 + frame, 5);
     expect(position).not.toEqual(jersey.position);
     for (let i = 0; i < normal.length; i += 3) {
@@ -452,7 +454,7 @@ describe("character", () => {
     character.setFace!({ ...shout, lookAt: [position.x + 3, 1.7, position.z + 3] });
     const value = (name: (typeof EXPRESSIONS)[number]) =>
       face.morphTargetInfluences![EXPRESSIONS.indexOf(name)];
-    expect(value("open")).toBeGreaterThan(0.6);
+    expect(value("smile")).toBeGreaterThan(0.8);
     expect(value("look_left")).toBeGreaterThan(0.8);
     character.dispose();
 
