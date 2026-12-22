@@ -45,8 +45,8 @@ describe("living faces", () => {
     shout(10.03);
     expect(face.values.open).toBeLessThan(0.3);
     for (let t = 10.06; t < 12; t += 0.03) shout(t);
-    expect(face.values.open).toBeGreaterThan(0.7);
+    expect(face.values.open).toBeGreaterThan(0.55);
     face.update({ ...at(0), lookAt: null }, null);
-    expect(face.values.open).toBeGreaterThan(0.5);
+    expect(face.values.open).toBeGreaterThan(0.4);
   });
 });

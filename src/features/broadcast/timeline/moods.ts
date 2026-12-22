@@ -65,6 +65,9 @@ const winded = (track: ActorTrack, time: number): number => {
   return 0;
 };
 
+/** A shout is short and turns into a grin. Only at the height of it does another one follow. */
+const shouts = (since: number, strength: number): boolean =>
+  since < 1.4 || (strength > 0.9 && since % 3.7 < 0.8);
 /** 0 before the news arrives, 1 while it is fresh, gone once the next pitch is near. */
 const freshness = (since: number, lasts = 8): number => {
   if (since <= 0) return 0;
@@ -94,7 +97,7 @@ const reaction = (
   { event }: PlayScript,
   track: ActorTrack,
   { since, time, next = 0 }: { since: number; time: number; next?: number },
-): { feeling: number; felt: number; strength: number } => {
+): { feeling: number; felt: number; fresh: number; strength: number } => {
   const { team, playerId, role } = track;
   const delay = cosmeticFor(`mood:${event.seq}:${playerId ?? role}`).range(0.15, 0.7);
   const defending = team !== event.battingTeam;
@@ -106,7 +109,7 @@ const reaction = (
     feeling > 0 && isBig(event)
       ? freshness(fresh, JOY) * joyful(track, time, fresh) * (1 - clamp(next / 6))
       : freshness(fresh);
-  return { feeling, felt, strength: clamp(felt) * joy };
+  return { feeling, felt, fresh, strength: clamp(felt) * joy };
 };
 
 const moodOf = (
@@ -129,11 +132,12 @@ const moodOf = (
       time: earlier.duration,
       next: time,
     });
-  const { feeling, felt, strength } = then && then.strength > now.strength ? then : now;
+  const { feeling, felt, fresh, strength } = then && then.strength > now.strength ? then : now;
   const breath = winded(track, time);
   if (strength > 0.12 && strength > breath * 0.45) {
     if (feeling < 0) return { mood: "annoyed", intensity: strength };
-    return { mood: felt > 0.75 && style > 0.35 ? "shouting" : "happy", intensity: strength };
+    const loud = felt > 0.75 && style > 0.35 && shouts(fresh, strength);
+    return { mood: loud ? "shouting" : "happy", intensity: strength };
   }
   if (breath > 0) return { mood: "tired", intensity: breath };
   if (time > revealAt + 2) return { mood: "calm", intensity: 0 };

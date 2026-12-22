@@ -33,7 +33,7 @@ const MOODS: Record<Mood, Face> = {
   happy: { smile: 1.7, frown: -1.8, wince: 0.6, squint: 1, open: 0.2, brow_up: 0.15 },
   annoyed: { brow_down: 1.1, frown: 0.9, press: 0.5, squint: 0.35, wince: 0.4 },
   tired: { open: 0.32, brow_up: 0.5, squint: 0.2 },
-  shouting: { open: 0.75, smile: 1.3, frown: -1.7, wince: 0.5, brow_up: 0.35, squint: 0.8 },
+  shouting: { open: 0.6, smile: 1.4, frown: -1.8, wince: 0.7, brow_up: 0.25, squint: 0.9 },
 };
 
 /** Angle, in radians, at which an eye shape is fully used. */
