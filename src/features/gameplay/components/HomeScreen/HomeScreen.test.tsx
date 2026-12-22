@@ -171,7 +171,7 @@ describe("HomeScreen", () => {
   it("links to the studio, in a new tab", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
     const studioLink = screen.getByRole("link", { name: "A Gumlark game" });
-    expect(studioLink).toHaveAttribute("href", "https://gumlark.com");
+    expect(studioLink).toHaveAttribute("href", "https://gumlark.com/?utm_source=blipit");
     expect(studioLink).toHaveAttribute("target", "_blank");
     expect(screen.queryByText(/created by/i)).toBeNull();
   });
