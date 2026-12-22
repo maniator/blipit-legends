@@ -5,8 +5,8 @@ import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
-import * as analytics from "@shared/utils/analytics";
 import { readStartedGame } from "@feat/saves/storage/startedGame";
+import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
