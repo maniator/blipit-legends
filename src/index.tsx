@@ -4,6 +4,7 @@ import "./index.scss";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 
+import StudioIntro from "@shared/components/StudioIntro";
 import { theme } from "@shared/theme";
 import { initSeed } from "@shared/utils/rng";
 import { Analytics } from "@vercel/analytics/react";
@@ -25,6 +26,7 @@ window.setTimeout(() => {
 createRoot(document.getElementById("game")!).render(
   <ThemeProvider theme={theme}>
     <RouterProvider router={router} />
+    <StudioIntro />
     {__IS_VERCEL_BUILD__ && <Analytics />}
   </ThemeProvider>,
 );

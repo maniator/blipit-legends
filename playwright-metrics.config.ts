@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { introSeenAt } from "./e2e/utils/studioIntro";
+
 export default defineConfig({
   testDir: "./e2e/tests",
   fullyParallel: false,
@@ -10,6 +12,7 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: "http://localhost:5173",
+    storageState: introSeenAt("http://localhost:5173"),
     trace: "off",
   },
   projects: [
