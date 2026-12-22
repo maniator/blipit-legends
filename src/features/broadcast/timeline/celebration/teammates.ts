@@ -54,7 +54,7 @@ export const callOut = (
   // Those still on their way in from the last play are drawn elsewhere.
   stage?.players.forEach(({ role, playerId }) => role.startsWith("bench_") || busy.add(playerId));
   const free = [...seats, ...reserves(event, team)].filter(
-    (id, i, all): id is string => id !== null && !busy.has(id) && all.indexOf(id) === i,
+    (id, i, all): id is string => typeof id === "string" && !busy.has(id) && all.indexOf(id) === i,
   );
   return free.slice(0, count).map((playerId, i) => {
     const seat = seats.indexOf(playerId);

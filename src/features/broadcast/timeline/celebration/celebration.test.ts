@@ -191,6 +191,21 @@ describe("celebrations", () => {
     }
   });
 
+  it("lets nobody turn round at home on a grand slam: the others wait where he is going", () => {
+    // The owner: "The weird turn around at the grand slam is still awkward".
+    for (const script of slams) {
+      const hitter = script.actors.find(({ role }) => role === "batter")!;
+      let t = script.revealAt;
+      while (t < script.duration && distance(at(hitter, t), [0, 0]) > 0.5) t += 0.02;
+      const comes = sampleRoot(hitter, t - 1).yaw;
+      for (let after = t - 1; after < t + 1.6; after += 0.05) {
+        const { yaw } = sampleRoot(hitter, after);
+        const turned = Math.abs(Math.atan2(Math.sin(yaw - comes), Math.cos(yaw - comes)));
+        expect(turned, `${label(script)} ${(after - t).toFixed(2)}`).toBeLessThan(0.7);
+      }
+    }
+  });
+
   it("raises an arm the way people do, with the hand in line with it", () => {
     const bent: string[] = [];
     for (const script of all)

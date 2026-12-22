@@ -39,7 +39,7 @@ interface Run {
 }
 
 /** Nobody who scores stops on the plate: on between the catcher and the umpire, slowing down. */
-const PAST_HOME: [GroundPoint, GroundPoint] = [
+export const PAST_HOME: [GroundPoint, GroundPoint] = [
   [1.9, 0.7],
   [4.6, 1],
 ];
@@ -169,7 +169,7 @@ export const headIn = (
   const via = round ? [...BEHIND_UMPIRE, dugout] : [dugout];
   const metres = via.reduce((sum, to, i) => sum + distance(i ? via[i - 1] : at, to), 0);
   const t1 = t + metres / (jog ? 3.6 : 2);
-  actor.go({ t0: t, t1, via, from: jog ? actor.speedAt(t - 0.02) : 0 });
+  actor.go({ t0: t, t1, via, from: actor.speedAt(t - 0.02) });
   actor.hide(t1);
   return t1;
 };

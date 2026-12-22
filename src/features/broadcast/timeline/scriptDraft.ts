@@ -39,6 +39,8 @@ const TRANSFER = 0.4;
 export class ScriptDraft {
   readonly actors = new Map<ActorRole, ActorDraft>();
   ball: BallSegment[] = [];
+  /** Who scored the run that won the game on a hit. */
+  wonBy: ActorRole | null = null;
   readonly cues: Cue[] = [];
   readonly shots: Shot[] = [];
   revealAt = 0;

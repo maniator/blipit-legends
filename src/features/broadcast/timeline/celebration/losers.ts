@@ -4,11 +4,25 @@ import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 import { FOREVER } from "../actorDraft";
 import type { Cosmetic } from "../cosmetic";
 import type { ScriptDraft } from "../scriptDraft";
+import type { ActorRole } from "../types";
 import { pullUp } from "./crossPlate";
 import { goIn } from "./teammates";
 
 /** Seconds people stand there before they turn for the dugout: the pitcher longest of all. */
 const STARE = { pitcher: [4.2, 5.4], batter: [2.8, 3.8], others: [0.6, 2.4] } as const;
+
+/** When somebody has let go of the ball, or has had a moment with it in his glove. */
+const doneWithBall = (draft: ScriptDraft, role: ActorRole): number =>
+  Math.max(
+    0,
+    ...draft.ball.map((part) =>
+      part.kind !== "held" || part.by !== role
+        ? 0
+        : part.t1 === FOREVER
+          ? part.t0 + 0.6
+          : part.t1 + 0.7,
+    ),
+  );
 
 /** The side that lost: hands on hips, heads down, then the long walk in. */
 export const sulk = (
@@ -36,7 +50,11 @@ export const sulk = (
     const range = role === "P" ? STARE.pitcher : role === "batter" ? STARE.batter : STARE.others;
     const t0 = pullUp(
       actor,
-      Math.max(from + vary.range(0, 0.5), Math.min(actor.arrival, from + 1.5)),
+      Math.max(
+        from + vary.range(0, 0.5),
+        Math.min(actor.arrival, from + 1.5),
+        doneWithBall(draft, role),
+      ),
     );
     const hurries = clear && role === "P";
     const leaves = t0 + (hurries ? 2 : vary.range(range[0], range[1]));

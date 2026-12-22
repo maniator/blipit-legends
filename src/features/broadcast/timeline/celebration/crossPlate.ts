@@ -10,7 +10,7 @@ const EASES = 1.1;
 /** Metres a second on average from there on: still a jog on the plate, a walk soon after. */
 const SLOWING = 2.9;
 /** Close enough to a base to have touched it, metres. */
-const ON_BASE = 0.9;
+const ON_BASE = 0.45;
 
 /** When somebody first gets to a base after `from`, or null if they don't go there. */
 export const touches = (actor: ActorDraft, base: GroundPoint, from: number): number | null => {

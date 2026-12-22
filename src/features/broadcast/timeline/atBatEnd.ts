@@ -2,7 +2,7 @@ import { batterSpot, distance } from "@feat/broadcast/field/geometry";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import { flight } from "./ballistics";
-import { headIn, settleOnBag } from "./baserunning";
+import { headIn, PAST_HOME, settleOnBag } from "./baserunning";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
@@ -39,11 +39,16 @@ export const awardFirst = (
     const bag: Bag = move.to === "home" ? 3 : move.to;
     const actor = draft.get(role);
     const start = t + (role === "batter" ? 0.6 : 0.3);
-    const arrive = start + distance(actor.where(start).at, bagSpot(bag)) / speed;
-    if (role === "batter" && !hurried)
-      actor.go({ t0: start, t1: arrive, via: [bagSpot(bag)], gait: "jog" });
-    else actor.go({ t0: start, t1: arrive, via: [bagSpot(bag)] });
-    if (bag === 3) headIn(draft, role, { t: arrive + 0.2, team: event.battingTeam });
+    // Over the plate and on, not to a halt on it.
+    const via = bag === 3 ? [bagSpot(bag), PAST_HOME[0]] : [bagSpot(bag)];
+    const metres = via.reduce(
+      (sum, to, i) => sum + distance(i ? via[i - 1] : actor.where(start).at, to),
+      0,
+    );
+    const arrive = start + metres / speed;
+    if (role === "batter" && !hurried) actor.go({ t0: start, t1: arrive, via, gait: "jog" });
+    else actor.go({ t0: start, t1: arrive, via, carry: bag === 3 });
+    if (bag === 3) headIn(draft, role, { t: arrive, team: event.battingTeam });
     else settleOnBag(draft, role, bag, arrive);
     last = Math.max(last, arrive);
   }

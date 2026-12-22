@@ -151,15 +151,15 @@ const finishFor = (
   return bag === 3 ? "score" : "round";
 };
 
-/** When the run that ends the game in the home half comes in, or null if none does. */
+/** The run that ends the game in the home half, or null if none does. */
 const winningRun = (
   { endsGame, battingTeam: team, before }: PitchEvent,
-  moving: readonly { bag: Bag; arrive: number }[],
-): number | null => {
+  moving: readonly { bag: Bag; arrive: number; move: RunnerMove }[],
+): { arrive: number; move: RunnerMove } | null => {
   const needed = before.score[1 - team] - before.score[team] + 1;
-  const scoring = moving.filter(({ bag }) => bag === 3).map(({ arrive }) => arrive);
+  const scoring = moving.filter(({ bag }) => bag === 3);
   if (!endsGame || needed < 1) return null;
-  return scoring.sort((a, b) => a - b)[needed - 1] ?? null;
+  return scoring.sort((a, b) => a.arrive - b.arrive)[needed - 1] ?? null;
 };
 
 /** Safe runners move up; a late throw makes the last one close when the ball is near. */
@@ -181,7 +181,9 @@ const advanceSafely = (
       return { move, bag, from, arrive: naturalArrival(from, bag, start), stays: from === bag };
     });
   const moving = safe.filter((s) => !s.stays);
-  const wonAt = winningRun(event, moving);
+  const won = winningRun(event, moving);
+  const wonAt = won?.arrive ?? null;
+  if (won && event.outs === 0) draft.wonBy = roleOf(won.move);
   // The throw goes after the lead runner it could plausibly get.
   const target = moving
     .filter((s) => s.arrive > (freeAt ?? 0) - 1 && (wonAt === null || s.bag === 3))
@@ -242,8 +244,10 @@ const advanceSafely = (
     )
       callIt(draft, umpireAt(runner.bag), runner.arrive + 0.5, "safe");
     settledAt = Math.max(settledAt, runner.arrive + 0.15);
-    if (runner.bag === 3) headIn(draft, role, { t: runner.arrive + SCORED, team, jog: true });
-    else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
+    if (runner.bag === 3) {
+      // Nobody goes in after the run that wins it: they turn round for the hitter.
+      if (!draft.wonBy) headIn(draft, role, { t: runner.arrive + SCORED, team, jog: true });
+    } else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
   }
   return { settledAt, wonAt };
 };
@@ -255,6 +259,7 @@ const QUICK_TROT = 7;
 /** Everybody scores at a trot, in order, and is met at the plate. */
 const roundTheBases = (ctx: PlayContext): number => {
   const { draft, event, contactAt, stage, pacing } = ctx;
+  const met = pacing !== "fast" || event.endsGame;
   let last = contactAt;
   let hitterHome = contactAt;
   const runners: { actor: ActorDraft; home: number }[] = [];
@@ -270,18 +275,15 @@ const roundTheBases = (ctx: PlayContext): number => {
       to: 3,
       start,
       arrive,
-      finish: "stop",
+      finish: met ? "stop" : "score",
       speed: batter ? OUT_OF_BOX : undefined,
     });
+    if (!met) headIn(draft, role, { t: arrive + SCORED, team: event.battingTeam, jog: true });
     last = Math.max(last, arrive);
     if (batter) hitterHome = arrive;
     else runners.push({ actor, home: arrive });
   });
-  if (pacing === "fast" && !event.endsGame) {
-    for (const move of event.moves)
-      headIn(draft, roleOf(move), { t: last + 1, team: event.battingTeam, jog: true });
-    return last;
-  }
+  if (!met) return last;
   return celebrateHomeRun(draft, event, { runners, home: hitterHome, stage, pacing });
 };
 

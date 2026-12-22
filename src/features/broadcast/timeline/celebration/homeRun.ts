@@ -8,7 +8,8 @@ import type { Stage } from "../stage";
 import type { Pacing } from "../types";
 import { crossPlate, walkOn } from "./crossPlate";
 import { lineSpot, slap } from "./greeting";
-import { mob } from "./mob";
+import { mob, turnRound } from "./mob";
+import { clearPlate, waitingSpot } from "./pile";
 import { callOut, goIn, quirks, runOut, sideOf } from "./teammates";
 
 /** When everyone who scores touches the plate. */
@@ -33,6 +34,12 @@ const BIG = 0.85;
 const BEHIND = 1.7;
 /** Seconds a slam's four scorers jump about together. */
 const SLAM_PARTY = 5.4;
+
+/**
+ * Where a slam's party is: straight on from the plate for a man who comes from third, so he runs
+ * into their arms. Nobody has to turn round.
+ */
+const PARTY: GroundPoint = [1.9, 1.5];
 
 /** Along the way from the plate to the dugout, on the dirt and grass in front of it. */
 const dugoutLine = (side: 1 | -1): readonly [GroundPoint, GroundPoint] => [
@@ -72,7 +79,11 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
 
   const greeters = [...(deck ? [deck] : []), ...runners.map(({ actor }) => actor)];
   const line = plateLine(side);
-  const posts = greeters.map((_, n) => lineSpot(line, n, SPACING));
+  const posts = greeters.map((_, n) => {
+    if (!slam) return lineSpot(line, n, SPACING);
+    const at = waitingSpot(n, greeters.length, PARTY);
+    return { at, yaw: yawToward(at, [-3, -3]), side: "left" as const };
+  });
   if (deck) {
     // He leaves his bat in the circle: he needs the hand.
     deck.track.equipment.batUntil = draft.revealAt + 2.4;
@@ -81,12 +92,12 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
   runners.forEach(({ actor, home: scored }, i) =>
     walkOn(
       actor,
-      crossPlate(actor, scored, { side }).past,
+      crossPlate(actor, scored, slam ? { side, to: [PARTY] } : { side }).past,
       posts[i + greeters.length - runners.length],
     ),
   );
-  const middle: GroundPoint = [side * 3, -1.4];
-  const crossing = crossPlate(hero, trot.home, slam ? { side, to: [middle] } : { side });
+  if (slam) clearPlate(draft, side);
+  const crossing = crossPlate(hero, trot.home, slam ? { side, to: [PARTY] } : { side });
   const home = crossing.touch;
   draft.plateAt = home;
 
@@ -99,13 +110,14 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
   });
   const shot = (t: number, focus: GroundPoint, subject: "batter" | null = "batter") =>
     draft.shot({ t, kind: "gathering", subject, focus });
-  shot(home - 1.1, [side * 1.5, 0]);
+  shot(home - 1.1, slam ? PARTY : [side * 1.5, 0]);
 
   let leaves = crossing.past;
   if (slam) {
     // They close in as he comes; the picture stays until they have jumped themselves out.
     const until = home + 0.3 + SLAM_PARTY;
-    leaves = mob([hero], greeters, { middle, from: home, until }) + 0.2;
+    leaves = mob([hero], greeters, { middle: PARTY, from: home, until }) + 0.2;
+    turnRound(hero, { from: hero.arrival + 0.8, until, to: dugoutLine(side)[0] });
     draft.shot({ t: leaves + 0.6, kind: "crowd", subject: null });
   }
 
@@ -175,6 +187,9 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
   });
   walkers.forEach(({ actor, until }) => goIn(actor, until, STROLL));
 
+  // From the far side of the plate it is a longer walk: long enough to see him on it.
+  if (slam && enters - 1.6 - leaves > 5)
+    draft.shot({ t: leaves + 3.2, kind: "runner", subject: "batter" });
   const lane: GroundPoint = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
   draft.shot({ t: enters - 1.6, kind: "greeting", subject: null, focus: lane });
   if (slam) {

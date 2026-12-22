@@ -59,6 +59,15 @@ export const jump = (actor: ActorDraft, t: number, until: number): void => {
   actor.loop("stand", until + vary.range(-0.3, 0.3));
 };
 
+/** Jumping up and down on the spot brings somebody round bit by bit, never in one turn. */
+export const turnRound = (
+  actor: ActorDraft,
+  { from, until, to }: { from: number; until: number; to: GroundPoint },
+): void => {
+  const { at, yaw } = actor.where(from);
+  actor.track.path.push({ t: from, at, yaw }, { t: until, at, yaw: yawToward(at, to) });
+};
+
 /** `heroes` in the middle, everybody else round them, all jumping. Returns when it breaks up. */
 export const mob = (
   heroes: readonly ActorDraft[],

@@ -1,15 +1,17 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { yawToward } from "@feat/broadcast/field/geometry";
+import { distance, yawToward } from "@feat/broadcast/field/geometry";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 import type { Pacing } from "../types";
+import { chaseHero } from "./chase";
 import { makeRoom } from "./elbowRoom";
 import type { Trot } from "./homeRun";
 import { welcomeHome } from "./homeRun";
+import { recut } from "./pile";
 import { sideOf } from "./teammates";
-import { chaseHero, pileAtPlate, recut, showPile } from "./walkOff";
+import { pileAtPlate, showPile } from "./walkOff";
 import { winningLine } from "./win";
 
 /**
@@ -25,12 +27,18 @@ const standUp = (draft: ScriptDraft): void => {
   umpire?.loop("stand", Math.max(umpire.idleFrom, draft.revealAt + 1));
 };
 
-/** The catcher leaves the plate to those who are coming home. */
-const stepAside = (draft: ScriptDraft, side: 1 | -1): void => {
+/** The catcher leaves the plate to those who are coming home. Four runs, and he goes to the mound. */
+const stepAside = (draft: ScriptDraft, side: 1 | -1, slam: boolean): void => {
   const catcher = draft.get("C");
   const t0 = Math.max(catcher.idleFrom, draft.revealAt + 3);
-  const to: GroundPoint = [side * -2.7, 2];
-  catcher.go({ t0, t1: t0 + 2.6, via: [to], yaw: yawToward(to, [0, -10]) });
+  const to: GroundPoint = slam ? [0.5, -13] : [side * -2.7, 2];
+  const metres = distance(catcher.where(t0).at, to);
+  catcher.go({
+    t0,
+    t1: t0 + Math.max(2.6, metres / 1.8),
+    via: [to],
+    yaw: yawToward(to, [0, slam ? -18 : -10]),
+  });
 };
 
 /** Once a home run hitter is on his way round. Returns when the picture may move on. */
@@ -42,7 +50,7 @@ export const celebrateHomeRun = (
   draft.plateAt = trot.home;
   standUp(draft);
   if (event.endsGame) return pileAtPlate(draft, event, trot);
-  stepAside(draft, sideOf(event.battingTeam));
+  stepAside(draft, sideOf(event.battingTeam), trot.runners.length === 3);
   const end = welcomeHome(draft, event, trot);
   makeRoom(draft, draft.revealAt);
   return end;
