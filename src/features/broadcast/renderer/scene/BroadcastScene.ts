@@ -397,7 +397,8 @@ export class BroadcastScene {
     this.renderer.shadowMap.autoUpdate = !filmed;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     this.renderer.shadowMap.autoUpdate = true;
-    const show = frame && zoneShow(frame, { mode: seated || inside ? null : shot, calm: this.calm });
+    const show =
+      frame && zoneShow(frame, { mode: seated || inside ? null : shot, calm: this.calm });
     if (show) this.zone.draw(this.renderer, this.camera, show);
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
