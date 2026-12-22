@@ -7,6 +7,7 @@ import {
   Body,
   Card,
   Detail,
+  Headline,
   People,
   Person,
   PersonLine,
@@ -21,7 +22,7 @@ type Props = {
   reducedMotion: boolean;
 };
 
-/** Lower-third graphic for a pitch, play, matchup, substitution or inning break. */
+/** Slim lower-third graphic for a pitch, play, matchup, substitution or inning break. */
 const GraphicCard: React.FunctionComponent<Props> = ({ graphic, teams, reducedMotion }) => {
   const look = graphic.team === null ? null : teams[graphic.team];
   return (
@@ -37,8 +38,10 @@ const GraphicCard: React.FunctionComponent<Props> = ({ graphic, teams, reducedMo
         </TeamBand>
       )}
       <Body>
-        <Title $large={graphic.kind === "homerun"}>{graphic.title}</Title>
-        {graphic.detail && <Detail>{graphic.detail}</Detail>}
+        <Headline>
+          <Title $large={graphic.kind === "homerun"}>{graphic.title}</Title>
+          {graphic.detail && <Detail>{graphic.detail}</Detail>}
+        </Headline>
         {graphic.people.length > 0 && (
           <People>
             {graphic.people.map((person) => (
@@ -46,7 +49,6 @@ const GraphicCard: React.FunctionComponent<Props> = ({ graphic, teams, reducedMo
                 <PersonRole>{person.role}</PersonRole>
                 <strong>{person.name}</strong>
                 {person.line && <PersonLine>{person.line}</PersonLine>}
-                {person.last && <PersonLine>Last time up: {person.last}</PersonLine>}
               </Person>
             ))}
           </People>
