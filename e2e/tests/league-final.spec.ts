@@ -1,7 +1,7 @@
 /** A whole season on the season page: fourteen days, and then the final for the title. */
 import { expect, test } from "@playwright/test";
 
-import { createAutogenSeason } from "../utils/helpers";
+import { createAutogenSeason, playFinal } from "../utils/helpers";
 
 const DAYS = 14;
 
@@ -22,16 +22,7 @@ test("a season ends in a final that crowns its champion", { tag: "@league" }, as
   await expect(simulateDay).toBeHidden();
   await expect(final.getByText(/The first to win two games takes the title/)).toBeVisible();
 
-  const champion = page.getByRole("status", { name: "Season champion" });
-  for (let game = 1; game <= 3 && !(await champion.isVisible()); game++) {
-    await final.getByTestId("simulate-final-game").click();
-    await expect(final.getByRole("link", { name: new RegExp(`^Game ${game}:`) })).toBeVisible({
-      timeout: 30_000,
-    });
-    // Either the next game can be simulated, or the season is over.
-    await expect(final.getByTestId("simulate-final-game").or(champion).first()).toBeEnabled();
-  }
-  await expect(champion).toBeVisible();
+  await playFinal(page);
   await expect(final.getByRole("status")).toHaveText(/won it 2–[01]\./);
   await expect(final.getByTestId("final-mvp")).toBeVisible();
 

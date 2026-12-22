@@ -1,4 +1,9 @@
-import { findSeasonFormat, SEASON_FORMATS, type SeasonFormat } from "@blipit/league";
+import {
+  autogenVersionFor,
+  findSeasonFormat,
+  SEASON_FORMATS,
+  type SeasonFormat,
+} from "@blipit/league";
 
 import { generateSeed } from "@storage/generateId";
 
@@ -181,7 +186,10 @@ function applyAction(state: WizardState, action: WizardAction): WizardState {
   }
 }
 
+const autogenVersionOf = (state: WizardState) => autogenVersionFor(seasonFormatOf(state).teams);
+
 const generatesSameTeams = (a: WizardState, b: WizardState): boolean =>
+  autogenVersionOf(a) === autogenVersionOf(b) &&
   a.masterSeed === b.masterSeed &&
   a.autogenSeed === b.autogenSeed &&
   a.autogenTheme === b.autogenTheme &&

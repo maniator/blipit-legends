@@ -11,7 +11,10 @@ import TeamName from "@feat/leagues/components/TeamName";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { finalStanding } from "@feat/leagues/utils/finalStanding";
-import { gameBreakdownPath } from "@feat/leagues/utils/gameBreakdownPath";
+import {
+  type GameBreakdownLocationState,
+  gameBreakdownPath,
+} from "@feat/leagues/utils/gameBreakdownPath";
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
@@ -45,6 +48,8 @@ type Props = {
   series: FinalSeries;
   /** Whether the card takes the place of the button that the player just pressed. */
   takesFocus?: boolean;
+  /** What the Back button of a box score says. Left out, it leads to this season's page. */
+  openedFrom?: string;
 };
 
 const UNKNOWN: SeasonTeamNames = { full: "Unknown team", short: "?" };
@@ -157,6 +162,7 @@ const FinalCard: React.FunctionComponent<Props> = ({
   seasonTeams,
   series,
   takesFocus = false,
+  openedFrom,
 }) => {
   const teamById = new Map(seasonTeams.map((team) => [team.id, team]));
   const namesOf = (id: string) => {
@@ -189,6 +195,8 @@ const FinalCard: React.FunctionComponent<Props> = ({
 
   const winner = series.winner && teamById.get(series.winner);
 
+  const boxScoreState: GameBreakdownLocationState | null = openedFrom ? { openedFrom } : null;
+
   return (
     <Card aria-labelledby="final-title" data-testid="final-card">
       <CardTitle id="final-title" ref={titleRef} tabIndex={-1}>
@@ -213,6 +221,7 @@ const FinalCard: React.FunctionComponent<Props> = ({
                 <GameResultLink
                   id={resultId(game.id)}
                   to={gameBreakdownPath(season.id, game.id)}
+                  state={boxScoreState}
                   aria-label={`${name}: ${away.full} ${score.awayScore}, ${home.full} ${score.homeScore}. Open the box score`}
                 >
                   <GameName>{name}</GameName>
