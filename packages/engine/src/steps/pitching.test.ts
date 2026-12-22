@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { batterBrain, isPitchToRunOn } from "../brains";
-import type { Game, Order, PitchFlight, Ratings, Setup, Strategy, Umpire } from "../contract";
+import type {
+  Game,
+  Hand,
+  Order,
+  PitchFlight,
+  Ratings,
+  Setup,
+  Situation,
+  Strategy,
+  Umpire,
+} from "../contract";
 import { guessArrival, outsideBy, swingAt, umpireSeesStrike } from "../physics";
 import { diceFor } from "../random";
 import { openSaved, saveGame, startRunning } from "../save";
@@ -155,6 +165,54 @@ describe("pitches", () => {
   ] as const)("feel a better %s of %s in the %s", (rating, who, rate, way) => {
     const by = (value: number) => ratesOf(throwAtBats(rated({ [rating]: value }, who), 6000))[rate];
     expect((by(15) - by(-15)) * way).toBeGreaterThan(0.01);
+  });
+
+  it.each(["velocity", "control", "movement"] as const)(
+    "come to a better result with more %s",
+    (rating) => {
+      const by = (value: number) => {
+        const { strikeouts, walks } = ratesOf(
+          throwAtBats(rated({ [rating]: value }, "pitchers"), 8000),
+        );
+        return strikeouts - walks;
+      };
+      expect(by(15)).toBeGreaterThan(by(-15) + 0.03);
+    },
+  );
+
+  it.each(["R", "L"] as const)("are easier on a batter from the other side of a %s arm", (arm) => {
+    const by = (bats: Hand) => {
+      const teams = setup.teams.map((team) => ({
+        ...team,
+        players: Object.fromEntries(
+          Object.entries(team.players).map(([id, p]) => [id, { ...p, throws: arm, bats }]),
+        ),
+      }));
+      return ratesOf(throwAtBats({ ...setup, teams: [teams[0]!, teams[1]!] }, 10_000)).strikeouts;
+    };
+    expect(by(arm === "R" ? "L" : "R")).toBeLessThan(by(arm) - 0.02);
+  });
+
+  it("get worse from a tired arm, without hitting batters left and right", () => {
+    const { teams } = createGame(setup).now;
+    const tired = teams.map((team) => ({ ...team, pitches: 105 }));
+    const late = ratesOf(throwAtBats(setup, 12_000, { teams: [tired[0]!, tired[1]!] }));
+    const fresh = ratesOf(all);
+    expect(late.strikeouts).toBeLessThan(fresh.strikeouts - 0.02);
+    expect(late.hitBatters).toBeLessThan(0.022);
+  });
+
+  it("are left alone on 3-0 with the sign to swing, unless they are good to hit", () => {
+    const sees = (x: number) =>
+      ({
+        ...{ kind: "fastball" as const, seen: { x, y: 0 }, arrives: 0.4 },
+        balls: 3,
+        strikes: 0,
+      }) as const;
+    const swings = (x: number) =>
+      batterBrain({ ...sees(x), sign: "swing" }, "balanced", 0.4, 0.5, 0).swing;
+    expect(swings(0)).toBe(true);
+    expect(swings(1)).toBe(false);
   });
 
   it("are hit harder with more power", () => {
@@ -345,6 +403,15 @@ describe("the pitches a batter has seen", () => {
     ];
     for (const order of orders)
       expect(advance(game, { orders: [order], until: "phase" }).game.now.thrown).toEqual([]);
+    // Without relievers, somebody from the bench has to pitch.
+    const alone = structuredClone(game);
+    alone.now.teams[side].bullpen = [];
+    const { fielders, bench } = alone.now.teams[side];
+    const order: Order = { do: "substitute", side, out: fielders.P, in: bench[0]! };
+    expect(advance(alone, { orders: [order], until: "phase" }).game.now).toMatchObject({
+      thrown: [],
+      teams: { [side]: { fielders: { P: bench[0] } } },
+    });
     // Someone else in the lineup changes nothing.
     const later = off.batting[(off.up + 1) % 9]!;
     const swap: Order = { do: "substitute", side: batting, out: later, in: off.bench[0]! };
@@ -358,12 +425,43 @@ describe("the pitches a batter has seen", () => {
     const opened = openSaved(saved);
     if (!opened.ok) throw new Error(opened.why);
     expect(opened.running.game.now.thrown).toEqual(midCount().now.thrown);
-    delete saved.snapshot.now.thrown;
-    expect(openSaved(saved)).toEqual({ ok: false, why: "damaged" });
+    const broken: ((now: Record<string, unknown>, saved: Record<string, unknown>) => void)[] = [
+      (now) => delete now.thrown,
+      (now) => delete now.balls,
+      (now) => (now.strikes = 3),
+      (now) => (now.thrown = [{ kind: "fastball" }]),
+      (_, { setup }) => ((setup as Setup).umpires = { plate: { missRate: 70 } } as never),
+      (_, { snapshot }) =>
+        ((snapshot as Game).phase = { at: "flight", flight: { spot: { x: 0, y: 0 } } } as never),
+    ];
+    for (const breaks of broken) {
+      const copy = JSON.parse(JSON.stringify(saved));
+      breaks(copy.snapshot.now, copy);
+      expect(openSaved(copy)).toEqual({ ok: false, why: "damaged" });
+    }
   });
 });
 
 describe("the computer's runner", () => {
+  it("stays put while the batter has the bunt sign", () => {
+    const quick = testSetup(3);
+    for (const team of quick.teams)
+      for (const player of Object.values(team.players)) player.ratings.speed = 20;
+    const ready = advance(createGame(quick), { until: "phase" }).game;
+    const { batting, teams } = ready.now;
+    const id = teams[batting].batting[8]!;
+    const pitcher = teams[batting === 0 ? 1 : 0].fielders.P;
+    const going = (order: "bunt" | null) => {
+      const now: Situation = {
+        ...ready.now,
+        ...{ order, strikes: 1, bases: [{ id, pitcher, earned: true }, null, null] },
+      };
+      return advance({ ...ready, now, phase: { at: "between" } }, { until: "phase" }).game.now;
+    };
+    expect(going(null).going).toBe(id);
+    expect(going("bunt")).toMatchObject({ going: null, order: "bunt" });
+  });
+
   it("waits for a pitch to run on, and never goes on three balls", () => {
     const on = (balls: number, strikes: number, toSpare: number) =>
       isPitchToRunOn({ ...createGame(setup).now, balls, strikes }, toSpare);

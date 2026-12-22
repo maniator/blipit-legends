@@ -12,6 +12,7 @@ import type {
   SwingAnswer,
 } from "../contract";
 import { playerOf, sheetProblem, startingTeam } from "../people";
+import { isUmpire } from "../physics";
 import { afterPlay } from "../referee";
 import { askManagers, newBatter, takeAnswer } from "./decide";
 import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
@@ -27,6 +28,8 @@ export const createGame = (setup: Setup): Game => {
     const problem = sheetProblem(sheet);
     if (problem) throw new Error(`${sheet.name}: ${problem}`);
   }
+  if (setup.umpires && !isUmpire(setup.umpires.plate))
+    throw new Error("The plate umpire needs a miss rate and a zone");
   const [away, home] = setup.teams;
   if (Object.keys(away.players).some((id) => id in home.players))
     throw new Error("The same player is on both teams");

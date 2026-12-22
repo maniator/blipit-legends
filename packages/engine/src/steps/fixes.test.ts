@@ -400,20 +400,22 @@ describe("a steal or a bunt that hasn't happened yet", () => {
 describe("a runner who is going when the ball is caught", () => {
   it("goes back and stays there", () => {
     let back = 0;
-    for (const seed of [2, 34, 71]) {
+    for (let seed = 1; seed <= 200 && back < 8; seed++) {
       let game = createGame(testSetup(seed, { spread: 15 }));
-      let home = false;
+      let [home, tagged] = [false, false];
       while (game.phase.at !== "final") {
         if (game.phase.at === "live" && game.phase.play.caught && game.phase.play.going) {
           const { play } = game.phase;
           const runner = play.runners.find((r) => r.id === play.going)!;
           if (home) {
             back++;
-            // In these games no one could tag up and go instead.
-            expect(play.intents[runner.id]?.do).not.toBe("advance");
+            // Only a runner who tags up may go now, never one who is still stealing.
+            const intent = play.intents[runner.id];
+            if (intent?.do === "advance" && !tagged) expect(intent.why?.reason).toBe("tagUp");
+            tagged = intent?.do === "advance";
           }
           home = !runner.mustReturn;
-        } else home = false;
+        } else home = tagged = false;
         game = advance(game, { until: game.phase.at === "live" ? "tick" : "phase" }).game;
       }
     }

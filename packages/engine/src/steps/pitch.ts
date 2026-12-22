@@ -91,13 +91,17 @@ export const choosePitch = (work: Work, answer: AskMap["pitch"]["answer"] | null
 export const deliver = (work: Work, { plan }: At<"delivery">): void => {
   const { game } = work;
   const pitcher = pitcherNow(game);
+  const batter = batterNow(game);
   const team = game.now.teams[fielding(game)];
   const fresh = freshness(team.pitches, pitcher.ratings.stamina) * pitcherShape(pitcher);
   const flight = throwPitch(
     plan,
-    pitcher.ratings,
-    battingRatings(batterNow(game)),
-    fresh,
+    {
+      pitcher: pitcher.ratings,
+      batter: battingRatings(batter),
+      sameSide: batSide(batter, pitcher) === pitcher.throws,
+      fresh,
+    },
     dice(game),
   );
   team.pitches++;

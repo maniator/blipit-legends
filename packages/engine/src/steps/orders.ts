@@ -33,6 +33,14 @@ const newArm = (team: Game["now"]["teams"][number]): void => {
   team.allowed = 0;
 };
 
+/** The batter hasn't seen this arm yet, and a chance to steal was for the one that left. */
+const freshLook = (game: Game): void => {
+  game.now.thrown = [];
+  if (!game.now.going) return;
+  game.now.going = null;
+  unmark(game, markOf("steal"), ONCE_A_BATTER);
+};
+
 export const bringIn = (
   work: Work,
   side: Side,
@@ -52,7 +60,10 @@ export const bringIn = (
   if (spot === "P" && (!atBat || slot < 0) && team.bullpen.length > 0) return "notAPitcher";
   if (slot >= 0) team.batting[slot] = on;
   if (spot !== undefined) team.fielders[spot as keyof typeof team.fielders] = on;
-  if (spot === "P") newArm(team);
+  if (spot === "P") {
+    newArm(team);
+    if (!atBat) freshLook(game);
+  }
   team.bench = team.bench.filter((id) => id !== on);
   team.used.push(out);
   const ran = atBat && takeOverRunner(game, out, on);
@@ -105,12 +116,7 @@ export const changePitcher = (
       game.now.thrown = [];
     }
   }
-  if (side === fielding(game)) game.now.thrown = [];
-  if (side === fielding(game) && game.now.going) {
-    // The chance was for the arm that has just left.
-    game.now.going = null;
-    unmark(game, markOf("steal"), ONCE_A_BATTER);
-  }
+  if (side === fielding(game)) freshLook(game);
   // The runner who starts an extra inning on second is on whoever throws its first pitch.
   if (side === fielding(game) && has(game.now.asked, FRESH_HALF))
     for (const runner of game.now.bases) if (runner) runner.pitcher = on;

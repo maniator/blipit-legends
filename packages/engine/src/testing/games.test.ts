@@ -17,6 +17,11 @@ const freeze = <T>(value: T): T => {
   return value;
 };
 
+const between = (value: number, low: number, high: number) => {
+  expect(value).toBeGreaterThan(low);
+  expect(value).toBeLessThan(high);
+};
+
 describe("whole games", () => {
   it("finish by the rules, with books that add up and no play cut short", () => {
     const wrong: string[] = [];
@@ -50,7 +55,19 @@ describe("whole games", () => {
   it.each(["average", "starter", "generated", "strong"] as const)(
     "have the strikeouts, walks and called strikes of real baseball, with %s teams",
     (kind) => {
-      const total = { pa: 0, so: 0, bb: 0, looking: 0, taken: 0, called: 0, wrong: 0, pitches: 0 };
+      const total = {
+        pa: 0,
+        so: 0,
+        bb: 0,
+        looking: 0,
+        taken: 0,
+        called: 0,
+        wrong: 0,
+        pitches: 0,
+        hbp: 0,
+        hr: 0,
+        runs: 0,
+      };
       const spread = kind === "average" ? 0 : TEAM_KINDS[kind];
       for (let seed = 1; seed <= GAMES; seed++) {
         const { book, closed } = playGame(testSetup(seed, { spread }));
@@ -64,10 +81,13 @@ describe("whole games", () => {
           total.called++;
           if (e.count.strikes === 2) total.looking++;
         }
+        total.runs += book.teams[0].runs + book.teams[1].runs;
         for (const b of book.teams.flatMap((team) => Object.values(team.batters))) {
           total.pa += b.pa;
           total.so += b.so;
           total.bb += b.bb;
+          total.hbp += b.hbp;
+          total.hr += b.hr;
         }
       }
       // The ranges in the requirements, and three standard errors of luck for this many games.
@@ -81,8 +101,12 @@ describe("whole games", () => {
       within(total.bb, total.pa, 0.082, 0.095);
       within(total.called, total.taken, 0.3, 0.35);
       within(total.wrong, total.taken, 0.06, 0.08);
-      expect(total.pitches / total.pa).toBeGreaterThan(3.65);
-      expect(total.pitches / total.pa).toBeLessThan(4.05);
+      expect(total.pitches / total.pa).toBeGreaterThan(3.8 - 0.4 / Math.sqrt(GAMES));
+      expect(total.pitches / total.pa).toBeLessThan(4 + 0.4 / Math.sqrt(GAMES));
+      expect(total.hbp / total.pa).toBeLessThan(0.014 + 0.02 / Math.sqrt(GAMES));
+      // Wide, until the fielders and the ball's flight are finished.
+      between(total.runs / GAMES / 2, 3.5, 5.5);
+      between(total.hr / GAMES / 2, 0.7, 1.7);
     },
   );
 
@@ -104,7 +128,8 @@ describe("whole games", () => {
         const { score } = playGame(testSetup(seed), { first, answer }).game.now;
         if (score[mine] > score[mine === 0 ? 1 : 0]) won++;
       }
-      expect(won / games).toBeLessThan(0.54 + 1.5 / Math.sqrt(games));
+      // Only the full set can tell 54% from 56%; fewer games catch a runaway strategy.
+      expect(won / games).toBeLessThan(0.54 + 1 / Math.sqrt(games));
     },
     1_800_000,
   );
@@ -113,6 +138,9 @@ describe("whole games", () => {
     const setup = testSetup(1);
     const short = { ...testTeam("short"), lineup: testTeam("short").lineup.slice(1) };
     expect(() => createGame({ ...setup, teams: [short, setup.teams[1]] })).toThrow("nine");
+    const plate = { id: "u", name: "U", missRate: Number.NaN, zone: "average" } as const;
+    const umpires = { plate, first: plate, second: plate, third: plate };
+    expect(() => createGame({ ...setup, umpires })).toThrow("umpire");
   });
 });
 

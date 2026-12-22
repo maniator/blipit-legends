@@ -135,10 +135,10 @@ const GOES: ByCount = [
 ];
 /** How far from the middle a pitch is as likely as not to be left alone. */
 const LIMIT: ByCount = [
-  [1.14, 1.28, 1.4],
-  [1.12, 1.28, 1.42],
-  [1.1, 1.28, 1.45],
-  [0.8, 1.19, 1.45],
+  [1.13, 1.27, 1.39],
+  [1.11, 1.27, 1.41],
+  [1.09, 1.27, 1.44],
+  [0.8, 1.18, 1.44],
 ];
 const TEMPER: Record<Strategy, { goes: number; limit: number }> = {
   balanced: { goes: 1, limit: 0 },
@@ -169,7 +169,7 @@ export const batterBrain = (
   const temper = TEMPER[strategy];
   let goes = at(GOES, sees) * temper.goes;
   let limit = at(LIMIT, sees) + temper.limit - contact * 0.004;
-  if (sign === "swing") [goes, limit] = [0.95, 1.1];
+  if (sign === "swing") [goes, limit] = [0.95, 0.75];
   if (sign === "protect") [goes, limit] = [1, limit + 0.12];
   const chance = Math.min(goes, 1) / (1 + exp((far - limit) / FALLS));
   if (mood >= chance) return { swing: false };

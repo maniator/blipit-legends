@@ -20,26 +20,37 @@ const LOOK = {
   changeup: { drop: 0.12, blur: 0.34 },
 };
 
+/** How much harder each pitch is to read from the side the batter stands on, and easier from the other. */
+const SIDE = { fastball: 0.05, slider: 0.12, curveball: 0.07, changeup: 0.01 };
+
+export interface PitchBy {
+  pitcher: Ratings;
+  batter: Ratings;
+  /** The pitcher throws from the side the batter stands on. */
+  sameSide: boolean;
+  /** What is left of the pitcher, from `freshness`. */
+  fresh: number;
+}
+
 export const throwPitch = (
   plan: PitchPlan,
-  pitcher: Ratings,
-  batter: Ratings,
-  fresh: number,
+  { pitcher, batter, sameSide, fresh }: PitchBy,
   dice: Dice,
 ): PitchFlight => {
   const speed = keep(
-    TYPICAL_SPEED[plan.kind] * (0.94 + 0.06 * fresh) * (1 + pitcher.velocity * 0.002) +
+    TYPICAL_SPEED[plan.kind] * (0.93 + 0.07 * fresh) * (1 + pitcher.velocity * 0.002) +
       dice.normal("speed") * 0.6,
     3,
   );
-  const wide = (1 - pitcher.control * 0.006) * (1.6 - 0.6 * fresh);
+  const wide = (1 - pitcher.control * 0.006) * (1.3 - 0.3 * fresh);
   const spot = {
     x: keep(plan.target.x + dice.normal("missX") * SCATTER.x * wide, 4),
     y: keep(plan.target.y + dice.normal("missY") * SCATTER.y * wide, 4),
   };
   const { drop, blur } = LOOK[plan.kind];
-  const break_ = 1 + pitcher.movement * 0.0125;
-  const fooled = blur * break_ * (1 - batter.contact * 0.009);
+  const break_ = (1 + pitcher.movement * 0.007) * (0.88 + 0.12 * fresh);
+  const side = 1 + (sameSide ? 1 : -1) * SIDE[plan.kind];
+  const fooled = blur * break_ * side * (1 - batter.contact * 0.009);
   return {
     kind: plan.kind,
     speed,
@@ -70,7 +81,9 @@ export const guessArrival = (
   const typical = TYPICAL_SPEED[flight.kind];
   const last = before[before.length - 1];
   const lean = last ? 17 / TYPICAL_SPEED[last.kind] - 17 / typical : 0;
-  const hard = (flight.speed / typical) ** 4;
+  const faster = (flight.speed / typical) * (flight.speed / typical);
+  // Multiplied out, because browsers may differ in the last digit of a power.
+  const hard = faster * faster * faster;
   return (
     flight.arrives +
     lean * LEAN +

@@ -119,15 +119,28 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - Numbers of a pitch and a hit are rounded where they are made (4 decimals or fewer). It saves about 3 KB in the middle of a long inning.
 - The limit on the live game record went from 80 to 100 KB. One game in 120 reached 84 KB, in an inning of 245 events.
 
-Measured over 1,000 games each. Runs and averages wait for piece 3.
+Measured over 1,000 games each, after the reviews below. Runs and averages wait for piece 3.
 
 | Teams     | Strikeouts | Looking | Walks | Home runs | Called strikes | Umpire misses | Pitches per batter |
 | --------- | ---------- | ------- | ----- | --------- | -------------- | ------------- | ------------------ |
-| Average   | 22.4%      | 23.9%   | 8.5%  | 1.17      | 30.9%          | 7.0%          | 3.83               |
-| Starter   | 21.5%      | 23.7%   | 8.5%  | 1.16      | 30.6%          | 7.0%          | 3.82               |
-| Generated | 22.7%      | 22.7%   | 8.6%  | 1.05      | 30.5%          | 7.0%          | 3.83               |
-| Strong    | 22.6%      | 25.6%   | 8.2%  | 1.40      | 32.0%          | 7.4%          | 3.83               |
+| Average   | 21.9%      | 24.7%   | 8.6%  | 1.17      | 31.0%          | 7.1%          | 3.83               |
+| Starter   | 22.0%      | 24.0%   | 8.7%  | 1.14      | 30.7%          | 7.1%          | 3.83               |
+| Generated | 22.5%      | 23.5%   | 8.8%  | 1.00      | 30.7%          | 7.1%          | 3.83               |
+| Strong    | 21.7%      | 26.8%   | 8.3%  | 1.42      | 31.8%          | 7.4%          | 3.83               |
 
-Strong teams hit more home runs than the majors because their hitters are better than their pitchers.
+Home runs of average teams are in range. Generated teams hit fewer and strong teams more, as their hitters are weaker and stronger. The ball's real flight in piece 3 settles them.
 
-Games won against the same team playing Balanced, 2,400 each: Patient 53.1%, Power 49.9%, Contact 49.5%, Aggressive 49.4%.
+Games won against the same team playing Balanced, 2,400 each: Patient 53.1%, Power 52.5%, Aggressive 51.5%, Contact 49.3%.
+
+### Reviews of piece 2
+
+One code review and one game review, each by a reviewer who had not written it.
+
+- A pitch is harder to read from the side the batter stands on, a slider most and a changeup hardly. Before, sides made no difference, though both managers acted on them. A batter from the other side now strikes out about 4 points less.
+- Velocity counts for more and movement for less. Before, a hard thrower was no better than a soft one.
+- A tired pitcher loses stuff first and only some aim. Before, he hit far too many batters.
+- Protect costs more power. It cuts strikeouts by 5 points, and is about even in value, so it is a real choice.
+- The sign to swing on 3-0 means a pitch that is good to hit, not anything near the zone.
+- The computer doesn't send a runner while its own bunt sign is on, and may run on the first pitch with 5 points to spare instead of 10.
+- A bench player who has to pitch counts as a new pitcher. Broken counts, pitches and umpires in a save or a setup are refused.
+- **Left as it is:** changing strategy during an at-bat, aggressive first and contact with two strikes, is worth more than any fixed strategy. That is a manager's skill, and today's game allows it too.

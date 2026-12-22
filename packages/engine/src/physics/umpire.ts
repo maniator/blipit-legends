@@ -25,6 +25,12 @@ const EYE: Record<Umpire["zone"], { blur: number; edge: number }> = {
   wide: { blur: 0.0018, edge: 0.0009 },
 };
 
+/** Can this umpire call a game? Setups and saves come from outside. */
+export const isUmpire = (umpire: Umpire): boolean =>
+  Number.isFinite(umpire?.missRate) &&
+  umpire.missRate >= 0 &&
+  Object.keys(EYE).includes(umpire.zone);
+
 /** The umpire calls what they see, and near the edges that can be wrong. */
 export const umpireSeesStrike = (
   spot: PlateSpot,

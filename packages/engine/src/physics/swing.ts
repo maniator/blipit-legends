@@ -18,7 +18,7 @@ const STYLE: Record<Strategy, { room: number; drive: number }> = {
   power: { room: 0.93, drive: 0.8 },
 };
 /** Protecting the plate: a short swing that touches more and hits softer. */
-const SHORT = { room: 1.38, drive: -2.4 };
+const SHORT = { room: 1.38, drive: -4 };
 /** With two strikes everyone shortens up a little. */
 const TWO_STRIKES = { room: 1.07, drive: -0.5 };
 const EITHER = { room: 1, drive: 0 };

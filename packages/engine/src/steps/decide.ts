@@ -97,7 +97,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     context: (game, person) => {
       const { settings } = game.now.teams[batting(game)];
       const from = settings.steal ? wantsStealAsked(game.now)?.from : undefined;
-      if (!from) return null;
+      // The computer never runs on top of its own bunt sign.
+      if (!from || (!person && game.now.order === "bunt")) return null;
       const runner = game.now.bases[from - 1]!.id;
       const { stealAt, computerStealAt } = settings;
       const least = person ? stealAt : stealNeeds(game.now, Math.min(stealAt, computerStealAt));

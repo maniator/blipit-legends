@@ -11,6 +11,7 @@ import type {
   TeamNow,
 } from "../contract";
 import { sheetProblem } from "../people";
+import { isUmpire } from "../physics";
 import { ENGINE_VERSION } from "../steps";
 
 /** Layout of a saved game. Goes up when a field changes meaning; old layouts are then upgraded. */
@@ -119,17 +120,23 @@ const isWholeTeam = (team: TeamNow): boolean =>
   [team.up, team.pitches, team.battersFaced, team.allowed].every(Number.isFinite) &&
   [team.fielders, team.turns, team.settings].every(isObject);
 
+const isSpot = (spot: unknown): boolean =>
+  isObject(spot) && Number.isFinite(spot.x) && Number.isFinite(spot.y);
+
+const isCount = (value: number, most: number): boolean =>
+  Number.isInteger(value) && value >= 0 && value <= most;
+
 const isWholePhase = (phase: Phase): boolean => {
   switch (phase.at) {
     case "between":
     case "set":
       return true;
     case "delivery":
-      return isObject(phase.plan.target);
+      return isSpot(phase.plan.target);
     case "flight":
-      return isObject(phase.flight.spot);
+      return isSpot(phase.flight.spot) && isSpot(phase.flight.seen);
     case "plate":
-      return isObject(phase.flight.spot) && isObject(phase.swing);
+      return isSpot(phase.flight.spot) && isObject(phase.swing);
     case "live": {
       const { ball, fielders, runners, control, intents, tick } = phase.play;
       return (
@@ -157,6 +164,10 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
     now.teams.every(isWholeTeam) &&
     now.bases.length === 3 &&
     now.bases.every((r) => r === null || typeof r.id === "string") &&
+    isCount(now.balls, 3) &&
+    isCount(now.strikes, 2) &&
+    now.thrown.every((pitch) => isSpot(pitch.spot)) &&
+    (!setup.umpires || isUmpire(setup.umpires.plate)) &&
     now.score.every(Number.isFinite) &&
     isWholePhase(phase) &&
     [held, waiting, now.asked, now.thrown, current, book.plays, book.decisions].every(
