@@ -80,7 +80,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
       const team = { id, name, city, logo: mascot ? { mascot } : undefined };
       scene.dress({ colors: { primary, secondary }, abbreviation, player, logo: team });
       setStatus("ready");
-    }, 100);
+    }, 250);
     return () => clearTimeout(timer);
   }, [scene, primary, secondary, abbreviation, player, id, name, city, mascot]);
   React.useEffect(() => scene?.turn(degrees * RADIANS), [scene, degrees]);

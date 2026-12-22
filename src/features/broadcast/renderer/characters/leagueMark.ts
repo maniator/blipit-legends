@@ -109,10 +109,10 @@ const frame = ({ size, center, out, up }: Placement, wide = 1, high = 1): Matrix
 };
 export const MARK_FRAMES: readonly Matrix4[] = PLACEMENTS.map((placement) => frame(placement));
 
-/** Cloth up to this far around the patch says how much a sleeve is stretched, in patches. */
-const AROUND = 0.8;
-
 const SLEEVES = [0, FIRST_OF_TEAM];
+/** Each triangle is looked at in this many steps along its sides: a few large ones make a sleeve. */
+const STEPS = 6;
+
 const fitSleeve = (
   k: number,
   jersey: PartGeometry,
@@ -120,27 +120,45 @@ const fitSleeve = (
   scale: number,
 ): Matrix4 => {
   const sleeve = PLACEMENTS[k];
-  const rest = new Vector3();
-  const spots: { on: Vector3; worn: Vector3 }[] = [];
-  for (let i = 0; i < jersey.count; i++) {
-    const on = rest
-      .fromArray(jersey.position, i * 3)
-      .clone()
-      .applyMatrix4(MARK_FRAMES[k]);
-    if (Math.max(Math.abs(on.x), Math.abs(on.y)) > AROUND || on.z < sleeve.depth) continue;
-    spots.push({ on, worn: new Vector3().fromArray(position, i * 3) });
+  const right = sleeve.up.clone().cross(sleeve.out);
+  const spots: { x: number; y: number; right: number; up: number; area: number }[] = [];
+  const corner = (v: number) => {
+    const worn = new Vector3().fromArray(position, v * 3);
+    const on = new Vector3().fromArray(jersey.position, v * 3).applyMatrix4(MARK_FRAMES[k]);
+    return { on, worn };
+  };
+  for (let t = 0; t < jersey.index.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((n) => corner(jersey.index[t + n]));
+    const beyond = (axis: "x" | "y") =>
+      Math.min(a.on[axis], b.on[axis], c.on[axis]) > 0.5 ||
+      Math.max(a.on[axis], b.on[axis], c.on[axis]) < -0.5;
+    if (beyond("x") || beyond("y")) continue;
+    const area = b.on.clone().sub(a.on).cross(c.on.clone().sub(a.on)).length();
+    for (let i = 0; i <= STEPS; i++)
+      for (let j = 0; j <= STEPS - i; j++) {
+        const between = (from: "on" | "worn") =>
+          a[from]
+            .clone()
+            .multiplyScalar(1 - (i + j) / STEPS)
+            .addScaledVector(b[from], i / STEPS)
+            .addScaledVector(c[from], j / STEPS);
+        const { x, y, z } = between("on");
+        if (Math.max(Math.abs(x), Math.abs(y)) > 0.5 || z < sleeve.depth) continue;
+        const worn = between("worn");
+        spots.push({ x, y, right: worn.dot(right), up: worn.dot(sleeve.up), area });
+      }
   }
-  const stretch = (axis: "x" | "y", along: Vector3) => {
-    const middle = spots.reduce((sum, { on }) => sum + on[axis], 0) / spots.length;
+  const total = spots.reduce((sum, { area }) => sum + area, 0);
+  const stretch = (axis: "x" | "y", along: "right" | "up") => {
+    const middle = spots.reduce((sum, spot) => sum + spot[axis] * spot.area, 0) / total;
     let [together, spread] = [0, 0];
-    for (const { on, worn } of spots) {
-      together += (on[axis] - middle) * worn.dot(along);
-      spread += (on[axis] - middle) ** 2;
+    for (const spot of spots) {
+      together += (spot[axis] - middle) * spot[along] * spot.area;
+      spread += (spot[axis] - middle) ** 2 * spot.area;
     }
     return (together / spread / sleeve.size) * scale;
   };
-  const right = sleeve.up.clone().cross(sleeve.out);
-  return frame(sleeve, stretch("x", right), stretch("y", sleeve.up));
+  return frame(sleeve, stretch("x", "right"), stretch("y", "up"));
 };
 
 /**

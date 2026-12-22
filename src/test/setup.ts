@@ -14,9 +14,13 @@ addRxPlugin(RxDBMigrationSchemaPlugin);
 import * as React from "react";
 
 import { theme } from "@shared/theme";
+import { MessageChannel } from "node:worker_threads";
 import { ThemeProvider } from "styled-components";
 
 import { takeTurn } from "./helpers/takeTurn";
+
+// jsdom has none.
+Object.assign(globalThis, { MessageChannel });
 
 // Wrap every @testing-library/react render with ThemeProvider so that
 // styled-components interpolations that reference `theme.*` resolve correctly.

@@ -16,11 +16,19 @@ const other = (id: string): TeamLook => ({ ...look, logo: { ...look.logo!, id } 
 /** What was drawn, in order, as SVG. */
 const drawings: string[] = [];
 const drawImage = vi.fn();
+let pixel = 0;
+const getImageData = vi.fn((_x: number, _y: number, width: number, height: number) => ({
+  width,
+  height,
+  data: new Uint8ClampedArray(width * height * 4).fill(pixel),
+}));
 let decode = async (_: string) => {};
 
 beforeEach(() => {
   drawings.length = 0;
   drawImage.mockClear();
+  getImageData.mockClear();
+  pixel = 0;
   decode = async () => {};
   class Picture {
     src = "";
@@ -30,11 +38,6 @@ beforeEach(() => {
     };
   }
   vi.stubGlobal("Image", Picture);
-  const getImageData = (_x: number, _y: number, width: number, height: number) => ({
-    width,
-    height,
-    data: new Uint8ClampedArray(width * height * 4),
-  });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
     drawImage,
     getImageData,
@@ -90,6 +93,27 @@ describe("a team's logo on its uniforms", () => {
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
     expect(mark.shown.value).toBe(0);
     expect(onDrawn).not.toHaveBeenCalled();
+  });
+
+  it("is tried again for the next player after it failed", async () => {
+    vi.spyOn(appLog, "warn").mockImplementation(() => {});
+    decode = () => Promise.reject(new Error("no picture"));
+    const marks = new TeamMarks("medium");
+    const first = marks.of(look)!;
+    await vi.waitFor(() => expect(marks.of(look)).not.toBe(first));
+    decode = async () => {};
+    await vi.waitFor(() => expect(marks.of(look)!.shown.value).toBe(1));
+    marks.dispose();
+  });
+
+  it("leaves the plain letter in a browser that makes up the pixels of a drawing", async () => {
+    pixel = 200;
+    const onDrawn = vi.fn();
+    const mark = new TeamMarks("medium", onDrawn).of(look)!;
+    await vi.waitFor(() => expect(getImageData).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(mark.shown.value).toBe(0);
+    expect(drawings).toHaveLength(0);
   });
 
   it("changes nothing when it arrives after the game closed", async () => {

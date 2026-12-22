@@ -60,6 +60,8 @@ const paint = async (look: TeamLook, height: number): Promise<ImageData | null> 
   canvas.height = height;
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) return null;
+  // Some private browsers hand out made-up pixels, which would be a patch of noise.
+  if (context.getImageData(0, 0, canvas.width, height).data.some(Boolean)) return null;
   const drawings = { mascot: drawMascot(team, "full"), letter: drawCapLetter(team) };
   for (const name of ["mascot", "letter"] as const) {
     const picture = await pictureOf(drawings[name], height);
@@ -90,7 +92,7 @@ export class TeamMarks {
       mark = { map: { value: new Texture() }, shown: { value: 0 } };
       this.known.set(key, mark);
       this.forgetOldest();
-      void this.draw(look, mark);
+      void this.draw(look, mark, key);
     }
     return mark;
   }
@@ -103,7 +105,7 @@ export class TeamMarks {
     this.known.delete(oldest);
   }
 
-  private async draw(look: TeamLook, { map, shown }: TeamMark): Promise<void> {
+  private async draw(look: TeamLook, { map, shown }: TeamMark, key: string): Promise<void> {
     try {
       const pixels = await paint(look, HEIGHT[this.quality]);
       if (!pixels || !this.open) return;
@@ -116,6 +118,8 @@ export class TeamMarks {
       this.onDrawn?.();
     } catch (error) {
       appLog.warn("[broadcast] Could not draw a team's logo:", error);
+      // Whoever comes in next tries again.
+      this.known.delete(key);
     }
   }
 

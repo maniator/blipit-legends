@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import LineScore from "@feat/gameplay/components/LineScore";
-import { useGamePlace } from "@feat/gameplay/context/gamePlace";
+import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { useGameContext } from "@feat/gameplay/context/index";
 
 import { playerOfTheGame } from "../playerOfTheGame";
@@ -46,7 +46,11 @@ const FinalCard: React.FunctionComponent<Props> = ({
         )}
         {onNewGame && (
           <TextButton type="button" onClick={onNewGame} disabled={isCommitting}>
-            {isCommitting ? "Saving…" : leadsTo === "schedule" ? "Back to schedule" : "New game"}
+            {isCommitting
+              ? "Saving…"
+              : leadsTo === "home"
+                ? "New game"
+                : LEAVING[leadsTo].afterGame}
           </TextButton>
         )}
         <QuietButton type="button" onClick={onHide}>

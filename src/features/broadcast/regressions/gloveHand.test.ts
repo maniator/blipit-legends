@@ -6,13 +6,14 @@ import type {
   TeamLook,
 } from "@feat/broadcast/renderer/types";
 import { pitchingHand } from "@feat/broadcast/timeline/cast";
+import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { Group, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { filmGame, isShown, label } from "./games.testHelper";
+import { filmGame, isShown, jointsOf, label } from "./games.testHelper";
 
 /** Naftali, 2026-12-22: "I just got a bug report that a lhp had his glove on his left hand in 3d!" */
 
@@ -50,7 +51,7 @@ const overhead = (): PerspectiveCamera => {
 const drawn = (root: Group, { team, playerId, equipment }: ActorTrack) =>
   root.children.filter(
     ({ name, visible }) =>
-      visible && name.startsWith(`actor:${team}:${playerId}:${equipment.head}:${equipment.glove}`),
+      visible && name.startsWith(`actor:${team}:${playerId}:${equipment.head}:${equipment.glove}:`),
   );
 
 /** The arm that the game gives a pitcher, wherever in the field or on the way there he is. */
@@ -99,6 +100,54 @@ describe("the hand with the glove", () => {
     // Without left-handers this would not say much.
     for (const role of ["P L", "relief L", "exit L"]) expect(seen).toContain(role);
   }, 300_000);
+
+  /** Naftali, the same day: "A lhp also need to throw with left and glove on right". */
+  it.each(["realistic", "brisk", "fast"] as const)(
+    "is never the one the ball leaves from, and every movement is that arm's, %s",
+    async (pacing) => {
+      const wrong = new Set<string>();
+      const seen = new Map<string, number>();
+      for (const script of filmGame(42, pacing)) {
+        await takeTurn();
+        for (const track of script.actors) {
+          const { equipment, playerId, role, segments, throws } = track;
+          if (equipment.glove === "none" || !playerId) continue;
+          for (const { motion, params, t0 } of segments)
+            // Everybody shakes hands with the right one.
+            if (params.side !== throws && motion !== "walk_greet")
+              wrong.add(`${label(script, role, t0)} ${motion} is done by the ${params.side} arm`);
+          for (const held of script.ball) {
+            if (held.kind !== "held" || held.by !== role) continue;
+            // As it leaves: by then it has settled in the hand.
+            const t = Math.min(held.t1, script.duration) - 0.02;
+            const ball = sampleBall(script, t);
+            if (t < held.t0 || !isShown(track, t) || !ball) continue;
+            const { pose, root, scale } = sampleActor(track, t);
+            const joints = jointsOf(pose);
+            const [left, right] = (["hand_l", "hand_r"] as const).map((hand) => {
+              const [x, y, z] = toWorld(root, scale, joints[hand]);
+              return Math.hypot(x - ball[0], y - ball[1], z - ball[2]);
+            });
+            // Glove and hand are together: either may be the nearer one.
+            if (Math.abs(left - right) < 0.12) continue;
+            const arm = (held.hand === "throwing") === left < right ? "L" : "R";
+            const kind = `${role === "P" ? "pitcher" : "fielder"} ${throws} ${held.hand}`;
+            seen.set(kind, (seen.get(kind) ?? 0) + 1);
+            if (arm !== throws)
+              wrong.add(
+                `${label(script, role, t)} ball in the ${held.hand} hand on the wrong side`,
+              );
+          }
+        }
+      }
+      expect([...wrong]).toEqual([]);
+      // At Fast a play is often over before the ball comes back to the glove.
+      expect(seen.get("pitcher L glove") ?? 0).toBeGreaterThan(pacing === "fast" ? 0 : 20);
+      for (const kind of ["pitcher L throwing", "pitcher R throwing"])
+        expect(seen.get(kind) ?? 0, kind).toBeGreaterThan(20);
+    },
+    300_000,
+  );
 
   it("changes with the position, when an outfielder is moved to where only right arms play", () => {
     const [script] = filmGame(42);

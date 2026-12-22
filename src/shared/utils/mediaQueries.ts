@@ -53,4 +53,6 @@ export const mq = {
    * Use instead of raw `@media (hover: none)` strings.
    */
   noHover: `@media (hover: none)`,
+  /** People who haven't asked their device for less movement. */
+  motionOk: `@media (prefers-reduced-motion: no-preference)`,
 } as const;

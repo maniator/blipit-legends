@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { finalGameNumber, isFinalGame } from "@blipit/league";
 import { getPitcherFatigueConstants } from "@feat/league/ruleset/pitcherFatigueConstants";
 import type {
   SeasonGameRecord,
@@ -183,7 +184,8 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
   let losses = 0;
   let ties = 0;
 
-  for (const g of completedGames) {
+  // The record is the one in the standings, which the final doesn't change.
+  for (const g of completedGames.filter((game) => !isFinalGame(game))) {
     const bs = g.boxscore as Record<string, unknown> | null | undefined;
     const homeScore = bs && typeof bs.homeScore === "number" ? bs.homeScore : null;
     const awayScore = bs && typeof bs.awayScore === "number" ? bs.awayScore : null;
@@ -352,7 +354,9 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                 else if (myScore < oppScore) result = "L";
               }
 
-              const day = g.gameDay + 1;
+              const finalGame = finalGameNumber(g);
+              const day = finalGame === null ? g.gameDay + 1 : `Final ${finalGame}`;
+              const dayLabel = finalGame === null ? `Day ${day}` : `The final, game ${finalGame}`;
               const score = finalScore ? `${myScore}–${oppScore}` : "—";
               const state: GameBreakdownLocationState = { openedFrom: teamName };
 
@@ -365,7 +369,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                         to={gameBreakdownPath(season.id, g.id)}
                         state={state}
                         onClick={(event) => handleOpen(event, gameRowId(g.id))}
-                        aria-label={`Day ${day}, ${opponent.full}, ${score}, ${RESULT_WORDS[result]}. Open the box score`}
+                        aria-label={`${dayLabel}, ${opponent.full}, ${score}, ${RESULT_WORDS[result]}. Open the box score`}
                       >
                         <TeamName names={opponent} />
                       </GameLink>

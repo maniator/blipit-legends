@@ -38,7 +38,7 @@ The repository is a Yarn workspace. `packages/*` holds code that runs without th
 
 ### `@blipit/engine` (`packages/engine`)
 
-> **Status: in progress. The game uses it only when a hidden switch is on,** for tests and previews ([how](#the-new-engine-behind-a-hidden-switch)). Those games aren't saved yet. `src/features/engineGames/storage/` can store them, but nothing calls it so far ([persistence](rxdb-persistence.md)).
+> **Status: in progress. The game uses it only when a hidden switch is on,** for tests and previews ([how](#the-new-engine-behind-a-hidden-switch)). Those games are stored on their own ([persistence](rxdb-persistence.md#games-on-the-new-engine)).
 
 Today's engine rolls a result, and the screen makes up a play to match. In the new one, players decide and move, and the result follows. The requirements, the reasons and what is left to build are in the [engine PRD](../_bmad-output/planning-artifacts/new-engine/prd.md).
 
@@ -139,11 +139,11 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 ### The new engine, behind a hidden switch
 
-`packages/engine` is the engine that will replace today's. With `_newEngine` set to `1` in localStorage, exhibition games are played by it, on the same screens:
+`packages/engine` is the engine that will replace today's. With `_newEngine` set to `1` in localStorage, new games are played by it, on the same screens, league games included. So are skipped league games (`engineAdapter/headless.ts`; today's engine plays one that the new engine can't be loaded for or can't finish):
 
 - `context/newEngine.ts` is where the app plugs it in. Besides that the app only asks `engineAdapter/switch.ts` whether it is on, and loads `engineAdapter/` when it is. `withNewEngine` wraps today's reducer and hands every action of such a game to the engine's side. It imports types only.
 - `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as today's `State`, play-by-play lines and play events. `Game/index.tsx` loads it when the switch is on, and the build keeps it in `assets/new-engine/`, out of the first install.
-- `useIsNewEngineGame()` tells whether such a game is on screen. Nothing of it is stored yet.
+- `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the new engine](rxdb-persistence.md#games-on-the-new-engine).
 
 To try it on a phone, open any page of the app (not the help) with `?engine=new`, and `?engine=today` to go back. That also sets `_newEngineTrial`, which shows a note on the setup page and a "Last pitch" card in the game: what the batter saw, how they swung and what came of it (`components/PitchNoteCard`).
 

@@ -244,6 +244,7 @@ _Serves UJ-2. Built beside the first release, since December 22._
 
 - **LG-28.** A finished season can be followed by the next one: same teams with their rosters as they are now, same managed team, new schedule. The seasons of a league know each other and their numbers. An abandoned season doesn't use up its number. _Check: two tabs or two taps start one season, and a deleted team is named._
 - **LG-29.** A season for eight teams can also have 28 or 42 games. _Check: 1,000 seeds, every team plays all its games, half of them at home._
+- **LG-30.** A season can have 16 teams in two leagues of two divisions, with 60 games each and no games between the leagues. The next season of the league keeps the divisions. _Check: 300 seeds, every team plays all its games, half of them at home, 12 against each rival and 6 against each other team of its league._
 
 - **LG-22.** A new season with eight teams ends in a final: the top two play a best of three. First place hosts games one and three. The season's champion is the winner. _Check: 200 seasons each end with one champion who won exactly two games._
 - **LG-23.** If your team is in the final, you choose the starter for each game, and see how rested each one is. If you don't choose, the pitcher next in turn starts.
@@ -255,7 +256,7 @@ _Serves UJ-2. Built beside the first release, since December 22._
 - **LG-N1.** League runs in plain Node with no browser, database, clock or stray randomness. _Check: the import check fails the build otherwise._
 - **LG-N2.** Only Storage may use the database library.
 - **LG-N3.** Moving code changes nothing. _Check: before and after each move, 200 seeds give the same teams, schedules, standings and rest, byte for byte, and an old database opens and reads the same._
-- **LG-N4.** A season's leaders appear in under a second on a mid-range phone, at the largest season on offer. _Measured before 16 teams are offered. Not measured yet._
+- **LG-N4.** A season's leaders appear in under a second on a mid-range phone, at the largest season on offer. _Measured when a leaders page is built. There is none yet._
 - **LG-N5.** Tests cover at least 94% of both modules, like the engine.
 - **LG-N6.** Works offline, with no paid service, no server and no account.
 
