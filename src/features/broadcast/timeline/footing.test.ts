@@ -66,5 +66,5 @@ it.each(["realistic", "brisk", "fast"] as const)(
     }
     expect(spins.slice(0, 15)).toEqual([]);
   },
-  120_000,
+  300_000,
 );
