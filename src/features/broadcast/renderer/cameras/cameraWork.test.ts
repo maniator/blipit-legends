@@ -57,7 +57,8 @@ it.each([
 
 it("closes in on the fans who get a foul ball, when it stays to look", () => {
   const looked = new Set<string>();
-  for (const seed of [42, 11, 7]) {
+  // Both cameras get such a ball sooner or later.
+  for (let seed = 42; seed < 72 && looked.size < 2; seed++) {
     let stage: Stage | null = null;
     for (const event of playGame(seed).events) {
       const script = buildPlayScript(event, { stage, pacing: "realistic" });

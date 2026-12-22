@@ -143,10 +143,12 @@ it.each([
         camera.updateMatrixWorld();
         const name = label(script, `replay camera ${seq}`, contact);
         const tilt = MathUtils.radToDeg(Math.asin(camera.getWorldDirection(new Vector3()).y));
-        if (tilt > camera.fov / 2) problems.add(`${name}: only sky`);
         const ball = time > contact && sampleBall(script, time);
-        if (ball && Math.abs(new Vector3(...ball).project(camera).x) > 1)
-          problems.add(`${name}: ball out of the side`);
+        const seen = ball && new Vector3(...ball).project(camera);
+        // Close on the fans who get it, the picture may be above the field altogether.
+        if (tilt > camera.fov / 2 && !(seen && Math.abs(seen.y) < 1))
+          problems.add(`${name}: only sky`);
+        if (seen && Math.abs(seen.x) > 1) problems.add(`${name}: ball out of the side`);
       }
     }
   }

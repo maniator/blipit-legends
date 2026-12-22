@@ -43,15 +43,16 @@ const follow = (position: Vec3, ball: Vec3, span: Framing["span"]): Framing => {
   const metres = Math.hypot(ball[0] - position[0], ball[2] - position[2]);
   const eased = Math.min(ball[1], 3 + Math.max(0, ball[1] - 3) * 0.42);
   // Only as wide as it takes to keep the ball inside the top of the picture.
-  const lift = Math.min(2.6, Math.max(1, (2 * (ball[1] - eased) + 3) / span[1]));
+  const lift = Math.min(3, Math.max(1, (2 * (ball[1] - eased) + 3) / span[1]));
   const tall = span[1] * lift;
-  // Never so steep that sky fills the picture and nobody is left in it.
-  const highest = position[1] + metres * STEEPEST - tall / 2;
+  // Never so steep that sky fills the picture: the ground under the ball stays in it, and with it
+  // whoever is going for the ball.
+  const highest = Math.min(position[1] + metres * STEEPEST, tall / 2 + 1);
   const y = Math.max(1.2, Math.min(eased, highest));
   return { position, target: [ball[0], y, ball[2]], span: [span[0] * lift, tall] };
 };
-/** Rise over run, above its own height, of the highest thing a following camera shows. */
-const STEEPEST = 0.045;
+/** Rise over run of the highest a following camera looks. */
+const STEEPEST = 0.14;
 
 /** From the waist up on upright screens, where a whole body leaves the face tiny. */
 const portrait = (at: Vec3, y: number, upright: boolean): Pick<Framing, "target" | "span"> =>

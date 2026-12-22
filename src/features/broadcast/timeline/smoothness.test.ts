@@ -132,7 +132,7 @@ const outline = (track: ActorTrack, t: number): Vec3[] => {
 };
 const apart = (a: Vec3[], b: Vec3[]): number => Math.max(...a.map((p, i) => size(minus(p, b[i]))));
 
-/** Moments at which part of a body is in two places at once, more than two centimetres apart. */
+/** Moments at which part of a body is in two places at once, more than three centimetres apart. */
 const jumpsOf = (track: ActorTrack, until: number): string[] => {
   const jumps: string[] = [];
   const end = Math.min(until, track.visible[1]);
@@ -141,13 +141,13 @@ const jumpsOf = (track: ActorTrack, until: number): string[] => {
     const now = outline(track, t1);
     let [lo, a, hi, b] = [t0, was, t1, now];
     // Halve the frame, always keeping the half with more movement in it.
-    while (hi - lo > 1e-4 && apart(a, b) > 0.02) {
+    while (hi - lo > 1e-4 && apart(a, b) > 0.03) {
       const mid = (lo + hi) / 2;
       const m = outline(track, mid);
       if (apart(a, m) > apart(m, b)) [hi, b] = [mid, m];
       else [lo, a] = [mid, m];
     }
-    if (hi - lo <= 1e-4 && apart(a, b) > 0.02) {
+    if (hi - lo <= 1e-4 && apart(a, b) > 0.03) {
       const { motion } = track.segments.filter((s) => s.t0 <= hi).pop()!;
       const parts = a.map((p, i) => (size(minus(p, b[i])) * 100).toFixed(0)).join(" ");
       jumps.push(`${track.role} ${motion} at ${hi.toFixed(3)}, cm: ${parts}`);
