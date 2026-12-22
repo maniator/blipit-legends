@@ -16,6 +16,8 @@ export interface Play {
   /** Base a runner left with the pitch. */
   goingFrom: 0 | 1 | null;
   misplayed: EventOf<"misplayed">[];
+  /** Everyone who got to the ball off the bat, in order. */
+  fielded: EventOf<"fielded">[];
 }
 
 /** Metres from home plate to where the outfield grass begins. */

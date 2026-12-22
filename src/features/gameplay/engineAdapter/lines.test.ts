@@ -84,6 +84,33 @@ describe("how an out is told", () => {
     expect(tagged).toBeGreaterThan(0);
   }, 90_000);
 
+  it("says where every ball in play went, and who fielded the outs", () => {
+    const told: string[] = [];
+    for (let seed = 1; seed <= 6; seed++) {
+      const game = startNewEngineGame(seed);
+      let said = 0;
+      game.playOut(() => {
+        const event = game.events().at(-1);
+        const lines = game.log.slice(said);
+        said = game.log.length;
+        if (event?.kind !== "pitch" || !event.contact || event.contact === "bunt") return;
+        const text = lines.join(" / ");
+        told.push(text);
+        expect(text).toMatch(
+          /\b(left|center|right|short|first|second|third|mound|catcher|infield|the throw is in time|everyone is safe|Diving stop)\b/,
+        );
+        expect(text).not.toMatch(/undefined|the defense|into the outfield|Into the gap/);
+        if (event.result === "homerun") expect(text).toMatch(/Home run!|home run!/);
+      });
+    }
+    // Plays of the same kind don't all read alike.
+    for (const wording of ["puts it away", "caught by", "out at first.", "that ball is gone"])
+      expect(
+        told.some((text) => text.includes(wording)),
+        wording,
+      ).toBe(true);
+  }, 90_000);
+
   it("doesn't call a ball in the air that dropped a ground ball", () => {
     const told = new Map<string, number>();
     for (let seed = 1; seed <= 12 && told.size < 2; seed++) {
@@ -95,7 +122,7 @@ describe("how an out is told", () => {
         said = game.log.length;
         if (event?.kind !== "pitch") return;
         const grounded = event.contact?.endsWith("grounder");
-        for (const start of ["Ground ball to the infield", "Nobody catches it"]) {
+        for (const start of ["Grounder to", "Nobody catches it"]) {
           if (!lines.some((line) => line.startsWith(start))) continue;
           told.set(start, (told.get(start) ?? 0) + 1);
           expect(grounded, lines.join(" / ")).toBe(start.startsWith("Ground"));

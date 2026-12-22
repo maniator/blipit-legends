@@ -1,5 +1,11 @@
 import type { EventOf, OutMade } from "@blipit/engine";
 import { pitchName } from "@feat/gameplay/constants/pitchTypes";
+import {
+  fieldDirection,
+  type FieldPosition,
+  isOutfielder,
+  isWarningTrack,
+} from "@feat/gameplay/context/ballInPlay/field";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import {
   buildHandednessMatchup,
@@ -7,6 +13,7 @@ import {
   resolvePitcherHandedness,
   resolvePlayerHandedness,
 } from "@feat/gameplay/context/handednessMatchup";
+import type { BattedBallType } from "@feat/gameplay/context/pitchSimulation";
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import { Hit } from "@shared/constants/hitTypes";
 
@@ -20,6 +27,7 @@ import { nameOf, type Side } from "./teams";
  */
 
 const BASES = ["1st", "2nd", "3rd", "home"] as const;
+const BAGS = ["first", "second", "third", "home"] as const;
 const POSITIONS: Record<string, string> = {
   P: "pitcher",
   C: "catcher",
@@ -60,23 +68,95 @@ const countLine = ({ call, over, pitch, bunt }: Play, before: State): string | n
   }
 };
 
-const FLY_OUTS = {
-  pop_up: "Popped it up — that's an out.",
-  line_drive: "Line drive — snagged for the out!",
-  medium_fly: "Fly ball — caught for the out.",
-  deep_fly: "Long fly ball — hauled in at the warning track.",
+/** Finishes "Grounder to ...". */
+const TOWARD: Record<FieldPosition, string> = {
+  P: "the mound",
+  C: "the catcher",
+  "1B": "first",
+  "2B": "second",
+  "3B": "third",
+  SS: "short",
+  LF: "left",
+  CF: "center",
+  RF: "right",
 };
-const FAR_HITS = {
-  [Hit.Double]: "Into the gap — that's a double!",
-  [Hit.Triple]: "Deep drive to the warning track — he's in with a triple!",
-  [Hit.Homerun]: "That ball is GONE — home run!",
+const BALLS: Record<BattedBallType, string> = {
+  weak_grounder: "Grounder",
+  hard_grounder: "Hard grounder",
+  line_drive: "Line drive",
+  pop_up: "Pop-up",
+  medium_fly: "Fly ball",
+  deep_fly: "Deep fly ball",
+};
+const FEET_PER_METRE = 3.28084;
+
+const capital = (text: string): string => `${text[0].toUpperCase()}${text.slice(1)}`;
+
+/** Where the ball went, who got to it first and how, in words. */
+const ballTo = (play: Play, before: State) => {
+  const { over, fielded } = play;
+  const contact = contactOf(play);
+  const [x, z] = over.landing ?? [0, 0];
+  const angle = (Math.atan2(x, -z) * 180) / Math.PI;
+  const spot = over.fieldedBy;
+  const first = fielded[0];
+  const fielding = (1 - over.batting) as Side;
+  const name = first && before.playerOverrides[fielding][first.by]?.nickname;
+  const who = name || (spot ? `the ${POSITIONS[spot]}` : "the defense");
+  return {
+    spot,
+    direction: fieldDirection(angle),
+    track: isWarningTrack(angle, Math.hypot(x, z) * FEET_PER_METRE),
+    effort: first?.effort ?? "routine",
+    ball: contact && contact !== "bunt" ? BALLS[contact] : "Bunt",
+    to: spot ? TOWARD[spot] : fieldDirection(angle),
+    who,
+    Who: capital(who),
+    /** The same play always reads the same, and plays don't all read alike. */
+    pick: (options: string[]): string => options[over.pitchNo % options.length],
+  };
 };
 
-const singleLine = (contact: ReturnType<typeof contactOf>): string => {
-  if (contact === "bunt") return "Bunt single!";
-  if (contact === "weak_grounder") return "Tapper sneaks through — infield single!";
-  if (contact === "hard_grounder") return "Sharp grounder finds a hole — single!";
-  return "He lines it into the outfield — base hit!";
+const hitLine = (play: Play, before: State, hit: Exclude<Hit, Hit.Walk>): string => {
+  if (play.bunt && hit === Hit.Single) return "Bunt single!";
+  const { spot, direction, ball, to, who, effort, pick } = ballTo(play, before);
+  if (hit === Hit.Homerun)
+    return spot
+      ? `Deep to ${direction}, still rolling... inside-the-park home run!`
+      : `Deep to ${direction}... that ball is gone! Home run!`;
+  if (hit === Hit.Double && !spot)
+    return `Deep to ${direction}, it hops the wall. Ground-rule double.`;
+  if (hit !== Hit.Single)
+    return `${ball} to ${direction}, and it gets down. That's a ${hit === Hit.Double ? "double" : "triple"}!`;
+  const grounded = !wasInAir(play);
+  if (spot && !isOutfielder(spot)) {
+    if (effort === "dive")
+      return `Diving stop by ${who}, but the batter beats it out. Infield single!`;
+    return grounded
+      ? `${ball} to ${to}, and there's no play. Infield single!`
+      : `${ball} drops in near ${to}. Base hit!`;
+  }
+  if (grounded) return `${ball} gets through to ${to}. Base hit!`;
+  return pick([
+    `${ball} drops in ${to} field. Base hit!`,
+    `${ball} to ${direction}, that's a single.`,
+  ]);
+};
+
+const catchLine = (play: Play, before: State): string => {
+  if (play.bunt) return "Bunt popped up — out!";
+  if (play.over.ruling.outs.some(({ how }) => how === "infieldFly"))
+    return "Pop-up on the infield. Infield fly rule, the batter is out.";
+  const { ball, to, who, Who, effort, track, pick } = ballTo(play, before);
+  if (effort === "dive") return `${ball} to ${to}. ${Who} dives... and makes the catch!`;
+  if (effort === "leap") return `${ball} to ${to}. ${Who} leaps and grabs it!`;
+  if (track) return `${ball} to ${to}. ${Who} hauls it in at the warning track.`;
+  if (effort === "running") return `${ball} to ${to}. ${Who} makes the catch on the run.`;
+  return pick([
+    `${ball} to ${to}. ${Who} has it.`,
+    `${ball} to ${to}, caught by ${who}.`,
+    `${ball} to ${to}. ${Who} puts it away.`,
+  ]);
 };
 
 const errorLines = (play: Play, before: State): string[] => {
@@ -86,12 +166,11 @@ const errorLines = (play: Play, before: State): string[] => {
   const fielding = (1 - play.over.batting) as Side;
   const spot = positionOf(before, play, who);
   const name = POSITIONS[spot] ? `the ${POSITIONS[spot]}` : nameOf(before, fielding, who);
-  const Name = `${name[0].toUpperCase()}${name.slice(1)}`;
   const hit = hitOf(play.over.ruling.batter) !== undefined;
   const dropped = hit ? "bobbles it" : wasInAir(play) ? "drops it" : "can't handle it";
   const did = how === "throw" ? "throws it away" : dropped;
   const safe = play.over.ruling.batter === "error" ? " The batter is safe." : "";
-  return [`${Name} ${did}!`, `Error on ${name}.${safe}`];
+  return [`${capital(name)} ${did}!`, `Error on ${name}.${safe}`];
 };
 
 /** Runners put out on the bases, apart from the force that the play's own line already tells. */
@@ -105,7 +184,7 @@ const runnersOut = (outs: OutMade[], play: Play): string[] =>
 const hitLines = (play: Play, before: State, hit: Exclude<Hit, Hit.Walk>): string[] => {
   const { ruling, batter } = play.over;
   const from = (id: string) => startOf(before, play, id);
-  const lines = [hit === Hit.Single ? singleLine(contactOf(play)) : FAR_HITS[hit]];
+  const lines = [hitLine(play, before, hit)];
   // A runner who takes an extra base gets a line of their own.
   const extra = hit === Hit.Single ? 1 : hit === Hit.Double ? 0 : null;
   const bonus = ruling.runs.filter(({ id }) => extra !== null && from(id) === extra);
@@ -122,10 +201,7 @@ const hitLines = (play: Play, before: State, hit: Exclude<Hit, Hit.Walk>): strin
 
 const caughtLines = (play: Play, before: State): string[] => {
   const { ruling } = play.over;
-  const contact = contactOf(play);
-  const lines: string[] = [];
-  if (contact === "bunt") lines.push("Bunt popped up — out!");
-  else lines.push(FLY_OUTS[contact as keyof typeof FLY_OUTS] ?? FLY_OUTS.line_drive);
+  const lines = [catchLine(play, before)];
   const from = (id: string | undefined) => (id ? startOf(before, play, id) : null);
   const sacrifice = ruling.batter === "sacrificeFly" && ruling.runs.some((r) => from(r.id) === 2);
   if (sacrifice) lines.push("Runner tags up from third — sacrifice fly! One run scores.");
@@ -144,34 +220,53 @@ const groundLines = (play: Play, before: State): string[] => {
   const errors = errorLines(play, before);
   const { outs } = ruling;
   const grounded = contactOf(play)?.endsWith("grounder") ?? true;
+  const { ball, to, who, Who, effort, spot, pick } = ballTo(play, before);
+  const start = `${ball} to ${to}`;
   // A ball in the air that nobody caught, but that still got someone out.
-  const start = grounded
-    ? "Ground ball to the infield"
-    : "Nobody catches it, but the throw is in time";
-  if (ruling.batter === "error") return [...errors, ...runs, ...runnersOut(outs, play)];
-  if (outs.length >= 2)
-    return [bunt ? "Bunted into a double play!" : `${start} — double play!`, ...runs, ...errors];
+  const late = "Nobody catches it, but the throw is in time";
+  const dive = effort === "dive";
+  if (ruling.batter === "error") {
+    const [did, ...rest] = errors;
+    const told = did && !bunt && spot ? [`${start}. ${did}`, ...rest] : errors;
+    return [...told, ...runs, ...runnersOut(outs, play)];
+  }
+  const doublePlay = () => {
+    if (bunt) return "Bunted into a double play!";
+    if (!grounded) return `${late} — double play!`;
+    return dive
+      ? `Diving stop by ${who}! They turn the double play!`
+      : `${start}. ${Who} starts it... double play!`;
+  };
+  if (outs.length >= 2) return [doublePlay(), ...runs, ...errors];
+  const choice = () => {
+    if (bunt) return "Fielder's choice! Lead runner thrown out — batter reaches first safely.";
+    if (!grounded) return `${late} — fielder's choice.`;
+    const at = outs[0]?.at;
+    return at
+      ? `${start}. ${Who} gets the runner at ${BAGS[at - 1]}, fielder's choice.`
+      : `${start}. ${Who} gets the runner, fielder's choice.`;
+  };
   if (ruling.batter === "fieldersChoice") {
-    const line = bunt
-      ? "Fielder's choice! Lead runner thrown out — batter reaches first safely."
-      : `${start} — fielder's choice.`;
     const allSafe = "Fielder's choice — everyone is safe!";
-    return [outs.length > 0 ? line : allSafe, ...runs, ...errors];
+    return [outs.length > 0 ? choice() : allSafe, ...runs, ...errors];
   }
   if (ruling.batter === "sacrificeBunt")
     return ["Sacrifice bunt! Runner(s) advance.", ...runs, ...errors];
-  const first = bunt ? "Bunt fielded — out at first." : `${start} — out at first.`;
+  const first = () => {
+    if (bunt) return "Bunt fielded — out at first.";
+    if (!grounded) return `${late} — out at first.`;
+    if (dive) return `Diving stop by ${who}! The throw... out at first!`;
+    if (spot === "1B") return `${start}. ${Who} takes care of it, out at first.`;
+    return pick([
+      `${start}. ${Who} throws, out at first.`,
+      `${start}, out at first.`,
+      `${start}. ${Who} makes the play, out at first.`,
+    ]);
+  };
   // The lead runner was the only one out, and it wasn't scored a fielder's choice.
   const others = outs.filter((out) => out.id !== batter);
-  if (others.length > 0)
-    return [
-      bunt
-        ? "Fielder's choice! Lead runner thrown out — batter reaches first safely."
-        : `${start} — fielder's choice.`,
-      ...runs,
-      ...errors,
-    ];
-  return [first, ...runs, ...errors];
+  if (others.length > 0) return [choice(), ...runs, ...errors];
+  return [first(), ...runs, ...errors];
 };
 
 const battedLines = (play: Play, before: State): string[] => {

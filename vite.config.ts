@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         // Kept in their own folder so the service worker can leave them out of the first install.
-        chunkFileNames: ({ moduleIds }) => {
+        chunkFileNames: ({ moduleIds, facadeModuleId }) => {
           const has = (part: RegExp) =>
             moduleIds.some((id) => part.test(id.split(path.sep).join("/")));
           if (
@@ -44,6 +44,9 @@ export default defineConfig(({ mode }) => ({
             )
           )
             return "assets/broadcast/[name]-[hash].js";
+          // A name of its own, so a browser test can play without the new engine.
+          if (facadeModuleId?.split(path.sep).join("/").includes("/engineAdapter/index."))
+            return "assets/engineAdapter-[hash].js";
           return "assets/[name]-[hash].js";
         },
         manualChunks(id) {
