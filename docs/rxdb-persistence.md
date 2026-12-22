@@ -75,7 +75,7 @@ Before bumping the `rxdb` version in `package.json`:
 ### SaveStore API
 
 ```ts
-SaveStore.createSave(setup: GameSaveSetup, meta?: { name?: string }): Promise<string>
+SaveStore.createSave(setup: GameSaveSetup, meta?: { name?: string; id?: string }): Promise<string>
 SaveStore.appendEvents(saveId: string, events: GameEvent[]): Promise<void>
 SaveStore.updateProgress(saveId: string, progressIdx: number, summary?: ProgressSummary): Promise<void>
 SaveStore.deleteSave(saveId: string): Promise<void>
@@ -144,3 +144,5 @@ useRxdbGameSync (runs when pitchKey changes, lives in GameInner.tsx)
 half-inning / gameOver
   └─→ SaveStore.updateProgress(saveId, pitchKey, { stateSnapshot: { state, rngState } })
 ```
+
+**Until the first save is written**, a started game is kept in `sessionStorage` under `gameBeingSaved` (`startedGame.ts`): its save id, `gameInstanceId`, setup and seed. A reload in that moment starts the same game again, with the same save and the same career stats id. `updateProgress` clears it with the first `stateSnapshot`; the end of the game, New Game and loading another save clear it too. A game that is left while its save is still being made is saved as it stood when it was left.

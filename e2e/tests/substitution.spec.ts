@@ -102,6 +102,8 @@ test.describe("Manager Substitution Panel", () => {
     );
     const decision = page.getByTestId("manager-decision-panel");
     await expect(decision).toBeVisible({ timeout: 15_000 });
+    // Or its ten seconds run out before a slow machine has tried every size.
+    await page.getByTestId("pause-play-button").click();
     await page.getByRole("button", { name: /^substitution$/i }).click();
     const panel = page.getByTestId("substitution-panel");
     const stats = page.getByTestId("log-panel");
