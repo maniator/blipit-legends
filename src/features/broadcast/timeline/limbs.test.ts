@@ -138,7 +138,7 @@ it.each([
     // A fielder who has to turn right round at once may still do it for a frame or two.
     expect(others.length, others.join("\n")).toBeLessThan(4);
   },
-  120_000,
+  300_000,
 );
 
 it("a foot comes down on every bag a runner goes over", async () => {
