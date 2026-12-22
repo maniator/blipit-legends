@@ -48,3 +48,51 @@ test(
     expect(recorded).not.toContain("Secretive");
   },
 );
+
+test.describe("on a first visit", () => {
+  // Every other test starts as if the intro had been shown (playwright.config.ts).
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("the question waits underneath the studio's intro", async ({ page }) => {
+    await page.addInitScript(() => {
+      const answers: string[] = [];
+      const report = Object.assign(() => {}, {
+        answer: undefined as string | undefined,
+        readAnswer() {},
+        setAnswer(answer: string) {
+          answers.push(answer);
+          report.answer = answer;
+        },
+      });
+      Object.assign(window, { blipitReport: report, answers });
+    });
+    await page.goto("/");
+    const intro = page.getByTestId("studio-intro");
+    const question = page.getByTestId("recording-question");
+    await expect(intro).toBeVisible();
+    await expect(question).toBeAttached();
+    const no = question.getByRole("button", { name: "No thanks", includeHidden: true });
+    const place = (await no.boundingBox())!;
+    const middle = { x: place.x + place.width / 2, y: place.y + place.height / 2 };
+
+    const onTop = await page.evaluate(({ x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      return hit?.closest("[data-testid]")?.getAttribute("data-testid");
+    }, middle);
+    expect(onTop).toBe("studio-intro");
+    expect(await intro.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+
+    // A tap where the question's button is only skips the intro.
+    await page.mouse.click(middle.x, middle.y);
+    await expect(intro).toBeHidden({ timeout: 2_000 });
+    expect(await page.evaluate(() => (window as unknown as { answers: string[] }).answers)).toEqual(
+      [],
+    );
+    await expect(question).toBeInViewport();
+    await no.click();
+    await expect(question).toBeHidden();
+    expect(await page.evaluate(() => (window as unknown as { answers: string[] }).answers)).toEqual(
+      ["no"],
+    );
+  });
+});

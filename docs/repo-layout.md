@@ -304,6 +304,13 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     ├── shared/                     # Genuinely cross-feature utilities (2+ unrelated features)
     │   ├── components/PageLayout/
     │   │   └── styles.ts           # PageContainer, PageHeader, BackBtn — shared page chrome
+    │   ├── components/StudioIntro/ # The studio's intro on top of the app: once per device, on the home screen, any tap skips it
+    │   │   ├── index.tsx           # The full-screen dialog and its timing
+    │   │   ├── bigChew.ts          # Draws a given moment of the intro on a canvas
+    │   │   ├── art.ts              # The lark's and the letters' shapes
+    │   │   ├── sound.ts            # Its sound, where the browser allows it (big-chew.mp3, built by scripts/music/studioIntro.ts)
+    │   │   ├── turn.ts             # Lets the home screen's music wait for the intro
+    │   │   └── seen.ts             # When the intro is due, and the localStorage key that says it was shown
     │   ├── constants/
     │   │   └── hitTypes.ts         # Hit enum: Single, Double, Triple, Homerun, Walk
     │   ├── hooks/

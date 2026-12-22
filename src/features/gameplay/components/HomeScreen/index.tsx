@@ -140,7 +140,14 @@ const HomeScreen: React.FunctionComponent<Props> = ({
     </MenuGroup>
 
     <Attribution>
-      Created by <AttributionLink href="https://naftali.dev">naftali.dev</AttributionLink>
+      <AttributionLink
+        href="https://gumlark.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="home-studio-link"
+      >
+        A Gumlark game
+      </AttributionLink>
     </Attribution>
     <RecordingQuestion />
   </HomeContainer>

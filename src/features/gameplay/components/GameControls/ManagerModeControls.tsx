@@ -56,7 +56,7 @@ const SubstitutionButton: React.FunctionComponent<{
   const gate = usePresentationGate();
   const hold = gate?.hold;
   React.useLayoutEffect(() => (showPanel ? hold?.() : undefined), [showPanel, hold]);
-  const playOnScreen = gate !== null && !gate.ready;
+  const playOnScreen = gate !== null && !gate.open;
 
   // Derive pitcher roles from the team doc fetched directly from DB by ID.
   const pitcherRoles = React.useMemo((): Record<string, PitchingRole> => {

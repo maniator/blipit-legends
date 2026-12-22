@@ -435,9 +435,9 @@ A small box with a dot for each pitch of the at-bat.
 
 ### Story 14.12: Announcers who sound like people
 
-The owner picked a new voice for Josie on 2026-12-22 (sample 19). Of the emotion in sample 20 they said: "Sounds good to me for now. We can always tune more later". So the full recording has started, for both announcers in that style.
+The owner picked a new voice for Josie on 2026-12-22 (sample 19). Of the emotion in sample 20 they said: "Sounds good to me for now. We can always tune more later". So the full recording has started, for both announcers in that style. Later that day the owner replaced Josie with Jim Calder, a friendly younger man, also with a computer-made voice.
 
-- **Done when:** All 53 old Josie lines are recorded again, and the old and new voice are never mixed in a game. No call ends in a cut-off sound: about 250 of the first 1,383 recordings did. Walt's big calls are recorded with the new emotion, and his calls by name for 99 last names. The words and pitch of every recording are checked. The owner has an inning to listen to. Both voices are free and credited as AI.
+- **Done when:** All of the partner's lines are recorded in Jim's voice, and his and Josie's are never mixed in a game. No call ends in a cut-off sound: about 250 of the first 1,383 recordings did. Walt's big calls are recorded with the new emotion, and his calls by name for 99 last names. The words and pitch of every recording are checked. The owner has an inning to listen to. Both voices are free and credited as AI.
 - **Pull request:** [#429](https://github.com/maniator/blipit-legends/pull/429)
 
 ### Story 14.13: Music like a real ballpark
@@ -451,6 +451,13 @@ The recorded claps and cheers stay as they are. The regular game is 21.5 and 21.
 
 - **Done when:** The approved music is in the game. TV and radio have the break music, and a stadium seat doesn't. Every piece is original or openly licensed, with its source and license in `docs/broadcast/assets.md`, and works offline.
 - **Pull request:** [#395](https://github.com/maniator/blipit-legends/pull/395)
+
+### Story 14.14: A pregame with starters, lineups and warm-ups
+
+The owner asked on 2026-12-22 for the starting pitchers and lineups to be introduced on television and radio, by the announcers and on the screen, "prior to playing ball", and for "starting pitcher warmups and team warmups". The running order is in, with the cards, the pictures and the announcers' words. To follow in their own pull requests: the recordings of those words, both teams loosening up, and the starters in the bullpens.
+
+- **Done when:** Before the first pitch of a new game, both starters and both batting orders with positions are introduced on the screen and aloud, on television and on radio. The warm-ups are the picture behind it. One tap skips it all and never the first pitch. Manager moves still work during it, and a game that was already introduced, or has had a pitch, never replays it. Brisk shows the orders without reading them, Fast shows only the starters, and a stadium seat gets a short version.
+- **Pull request:** [#426](https://github.com/maniator/blipit-legends/pull/426)
 
 ### Story 14.15: Radio plays on with the phone locked
 
@@ -782,6 +789,7 @@ Swaps only the part that plays one game. The settling written for 16.10 (`settle
 
 - **Done when:** The editor's Fielding rating arrives as (rating - 60) / 3; the seed's weather goes into the setup; the errors column and weather line show on new-engine games; fielders at 100 win about 58% and at 0 about 41%, within 3 points, through the adapter; hitters' condition and pitchers' rest are passed; for each rating, 1,000 identical plays with only that rating changed move the result the right way (FR-11, FR-23; carry-over 331 lines 2 and 5).
 - **Depends on:** 18.3, 18.4
+- **Pull request:** [#479](https://github.com/maniator/blipit-legends/pull/479)
 
 ### Story 18.12: Tune the whole engine to MLB averages
 
@@ -795,6 +803,7 @@ Scores are too close as well. Over all 12,148 major league games from 2021 to 20
 - **In parts:** check the source numbers, which can start today; pitch and contact; how long starters last, right after 18.3; fielding; leads, running and steals. Lock each before the next
 - **Depends on:** 18.3, 18.4, 18.11
 - **Pull request:** [#441](https://github.com/maniator/blipit-legends/pull/441)
+- **Also:** [#479](https://github.com/maniator/blipit-legends/pull/479)
 
 ### Story 18.13: Proof at full size
 
@@ -808,6 +817,7 @@ Checks run small on every change. This runs them at the PRD's sizes, on demand.
 - **Done when:** A page behind the hidden switch times one play, one save, a day of 4 games and a season of 56, and its numbers from a named mid-range phone meet NFR-1 and NFR-2 and are written in the decision log. A first run right after 18.4 may miss the targets; it only has to show how far off we are.
 - **First finding, 2026-12-22:** On a server, a skipped league game takes about 0.6 seconds, against almost nothing on today's engine, so a 16-team season would take five minutes. Half of it is one sum about steals. The aim is 0.15 seconds or less.
 - **Depends on:** 18.4 for the first run, 18.9 and 18.12 for the final one
+- **Pull request:** [#479](https://github.com/maniator/blipit-legends/pull/479)
 
 ### Story 18.15: Old saves stay readable
 
@@ -878,6 +888,7 @@ The owner asked on 2026-12-22 to "also display pitch speeds". The new engine thr
 
 - **Done when:** After every pitch its speed and kind, like "94 mph Fastball", stand in the 3D score box and next to the count in Classic and Manager Mode, with the engine's own number and name. In 3D that is from the moment the ball gets to the plate, never with a hint of the outcome. It stays inside the score box on phones, clear of the play. Games on today's engine show nothing.
 - **Depends on:** 18.3, 18.4
+- **Pull request:** [#471](https://github.com/maniator/blipit-legends/pull/471)
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -967,9 +978,9 @@ Move teams, stats and season rules into `@blipit/league`, with no change in beha
 
 ### Story 19.12: Storage package
 
-Everything saved goes through `@blipit/storage` (LG-21, LG-N2). Loading all teams with one query instead of one per team comes along (item 1 of [perf-big-o-audit.md](../../docs/future-tasks/perf-big-o-audit.md), the only one still worth doing). Don't move the code for old saves.
+Everything saved goes through `@blipit/storage` (LG-21, LG-N2). Loading all teams with one query instead of one per team comes along (item 1 of [perf-big-o-audit.md](../../docs/future-tasks/perf-big-o-audit.md), the only one still worth doing). Don't move the code for old saves. So it is prepared now and merged after old games have been carried over and the old engine is gone.
 
-- **Depends on:** 18.9
+- **Depends on:** 18.9, and before it is merged 18.15 and 18.7
 - **Done when:** Only this package imports the database library, and real old databases with odd rows added all open. When one table's upgrade fails, the others still open (FR-32). The recorded results of 200 seeds still match, and coverage is 94%.
 
 ### Story 19.13: Backup and restore
@@ -1112,6 +1123,23 @@ A player's feedback, passed on by the owner on 2026-12-22: "widen the naming poo
 The owner on 2026-12-22, about "Who's next?" on the leagues page: it "looks like a cta", but a tap did nothing. And about the 16 teams: "Divisions drawn at random every season? Or does it stay in season 2 onwards?"
 
 - **Done when:** A tap on the banner starts that league's next season, as "Play season 2" (19.27) does, and it names the league when the banners are of several. It isn't there when no season can follow. The setup says that divisions are drawn once and kept.
+- **Pull request:** [#468](https://github.com/maniator/blipit-legends/pull/468)
+
+### Story 19.36: Trades between leagues
+
+A later idea of the owner's from 2026-12-22, once several leagues can run at once: "Eventually we might want cross league trades etc, but we can put that in the back burner along with mergers etc". Nobody builds it yet. This is about separate leagues, each with its own seasons. Trades inside one league, also a 16-team one, are 19.6.
+
+- **The owner decides first:** when two leagues can trade, since they can be at different points of their seasons, and whether both have to agree to it.
+- **To work out:** what happens to the player's stats, rest and shirt number, and later to their salary and contract (19.19, 19.20).
+- **Depends on:** several leagues at once (19.35, which comes with its own pull request), 19.6
+
+### Story 19.37: League mergers
+
+The second later idea from the owner's message quoted in 19.36: two leagues become one. Nobody builds it yet.
+
+- **The owner decides first:** what a merger is. For example, whether all teams come along, what the new league is called, and whether it can only happen between seasons.
+- **To work out:** league sizes, since a season takes only certain numbers of teams, new divisions, two teams with the same name, and keeping both leagues' champions and stats.
+- **Depends on:** several leagues at once (19.35, which comes with its own pull request), 19.7, 19.29
 
 ## Epic 20: Extra 3D features
 
@@ -1308,6 +1336,7 @@ Almost every 3D pull request adds a line to `docs/broadcast/regressions.md`, `do
 The owner on 2026-12-22: "Can we add proper posthog analytics to blipit so everything in the studio is using the same analytics suite as best as possible?", and "Yes replace it" about Google Analytics. How it works: `docs/analytics.md`.
 
 - **Done when:** The game and the help pages report page views and every event they had to BlipIt's own PostHog project, from `blipit.net` only, without cookies, saved ids, recordings, IP addresses or names. Google Analytics is gone and its cookies are removed. The Privacy section says so. Events are seen arriving from the live site.
+- **Pull request:** [#475](https://github.com/maniator/blipit-legends/pull/475)
 
 ### Story 22.10: Ask before cookies and recordings
 
@@ -1388,6 +1417,34 @@ The `/settings` page from [docs/settings-ia.md](../../docs/settings-ia.md).
 
 - **Depends on:** 18.18
 - **Done when:** The spec is updated for the 3D settings. Then every setting that isn't about the current game is on `/settings`, with the same saved values.
+
+### Story 23.12: Real people record the announcers
+
+Shelved by the owner on 2026-12-22: the computer-made voices of 14.12 are the plan. This comes back only if those don't satisfy the owner.
+
+A script for recording both announcers, Walt Brannigan and Jim Calder, is ready and kept in the project, not in this repository. It is three PDFs with about 3,250 numbered lines. The lines heard most come first, after a test of ten lines.
+
+- **Starts when:** The owner has listened to both computer-made voices and wants people instead.
+- **Before recording:** Write the script again if the announcers' words changed, but never renumber it once recording has begun. The ten test lines come first, with the reader's written permission to use the recordings in the game.
+- **In parts:** Jim's first 74 lines, about 20 minutes, then 420 of Walt's, about an hour and a half. All of it is an estimated 3 hours for Jim and 6.5 for Walt. Before Walt can switch over, he needs a few more lines without names: with only those 420 he stays silent on 3 to 7 plays a game.
+- **Done when:** An announcer switches to the recordings only when they can carry a whole game, and a person's voice and a computer's are never mixed for one announcer. The credits say who speaks, and the note that the voices are AI goes away for that announcer.
+- **Depends on:** 14.12
+
+### Story 23.13: An online paid service
+
+An idea of the owner's from 2026-12-22, for the backlog only. Nobody plans or builds it, and what it would include is open.
+
+- **The owner decides first:** what is paid and what stays free, whether players get accounts, and what it may cost to run. Also what it offers beyond a server that people run themselves (23.14).
+- **Depends on:** 19.12, because online saves need all saving in one place, and 23.14
+- **Done when:** Written once the owner has decided.
+
+### Story 23.14: A server anyone can run
+
+The owner on 2026-12-22: "we can add a server package that anyone can run to host online services if we ever don't host ourselves (and give people an option to add a server) like Minecraft does". For the backlog only. Nobody plans or builds it yet.
+
+- **How it could work:** A server package in the monorepo, and a setting in the game to add a server by its address. A server of our own would run the same package. The engine and league packages already run without screens or a database, so a server could use them as they are.
+- **Done when:** Its requirements come first. Proposed for them: the server decides every result, not the player's device, so nobody can cheat. The game keeps working offline without any server.
+- **Depends on:** 18.18, 19.12
 
 ### Story 23.11: Replace RxDB with plain Dexie
 
