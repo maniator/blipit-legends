@@ -32,6 +32,8 @@ Approved, so keep it: the running taken from recordings of real people ("Yerp", 
 - A full-width bar on an upright phone in place of a corner score box.
 - Controls cut off, or a page that no longer scrolls, on phones.
 - No obvious way into 3D or full screen.
+- A squished picture in the floating Picture-in-Picture window on an Android phone.
+- The installed app not turning sideways with the phone, while the browser does.
 
 ## Sound
 
@@ -47,3 +49,4 @@ Approved, so keep it: the recorded claps and cheers, the original stadium announ
 - Short freezes while something slides in.
 - Imported teams that vanish.
 - Any loss of Manager Mode in 3D.
+- The game playing on, with sound, behind another app. It should float, or pause; radio plays on.

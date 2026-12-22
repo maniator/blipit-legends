@@ -103,6 +103,7 @@ export function resolvePitch({
     // 3. Batter swings — resolve whiff / foul / contact.
     const outcomeRoll = getRandomInt(100);
     const swingOutcome = resolveSwingOutcome(outcomeRoll, {
+      strategy: effectiveStrategy,
       pitcherVelocityMod: pitcherMods.velocityMod,
       pitcherMovementMod: pitcherMods.movementMod,
       batterContactMod: effectiveBatterContactMod,
@@ -127,7 +128,10 @@ export function resolvePitch({
         fatigueFactor,
         hardContactMultiplier: matchupMods.hardContactMultiplier,
       });
-      dispatch({ type: "hit", payload: { battedBallType, strategy: effectiveStrategy } });
+      dispatch({
+        type: "hit",
+        payload: { battedBallType, strategy: effectiveStrategy, pitchType },
+      });
     }
   } else {
     // 5. Batter takes the pitch — resolve ball or called strike.

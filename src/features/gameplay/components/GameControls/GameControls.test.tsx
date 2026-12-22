@@ -2,9 +2,12 @@ import * as React from "react";
 
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { AWAY_AFTER_MS } from "@feat/gameplay/hooks/useAway";
 import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
+import { cancelAnnouncements, stopTune } from "@feat/gameplay/utils/announce";
+import { decisionHelp } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,6 +28,7 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   setSpeechRate: vi.fn(),
   playVictoryFanfare: vi.fn(),
   play7thInningStretch: vi.fn(),
+  stopTune: vi.fn(),
 }));
 
 vi.mock("@feat/gameplay/hooks/useGameRefs", () => ({
@@ -91,6 +95,28 @@ describe("GameControls", () => {
     expect(onLoadSave).toHaveBeenCalledWith({ id: "save_1" });
     expect(vi.mocked(useGameRefs).mock.lastCall?.[0].loadCount).toBe(1);
   });
+
+  it.each([
+    { kind: "ibb" as const, managed: "0", skipped: true },
+    { kind: "ibb_or_steal" as const, managed: "0", skipped: true },
+    { kind: "ibb" as const, managed: "1", skipped: false },
+  ])(
+    "team $managed managed, team 0 at bat: open $kind prompt dropped = $skipped",
+    ({ kind, managed, skipped }) => {
+      localStorage.setItem("managerMode", "true");
+      localStorage.setItem("managedTeam", managed);
+      const pendingDecision = (
+        kind === "ibb" ? { kind } : { kind, base: 0, successPct: 80 }
+      ) as ContextValue["pendingDecision"];
+      const dispatch = vi.fn();
+      renderWithContext(
+        <GameControls gameStarted />,
+        makeContextValue({ atBat: 0, pendingDecision, dispatch }),
+      );
+      const skips = dispatch.mock.calls.filter(([action]) => action.type === "skip_decision");
+      expect(skips).toHaveLength(skipped ? 1 : 0);
+    },
+  );
 
   it("does NOT show Batter Up button (removed in favor of Play ball dialog)", () => {
     renderWithContext(<GameControls />, makeContextValue({ gameOver: false }));
@@ -310,5 +336,83 @@ describe("GameControls", () => {
     const btn = screen.getByTestId("pause-play-button");
     expect(btn).toHaveAttribute("aria-label", "Pause game");
     expect(btn).toHaveTextContent("⏸");
+  });
+
+  it("pausing the game stops the countdown of a waiting decision", async () => {
+    localStorage.setItem("managerMode", "true");
+    renderWithContext(
+      <GameControls gameStarted />,
+      makeContextValue({ pendingDecision: { kind: "bunt" } }),
+    );
+    expect(await screen.findByText(/^auto-skip/)).toBeInTheDocument();
+
+    const pause = screen.getByTestId("pause-play-button");
+    fireEvent.click(pause);
+    expect(screen.getByText("timer paused")).toBeInTheDocument();
+
+    fireEvent.click(pause);
+    expect(screen.getByText(/^auto-skip/)).toBeInTheDocument();
+  });
+
+  it("pauses while the page is hidden, and keeps a pause the user chose", () => {
+    const setHidden = (hidden: boolean) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      act(() => void document.dispatchEvent(new Event("visibilitychange")));
+      act(() => void vi.advanceTimersByTime(AWAY_AFTER_MS));
+    };
+    vi.useFakeTimers();
+    try {
+      renderWithContext(<GameControls gameStarted />);
+      const btn = screen.getByTestId("pause-play-button");
+      vi.mocked(cancelAnnouncements).mockClear();
+      setHidden(true);
+      expect(btn).toHaveAttribute("aria-label", "Resume game");
+      expect(cancelAnnouncements).toHaveBeenCalledOnce();
+      expect(stopTune).toHaveBeenCalledOnce();
+      setHidden(false);
+      expect(btn).toHaveAttribute("aria-label", "Pause game");
+
+      fireEvent.click(btn);
+      setHidden(true);
+      setHidden(false);
+      expect(btn).toHaveAttribute("aria-label", "Resume game");
+    } finally {
+      vi.useRealTimers();
+      Reflect.deleteProperty(document, "hidden");
+    }
+  });
+
+  it("waits while the help is open and carries on when it closes", async () => {
+    renderWithContext(<GameControls gameStarted />, makeContextValue({ gameOver: false }));
+    const pauseButton = screen.getByTestId("pause-play-button");
+    const dialog = await screen.findByTestId<HTMLDialogElement>("instructions-modal");
+
+    fireEvent.click(screen.getByTestId("instructions-help-button"));
+    expect(pauseButton).toHaveAttribute("aria-label", "Resume game");
+    fireEvent(dialog, new Event("close"));
+    expect(pauseButton).toHaveAttribute("aria-label", "Pause game");
+  });
+
+  it("explains a waiting question and holds its countdown", async () => {
+    localStorage.setItem("managerMode", "true");
+    renderWithContext(
+      <GameControls gameStarted />,
+      makeContextValue({ gameOver: false, pendingDecision: { kind: "bunt" } }),
+    );
+    await screen.findByTestId("manager-decision-panel");
+    fireEvent.click(await screen.findByTestId("instructions-help-button"));
+    expect(screen.getByTestId("instructions-frame")).toHaveAttribute("src", decisionHelp("bunt"));
+    expect(screen.getByText("timer paused")).toBeInTheDocument();
+  });
+
+  it("stays paused after the help if it was paused before", async () => {
+    renderWithContext(<GameControls gameStarted />, makeContextValue({ gameOver: false }));
+    const pauseButton = screen.getByTestId("pause-play-button");
+    const dialog = await screen.findByTestId<HTMLDialogElement>("instructions-modal");
+
+    fireEvent.click(pauseButton);
+    fireEvent.click(screen.getByTestId("instructions-help-button"));
+    fireEvent(dialog, new Event("close"));
+    expect(pauseButton).toHaveAttribute("aria-label", "Resume game");
   });
 });

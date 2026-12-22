@@ -13,6 +13,7 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import { flight, flightPosition, hops } from "./ballistics";
 import type { Cosmetic } from "./cosmetic";
+import { intoTheSeats } from "./intoTheSeats";
 import { offsetBy } from "./route";
 import type { BallSegment, BattedDirection } from "./types";
 
@@ -222,7 +223,12 @@ const homer = (origin: Origin, event: PitchEvent, vary: Cosmetic): BattedPlan =>
   const wall = fenceDistance(angle);
   const metres = wall + vary.range(5, line ? 12 : 24);
   const hang = line ? vary.range(4, 4.4) : vary.range(4.7, 5.7);
-  const seg = flight(origin.t, origin.t + hang, origin.at, along(angle, metres, vary.range(2, 6)));
+  const seg = flight(
+    origin.t,
+    origin.t + hang,
+    origin.at,
+    intoTheSeats(along(angle, metres, vary.range(2, 6))),
+  );
   let clears = seg.t1;
   for (let t = seg.t0; t < seg.t1; t += 0.02) {
     const p = flightPosition(seg, t);
@@ -232,9 +238,11 @@ const homer = (origin: Origin, event: PitchEvent, vary: Cosmetic): BattedPlan =>
     }
   }
   const under = along(angle, wall - 1);
+  // Out of sight among the people or behind the wall: a ball at rest up there hangs in the sky.
+  const drop = flight(seg.t1, seg.t1 + 0.55, seg.to, along(angle, metres + 2, -1.5));
   return {
     // Into somebody's hands, or down behind the wall: either way it is gone.
-    segments: [seg, { t0: seg.t1, t1: seg.t1 + 0.1, kind: "dead", at: seg.to }],
+    segments: [seg, drop, { t0: drop.t1, t1: drop.t1 + 0.1, kind: "dead", at: drop.to }],
     fielder: nearest([under[0], under[2]], OUTFIELD, origin.spots),
     fielded: null,
     beaten: null,

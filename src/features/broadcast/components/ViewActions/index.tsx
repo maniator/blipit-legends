@@ -8,11 +8,13 @@ import { Actions, Label } from "./styles";
 type Props = {
   fullscreen: FullscreenControls;
   floating: FloatingControls | null;
+  /** A panel or decision takes the right side. */
+  panelOpen: boolean;
 };
 
 /** Ways to watch: the whole screen, or a small window over other tabs and apps. */
-const ViewActions: React.FunctionComponent<Props> = ({ fullscreen, floating }) => (
-  <Actions role="group" aria-label="View" data-testid="broadcast-view-actions">
+const ViewActions: React.FunctionComponent<Props> = ({ fullscreen, floating, panelOpen }) => (
+  <Actions $aside={panelOpen} role="group" aria-label="View" data-testid="broadcast-view-actions">
     {floating && (
       <IconButton
         type="button"

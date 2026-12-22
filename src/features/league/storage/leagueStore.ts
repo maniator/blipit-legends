@@ -9,7 +9,7 @@
  * customTeamStore so tests can inject an in-memory DB via `makeLeagueStore`.
  */
 import { populateRoster } from "@feat/customTeams/storage/customTeamRosterPersistence";
-import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
 import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
 import { generateSchedule } from "@feat/league/schedule/generateSchedule";
@@ -22,7 +22,7 @@ import type {
   SeasonRecord,
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
-import { deriveStandings } from "@feat/league/utils/deriveStandings";
+import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { nanoid } from "nanoid";
 
 import type { BallgameDb } from "@storage/db";
@@ -335,32 +335,7 @@ function buildStore(getDbFn: GetDb) {
         idFactory: { teamId: () => generateTeamId() },
       });
 
-      // Upsert generated teams into the customTeams collection.
-      const ctStore = makeCustomTeamStore(() => Promise.resolve(db));
-      const teamIds: string[] = [];
-
-      for (const gen of generated) {
-        // Use the idFactory-generated ID via the meta.id override.
-        await ctStore.createCustomTeam(
-          {
-            name: gen.name,
-            abbreviation: gen.abbreviation,
-            nickname: gen.nickname,
-            city: gen.city,
-            slug: gen.slug,
-            roster: {
-              lineup: gen.roster.lineup,
-              bench: gen.roster.bench,
-              pitchers: gen.roster.pitchers,
-            },
-            metadata: gen.metadata,
-            autogen: gen.autogen,
-            statsProfile: gen.statsProfile,
-          },
-          { id: gen.id },
-        );
-        teamIds.push(gen.id);
-      }
+      const teamIds = await saveGeneratedTeams(db, generated);
 
       // Create a single league spanning all generated teams.
       const leagueId = fnv1a(`${masterSeed}:league:0`);
@@ -394,31 +369,8 @@ function buildStore(getDbFn: GetDb) {
         userSeasonTeamId,
       });
 
-      const seasonComplete = nextGameId === null;
-
-      if (seasonComplete) {
-        const db = await getDbFn();
-        const seasonDoc = await db.seasons.findOne(seasonId).exec();
-        if (seasonDoc) {
-          // Determine champion: derive standings from all completed games, pick the leader.
-          // deriveStandings sorts by winPct DESC → runDifferential DESC → seasonTeamId ASC,
-          // so the result is always deterministic even when two teams finish with identical
-          // records — the ASCII sort on seasonTeamId acts as a final stable tiebreaker.
-          // See _bmad-output/planning-artifacts/league-mode-distillate/02-data-model-routing-schedule.md
-          // and decisions.md §18 for the full tiebreak chain (which operationalises in v3 playoffs).
-          const completedGames = await db.seasonGames
-            .find({ selector: { seasonId, status: "completed" } })
-            .exec();
-          const allTeamDocs = await db.seasonTeams.find({ selector: { seasonId } }).exec();
-          const allSeasonTeamIds = allTeamDocs.map((d) => d.id);
-          const standings = deriveStandings(
-            completedGames.map((d) => d.toJSON() as unknown as SeasonGameRecord),
-            allSeasonTeamIds,
-          );
-          const championTeamId = standings[0]?.seasonTeamId ?? null;
-          await seasonDoc.patch({ status: "complete", completedAt: Date.now(), championTeamId });
-        }
-      }
+      const seasonComplete =
+        nextGameId === null && (await completeSeasonIfFinished(await getDbFn(), seasonId));
 
       return { nextGameId, gamesSimulated, seasonComplete };
     },
@@ -565,11 +517,8 @@ function buildStore(getDbFn: GetDb) {
         .exec();
 
       if (pendingOnDay.length === 0) {
-        // Today is already done — check overall completion.
-        const anyPending = await db.seasonGames
-          .find({ selector: { seasonId, status: { $in: ["scheduled", "in_progress"] } } })
-          .exec();
-        return { gamesSimulated: 0, seasonComplete: anyPending.length === 0 };
+        // Today is already done, e.g. because its games were watched instead.
+        return { gamesSimulated: 0, seasonComplete: await completeSeasonIfFinished(db, seasonId) };
       }
 
       const claimToken = nanoid(12);
@@ -585,32 +534,7 @@ function buildStore(getDbFn: GetDb) {
         }
       }
 
-      // Re-check whether all games are now done.
-      const anyStillPending = await db.seasonGames
-        .find({ selector: { seasonId, status: { $in: ["scheduled", "in_progress"] } } })
-        .exec();
-      const seasonComplete = anyStillPending.length === 0;
-
-      if (seasonComplete) {
-        const freshSeasonDoc = await db.seasons.findOne(seasonId).exec();
-        if (freshSeasonDoc) {
-          const completedGames = await db.seasonGames
-            .find({ selector: { seasonId, status: "completed" } })
-            .exec();
-          const allTeamDocs = await db.seasonTeams.find({ selector: { seasonId } }).exec();
-          const allSeasonTeamIds = allTeamDocs.map((d) => d.id);
-          const standings = deriveStandings(
-            completedGames.map((d) => d.toJSON() as unknown as SeasonGameRecord),
-            allSeasonTeamIds,
-          );
-          const championTeamId = standings[0]?.seasonTeamId ?? null;
-          await freshSeasonDoc.patch({
-            status: "complete",
-            completedAt: Date.now(),
-            championTeamId,
-          });
-        }
-      }
+      const seasonComplete = await completeSeasonIfFinished(db, seasonId);
 
       return { gamesSimulated, seasonComplete };
     },

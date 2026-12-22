@@ -102,11 +102,12 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **Manager Mode** — pick a team and a strategy (Balanced / Aggressive / Patient / Contact / Power) and make real decisions at key moments:
   - Steal attempt
   - Sacrifice bunt
-  - Intentional walk (7th inning+, close game, 2 outs)
+  - Intentional walk while your team is in the field (7th inning+, close game, 2 outs)
   - Pinch-hitter (7th inning+, runner on 2nd or 3rd, &lt; 2 outs)
   - Defensive shift
   - Count-based swing/take choices
-- **Browser notifications** — optional notifications alert you when a Manager decision is ready, even when the tab is in the background.
+- **Browser notifications** — optional notifications remind you of a Manager decision that is waiting when you leave the tab, or that comes up while you watch in Picture-in-Picture or listen to the radio announcers.
+- **Pauses when you leave** — the game stops while its tab or app is in the background and goes on when you come back. Picture-in-Picture keeps it playing, and so do the radio announcers unless they use the device's own voice. Chrome and Edge on a computer can open Picture-in-Picture by themselves.
 - **10-second auto-skip** — decisions auto-skip with a countdown bar if you don't act in time.
 - **Career Stats** — a dedicated stats page tracking every team's win/loss record, run differential, batting leaders (HR, AVG, RBI), and pitching leaders (ERA, SV, K) across all completed games. Drill into any player for a full career batting and pitching breakdown.
 - **RxDB persistence** — saves, game events, and custom team data are all stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.
@@ -155,9 +156,9 @@ yarn test:coverage      # with coverage report (90 % lines/functions/statements,
 ### E2E tests (Playwright)
 
 End-to-end tests live in `e2e/` and cover the highest-risk user flows across
-**7 browser / device projects**: a dedicated `determinism` project (desktop
-Chromium) plus `desktop`, `tablet`, `iphone-15-pro-max`, `iphone-15`,
-`pixel-7`, and `pixel-5`.
+**8 browser / device projects**: a dedicated `determinism` project (desktop
+Chromium), `broadcast` (the 3D specs, desktop Chromium), plus `desktop`, `tablet`,
+`iphone-15-pro-max`, `iphone-15`, `pixel-7`, and `pixel-5`.
 
 ```bash
 yarn test:e2e                       # build + run all E2E tests headlessly
@@ -212,7 +213,7 @@ Consult it before adding or changing any UI element — it covers:
 | Styling      | styled-components v6 + SASS       |
 | Bundler      | Vite v7                           |
 | Unit testing | Vitest + Testing Library          |
-| E2E testing  | Playwright (7 device projects)    |
+| E2E testing  | Playwright (8 projects)           |
 | Speech       | Web Speech API                    |
 | Audio        | Web Audio API                     |
 | Randomness   | Seeded PRNG (mulberry32)          |

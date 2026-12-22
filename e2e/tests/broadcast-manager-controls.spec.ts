@@ -237,6 +237,40 @@ test.describe("3D substitutions", { tag: "@desktop-only" }, () => {
     await expect(scorebug(page)).toContainText("K. Patel batting", { timeout: 30_000 });
   });
 
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 664],
+    [852, 393],
+  ]) {
+    test(`a pinch runner takes over the base at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openIn(page, "broadcast");
+      await loadScenario(page);
+      await expect(decisionPanel(page)).toBeVisible();
+      const panel = await openSubstitutions(page);
+      const runner = panel.getByLabel("Runner to replace");
+      await expect(runner.locator("option")).toHaveText([/2nd: A\. Torres/]);
+      await panel
+        .getByLabel("Bench player to run")
+        .selectOption({ label: "K. Patel (DH), speed 0" });
+      // The panel scrolls inside the manager's own list here, never as a strip of its own.
+      await expect(panel).toHaveCSS("position", "static");
+      const send = panel.getByRole("button", { name: "Send In to Run" });
+      await expect(send).toBeEnabled({ timeout: 60_000 });
+      await send.click();
+      await expect(panel).toHaveCount(0);
+      const card = page.getByTestId("broadcast-graphic");
+      await expect(card).toContainText("Pinch runner", { timeout: 30_000 });
+      // Whatever the size, the one who sent the runner in gets to see it.
+      await expect(card).toBeVisible();
+      await expect(card).toContainText("Now running");
+      await expect(card).toContainText("Torres at second");
+      if (!(await page.getByTestId("broadcast-manager-panel").isVisible())) await openManager(page);
+      await press(page, page.getByRole("button", { name: "Substitution", exact: true }));
+      await expect(runner).toContainText("2nd: K. Patel", { timeout: 30_000 });
+    });
+  }
+
   // Classic takes any number of changes while paused.
   test("several changes can be made while paused", async ({ page }) => {
     await openIn(page, "broadcast");
@@ -319,12 +353,13 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
     expect((await playOn(page, 1)).lines[0]).toMatch(/steal/i);
   });
 
-  test("an alert sent while away can answer the decision", async ({ page, context }) => {
-    await context.grantPermissions(["notifications"]);
+  test("an alert sent while away can answer the decision", async ({ page }) => {
     await openIn(page, "broadcast");
     await page.addInitScript(() => {
       const sent: unknown[] = [];
       Object.assign(window, { sentAlerts: sent });
+      // Headless Chromium answers "denied" whatever the test grants.
+      Object.defineProperty(Notification, "permission", { get: () => "granted" });
       ServiceWorkerRegistration.prototype.showNotification = (_title, options) => {
         sent.push({ data: options?.data, body: options?.body });
         return Promise.resolve();

@@ -1,4 +1,5 @@
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
+import { appLog } from "@shared/utils/logger";
 import type { Mesh } from "three";
 import { NoColorSpace, SRGBColorSpace, type Texture, TextureLoader } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -31,6 +32,7 @@ export interface CharacterTextures {
   clothNormal: Texture;
   arm: Texture;
   armNormal: Texture;
+  beards: Texture;
 }
 
 /** One photographed person: a head at every level, and its textures. */
@@ -42,17 +44,14 @@ export interface Face {
 
 export interface CharacterAssets {
   levels: ReadonlyMap<Level, PartSet>;
+  /** Those that have arrived. */
   faces: ReadonlyMap<string, Face>;
+  /** Fetches more faces, one after another so that they never hold up the game. */
+  fetchFaces(names: readonly string[]): Promise<void>;
   textures: CharacterTextures;
 }
 
-/** Phones on the low preset never fetch the close-up models. */
-export const LEVELS_BY_QUALITY: Record<QualityLevel, readonly Level[]> = {
-  low: ["mid", "far"],
-  medium: ["near", "mid", "far"],
-  high: ["near", "mid", "far"],
-  ultra: ["near", "mid", "far"],
-};
+const LEVELS: readonly Level[] = ["near", "mid", "far"];
 
 interface Readable {
   count: number;
@@ -139,10 +138,14 @@ const TEXTURES: Record<keyof CharacterTextures, string> = {
   cloth: "cloth",
   clothNormal: "cloth-normal",
   arm: "arm",
+  beards: "beards",
   armNormal: "arm-normal",
 };
 /** Clothes and hats, and the shoes, gloves and protective gear, come from separate builds. */
 const MODELS = ["people", "equipment"];
+
+const disposeArrived = (results: readonly PromiseSettledResult<Texture>[]): void =>
+  results.forEach((r) => r.status === "fulfilled" && r.value.dispose());
 
 export const disposeAssets = ({ textures, faces }: CharacterAssets): void => {
   Object.values(textures).forEach((texture) => texture.dispose());
@@ -155,22 +158,27 @@ export const disposeAssets = ({ textures, faces }: CharacterAssets): void => {
 export const loadCharacterAssets = async (options: {
   quality: QualityLevel;
   baseUrl: string;
+  /** Faces to have ready; all of them when left out. */
+  faces?: readonly string[];
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal;
 }): Promise<CharacterAssets> => {
   const { quality, baseUrl, onProgress, signal } = options;
+  const first = [...new Set(options.faces ?? people.map(({ face }) => face))];
   const root = `${baseUrl.replace(/\/$/, "")}/broadcast/characters`;
-  const levels = LEVELS_BY_QUALITY[quality];
   const names = Object.keys(TEXTURES) as (keyof CharacterTextures)[];
-  const total = levels.length * MODELS.length + names.length + people.length * 3;
+  const total = LEVELS.length * MODELS.length + names.length + first.length * 3;
   let done = 0;
+  let opening = true;
   const track = async <T>(work: Promise<T>): Promise<T> => {
     const result = await work;
     signal?.throwIfAborted();
-    onProgress?.(++done / total);
+    // Faces that come later are nobody's progress: a report would bring the loading screen back.
+    if (opening) onProgress?.(++done / total);
     return result;
   };
   const loading: Promise<Texture>[] = [];
+  const faces = new Map<string, Face>();
   const small = quality === "low" || quality === "medium";
   const texture = (name: string, photo = false) => {
     const face = name.startsWith("faces/");
@@ -180,13 +188,34 @@ export const loadCharacterAssets = async (options: {
   };
   const model = (name: string) => track(loadLevel(`${root}/${name}.glb`, signal));
 
-  const loadFace = async (name: string): Promise<[string, Face]> => {
-    const [parts, color, normal] = await Promise.all([
-      model(`faces/${name}`),
-      texture(`faces/${name}`, true),
-      texture(`faces/${name}-normal`),
-    ]);
-    return [name, { heads: parts as ReadonlyMap<Level, PartGeometry>, color, normal }];
+  const loadFace = async (name: string): Promise<void> => {
+    const maps = [texture(`faces/${name}`, true), texture(`faces/${name}-normal`)];
+    try {
+      const [parts, color, normal] = await Promise.all([model(`faces/${name}`), ...maps] as const);
+      faces.set(name, { heads: parts as ReadonlyMap<Level, PartGeometry>, color, normal });
+    } catch (error) {
+      void Promise.allSettled(maps).then(disposeArrived);
+      throw error;
+    }
+  };
+  /** On their way, so that nobody's face is fetched twice. */
+  const underWay = new Map<string, Promise<void>>();
+  const faceNamed = (name: string): Promise<void> => {
+    if (faces.has(name)) return Promise.resolve();
+    let work = underWay.get(name);
+    if (!work) {
+      work = loadFace(name).finally(() => underWay.delete(name));
+      underWay.set(name, work);
+    }
+    return work;
+  };
+  const missed = (name: string) => (error: unknown) => {
+    signal?.throwIfAborted();
+    appLog.warn(`[broadcast] the face ${name} did not load:`, error);
+  };
+  /** One that fails must not keep the others away. */
+  const fetchFaces = async (names: readonly string[]): Promise<void> => {
+    for (const name of names) await faceNamed(name).catch(missed(name));
   };
   const loadParts = async (level: Level): Promise<[Level, PartSet]> => {
     const sets = await Promise.all(MODELS.map((name) => model(`${name}-${level}`)));
@@ -194,14 +223,18 @@ export const loadCharacterAssets = async (options: {
   };
 
   try {
-    const [sets, maps, faces] = await Promise.all([
-      Promise.all(levels.map(loadParts)),
+    const [sets, maps] = await Promise.all([
+      Promise.all(LEVELS.map(loadParts)),
       Promise.all(names.map((name) => texture(TEXTURES[name]))),
-      Promise.all(people.map(({ face }) => loadFace(face))),
+      Promise.all(first.map((name) => faceNamed(name).catch(missed(name)))),
     ]);
+    if (!faces.size) throw new Error("No faces could be loaded");
+    opening = false;
+    onProgress?.(1);
     return {
       levels: new Map(sets),
-      faces: new Map(faces),
+      faces,
+      fetchFaces,
       textures: Object.fromEntries(names.map((name, i) => [name, maps[i]])) as Record<
         keyof CharacterTextures,
         Texture
@@ -209,9 +242,7 @@ export const loadCharacterAssets = async (options: {
     };
   } catch (error) {
     // A failed or abandoned load must not strand the textures that did arrive.
-    void Promise.allSettled(loading).then((results) =>
-      results.forEach((r) => r.status === "fulfilled" && r.value.dispose()),
-    );
+    void Promise.allSettled(loading).then(disposeArrived);
     throw error;
   }
 };

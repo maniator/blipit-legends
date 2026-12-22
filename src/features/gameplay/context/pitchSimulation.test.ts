@@ -19,7 +19,9 @@ import {
   resolveContactQuality,
   resolveSwingOutcome,
   type ResolveSwingOutcomeOptions,
+  type SwingOutcome,
 } from "./pitchSimulation";
+import type { Strategy } from "./playerTypes";
 
 describe("computeBatterFatigueFactor", () => {
   it("returns no penalties for fresh batters", () => {
@@ -217,6 +219,22 @@ describe("computeSwingRate", () => {
 // ---------------------------------------------------------------------------
 
 describe("resolveSwingOutcome", () => {
+  it("scales whiffs by the strategy's strikeout modifier, trading them for contact", () => {
+    const count = (strategy: Strategy, outcome: SwingOutcome) =>
+      Array.from({ length: 100 }, (_, roll) => resolveSwingOutcome(roll, { strategy })).filter(
+        (o) => o === outcome,
+      ).length;
+    const whiffs = (strategy: Strategy) => count(strategy, "whiff");
+
+    expect(whiffs("balanced")).toBe(27);
+    expect(whiffs("contact")).toBe(19);
+    expect(whiffs("patient")).toBe(22);
+    expect(whiffs("aggressive")).toBe(30);
+    expect(whiffs("power")).toBe(35);
+    expect(count("contact", "contact")).toBeGreaterThan(count("balanced", "contact"));
+    expect(count("power", "contact")).toBeLessThan(count("balanced", "contact"));
+  });
+
   it("low roll → whiff", () => {
     // Roll 0 is always below the whiff threshold (minimum whiff threshold is 8).
     expect(resolveSwingOutcome(0)).toBe("whiff");

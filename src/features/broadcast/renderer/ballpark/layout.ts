@@ -168,6 +168,9 @@ export const distanceToWall = (x: number, z: number): number => {
   return inside ? best : -best;
 };
 
+/** The dark wall behind center field: half its angle, metres behind the fence, and its top. */
+export const BATTERS_EYE = { half: 0.19, out: 14, top: 13 };
+
 export const HOME_PLATE_U = ((): number => {
   const back = WALL.reduce((a, b) => (b.z > a.z ? b : a));
   return back.u;

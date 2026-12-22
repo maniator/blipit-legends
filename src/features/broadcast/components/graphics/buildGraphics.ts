@@ -1,19 +1,21 @@
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
-import { Hit } from "@shared/constants/hitTypes";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
 import {
   battingLine,
   battingStat,
   currentBatterId,
   currentPitcher,
-  ordinal,
   pitcherEntry,
   pitchingLine,
   playerName,
 } from "../gameFacts";
 import type { AtBatHistory } from "./atBatHistory";
 import { lastResult } from "./atBatHistory";
+import { dueUpGraphic, inningGraphic } from "./breakGraphics";
+import type { CareerBook } from "./careerBook";
+import { NO_CAREERS } from "./careerBook";
 import type { BroadcastGraphic, GraphicPerson } from "./graphic";
 import { homeRunTitle, OUTCOME_TEXT, PITCH_NAMES, RESULT_TEXT } from "./playText";
 
@@ -93,41 +95,41 @@ const stealGraphic = (event: StealEvent): BroadcastGraphic => {
   };
 };
 
-const rosterGraphic = (event: SubstitutionEvent): BroadcastGraphic => {
+const ROSTER_TITLE: Record<SubstitutionEvent["kind"], string> = {
+  pitching_change: "Pitching change",
+  pinch_hitter: "Substitution",
+  pinch_runner: "Pinch runner",
+};
+
+const rosterGraphic = (event: SubstitutionEvent, careers: CareerBook): BroadcastGraphic => {
   const pitching = event.kind === "pitching_change";
+  const running = event.kind === "pinch_runner";
+  const replaced = playerName(event.before, event.team, event.outId);
+  const pitcher = pitcherPerson(event.after, event.team, event.inId);
   const incoming = pitching
-    ? { ...pitcherPerson(event.after, event.team, event.inId), role: "Now pitching" }
-    : { ...batterPerson(event.after, event.team, event.inId), role: "Now batting" };
+    ? {
+        ...pitcher,
+        role: "Now pitching",
+        line: pitcher.line ?? careers.pitchers[event.inId] ?? null,
+      }
+    : {
+        ...batterPerson(event.after, event.team, event.inId),
+        role: running ? "Now running" : "Now batting",
+      };
   return {
     id: `${event.seq}-roster`,
     kind: "roster",
     team: event.team,
-    title: pitching ? "Pitching change" : "Substitution",
-    detail: `Replaces ${playerName(event.before, event.team, event.outId)}`,
+    title: ROSTER_TITLE[event.kind],
+    detail: running ? `For ${replaced} at ${BASE_NAMES[event.base]}` : `Replaces ${replaced}`,
     people: [incoming],
     hold: 6,
     weight: 2,
   };
 };
 
-const inningGraphic = (event: PitchEvent | StealEvent): BroadcastGraphic => {
-  const { after, battingTeam: team, inning } = event;
-  const runs = after.inningRuns[team][inning - 1] ?? 0;
-  const hits = after.playLog.filter(
-    (entry) => entry.inning === inning && entry.team === team && entry.event !== Hit.Walk,
-  ).length;
-  const left = event.moves.filter((move) => typeof move.to === "number").length;
-  return {
-    id: `${event.seq}-inning`,
-    kind: "inning",
-    team,
-    title: `${team === 0 ? "Middle" : "End"} of the ${ordinal(inning)}`,
-    detail: `${runs} R, ${hits} H, ${left} left on base`,
-    people: [],
-    hold: 7,
-    weight: 1,
-  };
-};
+/** Shared by both ways to introduce a hitter, so one that is on air or done is not repeated. */
+const introId = (batterId: string): string => `${batterId}-intro`;
 
 const matchupGraphic = (
   state: State,
@@ -138,7 +140,7 @@ const matchupGraphic = (
   const batter = batterPerson(state, state.atBat, batterId);
   const last = lastResult(history, batterId, seq);
   return {
-    id: `${seq}-matchup`,
+    id: introId(batterId),
     kind: "matchup",
     team: state.atBat,
     title: batter.name,
@@ -149,17 +151,41 @@ const matchupGraphic = (
   };
 };
 
+/** Career numbers on a hitter's first trip to the plate; null when there are none worth showing. */
+export const careerGraphic = (state: State, careers: CareerBook): BroadcastGraphic | null => {
+  const batterId = currentBatterId(state);
+  const team = state.atBat;
+  const career = careers.batters[batterId];
+  // Saves from before plate appearances were counted still have the at-bats themselves.
+  const hasBatted =
+    (state.batterPlateAppearances[team][batterId] ?? 0) > 0 ||
+    battingLine(battingStat(state, team, batterId)) !== null;
+  if (!career || hasBatted) return null;
+  return {
+    id: introId(batterId),
+    kind: "career",
+    team,
+    title: playerName(state, team, batterId),
+    detail: career,
+    people: [],
+    hold: 6,
+    weight: 0,
+  };
+};
+
 /** Graphics to show, in order, once the audience has seen this event's outcome. */
-export const buildGraphics = (event: PlayEvent, history: AtBatHistory): BroadcastGraphic[] => {
+export const buildGraphics = (
+  event: PlayEvent,
+  history: AtBatHistory,
+  careers: CareerBook = NO_CAREERS,
+): BroadcastGraphic[] => {
   const graphics: BroadcastGraphic[] = [];
   const ended = (event.kind === "pitch" || event.kind === "steal") && event.endsHalf;
 
   if (event.kind === "pitch")
     graphics.push(event.result ? playGraphic(event) : pitchGraphic(event));
   if (event.kind === "steal") graphics.push(stealGraphic(event));
-  if (event.kind === "pitching_change" || event.kind === "pinch_hitter") {
-    graphics.push(rosterGraphic(event));
-  }
+  if (isSubstitution(event)) graphics.push(rosterGraphic(event, careers));
   if (event.kind === "defensive_shift") {
     graphics.push({
       id: `${event.seq}-shift`,
@@ -172,15 +198,21 @@ export const buildGraphics = (event: PlayEvent, history: AtBatHistory): Broadcas
       weight: 0,
     });
   }
-  if (ended) graphics.push(inningGraphic(event));
-
+  // The final card carries the line score of a finished game.
+  if (event.after.gameOver) return graphics;
+  const career = careerGraphic(event.after, careers);
+  if (ended) {
+    graphics.push(inningGraphic(event), dueUpGraphic(event.after, event.seq));
+    if (career) graphics.push(career);
+    return graphics;
+  }
+  const pinchHitterUp =
+    event.kind === "pinch_hitter" && event.inId === currentBatterId(event.after);
   const newBatter =
     event.kind === "session" ||
     event.kind === "pitching_change" ||
-    (event.kind === "pitch" && event.result !== null) ||
-    ended;
-  if (newBatter && !event.after.gameOver) {
-    graphics.push(matchupGraphic(event.after, event, history));
-  }
+    (event.kind === "pitch" && event.result !== null);
+  if (career && (newBatter || pinchHitterUp)) graphics.push(career);
+  else if (newBatter) graphics.push(matchupGraphic(event.after, event, history));
   return graphics;
 };

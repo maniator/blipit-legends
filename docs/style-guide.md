@@ -95,6 +95,13 @@ Use tokens by semantic role, not by hex.
 | `theme.colors.textDanger`     | `#ff7070` |
 | `theme.colors.bgDanger`       | `#b30000` |
 
+### Field
+
+| Token                       | Value     | Usage                |
+| --------------------------- | --------- | -------------------- |
+| `theme.colors.baseOccupied` | `#ff21b1` | A base with a runner |
+| `theme.colors.baseAway`     | `#ffffff` | An empty base        |
+
 ## Typography tokens
 
 ### Fonts
@@ -161,6 +168,11 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 - Borders use `borderForm`.
 - Text uses `textPrimary`/`textBody`.
 - Placeholders and hints use `textHint` or `textMuted`.
+
+### Color swatches
+
+- `TeamColorsSection` (team editor): 32px round swatches, each in a 44px label around a visually hidden radio, so arrow keys and screen readers work as in any radio group.
+- Team colors are data, not theme tokens. They come from `src/shared/utils/teamColors.ts` and are the one place a component may paint with a hex value from outside the theme. Give every swatch a border, because dark colors vanish on the app background.
 
 ### Modals and dialogs
 

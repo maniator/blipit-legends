@@ -10,6 +10,7 @@ import {
 import type {
   CreateCustomTeamInput,
   TeamBatterPlayer,
+  TeamColors,
   TeamPitcherPlayer,
   TeamPlayer,
   TeamWithRoster,
@@ -64,9 +65,13 @@ export interface EditorState {
   abbreviation: string;
   city: string;
   nickname: string;
+  /** Undefined until the user picks colors; the team then wears its automatic ones. */
+  colors?: TeamColors;
   lineup: EditorBatterPlayer[];
   bench: EditorBatterPlayer[];
   pitchers: EditorPitcherPlayer[];
+  /** Set once any player was added. An imported one is in the database before the user saves. */
+  playerAdded?: boolean;
   error: string;
 }
 
@@ -93,7 +98,12 @@ export type EditorAction =
       toIndex: number;
     }
   | { type: "APPLY_DRAFT"; draft: CustomTeamDraft }
+  | { type: "SET_COLORS"; colors: TeamColors }
   | { type: "SET_ERROR"; error: string };
+
+/** Generated pitchers are stored with the generic position "P", so their role says which they are. */
+const pitcherPosition = (position: string, role: EditorPitcherPlayer["pitchingRole"]): string =>
+  position === "P" ? (role === "RP" ? "RP" : "SP") : position;
 
 let playerIdCounter = 0;
 export const makePlayerId = (): string => `ep_${Date.now()}_${++playerIdCounter}`;
@@ -113,11 +123,26 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "UPDATE_PLAYER": {
       // Use EditorPlayer[] cast so the spread works uniformly across all sections.
       const list = [...(state[action.section] as EditorPlayer[])];
-      list[action.index] = { ...list[action.index], ...action.player } as EditorPlayer;
+      const current = list[action.index];
+      const updated = { ...current, ...action.player } as EditorPlayer;
+      // The role decides who can start or relieve, so it follows a newly chosen position.
+      if (
+        updated.role === "pitcher" &&
+        updated.position !== current.position &&
+        (updated.position === "SP" || updated.position === "RP")
+      ) {
+        updated.pitchingRole = updated.position;
+      }
+      list[action.index] = updated;
       return { ...state, [action.section]: list, error: "" };
     }
     case "ADD_PLAYER":
-      return { ...state, [action.section]: [...state[action.section], action.player], error: "" };
+      return {
+        ...state,
+        [action.section]: [...state[action.section], action.player],
+        playerAdded: true,
+        error: "",
+      };
     case "REMOVE_PLAYER": {
       const list = (state[action.section] as EditorPlayer[]).filter((_, i) => i !== action.index);
       return { ...state, [action.section]: list, error: "" };
@@ -169,6 +194,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         pitchers: action.draft.roster.pitchers.map(draftPitcherToEditor),
         error: "",
       };
+    case "SET_COLORS":
+      return { ...state, colors: action.colors, error: "" };
     case "SET_ERROR":
       return { ...state, error: action.error };
     default:
@@ -199,7 +226,7 @@ const draftPitcherToEditor = (p: GeneratedPlayer): EditorPitcherPlayer => {
     id: p.id,
     name: p.name,
     role: "pitcher",
-    position: p.position ?? "",
+    position: pitcherPosition(p.position ?? "", p.pitchingRole),
     handedness: p.handedness ?? "R",
     velocity: pitching.velocity,
     control: pitching.control,
@@ -232,7 +259,7 @@ const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
     id: p.id,
     name: p.name,
     role: "pitcher",
-    position: p.position ?? "",
+    position: pitcherPosition(p.position ?? "", p.pitchingRole),
     handedness: p.handedness ?? "R",
     velocity: pitching.velocity,
     control: pitching.control,
@@ -250,6 +277,7 @@ export const initEditorState = (team?: TeamWithRoster): EditorState => ({
   abbreviation: team?.abbreviation ?? "",
   city: team?.city ?? "",
   nickname: team?.nickname ?? "",
+  colors: team?.colors,
   lineup: (team?.roster.lineup ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   bench: (team?.roster.bench ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   pitchers: (team?.roster.pitchers ?? []).map(docPlayerToEditor) as EditorPitcherPlayer[],
@@ -343,6 +371,7 @@ export function editorStateToCreateInput(state: EditorState): CreateCustomTeamIn
     abbreviation: state.abbreviation.trim().toUpperCase(),
     city: state.city.trim() || undefined,
     nickname: state.nickname.trim() || undefined,
+    ...(state.colors && { colors: state.colors }),
     roster: {
       lineup: state.lineup.map(editorToTeamPlayer),
       bench: state.bench.map(editorToTeamPlayer),
@@ -355,20 +384,21 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
   const trimmedPosition = p.position.trim();
 
   if (p.role === "pitcher") {
-    const pitcherRoleFromPosition =
-      trimmedPosition === "SP" || trimmedPosition === "RP" || trimmedPosition === "SP/RP"
-        ? trimmedPosition
-        : undefined;
-    const normalizedPitchingRole = p.pitchingRole ?? pitcherRoleFromPosition ?? "SP/RP";
+    // `position` must be "SP" or "RP" (the only values in PITCHER_POSITION_OPTIONS).
+    // `pitchingRole` is the eligibility field and may additionally be "SP/RP".
+    const knownPosition = pitcherPosition(trimmedPosition, p.pitchingRole);
+    const normalizedPosition = knownPosition === "RP" ? "RP" : "SP";
+    // A reliever holding the starter role was moved before the role followed the position.
+    // The reverse is left alone: generated relievers were stored as "P" and once saved as SP.
+    const normalizedPitchingRole =
+      normalizedPosition === "RP" && p.pitchingRole === "SP"
+        ? "RP"
+        : (p.pitchingRole ??
+          (trimmedPosition === "SP" || trimmedPosition === "RP" ? trimmedPosition : "SP/RP"));
 
     if (p.velocity === undefined || p.control === undefined || p.movement === undefined) {
       throw new Error("Pitcher is missing pitching stats.");
     }
-
-    // `position` must be "SP" or "RP" (the only values in PITCHER_POSITION_OPTIONS).
-    // `pitchingRole` is the eligibility field and may additionally be "SP/RP".
-    const normalizedPosition =
-      trimmedPosition === "SP" || trimmedPosition === "RP" ? trimmedPosition : "SP";
 
     return {
       id: p.id,

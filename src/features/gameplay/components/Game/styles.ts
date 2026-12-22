@@ -17,6 +17,10 @@ const broadcastFrame = css`
     height: auto;
     min-height: 100dvh;
     overflow: visible;
+
+    [data-testid="log-panel"] {
+      flex: 1 0 auto;
+    }
   }
   ${mq.mobile} {
     width: 100%;
@@ -68,13 +72,14 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
 
   ${mq.tablet} {
     height: 100dvh;
-    overflow: hidden;
+    /* Scrolls when the controls, the field and the stats do not fit at once. */
+    overflow: hidden auto;
     padding: ${({ theme }) => theme.spacing.lg};
   }
 
   ${mq.mobile} {
     height: 100dvh;
-    overflow: hidden;
+    overflow: hidden auto;
     overflow-anchor: none;
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
     padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
@@ -98,8 +103,7 @@ export const GameBody = styled.div<{ $single?: boolean }>`
   }
 
   ${mq.tablet} {
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
     margin-top: ${({ theme }) => theme.spacing.s10};
     gap: ${({ theme }) => theme.spacing.md};
   }
@@ -129,32 +133,6 @@ export const LoadingScreen = styled.p`
   text-align: center;
   margin: ${({ theme }) => theme.spacing.s48} auto;
   font-family: monospace;
-`;
-
-export const DbResetNotice = styled.div`
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 9999;
-  background: ${({ theme }) => theme.colors.bgWarn};
-  color: ${({ theme }) => theme.colors.textPrimary};
-  padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.lg};
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing.md};
-  font-size: ${({ theme }) => theme.fontSizes.subLg};
-
-  button {
-    background: none;
-    border: 1px solid ${({ theme }) => theme.colors.borderWhiteAlpha};
-    color: ${({ theme }) => theme.colors.textPrimary};
-    cursor: pointer;
-    padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.sm};
-    border-radius: ${({ theme }) => theme.radii.sm};
-    font-size: ${({ theme }) => theme.fontSizes.bodyLg};
-  }
 `;
 
 /**
@@ -202,9 +180,14 @@ export const LogPanel = styled.div`
   }
 
   ${mq.tablet} {
-    flex: 1;
-    min-height: 0;
+    /* Takes the room that is left, but always enough to read. */
+    flex: 1 0 240px;
     overflow-y: auto;
+
+    /* On low windows all of it shows, and the page scrolls to it. */
+    ${mq.shortNotMobile} {
+      flex: none;
+    }
   }
 
   ${mq.mobile} {

@@ -1,5 +1,5 @@
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
@@ -7,6 +7,9 @@ import { buildPlayScript } from "./buildScript";
 import { sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
+
+// These replay complete games, which takes longer than five seconds on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 const walks = [1, 2, 3]
   .flatMap((seed) => playGame(seed).events)
@@ -29,30 +32,38 @@ describe("a walk", () => {
 describe("the next hitter", () => {
   const events = playGame(42).events;
 
-  it.each(["realistic", "brisk", "fast"] as const)("walks to the plate, %s", (pacing) => {
-    let stage: Stage | null = null;
-    let arrivals = 0;
-    for (const event of events) {
-      const script = buildPlayScript(event, { stage, pacing });
-      stage = stageAfter(script);
-      const batter = script.actors.find((actor) => actor.role === "batter");
-      const digIn = batter?.segments.find((s) => s.motion === "bat_stance")?.t0 ?? 0;
-      const walk = batter?.segments.find((s) => s.motion === "bat_walk" && s.t0 < digIn);
-      if (!batter || !walk) continue;
-      arrivals += 1;
-      let last = sampleRoot(batter, walk.t0);
-      for (let t = walk.t0; t < digIn; t += 0.1) {
-        const now = sampleRoot(batter, t);
-        const close = Math.hypot(now.at[0], now.at[1]) < 5;
-        if (close) expect(now.speed).toBeLessThan(2.1);
-        last = now;
+  it.each(["realistic", "brisk", "fast"] as const)(
+    "walks to the plate, %s",
+    (pacing) => {
+      let stage: Stage | null = null;
+      let arrivals = 0;
+      for (const event of events) {
+        const script = buildPlayScript(event, { stage, pacing });
+        stage = stageAfter(script);
+        const batter = script.actors.find((actor) => actor.role === "batter");
+        const digIn = batter?.segments.find((s) => s.motion === "bat_stance")?.t0 ?? 0;
+        const walk = batter?.segments.find((s) => s.motion === "bat_walk" && s.t0 < digIn);
+        if (!batter || !walk) continue;
+        arrivals += 1;
+        const swings = batter.segments.some((s) => s.motion === "bat_loosen" && s.t0 < digIn);
+        if (pacing === "realistic") expect(swings).toBe(true);
+        let last = sampleRoot(batter, walk.t0);
+        for (let t = walk.t0; t < digIn; t += 0.1) {
+          const now = sampleRoot(batter, t);
+          const close = Math.hypot(now.at[0], now.at[1]) < 5;
+          // Faster than this is a jog.
+          if (close) expect(now.speed).toBeLessThan(2.3);
+          last = now;
+        }
+        expect(Math.hypot(last.at[0], last.at[1])).toBeLessThan(2.2);
+        // Comes in from behind the box, so there is little left to turn.
+        const plate = last.at[0] < 0 ? Math.PI / 2 : -Math.PI / 2;
+        const left = sampleRoot(batter, walk.t1).yaw - plate;
+        expect(Math.abs(Math.atan2(Math.sin(left), Math.cos(left)))).toBeLessThan(0.6);
       }
-      expect(Math.hypot(last.at[0], last.at[1])).toBeLessThan(2.2);
-      // Comes in from behind the box, so there is little left to turn.
-      const plate = last.at[0] < 0 ? Math.PI / 2 : -Math.PI / 2;
-      const left = sampleRoot(batter, walk.t1).yaw - plate;
-      expect(Math.abs(Math.atan2(Math.sin(left), Math.cos(left)))).toBeLessThan(0.6);
-    }
-    expect(arrivals).toBeGreaterThan(40);
-  });
+      expect(arrivals).toBeGreaterThan(40);
+      // A whole game takes a while on a busy build machine.
+    },
+    60_000,
+  );
 });

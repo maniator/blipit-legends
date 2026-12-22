@@ -21,6 +21,7 @@ export type {
   PitcherPlayerRecord,
   PlayerRecord,
   TeamBatterPlayer,
+  TeamColors,
   TeamPitcherPlayer,
   TeamPlayer,
   TeamPlayerBatting,
@@ -54,6 +55,7 @@ export type {
 
 // Cross-feature / app-shell types (genuinely shared)
 import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/index";
+import type { GameUmpires } from "@feat/gameplay/umpires/types";
 import type { SaveRecord } from "@feat/saves/storage/types";
 
 export type PlayerOverrides = {
@@ -107,6 +109,8 @@ export type ExhibitionGameSetup = {
    * league season games; headless games handle this in runHeadlessGame directly.
    */
   seasonGameId?: string;
+  /** Set for league season games, whose crew follows the schedule. Otherwise the seed picks. */
+  umpires?: GameUmpires;
 };
 
 /** Context shape provided by AppShell through the React Router Outlet. */

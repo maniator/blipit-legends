@@ -8,7 +8,7 @@ import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
 import * as BREAK from "./phrases/breaks";
 import type { Tokens } from "./tokens";
-import { viewTokens } from "./tokens";
+import { flag, viewTokens } from "./tokens";
 import { buildView } from "./view";
 import { plural, secondsFor } from "./words";
 
@@ -36,15 +36,24 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
   const order = presented.lineupOrder[next];
   const due = [0, 1, 2].map((i) => {
     const id = order[(presented.batterIndex[next] + i) % Math.max(1, order.length)];
-    return id ? spokenPlayer(presented, next, id).short : "";
+    return id ? spokenPlayer(presented, next, id) : null;
   });
   const quiet = runs === 0 && reached.length === 0 && inning <= 9;
   const recap = runs > 0 ? BREAK.HALF_RUNS : quiet ? BREAK.HALF_IN_ORDER : BREAK.HALF_EMPTY;
+  const coming = spokenTeam(presented.teamLabels[next]);
   const ahead: Tokens = {
-    next: spokenTeam(presented.teamLabels[next]).short,
-    due: due.every(Boolean) ? `${due[0]}, ${due[1]}, and ${due[2]}` : undefined,
+    next: coming.short,
+    ifPlural: flag(coming.takesPluralVerb),
+    due: due.every(Boolean)
+      ? `${due[0]?.short}, ${due[1]?.short}, and ${due[2]?.short}`
+      : undefined,
+    firstUp: due[0]?.last,
   };
-  const score = pbp(deck.draw(BREAK.LINE_AT_BREAK, tokens), "engaged", PRIORITY.score);
+  const where =
+    deck.draw(BREAK.LINE_AT_BREAK, tokens) ??
+    deck.draw(BREAK.LEADER_AT_BREAK, tokens) ??
+    deck.draw(BREAK.POINT_AT_BREAK, tokens);
+  const score = pbp(where, "engaged", PRIORITY.score);
   const half: Moment[] = [
     ...(runs > 0 ? ["break_runs" as const] : quiet ? ["break_quiet" as const] : []),
   ];
@@ -75,6 +84,6 @@ export const stretch = (booth: Booth): BoothLine[] => {
     priority: PRIORITY.insight,
   });
   if (chat.length) return [...news, ...chat];
-  const answer = booth.deck.draw(BREAK.STRETCH_REPLY, {});
+  const answer = booth.deck.draw(BREAK.STRETCH_REPLY, {}, { by: "color" });
   return [...news, ...reply(color(answer, "calm", PRIORITY.insight))];
 };

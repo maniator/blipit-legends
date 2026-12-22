@@ -8,6 +8,7 @@ import {
   Vector3,
 } from "three";
 
+import { UNDEVELOPED } from "../finish/filmCurve";
 import type { TimeOfDay } from "../types";
 
 export interface Atmosphere {
@@ -25,18 +26,24 @@ export interface Atmosphere {
   /** Colour of the light that falls from the open sky into shade. */
   skyLight: string;
   skyFill: number;
+  /** Light thrown back up by the ground, onto chins and under brims. */
+  bounceColor: string;
+  bounce: number;
   environment: number;
   fogColor: string;
   fogDensity: number;
   floodlights: number;
 }
 
-/** Linear-light values are tuned for a filmic tone curve at exposure 1. */
+/**
+ * Linear-light values are tuned for the curve in finish/filmCurve.ts: sunlit white comes
+ * out just short of white.
+ */
 export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
   day: {
     sun: new Vector3(-0.62, 0.72, -0.16).normalize(),
-    sunColor: "#ffe9c8",
-    sunPower: 4.6,
+    sunColor: "#fff0dc",
+    sunPower: 7.2,
     zenith: "#1f58a8",
     horizon: "#9fc4e6",
     glow: "#fff3d6",
@@ -45,24 +52,28 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#6c7a52",
     skyLight: "#b9d3f0",
     skyFill: 0.16,
-    environment: 1.25,
+    bounceColor: "#cdbfa8",
+    bounce: 1.4,
+    environment: 0.95,
     fogColor: "#b4cbdf",
-    fogDensity: 0.00085,
+    fogDensity: 0.0009,
     floodlights: 0,
   },
   sunset: {
     sun: new Vector3(-0.78, 0.36, 0.2).normalize(),
     sunColor: "#ffd2a1",
-    sunPower: 5.0,
-    zenith: "#3a62a6",
-    horizon: "#e9b793",
+    sunPower: 6,
+    zenith: "#5b88d0",
+    horizon: "#c9b2b4",
     glow: "#ffa45c",
     cloud: "#ffcdb0",
     cloudCover: 0.46,
     ground: "#57553f",
     skyLight: "#b4c4e4",
     skyFill: 0.55,
-    environment: 1.25,
+    bounceColor: "#d9a884",
+    bounce: 1,
+    environment: 1.8,
     fogColor: "#b9a6a4",
     fogDensity: 0.0008,
     floodlights: 0.55,
@@ -70,7 +81,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
   night: {
     sun: new Vector3(-0.42, 0.86, -0.3).normalize(),
     sunColor: "#f3f6ff",
-    sunPower: 2.7,
+    sunPower: 5.6,
     zenith: "#050a18",
     horizon: "#1a2238",
     glow: "#3a3550",
@@ -79,9 +90,11 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#2c3528",
     skyLight: "#5a6888",
     skyFill: 0.8,
-    environment: 0.85,
+    bounceColor: "#c9c4b4",
+    bounce: 1.1,
+    environment: 0.6,
     fogColor: "#141b2c",
-    fogDensity: 0.0012,
+    fogDensity: 0.0014,
     floodlights: 1,
   },
 };
@@ -96,10 +109,7 @@ float puff(vec2 p) {
   return n + texture2D(detailMap, p * 5.1 + 0.7).b * 0.17;
 }
 // The light that the film curve would turn into this colour.
-vec3 undeveloped(vec3 c) {
-  vec3 b = 0.59 * c - 0.03, a = 2.51 - 2.43 * c;
-  return (b + sqrt(b * b + 0.56 * a * c)) / (2.0 * a);
-}
+${UNDEVELOPED}
 void main() {
   vec3 d = normalize(vWay);
   float up = max(d.y, 0.0);

@@ -5,11 +5,17 @@ on:
     branches:
       - master
   pull_request:
+    # No "edited" here: a title or description edit would add an empty run for the same commit,
+    # and GitHub then blocks the merge although every required check has passed.
     branches:
       - master
-      - 'feat/**'
-      - 'claude/**'
   workflow_dispatch:
+
+# A newer commit on a pull request replaces the run for its older one. Every push to
+# master keeps its own run.
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -39,6 +45,9 @@ jobs:
 
       - name: Typecheck E2E tests
         run: yarn typecheck:e2e
+
+      - name: Typecheck and test packages
+        run: yarn packages:check
 
       - name: Test
         run: yarn test:coverage

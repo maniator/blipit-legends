@@ -1,0 +1,46 @@
+"""Puts the best clip of every line in the game.
+
+usage: publish.py report.json clips_dir public/broadcast/booth television,radio
+
+Reads the report cut.py wrote. Of several good clips of one line, the one closest to the
+announcer's usual pitch wins, so that he sounds like one man from call to call.
+"""
+import collections, json, os, re, shutil, statistics, sys
+
+
+def key_of(text):
+    """The same rule as `keyOf` in booth/recorded/library.ts."""
+    return re.sub(r"[^a-z0-9']+", " ", text.lower().replace("’", "'")).strip()
+
+
+# Lines that name a player, a team or a city. The game does not save them all on a device.
+NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|the .+ (lead it|win it|are coming to bat)|it's baseball in .+)$")
+
+
+def main():
+    report, clips, out, styles = json.load(open(sys.argv[1])), *sys.argv[2:5]
+    good = [r for r in report if "bad" not in r]
+    usual = {(s, loud): statistics.median([r["pitch"][0] for r in good if r["speaker"] == s and
+             r["text"].endswith("!") == loud and r["pitch"][0]] or [150])
+             for s in ("play_by_play", "color") for loud in (True, False)}
+    takes = collections.defaultdict(list)
+    for r in good:
+        if r["text"].rstrip()[-1] in ".!?…\"”": takes[r["speaker"], key_of(r["text"])].append(r)
+    manifest = {"styles": styles.split(","), "clips": {"play_by_play": {}, "color": {}}}
+    if not takes: sys.exit("No good clips in the report. The game keeps the ones it has.")
+    # Built beside the real folder, so a failure half way leaves the game as it was.
+    new = out.rstrip("/") + ".new"
+    shutil.rmtree(new, ignore_errors=True); os.makedirs(new); size = seconds = 0
+    for (speaker, key), rows in sorted(takes.items()):
+        # A clip whose pitch could not be measured is mostly whispered or breathy.
+        best = min(rows, key=lambda r: abs(r["pitch"][0] - usual[speaker, r["text"].endswith("!")]))
+        manifest["clips"][speaker][key] = best["file"]
+        shutil.copy(f"{clips}/{best['file']}.mp3", new); size += best["bytes"]; seconds += best["seconds"]
+    manifest["names"] = sorted({f for k, f in manifest["clips"]["play_by_play"].items() if NAMING.match(k)})
+    json.dump(manifest, open(f"{new}/manifest.json", "w"), indent=0, sort_keys=True)
+    shutil.rmtree(out, ignore_errors=True); os.replace(new, out)
+    print(f"{len(takes)} lines, {size / 1e6:.2f} MB, {seconds / 60:.1f} minutes, usual pitch {usual}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,6 @@
 import { aisleAt, type Section, SECTIONS } from "../stands";
 import { pick } from "../variety";
-import { ease } from "./clips";
+import { ease } from "./hands";
 import { BODIES } from "./people";
 
 /** Vendors and people on their way to the concourse, going up and down the aisles. */

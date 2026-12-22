@@ -36,6 +36,12 @@ describe("SaveSlotList", () => {
     expect(screen.getByText("Test Save")).toBeInTheDocument();
   });
 
+  it("shows the seed of each save", () => {
+    const save = { ...makeSaveDoc(), seed: "abc123" };
+    render(<SaveSlotList {...defaultProps} saves={[save]} />);
+    expect(screen.getByTestId("slot-seed")).toHaveTextContent("Seed: abc123");
+  });
+
   it("shows a delete button for each save", () => {
     render(<SaveSlotList {...defaultProps} />);
     expect(screen.getByTestId("delete-save-button")).toBeInTheDocument();

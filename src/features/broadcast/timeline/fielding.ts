@@ -6,10 +6,11 @@ import {
   HOME,
   yawToward,
 } from "@feat/broadcast/field/geometry";
-import { getMotionInfo } from "@feat/broadcast/motion";
+import { getMotionInfo, slideSeconds } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 
 import type { BattedPlan } from "./battedBall";
+import { turnBy } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** 0–2 = first–third, 3 = home. */
@@ -43,13 +44,15 @@ export const inFrontOf = beside([
 
 /** The side of the bag a runner goes for, away from the fielder's foot. */
 export const outerEdge = beside([
-  [0.17, 0.17],
+  [0.06, 0.06],
   [0.14, -0.14],
-  [-0.14, -0.14],
+  [-0.06, -0.06],
   [-0.12, 0.12],
 ]);
 
 const REACT = 0.28;
+/** Seconds after contact at which whoever covers a bag sets off for it. */
+export const COVERS_AFTER = REACT + 0.1;
 
 /** Who takes throws at a bag while `busy` is fielding the ball. */
 export const coverFor = (bag: Bag, busy: DefensivePosition): DefensivePosition => {
@@ -58,6 +61,14 @@ export const coverFor = (bag: Bag, busy: DefensivePosition): DefensivePosition =
   if (bag === 2) return busy === "3B" ? "SS" : "3B";
   return busy === "C" ? "P" : "C";
 };
+
+const LOW = new Set<MotionName>(["field_ground", "field_backhand"]);
+/** Farther off the line to the ball than this, someone steps aside or turns and runs, radians. */
+const ASIDE = 0.6;
+/** Metres people cover in side steps; for more they turn and run. */
+const SLIDES = 2.4;
+/** Seconds an outfielder who took a fly at a run needs to come to a stand. */
+const PULLS_UP = 1;
 
 /** Fielder breaks on contact, gets there on time and secures the ball with the right motion. */
 const pursue = (
@@ -73,11 +84,10 @@ const pursue = (
   const traveling = motion === "field_catch_run";
   const yaw = traveling ? yawToward(from, ground) : yawToward(ground, HOME);
   const spot = actor.spotFor(motion, "catch", at, yaw);
+  let running = false;
   if (motion === "field_catch_run") {
-    const stride = distance(from, spot) / Math.max(0.4, t - t0);
-    const past: GroundPoint = [spot[0] + Math.sin(yaw) * 2.6, spot[1] + Math.cos(yaw) * 2.6];
     actor.go({ t0, t1: t, via: [spot], carry: true, gait: "run" });
-    actor.go({ t0: t, t1: t + 5.2 / Math.max(3, stride), via: [past], from: stride });
+    actor.coast(t, PULLS_UP);
   } else {
     const t1 = Math.max(t0 + 0.1, t - lead);
     // On a bullet there is no time for a step: the reach alone has to do it.
@@ -87,11 +97,33 @@ const pursue = (
       from[0] + (spot[0] - from[0]) * k,
       from[1] + (spot[1] - from[1]) * k,
     ];
-    actor.go({ t0, t1, via: [reachable], yaw, carry: motion === "field_dive" });
-    // Arrive already facing the ball rather than turning after stopping.
-    actor.settleFacing(t1, yaw);
+    const metres = distance(from, reachable);
+    const aside = Math.abs(turnBy(0, yawToward(from, reachable) - yaw, 1));
+    const sideways = LOW.has(motion) && aside > ASIDE && aside < Math.PI - ASIDE;
+    const seconds = slideSeconds(metres);
+    // A pitcher is still coming out of the delivery, with no stance to side-step from.
+    const settled = actor.track.role !== "P";
+    if (settled && sideways && metres > 0.15 && metres < SLIDES && seconds < t1 - t0 + 0.12) {
+      actor.shuffle({ t0, t1: Math.min(t1, t0 + seconds), to: reachable, yaw });
+    } else {
+      running = sideways && metres > 0.5 && motion === "field_backhand";
+      actor.go({
+        t0,
+        t1,
+        via: [reachable],
+        yaw,
+        turnIn: sideways ? 0.24 : undefined,
+        square: running,
+        watch: LOW.has(motion) ? HOME : undefined,
+        gait: sideways ? "run" : undefined,
+        carry: running || motion === "field_dive",
+      });
+      // Arrive already facing the ball rather than turning after stopping.
+      if (!running) actor.settleFacing(t1, yaw, sideways ? 0.3 : undefined);
+    }
   }
-  actor.sync({ motion, marker: "catch", at: t });
+  actor.sync({ motion, marker: "catch", at: t, running, then: traveling ? "jog" : undefined });
+  if (traveling) actor.loop("stand", t + PULLS_UP);
   actor.reach("glove", t, at, 0.25);
 };
 
@@ -161,7 +193,7 @@ export const supportPlay = (
     if (busy.has(who)) continue;
     busy.add(who);
     const actor = draft.get(who);
-    const t0 = contactAt + REACT + 0.1;
+    const t0 = contactAt + COVERS_AFTER;
     const spot = offBag(bag);
     const metres = distance(actor.where(t0).at, spot);
     if (metres < 0.4) continue;
@@ -200,7 +232,9 @@ export const supportPlay = (
 export const quickestRelease = (caughtAt: number, motion: MotionName): number => {
   const field = getMotionInfo(motion);
   const after = field.duration - (field.markers.catch ?? 0);
-  // Someone lying on the grass has to get up first.
-  const recover = motion === "field_dive" ? after * 0.9 : Math.min(0.75, after * 0.55);
+  // Someone lying on the grass has to get up first,
+  // and an outfielder who took it at a full run needs a few steps to pull up.
+  const pullingUp = motion === "field_catch_run" ? 0.55 : 0;
+  const recover = motion === "field_dive" ? after * 0.9 : Math.min(0.75, after * 0.55) + pullingUp;
   return caughtAt + recover + (getMotionInfo("field_throw").markers.release ?? 0.5) * 0.8;
 };

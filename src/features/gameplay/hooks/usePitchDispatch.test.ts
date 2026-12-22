@@ -1,3 +1,4 @@
+import type { State } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import * as rngModule from "@shared/utils/rng";
 import { act, renderHook } from "@testing-library/react";
@@ -451,6 +452,68 @@ describe("usePitchDispatch — AI intentional walk (pitch-replacing)", () => {
     // Must NOT also dispatch a normal pitch action in the same tick.
     expect(dispatch).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: expect.stringMatching(/^(strike|foul|hit|wait)$/) }),
+    );
+  });
+});
+
+describe("usePitchDispatch — intentional walk belongs to the fielding team", () => {
+  const PITCH = { type: expect.stringMatching(/^(strike|foul|hit|wait)$/) };
+
+  /** Runs one tick with the walk available: runner on 2nd, 2 outs, 8th inning, tied. */
+  const tick = (
+    managedTeam: 0 | 1,
+    { skipDecision = false, ...overrides }: Partial<State> & { skipDecision?: boolean } = {},
+  ) => {
+    const dispatch = vi.fn();
+    vi.spyOn(rngModule, "random").mockReturnValue(0.5);
+    const { result } = renderHook(() =>
+      usePitchDispatch({
+        dispatch,
+        currentState: makeState({
+          atBat: 0,
+          baseLayout: [0, 1, 0],
+          outs: 2,
+          inning: 8,
+          score: [2, 2],
+          ...overrides,
+        }),
+        managerMode: true,
+        strategy: "balanced",
+        managedTeam,
+        skipDecision,
+        allTeamPitcherRoles: [{}, {}],
+      }),
+    );
+    act(() => result.current());
+    return dispatch;
+  };
+
+  it("asks the human while their team is in the field, and holds the pitch", () => {
+    const dispatch = tick(1);
+    expect(dispatch.mock.calls).toEqual([
+      [{ type: "set_pending_decision", payload: { kind: "ibb" } }],
+    ]);
+  });
+
+  it("never asks the human to walk their own batter: the AI in the field decides", () => {
+    const dispatch = tick(0);
+    expect(dispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "set_pending_decision" }),
+    );
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "intentional_walk" }));
+    expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining(PITCH));
+  });
+
+  it("does not ask for a batting decision when the AI is about to walk the batter", () => {
+    const dispatch = tick(0, { balls: 0, strikes: 2 });
+    expect(dispatch.mock.calls.map(([action]) => action.type)).toEqual(["intentional_walk"]);
+  });
+
+  it("pitches to the batter after the human declines, without the AI batting side walking itself", () => {
+    const dispatch = tick(1, { skipDecision: true });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining(PITCH));
+    expect(dispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "intentional_walk" }),
     );
   });
 });

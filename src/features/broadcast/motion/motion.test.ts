@@ -2,11 +2,12 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { describe, expect, it } from "vitest";
 
 import { solePoint } from "./reach";
-import { GAITS, isLocomotion } from "./registry";
+import { CLIPS, GAITS, isLocomotion } from "./registry";
 import {
   getMotionExit,
   getMotionInfo,
   getMotionPoint,
+  ONE_SIDED,
   planMotionSteps,
   sampleMotion,
 } from "./sample";
@@ -35,8 +36,19 @@ const LIMBS: [BoneName, BoneName][] = [
   ["thigh_r", "calf_r"],
   ["calf_r", "foot_r"],
 ];
+/**
+ * A thrower's upper arm turns in its socket at 7,000 degrees a second, about 120 rad/s, the fastest
+ * any human joint moves (Fleisig et al. 1999). No other bone gets near it.
+ */
+const THROWS = /^(pitch_(windup|stretch)|catcher_throw|field_(throw|toss|pivot)|warmup_throw)$/;
 /** Sliding along the dirt is the point of these. */
-const SLIDES = new Set<MotionName>(["slide_feet", "slide_head", "field_dive"]);
+const SLIDES = new Set<MotionName>([
+  "slide_feet",
+  "slide_popup",
+  "slide_hook",
+  "slide_head",
+  "field_dive",
+]);
 
 describe.each(ALL_MOTIONS)("%s", (name) => {
   const moments = play(name, RIGHT);
@@ -68,6 +80,7 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
   it("moves continuously, within what joints can do", () => {
     let hand = 0;
     let turn = 0;
+    let shoulder = 0;
     for (let i = 1; i < moments.length; i += 1) {
       const [a, b] = [moments[i - 1], moments[i]];
       const dt = b.t - a.t;
@@ -77,12 +90,15 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
       for (const bone of Object.keys(a.rotations) as BoneName[]) {
         // Toes snap flat within a frame or two of touching down.
         if (bone.startsWith("ball")) continue;
-        turn = Math.max(turn, angleBetween(a.rotations[bone], b.rotations[bone]) / dt);
+        const rate = angleBetween(a.rotations[bone], b.rotations[bone]) / dt;
+        if (bone === "upperarm_r" && THROWS.test(name)) shoulder = Math.max(shoulder, rate);
+        else turn = Math.max(turn, rate);
       }
     }
     // A hard throw moves the wrist at about 25-30 m/s; a joint that flips turns at hundreds of rad/s.
     expect(hand).toBeLessThan(32);
     expect(turn).toBeLessThan(45);
+    expect(shoulder).toBeLessThan(80);
   });
 
   it("never bends a knee backward or sinks into the ground", () => {
@@ -134,7 +150,7 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
   });
 
   it("is an exact mirror image for left-handers", () => {
-    if (name === "bat_drop_run") return; // First base is not on the mirrored side.
+    if (name === "bat_drop_run" || name === "bat_bunt_run") return; // First base is not on the mirrored side.
     const t = getMotionInfo(name).duration * 0.4;
     const [r, l] = [momentOf(name, t, RIGHT).joints, momentOf(name, t, LEFT).joints];
     for (const bone of ["hand_r", "foot_r", "calf_l", "head"] as const) {
@@ -151,6 +167,25 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
   });
 });
 
+describe("left and right", () => {
+  // Compiled movements are shared by both hands, so whatever differs by hand has to say so.
+  it.each(Object.keys(CLIPS) as (keyof typeof CLIPS)[])("%s is told apart if need be", (name) => {
+    const built = (["R", "L"] as const).map((side) =>
+      JSON.stringify(CLIPS[name]({ side, style: 0.5 })),
+    );
+    expect(built[0] !== built[1]).toBe(ONE_SIDED.has(name));
+  });
+});
+
+it("keeps the elbow at the ribs while the ball is hidden behind the back", () => {
+  for (const name of ["pitch_sign_nod", "pitch_sign_shake"] as const)
+    for (const t of [0.75, 1.1, 1.5]) {
+      const { joints } = momentOf(name, t, { side: "R", style: 0.5 });
+      // Level with the shoulder, the shoulder bulges and the sleeve tears.
+      expect(joints.lowerarm_r[1]).toBeLessThan(joints.upperarm_r[1] - 0.12);
+    }
+});
+
 describe("neighboring motions", () => {
   const chains: [MotionName, MotionName][] = [
     ["pitch_set", "pitch_windup"],
@@ -161,7 +196,10 @@ describe("neighboring motions", () => {
     ["bat_swing", "bat_drop_run"],
     ["bat_drop_run", "run"],
     ["bat_take", "bat_stance"],
-    ["bat_practice", "bat_stance"],
+    ["bat_swing", "bat_recover"],
+    ["bat_recover", "bat_rest"],
+    ["bat_bunt", "bat_bunt_run"],
+    ["bat_bunt_run", "run"],
     ["catcher_crouch", "catcher_receive"],
     ["catcher_receive", "catcher_throw"],
     ["field_ready", "field_ground"],
@@ -172,8 +210,12 @@ describe("neighboring motions", () => {
     ["runner_lead", "runner_break"],
     ["runner_break", "run"],
     ["run", "slide_feet"],
+    ["run", "slide_popup"],
+    ["run", "slide_hook"],
     ["run", "slide_head"],
     ["slide_feet", "stand"],
+    ["slide_popup", "stand"],
+    ["slide_hook", "stand"],
     ["slide_head", "stand"],
     ["pitch_sign_nod", "pitch_set"],
     ["pitch_sign_shake", "pitch_set"],
@@ -198,8 +240,10 @@ describe("neighboring motions", () => {
   it.each(chains)("%s ends where %s begins", (from, to) => {
     const { duration, loop } = getMotionInfo(from);
     const exit = getMotionExit(from, RIGHT);
-    const end = momentOf(from, loop ? 0 : duration, RIGHT).joints;
-    const start = momentOf(to, 0, RIGHT).joints;
+    // Runs join their neighbors at the speed a runner has by then.
+    const quick = { ...RIGHT, footfalls: planMotionSteps("run", (t) => 7 * t, { t0: 0, t1: 4 }) };
+    const end = momentOf(from, loop ? 0 : duration, from === "run" ? quick : RIGHT).joints;
+    const start = momentOf(to, 0, to === "run" ? quick : RIGHT).joints;
     const [c, s] = [Math.cos(exit.yaw), Math.sin(exit.yaw)];
     for (const bone of Object.keys(end) as BoneName[]) {
       const [x, y, z] = start[bone];
@@ -286,7 +330,7 @@ describe("baseball mechanics", () => {
     "puts each foot down once per step: %s %s m in %s s",
     (name, total, seconds, carry) => {
       const travelled = journey(total, seconds, carry);
-      const footfalls = planMotionSteps(name, travelled, 0, seconds);
+      const footfalls = planMotionSteps(name, travelled, { t0: 0, t1: seconds });
       expect(footfalls[0].at).toBe(0);
       expect(footfalls[footfalls.length - 1].at).toBeCloseTo(total, 6);
       if (carry) expect(footfalls.length % 2).toBe(1);
@@ -314,7 +358,7 @@ describe("baseball mechanics", () => {
     [8.99, 2.18, 0.118],
   ])("runs at %s m/s with the rhythm of a real runner", (speed, rate, contact) => {
     const travelled = (t: number): number => speed * t;
-    const footfalls = planMotionSteps("run", travelled, 0, 6);
+    const footfalls = planMotionSteps("run", travelled, { t0: 0, t1: 6 });
     const steps = footfalls.length - 1;
     expect(steps / 2 / 6 / rate).toBeGreaterThan(0.9);
     expect(steps / 2 / 6 / rate).toBeLessThan(1.1);
@@ -397,4 +441,28 @@ describe("swings by where the ball goes", () => {
       }
     }
   });
+});
+
+describe("turns at a run", () => {
+  it.each(["L", "R"] as const)("%s runners lean into them", (side) => {
+    const hips = (turning: number) =>
+      sampleMotion("run", 0.2, { side, speed: 7, travelled: 1.4, turning }).pelvis[0];
+    expect(hips(1.2) - hips(0)).toBeGreaterThan(0.05);
+    expect(hips(-1.2) - hips(0)).toBeLessThan(-0.05);
+  });
+});
+
+it("a batter chasing a pitch far outside stays on their feet", () => {
+  const { contact = 0 } = getMotionInfo("bat_swing").markers;
+  for (const side of ["R", "L"] as const)
+    for (const height of [0.4, 0.8, 1.2]) {
+      // The plate is in front of a batter, about three quarters of a metre away.
+      const target: Vec3 = [side === "R" ? 0.6 : -0.6, height, 1.6];
+      const { pelvis, footL, footR } = sampleMotion("bat_swing", contact, {
+        side,
+        style: 0.5,
+        target,
+      });
+      expect(pelvis[2] - Math.max(footL[2], footR[2])).toBeLessThan(0.2);
+    }
 });

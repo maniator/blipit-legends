@@ -1,6 +1,6 @@
 import { type ArmGoal } from "../arms";
 import type { ArmKey } from "../clip";
-import { gaitFrame, pumpArm, RUN } from "../gait";
+import { RUN, runningRows } from "../gait";
 import type { Keys } from "../tracks";
 import { DEG, lerp } from "../vec";
 import type { AuthoredClip } from "./shared";
@@ -58,11 +58,31 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   const other = { L: "R", R: "L" } as const;
   let foot = plan.first;
 
-  for (let t = 0.06; t < end - 0.04; t += 0.08) {
+  const last = travel(end);
+  const topSpeed = (travel(end) - travel(end - 0.02)) / 0.02;
+  /** The recorded run, as the body has it `share` of a step after a landing. */
+  const running = (landed: "L" | "R", share: number) => {
+    const { step } = runningRows(topSpeed, 0);
+    return runningRows(topSpeed, (share + (landed === "L" ? 0 : 1)) * step);
+  };
+  // From the first landing on, the body is the recorded runner's, bent low at the start.
+  const upright = (t: number): number => Math.sqrt(grow(t));
+  const low = (t: number): number => 1 - grow(t);
+  for (let t = 0.06; t < plants[0] - 0.02; t += 0.08) {
     const [x, z] = spot(travel(t), 0);
     const settle = Math.min(1, t / 0.3);
-    pelvis.push([t, x, lerp(from.pelvis[1], lerp(0.83, 0.915, grow(t)), settle), z]);
+    pelvis.push([t, x, lerp(from.pelvis[1], 0.83, settle), z]);
   }
+  const bodyAt = (t: number, landed: "L" | "R", share: number): void => {
+    const pose = running(landed, share);
+    const [x, z] = spot(travel(t) + pose.pelvis[2] * grow(t), pose.pelvis[0] * grow(t));
+    const lean = lerp(22, 0, upright(t));
+    pelvis.push([t, x, pose.pelvis[1] - 0.1 * low(t), z]);
+    hips.push([t, heading + pose.hips[0], pose.hips[1] + lean * 0.65, pose.hips[2]]);
+    chest.push([t, pose.chest[0], pose.chest[1] + lean * 0.35, pose.chest[2]]);
+    if (t > (plan.through ? plan.through[0] + 0.1 : 0)) armL.push([t, pose.armL]);
+    armR.push([t, pose.armR]);
+  };
   plants.forEach((t, i) => {
     const g = grow(t);
     const sign = foot === "L" ? 1 : -1;
@@ -71,13 +91,13 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
     const previous = i >= 2 ? plants[i - 2] : null;
     // The rear foot leaves the ground just as, or a moment after, the other one lands... then flies.
     const off =
-      previous === null ? (i === 0 ? 0.1 : plants[0] + 0.07) : previous + lerp(0.17, 0.12, g);
+      previous === null ? (i === 0 ? 0.1 : plants[0] + 0.07) : previous + lerp(0.16, 0.11, g);
     const track = feet[foot];
-    const last = track[track.length - 1];
-    const planted = last.slice(1);
+    const from = track[track.length - 1];
+    const planted = from.slice(1);
     const air = t - off;
     const toe = i < 1 ? 40 : 62;
-    if (off - 0.08 > last[0]) track.push([off - 0.08, ...planted]);
+    if (off - 0.08 > from[0]) track.push([off - 0.08, ...planted]);
     // The heel peels up over the planted ball of the foot, turning toward the run.
     track.push([off, planted[0], planted[1], planted[2], lerp(planted[3], heading, 0.7), toe]);
     const start = [planted[0], planted[2]];
@@ -89,44 +109,28 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
       heading,
       lift,
     ];
-    track.push(mid(0.3, 0.42, 82, 0.3), mid(0.62, 0.42, 50, 0.72), mid(0.86, 0.14, 12, 0.97));
+    track.push(mid(0.3, 0.4, 88, 0.25), mid(0.62, 0.32, 62, 0.7), mid(0.86, 0.12, 18, 0.97));
     track.push([t, x, 0, z, heading + sign * 4, lerp(16, 6, g)]);
-    // Opposite arm and leg; shoulders turn against the hips.
-    const lean = lerp(33, RUN.lean, Math.sqrt(g));
-    const turn = foot === "L" ? 1 : -1;
-    hips.push([t, heading - RUN.hipTurn * turn, lean * 0.7, 0]);
-    chest.push([t, RUN.hipTurn * 2.1 * turn, lean * 0.45, 0]);
-    if (i > 0) {
-      const passing = (plants[i - 1] + t) / 2;
-      armL.push([passing, pumpArm("l", RUN, 0, 1)]);
-      armR.push([passing, pumpArm("r", RUN, 0, 1)]);
-    }
-    if (t > (plan.through?.[0] ?? 0)) armL.push([t, pumpArm("l", RUN, -turn, 1)]);
-    armR.push([t, pumpArm("r", RUN, turn, 1)]);
+    const until = plants[i + 1];
+    if (until === undefined) bodyAt(t, foot, 0);
+    else for (const share of [0, 0.25, 0.5, 0.75]) bodyAt(lerp(t, until, share), foot, share);
     foot = other[foot];
   });
-  const finish = travel(end);
-  const [ex, ez] = spot(finish, 0);
-  const [nx, nz] = spot(travel(end + 0.08), 0);
   // One key past the end keeps the runner at speed through the last frame.
-  pelvis.push(
-    [end, ex, RUN.pelvisHeight - 0.02, ez],
-    [end + 0.08, nx, RUN.pelvisHeight - 0.02, nz],
-  );
+  bodyAt(end + 0.05, foot === "L" ? "R" : "L", (travel(end + 0.05) - last) / running("L", 0).step);
+  const [ex, ez] = spot(last, 0);
   // The foot in the air at the end is where the running gait has it half a cycle on.
   const rear = feet[foot];
   const planted = rear[rear.length - 1].slice(1);
   const off = plants[plants.length - 2] + 0.1;
-  const gaitFoot = (ahead: number) =>
-    gaitFrame(RUN, { travelled: ahead, speed: RUN.speed, style: 0.5 }).footR;
   const airborne = (t: number): number[] => {
-    const { ball, pitch } = gaitFoot(travel(t) - finish);
-    const [x, z] = spot(travel(t) + ball[2], ball[0]);
-    return [t, x, ball[1], z, heading, pitch / DEG];
+    const [side, height, ahead, , lift] = runningRows(topSpeed, travel(t) - last).footR;
+    const [x, z] = spot(travel(t) + ahead, side);
+    return [t, x, height, z, heading, lift];
   };
   rear.push(
     [off - 0.08, ...planted],
-    [off, planted[0], 0, planted[2], heading, 62],
+    [off, planted[0], 0, planted[2], heading, 55],
     airborne(end),
     // Already swinging through, as the gait continues it.
     airborne(end + 0.05),

@@ -1,10 +1,12 @@
 import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
+import type { Attention } from "@feat/broadcast/renderer/seat/gaze";
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import type ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import type * as React from "react";
 
+import type { IconName } from "./Icon";
 import type { BroadcastSettings } from "./settings";
 import type { TeamPair } from "./teamInk";
 
@@ -43,6 +45,15 @@ export interface PictureControls {
   onResetView: () => void;
 }
 
+/** Watching from the stands. */
+export interface SeatControls {
+  /** The seat map is open, which on a narrow stage covers the lower half of the picture. */
+  onCover: (covered: boolean) => void;
+  onLook: (at: "play" | "screen") => void;
+  attention: () => Attention;
+  subscribe: (listener: () => void) => () => void;
+}
+
 /** The browser's Picture-in-Picture window. */
 export interface FloatingControls {
   active: boolean;
@@ -61,6 +72,8 @@ export interface VoiceControls {
   kind: VoiceEngineKind;
   /** Why the booth is not using the studio voices, when it gave them up by itself. */
   reason: string | null;
+  /** With the announcers off nothing is spoken, so no voice is being tried out either. */
+  muted?: boolean;
 }
 
 export interface ManagerControls {
@@ -68,6 +81,31 @@ export interface ManagerControls {
   controls: React.ComponentProps<typeof ManagerModeControls> | null;
   tuning: React.ComponentProps<typeof ManagerDecisionValuesPanel>;
 }
+
+interface MoreRow {
+  id: string;
+  icon: IconName;
+  label: string;
+  /** A short line under the label: what it does, or why it can't be used now. */
+  note?: string;
+}
+
+/** Something to do now. The panel closes first. */
+export interface MoreAction extends MoreRow {
+  kind: "action";
+  /** Null while it can't be used; the row stays, greyed out. */
+  onPress: (() => void) | null;
+}
+
+/** One of a few ways, kept until changed. The panel stays open. */
+export interface MoreChoice extends MoreRow {
+  kind: "choice";
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+}
+
+export type MoreItem = MoreAction | MoreChoice;
 
 export interface BroadcastOverlayProps {
   /** [away, home]. */
@@ -79,13 +117,22 @@ export interface BroadcastOverlayProps {
   playback: PlaybackControls;
   /** Set while a replay is on screen. */
   replay: ReplayControls | null;
+  /** The broadcast is showing a play again by itself; the usual controls stay. */
+  autoReplay?: boolean;
   fullscreen: FullscreenControls;
   /** Null where the browser cannot float the game. */
   floating: FloatingControls | null;
-  picture: PictureControls;
+  /** Null in radio, which has no picture. */
+  picture: PictureControls | null;
+  /** Set while the viewer sits in the stands. */
+  seat?: SeatControls | null;
+  /** Why TV and the seat cannot be chosen on this device. Null when they can. */
+  pictureProblem?: string | null;
   alerts: AlertControls;
   voice: VoiceControls;
   manager: ManagerControls;
+  /** Extras behind the "More" button, in order. How to watch always comes last. */
+  more?: readonly MoreItem[];
   /** Commentary line being spoken, for captions. */
   caption: BoothLine | null;
   reducedMotion: boolean;

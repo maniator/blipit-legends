@@ -5,10 +5,12 @@ import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { Strategy } from "@feat/gameplay/context/index";
+import { decisionHelp } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
 
+import ClassicDecision from "./ClassicDecision";
 import { SPEED_STEP_LABELS, SPEED_STEPS } from "./constants";
 import ManagerDecisionValuesPanel from "./ManagerDecisionValuesPanel";
 import ManagerModeControls from "./ManagerModeControls";
@@ -26,7 +28,6 @@ import {
 import { useGameControls } from "./useGameControls";
 import VolumeControls from "./VolumeControls";
 
-const DecisionPanel = React.lazy(() => import("@feat/gameplay/components/DecisionPanel"));
 const InstructionsModal = React.lazy(() => import("@feat/help/components/InstructionsModal"));
 const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"));
 
@@ -64,6 +65,7 @@ const GameControls: React.FunctionComponent<Props> = ({
   broadcastFailure = null,
   onBroadcastUnavailable = ignoreProblem,
 }) => {
+  const [playsUnseen, setPlaysUnseen] = React.useState(false);
   const {
     speed,
     setSpeed,
@@ -91,7 +93,8 @@ const GameControls: React.FunctionComponent<Props> = ({
     currentSaveId,
     setCurrentSaveId,
     notifySaveLoaded,
-  } = useGameControls({ gameStarted, managerModeAllowed });
+    pendingDecision,
+  } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
   const handleLoadSave = (slot: SaveRecord) => {
     onLoadSave?.(slot);
@@ -117,13 +120,13 @@ const GameControls: React.FunctionComponent<Props> = ({
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(max-width: 768px)").matches;
-      if (!isMobile) return;
       if (open) {
-        if (pausedBeforePanelRef.current === null) {
+        if (isMobile && pausedBeforePanelRef.current === null) {
           pausedBeforePanelRef.current = paused;
           if (!paused) setPaused(true);
         }
       } else if (pausedBeforePanelRef.current !== null) {
+        // Whatever the width is by now: the phone may have been turned while the panel was open.
         const prior = pausedBeforePanelRef.current;
         pausedBeforePanelRef.current = null;
         if (paused !== prior) setPaused(prior);
@@ -131,6 +134,24 @@ const GameControls: React.FunctionComponent<Props> = ({
     },
     [paused, setPaused],
   );
+
+  const handlePauseClick = () => {
+    // A choice made while the panel is open wins over what closing it would restore.
+    pausedBeforePanelRef.current = null;
+    setPaused(!paused);
+  };
+
+  // The help covers the game on every screen size, so pause until it closes. That also holds the
+  // countdown of a pending decision.
+  const pausedBeforeHelpRef = React.useRef(false);
+  const handleHelpOpenChange = (open: boolean) => {
+    if (open) {
+      pausedBeforeHelpRef.current = paused;
+      setPaused(true);
+    } else {
+      setPaused(pausedBeforeHelpRef.current);
+    }
+  };
 
   const inBroadcast = view === "broadcast";
   const managerControls: React.ComponentProps<typeof ManagerModeControls> = {
@@ -203,10 +224,14 @@ const GameControls: React.FunctionComponent<Props> = ({
             </HelpButton>
           }
         >
-          <InstructionsModal />
+          <InstructionsModal
+            openAt={pendingDecision && managerMode ? decisionHelp(pendingDecision.kind) : undefined}
+            onOpenChange={handleHelpOpenChange}
+          />
         </React.Suspense>
         {onViewChange && (
           <ViewSwitcher
+            compact
             view={view}
             onViewChange={onViewChange}
             unavailableReason={broadcastProblem}
@@ -218,7 +243,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             <SpeedRow>
               {gameStarted && !gameOver && (
                 <PausePlayButton
-                  onClick={() => setPaused(!paused)}
+                  onClick={handlePauseClick}
                   aria-label={paused ? "Resume game" : "Pause game"}
                   data-testid="pause-play-button"
                   title={paused ? "Resume" : "Pause"}
@@ -262,6 +287,7 @@ const GameControls: React.FunctionComponent<Props> = ({
       </Controls>
       {inBroadcast && (
         <BroadcastGate
+          teams={teams}
           manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
           alerts={{
             volume: alertVolume,
@@ -270,15 +296,15 @@ const GameControls: React.FunctionComponent<Props> = ({
           }}
           paused={paused}
           onPausedChange={setPaused}
+          onPlaysUnseenChange={setPlaysUnseen}
           onNewGame={onNewGame}
           isCommitting={isCommitting}
           onUnavailable={onBroadcastUnavailable}
+          pictureProblem={broadcastProblem}
         />
       )}
       {!inBroadcast && gameStarted && managerMode && (
-        <React.Suspense fallback={null}>
-          <DecisionPanel strategy={strategy} />
-        </React.Suspense>
+        <ClassicDecision strategy={strategy} paused={paused} />
       )}
     </>
   );

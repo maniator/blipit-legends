@@ -15,12 +15,12 @@ import { warnIfImpossible } from "./invariants";
 import type { LogAction } from "./logReducer";
 import type { ManagerDecisionValues } from "./managerDecisionValues";
 import { getDefaultDecisionValues } from "./managerDecisionValues";
+import { recordPitch } from "./pitchLocation";
 import { computeBatterFatigueFactor } from "./pitchSimulation";
 import type { Strategy } from "./playerTypes";
 import { PINCH_HITTER_CONTACT_WEIGHT, PINCH_HITTER_POWER_WEIGHT } from "./playerTypes";
 import { applyHandlersInOrder } from "./reducerHelpers";
-import { ZERO_MODS } from "./resolvePlayerMods";
-import { stratMod } from "./strategy";
+import { computeStealSuccessPct } from "./stealOdds";
 
 // Re-export stratMod so existing consumers (e.g. tests) can import from this module.
 export { stratMod } from "./strategy";
@@ -40,30 +40,16 @@ const createLogger = (dispatchLogger: (action: LogAction) => void) => (message: 
   dispatchLogger({ type: "log", payload: message });
 };
 
-const computeStealSuccessPct = (base: 0 | 1, strategy: Strategy, state: State): number => {
-  const base_pct = base === 0 ? 70 : 60;
-  const runnerId = state.baseRunnerIds?.[base] ?? null;
-  const runnerSpeedMod = runnerId
-    ? (state.resolvedMods?.[state.atBat as 0 | 1]?.[runnerId] ?? ZERO_MODS).speedMod
-    : 0;
-  // speedMod: +20 → 10% better steal odds; -20 → 10% worse
-  const speedFactor = 1 + runnerSpeedMod / 200;
-  return Math.round(base_pct * stratMod(strategy, "steal") * speedFactor);
-};
-
 /**
- * Evaluates the current game state to determine if a manager decision should
- * be offered (human manager) or processed (AI manager).
+ * Evaluates the current game state to determine if a decision should be offered
+ * to the *batting* team's manager (human) or processed for it (AI).
+ * The fielding team's intentional walk is detected by `detectFieldingDecision`.
  *
  * Decision detection order (earlier branches take priority):
- *   1. IBB / steal (with possible ibb_or_steal hybrid — see note below)
+ *   1. Steal
  *   2. Pinch hitter (start-of-at-bat, 0-0 count only)
  *   3. Sacrifice bunt
  *   4. Count hints (count30, count02)
- *
- * Note on ibb_or_steal: this kind is structurally unreachable. IBB requires
- * outs === 2 while steal requires outs < 2, so both conditions can never be
- * satisfied simultaneously. The type is retained for type completeness.
  *
  * @param decisionValues - Optional runtime tuning values. Defaults to
  *   `getDefaultDecisionValues()` so the active A/B variant is respected.
@@ -88,26 +74,13 @@ export const detectDecision = (
   if (state.suppressNextDecision) return null;
 
   const { baseLayout, outs, balls, strikes } = state;
-  const scoreDiff = Math.abs(state.score[0] - state.score[1]);
   // Signed run differential from the *batting* team's perspective:
   // negative = batting team trailing, 0 = tied, positive = batting team leading.
-  // Used to gate tactics that only make sense when the batting team is not
-  // ahead (sacrifice bunt) or when the defense is not far behind (IBB).
+  // Used to gate the sacrifice bunt, which only makes sense when not ahead.
   // atBat=0 → away batting (score[0] is the batter's team), so diff = away − home;
   // atBat=1 → home batting, so diff = home − away.
   const scoreDiffForBattingTeam =
     state.atBat === 0 ? state.score[0] - state.score[1] : state.score[1] - state.score[0];
-
-  const ibbAvailable =
-    decisionValues.ibbEnabled &&
-    !baseLayout[0] &&
-    (baseLayout[1] || baseLayout[2]) &&
-    outs === 2 &&
-    state.inning >= 7 &&
-    scoreDiff <= 2 &&
-    // Defense should not be down by more than 1 — issuing a free baserunner
-    // when already trailing by 2+ stacks bad outcomes against you.
-    scoreDiffForBattingTeam <= 1;
 
   let stealDecision: { kind: "steal"; base: 0 | 1; successPct: number } | null = null;
   if (decisionValues.stealEnabled && outs < 2) {
@@ -123,10 +96,6 @@ export const detectDecision = (
     }
   }
 
-  if (ibbAvailable && stealDecision) {
-    return { kind: "ibb_or_steal", base: stealDecision.base, successPct: stealDecision.successPct };
-  }
-  if (ibbAvailable) return { kind: "ibb" };
   if (stealDecision) return stealDecision;
 
   // pinch_hitter is checked before bunt: it's a start-of-at-bat decision (0-0 count only)
@@ -264,7 +233,10 @@ const reducer = (dispatchLogger: (action: LogAction) => void) => {
     // Handler precedence is intentional: sim actions are most common and checked
     // first; lifecycle (reset/restore) second; manager decisions third; setup last.
     return applyHandlersInOrder(state, action, [
-      (s, a) => handleSimAction(s, a, { log }),
+      (s, a) => {
+        const next = handleSimAction(s, a, { log });
+        return next && recordPitch(s, a, next);
+      },
       handleLifecycleAction,
       (s, a) => handleDecisionsAction(s, a, { log }),
       handleSetupAction,

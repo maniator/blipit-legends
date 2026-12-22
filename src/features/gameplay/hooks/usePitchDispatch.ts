@@ -6,6 +6,7 @@ import {
   makeAiStrategyDecision,
   makeAiTacticalDecision,
 } from "@feat/gameplay/context/aiManager";
+import { detectFieldingDecision } from "@feat/gameplay/context/fieldingDecision";
 import { GameAction, LogAction, State, Strategy } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
@@ -23,6 +24,7 @@ export const usePitchDispatch = ({
   strategy,
   managedTeam,
   skipDecision,
+  newRunner = false,
   dispatchLog,
   allTeamPitcherRoles,
   decisionValues = DEFAULT_MANAGER_DECISION_VALUES,
@@ -33,6 +35,8 @@ export const usePitchDispatch = ({
   strategy: Strategy;
   managedTeam: 0 | 1;
   skipDecision: boolean;
+  /** A pinch runner still has to be offered a steal, even while other decisions are skipped. */
+  newRunner?: boolean;
   dispatchLog?: (action: LogAction) => void;
   allTeamPitcherRoles?: [Record<string, PitchingRole>, Record<string, PitchingRole>];
   /** Runtime manager/AI decision tuning values. Defaults to DEFAULT_MANAGER_DECISION_VALUES. */
@@ -60,24 +64,43 @@ export const usePitchDispatch = ({
       }
     }
 
-    if (managerMode && !skipDecision && currentState.atBat === managedTeam) {
-      if (currentState.suppressNextDecision) {
-        // Clear the suppression flag but still allow this pitch to proceed.
-        // Suppression only disables decision evaluation for a single pitch.
-        dispatch({ type: "clear_suppress_decision" });
-      } else {
-        const decision = detectDecision(currentState as State, strategy, true, decisionValues);
-        if (decision) {
-          dispatch({ type: "set_pending_decision", payload: decision });
-          return;
-        }
-      }
+    // Intentional walk: the fielding team's call. The human is asked while their team
+    // is in the field; an unmanaged fielding team decides for itself further down.
+    const fieldingDecision = detectFieldingDecision(currentState as State, decisionValues);
+    if (fieldingDecision && managerMode && !skipDecision && currentState.atBat !== managedTeam) {
+      dispatch({ type: "set_pending_decision", payload: fieldingDecision });
+      return;
     }
 
     // ── AI manager for unmanaged teams ────────────────────────────────────────
     // Determine which teams are NOT managed by the human (or both when no manager mode).
     const isBattingUnmanaged = !managerMode || currentState.atBat !== managedTeam;
     const isFieldingUnmanaged = !managerMode || 1 - currentState.atBat !== managedTeam;
+    const aiFieldingAction =
+      fieldingDecision && isFieldingUnmanaged
+        ? makeAiTacticalDecision(currentState as State, fieldingDecision, decisionValues)
+        : null;
+
+    // No batting decision is worth asking about when the batter is about to be walked.
+    if (
+      managerMode &&
+      (!skipDecision || newRunner) &&
+      currentState.atBat === managedTeam &&
+      aiFieldingAction?.kind !== "tactical"
+    ) {
+      if (currentState.suppressNextDecision) {
+        // Clear the suppression flag but still allow this pitch to proceed.
+        // Suppression only disables decision evaluation for a single pitch.
+        dispatch({ type: "clear_suppress_decision" });
+      } else {
+        const decision = detectDecision(currentState as State, strategy, true, decisionValues);
+        const aboutRunner = decision?.kind === "steal" || decision?.kind === "ibb_or_steal";
+        if (decision && (!skipDecision || aboutRunner)) {
+          dispatch({ type: "set_pending_decision", payload: decision });
+          return;
+        }
+      }
+    }
 
     // Context-aware strategy for the unmanaged batting team — only computed when
     // needed (isBattingUnmanaged) so there's no overhead for human-managed pitches.
@@ -137,6 +160,16 @@ export const usePitchDispatch = ({
       }
     }
 
+    // Fielding-team AI: intentional walk. It replaces the pitch.
+    if (aiFieldingAction?.kind === "tactical") {
+      dispatch({
+        type: aiFieldingAction.actionType as GameAction["type"],
+        payload: aiFieldingAction.payload,
+      });
+      dispatchLog?.({ type: "log", payload: `The manager: ${aiFieldingAction.reasonText}.` });
+      return;
+    }
+
     // Batting-team AI: tactical decisions (steal, bunt, count modifiers, pinch-hitter).
     if (isBattingUnmanaged) {
       if (currentState.suppressNextDecision) {
@@ -183,7 +216,6 @@ export const usePitchDispatch = ({
             const isDiscreteAction = [
               "steal_attempt",
               "bunt_attempt",
-              "intentional_walk",
               "make_substitution",
               "set_defensive_shift",
             ].includes(aiAction.actionType);
@@ -193,12 +225,9 @@ export const usePitchDispatch = ({
                 payload: `The manager: ${aiAction.reasonText}.`,
               });
             }
-            // Decisions that replace the pitch (steal_attempt, bunt_attempt,
-            // intentional_walk) should return early so the regular pitch is not
-            // also dispatched in the same tick.
-            const replacePitch = ["steal_attempt", "bunt_attempt", "intentional_walk"].includes(
-              aiAction.actionType,
-            );
+            // Decisions that replace the pitch (steal_attempt, bunt_attempt) should
+            // return early so the regular pitch is not also dispatched in the same tick.
+            const replacePitch = ["steal_attempt", "bunt_attempt"].includes(aiAction.actionType);
             if (replacePitch) return;
           } else {
             // AI decided not to act — skip the decision so it is not re-offered
@@ -231,6 +260,7 @@ export const usePitchDispatch = ({
     managerMode,
     allTeamPitcherRoles,
     skipDecision,
+    newRunner,
     strategy,
     decisionValues,
   ]);

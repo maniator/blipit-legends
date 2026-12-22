@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "fs";
 import path from "path";
 
-import { computeSaveSignature, importTeamsFixture, resetAppState } from "./helpers";
+import { computeSaveSignature, importTeamsFixture, resetAppState, skipDrawing } from "./helpers";
 
 /** Starting points and gestures shared by the Manager Mode in 3D tests. */
 
@@ -16,26 +16,18 @@ export interface Scenario {
   state?: Record<string, unknown>;
 }
 
-const DRAWING = [
-  "drawArrays",
-  "drawElements",
-  "drawArraysInstanced",
-  "drawElementsInstanced",
-  "drawRangeElements",
-] as const;
-
 /**
- * Chooses the view before the page opens. Drawing calls do nothing, so the broadcast keeps time
- * on a machine without a graphics card; everything around the picture is the real thing. The
- * announcers are muted because the first pitch waits for them.
+ * Chooses the view before the page opens, without drawing the picture. The announcers are muted
+ * because the first pitch waits for them.
  */
 export const openIn = async (
   page: Page,
   view: View,
   pacing: "realistic" | "fast" = "fast",
 ): Promise<void> => {
+  await skipDrawing(page);
   await page.addInitScript(
-    ([chosen, pace, calls]) => {
+    ([chosen, pace]) => {
       const once = (key: string, value: unknown) => {
         if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(value));
       };
@@ -47,9 +39,8 @@ export const openIn = async (
         pacing: pace,
         muted: { booth: true, crowd: true, effects: true, music: true, pa: true },
       });
-      for (const call of calls) WebGL2RenderingContext.prototype[call] = () => {};
     },
-    [view, pacing, DRAWING] as const,
+    [view, pacing] as const,
   );
 };
 
@@ -203,4 +194,4 @@ export const openSubstitutions = async (page: Page): Promise<Locator> => {
 
 /** Pitches thrown by the pitcher on the mound, as the scorebug tells it. */
 export const pitchCount = async (page: Page): Promise<number> =>
-  Number(/(\d+) pitch/.exec((await scorebug(page).textContent()) ?? "")![1]);
+  Number(/, (\d+) pitch/.exec((await scorebug(page).textContent()) ?? "")![1]);

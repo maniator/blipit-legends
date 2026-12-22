@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { pitchCount } from "../utils/broadcastManager";
 import {
   enter3D,
+  fastForward,
   loadDecision,
   SOFTWARE_3D,
   stage,
@@ -79,6 +81,58 @@ const expectGoodLayouts = async (page: Page): Promise<void> => {
   }
 };
 
+/** Each kind is only up for a few seconds, so the page itself pauses the moment it appears. */
+const pauseOn = (page: Page, kinds: string[]): Promise<unknown> =>
+  page.addInitScript((waiting) => {
+    new MutationObserver(() => {
+      const card = document.querySelector<HTMLElement>('[data-testid="broadcast-graphic"]');
+      const pause = document.querySelector<HTMLElement>('[aria-label="Pause"]');
+      if (!pause || card?.dataset.kind !== waiting[0]) return;
+      waiting.shift();
+      pause.click();
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  }, kinds);
+
+/** Looks at each kind of card `pauseOn` stops at, on every screen, and plays on. */
+const expectSlimCards = async (page: Page, kinds: string[]): Promise<void> => {
+  const card = page.getByTestId("broadcast-graphic");
+  for (const kind of kinds) {
+    await expect(card).toHaveAttribute("data-kind", kind, { timeout: 60_000 });
+    await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+    for (const [name, width, height] of SCREENS) {
+      await test.step(`${kind}, ${name}`, async () => {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        const size = await card.evaluate((element) => {
+          const picture = element.closest('[data-testid="broadcast-stage"]')!;
+          const bug = picture.querySelector('[data-testid="broadcast-scorebug"]')!;
+          const [box, frame, corner] = [element, picture, bug].map((e) =>
+            e.getBoundingClientRect(),
+          );
+          return {
+            height: box.height,
+            inside: box.left >= frame.left && box.right <= frame.right,
+            width: box.width / frame.width,
+            collides: corner.bottom > box.top && corner.right > box.left,
+            // The card hides what does not fit in it, and its texts end in dots.
+            cutOff: [element, ...element.querySelectorAll("strong, span")]
+              .filter((e) => e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1)
+              .map((e) => e.textContent),
+          };
+        });
+        const label = JSON.stringify(size);
+        expect(size.height, label).toBeLessThanOrEqual(66);
+        expect(size.inside, label).toBe(true);
+        expect(size.collides, label).toBe(false);
+        expect(size.cutOff, label).toEqual([]);
+        if (width > 640) expect(size.width, label).toBeLessThanOrEqual(0.52);
+      });
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.getByRole("button", { name: "Resume", exact: true }).click();
+  }
+};
+
 test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   test("a pinch-hitter decision fits every screen", async ({ page }) => {
     await enter3D(page);
@@ -110,6 +164,43 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     expect((await share(390, 844)).width).toBeGreaterThan(0.99);
     expect((await share(820, 1180)).height).toBeGreaterThan(0.5);
     expect((await share(1024, 1366)).height).toBeGreaterThan(0.5);
+  });
+
+  test("the free camera's buttons stay clear of the score and the controls on every screen", async ({
+    page,
+  }) => {
+    await enter3D(page, { camera: "free" });
+    // The score box grows when the bases are pressed to see who is on.
+    await loadDecision(page, { kind: "steal", base: 1, successPct: 74 });
+    await page.keyboard.press("k");
+    await page.getByTestId("manager-decision-panel").getByRole("button", { name: "Skip" }).click();
+    await page.getByTestId("broadcast-scorebug").getByRole("button").click();
+    await expect(page.getByTestId("bug-runners")).toBeVisible();
+    await expect(page.getByTestId("broadcast-free-view")).toBeVisible();
+    for (const [name, width, height] of SCREENS) {
+      await test.step(name, async () => {
+        await page.setViewportSize({ width, height });
+        const overlaps = () =>
+          page.evaluate(() => {
+            const box = (id: string) =>
+              document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+            const bar = box("broadcast-free-view");
+            const others = ["broadcast-scorebug", "broadcast-view-actions", "broadcast-transport"];
+            const touching = others.filter((id) => {
+              const other = box(id);
+              return (
+                bar.left < other.right &&
+                other.left < bar.right &&
+                bar.top < other.bottom &&
+                other.top < bar.bottom
+              );
+            });
+            const inside = bar.left >= 0 && bar.right <= box("broadcast-stage").right;
+            return inside ? touching : [...touching, "edge"];
+          });
+        await expect.poll(overlaps).toEqual([]);
+      });
+    }
   });
 
   test("the page scrolls to everything outside the picture", async ({ page }) => {
@@ -203,7 +294,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await enter3D(page);
       await loadDecision(page);
       const decision = page.getByTestId("manager-decision-panel");
-      await expect(decision).toBeVisible({ timeout: 30_000 });
+      await expect(decision).toBeVisible();
       await page.getByRole("button", { name: "Pause", exact: true }).click();
       const open = page.getByRole("button", { name: "Manager", exact: true });
       for (const [name, width, height] of screens) {
@@ -222,12 +313,27 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     });
   }
 
+  test("ways to watch can be chosen on every screen", async ({ page }) => {
+    await enter3D(page);
+    await startGameIn3D(page);
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    for (const [name, width, height] of SCREENS) {
+      await test.step(name, async () => {
+        await page.setViewportSize({ width, height });
+        await page.getByRole("button", { name: "More", exact: true }).click();
+        const from = page.getByRole("combobox", { name: "Watch from" });
+        await expect(from).toBeInViewport({ ratio: 1 });
+        await from.hover({ trial: true });
+        await page.getByRole("button", { name: "Close more" }).click();
+      });
+    }
+  });
+
   test("the scorebug keeps to a corner and cards to a slim strip on every screen", async ({
     page,
   }) => {
     await enter3D(page);
     await loadDecision(page);
-    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await page.getByRole("button", { name: "Send up pinch hitter" }).click();
     const card = page.getByTestId("broadcast-graphic");
@@ -278,12 +384,57 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     }
   });
 
+  test("the opening title and lineups are slim and readable on every screen", async ({ page }) => {
+    await enter3D(page);
+    await fastForward(page);
+    await pauseOn(page, ["title", "lineup"]);
+    // The teams that come with the app have names of ordinary length. The fixtures do not.
+    // Names of ordinary length, on a game with no pitch thrown yet.
+    const surnames = "Walsh Santos Martinez O'Brien Montgomery Nguyen Fernandez McCoy Flores".split(
+      " ",
+    );
+    await loadDecision(page, undefined, {
+      editState: (state) => {
+        const named = (ids: string[]) =>
+          Object.fromEntries(ids.map((id, i) => [id, { nickname: `Leo ${surnames[i]}` }]));
+        const [away, home] = state.lineupOrder as string[][];
+        Object.assign(state, {
+          pendingDecision: null,
+          inning: 1,
+          atBat: 0,
+          outs: 0,
+          balls: 0,
+          strikes: 0,
+          batterIndex: [0, 0],
+          pitcherPitchCount: [0, 0],
+          playLog: [],
+          playerOverrides: [named(away), named(home)],
+        });
+      },
+    });
+    await expectSlimCards(page, ["title", "lineup"]);
+  });
+
+  test("the line score and due up are slim and readable in extra innings", async ({ page }) => {
+    await enter3D(page);
+    await fastForward(page);
+    await pauseOn(page, ["inning", "due"]);
+    await loadDecision(page, undefined, {
+      editState: (state) => {
+        const innings = Array.from({ length: 11 }, () => 1);
+        Object.assign(state, { pendingDecision: null, inning: 12, outs: 2, strikes: 2 });
+        Object.assign(state, { inningRuns: [innings, innings], score: [11, 11] });
+      },
+    });
+    await expectSlimCards(page, ["inning", "due"]);
+  });
+
   test("a decision behind the manager panel is not timed", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await enter3D(page);
     await loadDecision(page);
     const decision = page.getByTestId("manager-decision-panel");
-    await expect(decision).toBeVisible({ timeout: 30_000 });
+    await expect(decision).toBeVisible();
     await page.getByRole("button", { name: "Manager", exact: true }).click();
     await expect(decision).toBeHidden();
     // Longer than a decision lasts when it can be seen.
@@ -300,7 +451,6 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await enter3D(page);
     await loadDecision(page);
-    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await page.getByRole("button", { name: "Manager", exact: true }).click();
     const panel = page.getByTestId("substitution-panel");
@@ -336,6 +486,9 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await page.getByRole("button", { name: "Manager", exact: true }).click();
       await page.getByRole("button", { name: "Skip", exact: true }).click();
       // The pitch is on its way, and its result is already decided.
+      await expect(
+        page.getByRole("button", { name: "Skip to the end of this play" }),
+      ).toBeEnabled();
       await page.getByRole("button", { name: "Substitution" }).click();
       const panel = page.getByTestId("substitution-panel");
       const send = panel.getByRole("button", { name: "Sub In" });
@@ -379,6 +532,10 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   });
 
   test("the view can be chosen before the game and changed during it", async ({ page }) => {
+    // The one test here that really draws, so a picture that cannot be drawn is noticed.
+    await page.addInitScript(() =>
+      localStorage.setItem("broadcastSettings", JSON.stringify({ quality: "low" })),
+    );
     await startGameViaPlayBall(page);
     await page.getByRole("radio", { name: /3D/ }).check({ force: true });
     await waitForPicture(page);
@@ -392,5 +549,85 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("gameView")))
       .toBe('"broadcast"');
+  });
+
+  for (const during of ["the game", "loading"]) {
+    test(`losing the graphics during ${during} goes on in Classic`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args) {
+          const context = Reflect.apply(get, this, args);
+          // Only the picture's canvas is on the page; the check for WebGL uses a loose one.
+          if (this.isConnected && args[0] === "webgl2") Object.assign(window, { picture: context });
+          return context;
+        } as typeof get;
+      });
+      await enter3D(page);
+      if (during === "the game") await startGameIn3D(page);
+      else await startGameViaPlayBall(page);
+      await page.waitForFunction(() => "picture" in window);
+      await page.evaluate(() => {
+        const { picture } = window as unknown as { picture: WebGL2RenderingContext };
+        picture.getExtension("WEBGL_lose_context")!.loseContext();
+      });
+      await expect(page.getByTestId("scoreboard")).toBeVisible();
+      await expect(page.getByText(/3D Broadcast stopped working/)).toBeVisible();
+      await page.getByRole("radio", { name: /3D/ }).check({ force: true });
+      await waitForPicture(page);
+    });
+  }
+
+  test("the game waits while nobody can see it, and plays on in Picture-in-Picture", async ({
+    page,
+  }) => {
+    // A headless browser cannot open the real window, so this stands in for it.
+    await page.addInitScript(() => {
+      let floating: Element | null = null;
+      const change = (video: HTMLVideoElement, open: boolean) => {
+        floating = open ? video : null;
+        const name = open ? "enterpictureinpicture" : "leavepictureinpicture";
+        video.dispatchEvent(new Event(name, { bubbles: true }));
+      };
+      Object.defineProperties(document, {
+        pictureInPictureEnabled: { get: () => true },
+        pictureInPictureElement: { get: () => floating },
+      });
+      HTMLVideoElement.prototype.requestPictureInPicture = async function () {
+        change(this, true);
+        return Object.assign(new EventTarget(), {
+          width: 640,
+          height: 360,
+        }) as PictureInPictureWindow;
+      };
+      Object.assign(window, { closeWindow: () => change(floating as HTMLVideoElement, false) });
+    });
+    const setHidden = (hidden: boolean) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    const pitches = () => pitchCount(page);
+
+    await enter3D(page);
+    await startGameIn3D(page);
+    await expect.poll(pitches, { timeout: 60_000 }).toBeGreaterThan(0);
+
+    await setHidden(true);
+    await page.waitForTimeout(3000);
+    const left = await pitches();
+    await page.waitForTimeout(12_000);
+    expect(await pitches()).toBe(left);
+
+    await setHidden(false);
+    // By keyboard, since the controls can step aside again before a slow machine clicks.
+    await page.getByTitle(/^Picture-in-Picture/).press("Enter");
+    await setHidden(true);
+    await expect.poll(pitches, { timeout: 60_000 }).toBeGreaterThan(left);
+
+    await page.evaluate(() => (window as unknown as { closeWindow: () => void }).closeWindow());
+    await page.waitForTimeout(3000);
+    const closed = await pitches();
+    await page.waitForTimeout(10_000);
+    expect(await pitches()).toBe(closed);
   });
 });

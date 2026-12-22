@@ -8,10 +8,12 @@ import type {
 } from "@feat/broadcast/renderer/types";
 import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import { faceFor } from "@feat/broadcast/timeline/moods";
-import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
+import { sampleActor, sampleBall, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
+
+import { personId } from "./rosters";
 
 interface Entry {
   character: Character;
@@ -32,6 +34,17 @@ const keyOf = (track: ActorTrack): string => {
   return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
 };
 
+/** Left-handed hitters hold the knob end in the right hand, whichever hand they throw with. */
+export const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
+  segments[0]?.params.side === "L" ? "r" : "l";
+
+/** Metres a second over the ground, measured across a moment so that it changes smoothly. */
+const PACE_SECONDS = 0.2;
+export const paceOf = (track: ActorTrack, time: number): number => {
+  const [from, to] = [-0.5, 0.5].map((k) => sampleRoot(track, time + k * PACE_SECONDS).at);
+  return Math.hypot(to[0] - from[0], to[1] - from[1]) / PACE_SECONDS;
+};
+
 /** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 export class ActorPool {
   private readonly entries = new Map<string, Entry>();
@@ -41,6 +54,8 @@ export class ActorPool {
   private frameNumber = 0;
   private current: PlayScript | null = null;
   private earlier: PlayScript | null = null;
+  /** Kept out of sight until the end: shaders go when the last person wearing them does. */
+  private extras: Character[] = [];
 
   constructor(
     private readonly root: Object3D,
@@ -54,9 +69,11 @@ export class ActorPool {
     const find = (state: typeof before): string | undefined =>
       team !== null && playerId ? state.playerOverrides?.[team]?.[playerId]?.nickname : undefined;
     const name = find(before) ?? find(after) ?? "";
-    const id = `${team === null ? "ump" : before.teams[team]}:${playerId ?? track.role}`;
+    const own = playerId ?? track.role;
+    const id = team === null ? `ump:${own}` : personId(before, team, own);
     return {
       id,
+      physique: track.physique,
       kind: team === null ? "umpire" : track.role.startsWith("coach_") ? "coach" : "player",
       look: team === null ? null : this.looks[team],
       jerseyName: name.split(/\s+/).pop()?.toUpperCase() ?? "",
@@ -84,9 +101,10 @@ export class ActorPool {
 
   /** Puts one of each kind of person in the scene while their materials are being prepared. */
   async rehearse(prepare: () => Promise<void>): Promise<void> {
-    const extras = (["cap", "helmet", "mask"] as const).map((head) =>
+    this.extras = (["cap", "helmet", "mask"] as const).map((head) =>
       this.library.create({
         id: `rehearsal:${head}`,
+        passing: true,
         kind: head === "mask" ? "umpire" : "player",
         look: head === "mask" ? null : this.looks[head === "cap" ? 0 : 1],
         jerseyName: "",
@@ -97,19 +115,32 @@ export class ActorPool {
         catcherGear: false,
       }),
     );
-    extras.forEach(({ object }) => this.root.add(object));
+    for (const extra of this.extras) {
+      // A bat in hand is drawn differently from anything people wear.
+      extra.setBat([0, 1, 0]);
+      this.root.add(extra.object);
+    }
     try {
       await prepare();
     } finally {
-      for (const extra of extras) {
-        this.root.remove(extra.object);
-        extra.dispose();
-      }
+      for (const { object } of this.extras) this.root.remove(object);
+    }
+  }
+
+  /** Takes out one person who can have their own face now, as long as nobody sees it happen. */
+  private refresh(): void {
+    for (const [key, { character }] of this.entries) {
+      if (character.object.visible || !character.outdated?.()) continue;
+      this.root.remove(character.object);
+      character.dispose();
+      this.entries.delete(key);
+      return;
     }
   }
 
   /** Builds at most one missing character, so a new cast never stalls a frame. */
   prepare(script: PlayScript): boolean {
+    this.refresh();
     const missing = script.actors.find((track) => !this.entries.has(keyOf(track)));
     if (missing) this.entryFor(missing, script).character.object.visible = false;
     return missing !== undefined;
@@ -164,7 +195,8 @@ export class ActorPool {
     const distance = camera.position.distanceTo(this.sphere.center) * zoom;
     character.setDistance(distance);
     character.applyPose(solvePose(pose, REST_SKELETON));
-    character.setBat(hasBat ? pose.batDir : null);
+    const carry = { time, pace: hasBat ? paceOf(track, time) : 0 };
+    character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
     return distance;
   }
 
@@ -182,6 +214,8 @@ export class ActorPool {
   }
 
   dispose(): void {
+    for (const extra of this.extras) extra.dispose();
+    this.extras = [];
     for (const { character } of this.entries.values()) {
       this.root.remove(character.object);
       character.dispose();

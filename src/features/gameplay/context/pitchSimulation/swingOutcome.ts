@@ -6,6 +6,8 @@
  */
 
 import type { OnePitchModifier } from "../decisionTypes";
+import type { Strategy } from "../playerTypes";
+import { stratMod } from "../strategy";
 
 /** The outcome when a batter swings at a pitch. */
 export type SwingOutcome = "whiff" | "foul" | "contact";
@@ -19,6 +21,8 @@ const PROTECT_WHIFF_FACTOR = 0.85;
  * All fields are optional — defaults model an average pitcher facing an average batter.
  */
 export interface ResolveSwingOutcomeOptions {
+  /** Batting strategy. Scales the whiff rate by its strikeout modifier. */
+  strategy?: Strategy;
   /** Pitcher's velocity modifier (−20 … +20). Increases whiff rate. */
   pitcherVelocityMod?: number;
   /** Pitcher's movement modifier. Shifts fouls vs. contact. */
@@ -40,7 +44,8 @@ export interface ResolveSwingOutcomeOptions {
  * contact skill.  Fatigue softens pitcher velocity effectiveness.
  *
  * Base rates: whiff 27%, foul 37%, contact 36%. A "protect" swing misses less often and
- * puts the ball in play instead.
+ * puts the ball in play instead. Strategy also moves swings between whiff and contact, so
+ * "contact" strikes out less and "power" strikes out more.
  *
  * @param roll     0–99 random roll from the caller.
  * @param options  Pitcher/batter modifier options (all default to 0 / 1.0).
@@ -48,6 +53,7 @@ export interface ResolveSwingOutcomeOptions {
 export const resolveSwingOutcome = (
   roll: number,
   {
+    strategy = "balanced",
     pitcherVelocityMod = 0,
     pitcherMovementMod = 0,
     batterContactMod = 0,
@@ -74,7 +80,8 @@ export const resolveSwingOutcome = (
       Math.round(
         (baseWhiff + velocityBonus - fatigueReduction - contactReduction) *
           whiffRateMultiplier *
-          protectFactor,
+          protectFactor *
+          stratMod(strategy, "strikeout"),
       ),
     ),
   );

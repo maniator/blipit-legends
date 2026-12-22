@@ -156,8 +156,17 @@ export const fieldCatchChest: ClipBuilder = () => {
     markers: { catch: c },
     reach: { marker: "catch", with: "glove", before: 0.35, after: 0.45 },
     pelvis: [
-      [c, 0, 0.96, 0.02],
-      [c + 0.12, 0, 0.965, 0],
+      [0.3, 0, 0.945, -0.02],
+      [c, 0, 0.93, 0.02],
+      [c + 0.14, 0, 0.94, -0.03],
+    ],
+    hips: [
+      [c, -4, 9, 0],
+      [c + 0.14, -7, 6, 0],
+    ],
+    chest: [
+      [c, -3, 8, 0],
+      [c + 0.14, -5, 3, 0],
     ],
     look: [
       [0.1, 0, 1.6, 12],
@@ -208,11 +217,14 @@ export const idleCap: ClipBuilder = ({ style }) => {
   });
 };
 
+export const HANDS_ON_HIPS = {
+  hipL: pin("l", [0.215, 1.04, 0.03], { elbow: [0.9, 0, -0.5], turn: 0, flex: -45 }),
+  hipR: pin("r", [-0.215, 1.04, 0.03], { elbow: [0.9, 0, -0.5], turn: 0, flex: -45 }),
+};
 /** Hands on the hips, weight from one leg to the other, a look around. */
 export const idleHips: ClipBuilder = ({ style }) => {
   const s = style > 0.5 ? 1 : -1;
-  const hipL = pin("l", [0.26, 1.04, 0.02], { elbow: [0.9, 0, -0.5], turn: 60, flex: 30 });
-  const hipR = pin("r", [-0.26, 1.04, 0.02], { elbow: [0.9, 0, -0.5], turn: 60, flex: 30 });
+  const { hipL, hipR } = HANDS_ON_HIPS;
   return gesture({
     from: STANDING,
     duration: 5.2,

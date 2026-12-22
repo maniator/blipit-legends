@@ -1,4 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { blendArms } from "@feat/broadcast/motion";
 import type { BodyPose } from "@feat/broadcast/motion/types";
 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
@@ -36,15 +37,14 @@ export const blendPoses = (a: BodyPose, b: BodyPose, k: number): BodyPose => {
   if (k <= 0) return a;
   if (k >= 1) return b;
   const out = { ...b };
-  for (const key of POINTS) out[key] = mixTuple(a[key], b[key], k);
+  for (const key of ["pelvis", "footL", "footR"] as const) out[key] = mixTuple(a[key], b[key], k);
   for (const key of ANGLES) out[key] = mixAngles(a[key], b[key], k);
-  for (const key of DIRECTIONS) out[key] = mixDirection(a[key], b[key], k);
+  for (const key of ["kneeL", "kneeR"] as const) out[key] = mixDirection(a[key], b[key], k);
   out.footRotL = mixAngles(a.footRotL, b.footRotL, k);
   out.footRotR = mixAngles(a.footRotR, b.footRotR, k);
   out.gripL = mix(a.gripL, b.gripL, k);
   out.gripR = mix(a.gripR, b.gripR, k);
-  out.batDir = a.batDir && b.batDir ? mixDirection(a.batDir, b.batDir, k) : b.batDir;
-  return out;
+  return blendArms({ a, b, body: out }, k);
 };
 
 /** Turns a pose about the origin and then shifts it over the ground. */

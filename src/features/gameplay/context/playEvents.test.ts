@@ -99,6 +99,27 @@ describe("derivePlayEvent over complete games", () => {
     expect(all.some((e) => e.kind === "pitching_change")).toBe(true);
   });
 
+  it("gives every pitch the location recorded for that very pitch", () => {
+    const pitches = games.flatMap((g) => g.events.filter((e) => e.kind === "pitch"));
+    for (const e of pitches) {
+      const record = e.after.atBatPitches!.at(-1)!;
+      expect(record.pitchKey).toBe(e.before.pitchKey);
+      expect(record.outcome).toBe(e.outcome);
+      expect(e.location).toEqual(record.location);
+    }
+    const results = new Set(pitches.map((e) => e.result));
+    for (const result of ["walk", "strikeout", "single"]) expect(results).toContain(result);
+    expect(pitches.some((e) => e.contact === "bunt")).toBe(true);
+    expect(pitches.some((e) => e.endsHalf)).toBe(true);
+  });
+
+  it("has no location for a pitch the simulator recorded none for", () => {
+    const { before, after, seq } = games[0].events.find((e) => e.kind === "pitch")!;
+    const unrecorded = { ...after, atBatPitches: undefined };
+    const event = derivePlayEvent(before, games[0].actions[0], unrecorded, seq);
+    expect(event).toMatchObject({ kind: "pitch", location: null });
+  });
+
   it("does not depend on commentary wording", () => {
     const replay = (transform: (s: string) => string) => {
       reinitSeed("wording");
@@ -116,6 +137,44 @@ describe("derivePlayEvent over complete games", () => {
 
 describe("derivePlayEvent on specific plays", () => {
   afterEach(() => restoreRng(0));
+
+  describe("a lineup change", () => {
+    const on = (state: State, teamIdx: 0 | 1, lineupIdx: number) => {
+      const payload = {
+        teamIdx,
+        lineupIdx,
+        kind: "batter" as const,
+        benchPlayerId: state.rosterBench[teamIdx][0],
+      };
+      const sim = { game: state, events: [], nextSeq: 1 };
+      const step = withPlayEvents(reducerFactory(() => {}));
+      return step(sim, { type: "make_substitution", payload }).events[0];
+    };
+    const fresh = makeMatchupState();
+    const [first, second] = fresh.lineupOrder[0];
+    const onSecond: State = {
+      ...fresh,
+      baseLayout: [0, 1, 0],
+      baseRunnerIds: [null, first, null],
+    };
+
+    it("is a pinch runner when the player replaced is on base", () => {
+      expect(on(onSecond, 0, 0)).toMatchObject({
+        kind: "pinch_runner",
+        team: 0,
+        base: 1,
+        outId: first,
+        inId: fresh.rosterBench[0][0],
+      });
+    });
+
+    it("is a pinch hitter for anybody else", () => {
+      expect(on(onSecond, 0, 1)).toMatchObject({ kind: "pinch_hitter", outId: second });
+      expect(on(onSecond, 1, 0).kind).toBe("pinch_hitter");
+      // A name left behind on an empty base is nobody to run for.
+      expect(on({ ...onSecond, baseLayout: [0, 0, 0] }, 0, 0).kind).toBe("pinch_hitter");
+    });
+  });
 
   const withRunners = (first: boolean, second: boolean, third: boolean, extra = {}): State => {
     const base = makeMatchupState();
