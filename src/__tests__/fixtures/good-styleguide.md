@@ -2,7 +2,7 @@
 
 Use token references such as `theme.colors.textHint` and `theme.colors.borderForm`.
 
-Allowed literals include `#0f1e34`, `#ff9a1f`, and `rgba(74, 96, 144, 0.4)`.
+Allowed literals include `#08221f`, `#f6a62a`, and `rgba(37, 108, 100, 0.4)`.
 
 ```old
 #6effc0

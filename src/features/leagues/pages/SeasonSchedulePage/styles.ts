@@ -41,6 +41,8 @@ const gameRow = css`
 
 export const GameRow = styled.div`
   ${gameRow}
+  /* On narrow phones the buttons of a game that was left go below its score. */
+  flex-wrap: wrap;
 `;
 
 /** A finished game. The whole row opens its breakdown. */
@@ -96,6 +98,7 @@ export const GameRowResult = styled.span`
 `;
 
 export const GameRowStatus = styled.span<{ $status: "scheduled" | "in_progress" | "completed" }>`
+  white-space: nowrap;
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme, $status }) =>
     $status === "in_progress" ? theme.colors.statusSuccess : theme.colors.textFaint};
@@ -104,5 +107,14 @@ export const GameRowStatus = styled.span<{ $status: "scheduled" | "in_progress" 
 export const GameRowActions = styled.div`
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: ${({ theme }) => theme.spacing.xs};
+`;
+
+export const SimulateError = styled.p.attrs({ role: "alert" })`
+  flex-basis: 100%;
+  margin: 0;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textDanger};
 `;

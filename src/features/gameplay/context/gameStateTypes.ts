@@ -43,6 +43,10 @@ export interface State {
   onePitchModifier: OnePitchModifier;
   pitchKey: number;
   decisionLog: string[];
+  /** The manager answered a decision in this at-bat, so no other is offered in it. */
+  decisionSettled?: boolean;
+  /** Except this one: a pinch runner came in whose steal has not been offered yet. */
+  stealNotOffered?: boolean;
   suppressNextDecision: boolean; // true after an intentional walk; clears on next pitch
   pinchHitterStrategy: Strategy | null; // overrides manager strategy for one batter
   defensiveShift: boolean; // moves the infielders toward the batter's pull side

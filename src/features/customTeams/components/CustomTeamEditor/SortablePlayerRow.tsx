@@ -2,6 +2,8 @@ import * as React from "react";
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import Icon from "@shared/components/Icon";
+import { theme } from "@shared/theme";
 
 import type { EditorPlayer, EditorPlayerPatch } from "./editorState";
 import {
@@ -62,7 +64,7 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
           aria-label={`Drag ${player.name || "player"} to reorder`}
           style={{
             cursor: isDragging ? "grabbing" : "grab",
-            color: "#4a6090",
+            color: theme.colors.textHint,
             fontSize: "16px",
             flexShrink: 0,
             lineHeight: 1,
@@ -104,7 +106,7 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
           </SmallIconBtn>
         )}
         <RemoveBtn type="button" onClick={onRemove} aria-label="Remove player">
-          ✕
+          <Icon name="close" />
         </RemoveBtn>
       </PlayerHeader>
       <PlayerMeta>
