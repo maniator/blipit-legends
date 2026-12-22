@@ -3,11 +3,12 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import { flight } from "./ballistics";
 import { headIn, settleOnBag } from "./baserunning";
+import { callIt } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
 import type { Delivery } from "./pitchSequence";
-import { callIt, receivePitch, swingAt } from "./pitchSequence";
+import { receivePitch, swingAt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** Metres a second to first on a walk: an easy jog, or a run when the viewer is in a hurry. */
@@ -81,7 +82,7 @@ export const playTaken = (
   draft.revealAt = calledAt;
   draft.highlight = [Math.max(0, delivery.release - 1.5), calledAt + 1];
   if (result === "strikeout") {
-    callIt(draft, "ump_plate", calledAt, "strikeout");
+    callIt(draft, "ump_plate", { t: calledAt, call: "strikeout" });
     const end = batter.play("dejected", calledAt + 0.5);
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
     if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
@@ -93,10 +94,10 @@ export const playTaken = (
     return end + 2.6;
   }
   if (result === "walk") {
-    callIt(draft, "ump_plate", calledAt, "ball");
+    callIt(draft, "ump_plate", { t: calledAt, call: "ball" });
     return awardFirst(draft, event, { t: calledAt + 0.5, hurried });
   }
-  callIt(draft, "ump_plate", calledAt, outcome === "ball" ? "ball" : "strike");
+  callIt(draft, "ump_plate", { t: calledAt, call: outcome === "ball" ? "ball" : "strike" });
   const over = calledAt + 0.8;
   if (hurried) return over;
   const swung = outcome === "swinging_strike";
@@ -124,7 +125,8 @@ export const playFoul = (
   draft.dead(cross + hang, to);
   draft.sound(cross, "bat_foul", crossing, 0.9);
   if (kind === "back") draft.sound(cross + hang, "backstop", to, 0.5);
-  callIt(draft, "ump_plate", cross + 0.75, "foul");
+  // Both arms go up on every foul. The picture only stays home for one that goes straight back.
+  callIt(draft, "ump_plate", { t: cross + 0.75, call: "foul", silent: kind !== "back" });
   draft.revealAt = cross + Math.min(1.2, hang);
   draft.highlight = [Math.max(0, delivery.release - 1), cross + 1.5];
   // The umpire hands out a fresh ball.

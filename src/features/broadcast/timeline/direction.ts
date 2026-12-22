@@ -2,6 +2,7 @@ import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
+import { showCall } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import type { Occasion } from "./coverage";
 import { coverContact, coverTrot, coverWait } from "./coverage";
@@ -146,6 +147,7 @@ export const directContact = (
     for (const { after, look } of coverTrot(vary))
       draft.shot({ t: draft.revealAt + after, ...look });
   }
+  showCall(draft);
 };
 
 /** Crowd, organ and booth answer the outcome, never before it is public. */

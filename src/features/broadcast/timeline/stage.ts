@@ -32,6 +32,8 @@ export interface StagePlayer {
 
 export interface Stage {
   players: StagePlayer[];
+  /** Umpires who have left their posts for a play. */
+  umpires?: { role: ActorRole; at: GroundPoint; yaw: number }[];
   /** Who has the ball, if anyone does. */
   holder: ActorRole | null;
 }
@@ -45,8 +47,14 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     const { at, yaw } = root;
     return [{ role, team, playerId, throws, equipment, at, yaw, hasBat }];
   });
+  const umpires = script.actors
+    .filter(({ role }) => role.startsWith("ump_"))
+    .map((track) => {
+      const { at, yaw } = sampleActor(track, t).root;
+      return { role: track.role, at, yaw };
+    });
   const last = script.ball[script.ball.length - 1];
-  return { players, holder: last?.kind === "held" ? last.by : null };
+  return { players, umpires, holder: last?.kind === "held" ? last.by : null };
 };
 
 const LEAD: readonly number[] = [3.4, 4.2, 3];

@@ -34,6 +34,7 @@ export type ActorRole =
   | "coach_third"
   | "ump_plate"
   | "ump_first"
+  | "ump_second"
   | "ump_third";
 
 export interface PathKey {

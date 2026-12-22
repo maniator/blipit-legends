@@ -45,6 +45,8 @@ export class ScriptDraft {
   significance = 0;
   highlight: readonly [number, number] = [0, 0];
   hit: BattedDirection | null = null;
+  /** The umpire's call that the picture stays for, and until when. */
+  call: { by: ActorRole; t: number; until: number } | null = null;
   /** When nothing is at stake and people may fidget. */
   readonly quiet: Span[] = [];
 

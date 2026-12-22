@@ -13,6 +13,7 @@ import * as pitching from "./clips/pitching";
 import * as running from "./clips/running";
 import type { ClipBuilder } from "./clips/shared";
 import * as sliding from "./clips/sliding";
+import * as umpiring from "./clips/umpiring";
 import { type Gait, JOG, RUN, WALK } from "./gait";
 import type { MotionName } from "./types";
 
@@ -36,10 +37,12 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   catcher_receive: catching.catcherReceive,
   catcher_throw: catching.catcherThrow,
   umpire_ready: catching.umpireReady,
-  umpire_strike: catching.umpireStrike,
-  umpire_strikeout: catching.umpireStrikeout,
-  umpire_out: catching.umpireOut,
-  umpire_safe: catching.umpireSafe,
+  umpire_strike: umpiring.umpireStrike,
+  umpire_strikeout: umpiring.umpireStrikeout,
+  umpire_out: umpiring.umpireOut,
+  umpire_safe: umpiring.umpireSafe,
+  umpire_foul: umpiring.umpireFoul,
+  umpire_fair: umpiring.umpireFair,
   bat_stance: batting.batStance,
   bat_swing: batting.batSwing,
   bat_take: batting.batTake,

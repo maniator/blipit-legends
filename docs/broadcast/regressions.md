@@ -30,6 +30,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Free view leaves the park, no way back           | `renderer/cameras/FreeCamera`                        |
 | Hats float, helmets clip                         | `renderer/characters/headgear`                       |
 | Fans' hands come off, people in the aisles split | `renderer/ballpark/crowd/joined`                     |
+| Umpire heard but no signal seen                  | `regressions/umpires`                                |
 | Page cannot scroll, controls cut off on phones   | `e2e/tests/broadcast.spec.ts`                        |
 
 ## Only a person can judge

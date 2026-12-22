@@ -70,26 +70,6 @@ const kindOf = (state: State, stage: Stage | null, batterId: string | null): Pre
   return was?.playerId === batterId ? "same_batter" : "new_batter";
 };
 
-const addUmpires = (draft: ScriptDraft): void => {
-  const spots = [
-    ["ump_plate", UMPIRE_SPOTS.plate],
-    ["ump_first", UMPIRE_SPOTS.first],
-    ["ump_third", UMPIRE_SPOTS.third],
-  ] as const;
-  for (const [role, at] of spots) {
-    draft.add({
-      role,
-      team: null,
-      playerId: role,
-      at,
-      yaw: role === "ump_plate" ? Math.PI : yawToward(at, [0, -14]),
-      side: "R",
-      equipment: { glove: "none", head: role === "ump_plate" ? "mask" : "cap" },
-      idle: "stand",
-    });
-  }
-};
-
 /** Unhurried travel time: a walk for a few steps, a jog across the field. */
 const strollSeconds = (metres: number): number =>
   metres < 0.3 ? 0 : metres / (metres < 9 ? WALK : metres > 60 ? 5.4 : JOG) + 0.6;
@@ -159,6 +139,35 @@ const editedStart = (from: GroundPoint, to: GroundPoint, seconds: number): Groun
 const exitSeconds = (player: StagePlayer): number => {
   const metres = distance(player.at, dugoutSpot(player.team));
   return metres / (metres > 20 ? JOG : 2.4);
+};
+
+/** The crew, on the way back to their posts from wherever the last play took them. */
+const addUmpires = (draft: ScriptDraft, stage: Stage | null, ready: number): void => {
+  const posts = [
+    ["ump_plate", UMPIRE_SPOTS.plate],
+    ["ump_first", UMPIRE_SPOTS.first],
+    ["ump_second", UMPIRE_SPOTS.second],
+    ["ump_third", UMPIRE_SPOTS.third],
+  ] as const;
+  for (const [role, at] of posts) {
+    const plate = role === "ump_plate";
+    const yaw = plate ? Math.PI : yawToward(at, [0, -14]);
+    const was = stage?.umpires?.find((umpire) => umpire.role === role);
+    const start = 0.3;
+    const deadline = Math.max(start + 0.1, ready - 0.6);
+    const actor = draft.add({
+      role,
+      team: null,
+      playerId: role,
+      // Umpires amble back, so they are picked up closer than a fielder would be.
+      at: was ? editedStart(was.at, at, (deadline - start) * 0.6) : at,
+      yaw: was?.yaw ?? yaw,
+      side: "R",
+      equipment: { glove: "none", head: plate ? "mask" : "cap" },
+      idle: "stand",
+    });
+    if (was) bring(actor, { at, yaw }, { start, deadline });
+  }
 };
 
 const sendOff = (
@@ -391,7 +400,7 @@ export const assemble = (
     else if (!inPlace) bring(actor, member, { start, deadline, others: runner ? [] : others });
   }
   leaving.forEach((player, index) => sendOff(draft, player, { index, gone: ready * 0.94 }));
-  addUmpires(draft);
+  addUmpires(draft, stage, ready);
   const armed = returnBall(draft, stage, { kind, ready, pacing, cast });
   return { kind, ready: Math.max(ready, armed + 0.9), armed };
 };

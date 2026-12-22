@@ -52,10 +52,12 @@ export const FIELDER_SPOTS: Record<DefensivePosition, GroundPoint> = {
   RF: [44, -76],
 };
 
-export const UMPIRE_SPOTS: Record<"plate" | "first" | "third", GroundPoint> = {
+/** Between pitches: behind the corner infielders just outside the lines, and beyond second. */
+export const UMPIRE_SPOTS: Record<"plate" | "first" | "second" | "third", GroundPoint> = {
   plate: [0.25, 2.7],
-  first: [24, -28],
-  third: [-24, -28],
+  first: [24.4, -23.4],
+  second: [4, -47.5],
+  third: [-24.4, -23.4],
 };
 
 /** Center of the batter's box; a right-handed batter stands on the third-base side. */
