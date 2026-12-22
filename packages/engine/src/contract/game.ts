@@ -104,6 +104,8 @@ export interface Situation {
   asked: string[];
   /** Outs the fielders gave away this half inning; runs after a third one are not earned. */
   missedOuts: number;
+  /** A foul fly by the batter who is up was dropped for an error, so he should be out already. */
+  spared: boolean;
 }
 
 export interface SeenPitch {
@@ -144,7 +146,10 @@ export interface FielderNow {
   spot: FieldSpot;
   x: number;
   z: number;
-  /** Metres a second. */
+  /** How fast they are moving now, in metres a second. */
+  vx: number;
+  vz: number;
+  /** Metres a second at full speed. */
   speed: number;
   /** Metres a second on a throw. */
   arm: number;
@@ -164,6 +169,9 @@ export interface RunnerNow {
   touched: 0 | Bag;
   /** Metres run from home along the bases. */
   along: number;
+  /** Metres a second along the bases now; below zero is going back. */
+  pace: number;
+  /** Metres a second at full speed. */
   speed: number;
   /** Tick from which this runner may move. */
   starts: number;

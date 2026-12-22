@@ -49,6 +49,7 @@ export const Choice = styled.label`
 
 /** On phones the word is only for screen readers, so the page controls fit on one line. */
 export const LongLabel = styled.span`
+  color: inherit;
   ${mq.mobile} {
     position: absolute;
     width: 1px;

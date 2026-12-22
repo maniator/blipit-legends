@@ -1,6 +1,13 @@
 import * as React from "react";
 
 import { useBackFromHelp } from "@feat/help/hooks/useBackFromHelp";
+import Icon from "@shared/components/Icon";
+import {
+  buildIssueUrl,
+  buildReportEmailUrl,
+  CONTACT_EMAIL,
+  describeReport,
+} from "@shared/utils/reportLinks";
 import { useSearchParams } from "react-router";
 
 import {
@@ -9,8 +16,8 @@ import {
   ContactLink,
   Copy,
   Divider,
-  List,
-  ListItem,
+  FormHint,
+  FormList,
   OfflineNote,
   PageContainer,
   PageHeader,
@@ -19,49 +26,29 @@ import {
   SubTitle,
 } from "./styles";
 
-const CONTACT_EMAIL = "naftali@lubin.dev";
-const GITHUB_REPO = "maniator/blipit-legends";
-const BUG_REPORT_BASE = `https://github.com/${GITHUB_REPO}/issues/new?template=bug_report.md&labels=bug`;
-const EMAIL_SUBJECT = encodeURIComponent("Bug report – BlipIt Baseball Legends");
-
-const ISSUE_BODY_TEMPLATE = `**Describe the bug**
-A clear and concise description of what the bug is.
-
-**To Reproduce**
-Steps to reproduce the behavior:
-
-1. Go to '...'
-2. Click on '....'
-3. See error
-
-**Expected behavior**
-A clear and concise description of what you expected to happen.
-
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
-
-**Environment (auto-filled)**`;
-
-interface Report {
-  source: string;
-  url?: string;
-  code?: string;
-}
-
-function buildReport({ source, url, code }: Report): string {
-  const lines = [
-    `- Browser/UA: ${navigator.userAgent}`,
-    `- URL: ${url ?? window.location.href}`,
-    `- Source: ${source}`,
-    ...(code ? [`- Problem code: ${code}`] : []),
-  ];
-  return encodeURIComponent(`${ISSUE_BODY_TEMPLATE}\n${lines.join("\n")}`);
-}
-
-const buildMailtoUrl = (report: Report): string =>
-  `mailto:${CONTACT_EMAIL}?subject=${EMAIL_SUBJECT}&body=${buildReport(report)}`;
-
-const buildIssueUrl = (report: Report): string => `${BUG_REPORT_BASE}&body=${buildReport(report)}`;
+const ISSUE_FORMS = [
+  {
+    template: "bug_report.yml",
+    hasDetails: true,
+    label: "Something is broken",
+    hint: "A crash, a button that does nothing, missing data, or trouble with the picture or sound.",
+    testId: "contact-page-issue-link",
+  },
+  {
+    template: "wrong_play.yml",
+    hasDetails: true,
+    label: "A play or call looks wrong",
+    hint: "The baseball wasn't right, like a wrong score or a runner on the wrong base.",
+    testId: "contact-page-wrong-play-link",
+  },
+  {
+    template: "feature_request.yml",
+    hasDetails: false,
+    label: "Suggest an idea",
+    hint: "Something you would like the game to do, or do better.",
+    testId: "contact-page-idea-link",
+  },
+] as const;
 
 const ContactPage: React.FunctionComponent = () => {
   const handleBack = useBackFromHelp("/");
@@ -79,14 +66,12 @@ const ContactPage: React.FunctionComponent = () => {
     };
   }, []);
 
-  const source = searchParams.get("source");
-  const fromErrorBoundary = source === "error-boundary";
-  const fromDataUpgrade = source === "data-upgrade";
-  const report: Report = {
-    source: source !== null && (fromErrorBoundary || fromDataUpgrade) ? source : "contact-page",
-    url: searchParams.get("url") ?? undefined,
-    code: /^\w{1,20}$/.exec(searchParams.get("code") ?? "")?.[0],
-  };
+  const fromDataUpgrade = searchParams.get("source") === "data-upgrade";
+  const code = /^\w{1,20}$/.exec(searchParams.get("code") ?? "")?.[0];
+  const details = describeReport({
+    source: fromDataUpgrade ? "data-upgrade" : "contact-page",
+    code,
+  });
 
   return (
     <PageContainer data-testid="contact-page">
@@ -101,65 +86,58 @@ const ContactPage: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <PageTitle>📬 Contact / Report Bug</PageTitle>
-      <Copy>
-        If you spot something odd in the app, please send me a quick report so I can reproduce and
-        fix it.
-      </Copy>
-
-      {fromErrorBoundary && (
-        <Card data-testid="contact-page-error-boundary-hint">
-          <SubTitle>Thanks for reporting a crash.</SubTitle>
-          <Copy>
-            If you reached this page from the error screen, include as much detail as you can about
-            what you clicked right before the crash.
-          </Copy>
-        </Card>
-      )}
+      <PageTitle>
+        <Icon name="contact" /> Report a bug or idea
+      </PageTitle>
+      <Copy>Spotted something odd, or have an idea? Report it on GitHub, or email me.</Copy>
 
       {fromDataUpgrade && (
         <Card data-testid="contact-page-data-upgrade-hint">
           <SubTitle>Your data can&apos;t be opened?</SubTitle>
           <Copy>
-            {report.code && `The problem code ${report.code} is filled in for you. `}
+            {code && `The problem code ${code} is filled in for you. `}
             Please keep your data on this device while I look into it.
           </Copy>
         </Card>
       )}
 
       <Card>
-        <SubTitle>Email me directly</SubTitle>
-        <ContactLink href={buildMailtoUrl(report)} data-testid="contact-page-email-link">
-          {CONTACT_EMAIL}
-        </ContactLink>
+        <SubTitle>Report it on GitHub</SubTitle>
+        <Copy>
+          Pick what fits, and GitHub opens a short form in a new tab. You need a free GitHub
+          account, and everyone can see what you post there.
+        </Copy>
+        {isOnline ? (
+          <FormList>
+            {ISSUE_FORMS.map(({ template, hasDetails, label, hint, testId }) => (
+              <li key={template}>
+                <SecondaryLink
+                  href={buildIssueUrl(template, hasDetails ? details : undefined)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid={testId}
+                >
+                  {label}
+                </SecondaryLink>
+                <FormHint>{hint}</FormHint>
+              </li>
+            ))}
+          </FormList>
+        ) : (
+          <OfflineNote data-testid="contact-page-offline-note">
+            <Icon name="offline" /> You appear to be offline. Connect to the internet to report it
+            on GitHub.
+          </OfflineNote>
+        )}
       </Card>
 
       <Divider />
 
       <Card>
-        <SubTitle>Open a pre-filled GitHub bug report</SubTitle>
-        <Copy>
-          This uses the bug issue template so reports stay consistent and easier to triage.
-        </Copy>
-        {isOnline ? (
-          <SecondaryLink
-            href={buildIssueUrl(report)}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="contact-page-issue-link"
-          >
-            Create GitHub issue
-          </SecondaryLink>
-        ) : (
-          <OfflineNote data-testid="contact-page-offline-note">
-            🔌 You appear to be offline. Connect to the internet to open a GitHub issue.
-          </OfflineNote>
-        )}
-        <List>
-          <ListItem>What happened vs what you expected</ListItem>
-          <ListItem>Steps to reproduce</ListItem>
-          <ListItem>Browser/device + approximate time</ListItem>
-        </List>
+        <SubTitle>No GitHub account? Email me</SubTitle>
+        <ContactLink href={buildReportEmailUrl(details)} data-testid="contact-page-email-link">
+          {CONTACT_EMAIL}
+        </ContactLink>
       </Card>
     </PageContainer>
   );
