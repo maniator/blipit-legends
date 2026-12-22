@@ -1,3 +1,4 @@
+import { GraphicsLost } from "@feat/broadcast/downloadProblem";
 import type {
   Ballpark,
   CharacterLibrary,
@@ -123,7 +124,7 @@ export class BroadcastScene {
     canvas.addEventListener("webglcontextlost", noticeLoss);
     const goOn = () => {
       signal.throwIfAborted();
-      if (lost) throw new Error("WebGL context lost");
+      if (lost) throw new GraphicsLost("WebGL context lost");
     };
     const scene = new Scene();
     let park: Ballpark | null = null;
