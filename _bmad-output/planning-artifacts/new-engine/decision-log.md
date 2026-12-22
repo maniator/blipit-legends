@@ -240,7 +240,10 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 ## What league games still needed (December 22, 2026)
 
 - League games tell the engine how rested each pitcher is, from the season's own record. It uses this for how well they pitch and for which reliever the computer brings in.
-- A team without a pitcher marked as a starter has its first five pitchers take turns. Before, the first one started every game. A season in progress with such a team does this from its next game on, on today's engine too.
+- Five pitchers take turns starting: everybody marked SP, and as many marked SP/RP as it takes to make five. A team with neither uses its first pitchers. Before, the first one started every game, or everybody marked SP/RP took turns. A season in progress with such a team does this from its next game on.
+- On the new engine the computer doesn't use those who take turns in relief (`startsSoon`), as it never did with pitchers marked SP. Without that, 87% of the starts of such teams were made by a tired pitcher, because they had relieved in between. A manager can still bring them in. Today's engine still uses them in relief.
 - A blown save is now "the other team caught up while this pitcher was in". The log of a game on the new engine says so. Games on today's engine, and those already counted, keep the old rule: as many runs as the lead.
+- Saves go by the whole official rule: also one out with the tying run on base, at bat or on deck, or three innings with any lead. The winning pitcher gets no save or hold. The review measured that one official save in four was missing. A hold still needs a win, which is stricter than the majors.
+- The list of relievers in Manager Mode says who is fresh, tired or spent. The computer always knew.
 - Games outside a league that were over when the app closed, but not in the career stats yet, are counted three seconds after the next start. League games already were, when the league pages open.
 - The tests of a whole season (`seasonOverlap`, `seasonFinish`) run on both engines. On the new one the longest of them play three days instead of fourteen, because its games take about half a second each.

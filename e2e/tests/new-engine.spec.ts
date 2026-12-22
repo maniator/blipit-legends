@@ -178,6 +178,49 @@ test.describe("Manager Mode on the new engine", () => {
     expect(problems).toEqual([]);
   });
 
+  test("a game that was over when the app closed counts at the next start", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("speed", "0"));
+    await startGameViaPlayBall(page, { seed: "whole", teamsFixture: "full-squad-teams.json" });
+    await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 75_000 });
+
+    /** The documents of a collection on the disk, after `change` was made to them. */
+    const onDisk = (collection: string, change: "read" | "uncount" | "clear" = "read") =>
+      page.evaluate(
+        async ([name, action]) => {
+          const done = <T>(request: IDBRequest<T>) =>
+            new Promise<T>((resolve, reject) => {
+              request.onsuccess = () => resolve(request.result);
+              request.onerror = () => reject(request.error);
+            });
+          const all = await indexedDB.databases();
+          const found = all.find((db) =>
+            new RegExp(`ballgame--\\d+--${name}$`).test(db.name ?? ""),
+          );
+          const db = await done(indexedDB.open(found!.name!));
+          const docs = db.transaction("docs", "readwrite").objectStore("docs");
+          if (action === "clear") await done(docs.clear());
+          if (action === "uncount")
+            for (const doc of await done(docs.getAll()))
+              await done(docs.put({ ...doc, status: "final", updated: 1_000 }));
+          const rows = await done(docs.getAll());
+          db.close();
+          return rows.map((row) => String(row.status ?? row.id));
+        },
+        [collection, change] as const,
+      );
+    await expect.poll(() => onDisk("engineGames"), { timeout: 20_000 }).toEqual(["settled"]);
+    const counted = await onDisk("completedGames");
+    expect(counted).toHaveLength(1);
+
+    // As if the app had closed between storing the result and counting it.
+    await page.goto("/help/");
+    await onDisk("completedGames", "clear");
+    expect(await onDisk("engineGames", "uncount")).toEqual(["final"]);
+    await page.goto("/");
+    await expect.poll(() => onDisk("completedGames"), { timeout: 20_000 }).toEqual(counted);
+    await expect.poll(() => onDisk("engineGames")).toEqual(["settled"]);
+  });
+
   test("the seed review-1 and the seed review-2 are different games", async ({ page }) => {
     const opening = async (seed: string) => {
       await startGameViaPlayBall(page, { seed });

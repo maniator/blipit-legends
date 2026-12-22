@@ -37,11 +37,12 @@ They detect damage and duplicates. They are no protection against someone who ch
 
 ## Pitching lines, saves, and holds
 
-`computePitcherGameStats` turns the pitchers' part of a game into one line for each, with saves, holds, and blown saves (`saveHoldBS.ts`). These count only for a pitcher who came in with a lead of one to three runs:
+`computePitcherGameStats` turns the pitchers' part of a game into one line for each, with saves, holds, and blown saves (`saveHoldBS.ts`). These count only for a reliever who came in with a lead of one to three runs, or a larger one with the tying run on base, at bat, or on deck:
 
-- **Save:** came in from the bullpen, finished a win, got at least three outs, and kept the lead.
+- **Save:** came in from the bullpen, finished a win, and kept the lead. With the tying run that near one out is enough, otherwise it takes three. Three innings earn a save with any lead.
 - **Hold:** came in from the bullpen before the last pitcher, got an out, and kept the lead in a win.
-- **Blown save:** the other team caught up while they were pitching. The log says so (`gaveUpLead`). For games from before it did, giving up as many runs as the lead counts, which is wrong when their own team scored in the meantime.
+- The winning pitcher gets neither, where the caller says who that is.
+- **Blown save:** the other team caught up while they were pitching. The log says so (`gaveUpLead`). For games from before it did, giving up as many runs as the lead counts, which is wrong when their own team scored in the meantime. Those logs don't have the runners on base (`runnersOnEntry`) either, so only the lead and the three outs count.
 
 `formatIP`, `computeERA`, and `computeWHIP` do what their names say. The last two give `null` for a pitcher without an out.
 

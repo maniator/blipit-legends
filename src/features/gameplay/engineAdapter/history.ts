@@ -180,6 +180,7 @@ export const recordChange = (view: State, change: EventOf<"changed">): State => 
   next.pitcherGameLog = pushPitcherLogEntry(view.pitcherGameLog, side, {
     ...createPitcherLogEntry(side, on, view),
     gaveUpLead: false,
+    runnersOnEntry: view.baseRunnerIds.filter(Boolean).length,
   });
   return next;
 };

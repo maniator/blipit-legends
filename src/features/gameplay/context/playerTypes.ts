@@ -32,6 +32,11 @@ export type PlayerCustomization = {
    * Only the new engine reads it.
    */
   condition?: number;
+  /**
+   * Whether a pitcher is in a league team's rotation. The computer spares him in between, also when
+   * his role lets him relieve. Only the new engine reads it.
+   */
+  startsSoon?: boolean;
   /** What the presets above were rounded from. Only the new engine reads these. */
   stats?: PlayerStats;
 };

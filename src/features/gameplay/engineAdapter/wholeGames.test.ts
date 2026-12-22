@@ -132,6 +132,24 @@ describe("whole games on the new engine", () => {
     expect(relievers).toBeGreaterThan(5);
   });
 
+  it("saves, holds and blown saves are those of the engine's own scorer", () => {
+    for (const game of games) {
+      const { pitcherGameLog, score, officialScore } = game.view();
+      const { teams } = game.session().running.book;
+      for (const { teamIdx, result } of computePitcherGameStats(
+        pitcherGameLog,
+        score,
+        officialScore?.winnerId,
+      )) {
+        const { decision } = teams[teamIdx].pitchers[result.pitcherId];
+        expect(result.saves).toBe(decision === "save" ? 1 : 0);
+        expect(result.holds).toBe(decision === "hold" ? 1 : 0);
+        // The scorer names one decision for each, and a win or a loss goes first.
+        if (decision === "blownSave") expect(result.blownSaves).toBe(1);
+      }
+    }
+  });
+
   it("the runs by inning and the score agree with the box score", () => {
     for (const game of games) {
       const { score, inningRuns } = game.view();

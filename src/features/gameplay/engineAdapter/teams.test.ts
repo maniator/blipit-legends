@@ -42,9 +42,10 @@ describe("what the new engine is told before the first pitch", () => {
     const home = rested.playerOverrides[1];
     const arm = rested.rosterPitchers[1][1];
     const batter = rested.lineupOrder[1][0];
-    home[arm] = { ...home[arm], condition: 0.4 };
+    home[arm] = { ...home[arm], condition: 0.4, startsSoon: true };
     home[batter] = { ...home[batter], condition: 0.4 };
     expect(JSON.stringify(setupFrom(rested, 1)).match(/"condition":0.4/g)).toHaveLength(1);
+    expect(setupFrom(rested, 1).teams[1].players[arm].startsSoon).toBe(true);
     expect(JSON.stringify(setupFrom(state, 1))).not.toContain("condition");
   });
 

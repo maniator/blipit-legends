@@ -8,6 +8,7 @@
  * set to `game.derivedSeed` so that GameInner can reinitSeed at the correct
  * point in the game bootstrap sequence (after navigation, before handleStart).
  */
+import { resolveRole } from "@blipit/league";
 import {
   customTeamToBenchRoster,
   customTeamToDisplayName,
@@ -32,8 +33,8 @@ import { loadSeasonTeamRoster } from "./loadSeasonTeamRoster";
 import { starterChoices } from "./starterChoices";
 
 /**
- * Index of the pitcher who starts, or null (the first one listed) for a team without starters or
- * without rest records. A chosen starter who isn't rested any more gives way to the next in turn.
+ * Index of the pitcher who starts, or null (the first one listed) for a team without rest records.
+ * A chosen starter who isn't rested any more gives way to the next in turn.
  */
 async function pickStarterIdx(
   db: BallgameDb,
@@ -50,7 +51,7 @@ async function pickStarterIdx(
   return idx >= 0 ? idx : null;
 }
 
-/** The team's players, with how rested its pitchers are. */
+/** The team's players, with how rested its pitchers are and who is in the rotation. */
 async function withRest(
   db: BallgameDb,
   { id: seasonTeamId }: SeasonTeamRecord,
@@ -59,9 +60,14 @@ async function withRest(
   const players = customTeamToPlayerOverrides(team);
   const states = await readStored<SeasonPlayerStateRecord>(db.seasonPlayerState, { seasonTeamId });
   const rest = new Map(states.map((state) => [state.playerId, state.pitcherAvailability]));
-  for (const { id } of team.roster.pitchers) {
+  const { pitchers } = team.roster;
+  const isInRotation = (id: string) => resolveRole(id, { pitchers }) === "SP";
+  const hasRelievers = pitchers.some(({ id }) => !isInRotation(id));
+  for (const { id } of pitchers) {
     const condition = rest.get(id);
-    if (condition !== undefined) players[id] = { ...players[id], condition };
+    if (condition === undefined) continue;
+    const startsSoon = hasRelievers && isInRotation(id);
+    players[id] = { ...players[id], condition, ...(startsSoon && { startsSoon }) };
   }
   return players;
 }

@@ -60,6 +60,7 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
       fielding: toEngine((player?.fielding ?? estimatedFielding(id)) - AVERAGE_FIELDING),
     },
     ...(pitches && player?.condition !== undefined && { condition: player.condition }),
+    ...(pitches && player?.startsSoon && { startsSoon: true }),
   };
 };
 

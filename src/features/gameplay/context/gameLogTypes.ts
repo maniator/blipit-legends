@@ -91,6 +91,8 @@ export type PitcherLogEntry = {
    * of today's engine and in older saves.
    */
   gaveUpLead?: boolean;
+  /** How many runners were on base when this pitcher came in. Absent in the same games. */
+  runnersOnEntry?: number;
   /** Runs in `runsAllowed` that scored because of errors. Absent in older saves. */
   unearnedRuns?: number;
   homersAllowed: number;

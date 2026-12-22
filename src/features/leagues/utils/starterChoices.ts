@@ -22,7 +22,7 @@ export interface Starter {
   daysSincePitching: number;
   /** How many games from now this pitcher is rested. 0 when rested already. */
   readyIn: number;
-  /** Tired pitchers can't be chosen: today's game wouldn't make them pitch any worse. */
+  /** Tired pitchers can't be chosen. */
   isRested: boolean;
   /** Whose turn it is, and who starts when nobody is chosen. */
   isNext: boolean;
@@ -83,9 +83,11 @@ export async function starterChoices(
   );
   const stateOf = new Map(playerStates.map((state) => [state.playerId, state]));
 
-  return pitchers.flatMap(({ id, name }) => {
+  return pitchers.flatMap(({ id, name, pitchingRole }) => {
     const state = stateOf.get(id);
-    if (!state || resolveRole(id, { pitchers }) !== "SP") return [];
+    // One who does both can be chosen, also when five others take turns.
+    const canStart = pitchingRole === "SP/RP" || resolveRole(id, { pitchers }) === "SP";
+    if (!state || !canStart) return [];
     const isRested = state.pitcherAvailability >= spEligibilityThreshold;
     return {
       id,

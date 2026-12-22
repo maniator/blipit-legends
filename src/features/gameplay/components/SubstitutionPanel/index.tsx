@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { TeamCustomPlayerOverrides } from "@feat/gameplay/context/index";
 import Icon from "@shared/components/Icon";
+import { restOf } from "@shared/components/StatusPill/restOf";
 import { theme } from "@shared/theme";
 
 import {
@@ -54,6 +55,10 @@ const getPlayerLabel = (id: string, overrides: TeamCustomPlayerOverrides): strin
   const pos = overrides[id]?.position;
   return pos ? `${name} (${pos})` : name;
 };
+
+/** How rested a pitcher is before a league game, in the words of the team page. */
+const restNote = (condition: number | undefined): string =>
+  condition === undefined ? "" : `, ${restOf(condition)}`;
 
 const BASE_NAMES = ["1st", "2nd", "3rd"];
 
@@ -324,6 +329,7 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
                     <option key={id} value={idx}>
                       {getPlayerLabel(id, playerOverrides)}
                       {pitcherRoles[id] ? ` [${pitcherRoles[id]}]` : ""}
+                      {restNote(playerOverrides[id]?.condition)}
                     </option>
                   ))}
                 </SelectField>

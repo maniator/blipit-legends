@@ -70,10 +70,12 @@ export const computeWHIP = (
  *
  * @param pitcherGameLog - State.pitcherGameLog — [away pitchers, home pitchers]
  * @param finalScore     - Final [away, home] score for SV/HLD/BS computation.
+ * @param winnerId       - The winning pitcher, where it is known.
  */
 export const computePitcherGameStats = (
   pitcherGameLog: [PitcherOuting[], PitcherOuting[]],
   finalScore: [number, number],
+  winnerId?: string,
 ): { teamIdx: 0 | 1; result: PitcherGameResult }[] => {
   const output: { teamIdx: 0 | 1; result: PitcherGameResult }[] = [];
 
@@ -86,7 +88,7 @@ export const computePitcherGameStats = (
     const otherIdx = teamIdx === 0 ? 1 : 0;
     const teamWon = finalScore[teamIdx] > finalScore[otherIdx];
 
-    const saveHoldBS = computeSaveHoldBS(entries, teamWon, teamIdx);
+    const saveHoldBS = computeSaveHoldBS(entries, teamWon, teamIdx, winnerId);
 
     // Merge entries by pitcherId in case the same pitcher appears twice (rare edge case).
     const byPitcher: Record<string, PitcherOuting> = {};
