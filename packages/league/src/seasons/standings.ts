@@ -28,7 +28,14 @@ export function deriveStandings(
   seasonTeamIds: string[],
   rulesetVersion: number,
 ): TeamStandingRow[] {
-  const regularGames = completedGames.filter((game) => !isFinalGame(game));
+  return rankTeams(countRecords(completedGames, seasonTeamIds), completedGames, rulesetVersion);
+}
+
+/** The record of each team, in the order of the ids. The games of the final don't count. */
+export function countRecords(
+  completedGames: SeasonGameRecord[],
+  seasonTeamIds: string[],
+): TeamStandingRow[] {
   const rows = new Map<string, TeamStandingRow>();
 
   // Initialize all teams with zeroed records.
@@ -36,7 +43,7 @@ export function deriveStandings(
     rows.set(id, { seasonTeamId: id, wins: 0, losses: 0, ties: 0, winPct: 0, runDifferential: 0 });
   }
 
-  for (const game of regularGames) {
+  for (const game of completedGames.filter((game) => !isFinalGame(game))) {
     const score = finalScoreOf(game);
     if (!score) continue;
     const { homeScore, awayScore } = score;
@@ -62,17 +69,24 @@ export function deriveStandings(
     away.runDifferential -= diff;
   }
 
-  // Compute winPct and sort.
-  const result = [...rows.values()].map((row) => {
+  return [...rows.values()].map((row) => {
     const gamesPlayed = row.wins + row.losses + row.ties;
     const winPct = gamesPlayed > 0 ? (row.wins + 0.5 * row.ties) / gamesPlayed : 0;
     return { ...row, winPct };
   });
+}
 
-  const winPcts = [...new Set(result.map(({ winPct }) => winPct))].sort((a, b) => b - a);
+/** Puts records in order. Only the teams in `records` are compared when some are level. */
+export function rankTeams(
+  records: TeamStandingRow[],
+  completedGames: SeasonGameRecord[],
+  rulesetVersion: number,
+): TeamStandingRow[] {
+  const regularGames = completedGames.filter((game) => !isFinalGame(game));
+  const winPcts = [...new Set(records.map(({ winPct }) => winPct))].sort((a, b) => b - a);
   return winPcts.flatMap((winPct) =>
     rankTiedTeams(
-      result.filter((row) => row.winPct === winPct),
+      records.filter((row) => row.winPct === winPct),
       regularGames,
       rulesetVersion,
     ),

@@ -1,9 +1,8 @@
 import * as React from "react";
 
-import { FINAL_FORMAT } from "@blipit/league";
+import { divisionsOf, FINAL_FORMAT } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
-import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
-import { deriveStandings } from "@feat/league/utils/deriveStandings";
+import type { SeasonGameRecord } from "@feat/league/storage/types";
 import FinalCard from "@feat/leagues/components/FinalCard";
 import LeagueChampions from "@feat/leagues/components/LeagueChampions";
 import NextSeasonButton from "@feat/leagues/components/NextSeasonButton";
@@ -176,17 +175,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     [gameResults],
   );
 
-  const seasonTeamIds = React.useMemo(
-    () => seasonTeams.map((t: SeasonTeamRecord) => t.id),
-    [seasonTeams],
-  );
-
-  const rulesetVersion = season?.rulesetVersion ?? 1;
-  const standings = React.useMemo(
-    () => deriveStandings(completedGames, seasonTeamIds, rulesetVersion),
-    [completedGames, seasonTeamIds, rulesetVersion],
-  );
-
   if (loading || gamesLoading) {
     return (
       <PageContainer data-testid="season-home">
@@ -214,6 +202,25 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   }
 
   const { day, totalDays, isInFinal } = seasonProgressOf(season);
+
+  const hasDivisions = divisionsOf(season).length > 0;
+  const standings =
+    seasonTeams.length > 0 ? (
+      <>
+        {finalSeries && <StandingsHeading>Regular season</StandingsHeading>}
+        <SeasonStandings
+          season={season}
+          seasonTeams={seasonTeams}
+          games={completedGames}
+          hasFinal={finalSeries !== null}
+        />
+      </>
+    ) : (
+      <EmptyState
+        title="No games played yet"
+        body="Standings will appear as games are completed."
+      />
+    );
 
   return (
     <PageContainer data-testid="season-home">
@@ -261,23 +268,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             />
           )}
 
-          {standings.length > 0 ? (
-            <>
-              {finalSeries && <StandingsHeading>Regular season</StandingsHeading>}
-              <SeasonStandings
-                seasonId={season.id}
-                standings={standings}
-                seasonTeams={seasonTeams}
-                userSeasonTeamId={userSeasonTeamId}
-                hasFinal={finalSeries !== null}
-              />
-            </>
-          ) : (
-            <EmptyState
-              title="No games played yet"
-              body="Standings will appear as games are completed."
-            />
-          )}
+          {!hasDivisions && standings}
         </>
       )}
 
@@ -363,6 +354,9 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           {simError !== null && <SimulateError>{simError}</SimulateError>}
         </SimulateSection>
       )}
+
+      {/* Four tables would push the button of every day off the screen. */}
+      {hasDivisions && season.status !== "complete" && standings}
 
       <NavCardGrid>
         <NavCard>

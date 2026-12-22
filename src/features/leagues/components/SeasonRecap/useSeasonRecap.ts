@@ -30,6 +30,7 @@ export interface RecapTeam {
 export interface SeasonRecapData {
   loading: boolean;
   teams: RecapTeam[];
+  games: SeasonGameRecord[];
   /** Of the regular season. */
   standings: TeamStandingRow[];
   /** Null for a season that the best record won. */
@@ -91,6 +92,7 @@ export function useSeasonRecap({
         // A deleted team keeps the colors its id stands for.
         colors: teamColorsOf(clubById.get(record.customTeamId) ?? { id: record.customTeamId }),
       })),
+      games,
       standings: deriveStandings(
         games,
         seasonTeams.map(({ id }) => id),

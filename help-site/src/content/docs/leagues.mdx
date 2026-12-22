@@ -1,19 +1,19 @@
 ---
 title: "League Mode"
-description: "Run an eight-team season and crown a champion."
+description: "Run a season of 8 or 16 teams and crown a champion."
 ---
 
 import Icon from "../../components/Icon.astro";
 
-A season is eight teams playing 14, 28 or 42 games each. Manage one of them, or sit back and watch the standings change.
+A season has 8 teams playing 14, 28 or 42 games each, or 16 teams playing 60. Manage one of them, or sit back and watch the standings change.
 
-In a season of 28 or 42 games, every team hosts exactly half of them. With 14 games it hosts 6 or 8. A season you started before this change keeps its own schedule, which can be less even.
+In a season of 28, 42 or 60 games, every team hosts exactly half of them. With 14 games it hosts 6 or 8. A season you started before this change keeps its own schedule, which can be less even.
 
 ## Start a season
 
 1. Open [Leagues](/leagues) and press **Start a Season**.
-2. Choose how many games each team plays: 14, 28 or 42. That is also how many days the season has.
-3. Choose where the teams come from: **All autogen** makes all eight, **Mixed** uses some of yours, and **Handpick** uses eight of yours.
+2. Choose 8 or 16 teams, and with 8 teams how many games each of them plays: 14, 28 or 42. The number of games is also how many days the season has.
+3. Choose where the teams come from: **All autogen** makes them all, **Mixed** uses some of yours, and **Handpick** uses only yours.
 4. The last step lists every team. Choose the one you will manage, or **Nobody, just watch**.
 5. Give the season a name if you like, then press **Create Season**.
 
@@ -22,6 +22,15 @@ You can have one active season at a time. The generated teams also show up in [M
 :::
 
 If you only watch, you can still pick a team later: choose it on the season page and press **Manage this team**. You keep that team until the season ends.
+
+## Seasons of 16 teams
+
+The teams are drawn at random into two leagues, East and West, each with a North and a South Division of four teams. Every team plays only inside its own league:
+
+- 12 games against each of the three rivals in its division
+- 6 games against each of the four teams in the other division
+
+Each division has its own table on the season page.
 
 ## Move the season along
 
@@ -56,9 +65,9 @@ If you saved a league game under **Saves**, loading it takes the league game bac
 - Tap a team to see its record, roster, tired pitchers and results.
 - Tap a player there to see their stats this season. Press **Career** for every game they ever played.
 - Tap one of the team's results there to see that game's box score.
-- When every game of the season has been played, the top two teams play [the final](#the-final) for the title.
+- When every game of the season has been played, the top two teams play [the final](#the-final) for the title. A season of 16 teams has no final: the best record of both leagues wins.
 - Teams level on winning percentage are ordered by their games against each other, then by run differential, then by a coin flip. This also decides who plays in the final.
-- If three or more teams are level, their games against each other are counted together.
+- If three or more teams are level, their games against each other are counted together. In a division's table, only the teams of that division are compared.
 - Seasons started before this change go by run differential first, then a coin flip. If a season has level teams and no note under its standings, it uses the older rule.
 
 ## The final
@@ -69,7 +78,7 @@ If you saved a league game under **Saves**, loading it takes the league game bac
 - Before each game of the final that you play or watch with your team, you choose its starting pitcher. The list shows each starter's season and when he last pitched. Tired starters can't be chosen; if all of them are tired, the next in turn starts. If you simulate the game, the next pitcher in turn starts.
 - The final doesn't change the standings or a player's season totals. Its stats have their own tab on the player's page, and they count in the career.
 - The most valuable player is picked from the winning team, by what each player did in the final.
-- Seasons started before this change have no final: the best record wins the title.
+- Seasons of 16 teams, and seasons started before this change, have no final: the best record wins the title.
 
 ## After the last game
 
@@ -77,7 +86,7 @@ The [Leagues](/leagues) page celebrates the champion in its own colors. Below it
 
 - **Season leaders** of the regular season in batting average, home runs, runs batted in, earned run average, strikeouts and saves. Tap one to see that player's season. For batting average a player needs 3.1 trips to the plate for each game of the team, and for earned run average one inning, as in the majors.
 - **The final**, game by game, and its most valuable player.
-- **Regular season**: the standings of all eight teams. In a season without a final they are called **Final standings**.
+- **Regular season**: the standings of all teams. In a season without a final they are called **Final standings**.
 - **Games to remember**, such as the biggest comeback and the longest game. Tap one for its box score.
 - **Your champions**, a banner for every season that was won. Tap one to look back at that season. The page of a season shows the champions of its own league.
 

@@ -81,7 +81,7 @@ const SeasonRecap: React.FunctionComponent<Props> = ({
   children,
   takesFocus = false,
 }) => {
-  const { loading, teams, standings, finalSeries, leaders, bestGames, gamesWithoutStats } =
+  const { loading, teams, games, standings, finalSeries, leaders, bestGames, gamesWithoutStats } =
     useSeasonRecap(season);
   const { pageRef, rememberSpot } = useReturnToSpot(loading ? 0 : 1);
   // On phones the page around this one scrolls.
@@ -175,12 +175,9 @@ const SeasonRecap: React.FunctionComponent<Props> = ({
             {finalSeries ? "Regular season" : "Final standings"}
           </SectionHeading>
           <SeasonStandings
-            seasonId={season.id}
-            standings={standings}
+            season={season}
             seasonTeams={seasonTeams}
-            userSeasonTeamId={
-              seasonTeams.find(({ customTeamId }) => customTeamId === season.userCustomTeamId)?.id
-            }
+            games={games}
             hasFinal={finalSeries !== null}
           />
         </section>

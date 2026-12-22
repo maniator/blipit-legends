@@ -8,16 +8,26 @@ export interface SeasonFormat {
   gamesPerTeam: number;
   /** Games in a row against the same team. */
   seriesLength: number;
+  /** Two leagues of two divisions, each with a schedule of its own. */
+  hasDivisions?: true;
 }
 
 /**
- * Every pair of teams meets equally often, so gamesPerTeam is a multiple of
- * (teams - 1) × seriesLength.
+ * Without divisions every pair of teams meets equally often, so gamesPerTeam is a multiple of
+ * (teams - 1) × seriesLength. With divisions, gamesPerTeam follows from `divisionRounds`.
  */
 export const SEASON_FORMATS: readonly SeasonFormat[] = [
   { preset: "mini", seasonLength: "sprint", teams: 8, gamesPerTeam: 14, seriesLength: 2 },
   { preset: "mini", seasonLength: "standard", teams: 8, gamesPerTeam: 28, seriesLength: 2 },
   { preset: "mini", seasonLength: "marathon", teams: 8, gamesPerTeam: 42, seriesLength: 3 },
+  {
+    preset: "standard",
+    seasonLength: "standard",
+    teams: 16,
+    gamesPerTeam: 60,
+    seriesLength: 3,
+    hasDivisions: true,
+  },
 ];
 
 /** Undefined for a combination that can't be started, such as one from a newer version. */
