@@ -4,6 +4,7 @@ import { PlayerLink, TotalsRow } from "@feat/careerStats/styles";
 import { formatIP } from "@feat/careerStats/utils/computePitcherGameStats";
 import type { TeamBreakdown } from "@feat/leagues/storage/gameBreakdown";
 import type { PitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 
 import type { BatterGameStatRecord, PitcherGameStatRecord } from "@storage/types";
 
@@ -165,11 +166,14 @@ type Props = {
 };
 
 const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, onOpenPlayer }) => {
-  const { batters, substitutes, pitchers, names, seasonTeamId } = team;
+  const { batters, substitutes, pitchers, names, seasonTeamId, logo } = team;
   const hitNotes = describeHits(batters);
   return (
     <TeamSection aria-label={names.full}>
-      <TeamHeading>{names.full}</TeamHeading>
+      <TeamHeading>
+        <TeamLogo team={logo} size={40} gap />
+        {names.full}
+      </TeamHeading>
       {batters.length > 0 && (
         <StatTable
           title="Batting"

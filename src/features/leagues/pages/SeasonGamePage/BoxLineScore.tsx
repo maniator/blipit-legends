@@ -3,6 +3,7 @@ import * as React from "react";
 import { DividerTd, Table, Td, Th } from "@feat/gameplay/components/LineScore/styles";
 import TeamName from "@feat/leagues/components/TeamName";
 import type { GameBreakdown } from "@feat/leagues/storage/gameBreakdown";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 
 import { LineScoreScroller, LineScoreTeamTd, LineScoreTeamTh } from "./styles";
 
@@ -49,6 +50,7 @@ const BoxLineScore: React.FunctionComponent<Props> = ({ teams, lineScore }) => {
           {([AWAY, HOME] as const).map((side) => (
             <tr key={side}>
               <LineScoreTeamTd title={teams[side].names.full}>
+                <TeamLogo team={teams[side].logo} size={20} gap />
                 <TeamName names={teams[side].names} />
               </LineScoreTeamTd>
               {lineScore[AWAY].map((_, index) => (

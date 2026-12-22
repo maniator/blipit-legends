@@ -33,7 +33,6 @@ def everything(athlete, work):
     yield headgear.catcher_helmet(skull)
     yield headgear.mask(skull)
     yield equipment.glove(athlete)
-    yield equipment.mitt(athlete)
     yield equipment.chest_protector(athlete, work)
     yield equipment.shin_guard(athlete)
     yield equipment.bat(athlete)

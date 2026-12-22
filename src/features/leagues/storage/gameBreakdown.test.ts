@@ -209,6 +209,23 @@ describe("loadGameBreakdown", () => {
     ]);
   });
 
+  it("draws a saved team's own mascot, and a deleted team's from its name in the season", async () => {
+    const now = "2026-12-22T00:00:00.000Z";
+    await db.teams.insert({
+      id: "ct_away",
+      schemaVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+      name: "Foxes",
+      logo: { mascot: "bear" },
+    } as Parameters<typeof db.teams.insert>[0]);
+    await addGame("sg");
+    await runHeadlessGame({ seasonGameId: "sg", claimToken: "t" });
+    const { teams } = (await loadGameBreakdown(db, "sg"))!;
+    expect(teams[0].logo).toMatchObject({ id: "ct_away", name: "Foxes", logo: { mascot: "bear" } });
+    expect(teams[1].logo).toMatchObject({ id: "ct_home", name: "home", city: "Port" });
+  });
+
   it("says that an old skipped game was never played", async () => {
     await addOldGame("old");
     await addRun("old", { rngState: null, innings: 9 });

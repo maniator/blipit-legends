@@ -12,6 +12,7 @@ import SeasonStandings from "@feat/leagues/components/SeasonStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { useFinalSeries } from "@feat/leagues/hooks/useFinalSeries";
+import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
@@ -175,6 +176,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     [gameResults],
   );
 
+  const logos = useSeasonLogos(seasonTeams);
+
   if (loading || gamesLoading) {
     return (
       <PageContainer data-testid="season-home">
@@ -247,6 +250,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             season={season}
             seasonTeams={seasonTeams}
             userSeasonTeamId={userSeasonTeamId}
+            logos={logos}
             disabled={simulating || launchingGame || skippingAhead}
           />
 

@@ -55,6 +55,7 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `paint_kit.py`, `occlusion.py`                          | Normal and mask textures                                                                                    |
 | `rocketbox.py`, `grip.py`                               | Fits an avatar to the skeleton; solves how each finger closes on a bat handle, hangs loose and makes a fist |
 | `helmet.py`                                             | Batting helmet, as a distance field                                                                         |
+| `mitt.py`                                               | Sculpts the catcher's mitt finely, and hands it on as if it were a scan                                     |
 | `scans.py`                                              | Turns 3D scans of a real glove and shoe into light, unbranded models                                        |
 | `wardrobe.py`                                           | Caps, and the collar and undershirt that show at the neck                                                   |
 | `expressions.py`                                        | Which of the avatars' face shapes close-ups keep, for blinking, gaze and moods                              |

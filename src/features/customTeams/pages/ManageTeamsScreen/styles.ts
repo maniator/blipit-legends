@@ -109,9 +109,9 @@ export const TeamInfo = styled.div`
   flex: 1;
   min-width: 0;
 
-  /* The buttons need a phone's full width, so the name gets a line of its own. */
+  /* The buttons need a phone's full width, so the logo and name get a line of their own. */
   ${mq.mobile} {
-    flex-basis: 100%;
+    flex-basis: calc(100% - 60px);
   }
 `;
 

@@ -51,7 +51,7 @@ const overhead = (): PerspectiveCamera => {
 const drawn = (root: Group, { team, playerId, equipment }: ActorTrack) =>
   root.children.filter(
     ({ name, visible }) =>
-      visible && name.startsWith(`actor:${team}:${playerId}:${equipment.head}:${equipment.glove}`),
+      visible && name.startsWith(`actor:${team}:${playerId}:${equipment.head}:${equipment.glove}:`),
   );
 
 /** The arm that the game gives a pitcher, wherever in the field or on the way there he is. */

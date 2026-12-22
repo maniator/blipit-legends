@@ -50,6 +50,11 @@ vi.mock("@testing-library/react", async (importActual) => {
   };
 });
 
+// Team logos stay empty in tests. Their drawings load on demand, and a test file that ends while
+// they are still loading leaves the test runner waiting forever. Tests of the logos themselves call
+// vi.unmock and load the drawings first.
+vi.mock("@feat/teamLogos/hooks/useLogoArt", () => ({ useLogoArt: () => null }));
+
 // ---------------------------------------------------------------------------
 // Mock window.speechSynthesis so announce.ts can be imported without errors.
 // announce.ts accesses window.speechSynthesis at module-load time, so this

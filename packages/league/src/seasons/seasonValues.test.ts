@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { SeasonRules } from "./final";
 import { deriveSeasonValues, isSeasonOver, pickChampion, type PitcherRest } from "./seasonValues";
 import type { SeasonGameRecord } from "./types";
 
@@ -65,7 +66,7 @@ describe("deriveSeasonValues", () => {
 });
 
 describe("the end of a season without a final", () => {
-  const older = { rulesetVersion: 1 };
+  const older: SeasonRules = { rulesetVersion: 1 };
 
   it("is over only once every game has been played", () => {
     expect(isSeasonOver([game(0, ["a", "b"], won), game(1, ["b", "a"])], older)).toBe(false);

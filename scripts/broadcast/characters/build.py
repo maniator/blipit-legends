@@ -17,6 +17,7 @@ from athlete import MORPHS, REST, Athlete
 from equipment import Hand
 from glb import Writer
 from lod import LEVELS, STANDOFF, budget, ordered, simplify
+from mitt import mitt
 from PIL import Image
 from rig import full_weights, helpers, top_four
 from unwrap import pack
@@ -47,8 +48,9 @@ if __name__ == "__main__":
     parts = pickle.loads((work / "parts.pickle").read_bytes())
     OUT.mkdir(parents=True, exist_ok=True)
     shaded = work / "ao.npz"
-    if shaded.exists() and all(len(v) == len(parts[k].v) for k, v in np.load(shaded).items()):
-        for k, v in np.load(shaded).items():
+    baked = dict(np.load(shaded)) if shaded.exists() else {}
+    if baked.keys() == parts.keys() and all(len(v) == len(parts[k].v) for k, v in baked.items()):
+        for k, v in baked.items():
             parts[k].ao = v
     else:
         occlusion.bake(parts)
@@ -58,6 +60,7 @@ if __name__ == "__main__":
     contract = list(athlete.joints)
     names = contract + [b[0] for b in bones]
     parts["glove"] = scans.glove(sys.argv[3], Hand(athlete), contract, len(MORPHS))
+    parts["mitt"] = mitt(Hand(athlete), contract, len(MORPHS))
     parts["shoe"] = scans.cleat(sys.argv[3], parts["shoe"], len(MORPHS))
     gear, cloth = ([parts[name] for name in names] for names in (GEAR, GARMENTS))
     pack(gear, KIT)
@@ -82,7 +85,7 @@ if __name__ == "__main__":
         for part in gear + cloth:
             keep, f = ordered(faces[part.name], len(part.v))
             joints, share = top_four(weights[part.name][keep])
-            v = part.v + part.n * STANDOFF.get(level, {}).get(part.name, 0)
+            v = part.v + (part.n if part.out is None else part.out) * STANDOFF.get(level, {}).get(part.name, 0)
             writer.mesh(part.name, f, v[keep], part.n[keep], part.uv[keep], joints, share, part.z[keep], part.m[keep], MORPHS)
         size = writer.save(OUT / f"equipment-{level}.glb")
         print(f"equipment-{level}.glb {size / 1024:7.0f} KB ", {k: len(f) for k, f in faces.items()})
