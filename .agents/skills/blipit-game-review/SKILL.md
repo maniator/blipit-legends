@@ -64,7 +64,7 @@ node $S/film.mjs --plays homerun,double,steal --each 3 --out /tmp/review/film
 node $S/film.mjs --plays 59 --from 18 --to 20 --fps 15 --close batter --out /tmp/review/close
 ```
 
-At most two 3D runs at a time on a machine without a graphics card. Both scripts take `--help`, and use `CHROMIUM_PATH` when it is set. If 3D is not in the checkout yet, `--view 3d` says that it did not open.
+At most two 3D runs at a time on a machine without a graphics card. Both scripts want a new `--out` folder for every run, take `--help`, and use `CHROMIUM_PATH` when it is set. If 3D is not in the checkout yet, `--view 3d` says that it did not open.
 
 **Then open the pictures.** "No problems measured" only covers what a script can measure. Look at every screenshot and film sheet at full size.
 

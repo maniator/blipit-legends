@@ -17,7 +17,7 @@ Many small faults show in fewer than one play in a hundred. Where a test can cou
 
 - The ball leaves the hand, meets the bat, enters the glove and touches the ground. It passes through none of them.
 - Fielders take a sensible path, the right one makes the play, others back up and cover bases.
-- Slide, tag and call come in that order. A safe runner ends on the bag.
+- On a tag play, slide, tag and call come in that order. On a force, the ball beats the foot to the bag. A safe runner ends on the bag.
 - Rough real timings: a pitch takes 0.4 to 0.5 s to the plate; home to first a little over 4 s; catcher to second about 2 s; a home run trot 20 to 25 s.
 
 ## Cameras

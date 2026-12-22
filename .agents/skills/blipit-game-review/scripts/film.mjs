@@ -10,7 +10,7 @@
  * the graphics on top (use play.mjs for those), and say nothing about speed or sound. The ballpark's
  * scoreboard shows the latest inning found, not the inning of the play, so don't judge it here.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -19,7 +19,7 @@ import { isPositive, loadPlaywright, openSetup, stopFor, text } from "./shared.m
 
 const USAGE = `Options:
   --url      dev server (default http://127.0.0.1:5199)
-  --out      folder for the sheets (default game-review-film in the temp folder)
+  --out      new or empty folder for the sheets (default game-review-film in the temp folder)
   --plays    comma list of results or kinds, or play numbers from plays.txt,
              or "list" to only list every play
              (default homerun,double,single,ground_out,fly_out,strikeout,walk,steal)
@@ -69,6 +69,11 @@ const MAX_FRAMES = 72;
 /** More than this on one sheet and the frames are too small to judge. */
 const FRAMES_PER_SHEET = 24;
 const wanted = opts.plays === "list" ? [] : opts.plays.split(",").map((name) => name.trim());
+
+mkdirSync(opts.out, { recursive: true });
+// Sheets of an earlier build, shape or time of day must not pass for these.
+if (readdirSync(opts.out).length)
+  stopFor(`${opts.out} already holds files; use a new --out`, USAGE);
 
 const { chromium } = loadPlaywright();
 const browser = await chromium.launch({
@@ -158,7 +163,6 @@ const summary = await page.evaluate(
   [Number(opts.innings), isResult, isNumber, Number(opts.each)],
 );
 
-mkdirSync(opts.out, { recursive: true });
 writeFileSync(
   path.join(opts.out, "plays.txt"),
   `${summary
@@ -254,6 +258,8 @@ async function filmSheet({ index, from, step, frames, width, height, columns, cl
       camera.updateProjectionMatrix();
     };
   } else if (settle) {
+    // Finish any swing left over from the play filmed before this one.
+    rig.update(view(Math.max(0, from - 1)), "auto", 2);
     // Let the camera operator settle before the first frame is kept.
     for (let t = Math.max(0, from - 1); t < from; t += 0.1) rig.update(view(t), "auto", 0.1);
   }
