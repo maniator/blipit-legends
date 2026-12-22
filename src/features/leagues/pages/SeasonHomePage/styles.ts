@@ -157,6 +157,8 @@ export const StandingsTd = styled.td`
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
   color: ${({ theme }) => theme.colors.textBody};
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
+  /* A long word in a team name would run over the numbers. */
+  overflow-wrap: anywhere;
 
   &:not(:first-child) {
     text-align: center;
