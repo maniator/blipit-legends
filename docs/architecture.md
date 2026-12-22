@@ -80,10 +80,10 @@ The app uses **React Router v7** (`react-router` package — not `react-router-d
 | `/leagues`                   | `LeaguesHubPage`                  | Active and past seasons                                                                      |
 | `/leagues/new`               | `LeagueSetupWizard`               | Creates a season                                                                             |
 | `/leagues/:seasonId`         | `SeasonHomePage`                  | Standings and advancing the season; `/schedule` and `/teams/:seasonTeamId` below it          |
+| `/leagues/:seasonId/teams/:seasonTeamId/players/:playerId` | `SeasonPlayerPage`                | A league player's stats, this season first. Link with `seasonPlayerPath` (`features/leagues/utils/leaguePaths.ts`) |
 | `/stats`, `/stats/:teamId`   | `CareerStatsPage`                 | Career stats; one player at `/stats/players/:playerId` or `/stats/:teamId/players/:playerId` |
 | `/credits`, `/contact`       | `CreditsPage`, `ContactPage`      | Credits for work by others; bug reports and messages                                         |
 | `/help/…`                    | static pages from `help-site/`    | How to Play. Not part of the app: see [The help site](#the-help-site)                        |
-
 ### League games
 
 `LeagueGamePage` gives each league game an address. The address only says which game: `loadLeagueGame` (`features/leagues/utils/leagueGame.ts`) reads from the season whether it can be played.

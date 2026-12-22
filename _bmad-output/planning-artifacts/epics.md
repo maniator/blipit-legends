@@ -798,7 +798,7 @@ LG-1 to LG-4. A team in an active season is already safe (16.11). Today, deletin
 
 LG-26 and LG-27, what is left of League v1. "View teams" opens all teams instead of that season's, and the editor says a team is locked only after you press Save.
 
-- **Done when:** "View teams" opens that season's teams. Cards of locked teams show a lock, and Edit says why before you type. Generated teams show "Auto". The last 11px text, in the season setup page, is 12px.
+- **Done when:** "View teams" opens that season's teams. Cards of locked teams show a lock, and Edit says why before you type. Generated teams show "Auto". The last 11px text, in the season setup page, is 12px. Going back from a player to the team page returns to the player that was tapped, not to the top. League pages don't say "not found" or "no games" before they have looked: the hub, season, schedule and setup pages move to `useStoredRecords`.
 
 ### Story 19.11: League package
 
@@ -841,6 +841,12 @@ LG-5 and LG-10 to LG-14: starters rotate, relievers rest, home games are even, t
 The PRD measures "no season ends stuck" and how many started seasons get finished. The app reports neither.
 
 - **Done when:** Starting, finishing and abandoning a season each send one report. Opening a season that is stuck, has no champion or doesn't add up sends one too. No names or ids.
+
+### Story 19.17: Player stats from a league team
+
+On a league team's page the players were plain text. Each name now opens that player's stats: this season first, the whole career one tap away.
+
+- **Done when:** Hitters, bench and pitchers all open, also without games and after their team was deleted. Back returns to the team.
 
 ## Epic 20: Extra 3D features
 

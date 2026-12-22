@@ -187,6 +187,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     locked: deciding || panel !== null || onRadio,
     tapEndsReplay: autoReplay || replayComing,
   });
+
   const extras = [
     ...more,
     watchRow({
