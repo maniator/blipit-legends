@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { type UniformScene, type UniformTeam } from "@blipit/scene3d/renderer/UniformScene";
+import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { appLog } from "@shared/utils/logger";
 
 import { QuietButton } from "../shared.styles";
@@ -23,6 +24,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   colors,
   abbreviation,
   player,
+  logo,
   onRetry,
 }) => {
   const holder = React.useRef<HTMLDivElement>(null);
@@ -30,6 +32,8 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   const [status, setStatus] = React.useState<Status>("loading");
   const [degrees, setDegrees] = React.useState(0);
   const { primary, secondary } = colors;
+  // As text, because the editor makes a new object with every key typed.
+  const logoText = JSON.stringify(logo);
 
   React.useEffect(() => {
     const host = holder.current;
@@ -50,7 +54,12 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     );
     const open = async () => {
       const { UniformScene: Uniforms } = await import("@blipit/scene3d/renderer/UniformScene");
-      const opened = await Uniforms.create(surface, import.meta.env.BASE_URL, abort.signal);
+      const opened = await Uniforms.create(
+        surface,
+        import.meta.env.BASE_URL,
+        abort.signal,
+        drawUniformLogos,
+      );
       if (abort.signal.aborted) return opened.dispose();
       created = opened;
       observer.observe(surface);
@@ -74,11 +83,12 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     if (!scene) return;
     // New uniforms take a moment to make, so wait until typing or dragging a color pauses.
     const timer = setTimeout(() => {
-      scene.dress({ colors: { primary, secondary }, abbreviation, player });
+      const team = JSON.parse(logoText) as UniformTeam["logo"];
+      scene.dress({ colors: { primary, secondary }, abbreviation, player, logo: team });
       setStatus("ready");
-    }, 100);
+    }, 250);
     return () => clearTimeout(timer);
-  }, [scene, primary, secondary, abbreviation, player]);
+  }, [scene, primary, secondary, abbreviation, player, logoText]);
   React.useEffect(() => scene?.turn(degrees * RADIANS), [scene, degrees]);
 
   const drag = (event: React.PointerEvent) => {

@@ -129,13 +129,20 @@ const segmentIndex = (segments: ActorSegment[], t: number): number => {
 /** Gaits that are one and the same at a given speed, so a change of name is not a change of step. */
 const RUNS = new Set<MotionName>(["jog", "run", "field_catch_run"]);
 /** Starts that end in the stride a run begins with, and what can take over from a run's last one. */
-const INTO_RUN = new Set<MotionName>([...RUNS, "bat_drop_run", "bat_bunt_run", "runner_break"]);
+const INTO_RUN = new Set<MotionName>([
+  ...RUNS,
+  "bat_drop_run",
+  "bat_bunt_run",
+  "runner_break",
+  "runner_tag_break",
+]);
 const FROM_RUN = new Set<MotionName>([
   ...RUNS,
   "slide_feet",
   "slide_popup",
   "slide_hook",
   "slide_head",
+  "field_layout",
 ]);
 /** Slower than this, metres a second, someone has all but stopped and steps off anew. */
 const UNDER_WAY = 2;
@@ -354,7 +361,10 @@ const wayOf = (
 
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
   if (!isLocomotion(seg.motion))
-    return sampleMotion(seg.motion, seg.offset + (t - seg.t0), seg.params);
+    return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
+      ...seg.params,
+      ...watched(seg, root),
+    });
   // Poses are for the reference height, so distances are measured in the same units.
   const scale = track.physique.height;
   return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {

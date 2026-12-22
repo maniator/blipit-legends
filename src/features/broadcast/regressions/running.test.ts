@@ -1,5 +1,6 @@
 import { FIRST } from "@blipit/scene3d/field/geometry";
-import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
@@ -67,4 +68,55 @@ it("rounds first on every single to the outfield", async () => {
   }
   expect(singles).toBeGreaterThan(8);
   expect(problems).toEqual([]);
+}, 300_000);
+
+const SPRINT_STARTS = ["bat_drop_run", "bat_bunt_run", "runner_break", "runner_tag_break"];
+
+/** How far, degrees, the higher of the two knees is lifted in front of the hips. */
+const kneeLift = (track: ActorTrack, t: number): number => {
+  const { root, scale, pose } = sampleActor(track, t);
+  const joints = jointsOf(pose);
+  const [before, after] = [sampleActor(track, t - 0.05), sampleActor(track, t + 0.05)].map((at) =>
+    toWorld(at.root, at.scale, at.pose.pelvis),
+  );
+  const [x, z] = [after[0] - before[0], after[2] - before[2]];
+  const gone = Math.max(1e-6, Math.hypot(x, z));
+  const lifts = (["l", "r"] as const).map((side) => {
+    const hip = toWorld(root, scale, joints[`thigh_${side}`]);
+    const knee = toWorld(root, scale, joints[`calf_${side}`]);
+    const ahead = ((knee[0] - hip[0]) * x + (knee[2] - hip[2]) * z) / gone;
+    return (Math.atan2(ahead, hip[1] - knee[1]) * 180) / Math.PI;
+  });
+  return Math.max(...lifts);
+};
+
+/** Reported: running with the knees in the air, like jogging in place. */
+it("lifts the knees no higher than people do when they start to run", () => {
+  const highest = { sprints: [] as [number, string][], jogs: [] as [number, string][] };
+  for (const script of game) {
+    for (const track of script.actors) {
+      for (const [i, { motion, t0, t1 }] of track.segments.entries()) {
+        const sprints = SPRINT_STARTS.includes(motion);
+        const last = track.segments[i - 1];
+        const stood = last && ["stand", "idle", "stand_relaxed"].includes(last.motion);
+        if (!sprints && !(stood && (motion === "jog" || motion === "run"))) continue;
+        // Out of a crouch the thighs begin high; a sprint counts from its second step.
+        const from = t0 + (sprints ? 0.4 : 0.05);
+        const to = Math.min(t1, script.duration, sprints ? t1 : t0 + 0.8);
+        if (to < from + 0.4 || !isShown(track, from) || !isShown(track, to)) continue;
+        let high = 0;
+        for (let t = from; t < to; t += 1 / 30) high = Math.max(high, kneeLift(track, t));
+        highest[sprints ? "sprints" : "jogs"].push([
+          high,
+          `${label(script, track.role, t0)}: ${high.toFixed(0)}`,
+        ]);
+      }
+    }
+  }
+  const over = (kind: keyof typeof highest, most: number): string[] =>
+    highest[kind].filter(([high]) => high > most).map(([, where]) => where);
+  expect(highest.sprints.length).toBeGreaterThan(20);
+  expect(highest.jogs.length).toBeGreaterThan(60);
+  expect(over("sprints", 78)).toEqual([]);
+  expect(over("jogs", 67)).toEqual([]);
 }, 300_000);

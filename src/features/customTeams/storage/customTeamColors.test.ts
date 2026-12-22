@@ -136,16 +136,26 @@ describe("picked mascots", () => {
     );
   });
 
+  it("can be taken off the uniforms during a season", async () => {
+    const id = await store.createCustomTeam(input());
+    await lockInSeason(id);
+    await store.updateCustomTeam(id, { logo: { hiddenOnUniforms: true } });
+    expect((await store.getCustomTeam(id))?.logo).toEqual({ hiddenOnUniforms: true });
+  });
+
   it("survive an export and import, and bad ones are ignored", async () => {
     const bad = { mascot: "<svg onload=x>" };
     await store.importCustomTeams(
       exportCustomTeams([
-        makeTeam({ id: "ct_in", logo: FOX }),
+        makeTeam({ id: "ct_in", logo: { ...FOX, hiddenOnUniforms: true } }),
         makeTeam({ id: "ct_bad", name: "Rockets", logo: bad }),
       ]),
       { allowDuplicatePlayers: true },
     );
-    expect((await store.getCustomTeam("ct_in"))?.logo).toEqual(FOX);
+    expect((await store.getCustomTeam("ct_in"))?.logo).toEqual({
+      ...FOX,
+      hiddenOnUniforms: true,
+    });
     const team = await store.getCustomTeam("ct_bad");
     expect(team?.name).toBe("Rockets");
     expect(team?.logo).toBeUndefined();

@@ -22,9 +22,9 @@ import { router } from "./router";
 
 followEngineLink();
 initSeed();
+titlePages(router);
 reportPages(router);
 startRecordingIfAllowed();
-titlePages(router);
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */
 const UPDATE_DELAY_MS = 15_000;

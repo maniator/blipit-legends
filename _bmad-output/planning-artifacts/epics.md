@@ -434,11 +434,11 @@ Pitches already land where the engine says ([#354](https://github.com/maniator/b
 - **Done when:** A picked pair shows in the game, and a road team that looks alike changes its colors.
 - **Pull request:** [#359](https://github.com/maniator/blipit-legends/pull/359)
 
-### Story 14.11: Strike-zone box
+### Story 14.11: Close pitches with the strike zone
 
-A small box with a dot for each pitch of the at-bat.
+The owner asked on 2026-12-22 for replays of called third strikes and other close pitches, "or what the announcers think is close": the zone and the pitch coming in, while the announcers discuss whether it was a strike, like on TV. This replaces the small box with a dot for each pitch.
 
-- **Done when:** Every dot matches the engine's place and call, and appears only after the call. The box never covers the batter, a manager decision or the score box at 360x640, and it can be turned off. The code reads typed play events only, so that the new engine can feed it.
+- **Done when:** On the new engine, a close pitch shows the zone over the live picture for a moment after the call, and the big ones get a slow replay with the zone. The announcers say what they thought before the picture shows it, and can be wrong. What is drawn and said always matches the engine's record, checked by tests, and nothing gives a call away early. The same game has the same talk, and the game itself never changes. A manager's decision comes before a replay, any press ends one, and the replay setting turns them off. Every line is recorded in the announcers' own voices.
 
 ### Story 14.12: Announcers who sound like people
 
@@ -1228,12 +1228,13 @@ The owner picked "The Legend" the same day.
 - **Done when:** The new logo is a true vector, still reads at the smallest app icon size, is original, and replaces the old one everywhere, including the installed app and the help site. Icons keep their labels for screen readers, and `docs/style-guide.md` describes the new set.
 - **Pull request:** [#425](https://github.com/maniator/blipit-legends/pull/425)
 
-### Story 21.11: Walt and Josie call the regular game
+### Story 21.11: The announcers call the regular game
 
 The owner asked on 2026-12-22 for the recorded radio announcers in Classic, which uses the browser's own voice.
 
 - **Depends on:** the recordings of 14.12, by the same thread
-- **Done when:** You can choose them in Classic. The next pitch waits for them as it does for the voice today. On quick speeds they make only the short calls, and Instant stays silent. Lines without a recording stay on screen, so two voices never mix in a game. Nothing downloads with the sound off, and the offline set asks first. Manager decisions are still announced, on screen or aloud.
+- **Done when:** With the announcer's sound on, Walt's recordings call the game and the next pitch waits for them as it does for the voice today. One voice calls a whole game: the browser's own only where there are no recordings, so two never mix. On Fast he makes only the short calls of plays and gives the final score, and Instant stays silent. Lines without a recording stay on screen, and so do manager decisions. Nothing downloads with the sound off, and only what is heard is kept on the device: the whole set is saved by 3D Broadcast or when you ask for it.
+- **In two steps:** Walt alone first (2026-12-22). His partner joins him once the new partner's recordings are in, and with him the welcome, the sign-off and the banter, which need two.
 
 ### Story 21.12: The main theme plays on in help
 
@@ -1273,7 +1274,7 @@ The owner on 2026-12-22 asked how a new season's teams get their colors, and agr
 
 The owner on 2026-12-22: "should it generate some sort of team logo". Out of five styles they chose mascots, with a decorated letter on caps.
 
-- **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot. Uploading a picture is not part of it.
+- **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot, or take the logo off the 3D uniforms. Uploading a picture is not part of it.
 - **Pull request:** [#464](https://github.com/maniator/blipit-legends/pull/464)
 
 ## Epic 22: Project tools and older open work
@@ -1373,6 +1374,14 @@ The owner on 2026-12-22: "And how analytics for seo stuff should be set up". It 
 
 - **Done when:** The BlipIt dashboard in PostHog shows visits from search engines and AI assistants, the first page of those visits, and how many of the search visits start a game. It counts visits, not people, and shows the help apart from the game.
 - **Not now:** Linking Google Search Console to PostHog. The studio looks again at about 100 search clicks a month.
+
+### Story 22.15: Run only the checks a change needs
+
+The owner on 2026-12-22, about the code moving into packages: "And then we can have ci run based on what package module changed, yea?"
+
+- **Done when:** A pull request checks the packages it changes, the packages that use them, and the app's unit tests that import what changed. App changes skip the package tests. Shared files, and every push to `master`, still run everything. The required checks always report. Which change runs what is in `docs/e2e-testing.md`.
+- **Depends on:** 22.11
+- **Pull request:** [#495](https://github.com/gumlark/blipit-legends/pull/495)
 
 ## Epic 23: Later, once the current work is in
 

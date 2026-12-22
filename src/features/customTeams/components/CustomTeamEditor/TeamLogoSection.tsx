@@ -1,9 +1,10 @@
 import * as React from "react";
 
+import { canRun3D } from "@feat/broadcast/support";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import { useLogoArt } from "@feat/teamLogos/hooks/useLogoArt";
 
-import type { EditorAction, EditorState } from "./editorState";
+import { type EditorAction, type EditorState, logoChoiceOf } from "./editorState";
 import { FieldHint, FormSection, GenerateBtn, SectionHeading } from "./styles";
 import { ColorFieldset, ColorLegend } from "./teamColorsStyles";
 import {
@@ -13,6 +14,7 @@ import {
   MascotLabel,
   MascotPicture,
   MascotRadio,
+  OnUniforms,
 } from "./teamLogoStyles";
 
 type LogoArt = NonNullable<ReturnType<typeof useLogoArt>>;
@@ -66,13 +68,14 @@ type Props = {
 
 export const TeamLogoSection: React.FunctionComponent<Props> = ({ teamId, state, dispatch }) => {
   const art = useLogoArt();
+  const [canShow3D] = React.useState(canRun3D);
   const [picking, setPicking] = React.useState(false);
   const { name, city, colors, mascot } = state;
   // Typing a name or dragging a color must not wait for a hundred drawings.
   const shownName = React.useDeferredValue(name);
   const shownCity = React.useDeferredValue(city);
   const shownColors = React.useDeferredValue(colors);
-  const logo = mascot === undefined ? undefined : { mascot };
+  const logo = logoChoiceOf(state);
   const picked = mascot === undefined ? null : pickedLabel(art, mascot);
   const setMascot = React.useCallback<SetMascot>(
     (choice) => dispatch({ type: "SET_MASCOT", mascot: choice }),
@@ -108,6 +111,20 @@ export const TeamLogoSection: React.FunctionComponent<Props> = ({ teamId, state,
               Use the one from the name
             </GenerateBtn>
           </LogoButtons>
+          <OnUniforms>
+            <input
+              type="checkbox"
+              checked={state.logoOnUniforms}
+              onChange={(e) => dispatch({ type: "SET_LOGO_ON_UNIFORMS", shown: e.target.checked })}
+              aria-describedby="ct-logo-on-uniforms-hint"
+              data-testid="logo-on-uniforms"
+            />
+            Wear the logo on caps and jerseys in 3D
+          </OnUniforms>
+          <FieldHint id="ct-logo-on-uniforms-hint">
+            The mascot goes on the left sleeve, and a decorated letter on caps and helmets.
+            {canShow3D && " To see them, open the 3D players under Team Colors."}
+          </FieldHint>
         </div>
       </LogoLayout>
       {picking && (

@@ -19,17 +19,17 @@ import { rocket } from "./drawings/longThings";
 import { drawLetter, frameLetter } from "./letterFrame";
 import { ellipse, NEAR_HALF } from "./letterObject";
 
-export const foxTailF: Drawing = (colors) => [
-  drawLetter(colors, frameLetter("F", [10, 5, 72, 88])),
-  outlined(
-    "M8 72C4 92 24 97 46 96 78 95 99 78 93 52 91 43 86 37 79 33 81 45 76 55 65 61 52 68 34 72 23 68 16 66 10 66 8 72Z",
-    colors.object,
-  ),
-  fill(
-    "M79 33C86 37 91 43 93 52 95 60 94 67 92 72L85 66 81 71 76 63 70 66 65 61C76 55 81 45 79 33Z",
-    CREAM,
-  ),
-];
+/** The tail curls up behind the stem: in front of the foot, it would turn the F into an E. */
+export const foxTailF: Drawing = (colors) => {
+  // A pale tail on a pale letter would look like part of it.
+  const melts = colors.paleObject && !colors.darkLetter;
+  const fur = melts ? mix(colors.cap, CREAM, 0.45) : colors.object;
+  return [
+    outlined("M62 95C30 100 5 88 4 60 3 44 9 31 20 22 21 38 27 49 38 56 50 63 60 70 62 80Z", fur),
+    fill("M20 22C9 31 3 44 4 60L11 54 16 60 21 52 27 56 30 50C24 43 21 34 20 22Z", CREAM),
+    drawLetter(colors, frameLetter("F", [30, 5, 66, 90])),
+  ];
+};
 
 export const bisonB: Drawing = (colors) => {
   const frame = frameLetter("B", [14, 27, 70, 70]);
