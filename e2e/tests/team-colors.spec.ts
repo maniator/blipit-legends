@@ -39,17 +39,29 @@ test.describe("Team colors", () => {
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
 
-    const section = page.getByTestId("team-colors-section");
     const accent = page.getByTestId("ct-color-accent");
     await page.getByTestId("ct-color-main").getByRole("radio", { name: "Crimson" }).check();
     await accent.getByRole("radio", { name: "Crimson" }).check();
-    await expect(section.getByRole("status")).toContainText("hard to read");
+    await expect(accent.getByRole("status")).toContainText("hard to read");
     await accent.getByRole("radio", { name: "White" }).check();
-    await expect(section.getByRole("status")).toBeEmpty();
+    await expect(accent.getByRole("status")).toBeEmpty();
+
+    const main = page.getByTestId("ct-color-main");
+    await main.getByRole("radio", { name: "Yellow" }).check();
+    await expect(main.getByRole("status")).toContainText("road jersey is gray");
 
     const reset = page.getByTestId("custom-team-colors-reset");
     await reset.press("Enter");
     await expect(reset).toHaveAttribute("aria-disabled", "true");
     await expect(reset).toBeFocused();
+  });
+
+  test("shows the uniform beside the swatches on a sideways phone", async ({ page }) => {
+    await page.setViewportSize({ width: 852, height: 393 });
+    await resetAppState(page);
+    await page.getByTestId("home-manage-teams-button").click();
+    await page.getByTestId("manage-teams-create-button").click();
+    await page.getByTestId("custom-team-colors-reset").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("uniform-road")).toBeInViewport({ ratio: 1 });
   });
 });

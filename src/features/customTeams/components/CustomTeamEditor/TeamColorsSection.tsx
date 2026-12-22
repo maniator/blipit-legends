@@ -14,8 +14,10 @@ import { FieldHint, FormSection, GenerateBtn, SectionHeading } from "./styles";
 import {
   ColorFieldset,
   ColorLegend,
+  ColorsLayout,
   CustomColorInput,
   CustomColorLabel,
+  PreviewColumn,
   ResetRow,
   Swatch,
   SwatchGrid,
@@ -29,9 +31,17 @@ type ColorFieldProps = {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** Says when the uniform can't use the color as picked. */
+  hint: React.ReactNode;
 };
 
-const ColorField: React.FunctionComponent<ColorFieldProps> = ({ id, label, value, onChange }) => {
+const ColorField: React.FunctionComponent<ColorFieldProps> = ({
+  id,
+  label,
+  value,
+  onChange,
+  hint,
+}) => {
   const chosen = TEAM_COLOR_OPTIONS.find((option) => option.value === value);
   return (
     <ColorFieldset data-testid={id}>
@@ -64,6 +74,7 @@ const ColorField: React.FunctionComponent<ColorFieldProps> = ({ id, label, value
         />
         Pick any other {label.toLowerCase()}
       </CustomColorLabel>
+      <FieldHint role="status">{hint}</FieldHint>
     </ColorFieldset>
   );
 };
@@ -85,39 +96,50 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
   const accentShows =
     colors.primary !== colors.secondary &&
     [home.capLetter, home.lettering, road.lettering].includes(colors.secondary);
+  const paleMain = road.jersey !== colors.primary;
   const setColors = (change: Partial<TeamColors>) =>
     dispatch({ type: "SET_COLORS", colors: { ...colors, ...change } });
 
   return (
     <FormSection data-testid="team-colors-section">
       <SectionHeading>Team Colors</SectionHeading>
-      <UniformPreview colors={colors} abbreviation={state.abbreviation} />
-      <ColorField
-        id="ct-color-main"
-        label="Main color"
-        value={colors.primary}
-        onChange={(primary) => setColors({ primary })}
-      />
-      <ColorField
-        id="ct-color-accent"
-        label="Accent color"
-        value={colors.secondary}
-        onChange={(secondary) => setColors({ secondary })}
-      />
-      <FieldHint role="status">
-        {!accentShows &&
-          "This accent is hard to read on the main color, so the letters are white or black instead."}
-      </FieldHint>
-      <ResetRow>
-        <GenerateBtn
-          type="button"
-          aria-disabled={isAutomatic}
-          onClick={() => !isAutomatic && setColors(automatic)}
-          data-testid="custom-team-colors-reset"
-        >
-          Use automatic colors
-        </GenerateBtn>
-      </ResetRow>
+      <ColorsLayout>
+        <PreviewColumn>
+          <UniformPreview colors={colors} abbreviation={state.abbreviation} />
+        </PreviewColumn>
+        <div>
+          <ColorField
+            id="ct-color-main"
+            label="Main color"
+            value={colors.primary}
+            onChange={(primary) => setColors({ primary })}
+            hint={
+              paleMain &&
+              "Too light for a road jersey: it could pass for the home whites. The cap wears it, and the road jersey is gray."
+            }
+          />
+          <ColorField
+            id="ct-color-accent"
+            label="Accent color"
+            value={colors.secondary}
+            onChange={(secondary) => setColors({ secondary })}
+            hint={
+              !accentShows &&
+              "This accent is hard to read on the main color, so the letters are white or black instead."
+            }
+          />
+          <ResetRow>
+            <GenerateBtn
+              type="button"
+              aria-disabled={isAutomatic}
+              onClick={() => !isAutomatic && setColors(automatic)}
+              data-testid="custom-team-colors-reset"
+            >
+              Use automatic colors
+            </GenerateBtn>
+          </ResetRow>
+        </div>
+      </ColorsLayout>
     </FormSection>
   );
 };

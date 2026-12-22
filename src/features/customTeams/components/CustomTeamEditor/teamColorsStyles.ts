@@ -1,4 +1,22 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
+
+/** On short, wide screens the uniforms stay beside the swatches, so every pick can be seen. */
+export const ColorsLayout = styled.div`
+  ${mq.shortNotMobile} {
+    display: grid;
+    grid-template-columns: 256px minmax(0, 1fr);
+    gap: ${({ theme }) => theme.spacing.xl};
+    align-items: start;
+  }
+`;
+
+export const PreviewColumn = styled.div`
+  ${mq.shortNotMobile} {
+    position: sticky;
+    top: ${({ theme }) => theme.spacing.sm};
+  }
+`;
 
 /** Keeps the reset button clear of the hint above it. */
 export const ResetRow = styled.div`
