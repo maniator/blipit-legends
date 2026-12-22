@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CROWD_LINES, PA_SESSION, UMPIRE_SESSIONS } from "./cast.mjs";
+import { CROWD_LINES, PA_SESSION, PLAYER_SESSIONS, UMPIRE_SESSIONS } from "./cast.mjs";
 
 const fileOf = (cacheDir, { text, voice, take }) => {
   const key = createHash("sha1").update(`${text}|${voice}|${take}`).digest("hex");
@@ -23,7 +23,9 @@ export const loadLine = (cacheDir, line) => {
 const [script, cacheDir, takes = "1"] = process.argv.slice(1);
 if (script === fileURLToPath(import.meta.url)) {
   mkdirSync(cacheDir, { recursive: true });
-  const solo = [...UMPIRE_SESSIONS, PA_SESSION].map((session) => session.line);
+  const solo = [...UMPIRE_SESSIONS, ...Object.values(PLAYER_SESSIONS), PA_SESSION].map(
+    (session) => session.line,
+  );
   const { vendor, fan, dugout, ...crowd } = CROWD_LINES;
   solo.push(...vendor, ...fan, ...dugout);
   const jobs = [

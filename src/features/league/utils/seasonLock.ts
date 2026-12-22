@@ -71,6 +71,8 @@ const MAX_WRITE_ATTEMPTS = 5;
  * keeps failing once another tab has written to the document, because tabs don't hear of each
  * other's writes.
  *
+ * `patch` can also work the changes out from the stored document.
+ *
  * `onlyIf` is asked about the stored document right before each try to write, for changes that no
  * longer make sense after something another tab did.
  *
@@ -81,7 +83,7 @@ const MAX_WRITE_ATTEMPTS = 5;
  */
 export async function patchStored<T>(
   { primary: id, collection }: RxDocument<T>,
-  patch: Partial<NoInfer<T>>,
+  patch: Partial<NoInfer<T>> | ((stored: NoInfer<T>) => Partial<NoInfer<T>>),
   onlyIf: (stored: NoInfer<T>) => boolean = () => true,
 ): Promise<boolean> {
   for (let attempt = 1; ; attempt++) {
@@ -90,7 +92,8 @@ export async function patchStored<T>(
     if (!previous) throw new Error(`Nothing to patch: ${id} is gone`);
     if (!onlyIf(previous)) return false;
     try {
-      const document = { ...previous, ...patch };
+      const changes = typeof patch === "function" ? patch(previous) : patch;
+      const document = { ...previous, ...changes };
       await writeSingle(collection.storageInstance, { previous, document }, "patch-stored");
       return true;
     } catch (err) {
@@ -110,7 +113,7 @@ export async function isSeasonActive(db: BallgameDb, seasonId: string): Promise<
 }
 
 /**
- * @throws When another tab has played on in the season since this tab read it. Continuing from
+ * @throws When another tab has played on in the season, or picked a team to manage, since this tab read it. Continuing from
  * old data would replace results that are already final.
  */
 export async function assertSeasonUpToDate(db: BallgameDb, seasonId: string): Promise<void> {
@@ -126,10 +129,13 @@ export async function assertSeasonUpToDate(db: BallgameDb, seasonId: string): Pr
   const isUpToDate =
     storedGames.every(({ id, status }) => knownGames.get(id)?.status === status) &&
     storedSeasons.every(
-      ({ currentGameDay, status }) =>
-        knownSeason?.currentGameDay === currentGameDay && knownSeason.status === status,
+      ({ currentGameDay, status, userCustomTeamId }) =>
+        knownSeason?.currentGameDay === currentGameDay &&
+        knownSeason.status === status &&
+        // Otherwise this tab would play the games of a team that is now managed in the other one.
+        (knownSeason.userCustomTeamId ?? null) === (userCustomTeamId ?? null),
     );
   if (!isUpToDate) {
-    throw new Error("This season was played in another tab. Reload the page to continue here.");
+    throw new Error("This season changed in another tab. Reload the page to continue here.");
   }
 }

@@ -47,5 +47,5 @@ describe("walk-up songs", () => {
     }
     expect(visits).toBeGreaterThan(15);
     // It films a whole game, which takes a busy machine more than the usual 20 seconds.
-  }, 60_000);
+  }, 300_000);
 });
