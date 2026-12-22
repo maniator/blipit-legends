@@ -1,7 +1,7 @@
 import type { BoothLine } from "@feat/broadcast/booth/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pickDeviceVoices } from "./deviceEngine";
+import { pickDeviceVoices, registerFor } from "./deviceEngine";
 import { createVoiceEngine } from "./index";
 import { deliveryFor, finish, SAMPLE_RATE, styleFor, tokenize } from "./kokoro";
 import { createNeuralEngine, splitForSpeech } from "./neuralEngine";
@@ -301,6 +301,33 @@ describe("device voices", () => {
     ]);
     expect(picked.play_by_play?.name).toContain("Guy");
     expect(picked.color?.name).toContain("Zira");
+  });
+
+  it("never lets Walt sound like a woman", () => {
+    const pitchOf = (...installed: SpeechSynthesisVoice[]) => {
+      const picked = pickDeviceVoices(installed);
+      return { walt: registerFor("play_by_play", picked), josie: registerFor("color", picked) };
+    };
+    // Android does not say whether a voice is a man's, and usually lends a woman's.
+    expect(pitchOf(voice("English United States")).walt).toBeLessThan(0.7);
+    expect(
+      pitchOf(voice("English United States"), voice("English United States 2")).walt,
+    ).toBeLessThan(0.7);
+    expect(pitchOf(voice("Google US English")).walt).toBeLessThan(0.7);
+    expect(pitchOf().walt).toBeLessThan(0.7);
+    expect(pitchOf(voice("Microsoft Zira"), voice("Microsoft David"))).toEqual({
+      walt: 1,
+      josie: 1,
+    });
+    // Two people even when there is one man's voice.
+    expect(pitchOf(voice("Microsoft David")).josie).toBeGreaterThan(1.2);
+  });
+
+  it("prefers a man with another accent to a voice that may be a woman's", () => {
+    const man = voice("Google UK English Male", "en-GB");
+    const picked = pickDeviceVoices([voice("Google US English"), man]);
+    expect(picked.play_by_play).toBe(man);
+    expect(picked.color?.name).toBe("Google US English");
   });
 
   it("copes with one voice or none", () => {
