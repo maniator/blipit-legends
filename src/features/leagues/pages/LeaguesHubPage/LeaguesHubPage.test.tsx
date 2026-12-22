@@ -188,9 +188,7 @@ describe("LeaguesHubPage after a season", () => {
     expect(screen.getByTestId("best-game-biggest-win")).toHaveTextContent("Won by 1");
     fireEvent.click(leader);
     expect(router.state.location.pathname).toBe("/leagues/a/teams/a_owls/players/p_zion");
-    expect(router.state.location.state).toEqual({
-      back: { to: "/leagues", label: "Leagues", isPrevious: true },
-    });
+    expect(router.state.location.state).toEqual({ openedFrom: "Leagues" });
   });
 
   it("hangs a banner for every champion, newest first", async () => {

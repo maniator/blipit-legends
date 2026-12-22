@@ -8,14 +8,8 @@ export const seasonPlayerPath = (
 ): string => `${seasonTeamPath(seasonId, seasonTeamId)}/players/${encodeURIComponent(playerId)}`;
 
 /**
- * Where the player page's Back button leads, for a link that isn't on the player's team page:
- * `navigate(seasonPlayerPath(...), { state })`. Without it, Back leads to the team.
+ * The name of the page a player was opened from:
+ * `navigate(seasonPlayerPath(...), { state })`. Back then returns to that very visit, with its place
+ * on the page. Without it, Back opens the team's page.
  */
-export type SeasonPlayerLocationState = {
-  back: {
-    to: string;
-    label: string;
-    /** `to` is the page before this one, so Back can return to the spot that was left. */
-    isPrevious?: boolean;
-  };
-} | null;
+export type SeasonPlayerLocationState = { openedFrom: string } | null;

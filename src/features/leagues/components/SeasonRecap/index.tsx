@@ -12,7 +12,6 @@ import {
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
 import { seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
-import { useLocation } from "react-router";
 
 import ChampionCard from "./ChampionCard";
 import { formatWinPct } from "./format";
@@ -69,7 +68,6 @@ type Props = {
 
 /** A finished season worth looking back at: the champion, the leaders, the standings, the games. */
 const SeasonRecap: React.FunctionComponent<Props> = ({ season, backLabel, children }) => {
-  const { pathname } = useLocation();
   const { loading, teams, standings, leaders, bestGames, gamesWithoutStats } = useSeasonRecap(
     season.id,
   );
@@ -86,10 +84,8 @@ const SeasonRecap: React.FunctionComponent<Props> = ({ season, backLabel, childr
   const champion = teams.find(({ record }) => record.id === season.championTeamId);
   const teamById = new Map(teams.map((team) => [team.record.id, team]));
   const teamByClub = new Map(teams.map((team) => [team.record.customTeamId, team]));
-  const playerState: SeasonPlayerLocationState = {
-    back: { to: pathname, label: backLabel, isPrevious: true },
-  };
-  const gameState: GameBreakdownLocationState = { from: backLabel };
+  const playerState: SeasonPlayerLocationState = { openedFrom: backLabel };
+  const gameState: GameBreakdownLocationState = { openedFrom: backLabel };
 
   return (
     <div ref={findPage} data-testid="season-recap">

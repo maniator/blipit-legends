@@ -294,15 +294,15 @@ test.describe("Documentation Screenshots", () => {
         timeout: 15_000,
       });
 
-      // Step through the 6-step wizard using "Next →" / "Create Season" on the
-      // last step.  All defaults are fine for a documentation screenshot.
-      for (let step = 1; step <= 5; step++) {
+      // Format, Teams and Seed: all defaults are fine for a documentation screenshot.
+      for (let step = 1; step <= 3; step++) {
         await page.getByRole("button", { name: /next →/i }).click();
         // Wait briefly for the next step to render before proceeding.
         await page.waitForTimeout(300);
       }
 
-      // Final step — click "Create Season".
+      // Final step: just watch, then click "Create Season".
+      await page.getByTestId("managed-team-options").getByRole("radio").last().check();
       await page.getByTestId("create-season-button").click();
 
       // After creation the app should redirect to /leagues/:id (season home).
