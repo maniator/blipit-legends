@@ -121,6 +121,8 @@ export type EventBody =
       launch: Launch | null;
       /** Where the batted ball came down, or would have had nobody caught it. */
       landing: GroundSpot | null;
+      /** Caught at the wall, on its way out: a home run taken away. */
+      robbed?: true;
       track: Track | null;
       /** Score, outs, count and bases right after the play. */
       after: Pick<Situation, "score" | "outs" | "balls" | "strikes" | "bases">;

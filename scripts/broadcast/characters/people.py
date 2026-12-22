@@ -67,10 +67,9 @@ class Tailor:
         self.athlete, self.avatars = Athlete(data), Path(avatars)
         self.joints = self.athlete.joints
         self.mark = landmarks(self.athlete)
-        fingers = grip.finger_bones(self.path(BODY), self.joints, self.athlete.hands)
-        self.closed = {name: closed for name, _, _, _, closed in fingers}
+        fingers = grip.finger_bones(self.path(BODY), self.joints)
         self.bones = helpers(self.athlete, self.athlete.vertices)
-        self.bones += [(name, parent, at, driver, "grip", 1.0) for name, parent, at, driver, _ in fingers]
+        self.bones += [(name, parent, at, driver, "grip", 1.0) for name, parent, at, driver in fingers]
         self.names = list(self.joints) + [b[0] for b in self.bones]
         count = self.athlete.mh.body_count
         self.body, self.shapes = Nearest(self.athlete.vertices[:count]), self.athlete.morphs()[:count]
@@ -306,12 +305,16 @@ if __name__ == "__main__":
 
     if "--clothes" not in sys.argv:
         (RENDERER / "people.json").write_text(json.dumps(faces(tailor, bare), indent=2) + "\n")
+    hand = next(p for p in parts if p.name == "hand")
+    places = {b[0]: b[2] for b in tailor.bones}
+    poses = grip.holds(grip.Hand(hand, names, places, tailor.joints, tailor.athlete.hands["hand_l"]))
     rig = {
         "zones": ZONES,
         "morphs": MORPHS,
+        "leans": grip.LEANS,
         "helpers": [
             {"name": n, "parent": parent, "position": [round(float(x), 4) for x in at], "driver": driver, "mode": mode, "share": share}
-            | ({"closed": [round(x, 4) for x in tailor.closed[n]]} if n in tailor.closed else {})
+            | poses.get(n, {})
             for n, parent, at, driver, mode, share in tailor.bones
         ],
     }

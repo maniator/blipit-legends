@@ -36,6 +36,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   const { onKindChange, betweenPlays = (go) => go() } = options;
   const recorded = recordings && prefer === "auto" ? createRecordedVoice(recordings, output) : null;
   let muted = false;
+  let gone = false;
   let studio: VoiceEngine | null = null;
   const backup = prefer === "silent" ? createSilentEngine() : fallback();
   // With no other voice there is nothing to lose by using the studio voices from the start.
@@ -44,10 +45,21 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   let onRecordings = false;
   /** The list of recordings is on its way, for announcers turned on during a game. */
   let arriving = false;
+  /** The recordings are here and will be used, though nobody has said anything yet. */
+  let expected = false;
+  const kindNow = () => (onRecordings || expected ? "recorded" : current().kind);
   const switchKind = (next: boolean) => {
-    if (next === onRecordings) return;
+    const before = onRecordings || expected;
+    expected = false;
     onRecordings = next;
-    onKindChange?.(next ? "recorded" : current().kind, "");
+    if (next !== before) onKindChange?.(kindNow(), "");
+  };
+  // A game that is continued may be silent for a long time. The page has to know before then
+  // whether its announcers can go on behind another app.
+  const expectRecordings = () => {
+    if (gone || muted || onRecordings || expected || !recordings?.covers()) return;
+    expected = true;
+    onKindChange?.("recorded", "");
   };
 
   const demote = (reason: string, hopeless = false) => {
@@ -56,7 +68,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     studio = null;
     onStudio = false;
     if (hopeless) rememberSlowDevice();
-    onKindChange?.(backup.kind, reason);
+    onKindChange?.(kindNow(), reason);
     old.dispose();
   };
 
@@ -67,7 +79,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     opened = true;
     if (prefer !== "auto" || pack?.getState().status !== "ready") return;
     if (isSlowDevice()) {
-      queueMicrotask(() => onKindChange?.(backup.kind, TOO_SLOW));
+      queueMicrotask(() => onKindChange?.(kindNow(), TOO_SLOW));
     } else {
       onStudio = backup.kind === "silent";
       studio = createNeuralEngine({
@@ -78,7 +90,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
           betweenPlays(() => {
             if (onStudio || !studio) return;
             onStudio = true;
-            onKindChange?.("neural", "");
+            onKindChange?.(kindNow(), "");
           }),
       });
     }
@@ -87,12 +99,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
 
   return {
     get kind() {
-      return onRecordings ? "recorded" : current().kind;
+      return kindNow();
     },
     async whenReady(signal: AbortSignal) {
       // With the announcers off there is nothing to fetch for.
       if (!muted) await recordings?.ready();
-      if (recordings?.covers()) return;
+      if (recordings?.covers()) return expectRecordings();
       await current().whenReady(signal);
     },
     prepare(line: BoothLine, signal: AbortSignal) {
@@ -124,7 +136,10 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
       muted = next === 0;
       if (!muted && recorded && !arriving) {
         arriving = true;
-        void recorded.warm().finally(() => (arriving = false));
+        void recorded.warm().finally(() => {
+          arriving = false;
+          expectRecordings();
+        });
       }
       recorded?.setVolume(next);
       backup.setVolume(next);
@@ -132,6 +147,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
       studio?.setVolume(Math.sign(next));
     },
     dispose() {
+      gone = true;
       recorded?.dispose();
       studio?.dispose();
       studio = null;

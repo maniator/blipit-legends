@@ -11,6 +11,7 @@ import { BANTER } from "../writer/banter/index";
 import { createCommentaryWriter } from "../writer/index";
 import type { ClipLibrary, RecordedManifest } from "./library";
 import { createClipLibrary, keyOf, sentencesOf } from "./library";
+import type { GameRecordings } from "./oneVoice";
 import { forOneGame } from "./oneVoice";
 
 const HERE = "/broadcast/booth/";
@@ -367,6 +368,81 @@ describe("a broadcast spoken from recordings", () => {
     expect(await engine.speak(line, never())).toBe(true);
     expect(played).toHaveBeenCalledOnce();
     expect(onKindChange.mock.calls).toEqual([["recorded", ""]]);
+    engine.dispose();
+  });
+
+  it("says that recordings will speak before the first line of a continued game", async () => {
+    const recordings = forOneGame(createClipLibrary(HERE));
+    const onKindChange = vi.fn();
+    const engine = createVoiceEngine({ output: speaker().output, recordings, onKindChange });
+    engine.setVolume(0);
+    await recordings.ready();
+    expect(engine.kind).not.toBe("recorded");
+    engine.setVolume(1);
+    await vi.waitFor(() => expect(engine.kind).toBe("recorded"));
+    const line = said("Foul ball.", recordings.find("play_by_play", "Foul ball."));
+    expect(await engine.speak(line, never())).toBe(true);
+    expect(onKindChange.mock.calls).toEqual([["recorded", ""]]);
+    engine.dispose();
+  });
+
+  /** The device has a voice of its own too. */
+  const withDeviceVoice = (recordings: GameRecordings) => {
+    const onKindChange = vi.fn();
+    const engine = createVoiceEngine({ output: speaker().output, recordings, onKindChange });
+    return { engine, onKindChange };
+  };
+
+  it("takes the promise back once another voice has to speak", async () => {
+    const recordings = forOneGame(await open());
+    const { engine, onKindChange } = withDeviceVoice(recordings);
+    engine.setVolume(1);
+    await vi.waitFor(() => expect(engine.kind).toBe("recorded"));
+    recordings.settleForAnother();
+    void engine.speak(said("Foul ball."), never());
+    expect(engine.kind).toBe("device");
+    expect(onKindChange.mock.calls).toEqual([
+      ["recorded", ""],
+      ["device", ""],
+    ]);
+    engine.dispose();
+  });
+
+  it.each(["muted", "over"])("promises nothing once the game is %s", async (how) => {
+    const { engine, onKindChange } = withDeviceVoice(forOneGame(await open()));
+    engine.setVolume(1);
+    if (how === "muted") engine.setVolume(0);
+    else engine.dispose();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onKindChange).not.toHaveBeenCalled();
+    if (how === "muted") engine.dispose();
+  });
+
+  it("hears of recordings that came at the second try", async () => {
+    const library = createClipLibrary(HERE);
+    const recordings = forOneGame(library);
+    let known = false;
+    recordings.covers = () => known;
+    const { engine } = withDeviceVoice(recordings);
+    engine.setVolume(1);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(engine.kind).toBe("device");
+    known = true;
+    await engine.whenReady(never());
+    expect(engine.kind).toBe("recorded");
+    engine.dispose();
+  });
+
+  it("does not promise recordings to a game that has another voice", async () => {
+    const recordings = forOneGame(await open());
+    recordings.settleForAnother();
+    const onKindChange = vi.fn();
+    const engine = createVoiceEngine({ output: speaker().output, recordings, onKindChange });
+    engine.setVolume(1);
+    await recordings.ready();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onKindChange).not.toHaveBeenCalled();
+    expect(engine.kind).not.toBe("recorded");
     engine.dispose();
   });
 

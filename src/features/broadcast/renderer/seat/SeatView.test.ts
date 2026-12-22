@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { filmGame } from "../../regressions/games.testHelper";
-import { DEFAULT_SEAT, eyeAt, SCREEN, seatFor } from "./seats";
+import { DEFAULT_SEAT, eyeAt, FAVORITE_SEATS, SCREEN, seatFor } from "./seats";
 import { ballToFollow, SeatView } from "./SeatView";
 
 const pointer = (type: string, x: number, y: number, pointerId = 1) =>
@@ -111,6 +111,103 @@ describe("watching from a seat", () => {
     expect(view.attention()).toBe("play");
   });
 
+  const press = (key: string, times = 1) => {
+    for (let i = 0; i < times; i++) canvas.dispatchEvent(new KeyboardEvent("keydown", { key }));
+  };
+
+  it("leans in a little by eye, and raises binoculars for anything closer", () => {
+    const changed = vi.fn();
+    view.subscribe(changed);
+    const { fov } = camera;
+    press("+");
+    settle();
+    expect(view.binoculars()).toBe(false);
+    expect(camera.fov).toBeGreaterThan(fov / 1.45);
+    press("+");
+    settle();
+    expect(view.binoculars()).toBe(true);
+    expect(camera.fov).toBeLessThan(fov / 2.5);
+    expect(changed).toHaveBeenCalledTimes(1);
+    press("+", 30);
+    settle();
+    expect(camera.fov).toBeGreaterThan(fov / 9);
+    press("-", 30);
+    settle();
+    expect(view.binoculars()).toBe(false);
+    expect(camera.fov).toBeCloseTo(fov);
+  });
+
+  it("points binoculars at the batter, in any shape of picture", () => {
+    for (const aspect of [0.55, 1, 16 / 9, 2.2]) {
+      camera.aspect = aspect;
+      for (const { seat } of FAVORITE_SEATS) {
+        view.sit(seat);
+        press("+", 12);
+        settle();
+        expect(off([0, 1, 0])).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  it("keeps binoculars as strong when the viewer turns with them", () => {
+    for (const { seat } of FAVORITE_SEATS) {
+      view.sit(seat);
+      press("+", 5);
+      settle();
+      const { fov } = camera;
+      press("ArrowLeft");
+      settle();
+      expect(camera.fov).toBeCloseTo(fov);
+    }
+  });
+
+  it("keeps the batter inside the circle while a panel covers the lower half", () => {
+    Object.defineProperty(canvas, "clientWidth", { value: 390 });
+    view.setCovered(true);
+    for (const aspect of [0.46, 0.56, 0.84]) {
+      camera.aspect = aspect;
+      for (const { seat } of FAVORITE_SEATS) {
+        view.sit(seat);
+        press("+", 5);
+        settle();
+        const { x, y } = new Vector3(0, 1, 0).project(camera);
+        expect(y).toBeGreaterThan(0.1);
+        expect(Math.hypot(x * aspect, y) / Math.min(1, aspect)).toBeLessThan(0.85);
+      }
+    }
+  });
+
+  it("puts binoculars down for a replay, and leaves them behind with the seat", () => {
+    press("+", 3);
+    view.setActive(false);
+    expect(view.binoculars()).toBe(false);
+    view.setActive(true);
+    expect(view.binoculars()).toBe(true);
+    view.sit(FAVORITE_SEATS[3]!.seat);
+    expect(view.binoculars()).toBe(false);
+  });
+
+  it("sways in the hand, from the same seat, and holds still for those who prefer it", () => {
+    press("+", 4);
+    settle();
+    const looks = () =>
+      Array.from({ length: 20 }, () => {
+        view.update(null, 0.3);
+        camera.updateMatrixWorld();
+        return camera.getWorldDirection(new Vector3());
+      });
+    const wander = (all: Vector3[]) => Math.max(...all.map((v) => v.angleTo(all[0]!)));
+    const swaying = wander(looks());
+    expect(swaying).toBeGreaterThan(0.0005);
+    expect(swaying).toBeLessThan(0.005);
+    eyeAt(seatFor(DEFAULT_SEAT)).forEach((v, i) =>
+      expect(camera.position.getComponent(i)).toBeCloseTo(v),
+    );
+    view.setStill(true);
+    settle();
+    expect(wander(looks())).toBeLessThan(1e-6);
+  });
+
   it("does not turn by itself for viewers who prefer less motion", () => {
     const script = game.find((s) => s.hit && s.revealAt > 8)!;
     const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"))!;
@@ -130,9 +227,21 @@ describe("watching from a seat", () => {
     }
   });
 
+  it("does not chase a bat that is only dropped after a walk", () => {
+    const walk = game.find(
+      (s) =>
+        s.cues.some((c) => c.kind === "sound" && c.sound === "bat_drop") &&
+        !s.cues.some(
+          (c) => c.kind === "sound" && c.sound.startsWith("bat_") && c.sound !== "bat_drop",
+        ),
+    )!;
+    expect(walk).toBeDefined();
+    for (let t = 0; t <= walk.duration; t += 0.25) expect(ballToFollow(walk, t)).toBeNull();
+  });
+
   it("gives the canvas back when the viewer leaves", () => {
-    // From a seat, the picture starts past the viewer's own hat and arms.
-    expect(camera.near).toBeCloseTo(0.7);
+    // Nobody comes nearer than this, so nobody in the picture is ever cut open.
+    expect(camera.near).toBeCloseTo(0.25);
     view.sit(null);
     expect(camera.near).toBeCloseTo(0.3);
     expect(view.taken).toBe(false);
