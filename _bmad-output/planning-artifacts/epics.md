@@ -1359,6 +1359,13 @@ The owner on 2026-12-22 wants error reporting in PostHog for all of the studio's
 - **Done when:** Errors that nothing catches reach PostHog by themselves, with a readable place in the code, and without names or save contents.
 - **Depends on:** 22.9
 
+### Story 22.13: Run only the checks a change needs
+
+The owner on 2026-12-22, about the code moving into packages: "And then we can have ci run based on what package module changed, yea?"
+
+- **Done when:** A pull request checks the packages it changes, the packages that use them, and the app's unit tests that import what changed. App changes skip the package tests. Shared files, and every push to `master`, still run everything. The required checks always report. Which change runs what is in `docs/e2e-testing.md`.
+- **Depends on:** 22.11
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.
