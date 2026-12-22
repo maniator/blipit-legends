@@ -15,6 +15,14 @@ import {
 
 import { assemble, liningOf } from "./assemble";
 import type { CharacterAssets, Level } from "./assets";
+import {
+  clearOfLegs,
+  LEG_BONES,
+  type LegBone,
+  type Limb,
+  measureLegs,
+  type PosedLimb,
+} from "./clearance";
 import { createDecals } from "./decals";
 import { EXPRESSIONS, LivingFace } from "./expression";
 import type { Identity } from "./identity";
@@ -134,15 +142,33 @@ export const createCharacter = (
   const along = new Vector3();
   const handTurn = new Quaternion();
 
-  /** Rotation and position of a hand in the actor's frame, from the bone chain alone. */
-  const locate = (side: "l" | "r", rotation: Quaternion) => {
+  /** Rotation and position of a bone in the actor's frame, from the bone chain alone. */
+  const trace = (from: typeof hands.l, position: Vector3, rotation: Quaternion) => {
     rotation.identity();
-    at[side].set(0, 0, 0);
-    for (let bone = hands[side]; ; bone = bone.parent as typeof bone) {
-      at[side].applyQuaternion(bone.quaternion).add(bone.position);
+    position.set(0, 0, 0);
+    for (let bone = from; ; bone = bone.parent as typeof bone) {
+      position.applyQuaternion(bone.quaternion).add(bone.position);
       rotation.premultiply(bone.quaternion);
       if (bone === rig.root) break;
     }
+  };
+  const locate = (side: "l" | "r", rotation: Quaternion) => trace(hands[side], at[side], rotation);
+
+  const grip = new Vector3();
+  const legs = LEG_BONES.map((name) => ({
+    bone: rig.bone(name),
+    name,
+    at: new Vector3(),
+    turn: new Quaternion(),
+  }));
+  let limbs: Record<LegBone, Limb> | null = null;
+  const posedLegs = (): PosedLimb[] => {
+    const pants = (assets.levels.get("mid") ?? assets.levels.get("near")!).get("pants")!;
+    const measured = (limbs ??= measureLegs(pants, identity.shapes));
+    return legs.map(({ bone, name, at, turn }) => {
+      trace(bone, at, turn);
+      return { limb: measured[name], at, turn };
+    });
   };
 
   const living = new LivingFace(spec.id);
@@ -196,6 +222,11 @@ export const createCharacter = (
       const hand = hands[bottom];
       if (bat.parent !== hand) hand.add(bat);
       locate(bottom, handTurn);
+      // Only a bat that points down can meet a leg.
+      if (along.y < 0) {
+        grip.copy(GRIPS[bottom]).applyQuaternion(handTurn).add(at[bottom]);
+        clearOfLegs(along, grip, posedLegs());
+      }
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },
