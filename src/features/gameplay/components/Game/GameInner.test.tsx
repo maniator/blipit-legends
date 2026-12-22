@@ -614,6 +614,17 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     expect(screen.getByTestId("plate-umpire")).toHaveTextContent(umpiresForSeed("9ix").plate.name);
   });
 
+  it("lists the umpires below the play-by-play, so they don't push it off laptop screens", () => {
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingGameSetup={pendingSetup} />
+      </GameProviderWrapper>,
+    );
+    const playByPlay = screen.getByRole("button", { name: /play-by-play/i });
+    const order = playByPlay.compareDocumentPosition(screen.getByTestId("umpire-crew"));
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("uses the scheduled crew for a season game instead of the seed's", () => {
     const umpires = {
       ...umpiresForSeed("9ix"),
