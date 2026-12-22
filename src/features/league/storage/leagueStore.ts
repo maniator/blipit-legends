@@ -146,15 +146,24 @@ function resolveScheduleParams(
 // ---------------------------------------------------------------------------
 
 function buildStore(getDbFn: GetDb) {
-  /** Plays games of a season while nobody else does, starting from up-to-date data. */
-  const playInTurn = <T>(seasonId: string, play: (db: BallgameDb) => Promise<T>): Promise<T> =>
+  /**
+   * Plays games of a season while nobody else does, starting from up-to-date data.
+   *
+   * @param alreadySettled For a caller that has settled the season itself on its last turn, which
+   *   saves reading a long season again.
+   */
+  const playInTurn = <T>(
+    seasonId: string,
+    play: (db: BallgameDb) => Promise<T>,
+    { alreadySettled = false } = {},
+  ): Promise<T> =>
     withSeasonLock(async () => {
       const db = await getDbFn();
       await assertSeasonUpToDate(db, seasonId);
       await resetStaleInProgressGames(db);
       // An earlier try may have stored games and then failed to settle them. The next ones would
       // be played with the pitcher rest of the day before.
-      if (await isSeasonActive(db, seasonId)) await settleSeason(db, seasonId);
+      if (!alreadySettled && (await isSeasonActive(db, seasonId))) await settleSeason(db, seasonId);
       return play(db);
     });
 
@@ -586,7 +595,11 @@ function buildStore(getDbFn: GetDb) {
         return "more";
       };
 
-      while (!signal?.aborted && (await playInTurn(seasonId, playNextDay)) === "more");
+      let goOn = !signal?.aborted;
+      for (let alreadySettled = false; goOn; alreadySettled = true) {
+        const next = await playInTurn(seasonId, playNextDay, { alreadySettled });
+        goOn = next === "more" && !signal?.aborted;
+      }
       return { gamesSimulated: played };
     },
 
