@@ -1,6 +1,5 @@
 import { test as base } from "@playwright/test";
-import http from "http";
-import type { AddressInfo, Socket } from "net";
+import { type AddressInfo, connect, createServer, type Socket } from "net";
 
 export interface Cable {
   /** Where the site answers for this test. */
@@ -9,25 +8,24 @@ export interface Cable {
   plugIn: () => Promise<void>;
 }
 
-/** Relays the site through a port of its own, which can stop answering. */
+/** Relays the site through a port of its own, byte for byte, which can stop answering. */
 const layCable = async (site: string): Promise<Cable & { remove: () => Promise<void> }> => {
+  const { hostname, port: sitePort } = new URL(site);
   const sockets = new Set<Socket>();
-  const server = http.createServer((request, response) => {
-    const relayed = http.request(
-      new URL(request.url ?? "/", site),
-      { method: request.method, headers: request.headers },
-      (answer) => {
-        response.writeHead(answer.statusCode ?? 502, answer.headers);
-        answer.pipe(response);
-      },
-    );
-    relayed.on("error", () => response.destroy());
-    response.on("close", () => relayed.destroy());
-    request.pipe(relayed);
-  });
-  server.on("connection", (socket) => {
-    sockets.add(socket);
-    socket.on("close", () => sockets.delete(socket));
+  const server = createServer((browser) => {
+    const relay = connect(Number(sitePort || 80), hostname);
+    for (const [from, to] of [
+      [browser, relay],
+      [relay, browser],
+    ]) {
+      sockets.add(from);
+      from.pipe(to);
+      from.on("error", () => to.destroy());
+      from.on("close", () => {
+        sockets.delete(from);
+        to.destroy();
+      });
+    }
   });
   const listen = (port: number) =>
     new Promise<void>((resolve, reject) => {
