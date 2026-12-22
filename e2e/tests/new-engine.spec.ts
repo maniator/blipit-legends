@@ -217,6 +217,20 @@ test.describe("The last pitch, by link", () => {
   });
 });
 
+test.describe("How hard each pitch was", () => {
+  const SPEED = /^\d{2,3} mph [A-Z][a-z]+$/;
+
+  for (const width of [320, 390, 1280])
+    test(`Classic shows it next to the count, ${width} wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await startGameViaPlayBall(page, { seed: "speeds" });
+      const last = page.getByTestId("last-pitch");
+      await expect(last).toHaveText(SPEED, { timeout: 30_000 });
+      const box = (await last.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    });
+});
+
 test.describe("Saved games on the new engine", () => {
   test("a game has one save, which stays deleted until the player saves again", async ({
     page,
@@ -330,9 +344,13 @@ test.describe("Games that were started on the old engine", () => {
   /** An old save of the eighth inning, with 3 to 4 on the scoreboard. */
   const expectSavedGameGoesOn = async (page: Page) => {
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
-    await expect.poll(async () => !!(await gameNow(page))?.engineGame).toBe(true);
-    const { inning, score } = (await gameNow(page))!.stateSnapshot.state;
-    expect(inning).toBeGreaterThanOrEqual(8);
+    // The game before it is on this engine too, and stays on screen until this one is there.
+    await expect
+      .poll(async () => (await gameNow(page))?.stateSnapshot.state.inning)
+      .toBeGreaterThanOrEqual(8);
+    const { engineGame, stateSnapshot } = (await gameNow(page))!;
+    expect(engineGame).toBeDefined();
+    const { score } = stateSnapshot.state;
     expect(score[0]).toBeGreaterThanOrEqual(3);
     expect(score[1]).toBeGreaterThanOrEqual(4);
     await waitForLogLines(page, 3);

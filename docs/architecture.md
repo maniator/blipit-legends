@@ -36,23 +36,16 @@ flowchart TB
 
 The repository is a Yarn workspace. `packages/*` holds code that runs without the app, and [Turborepo](https://turborepo.com) runs each package's checks: `yarn packages:check` type-checks and tests them all, and CI runs it on every pull request that changes more than documents.
 
-### `@blipit/engine` (`packages/engine`)
+Each package describes itself, and its README is the place for details:
 
-> **Status: plays every new game** ([how](#the-engine-plugged-in)). Its games are stored on their own ([persistence](rxdb-persistence.md#games-on-the-new-engine)).
+| Package                                          | What it is                                                                | More                                                                                                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@blipit/engine`](../packages/engine/README.md) | One game, pitch by pitch. Players decide and move, and the result follows | [A pitch](../packages/engine/docs/pitch.md), [a play](../packages/engine/docs/play.md), [who decides](../packages/engine/docs/decisions.md) |
+| [`@blipit/league`](../packages/league/README.md) | The rules between games: teams, stats and seasons. The app uses it        | [Seasons](../packages/league/docs/seasons.md), [teams and stats](../packages/league/docs/teams-and-stats.md)                                |
 
-The earlier engine rolled a result, and the screen made up a play to match. In this one, players decide and move, and the result follows. The requirements, the reasons and what is left to build are in the [engine PRD](../_bmad-output/planning-artifacts/new-engine/prd.md).
+Neither knows about the app: no database, page or clock, and no imports from outside its folder. ESLint enforces that, and the order of the folders inside each one. `@blipit/engine` plays every new game. How the app plugs it in is [below](#the-engine-plugged-in), and where its games are stored is in [persistence](rxdb-persistence.md#games-on-the-new-engine).
 
-What holds for the code that is there:
-
-- **One way in.** `createGame(setup)` starts a game. `advance` moves it on, taking answers and orders, and returns the new game and an ordered list of events. The box score (`openBook`, `writeBook`) is built only from those events.
-- **It knows nothing about the app.** It imports nothing from outside its folder, and has no page, clock, network, `Math.random` or browser math whose last digit can differ. ESLint enforces this.
-- **Parts use only the parts below them,** also enforced by ESLint. From the top: `save` (stores and reopens games, the one layer ESLint doesn't check), `steps` (what happens when), then `brains` (what players and managers try) and `referee` (what the rules say happened), which never use each other, then `physics`, `people`, `random`, `math` and `contract` (the shared types). `book` uses only `contract`.
-- **Chance is looked up, not drawn in order.** Each number comes from the seed and what it is for, so a new roll doesn't disturb the others.
-- **`@blipit/engine/testing`** has ready-made teams, a runner for whole games and a check that a finished game adds up.
-
-### `@blipit/league` (`packages/league`)
-
-The rules between games, which the app uses today: making and checking teams and players, stats and career totals, and seasons (schedule, standings, rest and starters). It has no database, page or clock, and new IDs are handed in. ESLint enforces that, and the order of its folders: seasons may use stats and teams, stats may use teams, and teams use neither. Some files in `src/` only pass its names on, for old import paths. New code imports from `@blipit/league`.
+**A new package needs a README,** which `yarn lint` checks. [CONTRIBUTING.md](../CONTRIBUTING.md#package-docs) says what goes in it.
 
 ## 3D Broadcast (beta)
 
@@ -144,6 +137,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 - `context/newEngine.ts` is where the app plugs it in. `withNewEngine` wraps the earlier engine's reducer and hands every action of a game on the new engine to the engine's side. It imports types only.
 - `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. `Game/index.tsx` loads it as a chunk of its own, which the service worker keeps for offline play.
 - `engineAdapter/lineups.ts` gives the engine the nine fielders it needs when a roster has gaps or two players at one position.
+- Every pitch it throws has a speed. The last entry of `State.atBatPitches` carries it as `reading`, with the kind of pitch, and `readingText()` puts it in words ("94 mph Fastball"). `LineScore` and the 3D score box show it. The earlier engine throws nothing at any speed, so its pitches have no `reading`: never make one up.
 - `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the new engine](rxdb-persistence.md#games-on-the-new-engine).
 - The earlier engine still finishes games saved on it, and steps in when the new one can't be loaded or can't play the teams.
 
@@ -217,12 +211,4 @@ Rules for changing it:
 
 ## The help site
 
-`/help/` is a separate [Starlight](https://starlight.astro.build) site in `help-site/`: plain HTML pages written in Markdown (`help-site/src/content/docs/`), with a side menu and a built-in search.
-
-- **Build:** `yarn build` runs `yarn build:help` first, which writes `public/help/` (not in Git) and checks every link between the pages and into the app. Vite then copies it into `dist/`.
-- **Writing:** `yarn dev:help` shows edits as you save. To see the help inside the app with `yarn dev`, run `yarn build:help` first. Where practical, numbers that the game decides are imported from its code, as in `saves.mdx`.
-- **Look:** the colors come from `src/shared/theme.ts`, through `help-site/src/components/Head.astro`.
-- **In a game:** the `?` button (`InstructionsModal`) frames the same pages, because leaving `/game` would unmount the game. It opens on the question being asked, if there is one (`helpAddress.ts`). The game and the countdown wait meanwhile. `help-site/src/scripts/inGame.ts` keeps help links inside the frame, opens `/contact`, `/credits`, `/teams` and `/stats` in a new tab so the game stays, turns links that could start a second game into plain text, and passes Escape on.
-- **Music:** every help page is a new page load, so the main theme can't play straight through. Each page notes how far the theme got (`themePlace.ts`, in `sessionStorage`), and the next one carries on from there, in the app or in the help (`help-site/src/scripts/music.ts`, with a mute button). It is silent in the game's help window, and for someone who opens the help without having heard the theme.
-- **Offline:** the app's service worker saves the pages and their search index with everything else.
-- **Other addresses:** the app only sees `/help/x` without its final slash, which `HelpFallbackPage` passes on, and pages that don't exist.
+`/help/` is a separate [Starlight](https://starlight.astro.build) site in `help-site/`, built before the app and copied into it. The game's `?` button frames the same pages, so that the game isn't left. [help-site/README.md](../help-site/README.md) covers writing pages, how they behave inside a game, music, and offline use.

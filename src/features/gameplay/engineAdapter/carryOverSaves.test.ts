@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 
+import { storeEngineGameFile } from "@feat/engineGames/storage/engineSaves";
 import type { State } from "@feat/gameplay/context/index";
 import { throwPitch } from "@feat/gameplay/context/newEngine";
 import {
@@ -10,13 +11,13 @@ import {
 } from "@feat/leagues/storage/seasonGameProgress";
 import { forgetLeftGame, keepLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { makeSaveStore, SaveStore } from "@feat/saves/storage/saveStore";
-import { onSavesMoved } from "@feat/saves/utils/savesMoved";
+import { onSavesMoved, SaveIsGone } from "@feat/saves/utils/savesMoved";
 import { appLog } from "@shared/utils/logger";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
-import { readStoredDocs } from "@storage/storedDocs";
+import { readStoredDocs, writeStoredDoc } from "@storage/storedDocs";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
 import { makeNewEngineTeams, WATCHING } from "@test/helpers/newEngine";
@@ -161,8 +162,9 @@ describe("old saves, when the app has been updated", () => {
     await put(saveOf("save_late", stateAt(0.6)));
     await carryOverAll();
     expect((await gameOf("game_run"))?.body.app.carriedFrom).toBe("save_late");
-    expect((await gameOf("save_early"))?.body.app.view).toMatchObject({
-      gameInstanceId: "save_early",
+    const other = (await db.engineGames.find().exec()).find(({ id }) => id !== "game_run")!;
+    expect(other.body.app.view).toMatchObject({
+      gameInstanceId: other.id,
       countsAs: "game_run",
       pitchKey: stateAt(0.2).pitchKey,
     });
@@ -301,10 +303,76 @@ describe("one old game that is opened", () => {
 
     const imported = await store.importRxdbSave(file);
     const again = await newEngine.carryOver(imported);
-    expect(again?.id).toBe("save_1");
+    expect(again?.id).not.toBe("game_run");
     expect(again?.stateSnapshot?.state).toMatchObject({ gameOver: false, countsAs: "game_run" });
     // From now on it is exported as the new kind.
-    expect(JSON.parse(await store.exportRxdbSave("save_1")).version).toBe(3);
+    expect(JSON.parse(await store.exportRxdbSave(again!.id)).version).toBe(3);
+  });
+
+  it("is kept when a file of the game it became is imported next to it", async () => {
+    const store = makeSaveStore(async () => db);
+    const save = saveOf("save_1", stateAt(0.4));
+    await put(save);
+    await carryOverAll();
+    const game = (await gameOf("game_run"))!;
+    await put(save);
+    await storeEngineGameFile(db, { game, events: [], save });
+    await carryOverAll();
+    expect(await store.listSaves()).toHaveLength(2);
+  });
+
+  it("is of a game that was counted and then deleted: it doesn't count again", async () => {
+    await put(saveOf("save_1", stateAt(0.4)));
+    await db.completedGames.insert({
+      ...{ id: "game_run", playedAt: 1, seed: "abc", rngState: null, schemaVersion: 2 },
+      ...{ homeTeamId: "home", awayTeamId: "away", homeScore: 3, awayScore: 2, innings: 9 },
+    });
+    await carryOverAll();
+    const [moved] = await SaveStore.listSaves();
+    expect(moved.id).not.toBe("game_run");
+    expect(moved.stateSnapshot?.state.countsAs).toBe("game_run");
+  });
+
+  it("is found where another tab moved it to at the same moment", async () => {
+    const save = saveOf("save_1", stateAt(0.4));
+    await put(save);
+    const deleteOld = SaveStore.deleteMovedSave;
+    const file = { carriedFrom: "save_1", carriedAt: 20 };
+    vi.spyOn(SaveStore, "deleteMovedSave").mockImplementationOnce(async (stored) => {
+      const mine = (await gameOf("game_run"))!;
+      const body = { ...mine.body, app: { ...mine.body.app, ...file } };
+      await db.engineGames.insert({ ...mine, id: "game_other_tab", body });
+      await deleteOld(stored);
+      return "gone";
+    });
+    expect((await newEngine.carryOver(save))?.id).toBe("game_other_tab");
+    expect(await SaveStore.listSaves()).toHaveLength(1);
+  });
+
+  it("says so when it was deleted", async () => {
+    await expect(newEngine.carryOver(saveOf("save_1", stateAt(0.4)))).rejects.toThrow(SaveIsGone);
+  });
+
+  describe("while tabs share a lock", () => {
+    const withLocks = (request: (...args: never[]) => Promise<unknown>) =>
+      vi.stubGlobal("navigator", { locks: { request } });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("moves once it has the lock", async () => {
+      const request = vi.fn((_: string, _options: object, task: () => Promise<unknown>) => task());
+      withLocks(request);
+      const save = saveOf("save_1", stateAt(0.4));
+      await put(save);
+      expect((await newEngine.carryOver(save))?.id).toBe("game_run");
+      expect(request).toHaveBeenCalledOnce();
+    });
+
+    it("moves without it when another tab doesn't let go", async () => {
+      withLocks(() => Promise.reject(new DOMException("too long", "TimeoutError")));
+      const save = saveOf("save_1", stateAt(0.4));
+      await put(save);
+      expect((await newEngine.carryOver(save))?.id).toBe("game_run");
+    });
   });
 
   it("is a league game: it is stored for its season and noted there", async () => {
@@ -353,6 +421,26 @@ describe("one old game that is opened", () => {
       expect(await pitchStored()).toBe(stateAt(0.3).pitchKey);
       // Once is enough: from here on it is a game like any other.
       expect(readSeasonGameProgress("sg_1")?.chosen).toBeUndefined();
+    });
+
+    it("and does so also after the choice couldn't be stored and it was played on", async () => {
+      writeSeasonGameProgress(noteOf(stateAt(0.2), true));
+      // The old engine goes on with it, and notes it without knowing about the choice.
+      writeSeasonGameProgress(noteOf(stateAt(0.3)));
+      await carryOverAll();
+      expect(await pitchStored()).toBe(stateAt(0.3).pitchKey);
+    });
+
+    it("and keeps a result that waits to be counted", async () => {
+      await writeStoredDoc(db.engineGames, "sg_1", (game) => ({
+        ...game!,
+        status: "final" as const,
+      }));
+      const chosen = noteOf(stateAt(0.3), true);
+      writeSeasonGameProgress(chosen);
+      await newEngine.carryOver({ ...chosen, id: "" });
+      expect(await gameOf("sg_1")).toMatchObject({ status: "final" });
+      expect(await pitchStored()).toBe(stateAt(0.5).pitchKey);
     });
 
     it("and stays as it is when the chosen save can't be stored", async () => {

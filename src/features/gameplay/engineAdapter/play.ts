@@ -27,6 +27,10 @@ export interface Play {
   path: BallPath | null;
 }
 
+const MILES_PER_HOUR = 2.23694;
+/** The engine's metres a second, as a scoreboard shows them. */
+export const milesPerHour = (speed: number): number => Math.round(speed * MILES_PER_HOUR);
+
 /** Metres from home plate to where the outfield grass begins. */
 const INFIELD = 46;
 

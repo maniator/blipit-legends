@@ -15,6 +15,7 @@ import {
   makeAiStrategyDecision,
   makeAiTacticalDecision,
 } from "./aiManager";
+import { likelyReliever } from "./aiPitchingDecision";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "./managerDecisionValues";
 
 describe("isPitcherEligibleForChange", () => {
@@ -76,6 +77,48 @@ describe("findBestReliever", () => {
     const idx = findBestReliever(pitchers, 0, ["p2"], roles);
     // p1 is active (idx 0), p2 is subbed out, so p3 (idx 2) should be chosen
     expect(idx).toBe(2);
+  });
+});
+
+describe("likelyReliever", () => {
+  const state = (over: Parameters<typeof makeState>[0] = {}) =>
+    makeState({
+      atBat: 1,
+      inning: 7,
+      pitcherPitchCount: [90, 0],
+      rosterPitchers: [["sp1", "righty", "lefty"], ["sp2"]],
+      activePitcherIdx: [0, 0],
+      lineupOrder: [["a"], ["left", "right"]],
+      handednessByTeam: [
+        { righty: "R", lefty: "L" },
+        { left: "L", right: "R" },
+      ],
+      batterIndex: [0, 0],
+      ...over,
+    });
+
+  it.each([0, 1])("is whom the AI manager brings in for hitter %i", (slot) => {
+    vi.spyOn(rng, "random").mockReturnValue(0);
+    const before = state({ batterIndex: [0, slot] });
+    const decision = makeAiPitchingDecision(before, 0);
+    expect(decision).toMatchObject({ kind: "pitching_change" });
+    const idx = (decision as { pitcherIdx: number }).pitcherIdx;
+    expect(likelyReliever(before, 0)).toBe(before.rosterPitchers[0][idx]);
+    expect(likelyReliever(before, 0)).toBe(slot === 0 ? "lefty" : "righty");
+  });
+
+  it("uses no chance, and changes nothing", () => {
+    const random = vi.spyOn(rng, "random");
+    const before = state();
+    const copy = structuredClone(before);
+    likelyReliever(before, 0);
+    expect(random).not.toHaveBeenCalled();
+    expect(before).toEqual(copy);
+  });
+
+  it("is nobody when there is no reliever left", () => {
+    expect(likelyReliever(state({ substitutedOut: [["righty", "lefty"], []] }), 0)).toBeNull();
+    expect(likelyReliever(state(), 0, { righty: "SP", lefty: "SP" })).toBeNull();
   });
 });
 

@@ -11,7 +11,9 @@ This directory contains the main engineering and contributor reference docs for 
 | [rxdb-persistence.md](rxdb-persistence.md) | RxDB setup, schema versioning, collections, SaveStore/CustomTeamStore APIs, fingerprints, export/import bundles                                                                                        |
 | [e2e-testing.md](e2e-testing.md)           | Playwright projects, E2E helpers, `data-testid` reference, visual snapshots, CI workflows, save fixtures                                                                                               |
 
-**New game engine** (`packages/engine`, plays every new game): [requirements](../_bmad-output/planning-artifacts/new-engine/prd.md) and [decision log](../_bmad-output/planning-artifacts/new-engine/decision-log.md)
+**Packages** describe themselves: [`@blipit/engine`](../packages/engine/README.md), the new game engine; [`@blipit/league`](../packages/league/README.md), teams, stats and seasons; and the [help site](../help-site/README.md)
+
+**New game engine** (plays every new game): [requirements](../_bmad-output/planning-artifacts/new-engine/prd.md) and [decision log](../_bmad-output/planning-artifacts/new-engine/decision-log.md)
 
 **League Mode planning artifacts** (details from May 2026; order and rules are in the [league PRD](../_bmad-output/planning-artifacts/league-module/prd.md), which wins where they differ):  
 [`_bmad-output/planning-artifacts/league-mode-distillate/`](../_bmad-output/planning-artifacts/league-mode-distillate/)

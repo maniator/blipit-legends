@@ -87,7 +87,12 @@ export const continueLeagueGameFromSave = async (
   if (id === null || !stateSnapshot || stateSnapshot.state.gameOver) {
     return { status: "not_playable" };
   }
-  const game = await loadLeagueGame(await getDb(), id);
+  const db = await getDb();
+  // One that is over but wasn't counted yet still looks open. Home shows this file's games too,
+  // and has no other use for what counts them.
+  const { countFinishedLeagueGames } = await import("@feat/leagues/utils/finishNewEngineGame");
+  await countFinishedLeagueGames(db);
+  const game = await loadLeagueGame(db, id);
   signal.throwIfAborted();
   if (game.status !== "open") return { status: "not_playable" };
 

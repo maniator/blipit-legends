@@ -80,6 +80,17 @@ describe("GameHistoryStore.commitCompletedGame", () => {
     expect(await db.batterGameStats.find().exec()).toHaveLength(2);
   });
 
+  it.each([
+    ["another end of it, from a file", { schemaVersion: 2, homeScore: 99 }, { schemaVersion: 2 }],
+    ["the old engine's end of it", { schemaVersion: 1 }, { schemaVersion: 2 }],
+    ["the new engine's end of it", { schemaVersion: 2 }, { schemaVersion: 1 }],
+  ])("doesn't mix a counted game with %s", async (_, later, first) => {
+    await store.commitCompletedGame("g", { ...gameMeta, ...first }, [makeStatRow("g", "p1")]);
+    await store.commitCompletedGame("g", { ...gameMeta, ...later }, [makeStatRow("g", "p2")]);
+    const rows = await db.batterGameStats.find().exec();
+    expect(rows.map(({ playerId }) => playerId)).toEqual(["p1"]);
+  });
+
   it("writes a CompletedGameRecord and stat rows on first call", async () => {
     await store.commitCompletedGame("game_001", gameMeta, [makeStatRow("game_001", "p1")]);
 

@@ -60,6 +60,7 @@ import {
   readStartedGame,
   type StartedGame,
 } from "@feat/saves/storage/startedGame";
+import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import Icon from "@shared/components/Icon";
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -478,22 +479,23 @@ const GameInner: React.FunctionComponent<Props> = ({
         onGameSessionStarted?.();
       };
 
+      const showNotOpened = (game: ResumableGame, why: NotOpened): false => {
+        if (why === "missing" && game === leftGame) {
+          // This tab's last game was deleted since, so the next best save goes on.
+          forgetLeftGame();
+          restoredRef.current = false;
+          setLeftGame(null);
+          return false;
+        }
+        setNotOpened({ why, name: game.name, isLeagueGame: Boolean(game.setup.seasonGameId) });
+        setNothingToContinue(true);
+        return false;
+      };
+
       const openOnNewEngine = (game: ResumableGame): Promise<boolean> =>
         openNewGame(game, setAsideGameBeingSaved).then((opened) => {
           if (!opened) return false;
-          if (!opened.ok && opened.why === "missing" && game === leftGame) {
-            // This tab's last game was deleted since, so the next best save goes on.
-            forgetLeftGame();
-            restoredRef.current = false;
-            setLeftGame(null);
-            return false;
-          }
-          if (!opened.ok) {
-            const isLeagueGame = Boolean(game.setup.seasonGameId);
-            setNotOpened({ why: opened.why, name: game.name, isLeagueGame });
-            setNothingToContinue(true);
-            return false;
-          }
+          if (!opened.ok) return showNotOpened(game, opened.why);
           // What is left there belongs to the game before.
           actionBufferRef.current.length = 0;
           reinitSeed(opened.labels.seed);
@@ -534,12 +536,14 @@ const GameInner: React.FunctionComponent<Props> = ({
       return newEngine!
         .carryOver(save)
         .catch((err: unknown) => {
+          if (err instanceof SaveIsGone) return "gone" as const;
           appLog.error("GameInner: could not move the game to the new engine", err);
           return null;
         })
         .then((moved) => {
           // Another game was opened meanwhile, or the page was left.
           if (turn !== shownRef.current || !isMountedRef.current) return false;
+          if (moved === "gone") return showNotOpened(save, "missing");
           if (moved) return openOnNewEngine(moved);
           if (gameBeingSavedRef.current || currentKeeper()) leaveGameBeingSaved();
           if (!save.setup.seasonGameId) keepAsLeagueCopy(save);
@@ -777,6 +781,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   React.useEffect(() => {
     if (!pendingLoadSave) return;
     if (pendingLoadSave === prevPendingLoad.current) return;
+    if (customTeamsLoading) return; // Once they are there it would be opened again.
     prevPendingLoad.current = pendingLoadSave;
 
     if (!pendingLoadSave.stateSnapshot) {
@@ -790,10 +795,14 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (!isMoved(pendingLoadSave)) keepAsLeagueCopy(pendingLoadSave);
     void showSave(pendingLoadSave);
     onConsumePendingLoad?.();
-    return () => {
-      prevPendingLoad.current = null;
-    };
-  }, [pendingLoadSave, showSave, isMoved, onConsumePendingLoad, leaveGameBeingSaved]);
+  }, [
+    pendingLoadSave,
+    customTeamsLoading,
+    showSave,
+    isMoved,
+    onConsumePendingLoad,
+    leaveGameBeingSaved,
+  ]);
 
   // ── Modal-triggered save load ─────────────────────────────────────────────
   // Directly restores game state when the user loads a save from within the

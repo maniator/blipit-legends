@@ -10,6 +10,7 @@ import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
 import { forgetLeftGame, keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { readStartedGame } from "@feat/saves/storage/startedGame";
+import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
@@ -325,6 +326,13 @@ describe("GameInner — auto-save resume", () => {
         await resume([slot], open, { carryOver });
         expect(await screen.findByText(shownBefore)).toBeInTheDocument();
         expect(rngModule.restoreRng).toHaveBeenCalled();
+      });
+
+      it("says that it is gone when it was deleted", async () => {
+        const carryOver = () => Promise.reject(new SaveIsGone(slot.id));
+        await resume([slot], open, { carryOver });
+        expect(await screen.findByText("This game isn't there any more")).toBeInTheDocument();
+        expect(rngModule.restoreRng).not.toHaveBeenCalled();
       });
 
       it("opens nothing when the page was left while it moved", async () => {
@@ -1115,6 +1123,27 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       const [lastId, , last] = updateProgress.mock.lastCall!;
       expect(lastId).toBe("save_loaded");
       expect(last?.stateSnapshot?.state.inning).toBe(6);
+    });
+
+    it("opens a loaded save once, when the teams are there", async () => {
+      const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
+      const before = vi.mocked(useCustomTeams).getMockImplementation()!;
+      const teams = (loading: boolean) => ({ ...before(), teams: [], loading });
+      const open = vi.fn<NewEngine["open"]>(async () => ({ ok: false, why: "damaged" }));
+      const save: SaveRecord = { ...loadedSave, id: "game_new", onNewEngine: true };
+      // As on the game page, the save is still handed down after it was opened.
+      const game = () => (
+        <GameProviderWrapper newEngine={makeIdleEngine({ open })}>
+          <GameInner pendingLoadSave={save} />
+        </GameProviderWrapper>
+      );
+      vi.mocked(useCustomTeams).mockImplementation(() => teams(true));
+      const view = await act(async () => render(game()));
+      vi.mocked(useCustomTeams).mockImplementation(() => teams(false));
+      await act(async () => view.rerender(game()));
+      await act(async () => view.rerender(game()));
+      vi.mocked(useCustomTeams).mockImplementation(before);
+      expect(open).toHaveBeenCalledOnce();
     });
 
     it("doesn't put a game on the new engine into the save of the one before", async () => {

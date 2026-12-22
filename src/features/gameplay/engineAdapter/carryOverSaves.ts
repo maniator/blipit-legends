@@ -27,7 +27,7 @@ import {
   type ResumableGame,
 } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
-import { tellSavesMoved } from "@feat/saves/utils/savesMoved";
+import { SaveIsGone, tellSavesMoved } from "@feat/saves/utils/savesMoved";
 import { appLog } from "@shared/utils/logger";
 
 import { type BallgameDb, getDb } from "@storage/db";
@@ -37,15 +37,37 @@ import type { SaveRecord, TeamRecord } from "@storage/types";
 
 import { type CarriedGame, carryOver } from "./carryOver";
 
+/** A tab that the browser has put to sleep can hold the lock for as long as it sleeps. */
+const MAX_WAIT_MS = 5000;
+
+/** Runs the task also without the lock. Then the database decides which of two tabs is first. */
+const withLock = async <T>(task: () => Promise<T>): Promise<T> => {
+  const locks = globalThis.navigator?.locks;
+  if (!locks) return task();
+  let hasLock = false;
+  try {
+    return await locks.request(
+      "ballgame-move-games",
+      { signal: AbortSignal.timeout(MAX_WAIT_MS) },
+      () => {
+        hasLock = true;
+        return task();
+      },
+    );
+  } catch (err) {
+    if (hasLock) throw err;
+    appLog.warn("[carryOver] goes on without the lock:", err);
+    return task();
+  }
+};
+
 /**
  * One at a time, in all tabs: the game page and the pass over all saves may want the same one.
  * Browsers without the Web Locks API only wait within a tab.
  */
 let last: Promise<unknown> = Promise.resolve();
 const inTurn = <T>(task: () => Promise<T>): Promise<T> => {
-  const locks = globalThis.navigator?.locks;
-  const run = async (): Promise<T> =>
-    locks ? await locks.request("ballgame-move-games", task) : task();
+  const run = () => withLock(task);
   const result = last.then(run, run);
   last = result;
   return result;
@@ -119,6 +141,12 @@ const deleteOld = (save: SaveRecord) =>
 /** An older version of the app can be saving the game while it moves. */
 const MAX_ATTEMPTS = 3;
 
+/** Whether a game has this id, or had it when its result was counted. */
+const isTaken = async (db: BallgameDb, id: string, isOver: boolean): Promise<boolean> =>
+  Boolean(await read(db, id)) ||
+  // A game that is over adds nothing to that result.
+  (!isOver && (await readStoredDocs(db.completedGames, [id])).length > 0);
+
 const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Moved> => {
   const [stored] = await readStoredDocs<SaveRecord>(db.saves, [saveId]);
   const before = await findCarriedFrom(db, saveId);
@@ -141,8 +169,8 @@ const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Mo
     ? leagueCopyId(saveId, leagueGame)
     : (stateSnapshot.state.gameInstanceId ?? saveId);
   // Two saves can be of one game. Each goes on by itself, and the first to end is counted.
-  let id = ownId;
-  for (const other of [saveId, generateGameInstanceId()]) if (await read(db, id)) id = other;
+  const isOver = stateSnapshot.state.gameOver === true;
+  const id = (await isTaken(db, ownId, isOver)) ? generateGameInstanceId() : ownId;
 
   const labeled = await withLabels(db, stateSnapshot.state);
   const carried = carryOver(labeled, id, toNumber(seed));
@@ -156,13 +184,15 @@ const moveSave = async (db: BallgameDb, saveId: string, attempt = 1): Promise<Mo
     carriedFrom: saveId,
     carriedAt: updatedAt,
   };
-  if (!(await store(db, { id, seasonGameId: "", updated: updatedAt, carried, app })))
+  if (!(await store(db, { id, seasonGameId: "", updated: updatedAt, carried, app }))) {
+    if (attempt < MAX_ATTEMPTS) return moveSave(db, saveId, attempt + 1);
     throw new Error(`There is a game ${id} already`);
+  }
   const old = await deleteOld(stored);
   if (old === "gone" || (old === "changed" && attempt < MAX_ATTEMPTS)) {
     await removeEngineGame(db, id);
-    // The player deleted it meanwhile, or played on.
-    return old === "gone" ? undefined : moveSave(db, saveId, attempt + 1);
+    // The player deleted it meanwhile or played on, or another tab moved it.
+    return moveSave(db, saveId, attempt + 1);
   }
   if (left?.id === saveId) {
     const { game, view } = carried;
@@ -183,9 +213,11 @@ const moveLeagueGame = async (
   const id = setup.seasonGameId;
   // A note can be older than the game: one from an older version of the app in another tab, or one
   // that was left when there was no room for a new one.
-  const isOlder = ({ status, body }: EngineGameRecord): boolean =>
-    status === "live" && (body.app.view?.pitchKey ?? 0) < (stateSnapshot.state.pitchKey ?? 0);
-  const isReplaced = (stored: EngineGameRecord) => chosen === true || isOlder(stored);
+  const isOlder = ({ body }: EngineGameRecord): boolean =>
+    (body.app.view?.pitchKey ?? 0) < (stateSnapshot.state.pitchKey ?? 0);
+  // A game that is over has a result, which only waits to be counted.
+  const isReplaced = (stored: EngineGameRecord) =>
+    stored.status === "live" && (chosen === true || isOlder(stored));
   const goOnWith = (record: EngineGameRecord) => {
     noteEngineGame(record);
     return asResumable(record);
@@ -209,7 +241,7 @@ const moveLeagueGame = async (
  *
  * @returns The game to open in its place, or null when it can't go on: it was saved before saves
  * said who plays. It stays as it is then.
- * @throws When it can't be moved now, or isn't there any more.
+ * @throws `SaveIsGone` when it isn't there any more, and another error when it can't be moved now.
  */
 export const carryOverGame = (game: ResumableGame): Promise<ResumableGame | null> =>
   inTurn(async () => {
@@ -224,7 +256,7 @@ export const carryOverGame = (game: ResumableGame): Promise<ResumableGame | null
           setup: { ...setup, seasonGameId },
         })
       : await moveSave(db, game.id);
-    if (moved === undefined) throw new Error(`The game ${game.id} isn't there any more`);
+    if (moved === undefined) throw new SaveIsGone(game.id);
     return moved;
   });
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveDivisionStandings, divisionsOf, drawDivisions } from "./divisions";
+import {
+  deriveDivisionStandings,
+  divisionsOf,
+  drawDivisionOrder,
+  drawDivisions,
+  sharedNameReason,
+} from "./divisions";
 import { CURRENT_RULESET_VERSION } from "./rulesetVersion";
 import type { SeasonGameRecord } from "./types";
 
@@ -32,6 +38,57 @@ describe("drawDivisions", () => {
   it("refuses a number of teams that can't be split", () => {
     expect(() => drawDivisions(["a", "b"], { masterSeed: "s", dhEnabled: true })).toThrow(
       "2 teams can't be split",
+    );
+  });
+});
+
+describe("drawDivisions, set up by the player", () => {
+  const build = (order: number[] | null, names: Record<string, string> = {}) =>
+    drawDivisions(TEAM_IDS, { masterSeed: "seed", dhEnabled: true, setup: { order, names } });
+
+  it("follows the given order, and keeps the draw without one", () => {
+    const order = TEAM_IDS.map((_, i) => 15 - i);
+    const { leagues, divisions } = build(order);
+    expect(divisions[0].teamIds).toEqual(["ct_15", "ct_14", "ct_13", "ct_12"]);
+    expect(leagues[1].teamIds).toEqual(TEAM_IDS.slice(0, 8).reverse());
+    expect(build(null)).toEqual(draw("seed"));
+    expect(build(drawDivisionOrder(16, "seed"))).toEqual(draw("seed"));
+  });
+
+  it("takes the names, but not the ids, and fills in what is empty", () => {
+    const { leagues, divisions } = build(null, {
+      league_east: " Blue  Coast ",
+      league_west_south: "Desert",
+      league_west_north: "  ",
+    });
+    expect(leagues.map(({ id, name }) => [id, name])).toEqual([
+      ["league_east", "Blue Coast"],
+      ["league_west", "West League"],
+    ]);
+    expect(divisions.map(({ name }) => name)).toEqual([
+      "North Division",
+      "South Division",
+      "North Division",
+      "Desert",
+    ]);
+    expect(divisions[3].id).toBe("league_west_south");
+  });
+
+  it.each([
+    ["a team is there twice", TEAM_IDS.map((_, i) => (i === 3 ? 4 : i))],
+    ["a team is missing", TEAM_IDS.slice(1).map((_, i) => i)],
+    ["a place doesn't exist", TEAM_IDS.map((_, i) => i + 1)],
+  ])("refuses an order in which %s", (_, order) => {
+    expect(() => build(order)).toThrow("Every team must be in exactly one division.");
+  });
+
+  it("notices names that can't be told apart", () => {
+    expect(sharedNameReason(build(null))).toBeNull();
+    expect(sharedNameReason(build(null, { league_east: "west league" }))).toBe(
+      `Two leagues can't both be called "West League".`,
+    );
+    expect(sharedNameReason(build(null, { league_west_south: "north division" }))).toBe(
+      `Two divisions of "West League" can't both be called "north division".`,
     );
   });
 });

@@ -147,7 +147,10 @@ export const storeEngineGameFile = async (
   db: BallgameDb,
   { game, events }: EngineGameFile,
 ): Promise<void> => {
-  await writeStoredDoc(db.engineGames, game.id, () => ({ ...game, updated: Date.now() }));
+  // An old save that is still here has other plays than the file, so it may not go as moved.
+  const { carriedAt: _, ...app } = game.body.app ?? {};
+  const stored = { ...game, updated: Date.now(), body: { ...game.body, app } };
+  await writeStoredDoc(db.engineGames, game.id, () => stored);
   const inFile = new Set(events.map(({ id }) => id));
   const before = await findStoredDocs(db.engineEvents, { gameId: game.id });
   for (const { id } of before)

@@ -143,6 +143,29 @@ describe("useGameHistorySync", () => {
       expect([id, meta.committedBySaveId]).toEqual(["game_1", "save_1"]);
     });
 
+    it("settles both when the second is opened while the first is still on screen", async () => {
+      const show = (gameInstanceId: string) =>
+        vi
+          .mocked(useGameContext)
+          .mockReturnValue(
+            makeContextValue({ gameOver: true, gameInstanceId, countsAs: "game_1" }),
+          );
+      const settled: string[] = [];
+      let id = "save_1";
+      const keeper = () => ({ ...makeIdleKeeper(id), settle: async () => void settled.push(id) });
+      const saveId = makeRef<string | null>(null);
+      show(id);
+      const { rerender } = renderHook(() => useGameHistorySync(saveId, false, undefined, keeper), {
+        wrapper: ({ children }: { children: React.ReactNode }) =>
+          React.createElement(NewEngineGameContext.Provider, { value: someNewGame }, children),
+      });
+      await waitFor(() => expect(settled).toEqual(["save_1"]));
+      id = "save_2";
+      show(id);
+      rerender();
+      await waitFor(() => expect(settled).toEqual(["save_1", "save_2"]));
+    });
+
     it("counts a result once it can be stored again, however long that took", async () => {
       vi.spyOn(appLog, "error").mockImplementation(() => {});
       vi.mocked(useGameContext).mockReturnValue(

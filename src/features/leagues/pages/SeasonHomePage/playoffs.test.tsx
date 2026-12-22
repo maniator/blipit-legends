@@ -1,9 +1,14 @@
-/** The final from the player's side, on the real pages and with really played games. */
+/** The playoffs from the player's side, on the real pages and with really played games. */
 import "fake-indexeddb/auto";
 
 import * as React from "react";
 
-import { FINAL_FORMAT, finalSeriesOf, HEAD_TO_HEAD_RULESET } from "@blipit/league";
+import {
+  FINAL_FORMAT,
+  finalSeriesOf,
+  FOUR_TEAM_FORMAT,
+  HEAD_TO_HEAD_RULESET,
+} from "@blipit/league";
 import { makeLeagueStore } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonRecord } from "@feat/league/storage/types";
 import { settleActiveSeasons, settleSeason } from "@feat/league/utils/settleSeason";
@@ -160,11 +165,11 @@ describe("the final of a season", () => {
     expect(card.getByRole("status")).toHaveTextContent("Owls against Foxes.");
     expect(screen.getByText("The final", { selector: "p" })).toBeInTheDocument();
     expect(screen.queryByTestId("simulate-day-button")).not.toBeInTheDocument();
-    expect(card.queryByTestId("play-final-game")).not.toBeInTheDocument();
+    expect(card.queryByTestId("play-playoff-game")).not.toBeInTheDocument();
 
     for (let played = 1; (await readSeason()).status === "active"; played++) {
       expect(played).toBeLessThanOrEqual(3);
-      fireEvent.click(await card.findByTestId("simulate-final-game"));
+      fireEvent.click(await card.findByTestId("simulate-playoff-game"));
       await waitFor(async () => expect(await statusOf(FINAL[played - 1])).toBe("completed"), {
         timeout: GAME_MS,
       });
@@ -173,7 +178,7 @@ describe("the final of a season", () => {
     }
 
     const { championTeamId } = await readSeason();
-    const series = finalSeriesOf(await readGames())!;
+    const series = finalSeriesOf(await readGames(), { playoffFormat: FINAL_FORMAT })!;
     expect(championTeamId).toBe(series.winner);
     expect(series.wins[championTeamId!]).toBe(2);
     const champion = await screen.findByTestId("champion-card");
@@ -185,7 +190,7 @@ describe("the final of a season", () => {
     );
     const mvp = await card.findByTestId("final-mvp");
     expect(within(mvp).getByRole("link")).toHaveTextContent(championTeamId!);
-    expect(card.queryByTestId("simulate-final-game")).not.toBeInTheDocument();
+    expect(card.queryByTestId("simulate-playoff-game")).not.toBeInTheDocument();
   }, 90_000);
 
   it("adds the third game only when each team has won one", async () => {
@@ -209,7 +214,7 @@ describe("the final of a season", () => {
     expect(next).toMatchObject({ nextGameId: FINAL[0], gamesSimulated: 0, seasonComplete: false });
 
     const router = openPage();
-    fireEvent.click(await screen.findByTestId("play-final-game"));
+    fireEvent.click(await screen.findByTestId("play-playoff-game"));
     expect(router.state.location).toMatchObject({
       pathname: `/game/league/${encodeURIComponent(FINAL[0])}`,
       state: { choice: "manage" },
@@ -234,12 +239,12 @@ describe("the final of a season", () => {
     const confirm = vi.fn(() => false);
     vi.stubGlobal("confirm", confirm);
     openPage();
-    fireEvent.click(await screen.findByTestId("simulate-final-game"));
+    fireEvent.click(await screen.findByTestId("simulate-playoff-game"));
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Simulate game 1 of the final/));
     expect(await statusOf(FINAL[0])).toBe("scheduled");
 
     confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByTestId("simulate-final-game"));
+    fireEvent.click(screen.getByTestId("simulate-playoff-game"));
     const result = await screen.findByRole("link", { name: /^Game 1:/ }, { timeout: GAME_MS });
     await waitFor(() => expect(result).toHaveFocus());
     vi.unstubAllGlobals();
@@ -357,5 +362,200 @@ describe("the final of a season", () => {
     await playRegularSeason();
     await settleSeason(db, SEASON);
     expect(await readGames()).toHaveLength(REGULAR_GAMES.length + 2);
+  });
+});
+
+describe("a four-team playoff", () => {
+  const gameId = (round: string, number: number) => `${SEASON}:${round}:${number}`;
+  /** Semifinal 1 is Owls against Larks, and semifinal 2 is Foxes against Crows. */
+  const startPlayoffs = async (userTeam: string | null) => {
+    await startSeason(userTeam, FOUR_TEAM_FORMAT);
+    await playRegularSeason();
+  };
+  /** Each semifinal ends in two games. */
+  const playSemifinals = async (winners: { semi1: string; semi2: string }) => {
+    for (const number of [1, 2]) {
+      await winGame(gameId("semi1", number), winners.semi1);
+      await winGame(gameId("semi2", number), winners.semi2);
+    }
+  };
+  const bracket = async () => within(await screen.findByTestId("playoff-bracket"));
+  const cardsInOrder = () =>
+    screen.getAllByTestId(/^(semi1|semi2|final)-card$/).map(({ dataset }) => dataset.testid);
+
+  it("shows who plays whom, with the player's own semifinal first", async () => {
+    await startPlayoffs("Foxes");
+    openPage();
+    const box = await bracket();
+    expect(box.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual([
+      expect.stringMatching(/1.*Owls0 won$/),
+      expect.stringMatching(/4.*Larks0 won$/),
+      expect.stringMatching(/2.*Foxes \(you\)0 won$/),
+      expect.stringMatching(/3.*Crows0 won$/),
+      "Winner of semifinal 1",
+      "Winner of semifinal 2",
+    ]);
+    expect(cardsInOrder()).toEqual(["semi2-card", "semi1-card"]);
+    expect(screen.getByText("The playoffs", { selector: "p" })).toBeInTheDocument();
+    const own = within(screen.getByTestId("semi2-card"));
+    expect(own.getByTestId("play-playoff-game")).toBeInTheDocument();
+    const other = within(screen.getByTestId("semi1-card"));
+    expect(other.queryByTestId("play-playoff-game")).not.toBeInTheDocument();
+  });
+
+  it("plays the day's other game with one tap before the next game of a series", async () => {
+    await startPlayoffs("Foxes");
+    await winGame(gameId("semi2", 1), "Foxes");
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal("confirm", confirm);
+    openPage();
+    const own = within(await screen.findByTestId("semi2-card"));
+    expect(await own.findByText(/after the other playoff games of today/)).toBeInTheDocument();
+    expect(own.queryByTestId("play-playoff-game")).not.toBeInTheDocument();
+
+    const other = within(screen.getByTestId("semi1-card"));
+    fireEvent.click(other.getByTestId("simulate-playoff-game"));
+    expect(await own.findByTestId("play-playoff-game")).toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(await statusOf(gameId("semi1", 1))).toBe("completed");
+
+    fireEvent.click(own.getByTestId("simulate-playoff-game"));
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringMatching(/^Simulate game 2 of your semifinal/),
+    );
+    await waitFor(async () => expect(await statusOf(gameId("semi2", 2))).toBe("completed"));
+    vi.unstubAllGlobals();
+  });
+
+  it("ends in a best of five, and keeps its bracket", async () => {
+    await startPlayoffs("Foxes");
+    await playSemifinals({ semi1: "Larks", semi2: "Foxes" });
+    // Second place is the higher of the two.
+    expect((await db.seasonGames.findOne(gameId("final", 1)).exec())?.homeSeasonTeamId).toBe(
+      "Foxes",
+    );
+    openPage();
+    await screen.findByTestId("final-card");
+    expect(cardsInOrder()[0]).toBe("final-card");
+
+    await winGame(gameId("final", 1), "Foxes");
+    await winGame(gameId("final", 2), "Foxes");
+    expect(await readSeason()).toMatchObject({ status: "active" });
+    await winGame(gameId("final", 3), "Foxes");
+    expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: "Foxes" });
+
+    // The page of a finished season keeps them all.
+    expect(await screen.findByText("Foxes won it 3–0.")).toBeInTheDocument();
+    expect(screen.getByTestId("champion-card")).toHaveTextContent(/3–0 in the final/);
+    expect((await bracket()).getAllByRole("listitem")).toHaveLength(6);
+    expect(screen.getAllByRole("link", { name: /^Game \d:/ })).toHaveLength(7);
+    expect(screen.queryByTestId("simulate-playoff-game")).not.toBeInTheDocument();
+  });
+
+  it("still offers a game when the stored day lags behind the results", async () => {
+    await startPlayoffs("Foxes");
+    await db.seasons.findOne(SEASON).patch({ currentGameDay: LAST_DAY });
+    openPage();
+    const own = within(await screen.findByTestId("semi2-card"));
+    expect(own.getByRole("button", { name: /^Simulate: Semifinal 2, game 1, / })).toBeEnabled();
+  });
+
+  it("gives the pitchers of a team that swept its semifinal their day off", async () => {
+    await startPlayoffs(null);
+    const restOf = async (team: string) =>
+      (await db.seasonPlayerState.find({ selector: { seasonTeamId: team } }).exec()).map(
+        ({ playerId, pitcherDaysRest }) => [playerId, pitcherDaysRest] as const,
+      );
+    const pitchToday = async (id: string, winner: string) => {
+      const game = (await db.seasonGames.findOne(id).exec())!;
+      const pitcherRest = Object.fromEntries(
+        await Promise.all(
+          [game.homeSeasonTeamId, game.awaySeasonTeamId].map(async (team) => [
+            team,
+            (await restOf(team)).map(([playerId]) => ({
+              id: `${SEASON}:${team}:${playerId}`,
+              pitcherDaysRest: 0,
+              pitcherAvailability: 0.1,
+              pitcherStartsThisSeason: 1,
+            })),
+          ]),
+        ),
+      );
+      await winGame(id, winner);
+      const played = (await db.seasonGames.findOne(id).exec())!;
+      await played.patch({ boxscore: { ...played.boxscore, pitcherRest } });
+      await settleSeason(db, SEASON);
+    };
+
+    await winGame(gameId("semi1", 1), "Owls");
+    await winGame(gameId("semi2", 1), "Foxes");
+    await pitchToday(gameId("semi1", 2), "Owls");
+    await winGame(gameId("semi2", 2), "Crows");
+    // Nobody knows yet when the final starts.
+    expect((await restOf("Owls")).every(([, days]) => days === 0)).toBe(true);
+    await pitchToday(gameId("semi2", 3), "Foxes");
+    expect((await restOf("Owls")).every(([, days]) => days === 1)).toBe(true);
+    expect((await restOf("Foxes")).every(([, days]) => days === 0)).toBe(true);
+    // Settling again adds nothing.
+    await settleSeason(db, SEASON);
+    expect((await restOf("Owls")).every(([, days]) => days === 1)).toBe(true);
+  });
+
+  it("isn't begun by a second tab that simulates the last regular day too", async () => {
+    await startPlayoffs(null);
+    expect(await store.simulateNextDay(SEASON)).toEqual({
+      gamesSimulated: 0,
+      seasonComplete: false,
+    });
+    expect(await statusOf(gameId("semi1", 1))).toBe("scheduled");
+  });
+
+  it("simulates all the games left once the player's team is out", async () => {
+    vi.stubGlobal("confirm", () => true);
+    await startPlayoffs("Crows");
+    openPage();
+    await screen.findByTestId("semi2-card");
+    expect(screen.queryByTestId("simulate-rest-button")).not.toBeInTheDocument();
+    await winGame(gameId("semi1", 1), "Owls");
+    await winGame(gameId("semi2", 1), "Foxes");
+    await winGame(gameId("semi1", 2), "Owls");
+    await winGame(gameId("semi2", 2), "Foxes");
+
+    fireEvent.click(await screen.findByTestId("simulate-rest-button"));
+    const card = await screen.findByTestId("champion-card", undefined, { timeout: 20_000 });
+    expect(card).toHaveTextContent(/and lost 0–2 to Foxes in the semifinal\./);
+    expect(await readSeason()).toMatchObject({ status: "complete" });
+    vi.unstubAllGlobals();
+  }, 30_000);
+
+  it("shows during the season who would go on", async () => {
+    await startSeason(null, FOUR_TEAM_FORMAT);
+    openPage();
+    expect(await screen.findByText("The top four reach the playoffs.")).toBeInTheDocument();
+  });
+
+  it("tells the player when their team waits for the final, or is out", async () => {
+    await startPlayoffs("Foxes");
+    await winGame(gameId("semi1", 1), "Owls");
+    await winGame(gameId("semi2", 1), "Foxes");
+    await winGame(gameId("semi1", 2), "Larks");
+    await winGame(gameId("semi2", 2), "Foxes");
+    openPage();
+    expect(await screen.findByText(/Your Foxes are in the final\. It starts/)).toBeInTheDocument();
+    expect((await bracket()).getAllByText(/Foxes/).length).toBeGreaterThan(1);
+
+    await db.seasons.findOne(SEASON).patch({ userCustomTeamId: "ct_Crows" });
+    expect(await screen.findByText(/Your Crows lost their semifinal\. Watch/)).toBeInTheDocument();
+  });
+
+  it("names its games on the schedule and the team's page", async () => {
+    await startPlayoffs(null);
+    await winGame(gameId("semi1", 1), "Owls");
+    const router = openPage(`/leagues/${SEASON}/schedule`);
+    expect(await screen.findByRole("heading", { name: "Semifinals, game 1" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Semifinals, game 2" })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Go to the playoffs" })).toBeInTheDocument();
+    await router.navigate(`/leagues/${SEASON}/teams/Owls`);
+    expect(await screen.findByRole("cell", { name: "Semi 1" })).toBeInTheDocument();
   });
 });

@@ -124,3 +124,26 @@ export function computePitcherFatigueUpdates(
     };
   });
 }
+
+/** How rested a pitcher is after days without a game for the team, on top of the last game. */
+export function restAfterDaysOff<
+  T extends Pick<SeasonPlayerStateRecord, "pitcherDaysRest" | "pitcherAvailability">,
+>(rest: T, daysOff: number, { playerId, rosterSnapshot, rulesetVersion }: PitcherOfTeam): T {
+  if (daysOff <= 0) return rest;
+  const pitcherDaysRest = rest.pitcherDaysRest + daysOff;
+  return {
+    ...rest,
+    pitcherDaysRest,
+    pitcherAvailability: lookupRecovery(
+      resolveRole(playerId, rosterSnapshot),
+      pitcherDaysRest,
+      getPitcherFatigueConstants(rulesetVersion),
+    ),
+  };
+}
+
+interface PitcherOfTeam {
+  playerId: string;
+  rosterSnapshot: Record<string, unknown>;
+  rulesetVersion: number;
+}
