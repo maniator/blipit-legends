@@ -1365,6 +1365,7 @@ The owner on 2026-12-22, about the code moving into packages: "And then we can h
 
 - **Done when:** A pull request checks the packages it changes, the packages that use them, and the app's unit tests that import what changed. App changes skip the package tests. Shared files, and every push to `master`, still run everything. The required checks always report. Which change runs what is in `docs/e2e-testing.md`.
 - **Depends on:** 22.11
+- **Pull request:** [#495](https://github.com/gumlark/blipit-legends/pull/495)
 
 ## Epic 23: Later, once the current work is in
 

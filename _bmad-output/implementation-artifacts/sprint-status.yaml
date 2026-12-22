@@ -998,9 +998,9 @@ development_status:
     description: "Story 22.12: Uncaught errors in PostHog, without names"
 
   22-13-run-only-the-checks-a-change-needs:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 22.13: Draft pull request from claude/project-thread-09vxp8, after 22.11"
+    description: "Story 22.13: PR 495"
 
   epic-22-retrospective:
     status: optional
