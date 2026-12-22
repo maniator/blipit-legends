@@ -34,8 +34,11 @@ const newArm = (team: Game["now"]["teams"][number]): void => {
 };
 
 /** The batter hasn't seen this arm yet, and a chance to steal was for the one that left. */
-const freshLook = (game: Game): void => {
+const freshLook = (game: Game, on: PlayerId): void => {
   game.now.thrown = [];
+  // The runner who starts an extra inning on second is on whoever throws its first pitch.
+  if (has(game.now.asked, FRESH_HALF))
+    for (const runner of game.now.bases) if (runner) runner.pitcher = on;
   if (!game.now.going) return;
   game.now.going = null;
   unmark(game, markOf("steal"), ONCE_A_BATTER);
@@ -62,7 +65,7 @@ export const bringIn = (
   if (spot !== undefined) team.fielders[spot as keyof typeof team.fielders] = on;
   if (spot === "P") {
     newArm(team);
-    if (!atBat) freshLook(game);
+    if (!atBat) freshLook(game, on);
   }
   team.bench = team.bench.filter((id) => id !== on);
   team.used.push(out);
@@ -116,10 +119,7 @@ export const changePitcher = (
       game.now.thrown = [];
     }
   }
-  if (side === fielding(game)) freshLook(game);
-  // The runner who starts an extra inning on second is on whoever throws its first pitch.
-  if (side === fielding(game) && has(game.now.asked, FRESH_HALF))
-    for (const runner of game.now.bases) if (runner) runner.pitcher = on;
+  if (side === fielding(game)) freshLook(game, on);
   emit(work, { type: "changed", side, out, in: on, as: "pitch", by, stays });
   return null;
 };

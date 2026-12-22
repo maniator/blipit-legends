@@ -115,7 +115,7 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - A foul 25 degrees up or more, and no more than 100 degrees from center, is a `Launch` past the foul line, so that a fielder can catch it. Asked for by "Build fielding in new engine".
 - Umpires: each misses at their own rate and has a tight, average or wide zone. Misses happen at the edges.
 - Protect gives up power for contact. So does everyone with two strikes, but much less.
-- The computer runs on a pitch that suits it, not on the first one. The rule uses the count and how far above its threshold the chance is, and no dice.
+- The computer runs on the first pitch only with a chance well above what it needs, and otherwise waits for a count that suits it. The rule uses the count and how far above its threshold the chance is, and no dice.
 - Numbers of a pitch and a hit are rounded where they are made (4 decimals or fewer). It saves about 3 KB in the middle of a long inning.
 - The limit on the live game record went from 80 to 100 KB. One game in 120 reached 84 KB, in an inning of 245 events.
 
@@ -141,6 +141,7 @@ One code review and one game review, each by a reviewer who had not written it.
 - A tired pitcher loses stuff first and only some aim. Before, he hit far too many batters.
 - Protect costs more power. It cuts strikeouts by 5 points, and is about even in value, so it is a real choice.
 - The sign to swing on 3-0 means a pitch that is good to hit, not anything near the zone.
-- The computer doesn't send a runner while its own bunt sign is on, and may run on the first pitch with 5 points to spare instead of 10.
+- The computer doesn't send a runner while its own bunt sign is on, and may run on the first pitch with 8 points to spare instead of 10.
 - A bench player who has to pitch counts as a new pitcher. Broken counts, pitches and umpires in a save or a setup are refused.
-- **Left as it is:** changing strategy during an at-bat, aggressive first and contact with two strikes, is worth more than any fixed strategy. That is a manager's skill, and today's game allows it too.
+- **Left as it is:** changing strategy during an at-bat. Aggressive first and contact with two strikes won 52% of 3,000 games against Balanced, about the same as always Aggressive.
+- A second reviewer checked the fixes. They found that a save with an impossible pitch, swing, count or strategy could still open and then hang, and that a bench player who pitches in extra innings wasn't charged with the runner on second. Both are fixed with tests.

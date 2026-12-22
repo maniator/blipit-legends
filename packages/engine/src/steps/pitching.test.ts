@@ -10,6 +10,7 @@ import type {
   Setup,
   Situation,
   Strategy,
+  TeamNow,
   Umpire,
 } from "../contract";
 import { guessArrival, outsideBy, swingAt, umpireSeesStrike } from "../physics";
@@ -430,11 +431,27 @@ describe("the pitches a batter has seen", () => {
     const opened = openSaved(saved);
     if (!opened.ok) throw new Error(opened.why);
     expect(opened.running.game.now.thrown).toEqual(midCount().now.thrown);
+    const spot = { x: 0, y: 0 };
+    const flight = { kind: "fastball", speed: 42, arrives: 0.4, spot, seen: spot };
     const broken: ((now: Record<string, unknown>, saved: Record<string, unknown>) => void)[] = [
       (now) => delete now.thrown,
       (now) => delete now.balls,
       (now) => (now.strikes = 3),
+      (now) => (now.outs = 4),
+      (now) => (now.style = "wild"),
+      (now) => ((now.teams as TeamNow[])[0]!.up = 9),
       (now) => (now.thrown = [{ kind: "fastball" }]),
+      (now) => (now.thrown = [{ kind: "knuckleball", spot: { x: 0, y: 0 } }]),
+      ...[
+        { at: "delivery", plan: { target: spot } },
+        { at: "flight", flight: { ...flight, kind: "knuckleball" } },
+        { at: "flight", flight: { ...flight, arrives: null } },
+        { at: "plate", flight, swing: {} },
+        { at: "plate", flight, swing: { swing: true, at: 0.4 } },
+        { at: "dead", ruling: { bases: [null, null, null], outs: [], count: {} } },
+      ].map((phase) => (_: unknown, { snapshot }: Record<string, unknown>) => {
+        (snapshot as Game).phase = phase as never;
+      }),
       (_, { setup }) => ((setup as Setup).umpires = { plate: { missRate: 70 } } as never),
       (_, { snapshot }) =>
         ((snapshot as Game).phase = { at: "flight", flight: { spot: { x: 0, y: 0 } } } as never),

@@ -165,6 +165,13 @@ describe("the mound", () => {
       until: "phase",
     });
     expect(next.now.bases[1]?.pitcher).toBe(on);
+    // The same with nobody left to relieve, when somebody from the bench has to pitch.
+    const alone = structuredClone(game);
+    const team = alone.now.teams[side];
+    team.bullpen = [];
+    const order: Order = { do: "substitute", side, out: team.fielders.P, in: team.bench[0]! };
+    const { now } = advance(alone, { orders: [order], until: "phase" }).game;
+    expect(now.bases[1]?.pitcher).toBe(team.bench[0]);
   });
 
   it("goes with the run when a pitcher on base is replaced", () => {

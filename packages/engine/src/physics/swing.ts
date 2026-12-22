@@ -56,7 +56,8 @@ export const swingAt = (
   const under = (flight.spot.y - swing.aim.y) / (ROOM.y * room);
   const beside = (swing.aim.x - flight.spot.x) / (ROOM.x * room);
   const off = late / (ROOM.at * room);
-  if (hypot(under, hypot(beside, off)) > 1) return { hit: "miss" };
+  // Put this way round, a number that isn't one is a miss and never a ball with no speed.
+  if (!(hypot(under, hypot(beside, off)) <= 1)) return { hit: "miss" };
   // Only a piece of it.
   if (Math.abs(under) > 0.7) return { hit: "foul" };
 
