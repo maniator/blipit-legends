@@ -8,12 +8,13 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 ### Projects
 
-`playwright.config.ts` defines **8 projects**:
+`playwright.config.ts` defines **9 projects**:
 
 | Project             | Browser                    | Viewport | Runs                             |
 | ------------------- | -------------------------- | -------- | -------------------------------- |
 | `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only       |
 | `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only   |
+| `new-engine`        | Desktop Chrome             | 1280×800 | specs that play a game           |
 | `desktop`           | Desktop Chrome             | 1280×800 | all except `determinism.spec.ts` |
 | `tablet`            | WebKit (iPad gen 7)        | 820×1180 | all except `determinism.spec.ts` |
 | `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | all except `determinism.spec.ts` |
@@ -24,6 +25,8 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 The device projects also leave out the 3D specs, which set their own viewports.
 
 Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. Each spec's header says how to run it.
+
+The `new-engine` project turns on the hidden switch for the new game engine (`_newEngine` in localStorage) and plays the same specs on it. Its list of specs, and the few tests that wait until its games can be saved, are in `playwright.config.ts`. `startGameViaPlayBall` checks that the engine that was asked for plays the game. Screenshot comparisons are left out, because the same seed is another game there.
 
 The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
 
@@ -74,6 +77,7 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `waitForPicture(page)`                          | Wait until the ballpark and players have loaded                                                                                                                       |
 | `loadDecision(page, decision?, { editState }?)` | Load a save that is waiting on a manager decision                                                                                                                     |
 | `fastForward(page, speed?)`                     | Speed up the page clock and skip drawing, to play complete games. Frames are capped at 100 ms of game time, screenshots are blank, and decision countdowns shrink too |
+| `setClockSpeed(page, speed)`                    | Change the speed `fastForward` set, for example back to 1 to press buttons that hide by themselves                                                                    |
 
 `e2e/utils/helpers.network.ts` exports a `test` whose `cable` fixture cuts the connection to the site (`unplug`, `plugIn`). Use it with `context.setOffline(true)`, which tells the page but, in Chrome 145, soon stops applying to the service worker.
 
@@ -100,6 +104,10 @@ All stable test selectors added to the app:
 
 **Leagues hub (`/leagues`):** `leagues-hub`, `abandon-season-button`, `confirm-abandon-season`
 
+**Season schedule (`/leagues/:seasonId/schedule`):** `season-schedule`, `game-row-<season game id>` (a link once the game is finished), `play-game-<id>`, `watch-game-<id>`
+
+**League box score (`/leagues/:seasonId/games/:seasonGameId`):** `season-game`, `box-line-score`, `pitcher-results`, `final-score` (only without a line score), `missing-<part>`
+
 **Help (`/help/`, a static site):** use roles and names, not test ids. In the game: `instructions-modal`, `instructions-frame` (use `page.frameLocator`), `instructions-close-button`; unknown pages: `help-not-found`
 
 **Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-color-chip`, `custom-team-edit-button`, `custom-team-delete-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`, `export-all-teams-button`, `export-team-button`, `import-teams-file-input`, `import-teams-success`, `import-teams-error`, `teams-duplicate-banner`, `teams-duplicate-confirm-button`, `teams-duplicate-cancel-button`
@@ -122,7 +130,8 @@ When an intentional UI change requires new baselines, you have two options:
 
 **Option 2 — Use the `update-visual-snapshots` GitHub Actions workflow:**
 
-- It fires **automatically** on every push to a pull request into `master` (not without one, and not while it has a merge conflict).
+- It fires **automatically** on every push to a pull request into `master` that changes screens, styles, the help site or the visual tests (the list is `paths` in the workflow). Not without a pull request, and not while it has a merge conflict.
+- A screen can also change through other code, such as a rule of the game or a text in a plain `.ts` file. `playwright-e2e` then fails on the picture. If the new look is right, start the workflow by hand.
 - For manual control: **Actions → "Update Visual Snapshots" → Run workflow → select your branch → Run workflow**.
 - The workflow runs inside the same Playwright container as CI, regenerates all snapshot PNGs, and commits them back to your branch (without `[skip ci]`), so `playwright-e2e.yml` runs against the updated baselines on that commit.
 
@@ -130,7 +139,7 @@ Do **not** regenerate snapshots unless you are intentionally changing a visual.
 
 ### Workflow sequencing for snapshot changes
 
-When you push a commit that changes the app or its tests, **two things happen**:
+When you push a commit that changes how the app looks, **two things happen**:
 
 1. `update-visual-snapshots` fires (auto-trigger), regenerates PNGs in the CI container, and commits them back to the branch.
 2. `playwright-e2e` fires against the _original_ commit — this run may fail if the new test has no baseline yet.
@@ -150,12 +159,14 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 `.github/workflows/update-visual-snapshots.yml` — snapshot regeneration workflow (auto-triggers on pull requests into `master`):
 
 - Runs inside the **same** `mcr.microsoft.com/playwright:v1.58.2-noble` container as `playwright-e2e.yml`.
-- **Auto-trigger:** every push to a pull request into `master` (not without one, and not while it has a merge conflict).
+- **Auto-trigger:** every push to a pull request into `master` that can change how a screen looks (`paths` in the workflow); not without a pull request, and not while it has a merge conflict.
 - **Manual trigger:** Actions → "Update Visual Snapshots" → Run workflow → select branch.
 - Commits updated PNGs back to the branch; the commit triggers `playwright-e2e` to validate them.
 - Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request; every push to `master` keeps its own `ci` and `lint` run.
 
 Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base is `master` and it then gets a push, or is closed and reopened. Changing the base alone starts nothing, and the pull request stays blocked until the required checks have run. The workflows must not listen for `edited`: a title or description edit then adds an empty run for the same commit, and GitHub blocks the merge although every required check has passed.
+
+A pull request that changes only documents runs `lint`, which checks their formatting. The `ci` and `playwright-e2e` jobs still start and pass, because GitHub blocks a merge while a required check hasn't reported, but they skip the tests and the build. `scripts/docs-only.mjs` decides, over the whole pull request. Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, nor does `docs/broadcast/assets.md`, which a unit test reads. `master` always runs everything.
 
 ---
 

@@ -45,15 +45,19 @@ describe("useSeasonGameSync", () => {
   });
 
   it("drops the kept game once its result is stored", async () => {
-    vi.mocked(applySeasonGameResult).mockResolvedValue(undefined);
+    vi.mocked(applySeasonGameResult).mockResolvedValue(true);
     await finishGame();
-    expect(applySeasonGameResult).toHaveBeenCalledWith({}, "sg_1", { awayScore: 2, homeScore: 5 });
-    expect(readSeasonGameProgress()).toBeNull();
+    expect(applySeasonGameResult).toHaveBeenCalledWith(
+      {},
+      "sg_1",
+      expect.objectContaining({ awayScore: 2, homeScore: 5 }),
+    );
+    expect(readSeasonGameProgress("sg_1")).toBeNull();
   });
 
   it("keeps the game when its result cannot be stored", async () => {
     vi.mocked(applySeasonGameResult).mockRejectedValue(new Error("db down"));
     await finishGame();
-    expect(readSeasonGameProgress()).not.toBeNull();
+    expect(readSeasonGameProgress("sg_1")).not.toBeNull();
   });
 });

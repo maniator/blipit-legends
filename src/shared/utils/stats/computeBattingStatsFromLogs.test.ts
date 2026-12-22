@@ -95,9 +95,30 @@ describe("computeBattingStatsFromLogs", () => {
   });
 
   it("accumulates RBI", () => {
-    const hit = makePlayEntry(0, Hit.Homerun, 1, "p1", 3);
-    const result = computeBattingStatsFromLogs(0, [hit], [], [hit]);
-    expect(result["p1"].rbi).toBe(3);
+    const first = makePlayEntry(0, Hit.Homerun, 1, "p1", 3);
+    const second = makePlayEntry(0, Hit.Single, 1, "p1", 1);
+    const result = computeBattingStatsFromLogs(0, [first, second], [], []);
+    expect(result["p1"].rbi).toBe(4);
+  });
+
+  it("a run-scoring ground out is an at-bat with an RBI", () => {
+    const out: StrikeoutEntry = { ...makeStrikeout(0, 1, "p1"), rbi: 1 };
+    const result = computeBattingStatsFromLogs(0, [], [], [out]);
+    expect(result["p1"]).toMatchObject({ atBats: 1, hits: 0, rbi: 1, strikeouts: 0, sacFlies: 0 });
+  });
+
+  it("reaching on an error is an at-bat without a hit", () => {
+    const reached: StrikeoutEntry = { ...makeStrikeout(0, 1, "p1"), reachedOnError: true };
+    const result = computeBattingStatsFromLogs(0, [], [], [reached]);
+    expect(result["p1"]).toMatchObject({ atBats: 1, hits: 0, rbi: 0, strikeouts: 0 });
+  });
+
+  it("credits the run a groundout brings in, and no at-bat where there was none", () => {
+    const groundout = { ...makeStrikeout(0, 2, "p2"), rbi: 1 };
+    const hitBatter = { ...makeStrikeout(0, 3, "p3"), rbi: 1, noAtBat: true };
+    const result = computeBattingStatsFromLogs(0, [], [], [groundout, hitBatter]);
+    expect(result["p2"]).toMatchObject({ atBats: 1, rbi: 1 });
+    expect(result["p3"]).toMatchObject({ atBats: 0, rbi: 1 });
   });
 
   it("filters by team", () => {

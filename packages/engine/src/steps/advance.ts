@@ -1,22 +1,12 @@
 import { pickReliever } from "../brains";
-import type {
-  Advance,
-  Answer,
-  AskMap,
-  Game,
-  Order,
-  PitchPlan,
-  PlayerId,
-  Setup,
-  StopAt,
-  SwingAnswer,
-} from "../contract";
+import type { Advance, Answer, Game, Order, PlayerId, Setup, StopAt } from "../contract";
 import { playerOf, sheetProblem, startingTeam } from "../people";
+import { isUmpire } from "../physics";
 import { afterPlay } from "../referee";
 import { askManagers, newBatter, takeAnswer } from "./decide";
 import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
 import { atThePlate, choosePitch, chooseSwing, deliver, tickLive } from "./pitch";
-import { AFTER_WALK, FRESH_HALF, unmark } from "./seats";
+import { AFTER_WALK, FRESH_HALF, NO_STEAL, unmark } from "./seats";
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
 
 /** Changes with every release that can make the same seed play differently. */
@@ -27,6 +17,8 @@ export const createGame = (setup: Setup): Game => {
     const problem = sheetProblem(sheet);
     if (problem) throw new Error(`${sheet.name}: ${problem}`);
   }
+  if (setup.umpires && !isUmpire(setup.umpires.plate))
+    throw new Error("The plate umpire needs a miss rate and a zone");
   const [away, home] = setup.teams;
   if (Object.keys(away.players).some((id) => id in home.players))
     throw new Error("The same player is on both teams");
@@ -44,6 +36,7 @@ export const createGame = (setup: Setup): Game => {
       bases: [null, null, null],
       teams: [startingTeam(setup.teams[0]), startingTeam(setup.teams[1])],
       pitchNo: 0,
+      thrown: [],
       order: null,
       style: null,
       going: null,
@@ -53,6 +46,7 @@ export const createGame = (setup: Setup): Game => {
     phase: { at: "between" },
     held: [],
     open: null,
+    chosen: null,
     waiting: [],
     nextEvent: 0,
   };
@@ -68,6 +62,7 @@ const startHalf = (work: Work): void => {
     balls: 0,
     strikes: 0,
     missedOuts: 0,
+    thrown: [],
     asked: [FRESH_HALF],
     style: null,
     order: null,
@@ -117,6 +112,8 @@ const finishPlay = (work: Work): void => {
   const mound = now.teams[fielding(game)];
   mound.allowed += ruling.runs.filter((run) => run.pitcher === pitcher).length;
   now.score[now.batting] += ruling.runs.length;
+  // Whoever moved up is a new question.
+  if (now.bases.some((runner, bag) => runner?.id !== ruling.bases[bag]?.id)) unmark(game, NO_STEAL);
   now.bases = ruling.bases;
   now.balls = ruling.count.balls;
   now.strikes = ruling.count.strikes;
@@ -127,6 +124,10 @@ const finishPlay = (work: Work): void => {
   // A bunt stays on until it is down or there are two strikes, and a steal until the runner has
   // had the chance to finish it: a foul sends them back.
   const again = ruling.batter === null;
+  if (phase.pitch) {
+    const { flight, call } = phase.pitch;
+    now.thrown.push({ kind: flight.kind, spot: flight.spot, call });
+  }
   if (!(again && now.order === "bunt" && now.strikes < 2)) now.order = null;
   if (!(again && phase.pitch?.call === "foul")) now.going = null;
   now.asked = now.asked.filter((mark) => mark !== AFTER_WALK);
@@ -157,6 +158,7 @@ const finishPlay = (work: Work): void => {
     team.turns[batter] = (team.turns[batter] ?? 0) + 1;
     mound.battersFaced++;
     now.style = null;
+    now.thrown = [];
     now.asked = now.asked.filter((mark) => mark.startsWith("half"));
     if (ruling.batter === "intentionalWalk") now.asked.push(AFTER_WALK);
   }
@@ -189,17 +191,17 @@ const between = (work: Work): void => {
   go(work, { at: "set" });
 };
 
-const step = (work: Work, given: AskMap["pitch" | "swing"]["answer"] | null): void => {
+const step = (work: Work): void => {
   const { phase } = work.game;
   switch (phase.at) {
     case "between":
       return between(work);
     case "set":
-      return choosePitch(work, given as PitchPlan | null);
+      return choosePitch(work);
     case "delivery":
       return deliver(work, phase);
     case "flight":
-      return chooseSwing(work, phase, given as SwingAnswer | null);
+      return chooseSwing(work, phase);
     case "plate":
       return atThePlate(work, phase);
     case "live":
@@ -215,6 +217,7 @@ const halfOf = ({ now }: Game): number => Math.max(1, now.inning * 2 - 1 + now.b
 
 const reached = (until: StopAt, before: Game, now: Game): boolean => {
   switch (until) {
+    case "now":
     case "tick":
       return true;
     case "phase":
@@ -229,7 +232,8 @@ const reached = (until: StopAt, before: Game, now: Game): boolean => {
 };
 
 /**
- * Moves a game on. It stops at `until`, or sooner when someone has to answer a question.
+ * Moves a game on. It stops at `until`, or sooner when someone has to answer a question. With
+ * `now` it only takes the answer and the orders; those that need a dead ball still wait for one.
  * The game passed in is never changed.
  */
 export const advance = (
@@ -238,10 +242,9 @@ export const advance = (
 ): Advance => {
   const work = startWork(game);
   if (orders.length > 0) takeOrders(work, orders);
-  let given = answer ? takeAnswer(work, answer) : null;
-  while (!work.game.open && work.game.phase.at !== "final") {
-    step(work, given);
-    given = null;
+  if (answer) takeAnswer(work, answer);
+  while (until !== "now" && !work.game.open && work.game.phase.at !== "final") {
+    step(work);
     if (reached(until, game, work.game)) break;
   }
   return work;

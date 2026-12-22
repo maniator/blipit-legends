@@ -132,7 +132,7 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     await panel.getByTestId("manager-decision-tuning-toggle").click();
     await panel.getByTestId("defensive-shift-enabled-toggle").check();
     await playToDecision(page);
-    await expect(decisionPanel(page)).toContainText("Deploy defensive shift");
+    await expect(decisionPanel(page)).toContainText("Shift the infield?");
   });
 
   test("turning Manager Mode off lets a waiting game go on, and on again asks", async ({
@@ -316,6 +316,23 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
     await expectTimerHeld(page);
     await setHidden(page, false);
     await expect(decisionPanel(page)).toHaveCount(0, { timeout: 15_000 });
+  });
+
+  test("radio on a locked phone waits for a decision and says so", async ({ page }) => {
+    await page.addInitScript(() => {
+      const settings = { watching: "radio", pacing: "fast", muted: { booth: true } };
+      localStorage.setItem("broadcastSettings", JSON.stringify(settings));
+    });
+    await openIn(page, "broadcast");
+    await loadScenario(page, SHIFT);
+    await expect(decisionPanel(page)).toBeVisible();
+    await setHidden(page, true);
+    const onLockScreen = () => page.evaluate(() => navigator.mediaSession.metadata?.artist);
+    await expect.poll(onLockScreen).toBe("Your call: shift?");
+    await expectTimerHeld(page);
+    await setHidden(page, false);
+    await expect(decisionPanel(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect.poll(onLockScreen).toMatch(/of the \d/);
   });
 
   test("a replay holds the timer", async ({ page }) => {

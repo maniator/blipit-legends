@@ -38,6 +38,15 @@ export interface CharacterSpec {
 
 export type Mood = "calm" | "focused" | "happy" | "annoyed" | "tired" | "shouting";
 
+/** Infield clay on a uniform; each from 0, none, to 1, caked. */
+export interface Dirt {
+  /** From standing, kneeling and running all day: shoes, hems and knees. */
+  worn: number;
+  /** From feet-first slides. */
+  hip: number;
+  /** From head-first slides and dives. */
+  chest: number;
+}
 /** What a mouth is busy with, whatever the mood. */
 export interface MouthHabit {
   chewing: "gum" | "seeds" | null;
@@ -88,6 +97,8 @@ export interface Character {
   ): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
+  /** How dirty the uniform is. */
+  setDirt?(dirt: Dirt): void;
   /** Pick a level of detail for the distance from the camera in metres. */
   setDistance(metres: number): void;
   /** True once someone built with a borrowed face could be built again with their own. */
@@ -132,6 +143,8 @@ export interface ScoreboardFeed {
   outs: number;
   /** Stable text for this one game, so two games of the same teams get different shows. */
   game?: string;
+  /** Set while an old play is shown. Another moment is not what happened next. */
+  moment?: number;
   /** How fast the viewer has it played, which decides how long a break lasts. */
   pacing?: Pacing;
   /** Missing until a game is on. */
@@ -179,6 +192,13 @@ export interface Ballpark {
    * else the screen has to say comes first. Null gives the screen back.
    */
   setLivePicture(picture: Texture | null): void;
+  /** Whether the big screen has time for a live picture now. Filming at other times is wasted. */
+  wantsLivePicture(): boolean;
+  /**
+   * Swaps in lighter stands for a second camera, whose picture is small. Call what it returns once
+   * that picture is drawn, and the viewer's own stands are back as they were.
+   */
+  film(time: number, camera: Camera): () => void;
   /** Leaves out the fan at this spot and those just in front of it, for someone watching there. */
   keepClear(seat: readonly [number, number, number] | null): void;
   setReducedMotion(reduced: boolean): void;

@@ -1,8 +1,9 @@
 import * as React from "react";
 
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { appLog } from "@shared/utils/logger";
 import { useParams } from "react-router";
-import { RxDatabaseProvider, useLiveRxQuery } from "rxdb/plugins/react";
+import { RxDatabaseProvider } from "rxdb/plugins/react";
 
 import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
@@ -30,28 +31,15 @@ const SeasonContextInner: React.FunctionComponent<{ children: React.ReactNode }>
   );
 
   const {
-    results: seasonResults,
+    records: seasons,
     loading: seasonLoading,
     error: seasonError,
-  } = useLiveRxQuery<SeasonRecord>({
-    collection: "seasons",
-    query: seasonQuery,
-  });
-
-  const { results: teamResults, loading: teamsLoading } = useLiveRxQuery<SeasonTeamRecord>({
-    collection: "seasonTeams",
-    query: seasonTeamsQuery,
-  });
-
-  const season = React.useMemo(
-    () => (seasonResults[0] ? (seasonResults[0].toJSON() as unknown as SeasonRecord) : null),
-    [seasonResults],
+  } = useStoredRecords<SeasonRecord>("seasons", seasonQuery);
+  const { records: seasonTeams, loading: teamsLoading } = useStoredRecords<SeasonTeamRecord>(
+    "seasonTeams",
+    seasonTeamsQuery,
   );
-
-  const seasonTeams = React.useMemo(
-    () => teamResults.map((d) => d.toJSON() as unknown as SeasonTeamRecord),
-    [teamResults],
-  );
+  const season = seasons[0] ?? null;
 
   const value = React.useMemo<SeasonContextValue>(
     () => ({

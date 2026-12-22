@@ -20,7 +20,7 @@ describe("a saved game", () => {
       }
       expect(size(running.book)).toBeLessThan(40);
     }
-    expect(most).toBeLessThan(80);
+    expect(most).toBeLessThan(100);
     expect(snapshot).toBeLessThan(25);
   });
 

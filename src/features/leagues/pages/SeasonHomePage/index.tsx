@@ -1,23 +1,23 @@
 import * as React from "react";
 
-import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
-import { advanceSeason, simulateNextDay } from "@feat/league/storage/leagueStore";
+import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
-import { buildSeasonGameSetup } from "@feat/leagues/utils/buildSeasonGameSetup";
+import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
-import { nanoid } from "nanoid";
 import { useNavigate, useParams } from "react-router";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 
-import { getDb } from "@storage/db";
-import type { GameLocationState } from "@storage/types";
+import type { LeagueGameLocationState } from "@storage/types";
 
+import SeasonName from "./SeasonName";
 import {
   AdvanceReadyMsg,
   ChampionBanner,
@@ -30,7 +30,6 @@ import {
   NavCardTitle,
   SeasonMeta,
   SeasonProgress,
-  SeasonTitle,
   SimulateButton,
   SimulateError,
   SimulateSection,
@@ -39,7 +38,6 @@ import {
   StandingsTd,
   StandingsTeamName,
   StandingsTh,
-  StatusChip,
 } from "./styles";
 
 // ---------------------------------------------------------------------------
@@ -65,10 +63,15 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
   const handleSimulateDay = React.useCallback(async () => {
     if (!seasonId) return;
+    // Before anything is awaited, so that a second click can't play another day.
+    setSimulating(true);
+    if (!(await mayReplayLeftGames({ seasonId, userSeasonTeamId }))) {
+      setSimulating(false);
+      return;
+    }
     setSimError(null);
     setNextGameReady(false);
     setNextGameId(null);
-    setSimulating(true);
     try {
       if (userSeasonTeamId) {
         const result = await advanceSeason({ seasonId, userSeasonTeamId });
@@ -89,58 +92,31 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     }
   }, [seasonId, userSeasonTeamId]);
 
-  const handlePlayNextGame = React.useCallback(
-    async (asManager: boolean) => {
-      if (!nextGameId || !seasonId) return;
-      setLaunchingGame(true);
-      try {
-        const db = await getDb();
-        const gameDoc = await db.seasonGames.findOne({ selector: { id: nextGameId } }).exec();
-        if (!gameDoc) throw new Error("Game record not found");
-        const game = gameDoc.toJSON() as unknown as SeasonGameRecord;
-        const [homeTeamDoc, awayTeamDoc] = await Promise.all([
-          db.seasonTeams.findOne({ selector: { id: game.homeSeasonTeamId } }).exec(),
-          db.seasonTeams.findOne({ selector: { id: game.awaySeasonTeamId } }).exec(),
-        ]);
-        if (!homeTeamDoc || !awayTeamDoc) throw new Error("Season team record not found");
-        const homeSeasonTeam = homeTeamDoc.toJSON() as unknown as SeasonTeamRecord;
-        const awaySeasonTeam = awayTeamDoc.toJSON() as unknown as SeasonTeamRecord;
-        // Derive managed side from actual game record (user may be home or away).
-        let managedTeam: 0 | 1 | null = null;
-        if (asManager && userSeasonTeamId) {
-          managedTeam = game.homeSeasonTeamId === userSeasonTeamId ? 1 : 0;
-        }
-        const setup = await buildSeasonGameSetup(
-          db,
-          game,
-          homeSeasonTeam,
-          awaySeasonTeam,
-          managedTeam,
-        );
-        const state: GameLocationState = { pendingGameSetup: setup, pendingLoadSave: null };
-        navigate("/game", { state });
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Unable to launch game. Please try again.";
-        appLog.error("[SeasonHomePage] launch game error:", err);
-        setSimError(msg);
-      } finally {
-        setLaunchingGame(false);
-      }
-    },
-    [nextGameId, seasonId, userSeasonTeamId, navigate],
-  );
+  const nextGameKept = nextGameId === null ? null : keptLeagueGame(nextGameId);
+
+  const handlePlayNextGame = (choice: "manage" | "watch") => {
+    if (!nextGameId) return;
+    const state: LeagueGameLocationState = { choice };
+    navigate(leagueGamePath(nextGameId), { state });
+  };
 
   const handleAutoSimNextGame = React.useCallback(async () => {
     if (!nextGameId || !seasonId || launchingGame) return;
     setLaunchingGame(true);
+    if (!(await mayReplayLeftGames({ seasonId, userSeasonTeamId, ownGameId: nextGameId }))) {
+      setLaunchingGame(false);
+      return;
+    }
     setSimError(null);
     try {
-      const simResult = await runHeadlessGame({ seasonGameId: nextGameId, claimToken: nanoid(12) });
+      const simResult = await simulateGame(seasonId, nextGameId);
       if (simResult.status !== "completed" && simResult.status !== "already_complete") {
         const reason =
           simResult.status === "already_claimed"
             ? "Game is already being simulated by another process."
-            : "Game could not be found.";
+            : simResult.status === "season_over"
+              ? "This season was abandoned."
+              : "Game could not be found.";
         setSimError(reason);
         return;
       }
@@ -228,9 +204,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     );
   }
 
-  const statusLabel =
-    season.status === "active" ? "Active" : season.status === "complete" ? "Complete" : "Abandoned";
-
   const championName =
     season.status === "complete" && season.championTeamId
       ? (teamNameById[season.championTeamId] ?? null)
@@ -246,9 +219,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <SeasonTitle>
-        {season.name} <StatusChip $status={season.status}>{statusLabel}</StatusChip>
-      </SeasonTitle>
+      <SeasonName season={season} />
 
       {championName !== null && (
         <ChampionBanner role="status" aria-label="Season champion">
@@ -342,34 +313,36 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           {nextGameReady && (
             <>
               <AdvanceReadyMsg data-testid="next-game-ready-msg">
-                Your next game is ready!
+                {nextGameKept
+                  ? `Your next game waits in inning ${nextGameKept.inning}.`
+                  : "Your next game is ready!"}
               </AdvanceReadyMsg>
               <GameActionRow data-testid="next-game-action-row">
                 <GameActionBtn
                   type="button"
                   $variant="primary"
-                  onClick={() => {
-                    void handlePlayNextGame(true);
-                  }}
-                  disabled={launchingGame}
-                  aria-busy={launchingGame}
-                  aria-label={launchingGame ? "Loading game…" : "Play next game in Manager Mode"}
+                  onClick={() => handlePlayNextGame("manage")}
+                  disabled={launchingGame || simulating}
+                  aria-label={`${nextGameKept?.choice === "manage" ? "Continue" : "Play"} next game in Manager Mode`}
                   data-testid="play-next-game-button"
                 >
-                  {launchingGame ? "Loading…" : "▶ Play in Manager Mode"}
+                  {nextGameKept?.choice === "manage"
+                    ? "▶ Continue in Manager Mode"
+                    : "▶ Play in Manager Mode"}
                 </GameActionBtn>
                 <GameActionBtn
                   type="button"
                   $variant="secondary"
-                  onClick={() => {
-                    void handlePlayNextGame(false);
-                  }}
-                  disabled={launchingGame}
-                  aria-busy={launchingGame}
-                  aria-label={launchingGame ? "Loading game…" : "Watch next game"}
+                  onClick={() => handlePlayNextGame("watch")}
+                  disabled={launchingGame || simulating}
+                  aria-label={
+                    nextGameKept?.choice === "watch"
+                      ? "Continue watching next game"
+                      : "Watch next game"
+                  }
                   data-testid="watch-next-game-button"
                 >
-                  👁 Watch
+                  {nextGameKept?.choice === "watch" ? "👁 Continue watching" : "👁 Watch"}
                 </GameActionBtn>
                 <GameActionBtn
                   type="button"
@@ -377,7 +350,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   onClick={() => {
                     void handleAutoSimNextGame();
                   }}
-                  disabled={launchingGame}
+                  disabled={launchingGame || simulating}
                   aria-busy={launchingGame}
                   aria-label={launchingGame ? "Auto-simulating game…" : "Auto-simulate next game"}
                   data-testid="auto-sim-next-game-button"

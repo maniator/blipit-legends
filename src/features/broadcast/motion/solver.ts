@@ -22,6 +22,7 @@ import {
   reject,
   rotate,
   scale,
+  slerp,
   smooth,
   sub,
 } from "./vec";
@@ -124,7 +125,7 @@ export const solveJoint = (
 
 type LimbBones = readonly [root: BoneName, mid: BoneName, end: BoneName];
 
-const solveLimb = (
+export const solveLimb = (
   rest: SkeletonRest,
   [a, b, c]: LimbBones,
   root: Vec3,
@@ -152,6 +153,35 @@ const toeAngle = (ankle: Vec3, foot: Quat, pitch: number, rest: SkeletonRest, si
   const contact = 1 - smooth((ball[1] - BALL_HEIGHT) / 0.16);
   // On the ground the toes stay flat while the heel rises; in the air they relax.
   return -Math.min(pitch, 60 * DEG) * contact;
+};
+
+const solveLeg = (pose: BodyPose, pelvis: Quat, rest: SkeletonRest, side: Side) =>
+  solveLimb(
+    rest,
+    [`thigh_${side}`, `calf_${side}`, `foot_${side}`],
+    add(pose.pelvis, rotate(pelvis, boneOffset(rest, `thigh_${side}`))),
+    side === "l" ? pose.footL : pose.footR,
+    side === "l" ? pose.kneeL : pose.kneeR,
+  );
+
+/** Ankle bend of a foot that carries no weight, toes pointed away from the shin. */
+const HANGING = axisAngle([1, 0, 0], 38 * DEG);
+
+/** Which way a foot faces, and the heel lift its toes bend for. */
+const turnFoot = (pose: BodyPose, side: Side, shin: Quat): { foot: Quat; pitch: number } => {
+  const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
+  const loose = pose.footLoose?.[side === "l" ? 0 : 1] ?? 0;
+  const planted = fromYawPitchRoll([yaw, pitch, 0]);
+  if (loose <= 0) return { foot: planted, pitch };
+  return { foot: slerp(planted, multiply(shin, HANGING), loose), pitch: pitch * (1 - loose) };
+};
+
+/** Which way a foot of an unsolved pose faces. */
+export const footTurn = (pose: BodyPose, side: Side, rest: SkeletonRest): Quat => {
+  if (!pose.footLoose?.[side === "l" ? 0 : 1])
+    return fromYawPitchRoll([...(side === "l" ? pose.footRotL : pose.footRotR), 0]);
+  const pelvis = fromYawPitchRoll(pose.pelvisRot);
+  return turnFoot(pose, side, solveLeg(pose, pelvis, rest, side).lower).foot;
 };
 
 export const solvePose: SolvePose = (pose, rest) => {
@@ -199,16 +229,8 @@ export const solvePose: SolvePose = (pose, rest) => {
     rotations[`fingers_${side}`] = axisAngle(curlAxis, grip * 80 * DEG);
     rotations[`thumb_${side}`] = axisAngle(curlAxis, grip * 30 * DEG);
 
-    const hip = add(pose.pelvis, rotate(torso.pelvis, boneOffset(rest, `thigh_${side}`)));
-    const leg = solveLimb(
-      rest,
-      [`thigh_${side}`, `calf_${side}`, `foot_${side}`],
-      hip,
-      left ? pose.footL : pose.footR,
-      left ? pose.kneeL : pose.kneeR,
-    );
-    const [yaw, pitch] = left ? pose.footRotL : pose.footRotR;
-    const foot = fromYawPitchRoll([yaw, pitch, 0]);
+    const leg = solveLeg(pose, torso.pelvis, rest, side);
+    const { foot, pitch } = turnFoot(pose, side, leg.lower);
     rotations[`thigh_${side}`] = local(torso.pelvis, leg.upper);
     rotations[`calf_${side}`] = local(leg.upper, leg.lower);
     rotations[`foot_${side}`] = local(leg.lower, foot);

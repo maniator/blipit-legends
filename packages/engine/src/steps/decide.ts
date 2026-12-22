@@ -2,6 +2,7 @@ import {
   buntBrain,
   hookBrain,
   isBetterBat,
+  isPitchToRunOn,
   isWorthABat,
   rankBench,
   stealNeeds,
@@ -18,17 +19,29 @@ import type {
   AskMap,
   DecidedBy,
   Game,
+  PitchPlan,
   PlayerId,
   Question,
   Side,
   Strategy,
+  SwingAnswer,
 } from "../contract";
 import { playerOf } from "../people";
 import { awardFirst } from "../referee";
 import { stealChance } from "./forecast";
 import { bringIn, changePitcher } from "./orders";
-import { AFTER_WALK, isHeld, manager, markOf, ONCE_A_BATTER } from "./seats";
-import { batterId, batterNow, batting, emit, fielding, go, pitcherNow, type Work } from "./work";
+import { AFTER_WALK, isHeld, manager, markOf, NO_STEAL, ONCE_A_BATTER } from "./seats";
+import {
+  batterId,
+  batterNow,
+  batting,
+  emit,
+  fielding,
+  go,
+  hitterNow,
+  pitcherNow,
+  type Work,
+} from "./work";
 
 type ManagerKind = Exclude<AskKind, "pitch" | "swing">;
 
@@ -80,8 +93,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     ifSilent: "pitch",
     computer: (game) => {
       const { batting: order, up } = game.now.teams[batting(game)];
-      const next = playerOf(game.setup, batting(game), order[(up + 1) % order.length]!);
-      return walkBrain(game.now, batterNow(game), next, pitcherNow(game));
+      const next = hitterNow(game, order[(up + 1) % order.length]!);
+      return walkBrain(game.now, hitterNow(game, batterId(game)), next, pitcherNow(game));
     },
     valid: oneOf("walk", "pitch"),
     apply: (work, _side, value) => {
@@ -96,7 +109,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     context: (game, person) => {
       const { settings } = game.now.teams[batting(game)];
       const from = settings.steal ? wantsStealAsked(game.now)?.from : undefined;
-      if (!from) return null;
+      // The computer never runs on top of its own bunt sign.
+      if (!from || (!person && game.now.order === "bunt")) return null;
       const runner = game.now.bases[from - 1]!.id;
       const { stealAt, computerStealAt } = settings;
       const least = person ? stealAt : stealNeeds(game.now, Math.min(stealAt, computerStealAt));
@@ -104,6 +118,7 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       // A quick look first; only a race that could be worth it is run in full.
       if (!person && stealChance(game, runner, 32) < least - 0.1) return null;
       const chance = stealChance(game, runner, person ? 256 : 96);
+      if (!person && !isPitchToRunOn(game.now, chance - least)) return null;
       return chance >= least ? { runner, to: from === 1 ? 2 : 3, chance } : null;
     },
     ifSilent: "hold",
@@ -119,14 +134,14 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       const side = batting(game);
       const team = game.now.teams[side];
       if (!team.settings.pinchHitter || !wantsPinchHitterAsked(game.now)) return null;
-      const bench = team.bench.map((id) => playerOf(game.setup, side, id));
+      const bench = team.bench.map((id) => hitterNow(game, id));
       return { batter: batterId(game), bench: rankBench(bench, pitcherNow(game)) };
     },
     ifSilent: "stay",
     computer: (game, { batter, bench }) => {
       const best = bench[0];
       if (best === undefined) return "stay";
-      const [on, off] = [best, batter].map((id) => playerOf(game.setup, batting(game), id));
+      const [on, off] = [best, batter].map((id) => hitterNow(game, id));
       return isWorthABat(game.now) && isBetterBat(on!, off!, pitcherNow(game))
         ? { send: best }
         : "stay";
@@ -134,8 +149,11 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     valid: (value, { bench }) => {
       if (value === "stay") return true;
       if (value === null || typeof value !== "object") return false;
-      if ("send" in value) return bench.includes(value.send as PlayerId);
-      return "style" in value && STYLES.includes(value.style as Strategy);
+      const style = "style" in value ? value.style : undefined;
+      const styled = STYLES.includes(style as Strategy);
+      if ("send" in value)
+        return bench.includes(value.send as PlayerId) && (style === undefined || styled);
+      return styled;
     },
     apply: (work, side, value, { batter }) => {
       if (value === "stay") return;
@@ -147,7 +165,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
           value.send,
           isHeld(work.game, manager(side)) ? "person" : "computer",
         );
-      else work.game.now.style = value.style;
+      // After the change, which clears whatever was meant for the batter who left.
+      if (value.style) work.game.now.style = value.style;
     },
   },
   bunt: {
@@ -163,8 +182,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       // Nobody is sent up from the bench to bunt.
       const { bench } = game.setup.teams[batting(game)];
       if (bench.includes(batterId(game)) && !turns[batterId(game)]) return "swingAway";
-      const lineup = order.map((id) => playerOf(game.setup, batting(game), id));
-      return buntBrain(game.now, batterNow(game), lineup, pitcherNow(game));
+      const lineup = order.map((id) => hitterNow(game, id));
+      return buntBrain(game.now, hitterNow(game, batterId(game)), lineup, pitcherNow(game));
     },
     valid: oneOf("bunt", "swingAway"),
     apply: ({ game }, _side, value) => {
@@ -231,12 +250,13 @@ const consider = <K extends ManagerKind>(work: Work, kind: K): boolean => {
   const side = prompt.side === "batting" ? batting(game) : fielding(game);
   const person = isHeld(game, manager(side));
   if (asked.includes(markOf(kind))) return false;
+  if (kind === "steal" && asked.includes(NO_STEAL)) return false;
   if (person && prompt.side === "batting")
     if (asked.includes(ONCE_A_BATTER) || asked.includes(AFTER_WALK)) return false;
   const context = prompt.context(game, person);
   if (!context) {
-    // The race is worked out once per batter, not before every pitch.
-    if (kind === "steal" && wantsStealAsked(game.now)) asked.push(markOf(kind));
+    // A person is asked before the first pitch or not at all. The computer waits for its pitch.
+    if (person && kind === "steal" && wantsStealAsked(game.now)) asked.push(NO_STEAL);
     return false;
   }
   asked.push(markOf(kind));
@@ -317,21 +337,18 @@ const isValid = (question: Question, value: unknown): boolean => {
   return prompt.valid(value, question.context as never);
 };
 
-/** Takes the answer to the open question. A player's own answer is handed back for the pitch. */
-export const takeAnswer = (
-  work: Work,
-  answer: Answer,
-): AskMap["pitch" | "swing"]["answer"] | null => {
+/** Takes the answer to the open question. A player's own answer is kept for the next step. */
+export const takeAnswer = (work: Work, answer: Answer): void => {
   const { game } = work;
   const { open } = game;
   if (!open || open.id !== answer.question) {
     emit(work, { type: "refused", reason: "noSuchQuestion", order: null });
-    return null;
+    return;
   }
   const value = answer.by === "person" ? answer.value : open.ifSilent;
   if (!isValid(open, value)) {
     emit(work, { type: "refused", reason: "notAnOption", order: null });
-    return null;
+    return;
   }
   game.open = null;
   if (open.kind === "pitch" || open.kind === "swing") {
@@ -343,9 +360,9 @@ export const takeAnswer = (
       value,
       chance: null,
     });
-    return value as AskMap["pitch" | "swing"]["answer"];
+    game.chosen = value as PitchPlan | SwingAnswer;
+    return;
   }
   if (PROMPTS[open.kind].side === "batting") game.now.asked.push(ONCE_A_BATTER);
   settle(work, open.kind, open.seat.side, value as never, open.context as never, answer.by);
-  return null;
 };

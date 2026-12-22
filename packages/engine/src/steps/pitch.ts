@@ -1,8 +1,8 @@
 import { batterBrain, pitcherBrain } from "../brains";
 import type {
-  AskMap,
   Call,
   CalledPitch,
+  Game,
   Phase,
   PitchFlight,
   PitchPlan,
@@ -10,7 +10,7 @@ import type {
   Ruling,
   SwingAnswer,
 } from "../contract";
-import { batSide, battingRatings, pitcherShape, playerOf } from "../people";
+import { batSide, pitcherShape, playerOf } from "../people";
 import {
   buntAt,
   freshness,
@@ -37,6 +37,7 @@ import { isHeld, playerSeat } from "./seats";
 import {
   batterId,
   batterNow,
+  batterRatings,
   batting,
   dice,
   emit,
@@ -48,11 +49,18 @@ import {
 
 type At<A extends Phase["at"]> = Extract<Phase, { at: A }>;
 
+/** The answer a person gave to the question that was open, used once. */
+const takeChosen = (game: Game): Game["chosen"] => {
+  const { chosen } = game;
+  game.chosen = null;
+  return chosen;
+};
+
 /** The pitcher picks a pitch. Stops when a person holds that seat. */
-export const choosePitch = (work: Work, answer: AskMap["pitch"]["answer"] | null): void => {
+export const choosePitch = (work: Work): void => {
   const { game } = work;
   const pitcher = pitcherNow(game);
-  let plan: PitchPlan | null = answer;
+  let plan = takeChosen(game) as PitchPlan | null;
   if (!plan) {
     const seat = playerSeat(fielding(game), pitcher.id);
     if (isHeld(game, seat)) {
@@ -67,11 +75,23 @@ export const choosePitch = (work: Work, answer: AskMap["pitch"]["answer"] | null
       return;
     }
     const d = dice(game);
-    plan = pitcherBrain(game.now, pitcher.ratings, {
-      kind: d.chance("kind"),
-      side: d.chance("side"),
-      height: d.chance("height"),
-    });
+    const { balls, strikes, thrown } = game.now;
+    plan = pitcherBrain(
+      {
+        balls,
+        strikes,
+        thrown,
+        throws: pitcher.throws,
+        bats: batSide(batterNow(game), pitcher),
+        ratings: pitcher.ratings,
+      },
+      {
+        kind: d.chance("kind"),
+        plan: d.chance("plan"),
+        side: d.chance("side"),
+        height: d.chance("height"),
+      },
+    );
   }
   go(work, { at: "delivery", plan });
 };
@@ -79,13 +99,17 @@ export const choosePitch = (work: Work, answer: AskMap["pitch"]["answer"] | null
 export const deliver = (work: Work, { plan }: At<"delivery">): void => {
   const { game } = work;
   const pitcher = pitcherNow(game);
+  const batter = batterNow(game);
   const team = game.now.teams[fielding(game)];
   const fresh = freshness(team.pitches, pitcher.ratings.stamina) * pitcherShape(pitcher);
   const flight = throwPitch(
     plan,
-    pitcher.ratings,
-    battingRatings(batterNow(game)),
-    fresh,
+    {
+      pitcher: pitcher.ratings,
+      batter: batterRatings(game),
+      sameSide: batSide(batter, pitcher) === pitcher.throws,
+      fresh,
+    },
     dice(game),
   );
   team.pitches++;
@@ -99,11 +123,7 @@ export const deliver = (work: Work, { plan }: At<"delivery">): void => {
 };
 
 /** The batter swings or takes. Stops when a person holds that seat. */
-export const chooseSwing = (
-  work: Work,
-  { flight }: At<"flight">,
-  answer: SwingAnswer | null,
-): void => {
+export const chooseSwing = (work: Work, { flight }: At<"flight">): void => {
   const { game } = work;
   const { now } = game;
   const batter = batterNow(game);
@@ -115,7 +135,7 @@ export const chooseSwing = (
     strikes: now.strikes,
     sign: now.order,
   };
-  let swing = answer;
+  let swing = takeChosen(game) as SwingAnswer | null;
   if (!swing) {
     const seat = playerSeat(batting(game), batter.id);
     if (isHeld(game, seat)) {
@@ -131,8 +151,9 @@ export const chooseSwing = (
     }
     const d = dice(game);
     const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const timing = guessArrival(flight, battingRatings(batter), d);
-    swing = batterBrain(context, strategy, timing, d.normal("eager"));
+    const ratings = batterRatings(game);
+    const timing = guessArrival(flight, ratings, now.thrown, d);
+    swing = batterBrain(context, strategy, timing, d.chance("eager"), ratings.contact);
   }
   go(work, { at: "plate", flight, swing, bunt: swing.swing === "bunt" });
 };
@@ -176,17 +197,22 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
       say("hitBatter");
       return dead(awardFirst(now, batter.id, pitcher.id, "hitByPitch"));
     }
-    const strike = umpireSeesStrike(flight.spot, d);
+    const strike = umpireSeesStrike(flight.spot, game.setup.umpires?.plate, d);
     call = strike ? "calledStrike" : "ball";
     say(call, strike === isStrike(flight.spot));
   } else {
     const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const ratings = battingRatings(batter);
+    const ratings = batterRatings(game);
     const result =
       swing.swing === "bunt"
         ? buntAt(flight, ratings, d)
-        : swingAt(flight, swing, ratings, side, strategy, d);
-    if (result.hit === "fair") {
+        : swingAt(
+            flight,
+            swing,
+            { batter: ratings, side, strategy, strikes, protect: now.order === "protect" },
+            d,
+          );
+    if (result.hit === "ball") {
       const { launch } = result;
       // In foul ground it is a foul or an out, and nobody knows which until it comes down.
       const foul = Math.abs(launch.spray) > 45;

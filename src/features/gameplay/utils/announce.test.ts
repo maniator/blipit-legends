@@ -303,6 +303,31 @@ describe("play7thInningStretch", () => {
     play7thInningStretch();
     expect(window.AudioContext).not.toHaveBeenCalled();
   });
+
+  it("plays the notes of the song in waltz time", () => {
+    const notes: { hz: number; at: number }[] = [];
+    const param = { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() }; // prettier-ignore
+    (window.AudioContext as ReturnType<typeof vi.fn>).mockImplementationOnce(function () {
+      return {
+        currentTime: 0,
+        destination: {},
+        createGain: () => ({ connect: vi.fn(), gain: param }),
+        createOscillator: () => {
+          const frequency = { value: 0 };
+          const start = (at: number) => notes.push({ hz: Math.round(frequency.value), at });
+          return { connect: vi.fn(), frequency, start, stop: vi.fn() };
+        },
+        close: () => Promise.resolve(),
+      };
+    });
+    setAlertVolume(1);
+    play7thInningStretch();
+    // C C A G E G D, then the same again up to the long G.
+    const line = [262, 523, 440, 392, 330, 392];
+    expect(notes.map(({ hz }) => hz)).toEqual([...line, 294, ...line]);
+    const beats = notes.map(({ at }) => Math.round((at * 156) / 60));
+    expect(beats).toEqual([0, 2, 3, 4, 5, 6, 9, 12, 14, 15, 16, 17, 18]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -422,6 +447,12 @@ const mockSuspendedAudioContext = (): void => {
   }));
 };
 
+// These tests cover the simple built-in version; homeMusic.test.ts covers the recording.
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+});
+afterEach(() => vi.unstubAllGlobals());
+
 describe("startHomeScreenMusic", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -458,7 +489,7 @@ describe("startHomeScreenMusic", () => {
       createGain: ReturnType<typeof vi.fn>;
       createOscillator: ReturnType<typeof vi.fn>;
     };
-    await Promise.resolve(); // flush resume() microtask
+    await vi.advanceTimersByTimeAsync(0); // the recording fails to load
     expect(ctx).toBeDefined();
     expect(ctx.createGain).toHaveBeenCalled();
     expect(ctx.createOscillator).toHaveBeenCalled();
@@ -467,7 +498,7 @@ describe("startHomeScreenMusic", () => {
   it("schedules a re-loop timeout after starting when context is running", async () => {
     const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
     startHomeScreenMusic();
-    await Promise.resolve(); // flush resume() microtask so loopFrom runs
+    await vi.advanceTimersByTimeAsync(0); // the recording fails to load, so loopFrom runs
     expect(setTimeoutSpy).toHaveBeenCalled();
   });
 
@@ -483,7 +514,7 @@ describe("startHomeScreenMusic", () => {
         linearRampToValueAtTime: ReturnType<typeof vi.fn>;
       };
     };
-    await Promise.resolve(); // flush resume()
+    await vi.advanceTimersByTimeAsync(0); // the recording fails to load
     // Should set gain to 0 at start of fade-in
     const setCalls = gainNode.gain.setValueAtTime.mock.calls;
     expect(setCalls.some(([v]: unknown[]) => v === 0)).toBe(true);
@@ -504,8 +535,8 @@ describe("startHomeScreenMusic", () => {
 
   it("keeps interaction listeners alive while context remains suspended", async () => {
     mockSuspendedAudioContext();
-    const removeEventSpy = vi.spyOn(document, "removeEventListener");
     startHomeScreenMusic();
+    const removeEventSpy = vi.spyOn(document, "removeEventListener");
     // Flush the resume() .catch() microtask — listeners must NOT be removed yet.
     await Promise.resolve();
     const removedTypes = removeEventSpy.mock.calls.map(([type]) => type);
@@ -553,7 +584,7 @@ describe("stopHomeScreenMusic", () => {
     const AudioCtxMock = window.AudioContext as ReturnType<typeof vi.fn>;
     AudioCtxMock.mockClear();
     startHomeScreenMusic();
-    await Promise.resolve(); // flush resume() so fade-in is scheduled
+    await vi.advanceTimersByTimeAsync(0); // the recording fails to load, so the fade-in is scheduled
     const ctx = AudioCtxMock.mock.results[0]?.value as { createGain: ReturnType<typeof vi.fn> };
     const gainNode = (ctx.createGain as ReturnType<typeof vi.fn>).mock.results[0]?.value as {
       gain: {
@@ -573,7 +604,7 @@ describe("stopHomeScreenMusic", () => {
   it("cancels the loop timeout when music is stopped", async () => {
     const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout");
     startHomeScreenMusic();
-    await Promise.resolve(); // flush resume() microtask so loopFrom + setTimeout run
+    await vi.advanceTimersByTimeAsync(0); // the recording fails to load, so loopFrom runs
     stopHomeScreenMusic();
     expect(clearTimeoutSpy).toHaveBeenCalled();
   });

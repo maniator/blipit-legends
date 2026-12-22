@@ -39,15 +39,19 @@ const pitching = cameraAt([6, 9, -125], [0, 1.4, 0], 9);
 const followingToLeft = cameraAt([0, 13, 16.5], [-45, 3, -90], 9);
 const nearStands = cameraAt([3, 2.4, 14.5], [5.5, 3.1, 21.5], 22);
 
+/** Everybody the viewer sees, or with 1 the lighter crowd of a second camera. */
+const batchesOf = (crowd: ReturnType<typeof open>, set: 0 | 1 = 0) =>
+  crowd.group.children[set]?.children ?? [];
+
 /** Everything sent to the GPU this frame. */
 const snapshot = (crowd: ReturnType<typeof open>): number[] =>
-  crowd.group.children.flatMap((child) => {
+  batchesOf(crowd).flatMap((child) => {
     const g = (child as Mesh).geometry as InstancedBufferGeometry;
     const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
     return Array.from(pose.data.array.slice(0, g.instanceCount * pose.data.stride));
   });
-const triangles = (crowd: ReturnType<typeof open>): number =>
-  crowd.group.children.reduce((sum, child) => {
+const triangles = (crowd: ReturnType<typeof open>, set: 0 | 1 = 0): number =>
+  batchesOf(crowd, set).reduce((sum, child) => {
     const g = (child as Mesh).geometry as InstancedBufferGeometry;
     return sum + (g.index!.count / 3) * g.instanceCount;
   }, 0);
@@ -63,7 +67,7 @@ const chasing = (crowd: ReturnType<typeof open>): number => {
 };
 
 // Thousands of seats and people take a while on a busy build machine.
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 describe("createCrowd", () => {
   it("fills the pitching camera's background with hundreds of people on every tier", () => {
@@ -93,7 +97,7 @@ describe("createCrowd", () => {
     const crowd = open("high");
     crowd.update(5, followingToLeft);
     const drawn = new Set<number>();
-    for (const child of crowd.group.children) {
+    for (const child of batchesOf(crowd)) {
       const g = (child as Mesh).geometry as InstancedBufferGeometry;
       const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
       for (let i = 0; i < g.instanceCount; i++) drawn.add(pose.data.array[i * pose.data.stride]!);
@@ -130,7 +134,7 @@ describe("createCrowd", () => {
     const crowd = open("high");
     const bodies = (): Map<number, number> => {
       const of = new Map<number, number>();
-      crowd.group.children.forEach((child, batch) => {
+      batchesOf(crowd).forEach((child, batch) => {
         const g = (child as Mesh).geometry as InstancedBufferGeometry;
         const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
         for (let i = 0; i < g.instanceCount; i++)
@@ -155,7 +159,7 @@ describe("createCrowd", () => {
 
   it("gives every geometry a normal attribute, or three.js would shade it flat", () => {
     const crowd = open("low");
-    for (const mesh of crowd.group.children) {
+    for (const mesh of batchesOf(crowd)) {
       expect((mesh as Mesh).geometry.getAttribute("normal")).toBeDefined();
     }
     crowd.dispose();
@@ -184,6 +188,46 @@ describe("createCrowd", () => {
     const first = snapshot(crowd);
     crowd.update(31, nearStands);
     expect(snapshot(crowd)).toEqual(first);
+    crowd.dispose();
+  });
+
+  it("films a light crowd for a second camera and leaves the viewer's alone", () => {
+    const crowd = open("medium");
+    crowd.update(20, nearStands);
+    const before = snapshot(crowd);
+    const restore = crowd.film(20, pitching);
+    const [own, light] = crowd.group.children;
+    expect([own!.visible, light!.visible]).toEqual([false, true]);
+    expect(triangles(crowd, 1)).toBeGreaterThan(10_000);
+    expect(triangles(crowd, 1)).toBeLessThan(140_000);
+    restore();
+    expect([own!.visible, light!.visible]).toEqual([true, false]);
+    expect(snapshot(crowd)).toEqual(before);
+    crowd.dispose();
+  });
+
+  it("shows a second camera whole people up close, and the same ones as it pans", () => {
+    const crowd = open("medium");
+    const close = cameraAt([0, 6, 0], [0, 6, 30], 4);
+    crowd.film(20, close)();
+    // Three levels for each body; the last is for people a few pixels tall.
+    const used = batchesOf(crowd, 1).flatMap((child, k) => (child.visible ? [k % 3] : []));
+    expect(used.length).toBeGreaterThan(5);
+    expect(used).not.toContain(2);
+    const filmedAt = (turn: number): Set<number> => {
+      crowd.film(20, cameraAt([0, 6, 0], [turn, 6, -90], 40))();
+      return new Set(
+        batchesOf(crowd, 1).flatMap((child) => {
+          const g = (child as Mesh).geometry as InstancedBufferGeometry;
+          const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
+          return Array.from({ length: child.visible ? g.instanceCount : 0 }, (_, i) => pose.data.array[i * pose.data.stride]!); // prettier-ignore
+        }),
+      );
+    };
+    const before = filmedAt(0);
+    const after = filmedAt(0.5);
+    expect(before.size).toBeGreaterThan(300);
+    expect([...before].filter((i) => after.has(i)).length).toBeGreaterThan(before.size * 0.9);
     crowd.dispose();
   });
 

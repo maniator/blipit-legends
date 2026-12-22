@@ -57,25 +57,19 @@ interface Options {
   /** Element the hidden video lives in. */
   host: React.RefObject<HTMLElement | null>;
   info: FloatingInfo;
-  onPausedChange: (paused: boolean) => void;
   /** Lets a browser that can do so open the window when the viewer leaves the page. */
   opensItself: boolean;
 }
 
 /** Shows the live game in the browser's Picture-in-Picture window. */
-export const useFloatingWindow = ({
-  host,
-  info,
-  onPausedChange,
-  opensItself,
-}: Options): FloatingWindow => {
+export const useFloatingWindow = ({ host, info, opensItself }: Options): FloatingWindow => {
   const [supported] = React.useState(canFloat);
   const [active, setActive] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const [layout, setLayout] = React.useState<Size | null>(null);
   const session = React.useRef<Session | null>(null);
-  const latest = React.useRef({ info, onPausedChange });
-  latest.current = { info, onPausedChange };
+  const latest = React.useRef({ info });
+  latest.current = { info };
 
   const close = React.useCallback(() => {
     const open = session.current;
@@ -158,23 +152,6 @@ export const useFloatingWindow = ({
     });
     return () => answer(null);
   }, [supported, opensItself, open, close]);
-
-  // The play/pause button in the floating window.
-  React.useEffect(() => {
-    const media = navigator.mediaSession;
-    if (!active || !media) return;
-    media.setActionHandler("play", () => latest.current.onPausedChange(false));
-    media.setActionHandler("pause", () => latest.current.onPausedChange(true));
-    return () => {
-      media.setActionHandler("play", null);
-      media.setActionHandler("pause", null);
-      media.playbackState = "none";
-    };
-  }, [active]);
-  React.useEffect(() => {
-    if (active && navigator.mediaSession)
-      navigator.mediaSession.playbackState = info.paused ? "paused" : "playing";
-  }, [active, info.paused]);
 
   const paint = React.useCallback((source: HTMLCanvasElement) => {
     const current = session.current;

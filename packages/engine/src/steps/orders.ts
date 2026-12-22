@@ -1,9 +1,11 @@
 import type { Game, Order, PlayerId, RefusalReason, Side } from "../contract";
+import { stealChance } from "./forecast";
 import {
   FRESH_HALF,
   isHeld,
   manager,
   markOf,
+  NO_STEAL,
   ONCE_A_BATTER,
   playerSeat,
   seatKey,
@@ -33,6 +35,17 @@ const newArm = (team: Game["now"]["teams"][number]): void => {
   team.allowed = 0;
 };
 
+/** The batter hasn't seen this arm yet, and a chance to steal was for the one that left. */
+const freshLook = (game: Game, on: PlayerId): void => {
+  game.now.thrown = [];
+  // The runner who starts an extra inning on second is on whoever throws its first pitch.
+  if (has(game.now.asked, FRESH_HALF))
+    for (const runner of game.now.bases) if (runner) runner.pitcher = on;
+  if (!game.now.going) return;
+  game.now.going = null;
+  unmark(game, markOf("steal"), ONCE_A_BATTER);
+};
+
 export const bringIn = (
   work: Work,
   side: Side,
@@ -52,14 +65,20 @@ export const bringIn = (
   if (spot === "P" && (!atBat || slot < 0) && team.bullpen.length > 0) return "notAPitcher";
   if (slot >= 0) team.batting[slot] = on;
   if (spot !== undefined) team.fielders[spot as keyof typeof team.fielders] = on;
-  if (spot === "P") newArm(team);
+  if (spot === "P") {
+    newArm(team);
+    if (!atBat) freshLook(game, on);
+  }
   team.bench = team.bench.filter((id) => id !== on);
   team.used.push(out);
   const ran = atBat && takeOverRunner(game, out, on);
+  // Other people are another race.
+  unmark(game, NO_STEAL);
   if (atBat && slot === team.up) {
     // Signs and styles were for the batter who left.
     game.now.style = null;
     game.now.order = null;
+    game.now.thrown = [];
   }
   emit(work, {
     type: "changed",
@@ -99,16 +118,13 @@ export const changePitcher = (
     if (slot >= 0) team.batting[slot] = on;
     team.used.push(out);
     takeOverRunner(game, out, on);
-    if (side === batting(game) && slot === team.up) game.now.style = game.now.order = null;
+    if (side === batting(game) && slot === team.up) {
+      game.now.style = game.now.order = null;
+      game.now.thrown = [];
+    }
   }
-  if (side === fielding(game) && game.now.going) {
-    // The chance was for the arm that has just left.
-    game.now.going = null;
-    unmark(game, markOf("steal"), ONCE_A_BATTER);
-  }
-  // The runner who starts an extra inning on second is on whoever throws its first pitch.
-  if (side === fielding(game) && has(game.now.asked, FRESH_HALF))
-    for (const runner of game.now.bases) if (runner) runner.pitcher = on;
+  if (side === fielding(game)) freshLook(game, on);
+  unmark(game, NO_STEAL);
   emit(work, { type: "changed", side, out, in: on, as: "pitch", by, stays });
   return null;
 };
@@ -177,6 +193,8 @@ const applyNow = (game: Game, order: Order): boolean | RefusalReason => {
     const key = seatKey(order.seat);
     game.held = game.held.filter((k) => k !== key);
     if (order.do === "takeSeat") game.held.push(key);
+    // The computer and a person don't ask for the same chance.
+    unmark(game, NO_STEAL);
     if (order.do === "leaveSeat") {
       // The computer answers for an empty seat.
       if (game.open && seatKey(game.open.seat) === key) withdraw(game);
@@ -214,6 +232,24 @@ const applyBetween = (work: Work, order: Order): RefusalReason | null => {
   if (order.do === "shift") team.shift = order.on;
   if (order.do === "settings") team.settings = { ...team.settings, ...order.value };
   return null;
+};
+
+/**
+ * A steal the manager is thinking about stays open when someone is replaced, at the chance that
+ * the runner now on that base has, even one that wouldn't have been asked about. True if it did.
+ */
+const askAboutStealAgain = (work: Work): boolean => {
+  const { game } = work;
+  const { open } = game;
+  if (open?.kind !== "steal") return false;
+  const runner = game.now.bases[open.context.to - 2]?.id;
+  if (runner === undefined) return false;
+  const context = { ...open.context, runner, chance: stealChance(game, runner, 256) };
+  game.open = { ...open, id: `q${game.nextEvent}`, context };
+  unmark(game, markOf("steal"));
+  game.now.asked.push(markOf("steal"));
+  emit(work, { type: "asked", question: game.open });
+  return true;
 };
 
 export const takeOrders = (work: Work, orders: readonly Order[]): void => {
@@ -254,8 +290,11 @@ export const applyWaiting = (work: Work): void => {
       }
     }
     const reason = applyBetween(work, order);
+    // With other people or other settings a steal may be worth asking about after all.
+    if (!reason) unmark(game, NO_STEAL);
     // A prompt about someone who has just left makes no sense; it is worked out again.
-    if (!reason && (order.do === "substitute" || order.do === "changePitcher")) withdraw(game);
+    if (!reason && (order.do === "substitute" || order.do === "changePitcher"))
+      if (!askAboutStealAgain(work)) withdraw(game);
     emit(work, reason ? { type: "refused", reason, order } : { type: "ordered", order });
   }
 };

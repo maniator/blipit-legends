@@ -58,7 +58,10 @@ export async function createAutogenSeason(page: Page): Promise<void> {
  * Imports fixture teams, then creates a mixed-mode managed season via the
  * wizard, landing on the season home page with a user-managed team set.
  */
-export async function createMixedManagedSeason(page: Page): Promise<void> {
+export async function createMixedManagedSeason(
+  page: Page,
+  { name }: { name?: string } = {},
+): Promise<void> {
   await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
   await page.goto("/leagues/new");
   await expect(page).toHaveURL(/\/leagues\/new/, { timeout: 15_000 });
@@ -97,6 +100,7 @@ export async function createMixedManagedSeason(page: Page): Promise<void> {
   const managedTeamValue = await firstOption.getAttribute("value");
   if (!managedTeamValue) throw new Error("Expected at least one managed-team option in mixed mode");
   await managedSelect.selectOption(managedTeamValue);
+  if (name) await page.getByTestId("season-name-field").fill(name);
 
   await expect(page.getByTestId("create-season-button")).toBeEnabled({ timeout: 10_000 });
   await page.getByTestId("create-season-button").click();
@@ -104,3 +108,15 @@ export async function createMixedManagedSeason(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/leagues\/[^/]+$/, { timeout: 20_000 });
   await expect(page.getByTestId("season-home")).toBeVisible({ timeout: 15_000 });
 }
+
+/**
+ * The pitch a kept league game is at, after asking the page to keep it now. Without an id, that
+ * of the league game played last. -1 when it isn't kept.
+ */
+export const pitchesKept = (page: Page, seasonGameId?: string): Promise<number> =>
+  page.evaluate((id) => {
+    window.dispatchEvent(new Event("pagehide"));
+    const key = `seasonGameInProgress:${id ?? localStorage.getItem("seasonGameWasLast")}`;
+    const kept = JSON.parse(localStorage.getItem(key) ?? "null");
+    return Number(kept?.stateSnapshot.state.pitchKey ?? -1);
+  }, seasonGameId);

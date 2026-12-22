@@ -12,9 +12,10 @@ import { sendOff } from "./assemble";
 import { besideBag, headIn } from "./baserunning";
 import { battingSide } from "./cast";
 import { alongBench, behindRail, lastPart, wayHome, wayIn, wayOut } from "./dugoutWay";
-import { routeLength } from "./route";
+import { spotAt } from "./keepApart";
+import { routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
-import type { Stage } from "./stage";
+import type { Stage, StagePlayer } from "./stage";
 import { castFor, fieldSpot, leadOff, matchStage } from "./stage";
 import type { Pacing } from "./types";
 
@@ -25,25 +26,48 @@ const LENGTH: Record<Shown, { change: number; pinch: number; shift: number }> = 
   fast: { change: 3, pinch: 2, shift: 1.2 },
 };
 
+/** Before any picture, for people who have a part in the play but are not to be seen. */
+const NEVER = -1;
+/** Roles of people who were in the field, or walking off it, in the last script. */
+const FIELDED = /^([A-Z0-9]{1,2}|exit_\d+)$/;
+
 /** Puts people where the last script left them, or at their posts if there was none. */
 export const holdStage = (draft: ScriptDraft, event: PlayEvent, stage: Stage | null): void => {
   const cast = castFor(event.before);
   const matched = stage && matchStage(cast, stage);
   const origins = matched?.origins;
+  const goingIn: StagePlayer[] = [];
   for (const member of cast) {
-    const was = origins?.get(member.role);
+    const from = origins?.get(member.role);
+    // Between halves the next hitters are still on their way in from the field, like the rest.
+    const comesIn = from && member.team === event.before.atBat && FIELDED.test(from.role);
+    if (comesIn) goingIn.push(from);
+    // And whoever takes the field next is inside, not standing in the door.
+    const inside =
+      from &&
+      member.team !== event.before.atBat &&
+      !from.role.startsWith("bench_") &&
+      behindRail(from.at, from.team);
+    const was = comesIn || (inside && member.role !== "P") ? undefined : from;
     const away = stage && !was;
-    draft.add({
+    const actor = draft.add({
       ...member,
-      at: was?.at ?? (away ? dugoutSpot(member.team!) : member.at),
-      yaw: was?.yaw ?? member.yaw,
+      // Seen on the way in already, under another role.
+      playerId: comesIn ? null : member.playerId,
+      at: from?.at ?? (away ? dugoutSpot(member.team!) : member.at),
+      yaw: from?.yaw ?? member.yaw,
       idle: "stand",
     });
+    // Still inside, and never all on one spot: only whoever has the ball has to be somewhere.
+    if (away && member.role !== "P") actor.hide(NEVER);
   }
   // Whoever was still on the way off keeps walking.
   const arrivals = new Map<string, number[]>();
-  matched?.leaving.forEach((player, index) =>
-    sendOff(draft, player, { index, gone: Infinity, others: [], arrivals }),
+  const posts = [...draft.actors.values()]
+    .filter(({ track }) => track.visible[1] > 0)
+    .map((actor) => actor.where(0).at);
+  [...(matched?.leaving ?? []), ...goingIn].forEach((player, index) =>
+    sendOff(draft, player, { index, gone: Infinity, others: posts, arrivals }),
   );
 };
 
@@ -90,17 +114,25 @@ const PASSING = [13.5, 0.6] as const;
 /** Seconds the one coming out is through the door before the other gets to it. */
 const AHEAD = 2.5;
 
+/** Metres somebody at the door leaves whoever comes in, and seconds they wait for them at most. */
+const DOOR_ROOM = 0.8;
+const PATIENCE = 4;
 /** Seconds between two people going in by the same door. */
 const NEXT_IN = 1.6;
+/** Metres two people keep between them as one takes the other's place. */
+const ELBOW_ROOM = 1.3;
+/** Metres toward the plate from the usual way out, for hitters who would meet somebody on it. */
+const STEPS_OUT = [0, 0.8, 1.2, 1.6, 2.4, 3.2, 4];
 
 /**
  * Whoever is still on the way off from the last play goes in by the door that the new hitter comes
- * out of: after them, past them on the grass and one by one.
+ * out of: after them, past them on the grass and one by one. `gone` is when the hitter who was
+ * replaced is through it.
  */
 const letThrough = (
   draft: ScriptDraft,
   team: 0 | 1,
-  { by, out }: { by: GroundPoint; out: number },
+  { by, out, gone }: { by: GroundPoint; out: number; gone: number },
 ): void => {
   const way = wayIn(team, "batter");
   const [outside, inside] = way;
@@ -109,6 +141,9 @@ const letThrough = (
     const sameDoor = track.role.startsWith("exit_") && distance(end, inside) < 0.1;
     return track.team === team && sameDoor && arrival > out - 1;
   });
+  const fielders = [...draft.actors.values()]
+    .filter(({ track }) => track.team === 1 - team && track.visible[1] > 0)
+    .map((actor) => actor.where(0).at);
   late.forEach(({ track }, i) => {
     const [{ at, yaw = yawToward(at, by) }] = track.path;
     if (distance(at, outside) < distance(by, outside)) return;
@@ -125,11 +160,53 @@ const letThrough = (
       equipment,
       idle: "stand",
     });
-    const seconds = routeLength([at, by, ...way]) / WALK_OFF;
-    const t0 = Math.max(0.1, out + AHEAD + NEXT_IN * (i + 1) - seconds);
-    actor.go({ t0, t1: t0 + seconds, via: [by, ...way] });
+    const round = fielders.map((post) => stepRound(at, by, post)).find((steps) => steps.length);
+    const via = [...(round ?? []), by, ...way];
+    const seconds = routeLength([at, ...via]) / WALK_OFF;
+    const t0 = Math.max(0.1, Math.max(out + AHEAD, gone) + NEXT_IN * (i + 1) - seconds);
+    actor.go({ t0, t1: t0 + seconds, via });
     actor.hide(t0 + seconds);
   });
+};
+
+/** Seconds a hitter stays inside for a teammate who is all but through the door. */
+const waitInside = (
+  draft: ScriptDraft,
+  route: GroundPoint[],
+  { walk, by }: { walk: number; by: GroundPoint },
+): number => {
+  const keys = travel(route, { t0: 0, t1: walk })?.keys;
+  const [outside] = wayIn(route[0][0] < 0 ? 0 : 1, "batter");
+  const near = [...draft.actors.values()].filter(({ track: { role, path, visible } }) => {
+    const close = distance(path[0].at, outside) < distance(by, outside);
+    return role.startsWith("exit_") && close && visible[1] < PATIENCE + 1;
+  });
+  if (!keys) return 0;
+  const meets = (wait: number): boolean =>
+    near.some(({ track: { path, visible } }) => {
+      for (let t = wait; t < visible[1]; t += 0.1)
+        if (distance(spotAt(path, t), spotAt(keys, t - wait)) < DOOR_ROOM) return true;
+      return false;
+    });
+  let wait = 0;
+  while (wait < PATIENCE && meets(wait)) wait += 0.25;
+  return wait;
+};
+
+/** The way out, moved toward the plate as little as it takes to leave everybody the most room. */
+const clearWay = (draft: ScriptDraft, way: GroundPoint[], walk: number): GroundPoint[] => {
+  const ways = STEPS_OUT.map((step) => way.map(([x, z]): GroundPoint => [x, z - step]));
+  const others = [...draft.actors.values()].map(({ track }) => track);
+  const room = (route: GroundPoint[]): number => {
+    const keys = travel(route, { t0: 0, t1: walk })?.keys ?? [];
+    let least: number = ELBOW_ROOM;
+    for (const { path, visible } of others)
+      for (let t = 0; t < Math.min(LENGTH.fast.pinch, visible[1]); t += 0.1)
+        least = Math.min(least, distance(spotAt(path, t), spotAt(keys, t)));
+    return least;
+  };
+  const rooms = ways.map(room);
+  return ways[rooms.indexOf(Math.max(...rooms))];
 };
 
 /** The hitter due up goes back and someone else walks out with a bat. */
@@ -150,10 +227,24 @@ export const pinchHit = (
   const all = routeLength(way) / STROLL + 0.7 + swing;
   // Only as much of the way as a stroll with the bat covers, and time for a swing after it.
   const usual = LENGTH[pacing].pinch;
-  const seconds = seat && pacing === "realistic" ? Math.max(usual, all) : usual;
-  const swings = seconds > swing + 3;
-  const walk = swings ? seconds - swing : seconds * 0.8;
-  const [start, ...via] = lastPart(way, (walk - 0.6) * STROLL);
+  const moving = seat && pacing === "realistic" ? Math.max(usual, all) : usual;
+  const swings = moving > swing + 3;
+  const walk = swings ? moving - swing : moving * 0.8;
+  const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
+  // Before a half inning they are still inside, and at Fast it is over before they get that far.
+  const inside = leaving && behindRail(leaving.where(0).at, event.team);
+  // Or on the way in from the field already, by the other door.
+  const goesOn = leaving?.track.role.startsWith("exit_");
+  const hurries = leaving && !goesOn && (inside || pacing === "fast");
+  if (hurries) headIn(draft, leaving.track.role, { t: 0.3, team: event.team });
+  const straight = lastPart(way, (walk - 0.6) * STROLL);
+  // At Fast there is no time to wait for each other: they pass on the side of the plate.
+  const [start, ...via] = pacing === "fast" ? clearWay(draft, straight, walk) : straight;
+  // Both use the same door: the one coming out is through it first, and they pass on the grass.
+  const by: GroundPoint = [Math.sign(deck[0]) * PASSING[0], PASSING[1]];
+  const waits = behindRail(start, event.team) && pacing === "realistic";
+  const wait = waits ? waitInside(draft, [start, ...via], { walk, by }) : 0;
+  const seconds = wait + moving;
   const hitter = draft.add({
     role: "relief",
     team: event.team,
@@ -165,21 +256,22 @@ export const pinchHit = (
     equipment: { glove: "none", head: "helmet", batUntil: Infinity },
     idle: "bat_walk",
   });
-  hitter.go({ t0: 0, t1: walk, via, gait: "bat_walk", then: "bat_rest" });
-  if (swings) hitter.play("bat_loosen", walk, "bat_rest");
-  const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
-  // Both use the same door: the one coming out is through it first, and they pass on the grass.
-  const by: GroundPoint = [Math.sign(deck[0]) * PASSING[0], PASSING[1]];
-  const until = (routeLength([start, ...via.slice(0, -1)]) * walk) / routeLength([start, ...via]);
-  // At Fast it is over before he gets that far.
-  if (leaving && pacing === "fast") headIn(draft, leaving.track.role, { t: 0.3, team: event.team });
-  else if (leaving) {
+  // Nobody stands in the door while somebody comes in by it: they are farther back, out of sight.
+  if (wait && !seat) hitter.track.visible = [wait, hitter.track.visible[1]];
+  hitter.go({ t0: wait, t1: wait + walk, via, gait: "bat_walk", then: "bat_rest" });
+  if (swings) hitter.play("bat_loosen", wait + walk, "bat_rest");
+  const until =
+    wait + (routeLength([start, ...via.slice(0, -1)]) * walk) / routeLength([start, ...via]);
+  if (leaving && !goesOn && !hurries) {
     const [door] = wayIn(event.team, "batter");
     const { at } = leaving.where(0);
     const t = Math.max(0.3, until + AHEAD - routeLength([at, by, door]) / WALK_OFF);
     headIn(draft, leaving.track.role, { t, team: event.team, by });
   }
-  if (pacing !== "fast") letThrough(draft, event.team, { by, out: until });
+  if (pacing !== "fast") {
+    const gone = leaving && !inside && !goesOn ? leaving.track.visible[1] : 0;
+    letThrough(draft, event.team, { by, out: until, gone });
+  }
   draft.shot({ t: 0, kind: "dugout", subject: "relief" });
   draft.shot({ t: seconds * 0.4, kind: "batter_close", subject: "relief" });
   draft.revealAt = Math.min(1.2, seconds * 0.2);
@@ -192,9 +284,6 @@ const JOG_OUT: Record<Shown, { longest: number; speed: number; after: number }> 
   brisk: { longest: 4.6, speed: 4.8, after: 0.7 },
   fast: { longest: 2.6, speed: 4.4, after: 1 },
 };
-/** Metres two people keep between them as one takes the other's place. */
-const ELBOW_ROOM = 1.3;
-
 const between = (from: GroundPoint, to: GroundPoint, share: number): GroundPoint => [
   from[0] + (to[0] - from[0]) * share,
   from[1] + (to[1] - from[1]) * share,
@@ -233,7 +322,9 @@ export const pinchRun = (
   // Up from their seat, if the last picture showed them in it.
   const seat = stage?.players.find((p) => p.team === team && p.playerId === inId)?.at;
   const out = wayHome(spot, team, "relief").reverse();
-  const passing = stepRound(out[out.length - 1], spot, held);
+  // Put on base for extra innings, and still on the way in from the field with the others.
+  const unseen = old.track.visible[1] <= 0;
+  const passing = unseen ? [] : stepRound(out[out.length - 1], spot, held);
   const all = [...(seat ? [seat] : []), ...out, ...passing, spot];
   const way = lastPart(all, longest * speed);
   const [start, ...via] = way;
@@ -250,7 +341,9 @@ export const pinchRun = (
     idle: "stand",
   });
   runner.go({ t0: 0, t1: arrive, via, yaw: yawToward(spot, [0, -14]) });
-  if (behindRail(held, team) || distance(held, dugoutSpot(team)) < ELBOW_ROOM) {
+  if (unseen) {
+    // They keep going.
+  } else if (behindRail(held, team) || distance(held, dugoutSpot(team)) < ELBOW_ROOM) {
     // Put on second for extra innings straight from the dugout: nobody ever saw them go out.
     old.hide(0);
   } else {

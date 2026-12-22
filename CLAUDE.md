@@ -22,7 +22,7 @@ yarn test src/path/file.test.ts   # run a single unit test file
 yarn test -- --watch src/path/file.test.ts  # watch mode
 yarn test:coverage          # unit tests with coverage (90% lines/functions/statements, 80% branches)
 
-yarn test:e2e               # build + run all Playwright E2E tests (8 projects)
+yarn test:e2e               # build + run all Playwright E2E tests (9 projects)
 yarn test:e2e:ui            # Playwright interactive UI
 yarn test:e2e:update-snapshots  # regenerate visual snapshots (must run inside Playwright Docker container)
 
@@ -57,15 +57,16 @@ Pre-commit hooks (Husky + lint-staged) auto-run ESLint fix, Prettier, and Vitest
 
 Routes are defined in `src/router.tsx` using `createBrowserRouter`. `AppShell` is a pure layout component that passes navigation callbacks via outlet context — it does **not** mount the game persistently. The game lives at `/game` and mounts/unmounts with the route.
 
-| Route                                        | Component                                               |
-| -------------------------------------------- | ------------------------------------------------------- |
-| `/`                                          | `HomeScreen`                                            |
-| `/exhibition/new`                            | `ExhibitionSetupPage` — new game entry point            |
-| `/game`                                      | `GamePage` — mounts on entry, unmounts on navigate-away |
-| `/saves`                                     | `SavesPage`                                             |
-| `/teams`, `/teams/new`, `/teams/:id/edit`    | `ManageTeamsScreen`                                     |
-| `/help/…`                                    | Static Starlight site in `help-site/` (not React)       |
-| `/stats/:teamId`, `/stats/players/:playerId` | Career stats pages                                      |
+| Route                                        | Component                                                |
+| -------------------------------------------- | -------------------------------------------------------- |
+| `/`                                          | `HomeScreen`                                             |
+| `/exhibition/new`                            | `ExhibitionSetupPage` — new game entry point             |
+| `/game`                                      | `GamePage` — mounts on entry, unmounts on navigate-away  |
+| `/game/league/:seasonGameId`                 | `LeagueGamePage` — one league game, back to its schedule |
+| `/saves`                                     | `SavesPage`                                              |
+| `/teams`, `/teams/new`, `/teams/:id/edit`    | `ManageTeamsScreen`                                      |
+| `/help/…`                                    | Static Starlight site in `help-site/` (not React)        |
+| `/stats/:teamId`, `/stats/players/:playerId` | Career stats pages                                       |
 
 `InstructionsModal`, `SavesModal`, and `DecisionPanel` are lazy-loaded via `React.lazy()` in `GameControls/index.tsx`.
 
@@ -110,7 +111,8 @@ All simulation randomness flows through `src/shared/utils/rng.ts` (mulberry32 PR
 - **Always use `mq` helpers** — before adding new visual tokens, consult `docs/style-guide.md`.
 - **`@storage/*` alias** — import from `@storage/db`, `@storage/types`, `@storage/hash`, `@storage/generateId`, `@storage/saveIO`; never relative paths across directories.
 - **`generateId.ts` is the only source of DB IDs** — use `generateTeamId()`, `generatePlayerId()`, `generateSaveId()`. Never `Date.now()` or `Math.random()` for IDs.
-- **`fnv1a` hash from `@storage/hash`** — never reimplement it.
+- **`fnv1a` hash from `@storage/hash`** (in `packages/league`, from its `base`) — never reimplement it.
+- **Team, stat and season rules live in `packages/league`** (`@blipit/league`); the old paths in `src/` pass them on. See `docs/project-context.md`.
 - Run `yarn lint:fix` after adding imports to auto-sort them.
 
 ## Testing Notes

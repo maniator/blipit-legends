@@ -13,6 +13,10 @@ const CC0 = {
   license: "CC0 1.0 (public domain)",
   licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
 };
+const CC_BY = {
+  license: "CC BY 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+};
 const APACHE = {
   license: "Apache License 2.0",
   licenseUrl: "https://www.apache.org/licenses/LICENSE-2.0",
@@ -43,6 +47,18 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         by: "MakeHuman community. Reshaped and simplified.",
         source: "http://www.makehumancommunity.org",
         ...CC0,
+      },
+      {
+        what: "Fielders’ gloves",
+        by: "“glove_6-6-20_deci600k”, a 3D scan by lamont-media. Simplified, recolored and fitted to our players.",
+        source: "https://sketchfab.com/3d-models/521804314ee74a3e976c84e235757ea0",
+        ...CC_BY,
+      },
+      {
+        what: "Baseball shoes",
+        by: "“Used Cleat 3D Scan - UltraHD Sample”, a 3D scan by 3dscanx. Simplified, recolored and fitted to our players.",
+        source: "https://sketchfab.com/3d-models/bea4014ee75241d98b0053641d15f91e",
+        ...CC_BY,
       },
     ],
   },
@@ -92,6 +108,31 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
   {
     title: "Sound",
     items: [
+      {
+        what: "Orchestra in the main theme, TV break music and walk-up songs",
+        by: "Versilian Studios Chamber Orchestra 2, Community Edition, by Versilian Studios. Our own music, played with its recorded instruments.",
+        source: "https://github.com/sgossner/VSCO-2-CE",
+        ...CC0,
+      },
+      {
+        what: "Guitars in the walk-up songs and TV break music",
+        by: "Black And Green Guitars, by Karoryfer Samples. Our own songs, played with its recorded instruments.",
+        source: "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars",
+        ...CC0,
+      },
+      {
+        what: "Drums in the walk-up songs and TV break music",
+        by: "Virtuosity Drums, by Versilian Studios and Karoryfer Samples. Our own songs, played with its recorded instruments.",
+        source: "https://github.com/sfzinstruments/virtuosity_drums",
+        ...CC0,
+      },
+      {
+        what: "Bass, piano, organ and a trombone in the walk-up songs and TV break music",
+        by: "MuseScore General. Copyright © 2018-2021 S. Christian Collins, © 2014-2017 Michael Cowgill, © 2000-2002, 2008 Frank Wen and others.",
+        license: "MIT License",
+        source: "https://packages.ubuntu.com/noble/musescore-general-soundfont",
+        licenseUrl: "https://opensource.org/license/mit",
+      },
       {
         what: "“Take Me Out to the Ball Game”",
         by: "Words by Jack Norworth, music by Albert Von Tilzer, 1908. New arrangement.",

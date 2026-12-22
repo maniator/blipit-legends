@@ -41,6 +41,16 @@ def flatten(v, f):
     return uv - uv.min(0)
 
 
+def project(v, f):
+    """UVs in metres, seen straight from the side a scanned piece faces."""
+    view = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]).sum(0)
+    view /= np.linalg.norm(view)
+    x = np.cross([0, 1, 0] if abs(view[1]) < 0.9 else [0, 0, 1], view)
+    x /= np.linalg.norm(x)
+    uv = np.stack([v @ x, v @ np.cross(view, x)], 1)
+    return uv - uv.min(0)
+
+
 def pack(parts, size):
     """Shelf-packs every kit patch; returns {(part, label): (x, y, w, h, texels per metre)}."""
     flats, charts = [], []
@@ -52,7 +62,7 @@ def pack(parts, size):
             if label.endswith("flat"):
                 flats.append((part, label, used))
             else:
-                charts.append([part, label, used, flatten(part.v[used], local.reshape(f.shape)) * part.density])
+                charts.append([part, label, used, (project if part.scan else flatten)(part.v[used], local.reshape(f.shape)) * part.density])
     charts.sort(key=lambda c: -c[3][:, 1].max())
 
     def attempt(scale):

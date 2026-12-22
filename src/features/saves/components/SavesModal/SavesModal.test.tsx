@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { NewEngineGameContext } from "@feat/gameplay/context/newEngine";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -202,7 +203,10 @@ describe("SavesModal", () => {
     renderModal({ onSaveIdChange, onLoadSave });
     await openPanel();
     fireEvent.click(screen.getAllByRole("button", { name: /^load$/i })[0]);
-    expect(onLoadSave).toHaveBeenCalledWith(slot);
+    expect(onLoadSave).toHaveBeenCalledWith(slot, expect.any(Function));
+    // Until the save is on screen, "Update save" must not write over it.
+    expect(onSaveIdChange).not.toHaveBeenCalled();
+    act(() => onLoadSave.mock.calls[0][1]());
     expect(onSaveIdChange).toHaveBeenCalledWith(slot.id);
   });
 
@@ -220,6 +224,7 @@ describe("SavesModal", () => {
     fireEvent.click(screen.getAllByRole("button", { name: /^load$/i })[0]);
     expect(onLoadSave).toHaveBeenCalledWith(
       expect.objectContaining({ id: slot.id, setup: slot.setup }),
+      expect.any(Function),
     );
   });
 
@@ -254,7 +259,9 @@ describe("SavesModal", () => {
         id: slotWithoutSnapshot.id,
         stateSnapshot: slotWithSnapshot.stateSnapshot,
       }),
+      expect.any(Function),
     );
+    act(() => onLoadSave.mock.calls[0][1]());
     expect(onSaveIdChange).toHaveBeenCalledWith(slotWithoutSnapshot.id);
   });
 
@@ -383,7 +390,7 @@ describe("SavesModal", () => {
     renderModal({ onLoadSave });
     await openPanel();
     fireEvent.click(screen.getAllByRole("button", { name: /^load$/i })[0]);
-    expect(onLoadSave).toHaveBeenCalledWith(slot);
+    expect(onLoadSave).toHaveBeenCalledWith(slot, expect.any(Function));
   });
 
   it("auto-loads imported save after successful paste import", async () => {
@@ -405,7 +412,7 @@ describe("SavesModal", () => {
       fireEvent.click(screen.getByRole("button", { name: /import from text/i }));
       await vi.waitFor(() => expect(onLoadSave).toHaveBeenCalled());
     });
-    expect(onLoadSave).toHaveBeenCalledWith(importedSlot);
+    expect(onLoadSave).toHaveBeenCalledWith(importedSlot, expect.any(Function));
   });
 
   it("auto-loads imported save after successful file import", async () => {
@@ -438,7 +445,7 @@ describe("SavesModal", () => {
       fireEvent.change(fileInput);
       await vi.waitFor(() => expect(onLoadSave).toHaveBeenCalled());
     });
-    expect(onLoadSave).toHaveBeenCalledWith(importedSlot);
+    expect(onLoadSave).toHaveBeenCalledWith(importedSlot, expect.any(Function));
   });
 
   it("defaults close button label to 'Close'", async () => {
@@ -477,6 +484,34 @@ describe("SavesModal", () => {
     renderModal({ gameStarted: true });
     await openPanel();
     expect(screen.getByTestId("save-game-button")).toBeInTheDocument();
+  });
+
+  it("says that a game on the new engine can't be saved, and saves nothing", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const store = makeMockStore();
+    vi.mocked(useSaveStore).mockReturnValue(store);
+    const log = vi.fn();
+    render(
+      <NewEngineGameContext.Provider value={true}>
+        <GameContext.Provider value={makeContextValue({ dispatchLog: log })}>
+          <SavesModal
+            strategy="balanced"
+            managedTeam={0}
+            managerMode={false}
+            currentSaveId={null}
+            onSaveIdChange={noop}
+            gameStarted
+          />
+        </GameContext.Provider>
+      </NewEngineGameContext.Provider>,
+    );
+    await openPanel();
+    fireEvent.click(screen.getByTestId("save-game-button"));
+    expect(store.createSave).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith({
+      type: "log",
+      payload: "Games on the new engine can't be saved yet.",
+    });
   });
 
   it("handleSave stores no function fields in the state snapshot (regression: DataCloneError)", async () => {

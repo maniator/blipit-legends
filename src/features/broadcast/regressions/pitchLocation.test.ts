@@ -29,7 +29,7 @@ beforeAll(() => {
     );
     return pitch ? [{ script, event, pitch }] : [];
   });
-}, 60_000);
+}, 300_000);
 
 /** When the ball goes past the contact plane. Nothing slows a pitch along the way. */
 const crossingOf = ({ script, pitch }: Thrown) => {

@@ -5,6 +5,7 @@ import { NoColorSpace, SRGBColorSpace, type Texture, TextureLoader } from "three
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+import { easeHips } from "./hips";
 import people from "./people.json";
 
 export type Level = "near" | "mid" | "far";
@@ -105,7 +106,7 @@ const loadLevel = async (url: string, signal?: AbortSignal): Promise<PartSet> =>
   gltf.scene.traverse((node) => {
     const mesh = node as Mesh;
     if (!mesh.isMesh) return;
-    parts.set(mesh.name, readPart(mesh));
+    parts.set(mesh.name, easeHips(mesh.name, readPart(mesh)));
     mesh.geometry.dispose();
   });
   return parts;
@@ -182,7 +183,9 @@ export const loadCharacterAssets = async (options: {
   const small = quality === "low" || quality === "medium";
   const texture = (name: string, photo = false) => {
     const face = name.startsWith("faces/");
-    const work = track(loadTexture(`${root}/${name}.webp`, photo, small && face));
+    const work = track(
+      loadTexture(`${root}/${name}.webp`, photo, small && (face || name.startsWith("cloth"))),
+    );
     loading.push(work);
     return work;
   };

@@ -4,6 +4,11 @@
 
 ## Repository Layout
 
+A file in `src/` that only passes on names from `@blipit/league` is an old import path, kept while
+open pull requests still use it. Change the rule in the package, and import from `@blipit/league` in
+new code. ESLint stops the package from using the app, the database or the clock, and keeps its
+folders in order: seasons may use stats and teams, stats may use teams, and teams use neither.
+
 ```
 /
 ├── .github/                        # GitHub config (copilot-instructions.md, workflows/)
@@ -15,13 +20,23 @@
 ├── eslint.config.mjs               # ESLint flat config (TS + React + import-sort + Prettier + e2e overrides)
 ├── tsconfig.json                   # TypeScript config with path aliases (jsx: react-jsx)
 ├── vite.config.ts                  # Vite + Vitest config: React plugin, path aliases, vite-plugin-pwa, test section
-├── playwright.config.ts            # Playwright E2E config: 8 projects (determinism + broadcast + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
+├── playwright.config.ts            # Playwright E2E config: 9 projects (determinism + broadcast + new-engine + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
+├── scripts/                        # Build and check scripts; broadcast/ makes the 3D models, sounds and voices
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
+├── packages/                       # Parts that run without the app, checked by `yarn packages:check`
+│   ├── engine/                     # @blipit/engine: one game, pitch by pitch
+│   └── league/                     # @blipit/league: the rules between games. No database, page or clock. New IDs are handed in
+│       └── src/
+│           ├── teams/              # Making and checking teams and players, stat caps, fingerprints
+│           ├── stats/              # Pitching lines, saves and holds, career totals, leaders
+│           ├── seasons/            # Schedule, standings, rest, starters, what a season is worth so far
+│           └── base/               # Hash and seeded numbers
 ├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # PWA manifest: name "Ballgame", icons, theme_color #000000
+│   ├── broadcast/                  # 3D Broadcast models, sounds and recorded announcers; sources in docs/broadcast/assets.md
 │   ├── og-image.png                # OG / Twitter card image (stable URL: /og-image.png)
 │   └── images/
 │       ├── blipit.svg              # SVG app icon (lossless wrapper around the 512 PNG)
@@ -74,12 +89,12 @@
     ├── index.html                  # HTML entry point for Vite (script has type="module", image hrefs are absolute /…)
     ├── index.scss                  # Global styles + mobile media queries
     ├── index.tsx                   # React entry: initSeed, registers /sw.js, createRoot
-    ├── router.tsx                  # createBrowserRouter + RouterProvider; defines full route tree (/, /exhibition/new, /game, /teams, /teams/:id/edit, /saves, /help)
+    ├── router.tsx                  # createBrowserRouter + RouterProvider; defines the full route tree; see docs/architecture.md
     ├── sw.ts                       # Service worker: uses self.__WB_MANIFEST (injected by vite-plugin-pwa), caches bundles, handles notificationclick
     ├── storage/                    # Shared persistence infra (DB wiring + thin re-exports; no feature logic)
     │   ├── db.ts                   # Lazy-singleton BallgameDb; adds all collections via schemas imported from features/;
     │   │                           #   exports getDb(), _createTestDb()
-    │   ├── hash.ts                 # fnv1a(str): string — FNV-1a 32-bit hash, 8 hex chars
+    │   ├── hash.ts                 # fnv1a(str): string — FNV-1a 32-bit hash, 8 hex chars (lives in @blipit/league)
     │   ├── generateId.ts           # nanoid-based ID generators: generateTeamId(), generatePlayerId(), generateSaveId(), generateSeed()
     │   ├── saveIO.ts               # formatSaveDate, downloadJson, readFileAsText, saveFilename,
     │   │                           #   teamsFilename, playerFilename, slugify (internal)
@@ -87,6 +102,19 @@
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
     ├── features/                   # Feature-first domain code (preferred destination for new code)
     │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
+    │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
+    │   ├── contact/pages/ContactPage/  # /contact route
+    │   ├── league/                 # League rules and storage, no pages
+    │   │   ├── autogen/            # Generated teams
+    │   │   ├── ruleset/            # Pitcher fatigue constants
+    │   │   ├── schedule/           # generateSchedule
+    │   │   ├── sim/                # Playing skipped games, rotation, pitcher rest
+    │   │   ├── storage/            # leagueStore and the season schemas
+    │   │   └── utils/              # Standings, settling a season, season lock and names
+    │   ├── leagues/                # /leagues routes and /game/league/:seasonGameId
+    │   │   ├── components/  context/  hooks/  storage/  utils/
+    │   │   ├── pages/              # LeaguesHubPage, LeagueSetupWizard, SeasonHomePage, SeasonSchedulePage, SeasonTeamPage, LeagueGamePage
+    │   │   └── wizard/             # State and checks of the setup wizard
     │   ├── exhibition/             # /exhibition/new route — New Game setup
     │   │   ├── pages/ExhibitionSetupPage/
     │   │   │   ├── index.tsx           # Full-page Exhibition Setup — primary New Game entry point (/exhibition/new)
@@ -106,7 +134,7 @@
     │   │       └── styles.ts           # Styled components for modal; HelpButton re-exported from GameControls/styles
     │   ├── saves/                  # /saves route + save persistence
     │   │   ├── pages/SavesPage/
-    │   │   │   ├── index.tsx           # Exhibition Saves page at /saves
+    │   │   │   ├── index.tsx           # Saves page at /saves
     │   │   │   └── styles.ts           # Styled components for saves page
     │   │   ├── components/SavesModal/
     │   │   │   ├── index.tsx           # Save management overlay: list, create, load, delete, export, import
@@ -123,7 +151,7 @@
     │   │   │   └── useSaveStore.ts     # useLiveRxQuery wrapper for reactive saves list + stable write callbacks
     │   │   └── storage/
     │   │       ├── saveStore.ts        # SaveStore singleton + makeSaveStore() factory
-    │   │       ├── schema.ts           # savesSchema (v1) + eventsSchema (v0)
+    │   │       ├── schemaV1.ts         # saves (v0) + events (v0) schemas
     │   │       └── types.ts            # SaveDoc, EventDoc, GameSaveSetup, RxdbExportedSave, GameLocationState, …
     │   ├── careerStats/            # /stats + /players/:key routes
     │   │   ├── pages/CareerStatsPage/
@@ -134,11 +162,11 @@
     │   │   │   └── useGameHistorySync.ts  # Writes completed game stats to RxDB on game-over
     │   │   ├── storage/
     │   │   │   ├── gameHistoryStore.ts    # GameHistoryStore singleton — career batting/pitching aggregates
-    │   │   │   ├── schema.ts             # players, games, playerGameStats, pitcherGameStats schemas (v0)
+    │   │   │   ├── schemaV1.ts           # completedGames, batterGameStats, pitcherGameStats schemas (v0)
     │   │   │   └── types.ts              # GameDoc, PlayerGameStatDoc, TeamCareerSummary, …
     │   │   ├── utils/
-    │   │   │   ├── computePitcherGameStats.ts  # Per-pitcher stats (IP, ERA, WHIP, SV/HLD/BS)
-    │   │   │   └── computeSaveHoldBS.ts        # SV/HLD/BS determination logic
+    │   │   │   ├── buildGameStatRows.ts        # Stat rows from a finished game
+    │   │   │   └── computePitcherGameStats.ts  # Old import path for @blipit/league
     │   │   └── styles.ts               # Shared styled components for career stats pages
     │   ├── customTeams/            # /teams + /teams/:id/edit routes — team builder
     │   │   ├── pages/ManageTeamsScreen/
@@ -153,21 +181,21 @@
     │   │   │   ├── editorState.ts      # EditorState, EditorAction, editorReducer, validateEditorState
     │   │   │   │                       #   TRANSFER_PLAYER: { fromSection, toSection, playerId, toIndex }
     │   │   │   ├── playerConstants.ts  # DEFAULT_LINEUP_POSITIONS, BATTER_POSITION_OPTIONS, PITCHER_POSITION_OPTIONS
-    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (150), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal
+    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (180, fielding at half price), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal (lives in @blipit/league)
     │   │   │   └── styles.ts           # Styled components; includes ImportPlayerBtn, PlayerDuplicateBanner
     │   │   ├── adapters/
     │   │   │   └── customTeamAdapter.ts  # customTeamToDisplayName, customTeamToGameId,
     │   │   │                             #   customTeamToPlayerOverrides, resolveTeamLabel, etc.
     │   │   ├── generation/
-    │   │   │   └── generateDefaultTeam.ts  # generateDefaultCustomTeamDraft(seed) — deterministic random team
+    │   │   │   └── generateDefaultTeam.ts  # generateDefaultCustomTeamDraft(seed) — deterministic random team (lives in @blipit/league)
     │   │   ├── hooks/
     │   │   │   └── useImportCustomTeams.ts  # Shared import logic: file upload, paste JSON, clipboard paste,
     │   │   │                                #   duplicate-player confirmation flow
     │   │   └── storage/
     │   │       ├── customTeamStore.ts      # CustomTeamStore singleton + makeCustomTeamStore() factory
-    │   │       ├── customTeamExportImport.ts  # buildTeamFingerprint, buildPlayerSig, exportCustomTeams, importCustomTeams
-    │   │       ├── schema.ts               # customTeamsSchema v3 (v0→v1→v2→v3 migrations)
-    │   │       └── types.ts                # CustomTeamDoc, TeamPlayer, CreateCustomTeamInput, …
+    │   │       ├── customTeamExportImport.ts  # Barrel re-export: export, import and fingerprint helpers
+    │   │       ├── schemaV1.ts             # teams (v3) + players (v0) schemas
+    │   │       └── types.ts                # TeamRecord, TeamPlayer, CreateCustomTeamInput, …
     │   └── gameplay/               # Gameplay simulation engine, shell components, hooks, and pages
     │       ├── analytics/          # Reports game starts and finishes; see docs/analytics.md
     │       ├── components/
@@ -200,7 +228,7 @@
     │       │   │   └── styles.ts       # Styled components for game layout
     │       │   ├── GameControls/
     │       │   │   ├── index.tsx       # GameControls component — renders controls using useGameControls hook
-    │       │   │   ├── constants.ts    # SPEED_SLOW (1200ms), SPEED_NORMAL (700ms), SPEED_FAST (350ms), SPEED_INSTANT (0)
+    │       │   │   ├── constants.ts    # SPEED_SLOW (1200ms), SPEED_NORMAL (700ms), SPEED_FAST (150ms), SPEED_INSTANT (0)
     │       │   │   ├── styles.ts       # All styled components: controls layout, HelpButton, Button, VolumeControls, ManagerMode
     │       │   │   ├── useGameControls.ts  # Hook: wires all game-controls hooks + localStorage state
     │       │   │   ├── ManagerModeControls.tsx  # Manager Mode checkbox, team/strategy selectors, notif badge
@@ -236,7 +264,10 @@
     │       │   ├── advanceRunners.ts   # advanceRunners(type, baseLayout) — pure base-advancement logic
     │       │   ├── gameOver.ts         # checkGameOver, checkWalkoff, nextHalfInning
     │       │   ├── playerOut.ts        # playerOut — handles out count, 3-out half-inning transitions
-    │       │   ├── hitBall.ts          # hitBall — pop-out check, callout log, run scoring
+    │       │   ├── ballInPlay/         # Pure model of a batted ball: launch → flight → pursuit → throws and runners
+    │       │   │                       #   policy.ts holds the players' choices; playInput.ts is the only file that reads State
+    │       │   ├── earnedRuns.ts       # Which runs are unearned
+    │       │   ├── hitBall.ts          # handleBallInPlay + applyPlay (writes a play into State); hitBall for walks and bunts
     │       │   ├── buntAttempt.ts      # buntAttempt — fielder's choice, sacrifice bunt, bunt single, pop-out
     │       │   ├── playerActions.ts    # playerStrike, playerBall, playerWait, stealAttempt
     │       │   ├── reducer.ts          # Reducer factory; exports detectDecision(), re-exports stratMod
@@ -259,7 +290,8 @@
     │           ├── audio.ts            # Web Audio API: playDecisionChime, playVictoryFanfare, play7thInningStretch
     │           ├── getRandomInt.ts     # Random number helper — delegates to rng.ts random()
     │           ├── homeMusic.ts        # Home screen looping background music
-    │           ├── homeMusicNotes.ts   # Musical note sequences for home screen
+    │           ├── homeMusicNotes.ts   # The theme's notes, and its simple built-in version
+    │           ├── homeTheme.ts        # Loads and plays the recorded theme (assets/main-theme.mp3, built by scripts/music/)
     │           └── tts.ts              # Web Speech API: announce, cancelAnnouncements, setSpeechRate, isSpeechPending
     ├── shared/                     # Genuinely cross-feature utilities (2+ unrelated features)
     │   ├── components/PageLayout/
@@ -278,6 +310,8 @@
     │       └── stats/
     │           └── computeBattingStatsFromLogs.ts  # Batting stat aggregation (used by gameplay + careerStats)
 ```
+
+Code that runs without the app lives in `packages/`, which is described under [Packages](architecture.md#packages).
 
 Tests are **co-located** next to their source files (e.g. `src/features/gameplay/context/strategy.test.ts`, `src/features/gameplay/hooks/useGameAudio.test.ts`, `src/features/gameplay/components/Ball/Ball.test.tsx`). The only test files that do NOT live next to a source file are the shared helpers in `src/test/` and `src/test/safetyNet/`, which checks recorded leagues and old databases and must not move with the code it checks.
 

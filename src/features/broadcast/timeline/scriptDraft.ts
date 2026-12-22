@@ -7,6 +7,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
+import { handleBall } from "./ballInHand";
 import { flight } from "./ballistics";
 import { physiqueOf } from "./physique";
 import type { HandKind } from "./sampling";
@@ -213,23 +214,28 @@ export class ScriptDraft {
   }
 
   finish(event: PlayEvent, duration: number): PlayScript {
+    const waited = [...this.actors.values()].map(({ track }) =>
+      fillWaits(track, {
+        quiet: this.quiet,
+        seed: `${event.seq}`,
+        duration,
+        shots: this.shots,
+        worn: weariness(event.before),
+      }),
+    );
+    const { actors, ball, spareBalls } = handleBall(waited, {
+      ball: this.ball,
+      spareBalls: this.spares.map(({ segments }) => segments),
+    });
     return {
       event,
       duration,
       revealAt: this.revealAt,
       significance: this.significance,
       highlight: this.highlight,
-      actors: [...this.actors.values()].map(({ track }) =>
-        fillWaits(track, {
-          quiet: this.quiet,
-          seed: `${event.seq}`,
-          duration,
-          shots: this.shots,
-          worn: weariness(event.before),
-        }),
-      ),
-      ball: this.ball,
-      spareBalls: this.spares.map(({ segments }) => segments),
+      actors,
+      ball,
+      spareBalls,
       cues: [...this.cues].sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,

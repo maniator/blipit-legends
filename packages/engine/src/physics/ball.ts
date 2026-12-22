@@ -1,5 +1,5 @@
 import type { BallPath, BallPoint, GroundSpot, Launch } from "../contract";
-import { cos, hypot, radians, sin } from "../math";
+import { cos, hypot, keep, radians, sin } from "../math";
 import { FENCE_HEIGHT, fenceAt, HOME } from "./field";
 
 export const TICKS = 50;
@@ -39,7 +39,7 @@ const goneAt = (arc: Arc, seconds: number): number => {
   return arc.carry + rolling * (arc.roll - (FRICTION * rolling) / 2);
 };
 
-const millimetres = (metres: number): number => Math.round(metres * 1000) / 1000;
+const millimetres = (metres: number): number => keep(metres, 3);
 
 const trace = (arc: Arc, startTick: number, leaves: BallPath["leaves"] = null): BallPath => {
   const { from, dir, hang, carry, wall } = arc;
@@ -117,12 +117,17 @@ export const battedPath = (launch: Launch, startTick: number): BallPath => {
       startTick,
       isFoul ? { tick: startTick + 1, how: "foul" } : null,
     );
-  const hang = ((2 * launch.speed * sin(angle)) / GRAVITY) * 1.08;
+  // Drag shortens a flight and backspin holds it up, both more for a hard, high ball. Fitted to
+  // within 4 m and a tenth of a second of today's game, which steps through the air.
+  const { speed } = launch;
+  const steep = speed * sin(angle);
+  const inVacuum = (2 * steep) / GRAVITY;
+  const hang = (inVacuum * 1.1) / (1 - 0.006 * speed + 0.013 * steep);
   const arc: Arc = {
     ...ground,
     hang,
     peak: (GRAVITY * hang * hang) / 8,
-    carry: across * hang * (1 - 0.0062 * launch.speed),
+    carry: (across * inVacuum * 1.6) / (1 + 0.0035 * speed + 0.057 * steep),
     roll: across * 0.45,
   };
   if (isFoul) {

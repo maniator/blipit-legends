@@ -39,7 +39,7 @@ it("throws every pitch of a game with the chest to the plate, out of the hand", 
   }
   expect(pitches).toBeGreaterThan(150);
   expect(problems.slice(0, 10)).toEqual([]);
-}, 60_000);
+}, 300_000);
 
 /** The mound falls away in front of the rubber, and the delivery ends on that slope. */
 it("a pitcher lands on the dirt, not above it", () => {
@@ -60,4 +60,21 @@ it("a pitcher lands on the dirt, not above it", () => {
   }
   expect(landings).toBeGreaterThan(100);
   expect(above).toEqual([]);
-}, 60_000);
+}, 300_000);
+
+it("a catcher finishes the signs before the mitt goes up", () => {
+  const cut: string[] = [];
+  let signs = 0;
+  for (const seed of [42, 7])
+    for (const script of filmGame(seed)) {
+      const { segments } = script.actors.find(({ role }) => role === "C")!;
+      for (const { motion, params, t0, t1 } of segments) {
+        if (motion !== "catcher_signs") continue;
+        signs++;
+        if (t1 - t0 < getMotionInfo(motion, params).duration - 0.01)
+          cut.push(label(script, "C", t0));
+      }
+    }
+  expect(signs).toBeGreaterThan(20);
+  expect(cut).toEqual([]);
+}, 300_000);

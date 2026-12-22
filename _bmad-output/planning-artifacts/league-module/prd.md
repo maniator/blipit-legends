@@ -2,7 +2,7 @@
 title: Teams, saves, leagues and stats
 created: 2026-12-21
 updated: 2026-12-22
-status: approved by Naftali on 2026-12-21; step 1, the safety net, is being built
+status: approved by Naftali on 2026-12-21; steps 1 to 3 are done
 ---
 
 # Teams, saves, leagues and stats
@@ -190,7 +190,7 @@ _Serves UJ-3._
 - **LG-2.** A team with any history can be hidden but never erased, and a hidden team can be brought back. A team in an active season or a game under way can't be deleted. _Check: try to delete a team in each state. No finished season, stat page or game ever shows a missing team._
 - **LG-3.** Making teams again from the same recipe reuses the earlier ones, so no copy is made and no history is lost. A team is the same one if its recipe and the name it was made with match. One you renamed or edited is yours now: it is left alone, and a new one is made. A different team that would get a taken name gets another name. _Check: two seasons from one seed end with 8 teams, not 16, and both seasons' champions open._
 - **LG-4.** A player can't be on both sides of a game, and a team can't play itself or join a season twice. A season doesn't start with a team that is missing or has too few players. Each is refused with a plain reason.
-- **LG-5.** New generated teams carry five relievers instead of three. _A simple model with three relievers a night leaves a team short on 56% of nights with three, and 1.5% with five._ This is a new generator version, so older teams aren't changed or reused for it.
+- **LG-5.** New generated teams carry five relievers instead of three. _A simple model with three relievers a night leaves a team short on 56% of nights with three, and 1.5% with five._ This is a new generator version, so older teams aren't changed or reused for it. It also brings the extra city and team names from pull request 270 and fixes the "Twirllers" typo. Today's name list stays as it is, because existing seeds depend on it.
 
 ### Stats
 
@@ -288,7 +288,7 @@ The database library limits how many tables are open at once: 16 in the version 
 
 Until the old engine is gone, no table is added and RxDB isn't upgraded. The old-save viewer, the archive and a full backup each open their extra tables, copy what they need, and close them again. They never hold them open together.
 
-Pull request 248, open since April, starts a move from RxDB to Dexie, which RxDB itself uses underneath here. That would lift the limit. With Storage as the only part that touches the database, such a swap stays inside one module. It isn't part of this plan and isn't needed for it.
+Moving from RxDB to Dexie, which RxDB itself uses underneath here, would lift the limit. Pull request 248 started that and was closed on 2026-12-22; the idea is story 23.11 in [epics.md](../epics.md). With Storage as the only part that touches the database, such a swap stays inside one module. It isn't part of this plan and isn't needed for it.
 
 | Table                                                   | One record is               | Decided by | Changes coming                                                                                                                           |
 | ------------------------------------------------------- | --------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -326,14 +326,14 @@ The row counts assume about 30 players a game. A skipped game keeps its box and 
 
 Found while preparing this. The first three were confirmed with a test on the main branch or on the work under way; the rest come from reading the code. "Fix intentional walks and other game bugs" has them all.
 
-| Today                                                                         | What it costs                                                                   | State                                                 |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Starting a season with generated teams deletes older ones with the same names | All 8 teams of a finished season were gone. Its stats and champion lead nowhere | Confirmed. To be fixed on today's app                 |
-| A team in an active season can be deleted                                     | Its next watched game can't start                                               | Confirmed. Half fixed, not merged                     |
-| A failed upgrade erases the whole database                                    | Everything                                                                      | Confirmed earlier. Fix coming as its own pull request |
-| Closing the app right after a league game can leave it half counted           | Lost stats and rest, or a season that never moves on                            | Fixed, not merged                                     |
-| A game from an abandoned season can still finish and count                    | Wrong records                                                                   | To be fixed                                           |
-| Importing a season twice makes two, and the champion's link breaks            | Clutter, and a season page without a champion                                   | LG-19 and LG-20                                       |
+| Today                                                                         | What it costs                                                                   | State                                                                                |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Starting a season with generated teams deletes older ones with the same names | All 8 teams of a finished season were gone. Its stats and champion lead nowhere | Fixed in [#358](https://github.com/maniator/blipit-legends/pull/358)                 |
+| A team in an active season can be deleted                                     | Its next watched game can't start                                               | Fixed in [#358](https://github.com/maniator/blipit-legends/pull/358)                 |
+| A failed upgrade erases the whole database                                    | Everything                                                                      | Fixed in [#340](https://github.com/maniator/blipit-legends/pull/340)                 |
+| Closing the app right after a league game can leave it half counted           | Lost stats and rest, or a season that never moves on                            | Fixed in [#350](https://github.com/maniator/blipit-legends/pull/350)                 |
+| A game from an abandoned season can still finish and count                    | Wrong records                                                                   | Fixed in [#379](https://github.com/maniator/blipit-legends/pull/379), not merged yet |
+| Importing a season twice makes two, and the champion's link breaks            | Clutter, and a season page without a champion                                   | LG-19 and LG-20                                                                      |
 
 ## The plan
 
@@ -343,7 +343,7 @@ Each release stands on its own, and a season never changes rules halfway.
 
 ```mermaid
 flowchart LR
-  r1["1. A season you<br/>can trust"]:::core --> r2["2. The final"] --> r3["3. Bigger leagues,<br/>full playoffs"] --> r4["4. Your roster<br/>matters"] --> r5["5. Trades"] --> r6["6. Years, not<br/>seasons"] --> r7["7. Waiting on<br/>a condition"]
+  r1["1. A season you<br/>can trust"]:::core --> r2["2. The final"] --> r3["3. Bigger leagues,<br/>full playoffs"] --> r4["4. Your roster<br/>matters"] --> r5["5. Trades"] --> r6["6. Years, not<br/>seasons"] --> r7["7. Contracts"] --> r8["8. Waiting on<br/>a condition"]
   classDef core fill:#17633a,color:#fff
 ```
 
@@ -355,7 +355,8 @@ flowchart LR
 | **4. Your roster matters**           | Players wear down and get hurt. You set the lineup and rotation between games. 23-man rosters, an injured list, and a list of moves                                                                     | Healthy regulars start 90% to 94% of games and catchers 75% to 80%. Opening roster plus moves always equals today's roster    |
 | **5. Trades**                        | Offers you can accept, refuse or make, and trades between other teams, until the deadline you set. UJ-5                                                                                                 | No trade breaks a roster, refreshes a tired arm or lands after the deadline                                                   |
 | **6. Years, not seasons**            | Awards, seasons that carry over to the next, an archive, playing out a whole season at once, sharing a season by its seed                                                                               | The same shared seed gives the same season on two devices with the same version. Archiving changes no career                  |
-| **7. Waiting on a condition**        | Kept in the plan, last. See [below](#waiting-on-a-condition)                                                                                                                                            | The condition is met                                                                                                          |
+| **7. Contracts**                     | A salary for every player and a payroll limit for every team. Between seasons, players whose contract ended can sign elsewhere. Planned for later after Naftali's question of December 22               | Its own requirements round comes first. Then: no signing or trade goes over the limit, and nobody is on two teams             |
+| **8. Waiting on a condition**        | Kept in the plan, last. See [below](#waiting-on-a-condition)                                                                                                                                            | The condition is met                                                                                                          |
 
 Release 1 has no date of its own: it is ready when the new engine is.
 
@@ -402,22 +403,23 @@ The league plans in the backlog are the source for releases 3 to 7. Each of thos
 
 ### Every backlog plan and where it goes
 
-| Plan                                                                                                                          | Where                                                                                                           |
-| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Splitting exhibition and league game pages (Block A, S1 to S3)                                                                | In open pull request 270. It has to be brought up to date with the engine's screen work, so that thread decides |
-| No duplicate generated teams (D-01), league page link (D-02), lock in the team list (D-03)                                    | Release 1: LG-3, LG-26, LG-27                                                                                   |
-| One backup file with leagues in it                                                                                            | Release 1                                                                                                       |
-| Playoffs: four teams per league, best of 3, 5 and 7, the short (1, 3, 5) and long (5, 7, 7) versions, bracket page, reseeding | Release 3. Buck suggests no reseeding with only two rounds; decided then                                        |
-| 16 teams, two leagues, divisions, home team's DH rule between leagues                                                         | Release 3                                                                                                       |
-| Wear, injuries, injured list, injury report, half the injury rate in playoffs                                                 | Release 4                                                                                                       |
-| 23-man rosters, lineup and rotation editing, list of moves                                                                    | Release 4                                                                                                       |
-| Trades you make, trades between computer teams, three levels of how eager they are, a deadline from 50% to 100% or none       | Release 5. 70% is the default                                                                                   |
-| Awards, leaders page, carry-over between seasons, archive, playing out a season, shared seeds, replays                        | Release 6. Leaders come earlier, with the final's season page                                                   |
-| 24 teams, managing every team, minor leagues                                                                                  | Waiting on a condition                                                                                          |
+| Plan                                                                                                                          | Where                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Splitting exhibition and league game pages (Block A, S1 to S3)                                                                | Done, from pull request 270, in [#389](https://github.com/maniator/blipit-legends/pull/389) (story 22.4)                                                       |
+| No duplicate generated teams (D-01), league page link (D-02), lock in the team list (D-03)                                    | Release 1: LG-3, LG-26, LG-27                                                                                                                                  |
+| One backup file with leagues in it                                                                                            | Release 1                                                                                                                                                      |
+| Playoffs: four teams per league, best of 3, 5 and 7, the short (1, 3, 5) and long (5, 7, 7) versions, bracket page, reseeding | Release 3. Buck suggests no reseeding with only two rounds; decided then                                                                                       |
+| 16 teams, two leagues, divisions, home team's DH rule between leagues                                                         | Release 3                                                                                                                                                      |
+| Wear, injuries, injured list, injury report, half the injury rate in playoffs                                                 | Release 4                                                                                                                                                      |
+| 23-man rosters, lineup and rotation editing, list of moves                                                                    | Release 4                                                                                                                                                      |
+| Trades you make, trades between computer teams, three levels of how eager they are, a deadline from 50% to 100% or none       | Release 5. 70% is the default                                                                                                                                  |
+| Awards, leaders page, carry-over between seasons, archive, playing out a season, shared seeds, replays                        | Release 6. Leaders come earlier, with the final's season page                                                                                                  |
+| Salaries, free agents (not in the backlog before; stories 19.19 and 19.20)                                                    | Release 7. Each league keeps its own free agents: players whose contract ended there. The unattached players on the device may be offered when a league starts |
+| 24 teams, managing every team, minor leagues                                                                                  | Waiting on a condition                                                                                                                                         |
 
 ## Not planned
 
-Now or later: salaries, free agents, aging, real MLB players, awards you define yourself, playing against other people online, rainouts and doubleheaders. Not in release 1: any playoffs, wear, injuries, trades or awards.
+Now or later: aging, real MLB players, awards you define yourself, playing against other people online, rainouts and doubleheaders. Not in release 1: any playoffs, wear, injuries, trades or awards.
 
 ## Order of work
 
@@ -441,13 +443,21 @@ flowchart LR
 | Step                  | Who                                                          | Waits for                                                                                                           |
 | --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | 1. Safety net         | This plan's thread (`src/test/safetyNet/`)                   | Nothing                                                                                                             |
-| 2. Today's bugs       | "Fix intentional walks and other game bugs"                  | Under way                                                                                                           |
-| 3. League module      | The thread from step 1                                       | Step 2, so that nobody's open work is moved under them                                                              |
+| 2. Today's bugs       | "Fix intentional walks and other game bugs"                  | Done                                                                                                                |
+| 3. League module      | The thread from step 1 (`packages/league/`)                  | Step 2, so that nobody's open work is moved under them                                                              |
 | 4. Settling           | "Fix intentional walks and other game bugs" (engine piece 5) | Step 3, the failed-upgrade fix (pull request 340) and engine piece 1. It is finished once piece 3 gives real scores |
 | 5. Storage module     | The thread from step 1                                       | Step 4. The old saves code is not moved; it is deleted later                                                        |
 | 6. Backup and restore | The thread from step 1                                       | Step 5                                                                                                              |
 | 7. New-season rules   | "Fix intentional walks and other game bugs"                  | Step 4                                                                                                              |
 | 8. The final          | Decided then                                                 | Release 1                                                                                                           |
+
+Step 3 leaves some rules in the app, to follow with the steps that change them:
+
+- `SeasonTeamPage` counts a team's wins and losses by itself. It should use `deriveStandings`.
+- The career pages have their own copies of some totals and of the ERA and WHIP sums (`usePlayerCareerData.ts`, `useCareerStatsSorting.ts`, `PlayerDetails.tsx`, `careerBook.ts`).
+- What makes a roster complete is in the team editor (`editorState.ts`). LG-4 needs it.
+- When two generated teams are the same one is in `generatedTeams.ts`. LG-3 changes it.
+- `buildGameStatRows.ts` and `computeBattingStatsFromLogs.ts` read the old engine and go away with it.
 
 Steps 5 to 7 finish before anyone can choose the new engine. Its plan asks for every check to pass by then, FR-32 and FR-34 included.
 
@@ -473,7 +483,7 @@ Steps 5 to 7 finish before anyone can choose the new engine. Its plan asks for e
 Settled later, by whoever builds it:
 
 1. **How a longer season paces itself.** Sixteen teams for 60 games has no days off, and each day has eight games.
-2. **The exact numbers for wear, injuries and trades.** They get their own round before release 4.
+2. **The exact numbers for wear, injuries and trades.** They get their own round before release 4. Salaries and contracts get theirs before release 7.
 
 ### Assumed, not confirmed
 

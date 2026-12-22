@@ -32,6 +32,7 @@ import { SeatView } from "../seat/SeatView";
 import { ActorPool, SETTING_UP } from "./ActorPool";
 import { BallView } from "./BallView";
 import { comingDown, outOfSight } from "./comingDown";
+import type { Laundry } from "./dirt";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
 import { PortraitCamera } from "./PortraitCamera";
@@ -55,6 +56,8 @@ export interface SceneOptions {
   rosters?: readonly TeamRoster[];
   baseUrl: string;
   reducedMotion: boolean;
+  /** How dirty everyone is, which outlives a change of quality. */
+  laundry?: Laundry;
   signal: AbortSignal;
   onProgress?: (fraction: number) => void;
   onContextLost: () => void;
@@ -81,6 +84,9 @@ const PIXEL_RATIO: Record<QualityLevel, { min: number; max: number }> = {
 };
 /** Ultra draws finer than an ordinary monitor shows, which steadies thin lines and faces. */
 const ULTRA_FINER_THAN_SCREEN = 1.5;
+
+/** The big screen's picture has about a quarter of the lines, so its players need less detail. */
+const FEED_IS_SMALLER = 4;
 
 /** As many as people ever warm up with at once: pitcher, infield and outfield. */
 const SPARE_BALLS = 3;
@@ -121,7 +127,7 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene);
-    this.actors = new ActorPool(scene, library, options.looks);
+    this.actors = new ActorPool(scene, library, options.looks, options.laundry);
     this.seat = new SeatView(this.camera, options.canvas, (seat) => this.takeSeat(seat));
     this.portraits = new PortraitCamera(options.canvas, (id, picture) =>
       park.setPortrait(id, picture),
@@ -317,6 +323,7 @@ export class BroadcastScene {
     this.setFree(shot === "free");
     this.seat.setActive(seated);
     if (seated) this.seat.update(frame, dt);
+    let filmed = false;
     if (frame) {
       if (!seated) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
@@ -325,13 +332,13 @@ export class BroadcastScene {
           .map((track) => sampleRoot(track, frame.time).at),
       );
       this.camera.updateMatrixWorld();
-      if (seated)
-        this.feed?.update({
+      if (seated && this.feed)
+        filmed = this.feed.update({
           frame,
           viewer: this.camera,
           clock: this.clock,
           dt,
-          pose: (camera) => this.pose(frame, camera),
+          pose: (camera) => this.pose(frame, camera, FEED_IS_SMALLER),
         });
       this.pose(frame, this.camera);
       const { script, time, rate = 1 } = frame;
@@ -347,13 +354,16 @@ export class BroadcastScene {
     // Whoever flies the camera decides what to look at, so nothing is left soft.
     // Nor does it streak, and neither for viewers who asked for less motion.
     const own = this.free !== null || seated;
+    // Shadows one frame late go unnoticed, and make room for the picture on the big screen.
+    this.renderer.shadowMap.autoUpdate = !filmed;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
+    this.renderer.shadowMap.autoUpdate = true;
     if (frame) this.portraits.watch(frame, this.camera);
   }
 
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
-  private pose({ script, time }: SceneFrame, camera: PerspectiveCamera): void {
-    this.actors.update(script, time, camera);
+  private pose({ script, time }: SceneFrame, camera: PerspectiveCamera, smaller = 1): void {
+    this.actors.update(script, time, camera, smaller);
     this.bat.update(script, time);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     this.ball.update(shows ? sampleBall(script, time) : null, { ball: script.ball, time }, camera);

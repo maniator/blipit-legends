@@ -71,6 +71,8 @@ export const startGameIn3D = async (page: Page, options: GameConfig = {}): Promi
 };
 
 interface LoadDecisionOptions {
+  /** Who the user manages; the saved game has the away team, at bat. */
+  managedTeam?: 0 | 1;
   /** Changes the saved game before it is signed, for example the bases or the count. */
   editState?: (state: SavedState) => void;
   /** Runs on the home screen once both teams exist, before the game is loaded. */
@@ -84,12 +86,13 @@ interface LoadDecisionOptions {
 export const importDecision = async (
   page: Page,
   decision?: Decision,
-  { editState, prepareTeams }: LoadDecisionOptions = {},
+  { editState, managedTeam, prepareTeams }: LoadDecisionOptions = {},
 ): Promise<boolean> => {
   const file = path.resolve(__dirname, "../fixtures/pending-decision-pinch-hitter.json");
   const save = JSON.parse(readFileSync(file, "utf8"));
   const { state } = save.header.stateSnapshot;
   if (decision) state.pendingDecision = decision;
+  if (managedTeam !== undefined) save.header.setup.managedTeam = managedTeam;
   editState?.(state);
   await resetAppState(page);
   await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");
@@ -135,6 +138,7 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
   await skipDrawing(page);
   await page.addInitScript((k) => {
     const LONGEST_FRAME = 100;
+    const slowed = window as { clockSpeed?: number };
     const now = performance.now.bind(performance);
     const timeout = window.setTimeout.bind(window);
     const stopTimeout = window.clearTimeout.bind(window);
@@ -187,7 +191,7 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
       timeout(again, 0);
       const elapsed = now() - real;
       real += elapsed;
-      clock += Math.min(elapsed * k, LONGEST_FRAME);
+      clock += Math.min(elapsed * (slowed.clockSpeed ?? k), LONGEST_FRAME);
       for (const [id, timer] of [...timers].sort((a, b) => a[1].due - b[1].due)) {
         if (timer.due > clock || !timers.has(id)) continue;
         if (timer.every === null) timers.delete(id);
@@ -201,3 +205,9 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
     again();
   }, speed);
 };
+
+/** Changes the speed `fastForward` set, for example to press buttons that go away by themselves. */
+export const setClockSpeed = (page: Page, speed: number): Promise<void> =>
+  page.evaluate((k) => {
+    (window as { clockSpeed?: number }).clockSpeed = k;
+  }, speed);

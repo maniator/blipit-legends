@@ -1,12 +1,14 @@
 export { blendArms } from "./blendArms";
 export { borrowArm, reachWithArm } from "./borrowArm";
+export type { ArmShift } from "./clearBody";
+export { armShift, shiftArms, UNMOVED } from "./clearBody";
 export { slideSeconds } from "./clips/fieldShuffle";
 export type { Footwork } from "./footwork";
 export { applyFootwork, footworkSeconds, needsSteps, turnSeconds } from "./footwork";
 export type { Footfall, Touch } from "./gait";
 export type { IdleEntry, IdleKind } from "./idlePlan";
 export { planIdle } from "./idlePlan";
-export { blendPoses, mirrorPose } from "./pose";
+export { blendPoses, mirrorPose, mixLoose } from "./pose";
 export { applyPushOff, easeLegs } from "./pushOff";
 export { applyReach, ballPoint } from "./reach";
 export {

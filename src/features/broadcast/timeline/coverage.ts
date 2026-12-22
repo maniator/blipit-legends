@@ -87,6 +87,15 @@ const shuffle = (vary: Cosmetic, looks: Look[], count: number): Look[] => {
   return chosen;
 };
 
+/** Two looks at the crowd right after each other are one too many: something else goes between. */
+const apart = (looks: Look[]): Look[] => {
+  const i = looks.findIndex(({ kind }, n) => kind === "crowd" && looks[n + 1]?.kind === "crowd");
+  if (i < 0) return looks;
+  if (looks.length < 3) return [looks[0], look("dugout")];
+  const [from, to] = i + 2 < looks.length ? [i + 2, i + 1] : [i - 1, i];
+  return looks.map((one, n) => (n === from ? looks[to] : n === to ? looks[from] : one));
+};
+
 /**
  * The pictures that fill `seconds` before the pitcher comes set. The pitcher and the batter are
  * the story; everything else is a glance on the way back to them.
@@ -100,7 +109,8 @@ export const coverWait = (
 
   if (occasion === "stretch") {
     const middle = [crowdLook(vary), look("dugout"), crowdLook(vary), look("wide")];
-    const tour = shuffle(vary, [...middle, look("skyline"), look("scoreboard")], room - 2);
+    const others = [...middle, look("skyline"), look("scoreboard")];
+    const tour = apart(shuffle(vary, others, room - 2));
     return [look("overview"), ...tour, look("pitcher_close", "P")].slice(-Math.max(1, room));
   }
   if (occasion === "break") return coverBreak(vary, room);
@@ -128,14 +138,17 @@ export const coverWait = (
   return vary.chance(0.5) ? [pitcher, batter] : [batter, pitcher];
 };
 
-/** The pictures of a home run trot, by crew mood. */
-export const coverTrot = (vary: Cosmetic): { after: number; look: Look }[] => {
+/**
+ * The pictures of a home run trot, by crew mood. The big screen celebrates for about ten seconds,
+ * so `onScreen` it takes the place of the first look away from the hitter.
+ */
+export const coverTrot = (vary: Cosmetic, onScreen = false): { after: number; look: Look }[] => {
   const batter = look("runner", "batter");
   const pitcher: Look = { ...closeOn("P"), size: "waist" };
   const [first, second] = shuffle(vary, [crowdLook(vary), look("dugout"), pitcher], 2);
   return [
     { after: 1.6, look: batter },
-    { after: 5, look: first },
+    { after: 5, look: onScreen ? look("scoreboard") : first },
     { after: 7.8, look: batter },
     { after: 11.6, look: second },
     { after: 14.4, look: { ...closeOn("batter"), size: "waist" } },

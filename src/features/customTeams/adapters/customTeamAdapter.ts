@@ -136,6 +136,7 @@ export function customTeamToPlayerOverrides(team: TeamWithRoster): TeamCustomPla
       powerMod: clampMod(player.batting.power - 60),
       speedMod: clampMod(player.batting.speed - 60),
       staminaMod: clampMod((player.batting.stamina ?? 60) - 60),
+      ...(player.batting.fielding !== undefined && { fielding: player.batting.fielding }),
     };
   }
 
@@ -150,10 +151,12 @@ export function customTeamToPlayerOverrides(team: TeamWithRoster): TeamCustomPla
     };
     overrides[player.id] = {
       ...existing,
+      ...(player.pitchingRole ? { pitchingRole: player.pitchingRole } : {}),
       velocityMod: clampMod((pitching.velocity ?? 60) - 60),
       controlMod: clampMod((pitching.control ?? 60) - 60),
       movementMod: clampMod((pitching.movement ?? 60) - 60),
       staminaMod: clampMod((pitching.stamina ?? 60) - 60),
+      ...(pitching.fielding !== undefined && { fielding: pitching.fielding }),
     };
   }
 

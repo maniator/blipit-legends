@@ -324,6 +324,11 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
         const from = page.getByRole("combobox", { name: "Watch from" });
         await expect(from).toBeInViewport({ ratio: 1 });
         await from.hover({ trial: true });
+        // Nothing to look back on yet, but there to be found.
+        const highlights = page.getByRole("button", { name: /^Highlights/ });
+        await highlights.scrollIntoViewIfNeeded();
+        await expect(highlights).toBeInViewport({ ratio: 1 });
+        await expect(highlights).toBeDisabled();
         await page.getByRole("button", { name: "Close more" }).click();
       });
     }
@@ -429,6 +434,50 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expectSlimCards(page, ["inning", "due"]);
   });
 
+  test("the final score stays readable after extra innings", async ({ page }) => {
+    await enter3D(page);
+    for (const inning of [9, 18]) {
+      await loadDecision(page, undefined, {
+        editState: (state) => {
+          const innings = Array.from({ length: inning }, () => 1);
+          Object.assign(state, { pendingDecision: null, gameOver: true, atBat: 1, inning });
+          Object.assign(state, { inningRuns: [innings, innings], score: [12, 13] });
+        },
+      });
+      const final = page.getByTestId("bug-final");
+      await expect(final).toHaveText(inning === 9 ? "FINAL" : `FINAL/${inning}`);
+      for (const [name, width, height] of SCREENS) {
+        await test.step(`${inning} innings, ${name}`, async () => {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(300);
+          const problems = await final.evaluate((element) => {
+            const bug = element.closest('[data-testid="broadcast-scorebug"]')!;
+            const textBox = (node: Element): DOMRect => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return range.getBoundingClientRect();
+            };
+            const [box, label] = [bug.getBoundingClientRect(), textBox(element)];
+            const found: string[] = [];
+            if (label.right > box.right - 4) found.push("FINAL reaches the edge");
+            if (Math.abs(label.top + label.bottom - box.top - box.bottom) > 4)
+              found.push("FINAL is not centered between the teams");
+            for (const team of [0, 1]) {
+              const score = bug.querySelector(`[data-testid="bug-score-${team}"]`)!;
+              const gap = label.left - textBox(score).right;
+              if (gap < 8) found.push(`score ${team} is ${gap} px from FINAL`);
+              const abbreviation = score.previousElementSibling!;
+              if (abbreviation.scrollWidth > abbreviation.clientWidth)
+                found.push(`team ${team} is cut short`);
+            }
+            return found;
+          });
+          expect(problems).toEqual([]);
+        });
+      }
+    }
+  });
+
   test("a decision behind the manager panel is not timed", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await enter3D(page);
@@ -528,6 +577,97 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expect(controls).toHaveAttribute("data-idle", "false");
     await expect(controls).toHaveAttribute("data-idle", "true", { timeout: 30_000 });
     await stage(page).click({ position: { x: 200, y: 250 } });
+    await expect(controls).toHaveAttribute("data-idle", "false");
+  });
+
+  test.describe("on a touch screen", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    /** One finger that goes down, wanders and comes up, as the browser itself sees it. */
+    const dragPicture = async (page: Page, x: number, y: number): Promise<void> => {
+      const client = await page.context().newCDPSession(page);
+      const send = (type: "touchStart" | "touchMove" | "touchEnd", dx = 0) =>
+        client.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchEnd" ? [] : [{ x: x + dx, y }],
+        });
+      await send("touchStart");
+      for (const dx of [15, 35, 60, 80]) await send("touchMove", dx);
+      await send("touchEnd");
+      // Chrome drops a tap that comes right on top of a flick.
+      await page.waitForTimeout(500);
+      await client.detach();
+    };
+
+    for (const [name, settings] of [
+      ["television", { watching: "tv" }],
+      ["a stadium seat", { watching: "seat" }],
+      ["the free camera", { watching: "tv", camera: "free" }],
+    ] as const) {
+      test(`a tap on the picture shows or hides the controls: ${name}`, async ({ page }) => {
+        await enter3D(page, settings);
+        await loadDecision(page);
+        const controls = page.locator("[data-idle]");
+        const extra = page.getByTestId(
+          name === "a stadium seat" ? "broadcast-seat" : "broadcast-transport",
+        );
+        const box = (await stage(page).boundingBox())!;
+        const tap = () => page.touchscreen.tap(box.x + box.width / 2, box.y + 200);
+
+        // A waiting decision stays, whatever is tapped.
+        await tap();
+        await expect(page.getByTestId("manager-decision-panel")).toBeVisible();
+        await expect(controls).toHaveAttribute("data-idle", "false");
+
+        const pause = page.getByRole("button", { name: "Pause", exact: true });
+        await pause.tap();
+        await page.getByRole("button", { name: "Skip", exact: true }).tap();
+        const resume = page.getByRole("button", { name: "Resume", exact: true });
+        await expect(resume).toBeVisible();
+
+        await tap();
+        await expect(controls).toHaveAttribute("data-idle", "true");
+        await expect(controls).toHaveCSS("opacity", "0");
+        await expect(extra).toHaveCSS("pointer-events", "none");
+        await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+
+        // Looking around or scrolling is no tap.
+        await dragPicture(page, box.x + 120, box.y + 150);
+        await expect(controls).toHaveAttribute("data-idle", "true");
+        if (name === "a stadium seat") await expect(extra).toHaveCSS("opacity", "0");
+
+        // A tap where a hidden button is brings the controls back and presses nothing.
+        const hidden = (await resume.boundingBox())!;
+        await page.touchscreen.tap(hidden.x + hidden.width / 2, hidden.y + hidden.height / 2);
+        await expect(controls).toHaveAttribute("data-idle", "false");
+        await expect(resume).toBeVisible();
+        await dragPicture(page, box.x + 120, box.y + 150);
+        await expect(controls).toHaveAttribute("data-idle", "false");
+        await resume.tap();
+        await expect(pause).toBeVisible();
+      });
+    }
+  });
+
+  test("a click hides the controls until the mouse moves or a key is pressed", async ({ page }) => {
+    await enter3D(page);
+    await startGameIn3D(page);
+    const controls = page.locator("[data-idle]");
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    const box = (await stage(page).boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(700);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(controls).toHaveAttribute("data-idle", "true");
+    await page.mouse.move(x + 60, y);
+    await expect(controls).toHaveAttribute("data-idle", "false");
+    await page.waitForTimeout(700);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(controls).toHaveAttribute("data-idle", "true");
+    await page.keyboard.press("Tab");
     await expect(controls).toHaveAttribute("data-idle", "false");
   });
 

@@ -11,6 +11,7 @@ import {
   getDefaultDecisionValues,
   type ManagerDecisionValues,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -24,13 +25,17 @@ import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
 interface Params {
   strategy: Strategy;
-  managedTeam: 0 | 1;
+  /** Null while a league game is only watched. */
+  managedTeam: 0 | 1 | null;
   managerMode: boolean;
   decisionValues?: ManagerDecisionValues;
   currentSaveId: string | null;
   onSaveIdChange: (id: string | null) => void;
-  /** Called when the user loads a save; GameInner owns the actual restore logic. */
-  onLoadSave?: (slot: SaveRecord) => void;
+  /**
+   * Opens the save. `onLoaded` is for when it has taken the place of the game on screen, which may
+   * be later or never.
+   */
+  onLoadSave?: (slot: SaveRecord, onLoaded: () => void) => void;
 }
 
 export interface SavesModalState {
@@ -83,6 +88,7 @@ export const useSavesModal = ({
     pitchKey,
     ...gameStateRest
   } = useAuthoritativeGameContext();
+  const isNewEngineGame = useIsNewEngineGame();
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
   const { saves, createSave, updateProgress, deleteSave, exportRxdbSave, importRxdbSave } =
     useSaveStore();
@@ -98,6 +104,10 @@ export const useSavesModal = ({
   const close = () => ref.current?.close();
 
   const handleSave = () => {
+    if (isNewEngineGame) {
+      log("Games on the new engine can't be saved yet.");
+      return;
+    }
     const teamLabel = (id: string) => resolveTeamLabel(id, customTeams);
     const name = `${teamLabel(teams[0])} vs ${teamLabel(teams[1])} · Inning ${inning}`;
     const fullState: State = { ...gameStateRest, teams, inning, pitchKey } as State;
@@ -183,9 +193,12 @@ export const useSavesModal = ({
       ? slot
       : { ...slot, stateSnapshot: snap };
 
-    onSaveIdChange(slot.id);
-    onLoadSave?.(slotWithSnapshot);
-    log(`Loaded: ${slot.name}`);
+    const onLoaded = () => {
+      onSaveIdChange(slot.id);
+      log(`Loaded: ${slot.name}`);
+    };
+    if (onLoadSave) onLoadSave(slotWithSnapshot, onLoaded);
+    else onLoaded();
     close();
   };
 

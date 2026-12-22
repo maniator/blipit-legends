@@ -44,7 +44,7 @@ export const statKey = (entry: { playerId: string }): string => entry.playerId;
  * @param team - 0 = away, 1 = home
  * @param playLog - all hit/walk events with batter attribution
  * @param strikeoutLog - all strikeout events with batter attribution
- * @param outLog - all batter-completed out events (K + pop-out + groundout + FC + sac-bunt + sac-fly)
+ * @param outLog - all batter-completed out events (K + pop-out + groundout + FC + sac-bunt + sac-fly + reached on error)
  * @returns map of statKey → BatterStat for the given team
  */
 export const computeBattingStatsFromLogs = (
@@ -85,7 +85,9 @@ export const computeBattingStatsFromLogs = (
       s.sacFlies++;
       s.rbi += entry.rbi ?? 1;
     } else {
-      getOrCreate(statKey(entry)).atBats++;
+      const s = getOrCreate(statKey(entry));
+      if (!entry.noAtBat) s.atBats++;
+      s.rbi += entry.rbi ?? 0;
     }
   }
   // AB must also include hits (reached-base events are not in outLog)

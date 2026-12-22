@@ -4,19 +4,28 @@ import type { CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/t
 import type { Physique } from "@feat/broadcast/timeline/physique";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { type Bone, Quaternion, type SkinnedMesh, Texture, TextureLoader, Vector3 } from "three";
+import {
+  type Bone,
+  type Mesh,
+  type MeshStandardMaterial,
+  Quaternion,
+  type SkinnedMesh,
+  Texture,
+  TextureLoader,
+  Vector3,
+} from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { alongArm, DECAL_RECTS, decalAt } from "./assemble";
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
 import { chooseLevel } from "./character";
-import { DECAL_TILES } from "./decals";
+import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
 import { ballplayerOffsets, frameOf, waistOf, waistOffsets } from "./frame";
 import { settleHead } from "./head";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
-import { contrasting, createOutfit } from "./outfit";
+import { contrasting, createOutfit, letterColor, trimmingOf } from "./outfit";
 import people from "./people.json";
 import { CharacterRig, MIRRORED_BONES, RIG_BONES } from "./rig";
 import { applyShapes } from "./shape";
@@ -198,8 +207,9 @@ describe("outfit", () => {
     const road = base({ ...player, look: { ...player.look!, home: false } });
     expect(base(player).cap.base).toBe(0x14305e);
     expect(base(player).jersey.base).not.toBe(road.jersey.base);
-    const umpire = base({ ...player, kind: "umpire", look: null });
-    expect(umpire.jersey.base).toBe(umpire.jersey.trim);
+    const umpire: CharacterSpec = { ...player, kind: "umpire", look: null };
+    expect(base(umpire).jersey.base).toBe(0x1c2230);
+    expect(createOutfit(umpire, createIdentity(umpire)).trimming).toEqual([0, 1, 0]);
   });
 
   it("falls back when a color cannot be read or would not stand out", () => {
@@ -207,10 +217,83 @@ describe("outfit", () => {
     expect(createOutfit(spec, createIdentity(spec)).paints.cap.base).toBe(0x1f3a68);
     expect(contrasting(0xffffff, 0xfefefe)).not.toBe(0xfefefe);
     expect(contrasting(0xffffff, 0x14305e)).toBe(0x14305e);
+    const gray = 0x9ea2a7;
+    expect(letterColor(gray, 0xffffff, 0x14305e), "pale club on road gray").toBe(0x14305e);
+    expect(letterColor(0xffffff, 0xc8102e, 0x14305e), "keeps its first color").toBe(0xc8102e);
+    expect(letterColor(gray, 0xa0a0a0, 0xb0b0b0), "two grays").toBe(0x17181b);
+  });
+});
+
+describe("dirt", () => {
+  it("reaches the cloth, and leaves the bat clean", async () => {
+    serveFiles();
+    const library = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      rosters: [],
+      signal: new AbortController().signal,
+    });
+    const { character, meshes } = visible(library, { ...player, head: "helmet" });
+    character.setBat([0, 1, 0], null as never);
+    character.setDirt?.({ worn: 0.2, hip: 0.7, chest: 0.1 });
+    const uniforms: Record<string, { value: unknown }> = {};
+    const shader = { uniforms, vertexShader: "", fragmentShader: "" };
+    const kit = meshes.map((m) => m.material as MeshStandardMaterial);
+    kit.forEach((material) => material.onBeforeCompile(shader as never, null as never));
+    expect(uniforms.dirt.value).toEqual(new Vector3(0.2, 0.7, 0.1));
+    const bats: Mesh[] = [];
+    character.object.traverse((o) => {
+      if ((o as Mesh).isMesh && !(o as SkinnedMesh).isSkinnedMesh) bats.push(o as Mesh);
+    });
+    expect(bats).toHaveLength(1);
+    const { rest: heights } = bats[0].geometry.attributes;
+    for (let i = 0; i < heights.count; i++) expect(heights.getY(i)).toBeGreaterThan(1.5);
+    library.dispose();
+  });
+});
+
+describe("club styles", () => {
+  const clubs = Array.from({ length: 60 }, (_, i) => ({
+    ...player.look!,
+    primary: `#${(i * 40503 + 4096).toString(16).padStart(6, "0")}`,
+  }));
+
+  it("gives every club one style, with pinstripes only at home", () => {
+    const home = clubs.map((look) => trimmingOf(look));
+    expect(home).toEqual(clubs.map((look) => trimmingOf({ ...look })));
+    expect(new Set(home.map(String)).size, "styles in use").toBe(4);
+    clubs.forEach((look, i) => {
+      const road = trimmingOf({ ...look, home: false });
+      expect(road[2]).toBe(0);
+      if (!home[i][2]) expect(road).toEqual(home[i]);
+    });
+  });
+
+  it("borders letters in a color that stands out from the letter's jersey", () => {
+    for (const look of clubs) {
+      const outfit = createOutfit({ ...player, look }, createIdentity(player));
+      const [border, ink] = decalInks(outfit).map((c) => c.getHex());
+      expect(ink).toBe(outfit.paints.jersey.trim);
+      expect(border).not.toBe(ink);
+    }
   });
 });
 
 describe("lettering", () => {
+  it("writes other alphabets in capitals too", () => {
+    const written: string[] = [];
+    const g = new Proxy({} as Record<string, unknown>, {
+      get: (own, name: string) =>
+        own[name] ?? ((text: string) => void (name === "fillText" && written.push(text))),
+    });
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue(g as unknown as null);
+    createDecals({ ...player, jerseyName: "Иванов" }, 256);
+    getContext.mockRestore();
+    expect(written).toEqual(["ИВАНОВ"]);
+  });
+
   const read = (name: "back" | "chest", u: number) => {
     const [x, , w] = DECAL_RECTS[Object.keys(DECAL_TILES).indexOf(name)];
     return x + (u + 0.5) * w;
@@ -419,7 +502,7 @@ describe("character", () => {
     expect(bat.visible).toBe(false);
   });
 
-  it("lays a hanging bat against the thigh of a big hitter instead of into it", () => {
+  it("lays a hanging bat against the thigh instead of into it, on any build", () => {
     const sink = (shapes: Partial<Physique>) => {
       const physique = { height: 1, heavy: 0, lean: 0, power: 0, ...shapes };
       const character = library.create({ ...player, physique });
@@ -438,9 +521,12 @@ describe("character", () => {
       character.dispose();
       return aim.angleTo(straight);
     };
-    const [slim, big] = [sink({}), sink({ heavy: 0.4, power: 0.6 })];
-    expect(big).toBeGreaterThan(slim + 0.01);
-    expect(big).toBeLessThan(0.51);
+    for (const build of [{}, { heavy: 0.4, power: 0.6 }, { heavy: 0.8, power: 0.6 }]) {
+      expect(sink(build)).toBeGreaterThan(0.1);
+      expect(sink(build)).toBeLessThan(0.51);
+    }
+    // A thicker leg pushes it further, so the leg measured is this hitter's own.
+    expect(sink({ heavy: 0.8, power: 0.6 })).toBeGreaterThan(sink({}) + 0.005);
   });
 
   it("puts the bat in the hand that is asked for, whichever hand the player throws with", () => {

@@ -18,7 +18,63 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  # The unit tests play hundreds of complete games. In one job they took up to 45 minutes and ran
+  # out of time on a slow machine, so they run in parts, and `build` adds the parts up.
+  unit:
+    name: unit tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The job still runs and passes, because a required check that never reports blocks the merge.
+      - name: Check for a documents-only pull request
+        id: changes
+        run: node scripts/docs-only.mjs
+
+      - name: Use Node.js
+        if: steps.changes.outputs.docs-only != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        if: steps.changes.outputs.docs-only != 'true'
+        run: corepack enable
+
+      - name: Install dependencies
+        if: steps.changes.outputs.docs-only != 'true'
+        run: yarn install
+
+      # A part covers too little to judge by itself: `build` holds the total to the limits.
+      - name: Test
+        if: steps.changes.outputs.docs-only != 'true'
+        run: >-
+          yarn vitest run --coverage --shard=${{ matrix.part }}/6
+          --reporter=default --reporter=github-actions --reporter=blob
+          --outputFile.blob=${{ github.workspace }}/unit-report/part-${{ matrix.part }}.json
+          --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
+          --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
+
+      - name: Keep this part's report
+        if: steps.changes.outputs.docs-only != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-report-${{ matrix.part }}
+          path: unit-report/
+          retention-days: 1
+
+  packages:
+    name: package tests
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -29,31 +85,92 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The job still runs and passes, because a required check that never reports blocks the merge.
+      - name: Check for a documents-only pull request
+        id: changes
+        run: node scripts/docs-only.mjs
+
       - name: Use Node.js
+        if: steps.changes.outputs.docs-only != 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
+        if: steps.changes.outputs.docs-only != 'true'
         run: corepack enable
 
       - name: Install dependencies
+        if: steps.changes.outputs.docs-only != 'true'
+        run: yarn install
+
+      - name: Typecheck and test packages
+        if: steps.changes.outputs.docs-only != 'true'
+        run: yarn packages:check
+
+  build:
+    needs: [unit, packages]
+    # Always, because GitHub counts a skipped required check as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Every part of the tests has passed
+        env:
+          UNIT: ${{ needs.unit.result }}
+          PACKAGES: ${{ needs.packages.result }}
+        run: |
+          echo "Unit tests: $UNIT, package tests: $PACKAGES"
+          test "$UNIT" = success && test "$PACKAGES" = success
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The job still runs and passes, because a required check that never reports blocks the merge.
+      - name: Check for a documents-only pull request
+        id: changes
+        run: node scripts/docs-only.mjs
+
+      - name: Use Node.js
+        if: steps.changes.outputs.docs-only != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        if: steps.changes.outputs.docs-only != 'true'
+        run: corepack enable
+
+      - name: Install dependencies
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn install
 
       - name: Typecheck source files
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn typecheck
 
       - name: Typecheck E2E tests
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn typecheck:e2e
 
-      - name: Typecheck and test packages
-        run: yarn packages:check
+      - name: Collect the parts
+        if: steps.changes.outputs.docs-only != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: unit-report-*
+          path: unit-report
+          merge-multiple: true
 
-      - name: Test
-        run: yarn test:coverage
+      - name: Coverage of all parts together
+        if: steps.changes.outputs.docs-only != 'true'
+        run: yarn vitest run --merge-reports=${{ github.workspace }}/unit-report --coverage --reporter=dot
 
       - name: Upload coverage report
-        if: always()
+        if: always() && steps.changes.outputs.docs-only != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
@@ -61,4 +178,5 @@ jobs:
           retention-days: 30
 
       - name: Build
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn build

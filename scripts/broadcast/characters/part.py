@@ -25,6 +25,7 @@ class Part:
     density: float = 1.0  # texels relative to the jersey
     ao: np.ndarray = None
     z: np.ndarray = None  # zone index per vertex
+    scan: object = None  # the photographed original, for parts made from one
     patches: list = field(default_factory=list)  # (label, face mask) set by splitting
 
     def __post_init__(self):

@@ -28,7 +28,7 @@ const openOn = async (userAgent: string) => {
 };
 
 const host = { current: document.createElement("section") };
-const options = { host, info: {} as FloatingInfo, onPausedChange: vi.fn(), opensItself: true };
+const options = { host, info: {} as FloatingInfo, opensItself: true };
 
 /** How much wider than life things look, once the browser has fitted the video to the window. */
 const distortion = (stretched: boolean): number => {

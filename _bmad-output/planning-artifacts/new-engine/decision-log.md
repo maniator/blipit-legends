@@ -75,6 +75,20 @@ In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` 
 - Steal forecasts use one fixed set of spare dice, so the same people in the same places always show the same chance.
 - Pitchers' and batters' own choices keep seeded variety.
 
+## Pull request 270, 2026-12-22
+
+- 6:22 AM ET, Naftali: "we should take over 270 and incorporate it into the new engine". At 6:24 AM it got its own thread, "Bring PR 270 into new engine".
+- 270 was written by Copilot in May and carries on from 264, which was closed unmerged. It is about pages, seasons and team storage, not gameplay, so no engine interface changes.
+- An architect, a developer, a designer and a player went through it. The list of what is kept, who builds it and what is left behind is in prd.md, "Brought over from pull request 270".
+- The ideas are built again on today's code. 270's own files are older than the fixes for reloading and resuming.
+
+## Checked against the backlog, 2026-12-22
+
+- Naftali, 6:14 AM ET: pieces merge as they pass review. Making the new engine the default, and removing the old one, each need a separate yes.
+- Naftali, 2026-12-21 10:04 PM: challenges come "much later after the new engine is settled". So the old engine's removal doesn't wait for them.
+- Skipped league games are really played in today's game too, by [379](https://github.com/maniator/blipit-legends/pull/379).
+- The stories, their order and what each one needs are Epic 18 in `epics.md`.
+
 ## Piece 1 measured, 2026-12-21, after the review fixes
 
 - 1,000 full games: all finish, every book adds up, no play hits the time limit (longest 14.3 s of play).
@@ -107,3 +121,60 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - FR-14: a player who does something that isn't routine gives a reason, a chance and the alternative, in a `chose` event. Runners taking an extra base do so already.
 - This change was reviewed, code and game. It found no blocker and nine smaller things: eight are fixed with tests, such as a throw ordered during a dive being lost and a bunt sign that could carry over to the other team. The ninth, unearned runs after a dropped foul fly, is on piece 3's list.
 - After it, 1,000 games are clean, and errors are 0.49 a team per game.
+
+## Piece 4, Manager Mode and the screens, 2026-12-22
+
+- The screens don't change to fit the new engine. An adapter, `src/features/gameplay/engineAdapter/`, shows the engine's game in the shape that today's screens read, and writes the play-by-play in today's words. The app plugs it in through `context/newEngine.ts`, and it is downloaded only where it is switched on.
+- It stays hidden: `_newEngine` set to `1` in the browser's local storage turns it on for exhibition games. League games stay on today's engine until piece 5 can keep their results.
+- Its games aren't saved and don't count in career stats until piece 5. A save made by today's engine opens on today's engine, whatever the switch says.
+- Three additions to the engine's interface, agreed with "Replace the game engine": a game can be moved on to `"now"`, so that several changes fit between two pitches; the last choice of a player is kept as `Game.chosen`; and a pinch hitter can be sent up with a style.
+- Any text works as a seed. Text that isn't a seed the app made itself is hashed in full, so review-1 and review-2 are different games.
+- Words that today's engine has no use for, such as errors, wild pitches, hit batters and runners thrown out, are new lines in the play-by-play.
+- A replaced hitter keeps a row in the batting stats, under whoever has the slot now.
+- A steal the computer or the manager wasn't asked about is looked at again when something about it changes: the runner, the people in the race, the settings or who manages. Found in the review: the question was lost for the rest of the at-bat.
+- A steal question stays open when a pinch runner comes in, at the new runner's chance, however small. That is how today's game does it.
+- Switching a tactic off doesn't close a question that is already open. That is today's behavior too.
+- One pinch hitter sent up from the prompt makes one entry in the decision log, the answer. An answer nobody gave in time is logged as `skip:timeout`.
+- An order the engine refuses is written to the developer log with its reason. The screens stay silent, as today.
+- Where the new engine is on but can't be loaded, or can't play the teams, today's engine plays and the game is saved as usual.
+- Browser tests that load a save with a waiting decision can't run on the new engine. In the browser, `new-engine.spec.ts` starts new games that ask before the first pitch, about the shift. The other questions, the pinch-hitter list and pinch runners are tested on the same screens in `managerModeScreens.test.tsx`.
+- Hitters tire on the new engine by today's numbers, from about the fourth turn at bat, so that the prompt's "fatigue" is what happens. Found in the review: turns were counted and had no effect.
+- The pinch-hitter list keeps today's order. The computer picks by the engine's own.
+
+## Piece 2: pitch, swing and call, 2026-12-22
+
+- The pitcher picks a pitch and a target by the count, the batter's side and what this batter has already seen. The ball then misses the target by an amount that depends on control and tiredness. The batter judges where it will cross and when, from a look that a good breaking ball spoils, and swings at what he thinks he sees. Contact, a foul, a miss and how the ball leaves the bat all come from how far off the bat was.
+- `Situation.thrown` is new, agreed with "Replace the game engine": the pitches this batter has seen from this pitcher. It is empty again for a pinch hitter or a new pitcher in the middle of a count.
+- A foul 25 degrees up or more, and no more than 100 degrees from center, is a `Launch` past the foul line, so that a fielder can catch it. Asked for by "Build fielding in new engine".
+- Umpires: each misses at their own rate and has a tight, average or wide zone. Misses happen at the edges.
+- Protect gives up power for contact. So does everyone with two strikes, but much less.
+- The computer runs on the first pitch only with a chance well above what it needs, and otherwise waits for a count that suits it. The rule uses the count and how far above its threshold the chance is, and no dice.
+- Numbers of a pitch and a hit are rounded where they are made (4 decimals or fewer). It saves about 3 KB in the middle of a long inning.
+- The limit on the live game record went from 80 to 100 KB. One game in 120 reached 84 KB, in an inning of 245 events.
+
+Measured over 1,000 games each, after the reviews below. Runs and averages wait for piece 3.
+
+| Teams     | Strikeouts | Looking | Walks | Home runs | Called strikes | Umpire misses | Pitches per batter |
+| --------- | ---------- | ------- | ----- | --------- | -------------- | ------------- | ------------------ |
+| Average   | 21.9%      | 24.7%   | 8.6%  | 1.17      | 31.0%          | 7.1%          | 3.83               |
+| Starter   | 22.0%      | 24.0%   | 8.7%  | 1.14      | 30.7%          | 7.1%          | 3.83               |
+| Generated | 22.5%      | 23.5%   | 8.8%  | 1.00      | 30.7%          | 7.1%          | 3.83               |
+| Strong    | 21.7%      | 26.8%   | 8.3%  | 1.42      | 31.8%          | 7.4%          | 3.83               |
+
+Home runs of average teams are in range. Generated teams hit fewer and strong teams more, as their hitters are weaker and stronger. The ball's real flight in piece 3 settles them.
+
+Games won against the same team playing Balanced, 2,400 each: Patient 53.1%, Power 52.5%, Aggressive 51.5%, Contact 49.3%.
+
+### Reviews of piece 2
+
+One code review and one game review, each by a reviewer who had not written it.
+
+- A pitch is harder to read from the side the batter stands on, a slider most and a changeup hardly. Before, sides made no difference, though both managers acted on them. A batter from the other side now strikes out about 4 points less.
+- Velocity counts for more and movement for less. Before, a hard thrower was no better than a soft one.
+- A tired pitcher loses stuff first and only some aim. Before, he hit far too many batters.
+- Protect costs more power. It cuts strikeouts by 5 points, and is about even in value, so it is a real choice.
+- The sign to swing on 3-0 means a pitch that is good to hit, not anything near the zone.
+- The computer doesn't send a runner while its own bunt sign is on, and may run on the first pitch with 8 points to spare instead of 10.
+- A bench player who has to pitch counts as a new pitcher. Broken counts, pitches and umpires in a save or a setup are refused.
+- **Left as it is:** changing strategy during an at-bat. Aggressive first and contact with two strikes won 52% of 3,000 games against Balanced, about the same as always Aggressive.
+- A second reviewer checked the fixes. They found that a save with an impossible pitch, swing, count or strategy could still open and then hang, and that a bench player who pitches in extra innings wasn't charged with the runner on second. Both are fixed with tests.

@@ -1,17 +1,21 @@
 import * as React from "react";
 
 import { Strategy, useGameContext } from "@feat/gameplay/context/index";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
 
 import { DECISION_TIMEOUT_SEC } from "./constants";
 import DecisionButtons from "./DecisionButtons";
+import { describeDueUpSides } from "./dueUpSides";
 import {
   closeManagerNotification,
   type ManagerNotificationData,
   showManagerNotification,
 } from "./notificationHelpers";
 import { CountdownFill, CountdownLabel, CountdownRow, CountdownTrack, Panel } from "./styles";
+
+const TIMED_OUT = { timedOut: true };
 
 type Props = {
   strategy: Strategy;
@@ -20,7 +24,9 @@ type Props = {
 };
 
 const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaused = false }) => {
-  const { dispatch, gameInstanceId, pendingDecision, pitchKey } = useGameContext();
+  const game = useGameContext();
+  const { dispatch, gameInstanceId, pendingDecision, pitchKey } = game;
+  const isNewEngineGame = useIsNewEngineGame();
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
 
   // Read by the interval so that pausing does not restart the decision effect (and its chime).
@@ -156,7 +162,8 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       if (countdownPausedRef.current) return;
       setSecondsLeft((s) => {
         if (s <= 1) {
-          dispatch({ type: "skip_decision" });
+          // The new engine's log tells an answer that never came from a skip.
+          dispatch({ type: "skip_decision", ...(isNewEngineGame && { payload: TIMED_OUT }) });
           return DECISION_TIMEOUT_SEC;
         }
         return s - 1;
@@ -166,11 +173,13 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       clearInterval(id);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [pendingDecision, dispatch, gameInstanceId, pitchKey]);
+  }, [pendingDecision, dispatch, gameInstanceId, pitchKey, isNewEngineGame]);
 
   if (!pendingDecision) return null;
 
   const skip = () => dispatch({ type: "skip_decision" });
+  const dueUpSides =
+    pendingDecision.kind === "defensive_shift" ? describeDueUpSides(game) : undefined;
   const pct = (secondsLeft / DECISION_TIMEOUT_SEC) * 100;
 
   return (
@@ -178,6 +187,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       <DecisionButtons
         pendingDecision={pendingDecision}
         strategy={strategy}
+        dueUpSides={dueUpSides}
         onSkip={skip}
         onDispatch={dispatch}
       />

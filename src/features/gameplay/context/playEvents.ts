@@ -2,6 +2,7 @@ import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import { Hit } from "@shared/constants/hitTypes";
 import { appLog } from "@shared/utils/logger";
 
+import type { BattedBallRecord } from "./ballInPlay";
 import type { GameAction, State } from "./gameStateTypes";
 import type { PitchLocation } from "./pitchLocation";
 import type { BattedBallType } from "./pitchSimulation";
@@ -25,8 +26,8 @@ export interface RunnerMove {
   playerId: string | null;
   from: MoveOrigin;
   to: MoveDestination;
-  /** Base where the out was made (0–2 = first–third). Only set when `to` is "out" on the bases. */
-  outAt?: BaseIndex;
+  /** Where the out was made (0–2 = first–third, 3 = home). Only set for an out on the bases. */
+  outAt?: BaseIndex | 3;
 }
 
 export type PitchOutcome =
@@ -44,6 +45,7 @@ export type BattedResult =
   | "homerun"
   | "ground_out"
   | "fielders_choice"
+  | "reached_on_error"
   | "double_play"
   | "fly_out"
   | "sacrifice_fly"
@@ -185,6 +187,50 @@ interface Resolved {
   outs: number;
 }
 
+/** The simulator's own account of a ball in play, or null for a bunt or an older save. */
+export const battedBallOf = ({
+  before,
+  after,
+}: Pick<PlayEventBase, "before" | "after">): BattedBallRecord | null =>
+  after.lastBattedBall && after.lastBattedBall !== before.lastBattedBall
+    ? after.lastBattedBall
+    : null;
+
+const toEventMove = ({ id, from, to, outAt }: BattedBallRecord["moves"][number]): RunnerMove => ({
+  playerId: id,
+  from: from === 0 ? "batter" : ((from - 1) as BaseIndex),
+  to: to === "out" ? "out" : to === 4 ? "home" : ((to - 1) as BaseIndex),
+  ...(outAt && { outAt: (outAt - 1) as BaseIndex | 3 }),
+});
+
+const GROUNDERS: BattedBallType[] = ["weak_grounder", "hard_grounder"];
+
+/** A low ball caught before it bounced was a low liner to anyone watching. */
+const shownContact = ({ contact, caught }: BattedBallRecord): BattedBallType =>
+  caught && GROUNDERS.includes(contact) ? "line_drive" : contact;
+
+const caughtResult = (ball: BattedBallRecord, runs: number): BattedResult => {
+  if (runs > 0) return "sacrifice_fly";
+  if (ball.contact === "pop_up") return "pop_out";
+  return shownContact(ball) === "line_drive" ? "line_out" : "fly_out";
+};
+
+const resolveFromRecord = (
+  ball: BattedBallRecord,
+  { hit, runs }: { hit: Hit | null; runs: number },
+): Resolved => {
+  const moves = ball.moves.map(toEventMove);
+  const outs = moves.filter((move) => move.to === "out").length;
+  if (ball.outcome === "home_run" || ball.outcome === "hit") {
+    return { result: HIT_RESULTS[(hit ?? Hit.Single) as Exclude<Hit, Hit.Walk>], moves, outs };
+  }
+  return {
+    result: ball.outcome === "fly_out" ? caughtResult(ball, runs) : ball.outcome,
+    moves,
+    outs,
+  };
+};
+
 const batterReached = (before: State, after: State): boolean => {
   if (!after.baseLayout[0]) return false;
   if (!before.baseLayout[0]) return true;
@@ -295,15 +341,23 @@ const derivePitch = (base: PlayEventBase, action: GameAction): PitchEvent => {
   const isBunt = action.type === "bunt_attempt";
   if (action.type === "hit" || isBunt) {
     const contact = isBunt ? "bunt" : (payload.battedBallType ?? "line_drive");
-    const resolved: Resolved =
-      reached && reached.event !== Hit.Walk
+    const ball = isBunt ? null : battedBallOf(base);
+    const resolved: Resolved = ball
+      ? resolveFromRecord(ball, { hit: reached?.event ?? null, runs })
+      : reached && reached.event !== Hit.Walk
         ? {
             result: HIT_RESULTS[reached.event as Exclude<Hit, Hit.Walk>],
             outs: 0,
             moves: assignInOrder([...runners, batter], runs, after),
           }
         : resolveOutInPlay(before, after, contact, runs);
-    return { ...common, ...resolved, outcome: "in_play", swung: !isBunt, contact };
+    return {
+      ...common,
+      ...resolved,
+      outcome: "in_play",
+      swung: !isBunt,
+      contact: ball ? shownContact(ball) : contact,
+    };
   }
 
   if (reached) {

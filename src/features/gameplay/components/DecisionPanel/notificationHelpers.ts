@@ -37,7 +37,7 @@ export const getNotificationBody = (d: DecisionType): string => {
       return `Pinch hitter opportunity${vs}${edge}`;
     }
     case "defensive_shift":
-      return "Deploy defensive shift? (pop-outs ↑)";
+      return "Shift the infield? Helps against left-handed batters.";
     default:
       return "Manager decision needed";
   }

@@ -1,8 +1,7 @@
 /**
  * usePlayerCareerData — data-loading hook for PlayerCareerPage.
  *
- * Fetches batting/pitching game rows, computes career totals, and derives
- * the prev/next roster navigation keys from the :teamId URL parameter
+ * Fetches batting/pitching game rows and derives the prev/next roster navigation keys from the :teamId URL parameter
  * (route: /stats/:teamId/players/:playerId).
  */
 import * as React from "react";
@@ -42,34 +41,47 @@ export function formatDate(createdAt: number): string {
   return new Date(createdAt).toISOString().slice(0, 10);
 }
 
-// ─── Totals types ─────────────────────────────────────────────────────────────
-
-export type BattingTotals = {
-  atBats: number;
-  hits: number;
-  walks: number;
-  strikeouts: number;
-  rbi: number;
-  singles: number;
-  doubles: number;
-  triples: number;
-  homers: number;
-};
-
-export type PitchingTotals = {
-  outsPitched: number;
-  hitsAllowed: number;
-  walksAllowed: number;
-  strikeoutsRecorded: number;
-  homersAllowed: number;
-  runsAllowed: number;
-  earnedRuns: number;
-  saves: number;
-  holds: number;
-  blownSaves: number;
-};
-
 // ─── Hook ─────────────────────────────────────────────────────────────────────
+
+/** Every stored game line of one player, oldest first. */
+export function usePlayerGameRows(playerId: string | undefined) {
+  const [loading, setLoading] = React.useState(true);
+  const [battingRows, setBattingRows] = React.useState<BatterGameStatRecord[]>([]);
+  const [pitchingRows, setPitchingRows] = React.useState<PitcherGameStatRecord[]>([]);
+
+  React.useEffect(() => {
+    if (!playerId) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    async function loadData() {
+      try {
+        const [batting, pitching] = await Promise.all([
+          GameHistoryStore.getPlayerCareerBatting(playerId!),
+          GameHistoryStore.getPlayerCareerPitching(playerId!),
+        ]);
+        if (cancelled) return;
+        setBattingRows(batting);
+        setPitchingRows(pitching);
+      } catch {
+        if (!cancelled) {
+          setBattingRows([]);
+          setPitchingRows([]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadData();
+    return () => {
+      cancelled = true;
+    };
+  }, [playerId]);
+
+  return { loading, battingRows, pitchingRows };
+}
 
 export function usePlayerCareerData(playerId: string | undefined) {
   const navigate = useNavigate();
@@ -78,9 +90,7 @@ export function usePlayerCareerData(playerId: string | undefined) {
   // Fetch the team doc directly from DB by its ID — no array scan needed.
   const teamDoc = useTeamWithRoster(teamId || undefined);
 
-  const [loading, setLoading] = React.useState(true);
-  const [battingRows, setBattingRows] = React.useState<BatterGameStatRecord[]>([]);
-  const [pitchingRows, setPitchingRows] = React.useState<PitcherGameStatRecord[]>([]);
+  const { loading, battingRows, pitchingRows } = usePlayerGameRows(playerId);
 
   // Build the ordered list of player keys from the team's roster for prev/next nav.
   const rosterPlayerKeys = React.useMemo<string[]>(() => {
@@ -118,37 +128,6 @@ export function usePlayerCareerData(playerId: string | undefined) {
     },
     [navigate, teamId],
   );
-
-  React.useEffect(() => {
-    if (!playerId) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    async function loadData() {
-      try {
-        const [batting, pitching] = await Promise.all([
-          GameHistoryStore.getPlayerCareerBatting(playerId!),
-          GameHistoryStore.getPlayerCareerPitching(playerId!),
-        ]);
-        if (cancelled) return;
-        setBattingRows(batting);
-        setPitchingRows(pitching);
-      } catch {
-        if (!cancelled) {
-          setBattingRows([]);
-          setPitchingRows([]);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void loadData();
-    return () => {
-      cancelled = true;
-    };
-  }, [playerId]);
 
   const playerName = React.useMemo<string>(() => {
     if (battingRows.length > 0) return battingRows[battingRows.length - 1].nameAtGameTime;
@@ -189,74 +168,12 @@ export function usePlayerCareerData(playerId: string | undefined) {
     return "";
   }, [battingRows, pitchingRows]);
 
-  const battingTotals = React.useMemo<BattingTotals>(
-    () =>
-      battingRows.reduce(
-        (acc, row) => ({
-          atBats: acc.atBats + row.batting.atBats,
-          hits: acc.hits + row.batting.hits,
-          walks: acc.walks + row.batting.walks,
-          strikeouts: acc.strikeouts + row.batting.strikeouts,
-          rbi: acc.rbi + row.batting.rbi,
-          singles: acc.singles + row.batting.singles,
-          doubles: acc.doubles + row.batting.doubles,
-          triples: acc.triples + row.batting.triples,
-          homers: acc.homers + row.batting.homers,
-        }),
-        {
-          atBats: 0,
-          hits: 0,
-          walks: 0,
-          strikeouts: 0,
-          rbi: 0,
-          singles: 0,
-          doubles: 0,
-          triples: 0,
-          homers: 0,
-        },
-      ),
-    [battingRows],
-  );
-
-  const pitchingTotals = React.useMemo<PitchingTotals>(
-    () =>
-      pitchingRows.reduce(
-        (acc, row) => ({
-          outsPitched: acc.outsPitched + row.outsPitched,
-          hitsAllowed: acc.hitsAllowed + row.hitsAllowed,
-          walksAllowed: acc.walksAllowed + row.walksAllowed,
-          strikeoutsRecorded: acc.strikeoutsRecorded + row.strikeoutsRecorded,
-          homersAllowed: acc.homersAllowed + row.homersAllowed,
-          runsAllowed: acc.runsAllowed + row.runsAllowed,
-          earnedRuns: acc.earnedRuns + row.earnedRuns,
-          saves: acc.saves + row.saves,
-          holds: acc.holds + row.holds,
-          blownSaves: acc.blownSaves + row.blownSaves,
-        }),
-        {
-          outsPitched: 0,
-          hitsAllowed: 0,
-          walksAllowed: 0,
-          strikeoutsRecorded: 0,
-          homersAllowed: 0,
-          runsAllowed: 0,
-          earnedRuns: 0,
-          saves: 0,
-          holds: 0,
-          blownSaves: 0,
-        },
-      ),
-    [pitchingRows],
-  );
-
   return {
     loading,
     battingRows,
     pitchingRows,
     playerName,
     roleLabel,
-    battingTotals,
-    pitchingTotals,
     rosterPlayerKeys,
     rosterRole,
     prevKey,

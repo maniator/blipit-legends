@@ -35,7 +35,7 @@ const standing = (supports: 0 | 1, time: number, reactions: Reaction[]): number 
 };
 
 // Thousands of seats and people take a while on a busy build machine.
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 describe("the crowd file", () => {
   it("has every pose the clips use, for bodies of falling detail", () => {
