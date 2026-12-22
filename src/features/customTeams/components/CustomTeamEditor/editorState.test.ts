@@ -429,8 +429,7 @@ describe("validateEditorState", () => {
     };
     const err = validateEditorState(state);
     expect(err).toContain("Big Hitter");
-    expect(err).toContain("180");
-    expect(err).toContain("150");
+    expect(err).toContain("/ 180");
   });
 
   it("pitcher within pitcher cap passes validation", () => {
@@ -906,5 +905,20 @@ describe("fielding ratings", () => {
     const { roster } = editorStateToCreateInput(edited);
     expect(roster.lineup[0].batting?.fielding).toBe(77);
     expect(roster.pitchers?.[0].pitching?.fielding).toBe(44);
+  });
+
+  it("counts a raised glove toward the cap, but never the one a player came with", () => {
+    const state = initEditorState(teams[0]);
+    const withGlove = (glove: Partial<(typeof state.lineup)[number]>) =>
+      validateEditorState({
+        ...state,
+        lineup: state.lineup.map((p, i) =>
+          i === 0 ? { ...p, contact: 50, power: 50, speed: 50, ...glove } : p,
+        ),
+      });
+    expect(withGlove({})).toBe("");
+    expect(withGlove({ fielding: 95 })).toMatch(/over the stat cap \(198 \/ 180\)/);
+    expect(withGlove({ fielding: 95, givenFielding: 95 })).toBe("");
+    expect(withGlove({ fielding: 95, contact: 32 })).toBe("");
   });
 });

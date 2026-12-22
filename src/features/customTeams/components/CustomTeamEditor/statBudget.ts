@@ -4,8 +4,8 @@
  */
 export {
   HITTER_STAT_CAP,
-  hitterRemaining,
   hitterStatTotal,
+  isHitterOverCap,
   PITCHER_STAT_CAP,
   pitcherRemaining,
   pitcherStatTotal,

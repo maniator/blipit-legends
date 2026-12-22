@@ -455,7 +455,7 @@ describe("buildRoster", () => {
 });
 
 describe("validatePlayerStatCaps — exported constants", () => {
-  it("HITTER_STAT_CAP is 150", () => expect(HITTER_STAT_CAP).toBe(150));
+  it("HITTER_STAT_CAP is 180", () => expect(HITTER_STAT_CAP).toBe(180));
   it("PITCHER_STAT_CAP is 160", () => expect(PITCHER_STAT_CAP).toBe(160));
 });
 
@@ -478,6 +478,17 @@ describe("validatePlayerStatCaps", () => {
     expect(() => validatePlayerStatCaps(player, { section: "player", index: 3 })).toThrow(
       "roster player[3]",
     );
+  });
+
+  it("lets a light glove pay for a bigger bat", () => {
+    const batting = { contact: 60, power: 50, speed: 50, stamina: 50 };
+    const check = (fielding: number) => () =>
+      validatePlayerStatCaps(makePlayer({ batting: { ...batting, fielding } }), {
+        section: "player",
+        index: 0,
+      });
+    expect(check(40)).not.toThrow();
+    expect(check(42)).toThrow(/stat cap/i);
   });
 
   it("does not throw for a pitcher with batting total > 150 (pitchers are exempt)", () => {

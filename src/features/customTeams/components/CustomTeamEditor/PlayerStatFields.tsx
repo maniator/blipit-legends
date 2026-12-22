@@ -7,9 +7,9 @@ import {
 import { estimatedFielding } from "@shared/utils/fielding";
 
 import type { EditorPlayer, EditorPlayerPatch } from "./editorState";
+import { hitterBudgetOf } from "./editorState";
 import {
   HITTER_STAT_CAP,
-  hitterRemaining,
   hitterStatTotal,
   PITCHER_STAT_CAP,
   pitcherRemaining,
@@ -48,29 +48,20 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
   const ctrl = asPitcher?.control ?? 0;
   const mov = asPitcher?.movement ?? 0;
   const pitcherTotal = pitcherStatTotal(vel, ctrl, mov);
-  const pitcherRem = pitcherRemaining(vel, ctrl, mov);
-  const pitcherOverCap = pitcherRem < 0;
+  const pitcherOverCap = pitcherRemaining(vel, ctrl, mov) < 0;
 
-  const hitterTotal = hitterStatTotal(
-    asBatter?.contact ?? 0,
-    asBatter?.power ?? 0,
-    asBatter?.speed ?? 0,
-  );
-  const hitterRem = hitterRemaining(
-    asBatter?.contact ?? 0,
-    asBatter?.power ?? 0,
-    asBatter?.speed ?? 0,
-  );
-  const hitterOverCap = hitterRem < 0;
+  const hitter = asBatter && hitterBudgetOf(asBatter);
 
-  const overCap = isPitcher ? pitcherOverCap : hitterOverCap;
-  const total = isPitcher ? pitcherTotal : hitterTotal;
-  const rem = isPitcher ? pitcherRem : hitterRem;
+  const overCap = hitter ? hitter.overCap : pitcherOverCap;
+  const total = hitter ? hitterStatTotal(hitter.stats) : pitcherTotal;
   const cap = isPitcher ? PITCHER_STAT_CAP : HITTER_STAT_CAP;
   const isEstimate = player.fielding === undefined;
   const fielding = player.fielding ?? estimatedFielding(player.id);
   const fieldingId = `fielding-${player.id}`;
-  const shouldShowOverCapWarning = !isExistingPlayer && overCap;
+  // Locked stats can't be fixed here, but a glove raised too far can.
+  const canFix = !isExistingPlayer || (hitter !== null && hitter.stats.fielding > hitter.given);
+  const shouldShowOverCapWarning = canFix && overCap;
+  const keepsGivenGlove = hitter !== null && !overCap && total > cap;
 
   // Shared row renderer for all stat sliders. The only difference between a
   // core-stat row and a stamina row is the `locked` flag: core stats are
@@ -137,8 +128,9 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
       </StatsGrid>
       <StatBudgetRow $overCap={shouldShowOverCapWarning}>
         {shouldShowOverCapWarning
-          ? `⚠ ${total} / ${cap} — ${Math.abs(rem)} over cap`
+          ? `⚠ ${total} / ${cap} — ${total - cap} over cap`
           : `Total: ${total} / ${cap}`}
+        {keepsGivenGlove && ". That's allowed: they came with this glove."}
       </StatBudgetRow>
       {isExistingPlayer && (
         <IdentityLockHint>
@@ -166,7 +158,10 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
       <FieldHint>
         {isEstimate && "Estimated for this player. Move the slider to change it. "}
         Higher means more range and fewer errors. It matters most at shortstop, third and second,
-        and not at all for a DH. It doesn&apos;t count toward the cap.
+        and not at all for a DH.{" "}
+        {isPitcher
+          ? "It doesn't count toward the cap."
+          : "Every 2 points use 1 point of the total above."}
       </FieldHint>
     </>
   );

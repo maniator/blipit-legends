@@ -154,7 +154,7 @@
     │   │   │   ├── editorState.ts      # EditorState, EditorAction, editorReducer, validateEditorState
     │   │   │   │                       #   TRANSFER_PLAYER: { fromSection, toSection, playerId, toIndex }
     │   │   │   ├── playerConstants.ts  # DEFAULT_LINEUP_POSITIONS, BATTER_POSITION_OPTIONS, PITCHER_POSITION_OPTIONS
-    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (150), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal
+    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (180, fielding at half price), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal
     │   │   │   └── styles.ts           # Styled components; includes ImportPlayerBtn, PlayerDuplicateBanner
     │   │   ├── adapters/
     │   │   │   └── customTeamAdapter.ts  # customTeamToDisplayName, customTeamToGameId,

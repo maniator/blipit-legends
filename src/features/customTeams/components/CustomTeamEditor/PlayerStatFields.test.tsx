@@ -51,14 +51,17 @@ describe("PlayerStatFields", () => {
   });
 
   it("shows hitter total and cap in counter when under cap", () => {
-    render(<PlayerStatFields player={makeHitter(30, 30, 30)} onChange={vi.fn()} />);
-    expect(screen.getByText(`Total: 90 / ${HITTER_STAT_CAP}`)).toBeInTheDocument();
+    render(
+      <PlayerStatFields player={{ ...makeHitter(30, 30, 30), fielding: 60 }} onChange={vi.fn()} />,
+    );
+    expect(screen.getByText(`Total: 120 / ${HITTER_STAT_CAP}`)).toBeInTheDocument();
   });
 
   it("shows hitter over-cap warning when over cap", () => {
-    render(<PlayerStatFields player={makeHitter(60, 60, 60)} onChange={vi.fn()} />);
-    // 180 total, 30 over HITTER_STAT_CAP (150)
-    expect(screen.getByText(`⚠ 180 / ${HITTER_STAT_CAP} — 30 over cap`)).toBeInTheDocument();
+    render(
+      <PlayerStatFields player={{ ...makeHitter(60, 60, 60), fielding: 60 }} onChange={vi.fn()} />,
+    );
+    expect(screen.getByText(`⚠ 210 / ${HITTER_STAT_CAP} — 30 over cap`)).toBeInTheDocument();
   });
 
   it("shows pitcher total and cap in counter when under cap", () => {
@@ -81,8 +84,10 @@ describe("PlayerStatFields", () => {
   });
 
   it("shows 0 remaining when hitter is exactly at cap", () => {
-    render(<PlayerStatFields player={makeHitter(50, 50, 50)} onChange={vi.fn()} />);
-    expect(screen.getByText(`Total: 150 / ${HITTER_STAT_CAP}`)).toBeInTheDocument();
+    render(
+      <PlayerStatFields player={{ ...makeHitter(50, 50, 50), fielding: 60 }} onChange={vi.fn()} />,
+    );
+    expect(screen.getByText(`Total: 180 / ${HITTER_STAT_CAP}`)).toBeInTheDocument();
   });
 
   it("shows 0 remaining when pitcher is exactly at cap", () => {
@@ -254,15 +259,24 @@ describe("PlayerStatFields — fielding", () => {
     expect(screen.getByText(/not at all for a DH/i)).toBeInTheDocument();
   });
 
-  it("does not count toward the stat cap", () => {
-    const { container: low } = render(
-      <PlayerStatFields player={{ ...makeHitter(), fielding: 0 }} onChange={vi.fn()} />,
+  it("costs a hitter one point of the cap for every two", () => {
+    render(<PlayerStatFields player={{ ...makeHitter(), fielding: 100 }} onChange={vi.fn()} />);
+    expect(screen.getByText(/total: 140 \/ 180/i)).toBeInTheDocument();
+  });
+
+  it("lets a hitter keep a good glove they came with, and says so", () => {
+    const player = { ...makeHitter(50, 50, 50), fielding: 80, givenFielding: 80 };
+    const { rerender } = render(<PlayerStatFields player={player} onChange={vi.fn()} />);
+    expect(screen.getByText(/total: 190 \/ 180\. that's allowed/i)).toBeInTheDocument();
+
+    rerender(
+      <PlayerStatFields player={{ ...player, fielding: 90 }} isExistingPlayer onChange={vi.fn()} />,
     );
-    const { container: high } = render(
-      <PlayerStatFields player={{ ...makeHitter(), fielding: 100 }} onChange={vi.fn()} />,
-    );
-    const total = (root: HTMLElement) => root.textContent?.match(/\d+ ?\/ ?\d+/)?.[0];
-    expect(total(low)).toBeDefined();
-    expect(total(low)).toBe(total(high));
+    expect(screen.getByText(/195 \/ 180 — 15 over cap/i)).toBeInTheDocument();
+  });
+
+  it("costs a pitcher nothing", () => {
+    render(<PlayerStatFields player={{ ...makePitcher(), fielding: 100 }} onChange={vi.fn()} />);
+    expect(screen.getByText(/total: 120 \/ 160/i)).toBeInTheDocument();
   });
 });

@@ -47,13 +47,16 @@ test.describe("Hits and fielding", () => {
     const slider = page.getByRole("slider", { name: /fielding/i }).first();
     await slider.scrollIntoViewIfNeeded();
     await expect(page.getByText(/estimated for this player/i).first()).toBeVisible();
+    // This hitter's points all went into the bat, so a better glove is over the cap.
     await slider.fill("91");
+    await expect(page.getByText(/over cap/i).first()).toBeVisible();
+    await slider.fill("31");
 
     const save = page.getByTestId("custom-team-save-button");
     await dispatchClickUntil(save, async () => {
       await expect(save).not.toBeVisible({ timeout: 5_000 });
     });
     await openEditor();
-    await expect(page.getByRole("slider", { name: /fielding/i }).first()).toHaveValue("91");
+    await expect(page.getByRole("slider", { name: /fielding/i }).first()).toHaveValue("31");
   });
 });

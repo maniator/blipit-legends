@@ -118,9 +118,11 @@ export function useImportPlayerFile({
 
           // An unset rating is estimated from the ID, so a player who gets a new ID
           // keeps the number the old one gave.
+          const fielding = editorPlayer.fielding ?? estimatedFielding(importedPlayer.id);
           const withKeptFielding: EditorPlayer = {
             ...editorPlayer,
-            fielding: editorPlayer.fielding ?? estimatedFielding(importedPlayer.id),
+            fielding,
+            ...(editorPlayer.role === "batter" && { givenFielding: fielding }),
           };
 
           /**

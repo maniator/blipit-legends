@@ -6,6 +6,7 @@ import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
+import { estimatedFielding } from "@shared/utils/fielding";
 
 import type {
   CreateCustomTeamInput,
@@ -16,7 +17,13 @@ import type {
 } from "@storage/types";
 
 import { DEFAULT_LINEUP_POSITIONS, REQUIRED_FIELD_POSITIONS } from "./playerConstants";
-import { HITTER_STAT_CAP, hitterStatTotal, PITCHER_STAT_CAP, pitcherStatTotal } from "./statBudget";
+import {
+  HITTER_STAT_CAP,
+  hitterStatTotal,
+  isHitterOverCap,
+  PITCHER_STAT_CAP,
+  pitcherStatTotal,
+} from "./statBudget";
 
 /** A batter row as edited in the form. */
 export interface EditorBatterPlayer {
@@ -33,6 +40,8 @@ export interface EditorBatterPlayer {
   stamina?: number;
   /** Fielding (0–100). Absent while the player is on their estimated rating. */
   fielding?: number;
+  /** The fielding they came with, which the stat cap allows. Absent when it is the estimate. */
+  givenFielding?: number;
 }
 
 /** A pitcher row as edited in the form. */
@@ -61,6 +70,14 @@ export type EditorPlayer = EditorBatterPlayer | EditorPitcherPlayer;
  * the player's role.
  */
 export type EditorPlayerPatch = Partial<EditorBatterPlayer> | Partial<EditorPitcherPlayer>;
+
+/** A hitter's stats as the cap sees them, with the estimated glove filled in. */
+export const hitterBudgetOf = (player: EditorBatterPlayer) => {
+  const { contact, power, speed } = player;
+  const given = player.givenFielding ?? estimatedFielding(player.id);
+  const stats = { contact, power, speed, fielding: player.fielding ?? given };
+  return { stats, given, overCap: isHitterOverCap(stats, given) };
+};
 
 export interface EditorState {
   name: string;
@@ -223,7 +240,10 @@ const docBatterToEditor = (p: TeamBatterPlayer): EditorBatterPlayer => ({
   power: p.batting.power,
   speed: p.batting.speed,
   stamina: p.batting.stamina ?? DEFAULT_BATTING_STAMINA,
-  ...(p.batting.fielding !== undefined && { fielding: p.batting.fielding }),
+  ...(p.batting.fielding !== undefined && {
+    fielding: p.batting.fielding,
+    givenFielding: p.batting.fielding,
+  }),
 });
 
 const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
@@ -316,11 +336,11 @@ export function validateEditorState(state: EditorState): string {
     return `Roster must include at least one player at each of: ${missingPositions.join(", ")}.`;
   }
 
-  // Check hitter stat cap (contact + power + speed ≤ HITTER_STAT_CAP).
+  // Check hitter stat cap (contact + power + speed + half of fielding ≤ HITTER_STAT_CAP).
   for (const player of [...state.lineup, ...state.bench]) {
-    const total = hitterStatTotal(player.contact, player.power, player.speed);
-    if (total > HITTER_STAT_CAP) {
-      return `${player.name || "A hitter"} is over the stat cap (${total} / ${HITTER_STAT_CAP}).`;
+    const { stats, overCap } = hitterBudgetOf(player);
+    if (overCap) {
+      return `${player.name || "A hitter"} is over the stat cap (${hitterStatTotal(stats)} / ${HITTER_STAT_CAP}).`;
     }
   }
 

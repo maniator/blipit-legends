@@ -145,7 +145,8 @@ const HelpContent: React.FunctionComponent = () => (
     <Section title="Player Stats">
       <List>
         <Li>
-          <strong>Hitter stats</strong> (total capped at 150):
+          <strong>Hitter stats</strong> (total capped at 180, where every 2 points of Fielding count
+          as 1):
           <List>
             <Li>
               <strong>Contact</strong> — how often the batter puts the ball in play; higher contact
@@ -157,6 +158,10 @@ const HelpContent: React.FunctionComponent = () => (
             <Li>
               <strong>Speed</strong> — stolen-base success rate, extra-base advancement, and beating
               double-play balls.
+            </Li>
+            <Li>
+              <strong>Fielding</strong> — range, arm and sure hands. Players keep the glove they
+              came with, even when it puts them over the cap.
             </Li>
           </List>
         </Li>

@@ -1,4 +1,9 @@
-import { HITTER_STAT_CAP, PITCHER_STAT_CAP } from "@feat/customTeams/statBudget";
+import {
+  HITTER_STAT_CAP,
+  hitterStatTotal,
+  isHitterOverCap,
+  PITCHER_STAT_CAP,
+} from "@feat/customTeams/statBudget";
 import { estimatedFielding } from "@shared/utils/fielding";
 
 import { generatePlayerId } from "@storage/generateId";
@@ -141,7 +146,8 @@ export function clampPlayerStats(player: TeamPlayer): TeamPlayer {
 
 /**
  * Validates that a player's stat totals do not exceed the enforced caps:
- * - Hitter cap (HITTER_STAT_CAP): contact + power + speed ≤ 150 (non-pitchers)
+ * - Hitter cap (HITTER_STAT_CAP): contact + power + speed + half of fielding ≤ 180. A bat
+ *   within 150 is fine with any glove, since the player may have come with it (non-pitchers)
  * - Pitcher cap (PITCHER_STAT_CAP): velocity + control + movement ≤ 160 (non-batters)
  *
  * Called after individual stats are clamped to 0–100 so that clamping always
@@ -163,11 +169,13 @@ export function validatePlayerStatCaps(
 ): void {
   if (player.role !== "pitcher") {
     const { contact, power, speed } = player.batting;
-    const total = contact + power + speed;
-    if (total > HITTER_STAT_CAP) {
+    const fielding = player.batting.fielding ?? estimatedFielding(player.id);
+    const stats = { contact, power, speed, fielding };
+    if (isHitterOverCap(stats, fielding)) {
       throw new Error(
         `roster ${section}[${index}] batting stat cap exceeded: ` +
-          `contact(${contact}) + power(${power}) + speed(${speed}) = ${total} > ${HITTER_STAT_CAP}`,
+          `contact(${contact}) + power(${power}) + speed(${speed}) + half of fielding(${fielding}) = ` +
+          `${hitterStatTotal(stats)} > ${HITTER_STAT_CAP}`,
       );
     }
   }
