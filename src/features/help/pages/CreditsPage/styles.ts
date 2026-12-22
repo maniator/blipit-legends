@@ -1,7 +1,17 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export { PageTitle } from "../HelpPage/styles";
 export { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+
+export const PageTitle = styled.h1`
+  color: ${({ theme }) => theme.colors.accentPrimary};
+  font-size: ${({ theme }) => theme.fontSizes.h2};
+  margin: 0 0 ${({ theme }) => theme.spacing.lg};
+
+  ${mq.mobile} {
+    font-size: ${({ theme }) => theme.fontSizes.h3};
+  }
+`;
 
 export const Copy = styled.p`
   color: ${({ theme }) => theme.colors.textBody};

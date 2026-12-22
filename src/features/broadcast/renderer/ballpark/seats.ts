@@ -89,20 +89,21 @@ const seatMaterial = (): MeshStandardMaterial => {
         mat3 turn = mat3(cs, 0.0, -sn, 0.0, 1.0, 0.0, sn, 0.0, cs);
         // Sun-faded unevenly, and darker down where legs and the next row block the light.
         float faded = fract(sin(dot(place.xz, vec2(12.99, 78.23))) * 43758.5);
-        vShade = (0.45 + 0.55 * smoothstep(0.25, 0.85, position.y)) * (0.84 + 0.26 * faded);        objectNormal = turn * objectNormal;`,
+        vShade = (0.16 + 0.62 * smoothstep(0.3, 0.95, position.y)) * (0.8 + 0.3 * faded);
+        objectNormal = turn * objectNormal;`,
       )
       .replace("#include <begin_vertex>", "vec3 transformed = turn * position + place.xyz;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vShade;")
       .replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\ndiffuseColor.rgb *= vShade;",
+        "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.33))), 0.25) * vShade;",
       );
   };
   return material;
 };
 
-export const createSeats = (design: ParkDesign, quality: QualityLevel) => {
+export const createSeats = (design: ParkDesign, quality: QualityLevel, light = 1) => {
   const seats = buildSeats();
   const places = new Float32Array(seats.length * 4);
   const ranges = SECTIONS.map(() => ({ start: 0, count: 0 }));
@@ -115,6 +116,7 @@ export const createSeats = (design: ParkDesign, quality: QualityLevel) => {
   const near = instanced(nearSeat(design.seat), Math.max(1, nearLimit));
   const far = instanced(farSeat(design.seat), seats.length);
   const material = seatMaterial();
+  material.color.setScalar(light);
   const meshes = [new Mesh(near, material), new Mesh(far, material)];
   const group = new Group();
   meshes.forEach((m) => {

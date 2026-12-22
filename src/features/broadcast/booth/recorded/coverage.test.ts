@@ -1,3 +1,4 @@
+import { LAST_NAMES } from "@feat/customTeams/generation/nameConstants";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -35,6 +36,14 @@ it("ships every file on the list, and nothing else, within the size agreed for i
   expect(files.reduce((sum, name) => sum + statSync(FOLDER + name).size, 0)).toBeLessThan(
     MOST_BYTES,
   );
+});
+
+it("knows the last names that the game gives its players", () => {
+  const says = (text: string) => library.find("play_by_play", text) !== null;
+  const unknown = LAST_NAMES.filter(
+    (name) => ![`Here's ${name}.`, `${name} is next.`, `Here comes ${name}.`].some(says),
+  );
+  expect(unknown).toEqual([]);
 });
 
 describe.each([

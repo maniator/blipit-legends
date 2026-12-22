@@ -6,10 +6,17 @@
  * 2. Clicking the button opens the substitution panel
  * 3. Substitution panel shows batter and pitcher sections
  * 4. Panel can be closed without making a change
+ * 5. A pinch runner takes over the base, the lineup slot and nothing else
+ * 6. On every screen size all controls can be reached while a decision waits, and then the stats
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 
-import { resetAppState, startGameViaPlayBall, waitForLogLines } from "../utils/helpers";
+import {
+  loadFixture,
+  resetAppState,
+  startGameViaPlayBall,
+  waitForLogLines,
+} from "../utils/helpers";
 
 test.describe("Manager Substitution Panel", () => {
   test.beforeEach(async ({ page }) => {
@@ -59,5 +66,100 @@ test.describe("Manager Substitution Panel", () => {
     await expect(panel).toBeVisible({ timeout: 5_000 });
     await panel.getByRole("button", { name: /close/i }).click();
     await expect(panel).not.toBeVisible({ timeout: 3_000 });
+  });
+
+  test("a pinch runner takes over the base and the lineup slot", async ({ page }) => {
+    // The save waits on a pinch-hitter decision with A. Torres on second.
+    await loadFixture(
+      page,
+      "pending-decision-pinch-hitter.json",
+      "pending-decision-pinch-hitter-teams.json",
+    );
+    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 15_000 });
+    const button = page.getByRole("button", { name: /^substitution$/i });
+    await button.click();
+    const runner = page.getByLabel("Runner to replace");
+    await expect(runner.locator("option")).toHaveText([/2nd: A\. Torres/]);
+    await page.getByLabel("Bench player to run").selectOption({ label: "K. Patel (DH), speed 0" });
+    await page.getByRole("button", { name: "Send In to Run" }).click();
+
+    // The hitter's decision is still open, without the player who was just used.
+    const candidates = page.getByLabel("Select pinch hitter").locator("option");
+    await expect(candidates).toHaveText([/J\. Lee/]);
+    await button.click();
+    await expect(runner.locator("option")).toHaveText([/2nd: K\. Patel/]);
+    await expect(
+      page.getByLabel("Bench player to run").locator("option", { hasText: "A. Torres" }),
+    ).toHaveCount(0);
+  });
+
+  test("controls and stats can be reached on phones, tablets and low windows", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await loadFixture(
+      page,
+      "pending-decision-pinch-hitter.json",
+      "pending-decision-pinch-hitter-teams.json",
+    );
+    const decision = page.getByTestId("manager-decision-panel");
+    await expect(decision).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /^substitution$/i }).click();
+    const panel = page.getByTestId("substitution-panel");
+    const stats = page.getByTestId("log-panel");
+
+    // Playwright's own scrolling also moves containers that a finger can't, so scroll only the
+    // page, and check that nothing covers the control then.
+    const canReach = (control: Locator) =>
+      control.evaluate((el) => {
+        const main = document.querySelector("main")!;
+        if (getComputedStyle(main).overflowY === "auto") {
+          main.scrollTop = 0;
+          main.scrollTop += el.getBoundingClientRect().top - 8;
+        }
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const top = document.elementFromPoint(x + width / 2, y + height / 2);
+        return el === top || el.contains(top);
+      });
+
+    for (const [width, height] of [
+      [390, 664],
+      [375, 553],
+      [320, 568],
+      [390, 844],
+      [640, 360],
+      [852, 393],
+      [915, 412],
+      [932, 430],
+      [1000, 600],
+      [1000, 700],
+      [769, 761],
+      [1023, 768],
+      [820, 1180],
+    ]) {
+      await page.setViewportSize({ width, height });
+      if (width > 768) {
+        const shown = await stats.evaluate((el) => el.clientHeight);
+        expect(shown, `height of the stats at ${width}x${height}`).toBeGreaterThan(200);
+      }
+      for (const control of await panel.or(decision).locator("select, button").all()) {
+        const name = (await control.getAttribute("aria-label")) ?? (await control.textContent());
+        expect(await canReach(control), `${name} at ${width}x${height}`).toBe(true);
+      }
+    }
+
+    // On low windows nothing of the stats is cut off: the page scrolls to them instead.
+    await decision.getByRole("button", { name: "Skip" }).click();
+    await expect(decision).toBeHidden();
+    for (const [width, height] of [
+      [780, 360],
+      [915, 412],
+      [1000, 600],
+      [1000, 700],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const hidden = await stats.evaluate((el) => el.scrollHeight - el.clientHeight);
+      expect(hidden, `stats at ${width}x${height}`).toBeLessThanOrEqual(1);
+      const last = stats.getByRole("button", { name: /play-by-play/i });
+      expect(await canReach(last), `play-by-play at ${width}x${height}`).toBe(true);
+    }
   });
 });
