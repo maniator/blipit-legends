@@ -6,6 +6,7 @@ import { createCharacter } from "./character";
 import { createIdentity } from "./identity";
 import people from "./people.json";
 import { disposePores } from "./skinMaterial";
+import { TeamMarks } from "./teamMarks";
 
 /** A face somebody else has borrowed too counts as this much further off in tone. */
 const LENT_ALREADY = 0.15;
@@ -21,6 +22,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
     : options.faces;
   const assets = await loadCharacterAssets({ ...options, faces: first });
   const cast = new Set<Character>();
+  const teamMarks = new TeamMarks(options.quality);
   let open = true;
 
   const fetchLater = (faces: readonly string[]) =>
@@ -53,7 +55,11 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       const own = assets.faces.has(look.face);
       if (!own && !spec.passing) void fetchLater([look.face]);
       const identity = createIdentity(spec, own ? look : borrow(look));
-      const character = createCharacter(assets, { spec, identity }, options.quality);
+      const character = createCharacter(
+        assets,
+        { spec, identity, team: teamMarks.of(spec.look) },
+        options.quality,
+      );
       if (!own) character.outdated = () => assets.faces.has(look.face);
       cast.add(character);
       const { dispose } = character;
@@ -66,6 +72,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
     dispose: () => {
       open = false;
       for (const character of [...cast]) character.dispose();
+      teamMarks.dispose();
       disposeAssets(assets);
       disposePores();
     },

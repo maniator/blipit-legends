@@ -34,6 +34,7 @@ import { fitMarks } from "./leagueMark";
 import { createOutfit } from "./outfit";
 import { CharacterRig } from "./rig";
 import { createSkinMaterial } from "./skinMaterial";
+import type { TeamMark } from "./teamMarks";
 import { trait } from "./traits";
 import { HAT_GAP } from "./tuck";
 
@@ -83,7 +84,7 @@ export const chooseLevel = (
 
 export const createCharacter = (
   assets: CharacterAssets,
-  { spec, identity }: { spec: CharacterSpec; identity: Identity },
+  { spec, identity, team }: { spec: CharacterSpec; identity: Identity; team: TeamMark | null },
   quality: QualityLevel,
 ): Character => {
   const outfit = createOutfit(spec, identity);
@@ -95,7 +96,7 @@ export const createCharacter = (
   const dirt = { value: new Vector3() };
   const soiled = { amount: dirt, seed: trait(spec.id, "dirt") };
   const marks = fitMarks(assets.levels.get("mid")?.get("jersey"), identity.shapes, identity.scale);
-  const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, soiled, marks);
+  const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, soiled, marks, team);
   const skin = createSkinMaterial({ textures: assets.textures, face, identity, hat: spec.head });
 
   const object = new Group();
