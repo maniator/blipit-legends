@@ -203,7 +203,7 @@ export const SummaryTable = styled.dl`
   grid-template-columns: max-content 1fr;
   gap: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.lg};
   font-size: ${({ theme }) => theme.fontSizes.base};
-  margin: 0;
+  margin: 0 0 ${({ theme }) => theme.spacing.md};
 `;
 
 export const SummaryKey = styled.dt`
