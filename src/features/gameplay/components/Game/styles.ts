@@ -21,6 +21,13 @@ export const GameDiv = styled.main`
     height: 100dvh;
     overflow: hidden;
     padding: ${({ theme }) => theme.spacing.lg};
+
+    /* Phones held sideways and other low screens: scroll, or an open panel ends out of reach. */
+    ${mq.shortNotMobile} {
+      height: auto;
+      min-height: 100dvh;
+      overflow: visible;
+    }
   }
 
   ${mq.mobile} {

@@ -139,4 +139,41 @@ test.describe("Manager Substitution Panel", () => {
       }
     }
   });
+
+  test("every control can be reached by scrolling the page on phones held sideways", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 852, height: 393 });
+    await loadFixture(
+      page,
+      "pending-decision-pinch-hitter.json",
+      "pending-decision-pinch-hitter-teams.json",
+    );
+    const decision = page.getByTestId("manager-decision-panel");
+    await expect(decision).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /^substitution$/i }).click();
+    const panel = page.getByTestId("substitution-panel");
+
+    for (const [width, height] of [
+      [852, 393],
+      [932, 430],
+    ]) {
+      await page.setViewportSize({ width, height });
+      for (const control of [
+        panel.getByRole("button", { name: "Send In to Run" }),
+        decision.getByRole("button", { name: "Skip" }),
+      ]) {
+        // Only the page itself scrolls under a finger; hidden containers do not.
+        const inView = await control.evaluate((el) => {
+          document.querySelector("main")!.scrollTop = 0;
+          window.scrollTo(0, 0);
+          window.scrollTo(0, el.getBoundingClientRect().top - window.innerHeight / 2);
+          const { x, y, width, height } = el.getBoundingClientRect();
+          const top = document.elementFromPoint(x + width / 2, y + height / 2);
+          return el === top || el.contains(top);
+        });
+        expect(inView, `${await control.textContent()} at ${width}x${height}`).toBe(true);
+      }
+    }
+  });
 });
