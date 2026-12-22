@@ -33,10 +33,15 @@ export type StrikeoutEntry = {
    */
   isSacFly?: boolean;
   /**
-   * RBI credited on this play. Only set when `isSacFly` is true (run scored on the fly out).
-   * Omitted for all other out types.
+   * RBI credited on this play. Today's engine sets it only when `isSacFly` is true; the new one
+   * also for a groundout that brings a run in.
    */
   rbi?: number;
+  /**
+   * A plate appearance that is neither an at-bat nor a sacrifice fly: a sacrifice bunt or a hit
+   * batter. Set by the new engine only.
+   */
+  noAtBat?: boolean;
 };
 
 /**

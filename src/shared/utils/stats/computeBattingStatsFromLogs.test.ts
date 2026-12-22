@@ -96,8 +96,16 @@ describe("computeBattingStatsFromLogs", () => {
 
   it("accumulates RBI", () => {
     const hit = makePlayEntry(0, Hit.Homerun, 1, "p1", 3);
-    const result = computeBattingStatsFromLogs(0, [hit], [], [hit]);
+    const result = computeBattingStatsFromLogs(0, [hit], [], []);
     expect(result["p1"].rbi).toBe(3);
+  });
+
+  it("credits the run a groundout brings in, and no at-bat where there was none", () => {
+    const groundout = { ...makeStrikeout(0, 2, "p2"), rbi: 1 };
+    const hitBatter = { ...makeStrikeout(0, 3, "p3"), rbi: 1, noAtBat: true };
+    const result = computeBattingStatsFromLogs(0, [], [], [groundout, hitBatter]);
+    expect(result["p2"]).toMatchObject({ atBats: 1, rbi: 1 });
+    expect(result["p3"]).toMatchObject({ atBats: 0, rbi: 1 });
   });
 
   it("filters by team", () => {

@@ -85,7 +85,9 @@ export const computeBattingStatsFromLogs = (
       s.sacFlies++;
       s.rbi += entry.rbi ?? 1;
     } else {
-      getOrCreate(statKey(entry)).atBats++;
+      const s = getOrCreate(statKey(entry));
+      if (!entry.noAtBat) s.atBats++;
+      s.rbi += entry.rbi ?? 0;
     }
   }
   // AB must also include hits (reached-base events are not in outLog)
