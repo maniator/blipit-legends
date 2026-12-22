@@ -21,10 +21,33 @@ export type Decision = { kind: string; [key: string]: unknown };
 export type SavedState = Record<string, unknown>;
 
 /**
+ * Makes the drawing calls do nothing, so 3D keeps time on a machine without a graphics card. All
+ * of the page's own code still runs and the page around the picture is the real thing; only the
+ * picture is blank. Call it before the first page load.
+ */
+export const skipDrawing = (page: Page): Promise<void> =>
+  page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>;
+    for (const call of [
+      "drawElements",
+      "drawArrays",
+      "drawElementsInstanced",
+      "drawArraysInstanced",
+      "drawRangeElements",
+      "clear",
+      "blitFramebuffer",
+    ]) {
+      gl[call] = () => {};
+    }
+  });
+
+/**
  * Opens the app in 3D, with any broadcast settings given. Call it before the first page load.
- * The choice is stored once per tab, so changes made during the test survive a reload.
+ * The choice is stored once per tab, so changes made during the test survive a reload. The
+ * picture stays blank: see `skipDrawing`.
  */
 export const enter3D = async (page: Page, settings: object = {}): Promise<void> => {
+  await skipDrawing(page);
   await page.addInitScript((stored) => {
     if (sessionStorage.getItem("e2e3D")) return;
     sessionStorage.setItem("e2e3D", "1");
@@ -73,7 +96,7 @@ export const importDecision = async (
   });
 };
 
-/** `importDecision` in 3D: also waits for the picture. Needs `enter3D` first. */
+/** `importDecision` in 3D: returns once the picture and the decision are on screen. Needs `enter3D` first. */
 export const loadDecision = async (
   page: Page,
   decision?: Decision,
@@ -81,6 +104,7 @@ export const loadDecision = async (
 ): Promise<void> => {
   await importDecision(page, decision, options);
   await waitForPicture(page);
+  await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
 };
 
 /**
@@ -96,6 +120,7 @@ export const loadDecision = async (
  * ten-second countdown shrinks too, so answer decisions from inside the page.
  */
 export const fastForward = async (page: Page, speed = 20): Promise<void> => {
+  await skipDrawing(page);
   await page.addInitScript((k) => {
     const LONGEST_FRAME = 100;
     const now = performance.now.bind(performance);
@@ -162,18 +187,5 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
       for (const [id, run] of [...running]) if (running.has(id)) safely(() => run(clock));
     };
     again();
-
-    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>;
-    for (const call of [
-      "drawElements",
-      "drawArrays",
-      "drawElementsInstanced",
-      "drawArraysInstanced",
-      "drawRangeElements",
-      "clear",
-      "blitFramebuffer",
-    ]) {
-      gl[call] = () => {};
-    }
   }, speed);
 };

@@ -338,6 +338,19 @@ describe("DecisionPanel — service worker notification paths", () => {
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "steal_attempt" }));
   });
 
+  it("steals at the present odds when a pinch runner came in after the notification", () => {
+    const dispatch = vi.fn();
+    const decision: DecisionType = { kind: "steal", base: 0, successPct: 77 };
+    renderWithContext(
+      <DecisionPanel strategy="balanced" />,
+      makeContextValue({ pendingDecision: decision, dispatch }),
+    );
+    const handler = getRegisteredMessageHandler();
+    const { data } = notificationMessage("steal", { ...decision, successPct: 63 });
+    act(() => handler({ data } as MessageEvent));
+    expect(dispatch).toHaveBeenCalledWith({ type: "steal_attempt", payload: decision });
+  });
+
   it("handles bunt SW notification action", () => {
     const dispatch = vi.fn();
     renderWithContext(

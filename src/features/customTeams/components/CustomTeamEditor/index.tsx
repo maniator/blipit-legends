@@ -1,18 +1,23 @@
 import * as React from "react";
 
 import { closestCenter, DndContext } from "@dnd-kit/core";
+import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
+import { teamColorsOf } from "@shared/utils/teamColors";
 
+import { generateTeamId } from "@storage/generateId";
 import type { TeamWithRoster } from "@storage/types";
 
 import {
   editorReducer,
+  type EditorState,
   editorStateToCreateInput,
   initEditorState,
   validateEditorState,
 } from "./editorState";
 import { BenchFormSection, LineupFormSection, PitchersSection } from "./RosterSections";
 import { ButtonRow, CancelBtn, EditorContainer, EditorTitle, ErrorMsg, SaveBtn } from "./styles";
+import { TeamColorsSection } from "./TeamColorsSection";
 import { TeamInfoSection } from "./TeamInfoSection";
 import { useEditorDragHandlers } from "./useEditorDragHandlers";
 import type { PendingPlayerImport } from "./useImportPlayerFile";
@@ -26,10 +31,24 @@ type Props = {
   onCancel: () => void;
 };
 
+const saveErrorText = (error: unknown): string => {
+  if (error instanceof CustomTeamLockedError)
+    return "This team is in an active season, so its roster can't change. To change only its colors, reopen the team and pick them again.";
+  return error instanceof Error ? error.message : "Save failed.";
+};
+
+const rosterText = ({ lineup, bench, pitchers }: EditorState): string =>
+  JSON.stringify([lineup, bench, pitchers]);
+
 const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCancel }) => {
   const [state, dispatch] = React.useReducer(editorReducer, team, initEditorState);
+  const initialState = React.useRef(state);
   const { createTeam, updateTeam, teams: allTeams } = useCustomTeams();
   const errorRef = React.useRef<HTMLParagraphElement>(null);
+
+  // A new team gets its id up front, because its automatic colors come from it.
+  const [newTeamId] = React.useState(generateTeamId);
+  const teamId = team?.id ?? newTeamId;
 
   const isEditMode = !!team;
   const existingPlayerIds = React.useMemo(
@@ -83,7 +102,17 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
   });
 
   const handleSave = async () => {
-    const err = validateEditorState(state);
+    const saved = initialState.current;
+    const shown = teamColorsOf({ id: teamId, colors: state.colors });
+    const before = teamColorsOf({ id: teamId, colors: saved.colors });
+    const colorsChanged = shown.primary !== before.primary || shown.secondary !== before.secondary;
+    // Compared by content, so an edit that was undone doesn't count. Adding a player always does:
+    // removing an imported one again still has to reach the database.
+    const rosterChanged = state.playerAdded || rosterText(state) !== rosterText(saved);
+    // Saving colors alone leaves the roster out. A team in an active season, or an imported one
+    // with roster problems, can then still change its colors.
+    const onlyColors = isEditMode && colorsChanged && !rosterChanged;
+    const err = onlyColors ? "" : validateEditorState(state);
     if (err) {
       dispatch({ type: "SET_ERROR", error: err });
       setTimeout(() => {
@@ -95,14 +124,17 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     try {
       const input = editorStateToCreateInput(state);
       if (team) {
-        await updateTeam(team.id, { roster: input.roster });
+        await updateTeam(team.id, {
+          ...(colorsChanged && { colors: input.colors }),
+          ...(!onlyColors && { roster: input.roster }),
+        });
         onSave(team.id);
       } else {
-        const id = await createTeam(input);
+        const id = await createTeam(input, { id: newTeamId });
         onSave(id);
       }
     } catch (e) {
-      dispatch({ type: "SET_ERROR", error: e instanceof Error ? e.message : "Save failed." });
+      dispatch({ type: "SET_ERROR", error: saveErrorText(e) });
       setTimeout(() => {
         errorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         errorRef.current?.focus();
@@ -115,6 +147,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
       <EditorTitle>{team ? "Edit Team" : "Create Team"}</EditorTitle>
 
       <TeamInfoSection state={state} isEditMode={isEditMode} dispatch={dispatch} />
+      <TeamColorsSection teamId={teamId} state={state} dispatch={dispatch} />
 
       {state.error && (
         <ErrorMsg

@@ -1,6 +1,7 @@
 /** Moment-by-moment poses. Pure functions of time, so pausing, seeking and replays just work. */
 
-import { mouthAt, SONG, SONG_SECONDS } from "./lyrics";
+import { applause, ease, onTheBeat, own } from "./hands";
+import { mouthAt, SONG, SONG_CLAPS, SONG_SECONDS } from "./lyrics";
 
 export type Prop = "none" | "cup" | "phone" | "snack" | "finger";
 export const PROP_PART: Record<Prop, number> = {
@@ -27,11 +28,6 @@ export interface Moment {
   /** Shape of the lips: 0 spread wide, 0.5 relaxed, 1 pursed. */
   round?: number;
 }
-
-export const ease = (t: number): number => {
-  const c = Math.min(1, Math.max(0, t));
-  return c * c * (3 - 2 * c);
-};
 
 export const hold = (pose: string, prop: Prop = "none", watching = true): Moment => ({
   from: pose,
@@ -72,10 +68,15 @@ const reach = (
 export interface Clip {
   /** Pose the clip starts and ends in. */
   home: string;
+  /** Pose it ends in, where that is another one. */
+  last?: string;
   standing: boolean;
   prop?: Prop;
-  /** `t` runs from when this person joined in, `news` from the event that set everyone off. */
-  play(t: number, tempo: number, news: number): Moment;
+  /**
+   * `t` runs from when this person joined in, `news` from the event that set everyone off or the
+   * first note of the music. `claps` are the beats to clap on, on the same clock as `news`.
+   */
+  play(t: number, tempo: number, news: number, claps?: readonly number[]): Moment;
 }
 
 const sitting = (home: string, play?: Clip["play"], prop?: Prop): Clip => ({
@@ -148,8 +149,21 @@ export const CLIPS = {
     if (t < once) return alternate("stretch_left", "stretch_right", t, 0.24);
     return between("stretch_left", "stand", ease(t - once), hold("stand"));
   }),
-  songClap: upright("stand_clap_open", (_t, k, news) => songClap("stand_clap", k, news)),
-  songClapLow: upright("stand_clap_low_open", (_t, k, news) => songClap("stand_clap_low", k, news)),
+  songClap: upright("stand_clap_open", (_t, k, news, claps = SONG_CLAPS) =>
+    along("stand_clap", k, news, claps, singing(news, k, 0.75)),
+  ),
+  songClapLow: upright("stand_clap_low_open", (_t, k, news, claps = SONG_CLAPS) =>
+    along("stand_clap_low", k, news, claps, singing(news, k, 0.75)),
+  ),
+  rallyClap: sitting("sit_clap_open", (_t, k, news, claps = []) =>
+    along("sit_clap", k, news, claps, hold("sit_clap")),
+  ),
+  rallyClapLow: sitting("sit_clap_low_open", (_t, k, news, claps = []) =>
+    along("sit_clap_low", k, news, claps, hold("sit_clap_low")),
+  ),
+  rallyStand: upright("stand_clap_open", (_t, k, news, claps = []) =>
+    along("stand_clap", k, news, claps, hold("stand_clap")),
+  ),
   songWave: upright("wave_in", (_t, k, news) => {
     const { bar, late } = songAt(news, k);
     const swing = 0.5 - 0.5 * Math.cos((bar - late * 0.15) * Math.PI);
@@ -159,54 +173,13 @@ export const CLIPS = {
 
 export type ClipName = keyof typeof CLIPS;
 
-/** Another number from 0 to 1 for the same person. */
-const own = (k: number, n: number): number => (k * (7.31 + n * 3.17) + n * 0.37) % 1;
-
-/**
- * How far apart the hands are through one clap, from 0 to 1: they stay together for a moment, drift
- * open, and are thrown shut faster and faster.
- */
-const stroke = (phase: number): number => {
-  const [held, widest] = [0.17, 0.62];
-  if (phase < held) return 0;
-  if (phase < widest) return 1 - (1 - (phase - held) / (widest - held)) ** 2;
-  return 1 - ((phase - widest) / (1 - widest)) ** 2.4;
-};
-
-/**
- * Applause, everyone in their own way: brisk little pats or slow wide claps, no two the same size,
- * at a pace that wanders, slows as they tire, and now and then stops for a breath.
- */
 function clapping(pose: string, t: number, k: number): Moment {
-  const keen = own(k, 1);
-  const tires = 2.5 + 7 * own(k, 2);
-  const spent = Math.max(0, t - tires);
-  const paced = t - 0.3 * (spent + Math.exp(-spent) - 1);
-  const count = own(k, 4) + paced * (2.3 + 1.9 * keen) + 0.35 * Math.sin(t * (0.6 + own(k, 3)) + k * 40); // prettier-ignore
-  const n = Math.floor(count);
-  // The faster somebody claps, the less room their hands have.
-  const uneven = 0.75 + 0.25 * ((n * 0.618 + k * 13.7) % 1);
-  const width = (1 - 0.6 * keen) * uneven * (1 - 0.35 * ease(spent / 4));
-  const bout = 7 + 9 * own(k, 5);
-  const into = (t + own(k, 6) * bout) % bout;
-  const pause = own(k, 7) < 0.5 ? 0.9 : 0;
-  const breath = pause ? ease(into / 0.3) * (1 - ease((into - bout + pause + 0.3) / 0.3)) : 1;
-  const apart = stroke(count - n) * width * (0.12 + 0.88 * breath);
-  return between(`${pose}_open`, `${pose}_shut`, 1 - apart, hold(pose));
+  return between(`${pose}_open`, `${pose}_shut`, 1 - applause(t, k), hold(pose));
 }
 
-/** Clapping along: hands meet on the second and third beats, as the organist asks. */
-function songClap(pose: string, k: number, news: number): Moment {
-  const { beat, late } = songAt(news, k);
-  const song = beat - late * 0.22 - 0.05 * Math.sin(beat * 0.31 + k * 30);
-  const bar = Math.floor(song / SONG.meter);
-  const inBar = song - bar * SONG.meter;
-  // Now and then somebody loses the beat and sits a bar out.
-  const joins = (own(k, 6) * 97 + bar * 0.618) % 1 > 0.12;
-  const gap = Math.min(Math.abs(inBar - 1), Math.abs(inBar - 2));
-  const width = (0.55 + 0.45 * own(k, 7)) * (inBar > 1 && inBar < 2 ? 0.75 : 1);
-  const apart = joins ? ease((gap - 0.07) / 0.4) ** 0.7 * width : 0.35;
-  return between(`${pose}_open`, `${pose}_shut`, 1 - apart, singing(news, k, 0.75));
+/** Hands meeting on the beats the crowd is clapping, which for the song are two and three. */
+function along(pose: string, k: number, news: number, claps: readonly number[], base: Moment) {
+  return between(`${pose}_open`, `${pose}_shut`, 1 - onTheBeat(news, k, claps), base);
 }
 
 function talk(pose: string, t: number, k: number): Moment {

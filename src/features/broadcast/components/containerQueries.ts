@@ -26,6 +26,8 @@ export const cq = {
   phone: `@container ${STAGE_CONTAINER} ((max-width: 640px) or (max-height: 430px))`,
   /** Phones held sideways with the browser's own bars showing. */
   squat: `@container ${STAGE_CONTAINER} (max-height: 280px)`,
+  /** Small phones held sideways: the controls bar and an open panel use the whole width. */
+  smallSideways: `@container ${STAGE_CONTAINER} (min-width: 641px) and (max-width: 740px) and (max-height: 430px)`,
   /** Room for runner names, quick selects and full team names. */
   roomy: `@container ${STAGE_CONTAINER} (min-width: 900px) and (min-height: 431px)`,
 } as const;

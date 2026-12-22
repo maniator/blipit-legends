@@ -164,18 +164,6 @@ const bring = (
   actor.go({ t0: start, t1, via: [...lane, ...around(last, to.at, others), to.at], yaw: to.yaw });
 };
 
-/**
- * Where to pick someone up when a shortened broadcast leaves no time for the whole walk. The
- * camera opens on a cutaway, so this is an edit, not a teleport.
- */
-const editedStart = (from: GroundPoint, to: GroundPoint, seconds: number): GroundPoint => {
-  const metres = distance(from, to);
-  const reachable = Math.max(0, seconds) * HUSTLE;
-  if (metres <= reachable) return from;
-  const k = 1 - reachable / metres;
-  return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
-};
-
 const leisurely = (metres: number): number => metres / (metres > 20 ? JOG : 2.4);
 
 /** Seconds someone leaving the field needs, at an unhurried pace. */
@@ -209,7 +197,11 @@ const sendOff = (
   if (isInDugout(player)) return;
   const [outside, inside] = wayIn(player.team, player.role);
   const t0 = Math.min(0.1 * (index % 4), gone / 4);
-  const at = editedStart(player.at, inside, gone - t0);
+  const near = distance(player.at, inside) <= distance(outside, inside);
+  const [at, ...via] = lastPart(
+    [player.at, ...around(player.at, outside, others), ...(near ? [] : [outside]), inside],
+    (gone - t0) * HUSTLE,
+  );
   const actor = draft.add({
     role: `exit_${index}`,
     team: player.team,
@@ -221,8 +213,6 @@ const sendOff = (
     equipment: { ...player.equipment, batUntil: player.hasBat ? Infinity : undefined },
     idle: "stand",
   });
-  const last = distance(at, inside) > distance(outside, inside) ? [outside, inside] : [inside];
-  const via = [...around(at, outside, others), ...last];
   // Through the opening one after the other.
   const door = `${player.team} ${doorFor(player.role)}`;
   const taken = arrivals.get(door) ?? [];
@@ -242,6 +232,8 @@ const SETTLE = 1.1;
 
 /** Stepping into the box and digging in, with a moment to square up to the plate first. */
 const STEP_IN = getMotionInfo("bat_step_in").duration + 0.5;
+/** One practice swing beside the box, before stepping in. */
+const PRACTICE = getMotionInfo("bat_loosen", { style: 1 }).duration + 0.1;
 /** Shortest walk worth showing before that. */
 const APPROACH = 2;
 /** From farther away than this, hitters jog in and only walk the last part. */
@@ -311,7 +303,7 @@ const walkUpSeconds = (from: GroundPoint, post: CastMember, lane: GroundPoint[] 
   const { jogTo, route } = planWalkUp(from, post, Infinity, lane);
   // Corners are rounded wide, which adds a little to the way.
   const jog = jogTo ? strollSeconds(routeLength([from, ...lane.slice(1, -1), jogTo])) : 0;
-  return jog + walkSeconds(routeLength(route) * 1.03) + STEP_IN + 0.1;
+  return jog + walkSeconds(routeLength(route) * 1.03) + PRACTICE + STEP_IN + 0.1;
 };
 
 /** How long the field needs before a pitch may be thrown, if nobody is to be hurried. */
@@ -380,9 +372,10 @@ const comeToBat = (
   }
   const latest = deadline - (stops ? STEP_IN : 0);
   // Corners are rounded wide, which adds a little to the way.
-  if (waits) t0 = Math.max(t0, latest - walkSeconds(routeLength(route) * 1.03) - 0.5);
+  if (waits) t0 = Math.max(t0, latest - walkSeconds(routeLength(route) * 1.03) - PRACTICE - 0.5);
   const t1 = Math.min(latest, t0 + walkSeconds(routeLength(route)));
   batter.go({ t0, t1, via: route.slice(1), yaw: post.yaw, gait: "bat_walk" });
+  if (latest - t1 >= PRACTICE) batter.play("bat_loosen", t1 + 0.05, "bat_rest");
   if (stops) batter.play("bat_step_in", deadline - batter.lasts("bat_step_in"), "bat_stance");
 };
 

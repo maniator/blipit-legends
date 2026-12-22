@@ -567,7 +567,7 @@ export const warmUp = (
     const needed = new Map<ActorRole, number>();
     if (ending?.bag) needed.set(ending.bag, leaves);
     if (ending?.corner) needed.set(ending.corner, leaves);
-    moments.push(...rollGrounders(draft, { until: until - 0.7, needed, posts }));
+    moments.push(...rollGrounders(draft, { until: until - 1.3, needed, posts }));
   }
   const releases = ending
     ? planReleases(draft, {

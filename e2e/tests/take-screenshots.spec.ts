@@ -180,8 +180,7 @@ test.describe("Documentation Screenshots", () => {
   test("4. How to Play page", async () => {
     await forBothViewports(async (page, viewport) => {
       await resetAppState(page);
-      await page.goto("/help", { waitUntil: "domcontentloaded" });
-      await page.waitForSelector("[data-testid='help-page']", { state: "visible" });
+      await page.goto("/help/");
       await captureScreenshot(page, `how-to-play-${viewport}.png`);
     });
   });

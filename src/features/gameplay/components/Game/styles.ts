@@ -4,9 +4,9 @@ import styled, { css } from "styled-components";
 /**
  * Height of the fixed log panel on mobile.  Must stay in sync between
  * `LogPanel` (height) and `GameDiv` (padding-bottom) so the field area
- * is never obscured by the log.
+ * is never obscured by the log. The substitution panel covers the same strip.
  */
-const MOBILE_LOG_HEIGHT = "33dvh";
+export const MOBILE_LOG_HEIGHT = "33dvh";
 
 /**
  * With the 3D picture, the page always scrolls below desktop size: browser bars can leave very
@@ -68,16 +68,20 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
 
   ${mq.tablet} {
     height: 100dvh;
-    overflow: hidden;
+    overflow: hidden auto;
     padding: ${({ theme }) => theme.spacing.lg};
-  }
-  /* Too short for all the controls at once. */
-  ${mq.phoneLandscape} {
-    overflow-y: auto;
+
+    /* Phones held sideways and other low screens: scroll, or an open panel ends out of reach. */
+    ${mq.shortNotMobile} {
+      height: auto;
+      min-height: 100dvh;
+      overflow: visible;
+    }
   }
 
   ${mq.mobile} {
     height: 100dvh;
+    /* Scrolls only when the controls and a waiting decision do not fit above the log. */
     overflow: hidden auto;
     overflow-anchor: none;
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};

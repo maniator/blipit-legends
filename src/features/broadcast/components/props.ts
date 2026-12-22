@@ -5,6 +5,7 @@ import type ManagerModeControls from "@feat/gameplay/components/GameControls/Man
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import type * as React from "react";
 
+import type { IconName } from "./Icon";
 import type { BroadcastSettings } from "./settings";
 import type { TeamPair } from "./teamInk";
 
@@ -71,6 +72,31 @@ export interface ManagerControls {
   tuning: React.ComponentProps<typeof ManagerDecisionValuesPanel>;
 }
 
+interface MoreRow {
+  id: string;
+  icon: IconName;
+  label: string;
+  /** A short line under the label: what it does, or why it can't be used now. */
+  note?: string;
+}
+
+/** Something to do now. The panel closes first. */
+export interface MoreAction extends MoreRow {
+  kind: "action";
+  /** Null while it can't be used; the row stays, greyed out. */
+  onPress: (() => void) | null;
+}
+
+/** One of a few ways, kept until changed. The panel stays open. */
+export interface MoreChoice extends MoreRow {
+  kind: "choice";
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+}
+
+export type MoreItem = MoreAction | MoreChoice;
+
 export interface BroadcastOverlayProps {
   /** [away, home]. */
   teams: TeamPair;
@@ -88,6 +114,8 @@ export interface BroadcastOverlayProps {
   alerts: AlertControls;
   voice: VoiceControls;
   manager: ManagerControls;
+  /** Extras behind the "More" button, in order. Without any, there is no button. */
+  more?: readonly MoreItem[];
   /** Commentary line being spoken, for captions. */
   caption: BoothLine | null;
   reducedMotion: boolean;

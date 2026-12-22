@@ -10,6 +10,7 @@ import {
 import type {
   CreateCustomTeamInput,
   TeamBatterPlayer,
+  TeamColors,
   TeamPitcherPlayer,
   TeamPlayer,
   TeamWithRoster,
@@ -64,9 +65,13 @@ export interface EditorState {
   abbreviation: string;
   city: string;
   nickname: string;
+  /** Undefined until the user picks colors; the team then wears its automatic ones. */
+  colors?: TeamColors;
   lineup: EditorBatterPlayer[];
   bench: EditorBatterPlayer[];
   pitchers: EditorPitcherPlayer[];
+  /** Set once any player was added. An imported one is in the database before the user saves. */
+  playerAdded?: boolean;
   error: string;
 }
 
@@ -93,6 +98,7 @@ export type EditorAction =
       toIndex: number;
     }
   | { type: "APPLY_DRAFT"; draft: CustomTeamDraft }
+  | { type: "SET_COLORS"; colors: TeamColors }
   | { type: "SET_ERROR"; error: string };
 
 let playerIdCounter = 0;
@@ -117,7 +123,12 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, [action.section]: list, error: "" };
     }
     case "ADD_PLAYER":
-      return { ...state, [action.section]: [...state[action.section], action.player], error: "" };
+      return {
+        ...state,
+        [action.section]: [...state[action.section], action.player],
+        playerAdded: true,
+        error: "",
+      };
     case "REMOVE_PLAYER": {
       const list = (state[action.section] as EditorPlayer[]).filter((_, i) => i !== action.index);
       return { ...state, [action.section]: list, error: "" };
@@ -169,6 +180,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         pitchers: action.draft.roster.pitchers.map(draftPitcherToEditor),
         error: "",
       };
+    case "SET_COLORS":
+      return { ...state, colors: action.colors, error: "" };
     case "SET_ERROR":
       return { ...state, error: action.error };
     default:
@@ -250,6 +263,7 @@ export const initEditorState = (team?: TeamWithRoster): EditorState => ({
   abbreviation: team?.abbreviation ?? "",
   city: team?.city ?? "",
   nickname: team?.nickname ?? "",
+  colors: team?.colors,
   lineup: (team?.roster.lineup ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   bench: (team?.roster.bench ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   pitchers: (team?.roster.pitchers ?? []).map(docPlayerToEditor) as EditorPitcherPlayer[],
@@ -343,6 +357,7 @@ export function editorStateToCreateInput(state: EditorState): CreateCustomTeamIn
     abbreviation: state.abbreviation.trim().toUpperCase(),
     city: state.city.trim() || undefined,
     nickname: state.nickname.trim() || undefined,
+    ...(state.colors && { colors: state.colors }),
     roster: {
       lineup: state.lineup.map(editorToTeamPlayer),
       bench: state.bench.map(editorToTeamPlayer),
