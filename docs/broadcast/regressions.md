@@ -73,6 +73,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Page cannot scroll, controls cut off on phones          | `e2e/tests/broadcast.spec.ts`                        |
 | "FINAL/10" touches the score on phones                  | `e2e/tests/broadcast.spec.ts`                        |
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                         |
+| Radio stops with the phone locked or in another app     | `lockScreen/useLockScreen`                           |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
 | Players walk through or stand inside each other         | `timeline/keepApart`                                 |
 | Big screen makes watching from a seat choppy            | `renderer/seat/LiveFeed`, `ballpark/crowd/crowd`     |
