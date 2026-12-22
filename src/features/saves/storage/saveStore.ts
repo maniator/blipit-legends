@@ -103,7 +103,15 @@ function buildStore(getDbFn: GetDb) {
   // save is ever reused from a different store instance (e.g. after import).
   const nextIdxMap = new Map<string, number>();
 
-  const savesBeingMade = new Map<string, Promise<string>>();
+  // Making, updating and deleting saves happens one at a time. Two at once would push out the same
+  // oldest save, or fail on each other's write. A failed write doesn't hold up the next one, which
+  // is why this doesn't use RxDB's incremental writes: after one failure those never run again.
+  let lastWrite: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(write: () => Promise<T>): Promise<T> => {
+    const result = lastWrite.then(write, write);
+    lastWrite = result;
+    return result;
+  };
 
   const writeNewSave = async (
     setup: GameSetup,
@@ -121,7 +129,7 @@ function buildStore(getDbFn: GetDb) {
       const oldest = allSaves[0];
       nextIdxMap.delete(oldest.id);
       appendQueues.delete(oldest.id);
-      await oldest.incrementalRemove();
+      await oldest.remove();
       const staleEvents = await db.events.find({ selector: { saveId: oldest.id } }).exec();
       await Promise.all(staleEvents.map((d) => d.remove()));
     }
@@ -158,14 +166,7 @@ function buildStore(getDbFn: GetDb) {
      * GameInner sources these from customTeamToGameId() which returns team.id directly.
      */
     createSave(setup: GameSetup, meta?: NewSaveMeta): Promise<string> {
-      const id = meta?.id ?? generateSaveId();
-      // A player who leaves the game and comes back while its save is still being made asks for
-      // the same save again. Making it twice would also push out an older save twice.
-      const saving = savesBeingMade.get(id);
-      if (saving) return saving;
-      const made = writeNewSave(setup, id, meta).finally(() => savesBeingMade.delete(id));
-      savesBeingMade.set(id, made);
-      return made;
+      return inTurn(() => writeNewSave(setup, meta?.id ?? generateSaveId(), meta));
     },
 
     /**
@@ -237,20 +238,21 @@ function buildStore(getDbFn: GetDb) {
       progressIdx: number,
       summary?: ProgressSummary,
     ): Promise<void> {
-      const db = await getDbFn();
-      const doc = await db.saves.findOne(saveId).exec();
-      if (!doc) return;
-      // Writes that overlap, such as those of two visits to one game, wait for each other.
-      await doc.incrementalPatch({
-        progressIdx,
-        updatedAt: Date.now(),
-        ...(summary?.scoreSnapshot !== undefined && { scoreSnapshot: summary.scoreSnapshot }),
-        ...(summary?.inningSnapshot !== undefined && { inningSnapshot: summary.inningSnapshot }),
-        ...(summary?.stateSnapshot !== undefined && { stateSnapshot: summary.stateSnapshot }),
-        ...(summary?.setup !== undefined && { setup: summary.setup }),
+      return inTurn(async () => {
+        const db = await getDbFn();
+        const doc = await db.saves.findOne(saveId).exec();
+        if (!doc) return;
+        await doc.patch({
+          progressIdx,
+          updatedAt: Date.now(),
+          ...(summary?.scoreSnapshot !== undefined && { scoreSnapshot: summary.scoreSnapshot }),
+          ...(summary?.inningSnapshot !== undefined && { inningSnapshot: summary.inningSnapshot }),
+          ...(summary?.stateSnapshot !== undefined && { stateSnapshot: summary.stateSnapshot }),
+          ...(summary?.setup !== undefined && { setup: summary.setup }),
+        });
+        // From here on a reload continues the save instead of starting the game again.
+        if (summary?.stateSnapshot) forgetStartedGame(saveId);
       });
-      // From here on a reload continues the save instead of starting the game again.
-      if (summary?.stateSnapshot) forgetStartedGame(saveId);
     },
 
     /**
@@ -262,11 +264,13 @@ function buildStore(getDbFn: GetDb) {
       // the deleted save.
       nextIdxMap.delete(saveId);
       appendQueues.delete(saveId);
-      const db = await getDbFn();
-      const headerDoc = await db.saves.findOne(saveId).exec();
-      if (headerDoc) await headerDoc.remove();
-      const eventDocs = await db.events.find({ selector: { saveId } }).exec();
-      await Promise.all(eventDocs.map((d) => d.remove()));
+      return inTurn(async () => {
+        const db = await getDbFn();
+        const headerDoc = await db.saves.findOne(saveId).exec();
+        if (headerDoc) await headerDoc.remove();
+        const eventDocs = await db.events.find({ selector: { saveId } }).exec();
+        await Promise.all(eventDocs.map((d) => d.remove()));
+      });
     },
 
     /** Returns all save headers ordered by most recently updated. */

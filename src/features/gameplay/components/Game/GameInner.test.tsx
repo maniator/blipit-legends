@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { Strategy } from "@feat/gameplay/context/index";
+import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
@@ -713,7 +713,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       },
     } as SaveRecord;
 
-    const startUnsavedGame = async () => {
+    const startUnsavedGame = async (extra: React.ComponentProps<typeof GameInner> = {}) => {
       let finishSaving = (_id: string) => {};
       const createSave = vi.fn(() => new Promise<string>((resolve) => (finishSaving = resolve)));
       const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
@@ -737,7 +737,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       const game = (props: React.ComponentProps<typeof GameInner>) => (
         <GameProviderWrapper>
           <EndGame />
-          <GameInner {...props} />
+          <GameInner {...extra} {...props} />
         </GameProviderWrapper>
       );
       const view = await act(async () => render(game({ pendingGameSetup: pendingSetup })));
@@ -772,6 +772,32 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       const [lastId, , last] = updateProgress.mock.lastCall!;
       expect(lastId).toBe("save_loaded");
       expect(last?.stateSnapshot?.state.inning).toBe(6);
+    });
+
+    it("does the same when the save is loaded from the Saves window", async () => {
+      HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      });
+      const plays = { current: [{ type: "hit" }] as GameAction[] };
+      const { started, updateProgress, finishSaving } = await startUnsavedGame({
+        actionBufferRef: plays,
+      });
+      await act(async () =>
+        fireEvent.click(await screen.findByRole("button", { name: /open saves panel/i })),
+      );
+      await act(async () => fireEvent.click(await screen.findByTestId("load-save-button")));
+      HTMLDialogElement.prototype.showModal = vi.fn();
+      expect(readStartedGame()).toBeNull();
+      // Plays of the old game must not be added to the loaded one.
+      expect(plays.current).not.toContainEqual({ type: "hit" });
+
+      await finishSaving();
+      const saved = updateProgress.mock.calls.filter(([id]) => id === "save_new");
+      expect(saved).toHaveLength(1);
+      expect(saved[0][2]?.stateSnapshot?.state).toMatchObject({
+        inning: 1,
+        gameInstanceId: started?.gameInstanceId,
+      });
     });
 
     it("saves the old game, not an empty one, after New Game", async () => {
