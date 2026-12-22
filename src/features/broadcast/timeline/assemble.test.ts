@@ -40,7 +40,7 @@ it.each([
 it("a catcher still walking back from a throw is home before he crouches", () => {
   const event = playGame(42).events.find(({ kind }) => kind === "pitch");
   if (event?.kind !== "pitch") throw new Error("No pitch");
-  const draft = new ScriptDraft();
+  const draft = new ScriptDraft(event.before);
   const assembly = assemble(draft, event.before, { stage: null, pacing: "realistic" });
   const catcher = draft.get("C");
   const [home, back] = [catcher.where(0).at, assembly.ready - 0.3];

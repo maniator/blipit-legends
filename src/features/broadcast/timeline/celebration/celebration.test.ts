@@ -4,7 +4,7 @@ import { jointPositions } from "@feat/broadcast/motion/solver";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { makeMatchupState, playGame } from "@test/helpers/broadcast";
+import { makeMatchupState, playGame, playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../buildScript";
@@ -19,6 +19,7 @@ type Shown = Exclude<Pacing, "instant">;
 type Wanted = (event: PlayEvent) => boolean;
 
 const homer: Wanted = (e) => e.kind === "pitch" && e.result === "homerun" && !e.endsGame;
+const slam: Wanted = (e) => homer(e) && e.kind === "pitch" && e.runs === 4;
 const over: Wanted = (e) => (e.kind === "pitch" || e.kind === "steal") && e.endsGame;
 
 /** The scripts of a game that answer to `wanted`, each following on from the play before it. */
@@ -84,9 +85,14 @@ describe("celebrations", () => {
   beforeAll(async () => {
     const wanted: Wanted = (e) => homer(e) || over(e);
     for (const seed of [9, 10, 11, 5, 777]) all.push(...(await film(seed, wanted)));
+    // Grand slams are rare: as many more games as it takes to see one.
+    if (!all.some(({ event }) => slam(event))) {
+      const more = playUntil(90, { wanted: slam, count: 1 }).length - 1;
+      all.push(...(await film(90 + more, slam)));
+    }
     for (const seed of [3, 26, 35]) all.push(...(await film(seed, over, { late: true })));
     homers = only(all, homer);
-    slams = homers.filter(({ event }) => event.kind === "pitch" && event.runs === 4);
+    slams = only(all, slam);
     const ends = only(all, over);
     const walked = ({ event }: PlayScript) =>
       event.kind !== "session" &&
@@ -280,7 +286,8 @@ describe("celebrations", () => {
         const until = shots.find(({ t }) => t > hop.t0)?.t ?? Infinity;
         return shot.kind === "gathering" ? sum + Math.min(until, hop.t1) - hop.t0 : sum;
       }, 0);
-      expect(seen).toBeGreaterThan(2.5);
+      // How long he jumps varies a little with his height, which sets his stride on the way in.
+      expect(seen).toBeGreaterThan(2.2);
     }
   });
 

@@ -259,7 +259,14 @@ test.describe("3D substitutions", { tag: "@desktop-only" }, () => {
       await expect(send).toBeEnabled({ timeout: 60_000 });
       await send.click();
       await expect(panel).toHaveCount(0);
-      await page.getByRole("button", { name: "Substitution", exact: true }).click();
+      const card = page.getByTestId("broadcast-graphic");
+      await expect(card).toContainText("Pinch runner", { timeout: 30_000 });
+      // Whatever the size, the one who sent the runner in gets to see it.
+      await expect(card).toBeVisible();
+      await expect(card).toContainText("Now running");
+      await expect(card).toContainText("Torres at second");
+      if (!(await page.getByTestId("broadcast-manager-panel").isVisible())) await openManager(page);
+      await press(page, page.getByRole("button", { name: "Substitution", exact: true }));
       await expect(runner).toContainText("2nd: K. Patel", { timeout: 30_000 });
     });
   }

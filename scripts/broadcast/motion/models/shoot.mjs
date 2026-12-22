@@ -6,6 +6,7 @@
  *
  * Options: --frames 8  --from 0.3  --to 0.8  --views front,left  --styles 0,0.5,1  --side L
  *          --aims 1:1,-1:0 (swings: pull:loft)
+ *          --follow (the camera stays beside the hips: slides and dives)
  *          --speed 7  --span 2.3  --middle 1.2  --cell 230x300  --columns 8
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -29,6 +30,7 @@ const { values, positionals } = parseArgs({
     speed: { type: "string" },
     span: text("2.3"),
     middle: { type: "string" },
+    follow: { type: "boolean", default: false },
     cell: text("230x300"),
     columns: { type: "string" },
   },
@@ -63,6 +65,9 @@ try {
       for (const view of list(values.views)) {
         for (let i = 0; i < count; i += 1) {
           const t = from + ((to - from) * i) / Math.max(1, count - 1);
+          const z = values.follow
+            ? await page.evaluate(([name, at]) => window.models.hipsAt(name, at), [motion, t])
+            : 0;
           const angle = (ANGLES[view] * Math.PI) / 180;
           const distance = 7;
           const fov = (2 * Math.atan(span / 2 / distance) * 180) / Math.PI;
@@ -84,8 +89,8 @@ try {
                   },
                 },
               ],
-              from: [Math.sin(angle) * distance, middle + 0.6, Math.cos(angle) * distance],
-              to: [0, middle, 0],
+              from: [Math.sin(angle) * distance, middle + 0.6, z + Math.cos(angle) * distance],
+              to: [0, middle, z],
               fov,
             },
           });

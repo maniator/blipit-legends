@@ -1,11 +1,11 @@
 import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
-import { DEFENSIVE_POSITIONS, distance } from "@feat/broadcast/field/geometry";
+import { DEFENSIVE_POSITIONS, distance, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
 import { throwTime } from "./ballistics";
-import type { Finish } from "./baserunning";
+import type { Finish, Run } from "./baserunning";
 import {
   besideBag,
   bluff,
@@ -14,6 +14,8 @@ import {
   runBases,
   SCORED,
   settleOnBag,
+  slidesAgainst,
+  slideVariety,
 } from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
@@ -24,6 +26,7 @@ import type { Bag } from "./fielding";
 import {
   bagSpot,
   coverFor,
+  COVERS_AFTER,
   fieldBall,
   inFrontOf,
   offBag,
@@ -32,6 +35,7 @@ import {
 } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
+import { squaredBetween } from "./scriptDraft";
 import type { Stage } from "./stage";
 import type { ActorRole, Pacing } from "./types";
 
@@ -77,6 +81,36 @@ const leaveBox = ({ draft, event, contactAt }: PlayContext): number => {
   return end;
 };
 
+/** Metres from the middle of a bag to where a foot drags across its edge. */
+const BAG_EDGE = 0.17;
+const edgeOf = (bag: Bag): GroundPoint => {
+  const [middle, front] = [bagSpot(bag), inFrontOf(bag)];
+  const out = BAG_EDGE / distance(middle, front);
+  const at = (n: 0 | 1): number => middle[n] + (front[n] - middle[n]) * out;
+  return [at(0), at(1)];
+};
+/** Whose bag it is. Anybody else with the ball close by tosses it to whoever covers. */
+const AT_HOME: Record<Bag, readonly DefensivePosition[]> = {
+  0: ["1B"],
+  1: ["SS", "2B"],
+  2: ["3B"],
+  3: ["C"],
+};
+
+/** Metres from the bag where a teammate pulls up when the fielder takes it there alone. */
+const STANDS_BACK = 3;
+
+/** Where the back foot of a double-play turn comes down on the bag. */
+const pivotSpot = (
+  actor: ActorDraft,
+  { bag, from, onward }: { bag: Bag; from: GroundPoint; onward: GroundPoint },
+): GroundPoint => {
+  const middle = bagSpot(bag);
+  const [x, z] = edgeOf(bag);
+  const { yaw } = squaredBetween(yawToward(middle, from), yawToward(middle, onward));
+  return actor.spotFor("field_pivot", "touch", [x, 0, z], yaw);
+};
+
 /** Fielders retire runners on the bases, one throw after another. */
 const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
   const { draft, event, plan, contactAt } = ctx;
@@ -90,14 +124,33 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     const bag = move.outAt as Bag;
     const more = i < outs.length - 1;
     const cover = coverFor(bag, plan.fielder);
-    const spot = inFrontOf(bag);
     const from = draft.get(holder).where(ready).at;
+    const onward = more ? bagSpot(outs[i + 1].outAt as Bag) : undefined;
+    const spot = onward ? pivotSpot(draft.get(cover), { bag, from, onward }) : inFrontOf(bag);
     const metres = distance(from, spot);
     let arrive: number;
-    if (metres < 7 && i === 0 && !more) {
-      // Close enough to take it to the bag unassisted.
-      arrive = Math.max(caughtAt + 0.6, caughtAt + metres / 4.6 + 0.7);
-      draft.get(holder).go({ t0: caughtAt + 0.45, t1: arrive, via: [spot] });
+    const near = metres < 7 && i === 0 && !more;
+    const unassisted = near && AT_HOME[bag].includes(holder);
+    if (unassisted) {
+      // Close enough to take it to their own bag unassisted.
+      const step = edgeOf(bag);
+      arrive = caughtAt + distance(from, step) / 4.6 + 0.7;
+      const actor = draft.get(holder);
+      actor.go({ t0: caughtAt + 0.45, t1: arrive, via: [step] });
+      // Off it again, out of the way of whoever comes through.
+      actor.go({ t0: arrive + 0.05, t1: arrive + 0.6, via: [spot] });
+      // Whoever came to cover sees it is not needed and leaves them the room.
+      const helper = draft.get(cover);
+      const breaks = contactAt + COVERS_AFTER;
+      const start = helper.where(breaks).at;
+      const far = distance(start, spot);
+      const k = Math.max(0, 1 - STANDS_BACK / far);
+      const stop: GroundPoint = [
+        start[0] + (spot[0] - start[0]) * k,
+        start[1] + (spot[1] - start[1]) * k,
+      ];
+      const t1 = breaks + k * (far / 5.6 + 0.5);
+      helper.go({ t0: breaks, t1, via: [stop], yaw: yawToward(stop, step), then: "field_ready" });
     } else {
       const inbound = draft.get(cover);
       const breaks = contactAt + 0.35;
@@ -112,15 +165,17 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
         : bag === 0
           ? "field_stretch_first"
           : "field_catch_high";
-      const throwMotion = i > 0 ? null : "field_throw";
-      draft.throwTo({ from: holder, to: cover, release, arrive, throwMotion, catchMotion });
+      const throwMotion = i > 0 ? null : near ? "field_toss" : "field_throw";
+      draft.throwTo({ from: holder, to: cover, release, arrive, throwMotion, catchMotion, onward });
       holder = cover;
       if (more) {
         const pivot = getMotionInfo("field_pivot").markers;
         ready = arrive + ((pivot.release ?? 0.75) - (pivot.catch ?? 0.3));
       }
     }
-    const beaten = Math.max(naturalArrival(move.from, bag, contactAt), arrive + 0.22);
+    // Nobody runs into a fielder who is still on the bag with the ball.
+    const margin = unassisted ? 0.6 : 0.22;
+    const beaten = Math.max(naturalArrival(move.from, bag, contactAt), arrive + margin);
     runTo(ctx, move, { bag, arrive: beaten, finish: bag === 0 ? "through" : "slide" });
     // Umpires let the runner get there before they call it, unless the ball wins by a mile.
     const close = !more && beaten - arrive < CLOSE;
@@ -138,10 +193,19 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
   return { settledAt };
 };
 
+/** The same for runners who will be safe and who will be out, so a slide gives nothing away. */
+const slideFor = ({ event }: PlayContext, { from }: RunnerMove, to: Bag): Run["slide"] => ({
+  // Once the ball is caught nobody is forced anywhere.
+  against: CAUGHT.has(event.result ?? "")
+    ? "throw"
+    : slidesAgainst({ from, to }, event.before.baseLayout),
+  vary: slideVariety(event, from),
+});
+
 const runTo = (
   ctx: PlayContext,
   move: RunnerMove,
-  { bag, arrive, finish }: { bag: Bag; arrive: number; finish: Finish },
+  { bag, arrive, finish }: Pick<Run, "arrive" | "finish"> & { bag: Bag },
 ): void => {
   const batter = move.from === "batter";
   runBases(ctx.draft, roleOf(move), {
@@ -150,6 +214,7 @@ const runTo = (
     start: batter ? leaveBox(ctx) : ctx.contactAt + 0.22,
     arrive,
     finish,
+    slide: slideFor(ctx, move, bag),
     speed: batter ? OUT_OF_BOX : undefined,
   });
 };
@@ -261,6 +326,7 @@ const advanceSafely = (
         start,
         arrive: runner.arrive,
         finish: finishFor(runner, { close: runner === close, plan }),
+        slide: slideFor(ctx, runner.move, runner.bag),
       });
     } else {
       const finish = finishFor(runner, { close: runner === close, plan });
@@ -268,8 +334,10 @@ const advanceSafely = (
     }
     settledAt = Math.max(settledAt, runner.arrive + 0.15);
     if (runner.bag === 3) {
-      // Nobody goes in after the run that wins it: they turn round for the hitter.
-      if (!draft.wonBy) headIn(draft, role, { t: runner.arrive + SCORED, team, jog: true });
+      // Nobody gets up from a slide before it is over, and nobody goes in after the run that wins
+      // it: they turn round for the hitter.
+      const upAt = runner.arrive + (runner === close ? 1.85 : SCORED);
+      if (!draft.wonBy) headIn(draft, role, { t: upAt, team, jog: true });
     } else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
   }
   return { settledAt, wonAt };
@@ -311,7 +379,7 @@ const roundTheBases = (ctx: PlayContext): number => {
 };
 
 /** How a swing finishes: -1 for a ball on the ground, 1 for one in the air. */
-const LOFT: Partial<Record<NonNullable<PitchEvent["contact"]>, number>> = {
+export const LOFT: Partial<Record<NonNullable<PitchEvent["contact"]>, number>> = {
   weak_grounder: -1,
   hard_grounder: -0.5,
   medium_fly: 0.5,
@@ -405,5 +473,7 @@ export const playBall = (
   const won = event.outs === 0 && safe.wonAt !== null;
   if (won) draft.revealAt = Math.min(draft.revealAt, safe.wonAt! + 0.1);
   draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.2];
-  return Math.max(draft.revealAt + 1, caughtAt + 1.2, draft.call?.until ?? 0);
+  // Not over while the ball is still on its way to somebody.
+  const lastCatch = Math.max(...draft.ball.map((b) => (b.kind === "flight" ? b.t1 : 0)));
+  return Math.max(draft.revealAt + 1, caughtAt + 1.2, lastCatch + 0.3, draft.call?.until ?? 0);
 };

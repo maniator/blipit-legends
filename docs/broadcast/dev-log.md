@@ -2,6 +2,17 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Slides and dives that fit the play
+
+- Runners now have four ways into a bag: feet first and staying down until the call, a pop-up slide, a hook slide away from the tag, and a headfirst dive with a hand kept on the bag. Before this every slide was the same feet-first one.
+- What is known as the ball is hit decides which are possible (`slidesAgainst` and `chooseSlide` in `timeline/baserunning.ts`): feet first on a force, a dive, a hook or feet first against a steal's tag, anything on other throws, and no pop-up at home. Safe or out plays no part, because the slide comes before the call. Stable text about the play picks one, never the game's random numbers. The runner reaches the bag at the same moment as before.
+- On a steal the tag goes on whatever reaches for the bag, a hand or a foot.
+- The hook is only used by those who move right-handed. Only a left-handed batter stretching a hit slides mirrored, and the hook would take them into the tag.
+- Fixed with it: both legs up in a V on the feet-first slide, knees up to 6 cm under the dirt in the dive, slides that stopped just outside third base and beside home plate, and, at the quicker speeds, a runner who jumped back almost 4 m when the next play began during the slide.
+- The game has no pickoff throws, so there is no dive back to the bag.
+- Reviewed with the BMAD code review and a game review, which found the slide giving away the call, a diver tagged after letting go of the bag, and a hook that began with a hop. A second round found a catcher who glided after a pitch, a diver who got up on hands in the air, and slides on steals that changed with the speed.
+- No download added.
+
 ## 2026-12-22 — Celebrations
 
 - Home runs: a short greeting at the plate, a few seconds of jumping about for four runs, then everybody goes in and the high fives are in the dugout. Nobody comes out on the field. Walk-offs: the whole team piles on. Wins in the field: pitcher and catcher shake hands, then two files pass with a slap for everybody. The losing side hangs its heads and walks in.
@@ -28,6 +39,12 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Career numbers come from finished games on this device, without the current one. Averages need the career page's minimums, 20 at-bats or 10 innings.
 - No download added. Nothing animates opacity or transform.
 - Reviewed with the BMAD code review (three independent reviewers) and a game review as designer, player and QA. The points above about manager moves came from it, as did "Mid 3" in the line score, wider columns for extra innings and as much of the first name as tells two namesakes apart. A second game review, by the game review skill, found lineups cut off on upright tablets; positions now show on wide screens only, so names fit. Left for later: starters' ERA on phones, the dugout shot matching the lineup shown, and Skip clearing the opening without the first pitch.
+
+## 2026-12-22 — Pinch runners
+
+- Replacing the player on a base is now its own play event, `pinch_runner`, with the base. It was reported as a pinch hitter, so the card said "Now batting" and someone walked out with a bat.
+- The new runner jogs from the dugout to the bag, the old one makes room and jogs off, and the card names both and the base. Brisk and Fast pick the runner up part of the way out.
+- The booth has its own words for it. They are not recorded yet, so with the recorded announcers the change is shown without a call.
 
 ## 2026-12-21 — Review findings and lighter ballpark
 
