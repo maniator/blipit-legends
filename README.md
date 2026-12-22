@@ -77,7 +77,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **Installable PWA** — add to your Android or desktop home screen for a native app experience with its own ⚾ icon.
 - **3D Broadcast (beta)** — watch the same game like a TV broadcast, in a 3D ballpark with a crowd, replays and announcers. See [3D Broadcast](#3d-broadcast-beta).
 - **League Mode** — create a Mini season with 8 teams, a 14-day Sprint schedule, and full standings tracking. Choose All autogen, Mixed, or Hand-pick team mode. Four autogen themes: Classic (city + animal), Sci-fi (planet + role), Whimsical (food + verb-er), or Mix. Use the parity slider to control how evenly matched teams are. Manage one team or just watch, and advance the season day by day. Games you skip are really played, with the same rules as the ones you watch, and are fully deterministic from the master seed.
-- **Auto-play** — the game plays itself at Slow, Normal, Fast or Instant speed. Pause and resume whenever you like.
+- **Auto-play** — the game plays itself at Slow, Normal, Fast or Instant speed. (3D Broadcast has its own speeds.) Pause and resume whenever you like.
 - **Play-by-play announcements** — in the Classic view, the Web Speech API narrates every pitch, hit, and out. 3D Broadcast has its own two announcers.
 - **Live scoreboard** — line score with per-inning runs, hits, balls/strikes/outs indicator, and an EXTRA INNINGS banner when the game goes deep.
 - **Live batting stats panel** — AB, H, HR, RBI, AVG, OBP, and SLG for every batter in both lineups, updated in real time.
@@ -114,7 +114,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 
 3D Broadcast is another way to watch, not another game: the same simulation decides every play, and 3D shows it. It is in beta, so expect a few visual errors on the field.
 
-- **Turn it on** with the **Classic / 3D** switch on the New Game screen, or at any time during a game. Classic is the default.
+- **Turn it on** under **How do you want to watch?** on the New Game screen, or with the switch at any time during a game. Classic is the default.
 - **Watch your way:** on TV, on the radio (which needs no 3D picture), or from a seat you pick in the stands.
 - **Announcers:** two voices, in a television or a radio style, with optional captions.
 - **Cameras and replays:** an automatic director, fixed cameras, a free view, and replays.

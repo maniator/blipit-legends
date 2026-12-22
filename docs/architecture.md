@@ -42,7 +42,7 @@ What holds for the code that is there:
 
 - **One way in.** `createGame(setup)` starts a game. `advance` moves it on, taking answers and orders, and returns the new game and an ordered list of events. The box score (`openBook`, `writeBook`) is built only from those events.
 - **It knows nothing about the app.** It imports nothing from outside its folder, and has no page, clock, network, `Math.random` or browser math whose last digit can differ. ESLint enforces this.
-- **Parts use only the parts below them,** also enforced by ESLint. From the top: `steps` (what happens when), then `brains` (what players and managers try) and `referee` (what the rules say happened), which never use each other, then `physics`, `people`, `random`, `math` and `contract` (the shared types). `book` uses only `contract`. `save` stores and reopens games.
+- **Parts use only the parts below them,** also enforced by ESLint. From the top: `save` (stores and reopens games, the one layer ESLint doesn't check), `steps` (what happens when), then `brains` (what players and managers try) and `referee` (what the rules say happened), which never use each other, then `physics`, `people`, `random`, `math` and `contract` (the shared types). `book` uses only `contract`.
 - **Chance is looked up, not drawn in order.** Each number comes from the seed and what it is for, so a new roll doesn't disturb the others.
 - **`@blipit/engine/testing`** has ready-made teams, a runner for whole games and a check that a finished game adds up.
 
@@ -51,9 +51,9 @@ What holds for the code that is there:
 3D Broadcast (`src/features/broadcast/`) shows a game like a TV broadcast. It is in beta and opt-in: the `gameView` setting starts as `"classic"`, and the player switches on the setup screen or during a game. [broadcast/architecture.md](broadcast/architecture.md) covers how it is built. Where it meets the rest of the app:
 
 - **It reads, and never decides.** `playEvents.ts` turns each change of `State` into typed facts, using no random numbers. 3D acts those out. Seeds, saves and results are the same in both views.
-- **Two states, one game.** `PresentationProvider` (`context/presentation.tsx`) holds back what the page shows until the play has been seen, so nothing gives it away. Saving, stats and league results keep reading the real state (`useAuthoritativeGameContext`). In Classic there is nothing to wait for.
+- **Two states, one game.** `PresentationProvider` (`context/presentation.tsx`) holds back what the page shows until the play has been seen, so nothing gives it away. Saving, career stats and league results run in `GameInner`, above the provider, so they see the real state. Code below the provider that needs it uses `useAuthoritativeGameContext`. In Classic there is nothing to wait for.
 - **It holds the next pitch.** Auto-play waits until everything simulated has been shown (`usePresentationGate`).
-- **It loads only when asked for.** `BroadcastGate` downloads it on first use, so Classic games never fetch three.js. If it can't load or crashes, the game goes on in Classic. The service worker leaves it out of the first install and keeps it after that.
+- **It loads only when asked for.** `BroadcastGate` downloads it on first use, so Classic games never fetch three.js. (The team editor's uniform preview fetches it when opened.) If it can't load or crashes, the game goes on in Classic. The service worker leaves it out of the first install and keeps it after that.
 
 ## Route Architecture (Stage 4A)
 
@@ -100,7 +100,7 @@ The app uses **React Router v7** (`react-router` package — not `react-router-d
 
 Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts`:
 
-> **Note:** The game is always auto-play unless paused. There is **no step-by-step pitch mode**. The scheduler runs continuously at the selected speed and only pauses when: (a) the user presses the pause button, (b) a Manager Mode decision is pending, (c) the tab or app is in the background (`useAway`; Picture-in-Picture and radio can keep it going), (d) 3D Broadcast is still showing the last play or holding the game, or (e) `GamePage` unmounts.
+> **Note:** The game is always auto-play unless paused. There is **no step-by-step pitch mode**. The scheduler runs continuously, in Classic at the selected speed and in 3D at that view's own pace. It only pauses when: (a) the user presses the pause button, (b) a Manager Mode decision is pending, (c) the tab or app is in the background (`useAway`; Picture-in-Picture and radio can keep it going), (d) 3D Broadcast is still showing the last play or holding the game, (e) the help, or Decision Tuning on a phone, is open, or (f) `GamePage` unmounts.
 
 - Speech-gated `setTimeout` scheduler (`tick`) that calls `handlePitch()`. Receives `inning` and `atBat` as direct values for proper React dependency tracking.
 - **Route-aware pause** — `GamePage` unmounts when the user navigates away from `/game`, which cancels the scheduler's cleanup function. No `isRouteActive` flag needed — the component lifecycle handles it.
@@ -112,7 +112,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 | What                                                               | Where                                                       |
 | ------------------------------------------------------------------ | ----------------------------------------------------------- |
 | Game save state + events                                           | RxDB (`saves` + `events` collections via `useRxdbGameSync`) |
-| UI preferences (speed, volume, managerMode, strategy, managedTeam) | `localStorage` (scalars only)                               |
+| UI preferences (speed, volume, managerMode, strategy, managedTeam) | `localStorage`                                              |
 
 ---
 
@@ -176,7 +176,7 @@ Rules for changing it:
 
 `src/sw.ts` is a **module service worker** registered at `/sw.js` with `{ type: "module" }`. It uses `self.__WB_MANIFEST` (the precache list injected at build time by `vite-plugin-pwa`'s `injectManifest` strategy), serves those files from the cache, and listens for `notificationclick` events, posting `{ type: 'NOTIFICATION_ACTION', action, payload }` to the page.
 
-**3D Broadcast** files are not in that list, because they are large and optional. The worker keeps them once 3D has been used: code cache-first, models and sounds network-first.
+**3D Broadcast** files are not in that list, because they are large and optional. The worker keeps them once 3D has been used: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
 
 **Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
 
