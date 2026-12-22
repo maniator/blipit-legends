@@ -6,6 +6,7 @@ import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { mayReplayLeftGames, replayQuestion } from "@feat/leagues/utils/leftGames";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -61,7 +62,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   }, [season, seasonTeams]);
 
   const handleSimulateDay = React.useCallback(async () => {
-    if (!seasonId) return;
+    if (!seasonId || !(await mayReplayLeftGames(seasonId, userSeasonTeamId))) return;
     setSimError(null);
     setNextGameReady(false);
     setNextGameId(null);
@@ -96,6 +97,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
   const handleAutoSimNextGame = React.useCallback(async () => {
     if (!nextGameId || !seasonId || launchingGame) return;
+    if (keptLeagueGame(nextGameId) && !window.confirm(replayQuestion(1))) return;
     setLaunchingGame(true);
     setSimError(null);
     try {

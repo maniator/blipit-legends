@@ -12,6 +12,7 @@ import { reportGameStarted, useGameFinishedReport } from "@feat/gameplay/analyti
 import Announcements from "@feat/gameplay/components/Announcements";
 import Diamond from "@feat/gameplay/components/Diamond";
 import GameControls from "@feat/gameplay/components/GameControls";
+import GameNote from "@feat/gameplay/components/GameNote";
 import HitLog from "@feat/gameplay/components/HitLog";
 import LineScore from "@feat/gameplay/components/LineScore";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
@@ -37,6 +38,7 @@ import {
   markOtherGameStarted,
   readSeasonGameProgress,
 } from "@feat/leagues/storage/seasonGameProgress";
+import { isLeagueCopy, leagueCopyId, leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { type GameProgress, useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -100,12 +102,16 @@ const maybeShowStealClampToast = (
   }
 };
 
+/** A save of a league game needs a look at its season first, so it opens only when it is picked. */
+const canResume = (save: SaveRecord): boolean =>
+  save.stateSnapshot != null && leagueGameIdOfSave(save) === null;
+
 /** Finds the best save to auto-resume: prefer seed+snapshot match, fallback to any snapshot. */
 const findMatchedSave = (saves: SaveRecord[]): SaveRecord | null => {
   const currentSeed = getSeed()?.toString(36);
   let anySnapshot: SaveRecord | null = null;
   for (const s of saves) {
-    if (s.stateSnapshot == null) continue;
+    if (!canResume(s)) continue;
     if (currentSeed != null && s.seed === currentSeed) return s; // best match
     if (anySnapshot == null) anySnapshot = s; // first snapshot fallback
   }
@@ -118,7 +124,20 @@ const findMatchedSave = (saves: SaveRecord[]): SaveRecord | null => {
  */
 const resolveInstanceId = ({ id, setup }: Pick<ResumableGame, "id" | "setup">, state: State) => {
   if (setup.seasonGameId) return setup.seasonGameId;
-  return state.gameInstanceId?.startsWith("sg_") ? id : state.gameInstanceId;
+  const seasonGameId = leagueGameIdOfSave({ setup, stateSnapshot: { state, rngState: null } });
+  return seasonGameId ? leagueCopyId(id, seasonGameId) : state.gameInstanceId;
+};
+
+/** Stores right away that a save goes on as a copy, so that a reload finds it as one. */
+const keepAsLeagueCopy = (save: SaveRecord) => {
+  const snapshot = save.stateSnapshot;
+  if (!snapshot || snapshot.state.gameOver || leagueGameIdOfSave(save) === null) return;
+  const state = { ...snapshot.state, gameInstanceId: resolveInstanceId(save, snapshot.state) };
+  SaveStore.updateProgress(save.id, state.pitchKey, {
+    stateSnapshot: { ...snapshot, state },
+  }).catch((err: unknown) => {
+    appLog.error("GameInner: could not store that a save is a copy", err);
+  });
 };
 
 /** What it takes to continue a game: a save, or a season game with an empty id. */
@@ -159,7 +178,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   onSavingStateChange,
   onGameOver,
 }) => {
-  const { dispatch, dispatchLog, teams, gameOver } = useGameContext();
+  const { dispatch, dispatchLog, teams, gameOver, gameInstanceId } = useGameContext();
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
@@ -300,7 +319,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     const findGame = async (): Promise<ResumableGame | "saved" | null> => {
       if (seasonGameLeft === null) {
         const all = await SaveStore.listSaves();
-        return all.some((save) => save.stateSnapshot != null) ? "saved" : null;
+        return all.some(canResume) ? "saved" : null;
       }
       const open = progress !== null && (await isSeasonGameOpen(progress.setup.seasonGameId));
       return open ? { ...progress, id: "" } : null;
@@ -592,6 +611,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         : getDefaultDecisionValues(),
     );
 
+    keepAsLeagueCopy(pendingLoadSave);
     rxSaveIdRef.current = pendingLoadSave.id;
     // If the loaded save was already FINAL, mark it so history sync skips re-commit.
     setWasAlreadyFinalOnLoad(snap.state.gameOver === true);
@@ -659,6 +679,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           : getDefaultDecisionValues(),
       );
 
+      keepAsLeagueCopy(slot);
       rxSaveIdRef.current = slot.id;
       // If the loaded save was already FINAL, mark it so history sync skips re-commit.
       setWasAlreadyFinalOnLoad(snap.state.gameOver === true);
@@ -693,6 +714,12 @@ const GameInner: React.FunctionComponent<Props> = ({
         >
           There is no saved game to continue here.
         </StatusBanner>
+      )}
+      {gameActive && isLeagueCopy(gameInstanceId) && (
+        <GameNote variant="info" title="Copy of a league game">
+          This league game can&apos;t be played for its season any more, so the result here
+          won&apos;t count in the standings.
+        </GameNote>
       )}
       {showStealClampToast && (
         /* role="status" implies aria-live="polite" — no need to add it explicitly */

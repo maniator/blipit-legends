@@ -5,6 +5,7 @@
  * engine are to be kept in the engineGames collection.
  */
 import { loadLeagueGame } from "@feat/leagues/utils/leagueGame";
+import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
 import { forgetStartedGame } from "@feat/saves/storage/startedGame";
 
 import { getDb } from "@storage/db";
@@ -12,6 +13,7 @@ import type { SaveRecord } from "@storage/types";
 
 import {
   lastSeasonGameId,
+  pitchOf,
   readSeasonGameProgress,
   writeSeasonGameProgress,
 } from "./seasonGameProgress";
@@ -53,36 +55,44 @@ export const continueLeagueGame = (seasonGameId: string): boolean => {
   return true;
 };
 
-/**
- * Lets a league game go on from a save that was made during it, so that its result counts.
- *
- * @returns The league game's id. Null when the save is of another kind of game, or when the
- * league game can't be played any more: the save is then a copy that counts for no season.
- */
-export const continueLeagueGameFromSave = async ({
-  seed,
-  setup,
-  stateSnapshot,
-}: SaveRecord): Promise<string | null> => {
-  const id = leagueGameIdOfSave({ setup, stateSnapshot });
-  if (id === null || !stateSnapshot || stateSnapshot.state.gameOver) return null;
-  const game = await loadLeagueGame(await getDb(), id);
-  if (game.status !== "open") return null;
-  // Older saves of a watched game name a managed team, although nobody could manage it.
-  const managedTeam = game.playersSide === null ? null : setup.managedTeam;
-  writeSeasonGameProgress({
-    seed,
-    setup: { ...setup, managedTeam, seasonGameId: id },
-    stateSnapshot,
-  });
-  return id;
-};
+export type SavedLeagueGame =
+  /** It goes on at its own page. */
+  | { status: "continued"; seasonGameId: string }
+  /** Another kind of save, or the league game can't be played any more. */
+  | { status: "not_playable" }
+  /** The player keeps what was played since the save. */
+  | { status: "declined" };
 
-/** The league game that a save was made in. */
-export const leagueGameIdOfSave = ({
-  setup,
-  stateSnapshot,
-}: Pick<SaveRecord, "setup" | "stateSnapshot">): string | null => {
-  const id = setup?.seasonGameId ?? stateSnapshot?.state?.gameInstanceId;
-  return id?.startsWith("sg_") ? id : null;
+/**
+ * Lets a league game go on from a save that was made during it, so that its result counts. Asks
+ * first when that loses something.
+ *
+ * @throws When the season can't be read or the game can't be kept. Nothing has changed then.
+ */
+export const continueLeagueGameFromSave = async (
+  save: SaveRecord,
+  signal: AbortSignal,
+): Promise<SavedLeagueGame> => {
+  const { seed, setup, stateSnapshot } = save;
+  const id = leagueGameIdOfSave(save);
+  if (id === null || !stateSnapshot || stateSnapshot.state.gameOver) {
+    return { status: "not_playable" };
+  }
+  const game = await loadLeagueGame(await getDb(), id);
+  signal.throwIfAborted();
+  if (game.status !== "open") return { status: "not_playable" };
+
+  // Older saves always name a managed team, also when the game was only watched.
+  const managedTeam = setup.managedTeam === null ? null : game.playersSide;
+  const progress = { seed, setup: { ...setup, managedTeam, seasonGameId: id }, stateSnapshot };
+  const kept = readSeasonGameProgress(id);
+  if (kept && pitchOf(kept) > pitchOf(progress)) {
+    const goBack = window.confirm(
+      `You have played this league game further, up to inning ${kept.stateSnapshot.state.inning}. ` +
+        `Loading this save takes it back to inning ${stateSnapshot.state.inning}. Continue?`,
+    );
+    if (!goBack) return { status: "declined" };
+  }
+  if (!writeSeasonGameProgress(progress)) throw new Error("No room to keep the league game");
+  return { status: "continued", seasonGameId: id };
 };

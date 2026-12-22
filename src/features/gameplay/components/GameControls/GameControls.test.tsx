@@ -37,8 +37,13 @@ vi.mock("@feat/gameplay/hooks/useGameRefs", () => ({
 }));
 
 vi.mock("@feat/saves/components/SavesModal", () => ({
-  default: ({ onLoadSave }: { onLoadSave?: (slot: unknown) => void }) => (
-    <button onClick={() => onLoadSave?.({ id: "save_1" })}>Load test save</button>
+  default: (props: { managedTeam: unknown; onLoadSave?: (slot: unknown) => void }) => (
+    <button
+      data-managed-team={String(props.managedTeam)}
+      onClick={() => props.onLoadSave?.({ id: "save_1" })}
+    >
+      Load test save
+    </button>
   ),
 }));
 
@@ -323,6 +328,14 @@ describe("GameControls", () => {
       renderLeagueGame(<GameControls onBackToHome={vi.fn()} onNewGame={vi.fn()} />, true);
       expect(screen.queryByTestId("back-to-home-button")).not.toBeInTheDocument();
       expect(screen.getByTestId("new-game-button")).toHaveTextContent("Back to schedule");
+    });
+
+    it.each([
+      [true, "0"],
+      [false, "null"],
+    ])("saves who is managed (Manager Mode allowed: %s)", async (managerModeAllowed, team) => {
+      renderLeagueGame(<GameControls gameStarted managerModeAllowed={managerModeAllowed} />);
+      expect(await screen.findByText("Load test save")).toHaveAttribute("data-managed-team", team);
     });
 
     it("hands a loaded save to the page instead of replacing the league game", async () => {

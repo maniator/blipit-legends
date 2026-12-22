@@ -99,6 +99,19 @@ describe("season game progress", () => {
       expect([inningKept("sg_1"), inningKept("sg_2")]).toEqual([4, 7]);
     });
 
+    it("moves again when an open tab of that version played on", () => {
+      expect(inningKept("sg_1")).toBe(4);
+      const at = (inning: number, pitchKey: number) =>
+        JSON.stringify({
+          ...progress,
+          stateSnapshot: { state: makeState({ inning, pitchKey }), rngState: 42 },
+        });
+      localStorage.setItem("seasonGameInProgress", at(8, 200));
+      expect(inningKept("sg_1")).toBe(8);
+      localStorage.setItem("seasonGameInProgress", at(2, 20));
+      expect(inningKept("sg_1")).toBe(8);
+    });
+
     it("does not become the last game again when it wasn't", () => {
       localStorage.removeItem("seasonGameWasLast");
       expect(inningKept("sg_1")).toBe(4);

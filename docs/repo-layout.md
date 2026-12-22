@@ -106,7 +106,7 @@
     │   │       └── styles.ts           # Styled components for modal; HelpButton re-exported from GameControls/styles
     │   ├── saves/                  # /saves route + save persistence
     │   │   ├── pages/SavesPage/
-    │   │   │   ├── index.tsx           # Exhibition Saves page at /saves
+    │   │   │   ├── index.tsx           # Saves page at /saves
     │   │   │   └── styles.ts           # Styled components for saves page
     │   │   ├── components/SavesModal/
     │   │   │   ├── index.tsx           # Save management overlay: list, create, load, delete, export, import

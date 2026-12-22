@@ -31,16 +31,23 @@ const parseProgress = (stored: string | null): SeasonGameProgress | null => {
   }
 };
 
+/** How far a kept game is. */
+export const pitchOf = ({ stateSnapshot }: SeasonGameProgress): number =>
+  stateSnapshot.state.pitchKey ?? 0;
+
 /** Gives a game kept by an older version its own entry. */
 const moveSingleGame = (): void => {
   const stored = localStorage.getItem(SINGLE_GAME_KEY);
   if (stored === null) return;
-  const id = parseProgress(stored)?.setup.seasonGameId;
+  const progress = parseProgress(stored);
   // Removed first, because there may be no room for the game twice.
   localStorage.removeItem(SINGLE_GAME_KEY);
-  if (!id) return;
+  if (!progress) return;
+  const id = progress.setup.seasonGameId;
   try {
-    if (localStorage.getItem(KEY_PREFIX + id) === null) {
+    // A tab that still runs the older version may have written after the first move.
+    const moved = parseProgress(localStorage.getItem(KEY_PREFIX + id));
+    if (!moved || pitchOf(moved) < pitchOf(progress)) {
       localStorage.setItem(KEY_PREFIX + id, stored);
     }
     if (localStorage.getItem(LAST_GAME_KEY) === "true") localStorage.setItem(LAST_GAME_KEY, id);
@@ -50,14 +57,17 @@ const moveSingleGame = (): void => {
   }
 };
 
-export const writeSeasonGameProgress = (progress: SeasonGameProgress): void => {
+/** @returns False when there was no room for it, or storage is blocked. */
+export const writeSeasonGameProgress = (progress: SeasonGameProgress): boolean => {
   const { seasonGameId } = progress.setup;
   try {
     moveSingleGame();
     localStorage.setItem(LAST_GAME_KEY, seasonGameId);
     localStorage.setItem(KEY_PREFIX + seasonGameId, JSON.stringify(progress));
+    return true;
   } catch (err) {
     appLog.warn("[seasonGameProgress] could not keep the season game:", err);
+    return false;
   }
 };
 
@@ -99,14 +109,16 @@ export const readSeasonGameProgress = (seasonGameId: string): SeasonGameProgress
   }
 };
 
+const keptSeasonGameIds = (): string[] =>
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith(KEY_PREFIX))
+    .map((key) => key.slice(KEY_PREFIX.length));
+
 /** Drops kept games that can't go on: they were finished another way, or their season ended. */
 export const dropClosedSeasonGames = async (
   getDbFn: () => Promise<BallgameDb> = getDb,
 ): Promise<void> => {
-  const ids = Object.keys(localStorage)
-    .filter((key) => key.startsWith(KEY_PREFIX))
-    .map((key) => key.slice(KEY_PREFIX.length));
-  for (const id of ids) {
+  for (const id of keptSeasonGameIds()) {
     if (!(await isSeasonGameOpen(id, getDbFn))) clearSeasonGameProgress(id);
   }
 };
