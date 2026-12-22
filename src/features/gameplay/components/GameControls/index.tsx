@@ -4,6 +4,7 @@ import BroadcastGate from "@feat/broadcast/components/BroadcastGate";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
+import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { Strategy } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -35,7 +36,7 @@ type Props = {
   onNewGame?: () => void;
   gameStarted?: boolean;
   onLoadSave?: (slot: SaveRecord) => void;
-  /** Routes back to the Home screen. When provided a "← Home" button is shown. */
+  /** Leaves the game. When provided, a back button is shown. */
   onBackToHome?: () => void;
   /** When true, shows a disabled "Saving…" button instead of "New Game". */
   isCommitting?: boolean;
@@ -96,7 +97,12 @@ const GameControls: React.FunctionComponent<Props> = ({
     pendingDecision,
   } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
+  const { leadsTo, openSave } = useGamePlace();
   const handleLoadSave = (slot: SaveRecord) => {
+    if (openSave) {
+      openSave(slot);
+      return;
+    }
     onLoadSave?.(slot);
     notifySaveLoaded();
   };
@@ -175,17 +181,20 @@ const GameControls: React.FunctionComponent<Props> = ({
     onOpenChange: handleDecisionPanelOpenChange,
   };
 
+  // After a league game both buttons would lead to the schedule.
+  const showBack = onBackToHome && !(leadsTo === "schedule" && gameOver && onNewGame);
+
   return (
     <>
       <Controls>
-        {onBackToHome && (
+        {showBack && (
           <Button
             $variant="home"
             onClick={onBackToHome}
             disabled={isCommitting}
             data-testid="back-to-home-button"
           >
-            ← Home
+            {leadsTo === "schedule" ? "← Schedule" : "← Home"}
           </Button>
         )}
         {gameOver &&
@@ -196,7 +205,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             </Button>
           ) : (
             <Button $variant="new" onClick={onNewGame} data-testid="new-game-button">
-              New Game
+              {leadsTo === "schedule" ? "Back to schedule" : "New Game"}
             </Button>
           ))}
         <React.Suspense

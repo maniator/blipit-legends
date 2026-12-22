@@ -57,15 +57,16 @@ Pre-commit hooks (Husky + lint-staged) auto-run ESLint fix, Prettier, and Vitest
 
 Routes are defined in `src/router.tsx` using `createBrowserRouter`. `AppShell` is a pure layout component that passes navigation callbacks via outlet context — it does **not** mount the game persistently. The game lives at `/game` and mounts/unmounts with the route.
 
-| Route                                        | Component                                               |
-| -------------------------------------------- | ------------------------------------------------------- |
-| `/`                                          | `HomeScreen`                                            |
-| `/exhibition/new`                            | `ExhibitionSetupPage` — new game entry point            |
-| `/game`                                      | `GamePage` — mounts on entry, unmounts on navigate-away |
-| `/saves`                                     | `SavesPage`                                             |
-| `/teams`, `/teams/new`, `/teams/:id/edit`    | `ManageTeamsScreen`                                     |
-| `/help/…`                                    | Static Starlight site in `help-site/` (not React)       |
-| `/stats/:teamId`, `/stats/players/:playerId` | Career stats pages                                      |
+| Route                                        | Component                                                |
+| -------------------------------------------- | -------------------------------------------------------- |
+| `/`                                          | `HomeScreen`                                             |
+| `/exhibition/new`                            | `ExhibitionSetupPage` — new game entry point             |
+| `/game`                                      | `GamePage` — mounts on entry, unmounts on navigate-away  |
+| `/game/league/:seasonGameId`                 | `LeagueGamePage` — one league game, back to its schedule |
+| `/saves`                                     | `SavesPage`                                              |
+| `/teams`, `/teams/new`, `/teams/:id/edit`    | `ManageTeamsScreen`                                      |
+| `/help/…`                                    | Static Starlight site in `help-site/` (not React)        |
+| `/stats/:teamId`, `/stats/players/:playerId` | Career stats pages                                       |
 
 `InstructionsModal`, `SavesModal`, and `DecisionPanel` are lazy-loaded via `React.lazy()` in `GameControls/index.tsx`.
 

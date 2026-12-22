@@ -5,12 +5,13 @@
 import "fake-indexeddb/auto";
 
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import { teamsV1CollectionConfig } from "@feat/customTeams/storage/schemaV1";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { patchStored, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
-import { createRxDatabase, overwritable, type RxDatabase } from "rxdb";
+import { createRxDatabase, overwritable, type RxCollectionCreator, type RxDatabase } from "rxdb";
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { filter, firstValueFrom } from "rxjs";
@@ -419,6 +420,37 @@ describe("a tab that is behind another one", () => {
     });
     switchTo(reloaded);
     expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
+  }, 30_000);
+
+  it("doesn't start a season with a team another tab has deleted", async () => {
+    const teams = teamsV1CollectionConfig as RxCollectionCreator;
+    const front = await openTab({ teams });
+    const behind = await openTab({ teams });
+    await front.teams.insert({
+      id: "ct_1",
+      name: "Owls",
+      nameLowercase: "owls",
+      schemaVersion: 1,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      metadata: {},
+    });
+    expect(await behind.teams.find().exec()).toHaveLength(1);
+    await front.teams.findOne("ct_1").remove();
+    // This is why the store has to read from the disk.
+    expect((await behind.teams.findByIds(["ct_1"]).exec()).size).toBe(1);
+
+    switchTo(behind);
+    await expect(
+      store.createSeason({
+        name: "Spring",
+        masterSeed: "overlap",
+        preset: "mini",
+        seasonLength: "sprint",
+        leagues: [{ id: "lg", name: "League", teamIds: ["ct_1"], dhEnabled: true }],
+        userCustomTeamId: null,
+      }),
+    ).rejects.toThrow("no longer exists");
   }, 30_000);
 
   it("crowns the right team when each tab plays one of the last two games", async () => {
