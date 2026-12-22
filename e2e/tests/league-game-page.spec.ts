@@ -111,7 +111,8 @@ test.describe("League game page", { tag: "@league" }, () => {
       return dialog.dismiss();
     });
     await page.getByTestId("auto-sim-next-game-button").click();
-    expect(asked).toEqual([expect.stringContaining("from the start")]);
+    // Looking for games that were left takes a moment.
+    await expect.poll(() => asked).toEqual([expect.stringContaining("from the start")]);
     await page.getByTestId("play-next-game-button").click();
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
     expect(await pitchesKept(page)).toBeGreaterThanOrEqual(left);

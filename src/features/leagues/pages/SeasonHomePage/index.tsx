@@ -322,7 +322,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   type="button"
                   $variant="primary"
                   onClick={() => handlePlayNextGame("manage")}
-                  disabled={launchingGame}
+                  disabled={launchingGame || simulating}
                   aria-label={`${nextGameKept?.choice === "manage" ? "Continue" : "Play"} next game in Manager Mode`}
                   data-testid="play-next-game-button"
                 >
@@ -334,7 +334,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   type="button"
                   $variant="secondary"
                   onClick={() => handlePlayNextGame("watch")}
-                  disabled={launchingGame}
+                  disabled={launchingGame || simulating}
                   aria-label={
                     nextGameKept?.choice === "watch"
                       ? "Continue watching next game"
@@ -350,7 +350,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   onClick={() => {
                     void handleAutoSimNextGame();
                   }}
-                  disabled={launchingGame}
+                  disabled={launchingGame || simulating}
                   aria-busy={launchingGame}
                   aria-label={launchingGame ? "Auto-simulating game…" : "Auto-simulate next game"}
                   data-testid="auto-sim-next-game-button"
