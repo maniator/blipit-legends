@@ -34,6 +34,8 @@ export interface FieldView {
   throws: number;
   going: PlayerId | null;
   bunt: boolean;
+  /** Seconds less that the runners want to spare for an extra base, by their team's strategy. */
+  dares: number;
   ball:
     | { mode: "batted" | "loose"; path: Ball }
     | { mode: "thrown"; path: Ball; to: ThrowTo }
@@ -139,6 +141,9 @@ const spotsOf = (view: FieldView, path: Ball): Spot[] => {
 /** Seconds in hand to turn at the wall and jump. */
 const LEAPS_IN = 0.1;
 
+/** Seconds late beyond which nobody, on either team, cares how late. */
+const HOPELESS = 1;
+
 interface Chance {
   slack: number;
   leaps: boolean;
@@ -182,6 +187,7 @@ const findChaser = (view: FieldView) => {
   let diver: { id: PlayerId; at: GroundSpot } | null = null;
 
   for (const f of view.fielders) {
+    const ready = readyIn(view, f);
     // Whoever has gone for the ball stays with it unless someone else is clearly nearer.
     const going = view.intents[f.id]?.do === "go" ? 0.12 : 0;
     const reach = f.spot === "P" && batted ? pitcher.reach : standing.reach;
@@ -189,7 +195,12 @@ const findChaser = (view: FieldView) => {
     let ground: Meet | null = null;
     let miss = { short: NEVER, at: last.at };
     for (const s of spots) {
-      const slack = s.in - travel(view, f, s.at, reach);
+      // Most spots are out of the question even at full speed, and a second late is as good as never.
+      const most = reach + f.speed * Math.max(0, s.in - ready + HOPELESS);
+      const dx = s.at[0] - f.x;
+      const dz = s.at[1] - f.z;
+      if (dx * dx + dz * dz > most * most) continue;
+      const slack = s.in - (ready + fielderTime(f, s.at, reach));
       const leaps = s.height >= standing.top;
       // Too late for a leap: no use going for that one, though runners can see it is close.
       if (leaps && slack < LEAPS_IN) {

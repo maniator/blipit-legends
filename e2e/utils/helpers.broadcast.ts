@@ -69,6 +69,16 @@ export const startGameIn3D = async (page: Page, options: GameConfig = {}): Promi
   await waitForPicture(page);
 };
 
+export const introButton = (page: Page): Locator =>
+  page.getByRole("button", { name: "Skip the introductions" });
+
+/** Ends the pregame of a new game, which takes a minute and a half. The first pitch comes next. */
+export const skipIntroductions = async (page: Page): Promise<void> => {
+  // Drawing in software keeps the page too busy for a real pointer to wake hidden controls.
+  await introButton(page).dispatchEvent("click");
+  await expect(introButton(page)).toHaveCount(0);
+};
+
 export interface LoadDecisionOptions {
   /** Who the user manages; the saved game has the away team, at bat. */
   managedTeam?: 0 | 1;

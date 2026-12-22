@@ -27,6 +27,8 @@ Two more exist only when asked for with an environment variable: `screenshots` (
 
 Every project plays its games on the new engine; `startGameViaPlayBall` checks that. `new-engine.spec.ts` holds the tests of a game as a whole, and runs only on `desktop`.
 
+Every test starts as if the Gumlark studio's intro had been shown, or it would cover the first page: `introSeenAt` in `e2e/utils/studioIntro.ts` fills in `storageState`. A project or test with a `storageState` of its own must use it too. Only `studio-intro.spec.ts` plays the intro.
+
 The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
 
 ### Static project routing tags (avoid runtime `test.skip`)

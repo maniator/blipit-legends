@@ -32,6 +32,9 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: path.resolve(__dirname, "dist"),
     emptyOutDir: true,
+    // PostHog reads these from the live site to show where in the code an error was. The code is
+    // public anyway, and only an open developer console downloads them.
+    sourcemap: true,
     rollupOptions: {
       output: {
         // Kept in their own folder so the service worker can leave them out of the first install.
@@ -47,6 +50,7 @@ export default defineConfig(({ mode }) => ({
           // A name of its own, so a browser test can play without the new engine.
           if (facadeModuleId?.split(path.sep).join("/").includes("/engineAdapter/index."))
             return "assets/engineAdapter-[hash].js";
+          if (has(/\/node_modules\/posthog-js\//)) return "assets/recording/[name]-[hash].js";
           return "assets/[name]-[hash].js";
         },
         manualChunks(id) {
@@ -110,6 +114,8 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
+          // Only for players who say yes to being recorded, and useless offline.
+          "assets/recording/**",
           "**/*.worker-*.js",
           "broadcast/**",
           // Pagefind also writes ready-made search boxes, which the help does not use.

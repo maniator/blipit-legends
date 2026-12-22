@@ -5,6 +5,7 @@ import {
   enter3D,
   fastForward,
   loadDecision,
+  skipIntroductions,
   SOFTWARE_3D,
   stage,
   startGameIn3D,
@@ -393,7 +394,6 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await enter3D(page);
     await fastForward(page);
     await pauseOn(page, ["title", "lineup"]);
-    // The teams that come with the app have names of ordinary length. The fixtures do not.
     // Names of ordinary length, on a game with no pitch thrown yet.
     const surnames = "Walsh Santos Martinez O'Brien Montgomery Nguyen Fernandez McCoy Flores".split(
       " ",
@@ -573,6 +573,8 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   test("the controls step aside and come back for touch and keyboard", async ({ page }) => {
     await enter3D(page);
     await startGameIn3D(page);
+    // They stay up during the introductions, so that skipping them is easy to find.
+    await skipIntroductions(page);
     const controls = page.locator("[data-idle]");
     await expect(controls).toHaveAttribute("data-idle", "true", { timeout: 30_000 });
     await page.keyboard.press("Shift");
@@ -752,6 +754,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
 
     await enter3D(page);
     await startGameIn3D(page);
+    await skipIntroductions(page);
     await expect.poll(pitches, { timeout: 60_000 }).toBeGreaterThan(0);
 
     await setHidden(true);

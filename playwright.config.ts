@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { introSeenAt } from "./e2e/utils/studioIntro";
+
 const isCI = !!process.env.CI;
 const takeScreenshots = !!process.env.PLAYWRIGHT_SCREENSHOTS;
 const recordDatabase = !!process.env.RECORD_DATABASE;
@@ -26,6 +28,7 @@ export default defineConfig({
     : [["line"], ["json", { outputFile: "playwright-report/report.json" }]],
   use: {
     baseURL: "http://localhost:5173",
+    storageState: introSeenAt("http://localhost:5173"),
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
