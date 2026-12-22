@@ -16,7 +16,7 @@ import type { ActorTrack } from "./types";
 /** Both catch the ball at the same moment. */
 const DIVES = new Set<MotionName>(["field_dive", "field_layout"]);
 const SIDES = ["l", "r"] as const;
-const { duration, markers } = getMotionInfo("field_dive");
+const { markers } = getMotionInfo("field_dive");
 
 // Reported by Naftali on 2026-12-22 for the slides, "their feet broke"; the dive had it too.
 describe.each([
@@ -25,6 +25,7 @@ describe.each([
   ["dive out of a run", "field_layout", [0.2, 0.3, 3.5]],
 ] as const)("a fielder's %s", (_, motion, target) => {
   it("turns no foot further than an ankle goes, and keeps the shoes out of the ground", () => {
+    const { duration } = getMotionInfo(motion);
     for (let t = 0; t < duration; t += 1 / 60) {
       const { pose } = momentOf(motion, t, { side: "R", target: [...target] });
       for (const side of SIDES) {

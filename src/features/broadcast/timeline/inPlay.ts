@@ -245,13 +245,13 @@ const slideFor = ({ event }: PlayContext, { from }: RunnerMove, to: Bag): Run["s
 const runTo = (
   ctx: PlayContext,
   move: RunnerMove,
-  { bag, arrive, finish }: Pick<Run, "arrive" | "finish"> & { bag: Bag },
+  { bag, arrive, finish, holds = 0 }: Pick<Run, "arrive" | "finish"> & { bag: Bag; holds?: number }, // prettier-ignore
 ): void => {
   const batter = move.from === "batter";
   runBases(ctx.draft, roleOf(move), {
     from: move.from,
     to: bag,
-    start: batter ? leaveBox(ctx) : ctx.contactAt + 0.22,
+    start: batter ? leaveBox(ctx) : ctx.contactAt + 0.22 + holds,
     arrive,
     finish,
     slide: slideFor(ctx, move, bag),
@@ -309,6 +309,17 @@ const waits = (
   return CAUGHT.has(event.result ?? "") && to !== from && hang > QUICKEST_TAG;
 };
 
+/** Seconds after the ball comes down that whoever waited on a bag is well clear of it. */
+const CLEARS = 1.5;
+
+/** Seconds a runner holds up because the one ahead is still waiting on the next bag. */
+const holdsUp = (ctx: PlayContext, { from }: RunnerMove): number => {
+  const ahead = ctx.event.moves.find((move) => from !== "batter" && move.from === from + 1);
+  if (from === "batter" || !ahead || !waits(ctx, ahead)) return 0;
+  const there = naturalArrival(from, (from + 1) as Bag, ctx.contactAt);
+  return Math.max(0, landsAt(ctx.plan) + CLEARS - there);
+};
+
 /** The runners in the order they come round, none of them on the heels of the one ahead. */
 const spread = <T extends { bag: Bag; from: Bag | "batter"; arrive: number; stays: boolean }>(
   runners: T[],
@@ -341,8 +352,16 @@ const advanceSafely = (
       .map((move) => {
         const bag = bagOf(move.to);
         const from: Bag | "batter" = move.from;
-        const start = waits(ctx, move) ? lands + FROM_BAG : contactAt;
-        return { move, bag, from, arrive: naturalArrival(from, bag, start), stays: from === bag };
+        const holds = holdsUp(ctx, move);
+        const start = waits(ctx, move) ? lands + FROM_BAG : contactAt + holds;
+        return {
+          move,
+          bag,
+          from,
+          holds,
+          arrive: naturalArrival(from, bag, start),
+          stays: from === bag,
+        };
       }),
   );
   const moving = safe.filter((s) => !s.stays);
@@ -442,7 +461,8 @@ const advanceSafely = (
       });
     } else {
       const finish = finishFor(runner, { close: runner === close, plan });
-      runTo(ctx, runner.move, { bag: runner.bag, arrive: runner.arrive, finish });
+      const { bag, arrive, holds } = runner;
+      runTo(ctx, runner.move, { bag, arrive, holds, finish });
     }
     settledAt = Math.max(settledAt, runner.arrive + 0.15);
     if (runner.bag === 3) {
