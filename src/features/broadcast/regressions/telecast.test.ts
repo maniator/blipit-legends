@@ -2,6 +2,7 @@ import { groundHeight } from "@feat/broadcast/field/ground";
 import { distanceToWall } from "@feat/broadcast/renderer/ballpark/layout";
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
 import { isSlide } from "@feat/broadcast/timeline/baserunning";
+import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { contactOf } from "@feat/broadcast/timeline/contact";
 import { sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
@@ -10,9 +11,10 @@ import type { Quaternion } from "three";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { ending, filmGame, filmUntil } from "./games.testHelper";
+import { ending, filmGame } from "./games.testHelper";
 
 /**
  * Whether the picture is put together like a baseball telecast. The numbers come from
@@ -135,6 +137,37 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
     expect(jumps).toEqual([]);
   });
 
+  it.each(SCREENS)("has bag and umpire in a base seen from across the field (%s)", (_, aspect) => {
+    const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+    const outside: string[] = [];
+    for (const script of pitches) {
+      script.shots.forEach(({ t, kind, size, subject }, i) => {
+        if (kind !== "infield_high" || size !== "full") return;
+        const until = script.shots[i + 1]?.t ?? script.duration;
+        const call = script.cues.findLast((c) => c.kind === "umpire" && c.t >= t && c.t < until);
+        if (!call) return;
+        const rig = new CameraRig(camera);
+        for (let time = t; time < call.t + 0.3; time += 1 / 30)
+          rig.update({ script, time, replaying: false }, "auto", 1 / 30);
+        camera.updateMatrixWorld();
+        const across = script.actors
+          .filter(({ role }) => role === subject || role.startsWith("ump_"))
+          .map((actor) => {
+            const { root, scale } = sampleActor(actor, call.t + 0.3);
+            const chest = new Vector3(...toWorld(root, scale, [0, 1.3, 0])).project(camera);
+            return { who: actor.role, x: Math.abs(chest.x) };
+          });
+        const cover = across.find(({ who }) => who === subject)!.x;
+        const umpire = Math.min(
+          ...across.flatMap(({ who, x }) => (who.startsWith("ump_") ? [x] : [])),
+        );
+        if (Math.max(cover, umpire) > 0.85)
+          outside.push(`#${script.event.seq}: ${cover} ${umpire}`);
+      });
+    }
+    expect(outside).toEqual([]);
+  });
+
   it("does not know that a ball will be hit before it is", () => {
     const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
     const early: string[] = [];
@@ -245,15 +278,16 @@ describe.each([11, 42])("the telecast of game %s", (seed) => {
   });
 });
 
-it("goes to the big screen on some home runs, only the home side's and while it celebrates", async () => {
-  const ours = {
-    wanted: (event: PlayEvent) => ending("homerun")(event) && event.battingTeam === 1,
-    count: 8,
-  };
-  const homers = [
-    ...(await filmUntil(3, ours)),
-    ...(await filmUntil(3, { ...ours, count: 2 }, "fast")),
-  ].filter(({ event }) => ending("homerun")(event));
+it("goes to the big screen on some home runs, only the home side's and while it celebrates", () => {
+  const ours = (event: PlayEvent) => ending("homerun")(event) && event.battingTeam === 1;
+  const homers = playUntil(3, { wanted: ours, count: 12 })
+    .flat()
+    .filter(ending("homerun"))
+    .flatMap((event) =>
+      (["realistic", "fast"] as const).map((pacing) =>
+        buildPlayScript(event, { stage: null, pacing }),
+      ),
+    );
   const onScreen = homers.filter(({ shots, revealAt }) =>
     shots.some(({ kind, t }) => kind === "scoreboard" && t > revealAt),
   );
@@ -267,4 +301,4 @@ it("goes to the big screen on some home runs, only the home side's and while it 
     expect(shots[i + 1].subject).toBe("batter");
     expect(duration - shots[i + 1].t).toBeGreaterThan(1);
   }
-}, 180_000);
+});

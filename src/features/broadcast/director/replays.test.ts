@@ -1,10 +1,14 @@
+import { isSlide } from "@feat/broadcast/timeline/baserunning";
+import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { PerspectiveCamera } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { filmGame } from "../regressions/games.testHelper";
+import { playUntil } from "@test/helpers/broadcast";
+
+import { ending, filmGame } from "../regressions/games.testHelper";
 import { CameraRig } from "../renderer/cameras/CameraRig";
 import { castPlanned, castReplay } from "../renderer/cameras/casting";
 import { STATIONS } from "../renderer/cameras/stations";
@@ -56,6 +60,27 @@ describe("Plays shown again by themselves", () => {
         });
       }
     }
+  });
+
+  it("show the slide of a runner who is out from its start", () => {
+    const forced = ending("fielders_choice");
+    const plays = playUntil(3, { wanted: forced, count: 6 })
+      .flat()
+      .filter(forced)
+      .map((event) => buildPlayScript(event, { stage: null, pacing: "realistic" }));
+    let slides = 0;
+    for (const script of plays) {
+      // However small the play, as if it had been big enough to see again.
+      const [clip] = replaysFor({ ...script, significance: 1 }, LIKE_TV) ?? [];
+      if (clip?.shot!.kind !== "runner") continue;
+      const { segments } = script.actors.find(({ role }) => role === clip.shot!.subject)!;
+      const slide = segments.findLast(({ motion }) => isSlide(motion));
+      if (!slide) continue;
+      slides++;
+      expect(clip.from).toBeLessThan(slide.t0);
+      expect(clip.to).toBeGreaterThan(slide.t0 + 1);
+    }
+    expect(slides).toBeGreaterThan(0);
   });
 
   it("and live pictures look down on a base from across the field, clear of the net", () => {

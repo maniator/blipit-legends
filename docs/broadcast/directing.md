@@ -70,7 +70,7 @@ the air, nor right beside it. Plays at first and third are seen from across the 
 net in front of the near seats would cut through the picture. A band in the home team's colors covers the cut.
 
 A replay never comes from a camera that had the play live. A base seen live from above is shown
-again at eye level, and a catch in the outfield from the other corner.
+again from eye level where a low camera has a clear view of it, and a catch in the outfield from the other corner.
 
 They never run while a manager has to decide, at Fast or Instant, in a camera the viewer picked,
 while the page is hidden, or for the end of the game. Any press ends one, and still does what it normally does. "Show replays

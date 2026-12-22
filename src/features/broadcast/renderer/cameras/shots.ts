@@ -183,10 +183,13 @@ const FRAMES: Record<ShotKind, Frame> = {
   },
   outfield_high: (context) => chase("high_first", context, [15, 9]),
   // On a person it is the replay of a play at a base, where the tag has to be seen.
-  // At a base on a phone, the umpire stands further to the side than he does from home.
   infield_high: (context) => {
-    const full = context.upright ? 1 : WITH_UMPIRE;
-    return chase("high_first", context, [13, 8], context.size === "full" ? full : 0.46);
+    const { size, upright, focus, subject } = context;
+    if (size !== "full") return chase("high_first", context, [13, 8], 0.46);
+    if (!upright || !focus) return chase("high_first", context, [13, 8], WITH_UMPIRE);
+    // A phone is too narrow for the bag in the middle and the umpire beside it.
+    const aim: Vec3 = [focus[0], subject?.[1] ?? 1, focus[1]];
+    return chase("high_first", { ...context, subject: aim }, [13, 8], 1);
   },
   first_base_side: () => ({
     position: STATIONS.low_first,

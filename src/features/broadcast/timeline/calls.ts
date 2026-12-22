@@ -147,6 +147,8 @@ export const callFair = (
 
 /** The camera up behind the plate: from there every umpire stands just behind their bag. */
 const INFIELD: ShotKind = "infield_action";
+/** Metres to either side of a bag that an upright picture of it shows well. */
+const BESIDE_BAG = 4.4;
 /** Pictures that come, or may come, from the camera high behind the plate. */
 const FROM_HOME: readonly ShotKind[] = [INFIELD, "outfield_track", "runner"];
 /** Metres from a bag within which whoever has the ball is in the same picture as the runner. */
@@ -194,5 +196,17 @@ export const showCall = (draft: ScriptDraft): void => {
   // A cut goes to another camera: the one that is on already would seem to jump.
   const before = showing(on)?.kind;
   const same = !stays && before !== undefined && FROM_HOME.includes(before);
-  draft.shot({ t: on, kind: same ? "infield_high" : INFIELD, subject, size: "full" });
+  if (!same) return draft.shot({ t: on, kind: INFIELD, subject, size: "full" });
+  const { at } = draft.get(by).where(t);
+  // Only as far toward the umpire as a phone needs: the runner may come from the other side.
+  const metres = distance(at, base);
+  const share = Math.max(0, metres - BESIDE_BAG) / metres;
+  const between = (axis: 0 | 1) => base[axis] + (at[axis] - base[axis]) * share;
+  draft.shot({
+    t: on,
+    kind: "infield_high",
+    subject,
+    focus: [between(0), between(1)],
+    size: "full",
+  });
 };
