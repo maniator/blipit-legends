@@ -4,7 +4,7 @@ import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
 import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
-import { sampleRoot } from "@feat/broadcast/timeline/sampling";
+import { sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorRole, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
 
@@ -25,7 +25,10 @@ let close: Close | null = null;
 const aimAt = (camera: PerspectiveCamera, script: PlayScript, time: number, shot: Close): void => {
   const track = script.actors.find((actor) => actor.role === shot.role);
   if (!track) return;
-  const { at } = sampleRoot(track, time);
+  // The body, because a motion may carry it away from its spot on the path.
+  const { root, scale, pose } = sampleActor(track, time);
+  const [x, , z] = toWorld(root, scale, pose.pelvis);
+  const at = [x, z];
   // Fixed for the whole clip, so the player moves and the camera does not.
   const { yaw } = sampleRoot(track, 0);
   const angle = yaw + (shot.angle * Math.PI) / 180;

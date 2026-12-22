@@ -58,7 +58,7 @@ const measure = (
 };
 
 const throws: Throw[] = [];
-const crouches: { where: string; hips: number; knees: number; glove: number }[] = [];
+const crouches: { where: string; hips: number; knees: number; apart: number; glove: number }[] = [];
 
 beforeAll(async () => {
   for (const seed of [3, 42])
@@ -71,13 +71,14 @@ beforeAll(async () => {
           const whole = t1 - t0 > getMotionInfo(motion).duration - 0.05;
           if (release !== undefined && whole && /^(pitch|field|catcher)_/.test(motion))
             throws.push(measure(script, track, segment));
-          if (motion === "catcher_crouch" && t1 - t0 > 1.2 && sampleRoot(track, t1).speed === 0) {
-            const pose = jointsOf(sampleActor(track, t0 + 1).pose);
+          if (motion === "catcher_crouch" && t1 - t0 > 1.8 && sampleRoot(track, t1).speed === 0) {
+            const pose = jointsOf(sampleActor(track, t1 - 0.1).pose);
             const glove = pose[track.throws === "L" ? "hand_r" : "hand_l"];
             crouches.push({
-              where: label(script, track.role, t0 + 1),
+              where: label(script, track.role, t1 - 0.1),
               hips: pose.pelvis[1],
               knees: Math.min(pose.calf_l[1], pose.calf_r[1]),
+              apart: Math.abs(pose.calf_l[0] - pose.calf_r[0]),
               glove: glove[2] - pose.pelvis[2],
             });
           }
@@ -112,8 +113,9 @@ it("hard throws come over the top with a whole arm, tosses do not", () => {
   expect(those(/^field_toss$/, (t) => outside(t.hand, 4, 10))).toEqual([]);
 });
 
-it("the catcher sits below the knees with the mitt out in front", () => {
+it("the catcher sits wide with level thighs and the mitt out in front", () => {
   expect(crouches.length).toBeGreaterThan(200);
-  expect(crouches.filter(({ hips, knees }) => hips > knees - 0.1)).toEqual([]);
+  expect(crouches.filter(({ hips, knees }) => hips > knees - 0.03)).toEqual([]);
+  expect(crouches.filter(({ apart }) => apart < 0.5)).toEqual([]);
   expect(crouches.filter(({ glove }) => glove < 0.4)).toEqual([]);
 });

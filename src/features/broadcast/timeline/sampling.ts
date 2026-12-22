@@ -133,6 +133,11 @@ const strideGoesOn = (track: ActorTrack, before: ActorSegment, after: ActorSegme
   return Math.max(...[-0.05, 0.05].map((d) => sampleRoot(track, t0 + d).speed)) > UNDER_WAY;
 };
 
+/** Side steps leave from the ready stance and end in it, and place their own feet. */
+const slidesOn = (before: ActorSegment, after: ActorSegment): boolean =>
+  (before.motion === "field_ready" && after.motion === "field_shuffle") ||
+  before.motion === "field_shuffle";
+
 /** All the runs and jogs that make up one journey with this one. */
 const journeyOf = (
   track: ActorTrack,
@@ -170,11 +175,23 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
   return falls;
 };
 
+const clamp01 = (k: number): number => Math.min(1, Math.max(0, k));
+const smooth = (k: number): number => k * k * (3 - 2 * k);
+
 const TURN_REACH = 0.3;
-/** Radians a second to the left, over a stretch wide enough to lean into and out of a turn. */
+/** Too little ground to tell a direction from, metres. */
+const HARDLY = 0.4;
+/**
+ * Radians a second the way ahead bends to the left, over a stretch wide enough to lean into and out
+ * of a turn. Someone who only turns to face another way, or starts or stops, has nothing to lean on.
+ */
 const turningAt = (track: ActorTrack, t: number): number => {
-  const [before, after] = [sampleRoot(track, t - TURN_REACH), sampleRoot(track, t + TURN_REACH)];
-  return turnBy(0, after.yaw - before.yaw, 1) / (2 * TURN_REACH);
+  const [a, b, c] = [t - TURN_REACH, t, t + TURN_REACH].map((at) => sampleRoot(track, at).at);
+  const [came, goes] = [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1])];
+  if (Math.min(came, goes) < HARDLY) return 0;
+  const before = Math.atan2(b[0] - a[0], b[1] - a[1]);
+  const sure = smooth(clamp01(Math.min(came, goes) / HARDLY - 1));
+  return (sure * turnBy(0, Math.atan2(c[0] - b[0], c[1] - b[1]) - before, 1)) / TURN_REACH;
 };
 
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
@@ -205,8 +222,12 @@ const carriedRoot = (track: ActorTrack, endedAt: number, now: Root): Root => {
   return { ...old, at: [old.at[0] + now.at[0] - at[0], old.at[1] + now.at[1] - at[1]] };
 };
 
-const clamp01 = (k: number): number => Math.min(1, Math.max(0, k));
-const smooth = (k: number): number => k * k * (3 - 2 * k);
+/** The path under a run that has just ended, less any facing the next motion took on at once. */
+const ridingRoot = (track: ActorTrack, endedAt: number, now: Root): Root => ({
+  ...now,
+  yaw:
+    now.yaw - turnBy(0, sampleRoot(track, endedAt).yaw - sampleRoot(track, endedAt - 1e-4).yaw, 1),
+});
 
 export type HandKind = "glove" | "throwing";
 
@@ -334,7 +355,9 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     const [x, , z] = toLocal(from, scale, [to.at[0], groundHeight(...from.at), to.at[1]]);
     return { from, before, after, turn: turnBy(0, to.yaw - from.yaw, 1), travel: [x, z] as const };
   };
-  const goesOn = start.segment > 0 && strideGoesOn(track, segments[start.leaving], seg);
+  const goesOn =
+    start.segment > 0 &&
+    (strideGoesOn(track, segments[start.leaving], seg) || slidesOn(segments[start.leaving], seg));
   let steps = reach(end(HURRIED));
   let t1 = end(HURRIED);
   if (goesOn || !needsSteps(steps.before, steps.after, steps.turn, steps.travel)) {
@@ -388,7 +411,9 @@ const bodyAt = (track: ActorTrack, t: number): BodyPose => {
   if (t < change.blended) {
     // A finished motion stays where it ended even though the path has moved on under it.
     const previous = segments[start.leaving];
-    const old = isLocomotion(previous.motion) ? root : carriedRoot(track, start.t, root);
+    const old = isLocomotion(previous.motion)
+      ? ridingRoot(track, start.t, root)
+      : carriedRoot(track, start.t, root);
     const outgoing = rebasePose(equip(segmentPose(track, previous, t, old)), old, root, scale);
     // Let it ride along with the new motion, so the crossfade adds no speed of its own.
     const first = segmentPose(track, seg, seg.t0, root).pelvis;

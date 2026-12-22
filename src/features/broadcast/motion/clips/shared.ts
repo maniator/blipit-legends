@@ -4,6 +4,7 @@ import { hand } from "../arms";
 import type { ArmKey, Clip } from "../clip";
 import { RECORDED_STAND } from "../recorded/people";
 import type { Keys } from "../tracks";
+import type { MotionParams } from "../types";
 
 /** Where a swing sends the ball. */
 export interface SwingAim {
@@ -20,6 +21,8 @@ export interface ClipContext {
   /** Contact point in the authored (right-handed) frame. */
   target?: Vec3;
   aim?: SwingAim;
+  slide?: MotionParams["slide"];
+  running?: boolean;
 }
 export interface MotionExit {
   x: number;

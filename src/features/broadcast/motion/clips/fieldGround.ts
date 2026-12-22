@@ -131,71 +131,101 @@ export const fieldGround: ClipBuilder = () => {
   };
 };
 
-/** Crossover step and a glove turned over on the far side. */
-export const fieldBackhand: ClipBuilder = () => {
+/**
+ * A long crossover step to the throwing side: the hips open toward the ball, the glove foot lands
+ * by it, and the glove goes down out in front of that foot, turned over so its pocket meets the ball.
+ */
+const LUNGE = { x: -1.2, z: 0.2 };
+const DOWN = {
+  pelvis: [-0.78, 0.65, -0.02],
+  hips: [-62, 34, 0],
+  chest: [6, 22, 4],
+  footL: [LUNGE.x, 0, LUNGE.z, -66, 0],
+  footR: [-0.36, 0, 0.06, -84, 48],
+};
+const backhandArm = (up: number, flex: number, turn: number) =>
+  pin("l", [-1.4, 0.2 + up, 0.46], { ...DROP, turn, flex });
+/** Loose beside the back hip, for balance. */
+const trailing = hand("r", [0.1, -0.42, 0.12], { elbow: [0.6, -0.3, -0.8], turn: 10, flex: 5 });
+export const fieldBackhand: ClipBuilder = ({ running }) => {
   const c = 0.52;
   return {
-    duration: 1.15,
+    duration: 1.2,
     loop: false,
     markers: { catch: c },
     reach: { marker: "catch", with: "glove", before: 0.3, after: 0.3 },
-    exit: { x: -0.7, z: 0.05, yaw: 0 },
+    exit: { x: -0.95, z: 0.08, yaw: 0 },
     pelvis: [
-      key(0, READY.pelvis),
-      [0.22, -0.2, 0.76, -0.06],
-      [c, -0.62, 0.58, -0.02],
-      [c + 0.12, -0.7, 0.58, -0.02],
-      at(1.1, GATHER.pelvis, -0.7, 0.05),
+      ...(running
+        ? [
+            // Braking evenly from about three metres a second.
+            [0, 0, 0.88, -0.02],
+            [0.12, -0.32, 0.83, -0.02],
+            [0.26, -0.58, 0.74, -0.02],
+            [0.4, -0.73, 0.67, -0.02],
+          ]
+        : [key(0, READY.pelvis), [0.24, -0.26, 0.77, -0.07]]),
+      key(c, DOWN.pelvis),
+      [c + 0.12, -0.84, 0.64, 0],
+      [0.9, -0.92, 0.8, 0.04],
+      at(1.15, GATHER.pelvis, -0.95, 0.08),
     ],
     hips: [
-      key(0, READY.hips),
-      [0.22, -42, 30, 0],
-      [c, -58, 36, 0],
-      [c + 0.12, -56, 34, 0],
-      key(1.1, GATHER.hips),
+      ...(running
+        ? [
+            [0, -78, 12, 0],
+            [0.22, -72, 24, 0],
+          ]
+        : [key(0, READY.hips), [0.22, -44, 28, 0]]),
+      key(c, DOWN.hips),
+      [c + 0.12, -62, 32, 0],
+      key(1.15, GATHER.hips),
     ],
     chest: [
       key(0, READY.chest),
-      [0.22, -4, 20, 0],
-      [c, 2, 30, 6],
-      [c + 0.12, 2, 28, 6],
-      key(1.1, GATHER.chest),
+      [0.22, 2, 16, 0],
+      key(c, DOWN.chest),
+      [c + 0.12, 6, 20, 4],
+      key(1.15, GATHER.chest),
     ],
     look: [
       [0, ...BALL_LOOK],
       [0.25, -1, 0, 5],
-      [c, -1.3, 0, 0.6],
-      [0.8, -1, 0.6, 1],
-      [1.15, -0.7, 1, 18],
+      [c, -1.5, 0, 0.7],
+      [0.8, -1.2, 0.6, 1],
+      [1.2, -0.9, 1, 18],
     ],
     armL: [
       [0, readyArmL],
-      [0.28, pin("l", [-0.75, 0.42, 0.42], { ...DROP, turn: 40 })],
-      [c, pin("l", [-1.12, 0.26, 0.42], { ...DROP, turn: 88, flex: 4 })],
-      [c + 0.12, pin("l", [-1.12, 0.32, 0.36], { ...DROP, turn: 70, flex: 25 })],
-      [1.05, gatherL],
+      [0.28, pin("l", [-0.78, 0.46, 0.46], { ...DROP, turn: 40 })],
+      [c, backhandArm(0, 4, 88)],
+      [c + 0.12, backhandArm(0.08, 25, 70)],
+      [1.1, gatherL],
     ],
     armR: [
       [0, readyArmR],
-      [0.28, hand("r", [0.2, -0.35, -0.05], { turn: 20 })],
-      [c, hand("r", [0.26, -0.3, -0.16], { elbow: [0.5, 0, -1], turn: 20 })],
+      [0.3, trailing],
+      [c + 0.1, trailing],
       [1.05, gatherR],
     ],
     footL: [
       key(0, READY.footL),
-      [0.08, 0.36, 0, 0.12, 0, 24],
-      [0.24, -0.35, 0.1, 0.22, -60, 14],
-      [0.42, -0.98, 0, 0.26, -62, 0],
-      [0.72, -0.98, 0, 0.26, -62, 0],
-      [0.88, -0.75, 0.05, 0.36, -56, 10],
-      [1.04, -0.5, 0, 0.39, -50, 0],
+      [0.1, 0.36, 0, 0.12, 0, 26],
+      [0.27, -0.45, 0.1, 0.22, -60, 16],
+      [0.44, ...DOWN.footL.slice(0, 4), -4],
+      [0.5, ...DOWN.footL],
+      [0.9, ...DOWN.footL],
+      [1.02, -0.95, 0.05, 0.36, -56, 10],
+      [1.16, -0.74, 0, 0.42, -50, 0],
     ],
     footR: [
       key(0, READY.footR),
-      [0.16, -0.36, 0, 0.06, -70, 8],
-      [0.7, -0.36, 0, 0.06, -80, 50],
-      [0.86, -0.7, 0.06, 0.08, -70, 24],
-      [1.02, -1.06, 0, 0.11, -62, 10],
+      [0.16, -0.36, 0, 0.06, -62, 14],
+      [0.4, ...DOWN.footR.slice(0, 4), 40],
+      [0.68, ...DOWN.footR],
+      [0.84, -0.85, 0.07, -0.04, -76, 26],
+      [0.99, -1.31, 0, 0.12, -64, 6],
+      [1.16, -1.31, 0, 0.12, -62, 6],
     ],
   };
 };

@@ -8,6 +8,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | ------------------------------------------------------ | ---------------------------------------------------- |
 | Pitcher throws toward second                           | `regressions/pitching`, `timeline/facing`            |
 | Pitches, throws and the crouch look keyed by hand      | `regressions/throwing`                               |
+| Backhand drops to a knee; side steps cross the feet    | `regressions/sidesteps`                              |
 | Throw on a steal goes past behind the fielder          | `regressions/tags`                                   |
 | Ball goes through the glove                            | `regressions/glove`                                  |
 | Ball clips in the glove, off the bat and on the ground | `regressions/clipping`                               |

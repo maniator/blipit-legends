@@ -38,12 +38,28 @@ const stepAim = (aim: MotionParams["aim"]): MotionParams["aim"] => {
   return aim && { pull: step(aim.pull), loft: step(aim.loft) };
 };
 
+/** Any slide to the next 5 cm or hundredth, in the authored frame. */
+const stepSlide = ({ slide, side }: MotionParams): MotionParams["slide"] => {
+  if (!slide) return undefined;
+  const mirror = side === "L" ? -1 : 1;
+  const step = (v: number, by: number): number => Math.round(v / by) * by + 0;
+  return {
+    x: step(slide.x * mirror, 0.05),
+    z: step(slide.z, 0.05),
+    yaw: step(slide.yaw * mirror, 0.02),
+    seconds: step(slide.seconds, 0.04),
+  };
+};
+
 type ClipName = Exclude<MotionName, LocomotionName>;
 const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip => {
   const style = Math.round(clamp(params.style ?? 0.5, 0, 1) * STYLE_STEPS) / STYLE_STEPS;
   const far = target !== undefined && target[0] < 0;
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
-  const id = `${name}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}`;
+  const slide = name === "field_shuffle" ? stepSlide(params) : undefined;
+  const way = slide && Object.values(slide).map((v) => v.toFixed(2));
+  const running = params.running && name === "field_backhand";
+  const id = `${name}|${running}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}|${way}`;
   let ready = cache.get(id);
   if (!ready) {
     const context: ClipContext = {
@@ -51,6 +67,8 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       side: params.side,
       target: far ? [-1, 0, 0] : undefined,
       aim,
+      slide,
+      running,
     };
     ready = compileClip(CLIPS[name](context)) as ReadyClip;
     const { reach, markers } = ready.clip;
@@ -135,6 +153,17 @@ const sampleAuthored = (name: ClipName, time: number, params: MotionParams, targ
 
 const mixRow = (a: number[], b: number[], w: number): number[] => a.map((v, i) => lerp(v, b[i], w));
 
+/** Eyes on the ball while the legs go another way: the head turns, the shoulders help a little. */
+const watching = (frame: Frame, [x, y, z]: Vec3): Frame => {
+  const aside = clamp(Math.atan2(x, z), -1.35, 1.35);
+  const [yaw, pitch, roll] = frame.chestRot;
+  return {
+    ...frame,
+    look: [12 * Math.sin(aside), y, 12 * Math.cos(aside)],
+    chestRot: [yaw + aside * 0.25, pitch, roll],
+  };
+};
+
 const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams, target?: Vec3) => {
   const gait = GAITS[name];
   const speed = params.speed ?? gait.speed;
@@ -152,7 +181,7 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     // Held near the balance point with the barrel trailing down and forward.
     return { ...pose, batDir: normalize(batCarry.dir) as Vec3 };
   }
-  if (name !== "field_catch_run") return finishFrame(frame);
+  if (name !== "field_catch_run") return finishFrame(target ? watching(frame, target) : frame);
   const up = window(t, RUN_CATCH.catch, 0.34, 0.36);
   const armL = unpackArm(mixRow(packArm(frame.armL), packArm(RUN_CATCH.armL), up));
   const look: Vec3 = target ?? RUN_CATCH.look;
@@ -195,7 +224,7 @@ export const getMotionInfo: GetMotionInfo = (name, params): MotionInfo => {
     const strides = GAITS[name] === WALK ? RECORDED_STRIDES : 1;
     return { duration: (strides * stride) / speed, loop: true, markers: {} };
   }
-  const { duration, loop, markers } = clipFor(name, { side: "R", style: params?.style }).clip;
+  const { duration, loop, markers } = clipFor(name, { ...params, side: params?.side ?? "R" }).clip;
   return { duration, loop, markers: { ...markers } };
 };
 

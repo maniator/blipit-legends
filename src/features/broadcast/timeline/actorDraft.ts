@@ -42,6 +42,8 @@ interface MarkedMotion {
   at: number;
   then?: MotionName;
   target?: Vec3;
+  /** Straight out of a run, with its speed. */
+  running?: boolean;
 }
 
 interface Move {
@@ -53,6 +55,12 @@ interface Move {
   then?: MotionName;
   from?: number;
   carry?: boolean;
+  /** Seconds to turn into the way ahead; someone chasing a ball opens up in one step. */
+  turnIn?: number;
+  /** Take the facing on arrival at once, for a motion whose own first step does the turning. */
+  square?: boolean;
+  /** Eyes on this on the way. */
+  watch?: GroundPoint;
   /** Force a gait instead of choosing one from the speed. */
   gait?: MotionName;
 }
@@ -152,6 +160,13 @@ export class ActorDraft {
     this.track.segments = [...kept, { t0, t1, motion, offset, params: this.params(target) }];
   }
 
+  /** Adds to what the motion planned last is played with. */
+  private adjust(more: Partial<MotionParams>): void {
+    const { segments } = this.track;
+    const last = segments[segments.length - 1];
+    last.params = { ...last.params, ...more };
+  }
+
   loop(motion: MotionName, t: number): void {
     this.push(motion, t, FOREVER, styleOf(this.track.playerId) * 2);
   }
@@ -191,13 +206,14 @@ export class ActorDraft {
   }
 
   /** Plays a motion so that its marker falls exactly at `at`. Returns when it ends. */
-  sync({ motion, marker, at, then = "stand", target }: MarkedMotion): number {
+  sync({ motion, marker, at, then = "stand", target, running }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params());
     const lead = info.markers[marker] ?? info.duration / 2;
     const t0 = Math.max(0, at - lead);
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
+    if (running) this.adjust({ running });
     this.finish(motion, { t0, end }, then, target);
     return end;
   }
@@ -217,9 +233,7 @@ export class ActorDraft {
     );
     for (const { motion, t0, t1, offset, style } of entries) {
       this.push(motion, t0, t1, offset);
-      const { segments } = this.track;
-      const last = segments[segments.length - 1];
-      last.params = { ...last.params, style };
+      this.adjust({ style });
     }
     this.loop(first?.motion ?? "stand", until);
   }
@@ -261,7 +275,19 @@ export class ActorDraft {
   }
 
   /** Travels a route and arrives at `t1`. */
-  go({ t0, t1, via, yaw, then = "stand", from, carry, gait }: Move): void {
+  go({
+    t0,
+    t1,
+    via,
+    yaw,
+    then = "stand",
+    from,
+    carry,
+    gait,
+    turnIn = 0.45,
+    square,
+    watch,
+  }: Move): void {
     const here = this.cut(t0);
     const moved = travel([here.at, ...via], { t0, t1, from, carry });
     if (!moved) {
@@ -273,16 +299,47 @@ export class ActorDraft {
     // Turn into the run over the first steps instead of snapping.
     const turned = keys.map((k) => ({
       ...k,
-      yaw: turnBy(here.yaw, k.yaw ?? here.yaw, Math.min(1, (k.t - t0) / 0.45)),
+      yaw: turnBy(here.yaw, k.yaw ?? here.yaw, Math.min(1, (k.t - t0) / turnIn)),
     }));
     this.track.path.push(...turned);
     this.push(gait ?? gaitFor(topSpeed), t0, t1, 0);
+    if (watch) {
+      const end = turned[turned.length - 1];
+      const aside = turnBy(0, yawToward(end.at, watch) - (end.yaw ?? here.yaw), 1);
+      this.adjust({ target: [12 * Math.sin(aside), 0.6, 12 * Math.cos(aside)] });
+    }
     this.loop(then, t1);
     if (yaw !== undefined) {
       const last = turned[turned.length - 1];
-      const seconds = turnSeconds(turnBy(0, yaw - (last.yaw ?? yaw), 1));
+      const seconds = square ? 0 : turnSeconds(turnBy(0, yaw - (last.yaw ?? yaw), 1));
       this.track.path.push({ t: t1 + seconds, at: last.at, yaw });
     }
+  }
+
+  /** Low side steps to a spot, facing `yaw` there, ending in the ready stance. */
+  shuffle({ t0, t1, to, yaw }: { t0: number; t1: number; to: GroundPoint; yaw: number }): void {
+    const here = this.cut(t0);
+    const [dx, dz] = [to[0] - here.at[0], to[1] - here.at[1]];
+    const [c, s] = [Math.cos(here.yaw), Math.sin(here.yaw)];
+    const slide = {
+      x: (dx * c - dz * s) / this.scale,
+      z: (dx * s + dz * c) / this.scale,
+      yaw: turnBy(0, yaw - here.yaw, 1),
+      seconds: t1 - t0,
+    };
+    const params = { ...this.params(), slide };
+    const end = t0 + getMotionInfo("field_shuffle", params).duration;
+    this.push("field_shuffle", t0, end, 0);
+    this.adjust({ slide });
+    const exit = getMotionExit("field_shuffle", params);
+    this.cut(end);
+    this.track.path.push({
+      t: end,
+      at: offsetBy(here.at, here.yaw, exit.x * this.scale, exit.z * this.scale),
+      yaw: here.yaw + exit.yaw,
+    });
+    this.carrying = { t0, end, turns: exit.yaw };
+    this.loop("field_ready", end);
   }
 
   /** Blends the last strides of a run into the facing wanted on arrival. */

@@ -8,6 +8,7 @@ import * as air from "./clips/fieldAir";
 import * as base from "./clips/fieldBase";
 import { fieldDive } from "./clips/fieldDive";
 import * as ground from "./clips/fieldGround";
+import { fieldShuffle } from "./clips/fieldShuffle";
 import * as liveBall from "./clips/liveBall";
 import * as pitching from "./clips/pitching";
 import * as running from "./clips/running";
@@ -49,6 +50,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   field_ready: ground.fieldReady,
   field_ground: ground.fieldGround,
   field_backhand: ground.fieldBackhand,
+  field_shuffle: fieldShuffle,
   field_dive: fieldDive,
   field_catch_high: air.fieldCatchHigh,
   field_leap: air.fieldLeap,

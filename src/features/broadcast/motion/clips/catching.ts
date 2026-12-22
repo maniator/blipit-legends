@@ -5,30 +5,30 @@ import { heldReady, key, STAND, standArmL, standArmR, still, stillArm } from "./
 import { throwArms, throwBody } from "./throwing";
 
 /**
- * Catcher faces the pitcher (+z) with the mitt on the left hand. Two recorded people squatting all
- * the way down (Carnegie Mellon, 22_14 and 23_14) level their hips, bend 25 to 35 degrees in the
- * back, sit 0.30 to 0.44 m up with the heels raised, and let the knees fall outward.
+ * Catcher faces the pitcher (+z) with the mitt on the left hand. The receiving stance: feet wider
+ * than the shoulders and turned out, weight on the balls of the feet, thighs level, the knees
+ * outside the arms, the back leaning over them, the mitt well out in front.
  */
 export const CROUCH = {
-  pelvis: [0, 0.34, -0.14],
-  hips: [0, 4, 0],
-  chest: [0, 34, 0],
-  look: [0, 1.4, 18],
-  footL: [0.3, 0, 0.13, 36, 27, 12],
-  footR: [-0.3, 0, 0.09, -36, 27, 12],
+  pelvis: [0, 0.43, -0.3],
+  hips: [0, 26, 0],
+  chest: [0, 20, 0],
+  look: [0, 1.2, 18],
+  footL: [0.42, 0, 0.1, 34, 9, 0],
+  footR: [-0.42, 0, 0.02, -36, 9, 0],
 };
-/** Pocket open to the pitcher, fingers up. */
-export const mittOut = hand("l", [-0.1, 0.04, 0.43], {
-  elbow: [0.35, -0.95, 0],
-  turn: 74,
-  flex: -62,
+/** Pocket open to the pitcher, fingers up, elbow bent and clear of the knee. */
+export const mittOut = pin("l", [0.06, 0.62, 0.52], {
+  elbow: [0.7, -0.7, 0],
+  turn: 78,
+  flex: -64,
 });
-const mittDeep = hand("l", [-0.1, 0.02, 0.37], { elbow: [0.35, -0.95, 0], turn: 70, flex: -48 });
-/** Loosely closed behind the mitt, out of the way of a foul tip. */
-export const bareSafe = hand("r", [-0.12, -0.1, 0.31], {
-  elbow: [0.75, -0.65, -0.1],
-  turn: 40,
-  flex: 15,
+const mittDeep = pin("l", [0.05, 0.6, 0.45], { elbow: [0.7, -0.7, 0], turn: 76, flex: -56 });
+/** Loosely closed beside the right shin, out of the way of a foul tip. */
+export const bareSafe = pin("r", [-0.4, 0.34, -0.12], {
+  elbow: [0.7, 0.1, -0.7],
+  turn: 10,
+  flex: 10,
 });
 export const MITT_TARGET = [0.05, 0.72, 0.62] as const;
 
@@ -52,14 +52,14 @@ export const catcherReceive: ClipBuilder = () => {
     loop: false,
     markers: { catch: c },
     reach: { marker: "catch", with: "glove", before: 0.34, after: 0.5 },
-    pelvis: [key(0, CROUCH.pelvis), [c, 0, 0.35, -0.12], key(1.05, CROUCH.pelvis)],
-    hips: [key(0, CROUCH.hips), [c, 0, 6, 0], key(1.05, CROUCH.hips)],
-    chest: [key(0, CROUCH.chest), [c, 0, 37, 0], [c + 0.08, 0, 32, 0], key(1.05, CROUCH.chest)],
+    pelvis: [key(0, CROUCH.pelvis), [c, 0, 0.42, -0.28], key(1.05, CROUCH.pelvis)],
+    hips: [key(0, CROUCH.hips), [c, 0, 28, 0], key(1.05, CROUCH.hips)],
+    chest: [key(0, CROUCH.chest), [c, 0, 23, 0], [c + 0.08, 0, 18, 0], key(1.05, CROUCH.chest)],
     look: [key(0, CROUCH.look), [0.3, 0, 1, 6], [c, 0, 0.75, 1.2], [1.05, 0, 1.2, 10]],
     armL: [
       [0, mittOut],
       // A small relaxing dip before the mitt fires out to the ball, then it sticks the pitch.
-      [0.2, hand("l", [-0.08, -0.1, 0.37], { elbow: [0.4, -0.9, 0], turn: 72, flex: -28 })],
+      [0.2, pin("l", [0.08, 0.5, 0.46], { elbow: [0.7, -0.7, 0], turn: 72, flex: -26 })],
       [c, mittOut],
       [c + 0.06, mittDeep],
       [0.85, mittDeep],
@@ -84,21 +84,21 @@ export const catcherThrow: ClipBuilder = () => {
   const arms = throwArms(start, release, 1.55, earL, ear);
   return {
     ...body,
-    pelvis: [key(0, CROUCH.pelvis), [0.1, -0.01, 0.54, -0.08], ...body.pelvis],
-    hips: [key(0, CROUCH.hips), [0.1, -24, 20, 0], ...body.hips],
-    chest: [key(0, CROUCH.chest), [0.1, -8, 24, 0], ...body.chest],
+    pelvis: [key(0, CROUCH.pelvis), [0.1, -0.01, 0.58, -0.2], ...body.pelvis],
+    hips: [key(0, CROUCH.hips), [0.1, -24, 28, 0], ...body.hips],
+    chest: [key(0, CROUCH.chest), [0.1, -8, 20, 0], ...body.chest],
     armL: [[0, mittDeep], ...arms.armL],
     armR: [[0, bareSafe], ...arms.armR],
     footL: [
       key(0, CROUCH.footL),
       [0.04, ...CROUCH.footL],
-      [0.11, 0.25, 0.05, 0.24, -5, 12],
+      [0.11, 0.32, 0.05, 0.22, -5, 12],
       ...body.footL,
     ],
     footR: [
       key(0, CROUCH.footR),
       [0.03, ...CROUCH.footR],
-      [0.1, -0.34, 0.03, 0.08, -48, 18],
+      [0.1, -0.36, 0.03, 0.06, -48, 18],
       ...body.footR,
     ],
   };

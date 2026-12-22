@@ -264,13 +264,10 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
   const opening = Math.sin(Math.PI * clamp(beat / (OPENED + 0.04), 0, 1));
   const closing = Math.sin(Math.PI * clamp((beat - OPENED + 0.04) / (1.04 - OPENED), 0, 1));
   const [stays, moves] = leftFirst ? [right, left] : [left, right];
-  const over = 0.32 * (opening - 0.8 * closing);
-  const lean = (k: 0 | 2) => ((stays.ball[k] - moves.ball[k]) / 2) * over;
-  const pelvis = add(body.pelvis, [
-    clamp(lean(0), -0.07, 0.07),
-    -0.014 * Math.sin(Math.PI * p),
-    clamp(lean(2), -0.07, 0.07),
-  ]);
+  // The limit is on how far, not on when: feet far apart would turn a shift of weight into a jerk.
+  const lean = (k: 0 | 2) =>
+    clamp((stays.ball[k] - moves.ball[k]) * 0.16, -0.07, 0.07) * (opening - 0.8 * closing);
+  const pelvis = add(body.pelvis, [lean(0), -0.014 * Math.sin(Math.PI * p), lean(2)]);
   // The hip over the free leg sinks a little.
   const sink = (leftFirst ? -1 : 1) * 3 * DEG * (opening - closing);
   const [yaw, pitch, roll] = body.pelvisRot;

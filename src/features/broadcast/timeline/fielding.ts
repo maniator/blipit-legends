@@ -6,10 +6,11 @@ import {
   HOME,
   yawToward,
 } from "@feat/broadcast/field/geometry";
-import { getMotionInfo } from "@feat/broadcast/motion";
+import { getMotionInfo, slideSeconds } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 
 import type { BattedPlan } from "./battedBall";
+import { turnBy } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** 0–2 = first–third, 3 = home. */
@@ -59,6 +60,12 @@ export const coverFor = (bag: Bag, busy: DefensivePosition): DefensivePosition =
   return busy === "C" ? "P" : "C";
 };
 
+const LOW = new Set<MotionName>(["field_ground", "field_backhand"]);
+/** Farther off the line to the ball than this, someone steps aside or turns and runs, radians. */
+const ASIDE = 0.6;
+/** Metres people cover in side steps; for more they turn and run. */
+const SLIDES = 2.4;
+
 /** Fielder breaks on contact, gets there on time and secures the ball with the right motion. */
 const pursue = (
   draft: ScriptDraft,
@@ -73,6 +80,7 @@ const pursue = (
   const traveling = motion === "field_catch_run";
   const yaw = traveling ? yawToward(from, ground) : yawToward(ground, HOME);
   const spot = actor.spotFor(motion, "catch", at, yaw);
+  let running = false;
   if (motion === "field_catch_run") {
     const stride = distance(from, spot) / Math.max(0.4, t - t0);
     const past: GroundPoint = [spot[0] + Math.sin(yaw) * 2.6, spot[1] + Math.cos(yaw) * 2.6];
@@ -87,11 +95,30 @@ const pursue = (
       from[0] + (spot[0] - from[0]) * k,
       from[1] + (spot[1] - from[1]) * k,
     ];
-    actor.go({ t0, t1, via: [reachable], yaw, carry: motion === "field_dive" });
-    // Arrive already facing the ball rather than turning after stopping.
-    actor.settleFacing(t1, yaw);
+    const metres = distance(from, reachable);
+    const aside = Math.abs(turnBy(0, yawToward(from, reachable) - yaw, 1));
+    const sideways = LOW.has(motion) && aside > ASIDE && aside < Math.PI - ASIDE;
+    const seconds = slideSeconds(metres);
+    if (sideways && metres > 0.15 && metres < SLIDES && seconds < t1 - t0 + 0.12) {
+      actor.shuffle({ t0, t1: Math.min(t1, t0 + seconds), to: reachable, yaw });
+    } else {
+      running = sideways && motion === "field_backhand";
+      actor.go({
+        t0,
+        t1,
+        via: [reachable],
+        yaw,
+        turnIn: sideways ? 0.24 : undefined,
+        square: running,
+        watch: LOW.has(motion) ? HOME : undefined,
+        gait: sideways ? "run" : undefined,
+        carry: running || motion === "field_dive",
+      });
+      // Arrive already facing the ball rather than turning after stopping.
+      if (!running) actor.settleFacing(t1, yaw, sideways ? 0.3 : undefined);
+    }
   }
-  actor.sync({ motion, marker: "catch", at: t });
+  actor.sync({ motion, marker: "catch", at: t, running });
   actor.reach("glove", t, at, 0.25);
 };
 
