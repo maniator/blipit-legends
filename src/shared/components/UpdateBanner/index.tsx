@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import Icon from "@shared/components/Icon";
 import type { GameMoment } from "@shared/utils/gameMoment";
 
 import { Actions, Banner, DismissButton, Message, ReloadButton } from "./styles";
@@ -31,17 +32,16 @@ const UpdateBanner: React.FunctionComponent<Props> = ({ moment = null, onDismiss
   return (
     <Banner role="alert" data-testid="update-banner">
       <Message>
-        {!inGame && <span aria-hidden="true">⚠️ </span>}A new version of BlipIt Baseball Legends is
-        available.{" "}
+        {!inGame && <Icon name="warning" />} A new version of BlipIt Baseball Legends is available.{" "}
         {inGame ??
           "Running an outdated version may cause unexpected game behavior — reload now to update."}
       </Message>
       <Actions>
         <ReloadButton onClick={onReload}>
-          <span aria-hidden="true">🔄 </span>Reload app
+          <Icon name="replay" /> Reload app
         </ReloadButton>
         <DismissButton onClick={onDismiss} aria-label="Dismiss update notice">
-          ✕
+          <Icon name="close" />
         </DismissButton>
       </Actions>
     </Banner>

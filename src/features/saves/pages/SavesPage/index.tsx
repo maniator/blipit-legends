@@ -5,6 +5,7 @@ import SaveSlotList from "@feat/saves/components/SaveSlotList";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import Icon from "@shared/components/Icon";
 import { useNavigate, useOutletContext } from "react-router";
 
 import { teamsCollection } from "@storage/db";
@@ -103,7 +104,9 @@ const SavesPage: React.FunctionComponent = () => {
         )}
       </PageHeader>
 
-      <PageTitle>💾 Saves</PageTitle>
+      <PageTitle>
+        <Icon name="saves" /> Saves
+      </PageTitle>
 
       {loading ? (
         <LoadingState>Loading saves…</LoadingState>
@@ -124,6 +127,7 @@ const SavesPage: React.FunctionComponent = () => {
           <ImportSectionTitle>Import from file</ImportSectionTitle>
           <FileInput
             type="file"
+            aria-label="Import from file"
             accept=".json,application/json"
             onChange={handleFileImport}
             disabled={importing}

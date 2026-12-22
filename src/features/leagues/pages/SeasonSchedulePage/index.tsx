@@ -16,6 +16,7 @@ import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import EmptyState from "@shared/components/EmptyState";
+import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
@@ -257,7 +258,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                               data-testid={`play-game-${game.id}`}
                               aria-label={`${kept?.choice === "manage" ? "Continue" : "Play"} ${away.full} @ ${home.full} in Manager Mode`}
                             >
-                              {kept?.choice === "manage" ? "▶ Continue" : "▶ Play"}
+                              <Icon name="play" /> {kept?.choice === "manage" ? "Continue" : "Play"}
                             </GameActionBtn>
                           )}
                           <GameActionBtn
@@ -268,7 +269,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                             data-testid={`watch-game-${game.id}`}
                             aria-label={`${kept?.choice === "watch" ? "Continue watching" : "Watch"} ${away.full} @ ${home.full}`}
                           >
-                            {kept?.choice === "watch" ? "👁 Continue" : "👁 Watch"}
+                            <Icon name="watch" /> {kept?.choice === "watch" ? "Continue" : "Watch"}
                           </GameActionBtn>
                           <GameActionBtn
                             type="button"
@@ -279,7 +280,13 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                             data-testid={`simulate-game-${game.id}`}
                             aria-label={`${isSimulating ? "Simulating" : "Simulate"} ${away.full} @ ${home.full}`}
                           >
-                            {isSimulating ? "Simulating…" : "⚡ Simulate"}
+                            {isSimulating ? (
+                              "Simulating…"
+                            ) : (
+                              <>
+                                <Icon name="skip" /> Simulate
+                              </>
+                            )}
                           </GameActionBtn>
                         </GameRowActions>
                         {simulateError?.gameId === game.id && (

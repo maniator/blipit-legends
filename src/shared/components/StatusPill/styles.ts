@@ -33,6 +33,7 @@ const variantStyles = {
 export const PillSpan = styled.span<{ $variant: PillVariant }>`
   display: inline-flex;
   align-items: center;
+  gap: ${({ theme }) => theme.spacing.s3};
   padding: 2px 8px;
   border-radius: ${({ theme }) => theme.radii.pill};
   font-size: ${({ theme }) => theme.fontSizes.sm};

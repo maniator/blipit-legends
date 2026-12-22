@@ -1,0 +1,14 @@
+---
+// The game's own icons. They are hidden from screen readers, so always name the button beside one.
+import { ICON_SHAPES, type IconName } from "@shared/components/Icon/shapes";
+
+interface Props {
+  name: IconName;
+}
+
+const { main, accent } = ICON_SHAPES[Astro.props.name];
+---
+
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"
+  ><path d={main}></path>{accent && <path class="icon-accent" d={accent} />}</svg
+>

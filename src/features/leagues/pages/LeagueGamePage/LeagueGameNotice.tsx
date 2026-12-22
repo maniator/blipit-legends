@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { useTellNoGame } from "@feat/gameplay/hooks/useTellGameMoment";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
+import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { useNavigate } from "react-router";
 
@@ -79,7 +80,7 @@ const LeagueGameNotice: React.FunctionComponent<Props> = ({ game, seasonId, onCh
       <ChoiceRow>
         {isOpen && game.playersSide !== null && (
           <NoticeButton type="button" $primary onClick={() => onChoose?.("manage")}>
-            ▶ Play in Manager Mode
+            <Icon name="play" /> Play in Manager Mode
           </NoticeButton>
         )}
         {isOpen && (
@@ -88,7 +89,7 @@ const LeagueGameNotice: React.FunctionComponent<Props> = ({ game, seasonId, onCh
             $primary={game.playersSide === null}
             onClick={() => onChoose?.("watch")}
           >
-            👁 Watch
+            <Icon name="watch" /> Watch
           </NoticeButton>
         )}
         {!isOpen && (

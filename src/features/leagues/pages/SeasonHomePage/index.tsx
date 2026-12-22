@@ -10,6 +10,7 @@ import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import EmptyState from "@shared/components/EmptyState";
+import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
@@ -219,7 +220,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
       {championName !== null && (
         <ChampionBanner role="status" aria-label="Season champion">
-          🏆 Champion: {championName}
+          <Icon name="trophy" /> Champion: {championName}
         </ChampionBanner>
       )}
 
@@ -300,11 +301,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             disabled={simulating || launchingGame}
             data-testid="simulate-day-button"
           >
-            {simulating
-              ? "Simulating…"
-              : userSeasonTeamId
-                ? "▶ Advance Season"
-                : "▶ Simulate Next Day"}
+            {!simulating && <Icon name="play" />}{" "}
+            {simulating ? "Simulating…" : userSeasonTeamId ? "Advance Season" : "Simulate Next Day"}
           </SimulateButton>
           {nextGameReady && (
             <>
@@ -322,9 +320,10 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   aria-label={`${nextGameKept?.choice === "manage" ? "Continue" : "Play"} next game in Manager Mode`}
                   data-testid="play-next-game-button"
                 >
+                  <Icon name="play" />{" "}
                   {nextGameKept?.choice === "manage"
-                    ? "▶ Continue in Manager Mode"
-                    : "▶ Play in Manager Mode"}
+                    ? "Continue in Manager Mode"
+                    : "Play in Manager Mode"}
                 </GameActionBtn>
                 <GameActionBtn
                   type="button"
@@ -338,7 +337,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   }
                   data-testid="watch-next-game-button"
                 >
-                  {nextGameKept?.choice === "watch" ? "👁 Continue watching" : "👁 Watch"}
+                  <Icon name="watch" />{" "}
+                  {nextGameKept?.choice === "watch" ? "Continue watching" : "Watch"}
                 </GameActionBtn>
                 <GameActionBtn
                   type="button"
@@ -351,7 +351,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   aria-label={launchingGame ? "Auto-simulating game…" : "Auto-simulate next game"}
                   data-testid="auto-sim-next-game-button"
                 >
-                  {launchingGame ? "Simulating…" : "⚡ Auto-simulate"}
+                  {!launchingGame && <Icon name="skip" />}{" "}
+                  {launchingGame ? "Simulating…" : "Auto-simulate"}
                 </GameActionBtn>
               </GameActionRow>
             </>

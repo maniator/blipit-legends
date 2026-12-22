@@ -81,9 +81,9 @@ describe("ManagerModeControls", () => {
     expect(onChange).toHaveBeenCalledOnce();
   });
 
-  it("shows 🔔 on badge when notifPermission is granted", () => {
+  it("shows the badge as on when notifPermission is granted", () => {
     render(<ManagerModeControls {...defaultProps} managerMode={true} notifPermission="granted" />);
-    expect(screen.getByText(/🔔 on/)).toBeTruthy();
+    expect(screen.getByTestId("notif-permission-badge")).toHaveTextContent("Notifications on");
   });
 
   it("shows blocked badge when notifPermission is denied", () => {
@@ -114,7 +114,7 @@ describe("ManagerModeControls", () => {
     render(
       <ManagerModeControls {...defaultProps} managerMode={true} notifPermission="unavailable" />,
     );
-    expect(screen.queryByText(/🔔 on/)).toBeNull();
+    expect(screen.queryByText("on")).toBeNull();
     expect(screen.queryByText(/blocked/)).toBeNull();
     expect(screen.queryByText(/click to enable/)).toBeNull();
   });

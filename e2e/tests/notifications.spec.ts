@@ -66,7 +66,7 @@ test.describe("Notifications smoke — decision panel", { tag: "@chromium-only" 
 /**
  * Notification permission UI test — verifies that ManagerModeControls renders
  * a notification state indicator (badge) when manager mode is enabled.
- * The badge shows one of: "🔔 on", "🔔 click to enable", or "🔕 blocked"
+ * The badge shows one of: "on", "click to enable", or "blocked"
  * depending on the current Notification permission level.
  */
 test.describe("Notifications smoke — permission badge", { tag: "@chromium-only" }, () => {
@@ -83,7 +83,7 @@ test.describe("Notifications smoke — permission badge", { tag: "@chromium-only
     await page.getByTestId("manager-mode-toggle").check();
 
     // A notification state badge is rendered regardless of permission level:
-    // "🔔 on" (granted), "🔔 click to enable" (default), "🔕 blocked" (denied).
+    // "on" (granted), "click to enable" (default), "blocked" (denied).
     await expect(page.getByTestId("notif-permission-badge")).toBeVisible({ timeout: 5_000 });
   });
 });
