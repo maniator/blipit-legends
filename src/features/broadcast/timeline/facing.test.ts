@@ -2,6 +2,7 @@ import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
 import { sampleRoot } from "./sampling";
@@ -13,13 +14,19 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const PACINGS = ["realistic", "brisk", "fast"] as const;
 
-const scriptsOf = (events: PlayEvent[], pacing: (typeof PACINGS)[number]): PlayScript[] => {
+const scriptsOf = async (
+  events: PlayEvent[],
+  pacing: (typeof PACINGS)[number],
+): Promise<PlayScript[]> => {
   let stage: Stage | null = null;
-  return events.map((event) => {
+  const scripts: PlayScript[] = [];
+  for (const event of events) {
+    await takeTurn();
     const script = buildPlayScript(event, { stage, pacing });
     stage = stageAfter(script);
-    return script;
-  });
+    scripts.push(script);
+  }
+  return scripts;
 };
 
 /** Degrees between where someone faces and where the ball goes. */
@@ -28,10 +35,10 @@ const turned = (yaw: number, dx: number, dz: number): number => {
   return Math.abs((Math.atan2(Math.sin(off), Math.cos(off)) * 180) / Math.PI);
 };
 
-it.each(PACINGS)("faces every pitch and throw the way the ball goes, %s", (pacing) => {
+it.each(PACINGS)("faces every pitch and throw the way the ball goes, %s", async (pacing) => {
   const problems: string[] = [];
   for (const seed of [11, 42, 777]) {
-    for (const script of scriptsOf(playGame(seed).events, pacing)) {
+    for (const script of await scriptsOf(playGame(seed).events, pacing)) {
       script.ball.forEach((seg, i) => {
         const before = script.ball[i - 1];
         if (seg.kind !== "flight" || before?.kind !== "held") return;
