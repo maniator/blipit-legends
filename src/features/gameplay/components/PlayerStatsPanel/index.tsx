@@ -4,12 +4,14 @@ import * as React from "react";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { useGameContext } from "@feat/gameplay/context/index";
+import ShirtNumber from "@shared/components/ShirtNumber";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { appLog } from "@shared/utils/logger";
 import {
   computeBattingStatsFromLogs,
   emptyBatterStat,
 } from "@shared/utils/stats/computeBattingStatsFromLogs";
+import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 
 import PlayerDetails, { type BatterStat } from "./PlayerDetails";
 import {
@@ -87,6 +89,10 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
   const [persistedCareerStats, setPersistedCareerStats] = React.useState<
     Record<string, BatterStat>
   >({});
+  const numbers = React.useMemo(
+    () => (teamDoc ? teamShirtNumbers(teamDoc) : NO_SHIRT_NUMBERS),
+    [teamDoc],
+  );
   const teamDisplayName = teamDoc ? customTeamToDisplayName(teamDoc) : "";
 
   React.useEffect(() => {
@@ -285,13 +291,17 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
                       aria-selected={selectedSlot === num}
                       data-testid={`batter-row-${num}`}
                     >
-                      <StatsTableTd>{slotNames[num - 1] ?? num}</StatsTableTd>
+                      <StatsTableTd>
+                        <ShirtNumber value={numbers.get(lineupIds[num - 1])} />
+                        {slotNames[num - 1] ?? num}
+                      </StatsTableTd>
                       <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
                       <StatCells stats={s} />
                     </StatsTableTr>
                     {formerHitters(num).map((id) => (
                       <StatsTableTr key={id} data-testid={`former-batter-row-${num}`}>
                         <StatsTableTd>
+                          <ShirtNumber value={numbers.get(id)} />
                           {playerOverrides[activeTeam][id]?.nickname?.trim() || `Batter ${num}`}
                         </StatsTableTd>
                         <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
@@ -306,6 +316,9 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
           <PlayerDetails
             slot={selectedSlot}
             name={selectedName}
+            shirtNumber={
+              selectedSlot == null ? undefined : numbers.get(lineupIds[selectedSlot - 1])
+            }
             teamName={teamDisplayName}
             position={selectedPosition}
             stats={selectedStats}

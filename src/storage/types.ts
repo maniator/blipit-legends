@@ -119,8 +119,10 @@ export type AppShellOutletContext = {
   onStartGame: (setup: ExhibitionGameSetup) => void;
   /** Called from the saves page when the user picks a save to load. */
   onLoadSave: (slot: SaveRecord) => void;
+  /** Called from the saves page once a save is deleted, to update hasActiveSession. */
+  onSaveDeleted: () => void;
   /** Called by GamePage when a game session starts, to update hasActiveSession. */
-  onGameSessionStarted: () => void;
+  onGameSessionStarted: (canResume?: boolean) => void;
   // Navigation callbacks consumed by route-level page components
   onNewGame: () => void;
   onLoadSaves: () => void;

@@ -259,6 +259,12 @@ export const ChampionBanner = styled.div`
   font-size: ${({ theme }) => theme.fontSizes.h3};
   font-weight: 700;
   color: ${({ theme }) => theme.colors.textWarnBold};
+  /* Clear of the fixed bar when it is scrolled into view. */
+  scroll-margin: ${({ theme }) => theme.spacing.xl};
+
+  &:focus {
+    outline: none;
+  }
 `;
 
 export const AdvanceReadyMsg = styled.p`
@@ -272,6 +278,24 @@ export const GameActionRow = styled.div`
   gap: ${({ theme }) => theme.spacing.sm};
   flex-wrap: wrap;
   margin-top: ${({ theme }) => theme.spacing.xs};
+`;
+
+export const SkipAheadSection = styled.div`
+  margin-top: ${({ theme }) => theme.spacing.md};
+`;
+
+export const SkipAheadMsg = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textBody};
+  margin: ${({ theme }) => theme.spacing.xs} 0;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:empty {
+    margin: 0;
+  }
 `;
 
 export const RenameForm = styled.form`

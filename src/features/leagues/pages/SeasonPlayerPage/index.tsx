@@ -21,12 +21,14 @@ import {
 import { usePlayerGameRows } from "@feat/careerStats/pages/PlayerCareerPage/usePlayerCareerData";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useSeasonShirtNumbers } from "@feat/leagues/hooks/useSeasonShirtNumbers";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import type { SeasonPlayerLocationState } from "@feat/leagues/utils/leaguePaths";
 import { seasonPlayerPath, seasonTeamPath } from "@feat/leagues/utils/leaguePaths";
 import { seasonTeamName, seasonTeamPlayers } from "@feat/leagues/utils/seasonTeam";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
+import ShirtNumber from "@shared/components/ShirtNumber";
 import { useLocation, useNavigate, useParams } from "react-router";
 
 import type { TeamPlayer } from "@storage/types";
@@ -76,6 +78,7 @@ const SeasonPlayerPageInner: React.FunctionComponent = () => {
   const [scope, setScope] = React.useState<Scope>("season");
 
   const team = seasonTeams.find(({ id }) => id === seasonTeamId);
+  const numbers = useSeasonShirtNumbers(team);
   const players = team ? seasonTeamPlayers(team) : [];
   const index = players.findIndex(({ id }) => id === playerId);
   const player = players[index];
@@ -129,7 +132,10 @@ const SeasonPlayerPageInner: React.FunctionComponent = () => {
               Next →
             </NavBtn>
           </NavRow>
-          <PlayerName>{player.name}</PlayerName>
+          <PlayerName>
+            <ShirtNumber value={numbers.get(player.id)} />
+            {player.name}
+          </PlayerName>
           <PlayerRoleLabel>{player.pitchingRole || player.position || player.role}</PlayerRoleLabel>
           <TabBar role="group" aria-label="Games to count">
             <TabBtn

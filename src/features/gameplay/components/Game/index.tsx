@@ -23,7 +23,7 @@ type Props = {
   /** Called when the in-game New Game button is clicked; navigates to /exhibition/new. */
   onNewGame?: () => void;
   /** Called the first time a real game session starts or a save is loaded. */
-  onGameSessionStarted?: () => void;
+  onGameSessionStarted?: (canResume?: boolean) => void;
   /** Setup from /exhibition/new; consumed by GameInner to auto-start a game. */
   pendingGameSetup?: ExhibitionGameSetup | null;
   /** Called after pendingGameSetup is consumed so GamePage can clear it. */

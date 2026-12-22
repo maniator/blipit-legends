@@ -7,6 +7,7 @@
 import * as React from "react";
 
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
+import ShirtNumber from "@shared/components/ShirtNumber";
 import { useNavigate, useParams } from "react-router";
 
 import PlayerStatsTabs from "./PlayerStatsTabs";
@@ -22,6 +23,7 @@ const PlayerCareerPage: React.FunctionComponent = () => {
     battingRows,
     pitchingRows,
     playerName,
+    shirtNumber,
     roleLabel,
     rosterPlayerKeys,
     rosterRole,
@@ -67,7 +69,10 @@ const PlayerCareerPage: React.FunctionComponent = () => {
 
       {!loading && (
         <>
-          <PlayerName>{playerName}</PlayerName>
+          <PlayerName>
+            <ShirtNumber value={shirtNumber} />
+            {playerName}
+          </PlayerName>
           {roleLabel && <PlayerRoleLabel>{roleLabel}</PlayerRoleLabel>}
         </>
       )}

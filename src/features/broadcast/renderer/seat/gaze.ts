@@ -18,8 +18,11 @@ const TOWARD_BALL = 0.75;
 const EASE = 0.35;
 /** Metres of field, either side of the middle, that a seat should take in by itself. */
 const HALF_FIELD = 17;
-const NARROWEST = 16;
+/** Eyes pay attention, but they are no telescope: whoever wants a closer look raises binoculars. */
+const NARROWEST = 26;
 const WIDEST = 54;
+/** Someone who looks round by themselves sees about this much, up and down. */
+export const LOOKING_ROUND = 42;
 /** An upright phone sees more up and down, so that enough fits across. */
 const UPRIGHT_WIDEST = 74;
 
@@ -42,7 +45,7 @@ const ELBOW_ROOM = (4 * Math.PI) / 180;
 const COVERED = 0.3;
 /** How far below the middle the players stand, as a share of the height: less empty grass. */
 const LOWERED = 0.1;
-const BATTER: Vec3 = [0, 1, 0];
+export const BATTER: Vec3 = [0, 1, 0];
 const PITCHER: Vec3 = [0, 1.2, -18.4];
 
 export const spotToWatch = (ball: Vec3 | null): Vec3 =>
@@ -153,17 +156,21 @@ export const awaitPitch = (
     Math.abs(between) / 2 + ELBOW_ROOM,
     Math.atan(CLOSE_HALF / metresToDiamond(eye)),
   );
-  const fov = Math.min(usual, degrees(Math.atan(Math.tan(half) / aspect)) * 2);
+  const close = degrees(Math.atan(Math.tan(half) / aspect)) * 2;
+  const fov = Math.min(usual, Math.max(NARROWEST, close));
   const lens = { fov, aspect, zoom };
   const pitch = (batter.pitch + pitcher.pitch) / 2 + seenUp(lens) * LOWERED;
   return { gaze: keepBatter(eye, { yaw: batter.yaw + between / 2, pitch }, lens), fov };
 };
 
 /** For a picture whose lower half is covered: the same view, moved up into the rest. */
-export const aboveCover = (gaze: Gaze, lens: Lens): Gaze => ({
+export const aboveCover = (gaze: Gaze, lens: Lens, share = COVERED): Gaze => ({
   ...gaze,
-  pitch: gaze.pitch - seenUp(lens) * COVERED,
+  pitch: gaze.pitch - seenUp(lens) * share,
 });
+/** The same for the circle that binoculars show, which is as wide as an upright picture. */
+export const aboveCoverInGlasses = (gaze: Gaze, lens: Lens): Gaze =>
+  aboveCover(gaze, lens, Math.min(COVERED, lens.aspect * 0.33));
 
 interface Board {
   centre: Vec3;
@@ -197,7 +204,8 @@ export const lensForScreen = (eye: Vec3, board: Board, aspect: number): number =
       );
     }),
   );
-  return Math.min(WIDEST_LENS, degrees(Math.atan(Math.max(...tall))) * 2);
+  const fits = degrees(Math.atan(Math.max(...tall))) * 2;
+  return Math.min(WIDEST_LENS, Math.max(NARROWEST, fits));
 };
 
 export const zoomed = (fov: number, zoom: number): number =>

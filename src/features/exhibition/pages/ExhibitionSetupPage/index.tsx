@@ -8,6 +8,7 @@ import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import VoicePackSection from "@feat/broadcast/components/VoicePackSection";
 import { broadcastSupport } from "@feat/broadcast/support";
+import EngineTestNote from "@feat/exhibition/components/EngineTestNote";
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
 import SaveLimitNotice from "@feat/saves/components/SaveLimitNotice";
 import Icon from "@shared/components/Icon";
@@ -96,6 +97,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
       <PageTitle>
         <Icon name="ball" /> New Exhibition Game
       </PageTitle>
+      <EngineTestNote />
       <form onSubmit={handleSubmit}>
         <CustomTeamMatchup
           teams={customTeams}
