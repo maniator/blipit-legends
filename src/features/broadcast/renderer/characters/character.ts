@@ -77,7 +77,7 @@ export const createCharacter = (
   const rig = new CharacterRig();
   const decals = createDecals(spec, outfit, DECAL_WIDTH[quality]);
   const kit = createKitMaterial(assets.textures, decals, outfit.paints.belt.base);
-  const skin = createSkinMaterial(assets.textures, face, identity, spec.head);
+  const skin = createSkinMaterial({ textures: assets.textures, face, identity, hat: spec.head });
 
   const object = new Group();
   object.name = `character-${spec.id}`;

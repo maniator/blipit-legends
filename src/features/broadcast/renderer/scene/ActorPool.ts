@@ -95,6 +95,7 @@ export class ActorPool {
     const extras = (["cap", "helmet", "mask"] as const).map((head) =>
       this.library.create({
         id: `rehearsal:${head}`,
+        passing: true,
         kind: head === "mask" ? "umpire" : "player",
         look: head === "mask" ? null : this.looks[head === "cap" ? 0 : 1],
         jerseyName: "",
@@ -116,8 +117,20 @@ export class ActorPool {
     }
   }
 
+  /** Takes out one person who can have their own face now, as long as nobody sees it happen. */
+  private refresh(): void {
+    for (const [key, { character }] of this.entries) {
+      if (character.object.visible || !character.outdated?.()) continue;
+      this.root.remove(character.object);
+      character.dispose();
+      this.entries.delete(key);
+      return;
+    }
+  }
+
   /** Builds at most one missing character, so a new cast never stalls a frame. */
   prepare(script: PlayScript): boolean {
+    this.refresh();
     const missing = script.actors.find((track) => !this.entries.has(keyOf(track)));
     if (missing) this.entryFor(missing, script).character.object.visible = false;
     return missing !== undefined;

@@ -478,7 +478,7 @@ const pushOff = (
   { from, before, next }: { from: Root; before: BodyPose; next: number },
 ): Change["off"] => {
   if (!RUNS.has(seg.motion)) return undefined;
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const falls = footfallsOf(track, seg, scale);
   const stands = standsOn(track, seg);
   const start = falls.findIndex((fall) => fall.at >= from.travelled / scale - 1e-3);

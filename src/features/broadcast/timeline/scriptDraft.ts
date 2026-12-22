@@ -53,7 +53,7 @@ export class ScriptDraft {
   constructor(private readonly state: State) {}
 
   add(options: ActorOptions): ActorDraft {
-    const actor = new ActorDraft(options, physiqueOf(this.state, options.team, options.playerId));
+    const actor = new ActorDraft(options, physiqueOf(this.state, options));
     this.actors.set(options.role, actor);
     return actor;
   }

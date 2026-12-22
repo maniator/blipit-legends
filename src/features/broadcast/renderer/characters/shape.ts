@@ -57,11 +57,11 @@ export const applyShapes = (
   const active = [...part.shapes]
     .filter(([name]) => (amounts[name] ?? 0) !== 0)
     .map(([name, offsets]) => [amounts[name], offsets] as const);
+  const wider = ballplayerOffsets(part);
+  // Bats, hats and the like are the same on everybody.
+  if (!active.length && wider.every((v) => v === 0)) return part;
   const position = part.position.slice();
-  for (const [amount, offsets] of [
-    ...active,
-    [frameOf(amounts), ballplayerOffsets(part)] as const,
-  ]) {
+  for (const [amount, offsets] of [...active, [frameOf(amounts), wider] as const]) {
     for (let i = 0; i < position.length; i++) position[i] += offsets[i] * amount;
   }
   // The stored normals come from the full-resolution model, so only add what the shape changed.

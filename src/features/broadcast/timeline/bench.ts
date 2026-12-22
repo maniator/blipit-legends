@@ -26,18 +26,24 @@ const seenIn = ({ kind }: Shot, batting: 0 | 1): readonly (0 | 1)[] => {
     : [];
 };
 
-/** Teammates with nothing to do now: hitters waiting their turn, or the reserves. */
-const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>): string[] => {
-  const known =
-    team === state.atBat
+/**
+ * Teammates with nothing to do now: hitters waiting their turn, then reserves, then those who
+ * have left the game. Relievers wait in the bullpen.
+ */
+export const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>): string[] => {
+  const known = [
+    ...(team === state.atBat
       ? Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i))
-      : (state.rosterBench?.[team] ?? []);
-  return known.filter((id): id is string => id !== null && !busy.has(id));
+      : []),
+    ...(state.rosterBench?.[team] ?? []),
+    ...(state.substitutedOut?.[team] ?? []),
+  ];
+  return [...new Set(known)].filter((id): id is string => id !== null && !busy.has(id));
 };
 
 /**
- * Who sits where. Anyone seated in the last play keeps the place. Relievers and coaches the
- * simulator doesn't name make up the numbers.
+ * Who sits where. Anyone seated in the last play keeps the place. A team too small to fill the
+ * dugout gets people without a name.
  */
 const seatPlan = (waiting: string[], team: 0 | 1, stage: Stage | null): (string | null)[] => {
   const before = Array.from(

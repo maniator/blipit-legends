@@ -1,4 +1,5 @@
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
+import { appLog } from "@shared/utils/logger";
 import type { Mesh } from "three";
 import { NoColorSpace, SRGBColorSpace, type Texture, TextureLoader } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -143,6 +144,9 @@ const TEXTURES: Record<keyof CharacterTextures, string> = {
 /** Clothes and hats, and the shoes, gloves and protective gear, come from separate builds. */
 const MODELS = ["people", "equipment"];
 
+const disposeArrived = (results: readonly PromiseSettledResult<Texture>[]): void =>
+  results.forEach((r) => r.status === "fulfilled" && r.value.dispose());
+
 export const disposeAssets = ({ textures, faces }: CharacterAssets): void => {
   Object.values(textures).forEach((texture) => texture.dispose());
   for (const { color, normal } of faces.values()) {
@@ -185,15 +189,33 @@ export const loadCharacterAssets = async (options: {
   const model = (name: string) => track(loadLevel(`${root}/${name}.glb`, signal));
 
   const loadFace = async (name: string): Promise<void> => {
-    const [parts, color, normal] = await Promise.all([
-      model(`faces/${name}`),
-      texture(`faces/${name}`, true),
-      texture(`faces/${name}-normal`),
-    ]);
-    faces.set(name, { heads: parts as ReadonlyMap<Level, PartGeometry>, color, normal });
+    const maps = [texture(`faces/${name}`, true), texture(`faces/${name}-normal`)];
+    try {
+      const [parts, color, normal] = await Promise.all([model(`faces/${name}`), ...maps] as const);
+      faces.set(name, { heads: parts as ReadonlyMap<Level, PartGeometry>, color, normal });
+    } catch (error) {
+      void Promise.allSettled(maps).then(disposeArrived);
+      throw error;
+    }
   };
+  /** On their way, so that nobody's face is fetched twice. */
+  const underWay = new Map<string, Promise<void>>();
+  const faceNamed = (name: string): Promise<void> => {
+    if (faces.has(name)) return Promise.resolve();
+    let work = underWay.get(name);
+    if (!work) {
+      work = loadFace(name).finally(() => underWay.delete(name));
+      underWay.set(name, work);
+    }
+    return work;
+  };
+  const missed = (name: string) => (error: unknown) => {
+    signal?.throwIfAborted();
+    appLog.warn(`[broadcast] the face ${name} did not load:`, error);
+  };
+  /** One that fails must not keep the others away. */
   const fetchFaces = async (names: readonly string[]): Promise<void> => {
-    for (const name of names) if (!faces.has(name)) await loadFace(name);
+    for (const name of names) await faceNamed(name).catch(missed(name));
   };
   const loadParts = async (level: Level): Promise<[Level, PartSet]> => {
     const sets = await Promise.all(MODELS.map((name) => model(`${name}-${level}`)));
@@ -204,9 +226,11 @@ export const loadCharacterAssets = async (options: {
     const [sets, maps] = await Promise.all([
       Promise.all(LEVELS.map(loadParts)),
       Promise.all(names.map((name) => texture(TEXTURES[name]))),
-      Promise.all(first.map(loadFace)),
+      Promise.all(first.map((name) => faceNamed(name).catch(missed(name)))),
     ]);
+    if (!faces.size) throw new Error("No faces could be loaded");
     opening = false;
+    onProgress?.(1);
     return {
       levels: new Map(sets),
       faces,
@@ -218,9 +242,7 @@ export const loadCharacterAssets = async (options: {
     };
   } catch (error) {
     // A failed or abandoned load must not strand the textures that did arrive.
-    void Promise.allSettled(loading).then((results) =>
-      results.forEach((r) => r.status === "fulfilled" && r.value.dispose()),
-    );
+    void Promise.allSettled(loading).then(disposeArrived);
     throw error;
   }
 };
