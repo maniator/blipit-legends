@@ -17,6 +17,10 @@ const broadcastFrame = css`
     height: auto;
     min-height: 100dvh;
     overflow: visible;
+
+    [data-testid="log-panel"] {
+      flex: 1 0 auto;
+    }
   }
   ${mq.mobile} {
     width: 100%;
@@ -68,12 +72,9 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
 
   ${mq.tablet} {
     height: 100dvh;
-    overflow: hidden;
+    /* Scrolls when the controls, the field and the stats do not fit at once. */
+    overflow: hidden auto;
     padding: ${({ theme }) => theme.spacing.lg};
-  }
-  /* Too short for all the controls at once. */
-  ${mq.phoneLandscape} {
-    overflow-y: auto;
   }
 
   ${mq.mobile} {
@@ -102,8 +103,7 @@ export const GameBody = styled.div<{ $single?: boolean }>`
   }
 
   ${mq.tablet} {
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
     margin-top: ${({ theme }) => theme.spacing.s10};
     gap: ${({ theme }) => theme.spacing.md};
   }
@@ -180,9 +180,14 @@ export const LogPanel = styled.div`
   }
 
   ${mq.tablet} {
-    flex: 1;
-    min-height: 0;
+    /* Takes the room that is left, but always enough to read. */
+    flex: 1 0 240px;
     overflow-y: auto;
+
+    /* On low windows all of it shows, and the page scrolls to it. */
+    ${mq.shortNotMobile} {
+      flex: none;
+    }
   }
 
   ${mq.mobile} {

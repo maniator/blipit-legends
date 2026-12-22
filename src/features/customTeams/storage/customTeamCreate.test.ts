@@ -232,31 +232,21 @@ describe("createCustomTeam — name uniqueness", () => {
     expect(id1).not.toBe(id2);
   });
 
-  it("silently replaces an existing unlocked autogen team when the new team is also autogen (re-create season scenario)", async () => {
-    const autogenMarker = {
+  it("never replaces a generated team by another one with its name", async () => {
+    const autogen = {
       version: 1 as const,
       theme: "classic" as const,
       parity: "balanced" as const,
       baseSeed: "seed:autogen:s1",
     };
-    // Simulate first season: create autogen "Rockets"
-    const firstId = await store.createCustomTeam(
-      makeInput({ name: "Rockets", autogen: autogenMarker }),
-    );
-    expect(firstId).toBeTruthy();
+    const firstId = await store.createCustomTeam(makeInput({ name: "Rockets", autogen }));
 
-    // Simulate second season: create autogen "Rockets" again (different master seed → different ID)
-    const autogenMarker2 = { ...autogenMarker, baseSeed: "seed:autogen:s2" };
-    const secondId = await store.createCustomTeam(
-      makeInput({ name: "Rockets", autogen: autogenMarker2 }),
-    );
-    expect(secondId).not.toBe(firstId);
-
-    // Old team should be gone, new one should exist
-    const old = await db.teams.findOne(firstId).exec();
-    expect(old).toBeNull();
-    const current = await store.getCustomTeam(secondId);
-    expect(current?.name).toBe("Rockets");
+    await expect(
+      store.createCustomTeam(
+        makeInput({ name: "Rockets", autogen: { ...autogen, baseSeed: "seed:autogen:s2" } }),
+      ),
+    ).rejects.toThrow("already exists");
+    expect((await store.getCustomTeam(firstId))?.roster.lineup).not.toHaveLength(0);
   });
 
   it("throws when a manual team already holds the name and the new team is autogen", async () => {

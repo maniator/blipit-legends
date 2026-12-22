@@ -344,6 +344,22 @@ describe("GameControls", () => {
     }
   });
 
+  it("pausing the game stops the countdown of a waiting decision", async () => {
+    localStorage.setItem("managerMode", "true");
+    renderWithContext(
+      <GameControls gameStarted />,
+      makeContextValue({ pendingDecision: { kind: "bunt" } }),
+    );
+    expect(await screen.findByText(/^auto-skip/)).toBeInTheDocument();
+
+    const pause = screen.getByTestId("pause-play-button");
+    fireEvent.click(pause);
+    expect(screen.getByText("timer paused")).toBeInTheDocument();
+
+    fireEvent.click(pause);
+    expect(screen.getByText(/^auto-skip/)).toBeInTheDocument();
+  });
+
   it("waits while the help is open and carries on when it closes", async () => {
     renderWithContext(<GameControls gameStarted />, makeContextValue({ gameOver: false }));
     const pauseButton = screen.getByTestId("pause-play-button");

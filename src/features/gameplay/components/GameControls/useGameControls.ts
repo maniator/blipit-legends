@@ -46,7 +46,16 @@ export const useGameControls = ({
   playsUnseen?: boolean;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
-  const { pendingDecision, teams, inning, atBat, batterIndex, gameOver } = currentState;
+  const {
+    pendingDecision,
+    teams,
+    inning,
+    atBat,
+    batterIndex,
+    gameOver,
+    baseRunnerIds,
+    substitutedOut,
+  } = currentState;
 
   const [speed, setSpeed] = useLocalStorage("speed", SPEED_NORMAL);
   const [announcementVolume, setAnnouncementVolumeState] = useLocalStorage("announcementVolume", 1);
@@ -110,12 +119,14 @@ export const useGameControls = ({
     if (gameOver) setPaused(false);
   }, [gameOver]);
 
-  const { skipDecision } = useGameRefs({
+  const { skipDecision, newRunner } = useGameRefs({
     inning,
     atBat,
     batterIndex,
     loadCount,
     pendingDecision,
+    baseRunnerIds,
+    substitutedOut,
   });
 
   const awayTeamDoc = useTeamWithRoster(teams[0]);
@@ -157,6 +168,7 @@ export const useGameControls = ({
     strategy: safeStrategy,
     managedTeam: safeManagedTeam,
     skipDecision,
+    newRunner,
     dispatchLog,
     allTeamPitcherRoles,
     decisionValues,

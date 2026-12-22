@@ -53,11 +53,23 @@ interface Move {
   then?: MotionName;
   from?: number;
   carry?: boolean;
+  /** Where the way came from and where it goes on to, so two moves in a row make one curve. */
+  behind?: GroundPoint;
+  onward?: GroundPoint;
   /** Force a gait instead of choosing one from the speed. */
   gait?: MotionName;
 }
 
-const gaitFor = (speed: number): MotionName => (speed < 2.3 ? "walk" : speed < 5 ? "jog" : "run");
+/** With time to spare, people first turn round, radians, and then set off. */
+const TURN_FIRST = 1.7;
+/** Metres a second and seconds: with faster or shorter than this left, there is no time for that. */
+const HURRY = 5;
+const LEISURE = 1.5;
+
+/** Fastest that is still a walk, metres a second. */
+const WALKING = 2.3;
+const gaitFor = (speed: number): MotionName =>
+  speed < WALKING ? "walk" : speed < 5 ? "jog" : "run";
 
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
@@ -261,20 +273,34 @@ export class ActorDraft {
   }
 
   /** Travels a route and arrives at `t1`. */
-  go({ t0, t1, via, yaw, then = "stand", from, carry, gait }: Move): void {
+  go({ t0, t1, via, yaw, then = "stand", from, carry, behind, onward, gait }: Move): void {
     const here = this.cut(t0);
-    const moved = travel([here.at, ...via], { t0, t1, from, carry });
+    const moved = travel([here.at, ...via], { t0, t1, from, carry, behind, onward });
     if (!moved) {
       if (yaw !== undefined) this.face(t0, yaw);
       this.loop(then, t0);
       return;
     }
     const { keys, topSpeed } = moved;
+    const heading = moved.keys[0].yaw ?? here.yaw;
+    const round = Math.abs(turnBy(0, heading - here.yaw, 1));
+    const left = t1 - t0 - turnSeconds(round);
+    const unhurried = left > LEISURE && (topSpeed * (t1 - t0)) / left < HURRY;
+    if (round > TURN_FIRST && topSpeed > WALKING && unhurried && !from) {
+      const set = this.face(t0, heading);
+      this.loop("stand", t0);
+      this.go({ t0: set, t1, via, yaw, then, carry, behind, onward, gait });
+      return;
+    }
     // Turn into the run over the first steps instead of snapping.
-    const turned = keys.map((k) => ({
-      ...k,
-      yaw: turnBy(here.yaw, k.yaw ?? here.yaw, Math.min(1, (k.t - t0) / 0.45)),
-    }));
+    const turning = 0.45 + 0.3 * Math.max(0, round / (Math.PI / 2) - 1);
+    // Followed all the way round: past half a circle the shortest way would change sides.
+    let toward = here.yaw;
+    const turned = keys.map((k) => {
+      toward = turnBy(toward, k.yaw ?? toward, 1);
+      const share = Math.min(1, (k.t - t0) / turning);
+      return { ...k, yaw: here.yaw + (toward - here.yaw) * share };
+    });
     this.track.path.push(...turned);
     this.push(gait ?? gaitFor(topSpeed), t0, t1, 0);
     this.loop(then, t1);
