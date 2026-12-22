@@ -4,6 +4,7 @@ import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControl
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
 import { isGamePath } from "@shared/utils/gamePath";
+import { appLog } from "@shared/utils/logger";
 import { Outlet, useLocation, useNavigate } from "react-router";
 
 import { getDb } from "@storage/db";
@@ -15,6 +16,9 @@ export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } fr
 
 /** Remembers a game to resume while the player is on the help site, which is outside the app. */
 const RESUME_KEY = "resumeAfterHelp";
+
+/** The pages with a Resume button. */
+const RESUME_PATHS = ["/", "/saves"];
 
 /** Browsers can block storage. Then only the Resume button is lost. */
 const withStorage = <T,>(action: (storage: Storage) => T): T | undefined => {
@@ -29,7 +33,7 @@ const AppShell: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // True only once a real game session has been started or loaded — gates Resume.
+  // Whether there is a game to go back to — gates Resume.
   const [hasActiveSession, setHasActiveSession] = React.useState(
     () => withStorage((storage) => storage.getItem(RESUME_KEY)) === "1",
   );
@@ -46,11 +50,32 @@ const AppShell: React.FunctionComponent = () => {
   // Pass alertVolume = 0 where a game is played to stop music (game has its own audio: fanfare, chimes, stretch).
   useHomeScreenMusic(isGameRoute ? 0 : volume.alertVolume);
 
+  // A reload forgets the game that was left, so until one is played the saved games tell.
+  const hasPlayedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!RESUME_PATHS.includes(location.pathname) || hasPlayedRef.current) return;
+    let cancelled = false;
+    // Loaded on its own, because the app's first download has no use for it.
+    import("@feat/gameplay/utils/gameToResume")
+      .then(({ hasGameToResume }) => hasGameToResume())
+      .then((found) => {
+        if (!cancelled && !hasPlayedRef.current) setHasActiveSession(found);
+      })
+      .catch((err: unknown) => {
+        appLog.warn("AppShell: could not look for a game to resume:", err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname]);
+
   const handleGameSessionStarted = React.useCallback(() => {
+    hasPlayedRef.current = true;
     setHasActiveSession(true);
   }, []);
 
   const handleGameOver = React.useCallback(() => {
+    hasPlayedRef.current = true;
     setHasActiveSession(false);
     // A finished game writes career history; reveal Career Stats immediately.
     setHasCareerStats(true);

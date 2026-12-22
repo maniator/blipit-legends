@@ -180,6 +180,39 @@ test.describe("Home Screen", () => {
     await expect(page.getByTestId("home-screen")).not.toBeVisible();
   });
 
+  // Reported on 2026-12-22: after a reload only "Load Saved Game" led back to the game.
+  test("Resume Current Game is still there after a reload, until the save is deleted", async ({
+    page,
+  }) => {
+    await startGameViaPlayBall(page, { seed: "home-resume-reload" });
+    await saveCurrentGame(page);
+    await page.keyboard.press("Escape");
+    await page.getByTestId("back-to-home-button").click();
+    const resume = page.getByTestId("home-resume-current-game-button");
+    await expect(resume).toBeVisible({ timeout: 10_000 });
+
+    await page.reload();
+    await expect(resume).toBeVisible({ timeout: 15_000 });
+    await resume.click();
+    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+
+    await page.getByTestId("back-to-home-button").click();
+    await expect(resume).toBeVisible({ timeout: 10_000 });
+    await page.reload();
+    await page.getByTestId("home-load-saves-button").click();
+    page.on("dialog", (dialog) => dialog.accept());
+    const deletes = page.getByRole("button", { name: /delete save/i });
+    await expect(deletes.first()).toBeVisible({ timeout: 15_000 });
+    for (let left = await deletes.count(); left > 0; left--) {
+      await deletes.first().click();
+      await expect(deletes).toHaveCount(left - 1);
+    }
+    await page.reload();
+    await page.goto("/");
+    await expect(page.getByTestId("home-new-game-button")).toBeVisible({ timeout: 15_000 });
+    await expect(resume).toHaveCount(0);
+  });
+
   // ── Help button ────────────────────────────────────────────────────────────
 
   test("Help button navigates to /help page", async ({ page }) => {

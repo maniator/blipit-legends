@@ -1,11 +1,13 @@
 import * as React from "react";
 
-import { render, screen } from "@testing-library/react";
+import { hasGameToResume } from "@feat/gameplay/utils/gameToResume";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useOutletContext } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@feat/gameplay/hooks/useHomeScreenMusic", () => ({ useHomeScreenMusic: vi.fn() }));
+vi.mock("@feat/gameplay/utils/gameToResume", () => ({ hasGameToResume: vi.fn() }));
 vi.mock("@storage/db", () => ({
   getDb: vi.fn().mockResolvedValue({
     completedGames: {
@@ -103,6 +105,7 @@ function renderAppShell(initialPath = "/") {
 describe("AppShell", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(hasGameToResume).mockResolvedValue(false);
     localStorage.clear();
   });
 
@@ -247,6 +250,34 @@ describe("AppShell", () => {
     unmount();
     renderAppShell("/");
     expect(screen.getByTestId("resume-current-mock")).toBeInTheDocument();
+  });
+
+  describe("after a reload, when no game has been played on this page", () => {
+    it("offers Resume while the game page would go on with a game", async () => {
+      vi.mocked(hasGameToResume).mockResolvedValue(true);
+      renderAppShell("/");
+      expect(await screen.findByTestId("resume-current-mock")).toBeInTheDocument();
+    });
+
+    it("takes Resume away when that game is gone", async () => {
+      sessionStorage.setItem("resumeAfterHelp", "1");
+      renderAppShell("/");
+      expect(screen.getByTestId("resume-current-mock")).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByTestId("resume-current-mock")).not.toBeInTheDocument(),
+      );
+    });
+
+    it("doesn't ask about a game that has just ended, whose save may still say otherwise", async () => {
+      vi.mocked(hasGameToResume).mockResolvedValue(true);
+      const user = userEvent.setup();
+      renderAppShell("/game");
+      await user.click(screen.getByTestId("game-session-started-mock"));
+      await user.click(screen.getByTestId("game-over-mock"));
+      await user.click(screen.getByTestId("back-to-home-mock"));
+      expect(hasGameToResume).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("resume-current-mock")).not.toBeInTheDocument();
+    });
   });
 
   it("clicking Contact navigates away from home (to /contact)", async () => {
