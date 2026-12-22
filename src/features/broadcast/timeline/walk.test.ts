@@ -1,7 +1,7 @@
-import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { playGame, playUntil } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { sampleRoot } from "./sampling";
@@ -11,9 +11,9 @@ import { stageAfter } from "./stage";
 // These replay complete games, which takes longer than five seconds on a busy machine.
 vi.setConfig({ testTimeout: 60_000 });
 
-const walks = [1, 2, 3]
-  .flatMap((seed) => playGame(seed).events)
-  .filter((e): e is PitchEvent => e.kind === "pitch" && e.result === "walk" && !e.endsGame);
+const isWalk = (e: PlayEvent): e is PitchEvent =>
+  e.kind === "pitch" && e.result === "walk" && !e.endsGame;
+const walks = playUntil(1, { wanted: isWalk, count: 6 }).flat().filter(isWalk);
 
 describe("a walk", () => {
   it.each(["realistic", "brisk"] as const)("ends with the hitter at first, %s", (pacing) => {

@@ -262,7 +262,14 @@ beforeAll(async () => {
         for (const seg of track.segments)
           if (/pivot/.test(seg.motion)) watchPivot(script, track, seg);
     }
-}, 180_000);
+  for (let seed = 14; pivots.length < 2 && seed < 30; seed += 1)
+    for (const script of filmGame(seed)) {
+      await takeTurn();
+      for (const track of script.actors)
+        for (const seg of track.segments)
+          if (/pivot/.test(seg.motion)) watchPivot(script, track, seg);
+    }
+}, 300_000);
 
 it("sees enough of everything in these games", () => {
   expect(lowPockets.length).toBeGreaterThan(40);
