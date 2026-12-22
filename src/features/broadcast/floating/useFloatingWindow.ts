@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { appLog } from "@shared/utils/logger";
 
-import type { FloatingInfo } from "./drawFloatingFrame";
+import type { FloatingInfo, Size } from "./drawFloatingFrame";
 import { coverCrop, drawFloatingGraphics, FLOATING_SIZE, layoutFor } from "./drawFloatingFrame";
 
 /**
@@ -17,7 +17,10 @@ export const canFloat = (): boolean =>
   !("webkitSetPresentationMode" in HTMLVideoElement.prototype);
 
 /** Chrome on Android stretches the video over the whole window. Others keep its shape. */
-const stretchesVideo = (): boolean => /Android/.test(navigator.userAgent);
+const stretchesVideo = (): boolean =>
+  /Android/.test(navigator.userAgent) ||
+  // "Desktop site", the default on some tablets, claims to be plain Linux.
+  (/Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 0);
 
 interface Session {
   canvas: HTMLCanvasElement;
@@ -43,7 +46,7 @@ export interface FloatingWindow {
   toggle: () => void;
   /** Copies a frame. Call it in the same task that drew `source`, before WebGL clears it. */
   paint: (source: HTMLCanvasElement) => void;
-  /** Size of the floating picture while it is open. */
+  /** Size of the floating picture while it is open. A new function whenever that changes. */
   size: () => { width: number; height: number } | null;
 }
 
@@ -59,6 +62,7 @@ export const useFloatingWindow = ({ host, info, onPausedChange }: Options): Floa
   const [supported] = React.useState(canFloat);
   const [active, setActive] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
+  const [layout, setLayout] = React.useState<Size | null>(null);
   const session = React.useRef<Session | null>(null);
   const latest = React.useRef({ info, onPausedChange });
   latest.current = { info, onPausedChange };
@@ -72,6 +76,7 @@ export const useFloatingWindow = ({ host, info, onPausedChange }: Options): Floa
     (open.video.srcObject as MediaStream | null)?.getTracks().forEach((track) => track.stop());
     open.video.srcObject = null;
     open.video.remove();
+    setLayout(null);
     setActive(false);
   }, []);
 
@@ -97,6 +102,9 @@ export const useFloatingWindow = ({ host, info, onPausedChange }: Options): Floa
     await video.play();
     const opened = await video.requestPictureInPicture();
     if (stretchesVideo()) current.stretchedTo = opened;
+    const follow = () => session.current === current && setLayout(layoutOf(current));
+    opened.addEventListener("resize", follow);
+    follow();
     if (session.current === current) setActive(true);
     else void document.exitPictureInPicture().catch(() => {});
   }, [close, host]);
@@ -146,10 +154,7 @@ export const useFloatingWindow = ({ host, info, onPausedChange }: Options): Floa
     drawFloatingGraphics(context, layout, latest.current.info);
   }, []);
 
-  const size = React.useCallback(() => {
-    const current = session.current;
-    return current && layoutOf(current);
-  }, []);
+  const size = React.useCallback(() => layout, [layout]);
 
   return { supported, active, failed, toggle, paint, size };
 };

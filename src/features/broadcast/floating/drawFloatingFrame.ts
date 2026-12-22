@@ -13,7 +13,7 @@ export interface FloatingInfo {
   replaying: boolean;
 }
 
-interface Size {
+export interface Size {
   width: number;
   height: number;
 }
@@ -34,8 +34,8 @@ export const layoutFor = (shown: Size): Size => {
   const aspect = shown.width / shown.height;
   if (!Number.isFinite(aspect) || aspect <= 0) return FLOATING_SIZE;
   return aspect >= 1
-    ? { width: LONG_EDGE, height: LONG_EDGE / aspect }
-    : { width: LONG_EDGE * aspect, height: LONG_EDGE };
+    ? { width: LONG_EDGE, height: Math.round(LONG_EDGE / aspect) }
+    : { width: Math.round(LONG_EDGE * aspect), height: LONG_EDGE };
 };
 
 /** The part of `source` that fills `target` without stretching: [x, y, width, height]. */

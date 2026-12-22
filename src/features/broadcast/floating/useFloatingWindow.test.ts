@@ -6,17 +6,19 @@ import * as frame from "./drawFloatingFrame";
 import { useFloatingWindow } from "./useFloatingWindow";
 
 const ANDROID = "Mozilla/5.0 (Linux; Android 16) Chrome/143.0.0.0 Mobile Safari/537.36";
+const DESKTOP_SITE = "Mozilla/5.0 (X11; Linux x86_64) Chrome/143.0.0.0 Safari/537.36";
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0 Safari/537.36";
 
 type Shape = { width: number; height: number };
 
 const context = { setTransform: vi.fn(), drawImage: vi.fn() };
-const pipWindow: Shape = { width: 0, height: 0 };
+const pipWindow = Object.assign(new EventTarget(), { width: 0, height: 0 });
 let video: Shape;
 
 const page = (width: number, height: number) =>
   Object.assign(document.createElement("canvas"), { width, height });
 
+/** Read `current` anew after every change, as the page does. */
 const openOn = async (userAgent: string) => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
   const host = { current: document.createElement("section") };
@@ -24,7 +26,7 @@ const openOn = async (userAgent: string) => {
   const { result } = renderHook(() => useFloatingWindow(options));
   await act(async () => result.current.toggle());
   expect(result.current.active).toBe(true);
-  return result.current;
+  return result;
 };
 
 /** How much wider than life things look, once the browser has fitted the video to the window. */
@@ -63,11 +65,11 @@ describe("useFloatingWindow", () => {
   it.each([
     ["upright phone", 412, 915],
     ["sideways phone", 915, 388],
-    ["upright tablet", 820, 820],
+    ["square tablet stage", 820, 820],
     ["desktop", 1280, 720],
   ])("asks for a widescreen window from a page shaped like: %s", async (_, width, height) => {
     Object.assign(pipWindow, { width: 640, height: 360 });
-    const floating = await openOn(ANDROID);
+    const { current: floating } = await openOn(ANDROID);
     floating.paint(page(width, height));
     expect(video.width / video.height).toBeCloseTo(16 / 9);
     expect(distortion(true)).toBeCloseTo(1);
@@ -79,7 +81,7 @@ describe("useFloatingWindow", () => {
     ["very wide", 700, 300],
   ])("keeps people in proportion when Android makes the window %s", async (_, width, height) => {
     Object.assign(pipWindow, { width, height });
-    const floating = await openOn(ANDROID);
+    const { current: floating } = await openOn(ANDROID);
     floating.paint(page(1280, 720));
     expect(distortion(true)).toBeCloseTo(1);
     expect(floating.size()!.width / floating.size()!.height).toBeCloseTo(width / height);
@@ -88,20 +90,40 @@ describe("useFloatingWindow", () => {
   it("follows the window when its shape changes", async () => {
     Object.assign(pipWindow, { width: 640, height: 360 });
     const floating = await openOn(ANDROID);
+    const { size } = floating.current;
+    act(() => {
+      Object.assign(pipWindow, { width: 470, height: 470 });
+      pipWindow.dispatchEvent(new Event("resize"));
+    });
+    floating.current.paint(page(1280, 720));
+    expect(distortion(true)).toBeCloseTo(1);
+    // The scene is fitted again only when this changes.
+    expect(floating.current.size).not.toBe(size);
+    expect(floating.current.size()).toEqual({ width: 640, height: 640 });
+    expect(frame.drawFloatingGraphics).toHaveBeenLastCalledWith(
+      context,
+      { width: 640, height: 640 },
+      expect.anything(),
+    );
+  });
+
+  it("makes up for the window in Android's desktop-site mode too", async () => {
+    vi.spyOn(navigator, "maxTouchPoints", "get").mockReturnValue(5);
     Object.assign(pipWindow, { width: 470, height: 470 });
+    const { current: floating } = await openOn(DESKTOP_SITE);
     floating.paint(page(1280, 720));
     expect(distortion(true)).toBeCloseTo(1);
   });
 
   it("falls back to widescreen while Android has not said how big the window is", async () => {
     Object.assign(pipWindow, { width: 0, height: 0 });
-    const floating = await openOn(ANDROID);
+    const { current: floating } = await openOn(ANDROID);
     expect(floating.size()).toEqual(frame.FLOATING_SIZE);
   });
 
   it("leaves the picture alone where the browser keeps the video's shape", async () => {
     Object.assign(pipWindow, { width: 470, height: 470 });
-    const floating = await openOn(WINDOWS);
+    const { current: floating } = await openOn(WINDOWS);
     floating.paint(page(1280, 720));
     expect(distortion(false)).toBeCloseTo(1);
     expect(floating.size()).toEqual(frame.FLOATING_SIZE);
