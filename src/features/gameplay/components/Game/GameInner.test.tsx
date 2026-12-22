@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { SavedGame } from "@blipit/engine";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import type { NewEngine, OpenedGame } from "@feat/gameplay/context/newEngine";
@@ -313,17 +314,35 @@ describe("GameInner — auto-save resume", () => {
     });
 
     it("points to the schedule when a league game can't be opened", async () => {
-      const setup = { ...slot.setup, seasonGameId: "sg_1" };
+      const { state } = slot.stateSnapshot!;
+      progressModule.writeSeasonGameProgress({
+        seed: SEED_STR,
+        setup: { ...slot.setup, seasonGameId: "sg_1" },
+        stateSnapshot: { state, rngState: null },
+        engineGame: { game: {} as SavedGame, stored: true, name: "A vs B", createdAt: 1 },
+      });
       const open: NewEngine["open"] = async () => ({ ok: false, why: "damaged" });
       await act(async () => {
         render(
           <GameProviderWrapper newEngine={makeIdleEngine({ open })}>
-            <GameInner pendingLoadSave={{ ...onNew, setup }} />
+            <GameInner
+              pendingGameSetup={{
+                homeTeam: "Yankees",
+                awayTeam: "Mets",
+                homeTeamLabel: "Yankees",
+                awayTeamLabel: "Mets",
+                managedTeam: null,
+                playerOverrides: { away: {}, home: {}, awayOrder: [], homeOrder: [] },
+                seasonGameId: "sg_1",
+              }}
+            />
           </GameProviderWrapper>,
         );
       });
       expect(await screen.findByText(/choose Simulate for this game/)).toBeInTheDocument();
       expect(screen.queryByText(/list of saves/)).not.toBeInTheDocument();
+      progressModule.clearSeasonGameProgress("sg_1");
+      progressModule.markOtherGameStarted();
     });
 
     it("names a save that can't be opened while another game is played", async () => {
