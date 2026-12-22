@@ -9,8 +9,8 @@ type Row = readonly number[];
 
 /** Seconds from the end of a follow-through until someone stands with the bat on the shoulder. */
 export const RECOVERY = 0.95;
-/** Until then the bat stays behind the shoulder; from the second on it lies on it. */
-const LET_GO = 0.3;
+/** Seconds until the top hand has let go. */
+const LET_GO = 0.45;
 
 const mixRows = (a: Row, b: Row, k: number): number[] => a.map((v, i) => lerp(v, b[i], k));
 
@@ -58,7 +58,7 @@ export const recovery = (t0: number) => {
     armR: [[t0 + 0.5, hand("r", [0.12, -0.36, 0.2], { elbow: [0.6, -0.8, -0.4] })]] as const,
     onBat: [
       [t0 + 0.1, 1, 1],
-      [t0 + LET_GO + 0.15, 1, 0],
+      [t0 + LET_GO, 1, 0],
     ],
     gripR: [
       [t0 + 0.1, 1],

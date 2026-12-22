@@ -178,16 +178,22 @@ export const ankleOver = ({ ball, yaw, pitch }: FootGoal): Vec3 => {
   ];
 };
 
-/** How far the hips have to come down before a leg can put its foot where it belongs, metres. */
+/**
+ * How far the hips have to come down before a leg can put its foot where it belongs, metres. They
+ * may begin `early`, that many metres before the leg would be straight.
+ */
 export const hipDrop = (
   { pelvis, pelvisRot }: Pick<Frame, "pelvis" | "pelvisRot">,
   foot: FootGoal,
-  side: Side,
+  { side, early = 0 }: { side: Side; early?: number },
 ): number => {
   const socket = rotate(fromYawPitchRoll(pelvisRot), boneOffset(REST_SKELETON, `thigh_${side}`));
   const [x, y, z] = sub(add(pelvis, socket), ankleOver(foot));
   const reach = LEG_REACH * 0.995;
-  return Math.max(0, y - Math.sqrt(Math.max(0, reach * reach - x * x - z * z)));
+  const over = y - Math.sqrt(Math.max(0, reach * reach - x * x - z * z));
+  if (over >= early) return over;
+  // Gently into it and out of it, instead of all at once as the leg goes straight.
+  return over <= -early ? 0 : (over + early) ** 2 / (4 * early);
 };
 
 const kneeDirection = (torso: TorsoFrame, origin: Vec3, foot: FootGoal, side: Side): Vec3 => {

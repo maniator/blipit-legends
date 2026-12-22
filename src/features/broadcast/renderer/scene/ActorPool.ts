@@ -34,18 +34,18 @@ const keyOf = (track: ActorTrack): string => {
   return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
 };
 
-/** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 /** Left-handed hitters hold the knob end in the right hand, whichever hand they throw with. */
-const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
+export const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
   segments[0]?.params.side === "L" ? "r" : "l";
 
 /** Metres a second over the ground, measured across a moment so that it changes smoothly. */
 const PACE_SECONDS = 0.2;
-const paceOf = (track: ActorTrack, time: number): number => {
+export const paceOf = (track: ActorTrack, time: number): number => {
   const [from, to] = [-0.5, 0.5].map((k) => sampleRoot(track, time + k * PACE_SECONDS).at);
   return Math.hypot(to[0] - from[0], to[1] - from[1]) / PACE_SECONDS;
 };
 
+/** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 export class ActorPool {
   private readonly entries = new Map<string, Entry>();
   private readonly frustum = new Frustum();

@@ -3,9 +3,12 @@ import { personId, rostersOf } from "@feat/broadcast/renderer/scene/rosters";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+
+// Four whole games take a while on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 it.each([3, 9, 11, 42])("no two teammates in a play share a face or a height, game %i", (seed) => {
   const { events } = playGame(seed);

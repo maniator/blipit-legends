@@ -320,10 +320,10 @@ const footAt = (
  * air it leans into the turn with the rest of the leg.
  */
 const alongWay = (
-  { ball: [side, y, z], yaw, pitch }: FootGoal,
-  { way, bank }: { way: MotionParams["way"]; bank: number },
+  { ball: [side, high, z], yaw, pitch }: FootGoal,
+  { way, bank }: { way?: MotionParams["way"]; bank: number },
 ): FootGoal => {
-  const x = side + y * Math.tan(bank);
+  const [x, y] = [side + high * Math.sin(bank), high * Math.cos(bank)];
   if (!way) return { ball: [x, y, z], yaw, pitch };
   const spot = way(z);
   return {
@@ -344,6 +344,13 @@ export interface GaitMoment {
 
 /** Steepest anyone leans into a turn, radians, and the sideways pull, m/s², that comes close to it. */
 const BANK = { most: 0.3, pull: 9 };
+
+/** Share of a step around a push-off in which a runner's hips come down for it and rise again. */
+const GIVES = 0.5;
+/** Farthest, metres, that hips or a foot make up for each other. */
+const MOST_GIVE = 0.16;
+/** Height, metres, from which a swinging foot goes all the way along with the hips. */
+const HEEL_UP = 0.35;
 
 /** How fast the recorded person was walking, metres a second in our size. */
 const RECORDED_PACE = 0.95;
@@ -425,16 +432,39 @@ export const gaitFrame = (
     ] as Vec3,
     pelvisRot: [hips[0] * DEG, (hips[1] + lean * 0.6) * DEG, hips[2] * DEG - bank] as Vec3,
   };
-  const drop = Math.max(hipDrop(trunk, footL, "l"), hipDrop(trunk, footR, "r"));
+  // Hips come down for a foot that pushes off far behind, and gently: a step before and after it.
+  // Farther down than this would be a collapse.
+  const drop = Math.min(
+    MOST_GIVE,
+    Math.max(
+      ...[before, now].map((fall, i) => {
+        const off = fall.at + fall.contact;
+        const away = Math.abs(travelled - off) / (GIVES * Math.max(1e-6, next.at - now.at));
+        if (away >= 1) return 0;
+        const side = (i === 1) === onLeft ? "l" : "r";
+        const pushes = footAt(gait, { from: fall, to: next, at: off - 1e-4 }, side, vigor);
+        return hipDrop(trunk, alongWay(pushes, { bank }), { side }) * smooth(1 - away);
+      }),
+    ),
+  );
+  const pelvisAt: Vec3 = [trunk.pelvis[0], trunk.pelvis[1] - drop, trunk.pelvis[2]];
+  // In the air it is the other way round: a foot out of reach comes along with the hips.
+  const within = (foot: FootGoal, side: Side): FootGoal => {
+    const [x, high, z] = foot.ball;
+    // A heel that is up behind the thigh sinks with the hips, or the knee would fold shut.
+    const y = high - drop * smooth(high / HEEL_UP);
+    const over = hipDrop({ ...trunk, pelvis: pelvisAt }, { ...foot, ball: [x, y, z] }, { side });
+    return { ...foot, ball: [x, y + Math.min(MOST_GIVE, over), z] };
+  };
   return {
     ...trunk,
-    pelvis: [trunk.pelvis[0], trunk.pelvis[1] - drop, trunk.pelvis[2]],
+    pelvis: pelvisAt,
     chestRot: [chest[0] * DEG, (chest[1] + lean * 0.4) * DEG, chest[2] * DEG + bank * 0.35],
     look: [12 * Math.sin(gaze * DEG) + 5 * bank, 1.62, 12],
     armL,
     armR,
-    footL,
-    footR,
+    footL: within(footL, "l"),
+    footR: within(footR, "r"),
     gripL: 0.55,
     gripR: 0.55,
     bat: null,

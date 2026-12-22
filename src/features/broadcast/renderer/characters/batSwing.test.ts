@@ -1,6 +1,7 @@
 import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
+import { bottomHand, paceOf } from "@feat/broadcast/renderer/scene/ActorPool";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { sampleActor, sampleRoot } from "@feat/broadcast/timeline/sampling";
+import { sampleActor } from "@feat/broadcast/timeline/sampling";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { ActorTrack } from "@feat/broadcast/timeline/types";
@@ -37,11 +38,6 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
-const paceOf = (track: ActorTrack, t: number) => {
-  const [p, q] = [sampleRoot(track, t - 0.1).at, sampleRoot(track, t + 0.1).at];
-  return Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.2;
-};
-const bottomHand = ({ segments }: ActorTrack) => (segments[0]?.params.side === "L" ? "r" : "l");
 const batOf = (root: Object3D): Object3D => {
   let bat: Object3D | null = null;
   root.traverse((o) => {
