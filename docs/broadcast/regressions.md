@@ -74,6 +74,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | "FINAL/10" touches the score on phones                  | `e2e/tests/broadcast.spec.ts`                        |
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                         |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
+| Coaches without names, teammates in the same number     | `renderer/scene/shirts`                              |
 
 ## Only a person can judge
 

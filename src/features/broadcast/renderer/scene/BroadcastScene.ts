@@ -36,6 +36,7 @@ import type { Laundry } from "./dirt";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
 import { PortraitCamera } from "./PortraitCamera";
+import { type SavedNumbers, Shirts } from "./shirts";
 import { createSketchLibrary } from "./sketchCharacters";
 import { warmUp } from "./warmUp";
 
@@ -58,6 +59,8 @@ export interface SceneOptions {
   reducedMotion: boolean;
   /** How dirty everyone is, which outlives a change of quality. */
   laundry?: Laundry;
+  /** Numbers saved with the players. */
+  shirtNumbers?: SavedNumbers;
   signal: AbortSignal;
   onProgress?: (fraction: number) => void;
   onContextLost: () => void;
@@ -124,7 +127,13 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene);
-    this.actors = new ActorPool(scene, library, options.looks, options.laundry);
+    this.actors = new ActorPool(
+      scene,
+      library,
+      options.looks,
+      options.laundry,
+      new Shirts(options.shirtNumbers),
+    );
     this.seat = new SeatView(this.camera, options.canvas, (seat) => this.takeSeat(seat));
     this.portraits = new PortraitCamera(options.canvas, (id, picture) =>
       park.setPortrait(id, picture),

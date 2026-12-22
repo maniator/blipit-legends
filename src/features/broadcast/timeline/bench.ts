@@ -129,6 +129,10 @@ const seatPlan = (
   );
 };
 
+/** Which place of their dugout somebody has, or null for anyone who is not on the bench. */
+export const seatIn = (role: ActorRole): number | null =>
+  role.startsWith("bench_") ? Number(role.slice("bench_".length)) % SEATS : null;
+
 /** How someone in this place passes the time. */
 export const seatIdle = (i: number): Posture => PLACES[i].rest;
 

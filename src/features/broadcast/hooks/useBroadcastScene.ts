@@ -8,6 +8,7 @@ import { fetchCode } from "@feat/broadcast/offline/fetchCode";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import type { Laundry } from "@feat/broadcast/renderer/scene/dirt";
 import { rostersOf } from "@feat/broadcast/renderer/scene/rosters";
+import type { SavedNumbers } from "@feat/broadcast/renderer/scene/shirts";
 import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
@@ -46,6 +47,8 @@ interface Options {
   reducedMotion: boolean;
   /** The same one all game. */
   laundry: Laundry;
+  /** Numbers saved with the players of both teams. Read when the scene is built. */
+  shirtNumbers?: SavedNumbers;
 }
 
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
@@ -53,6 +56,8 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, looks, identity, reducedMotion, laundry } = options;
   const state = React.useRef(options.state);
   state.current = options.state;
+  const shirtNumbers = React.useRef(options.shirtNumbers);
+  shirtNumbers.current = options.shirtNumbers;
   const { quality, timeOfDay } = settings;
   const pictured = settings.watching !== "radio";
   const [status, setStatus] = React.useState<SceneStatus>(
@@ -101,6 +106,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         baseUrl: import.meta.env.BASE_URL,
         reducedMotion: reduced.current,
         laundry,
+        shirtNumbers: shirtNumbers.current,
         signal: abort.signal,
         onProgress: (progress: number) =>
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
