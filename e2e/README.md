@@ -12,7 +12,7 @@ Run `yarn build` before running E2E tests — tests serve the **production build
 ### Commands
 
 ```bash
-# Build + run all tests headlessly (all 7 browser/viewport projects)
+# Build + run all tests headlessly (all 8 browser/viewport projects)
 yarn test:e2e
 
 # Open Playwright UI mode — interactive step-through, traces, time-travel debugger
@@ -157,12 +157,15 @@ to restore — all in one call, typically under 15 s.
 | Project             | Browser                    | Viewport | Runs                             |
 | ------------------- | -------------------------- | -------- | -------------------------------- |
 | `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only       |
+| `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only   |
 | `desktop`           | Desktop Chrome             | 1280×800 | all except `determinism.spec.ts` |
 | `tablet`            | WebKit (iPad gen 7)        | 820×1180 | all except `determinism.spec.ts` |
 | `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | all except `determinism.spec.ts` |
 | `iphone-15`         | WebKit (iPhone 15)         | 393×659  | all except `determinism.spec.ts` |
 | `pixel-7`           | Chromium (Pixel 7)         | 412×839  | all except `determinism.spec.ts` |
 | `pixel-5`           | Chromium (Pixel 5)         | 393×727  | all except `determinism.spec.ts` |
+
+The device projects also leave out the 3D specs, which set their own viewports.
 
 ## Helpers (`e2e/utils/helpers.ts`)
 
