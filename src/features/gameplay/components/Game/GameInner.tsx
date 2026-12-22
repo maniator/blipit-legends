@@ -16,6 +16,7 @@ import GameControls from "@feat/gameplay/components/GameControls";
 import GameNote from "@feat/gameplay/components/GameNote";
 import HitLog from "@feat/gameplay/components/HitLog";
 import LineScore from "@feat/gameplay/components/LineScore";
+import PitchNoteCard from "@feat/gameplay/components/PitchNoteCard";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
 import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
@@ -155,6 +156,12 @@ const NOT_OPENED: Record<NotOpened, { title: string; text: string }> = {
   },
 };
 
+/** A league game is on no list of saves, and its season waits for a result. */
+const leagueGameText = (why: NotOpened): string | null =>
+  why === "damaged" || why === "missing"
+    ? "To go on with the season, choose Simulate for this game on the schedule."
+    : null;
+
 /** Only the new engine finds a league game under its own id. */
 const withId = (kept: SeasonGameProgress): ResumableGame => ({
   ...kept,
@@ -169,6 +176,16 @@ const GameMomentTeller: React.FunctionComponent<{
   return null;
 };
 
+/** Asks before a reload or a closed tab loses the game. */
+const useWarnBeforeLeaving = (wouldLose: boolean): void => {
+  React.useEffect(() => {
+    if (!wouldLose) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [wouldLose]);
+};
+
 interface Props {
   /** Shared buffer populated by GameProviderWrapper's onDispatch callback. */
   actionBufferRef?: React.MutableRefObject<GameAction[]>;
@@ -176,7 +193,7 @@ interface Props {
   onBackToHome?: () => void;
   /** Called when the in-game New Game button is clicked; navigates to /exhibition/new. */
   onNewGame?: () => void;
-  /** Called the first time a real game session starts or a save is loaded. */
+  /** Called when a game starts or a save is loaded. */
   onGameSessionStarted?: () => void;
   /** Setup from /exhibition/new; auto-starts a game when it arrives. */
   pendingGameSetup?: ExhibitionGameSetup | null;
@@ -406,7 +423,11 @@ const GameInner: React.FunctionComponent<Props> = ({
     setRxAutoSave(matched);
   }, [saves, seasonGameLeft, leftGame]);
 
-  const [notOpened, setNotOpened] = React.useState<{ why: NotOpened; name?: string } | null>(null);
+  const [notOpened, setNotOpened] = React.useState<{
+    why: NotOpened;
+    name?: string;
+    isLeagueGame: boolean;
+  } | null>(null);
 
   /**
    * Puts a saved game on screen, with the settings it was saved with. A game on the new engine has
@@ -427,8 +448,11 @@ const GameInner: React.FunctionComponent<Props> = ({
             ? sanitizeManagerDecisionValues(setup.decisionValues)
             : getDefaultDecisionValues(),
         );
-        // A season game has no save of its own; its result goes to the season instead.
-        rxSaveIdRef.current = setup.seasonGameId ? null : save.id || null;
+        // On the new engine a season game's id is no save: its result goes to the season.
+        const isKeptLeagueGame = Boolean(
+          setup.seasonGameId && (save.onNewEngine || save.engineGame),
+        );
+        rxSaveIdRef.current = isKeptLeagueGame ? null : save.id || null;
         seasonGameIdRef.current = setup.seasonGameId;
         // If its result was counted already, history sync must not do it again.
         setWasAlreadyFinalOnLoad(gameOver);
@@ -449,7 +473,8 @@ const GameInner: React.FunctionComponent<Props> = ({
             return false;
           }
           if (!opened.ok) {
-            setNotOpened({ why: opened.why, name: save.name });
+            const isLeagueGame = Boolean(save.setup.seasonGameId);
+            setNotOpened({ why: opened.why, name: save.name, isLeagueGame });
             setNothingToContinue(true);
             return false;
           }
@@ -521,6 +546,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     save?.(isNewEngineGame);
     // One start at a time: the key changes together with the game.
   }, [gameKey, isNewEngineGame]);
+  useWarnBeforeLeaving(newGameKeeper.notSaved !== null && !gameOver);
 
   const handleStart = (
     start: ExhibitionGameSetup,
@@ -775,7 +801,8 @@ const GameInner: React.FunctionComponent<Props> = ({
           }
         >
           {gameActive && `${NOT_OPENED[notOpened.why].title}. `}
-          {NOT_OPENED[notOpened.why].text}
+          {(notOpened.isLeagueGame && leagueGameText(notOpened.why)) ||
+            NOT_OPENED[notOpened.why].text}
         </GameNote>
       )}
       {isNewEngineGame && newGameKeeper.notSaved === "failed" && (
@@ -847,6 +874,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           <LogPanel data-testid="log-panel">
             {inBroadcast && <BetaNote />}
             {inBroadcast && <VoiceQuestion />}
+            <PitchNoteCard />
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
             <PlayerStatsPanel activeTeam={activeTeam} />
             <HitLog activeTeam={activeTeam} />

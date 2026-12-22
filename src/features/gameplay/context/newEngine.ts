@@ -24,10 +24,36 @@ export interface ManagerChoices {
   decisionValues: ManagerDecisionValues;
 }
 
+/** A spot at the plate. The strike zone runs from -1 to 1 both ways; x grows toward first base. */
+interface PlateSpot {
+  x: number;
+  y: number;
+}
+
+/** What went into one pitch, for whoever tries out the new engine. Never part of a rule. */
+export interface PitchNote {
+  /** The `pitchKey` of the game before this pitch. */
+  pitchKey: number;
+  batter: string;
+  pitch: string;
+  milesPerHour: number;
+  /** Where the batter thought it would cross, and where it did. */
+  seen: PlateSpot;
+  crossed: PlateSpot;
+  /** Null for a pitch that was let go. `lateMs` is negative for an early swing. */
+  swing: { bunt: true } | { bunt: false; lateMs: number; aim: PlateSpot } | null;
+  /** The umpire's call, or what the swing came to. */
+  result: "ball" | "calledStrike" | "swingingStrike" | "foul" | "inPlay" | "hitBatter";
+  /** How a ball that was put in play left the bat. */
+  offTheBat: { milesPerHour: number; degreesUp: number } | null;
+}
+
 /** A game on the new engine. Only the engine's side knows what else is in it. */
 export interface NewGame {
   /** The game as today's screens read it. */
   readonly view: State;
+  /** The latest pitches, oldest first. */
+  readonly notes: readonly PitchNote[];
   /**
    * An answer was given that has to be stored before the game goes on, which `goOn` then does:
    * at once with the pitch that was asked for, or with the next pitch when its time comes.
@@ -170,6 +196,9 @@ export const withNewEngine =
       return next;
     }
   };
+
+/** Empty for games on today's engine. */
+export const PitchNotesContext = React.createContext<readonly PitchNote[]>([]);
 
 export const NewEngineGameContext = React.createContext<NewGame | null>(null);
 /** Null where the new engine isn't loaded. */

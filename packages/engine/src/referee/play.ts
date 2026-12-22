@@ -26,6 +26,7 @@ import {
   LEG,
   loosePath,
   LUNGE_LASTS,
+  lungeReach,
   moveToward,
   nextPace,
   REACH,
@@ -273,20 +274,29 @@ const putOut = (
   play.handled = play.handled.slice(-1);
 };
 
-/** Will the ball be nearer to a fielder at full stretch a moment from now? */
-const comesNearer = (play: LivePlay, f: FielderNow, path: BallPath, far: number): boolean => {
+/** Will a fielder who has left the feet have a better chance at the ball a moment from now? */
+const getsEasier = (play: LivePlay, f: FielderNow, path: BallPath, far: number): boolean => {
   if (!f.lunge || play.tick + 1 >= f.lunge.until) return false;
-  const next = ballAt(path, play.tick + 1);
-  if (next.height > REACH[f.lunge.how].top || next.landed !== ballAt(path, play.tick).landed)
-    return false;
-  return distance([f.x + f.vx / TICKS, f.z + f.vz / TICKS], [next.x, next.z]) < far;
+  if (path.leaves && play.tick + 1 >= path.leaves.tick) return false;
+  const [now, next] = [ballAt(path, play.tick), ballAt(path, play.tick + 1)];
+  const { reach, top } = lungeReach(f.lunge.how, [f.x, f.z]);
+  if (next.height > top || next.landed !== now.landed) return false;
+  const then = distance([f.x + f.vx / TICKS, f.z + f.vz / TICKS], [next.x, next.z]);
+  // At full stretch, the glove waits for the ball to come as near as it will; over the fence, as low.
+  if (far > REACH.standing.reach) return then < far;
+  return top === REACH.fence.top && then < reach && next.height < now.height;
 };
 
+type Lunge = "dive" | "leap";
 /** Chance that an average fielder doesn't come up with a ball at the end of a dive or a leap. */
-const hardness = (how: "dive" | "leap", far: number, height: number, inAir: boolean): number => {
-  const { standing, dive, leap } = REACH;
-  if (how === "leap")
-    return 0.3 + 0.5 * clamp((height - standing.top) / (leap.top - standing.top), 0, 1);
+const hardness = (f: FielderNow, how: Lunge, far: number, height: number, inAir: boolean) => {
+  const { standing, dive } = REACH;
+  const { top } = lungeReach(how, [f.x, f.z]);
+  if (how === "leap") {
+    const up = clamp((height - standing.top) / (top - standing.top), 0, 1);
+    // There is time to set the feet at the fence, and none under a line drive.
+    return (top === REACH.fence.top ? 0.15 : 0.3) + 0.5 * up;
+  }
   const part = clamp((far - standing.reach) / (dive.reach - standing.reach), 0, 1);
   return inAir ? 0.25 + 0.5 * part : 0.3 + 0.45 * part;
 };
@@ -320,15 +330,14 @@ const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) =
     for (const f of play.fielders) {
       const far = distance([f.x, f.z], [at.x, at.z]);
       const limits = f.lunge
-        ? REACH[f.lunge.how]
+        ? lungeReach(f.lunge.how, [f.x, f.z])
         : f.spot === "P" && batted
           ? REACH.pitcher
           : REACH.standing;
       const reach = Math.max(limits.reach, ball.mode === "thrown" ? 1.5 : 0);
       // Under a glove held out flat, or over one held up.
       if (tick < f.busyUntil || at.height > limits.top || far >= reach || far >= least) continue;
-      // At full stretch, the glove waits for the ball to come as near as it will.
-      if (f.lunge && far > REACH.standing.reach && comesNearer(play, f, ball.path, far)) continue;
+      if (getsEasier(play, f, ball.path, far)) continue;
       least = far;
       near = f;
     }
@@ -338,7 +347,10 @@ const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) =
     const { lunge: leaving } = near;
     if (batted && leaving) {
       const gets = dice.chance("lunge", near.spot, leaving.until);
-      if (gets < (hands.hard[near.id] ?? 0) * hardness(leaving.how, least, at.height, inAir)) {
+      if (
+        gets <
+        (hands.hard[near.id] ?? 0) * hardness(near, leaving.how, least, at.height, inAir)
+      ) {
         // Off the end of the glove, and on its way.
         land(play, near, "missed");
         facts.push({ type: "missed", by: near.id, how: leaving.how, tick });

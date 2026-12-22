@@ -672,6 +672,11 @@ development_status:
     priority: P2
     description: "Story 18.18: After 18.17. Needs the owner's yes"
 
+  18-20-try-the-new-engine-by-link:
+    status: review
+    priority: P1
+    description: "Story 18.20: For the owner, on a phone. PR 452"
+
   18-19-finer-running-fielding-and-scoring:
     status: backlog
     priority: P3
@@ -710,9 +715,9 @@ development_status:
     description: "Story 19.2: The safety net is in (PR 356). Final check, after 18.10 and 19.9 to 19.15"
 
   19-3-the-final:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 19.3: Next, after the ties of 19.15. Doesn't wait for the new engine"
+    description: "Story 19.3: Built, for new seasons with one league. Merges after the ties of 19.15"
 
   19-4-bigger-leagues-and-full-playoffs:
     status: in-progress
@@ -823,6 +828,21 @@ development_status:
     status: in-progress
     priority: P1
     description: "Story 19.27: The rules and the store are in a pull request; the button comes with the finished season page"
+
+  19-28-skipping-games-is-quick:
+    status: in-progress
+    priority: P1
+    description: "Story 19.28"
+
+  19-30-longer-seasons-for-eight-teams:
+    status: in-progress
+    priority: P1
+    description: "Story 19.30"
+
+  19-32-more-player-names:
+    status: review
+    priority: P1
+    description: "Story 19.32: All generated teams share the 99 recorded last names. 201 more follow with their recordings"
 
   epic-19-retrospective:
     status: optional

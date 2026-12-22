@@ -4,6 +4,7 @@ import "./index.scss";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 
+import { followPitchNoteLink } from "@feat/gameplay/engineAdapter/pitchNoteLink";
 import { theme } from "@shared/theme";
 import { initSeed } from "@shared/utils/rng";
 import { Analytics } from "@vercel/analytics/react";
@@ -12,6 +13,7 @@ import { ThemeProvider } from "styled-components";
 
 import { router } from "./router";
 
+followPitchNoteLink();
 initSeed();
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */

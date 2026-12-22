@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { startNewEngineGame } from "@test/helpers/newEngine";
 
-import { changeLine } from "./lines";
+import { changeLine, playLines } from "./lines";
 import { contactOf, type Play } from "./play";
 
 /** The last line of a game that is played on from this situation in the ninth. */
@@ -25,6 +25,17 @@ const metres = (m: number, angle: number) =>
     bunt: false,
     over: { launch: { angle, speed: 35, spray: 0 }, landing: [0, m] },
   } as unknown as Play);
+
+/** Gives balls that nobody catches a runner to throw out at second. */
+const someoneOnFirst = ({ bases, batting, teams }: Situation): void => {
+  if (bases[0]) return;
+  const [side, field] = [teams[batting], teams[1 - batting]];
+  const onBase = bases.map((runner) => runner?.id);
+  const id = [8, 7, 6]
+    .map((back) => side.batting[(side.up + back) % 9])
+    .find((one) => !onBase.includes(one))!;
+  bases[0] = { id, pitcher: field.fielders.P, earned: true };
+};
 
 /** Gives fly balls a runner who may tag up, when nobody is on. */
 const someoneOnSecond = ({ bases, batting, teams }: Situation): void => {
@@ -113,13 +124,14 @@ describe("how an out is told", () => {
 
   it("doesn't call a ball in the air that dropped a ground ball", () => {
     const told = new Map<string, number>();
-    for (let seed = 1; seed <= 12 && told.size < 2; seed++) {
+    for (let seed = 1; seed <= 40 && told.size < 2; seed++) {
       const game = startNewEngineGame(seed);
       let said = 0;
       game.playOut(() => {
         const event = game.events().at(-1);
         const lines = game.log.slice(said);
         said = game.log.length;
+        game.arrange(someoneOnFirst);
         if (event?.kind !== "pitch") return;
         const grounded = event.contact?.endsWith("grounder");
         for (const start of ["Grounder to", "Nobody catches it"]) {
@@ -131,6 +143,28 @@ describe("how an out is told", () => {
     }
     expect(told.size).toBe(2);
   }, 90_000);
+});
+
+describe("a home run taken away", () => {
+  it("is told as one, and any other catch is not", () => {
+    const before = startNewEngineGame(1).view();
+    const outs = [{ id: "A1", how: "caught", credit: ["H8"], at: null, tick: 280 }];
+    const ruling = { batter: "out", outs, runs: [], bases: [null, null, null] };
+    const told = (robbed?: true) =>
+      playLines(
+        {
+          ...{ pitch: {}, call: "inPlay", goingFrom: null, squared: false, misplayed: [] },
+          bunt: false,
+          over: {
+            ...{ ruling, batting: 0, batter: "A1", errors: [], robbed },
+            ...{ launch: { angle: 35, speed: 46, spray: 0 }, landing: [0, -125] },
+          },
+        } as unknown as Play,
+        before,
+      )[0];
+    expect(told(true)).toBe("Up over the wall, and a home run is taken away!");
+    expect(told()).toBe("Long fly ball — hauled in at the warning track.");
+  });
 });
 
 describe("how the end of a game is told", () => {

@@ -1,4 +1,13 @@
 export {
+  FINAL_FORMAT,
+  type FinalSeries,
+  finalSeriesOf,
+  gamesToAddToFinal,
+  playoffFormatFor,
+  type SeasonRules,
+} from "./final";
+export { finalGameNumber, isFinalGame } from "./finalGames";
+export {
   generateSchedule,
   type GenerateScheduleInput,
   type GenerateScheduleResult,
@@ -12,9 +21,9 @@ export {
   getPitcherFatigueConstants,
   type PitcherFatigueConstants,
 } from "./pitcherFatigueConstants";
-export { getTotalGameDays, SPRINT_SCHEDULE, SPRINT_TOTAL_GAME_DAYS } from "./presets";
+export { findSeasonFormat, getTotalGameDays, SEASON_FORMATS, type SeasonFormat } from "./presets";
 export { type RotationPolicyInput, type RotationPolicyResult, selectPitchers } from "./rotation";
-export { CURRENT_RULESET_VERSION } from "./rulesetVersion";
+export { CURRENT_RULESET_VERSION, HEAD_TO_HEAD_RULESET } from "./rulesetVersion";
 export { deriveScheduledGameSeed } from "./scheduledGameSeed";
 export {
   nextInLine,
@@ -30,5 +39,5 @@ export {
   type PitcherRest,
   type SeasonValues,
 } from "./seasonValues";
-export { deriveStandings, type TeamStandingRow } from "./standings";
+export { deriveStandings } from "./standings";
 export type * from "./types";

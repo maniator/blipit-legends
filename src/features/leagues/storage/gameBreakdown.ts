@@ -8,6 +8,7 @@
  * - Older skipped games: only a score, which was drawn at random.
  * Nothing is filled in: what was not saved comes back as null or an empty list.
  */
+import { finalGameNumber } from "@blipit/league";
 import type { OfficialScore } from "@feat/gameplay/context/gameStateTypes";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { findPitchersOfRecord, type PitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
@@ -31,6 +32,8 @@ export interface TeamBreakdown {
   errors: number | null;
   /** In lineup order. Substitutes follow the one they came in for, or stand last if not known. */
   batters: BatterGameStatRecord[];
+  /** Those of the batters who came in for another one. Empty when that was not saved. */
+  substitutes: ReadonlySet<string>;
   /** In the order they pitched when that was saved, otherwise in roster order. */
   pitchers: PitcherGameStatRecord[];
   /**
@@ -51,6 +54,8 @@ export type MissingPart =
 
 export interface GameBreakdown {
   gameDay: number;
+  /** Which game of the final this is, or null for a game of the regular season. */
+  finalGame: number | null;
   innings: number | null;
   /** Runs in each inning. A pair, like every pair here, is [away, home]. */
   lineScore: [number[], number[]] | null;
@@ -167,6 +172,7 @@ export async function loadGameBreakdown(
         ...playerIdsOf(team, "lineup"),
         ...playerIdsOf(team, "bench"),
       ]),
+      substitutes: new Set(saved.battingOrder?.[side].flatMap((slot) => slot.slice(1))),
       pitchers: inOrderOf(
         pitchers.filter(isOurs),
         saved.pitchers?.[side] ?? playerIdsOf(team, "pitchers"),
@@ -196,6 +202,7 @@ export async function loadGameBreakdown(
 
   return {
     gameDay: game.gameDay,
+    finalGame: finalGameNumber(game),
     innings:
       isForfeit || wasNeverPlayed ? null : (saved.innings ?? (run ? inningsOfOlderRun(run) : null)),
     lineScore,

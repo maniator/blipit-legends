@@ -145,6 +145,7 @@ const hitLine = (play: Play, before: State, hit: Exclude<Hit, Hit.Walk>): string
 
 const catchLine = (play: Play, before: State): string => {
   if (play.bunt) return "Bunt popped up — out!";
+  if (play.over.robbed) return "Up over the wall, and a home run is taken away!";
   if (play.over.ruling.outs.some(({ how }) => how === "infieldFly"))
     return "Pop-up on the infield. Infield fly rule, the batter is out.";
   const { ball, to, who, Who, effort, track, pick } = ballTo(play, before);

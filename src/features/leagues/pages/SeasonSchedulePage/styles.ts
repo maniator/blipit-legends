@@ -8,6 +8,16 @@ export const PageTitle = styled.h1`
   margin: 0 0 ${({ theme }) => theme.spacing.xl};
 `;
 
+/** The season's days are one long list, up to several screens above today. */
+export const GoToDayLink = styled.a`
+  display: inline-flex;
+  align-items: center;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  margin-bottom: ${({ theme }) => theme.spacing.sm};
+  color: ${({ theme }) => theme.colors.accentPrimary};
+  font-size: ${({ theme }) => theme.fontSizes.body};
+`;
+
 export const ScheduleList = styled.div`
   display: flex;
   flex-direction: column;
@@ -17,6 +27,8 @@ export const ScheduleList = styled.div`
 export const DaySection = styled.section``;
 
 export const DayHeader = styled.h2`
+  scroll-margin-top: ${({ theme }) => theme.spacing.md};
+  outline: none;
   font-size: ${({ theme }) => theme.fontSizes.subLg};
   color: ${({ theme }) => theme.colors.textHint};
   font-weight: 600;

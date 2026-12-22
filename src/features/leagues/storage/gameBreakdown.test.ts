@@ -190,6 +190,7 @@ describe("loadGameBreakdown", () => {
       "away_b2",
     ]);
     expect(teams.map(({ errors }) => errors)).toEqual([2, 0]);
+    expect([...teams[0].substitutes]).toEqual(["away_bench"]);
   });
 
   it("lists batters in lineup order and names the teams", async () => {

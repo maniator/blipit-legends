@@ -266,8 +266,21 @@ describe("a hitter's turns at bat", () => {
     expect(lost(4)).toEqual([-1, -1]);
     expect(lost(6)).toEqual([-4, -2]);
     expect(lost(4, 10)).toEqual([0, 0]);
-    expect(lost(3, -10)).toEqual([-1, -1]);
+    expect(lost(3, -10)).toEqual([-3, -1]);
     expect(lost(40)).toEqual([-10, -6]);
+  });
+
+  it("wear them out when the prompt says so, for every stamina in the team editor", () => {
+    const { setup } = createGame(testSetup(1));
+    const [player] = Object.values(setup.teams[0].players);
+    const firstTired = (editor: number) => {
+      const ratings = { ...player!.ratings, contact: 0, stamina: (editor - 60) / 3 };
+      return [1, 2, 3, 4, 5, 6].find((n) => battingRatings({ ...player!, ratings }, n).contact < 0);
+    };
+    // Today's game rounds these to -20, -20, -10, -5, 0, 5, 10, 20 and 20 points from average.
+    expect([0, 44, 50, 57, 60, 63, 70, 76, 100].map(firstTired)).toEqual([
+      2, 2, 3, 3, 4, 5, 5, 6, 6,
+    ]);
   });
 
   it("count when the computer weighs a pinch hitter", () => {

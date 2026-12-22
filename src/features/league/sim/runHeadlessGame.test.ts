@@ -4,11 +4,13 @@
  */
 import "fake-indexeddb/auto";
 
+import * as adapter from "@feat/gameplay/engineAdapter";
 import { seasonGamesCollectionConfig } from "@feat/league/storage/seasonGamesSchema";
 import { seasonPlayerStateCollectionConfig } from "@feat/league/storage/seasonPlayerStateSchema";
 import { seasonsCollectionConfig } from "@feat/league/storage/seasonsSchema";
 import { seasonTeamsCollectionConfig } from "@feat/league/storage/seasonTeamsSchema";
 import { deriveScheduledGameSeed } from "@feat/league/utils/deriveScheduledGameSeed";
+import { appLog } from "@shared/utils/logger";
 import { createRxDatabase } from "rxdb";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -160,6 +162,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  localStorage.clear();
+  vi.restoreAllMocks();
   await db.close();
 });
 
@@ -326,7 +330,19 @@ describe("runHeadlessGame — full flow", () => {
     await testDb.close();
   });
 
-  it("completes a scheduled game (happy path)", async () => {
+  it.each([
+    { by: "the new engine", newEngine: null },
+    {
+      by: "the old engine after the new one failed",
+      newEngine: async () => {
+        throw new Error("could not finish");
+      },
+    },
+  ])("completes a scheduled game, played by $by", async ({ newEngine }) => {
+    if (newEngine) {
+      vi.spyOn(adapter, "runNewEngineGameSim").mockImplementation(newEngine);
+      vi.spyOn(appLog, "error").mockImplementation(() => {});
+    }
     const { getDb } = await import("@storage/db");
 
     const testDb = await makeTestDb();

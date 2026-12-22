@@ -92,7 +92,7 @@ describe("generateLeagueTeams", () => {
     "supports %s parity and stamps the autogen marker",
     (parity) => {
       const teams = generate("classic", parity);
-      expect(teams.every((team) => team.autogen.version === 1)).toBe(true);
+      expect(teams.every((team) => team.autogen.version === 3)).toBe(true);
       expect(teams.every((team) => team.autogen.parity === parity)).toBe(true);
       expect(
         teams.every((team) => team.autogen.baseSeed === "phase3-master-seed:autogen:subseed-a"),

@@ -30,6 +30,8 @@ export type ImportPlayerResult =
        * what was persisted in the DB.
        */
       finalLocalId: string;
+      /** The number they wear now: their own, or a new one when a teammate had it already. */
+      jerseyNumber?: number;
     }
   | {
       /**

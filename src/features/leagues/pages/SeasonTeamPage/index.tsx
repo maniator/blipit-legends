@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { finalGameNumber, isFinalGame } from "@blipit/league";
 import { getPitcherFatigueConstants } from "@feat/league/ruleset/pitcherFatigueConstants";
 import type {
   SeasonGameRecord,
@@ -9,6 +10,7 @@ import type {
 import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
+import { useSeasonShirtNumbers } from "@feat/leagues/hooks/useSeasonShirtNumbers";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import {
@@ -20,10 +22,11 @@ import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+import ShirtNumber from "@shared/components/ShirtNumber";
 import StatusPill from "@shared/components/StatusPill";
 import { useNavigate, useParams } from "react-router";
 
-import { GameLink, PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
+import { GameLink, LinkText, PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
 
 const UNKNOWN_OPPONENT: SeasonTeamNames = { full: "Opponent", short: "OPP" };
 
@@ -33,6 +36,7 @@ const gameRowId = (gameId: string) => `team-game-${gameId}`;
 
 type RosterPlayerProps = {
   id: unknown;
+  number?: number;
   name: string;
   role: string;
   teamName: string;
@@ -43,6 +47,7 @@ type RosterPlayerProps = {
 /** A player's name and position, which open the player's stats. */
 const RosterPlayer: React.FunctionComponent<RosterPlayerProps> = ({
   id,
+  number,
   name,
   role,
   teamName,
@@ -51,7 +56,10 @@ const RosterPlayer: React.FunctionComponent<RosterPlayerProps> = ({
   const { seasonId = "", seasonTeamId = "" } = useParams();
   const label = (
     <>
-      <PitcherName>{name}</PitcherName>
+      <PitcherName>
+        <ShirtNumber value={number} />
+        <LinkText>{name}</LinkText>
+      </PitcherName>
       <PitcherRole>{role}</PitcherRole>
     </>
   );
@@ -126,6 +134,10 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     if (!opensElsewhere) rememberSpot(elementId);
   };
 
+  const numbers = useSeasonShirtNumbers(teamRecord);
+  const numberOf = ({ id }: Record<string, unknown>): number | undefined =>
+    typeof id === "string" ? numbers.get(id) : undefined;
+
   if (!allLoaded) {
     return (
       <PageContainer data-testid="season-team">
@@ -168,7 +180,8 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
   let losses = 0;
   let ties = 0;
 
-  for (const g of completedGames) {
+  // The record is the one in the standings, which the final doesn't change.
+  for (const g of completedGames.filter((game) => !isFinalGame(game))) {
     const bs = g.boxscore as Record<string, unknown> | null | undefined;
     const homeScore = bs && typeof bs.homeScore === "number" ? bs.homeScore : null;
     const awayScore = bs && typeof bs.awayScore === "number" ? bs.awayScore : null;
@@ -227,6 +240,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                 <PitcherRow key={`lineup-${i}`}>
                   <RosterPlayer
                     id={player.id}
+                    number={numberOf(player)}
                     name={playerName}
                     role={position}
                     teamName={teamName}
@@ -250,6 +264,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                 <PitcherRow key={`bench-${i}`}>
                   <RosterPlayer
                     id={player.id}
+                    number={numberOf(player)}
                     name={playerName}
                     role={position}
                     teamName={teamName}
@@ -284,6 +299,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                 <PitcherRow key={playerId || pitcherName}>
                   <RosterPlayer
                     id={playerId}
+                    number={numberOf(pitcher)}
                     name={pitcherName}
                     role={role}
                     teamName={teamName}
@@ -329,7 +345,9 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                 else if (myScore < oppScore) result = "L";
               }
 
-              const day = g.gameDay + 1;
+              const finalGame = finalGameNumber(g);
+              const day = finalGame === null ? g.gameDay + 1 : `Final ${finalGame}`;
+              const dayLabel = finalGame === null ? `Day ${day}` : `The final, game ${finalGame}`;
               const score = finalScore ? `${myScore}–${oppScore}` : "—";
               const state: GameBreakdownLocationState = { openedFrom: teamName };
 
@@ -342,7 +360,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                         to={gameBreakdownPath(season.id, g.id)}
                         state={state}
                         onClick={(event) => handleOpen(event, gameRowId(g.id))}
-                        aria-label={`Day ${day}, ${opponent.full}, ${score}, ${RESULT_WORDS[result]}. Open the box score`}
+                        aria-label={`${dayLabel}, ${opponent.full}, ${score}, ${RESULT_WORDS[result]}. Open the box score`}
                       >
                         <TeamName names={opponent} />
                       </GameLink>

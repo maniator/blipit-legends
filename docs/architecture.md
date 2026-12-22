@@ -139,13 +139,15 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 ### The engine plugged in
 
-`packages/engine` plays every new game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`):
+`packages/engine` plays every new game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`): The earlier engine plays one that the new engine can't be loaded for or can't finish.
 
 - `context/newEngine.ts` is where the app plugs it in. `withNewEngine` wraps the earlier engine's reducer and hands every action of a game on the new engine to the engine's side. It imports types only.
 - `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. `Game/index.tsx` loads it as a chunk of its own, which the service worker keeps for offline play.
 - `engineAdapter/lineups.ts` gives the engine the nine fielders it needs when a roster has gaps or two players at one position.
 - `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the new engine](rxdb-persistence.md#games-on-the-new-engine).
 - The earlier engine still finishes games saved on it, and steps in when the new one can't be loaded or can't play the teams.
+
+Opening any page of the app (not the help) with `?engine=new` adds a "Last pitch" card to games in that browser: what the batter saw, how they swung and what came of it (`components/PitchNoteCard`). `?engine=today` takes it away again.
 
 ### `managerModeAllowed` semantics
 

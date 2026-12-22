@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { SavedGame } from "@blipit/engine";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import type { NewEngine, OpenedGame } from "@feat/gameplay/context/newEngine";
@@ -276,7 +277,7 @@ describe("GameInner — auto-save resume", () => {
     const slot = makeAutoSaveSlot() as SaveRecord;
     const gameAt = (id: string, pitchKey: number): OpenedGame => ({
       ok: true,
-      game: { view: { ...makeState({ pitchKey }), gameInstanceId: id } },
+      game: { view: { ...makeState({ pitchKey }), gameInstanceId: id }, notes: [] },
       keeper: makeIdleKeeper(id),
       labels: { name: "A vs B", seed: SEED_STR, createdAt: 1, setup: slot.setup },
       settled: false,
@@ -308,6 +309,38 @@ describe("GameInner — auto-save resume", () => {
     ] as const)("says why it can't be opened (%s)", async (why, title) => {
       await resume([onNew], async () => ({ ok: false, why }));
       expect(await screen.findByText(title)).toBeInTheDocument();
+    });
+
+    it("points to the schedule when a league game can't be opened", async () => {
+      const { state } = slot.stateSnapshot!;
+      progressModule.writeSeasonGameProgress({
+        seed: SEED_STR,
+        setup: { ...slot.setup, seasonGameId: "sg_1" },
+        stateSnapshot: { state, rngState: null },
+        engineGame: { game: {} as SavedGame, stored: true, name: "A vs B", createdAt: 1 },
+      });
+      const open: NewEngine["open"] = async () => ({ ok: false, why: "damaged" });
+      await act(async () => {
+        render(
+          <GameProviderWrapper newEngine={makeIdleEngine({ open })}>
+            <GameInner
+              pendingGameSetup={{
+                homeTeam: "Yankees",
+                awayTeam: "Mets",
+                homeTeamLabel: "Yankees",
+                awayTeamLabel: "Mets",
+                managedTeam: null,
+                playerOverrides: { away: {}, home: {}, awayOrder: [], homeOrder: [] },
+                seasonGameId: "sg_1",
+              }}
+            />
+          </GameProviderWrapper>,
+        );
+      });
+      expect(await screen.findByText(/choose Simulate for this game/)).toBeInTheDocument();
+      expect(screen.queryByText(/list of saves/)).not.toBeInTheDocument();
+      progressModule.clearSeasonGameProgress("sg_1");
+      progressModule.markOtherGameStarted();
     });
 
     it("names a save that can't be opened while another game is played", async () => {
@@ -800,13 +833,19 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     const createSave = vi.fn().mockResolvedValue("save_1");
     vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
     const begin = vi.fn<NewEngine["begin"]>(() => makeIdleKeeper());
-    const newEngine = makeIdleEngine({ start: vi.fn((state) => ({ view: { ...state } })), begin });
+    const newEngine = makeIdleEngine({
+      start: vi.fn((state) => ({ view: { ...state }, notes: [] })),
+      begin,
+    });
+    const setup = { ...pendingSetup, seasonGameId };
     const { container } = render(
       <GameProviderWrapper newEngine={newEngine}>
-        <GameInner pendingGameSetup={{ ...pendingSetup, seasonGameId }} />
+        <GameInner pendingGameSetup={setup} />
       </GameProviderWrapper>,
     );
     await act(async () => {});
+    // It is saved, so a reload needs no question.
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
     const engine = container.querySelector("[data-engine]")?.getAttribute("data-engine");
     expect(engine).toBe("new");
     // getSeed is mocked at the top of this file.
@@ -841,6 +880,26 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       expect(createSave).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("asks before a reload only while a game on the new engine can't be saved", async () => {
+    let tell: Parameters<NewEngine["begin"]>[2] = () => {};
+    const begin: NewEngine["begin"] = ({ view }, _labels, onSaving) => {
+      tell = onSaving;
+      return makeIdleKeeper(view.gameInstanceId);
+    };
+    render(
+      <GameProviderWrapper newEngine={makeIdleEngine({ begin })}>
+        <GameInner pendingGameSetup={pendingSetup} />
+      </GameProviderWrapper>,
+    );
+    await act(async () => {});
+    const mayReload = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(mayReload()).toBe(true);
+    act(() => tell(false));
+    expect(mayReload()).toBe(false);
+    act(() => tell(true));
+    expect(mayReload()).toBe(true);
+  });
 
   it("does not auto-start twice for the same pendingGameSetup reference", () => {
     const onConsumeGameSetup = vi.fn();
@@ -950,7 +1009,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
 
     const openOnNew: NewEngine["open"] = async ({ id }) => ({
       ok: true,
-      game: { view: makeState({ inning: 6, gameInstanceId: id }) },
+      game: { view: makeState({ inning: 6, gameInstanceId: id }), notes: [] },
       keeper: makeIdleKeeper(id),
       labels: { name: "", seed: SEED_STR, createdAt: 1, setup: loadedSave.setup },
       settled: true,

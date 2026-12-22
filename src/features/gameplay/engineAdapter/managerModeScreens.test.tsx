@@ -54,7 +54,12 @@ const startingWith = (change: (now: Situation) => void): NewEngine => ({
     Object.assign(game.now, { bases: [null, null, null], asked: ["met"] });
     change(game.now);
     const moved = { ...running, game };
-    const session: Session = { running: moved, view: show(state, moved), closed: [] };
+    const session: Session = {
+      running: moved,
+      view: show(state, moved),
+      closed: [],
+      notes: [],
+    };
     return session;
   },
 });

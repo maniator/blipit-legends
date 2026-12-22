@@ -49,9 +49,9 @@ const keepGame = (managedTeam: 0 | 1 | null) =>
 
 const openSchedule = (
   status: string,
-  { userCustomTeamId = null, ...gameOverrides }: Record<string, unknown> = {},
+  { userCustomTeamId = null, currentGameDay = 0, ...gameOverrides }: Record<string, unknown> = {},
 ) => {
-  season = { id: "s_1", name: "Spring", status, currentGameDay: 0, userCustomTeamId };
+  season = { id: "s_1", name: "Spring", status, currentGameDay, userCustomTeamId };
   const game = {
     id: "sg_1",
     gameDay: 0,
@@ -86,6 +86,24 @@ describe("SeasonSchedulePage", () => {
   it("offers today's games of an active season", () => {
     openSchedule("active");
     expect(screen.getByTestId("watch-game-sg_1")).toBeEnabled();
+  });
+
+  it("goes to the current day, which can be far down a long season", () => {
+    openSchedule("active", { currentGameDay: 30, gameDay: 30 });
+    const today = screen.getByRole("heading", { name: "Day 31" });
+    // On the heading itself: other test files leave their own version on the prototype.
+    today.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByRole("link", { name: "Go to day 31" }));
+    expect(today.scrollIntoView).toHaveBeenCalledOnce();
+    expect(today).toHaveFocus();
+  });
+
+  it.each([
+    ["on the first day", "active", 0],
+    ["once the season is over", "complete", 13],
+  ])("has no link to the current day %s", (_, status, currentGameDay) => {
+    openSchedule(status, { currentGameDay });
+    expect(screen.queryByRole("link", { name: /Go to day/ })).not.toBeInTheDocument();
   });
 
   it("opens a game at its own address", () => {
