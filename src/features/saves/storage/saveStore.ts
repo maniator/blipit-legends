@@ -15,12 +15,12 @@ import type {
 } from "@storage/types";
 
 import { canonicalJSON } from "./canonicalJSON";
+import { MAX_SAVES } from "./saveLimits";
 import type { V2BundleCollections } from "./types";
 
 // DOC_SCHEMA_VERSION is the schemaVersion field on SaveRecord/EventRecord rows —
 // it is independent of the RxDB collection schema version (saves collection is v2).
 const DOC_SCHEMA_VERSION = 1;
-const MAX_SAVES = 3;
 const RXDB_EXPORT_VERSION = 1 as const;
 const RXDB_EXPORT_KEY = "ballgame:rxdb:v1";
 export const RXDB_EXPORT_VERSION_V2 = 2 as const;

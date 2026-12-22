@@ -1,5 +1,5 @@
 /**
- * Shared styled-components for full-page route screens (SavesPage, HelpPage,
+ * Shared styled-components for full-page route screens (SavesPage, ContactPage,
  * ManageTeamsScreen, etc.).  Import these instead of redefining them per-page.
  */
 import { mq } from "@shared/utils/mediaQueries";
