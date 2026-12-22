@@ -16,6 +16,23 @@ const TEAM_COUNT = 60;
 const TEAMS_VERSION = teamsV1CollectionConfig.schema.version;
 const TEAMS_SCHEMA = "@feat/customTeams/storage/schemaV1";
 
+/** A game in progress on the new engine, with a half inning that is over. */
+const ENGINE_GAME = {
+  id: "g_1",
+  seasonGameId: "",
+  status: "live" as const,
+  updated: 5,
+  format: 1,
+  body: { game: { format: 1, snapshot: "state" }, app: { name: "A game" } } as never,
+};
+const HALF_INNING = {
+  id: "g_1:1:0",
+  gameId: "g_1",
+  inning: 1,
+  batting: 0 as const,
+  events: [{ kind: "pitch" }] as never,
+};
+
 const failsOnOneTeam: Strategy = (doc) => {
   if (doc.id === "ct_30") throw new Error("this team can't be upgraded");
   return doc;
@@ -102,6 +119,8 @@ const fillDatabase = async () => {
     currentGameDay: 5,
     rulesetVersion: 1,
   });
+  await db.engineGames.insert(ENGINE_GAME);
+  await db.engineEvents.insert(HALF_INNING);
   await closeApp(app);
 };
 
@@ -113,6 +132,8 @@ const expectEverythingBack = async (app: DbModule) => {
   );
   expect(await db.completedGames.count().exec()).toBe(1);
   expect((await db.seasons.findOne("s_1").exec())?.currentGameDay).toBe(5);
+  expect((await db.engineGames.findOne("g_1").exec())?.toJSON()).toEqual(ENGINE_GAME);
+  expect((await db.engineEvents.findOne(HALF_INNING.id).exec())?.toJSON()).toEqual(HALF_INNING);
 };
 
 /** Number of teams in the raw copy, by the schema version they are stored under. */

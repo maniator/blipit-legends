@@ -58,7 +58,7 @@ After each game, `computePitcherFatigueUpdates` works out how rested every pitch
 
 - Pitching sets the days of rest back to 0. Each game without pitching adds one, and the rest comes back along a curve: about four days for a starter, three for a reliever.
 - A reliever who pitches again without a day off drops to a low floor.
-- A pitcher marked as both starter and reliever counts as a starter. One without a role counts as a reliever.
+- A pitcher marked as both starter and reliever counts as a starter. One without a role counts as a reliever. On a team without any starter, the first five pitchers count as starters and take turns.
 
 `selectPitchers` picks who pitches next: the rested starter with the fewest starts, then by roster order. If no starter is rested enough, the most rested one goes. It also names the most rested reliever, or none.
 

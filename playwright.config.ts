@@ -17,6 +17,7 @@ const NEW_ENGINE_SPECS = [
   "game-analytics",
   "help-page",
   "home",
+  "keep-teams",
   "layout",
   "league",
   "league-box-score",

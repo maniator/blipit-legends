@@ -2,6 +2,7 @@ import { problemsIn } from "@blipit/engine/testing";
 import { computePitcherGameStats } from "@feat/careerStats/utils/computePitcherGameStats";
 import { checkGameInvariants } from "@feat/gameplay/context/invariants";
 import type { RunnerMove } from "@feat/gameplay/context/playEvents";
+import { summarizeGame } from "@feat/gameplay/sim/summarizeGame";
 import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -110,6 +111,27 @@ describe("whole games on the new engine", () => {
     }
   });
 
+  it("a reliever gave up the lead only if the other team caught up while pitching to them", () => {
+    let relievers = 0;
+    for (const game of games) {
+      const log = game.view().pitcherGameLog;
+      for (const side of [0, 1] as const) {
+        expect(log[side][0].gaveUpLead).toBeUndefined();
+        for (const [i, line] of log[side].entries()) {
+          if (i === 0) continue;
+          relievers++;
+          const lead = (score: readonly [number, number]) => score[side] - score[1 - side];
+          const entered = lead(line.scoreOnEntry);
+          const left = lead(log[side][i + 1]?.scoreOnEntry ?? game.view().score);
+          if (entered > 0 && left <= 0) expect(line.gaveUpLead).toBe(true);
+          if (line.runsAllowed === 0 && entered > 0 && left >= entered)
+            expect(line.gaveUpLead).toBe(false);
+        }
+      }
+    }
+    expect(relievers).toBeGreaterThan(5);
+  });
+
   it("the runs by inning and the score agree with the box score", () => {
     for (const game of games) {
       const { score, inningRuns } = game.view();
@@ -154,6 +176,14 @@ describe("whole games on the new engine", () => {
         );
     }
     expect(events.some((event) => event.kind === "steal")).toBe(true);
+  });
+
+  it("a result says how many innings an extra-inning game took", () => {
+    const game = startNewEngineGame(1);
+    game.playOut();
+    const { innings, lineScore } = summarizeGame(game.view());
+    expect(innings).toBe(10);
+    expect(lineScore[0]).toHaveLength(10);
   });
 
   it("the same seed plays the same game", () => {

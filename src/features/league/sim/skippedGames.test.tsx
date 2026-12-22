@@ -186,6 +186,15 @@ describe("playing a skipped game", () => {
     expect(skipped).toEqual(watched);
   });
 
+  it("tells the game how rested each pitcher is", async () => {
+    const tired = { selector: { playerId: "home_rp1" } };
+    await (await db.seasonPlayerState.findOne(tired).exec())!.patch({ pitcherAvailability: 0.3 });
+    const { home, away } = (await buildSetup("sg_1")).playerOverrides;
+    expect(home.home_rp1.condition).toBe(0.3);
+    expect(home.home_rp2.condition).toBe(1);
+    expect(away.away_rp1.condition).toBe(1);
+  });
+
   it("does not disturb the random numbers of a game being played on screen", async () => {
     const setup = await buildSetup("sg_1");
     reinitSeed("live");

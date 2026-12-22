@@ -35,6 +35,34 @@ const BASE = {
   rulesetVersion: 1,
 };
 
+describe("selectPitchers on a team without starters", () => {
+  const pitchers = ["p1", "p2", "p3", "p4", "p5", "p6"].map((id) => ({ id }));
+
+  it("has its first five pitchers take turns", () => {
+    const states = pitchers.map(({ id }) => makeState(id));
+    const starters = Array.from({ length: 6 }, () => {
+      const { startingPitcherId } = selectPitchers({
+        ...BASE,
+        rosterSnapshot: { pitchers },
+        playerStates: states,
+      });
+      states.find((state) => state.playerId === startingPitcherId)!.pitcherStartsThisSeason++;
+      return startingPitcherId;
+    });
+    expect(starters).toEqual(["p1", "p2", "p3", "p4", "p5", "p1"]);
+  });
+
+  it("leaves a team with one marked starter to that starter", () => {
+    const withStarter = pitchers.map((p) => (p.id === "p6" ? { ...p, pitchingRole: "SP" } : p));
+    const result = selectPitchers({
+      ...BASE,
+      rosterSnapshot: { pitchers: withStarter },
+      playerStates: pitchers.map(({ id }) => makeState(id)),
+    });
+    expect(result.startingPitcherId).toBe("p6");
+  });
+});
+
 describe("selectPitchers — SP selection", () => {
   it("picks SP with fewest starts (cycle order) when all are eligible", () => {
     const states = [

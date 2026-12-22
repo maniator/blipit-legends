@@ -103,7 +103,7 @@ Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 - A game has one record, which is also its save. `useRxdbGameSync` writes nothing for it.
 - `body.app` is what only the app knows: the save's name, the setup with the manager's settings, and `view`, the `State` that the screens showed. It is written with every state, so the two never disagree.
 - An answer is stored first and played after that (`answered` and `goOn` in `context/newEngine.ts`).
-- A result is stored, counted and only then settled. Finished games and stat rows from this engine have `schemaVersion` 2. Counting holds on to the keeper of the game that ended, because another game may be on screen by then.
+- A result is stored, counted and only then settled. Finished games and stat rows from this engine have `schemaVersion` 2. Counting holds on to the keeper of the game that ended, because another game may be on screen by then. A game outside a league that was over when the app closed is counted three seconds after the next start (`countFinishedGames.ts`).
 - A league game has the id of its scheduled game and `seasonGameId` set, whatever that id looks like. It is on no list of saves and takes the place of none.
   - The season's pages find it by its note in `localStorage` (`seasonGameProgress.ts`), written at every half inning and when the page goes away. `noteKeptEngineGames` writes the note again if only the database has the game.
   - At its end `countLeagueGame` stores the stats and then the result, from which the season moves on. Opening a league page does the same for a game that was over when the app closed (`finishNewEngineGame.ts`).

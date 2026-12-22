@@ -16,8 +16,14 @@ import {
   customTeamToPitcherRoster,
   customTeamToPlayerOverrides,
 } from "@feat/customTeams/adapters/customTeamAdapter";
+import type { TeamCustomPlayerOverrides } from "@feat/gameplay/context/playerTypes";
 import { umpiresForSeasonGame } from "@feat/gameplay/umpires/assignUmpires";
-import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import type {
+  SeasonGameRecord,
+  SeasonPlayerStateRecord,
+  SeasonTeamRecord,
+} from "@feat/league/storage/types";
+import { readStored } from "@feat/league/utils/seasonLock";
 
 import type { BallgameDb } from "@storage/db";
 import type { ExhibitionGameSetup, TeamWithRoster } from "@storage/types";
@@ -42,6 +48,22 @@ async function pickStarterIdx(
     choices.find(({ isNext }) => isNext);
   const idx = team.roster.pitchers.findIndex((pitcher) => pitcher.id === starter?.id);
   return idx >= 0 ? idx : null;
+}
+
+/** The team's players, with how rested its pitchers are. */
+async function withRest(
+  db: BallgameDb,
+  { id: seasonTeamId }: SeasonTeamRecord,
+  team: TeamWithRoster,
+): Promise<TeamCustomPlayerOverrides> {
+  const players = customTeamToPlayerOverrides(team);
+  const states = await readStored<SeasonPlayerStateRecord>(db.seasonPlayerState, { seasonTeamId });
+  const rest = new Map(states.map((state) => [state.playerId, state.pitcherAvailability]));
+  for (const { id } of team.roster.pitchers) {
+    const condition = rest.get(id);
+    if (condition !== undefined) players[id] = { ...players[id], condition };
+  }
+  return players;
 }
 
 /** @param chosenStarters Who the player wants to start, away and home. */
@@ -72,6 +94,10 @@ export async function buildSeasonGameSetup(
     pickStarterIdx(db, homeSeasonTeam, homeTeam, rulesetVersion, chosenStarters[1]),
   ]);
 
+  const [awayPlayers, homePlayers] = await Promise.all([
+    withRest(db, awaySeasonTeam, awayTeam),
+    withRest(db, homeSeasonTeam, homeTeam),
+  ]);
   const schedule = await db.seasonGames.find({ selector: { seasonId: game.seasonId } }).exec();
 
   return {
@@ -90,8 +116,8 @@ export async function buildSeasonGameSetup(
     seasonGameId: game.id,
     umpires: umpiresForSeasonGame({ seasonId: game.seasonId, game, schedule }),
     playerOverrides: {
-      away: customTeamToPlayerOverrides(awayTeam),
-      home: customTeamToPlayerOverrides(homeTeam),
+      away: awayPlayers,
+      home: homePlayers,
       awayOrder: customTeamToLineupOrder(awayTeam),
       homeOrder: customTeamToLineupOrder(homeTeam),
       awayBench: customTeamToBenchRoster(awayTeam),

@@ -65,8 +65,9 @@ export function computeSaveHoldBS(
     if (!isSaveSituation) continue;
 
     // Did this pitcher blow the save? (give up tying/go-ahead run while pitching)
-    // Simplified: runsAllowed >= leadOnEntry means opponent caught up.
-    const blew = entry.runsAllowed >= leadOnEntry;
+    // Where that wasn't written down, enough runs to catch up count. That is wrong when the
+    // pitcher's own team scored in the meantime.
+    const blew = entry.gaveUpLead ?? entry.runsAllowed >= leadOnEntry;
 
     if (blew) {
       r.blownSaves++;

@@ -236,3 +236,11 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - Two saves of the same game become two games. Only the first to end counts in career stats.
 - A save that was used in the last ten minutes doesn't move by itself, because an older version of the app may be playing it in another tab. It moves when it is opened.
 - An older version of the app knows the new kind of save file by its number (3) and refuses it. In the database the games are in a collection of their own, which it doesn't touch.
+
+## What league games still needed (December 22, 2026)
+
+- League games tell the engine how rested each pitcher is, from the season's own record. It uses this for how well they pitch and for which reliever the computer brings in.
+- A team without a pitcher marked as a starter has its first five pitchers take turns. Before, the first one started every game. A season in progress with such a team does this from its next game on, on today's engine too.
+- A blown save is now "the other team caught up while this pitcher was in". The log of a game on the new engine says so. Games on today's engine, and those already counted, keep the old rule: as many runs as the lead.
+- Games outside a league that were over when the app closed, but not in the career stats yet, are counted three seconds after the next start. League games already were, when the league pages open.
+- The tests of a whole season (`seasonOverlap`, `seasonFinish`) run on both engines. On the new one the longest of them play three days instead of fourteen, because its games take about half a second each.

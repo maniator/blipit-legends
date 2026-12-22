@@ -124,6 +124,7 @@ export const recordPlay = (view: State, play: Play): State => {
 
   next.errorLog = [...view.errorLog, ...errorsIn(view, play)];
 
+  const isCaught = view.score[batting] + ruling.runs.length >= view.score[pitching];
   const pitchers = view.pitcherGameLog[pitching].map((line) => {
     // A run counts against whoever let the runner on, even after leaving.
     const runs = ruling.runs.filter((run) => run.pitcher === line.pitcherId);
@@ -144,6 +145,8 @@ export const recordPlay = (view: State, play: Play): State => {
       walksAllowed: line.walksAllowed + one(hit === Hit.Walk),
       strikeoutsRecorded: line.strikeoutsRecorded + one(result === "strikeout"),
       homersAllowed: line.homersAllowed + one(hit === Hit.Homerun),
+      // A game from before this was kept goes on without it.
+      ...(line.gaveUpLead !== undefined && { gaveUpLead: line.gaveUpLead || isCaught }),
     };
   });
   next.pitcherGameLog = withSide(view.pitcherGameLog, pitching, pitchers);
@@ -174,10 +177,9 @@ export const recordChange = (view: State, change: EventOf<"changed">): State => 
   next.activePitcherIdx = withSide(view.activePitcherIdx, side, idx);
   next.pitcherPitchCount = withSide(view.pitcherPitchCount, side, 0);
   next.pitcherBattersFaced = withSide(view.pitcherBattersFaced, side, 0);
-  next.pitcherGameLog = pushPitcherLogEntry(
-    view.pitcherGameLog,
-    side,
-    createPitcherLogEntry(side, on, view),
-  );
+  next.pitcherGameLog = pushPitcherLogEntry(view.pitcherGameLog, side, {
+    ...createPitcherLogEntry(side, on, view),
+    gaveUpLead: false,
+  });
   return next;
 };

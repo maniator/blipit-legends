@@ -1,4 +1,9 @@
-import { getPitcherFatigueConstants, isPlayoffGame, selectPitchers } from "@blipit/league";
+import {
+  getPitcherFatigueConstants,
+  isPlayoffGame,
+  resolveRole,
+  selectPitchers,
+} from "@blipit/league";
 import type {
   SeasonGameRecord,
   SeasonPlayerStateRecord,
@@ -55,7 +60,7 @@ export const seasonPitching = async (
   return seasons;
 };
 
-/** A team's starters in roster order. Empty when it has none, or no record of their rest. */
+/** A team's starters in roster order. Empty without a record of their rest. */
 export async function starterChoices(
   db: BallgameDb,
   seasonTeamId: string,
@@ -78,10 +83,9 @@ export async function starterChoices(
   );
   const stateOf = new Map(playerStates.map((state) => [state.playerId, state]));
 
-  return pitchers.flatMap(({ id, name, pitchingRole }) => {
+  return pitchers.flatMap(({ id, name }) => {
     const state = stateOf.get(id);
-    const isStarter = pitchingRole === "SP" || pitchingRole === "SP/RP";
-    if (!state || !isStarter) return [];
+    if (!state || resolveRole(id, { pitchers }) !== "SP") return [];
     const isRested = state.pitcherAvailability >= spEligibilityThreshold;
     return {
       id,

@@ -41,7 +41,7 @@ They detect damage and duplicates. They are no protection against someone who ch
 
 - **Save:** came in from the bullpen, finished a win, got at least three outs, and kept the lead.
 - **Hold:** came in from the bullpen before the last pitcher, got an out, and kept the lead in a win.
-- **Blown save:** gave up as many runs as the lead they came in with.
+- **Blown save:** the other team caught up while they were pitching. The log says so (`gaveUpLead`). For games from before it did, giving up as many runs as the lead counts, which is wrong when their own team scored in the meantime.
 
 `formatIP`, `computeERA`, and `computeWHIP` do what their names say. The last two give `null` for a pitcher without an out.
 

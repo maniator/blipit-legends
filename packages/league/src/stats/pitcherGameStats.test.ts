@@ -236,6 +236,27 @@ describe("computePitcherGameStats — SV/HLD/BS rules", () => {
     expect(closer?.result.holds).toBe(0);
   });
 
+  it.each([
+    { gaveUpLead: false, saves: 1, blownSaves: 0, reason: "stayed ahead: the team scored too" },
+    { gaveUpLead: true, saves: 0, blownSaves: 1, reason: "was caught" },
+    { gaveUpLead: undefined, saves: 0, blownSaves: 1, reason: "has a log that doesn't say" },
+  ])("goes by whether the lead was lost, not by the runs, for one who $reason", (closer) => {
+    const starter = makePitcherEntry({ teamIdx: 1, pitcherId: "starter", outsPitched: 24 });
+    const last = makePitcherEntry({
+      teamIdx: 1,
+      pitcherId: "closer",
+      outsPitched: 6,
+      scoreOnEntry: [2, 3],
+      runsAllowed: 1,
+      gaveUpLead: closer.gaveUpLead,
+    });
+    const result = computePitcherGameStats([[], [starter, last]], [3, 5]);
+    expect(result.find((r) => r.result.pitcherId === "closer")?.result).toMatchObject({
+      saves: closer.saves,
+      blownSaves: closer.blownSaves,
+    });
+  });
+
   it("awards a hold to a relief pitcher who enters with lead ≤ 3 and exits with lead intact", () => {
     // 3 pitchers for home team. Closer is the finisher.
     const homeP1 = makePitcherEntry({

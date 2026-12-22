@@ -192,6 +192,11 @@ export interface PitcherOuting {
   walksAllowed: number;
   strikeoutsRecorded: number;
   runsAllowed: number;
+  /**
+   * Whether the other team tied the game or went ahead while this pitcher was in. Absent in games
+   * of today's engine and in older saves.
+   */
+  gaveUpLead?: boolean;
   /** Runs in `runsAllowed` that scored because of errors. Absent in older saves. */
   unearnedRuns?: number;
   homersAllowed: number;
