@@ -92,7 +92,7 @@ export const aftermath = (booth: Booth, event: PlayEvent, significance: number):
   }
   const threat = before.baseLayout[1] || before.baseLayout[2];
   if (event.endsHalf && event.runs === 0 && threat && close) return say(REACT.STRANDED_REACTION);
-  if (event.outcome === "intentional_walk") return [];
+  if (event.outcome === "intentional_walk" || event.recorded?.call === "hitBatter") return [];
   const moment = TALKED_ABOUT[event.result];
   const batter = spokenPlayer(before, team, event.batterId);
   const talk = moment
