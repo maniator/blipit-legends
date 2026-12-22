@@ -34,7 +34,7 @@ for g in jersey pants pants_high; do $P garments.py $D $W $g /tmp/rocketbox & do
 $P parts.py $D $W                                   # every piece at full detail
 $P build.py $D $W /tmp/scans                        # gear and cloth textures, equipment-*.glb
 $P people.py $D /tmp/rocketbox $W                   # people-*.glb, faces/, rig.json, people.json
-yarn prettier --write ../../../packages/scene3d/src/renderer/characters/*.json
+yarn prettier --write ../../src/renderer/characters/*.json
 ```
 
 The league's mark is separate: `node league-mark/build.mjs` draws the three SVG files beside it onto
