@@ -1,4 +1,4 @@
-import { FINAL_FORMAT, getTotalGameDays } from "@blipit/league";
+import { getTotalGameDays, hasPlayoffs } from "@blipit/league";
 import type { SeasonRecord } from "@feat/league/storage/types";
 
 export interface SeasonProgress {
@@ -21,6 +21,6 @@ export const seasonProgressOf = ({
   return {
     day: Math.min(currentGameDay + 1, totalDays),
     totalDays,
-    isInFinal: status === "active" && playoffFormat === FINAL_FORMAT && currentGameDay >= totalDays,
+    isInFinal: status === "active" && hasPlayoffs({ playoffFormat }) && currentGameDay >= totalDays,
   };
 };

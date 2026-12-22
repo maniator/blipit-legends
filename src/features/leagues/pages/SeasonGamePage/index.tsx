@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 
-import { isFinalGame } from "@blipit/league";
+import { isPlayoffGame } from "@blipit/league";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import type {
   GameBreakdown,
@@ -145,7 +145,7 @@ const SeasonGamePage: React.FunctionComponent = () => {
 
   const { fromSchedule } = (state ?? {}) as GameBreakdownLocationState;
   // The final is on the season's own page.
-  const leadsToFinal = !fromSchedule && isFinalGame({ id: seasonGameId });
+  const leadsToFinal = !fromSchedule && isPlayoffGame({ id: seasonGameId });
   const goBack = () => {
     if (fromSchedule) navigate(-1);
     else navigate(`/leagues/${encodeURIComponent(seasonId)}${leadsToFinal ? "" : "/schedule"}`);

@@ -4,7 +4,7 @@
  */
 import * as React from "react";
 
-import { finalGameNumber, type FinalSeries } from "@blipit/league";
+import { finalGameNumber, type PlayoffSeries } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import TeamName from "@feat/leagues/components/TeamName";
@@ -42,7 +42,7 @@ import {
 type Props = {
   season: SeasonRecord;
   seasonTeams: SeasonTeamRecord[];
-  series: FinalSeries;
+  series: PlayoffSeries;
   /** Whether the card takes the place of the button that the player just pressed. */
   takesFocus?: boolean;
 };
@@ -171,7 +171,7 @@ const FinalCard: React.FunctionComponent<Props> = ({
   const isUndecided = season.status === "active" && series.winner === null;
   const playersTeam = seasonTeams.find(({ id }) => isPlayers(id));
   const hasMissedOut =
-    playersTeam !== undefined && ![series.firstPlace, series.secondPlace].includes(playersTeam.id);
+    playersTeam !== undefined && ![series.higherSeed, series.lowerSeed].includes(playersTeam.id);
 
   const titleRef = React.useRef<HTMLHeadingElement>(null);
   React.useEffect(() => {
@@ -249,8 +249,8 @@ const FinalCard: React.FunctionComponent<Props> = ({
             <GameLine>
               <GameName>Game 3</GameName>
               <span>
-                <TeamName names={namesOf(series.secondPlace)} /> @{" "}
-                <TeamName names={namesOf(series.firstPlace)} />, if needed
+                <TeamName names={namesOf(series.lowerSeed)} /> @{" "}
+                <TeamName names={namesOf(series.higherSeed)} />, if needed
               </span>
             </GameLine>
           </Game>

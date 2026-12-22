@@ -168,7 +168,7 @@ describe("the final of a season", () => {
     }
 
     const { championTeamId } = await readSeason();
-    const series = finalSeriesOf(await readGames())!;
+    const series = finalSeriesOf(await readGames(), { playoffFormat: FINAL_FORMAT })!;
     expect(championTeamId).toBe(series.winner);
     expect(series.wins[championTeamId!]).toBe(2);
     await waitFor(() =>

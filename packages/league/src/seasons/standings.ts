@@ -9,8 +9,8 @@
  * Caller is responsible for loading the completed games from RxDB and passing
  * them here. This function is intentionally a pure transform.
  */
-import { isFinalGame } from "./finalGames";
 import { finalScoreOf } from "./finalScore";
+import { isPlayoffGame } from "./playoffGames";
 import { rankTiedTeams } from "./tieBreaks";
 import type { SeasonGameRecord, TeamStandingRow } from "./types";
 
@@ -28,7 +28,7 @@ export function deriveStandings(
   seasonTeamIds: string[],
   rulesetVersion: number,
 ): TeamStandingRow[] {
-  const regularGames = completedGames.filter((game) => !isFinalGame(game));
+  const regularGames = completedGames.filter((game) => !isPlayoffGame(game));
   const rows = new Map<string, TeamStandingRow>();
 
   // Initialize all teams with zeroed records.

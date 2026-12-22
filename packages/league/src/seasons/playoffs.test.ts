@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { seededRandom } from "../base";
-import { FINAL_FORMAT, finalSeriesOf, gamesToAddToFinal, playoffFormatFor } from "./final";
-import { finalGameNumber, isFinalGame } from "./finalGames";
 import { generateSchedule } from "./generateSchedule";
+import { finalGameNumber, isPlayoffGame, playoffGameOf } from "./playoffGames";
+import {
+  FINAL_FORMAT,
+  finalSeriesOf,
+  FOUR_TEAM_FORMAT,
+  playoffFormatFor,
+  playoffGamesToAdd,
+  playoffSeriesOf,
+} from "./playoffs";
 import { CURRENT_RULESET_VERSION } from "./rulesetVersion";
 import { deriveSeasonValues, isSeasonOver, pickChampion } from "./seasonValues";
 import { deriveStandings } from "./standings";
@@ -42,7 +49,7 @@ const REGULAR_SEASON = [
 
 const add = (games: SeasonGameRecord[]) => [
   ...games,
-  ...gamesToAddToFinal({ season, games, teams }),
+  ...playoffGamesToAdd({ season, games, teams }),
 ];
 
 /** Plays the first game that is left. `winner` wins it 5-0. */
@@ -56,20 +63,24 @@ const winNext = (games: SeasonGameRecord[], winner: string) => {
 
 const hosts = (games: SeasonGameRecord[]) =>
   games
-    .filter(isFinalGame)
+    .filter(isPlayoffGame)
     .map((game) => [finalGameNumber(game), game.gameDay, game.homeSeasonTeamId]);
 
 describe("the final", () => {
   it("starts once the regular season is over, with first place hosting the first game", () => {
     const unfinished = [...REGULAR_SEASON, regular(2, "b", "d")];
-    expect(gamesToAddToFinal({ season, games: unfinished, teams })).toEqual([]);
+    expect(playoffGamesToAdd({ season, games: unfinished, teams })).toEqual([]);
 
     const games = add(REGULAR_SEASON);
     expect(hosts(games)).toEqual([
       [1, 3, "b"],
       [2, 4, "a"],
     ]);
-    expect(finalSeriesOf(games)).toMatchObject({ firstPlace: "b", secondPlace: "a", winner: null });
+    expect(finalSeriesOf(games, season)).toMatchObject({
+      higherSeed: "b",
+      lowerSeed: "a",
+      winner: null,
+    });
     expect(new Set(games.slice(-2).map(({ derivedSeed }) => derivedSeed)).size).toBe(2);
     // Asking again adds nothing.
     expect(add(games)).toEqual(games);
@@ -78,7 +89,11 @@ describe("the final", () => {
   it("ends after two games when one team wins both", () => {
     const games = winNext(winNext(add(REGULAR_SEASON), "a"), "a");
     expect(hosts(games)).toHaveLength(2);
-    expect(finalSeriesOf(games)).toMatchObject({ winner: "a", loser: "b", wins: { a: 2, b: 0 } });
+    expect(finalSeriesOf(games, season)).toMatchObject({
+      winner: "a",
+      loser: "b",
+      wins: { a: 2, b: 0 },
+    });
     expect(isSeasonOver(games, season)).toBe(true);
     expect(pickChampion(games, teamIds, season)).toBe("a");
   });
@@ -96,7 +111,7 @@ describe("the final", () => {
     const games = winNext(add(REGULAR_SEASON), "a");
     const drawn = add(games.map((game) => (game.status === "completed" ? game : play(game, 4, 4))));
     expect(hosts(drawn).at(-1)).toEqual([3, 5, "b"]);
-    expect(finalSeriesOf(drawn)?.wins).toEqual({ a: 1, b: 0 });
+    expect(finalSeriesOf(drawn, season)?.wins).toEqual({ a: 1, b: 0 });
   });
 
   it("leaves the standings as the regular season ended them", () => {
@@ -108,7 +123,7 @@ describe("the final", () => {
 
   it("isn't played in seasons that started without one", () => {
     const older = { ...season, playoffFormat: null };
-    expect(gamesToAddToFinal({ season: older, games: REGULAR_SEASON, teams })).toEqual([]);
+    expect(playoffGamesToAdd({ season: older, games: REGULAR_SEASON, teams })).toEqual([]);
     expect(isSeasonOver(REGULAR_SEASON, older)).toBe(true);
     expect(pickChampion(REGULAR_SEASON, teamIds, older)).toBe("b");
   });
@@ -121,13 +136,76 @@ describe("the final", () => {
   });
 });
 
-it("ends each of 200 seasons with one champion who won exactly two games of the final", () => {
+describe("a playoff between four teams", () => {
+  const four = { ...season, playoffFormat: FOUR_TEAM_FORMAT };
+  /** The order of the standings: b, a, c, d. */
+  const start = () => [
+    ...REGULAR_SEASON,
+    ...playoffGamesToAdd({ season: four, games: REGULAR_SEASON, teams }),
+  ];
+  const winGame = (games: SeasonGameRecord[], round: string, winner: string) => {
+    const next = games.find(
+      (game) => playoffGameOf(game)?.round === round && game.status !== "completed",
+    )!;
+    const isHome = next.homeSeasonTeamId === winner;
+    const played = games.map((game) =>
+      game === next ? play(game, isHome ? 5 : 0, isHome ? 0 : 5) : game,
+    );
+    return [...played, ...playoffGamesToAdd({ season: four, games: played, teams })];
+  };
+  const calendar = (games: SeasonGameRecord[], round: string) =>
+    games
+      .filter((game) => playoffGameOf(game)?.round === round)
+      .map(({ gameDay, homeSeasonTeamId, awaySeasonTeamId }) =>
+        [gameDay, awaySeasonTeamId, homeSeasonTeamId].join(" "),
+      );
+
+  it("starts with first against fourth and second against third, on the same days", () => {
+    const games = start();
+    expect(calendar(games, "semi1")).toEqual(["3 d b", "4 b d"]);
+    expect(calendar(games, "semi2")).toEqual(["3 c a", "4 a c"]);
+    expect(finalSeriesOf(games, four)).toBeNull();
+    expect(playoffGamesToAdd({ season: four, games, teams })).toEqual([]);
+  });
+
+  it("starts the final once both semifinals are over, at the team that finished higher", () => {
+    let games = start();
+    for (const winner of ["d", "d"]) games = winGame(games, "semi1", winner);
+    for (const winner of ["a", "c"]) games = winGame(games, "semi2", winner);
+    expect(calendar(games, "semi2").at(-1)).toBe("5 c a");
+    expect(finalSeriesOf(games, four)).toBeNull();
+
+    games = winGame(games, "semi2", "c");
+    // c finished third and d fourth.
+    expect(calendar(games, "final")).toEqual(["6 d c", "7 d c", "8 c d"]);
+    expect(isSeasonOver(games, four)).toBe(false);
+  });
+
+  it("takes three wins in the final, with the fifth game back at the higher team", () => {
+    let games = start();
+    for (const winner of ["b", "b"]) games = winGame(games, "semi1", winner);
+    for (const winner of ["a", "a"]) games = winGame(games, "semi2", winner);
+    for (const winner of ["b", "b", "a", "a"]) games = winGame(games, "final", winner);
+    expect(calendar(games, "final")).toEqual(["5 a b", "6 a b", "7 b a", "8 b a", "9 a b"]);
+    expect(pickChampion(games, teamIds, four)).toBeNull();
+    games = winGame(games, "final", "a");
+    expect(pickChampion(games, teamIds, four)).toBe("a");
+    expect(isSeasonOver(games, four)).toBe(true);
+    expect(deriveStandings(games, teamIds, four.rulesetVersion)[0].seasonTeamId).toBe("b");
+  });
+});
+
+it.each([
+  { playoffFormat: FINAL_FORMAT, winsForTitle: 2, lengths: [2, 3], rounds: 1 },
+  { playoffFormat: FOUR_TEAM_FORMAT, winsForTitle: 3, lengths: [3, 4, 5], rounds: 3 },
+])("ends each of 200 seasons with one champion ($playoffFormat)", (expected) => {
+  const { playoffFormat, winsForTitle } = expected;
   const clubs = Array.from({ length: 8 }, (_, i) => ({ id: `st_${i}`, customTeamId: `ct_${i}` }));
   const ids = clubs.map(({ id }) => id);
   const lengths = new Set<number>();
   for (let seed = 0; seed < 200; seed++) {
     const rng = seededRandom(seed);
-    const run = { ...season, id: `s_${seed}` };
+    const run = { ...season, playoffFormat, id: `s_${seed}` };
     let made = 0;
     const { games: schedule } = generateSchedule({
       newGameId: () => `sg_${++made}`,
@@ -149,19 +227,26 @@ it("ends each of 200 seasons with one champion who won exactly two games of the 
       const homeScore = Math.floor(rng() * 8);
       const extraInnings = homeScore === awayScore ? 1 : 0;
       games = games.with(left, play(games[left], homeScore + extraInnings, awayScore));
-      games = [...games, ...gamesToAddToFinal({ season: run, games, teams: clubs })];
+      games = [...games, ...playoffGamesToAdd({ season: run, games, teams: clubs })];
     }
-    const series = finalSeriesOf(games)!;
+    const series = finalSeriesOf(games, run)!;
     const champion = pickChampion(games, ids, run)!;
     expect(isSeasonOver(games, run)).toBe(true);
-    expect(series.wins[champion]).toBe(2);
-    expect(series.wins[series.loser!]).toBeLessThan(2);
-    const topTwo = deriveStandings(games, ids, run.rulesetVersion).slice(0, 2);
-    expect(topTwo.map(({ seasonTeamId }) => seasonTeamId)).toEqual([
-      series.firstPlace,
-      series.secondPlace,
-    ]);
+    expect(series.wins[champion]).toBe(winsForTitle);
+    expect(series.wins[series.loser!]).toBeLessThan(winsForTitle);
+    expect(playoffSeriesOf(games, run)).toHaveLength(expected.rounds);
+    // Nobody plays twice on a day, and every game has its own seed.
+    const slots = games.flatMap((game) =>
+      [game.homeSeasonTeamId, game.awaySeasonTeamId].map((id) => `${game.gameDay} ${id}`),
+    );
+    expect(new Set(slots).size).toBe(slots.length);
+    expect(new Set(games.map(({ derivedSeed }) => derivedSeed)).size).toBe(games.length);
+    const [first, second] = [series.higherSeed, series.lowerSeed].map((id) =>
+      deriveStandings(games, ids, run.rulesetVersion).findIndex((row) => row.seasonTeamId === id),
+    );
+    expect(first).toBeLessThan(second);
+    expect(second).toBeLessThan(expected.rounds === 1 ? 2 : 4);
     lengths.add(series.games.length);
   }
-  expect([...lengths].sort()).toEqual([2, 3]);
+  expect([...lengths].sort()).toEqual(expected.lengths);
 });

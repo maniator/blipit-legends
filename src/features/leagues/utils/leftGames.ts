@@ -1,4 +1,4 @@
-import { isFinalGame } from "@blipit/league";
+import { isPlayoffGame } from "@blipit/league";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { readStored } from "@feat/league/utils/seasonLock";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
@@ -27,7 +27,7 @@ const gamesToSimulate = (
   const isUsers = ({ homeSeasonTeamId, awaySeasonTeamId }: SeasonGameRecord) =>
     [homeSeasonTeamId, awaySeasonTeamId].includes(userSeasonTeamId ?? "");
   const pending = games
-    .filter((game) => game.status !== "completed" && (isUsers(game) || !isFinalGame(game)))
+    .filter((game) => game.status !== "completed" && (isUsers(game) || !isPlayoffGame(game)))
     .sort((a, b) => a.gameDay - b.gameDay || (a.id < b.id ? -1 : 1));
   const next = pending.findIndex((game) => game.id !== ownGameId && isUsers(game));
   return pending.filter(({ id }, i) => id === ownGameId || next === -1 || i < next);

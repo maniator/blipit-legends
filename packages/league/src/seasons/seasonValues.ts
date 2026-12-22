@@ -1,4 +1,4 @@
-import { FINAL_FORMAT, finalSeriesOf, type SeasonRules } from "./final";
+import { finalSeriesOf, hasPlayoffs, type SeasonRules } from "./playoffs";
 import { deriveStandings } from "./standings";
 import type { SeasonGameRecord, SeasonPlayerStateRecord, TeamStandingRow } from "./types";
 
@@ -50,13 +50,13 @@ export function deriveSeasonValues(
   };
 }
 
-/** Whether the season has no games left to play, its final included. */
+/** Whether the season has no games left to play, its playoffs included. */
 export const isSeasonOver = (
   games: SeasonGameRecord[],
-  { playoffFormat }: Pick<SeasonRules, "playoffFormat">,
+  rules: Pick<SeasonRules, "playoffFormat">,
 ): boolean =>
-  playoffFormat === FINAL_FORMAT
-    ? finalSeriesOf(games)?.winner != null
+  hasPlayoffs(rules)
+    ? finalSeriesOf(games, rules)?.winner != null
     : games.every(({ status }) => status === "completed");
 
 /**
@@ -67,8 +67,8 @@ export const isSeasonOver = (
 export const pickChampion = (
   games: SeasonGameRecord[],
   seasonTeamIds: string[],
-  { rulesetVersion, playoffFormat }: SeasonRules,
+  rules: SeasonRules,
 ): string | null =>
-  playoffFormat === FINAL_FORMAT
-    ? (finalSeriesOf(games)?.winner ?? null)
-    : (deriveStandings(games, seasonTeamIds, rulesetVersion)[0]?.seasonTeamId ?? null);
+  hasPlayoffs(rules)
+    ? (finalSeriesOf(games, rules)?.winner ?? null)
+    : (deriveStandings(games, seasonTeamIds, rules.rulesetVersion)[0]?.seasonTeamId ?? null);

@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 
-import { isFinalGame, rowsOfSeason } from "@blipit/league";
+import { isPlayoffGame, rowsOfSeason } from "@blipit/league";
 import PlayerStatsTabs from "@feat/careerStats/pages/PlayerCareerPage/PlayerStatsTabs";
 import {
   NavBtn,
@@ -50,7 +50,7 @@ const PlayerStats: React.FunctionComponent<{
     query,
   );
   // As in the record books, the final has numbers of its own.
-  const games = records.filter((game) => isFinalGame(game) === (scope === "final"));
+  const games = records.filter((game) => isPlayoffGame(game) === (scope === "final"));
   const shared = {
     loading: rowsLoading || gamesLoading,
     rosterRole: player.role,
@@ -78,12 +78,11 @@ const PlayerStats: React.FunctionComponent<{
 const SeasonPlayerPageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const { seasonId = "", seasonTeamId = "", playerId } = useParams();
-  const { seasonTeams, loading } = useSeasonContext();
+  const { season, seasonTeams, loading } = useSeasonContext();
   const [scope, setScope] = React.useState<Scope>("season");
-  const finalSeries = useFinalSeries(seasonId);
+  const finalSeries = useFinalSeries(season);
   const isTeamInFinal =
-    finalSeries !== null &&
-    [finalSeries.firstPlace, finalSeries.secondPlace].includes(seasonTeamId);
+    finalSeries !== null && [finalSeries.higherSeed, finalSeries.lowerSeed].includes(seasonTeamId);
 
   const team = seasonTeams.find(({ id }) => id === seasonTeamId);
   const players = team ? seasonTeamPlayers(team) : [];

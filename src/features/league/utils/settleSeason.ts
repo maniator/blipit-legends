@@ -1,9 +1,9 @@
 import {
   deriveSeasonValues,
-  FINAL_FORMAT,
-  gamesToAddToFinal,
+  hasPlayoffs,
   isSeasonOver,
   pickChampion,
+  playoffGamesToAdd,
 } from "@blipit/league";
 import type {
   SeasonGameRecord,
@@ -49,7 +49,7 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
   // ── The final, once the regular season is over ────────────────────────────
   const addedGames =
     seasonDoc.status === "active"
-      ? gamesToAddToFinal({ season: seasonDoc, games: storedGames, teams: teamDocs })
+      ? playoffGamesToAdd({ season: seasonDoc, games: storedGames, teams: teamDocs })
       : [];
   if (addedGames.length > 0) await db.seasonGames.bulkInsert(addedGames);
 
@@ -92,7 +92,7 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
 async function repairLastFinal(db: BallgameDb): Promise<void> {
   const seasons = await readStored<SeasonRecord>(db.seasons, {});
   const last = seasons.sort((a, b) => b.createdAt - a.createdAt).at(0);
-  if (last?.status !== "complete" || last.playoffFormat !== FINAL_FORMAT) return;
+  if (last?.status !== "complete" || !hasPlayoffs(last)) return;
   // Only one season is played at a time.
   if (seasons.some(({ status }) => status === "active")) return;
   const doc = await db.seasons.findOne(last.id).exec();

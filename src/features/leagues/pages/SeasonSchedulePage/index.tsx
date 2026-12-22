@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { finalGameNumber, isFinalGame } from "@blipit/league";
+import { finalGameNumber, isPlayoffGame } from "@blipit/league";
 import { simulateGame } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { GameActionBtn } from "@feat/leagues/components/styles";
@@ -193,7 +193,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
           {byDay.map(([day, dayGames]) => (
             <DaySection key={day}>
               <DayHeader>
-                {isFinalGame(dayGames[0])
+                {isPlayoffGame(dayGames[0])
                   ? `The final, game ${finalGameNumber(dayGames[0])}`
                   : `Day ${day + 1}`}
               </DayHeader>

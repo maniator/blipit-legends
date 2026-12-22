@@ -58,10 +58,13 @@ const playersSideOf = ({ season, away, home }: Records): 0 | 1 | null => {
   return away.customTeamId === userCustomTeamId ? 0 : null;
 };
 
-const finalStoryOf = async (db: BallgameDb, { game, away, home }: Records): Promise<string> => {
+const finalStoryOf = async (
+  db: BallgameDb,
+  { game, season, away, home }: Records,
+): Promise<string> => {
   if (finalGameNumber(game) === null) return "";
   const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId: game.seasonId });
-  const series = finalSeriesOf(games);
+  const series = finalSeriesOf(games, season);
   return series ? finalStanding(series, (id) => seasonTeamName(id === home.id ? home : away)) : "";
 };
 

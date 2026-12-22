@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { isFinalGame } from "@blipit/league";
+import { isPlayoffGame } from "@blipit/league";
 import AppLoadingFallback from "@feat/gameplay/components/AppLoadingFallback";
 import Game from "@feat/gameplay/components/Game";
 import GamePageWrapper from "@feat/gameplay/components/GamePageWrapper";
@@ -53,7 +53,7 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
       ? null
       : ((location.state as LeagueGameLocationState)?.choice ?? null),
   );
-  const isFinal = isFinalGame({ id: seasonGameId });
+  const isFinal = isPlayoffGame({ id: seasonGameId });
   const [starterId, setStarterId] = React.useState<string | null>(null);
   const [view, setView] = React.useState<View>({ name: "loading" });
 
