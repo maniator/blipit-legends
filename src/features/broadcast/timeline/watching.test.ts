@@ -1,0 +1,43 @@
+import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import { describe, expect, it } from "vitest";
+
+import { playGame } from "@test/helpers/broadcast";
+
+import { buildPlayScript } from "./buildScript";
+import { sampleActor, sampleBall } from "./sampling";
+
+const INFIELD = new Set(["1B", "2B", "3B", "SS"]);
+const plays = [11, 42].flatMap((seed) => playGame(seed).events);
+const film = (wanted: string): PlayScript[] =>
+  plays
+    .filter((event) => event.kind === "pitch" && event.result === wanted && !event.endsGame)
+    .map((event) => buildPlayScript(event, { stage: null, pacing: "realistic" }));
+const doing = ({ segments }: ActorTrack, t: number) =>
+  segments.filter((segment) => segment.t0 <= t).pop()!.motion;
+
+describe("fielders away from the ball", () => {
+  it("turn to look at a home run on its way out", () => {
+    const homers = film("homerun");
+    expect(homers.length).toBeGreaterThan(2);
+    for (const script of homers) {
+      const t = script.revealAt - 0.2;
+      const ball = sampleBall(script, t)!;
+      for (const actor of script.actors.filter(({ role }) => INFIELD.has(role))) {
+        const { root } = sampleActor(actor, t);
+        const toward = Math.atan2(ball[0] - root.at[0], ball[2] - root.at[1]);
+        const off = Math.atan2(Math.sin(toward - root.yaw), Math.cos(toward - root.yaw));
+        expect(Math.abs(off), `#${script.event.seq} ${actor.role}`).toBeLessThan(0.7);
+      }
+    }
+  });
+
+  it.each(["homerun", "single", "double"])("nobody is left in a crouch after a %s", (result) => {
+    for (const script of film(result)) {
+      const end = script.duration - 0.1;
+      const crouched = script.actors.filter((actor) =>
+        ["field_ready", "field_watch"].includes(doing(actor, end)),
+      );
+      expect(crouched.map(({ role }) => role)).toEqual([]);
+    }
+  });
+});

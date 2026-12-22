@@ -119,3 +119,8 @@ const mockAudioCtx = {
     close: vi.fn(),
   })) as unknown as typeof Notification;
 (Notification as unknown as { permission: NotificationPermission }).permission = "granted";
+
+// Whole-game tests are pure computation. Give the worker a turn between tests so it can answer the
+// runner, which otherwise gives up after a minute of silence and fails the run.
+const nextTurn = globalThis.setImmediate;
+afterEach(() => new Promise<void>((resolve) => void nextTurn(resolve)));
