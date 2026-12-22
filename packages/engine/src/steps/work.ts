@@ -41,9 +41,13 @@ export const batterId = (game: Game): PlayerId => {
 };
 export const batterNow = (game: Game): Player =>
   playerOf(game.setup, batting(game), batterId(game));
-/** The batter's ratings after the turns at bat they have had today. */
-export const batterRatings = (game: Game): Ratings =>
-  battingRatings(batterNow(game), game.now.teams[batting(game)].turns[batterId(game)]);
+/** Someone on the team at bat, as good a hitter as they still are after their turns today. */
+export const hitterNow = (game: Game, id: PlayerId): Player => {
+  const side = batting(game);
+  const player = playerOf(game.setup, side, id);
+  return { ...player, ratings: battingRatings(player, game.now.teams[side].turns[id]) };
+};
+export const batterRatings = (game: Game): Ratings => hitterNow(game, batterId(game)).ratings;
 export const pitcherNow = (game: Game): Player => {
   const side = fielding(game);
   return playerOf(game.setup, side, game.now.teams[side].fielders.P);

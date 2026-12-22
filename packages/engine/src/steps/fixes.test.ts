@@ -221,6 +221,21 @@ describe("a hitter's turns at bat", () => {
     expect(lost(3, -10)).toEqual([-1, -1]);
     expect(lost(40)).toEqual([-10, -6]);
   });
+
+  it("count when the computer weighs a pinch hitter", () => {
+    const sends = (game: Game) =>
+      advance(game, { until: "phase" }).events.some((e) => e.type === "changed" && e.as === "bat");
+    const worn = (game: Game): Game => {
+      const { batting, teams } = game.now;
+      const { batting: order, up, turns } = teams[batting];
+      const later = { ...teams[batting], turns: { ...turns, [order[up]!]: 12 } };
+      const both = batting === 0 ? ([later, teams[1]] as const) : ([teams[0], later] as const);
+      return { ...game, now: { ...game.now, teams: [...both] } };
+    };
+    // Somebody the computer leaves in, and would take out for being worn out and nothing else.
+    const game = find((g) => !sends(g) && sends(worn(g)));
+    expect(game.now.inning).toBeGreaterThanOrEqual(7);
+  });
 });
 
 describe("the mound", () => {

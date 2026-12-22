@@ -30,7 +30,17 @@ import { awardFirst } from "../referee";
 import { stealChance } from "./forecast";
 import { bringIn, changePitcher } from "./orders";
 import { AFTER_WALK, isHeld, manager, markOf, NO_STEAL, ONCE_A_BATTER } from "./seats";
-import { batterId, batterNow, batting, emit, fielding, go, pitcherNow, type Work } from "./work";
+import {
+  batterId,
+  batterNow,
+  batting,
+  emit,
+  fielding,
+  go,
+  hitterNow,
+  pitcherNow,
+  type Work,
+} from "./work";
 
 type ManagerKind = Exclude<AskKind, "pitch" | "swing">;
 
@@ -82,8 +92,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     ifSilent: "pitch",
     computer: (game) => {
       const { batting: order, up } = game.now.teams[batting(game)];
-      const next = playerOf(game.setup, batting(game), order[(up + 1) % order.length]!);
-      return walkBrain(game.now, batterNow(game), next, pitcherNow(game));
+      const next = hitterNow(game, order[(up + 1) % order.length]!);
+      return walkBrain(game.now, hitterNow(game, batterId(game)), next, pitcherNow(game));
     },
     valid: oneOf("walk", "pitch"),
     apply: (work, _side, value) => {
@@ -121,14 +131,14 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       const side = batting(game);
       const team = game.now.teams[side];
       if (!team.settings.pinchHitter || !wantsPinchHitterAsked(game.now)) return null;
-      const bench = team.bench.map((id) => playerOf(game.setup, side, id));
+      const bench = team.bench.map((id) => hitterNow(game, id));
       return { batter: batterId(game), bench: rankBench(bench, pitcherNow(game)) };
     },
     ifSilent: "stay",
     computer: (game, { batter, bench }) => {
       const best = bench[0];
       if (best === undefined) return "stay";
-      const [on, off] = [best, batter].map((id) => playerOf(game.setup, batting(game), id));
+      const [on, off] = [best, batter].map((id) => hitterNow(game, id));
       return isWorthABat(game.now) && isBetterBat(on!, off!, pitcherNow(game))
         ? { send: best }
         : "stay";
@@ -169,8 +179,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       // Nobody is sent up from the bench to bunt.
       const { bench } = game.setup.teams[batting(game)];
       if (bench.includes(batterId(game)) && !turns[batterId(game)]) return "swingAway";
-      const lineup = order.map((id) => playerOf(game.setup, batting(game), id));
-      return buntBrain(game.now, batterNow(game), lineup, pitcherNow(game));
+      const lineup = order.map((id) => hitterNow(game, id));
+      return buntBrain(game.now, hitterNow(game, batterId(game)), lineup, pitcherNow(game));
     },
     valid: oneOf("bunt", "swingAway"),
     apply: ({ game }, _side, value) => {
