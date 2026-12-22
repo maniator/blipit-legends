@@ -2,6 +2,16 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Slides and dives that fit the play
+
+- Runners now have four ways into a bag: feet first and staying down until the call, a pop-up slide, a hook slide away from the tag, and a headfirst dive. Before this every slide was the same feet-first one.
+- The play decides which are possible: no diving into a double play, a dive or a hook against a tag on a steal, anything on a safe trip with a throw coming, and no pop-up at home. Within that, stable text about the runner and the play picks one (`chooseSlide` in `timeline/baserunning.ts`), never the game's random numbers. The runner reaches the bag at the same moment as before.
+- On a steal the tag goes on whatever reaches for the bag, a hand or a foot, for left-handers too.
+- The hook is only used by right-handers: a left-hander's movements are mirrored, which would take them into the tag.
+- Fixed with it: both legs up in a V on the feet-first slide, and knees up to 6 cm under the dirt in the dive.
+- The game has no pickoff throws, so there is no dive back to the bag.
+- No download added.
+
 ## 2026-12-22 — Smoother running, arms and substitutes
 
 - Jog and run come from recorded people. Runs push off from where the feet stand, and a foot comes down on every bag.

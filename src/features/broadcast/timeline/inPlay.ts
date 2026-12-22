@@ -4,6 +4,7 @@ import { getMotionInfo } from "@feat/broadcast/motion";
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
 import { throwTime } from "./ballistics";
+import type { Run } from "./baserunning";
 import { besideBag, bluff, headIn, naturalArrival, runBases, settleOnBag } from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
@@ -101,7 +102,12 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       }
     }
     const beaten = Math.max(naturalArrival(move.from, bag, contactAt), arrive + 0.22);
-    runTo(ctx, move, { bag, arrive: beaten, finish: bag === 0 ? "through" : "slide" });
+    runTo(ctx, move, {
+      bag,
+      arrive: beaten,
+      finish: bag === 0 ? "through" : "slide",
+      against: "force",
+    });
     callIt(draft, umpireAt(bag), arrive + 0.45, "out");
     settledAt = Math.max(settledAt, arrive + 0.4);
     headIn(draft, roleOf(move), { t: beaten + 2, team: event.battingTeam });
@@ -112,11 +118,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
 const runTo = (
   ctx: PlayContext,
   move: RunnerMove,
-  {
-    bag,
-    arrive,
-    finish,
-  }: { bag: Bag; arrive: number; finish: "through" | "slide" | "stop" | "round" },
+  { bag, arrive, finish, against }: Pick<Run, "arrive" | "finish" | "against"> & { bag: Bag },
 ): void => {
   const batter = move.from === "batter";
   runBases(ctx.draft, roleOf(move), {
@@ -125,6 +127,7 @@ const runTo = (
     start: batter ? leaveBox(ctx) : ctx.contactAt + 0.22,
     arrive,
     finish,
+    against,
     speed: batter ? OUT_OF_BOX : undefined,
   });
 };
@@ -196,10 +199,11 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
         start,
         arrive: runner.arrive,
         finish: finishFor(runner, { close: runner === close, plan }),
+        against: "throw",
       });
     } else {
       const finish = finishFor(runner, { close: runner === close, plan });
-      runTo(ctx, runner.move, { bag: runner.bag, arrive: runner.arrive, finish });
+      runTo(ctx, runner.move, { bag: runner.bag, arrive: runner.arrive, finish, against: "throw" });
     }
     if (
       runner === close ||

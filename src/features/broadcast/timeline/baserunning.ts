@@ -1,8 +1,11 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
+import type { MotionName } from "@feat/broadcast/motion/types";
 
 import type { ActorDraft } from "./actorDraft";
+import type { Cosmetic } from "./cosmetic";
+import { cosmeticFor } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot, outerEdge } from "./fielding";
 import type { ScriptDraft } from "./scriptDraft";
@@ -25,7 +28,7 @@ export const naturalArrival = (from: Bag | "batter", to: Bag, t: number): number
   return t + (from === "batter" ? TO_FIRST : FROM_LEAD) + (legs - 1) * PER_BASE;
 };
 
-interface Run {
+export interface Run {
   from: Bag | "batter";
   to: Bag;
   start: number;
@@ -34,7 +37,43 @@ interface Run {
   finish: "through" | "slide" | "stop" | "round";
   /** Speed carried in from a break, m/s. */
   speed?: number;
+  /** What a slide is up against; a safe one with nobody to tag it when left out. */
+  against?: SlideAgainst;
 }
+
+/** `steal`: a tag right at the bag. `throw`: a tag that may come late. `force`: a foot on the bag. */
+export type SlideAgainst = "steal" | "throw" | "force";
+type Slide = Extract<MotionName, `slide_${string}`>;
+export const isSlide = (motion: MotionName): motion is Slide => motion.startsWith("slide_");
+
+/** The slide a runner picks. Only the picture depends on it: they arrive at the same moment. */
+export const chooseSlide = (
+  { to, against, hooks }: { to: Bag; against?: SlideAgainst; hooks: boolean },
+  vary: Cosmetic,
+): Slide => {
+  const roll = vary.next();
+  // Nobody dives into a fielder's spikes on a double play, and there is no tag to get round.
+  if (against === "force") return roll < 0.75 ? "slide_feet" : "slide_popup";
+  if (to === 3) {
+    // Over the plate and past it: nothing to stop at and nothing to pop up from.
+    if (hooks && roll < 0.4) return "slide_hook";
+    return roll < 0.65 ? "slide_feet" : "slide_head";
+  }
+  if (against === "steal") {
+    if (roll < 0.5) return "slide_head";
+    return hooks && roll < 0.68 ? "slide_hook" : "slide_feet";
+  }
+  if (roll < 0.45) return "slide_popup";
+  if (roll < 0.65) return "slide_head";
+  return hooks && roll < 0.8 ? "slide_hook" : "slide_feet";
+};
+
+/** What a slide puts on the bag, which is also where a tag goes. Left-handers slide mirrored. */
+export const slidesWith = (slide: Slide, side: "L" | "R") => {
+  const left = side === "R";
+  if (slide === "slide_head") return left ? "handL" : "handR";
+  return left === (slide === "slide_hook") ? "footL" : "footR";
+};
 
 /** Runs the bases, touching each one, and arrives exactly on time. */
 export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void => {
@@ -102,12 +141,26 @@ export const ROUNDING = 2;
 const slideInto = (
   draft: ScriptDraft,
   actor: ActorDraft,
-  { start, arrive, via, heading, speed }: Run & { via: GroundPoint[]; heading: number },
+  {
+    to,
+    start,
+    arrive,
+    via,
+    heading,
+    speed,
+    against,
+  }: Run & { via: GroundPoint[]; heading: number },
 ): void => {
   const bag = via[via.length - 1];
   const point: Vec3 = [bag[0], 0.08, bag[1]];
-  const takeoff = actor.spotFor("slide_feet", "touch", point, heading);
-  const lead = getMotionInfo("slide_feet").markers.touch ?? 0.7;
+  const { side, track } = actor;
+  // The hook goes by on the right-hander's right, which is the side away from the tag at every bag.
+  const slide = chooseSlide(
+    { to, against, hooks: side === "R" },
+    cosmeticFor(`slide:${track.playerId}:${arrive.toFixed(3)}`),
+  );
+  const takeoff = actor.spotFor(slide, "touch", point, heading);
+  const lead = getMotionInfo(slide).markers.touch ?? 0.7;
   const t1 = arrive - lead;
   actor.go({
     t0: start,
@@ -117,7 +170,7 @@ const slideInto = (
     carry: true,
   });
   actor.settleFacing(t1, heading, 0.2);
-  actor.sync({ motion: "slide_feet", marker: "touch", at: arrive });
+  actor.sync({ motion: slide, marker: "touch", at: arrive });
   draft.sound(arrive - lead * 0.6, "slide", point, 0.7);
 };
 

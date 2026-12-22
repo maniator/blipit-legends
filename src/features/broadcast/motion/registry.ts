@@ -61,6 +61,8 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   runner_lead: running.runnerLead,
   runner_break: running.runnerBreak,
   slide_feet: sliding.slideFeet,
+  slide_popup: sliding.slidePopup,
+  slide_hook: sliding.slideHook,
   slide_head: sliding.slideHead,
   stand: everyone.stand,
   celebrate: everyone.celebrate,

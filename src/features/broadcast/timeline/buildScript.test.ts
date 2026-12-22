@@ -190,7 +190,7 @@ describe("buildPlayScript over complete games", () => {
       const from = move.from as 0 | 1;
       const track = script.actors.find((a) => a.role === `runner_${from + 1}`)!;
       const breaking = track.segments.find((s) => s.motion === "runner_break")!;
-      const slide = track.segments.find((s) => s.motion === "slide_feet")!;
+      const slide = track.segments.find((s) => s.motion.startsWith("slide_"))!;
       const lead = distance(sampleActor(track, breaking.t0).root.at, BASES[from]);
       expect(lead).toBeLessThan(5);
       expect(slide.t0 - breaking.t0).toBeGreaterThan(2);
