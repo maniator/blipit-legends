@@ -40,8 +40,6 @@ type Props = {
   runnerIds?: (string | null)[];
   /** Why nobody can be substituted yet; null when they can. */
   waitReason?: string | null;
-  /** On phones, sit over the stats at the bottom of the page. For pages that cannot grow. */
-  sheet?: boolean;
   onSubstitute: (payload: SubstitutePayload) => void;
   onClose: () => void;
 };
@@ -83,7 +81,6 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   pitcherBattersFaced = 0,
   runnerIds = [],
   waitReason = null,
-  sheet = false,
   onSubstitute,
   onClose,
 }) => {
@@ -189,8 +186,8 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   };
 
   return (
-    <Panel $sheet={sheet} data-testid="substitution-panel">
-      <PanelHeader $sheet={sheet}>
+    <Panel data-testid="substitution-panel">
+      <PanelHeader>
         <PanelTitle>🔄 {teamName} Substitutions</PanelTitle>
         <CloseButton type="button" onClick={onClose} aria-label="Close substitution panel">
           ✕
