@@ -45,3 +45,12 @@ export const createLogger = (tag: string): AppLogger => ({
  * Import this directly — do not call `createLogger("app")` again in app files.
  */
 export const appLog: AppLogger = createLogger("app");
+
+/** Also hands every error that is logged with `appLog.error` to `listener`. */
+export const onLoggedError = (listener: (error: Error) => void): void => {
+  const { error: log } = appLog;
+  appLog.error = (msg, ...args) => {
+    log(msg, ...args);
+    for (const arg of args) if (arg instanceof Error) listener(arg);
+  };
+};

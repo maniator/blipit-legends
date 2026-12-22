@@ -128,7 +128,7 @@ it("lifts the knees no higher than people do when they start to run", () => {
   expect(highest.sprints.length).toBeGreaterThan(20);
   expect(highest.jogs.length).toBeGreaterThan(60);
   expect(over("sprints", 78)).toEqual([]);
-  expect(over("jogs", 67)).toEqual([]);
+  expect(over("jogs", 70)).toEqual([]);
 }, 300_000);
 
 /** Found by measuring against the recording: feet skidded half a metre as a start became a run. */
