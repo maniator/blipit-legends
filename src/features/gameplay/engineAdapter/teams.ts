@@ -5,7 +5,7 @@ import {
   resolvePitcherHandedness,
   resolvePlayerHandedness,
 } from "@feat/gameplay/context/handednessMatchup";
-import type { PlayerCustomization } from "@feat/gameplay/context/playerTypes";
+import type { PlayerCustomization, PlayerStats } from "@feat/gameplay/context/playerTypes";
 import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
 import { AVERAGE_FIELDING, estimatedFielding } from "@shared/utils/fielding";
 
@@ -19,12 +19,21 @@ export const nameOf = (state: State, side: Side, id: string): string =>
 const canRelieve = (player: PlayerCustomization | undefined): boolean =>
   player?.pitchingRole !== "SP";
 
-/** From 0-100 to the scale that the engine's fielding is tuned on, where 0 is average. */
-const gloveRating = (fielding: number): number => (fielding - AVERAGE_FIELDING) / 3;
+/** What the editor's numbers call average. */
+const AVERAGE_STAT = 60;
+
+/** From points above average on the editor's 0-100 to the scale that the engine is tuned on. */
+const toEngine = (above: number): number => above / 3;
 
 const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Player => {
   const hand = state.handednessByTeam[side][id];
+  const player = state.playerOverrides[side][id];
   const mods = state.resolvedMods[side][id] ?? ZERO_MODS;
+  // Teams without the numbers themselves only have the presets, which are rounded points above average.
+  const rating = (name: keyof PlayerStats): number => {
+    const stat = player?.stats?.[name];
+    return toEngine(stat === undefined ? mods[`${name}Mod`] : stat - AVERAGE_STAT);
+  };
   return {
     id,
     name: nameOf(state, side, id),
@@ -32,14 +41,14 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
     // The editor has one hand per player. Fielders who bat left mostly throw right.
     throws: pitches ? resolvePitcherHandedness(hand, id) : "R",
     ratings: {
-      contact: mods.contactMod,
-      power: mods.powerMod,
-      speed: mods.speedMod,
-      stamina: mods.staminaMod,
-      velocity: mods.velocityMod,
-      control: mods.controlMod,
-      movement: mods.movementMod,
-      fielding: gloveRating(state.playerOverrides[side][id]?.fielding ?? estimatedFielding(id)),
+      contact: rating("contact"),
+      power: rating("power"),
+      speed: rating("speed"),
+      stamina: rating("stamina"),
+      velocity: rating("velocity"),
+      control: rating("control"),
+      movement: rating("movement"),
+      fielding: toEngine((player?.fielding ?? estimatedFielding(id)) - AVERAGE_FIELDING),
     },
   };
 };

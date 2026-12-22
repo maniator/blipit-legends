@@ -2,6 +2,14 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Fielders call for the ball
+
+- Approved by the owner as a sample. "I got it!" and "Mine!" under a high fly, "You take it!" from a teammate close by, "One!" from the catcher on a slow ball with nobody on, and "He's going!" when a runner breaks. None at Fast, where they would run into the next play.
+- `timeline/fieldCalls.ts` reads the finished script and only adds `player` cues. A claim needs the fielder within two metres of where the ball comes down, four for an infielder, early enough to finish before the catch, which everybody can see, so it doesn't follow the result.
+- The reviews found the catcher giving results away by naming the base the throw would go to, players answering themselves, and answers running past the catch. Fixed, each with a test.
+- 12 clips, 0.13 MB, four men. The first takes were yelled so high that a voice classifier heard 12 of 13 as a woman. The new ones were chosen from several rounds: median pitch 170 to 330 Hz, all heard as male.
+- Whoever made them could not hear them. The owner has, on TV and from a seat, and approved them.
+
 ## 2026-12-22 — The league's mark on every uniform
 
 - Players, coaches and umpires wear the BlipIt mark: a patch just under 8 cm wide on the right sleeve, a 3 cm one at the back of the cap, and a 4 cm sticker at the back of batting and catcher's helmets. The left sleeve and the fronts stay free for club logos.

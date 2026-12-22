@@ -125,6 +125,7 @@ const caughtLines = (play: Play, before: State): string[] => {
   const contact = contactOf(play);
   const lines: string[] = [];
   if (contact === "bunt") lines.push("Bunt popped up — out!");
+  else if (play.over.robbed) lines.push("Up over the wall, and a home run is taken away!");
   else lines.push(FLY_OUTS[contact as keyof typeof FLY_OUTS] ?? FLY_OUTS.line_drive);
   const from = (id: string | undefined) => (id ? startOf(before, play, id) : null);
   const sacrifice = ruling.batter === "sacrificeFly" && ruling.runs.some((r) => from(r.id) === 2);

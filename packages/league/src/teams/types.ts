@@ -117,7 +117,7 @@ export interface TeamRecord {
   nickname?: string;
   city?: string;
   slug?: string;
-  /** Chosen colors. Absent until somebody picks some: read them through `teamColorsOf`. */
+  /** Absent on teams that never got any saved: read them through `teamColorsOf`. */
   colors?: TeamColors;
   metadata: CustomTeamMetadata;
   /** Optional future hint for stat generation (e.g. "balanced", "power"). */

@@ -75,6 +75,7 @@ it.each([
   ["tv", ["tv_break"]],
   ["radio", ["tv_break"]],
   ["seat", []],
+  ["eyes", []],
 ] as const)("opens a break for somebody watching by %s with %j", async (watching, expected) => {
   const halfInning: Cue = { t: 0.4, kind: "organ", piece: "half_inning", maxDuration: 18 };
   await listen({ ...DEFAULT_BROADCAST_SETTINGS, watching }, [halfInning, script]);
