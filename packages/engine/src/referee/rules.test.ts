@@ -47,7 +47,7 @@ const runner = (
   from: 0 | 1 | 2 | 3,
   touched: 0 | 1 | 2 | 3 | 4,
   done: "out" | "scored" | null = null,
-) => ({ id, from, touched, along: 0, speed: 8, starts: 0, mustReturn: false, done });
+) => ({ id, from, touched, along: 0, pace: 0, speed: 8, starts: 0, mustReturn: false, done });
 const rule = (p: LivePlay, now: Situation) => ruleOnPlay(p, now, rules, "b", null, null, "p");
 
 describe("the count", () => {
@@ -169,6 +169,20 @@ describe("the scorer", () => {
       now,
     );
     expect(ruling.batter).toBe("sacrificeBunt");
+  });
+  it("gives the batter a run batted in for a sacrifice bunt that scores one", () => {
+    const now = situation({ bases: [null, null, on("r3")] });
+    const ruling = rule(
+      play({
+        bunt: true,
+        outs: [{ id: "b", how: "force", credit: ["p", "1b"], at: 1, tick: 190 }],
+        scored: [{ id: "r3", tick: 170 }],
+        runners: [runner("r3", 3, 4, "scored"), runner("b", 0, 0, "out")],
+      }),
+      now,
+    );
+    expect(ruling.batter).toBe("sacrificeBunt");
+    expect(ruling.runs).toMatchObject([{ id: "r3", battedIn: true, earned: true }]);
   });
 });
 
