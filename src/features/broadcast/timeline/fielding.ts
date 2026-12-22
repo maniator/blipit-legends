@@ -50,7 +50,8 @@ export const outerEdge = beside([
   [-0.12, 0.12],
 ]);
 
-const REACT = 0.28;
+/** Seconds after contact at which fielders set off. */
+export const REACT = 0.28;
 /** Seconds after contact at which whoever covers a bag sets off for it. */
 export const COVERS_AFTER = REACT + 0.1;
 
@@ -82,7 +83,9 @@ const pursue = (
   const info = getMotionInfo(motion);
   const lead = info.markers.catch ?? info.duration / 2;
   const traveling = motion === "field_catch_run";
-  const yaw = traveling ? yawToward(from, ground) : yawToward(ground, HOME);
+  // A catcher comes out after a ball in front of the plate with the field ahead of them.
+  const onward = traveling || (who === "C" && LOW.has(motion));
+  const yaw = onward ? yawToward(from, ground) : yawToward(ground, HOME);
   const spot = actor.spotFor(motion, "catch", at, yaw);
   let running = false;
   if (motion === "field_catch_run") {

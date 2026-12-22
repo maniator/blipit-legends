@@ -1,4 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { BASES } from "@feat/broadcast/field/geometry";
 import { solePoint } from "@feat/broadcast/motion/reach";
 import { REST_SKELETON } from "@feat/broadcast/motion/skeleton";
 import { solveTorso } from "@feat/broadcast/motion/solver";

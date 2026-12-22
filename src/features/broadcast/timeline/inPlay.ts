@@ -31,6 +31,7 @@ import {
   inFrontOf,
   offBag,
   quickestRelease,
+  REACT,
   supportPlay,
 } from "./fielding";
 import type { Delivery } from "./pitchSequence";
@@ -399,8 +400,9 @@ export const playBall = (
   }: { delivery: Delivery; vary: Cosmetic; stage: Stage | null; pacing: Shown },
 ): number => {
   const contactAt = delivery.cross;
+  // The delivery takes a pitcher well off the rubber, so balls go to where that leaves them.
   const spots = Object.fromEntries(
-    DEFENSIVE_POSITIONS.map((p) => [p, draft.get(p).where(contactAt).at]),
+    DEFENSIVE_POSITIONS.map((p) => [p, draft.get(p).setsOffFrom(contactAt + REACT).at]),
   ) as Record<DefensivePosition, GroundPoint>;
   const throws = Object.fromEntries(
     DEFENSIVE_POSITIONS.map((p) => [p, draft.get(p).track.throws]),
