@@ -431,6 +431,7 @@ describe("SaveStore.exportRxdbSave / importRxdbSave", () => {
       { type: "strike", at: 2, payload: { swung: true } },
     ]);
     const json = await store.exportRxdbSave(saveId);
+    expect(JSON.parse(json).appVersion).toMatch(/^\d+\.\d+\.\d+$/);
     const parsed = JSON.parse(json);
     expect(parsed.version).toBe(1);
     expect(parsed.header.id).toBe(saveId);

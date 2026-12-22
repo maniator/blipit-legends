@@ -997,10 +997,25 @@ development_status:
     priority: P2
     description: "Story 22.12: Uncaught errors in PostHog, without names"
 
-  22-15-know-where-visits-come-from-and-how-long-they-last:
+  22-15-every-build-says-which-release-it-is:
     status: in-progress
     priority: P1
-    description: "Story 22.15: Arrivals, installed app, time played, studio link, help page errors"
+    description: "Story 22.15: Number and commit on events, saves and /version.json"
+
+  22-16-a-staging-site:
+    status: in-progress
+    priority: P1
+    description: "Story 22.16: Needs the owner's settings in Vercel and Squarespace"
+
+  22-17-releases-with-a-number:
+    status: backlog
+    priority: P1
+    description: "Story 22.17: After 22.16"
+
+  22-18-know-where-visits-come-from-and-how-long-they-last:
+    status: in-progress
+    priority: P1
+    description: "Story 22.18: Arrivals, installed app, time played, studio link, help page errors"
 
   epic-22-retrospective:
     status: optional

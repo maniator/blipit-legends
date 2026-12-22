@@ -1,7 +1,7 @@
 // Tells PostHog how the game is used, for the game (src/shared/utils/analytics.ts) and the help
 // pages. No cookies and no names. Each page load gets a random id that is forgotten when the page
 // closes; only a player who said yes to the question in src/features/recording/ keeps one. It
-// sends nothing from any address but blipit.net, nor for a browser that asks not to be tracked.
+// sends nothing for tests, previews and robots, nor for a browser that asks not to be tracked.
 // docs/analytics.md lists what it sends. It is a file of its own, copied as it is, so it must run
 // in every browser the game does.
 (() => {
@@ -9,7 +9,10 @@
   const PROJECT = "phc_pC9XQ76zTjScuCgCTkqQwDXkstPrCjUSwqikErRgNnn9";
   // The studio's own address for PostHog, shared by all its sites.
   const SERVER = "https://e.gumlark.com";
-  const HOST = "blipit.net";
+  // Every event says which site it came from, so that only players' visits are counted.
+  const ENVIRONMENTS = { "blipit.net": "production", "staging.blipit.net": "staging" };
+  const HOST = location.hostname;
+  const environment = ENVIRONMENTS[HOST] ?? "preview";
   const DAY_MS = 24 * 60 * 60 * 1000;
   const ANSWER_KEY = "blipit:recordingAnswer";
   // Then the question is asked again, whatever the answer was.
@@ -18,16 +21,33 @@
   // A tag is kept only when it is a short plain word, so a link can't carry something personal.
   const PLAIN_WORD = /^(?=.*[a-z])[\w.+-]{1,64}$/i;
 
-  if (location.hostname !== HOST) return;
+  const COUNT_KEY = "blipit:count";
+  const address = new URLSearchParams(location.search);
+  /** What ?count=off or ?count=test asked for. It holds in this tab until the tab is closed. */
+  const askedCount = () => {
+    const asked = ["off", "test"].find((word) => word === address.get("count"));
+    try {
+      if (asked) sessionStorage.setItem(COUNT_KEY, asked);
+      return sessionStorage.getItem(COUNT_KEY);
+    } catch {
+      return asked; // This browser keeps nothing, so it holds for this page only.
+    }
+  };
+  const count = askedCount();
+  const isTest = count === "test";
+  const agent = navigator.userAgent;
+  const isRobot = navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(agent);
+  const isLeftOut = count === "off" || (!isTest && (isRobot || environment === "preview"));
+  // Vercel Analytics asks this before it sends anything, in the game and on the help pages.
+  window.webAnalyticsBeforeSend = (event) => (isLeftOut ? null : event);
+  if (isLeftOut) return;
 
   // Google Analytics, used until December 2026, left cookies that would stay for two years.
   for (const name of ["_ga", "_ga_EBR970J2BS"])
     document.cookie = `${name}=; Max-Age=0; path=/; domain=${HOST}`;
 
   const asksForPrivacy = navigator.globalPrivacyControl === true || navigator.doNotTrack === "1";
-  const agent = navigator.userAgent;
-  const isRobot = navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(agent);
-  if (asksForPrivacy || isRobot) return;
+  if (asksForPrivacy) return;
 
   // PostHog groups a visit's events by a UUID version 7: the time, then random digits.
   const newVisit = () => {
@@ -103,7 +123,14 @@
     return system === "iOS" || system === "Android" ? "Mobile" : "Desktop";
   };
 
+  // The page's own script tag says which release it belongs to.
+  const { page: kindOfPage, version, sha } = document.currentScript.dataset;
+
   const about = {
+    environment,
+    ...(isTest && { is_test: true }),
+    version,
+    sha,
     $process_person_profile: false,
     $geoip_disable: true,
     $host: HOST,
@@ -116,7 +143,6 @@
         ? "yes"
         : "no",
   };
-  const address = new URLSearchParams(location.search);
   for (const tag of TAGS) {
     const value = address.get(tag);
     if (value && PLAIN_WORD.test(value)) about[tag] = value;
@@ -157,6 +183,7 @@
     // Beacons still arrive when the page is being closed.
     navigator.sendBeacon(`${SERVER}/i/v0/e/`, body);
   };
+  report.environment = environment;
   /** The recorder names its visits itself; events then belong to the one being recorded. */
   report.follow = (next) => {
     visit = next;
@@ -195,7 +222,7 @@
 
   // Help pages say so on this script's tag, and have fixed addresses. The game reports its own
   // pages, without the ids in them; it also answers for help addresses that don't exist.
-  if (document.currentScript.dataset.page === "help") {
+  if (kindOfPage === "help") {
     try {
       report("$pageview", {}, location.pathname.replace(/\/?$/, "/"));
     } catch {

@@ -2,14 +2,14 @@
 
 What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytics.md](broadcast/analytics.md).
 
-- Only the live site (`blipit.net`) reports. Previews, local builds and tests do not. `public/visits.js` decides that, for the game and the help pages; the game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
+- Only the live site (`blipit.net`) reports. Staging, previews, local builds and tests do not. Every event says which site it came from in `environment`: `production`, and `staging` or `preview` once those report too. Leave those two out of every chart about players with "is not", because events from before 2026-12-23 have no `environment`. `public/visits.js` decides that, for the game and the help pages; the game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
 - No cookies and no person profiles. Nothing is recorded, and no id kept on the device, without a yes to the question [below](#recordings). Each page load gets a random id that is forgotten when the page closes, or after a day. Help opened inside a game shares the game's id.
 - Reports go to `https://e.gumlark.com`, the address all of the studio's sites share. It is a proxy that PostHog runs. To change it, change `SERVER` in `public/visits.js`.
 - Nothing is sent when the browser asks not to be tracked (Global Privacy Control or Do Not Track), is a robot, blocks PostHog or is offline.
 - No player, team or save names, no seeds, nothing anybody typed. `sendEvent` drops any text with a space or a capital letter, but that is a second check: only pass fixed codes. Pages are reported by their route, `/teams/:teamId/edit`, without the id.
 - Reports never influence the game. Do not read anything back from them.
 
-Every event also carries whether it runs as an installed app (`installed`: `yes`, `no`), the page, the kind of device (phone, tablet, desktop), browser, system, the site the visitor came from (never the page on it) and plain `utm_source`, `utm_medium` and `utm_campaign` tags. Vercel Analytics, which counts page visits only, does report the country. PostHog gets no location: `$geoip_disable` is on, and the PostHog project must be set to drop IP addresses.
+Every event also carries the release that sent it (`version`, the number in `package.json`, and `sha`, the short commit; the page hands both to `visits.js` on its script tag), whether it runs as an installed app (`installed`: `yes`, `no`), the page, the kind of device (phone, tablet, desktop), browser, system, the site the visitor came from (never the page on it) and plain `utm_source`, `utm_medium` and `utm_campaign` tags. Vercel Analytics, which counts page visits only, does report the country. PostHog gets no location: `$geoip_disable` is on, and the PostHog project must be set to drop IP addresses.
 
 | Event           | When                                                                           | Details                                                  |
 | --------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------- |
@@ -54,7 +54,7 @@ League games simulated without being opened are not counted.
 - After a yes, `visits.js` keeps one random id with the answer, so returning players can be told from new ones, and `recorder.ts` loads PostHog's recorder (about 150 KB) from our own files.
 - `masking.ts` hides all text but numbers (scores, counts, averages; no more than three digits in one piece of text), all fields and every attribute that isn't needed to draw the page. Words that are always the same can be shown with `SHOWN_IN_RECORDINGS`; never use it where a name can appear. The 3D picture is not recorded.
 
-PostHog records only while session replay is on in its project settings. The free recordings are shared by all of the studio's projects, so keep a spending limit on them. Children: the UK's Children's Code covers online games that children are likely to use and wants the private choice as the default, which it is here; the US children's law (COPPA) covers sites aimed at children, or that know a user is under 13, which as we read it is not this one. So the question tells anyone under 16 to say no. This was read on 2026-12-22 and is not legal advice.
+Staging never asks and never records. PostHog records only while session replay is on in its project settings. The free recordings are shared by all of the studio's projects, so keep a spending limit on them. Children: the UK's Children's Code covers online games that children are likely to use and wants the private choice as the default, which it is here; the US children's law (COPPA) covers sites aimed at children, or that know a user is under 13, which as we read it is not this one. So the question tells anyone under 16 to say no. This was read on 2026-12-22 and is not legal advice.
 
 Recording more, or showing more of the screen, needs the owner's yes and a change to the Privacy section of `help-site/src/content/docs/saves.mdx`.
 

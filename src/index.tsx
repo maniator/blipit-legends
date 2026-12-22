@@ -42,6 +42,6 @@ createRoot(document.getElementById("game")!).render(
   <ThemeProvider theme={theme}>
     <StudioIntro />
     <RouterProvider router={router} />
-    {__IS_VERCEL_BUILD__ && <Analytics />}
+    {__IS_VERCEL_BUILD__ && <Analytics beforeSend={window.webAnalyticsBeforeSend} />}
   </ThemeProvider>,
 );

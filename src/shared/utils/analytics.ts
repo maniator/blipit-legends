@@ -1,6 +1,6 @@
 /**
- * Sends events to PostHog through public/visits.js, which works on the live site only. Everywhere
- * else, and when it is blocked or the device is offline, this does nothing.
+ * Sends events to PostHog through public/visits.js, which leaves out tests, previews and robots.
+ * Then, and when it is blocked or the device is offline, this does nothing.
  *
  * Never send anything a person typed or named: no players, teams, saves or seeds. Describe each
  * event with fixed codes, and list it in docs/analytics.md.
@@ -11,6 +11,7 @@ export type EventParams = Record<string, EventValue>;
 /** What `public/visits.js` offers the game. */
 export interface Reporter {
   (name: string, params: object, page: string): void;
+  environment: "production" | "staging" | "preview";
   /** Whether the player lets us remember the device and record. Undefined until they are asked. */
   answer?: "yes" | "no";
   setAnswer: (answer: "yes" | "no") => void;
@@ -26,6 +27,8 @@ export interface Reporter {
 declare global {
   interface Window {
     blipitReport?: Reporter;
+    /** From `public/visits.js`: keeps tests, previews and robots out of Vercel Analytics. */
+    webAnalyticsBeforeSend?: <Event>(event: Event) => Event | null;
   }
 }
 

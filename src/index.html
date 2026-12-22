@@ -61,7 +61,12 @@
     <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
 
     <!-- How the game is used, on the live site only: docs/analytics.md -->
-    <script defer src="/visits.js"></script>
+    <script
+      defer
+      src="/visits.js"
+      data-version="%VITE_APP_VERSION%"
+      data-sha="%VITE_APP_SHA%"
+    ></script>
   </head>
   <body>
     <div id="game"></div>

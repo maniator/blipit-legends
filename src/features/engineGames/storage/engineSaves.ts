@@ -107,7 +107,12 @@ export const exportEngineGame = async (db: BallgameDb, id: string): Promise<stri
     }),
   );
   const sig = signatureOf(header, events);
-  return JSON.stringify({ version: ENGINE_EXPORT_VERSION, header, events, sig }, null, 2);
+  const appVersion = import.meta.env?.VITE_APP_VERSION;
+  return JSON.stringify(
+    { version: ENGINE_EXPORT_VERSION, appVersion, header, events, sig },
+    null,
+    2,
+  );
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

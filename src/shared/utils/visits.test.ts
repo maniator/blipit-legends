@@ -12,6 +12,8 @@ const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/1
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15";
 const EDGE = "Mozilla/5.0 (Windows NT 10.0) Chrome/143.0 Safari/537.36 Edg/143.0";
 
+const STAMP = { version: "1.2.0", sha: "abc1234" };
+
 interface Sent {
   api_key: string;
   event: string;
@@ -28,14 +30,19 @@ const visit = (
 ) => {
   const isHelp = new URL(url).pathname.startsWith("/help");
   const sendBeacon = vi.fn((_server: string, _body: string) => true);
-  const page: { parent: object; matchMedia: unknown; blipitReport?: Reporter } = {
+  const page: {
+    parent: object;
+    matchMedia: unknown;
+    blipitReport?: Reporter;
+    webAnalyticsBeforeSend?: Window["webAnalyticsBeforeSend"];
+  } = {
     parent,
     matchMedia: () => ({ matches: standalone }),
   };
   const cookies: string[] = [];
   const document = {
     referrer,
-    currentScript: { dataset: isHelp ? { page: "help" } : {} },
+    currentScript: { dataset: { ...STAMP, ...(isHelp && { page: "help" }) } },
     set cookie(cookie: string) {
       cookies.push(cookie);
     },
@@ -51,18 +58,73 @@ const visit = (
   return { page, sendBeacon, sent, cookies };
 };
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 
 it.each([
-  ["another address", "https://preview.vercel.app/help/", {}],
   ["Global Privacy Control", "https://blipit.net/help/", { globalPrivacyControl: true }],
   ["Do Not Track", "https://blipit.net/help/", { doNotTrack: "1" }],
-  ["an automated browser", "https://blipit.net/help/", { webdriver: true }],
-  ["a search engine", "https://blipit.net/help/", { userAgent: "Googlebot/2.1 Chrome/143.0" }],
-])("reports nothing for %s", (_why, url, navigator) => {
+  ["Global Privacy Control", "https://blipit.net/help/?count=test", { globalPrivacyControl: true }],
+  ["Do Not Track", "https://blipit.net/help/?count=test", { doNotTrack: "1" }],
+])("reports nothing to PostHog for %s from %s", (_why, url, navigator) => {
   const { page, sendBeacon } = visit(url, navigator);
   expect(page.blipitReport).toBeUndefined();
   expect(sendBeacon).not.toHaveBeenCalled();
+});
+
+const ROBOT = { webdriver: true };
+const LIVE = "https://blipit.net/help/";
+const STAGING = "https://staging.blipit.net/help/";
+const PREVIEW = "https://blipit-legends-git-x.vercel.app/help/";
+
+it.each([
+  ["a preview", PREVIEW, {}],
+  ["a build on this computer", "http://localhost:5173/help/", {}],
+  ["an automated browser", LIVE, ROBOT],
+  ["an automated browser on staging", STAGING, ROBOT],
+  ["a search engine", LIVE, { userAgent: "Googlebot/2.1 Chrome/143.0" }],
+  ["a browser without a window", LIVE, { userAgent: "HeadlessChrome/143.0" }],
+  ["?count=off", `${LIVE}?count=off`, {}],
+  ["?count=off on staging", `${STAGING}?count=off`, {}],
+])("leaves %s out of PostHog and Vercel Analytics", (_what, url, navigator) => {
+  const { page, sendBeacon } = visit(url, navigator);
+  expect(page.blipitReport).toBeUndefined();
+  expect(sendBeacon).not.toHaveBeenCalled();
+  expect(page.webAnalyticsBeforeSend!({ url })).toBeNull();
+});
+
+it.each([
+  ["the live site", LIVE, {}, "production", undefined],
+  ["staging", STAGING, {}, "staging", undefined],
+  ["a preview with ?count=test", `${PREVIEW}?count=test`, ROBOT, "preview", true],
+  ["the live site with ?count=test", `${LIVE}?count=test`, ROBOT, "production", true],
+  ["a word it doesn't know", `${LIVE}?count=on`, {}, "production", undefined],
+])("counts %s", (_what, url, navigator, environment, isTest) => {
+  const { page, sent } = visit(url, navigator);
+  expect(sent()).toHaveLength(1);
+  expect(sent()[0].properties.environment).toBe(environment);
+  expect(sent()[0].properties.is_test).toBe(isTest);
+  expect(page.webAnalyticsBeforeSend!({ url })).toEqual({ url });
+});
+
+it("remembers ?count for the tab only, until the other word is used", () => {
+  visit(`${LIVE}?count=off`);
+  expect(visit(LIVE).sent()).toEqual([]);
+  expect(localStorage.length).toBe(0);
+  visit(`${LIVE}?count=test`);
+  expect(visit(LIVE, ROBOT).sent()[0].properties.is_test).toBe(true);
+  sessionStorage.clear(); // A new tab.
+  expect(visit(LIVE).sent()[0].properties).not.toHaveProperty("is_test");
+});
+
+it("still follows ?count when the browser keeps nothing", () => {
+  const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("blocked", "SecurityError");
+  });
+  expect(visit(`${LIVE}?count=off`).sent()).toEqual([]);
+  blocked.mockRestore();
 });
 
 it("sends what happened with the page, the kind of device and a random visit", () => {
@@ -80,6 +142,8 @@ it("sends what happened with the page, the kind of device and a random visit", (
   expect(started.distinct_id).toMatch(/^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-/);
   expect(started.properties).toEqual({
     view: "classic",
+    ...STAMP,
+    environment: "production",
     $session_id: started.distinct_id,
     $process_person_profile: false,
     $geoip_disable: true,
@@ -109,6 +173,7 @@ it.each([
     "https://blipit.net/teams",
   );
   expect(sent()[0].properties).toMatchObject({
+    ...STAMP,
     $device_type: type,
     $browser: browser,
     $os: os,

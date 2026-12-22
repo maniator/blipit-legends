@@ -391,7 +391,13 @@ function buildStore(getDbFn: GetDb) {
         .exec();
       const events = eventDocs.map((d) => d.toJSON() as unknown as EventRecord);
       const sig = fnv1a(RXDB_EXPORT_KEY + JSON.stringify({ header, events }));
-      const payload: RxdbExportedSave = { version: RXDB_EXPORT_VERSION, header, events, sig };
+      const payload: RxdbExportedSave = {
+        version: RXDB_EXPORT_VERSION,
+        appVersion: import.meta.env?.VITE_APP_VERSION,
+        header,
+        events,
+        sig,
+      };
       return JSON.stringify(payload, null, 2);
     },
 
