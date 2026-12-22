@@ -22,7 +22,7 @@ yarn test src/path/file.test.ts   # run a single unit test file
 yarn test -- --watch src/path/file.test.ts  # watch mode
 yarn test:coverage          # unit tests with coverage (90% lines/functions/statements, 80% branches)
 
-yarn test:e2e               # build + run all Playwright E2E tests (7 device projects)
+yarn test:e2e               # build + run all Playwright E2E tests (8 projects)
 yarn test:e2e:ui            # Playwright interactive UI
 yarn test:e2e:update-snapshots  # regenerate visual snapshots (must run inside Playwright Docker container)
 
