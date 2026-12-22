@@ -3,6 +3,7 @@ import * as React from "react";
 import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControls";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
+import { isGamePath } from "@shared/utils/gamePath";
 import { Outlet, useLocation, useNavigate } from "react-router";
 
 import { getDb } from "@storage/db";
@@ -39,10 +40,10 @@ const AppShell: React.FunctionComponent = () => {
   // True once at least one completed game has been persisted or a game just ended — gates Career Stats.
   const [hasCareerStats, setHasCareerStats] = React.useState(false);
 
-  const isGameRoute = location.pathname === "/game";
+  const isGameRoute = isGamePath(location.pathname);
 
   const volume = useVolumeControls();
-  // Pass alertVolume = 0 on /game to stop music (game has its own audio: fanfare, chimes, stretch).
+  // Pass alertVolume = 0 where a game is played to stop music (game has its own audio: fanfare, chimes, stretch).
   useHomeScreenMusic(isGameRoute ? 0 : volume.alertVolume);
 
   const handleGameSessionStarted = React.useCallback(() => {

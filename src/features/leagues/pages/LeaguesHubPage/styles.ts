@@ -40,6 +40,7 @@ export const ContinueCard = styled.a`
 `;
 
 export const ContinueTitle = styled.p`
+  overflow-wrap: anywhere;
   font-size: ${({ theme }) => theme.fontSizes.h2};
   color: ${({ theme }) => theme.colors.accentPrimary};
   margin: 0 0 ${({ theme }) => theme.spacing.sm};
@@ -85,6 +86,7 @@ export const ActionLink = styled.a`
 `;
 
 export const SecondaryLink = styled.a`
+  overflow-wrap: anywhere;
   display: inline-block;
   color: ${({ theme }) => theme.colors.textSecondaryLink};
   font-size: ${({ theme }) => theme.fontSizes.body};
@@ -149,6 +151,7 @@ export const SeasonListItem = styled.li`
 `;
 
 export const SeasonItemLink = styled.a`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textSecondaryLink};
   text-decoration: none;
   font-size: ${({ theme }) => theme.fontSizes.body};
