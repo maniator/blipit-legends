@@ -1,10 +1,10 @@
 import { benchSpot } from "@feat/broadcast/field/geometry";
 import { BEHIND_RAIL } from "@feat/broadcast/motion/clips/railSpot";
 import type { State } from "@feat/gameplay/context/index";
-import type { PitchEvent, StealEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, PlayEvent, StealEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
-import type { Placement } from "./actorDraft";
+import type { ActorDraft, Placement } from "./actorDraft";
 import { throwingHand } from "./cast";
 import { chatter } from "./chatter";
 import { cosmeticFor } from "./cosmetic";
@@ -69,20 +69,39 @@ const seatPlan = (waiting: string[], team: 0 | 1, stage: Stage | null): (string 
   return seated.map((id) => id ?? standing.shift() ?? null);
 };
 
+/** How someone in this place passes the time. */
+export const seatIdle = (i: number): Posture => PLACES[i].rest;
+
 /** Half of the people sitting down sit the other way round, so no two rows of legs match. */
-const sideOf = (playerId: string | null, rest: Posture, seat: string): "L" | "R" =>
-  rest === "stand"
+export const seatSide = (playerId: string | null, team: 0 | 1, i: number): "L" | "R" =>
+  seatIdle(i) === "stand"
     ? throwingHand(playerId, "RF")
-    : cosmeticFor(`sits:${playerId ?? seat}`).chance(0.5)
+    : cosmeticFor(`sits:${playerId ?? `bench_${team * SEATS + i}`}`).chance(0.5)
       ? "L"
       : "R";
 
-const placeFor = (team: 0 | 1, i: number): Placement => {
+export const seatSpot = (team: 0 | 1, i: number): Placement => {
   const { along, rest } = PLACES[i];
   const loose = cosmeticFor(`place:${team}:${i}`).range(-LOOSE, LOOSE);
   const spot = benchSpot(team, { seat: along + loose, standing: rest !== "sit_bench" });
   if (rest !== "rail_lean") return spot;
   return { ...spot, at: offsetBy(spot.at, spot.yaw, 0, FROM_RAIL - BEHIND_RAIL) };
+};
+
+/** Who is on the bench in this play, by seat, whether or not they get up during it. */
+export const seatsFor = (
+  draft: ScriptDraft,
+  event: PlayEvent,
+  { team, stage }: { team: 0 | 1; stage: Stage | null },
+): (string | null)[] => {
+  const busy = new Set(
+    [...draft.actors.values()]
+      .filter(({ track }) => !/^(mate|bench)_/.test(track.role))
+      .map(({ track }) => track.playerId),
+  );
+  stage?.players.forEach(({ role, playerId }) => role.startsWith("bench_") || busy.add(playerId));
+  if (event.kind === "pinch_hitter") busy.add(event.inId).add(event.outId);
+  return seatPlan(waitingFor(event.before, team, busy), team, stage);
 };
 
 /**
@@ -97,9 +116,11 @@ export const fillBench = (
 ): void => {
   const { before } = event;
   const shots = [...draft.shots].sort((a, b) => a.t - b.t);
-  const busy = new Set([...draft.actors.values()].map(({ track }) => track.playerId));
-  stage?.players.forEach(({ role, playerId }) => role.startsWith("bench_") || busy.add(playerId));
-  if (event.kind === "pinch_hitter") busy.add(event.inId).add(event.outId);
+  const mates = new Map(
+    [...draft.actors.values()]
+      .filter(({ track }) => track.role.startsWith("mate_"))
+      .map((mate) => [mate.track.playerId, mate]),
+  );
 
   for (const team of [AWAY, HOME] as const) {
     const visits = shots.filter((shot) => seenIn(shot, before.atBat).includes(team));
@@ -112,17 +133,22 @@ export const fillBench = (
       event.kind === "pitch" &&
       event.runs > 0 &&
       last > draft.revealAt;
-    const row = seatPlan(waitingFor(before, team, busy), team, stage).map((playerId, i) => {
-      const { rest } = PLACES[i];
+    const row = seatsFor(draft, event, { team, stage }).map((playerId, i): ActorDraft | null => {
+      const mate = playerId ? mates.get(playerId) : undefined;
+      if (mate) {
+        // Sits here until it is time to run out and celebrate.
+        mate.track.visible = [Math.min(from, mate.track.visible[0]), mate.track.visible[1]];
+        return null;
+      }
       const role = `bench_${team * SEATS + i}` as ActorRole;
       const actor = draft.add({
         role,
         team,
         playerId,
-        ...placeFor(team, i),
-        side: sideOf(playerId, rest, role),
+        ...seatSpot(team, i),
+        side: seatSide(playerId, team, i),
         equipment: { glove: "none", head: "cap" },
-        idle: rest,
+        idle: seatIdle(i),
       });
       if (happy) actor.play("celebrate", draft.revealAt + 0.2 * i, "celebrate");
       actor.track.visible = [from, until];

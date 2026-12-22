@@ -20,6 +20,12 @@ export const chewOf = (id: string): MouthHabit["chewing"] => {
   return taste < 0.62 ? "seeds" : null;
 };
 
+/** Nobody works on sunflower seeds while pitching. */
+const chewsNow = ({ team, role, playerId }: ActorTrack): MouthHabit["chewing"] => {
+  const chews = team === null ? null : chewOf(playerId ?? role);
+  return role === "P" && chews === "seeds" ? null : chews;
+};
+
 interface Planned {
   kind: "bubble" | "shell";
   t0: number;
@@ -90,8 +96,8 @@ const act = (chews: "gum" | "seeds", t: number, vary: Cosmetic): Planned => {
 
 const plan = (script: PlayScript, track: ActorTrack): readonly Planned[] => {
   const id = track.playerId ?? track.role;
-  const chews = chewOf(id);
-  if (!chews || track.team === null || track.equipment.head === "mask") return [];
+  const chews = chewsNow(track);
+  if (!chews || track.equipment.head === "mask") return [];
   const vary = cosmeticFor(`mouth:${script.event.seq}:${id}`);
   const wanted: Planned[] = [];
   for (const { t, kind, subject } of script.shots)
@@ -138,6 +144,6 @@ const actOf = (script: PlayScript, track: ActorTrack, time: number): MouthAct | 
 };
 
 export const mouthFor = (script: PlayScript, track: ActorTrack, time: number): MouthHabit => ({
-  chewing: track.team === null ? null : chewOf(track.playerId ?? track.role),
+  chewing: chewsNow(track),
   act: actOf(script, track, time),
 });

@@ -52,12 +52,13 @@ const converse = (
 
 /** Pairs along a row of the dugout, each with a chance of being deep in conversation. */
 export const chatter = (
-  row: readonly ActorDraft[],
+  row: readonly (ActorDraft | null)[],
   { seed, rest, from, until }: { seed: string; rest: Posture; from: number; until: number },
 ): void => {
   for (let i = 0; i + 1 < row.length; i += 2) {
     const vary = cosmeticFor(`chat:${seed}:${rest}:${i}`);
-    if (!vary.chance(CHATTING)) continue;
-    converse([row[i], row[i + 1]], { vary, rest, from: from + vary.range(-2, 1.5), until });
+    const [one, other] = [row[i], row[i + 1]];
+    if (!one || !other || !vary.chance(CHATTING)) continue;
+    converse([one, other], { vary, rest, from: from + vary.range(-2, 1.5), until });
   }
 };
