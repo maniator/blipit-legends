@@ -47,12 +47,6 @@ export const blendPoses = (a: BodyPose, b: BodyPose, k: number): BodyPose => {
   return blendArms({ a, b, body: out }, k);
 };
 
-export const raisePose = (pose: BodyPose, y: number): BodyPose => {
-  const out = { ...pose };
-  for (const key of POINTS) out[key] = [pose[key][0], pose[key][1] + y, pose[key][2]];
-  return out;
-};
-
 /** Turns a pose about the origin and then shifts it over the ground. */
 export const movePose = (pose: BodyPose, x: number, z: number, yaw: number): BodyPose => {
   const c = Math.cos(yaw);

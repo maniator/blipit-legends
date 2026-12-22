@@ -199,7 +199,8 @@ const isInDugout = (player: StagePlayer): boolean =>
 /** Seconds between two people going through the same opening. */
 const IN_TURN = 0.5;
 
-const sendOff = (
+/** Walks someone who has nothing left to do here to their dugout. */
+export const sendOff = (
   draft: ScriptDraft,
   player: StagePlayer,
   {
@@ -577,6 +578,35 @@ export const assemble = (
   return { kind, ready, ...warmUp(draft, { ready, posts, occupied, crossing, vary }) };
 };
 
+/** Seconds before an unhurried throw at which the thrower stops. */
+const STOPS_BEFORE = 1.3;
+/** Metres a ball needs to pass somebody, with the stride and the arm of whoever throws it. */
+const ROOM = 1.6;
+const LATER = [0, 0.4, 0.8, 1.2, 1.6, 2, 2.4, 2.8];
+
+/** Whoever walks back with the ball throws it once no runner stands between them and the mound. */
+const clearRelease = (
+  draft: ScriptDraft,
+  { holder, flying, from }: { holder: ActorRole; flying: number; from: number },
+): number => {
+  const runners = [...draft.actors.values()].filter(({ track }) => track.role.startsWith("runner"));
+  const pitcher = draft.get("P");
+  const isClear = (release: number): boolean => {
+    const a = draft.get(holder).where(Math.max(0, release - STOPS_BEFORE - 0.3)).at;
+    const b = pitcher.where(release + flying).at;
+    return runners.every((runner) => {
+      const { at } = runner.where(release);
+      const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+      const along = ((at[0] - a[0]) * dx + (at[1] - a[1]) * dz) / (dx * dx + dz * dz);
+      const k = Math.min(1, Math.max(0, along));
+      return distance(at, [a[0] + dx * k, a[1] + dz * k]) > ROOM;
+    });
+  };
+  // Or else from where they belong, once they are there.
+  const home = Math.max(from, draft.get(holder).idleFrom + 0.1 + STOPS_BEFORE);
+  return LATER.map((wait) => from + wait).find(isClear) ?? home;
+};
+
 /** Gets the ball back to the pitcher from whoever ended the last play with it. Says when. */
 const returnBall = (
   draft: ScriptDraft,
@@ -610,14 +640,15 @@ const returnBall = (
   const metres = distance(draft.get(holder).where(1).at, FIELDER_SPOTS.P);
   // Wait for the pitcher to finish walking back to the mound.
   const settled = draft.get("P").idleFrom;
-  const release = Math.max(1.1, settled + 0.8);
-  const arrive = release + Math.max(0.6, metres / 21);
+  const flying = Math.max(0.6, metres / 21);
+  const release = clearRelease(draft, { holder, flying, from: Math.max(1.5, settled + 0.8) });
+  const arrive = release + flying;
   if (arrive > ready - 0.8 && pacing !== "realistic") {
     draft.hold(0, "P", "glove");
     return 0;
   }
   draft.hold(0, holder, "throwing");
-  draft.throwTo({ from: holder, to: "P", release, arrive });
+  draft.throwTo({ from: holder, to: "P", release, arrive, unhurried: true });
   // Throwing stops whoever was on the way back to their position; send them on again.
   const post = cast.find((member) => member.role === holder);
   if (!post) return arrive;

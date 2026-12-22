@@ -55,6 +55,8 @@ export interface ActorSegment {
   /** Motion-local time at `t0`. */
   offset: number;
   params: MotionParams;
+  /** Where the eyes stay on the way, for someone running after a ball. */
+  watch?: readonly [x: number, z: number];
 }
 
 /** Pulls a hand to a world-space point around `t`, so catches and tags truly touch. */

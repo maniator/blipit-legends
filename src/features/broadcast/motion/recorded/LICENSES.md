@@ -1,17 +1,19 @@
 # Recorded movement
 
-`people.json`, `habits.json`, `running.json`, `celebrating.json` and `swing.ts` hold recorded human movement, converted by the scripts in
-`scripts/broadcast/motion/recorded/`. The recordings keep their own licenses and are not covered by this
-repository's GPL-3.0 license.
+`people.json`, `habits.json`, `running.json`, `fielding.json`, `celebrating.json` and `swing.ts` hold recorded human
+movement, converted by the scripts in `scripts/broadcast/motion/recorded/`. The recordings keep their own licenses and
+are not covered by this repository's GPL-3.0 license.
 
-## Swinging, running, jumping and greeting: Carnegie Mellon motion capture
+## Swinging, running, pitching, fielding, jumping and greeting: Carnegie Mellon motion capture
 
 "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from
 NSF EIA-0196217." Subject 124, trial 7 (swinging); subject 9, trials 4, 7, 9 and 11, subject 35, trials 20, 22
-and 24, and subject 102, trial 10 (running); subject 49, trials 2 and 3 (jumping up and down); subjects 20 and 21,
-trial 11 (high fives); subject 18, trial 1 and subject 19, trial 2 (handshakes). Free for research and commercial projects; the data may not be resold
-directly, even in converted form. Taken from the BVH copy at https://github.com/una-dinosauria/cmu-mocap.
-Changes: hip and chest angles of two swings were measured and re-timed; single strides were cut out, averaged and fitted to another skeleton; hops and greetings were cut out and fitted to it.
+and 24, and subject 102, trial 10 (running); subject 124, trials 1 and 2 (pitching, also behind every hard
+throw), subject 26, trial 9 (reaching for the ground) and subject 34, trial 1 (an easy throw); subject 49, trials 2
+and 3 (jumping up and down); subjects 20 and 21, trial 11 (high fives); subject 18, trial 1 and subject 19, trial 2
+(handshakes). Free for research and commercial projects; the data may not be resold directly, even in converted form.
+Taken from the BVH copy at https://github.com/una-dinosauria/cmu-mocap.
+Changes: hip and chest angles of two swings were measured and re-timed; single strides were cut out, averaged and fitted to another skeleton; hops and greetings were cut out and fitted to it. Pitches, throws and the reach were cut out, re-timed, lengthened and fitted to another skeleton, one of them mirrored.
 
 ## Walking: 100STYLE
 

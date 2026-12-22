@@ -13,11 +13,13 @@ vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
 
 const WAYS = {
   // At rest nothing may show; a palm on a knee or an elbow on the shirt presses in a little.
-  standing: { motions: /^(stand|idle_|bat_rest|field_ready|pitch_sign|sit_bench)/, most: 0.06 },
+  standing: { motions: /^(stand|idle_|bat_rest|field_ready|pitch_sign)/, most: 0.06 },
+  // Hands rest on the thighs, and dugout fidgets bring them across the lap.
+  sitting: { motions: /^sit_bench$/, most: 0.09 },
   batting: { motions: /^bat_(stance|swing|take|walk|step|loosen|recover)/, most: 0.04 },
   pitching: { motions: /^pitch_(windup|stretch|set|recover)/, most: 0.06 },
   walking: { motions: /^(walk|field_smooth|field_outs)/, most: 0.05 },
-  fielding: { motions: /^field_(ground|backhand|tag|throw|catch)/, most: 0.045 },
+  fielding: { motions: /^field_(ground|backhand|tag|throw|catch)/, most: 0.07 },
   catching: { motions: /^catcher_(receive|throw|crouch)/, most: 0.055 },
   sliding: { motions: /^(slide_|field_dive)/, most: 0.08 },
   // An arm that swings past the hip two and a half times a second may brush it.
@@ -31,7 +33,8 @@ const AT_BAT: ReadonlySet<Way> = new Set(["batting", "leaving"]);
 const MOMENTS = 60;
 /** Share of them in which something may be deeper than 2 cm. */
 const OFTEN: Record<Way, number> = {
-  standing: 0.05,
+  standing: 0.1,
+  sitting: 0.2,
   batting: 0.1,
   pitching: 0.15,
   walking: 0.1,

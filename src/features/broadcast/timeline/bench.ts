@@ -2,6 +2,7 @@ import { benchSpot } from "@feat/broadcast/field/geometry";
 import { BEHIND_RAIL } from "@feat/broadcast/motion/clips/railSpot";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorDraft, Placement } from "./actorDraft";
@@ -143,7 +144,7 @@ export const seatsFor = (
       .map(({ track }) => track.playerId),
   );
   stage?.players.forEach(({ role, playerId }) => role.startsWith("bench_") || busy.add(playerId));
-  if (event.kind === "pinch_hitter") busy.add(event.inId).add(event.outId);
+  if (isSubstitution(event)) busy.add(event.inId).add(event.outId);
   const state = event.before;
   return seatPlan(waitingFor(state, team, busy), { state, team, stage });
 };

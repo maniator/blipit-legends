@@ -59,3 +59,9 @@ export const Log = styled.div`
     font-size: ${({ theme }) => theme.fontSizes.sm};
   }
 `;
+
+export const GameSeed = styled.div`
+  color: ${({ theme }) => theme.colors.textHint};
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s5};
+`;

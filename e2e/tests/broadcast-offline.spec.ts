@@ -274,12 +274,19 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await prepare(page, "broadcast");
     await startGame(page);
     await picture(page);
-    const { clips } = await page.evaluate(() =>
+    const { clips, names } = await page.evaluate(() =>
       fetch("/broadcast/booth/manifest.json").then(
-        (list) => list.json() as Promise<{ clips: Record<string, Record<string, string>> }>,
+        (list) =>
+          list.json() as Promise<{
+            clips: Record<string, Record<string, string>>;
+            names: string[];
+          }>,
       ),
     );
+    // Names are saved once they are said, and nobody here has a recorded name ("Home Player 2").
     const files = new Set(Object.values(clips).flatMap((lines) => Object.values(lines)));
+    names.forEach((name) => files.delete(name));
+    expect(files.size).toBeGreaterThan(400);
     const saved = () =>
       page.evaluate(async () => {
         const store = await caches.open("ballgame-broadcast-booth");

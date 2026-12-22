@@ -17,7 +17,7 @@ import {
   sampleRoot,
   sampleSpareBall,
 } from "@feat/broadcast/timeline/sampling";
-import type { BallSegment, CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
+import type { CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import type { Seat } from "../ballpark/stands";
@@ -87,9 +87,6 @@ const ULTRA_FINER_THAN_SCREEN = 1.5;
 
 /** As many as people ever warm up with at once: pitcher, infield and outfield. */
 const SPARE_BALLS = 3;
-const isHeld = (ball: readonly BallSegment[], t: number): boolean =>
-  ball.some((s) => s.kind === "held" && s.t0 <= t && t < s.t1);
-
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
   readonly camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
@@ -362,11 +359,11 @@ export class BroadcastScene {
     this.actors.update(script, time, camera);
     this.bat.update(script, time);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
-    this.ball.update(shows ? sampleBall(script, time) : null, isHeld(script.ball, time), camera);
+    this.ball.update(shows ? sampleBall(script, time) : null, { ball: script.ball, time }, camera);
     this.spares.forEach((view, n) =>
       view.update(
         sampleSpareBall(script, n, time),
-        isHeld(script.spareBalls[n] ?? [], time),
+        { ball: script.spareBalls[n] ?? [], time },
         camera,
       ),
     );

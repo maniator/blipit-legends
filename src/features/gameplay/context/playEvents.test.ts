@@ -138,6 +138,44 @@ describe("derivePlayEvent over complete games", () => {
 describe("derivePlayEvent on specific plays", () => {
   afterEach(() => restoreRng(0));
 
+  describe("a lineup change", () => {
+    const on = (state: State, teamIdx: 0 | 1, lineupIdx: number) => {
+      const payload = {
+        teamIdx,
+        lineupIdx,
+        kind: "batter" as const,
+        benchPlayerId: state.rosterBench[teamIdx][0],
+      };
+      const sim = { game: state, events: [], nextSeq: 1 };
+      const step = withPlayEvents(reducerFactory(() => {}));
+      return step(sim, { type: "make_substitution", payload }).events[0];
+    };
+    const fresh = makeMatchupState();
+    const [first, second] = fresh.lineupOrder[0];
+    const onSecond: State = {
+      ...fresh,
+      baseLayout: [0, 1, 0],
+      baseRunnerIds: [null, first, null],
+    };
+
+    it("is a pinch runner when the player replaced is on base", () => {
+      expect(on(onSecond, 0, 0)).toMatchObject({
+        kind: "pinch_runner",
+        team: 0,
+        base: 1,
+        outId: first,
+        inId: fresh.rosterBench[0][0],
+      });
+    });
+
+    it("is a pinch hitter for anybody else", () => {
+      expect(on(onSecond, 0, 1)).toMatchObject({ kind: "pinch_hitter", outId: second });
+      expect(on(onSecond, 1, 0).kind).toBe("pinch_hitter");
+      // A name left behind on an empty base is nobody to run for.
+      expect(on({ ...onSecond, baseLayout: [0, 0, 0] }, 0, 0).kind).toBe("pinch_hitter");
+    });
+  });
+
   const withRunners = (first: boolean, second: boolean, third: boolean, extra = {}): State => {
     const base = makeMatchupState();
     const ids = base.lineupOrder[0];
