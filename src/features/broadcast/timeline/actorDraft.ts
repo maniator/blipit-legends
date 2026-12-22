@@ -16,7 +16,7 @@ import { personOf, styleOf } from "./cosmetic";
 import type { Physique } from "./physique";
 import { offsetBy, travel } from "./route";
 import type { ActorFrame, HandKind } from "./sampling";
-import { handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";
+import { bodyAt, handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";
 import type { ActorRole, ActorSegment, ActorTrack, ReachConstraint } from "./types";
 
 export const FOREVER = 1e6;
@@ -141,7 +141,7 @@ export class ActorDraft {
     if (!this.carrying || !this.isCarried(t)) return null;
     const { t0, end, turns } = this.carrying;
     const { at, yaw } = this.where(t);
-    const { pelvis } = sampleActor(this.fresh(), t).pose;
+    const { pelvis } = bodyAt(this.fresh(), t);
     return {
       at: offsetBy(at, yaw, pelvis[0] * this.scale, pelvis[2] * this.scale),
       yaw: yaw + (turns * (t - t0)) / (end - t0),

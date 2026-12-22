@@ -262,9 +262,10 @@ beforeAll(async () => {
         for (const seg of track.segments)
           if (/pivot/.test(seg.motion)) watchPivot(script, track, seg);
     }
-  for (let seed = 14; pivots.length < 2 && seed < 30; seed += 1)
+  for (let seed = 14; (pivots.length < 2 || unassisted.length < 3) && seed < 30; seed += 1)
     for (const script of filmGame(seed)) {
       await takeTurn();
+      watchUnassisted(script);
       for (const track of script.actors)
         for (const seg of track.segments)
           if (/pivot/.test(seg.motion)) watchPivot(script, track, seg);

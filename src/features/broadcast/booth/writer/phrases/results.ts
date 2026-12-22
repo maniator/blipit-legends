@@ -15,6 +15,8 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{batter} singles, {toward}.",
     "{ifAir}{ifRecorded}That one drops for a hit.",
     "{ifRecorded}A single.",
+    "{ifRecorded}{batter} is on with a base hit.",
+    "{ifRecorded}Base hit! {batter} is aboard.",
   ],
   double: [
     "{batter} is into second with a double!",
@@ -72,6 +74,7 @@ export const RESULT: Record<BattedResult, string[]> = {
     "They'll take the out on the bases. {batter} is aboard.",
     "{ifRecorded}{ifNoRuns}They get the lead runner. Everybody else is safe.",
     "{ifRecorded}They got the runner. Everybody else is safe.",
+    "{ifRecorded}They got the runner. {batter} is aboard.",
   ],
   reached_on_error: [
     "{fielder} can't make the play! {batter} is safe on the error.",

@@ -121,7 +121,14 @@ export const FULL_COUNT = [
   "Now it's three and two on {batter}.",
 ];
 
+/** Each last name was recorded in one of these ways. */
+const STRIKEOUT_BY_NAME = [
+  "{ifRecorded}{batter} goes down on strikes.",
+  "{ifRecorded}{batter} strikes out.",
+  "{ifRecorded}{batter} is out on strikes.",
+];
 export const STRIKEOUT_SWINGING = [
+  ...STRIKEOUT_BY_NAME,
   "Swing and a miss, strike three!",
   "Struck out swinging!",
   "Got {batter} swinging. {outNumber}.",
@@ -131,8 +138,10 @@ export const STRIKEOUT_SWINGING = [
   "Swings through the {pitch}, and {batter} is gone.",
   "{pitcher} puts {batter} away. {outNumber}.",
   "{ifRecorded}Swing and a miss! Strike three!",
+  "{ifRecorded}Swing and a miss! {batter} strikes out.",
 ];
 export const STRIKEOUT_LOOKING = [
+  ...STRIKEOUT_BY_NAME,
   "Strike three called!",
   "Caught looking! {outNumber}.",
   "Rung up! {batter} just stood and watched it.",
