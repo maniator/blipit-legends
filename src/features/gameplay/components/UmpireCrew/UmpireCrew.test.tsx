@@ -15,11 +15,11 @@ const renderCrew = (umpires?: ReturnType<typeof umpiresForSeed>) =>
   );
 
 describe("UmpireCrew", () => {
-  it("names all four umpires at their spots", () => {
+  it("names all four umpires at their spots, and says nothing else about them", () => {
     const umpires = umpiresForSeed("abc");
     renderCrew(umpires);
     for (const spot of ["plate", "first", "second", "third"] as const) {
-      expect(screen.getByTestId(`${spot}-umpire`)).toHaveTextContent(umpires[spot].name);
+      expect(screen.getByTestId(`${spot}-umpire`).textContent).toBe(umpires[spot].name);
     }
   });
 

@@ -206,6 +206,17 @@ describe("buildSeasonGameSetup", () => {
     expect((await umpiresFor(nextDay)).plate).toEqual(first.first);
     const otherCrew = Object.values(await umpiresFor(sameDay)).map((u) => u.id);
     expect(otherCrew).not.toContain(first.plate.id);
+
+    // Another season's games must not change who works this one.
+    await db.seasonGames.bulkInsert(
+      ["a", "b", "c"].map((s) => ({
+        ...opener,
+        id: `other-${s}`,
+        seasonId: "season-0",
+        seriesId: `a-${s}`,
+      })),
+    );
+    expect(await umpiresFor(opener)).toEqual(first);
   });
 
   it("throws if home team doc is missing from the DB", async () => {

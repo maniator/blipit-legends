@@ -140,7 +140,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
         resolvedMods: newResolvedMods,
         handednessByTeam: newHandednessByTeam,
         pitcherGameLog: newPitcherGameLog,
-        ...(p.umpires ? { umpires: p.umpires } : {}),
+        umpires: p.umpires,
       };
     }
     default:

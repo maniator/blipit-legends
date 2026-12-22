@@ -34,15 +34,26 @@ export const umpiresForSeed = (seed: string): GameUmpires => {
   return seatCrew(UMPIRE_CREWS[Math.floor(pick / 4)], pick % 4);
 };
 
+interface SeasonCrew {
+  crew: Crew;
+  /**
+   * Who has the plate in the crew's first game. It varies by season: a crew's games don't
+   * divide evenly by four, so a fixed start would always give the same two the extra turns.
+   */
+  firstTurn: number;
+}
+
 /**
  * Deterministic season-specific crew order, so every season doesn't open with the same crews.
  * The crew number leads the key because FNV-1a barely mixes the last characters: at the end,
  * two crews would open half of all seasons.
  */
-const crewOrderForSeason = (seasonId: string): Crew[] =>
-  UMPIRE_CREWS.map((crew, i) => ({ crew, key: fnv1a(`${i}:umpire-crew:${seasonId}`) }))
-    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-    .map(({ crew }) => crew);
+const crewsForSeason = (seasonId: string): SeasonCrew[] =>
+  UMPIRE_CREWS.map((crew, i) => ({
+    crew,
+    firstTurn: hashToIndex(`${i}:umpire-turn:${seasonId}`, 4),
+    key: fnv1a(`${i}:umpire-crew:${seasonId}`),
+  })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
 interface SeasonGameUmpiresOptions {
   seasonId: string;
@@ -72,7 +83,7 @@ export const umpiresForSeasonGame = ({
     .map(([seriesId, days]) => ({ seriesId, days, firstDay: Math.min(...days) }))
     .sort((a, b) => a.firstDay - b.firstDay || (a.seriesId < b.seriesId ? -1 : 1));
 
-  const crews = crewOrderForSeason(seasonId);
+  const crews = crewsForSeason(seasonId);
   const seriesIndex = Math.max(
     series.findIndex(({ seriesId }) => seriesId === game.seriesId),
     0,
@@ -84,5 +95,6 @@ export const umpiresForSeasonGame = ({
     .filter((_, i) => i <= seriesIndex && i % crews.length === crewIndex)
     .flatMap(({ days }) => days)
     .filter((day) => day < game.gameDay).length;
-  return seatCrew(crews[crewIndex], gamesAlreadyWorked);
+  const { crew, firstTurn } = crews[crewIndex];
+  return seatCrew(crew, firstTurn + gamesAlreadyWorked);
 };

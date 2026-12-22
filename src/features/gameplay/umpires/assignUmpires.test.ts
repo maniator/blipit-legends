@@ -131,6 +131,30 @@ describe("umpiresForSeasonGame", () => {
     expect(Math.max(...counts.values())).toBeLessThanOrEqual(2);
   });
 
+  it("shares plate games evenly across seasons", () => {
+    const seasons = 300;
+    const counts = new Map(pool.map(({ id }) => [id, 0]));
+    for (let i = 0; i < seasons; i++) {
+      const seasonId = `se_${(i * 7919 + 100000).toString(36)}`;
+      for (const game of games) {
+        const { id } = umpiresForSeasonGame({ seasonId, game, schedule: games }).plate;
+        counts.set(id, counts.get(id)! + 1);
+      }
+    }
+    const fair = (games.length * seasons) / 40;
+    for (const count of counts.values()) {
+      expect(count).toBeGreaterThan(fair * 0.85);
+      expect(count).toBeLessThan(fair * 1.15);
+    }
+  });
+
+  it("leaves the game's random sequence alone", () => {
+    reinitSeed("30nl0i");
+    const before = getRngState();
+    assign(games[0]);
+    expect(getRngState()).toBe(before);
+  });
+
   it("gives every crew an even chance to open a season", () => {
     const seasons = 4000;
     const openers = new Map<string, number>();
