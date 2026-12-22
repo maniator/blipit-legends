@@ -1,10 +1,10 @@
 import type { Mesh, MeshStandardMaterial } from "three";
-import { Texture } from "three";
+import { DataArrayTexture, Texture } from "three";
 import { expect, it } from "vitest";
 
 import { designFor } from "./design";
-import { ATMOSPHERES } from "./lighting";
 import { MeshBuilder } from "./meshBuilder";
+import { ATMOSPHERES } from "./sky";
 import { createSurroundings } from "./surroundings";
 
 const home = { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" };
@@ -19,7 +19,7 @@ it("never lets the land around the park cover the field", () => {
     designFor("x", home),
     ATMOSPHERES.day,
     new Texture(),
-    { facades: new Texture() },
+    { facades: new DataArrayTexture() },
     builders,
     0.2,
   );
