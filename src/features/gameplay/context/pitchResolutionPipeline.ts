@@ -109,6 +109,7 @@ export function resolvePitch({
       batterContactMod: effectiveBatterContactMod,
       fatigueFactor,
       whiffRateMultiplier: matchupMods.whiffRateMultiplier,
+      onePitchMod,
     });
 
     if (swingOutcome === "whiff") {
@@ -126,6 +127,7 @@ export function resolvePitch({
         pitcherMovementMod: pitcherMods.movementMod,
         fatigueFactor,
         hardContactMultiplier: matchupMods.hardContactMultiplier,
+        pitchType,
       });
       dispatch({
         type: "hit",

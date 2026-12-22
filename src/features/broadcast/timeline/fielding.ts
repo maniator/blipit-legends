@@ -50,7 +50,8 @@ export const outerEdge = beside([
   [-0.12, 0.12],
 ]);
 
-const REACT = 0.28;
+/** Seconds after contact at which fielders set off. */
+export const REACT = 0.28;
 /** Seconds after contact at which whoever covers a bag sets off for it. */
 export const COVERS_AFTER = REACT + 0.1;
 
@@ -77,12 +78,14 @@ const pursue = (
   { t0, t, at, motion }: { t0: number; t: number; at: Vec3; motion: MotionName },
 ): void => {
   const actor = draft.get(who);
-  const from = actor.where(t0).at;
+  const from = actor.setsOffFrom(t0).at;
   const ground: GroundPoint = [at[0], at[2]];
   const info = getMotionInfo(motion);
   const lead = info.markers.catch ?? info.duration / 2;
   const traveling = motion === "field_catch_run";
-  const yaw = traveling ? yawToward(from, ground) : yawToward(ground, HOME);
+  // A catcher comes out after a ball in front of the plate with the field ahead of them.
+  const onward = traveling || (who === "C" && LOW.has(motion));
+  const yaw = onward ? yawToward(from, ground) : yawToward(ground, HOME);
   const spot = actor.spotFor(motion, "catch", at, yaw);
   let running = false;
   if (motion === "field_catch_run") {
@@ -138,7 +141,7 @@ export const fieldBall = (
   if (plan.beaten) {
     const { by, t, at } = plan.beaten;
     const actor = draft.get(by);
-    const from = actor.where(t0).at;
+    const from = actor.setsOffFrom(t0).at;
     const yaw = yawToward(from, HOME);
     const lead = getMotionInfo("field_dive").markers.catch ?? 0.5;
     const spot = actor.spotFor("field_dive", "catch", at, yaw);
@@ -164,7 +167,7 @@ export const fieldBall = (
   const last = plan.segments[0];
   if (last.kind === "flight" && plan.clears) {
     const actor = draft.get(plan.fielder);
-    const from = actor.where(t0).at;
+    const from = actor.setsOffFrom(t0).at;
     const metres = Math.hypot(last.to[0], last.to[2]);
     const wall: GroundPoint = [
       last.to[0] * ((metres - 12) / metres) * 0.97,
@@ -195,7 +198,7 @@ export const supportPlay = (
     const actor = draft.get(who);
     const t0 = contactAt + COVERS_AFTER;
     const spot = offBag(bag);
-    const metres = distance(actor.where(t0).at, spot);
+    const metres = distance(actor.setsOffFrom(t0).at, spot);
     if (metres < 0.4) continue;
     const from = plan.fielded ? plan.fielded.at : ([0, 0, -60] as const);
     actor.go({
@@ -213,7 +216,7 @@ export const supportPlay = (
     if (busy.has(who) || who === "C") continue;
     const actor = draft.get(who);
     const t0 = contactAt + REACT + 0.25;
-    const from = actor.where(t0).at;
+    const from = actor.setsOffFrom(t0).at;
     const metres = distance(from, target);
     const outfield = who.endsWith("F");
     // Outfielders back up the play; infielders and the pitcher drift that way.

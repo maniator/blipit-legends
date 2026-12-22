@@ -33,7 +33,7 @@ describe("playerWait — computeWaitOutcome threshold clamping", () => {
 
   it("extreme high pitcher mods (+20/+20): strike threshold does not exceed 999", () => {
     // With controlMod=+20 and velocityMod=+20, controlFactor = 1 + (20+10)/100 = 1.3
-    // adjustedStrikeThreshold = clamp(500 * 1.0 * 1.3 / 1.0, 0, 999) = 650 — well within range
+    // adjustedStrikeThreshold = clamp(560 * 1.0 * 1.3 / 0.85, 0, 999) = 856 — well within range
     const state = buildStateWithPitcher(20, 20);
     // Force RNG to always return 998 (near top of range) — should still be deterministic
     vi.spyOn(rngModule, "random").mockReturnValue(0.999);
@@ -44,7 +44,7 @@ describe("playerWait — computeWaitOutcome threshold clamping", () => {
 
   it("extreme low pitcher mods (-20/-20): strike threshold is not negative", () => {
     // With controlMod=-20 and velocityMod=-20, controlFactor = 1 + (-20-10)/100 = 0.7
-    // adjustedStrikeThreshold = clamp(500 * 1.0 * 0.7 / 1.0, 0, 999) = 350 — fine
+    // adjustedStrikeThreshold = clamp(560 * 1.0 * 0.7 / 0.85, 0, 999) = 461 — fine
     const state = buildStateWithPitcher(-20, -20);
     vi.spyOn(rngModule, "random").mockReturnValue(0.001);
     const { log } = makeLogs();
@@ -63,7 +63,7 @@ describe("playerWait — computeWaitOutcome threshold clamping", () => {
 
   it("with no pitcher overrides: outcome is deterministic (baseline behavior preserved)", () => {
     const state = makeState({ atBat: 0 });
-    // RNG 0.4 → 400 < 500 → strike on "swing"
+    // RNG 0.4 → 400 < 659 (560 / 0.85) → called strike
     vi.spyOn(rngModule, "random").mockReturnValue(0.4);
     const { log, logs } = makeLogs();
     playerWait(state, log);
@@ -72,8 +72,8 @@ describe("playerWait — computeWaitOutcome threshold clamping", () => {
 
   it("higher walkRateMultiplier reduces called-strike outcomes under fixed RNG", () => {
     const state = makeState({ atBat: 0 });
-    // random=500; baseline threshold is ~588, but walk-boosted threshold drops to ~452.
-    vi.spyOn(rngModule, "random").mockReturnValue(0.5);
+    // random=600; baseline threshold is ~659, but walk-boosted threshold drops to ~507.
+    vi.spyOn(rngModule, "random").mockReturnValue(0.6);
     const { log } = makeLogs();
 
     const baseline = playerWait(state, log, "balanced", null, undefined, {
@@ -91,8 +91,8 @@ describe("playerWait — computeWaitOutcome threshold clamping", () => {
 
   it("higher calledStrikeRateMultiplier increases called-strike outcomes under fixed RNG", () => {
     const state = makeState({ atBat: 0 });
-    // random=620; baseline threshold is ~588 (ball), boosted threshold rises to ~764 (strike).
-    vi.spyOn(rngModule, "random").mockReturnValue(0.62);
+    // random=700; baseline threshold is ~659 (ball), boosted threshold rises to ~856 (strike).
+    vi.spyOn(rngModule, "random").mockReturnValue(0.7);
     const { log } = makeLogs();
 
     const baseline = playerWait(state, log, "balanced", null, undefined, {
@@ -106,5 +106,36 @@ describe("playerWait — computeWaitOutcome threshold clamping", () => {
 
     expect(baseline.balls).toBe(1);
     expect(strikeBoosted.strikes).toBe(1);
+  });
+});
+
+describe("playerWait — called third strikes", () => {
+  it.each([0, 1])("with %i strikes, a borderline taken pitch is a called strike", (strikes) => {
+    vi.spyOn(rngModule, "random").mockReturnValue(0.4);
+    const after = playerWait(makeState({ strikes }), makeLogs().log, "balanced");
+    expect(after.strikes).toBe(strikes + 1);
+    expect(after.balls).toBe(0);
+  });
+
+  it("with two strikes, the same taken pitch is a ball", () => {
+    vi.spyOn(rngModule, "random").mockReturnValue(0.4);
+    const after = playerWait(makeState({ strikes: 2 }), makeLogs().log, "balanced");
+    expect(after.balls).toBe(1);
+    expect(after.outs).toBe(0);
+  });
+
+  it("a batter can still be caught looking", () => {
+    vi.spyOn(rngModule, "random").mockReturnValue(0.1);
+    const after = playerWait(makeState({ strikes: 2 }), makeLogs().log, "balanced");
+    expect(after.outs).toBe(1);
+  });
+
+  it("a 3-0 'take' keeps its own odds", () => {
+    // 220 * 0.85 = 187, so 180 is ball four and 190 is a strike.
+    const random = vi.spyOn(rngModule, "random").mockReturnValue(0.18);
+    const state = makeState({ balls: 3 });
+    expect(playerWait(state, makeLogs().log, "balanced", "take").baseLayout[0]).toBe(1);
+    random.mockReturnValue(0.19);
+    expect(playerWait(state, makeLogs().log, "balanced", "take").strikes).toBe(1);
   });
 });

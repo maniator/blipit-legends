@@ -107,6 +107,25 @@ describe("SaveStore.createSave", () => {
     const ids = (await store.listSaves()).map((save) => save.id);
     expect(ids).toHaveLength(3);
     expect(ids).toEqual(expect.arrayContaining([first, second]));
+    // The replaced saves took their plays with them.
+    const events = await db.events.find().exec();
+    expect(events.every(({ saveId }) => ids.includes(saveId))).toBe(true);
+  });
+
+  it("lets a save be deleted or imported while its progress is written", async () => {
+    await insertMinimalTeam(db, "ct_rt_home");
+    await insertMinimalTeam(db, "ct_rt_away");
+    const id = await store.createSave(makeCustomFormatSetup());
+    await store.appendEvents(id, [{ type: "hit", at: 0, payload: {} }]);
+    const file = await store.exportRxdbSave(id);
+    const updates = Array.from({ length: 20 }, (_, i) => store.updateProgress(id, i));
+    await expect(Promise.all([store.importRxdbSave(file), ...updates])).resolves.toBeDefined();
+    expect(await db.events.find().exec()).toHaveLength(1);
+
+    await Promise.all([store.updateProgress(id, 3), store.deleteSave(id)]);
+    await store.appendEvents(id, [{ type: "hit", at: 1, payload: {} }]);
+    expect(await store.listSaves()).toEqual([]);
+    expect(await db.events.find().exec()).toEqual([]);
   });
 
   it("goes on saving after one write failed", async () => {

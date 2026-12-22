@@ -9,7 +9,7 @@ import {
   type ImportIdFactories,
   preScanForDuplicatePlayers,
 } from "./customTeamImportPrescan";
-import { clampPlayerStats } from "./customTeamSanitizers";
+import { clampPlayerStats, pinFielding } from "./customTeamSanitizers";
 import { buildPlayerSig, buildTeamFingerprint, stripTeamPlayerSigs } from "./customTeamSignatures";
 import { parseExportedCustomTeams } from "./customTeamTeamBundle";
 
@@ -27,7 +27,7 @@ function remapPlayerIds(
       hadCollision = true;
       const newId = makeId();
       existingPlayerIds.add(newId);
-      return { ...p, id: newId };
+      return { ...pinFielding(p), id: newId };
     }
     // Mark as in-use so later slots in the same team cannot reuse this ID,
     // preventing intra-team cross-slot duplicate player IDs after import.

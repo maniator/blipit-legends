@@ -146,8 +146,8 @@ const CareerStatsPage: React.FunctionComponent = () => {
 
           {isEmpty && hasCompletedGames && (
             <EmptyState data-testid="career-stats-empty-headless-only">
-              Player stats are not available for simulated season games. Play or watch a game
-              directly to see batting and pitching stats.
+              This team&apos;s games so far have no player stats. Every new game, played or
+              simulated, adds them.
             </EmptyState>
           )}
 

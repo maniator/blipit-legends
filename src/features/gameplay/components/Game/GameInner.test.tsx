@@ -534,6 +534,35 @@ describe("GameInner — custom team label resolution", () => {
     expect(restoredTeams[0]).toBe("ct_abc123");
     expect(restoredTeams[1]).toBe("Home");
   });
+
+  it("counts a save made during a season game apart from the season's own game", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const snapState = makeState({ gameInstanceId: "sg_1" });
+    vi.mocked(useSaveStore).mockReturnValue({
+      saves: [
+        {
+          ...makeAutoSaveSlot(),
+          stateSnapshot: { state: snapState, rngState: null },
+        } as SaveRecord,
+      ],
+      createSave: vi.fn().mockResolvedValue("save_1"),
+      appendEvents: vi.fn().mockResolvedValue(undefined),
+      updateProgress: vi.fn().mockResolvedValue(undefined),
+      deleteSave: vi.fn().mockResolvedValue(undefined),
+      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
+      importRxdbSave: vi.fn().mockResolvedValue(undefined),
+    });
+    const dispatch = vi.fn();
+    await act(async () => {
+      render(
+        <GameContext.Provider value={makeContextValue({ dispatch })}>
+          <GameInner />
+        </GameContext.Provider>,
+      );
+    });
+    const restoreCall = dispatch.mock.calls.find((c) => c[0]?.type === "restore_game");
+    expect(restoreCall?.[0].payload.gameInstanceId).toBe(makeAutoSaveSlot().id);
+  });
 });
 
 describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)", () => {
@@ -1092,6 +1121,7 @@ describe("GameInner — continuing a season game", () => {
     expect(restored).toMatchObject({ inning: 5, pitchKey: 77 });
     expect(rngModule.restoreRng).toHaveBeenCalledWith(4242);
     expect(seasonGameId.current).toBe("sg_1");
+    expect(restored.gameInstanceId).toBe("sg_1");
     expect(JSON.parse(localStorage.getItem("managerMode")!)).toBe(true);
     expect(screen.queryByTestId("no-game-new-game-button")).not.toBeInTheDocument();
   });

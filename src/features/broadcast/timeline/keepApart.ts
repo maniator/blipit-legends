@@ -38,10 +38,12 @@ const walkAt = ({ track }: ActorDraft, t: number): ActorSegment | undefined =>
     ({ motion, t0, t1 }) => isLocomotion(motion) && t > t0 + ENDS && t < t1 - ENDS,
   );
 
+/** Metres between two keys below which a way has no heading to speak of. */
+const CREEPS = 0.12;
 const headingChange = (a: readonly GroundPoint[], b: readonly GroundPoint[]): number => {
   const [ax, az] = [a[1][0] - a[0][0], a[1][1] - a[0][1]];
   const [bx, bz] = [b[1][0] - b[0][0], b[1][1] - b[0][1]];
-  if (Math.hypot(ax, az) < 0.02 || Math.hypot(bx, bz) < 0.02) return 0;
+  if (Math.hypot(ax, az) < CREEPS || Math.hypot(bx, bz) < CREEPS) return 0;
   return Math.atan2(bx * az - bz * ax, bx * ax + bz * az);
 };
 

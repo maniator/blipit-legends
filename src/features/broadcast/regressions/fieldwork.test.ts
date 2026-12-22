@@ -4,6 +4,7 @@ import { solePoint } from "@feat/broadcast/motion/reach";
 import { REST_SKELETON } from "@feat/broadcast/motion/skeleton";
 import { solveTorso } from "@feat/broadcast/motion/solver";
 import { rotate } from "@feat/broadcast/motion/vec";
+import { bagSpot } from "@feat/broadcast/timeline/fielding";
 import { handPoint, sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorSegment, ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it } from "vitest";
@@ -108,7 +109,7 @@ const watchUnassisted = (script: PlayScript): void => {
   if (ball.slice(struck).some((b, i, rest) => b.kind === "flight" && rest[i - 1]?.kind === "held"))
     return;
   const track = script.actors.find(({ role }) => role === last.by)!;
-  const [x, z] = BASES[out.outAt];
+  const [x, z] = bagSpot(out.outAt);
   const runner = script.actors.find(
     ({ role }) => role === (out.from === "batter" ? "batter" : `runner_${out.from + 1}`),
   );
@@ -261,7 +262,15 @@ beforeAll(async () => {
         for (const seg of track.segments)
           if (/pivot/.test(seg.motion)) watchPivot(script, track, seg);
     }
-}, 180_000);
+  for (let seed = 14; (pivots.length < 2 || unassisted.length < 3) && seed < 30; seed += 1)
+    for (const script of filmGame(seed)) {
+      await takeTurn();
+      watchUnassisted(script);
+      for (const track of script.actors)
+        for (const seg of track.segments)
+          if (/pivot/.test(seg.motion)) watchPivot(script, track, seg);
+    }
+}, 900_000);
 
 it("sees enough of everything in these games", () => {
   expect(lowPockets.length).toBeGreaterThan(40);

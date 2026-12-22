@@ -9,6 +9,7 @@ import {
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { estimatedFielding } from "@shared/utils/fielding";
 
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 
@@ -99,6 +100,7 @@ export function useImportPlayerFile({
                   control: importedPlayer.pitching?.control ?? 60,
                   movement: importedPlayer.pitching?.movement ?? 60,
                   stamina: importedPlayer.pitching?.stamina,
+                  fielding: importedPlayer.pitching?.fielding,
                   ...(importedPlayer.pitchingRole && { pitchingRole: importedPlayer.pitchingRole }),
                 }
               : {
@@ -111,7 +113,18 @@ export function useImportPlayerFile({
                   power: importedPlayer.batting?.power ?? 40,
                   speed: importedPlayer.batting?.speed ?? 40,
                   stamina: importedPlayer.batting?.stamina,
+                  fielding: importedPlayer.batting?.fielding,
+                  givenFielding: importedPlayer.batting?.fielding,
                 };
+
+          // An unset rating is estimated from the ID, so a player who gets a new ID
+          // keeps the number the old one gave.
+          const fielding = editorPlayer.fielding ?? estimatedFielding(importedPlayer.id);
+          const withKeptFielding: EditorPlayer = {
+            ...editorPlayer,
+            fielding,
+            ...(editorPlayer.role === "batter" && { givenFielding: fielding }),
+          };
 
           /**
            * Core import action — called immediately (globalPlayerId present) or
@@ -139,9 +152,9 @@ export function useImportPlayerFile({
               // Use finalLocalId (the id the store chose, which may differ from editorPlayer.id
               // if a local id collision was remapped) to keep editor state aligned with the DB.
               const alignedPlayer =
-                result.finalLocalId === editorPlayer.id
-                  ? editorPlayer
-                  : { ...editorPlayer, id: result.finalLocalId };
+                result.finalLocalId === importedPlayer.id
+                  ? { ...editorPlayer, id: result.finalLocalId }
+                  : { ...withKeptFielding, id: result.finalLocalId };
               dispatch({ type: "ADD_PLAYER", section, player: alignedPlayer });
             } else {
               // Create mode: manual cross-team check using stable player id.
@@ -157,7 +170,7 @@ export function useImportPlayerFile({
                 });
                 return;
               }
-              dispatch({ type: "ADD_PLAYER", section, player: editorPlayer });
+              dispatch({ type: "ADD_PLAYER", section, player: withKeptFielding });
             }
           };
 
