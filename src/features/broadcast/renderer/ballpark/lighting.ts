@@ -1,5 +1,4 @@
 import {
-  ACESFilmicToneMapping,
   type Camera,
   Color,
   DirectionalLight,
@@ -21,6 +20,7 @@ import {
   type WebGLRenderer,
 } from "three";
 
+import { loadFilm } from "../finish/filmCurve";
 import type { QualityLevel } from "../types";
 import type { Atmosphere } from "./sky";
 
@@ -31,6 +31,7 @@ const SHADOW_SIZE: Record<QualityLevel, number> = {
   ultra: 4096,
 };
 const SHADOW_DEPTH = 220;
+const LOW_NIGHT = 1.7;
 
 export interface Lighting {
   group: Group;
@@ -87,14 +88,20 @@ export const createLighting = (
   key.shadow.mapSize.setScalar(SHADOW_SIZE[quality]);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.03;
-  key.shadow.radius = a.floodlights > 0.8 ? 3.5 : 1.6;
+  // Wider than this, the few samples of a soft edge come apart into dots.
+  key.shadow.radius = a.floodlights > 0.8 ? 1.8 : 1;
   group.add(key, key.target);
   // Stands in for the park's own light until `settle`, and for the picture that takes it.
   const early = new HemisphereLight(a.skyLight, a.ground, a.skyFill + 0.9);
   group.add(early);
-  if (a.floodlights > 0.8 && quality !== "low") {
+  // Sunlit ground lights faces from below, or eyes disappear under every brim.
+  group.add(new HemisphereLight("#000000", a.bounceColor, a.bounce));
+  const night = a.floodlights > 0.8;
+  // Low goes without the far banks below; more light from all around keeps its stands visible.
+  const ambient = a.environment * (night && quality === "low" ? LOW_NIGHT : 1);
+  if (night && quality !== "low") {
     // Banks on the other side of the park fill in, as they do at a real night game.
-    const fill = new DirectionalLight("#eaf0ff", 1.7);
+    const fill = new DirectionalLight("#eaf0ff", 1.5);
     fill.position.set(0.4, 0.6, 0.75);
     const back = new DirectionalLight("#eaf0ff", 0.55);
     back.position.set(0.1, 0.7, -0.8);
@@ -113,9 +120,9 @@ export const createLighting = (
   };
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
-  // Every light level here assumes a filmic curve; without it the park looks grey and flat.
-  renderer.toneMapping = ACESFilmicToneMapping;
-  scene.environmentIntensity = a.environment;
+  // Every light level here assumes this curve; without it the park looks grey and flat.
+  loadFilm(renderer);
+  scene.environmentIntensity = ambient;
   const fog = new FogExp2(new Color(a.fogColor), a.fogDensity);
   scene.fog = fog;
   const settle = (park: Object3D): void => {
@@ -126,7 +133,7 @@ export const createLighting = (
     scene.environmentIntensity = 1;
     environment = environmentFrom(renderer, scene, park, sky);
     early.visible = false;
-    scene.environmentIntensity = a.environment;
+    scene.environmentIntensity = ambient;
     if (ours) scene.environment = environment.texture;
     old?.free();
   };
