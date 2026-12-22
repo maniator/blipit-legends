@@ -17,7 +17,8 @@ export {
   validatePlayerStatCaps,
   type ValidatePlayerStatCapsOptions,
 } from "./checkRoster";
-export { parseTeamColors } from "./colors";
+export { pickClubColors } from "./clubColors";
+export { colorsLookAlike, luminance, parseTeamColors } from "./colors";
 export { AVERAGE_FIELDING, estimatedFielding } from "./fielding";
 export { buildPlayerSig, buildTeamFingerprint } from "./fingerprints";
 export {
@@ -39,6 +40,13 @@ export {
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
 export {
+  HIGHEST_SHIRT_NUMBER,
+  isShirtNumber,
+  shirtNumbers,
+  shirtNumbersAfterMoves,
+  type ShirtWearer,
+} from "./shirtNumbers";
+export {
   HITTER_BAT_BUDGET,
   HITTER_STAT_CAP,
   type HitterStats,
@@ -49,4 +57,12 @@ export {
   pitcherRemaining,
   pitcherStatTotal,
 } from "./statCaps";
+export {
+  STAFF_ROLES,
+  STAFF_SURNAMES,
+  type StaffMember,
+  type StaffRole,
+  surnameOf,
+  teamStaff,
+} from "./teamStaff";
 export type * from "./types";

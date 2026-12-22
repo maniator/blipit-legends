@@ -2,6 +2,7 @@ import {
   buntBrain,
   hookBrain,
   isBetterBat,
+  isLightBat,
   isPitchToRunOn,
   isWorthABat,
   rankBench,
@@ -20,6 +21,7 @@ import type {
   DecidedBy,
   Game,
   PitchPlan,
+  Player,
   PlayerId,
   Question,
   Side,
@@ -44,6 +46,9 @@ import {
 } from "./work";
 
 type ManagerKind = Exclude<AskKind, "pitch" | "swing">;
+
+const lineupOf = (game: Game): Player[] =>
+  game.now.teams[batting(game)].batting.map((id) => hitterNow(game, id));
 
 /** A kind of prompt, when it comes up, and what the computer says to it. */
 interface Prompt<K extends ManagerKind> {
@@ -113,10 +118,17 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       if (!from || (!person && game.now.order === "bunt")) return null;
       const runner = game.now.bases[from - 1]!.id;
       const { stealAt, computerStealAt } = settings;
-      const least = person ? stealAt : stealNeeds(game.now, Math.min(stealAt, computerStealAt));
+      const lineup = lineupOf(game);
+      const { speed } = playerOf(game.setup, batting(game), runner).ratings;
+      const least = person
+        ? stealAt
+        : stealNeeds(game.now, Math.min(stealAt, computerStealAt), {
+            lightBat: isLightBat(hitterNow(game, batterId(game)), lineup, pitcherNow(game)),
+            quickest: lineup.every((other) => other.ratings.speed <= speed),
+          });
       if (least >= 1) return null;
       // A quick look first; only a race that could be worth it is run in full.
-      if (!person && stealChance(game, runner, 32) < least - 0.1) return null;
+      if (!person && stealChance(game, runner, 32) < least - 0.06) return null;
       const chance = stealChance(game, runner, person ? 256 : 96);
       if (!person && !isPitchToRunOn(game.now, chance - least)) return null;
       return chance >= least ? { runner, to: from === 1 ? 2 : 3, chance } : null;
@@ -178,12 +190,11 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
         : null,
     ifSilent: "swingAway",
     computer: (game) => {
-      const { batting: order, turns } = game.now.teams[batting(game)];
+      const { turns } = game.now.teams[batting(game)];
       // Nobody is sent up from the bench to bunt.
       const { bench } = game.setup.teams[batting(game)];
       if (bench.includes(batterId(game)) && !turns[batterId(game)]) return "swingAway";
-      const lineup = order.map((id) => hitterNow(game, id));
-      return buntBrain(game.now, hitterNow(game, batterId(game)), lineup, pitcherNow(game));
+      return buntBrain(game.now, hitterNow(game, batterId(game)), lineupOf(game), pitcherNow(game));
     },
     valid: oneOf("bunt", "swingAway"),
     apply: ({ game }, _side, value) => {

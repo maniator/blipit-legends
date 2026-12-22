@@ -16,12 +16,20 @@ import {
 } from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { alongArm, DECAL_RECTS, decalAt } from "./assemble";
+import { alongArm, assemble, DECAL_RECTS, decalAt } from "./assemble";
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
 import { chooseLevel } from "./character";
 import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
-import { ballplayerOffsets, frameOf, waistOf, waistOffsets } from "./frame";
+import {
+  ballplayerOffsets,
+  bellyOffsets,
+  frameOf,
+  girthOf,
+  girthOffsets,
+  waistOf,
+  waistOffsets,
+} from "./frame";
 import { settleHead } from "./head";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
@@ -45,6 +53,8 @@ const player: CharacterSpec = {
   catcherGear: false,
 };
 const catcher: CharacterSpec = { ...player, head: "mask", glove: "mitt", catcherGear: true };
+
+const CAP_TILE = Object.keys(DECAL_TILES).indexOf("cap");
 
 const pose = (turns: Partial<Record<string, Quaternion>> = {}): SolvedPose =>
   ({
@@ -194,12 +204,35 @@ describe("outfit", () => {
     }
   });
 
-  it("covers the ear that faces the pitcher", () => {
-    for (const throws of ["L", "R"] as const) {
-      const spec: CharacterSpec = { ...player, head: "helmet", throws };
-      const { kit } = createOutfit(spec, createIdentity(spec));
-      expect(!!kit.find((p) => p.part === "helmet")!.mirrored).toBe(throws === "L");
-    }
+  it("covers the ear that is asked for, whichever hand throws, with the letter the right way", () => {
+    for (const throws of ["L", "R"] as const)
+      for (const earFlap of ["l", "r"] as const) {
+        const spec: CharacterSpec = { ...player, head: "helmet", throws, earFlap };
+        const outfit = createOutfit(spec, createIdentity(spec));
+        const pieces = outfit.kit.filter((p) => p.part === "helmet");
+        const { position, decal } = assemble(
+          assets.levels.get("near")!,
+          pieces,
+          outfit,
+          {},
+          true,
+        ).attributes;
+        const lowest = { l: Infinity, r: Infinity };
+        // The letter is laid on by how far left or right of the middle a spot is.
+        const letter: [x: number, u: number][] = [];
+        for (let i = 0; i < position.count; i++) {
+          const side = position.getX(i) > 0 ? "l" : "r";
+          lowest[side] = Math.min(lowest[side], position.getY(i));
+          const [u, v] = [decal.getX(i), decal.getY(i)];
+          if (decal.getZ(i) === CAP_TILE && Math.max(Math.abs(u), Math.abs(v)) < 0.5)
+            letter.push([position.getX(i), u]);
+        }
+        expect(lowest[earFlap]).toBeLessThan(lowest[earFlap === "l" ? "r" : "l"] - 0.02);
+        letter.sort(([a], [b]) => a - b);
+        expect(letter.length).toBeGreaterThan(5);
+        // The wearer's right is where a reader starts.
+        expect(letter[0][1]).toBeLessThan(letter[letter.length - 1][1]);
+      }
   });
 
   it("colors home, road and umpire uniforms from the spec", () => {
@@ -382,7 +415,9 @@ describe("shapes", () => {
     const offsets = jersey.shapes.get("heavy")!;
     const frame =
       ballplayerOffsets(jersey)[3] * frameOf({ heavy: 0.5 }) +
-      waistOffsets(jersey)[3] * waistOf({ heavy: 0.5 });
+      waistOffsets(jersey)[3] * waistOf({ heavy: 0.5 }) +
+      girthOffsets(jersey)[3] * girthOf({ heavy: 0.5 }) +
+      bellyOffsets(jersey)[3] * 0.5;
     expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5 + frame, 5);
     expect(position).not.toEqual(jersey.position);
     for (let i = 0; i < normal.length; i += 3) {
@@ -522,7 +557,7 @@ describe("character", () => {
       return aim.angleTo(straight);
     };
     for (const build of [{}, { heavy: 0.4, power: 0.6 }, { heavy: 0.8, power: 0.6 }]) {
-      expect(sink(build)).toBeGreaterThan(0.1);
+      expect(sink(build)).toBeGreaterThan(0.05);
       expect(sink(build)).toBeLessThan(0.51);
     }
     // A thicker leg pushes it further, so the leg measured is this hitter's own.

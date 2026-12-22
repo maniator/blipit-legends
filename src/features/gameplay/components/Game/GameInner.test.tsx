@@ -7,6 +7,7 @@ import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
+import { forgetLeftGame, keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { readStartedGame } from "@feat/saves/storage/startedGame";
 import * as analytics from "@shared/utils/analytics";
@@ -215,6 +216,58 @@ describe("GameInner — auto-save resume", () => {
     expect(onGameSessionStarted).toHaveBeenCalled();
     expect(rngModule.restoreSeed).toHaveBeenCalledWith(SEED_STR);
     expect(rngModule.restoreRng).toHaveBeenCalledWith(42);
+  });
+
+  describe("after a reload in the middle of a half-inning", () => {
+    afterEach(() => forgetLeftGame());
+
+    /** Shows the pitch the game continues at. */
+    const PitchShown = () => <output>pitch {useGameContext().pitchKey}</output>;
+    const continueWith = async (saves: SaveRecord[], left: Partial<LeftGame>) => {
+      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+      vi.mocked(useSaveStore).mockReturnValue({ ...vi.mocked(useSaveStore)(), saves });
+      const slot = makeAutoSaveSlot() as SaveRecord;
+      const { state } = slot.stateSnapshot!;
+      keepLeftGame({
+        id: slot.id,
+        seed: slot.seed,
+        setup: slot.setup,
+        progressIdx: 57,
+        stateSnapshot: { state: { ...state, pitchKey: 57 }, rngState: 7 },
+        ...left,
+      });
+      await act(async () => {
+        render(
+          <GameProviderWrapper>
+            <PitchShown />
+            <GameInner />
+          </GameProviderWrapper>,
+        );
+      });
+    };
+    const at = (id: string, pitchKey: number): SaveRecord => {
+      const slot = makeAutoSaveSlot() as SaveRecord;
+      const state = { ...slot.stateSnapshot!.state, pitchKey };
+      return { ...slot, id, progressIdx: pitchKey, stateSnapshot: { state, rngState: 42 } };
+    };
+
+    it("continues at the pitch it was left at, also when another save is newer", async () => {
+      const { id } = makeAutoSaveSlot() as SaveRecord;
+      await continueWith([at("save_newer", 90), at(id, 40)], {});
+      expect(screen.getByText("pitch 57")).toBeInTheDocument();
+      expect(rngModule.restoreRng).toHaveBeenCalledExactlyOnceWith(7);
+    });
+
+    it("goes by the save when the game went on elsewhere", async () => {
+      const { id } = makeAutoSaveSlot() as SaveRecord;
+      await continueWith([at(id, 80)], {});
+      expect(screen.getByText("pitch 80")).toBeInTheDocument();
+    });
+
+    it("does not bring back a game whose save was deleted", async () => {
+      await continueWith([at("save_other", 12)], { id: "save_gone" });
+      expect(screen.getByText("pitch 12")).toBeInTheDocument();
+    });
   });
 
   it("does not auto-restore when no snapshot exists", async () => {
@@ -672,15 +725,23 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
     localStorage.setItem(NEW_ENGINE_KEY, "1");
     const newEngine: NewEngine = {
-      start: vi.fn((state) => ({ view: { ...state } })),
+      start: vi.fn((state) => ({ view: { ...state }, notes: [] })),
       act: (game) => ({ game, lines: [], events: [] }),
     };
+    const onStarted = vi.fn();
+    const setup = { ...pendingSetup, seasonGameId: start.seasonGameId };
     const { container } = render(
       <GameProviderWrapper newEngine={newEngine}>
-        <GameInner pendingGameSetup={{ ...pendingSetup, seasonGameId: start.seasonGameId }} />
+        <GameInner pendingGameSetup={setup} onGameSessionStarted={onStarted} />
       </GameProviderWrapper>,
     );
     await act(async () => {});
+    // What isn't saved can't be resumed, and a reload asks first.
+    if (start.onNew) expect(onStarted).toHaveBeenLastCalledWith(false);
+    else expect(onStarted).toHaveBeenLastCalledWith();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(
+      !start.onNew,
+    );
     const engine = container.querySelector("[data-engine]")?.getAttribute("data-engine");
     expect(engine).toBe(start.onNew ? "new" : "classic");
     // getSeed is mocked at the top of this file.

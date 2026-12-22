@@ -51,6 +51,63 @@ export const UMPIRE_SESSIONS = [
   ),
 ];
 
+/**
+ * Fielders shouting to each other: one man per part of the field. The model drifts into high
+ * voices when told to yell, so these are the takes that are plainly grown men. `cuts` gives the
+ * places, in seconds, where the longest pauses would cut in the middle of a shout, and `until`
+ * where the last shout is long enough. Neighbors have different takes, because voices.py speaks
+ * lines with the same take together, and that changes how they come out.
+ */
+export const PLAYER_SESSIONS = {
+  infield: {
+    ...session(
+      "A gruff grown American man, thirty-five, with a deep baritone voice. A baseball third baseman calling out firmly to his teammates across the infield. Loud and short, from the chest, low pitched, natural.",
+      {
+        got: "I got it, I got it!",
+        mine: "Mine, mine!",
+        yours: "You take it, you take it!",
+      },
+      0,
+    ),
+    cuts: [2, 3.9],
+    until: 5.3,
+  },
+  outfield: session(
+    "A big, burly grown American man, thirty-five, with a deep bass voice. A baseball center fielder calling out firmly to his teammates across the outfield. Loud and short, from the chest, low pitched, natural.",
+    {
+      got: "I got it, I got it!",
+      mine: "Mine! Mine!",
+      yours: "You got it, you got it!",
+    },
+    1,
+  ),
+  short: {
+    ...session(
+      "A grown Dominican man, thirty-five, with a deep baritone voice and a light Spanish accent. A baseball shortstop calling out firmly in English to his teammates. Loud and short, from the chest, low pitched, natural.",
+      {
+        got: "I got it, I got it!",
+        mine: "Mine, mine!",
+        yours: "Take it, take it!",
+        going: "He's going!",
+      },
+      4,
+    ),
+    cuts: [1.5, 3, 5],
+  },
+  catcher: {
+    ...session(
+      "A stocky grown American man, forty, with a deep, hoarse, gravelly voice. A baseball catcher barking orders to his infielders. Loud and short, from the chest, low pitched, natural.",
+      {
+        got: "I got it, I got it!",
+        one: "One, one!",
+        two: "Two, two!",
+      },
+      2,
+    ),
+    unused: ["two"],
+  },
+};
+
 /** The stadium announcer: old, low, slow and formal, so nobody mistakes him for the booth. */
 export const PA_SESSION = session(
   "Elderly American gentleman with a rich low baritone. Measured, warm and ceremonial, like the classic voice of an old ballpark. Unhurried, precise diction, low pitch, relaxed. A long silence between announcements.",

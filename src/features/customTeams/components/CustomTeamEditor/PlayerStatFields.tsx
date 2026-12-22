@@ -4,6 +4,7 @@ import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
+import Icon from "@shared/components/Icon";
 import { estimatedFielding } from "@shared/utils/fielding";
 
 import type { EditorPlayer, EditorPlayerPatch } from "./editorState";
@@ -136,8 +137,9 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
         )}
       </StatsGrid>
       <StatBudgetRow id={totalId} aria-live="polite" $overCap={shouldShowOverCapWarning}>
+        {shouldShowOverCapWarning && <Icon name="warning" />}
         {shouldShowOverCapWarning
-          ? `⚠ ${total} / ${cap} — ${total - cap} over cap`
+          ? ` ${total} / ${cap} — ${total - cap} over cap`
           : `Total: ${total} / ${cap}`}
         {shouldShowOverCapWarning &&
           fieldingLimit !== null &&

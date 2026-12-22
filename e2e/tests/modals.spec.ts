@@ -95,7 +95,7 @@ test.describe("Modals", () => {
       }).toPass({ timeout: 10_000 });
       const countBefore = await listItems.count();
 
-      // Click the delete (✕) button on the first save.
+      // Click the delete button on the first save.
       // The save deletion shows a window.confirm — accept it.
       page.once("dialog", (dialog) => dialog.accept());
       await listItems

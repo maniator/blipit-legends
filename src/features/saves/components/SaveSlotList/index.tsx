@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { isLeagueSave } from "@feat/leagues/utils/leagueSave";
+import Icon from "@shared/components/Icon";
 
 import { formatSaveDate } from "@storage/saveIO";
 import type { SaveRecord } from "@storage/types";
@@ -63,7 +64,7 @@ const SaveSlotList: React.FunctionComponent<Props> = ({
                 aria-label="Delete save"
                 data-testid="delete-save-button"
               >
-                ✕
+                <Icon name="close" />
               </ActionBtn>
             </SaveActions>
           </SaveCard>

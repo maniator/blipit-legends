@@ -8,10 +8,12 @@ import type {
   PitchPlan,
   PlayerId,
   Ruling,
+  Setup,
   SwingAnswer,
 } from "../contract";
 import { batSide, pitcherShape, playerOf } from "../people";
 import {
+  battedPath,
   buntAt,
   freshness,
   getsAway,
@@ -215,7 +217,7 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
     if (result.hit === "ball") {
       const { launch } = result;
       // In foul ground it is a foul or an out, and nobody knows which until it comes down.
-      const foul = Math.abs(launch.spray) > 45;
+      const foul = battedPath(launch, 0, game.setup.weather).leaves?.how === "foul";
       if (foul) pitch = { flight, call: "inPlay", correct: true };
       else say("inPlay");
       emit(work, { type: "contact", batter: batter.id, launch });
@@ -306,14 +308,20 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
     play: {
       away: gotSomewhere(play, steal?.runner) ? play.away : null,
       steal,
-      errors: errorsIn(play, ruling.batter).map((e) => e.id),
+      // A third strike takes away the life that a drop would have given.
+      errors: buntedOut ? [] : errorsIn(play, ruling.batter).map((e) => e.id),
       fieldedBy: play.fielders.find((f) => f.id === play.firstUp)?.spot ?? null,
       launch: play.launch,
       landing: play.landing,
+      ...(isRobbed(play, setup) && { robbed: true as const }),
       track: play.track,
     },
   });
 };
+
+/** Would it have gone over the fence if nobody had caught it? */
+const isRobbed = ({ caught, launch }: At<"live">["play"], { weather }: Setup): boolean =>
+  caught && launch !== null && battedPath(launch, 0, weather).leaves?.how === "fence";
 
 /** A pitch that got away counts only when someone moved up on it, a stolen base aside. */
 const gotSomewhere = (play: At<"live">["play"], stealing: PlayerId | undefined): boolean =>

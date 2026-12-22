@@ -38,13 +38,28 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
   const [customAwayId, setCustomAwayId] = React.useState<string>("");
   const [customHomeId, setCustomHomeId] = React.useState<string>("");
 
+  const userHasPicked = React.useRef(false);
+
   React.useEffect(() => {
     if (customTeams.length === 0) return;
     const ids = customTeams.map((t) => t.id);
-    if (!customAwayId || !ids.includes(customAwayId)) setCustomAwayId(customTeams[0].id);
-    if (!customHomeId || !ids.includes(customHomeId))
-      setCustomHomeId(customTeams[customTeams.length > 1 ? 1 : 0].id);
+    const awayId = ids.includes(customAwayId) ? customAwayId : ids[0];
+    // On the first launch the starter teams can arrive one at a time, and the first of them is
+    // then the default for both sides. The home side moves on as soon as there is another team.
+    const keepsHome =
+      ids.includes(customHomeId) && (userHasPicked.current || customHomeId !== awayId);
+    setCustomAwayId(awayId);
+    if (!keepsHome) setCustomHomeId(ids.find((id) => id !== awayId) ?? awayId);
   }, [customTeams, customAwayId, customHomeId]);
+
+  const pickAway = (id: string) => {
+    userHasPicked.current = true;
+    setCustomAwayId(id);
+  };
+  const pickHome = (id: string) => {
+    userHasPicked.current = true;
+    setCustomHomeId(id);
+  };
 
   const awayDoc = customTeams.find((t) => t.id === customAwayId);
   const homeDoc = customTeams.find((t) => t.id === customHomeId);
@@ -157,9 +172,9 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
     isSameTeam,
     customTeams,
     customAwayId,
-    setCustomAwayId,
+    setCustomAwayId: pickAway,
     customHomeId,
-    setCustomHomeId,
+    setCustomHomeId: pickHome,
     awayDoc,
     homeDoc,
     awaySpPitchers,

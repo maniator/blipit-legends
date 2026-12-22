@@ -17,6 +17,13 @@ export { type RotationPolicyInput, type RotationPolicyResult, selectPitchers } f
 export { CURRENT_RULESET_VERSION } from "./rulesetVersion";
 export { deriveScheduledGameSeed } from "./scheduledGameSeed";
 export {
+  nextInLine,
+  type SeasonLine,
+  seasonLineOf,
+  seasonsOfSameLeague,
+  withRemappedLine,
+} from "./seasonLine";
+export {
   deriveSeasonValues,
   isSeasonOver,
   pickChampion,

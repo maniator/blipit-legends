@@ -9,9 +9,11 @@ import { pick, seedOf } from "../variety";
 import { createView, sharpness, type VisibleSection } from "../visibility";
 import { type Batch, createBatches, FLOATS } from "./batches";
 import { behave, LONGEST_REACTION, type Music, type Reaction } from "./behavior";
+import { blocks, brushesPast, leftAlone, mayScramble } from "./clearance";
 import { PROP_PART, TRAY_PART } from "./clips";
 import { createLetters } from "./letters";
 import type { CrowdLibrary } from "./library";
+import { createNeighbours, recast } from "./neighbours";
 import { Pattern, type Person, seatCrowd } from "./people";
 import { createPeopleTexture } from "./peopleTexture";
 import { type Chaser, NOTICE, planScramble } from "./scramble";
@@ -49,6 +51,8 @@ interface CrowdOptions {
   quality: QualityLevel;
   teams: readonly [TeamLook, TeamLook];
   identity: string;
+  /** Fetches more people, for the seats round a viewer in the stands. */
+  neighbours?: () => Promise<CrowdLibrary>;
   /** Share of the park's light that reaches the stands; floodlights point at the field. */
   light?: number;
 }
@@ -108,31 +112,12 @@ const packMouth = (open = 0, round = 0.5): number =>
 
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v));
 
-/** Metres around a viewer in the stands, and radians beside the infield, kept free of heads. */
-const CLEAR = 3;
-const SPARE = (12 * Math.PI) / 180;
-const SECOND_BASE = -38.8;
-
-/** Whether someone in this seat would be in the lap, or in the way, of a viewer at `spot`. */
-const blocks = (seat: Seat, [x, y, z]: readonly [number, number, number]): boolean => {
-  const dx = seat.x - x;
-  const dz = seat.z - z;
-  const metres = Math.hypot(dx, dz);
-  if (metres > CLEAR || Math.abs(seat.y - y) > 2.5) return false;
-  if (metres < 0.3) return true;
-  // Between the plate and second base, with a little to spare. Neighbours at the sides stay.
-  const plate = Math.atan2(-x, -z);
-  const turn = (angle: number): number => Math.atan2(Math.sin(angle - plate), Math.cos(angle - plate)); // prettier-ignore
-  const second = turn(Math.atan2(-x, SECOND_BASE - z));
-  const own = turn(Math.atan2(dx, dz));
-  return own > Math.min(0, second) - SPARE && own < Math.max(0, second) + SPARE;
-};
-
 export const createCrowd = ({
   library,
   quality,
   teams,
   identity,
+  neighbours,
   light = 1,
 }: CrowdOptions): Crowd => {
   const seed = seedOf(`crowd:${identity}`);
@@ -191,7 +176,16 @@ export const createCrowd = ({
   let music: Music | null = null;
   let now = 0;
   let still = false;
+  /** Where a viewer sits, if anywhere, who made room for them, and who walks past too close. */
+  let viewer: Vec3 | null = null;
   let away = new Set<number>();
+  let alone = new Set<number>();
+  /** Too near the viewer to run after a ball, or to swing a big foam finger. */
+  let quiet = new Set<number>();
+  let elsewhere = new Set<number>();
+  let guests: ReturnType<typeof createNeighbours> | null = null;
+  let fetched: Promise<CrowdLibrary> | null = null;
+  let disposed = false;
   let drawnAt = -1;
   let drawnFrom = "";
   let drawnFov = 0;
@@ -217,6 +211,10 @@ export const createCrowd = ({
       think(i, person, time);
       doneAt[i] = time;
     }
+    if (guests?.cast.has(i)) {
+      guests.add(i, doing, from);
+      return;
+    }
     const o = batch.count++ * FLOATS;
     for (let k = 0; k < FLOATS; k++) batch.data[o + k] = doing[from + k]!;
   };
@@ -225,7 +223,7 @@ export const createCrowd = ({
     const own = seeds[i]!;
     const chaser = still ? undefined : chase?.plan.get(i);
     const news = chaser ? [...reactions, chaser.reaction] : reactions;
-    const m = behave(person, own, time, news, still);
+    const m = behave(alone.has(i) ? { ...person, friend: 0 } : person, own, time, news, still);
     const o = i * FLOATS;
     doing[o] = i;
     doing[o + 1] = library.pose(m.from);
@@ -245,7 +243,8 @@ export const createCrowd = ({
     doing[o + 4] = yaw;
     doing[o + 5] = pitch;
     // The whole part is what they hold; the fraction packs how open and how round the mouth is.
-    const held = person.finger && m.prop === "none" ? PROP_PART.finger : PROP_PART[m.prop];
+    const held =
+      person.finger && !quiet.has(i) && m.prop === "none" ? PROP_PART.finger : PROP_PART[m.prop];
     doing[o + 6] = held + (still ? 0 : packMouth(m.voice, m.round));
     doing[o + 7] = m.lift + (chaser ? Math.round(chaser.shift(time) * SHIFT_STEPS) : 0);
   };
@@ -284,6 +283,7 @@ export const createCrowd = ({
     const limit = closeUpRange(visible, zoom / near);
     shown.fill(0);
     for (const levels of seated) for (const batch of levels) if (batch) batch.count = 0;
+    guests?.begin();
     for (const { id, pixels } of visible) {
       const { start, count } = ranges[id]!;
       const distant = pixels < far * (1 - KEEP);
@@ -302,21 +302,24 @@ export const createCrowd = ({
             metres < edge * (last <= k ? 1 + KEEP : 1);
           level = within(0, limit) ? 0 : within(1, zoom / middle) ? 1 : within(2, zoom / far) ? 2 : 3; // prettier-ignore
         }
+        if (guests?.cast.has(i)) level = 0;
         const levels = seated[person.body]!;
-        if (level === 0 && levels[0]!.count >= levels[0]!.capacity) level = 1;
+        if (level === 0 && !guests?.cast.has(i) && levels[0]!.count >= levels[0]!.capacity)
+          level = 1;
         levelOf[i] = level;
         shown[level]!++;
         place(levels[level]!, i, person, time, level);
       }
     }
     for (const levels of seated) for (const batch of levels) batch?.flush();
+    guests?.flush();
   };
 
   const walk = (visible: readonly VisibleSection[], time: number): void => {
     const seen = new Set(visible.filter((v) => v.pixels > STEPS[quality][2]).map((v) => v.id));
     for (const batch of walking.values()) batch.count = 0;
     walkers.forEach((w, k) => {
-      if (!seen.has(w.section)) return;
+      if (!seen.has(w.section) || elsewhere.has(k)) return;
       const batch = walking.get(w.body)!;
       const s = stepOf(w, still ? 0 : time);
       batch.data.set(
@@ -388,11 +391,35 @@ export const createCrowd = ({
     for (const levels of filmed) for (const batch of levels) batch?.flush();
     const { group: theirs } = extras;
     batches.group.visible = false;
+    guests?.show(false);
     theirs.visible = true;
     return () => {
       batches.group.visible = true;
+      guests?.show(true);
       theirs.visible = false;
     };
+  };
+
+  /** Without the file the usual crowd stays, which is what they would have seen anyway. */
+  const invite = async (seat: Vec3 | readonly [number, number, number]): Promise<void> => {
+    fetched ??= neighbours?.() ?? null;
+    const more = await fetched?.catch(() => {
+      fetched = null;
+      return null;
+    });
+    if (!more || disposed || guests || !viewer?.every((v, k) => v === seat[k])) return;
+    const cast = recast(people, { spot: viewer, away, quality });
+    guests = createNeighbours(group, {
+      guests: more,
+      library,
+      people,
+      cast,
+      letters,
+      seed,
+      rich,
+      light,
+    });
+    changed = true;
   };
 
   const note = (reaction: Reaction): void => {
@@ -482,17 +509,38 @@ export const createCrowd = ({
       // Changing speed moves the landing; those already up stay up. A second look starts over.
       const already = Math.abs(drift) < ADJUSTED && chase!.starts <= now;
       const starts = already ? chase!.starts : Math.max(now, lands - NOTICE);
-      chase = { spot, lands, starts, plan: planScramble(people, { spot, lands, starts, seed }) };
+      const seat = viewer;
+      const mayJoin = seat ? (who: Seat): boolean => mayScramble(who, seat) : undefined;
+      chase = {
+        spot,
+        lands,
+        starts,
+        plan: planScramble(people, { spot, lands, starts, seed, mayJoin }),
+      };
     },
     keepClear: (seat) => {
+      viewer = seat && [...seat];
       away = new Set(seat ? people.flatMap((p, i) => (blocks(p.seat, seat) ? [i] : [])) : []);
+      alone = leftAlone(people, away);
+      quiet = new Set(seat ? people.flatMap((p, i) => (mayScramble(p.seat, seat) ? [] : [i])) : []);
+      elsewhere = new Set(seat ? walkers.flatMap((w, k) => (brushesPast(w, seat) ? [k] : [])) : []); // prettier-ignore
+      chase = null;
       changed = true;
+      guests?.dispose();
+      guests = null;
+      if (seat) void invite(seat);
     },
     setReducedMotion: (reduced) => {
       still = reduced;
       changed = true;
     },
     dispose: () => {
+      disposed = true;
+      guests?.dispose();
+      void fetched?.then(
+        (more) => more.dispose(),
+        () => {},
+      );
       batches.dispose();
       extras?.dispose();
       texture.dispose();
