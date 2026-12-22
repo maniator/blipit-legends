@@ -94,7 +94,6 @@ const GameControls: React.FunctionComponent<Props> = ({
     handleToggleAlertMute,
     currentSaveId,
     setCurrentSaveId,
-    notifySaveLoaded,
     pendingDecision,
   } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
@@ -102,7 +101,6 @@ const GameControls: React.FunctionComponent<Props> = ({
   const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
     const loadHere = () => {
       onLoadSave?.(slot);
-      notifySaveLoaded();
       onLoaded();
     };
     if (openSave) openSave(slot, loadHere);
