@@ -1,3 +1,5 @@
+import { downloadStep, track } from "@feat/broadcast/analytics/events";
+
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
 import { isPage } from "./isPage";
 
@@ -62,8 +64,10 @@ let state: OfflineState = { status: "unknown" };
 let running: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 const set = (next: OfflineState): void => {
+  const step = downloadStep(state.status, next.status);
   state = next;
   listeners.forEach((notify) => notify());
+  if (step) track("broadcast_download", { item: "offline_3d", step });
 };
 
 export const offlineState = (): OfflineState => state;

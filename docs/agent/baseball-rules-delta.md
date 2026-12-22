@@ -44,6 +44,16 @@ The PM Agent must consult this document for every baseball-rule question. Respon
 
 ---
 
+## Umpires
+
+| Rule area   | Official MLB                                                | Ballgame implementation                                                                                                             | Status         | Source                                           |
+| ----------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------ |
+| Crew        | Four umpires; the plate umpire calls balls and strikes      | Four named umpires per game, stored in `State.umpires`. Simulated season games get none until the headless sim runs the real engine | ⚠️ Delta       | `src/features/gameplay/umpires/`                 |
+| Rotation    | A crew stays for a series; first base takes the plate next  | Same in seasons. Exhibition games pick a crew from the seed                                                                         | ✅ Matches MLB | `src/features/gameplay/umpires/assignUmpires.ts` |
+| Zone habits | Umpires with wide or tight zones shift strikeouts and walks | Every call is correct for now. `missRate` and `zone` are stored for umpire challenges and affect nothing yet                        | ⚠️ Delta       | `src/features/gameplay/umpires/types.ts`         |
+
+---
+
 ## Runner advancement
 
 ### Hit-type outcomes (deterministic base rules)
