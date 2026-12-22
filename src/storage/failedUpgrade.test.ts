@@ -12,10 +12,6 @@ type Doc = Record<string, unknown>;
 type Strategy = (doc: Doc) => Doc;
 
 const TEAM_COUNT = 60;
-<<<<<<< HEAD
-/** The version that teams are stored under today, before the upgrades tested here. */
-=======
->>>>>>> origin/claude/keep-data-failed-upgrade
 const TEAMS_VERSION = teamsV1CollectionConfig.schema.version;
 const TEAMS_SCHEMA = "@feat/customTeams/storage/schemaV1";
 
