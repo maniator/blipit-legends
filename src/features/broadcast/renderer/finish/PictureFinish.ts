@@ -141,6 +141,11 @@ export class PictureFinish {
     this.plane.frustumCulled = false;
   }
 
+  /** Where the scene itself is drawn, before it is developed. */
+  get exposure(): WebGLRenderTarget {
+    return this.main;
+  }
+
   private fit(): void {
     const { x, y } = this.renderer.getDrawingBufferSize(this.size);
     if (this.main.width === x && this.main.height === y) return;

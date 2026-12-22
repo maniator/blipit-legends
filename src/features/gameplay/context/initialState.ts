@@ -58,6 +58,7 @@ export const createFreshGameState = (
   ],
   handednessByTeam: [{}, {}] as [Record<string, Handedness>, Record<string, Handedness>],
   pitcherGameLog: [[], []] as [PitcherLogEntry[], PitcherLogEntry[]],
+  atBatPitches: [],
 });
 
 /**
@@ -137,5 +138,6 @@ export const backfillRestoredState = (restored: State): State => {
         : [buildResolvedMods(base.playerOverrides[0]), buildResolvedMods(base.playerOverrides[1])],
     handednessByTeam: base.handednessByTeam ?? [{}, {}],
     pitcherGameLog: base.pitcherGameLog ?? [[], []],
+    atBatPitches: base.atBatPitches ?? [],
   };
 };

@@ -15,6 +15,7 @@ import { warnIfImpossible } from "./invariants";
 import type { LogAction } from "./logReducer";
 import type { ManagerDecisionValues } from "./managerDecisionValues";
 import { getDefaultDecisionValues } from "./managerDecisionValues";
+import { recordPitch } from "./pitchLocation";
 import { computeBatterFatigueFactor } from "./pitchSimulation";
 import type { Strategy } from "./playerTypes";
 import { PINCH_HITTER_CONTACT_WEIGHT, PINCH_HITTER_POWER_WEIGHT } from "./playerTypes";
@@ -252,7 +253,10 @@ const reducer = (dispatchLogger: (action: LogAction) => void) => {
     // Handler precedence is intentional: sim actions are most common and checked
     // first; lifecycle (reset/restore) second; manager decisions third; setup last.
     return applyHandlersInOrder(state, action, [
-      (s, a) => handleSimAction(s, a, { log }),
+      (s, a) => {
+        const next = handleSimAction(s, a, { log });
+        return next && recordPitch(s, a, next);
+      },
       handleLifecycleAction,
       (s, a) => handleDecisionsAction(s, a, { log }),
       handleSetupAction,
