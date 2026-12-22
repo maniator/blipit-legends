@@ -208,7 +208,10 @@ export const catcherSigns: ClipBuilder = ({ style }) => {
   const shown = 2 + Math.round(style * 2);
   const beat = 0.42;
   const between = (dy: number) =>
-    pin("r", [-0.05, 0.36 + dy, 0.08], { elbow: [0.9, 0.2, -0.3], turn: 60, flex: 5 });
+    pin("r", [-0.05, 0.37 + dy, 0.13], { elbow: [0.9, 0.35, 0.15], turn: 60, flex: 5 });
+  // From beside the shin the hand goes round the knee and over the thigh, not through them.
+  const round = pin("r", [-0.56, 0.52, 0], { elbow: [0.9, 0, -0.5], turn: 25, flex: 8 });
+  const over = pin("r", [-0.36, 0.7, 0.18], { elbow: [0.9, 0.1, -0.4], turn: 40, flex: 5 });
   const screen = pin("l", [0.24, 0.46, 0.3], { elbow: [0.9, 0.1, 0], turn: 10, flex: 5 });
   const last = 0.6 + shown * beat;
   return gesture({
@@ -227,7 +230,8 @@ export const catcherSigns: ClipBuilder = ({ style }) => {
       [last + 0.1, screen],
     ],
     armR: [
-      [0.5, between(0)],
+      [0.18, round],
+      [0.36, over],
       ...repeat(
         shown,
         (i) =>
@@ -237,6 +241,8 @@ export const catcherSigns: ClipBuilder = ({ style }) => {
           ] as [number, ReturnType<typeof between>][],
       ),
       [last + 0.1, between(0)],
+      [last + 0.36, over],
+      [last + 0.6, round],
     ],
     gripR: [
       [0.5, 1],

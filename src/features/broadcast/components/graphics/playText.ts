@@ -22,6 +22,7 @@ export const RESULT_TEXT: Record<NonNullable<PitchEvent["result"]>, string> = {
   homerun: "Home run",
   ground_out: "Ground out",
   fielders_choice: "Fielder's choice",
+  reached_on_error: "Reached on an error",
   double_play: "Double play",
   fly_out: "Fly out",
   sacrifice_fly: "Sacrifice fly",

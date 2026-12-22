@@ -5,11 +5,15 @@
  * a whiff, foul ball, or contact.
  */
 
+import type { OnePitchModifier } from "../decisionTypes";
 import type { Strategy } from "../playerTypes";
 import { stratMod } from "../strategy";
 
 /** The outcome when a batter swings at a pitch. */
 export type SwingOutcome = "whiff" | "foul" | "contact";
+
+/** Whiff multiplier for a "protect" swing: a shorter, contact-first stroke. */
+const PROTECT_WHIFF_FACTOR = 0.85;
 
 /**
  * Options for `resolveSwingOutcome`.
@@ -29,6 +33,8 @@ export interface ResolveSwingOutcomeOptions {
   fatigueFactor?: number;
   /** Handedness/platoon multiplier applied to whiff threshold. */
   whiffRateMultiplier?: number;
+  /** One-pitch decision. "protect" lowers the whiff rate; the others leave it alone. */
+  onePitchMod?: OnePitchModifier;
 }
 
 /**
@@ -37,8 +43,9 @@ export interface ResolveSwingOutcomeOptions {
  * Uses a 0–99 roll.  Thresholds are modified by pitcher stuff and batter
  * contact skill.  Fatigue softens pitcher velocity effectiveness.
  *
- * Base rates: whiff 22%, foul 33%, contact 45%. Strategy moves swings between
- * whiff and contact, so "contact" strikes out less and "power" strikes out more.
+ * Base rates: whiff 27%, foul 37%, contact 36%. A "protect" swing misses less often and
+ * puts the ball in play instead. Strategy also moves swings between whiff and contact, so
+ * "contact" strikes out less and "power" strikes out more.
  *
  * @param roll     0–99 random roll from the caller.
  * @param options  Pitcher/batter modifier options (all default to 0 / 1.0).
@@ -52,16 +59,19 @@ export const resolveSwingOutcome = (
     batterContactMod = 0,
     fatigueFactor = 1.0,
     whiffRateMultiplier = 1,
+    onePitchMod = null,
   }: ResolveSwingOutcomeOptions = {},
 ): SwingOutcome => {
-  const baseWhiff = 22;
-  const baseFoul = 33;
+  const baseWhiff = 27;
+  const baseFoul = 37;
 
   // Velocity adds to whiff (harder to square up); fatigue reduces this bonus.
   const velocityBonus = Math.round(pitcherVelocityMod / 5);
   const fatigueReduction = Math.round((fatigueFactor - 1) * 8);
   // Batter contact skill reduces whiff probability.
   const contactReduction = Math.round(batterContactMod / 10);
+
+  const protectFactor = onePitchMod === "protect" ? PROTECT_WHIFF_FACTOR : 1;
 
   const whiffThreshold = Math.max(
     8,
@@ -70,6 +80,7 @@ export const resolveSwingOutcome = (
       Math.round(
         (baseWhiff + velocityBonus - fatigueReduction - contactReduction) *
           whiffRateMultiplier *
+          protectFactor *
           stratMod(strategy, "strikeout"),
       ),
     ),

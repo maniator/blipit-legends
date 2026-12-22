@@ -63,7 +63,7 @@ const chasing = (crowd: ReturnType<typeof open>): number => {
 };
 
 // Thousands of seats and people take a while on a busy build machine.
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 describe("createCrowd", () => {
   it("fills the pitching camera's background with hundreds of people on every tier", () => {

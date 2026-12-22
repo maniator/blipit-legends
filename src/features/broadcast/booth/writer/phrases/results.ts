@@ -15,6 +15,8 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{batter} singles, {toward}.",
     "{ifAir}{ifRecorded}That one drops for a hit.",
     "{ifRecorded}A single.",
+    "{ifRecorded}{batter} is on with a base hit.",
+    "{ifRecorded}Base hit! {batter} is aboard.",
   ],
   double: [
     "{batter} is into second with a double!",
@@ -72,6 +74,16 @@ export const RESULT: Record<BattedResult, string[]> = {
     "They'll take the out on the bases. {batter} is aboard.",
     "{ifRecorded}{ifNoRuns}They get the lead runner. Everybody else is safe.",
     "{ifRecorded}They got the runner. Everybody else is safe.",
+    "{ifRecorded}They got the runner. {batter} is aboard.",
+  ],
+  reached_on_error: [
+    "{fielder} can't make the play! {batter} is safe on the error.",
+    "That one gets away, and {batter} is aboard on an error.",
+    "An error! {batter} is standing on first.",
+    "They'll charge an error there. {batter} reaches.",
+    "{ifRecorded}That one gets away! Safe on the error.",
+    "{ifRecorded}They can't make the play! That's an error.",
+    "{ifRecorded}An error, and the batter is safe at first!",
   ],
   double_play: [
     "To second for one, back to first, double play!",
@@ -186,6 +198,7 @@ export const RUN_IN_ONE: Partial<Record<BattedResult, string>> = {
   triple: "A triple",
   ground_out: "Out at first",
   fielders_choice: "One out on the bases",
+  reached_on_error: "Safe on the error",
   double_play: "Double play",
   fly_out: "Caught",
   line_out: "Caught",

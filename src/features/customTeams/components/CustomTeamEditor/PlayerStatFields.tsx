@@ -4,17 +4,20 @@ import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
+import { estimatedFielding } from "@shared/utils/fielding";
 
 import type { EditorPlayer, EditorPlayerPatch } from "./editorState";
+import { hitterBudgetOf } from "./editorState";
 import {
   HITTER_STAT_CAP,
-  hitterRemaining,
   hitterStatTotal,
+  maxFielding,
   PITCHER_STAT_CAP,
   pitcherRemaining,
   pitcherStatTotal,
 } from "./statBudget";
 import {
+  FieldHint,
   IdentityLockHint,
   StaminaSectionDivider,
   StaminaSectionLabel,
@@ -46,26 +49,27 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
   const ctrl = asPitcher?.control ?? 0;
   const mov = asPitcher?.movement ?? 0;
   const pitcherTotal = pitcherStatTotal(vel, ctrl, mov);
-  const pitcherRem = pitcherRemaining(vel, ctrl, mov);
-  const pitcherOverCap = pitcherRem < 0;
+  const pitcherOverCap = pitcherRemaining(vel, ctrl, mov) < 0;
 
-  const hitterTotal = hitterStatTotal(
-    asBatter?.contact ?? 0,
-    asBatter?.power ?? 0,
-    asBatter?.speed ?? 0,
-  );
-  const hitterRem = hitterRemaining(
-    asBatter?.contact ?? 0,
-    asBatter?.power ?? 0,
-    asBatter?.speed ?? 0,
-  );
-  const hitterOverCap = hitterRem < 0;
+  const hitter = asBatter && hitterBudgetOf(asBatter);
 
-  const overCap = isPitcher ? pitcherOverCap : hitterOverCap;
-  const total = isPitcher ? pitcherTotal : hitterTotal;
-  const rem = isPitcher ? pitcherRem : hitterRem;
+  const overCap = hitter ? hitter.overCap : pitcherOverCap;
+  const total = hitter ? hitterStatTotal(hitter.stats) : pitcherTotal;
   const cap = isPitcher ? PITCHER_STAT_CAP : HITTER_STAT_CAP;
-  const shouldShowOverCapWarning = !isExistingPlayer && overCap;
+  const isEstimate = player.fielding === undefined;
+  const fielding = player.fielding ?? estimatedFielding(player.id);
+  const fieldingId = `fielding-${player.id}`;
+  // Locked stats can't be fixed here, but a glove raised too far can.
+  const canFix = !isExistingPlayer || (hitter !== null && hitter.stats.fielding > hitter.given);
+  const shouldShowOverCapWarning = canFix && overCap;
+  const keepsGivenGlove = hitter !== null && !overCap && total > cap;
+  const fieldingLimit = hitter && maxFielding(hitter.stats, hitter.given);
+  const losesGivenGlove =
+    hitter !== null &&
+    fieldingLimit === hitter.given &&
+    hitter.stats.fielding < hitter.given &&
+    hitterStatTotal({ ...hitter.stats, fielding: hitter.given }) > cap;
+  const totalId = `stat-total-${player.id}`;
 
   // Shared row renderer for all stat sliders. The only difference between a
   // core-stat row and a stamina row is the `locked` flag: core stats are
@@ -86,6 +90,7 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
         max={100}
         value={val}
         disabled={locked}
+        aria-describedby={htmlFor === fieldingId && !isPitcher ? totalId : undefined}
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
           // Guard in addition to `disabled` — jsdom fires change events on disabled
           // elements via fireEvent, so the explicit check keeps tests meaningful.
@@ -130,14 +135,18 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
           </>
         )}
       </StatsGrid>
-      <StatBudgetRow $overCap={shouldShowOverCapWarning}>
+      <StatBudgetRow id={totalId} aria-live="polite" $overCap={shouldShowOverCapWarning}>
         {shouldShowOverCapWarning
-          ? `⚠ ${total} / ${cap} — ${Math.abs(rem)} over cap`
+          ? `⚠ ${total} / ${cap} — ${total - cap} over cap`
           : `Total: ${total} / ${cap}`}
+        {shouldShowOverCapWarning &&
+          fieldingLimit !== null &&
+          `. Fielding can go up to ${fieldingLimit}.`}
+        {keepsGivenGlove && ". That's allowed: it's the glove they started with."}
       </StatBudgetRow>
       {isExistingPlayer && (
         <IdentityLockHint>
-          Core stats are locked after creation. Stamina can still be adjusted.
+          Core stats are locked after creation. Stamina and fielding can still be adjusted.
         </IdentityLockHint>
       )}
       <StaminaSectionDivider />
@@ -155,6 +164,19 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
             `batting-stamina-${player.id}`,
             (n) => ({ stamina: n }),
           )}
+      <StaminaSectionDivider />
+      <StaminaSectionLabel>In the field</StaminaSectionLabel>
+      {renderRow("Fielding", fielding, fieldingId, (n) => ({ fielding: n }), false)}
+      <FieldHint>
+        {isEstimate && "Estimated for this player. Move the slider to change it. "}
+        Higher means more range and fewer errors. It matters most at shortstop, third and second,
+        and not at all for a DH.{" "}
+        {isPitcher
+          ? "It doesn't count toward the cap."
+          : "Every 2 points use 1 point of the total above."}
+        {losesGivenGlove &&
+          ` They started with ${hitter.given}. Once you save a lower number, you can't go back to it.`}
+      </FieldHint>
     </>
   );
 };

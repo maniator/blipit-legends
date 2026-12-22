@@ -12,6 +12,8 @@ vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
   GameHistoryStore: { commitCompletedGame: vi.fn() },
 }));
 
+vi.mock("@feat/leagues/utils/commitSeasonGameStats", () => ({ commitSeasonGameStats: vi.fn() }));
+
 vi.mock("@feat/gameplay/context/index", () => ({ useGameContext: vi.fn() }));
 
 vi.mock("@shared/utils/rng", () => ({
@@ -22,6 +24,7 @@ vi.mock("@shared/utils/rng", () => ({
 // Import the hook and mocked modules after vi.mock declarations.
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { useGameContext } from "@feat/gameplay/context/index";
+import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
 import { appLog } from "@shared/utils/logger";
 
 import { useGameHistorySync } from "./useGameHistorySync";
@@ -47,6 +50,18 @@ describe("useGameHistorySync", () => {
   describe("happy path — game over triggers exactly one commit", () => {
     beforeEach(() => {
       vi.mocked(GameHistoryStore.commitCompletedGame).mockResolvedValue(undefined);
+    });
+
+    it("stores a season game under the season's id, in turn with the season's other games", async () => {
+      vi.mocked(commitSeasonGameStats).mockResolvedValue(undefined);
+      vi.mocked(GameHistoryStore.commitCompletedGame).mockClear();
+      vi.mocked(useGameContext).mockReturnValue(makeContextValue({ gameOver: true }));
+      renderHook(() =>
+        useGameHistorySync(makeRef(null), false, makeRef<string | undefined>("sg_1")),
+      );
+      await waitFor(() => expect(commitSeasonGameStats).toHaveBeenCalledOnce());
+      expect(vi.mocked(commitSeasonGameStats).mock.calls[0][0]).toBe("sg_1");
+      expect(GameHistoryStore.commitCompletedGame).not.toHaveBeenCalled();
     });
 
     it("does NOT commit when gameOver is false", () => {

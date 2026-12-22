@@ -4,13 +4,15 @@ import { turnSeconds } from "@feat/broadcast/motion";
 import type { Pacing, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it, vi } from "vitest";
 
+import { takeTurn } from "@test/helpers/takeTurn";
+
 import { filmGame } from "../regressions/games.testHelper";
-import { sampleActor, sampleRoot, sampleSpareBall, toWorld, turnBy } from "./sampling";
+import { bodyAt, sampleActor, sampleRoot, sampleSpareBall, toWorld, turnBy } from "./sampling";
 import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
 
 /** Between innings: people throw and catch for real, stay out of the way and hold nothing up. */
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 /** Switches warm-ups off, to compare a game with and without them. */
 const still = vi.hoisted(() => ({ on: false }));
@@ -169,8 +171,7 @@ it("moves nobody faster than they can run", () => {
     for (const track of script.actors) {
       let was: Vec3 | null = null;
       for (let t = track.visible[0]; t < Math.min(releaseOf(script), track.visible[1]); t += step) {
-        const { root, scale, pose } = sampleActor(track, t);
-        const now = toWorld(root, scale, pose.pelvis);
+        const now = toWorld(sampleRoot(track, t), track.physique.height, bodyAt(track, t).pelvis);
         const speed = was ? Math.hypot(now[0] - was[0], now[2] - was[2]) / step : 0;
         if (speed > 8) problems.push(`${label(script, track.role, t)}: ${speed.toFixed(1)} m/s`);
         was = now;
@@ -272,17 +273,32 @@ it("sends the ball round the infield after a strikeout with nobody on", () => {
   }
 });
 
-it("adds nothing to a game, and leaves the faster speeds alone", () => {
+it("adds nothing to a game, and leaves the faster speeds alone", async () => {
   for (const pacing of ["realistic", "brisk", "fast"] as const) {
-    const lengths = () => filmGame(42, pacing).map(({ duration }) => duration);
+    const lengths = () =>
+      filmGame(42, pacing).map(({ duration, ball }) => ({
+        duration,
+        // Whose hands the ball goes through in the play itself.
+        hands: ball
+          .flatMap((s) => (s.kind === "held" ? [s.by] : []))
+          .slice(-2)
+          .join(),
+      }));
+    await takeTurn();
     const lively = lengths();
     still.on = true;
+    await takeTurn();
     const quiet = lengths();
     still.on = false;
     // After a throw round the infield, fielders start the next play a step from where they would
     // have been, and reach the ball a moment sooner or later.
-    const extra = lively.map((seconds, i) => seconds - quiet[i]);
-    extra.forEach((seconds) => expect(Math.abs(seconds)).toBeLessThan(1));
+    const extra = lively.map(({ duration }, i) => duration - quiet[i].duration);
+    // That step can also decide whether a fielder takes the ball to the bag or throws it there.
+    const others = lively.filter(({ hands }, i) => hands !== quiet[i].hands);
+    expect(others.length).toBeLessThan(3);
+    extra.forEach((seconds, i) =>
+      expect(Math.abs(seconds)).toBeLessThan(lively[i].hands === quiet[i].hands ? 1 : 2),
+    );
     expect(Math.abs(extra.reduce((sum, seconds) => sum + seconds, 0))).toBeLessThan(2);
   }
   for (const script of filmGame(42, "fast")) expect(script.spareBalls).toEqual([]);

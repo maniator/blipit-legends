@@ -20,6 +20,8 @@ LIMB = {
 NEXT = {"upperarm": "lowerarm", "lowerarm": "hand", "thigh": "calf", "calf": "foot"}
 # An athlete is thicker than an office worker: each limb and the neck swell about their bone.
 GROWTH = {"neck_01": 1.10, "upperarm": 1.12, "lowerarm": 1.10, "thigh": 1.10, "calf": 1.08}
+# The body whose neck, arms and hands everyone shares, and that uniforms are cut for.
+BODY = "sports-male-04"
 HIP_HEIGHT = 0.950  # measured on the avatar's thigh, so that the crotch keeps its height
 
 

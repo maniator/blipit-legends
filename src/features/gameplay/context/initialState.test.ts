@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { makeState } from "@test/testHelpers";
 
 import type { PlayLogEntry } from "./gameLogTypes";
-import { backfillRestoredState, createFreshGameState } from "./initialState";
+import type { State } from "./gameStateTypes";
+import { backfillRestoredState, createFreshGameState, RULES_VERSION } from "./initialState";
 import type { ResolvedPlayerMods, TeamCustomPlayerOverrides } from "./playerTypes";
 
 /** Builds a pre-staminaMod ResolvedPlayerMods entry (6 fields, no staminaMod). */
@@ -87,6 +88,27 @@ describe("createFreshGameState", () => {
 });
 
 describe("backfillRestoredState", () => {
+  it("marks a save from before balls had a location, and gives it no weather and no errors", () => {
+    const {
+      rulesVersion: _rulesVersion,
+      weather: _weather,
+      errorLog: _errorLog,
+      ...oldSave
+    } = makeState({ inning: 6, score: [3, 2] });
+    const result = backfillRestoredState(oldSave as State);
+    expect(result).toMatchObject({
+      inning: 6,
+      score: [3, 2],
+      rulesVersion: 1,
+      weather: null,
+      errorLog: [],
+      lastBattedBall: null,
+    });
+    expect(backfillRestoredState(createFreshGameState(["A", "B"])).rulesVersion).toBe(
+      RULES_VERSION,
+    );
+  });
+
   it("keeps a saved crew, and leaves umpires unset on saves that never had one", () => {
     const umpires = umpiresForSeed("abc");
     const saved = JSON.parse(JSON.stringify({ ...createFreshGameState(["A", "B"]), umpires }));

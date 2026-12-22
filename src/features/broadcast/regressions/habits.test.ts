@@ -18,7 +18,7 @@ import { distance, filmGame, isShown, jointsOf, label, segmentAt } from "./games
 let game: PlayScript[] = [];
 beforeAll(() => {
   game = filmGame(7);
-}, 60_000);
+}, 300_000);
 
 const starts = (motion: RegExp) =>
   game.flatMap((script) =>
@@ -147,7 +147,7 @@ it("leaves the bubbles to pitchers with breath to spare", () => {
   }
   expect(blown.fresh).toBeGreaterThan(0);
   expect(blown.tired).toBe(0);
-}, 60_000);
+}, 300_000);
 
 it("blows bubbles, spits shells and talks, with no bubble or shell while the ball is live", async () => {
   const seen = await mouths();
@@ -164,7 +164,7 @@ it("blows bubbles, spits shells and talks, with no bubble or shell while the bal
     )
     .map(({ script, track, t }) => label(script, track.role, t));
   expect(wrong).toEqual([]);
-}, 60_000);
+}, 300_000);
 
 it("lets everyone keep to gum, seeds or nothing", () => {
   const ids = new Set(game.flatMap(({ actors }) => actors.flatMap((a) => a.playerId ?? [])));
@@ -270,7 +270,7 @@ it("shows a manager a tired pitcher when the camera is on him", async () => {
   // Not every time: he also has to read the signs and come set, often in the same picture. It is
   // a quarter of them on average, but between 15 and 26% in any three games.
   expect(seen.filter(Boolean).length).toBeGreaterThan(seen.length / 8);
-}, 60_000);
+}, 300_000);
 
 it("keeps everyone in the dugout where they were from one play to the next", () => {
   const seated = (actors: readonly ActorTrack[]) => actors.filter((a) => /^bench_/.test(a.role));

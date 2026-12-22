@@ -16,7 +16,7 @@ import type { DirectorListener } from "./Director";
 import { Director, REPLAY_COMES_IN } from "./Director";
 import { replaysFor } from "./replays";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 const LIKE_TV = { pacing: "realistic", enabled: true, deciding: false } as const;
 

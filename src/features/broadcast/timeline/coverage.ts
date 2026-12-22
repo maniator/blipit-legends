@@ -87,6 +87,15 @@ const shuffle = (vary: Cosmetic, looks: Look[], count: number): Look[] => {
   return chosen;
 };
 
+/** Two looks at the crowd right after each other are one too many: something else goes between. */
+const apart = (looks: Look[]): Look[] => {
+  const i = looks.findIndex(({ kind }, n) => kind === "crowd" && looks[n + 1]?.kind === "crowd");
+  if (i < 0) return looks;
+  if (looks.length < 3) return [looks[0], look("dugout")];
+  const [from, to] = i + 2 < looks.length ? [i + 2, i + 1] : [i - 1, i];
+  return looks.map((one, n) => (n === from ? looks[to] : n === to ? looks[from] : one));
+};
+
 /**
  * The pictures that fill `seconds` before the pitcher comes set. The pitcher and the batter are
  * the story; everything else is a glance on the way back to them.
@@ -99,13 +108,9 @@ export const coverWait = (
   const room = Math.max(1, Math.round(seconds / crew.patience));
 
   if (occasion === "stretch") {
-    const places = (["dugout", "wide", "skyline", "scoreboard"] as const).map((kind) => look(kind));
-    const tour = shuffle(vary, [crowdLook(vary), ...places], room - 2);
-    if (tour.length < room - 2) {
-      // Time for the fans once more, as far from the first time as can be.
-      const early = tour.findIndex(({ kind }) => kind === "crowd") < tour.length / 2;
-      tour.splice(early ? tour.length : 0, 0, crowdLook(vary));
-    }
+    const middle = [crowdLook(vary), look("dugout"), crowdLook(vary), look("wide")];
+    const others = [...middle, look("skyline"), look("scoreboard")];
+    const tour = apart(shuffle(vary, others, room - 2));
     return [look("overview"), ...tour, look("pitcher_close", "P")].slice(-Math.max(1, room));
   }
   if (occasion === "break") return coverBreak(vary, room);

@@ -17,7 +17,7 @@ import { significanceOf } from "./significance";
 import type { Stage } from "./stage";
 import { playSteal } from "./steal";
 import type { Pacing, PlayScript } from "./types";
-import { standDown, watchPlay } from "./watching";
+import { makeRoom, standDown, watchPlay } from "./watching";
 
 export interface BuildOptions {
   /** Where the previous script left everyone; null when the broadcast joins the game here. */
@@ -115,6 +115,8 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   const relaxed = decided ? Math.min(deadAt, draft.revealAt + 0.5) : deadAt;
   if (contactAt !== null) watchPlay(draft, { contactAt, until: relaxed });
   standDown(draft, relaxed);
+  if (event.kind === "pitch" && event.result === "homerun" && !event.endsGame)
+    makeRoom(draft, { since: draft.revealAt, until: over });
   const duration = over + (settled ? 0.2 : 0);
   fillBench(draft, event, bench(duration));
   draft.quiet.push([relaxed, duration]);

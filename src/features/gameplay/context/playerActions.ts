@@ -95,7 +95,18 @@ export const playerBall = (
   };
 };
 
+/** Called-strike chance (per 1000) for an average taken pitch with fewer than two strikes. */
+const CALLED_STRIKE_BASE = 560;
+/**
+ * The same chance with two strikes. Batters swing at anything close then, so the pitches they
+ * still take are mostly well off the plate. This keeps called third strikes near a quarter of
+ * all strikeouts, as in the big leagues.
+ */
+const CALLED_THIRD_STRIKE_BASE = 220;
+
 interface ComputeWaitOutcomeOptions {
+  /** Strikes on the batter before this pitch. */
+  strikes: number;
   strategy: Strategy;
   modifier: OnePitchModifier;
   pitchType?: PitchType;
@@ -108,6 +119,7 @@ interface ComputeWaitOutcomeOptions {
 const computeWaitOutcome = (
   random: number,
   {
+    strikes,
     strategy,
     modifier,
     pitchType,
@@ -133,12 +145,13 @@ const computeWaitOutcome = (
     );
     return random < adjustedWalkChance ? "ball" : "strike";
   }
+  const calledStrikeBase = strikes >= 2 ? CALLED_THIRD_STRIKE_BASE : CALLED_STRIKE_BASE;
   const adjustedStrikeThreshold = Math.min(
     999,
     Math.max(
       0,
       Math.round(
-        ((500 * zoneMod * controlFactor * calledStrikeRateMultiplier) /
+        ((calledStrikeBase * zoneMod * controlFactor * calledStrikeRateMultiplier) /
           stratMod(strategy, "walk")) *
           (1 / Math.max(0.5, walkRateMultiplier)),
       ),
@@ -183,6 +196,7 @@ export const playerWait = (
   const effectiveControlMod = pitcherControlMod - fatigueControlPenalty;
 
   const outcome = computeWaitOutcome(random, {
+    strikes: state.strikes,
     strategy,
     modifier,
     pitchType,

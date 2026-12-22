@@ -9,11 +9,12 @@ import { sampleActor, sampleBall } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
-it("never lets a bat or the ball appear or vanish in a complete game", async () => {
-  const problems: string[] = [];
-  for (const seed of [11, 42]) {
+it.each([11, 42])(
+  "never lets a bat or the ball appear or vanish in complete game %i",
+  async (seed) => {
+    const problems: string[] = [];
     let stage: Stage | null = null;
     for (const event of playGame(seed).events as PlayEvent[]) {
       await takeTurn();
@@ -30,6 +31,6 @@ it("never lets a bat or the ball appear or vanish in a complete game", async () 
       }
       stage = stageAfter(script);
     }
-  }
-  expect(problems.slice(0, 12)).toEqual([]);
-});
+    expect(problems.slice(0, 12)).toEqual([]);
+  },
+);

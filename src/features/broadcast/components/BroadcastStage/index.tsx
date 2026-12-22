@@ -30,6 +30,7 @@ import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
+import { Laundry } from "@feat/broadcast/renderer/scene/dirt";
 import { type SavedLooks, teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
 import { DEFAULT_SEAT } from "@feat/broadcast/renderer/seat/seats";
 import {
@@ -105,6 +106,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
+  const [laundry] = React.useState(() => new Laundry());
   const deciding = live.pendingDecision !== null;
   const replayOptions = React.useRef({ pacing: settings.pacing, enabled: false, deciding });
   const [director] = React.useState(() => {
@@ -112,7 +114,10 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     const created = new Director(
       settings.pacing,
       {
-        onScript: (script) => soundRef.current.onScript(script),
+        onScript: (script) => {
+          laundry.watch(script);
+          soundRef.current.onScript(script);
+        },
         onCue: (cue, script, late) => {
           soundRef.current.onCue(cue, script, late);
           if (cue.kind === "crowd")
@@ -138,6 +143,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     identity,
     state: currentState,
     reducedMotion,
+    laundry,
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
 

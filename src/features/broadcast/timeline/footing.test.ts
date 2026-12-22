@@ -68,5 +68,5 @@ it.each(["realistic", "brisk", "fast"] as const)(
     const allowed = pacing === "fast" ? 2 : 0;
     expect(spins.length, spins.slice(0, 15).join("\n")).toBeLessThanOrEqual(allowed);
   },
-  120_000,
+  300_000,
 );
