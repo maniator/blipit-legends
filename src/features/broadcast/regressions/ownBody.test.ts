@@ -33,7 +33,7 @@ const MOMENTS = 60;
 const OFTEN: Record<Way, number> = {
   standing: 0.05,
   batting: 0.1,
-  pitching: 0.1,
+  pitching: 0.15,
   walking: 0.1,
   fielding: 0.1,
   catching: 0.15,
