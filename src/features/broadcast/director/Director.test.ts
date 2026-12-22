@@ -1,9 +1,10 @@
-import type { Cue, Pacing } from "@feat/broadcast/timeline/types";
+import type { Cue, Pacing, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
+import type { Clip } from "./Director";
 import { Director } from "./Director";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -190,5 +191,124 @@ describe("Director", () => {
       director.enqueue([change(2)]);
       expect(director.snapshot()).toMatchObject({ settled: false, revealedSeq: 0 });
     });
+  });
+});
+
+describe("Director clips", () => {
+  const seen = (count: number, listener = {}) => {
+    const director = new Director("realistic", listener);
+    const scripts = events.slice(0, count).map((event) => {
+      director.enqueue([event]);
+      const { script } = director.frame()!;
+      director.skip();
+      return script;
+    });
+    return { director, scripts };
+  };
+  const clip = (script: PlayScript, extra: Partial<Clip> = {}): Clip => ({
+    script,
+    from: 0,
+    to: script.duration,
+    rate: 1,
+    look: "live",
+    ...extra,
+  });
+  const run = (director: Director, visit: () => void = () => {}) => {
+    for (let i = 0; i < 20_000 && director.snapshot().clip; i++) {
+      visit();
+      director.advance(0.1);
+    }
+  };
+
+  it("plays each clip once, in order, and then returns to live", () => {
+    const { director, scripts } = seen(3);
+    const before = director.snapshot();
+    director.playClips(
+      scripts.map((script) => clip(script)),
+      "highlights",
+    );
+    const order: string[] = [];
+    run(director, () => {
+      const { index, count, script } = director.snapshot().clip!;
+      const name = `${index}/${count} #${script.event.seq}`;
+      if (order[order.length - 1] !== name) order.push(name);
+      expect(director.frame()).toMatchObject({ script, replaying: false });
+      expect(director.snapshot().revealedSeq).toBe(before.revealedSeq);
+    });
+    expect(order).toEqual(scripts.map(({ event }, i) => `${i}/3 #${event.seq}`));
+    expect(director.snapshot()).toMatchObject({ replaying: false, clip: null, settled: true });
+  });
+
+  it("brings back every field and crowd sound of a highlight once, and nobody else's", () => {
+    const onCue = vi.fn();
+    const { director, scripts } = seen(3, { onCue });
+    onCue.mockClear();
+    director.playClips(
+      scripts.map((script) => clip(script)),
+      "highlights",
+    );
+    run(director);
+    const wanted = scripts.flatMap(({ cues }) =>
+      cues.filter(({ kind, t }) => /sound|umpire|crowd/.test(kind) && t > 0),
+    );
+    expect(onCue.mock.calls.map(([cue]) => cue)).toEqual(wanted);
+  });
+
+  it("covers every cut and says when the outcome is known", () => {
+    const { director, scripts } = seen(2);
+    director.playClips(
+      scripts.map((script) => clip(script)),
+      "highlights",
+    );
+    expect(director.snapshot().clip).toMatchObject({ cover: "closed", revealed: false });
+    const covers: string[] = [];
+    run(director, () => {
+      const { cover, revealed, script } = director.snapshot().clip!;
+      if (covers[covers.length - 1] !== cover) covers.push(cover);
+      expect(revealed).toBe(director.frame()!.time >= script.revealAt);
+    });
+    expect(covers).toEqual(["closed", "open", "closing", "closed", "open", "closing"]);
+  });
+
+  it("steps between clips and leaves after the last", () => {
+    const { director, scripts } = seen(2);
+    director.playClips(
+      scripts.map((script) => clip(script)),
+      "highlights",
+    );
+    director.skipClip(-1);
+    expect(director.snapshot().clip?.index).toBe(0);
+    director.skipClip(1);
+    expect(director.snapshot().clip?.index).toBe(1);
+    director.skipClip(1);
+    expect(director.snapshot().clip).toBeNull();
+  });
+
+  it("lets the announcers talk over a replay the broadcast starts, and hands on its camera", () => {
+    const onFlush = vi.fn();
+    const onCue = vi.fn();
+    const { director, scripts } = seen(1, { onFlush, onCue });
+    onFlush.mockClear();
+    onCue.mockClear();
+    const shot = { kind: "batter_close", subject: "batter" } as const;
+    director.playClips(
+      [clip(scripts[0], { shot, to: 1 }), clip(scripts[0], { look: "replay", to: 1 })],
+      "auto",
+    );
+    expect(director.frame()?.shot).toEqual(shot);
+    run(director);
+    expect(onCue).not.toHaveBeenCalled();
+    director.playClips([clip(scripts[0]), clip(scripts[0])], "auto");
+    director.skip();
+    expect(director.snapshot().clip).toBeNull();
+    expect(onFlush).not.toHaveBeenCalled();
+  });
+
+  it("drops the clips when another game begins", () => {
+    const { director, scripts } = seen(1);
+    director.playClips([clip(scripts[0])], "highlights");
+    const { before, after, inning, battingTeam } = events[0];
+    director.enqueue([{ kind: "session", seq: 99, before, after, inning, battingTeam }]);
+    expect(director.snapshot().clip).toBeNull();
   });
 });

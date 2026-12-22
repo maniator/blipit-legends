@@ -427,8 +427,10 @@ describe("skipping to the next big moment", () => {
     update(moment.after, { revealed: moment, playback: { ...playback, momentSeq: moment.seq } });
     expect(screen.queryByTestId("broadcast-curtain")).toBeNull();
     expect(graphicKind()).toBe("moment");
-    expect(screen.getByTestId("broadcast-graphic")).toHaveTextContent(/(Top|Bottom) of the \d/);
-    act(() => vi.advanceTimersByTime(5100));
+    expect(screen.getByTestId("broadcast-graphic")).toHaveTextContent(
+      /(Tie game|Up by \d+|Down by \d+), (bases|runner)/,
+    );
+    act(() => vi.advanceTimersByTime(5200));
     expect(graphicKind()).toBe("matchup");
   });
 });
