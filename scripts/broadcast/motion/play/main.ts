@@ -21,10 +21,29 @@ export interface Close {
   fov: number;
 }
 
-let scene: BroadcastScene;
-let close: Close | null = null;
+/** A camera that stays where it is, such as somebody's eyes in the stands. */
+export interface Fixed {
+  eye: readonly [number, number, number];
+  target: readonly [number, number, number];
+  fov: number;
+}
 
-const aimAt = (camera: PerspectiveCamera, script: PlayScript, time: number, shot: Close): void => {
+let scene: BroadcastScene;
+let close: Close | Fixed | null = null;
+
+const aimAt = (
+  camera: PerspectiveCamera,
+  script: PlayScript,
+  time: number,
+  shot: Close | Fixed,
+): void => {
+  if ("eye" in shot) {
+    camera.position.set(...shot.eye);
+    camera.lookAt(...shot.target);
+    camera.fov = shot.fov;
+    camera.updateProjectionMatrix();
+    return;
+  }
   const track = script.actors.find((actor) => actor.role === shot.role);
   if (!track) return;
   // The body, because a motion may carry it away from its spot on the path.
@@ -83,7 +102,7 @@ const api = {
         scene.react(cue.reaction, cue.intensity, cue.favors);
   },
   sound: recordSound,
-  frame: (script: PlayScript, time: number, dt: number, shot: Close | null): string => {
+  frame: (script: PlayScript, time: number, dt: number, shot: Close | Fixed | null): string => {
     close = shot;
     api.hear(script, time - dt, time);
     while (scene.prepare(script));
