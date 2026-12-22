@@ -184,7 +184,7 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   // A run needs the time for who scored and what the score is. After a home run there is plenty.
   const runs = event.runs > 0;
   if (big >= 0.25 && (!runs || homer))
-    draft.cue({ t: t + (runs ? 7 : 3), kind: "booth", beat: "aftermath" });
+    draft.cue({ t: t + (runs && pacing !== "fast" ? 7 : 3), kind: "booth", beat: "aftermath" });
 };
 
 /** Seconds a face is on the air. */

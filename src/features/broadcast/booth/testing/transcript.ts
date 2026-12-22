@@ -13,8 +13,10 @@ import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { TeamWithRoster } from "@storage/types";
 import { makeState } from "@test/helpers/gameplay";
 
+import { finishMs } from "../conductor";
 import type { BanterHistory } from "../writer/banter/history";
 import { createCommentaryWriter } from "../writer/index";
+import { estimateSeconds } from "../writer/words";
 
 /** Test-only: a matchup between two generated clubs with real names, and a stand-in director. */
 export const makeNamedMatchup = (seed: number): State => {
@@ -131,7 +133,17 @@ export const narrate = (
   return out;
 };
 
-/** What the booth says over the real pictures: the beats and the time the 3D view gives it. */
+export interface AiredBeat extends SpokenBeat {
+  /** What the audience hears of it before the next beat cuts in. */
+  heard: BoothLine[];
+}
+
+/** Seconds between two plays on the air. */
+const BETWEEN_PLAYS = 0.1;
+/** Seconds between two lines. */
+const PAUSE = 0.2;
+
+/** Whole plays through the real scripts: the beats, the time and the interruptions of 3D. */
 export const airGame = (
   events: PlayEvent[],
   initial: State,
@@ -139,19 +151,38 @@ export const airGame = (
     style = "television",
     pacing = "realistic",
   }: { style?: CommentaryStyle; pacing?: Exclude<Pacing, "instant"> } = {},
-): SpokenBeat[] => {
+): AiredBeat[] => {
   const writer = createCommentaryWriter();
   writer.reset(initial);
   let stage: Stage | null = null;
-  return events.flatMap((event) => {
+  let clock = 0;
+  const cued = events.flatMap((event) => {
     const script = buildPlayScript(event, { stage, pacing });
     stage = stageAfter(script);
-    return boothRequests(script, { style, rate: RATE[pacing] }).map((request) => ({
+    const starts = script.cues.filter((c) => c.kind === "booth").map((c) => c.t / RATE[pacing]);
+    const began = clock;
+    clock += script.duration / RATE[pacing] + BETWEEN_PLAYS;
+    return boothRequests(script, { style, rate: RATE[pacing] }).map((request, i) => ({
+      at: began + starts[i],
       beat: request.beat,
       event,
       request,
       lines: writer.write(request),
     }));
+  });
+  let floor = 0;
+  return cued.map(({ at, ...beat }, i) => {
+    const next = cued.slice(i + 1).find(({ lines }) => lines.length > 0)?.at ?? Infinity;
+    let now = Math.max(at, floor);
+    const heard = beat.lines.filter((line) => {
+      const ends = now + estimateSeconds(line.text);
+      const latest = next + finishMs(line.priority) / 1000;
+      const whole = now < next && ends <= latest;
+      if (now < next) now = Math.min(ends, latest) + PAUSE;
+      return whole;
+    });
+    if (beat.lines.length) floor = now;
+    return { ...beat, heard };
   });
 };
 
@@ -164,4 +195,4 @@ export const asScript = (beats: SpokenBeat[]): string =>
 
 /** What a call sounds like when somebody has scored. */
 export const RUN_WORDS =
-  /\b(scores?|runs?|homer|shot|slam|gone|in comes?|brings? (in|home)|tied|ties|lead|in front|on the board|strikes? first|coming home)\b/i;
+  /\b(scores?|runs?|homer|slam|gone|over the (wall|fence)|coming back|left the yard|in comes?|brings? (in|home)|coming home)\b/i;

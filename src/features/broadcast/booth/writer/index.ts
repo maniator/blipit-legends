@@ -23,9 +23,6 @@ import { final } from "./wrapup";
 /** A request may also say where the pitch crossed, once the presentation decides that. */
 export type WriterRequest = BoothRequest & { pitchSpot?: PitchSpot };
 
-/** Seconds a run that scored may spill into the wait for the next pitch. */
-const RUN_GRACE = 1;
-
 /** Keep the most important lines that fit, in the order they were written. */
 export const fitToTime = (lines: BoothLine[], available: number): BoothLine[] => {
   const ranked = lines
@@ -33,8 +30,7 @@ export const fitToTime = (lines: BoothLine[], available: number): BoothLine[] =>
     .sort((a, b) => b.line.priority - a.line.priority || a.order - b.order);
   let left = available;
   const kept = ranked.filter(({ line, seconds }, rank) => {
-    const late = line.priority === PRIORITY.run ? RUN_GRACE : 0;
-    const mustSay = rank === 0 ? line.priority >= PRIORITY.call : seconds <= left + late;
+    const mustSay = rank === 0 && line.priority >= PRIORITY.call;
     if (seconds > left && !mustSay) return false;
     left -= seconds;
     return true;

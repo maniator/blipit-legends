@@ -241,13 +241,17 @@ const outcomeBank = (event: PitchEvent): readonly string[] => {
   return RES.RESULT[result!];
 };
 
-const callEnergy = (event: PitchEvent): Energy => {
-  const { result, runs, endsGame, before, after, battingTeam: team } = event;
+/** Did these runs tie the game or change the lead? */
+const swings = ({ runs, before, after, battingTeam: team }: PitchEvent): boolean => {
   const other = (1 - team) as 0 | 1;
-  const swing =
-    runs > 0 &&
-    before.score[team] <= before.score[other] &&
-    after.score[team] >= after.score[other];
+  return (
+    runs > 0 && before.score[team] <= before.score[other] && after.score[team] >= after.score[other]
+  );
+};
+
+const callEnergy = (event: PitchEvent): Energy => {
+  const { result, runs, endsGame, before, after } = event;
+  const swing = swings(event);
   if (result === "homerun" || (endsGame && runs > 0)) return "electric";
   if (result === "triple" || (swing && before.inning >= 7)) return "electric";
   if (result === "double_play" || result === "double" || runs > 0) return "excited";
@@ -269,13 +273,22 @@ export const pitchResult = (
   const { deck, available } = booth;
   const energy = callEnergy(event);
   const walkOff = event.endsGame && event.battingTeam === 1 && event.runs > 0;
-  // The shorter the time, the shorter the call, so that the run is always mentioned.
-  const forTheRun = event.runs > 0 && !walkOff && event.result !== "homerun" ? RUN_SECONDS : 0;
-  const lines = pbp(
-    deck.draw(outcomeBank(event), tokens, { maxSeconds: available - forTheRun }),
+  const scoring = event.runs > 0 && !walkOff && event.result !== "homerun";
+  // Leave room to say that a run came in, and for the score too when it ties the game or
+  // changes the lead.
+  const room = !scoring ? 0 : swings(event) && available > 5 ? RUN_SECONDS + 2.4 : RUN_SECONDS;
+  let lines = pbp(
+    deck.draw(outcomeBank(event), tokens, { maxSeconds: available - room }),
     energy,
     PRIORITY.call,
   );
+  const play = event.result && RES.RUN_IN_ONE[event.result as keyof typeof RES.RUN_IN_ONE];
+  if (scoring && play && available - secondsFor(lines) < RUN_SECONDS) {
+    booth.sinceReset = 0;
+    const tail = RES.RUN_IN_ONE_TAIL[event.runs === 1 ? "one" : "many"];
+    lines = pbp(deck.draw(tail, { ...tokens, play }), energy, PRIORITY.call);
+    return event.endsGame ? [...lines, ...finalCall(booth, event, tokens)] : lines;
+  }
   if (walkOff) return lines;
   if (event.runs > 0) {
     booth.sinceReset = 0;
