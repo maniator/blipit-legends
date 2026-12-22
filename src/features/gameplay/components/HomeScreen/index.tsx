@@ -141,7 +141,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
 
     <Attribution>
       <AttributionLink
-        href="https://gumlark.com"
+        href="https://gumlark.com/?utm_source=blipit"
         target="_blank"
         rel="noopener noreferrer"
         data-testid="home-studio-link"
