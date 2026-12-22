@@ -28,6 +28,8 @@ import {
 } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
+import { lockScreenText } from "@feat/broadcast/lockScreen/lockScreenText";
+import { useLockScreen } from "@feat/broadcast/lockScreen/useLockScreen";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { Laundry } from "@feat/broadcast/renderer/scene/dirt";
@@ -200,17 +202,25 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [playsUnseen, onPlaysUnseenChange]);
 
   const managing = manager.controls?.managerMode === true && !shown.gameOver;
+  const view = scorebugView(shown);
+  const decision = managing ? shown.pendingDecision : null;
   const floating = useFloatingWindow({
     host: stageRef,
     info: {
-      view: scorebugView(shown),
+      view,
       teams: looks,
-      decision: managing ? shown.pendingDecision : null,
+      decision,
       paused,
       replaying: show.replaying,
     },
-    onPausedChange,
     opensItself: !asRadio && !onRadio && !shown.gameOver,
+  });
+  useLockScreen({
+    playsUnseen,
+    floating: floating.active,
+    paused,
+    onPausedChange,
+    text: lockScreenText(view, shown.teamLabels ?? shown.teams, decision),
   });
 
   // Radio has nothing to replay or float, and no camera to hear the field from.
