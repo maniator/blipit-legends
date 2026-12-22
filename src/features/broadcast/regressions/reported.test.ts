@@ -31,7 +31,7 @@ it("shows teammates in the dugout a pinch hitter comes out of", async () => {
 }, 60_000);
 
 /** Found in review: he got up out of a teammate who had already taken his seat. */
-it("lets a pinch hitter get up without going through anybody on the bench", async () => {
+it("lets a pinch hitter get up and out without going through anybody", async () => {
   const scripts = await filmUntil(42, { wanted: ({ kind }) => kind === "pinch_hitter", count: 24 });
   const problems = new Set<string>();
   let seated = 0;
@@ -41,14 +41,13 @@ it("lets a pinch hitter get up without going through anybody on the bench", asyn
     const sat = scripts[i - 1]?.actors.some(
       ({ role, playerId }) => role.startsWith("bench_") && playerId === event.inId,
     );
-    if (!sat) continue;
-    seated++;
+    if (sat) seated++;
     const hitter = script.actors.find(({ playerId }) => playerId === event.inId)!;
-    const bench = script.actors.filter(({ role }) => role.startsWith("bench_"));
-    for (let t = 0; t < 6; t += 0.1)
-      for (const other of bench)
+    const others = script.actors.filter((track) => track !== hitter);
+    for (let t = 0; t < script.duration; t += 0.1)
+      for (const other of others)
         if (isShown(other, t) && distance(sampleRoot(other, t).at, sampleRoot(hitter, t).at) < 0.45)
-          problems.add(`${label(script, other.role, t)}`);
+          problems.add(label(script, other.role, t));
   }
   expect(seated).toBeGreaterThan(2);
   expect([...problems]).toEqual([]);
