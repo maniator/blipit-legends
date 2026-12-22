@@ -1,13 +1,21 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { distance } from "@feat/broadcast/field/geometry";
-import { turnSeconds } from "@feat/broadcast/motion";
-import type { Pacing, PlayScript } from "@feat/broadcast/timeline/types";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { distance } from "@blipit/scene3d/field/geometry";
+import { turnSeconds } from "@blipit/scene3d/motion";
+import {
+  bodyAt,
+  sampleActor,
+  sampleRoot,
+  sampleSpareBall,
+  toWorld,
+  turnBy,
+} from "@blipit/scene3d/timeline/sampling";
+import type { Pacing } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { filmGame } from "../regressions/games.testHelper";
-import { bodyAt, sampleActor, sampleRoot, sampleSpareBall, toWorld, turnBy } from "./sampling";
 import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
 

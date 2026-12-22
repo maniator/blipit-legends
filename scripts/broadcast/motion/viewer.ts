@@ -3,6 +3,17 @@
  * solver. Bundled by contact-sheet.mjs; never part of the app.
  */
 import {
+  ballPoint,
+  getMotionExit,
+  getMotionInfo,
+  getMotionPoint,
+  REST_SKELETON,
+  sampleMotion,
+  solvePose,
+} from "@blipit/scene3d/motion";
+import { BAT, GRIP, REST_HANDS } from "@blipit/scene3d/motion/skeleton";
+import type { BodyPose, BoneName, MotionName, MotionParams } from "@blipit/scene3d/motion/types";
+import {
   AmbientLight,
   BoxGeometry,
   CapsuleGeometry,
@@ -21,23 +32,6 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-
-import {
-  ballPoint,
-  getMotionExit,
-  getMotionInfo,
-  getMotionPoint,
-  REST_SKELETON,
-  sampleMotion,
-  solvePose,
-} from "../../../src/features/broadcast/motion";
-import { BAT, GRIP, REST_HANDS } from "../../../src/features/broadcast/motion/skeleton";
-import type {
-  BodyPose,
-  BoneName,
-  MotionName,
-  MotionParams,
-} from "../../../src/features/broadcast/motion/types";
 
 type View = "front" | "back" | "left" | "right" | "top" | "corner";
 export interface SheetOptions {

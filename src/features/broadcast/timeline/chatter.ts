@@ -1,9 +1,9 @@
-import { getMotionInfo } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 
 import type { ActorDraft } from "./actorDraft";
-import type { Cosmetic } from "./cosmetic";
-import { cosmeticFor } from "./cosmetic";
 
 /** Neighbours in the dugout who pass the time talking. */
 

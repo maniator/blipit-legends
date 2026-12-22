@@ -981,7 +981,7 @@ development_status:
   22-11-3d-players-in-their-own-package:
     status: in-progress
     priority: P1
-    description: "Story 22.11: Started, stacked on the open 3D work. No pull request yet"
+    description: "Story 22.11: Draft pull request from claude/project-thread-xuxx4n, on top of batch 8 (483)"
 
   22-8-shared-lists-stop-causing-conflicts:
     status: backlog

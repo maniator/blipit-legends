@@ -1,5 +1,5 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import type { SoundId } from "@feat/broadcast/timeline/types";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import type { SoundId } from "@blipit/scene3d/timeline/types";
 
 import type { Sounding } from "../sounding";
 import type { Stage } from "../stage";

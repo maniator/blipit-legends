@@ -1,6 +1,7 @@
-import { pitchPoint } from "@feat/broadcast/field/strikeZone";
-import { sampleBall } from "@feat/broadcast/timeline/sampling";
-import type { BallSegment, PlayScript } from "@feat/broadcast/timeline/types";
+import { pitchPoint } from "@blipit/scene3d/field/strikeZone";
+import { sampleBall } from "@blipit/scene3d/timeline/sampling";
+import type { BallSegment } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, expect, it } from "vitest";
 
