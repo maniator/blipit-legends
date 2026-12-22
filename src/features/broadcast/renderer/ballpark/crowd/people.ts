@@ -43,7 +43,7 @@ export interface Person {
 /** Bodies in `crowd.bin`, in order. */
 export const BODIES = { man: [0, 1, 2, 3, 4, 5, 6], oldMan: 7, woman: [8, 9, 10, 11, 12, 13], oldWoman: 14, teenBoy: [4, 5, 6], teenGirl: [8, 10, 11], boy: 15, girl: 16, vendor: 2 } as const; // prettier-ignore
 /** Bodies whose hair fits under a cap. */
-const CAPPED = new Set([2, 3, 4, 7, 15]);
+export const CAPPED: ReadonlySet<number> = new Set([2, 3, 4, 7, 15]);
 
 export const ATTENDANCE: Record<QualityLevel, number> = {
   low: 9500,
@@ -153,6 +153,32 @@ const dress = (
   };
 };
 
+/** Two people with the same body are kept at least this far apart, wherever there is a choice. */
+const TWINS = 4.2;
+const LOOK_BACK = 260;
+
+/** Somebody of the same sort whose double, if any, sits farthest from this seat. */
+const unlike = (body: number, seat: Seat, people: readonly Person[]): number => {
+  const pool = [man, woman].find((kind) => (kind as Party).includes(body)) as Party | undefined;
+  if (!pool) return body;
+  const nearest = pool.map(() => Infinity);
+  // Seats come row by row, so those near this one are among the last few filled.
+  for (let k = people.length - 1; k >= Math.max(0, people.length - LOOK_BACK); k--) {
+    const other = people[k]!;
+    if (other.seat.section !== seat.section || other.seat.row < seat.row - 4) break;
+    const at = pool.indexOf(other.body);
+    if (at < 0) continue;
+    nearest[at] = Math.min(nearest[at]!, Math.hypot(other.seat.x - seat.x, other.seat.z - seat.z));
+  }
+  const from = pool.indexOf(body);
+  let best = from;
+  for (let k = 0; k < pool.length && nearest[best]! < TWINS; k++) {
+    const at = (from + k) % pool.length;
+    if (nearest[at]! > nearest[best]!) best = at;
+  }
+  return pool[best]!;
+};
+
 export const seatCrowd = (
   seats: readonly Seat[],
   seed: number,
@@ -174,9 +200,10 @@ export const seatCrowd = (
     }
     const supports = allegiance(seed, party, first);
     const start = people.length;
-    for (const body of members) {
+    for (const member of members) {
       const seat = seats[i];
       if (!seat || seat.section !== first.section || seat.row !== first.row) break;
+      const body = unlike(member, seat, people);
       const p = (channel: number): number => pick(seed, i, channel);
       people.push({
         seat,
@@ -188,7 +215,7 @@ export const seatCrowd = (
           1,
           Math.max(0, between(0.1, 1, p(33)) * 0.7 + pick(seed, party, 34) * 0.35),
         ),
-        scale: between(0.955, 1.045, p(35)),
+        scale: between(0.97, 1.03, p(35)),
         headWidth: between(0.94, 1.06, p(36)),
         ...dress(seed, i, body, supports, teams),
       });

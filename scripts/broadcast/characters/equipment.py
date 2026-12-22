@@ -123,9 +123,12 @@ def chest_protector(athlete, work):
     return join("chest_protector", slab("chest_protector", v, f, w, m, 0.018, "pad", density=0.7), straps)
 
 
+LIPS = 0.042, -0.006, -0.054  # lower edges of the plates over the knee, from the joint
+
+
 def plates(y, knee):
-    """Three plates over the knee and one on the shin, each lapping over the next: 1 at the lower lip."""
-    lips = knee + np.array([0.042, -0.006, -0.054])
+    """Two plates over the knee and one below it, each lapping over the next: 1 at the lower lip."""
+    lips = knee + np.array(LIPS)
     return sum(ramp(-y, -lip - 0.040, -lip - 0.004) * ramp(y, lip - 0.0015, lip + 0.0015) for lip in lips)
 
 

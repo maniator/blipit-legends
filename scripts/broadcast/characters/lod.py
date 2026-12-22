@@ -44,6 +44,16 @@ def budget(part, level):
 JOINTS = ("elbow", "knee", "hip", "shoulder")
 
 
+def widest(part):
+    """Points that must stay, or the hips come out a centimetre narrower than the cloth hangs."""
+    keep = np.zeros(len(part.v), np.uint8)
+    if part.name.startswith("pants"):
+        for low in np.arange(0.86, 0.95, 0.03):
+            band = np.flatnonzero((part.v[:, 1] >= low) & (part.v[:, 1] < low + 0.03))
+            keep[band[[part.v[band, 0].argmin(), part.v[band, 0].argmax()]]] = 1
+    return keep
+
+
 def simplify(part, target, weights, names):
     f = part.f
     if target < NEAR.get(part.name, 0):  # studs are lost at a distance and only waste triangles
@@ -60,7 +70,7 @@ def simplify(part, target, weights, names):
     out = np.zeros(len(f), np.uint32)
     count = mo.simplify_with_attributes(
         out, f, part.v.astype(np.float32), np.ascontiguousarray(attributes), importance,
-        target_index_count=target * 3, target_error=1.0, options=0,
+        vertex_lock=widest(part), target_index_count=target * 3, target_error=1.0, options=0,
     )  # fmt: skip
     if count == 0:  # nothing left at this budget; the caller's coarser look is a small remnant
         return simplify(part, target * 2, weights, names)

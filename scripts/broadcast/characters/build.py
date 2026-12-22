@@ -48,8 +48,9 @@ if __name__ == "__main__":
     parts = pickle.loads((work / "parts.pickle").read_bytes())
     OUT.mkdir(parents=True, exist_ok=True)
     shaded = work / "ao.npz"
-    if shaded.exists() and all(len(v) == len(parts[k].v) for k, v in np.load(shaded).items()):
-        for k, v in np.load(shaded).items():
+    baked = dict(np.load(shaded)) if shaded.exists() else {}
+    if baked.keys() == parts.keys() and all(len(v) == len(parts[k].v) for k, v in baked.items()):
+        for k, v in baked.items():
             parts[k].ao = v
     else:
         occlusion.bake(parts)

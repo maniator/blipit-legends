@@ -48,13 +48,15 @@ export interface HandPoint {
   /** Metres toward the little finger; negative toward the thumb. */
   across?: number;
 }
+/** The `gripL` or `gripR` at which a hand hangs loose: 0 is flat, 1 a fist. */
+export const LOOSE_GRIP = 0.45;
 /** Center of a gripped handle. */
 export const GRIP: HandPoint = { along: 0.088, out: 0.03 };
 /** Center of a ball held in the fingertips. */
 export const BALL_IN_FINGERS: HandPoint = { along: 0.135, out: 0.052 };
 /**
  * Center of a ball in the pocket of a glove or mitt, between thumb and first finger. Measured on
- * the shapes in `scripts/broadcast/characters/equipment.py`: any higher and it sticks out through
+ * the shapes in `scripts/broadcast/characters` (`mitt.py`, `scans.py`): any higher and it sticks out through
  * the fingers when the glove closes.
  */
 export const GLOVE_POCKET: HandPoint = { along: 0.102, out: 0.058, across: -0.022 };

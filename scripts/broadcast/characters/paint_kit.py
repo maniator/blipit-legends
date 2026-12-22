@@ -229,14 +229,14 @@ def paint_padding(s):
 
 def paint_guard(s):
     """Molded plates: a dark line under each lip, a colored edge, and two channels down the shin."""
-    from equipment import plates
+    from equipment import LIPS, plates
 
     y, knee = s.p[:, 1], s.athlete.joints["calf_l"][1]
     ankle, middle = s.athlete.joints["foot_l"], s.athlete.joints["calf_l"][0]
     lip = plates(y, knee)
     s.height += 0.0018 * lip + 0.0001 * s.grain[1]
-    s.shade *= 1 - 0.45 * sum(line(y - knee - at + 0.004, 0.009) for at in (0.042, -0.006, -0.054))
-    s.trim = np.clip(sum(line(y - knee - at - 0.0055, 0.006) for at in (0.042, -0.006, -0.054)), 0, 1)
+    s.shade *= 1 - 0.45 * sum(line(y - knee - at + 0.004, 0.009) for at in LIPS)
+    s.trim = np.clip(sum(line(y - knee - at - 0.0055, 0.006) for at in LIPS), 0, 1)
     across = np.abs(s.p[:, 0] - np.interp(y, [ankle[1], knee], [ankle[0], middle]))
     shin = ramp(-y, -knee + 0.075, -knee + 0.085) * ramp(y, ankle[1] + 0.045, ankle[1] + 0.055)
     s.height -= 0.0022 * line(across - 0.027, 0.007) * shin

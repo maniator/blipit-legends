@@ -1,6 +1,9 @@
+import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { describe, expect, it } from "vitest";
+
+import type { TeamWithRoster } from "@storage/types";
 
 import {
   type EditorPitcherPlayer,
@@ -1003,5 +1006,68 @@ describe("fielding ratings", () => {
     expect(withGlove({ fielding: 95 })).toMatch(/over the stat cap \(198 \/ 180\)/);
     expect(withGlove({ fielding: 95, givenFielding: 95 })).toBe("");
     expect(withGlove({ fielding: 95, contact: 32 })).toBe("");
+  });
+});
+
+describe("shirt numbers", () => {
+  const POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
+  const withNumbers = (...numbers: (number | undefined)[]) => ({
+    ...validState(),
+    name: "Eagles",
+    abbreviation: "EAG",
+    lineup: POSITIONS.map((position, i) => ({
+      ...makePlayer(`Player ${i}`, position),
+      jerseyNumber: numbers[i],
+    })),
+  });
+
+  it("must differ, and the message names both players and the number", () => {
+    expect(validateEditorState(withNumbers(5, 24, 24))).toBe(
+      "Player 1 and Player 2 both wear number 24. Give one of them another number.",
+    );
+    expect(validateEditorState(withNumbers(5, 24, 0))).toBe("");
+  });
+
+  it("may be left open for several players", () => {
+    expect(validateEditorState(withNumbers())).toBe("");
+  });
+
+  it("survive opening and saving a team", () => {
+    const { roster } = editorStateToCreateInput(withNumbers(5, 24, 0));
+    const team = { roster: { schemaVersion: 1, ...roster } } as TeamWithRoster;
+    const { lineup } = editorStateToCreateInput(initEditorState(team)).roster;
+    expect(lineup.slice(0, 4).map((p) => p.jerseyNumber)).toEqual([5, 24, 0, undefined]);
+  });
+
+  it("count as none when nobody can wear them", () => {
+    const { roster } = editorStateToCreateInput(withNumbers(250));
+    const team = { roster: { schemaVersion: 1, ...roster } } as TeamWithRoster;
+    expect(initEditorState(team).lineup[0].jerseyNumber).toBeUndefined();
+  });
+
+  it("come with a generated team, all different", () => {
+    const draft = generateDefaultCustomTeamDraft("numbers");
+    const { lineup, bench, pitchers } = editorReducer(initEditorState(), {
+      type: "APPLY_DRAFT",
+      draft,
+    });
+    const numbers = [...lineup, ...bench, ...pitchers].map((p) => p.jerseyNumber);
+    expect(numbers.every((n) => n !== undefined)).toBe(true);
+    expect(new Set(numbers).size).toBe(numbers.length);
+  });
+
+  it.each([
+    ["their own when the form shows it as free", 24, 60, 24],
+    ["the one saved for them when a teammate wears theirs", 5, 60, 60],
+    ["none when teammates wear both", 5, 7, undefined],
+  ])("of an imported player are %s", (_, jerseyNumber, savedNumber, shown) => {
+    const player = { ...makePlayer("New"), jerseyNumber };
+    const { bench } = editorReducer(withNumbers(5, 7), {
+      type: "ADD_PLAYER",
+      section: "bench",
+      player,
+      savedNumber,
+    });
+    expect(bench[0].jerseyNumber).toBe(shown);
   });
 });
