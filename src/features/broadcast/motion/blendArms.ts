@@ -45,7 +45,10 @@ const UP: Vec3 = [0, 1, 0];
 const wristOf = (pose: BodyPose, side: Side): Vec3 => (side === "l" ? pose.handL : pose.handR);
 
 /** Forearm and elbow for a wrist, the way the solver will have them. */
-const forearmOf = (torso: TorsoFrame, side: Side, wrist: Vec3, pole: Vec3) => {
+const forearmOf = (
+  torso: TorsoFrame,
+  { side, wrist, pole }: { side: Side; wrist: Vec3; pole: Vec3 },
+) => {
   const shoulder = shoulderOf(torso, side, wrist);
   const { joint, bend } = solveJoint(shoulder, wrist, pole, UPPER_ARM, FOREARM);
   return { joint, turned: alignFrame(AHEAD, UP, normalize(sub(wrist, joint)), bend) };
@@ -58,7 +61,7 @@ const armOf = (pose: BodyPose, torso: TorsoFrame, side: Side): Arm => {
       ? [pose.elbowL, pose.handDirL, pose.palmL]
       : [pose.elbowR, pose.handDirR, pose.palmR];
   const toChest = conjugate(torso.chest);
-  const { turned } = forearmOf(torso, side, wrist, pole);
+  const { turned } = forearmOf(torso, { side, wrist, pole });
   return {
     at: rotate(toChest, sub(wrist, restingShoulder(torso, side))),
     elbow: rotate(toChest, normalize(pole)),
@@ -67,7 +70,7 @@ const armOf = (pose: BodyPose, torso: TorsoFrame, side: Side): Arm => {
 };
 
 /** From one direction to another, round by way of `detour` the more they are opposed. */
-const swingBy = (a: Vec3, b: Vec3, detour: Vec3, k: number): Vec3 => {
+const swingBy = ({ a, b, detour }: { a: Vec3; b: Vec3; detour: Vec3 }, k: number): Vec3 => {
   const opposed = (1 - dot(a, b)) / 2;
   const straight: Vec3 = [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
   return normalize(addScaled(straight, detour, 2 * k * (1 - k) * opposed * opposed * 2), detour);
@@ -83,24 +86,34 @@ const outOfTrunk = (elbow: Vec3, wrist: Vec3): Vec3 => {
     const depth = 1 - Math.hypot(x / TRUNK.wide, z / TRUNK.deep);
     if (depth <= 0) continue;
     // Forward, unless the arm is already clearly beside or behind the body.
-    const [nx, , nz] = normalize([x / TRUNK.wide, 0, Math.max(0.25, z / TRUNK.deep + 0.5)], AHEAD);
-    const out = depth * (Math.abs(nx) * TRUNK.wide + nz * TRUNK.deep);
+    const ahead = z / TRUNK.deep + 0.5;
+    const [nx, , nz] = normalize(
+      [x / TRUNK.wide, 0, ahead < 0 ? Math.min(-0.25, ahead) : Math.max(0.25, ahead)],
+      AHEAD,
+    );
+    const out = depth * (Math.abs(nx) * TRUNK.wide + Math.abs(nz) * TRUNK.deep);
     if (out > length(push)) push = [nx * out, 0, nz * out];
   }
   return push;
 };
 
 /** `k` of the way from the arms of `a` to those of `b`, on the trunk that `body` has. */
-export const blendArms = (a: BodyPose, b: BodyPose, body: BodyPose, k: number): BodyPose => {
+export const blendArms = (
+  { a, b, body }: { a: BodyPose; b: BodyPose; body: BodyPose },
+  k: number,
+): BodyPose => {
   const [from, to, torso] = [a, b, body].map((pose) => solveTorso(pose, REST_SKELETON));
   const toChest = conjugate(torso.chest);
   const out = { ...body };
   for (const side of ["l", "r"] as const) {
     const [was, will] = [armOf(a, from, side), armOf(b, to, side)];
     const outward = side === "l" ? 1 : -1;
-    const way = swingBy(normalize(was.at), normalize(will.at), [outward * 0.35, 0, 0.94], k);
+    const way = swingBy(
+      { a: normalize(was.at), b: normalize(will.at), detour: [outward * 0.35, 0, 0.94] },
+      k,
+    );
     const natural: Vec3 = [outward * 0.4, -0.8, -0.4];
-    const elbow = rotate(torso.chest, swingBy(was.elbow, will.elbow, natural, k));
+    const elbow = rotate(torso.chest, swingBy({ a: was.elbow, b: will.elbow, detour: natural }, k));
     let at = scale(way, lerp(length(was.at), length(will.at), k));
     const settle = () => {
       const wrist = add(restingShoulder(torso, side), rotate(torso.chest, at));
@@ -110,7 +123,7 @@ export const blendArms = (a: BodyPose, b: BodyPose, body: BodyPose, k: number): 
         elbow,
         rotate(torso.chest, natural),
       );
-      return { wrist, pole, ...forearmOf(torso, side, wrist, pole) };
+      return { wrist, pole, ...forearmOf(torso, { side, wrist, pole }) };
     };
     let arm = settle();
     for (let n = 0; n < 3; n += 1) {
@@ -131,7 +144,7 @@ export const blendArms = (a: BodyPose, b: BodyPose, body: BodyPose, k: number): 
   }
   if (a.batDir && b.batDir) {
     const [d, e] = [rotate(conjugate(from.chest), a.batDir), rotate(conjugate(to.chest), b.batDir)];
-    out.batDir = rotate(torso.chest, swingBy(d, e, normalize([0, 0.8, 0.6]), k));
+    out.batDir = rotate(torso.chest, swingBy({ a: d, b: e, detour: normalize([0, 0.8, 0.6]) }, k));
   }
   return out;
 };

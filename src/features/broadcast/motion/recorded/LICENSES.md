@@ -10,7 +10,7 @@ repository's GPL-3.0 license.
 NSF EIA-0196217." Subject 124, trial 7 (swinging); subject 9, trials 4, 7, 9 and 11, subject 35, trials 20, 22
 and 24, and subject 102, trial 10 (running); subject 49, trials 2 and 3 (jumping up and down); subjects 20 and 21,
 trial 11 (high fives); subject 18, trial 1 and subject 19, trial 2 (handshakes). Free for research and commercial projects; the data may not be resold
-directly, even in converted form. Changes: hip and chest angles of two swings were measured and re-timed; single
+directly, even in converted form. Taken from the BVH copy at https://github.com/una-dinosauria/cmu-mocap. Changes: hip and chest angles of two swings were measured and re-timed; single
 strides were cut out, averaged and fitted to another skeleton; hops and greetings were cut out and fitted to it.
 
 ## Walking: 100STYLE
