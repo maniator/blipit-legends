@@ -11,15 +11,15 @@ const RELIEVERS_KEPT = 2;
 
 /**
  * Who takes turns starting: everybody marked as a starter. Where that is fewer than five, pitchers
- * marked as both fill up the rotation in roster order. A team with neither uses its first pitchers,
- * because otherwise the first one would start every game.
+ * marked as both fill up the rotation in roster order, and after them the others, because
+ * otherwise one or two would start every game, tired.
  */
 const rotationOf = (pitchers: readonly Pitcher[]): readonly Pitcher[] => {
   const starters = pitchers.filter((p) => p.pitchingRole === "SP");
   const both = pitchers.filter((p) => p.pitchingRole === "SP/RP");
   const size = Math.min(FULL_ROTATION, Math.max(2, pitchers.length - RELIEVERS_KEPT));
-  const others = starters.length + both.length > 0 ? both : pitchers;
-  return [...starters, ...others.slice(0, Math.max(0, size - starters.length))];
+  const others = pitchers.filter((p) => !starters.includes(p) && !both.includes(p));
+  return [...starters, ...[...both, ...others].slice(0, Math.max(0, size - starters.length))];
 };
 
 /**

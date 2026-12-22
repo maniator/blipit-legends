@@ -86,9 +86,12 @@ export async function starterChoices(
   return pitchers.flatMap(({ id, name, pitchingRole }) => {
     const state = stateOf.get(id);
     // One who does both can be chosen, also when five others take turns.
-    const canStart = pitchingRole === "SP/RP" || resolveRole(id, { pitchers }) === "SP";
-    if (!state || !canStart) return [];
-    const isRested = state.pitcherAvailability >= spEligibilityThreshold;
+    const isInRotation = resolveRole(id, { pitchers }) === "SP";
+    if (!state || !(isInRotation || pitchingRole === "SP/RP")) return [];
+    // A reliever is ready to relieve again sooner than to start.
+    const isRested =
+      state.pitcherAvailability >= spEligibilityThreshold &&
+      (isInRotation || state.pitcherDaysRest >= daysToRest);
     return {
       id,
       name,

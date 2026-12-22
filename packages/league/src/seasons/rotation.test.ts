@@ -58,22 +58,14 @@ describe("selectPitchers on a team without starters", () => {
     { roles: Array(8).fill("RP"), rotation: [0, 1, 2, 3, 4] },
     { roles: ["SP/RP", "SP", "RP", "SP/RP", "SP", "SP/RP", "SP/RP"], rotation: [0, 1, 3, 4, 5] },
     { roles: ["SP", "SP", "SP", "SP", "SP", "SP", "SP/RP", "RP"], rotation: [0, 1, 2, 3, 4, 5] },
+    { roles: ["RP", "SP", "RP", "RP", "RP", "RP", "RP", "RP"], rotation: [0, 1, 2, 3, 4] },
+    { roles: ["RP", "SP/RP", "RP", "SP", "RP"], rotation: [0, 1, 3] },
     { roles: Array(5).fill("SP/RP"), rotation: [0, 1, 2] },
     { roles: Array(2).fill(undefined), rotation: [0, 1] },
   ])("has $rotation of $roles take turns", ({ roles, rotation }) => {
     const snapshot = { pitchers: roles.map((pitchingRole, i) => ({ id: `p${i}`, pitchingRole })) };
     const inTurn = roles.flatMap((_, i) => (resolveRole(`p${i}`, snapshot) === "SP" ? [i] : []));
     expect(inTurn).toEqual(rotation);
-  });
-
-  it("leaves a team with one marked starter to that starter", () => {
-    const withStarter = pitchers.map((p) => (p.id === "p6" ? { ...p, pitchingRole: "SP" } : p));
-    const result = selectPitchers({
-      ...BASE,
-      rosterSnapshot: { pitchers: withStarter },
-      playerStates: pitchers.map(({ id }) => makeState(id)),
-    });
-    expect(result.startingPitcherId).toBe("p6");
   });
 });
 

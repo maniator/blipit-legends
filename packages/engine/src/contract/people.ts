@@ -33,7 +33,7 @@ export interface Player {
    * sets it; the engine decides what it does to a pitch or a swing.
    */
   condition?: number;
-  /** Starts one of the next games: the computer brings them in only for a pitcher who can't go on, when nobody else is left. */
+  /** Starts one of the next games: the computer brings them in only when somebody batted for the pitcher and nobody else is left. */
   startsSoon?: boolean;
   /** Absent until teams store it. Reach and stride follow from it then. */
   heightCm?: number;

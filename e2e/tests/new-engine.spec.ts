@@ -340,7 +340,7 @@ test.describe("League games on the new engine", () => {
 
   test("a game is kept by itself, also when the browser forgot where it was", async ({ page }) => {
     const address = page.url();
-    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(10);
     await openSavesModal(page);
     const modal = page.getByTestId("saves-modal");
     await expect(modal).toContainText("Continue it from the schedule.");
@@ -354,6 +354,7 @@ test.describe("League games on the new engine", () => {
     });
     await page.goto(address);
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    // The database may be a few pitches behind what the page had noted.
     expect(await pitchesKept(page)).toBeGreaterThan(5);
   });
 });
