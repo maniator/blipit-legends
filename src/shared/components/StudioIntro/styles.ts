@@ -33,8 +33,12 @@ export const SkipButton = styled.button`
   background: none;
   font: inherit;
   cursor: pointer;
-  /* The button is the whole screen, and the only thing on it. */
+  /* The button is the whole screen, so its hint shows the focus. */
   outline: none;
+
+  &:focus-visible > span {
+    outline: 2px solid ${INK};
+  }
 `;
 
 export const Picture = styled.canvas`

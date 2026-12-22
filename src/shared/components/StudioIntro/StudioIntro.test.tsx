@@ -8,8 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StudioIntro from ".";
 import { BIG_CHEW_SECONDS } from "./bigChew";
 import { STUDIO_INTRO_SEEN_KEY } from "./seen";
+import { afterStudioIntro } from "./turn";
 
-const draw = vi.hoisted(() => vi.fn());
+const { draw, sound } = vi.hoisted(() => ({
+  draw: vi.fn(),
+  sound: { follow: vi.fn(), pause: vi.fn(), stop: vi.fn() },
+}));
+vi.mock("./sound", () => ({ createIntroSound: () => sound }));
 vi.mock("./bigChew", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./bigChew")>()),
   createBigChew: () => draw,
@@ -27,6 +32,11 @@ const pass = (ms: number) => {
   for (let passed = 0; passed < ms; passed += 100) act(() => vi.advanceTimersByTime(100));
 };
 
+const setHidden = (hidden: boolean) => {
+  vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+};
+
 const preferReducedMotion = (reduced: boolean) =>
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: reduced && query.includes("prefers-reduced-motion"),
@@ -38,7 +48,7 @@ describe("StudioIntro", () => {
     localStorage.clear();
     window.history.replaceState(null, "", "/");
     preferReducedMotion(false);
-    draw.mockClear();
+    vi.clearAllMocks();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
   });
 
@@ -76,7 +86,9 @@ describe("StudioIntro", () => {
   });
 
   it("plays only the first time, even if that was cut short", () => {
-    showIntro().unmount();
+    const { unmount } = showIntro();
+    pass(100);
+    unmount();
     expect(localStorage.getItem(STUDIO_INTRO_SEEN_KEY)).toBe("1");
     showIntro();
     expect(intro()).toBeNull();
@@ -96,6 +108,59 @@ describe("StudioIntro", () => {
     act(() => next(now));
     expect(draw.mock.lastCall![0]).toBeCloseTo(0.1);
     pass(8000);
+    expect(intro()).toBeNull();
+  });
+
+  it("waits in a background tab, and still plays once that is looked at", () => {
+    let next: FrameRequestCallback = () => undefined;
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      next = callback;
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    setHidden(true);
+    showIntro();
+    pass(20_000);
+    expect(intro()).toBeInTheDocument();
+    expect(localStorage.getItem(STUDIO_INTRO_SEEN_KEY)).toBeNull();
+    setHidden(false);
+    act(() => next(0));
+    expect(localStorage.getItem(STUDIO_INTRO_SEEN_KEY)).toBe("1");
+    pass(8000);
+    expect(intro()).toBeNull();
+  });
+
+  it("keeps its sound with the picture, and ends it with a tap", () => {
+    showIntro();
+    pass(1000);
+    expect(sound.follow.mock.lastCall![0]).toBeCloseTo(1, 1);
+    setHidden(true);
+    expect(sound.pause).toHaveBeenCalled();
+    expect(sound.stop).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button"));
+    expect(sound.stop).toHaveBeenCalled();
+  });
+
+  it("makes the home screen's music wait until it is over", () => {
+    const startMusic = vi.fn();
+    showIntro();
+    afterStudioIntro(startMusic);
+    const calledOff = vi.fn();
+    afterStudioIntro(calledOff)();
+    expect(startMusic).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button"));
+    expect(startMusic).toHaveBeenCalledOnce();
+    expect(calledOff).not.toHaveBeenCalled();
+    const later = vi.fn();
+    afterStudioIntro(later);
+    expect(later).toHaveBeenCalledOnce();
+  });
+
+  it("never takes the game down with it", () => {
+    vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(() => {
+      throw new Error("no dialogs here");
+    });
+    showIntro();
     expect(intro()).toBeNull();
   });
 
@@ -126,6 +191,8 @@ describe("StudioIntro", () => {
       };
       vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn(), [method]: blocked });
       showIntro();
+      pass(500);
+      expect(draw).not.toHaveBeenCalled();
       expect(intro()).toBeNull();
     },
   );

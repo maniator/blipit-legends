@@ -26,6 +26,25 @@ test.describe("Studio intro", () => {
     await expect(page.getByTestId("home-screen")).toBeVisible();
   });
 
+  test("fills the screen, also after turning the phone, and keeps the app out of reach", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 412, height: 800 });
+    await page.goto("/");
+    const intro = page.getByTestId("studio-intro");
+    await expect(intro).toBeVisible();
+    expect(await intro.evaluate((dialog) => dialog.matches(":modal"))).toBe(true);
+
+    const drawnShape = () =>
+      intro.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+        const sharpness = Math.min(window.devicePixelRatio, 2);
+        return [canvas.width / sharpness, canvas.height / sharpness].map(Math.round);
+      });
+    expect(await drawnShape()).toEqual([412, 800]);
+    await page.setViewportSize({ width: 800, height: 412 });
+    await expect.poll(drawnShape).toEqual([800, 412]);
+  });
+
   test("Escape skips it", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("studio-intro")).toBeVisible();

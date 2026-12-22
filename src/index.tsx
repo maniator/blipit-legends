@@ -25,8 +25,8 @@ window.setTimeout(() => {
 
 createRoot(document.getElementById("game")!).render(
   <ThemeProvider theme={theme}>
-    <RouterProvider router={router} />
     <StudioIntro />
+    <RouterProvider router={router} />
     {__IS_VERCEL_BUILD__ && <Analytics />}
   </ThemeProvider>,
 );

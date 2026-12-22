@@ -25,6 +25,10 @@ sh scripts/music/finish.sh /tmp/music/mix.wav src/features/gameplay/assets/main-
 
 The same score and samples give the same mix every time.
 
+## Studio intro
+
+`studioIntro.ts` makes the sound of the Gumlark studio's intro from scratch, with no recordings. It needs only Node and `ffmpeg`; the two commands are at the top of the file.
+
 ## Walk-up songs and TV break music
 
 `songs.py` has four original walk-up songs (hard rock, hip-hop, salsa, blues rock) and the music that opens a break on TV, which is the first line of the main theme. `band.py` plays and mixes them. The files go to `public/broadcast/audio/`. The instruments:

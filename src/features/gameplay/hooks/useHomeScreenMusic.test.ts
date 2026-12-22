@@ -1,4 +1,5 @@
 import * as announceModule from "@feat/gameplay/utils/announce";
+import { setIntroPlaying } from "@shared/components/StudioIntro/turn";
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +12,17 @@ describe("useHomeScreenMusic", () => {
     const start = vi.spyOn(announceModule, "startHomeScreenMusic").mockImplementation(() => {});
     vi.spyOn(announceModule, "stopHomeScreenMusic").mockImplementation(() => {});
     renderHook(() => useHomeScreenMusic(1));
+    expect(start).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the studio's intro, and doesn't start for a page left meanwhile", () => {
+    const start = vi.spyOn(announceModule, "startHomeScreenMusic").mockImplementation(() => {});
+    vi.spyOn(announceModule, "stopHomeScreenMusic").mockImplementation(() => {});
+    setIntroPlaying(true);
+    renderHook(() => useHomeScreenMusic(1));
+    renderHook(() => useHomeScreenMusic(1)).unmount();
+    expect(start).not.toHaveBeenCalled();
+    setIntroPlaying(false);
     expect(start).toHaveBeenCalledOnce();
   });
 

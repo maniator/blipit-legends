@@ -132,15 +132,7 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1280, height: 800 },
-        storageState: {
-          cookies: [],
-          origins: [
-            {
-              origin: "http://localhost:5173",
-              localStorage: [{ name: "_newEngine", value: "1" }],
-            },
-          ],
-        },
+        storageState: introSeenAt("http://localhost:5173", [{ name: "_newEngine", value: "1" }]),
       },
     },
 
