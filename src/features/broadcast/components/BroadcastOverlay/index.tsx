@@ -184,7 +184,6 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           $idle={controlsIdle}
           $deciding={deciding}
           $covered={panel !== null && !deciding}
-          $still={reducedMotion}
           data-idle={controlsIdle}
         >
           {replay ? (

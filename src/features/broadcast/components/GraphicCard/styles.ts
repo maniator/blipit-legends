@@ -3,13 +3,16 @@ import styled, { css, keyframes } from "styled-components";
 import { cq } from "../containerQueries";
 import { panelSurface } from "../shared.styles";
 
+/* Nothing over the 3D picture may animate transform or opacity: either one freezes the picture
+   for about 0.3 s in Chrome on Windows. */
 const enter = keyframes`
-  from { opacity: 0; transform: translateX(-16px); }
-  to { opacity: 1; transform: none; }
+  from { left: -16px; }
+  to { left: 0; }
 `;
 
 export const Card = styled.div<{ $still: boolean }>`
   ${panelSurface}
+  position: relative;
   display: flex;
   width: fit-content;
   max-width: min(100%, 520px);

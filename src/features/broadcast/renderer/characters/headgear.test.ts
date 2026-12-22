@@ -4,6 +4,7 @@ import path from "node:path";
 import { Texture, TextureLoader } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { takeTurn } from "@test/helpers/takeTurn";
 import { makeState } from "@test/testHelpers";
 
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
@@ -54,25 +55,24 @@ const silhouette = (part: PartGeometry, position: Float32Array, above = 0): Floa
     const [a, b, c] = [part.index[t] * 3, part.index[t + 1] * 3, part.index[t + 2] * 3];
     for (let i = 0; i <= density; i++) {
       for (let j = 0; j <= density - i; j++) {
-        const u = i / density;
-        const v = j / density;
-        const p = [0, 1, 2].map(
-          (k) =>
-            position[a + k] * (1 - u - v) + position[b + k] * u + position[c + k] * v - SKULL[k],
-        );
-        if (p[1] + SKULL[1] < above) continue;
-        const r = Math.hypot(p[0], p[1], p[2]);
-        const cell = cellOf(p, r);
+        const [u, v] = [i / density, j / density];
+        const w = 1 - u - v;
+        const y = position[a + 1] * w + position[b + 1] * u + position[c + 1] * v;
+        if (y < above) continue;
+        const x = position[a] * w + position[b] * u + position[c] * v - SKULL[0];
+        const z = position[a + 2] * w + position[b + 2] * u + position[c + 2] * v - SKULL[2];
+        const r = Math.hypot(x, y - SKULL[1], z);
+        const cell = cellOf(x, (y - SKULL[1]) / r, z);
         if (r > reach[cell]) reach[cell] = r;
       }
     }
   }
   return reach;
 };
-const cellOf = (p: number[], r: number): number => {
-  const around = Math.floor(((Math.atan2(p[0], p[2]) / Math.PI + 1) / 2) * (STEPS[0] - 1e-3));
-  const up = Math.floor(((p[1] / r + 1) / 2) * (STEPS[1] - 1e-3));
-  return up * STEPS[0] + around;
+const cellOf = (x: number, up: number, z: number): number => {
+  const around = Math.floor(((Math.atan2(x, z) / Math.PI + 1) / 2) * (STEPS[0] - 1e-3));
+  const row = Math.floor(((up + 1) / 2) * (STEPS[1] - 1e-3));
+  return row * STEPS[0] + around;
 };
 
 /** The jaw and neck are the business of straps and collars, not of hats. */
@@ -89,11 +89,12 @@ const isFace = (cell: number): boolean => {
 describe("headgear", () => {
   it.each(LEVELS.flatMap((l) => HATS.map((h) => [h, l] as const)))(
     "%s stays outside every head at the %s level",
-    (hat, level) => {
+    async (hat, level) => {
       const worn = assets.levels.get(level)!.get(hat)!;
       const lowest = hat === "helmet" ? ABOVE_EARS : undefined;
       const worst: [number, string][] = [];
-      BUILDS.forEach((shapes, build) => {
+      for (const [build, shapes] of BUILDS.entries()) {
+        await takeTurn();
         const { position: outside } = applyShapes(worn, shapes);
         const shell = silhouette(worn, outside);
         const lining = new HatLining(outside, worn.index);
@@ -117,13 +118,12 @@ describe("headgear", () => {
           const at = `up ${Math.floor(where / STEPS[0])} around ${where % STEPS[0]}`;
           worst.push([most, `${face} build ${build} ${at}`]);
         }
-      });
+      }
       worst.sort((a, b) => b[0] - a[0]);
       if (process.env.SHOW_FIT)
         console.warn(hat, level, `${(worst[0][0] * 1000).toFixed(1)} mm`, worst[0][1]);
       expect(worst[0][0], worst[0][1]).toBeLessThan(ALLOWED[level]);
     },
-    30_000,
   );
 
   it("keeps the catcher's cage in front of every face", () => {
@@ -141,5 +141,5 @@ describe("headgear", () => {
         expect(worst, at).toBeLessThan(0.0005);
       }
     }
-  }, 30_000);
+  });
 });
