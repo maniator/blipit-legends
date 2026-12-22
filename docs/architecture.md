@@ -22,7 +22,7 @@ The app uses **React Router v7** (`react-router` package — not `react-router-d
 
 `LeagueGamePage` gives each league game an address. The address only says which game: `loadLeagueGame` (`features/leagues/utils/leagueGame.ts`) reads from the season whether it can be played.
 
-- The season pages open it with `{ choice: "manage" | "watch" }` in `location.state`, which starts the game. The choice is cleared once followed, so a reload continues the game instead.
+- The season pages open it with `{ choice: "manage" | "watch" }` in `location.state`, which starts the game. Each choice is followed once (`LeagueGamePage/followedChoices.ts`), so a reload continues the game instead.
 - Without a choice, the game that was left continues if it is this one (`features/leagues/storage/keptLeagueGame.ts`). Otherwise the page asks, so a bookmark never starts a game.
 - A game that is finished, on a later day, in a season that ended, or not on this device is never played. The page says why.
 - `/game` with nothing to start hands over to the league page when a league game was played last.

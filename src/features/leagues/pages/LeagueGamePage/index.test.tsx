@@ -3,7 +3,7 @@ import * as React from "react";
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { continueLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { loadLeagueGame, setUpLeagueGame } from "@feat/leagues/utils/leagueGame";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,11 +42,7 @@ vi.mock("@feat/gameplay/components/Game", () => ({
 
 const openGame = { seasonId: "s_1", awayName: "Owls", homeName: "Foxes", status: "open" } as const;
 
-const openPage = (
-  state: unknown = null,
-  id = "sg_1",
-  loadSlowPage: () => Promise<null> = async () => null,
-) => {
+const openPage = (state: unknown = null, id = "sg_1", key = `key ${id}`) => {
   const ctx = { onGameSessionStarted: vi.fn(), onGameOver: vi.fn() };
   const router = createMemoryRouter(
     [
@@ -54,12 +50,11 @@ const openPage = (
         element: <Outlet context={ctx} />,
         children: [
           { path: "/game/league/:seasonGameId", element: <LeagueGamePage /> },
-          { path: "/slow", loader: loadSlowPage, element: <div data-testid="elsewhere" /> },
           { path: "*", element: <div data-testid="elsewhere" /> },
         ],
       },
     ],
-    { initialEntries: [{ pathname: `/game/league/${id}`, state }] },
+    { initialEntries: [{ pathname: `/game/league/${id}`, state, key }] },
   );
   render(<RouterProvider router={router} />);
   return router;
@@ -67,6 +62,7 @@ const openPage = (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionStorage.clear();
   vi.mocked(loadLeagueGame).mockResolvedValue({ ...openGame, playersSide: 1 });
   vi.mocked(setUpLeagueGame).mockImplementation(async (_db, id) => {
     return { seed: `seed of ${id}` } as ExhibitionGameSetup;
@@ -83,11 +79,23 @@ describe("LeagueGamePage", () => {
     expect(await screen.findByTestId("game")).toHaveAttribute("data-seed", "seed of sg_1");
     expect(setUpLeagueGame).toHaveBeenCalledWith(expect.anything(), "sg_1", managedTeam);
 
-    // A reload keeps the state, and must not start the game a second time.
+    // A reload keeps the history entry, and must not start the game a second time.
     fireEvent.click(screen.getByText("started"));
-    await waitFor(() => expect(router.state.location.state).toBeNull());
-    expect(screen.getByTestId("game")).toBeInTheDocument();
+    const { key } = router.state.location;
+    cleanup();
+    vi.mocked(continueLeagueGame).mockReturnValue(true);
+    openPage({ choice }, "sg_1", key);
+    expect(await screen.findByTestId("game")).toHaveAttribute("data-seed", "continued");
     expect(setUpLeagueGame).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not navigate when the game starts, which would cancel a Back", async () => {
+    const router = openPage({ choice: "watch" });
+    await screen.findByTestId("game");
+    const navigated = vi.fn();
+    router.subscribe(navigated);
+    fireEvent.click(screen.getByText("started"));
+    expect(navigated).not.toHaveBeenCalled();
   });
 
   it("continues the game that was left when it is opened by its address", async () => {
@@ -158,20 +166,6 @@ describe("LeagueGamePage", () => {
       pathname: "/game",
       state: { pendingLoadSave: save, pendingGameSetup: null },
     });
-  });
-
-  it("does not hold up a Back that is still loading its page", async () => {
-    let finishLoading = () => {};
-    const loading = new Promise<null>((resolve) => (finishLoading = () => resolve(null)));
-    const router = openPage({ choice: "watch" }, "sg_1", () => loading);
-    await screen.findByTestId("game");
-    void router.navigate("/slow");
-    await waitFor(() => expect(router.state.navigation.state).toBe("loading"));
-
-    fireEvent.click(screen.getByText("started"));
-    finishLoading();
-    expect(await screen.findByTestId("elsewhere")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/slow");
   });
 
   it("starts over for another league game", async () => {

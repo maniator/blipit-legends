@@ -9,7 +9,7 @@ import { continueLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
 import { loadLeagueGame, setUpLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { appLog } from "@shared/utils/logger";
-import { useLocation, useNavigate, useNavigation, useOutletContext, useParams } from "react-router";
+import { useLocation, useNavigate, useOutletContext, useParams } from "react-router";
 
 import { getDb } from "@storage/db";
 import type {
@@ -19,6 +19,7 @@ import type {
   LeagueGameLocationState,
 } from "@storage/types";
 
+import { isChoiceFollowed, markChoiceFollowed } from "./followedChoices";
 import LeagueGameNotice from "./LeagueGameNotice";
 
 type Choice = NonNullable<LeagueGameLocationState>["choice"];
@@ -40,9 +41,11 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
   const ctx = useOutletContext<AppShellOutletContext>();
   const navigate = useNavigate();
   const location = useLocation();
-  // What the player pressed to get here. It survives a reload, so it is cleared once followed.
-  const [choice, setChoice] = React.useState<Choice | null>(
-    () => (location.state as LeagueGameLocationState)?.choice ?? null,
+  // What the player pressed to get here. It survives a reload, but is followed only once.
+  const [choice, setChoice] = React.useState<Choice | null>(() =>
+    isChoiceFollowed(location.key)
+      ? null
+      : ((location.state as LeagueGameLocationState)?.choice ?? null),
   );
   const [view, setView] = React.useState<View>({ name: "loading" });
 
@@ -79,14 +82,10 @@ const OpenLeagueGame: React.FunctionComponent<{ seasonGameId: string }> = ({ sea
     };
   }, [seasonGameId, choice]);
 
-  const isLeavingRef = React.useRef(false);
-  isLeavingRef.current = useNavigation().state !== "idle";
-
-  const handleConsumeSetup = React.useCallback(() => {
-    // Navigating now would cancel a Back that is still loading the page it leads to.
-    if (isLeavingRef.current) return;
-    navigate(location.pathname, { replace: true, state: null });
-  }, [navigate, location.pathname]);
+  const handleConsumeSetup = React.useCallback(
+    () => markChoiceFollowed(location.key),
+    [location.key],
+  );
 
   const place = React.useMemo<GamePlace>(
     () => ({
