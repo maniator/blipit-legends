@@ -74,7 +74,9 @@ export const ModalCloseButton = styled.button`
 
 export const ModalBody = styled.div`
   overflow-y: auto;
-  flex: 1;
+  /* "flex: 1" starts from no height, and Safari then leaves the content a strip 40px high. */
+  flex: 1 1 auto;
+  min-height: 0;
   padding: ${({ theme }) => `${theme.spacing.xl} ${theme.spacing.xxxl}`};
 `;
 

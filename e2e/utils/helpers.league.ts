@@ -118,18 +118,17 @@ export const pitchesKept = (page: Page, seasonGameId?: string): Promise<number> 
     return Number(kept?.stateSnapshot.state.pitchKey ?? -1);
   }, seasonGameId);
 
-/** Simulates the final from its card on the season page, until the season has its champion. */
-export async function playFinal(page: Page): Promise<void> {
+/** Simulates the playoffs from the season page, one game at a time, until there is a champion. */
+export async function playPlayoffs(page: Page, { mostGames = 3 } = {}): Promise<void> {
   const champion = page.getByTestId("champion-card");
-  const simulate = page.getByTestId("simulate-final-game");
-  for (let game = 1; game <= 3 && !(await champion.isVisible()); game++) {
-    await simulate.click();
-    await expect(page.getByRole("link", { name: new RegExp(`^Game ${game}:`) })).toBeVisible({
-      timeout: 30_000,
-    });
+  const simulate = page.getByTestId("simulate-playoff-game");
+  const played = page.getByRole("link", { name: /^Game \d:/ });
+  for (let game = 1; game <= mostGames && !(await champion.isVisible()); game++) {
+    await simulate.first().click();
+    await expect(played).toHaveCount(game, { timeout: 30_000 });
     // Either the next game can be simulated, or the season is over.
     await expect(simulate.or(champion).first()).toBeVisible();
-    if (await simulate.isVisible()) await expect(simulate).toBeEnabled();
+    if (await simulate.first().isVisible()) await expect(simulate.first()).toBeEnabled();
   }
   await expect(champion).toBeVisible({ timeout: 15_000 });
 }

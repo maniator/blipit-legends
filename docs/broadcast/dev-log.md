@@ -126,6 +126,11 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - People lean by the way they travel, never by the way they face.
 - Pinch hitters stroll out of the dugout on their own side of the bat and take a practice swing.
 
+## 2026-12-22 — Pitch speeds
+
+- In games on the new engine the score box has a line with the last pitch, "94 mph Fastball", on every size of screen. The lower-left card then leaves the name out.
+- It appears when the ball gets to the plate (`thrownAt` in the play script, `thrown` in the Director's snapshot), before the outcome, and says nothing about it. It stays until the next play begins, which clears a left-handed batter's bat on small phones and makes the same speed twice in a row look like two pitches. At Fast it stays until the same batter's next pitch gets there, or it would be gone in under a second. A replay shows the speed of the pitch in it. On phones it makes way for a manager decision or an open panel, and at the final it goes.
+
 ## 2026-12-22 — More TV graphics
 
 - Opening title with the starting pitchers, both lineups, the line score at every break, "Due up", and career numbers on a hitter's first trip (and beside a new pitcher on wide screens).

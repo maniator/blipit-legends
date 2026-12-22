@@ -39,17 +39,18 @@ Pre-commit hooks (Husky + lint-staged) auto-run ESLint fix, Prettier, and Vitest
 
 ## Detailed Reference Docs
 
-| Doc                               | Contents                                                                                                                                                                                  |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs/repo-layout.md`             | Full directory tree, path aliases, feature ownership                                                                                                                                      |
-| `docs/architecture.md`            | Route architecture, auto-play scheduler, Manager Mode, notifications                                                                                                                      |
-| `docs/rxdb-persistence.md`        | RxDB setup, schema versioning/migrations, SaveStore/CustomTeamStore APIs                                                                                                                  |
-| `docs/e2e-testing.md`             | Playwright projects, helpers, `data-testid` reference, visual snapshots, CI                                                                                                               |
-| `docs/style-guide.md`             | **Consult before any new color, font size, or component** — owned by Sally (`bmad-agent-ux-designer`); color palette, typography, breakpoints, all button variants, forms, modals, tables |
-| `docs/project-context.md`         | **bmad persistent facts** — loaded by all bmad agents; routing table, critical code rules                                                                                                 |
-| `.github/copilot-instructions.md` | Technical gotchas, code conventions, full agent routing table                                                                                                                             |
-| `.github/agents/README.md`        | Agent routing guide — bmad agents + 3 operational specialists                                                                                                                             |
-| `AGENTS.md`                       | Thin routing pointer to all canonical agent sources                                                                                                                                       |
+| Doc                                           | Contents                                                                                                                                                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/repo-layout.md`                         | Full directory tree, path aliases, feature ownership                                                                                                                                      |
+| `docs/architecture.md`                        | Route architecture, auto-play scheduler, Manager Mode, notifications                                                                                                                      |
+| `docs/rxdb-persistence.md`                    | RxDB setup, schema versioning/migrations, SaveStore/CustomTeamStore APIs                                                                                                                  |
+| `docs/e2e-testing.md`                         | Playwright projects, helpers, `data-testid` reference, visual snapshots, CI                                                                                                               |
+| `docs/style-guide.md`                         | **Consult before any new color, font size, or component** — owned by Sally (`bmad-agent-ux-designer`); color palette, typography, breakpoints, all button variants, forms, modals, tables |
+| `packages/*/README.md`, `help-site/README.md` | **Read before changing that package** and keep up to date with it; deeper docs in `packages/*/docs/`                                                                                      |
+| `docs/project-context.md`                     | **bmad persistent facts** — loaded by all bmad agents; routing table, critical code rules                                                                                                 |
+| `.github/copilot-instructions.md`             | Technical gotchas, code conventions, full agent routing table                                                                                                                             |
+| `.github/agents/README.md`                    | Agent routing guide — bmad agents + 3 operational specialists                                                                                                                             |
+| `AGENTS.md`                                   | Thin routing pointer to all canonical agent sources                                                                                                                                       |
 
 ## Architecture
 
@@ -112,6 +113,7 @@ All simulation randomness flows through `src/shared/utils/rng.ts` (mulberry32 PR
 - **`@storage/*` alias** — import from `@storage/db`, `@storage/types`, `@storage/hash`, `@storage/generateId`, `@storage/saveIO`; never relative paths across directories.
 - **`generateId.ts` is the only source of DB IDs** — use `generateTeamId()`, `generatePlayerId()`, `generateSaveId()`. Never `Date.now()` or `Math.random()` for IDs.
 - **`fnv1a` hash from `@storage/hash`** (in `packages/league`, from its `base`) — never reimplement it.
+- **Every package has its own README and docs** (`packages/*/README.md`, `packages/*/docs/`, `help-site/README.md`). Read them before you change the package, and update them in the same pull request. A new package gets a README; `yarn lint` fails without one. What goes in it: `CONTRIBUTING.md`, "Package docs".
 - **Team, stat and season rules live in `packages/league`** (`@blipit/league`); the old paths in `src/` pass them on. See `docs/project-context.md`.
 - Run `yarn lint:fix` after adding imports to auto-sort them.
 

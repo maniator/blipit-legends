@@ -3,6 +3,8 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { addUmpires, assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
+import type { PitchingPlans } from "./bullpen";
+import { fillPens } from "./bullpen";
 import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
 import { postCoaches } from "./coaches";
@@ -25,8 +27,10 @@ export interface BuildOptions {
   /** Where the previous script left everyone; null when the broadcast joins the game here. */
   stage: Stage | null;
   pacing: Exclude<Pacing, "instant">;
-  /** Somebody watches from the stands, so the dugouts are in view the whole time. */
+  /** Somebody watches from the stands, so the dugouts and bullpens are in view the whole time. */
   fromStands?: boolean;
+  /** Who may relieve whom, for the bullpens. */
+  plans?: PitchingPlans;
 }
 
 /** How long the picture stays on the play once it is over. */
@@ -53,7 +57,8 @@ const keyOf = (event: PlayEvent): string => {
 
 /** Turns one typed event into the complete, synchronized picture of it. Pure. */
 export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
-  const { stage, pacing, fromStands = false } = options;
+  const { stage, pacing, fromStands = false, plans } = options;
+  const pens = (seconds: number) => ({ stage, plans, seconds, fromStands });
   const bench = (over: number) => ({ stage, throughout: fromStands ? over : null });
   const draft = new ScriptDraft(event.before);
   draft.significance = significanceOf(event);
@@ -63,7 +68,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.hold(0, "P", "glove");
     const seconds =
       event.kind === "pitching_change"
-        ? changePitcher(draft, event, pacing)
+        ? changePitcher(draft, event, { stage, pacing, fromStands, plans })
         : event.kind === "pinch_hitter"
           ? pinchHit(draft, event, { stage, pacing })
           : event.kind === "pinch_runner"
@@ -75,6 +80,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
+    fillPens(draft, event, pens(seconds));
     const fromBench = event.kind === "pinch_hitter" || event.kind === "pinch_runner";
     if (fromStands || fromBench) fillBench(draft, event, bench(seconds));
     return draft.finish(event, seconds);
@@ -86,15 +92,18 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     const t = assembly.ready;
     draft.quiet.push([0, t]);
     draft.revealAt = t;
+    draft.thrownAt = t;
     draft.shot({ t: 0, kind: "wide", subject: null });
     const end = awardFirst(draft, event, { t, hurried: pacing === "fast" });
     directResult(draft, event, pacing);
+    fillPens(draft, event, pens(end));
     if (fromStands) fillBench(draft, event, bench(end));
     return draft.finish(event, end);
   }
 
   draft.quiet.push([0, assembly.ready]);
   const delivery = deliver(draft, event, { assembly, vary });
+  draft.thrownAt = delivery.cross;
   directBuildUp(draft, event, { assembly, delivery, vary });
   let over = act(draft, event, { delivery, vary, hurried: pacing === "fast", stage, pacing });
   directResult(draft, event, pacing);
@@ -121,6 +130,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   if (event.kind === "pitch" && event.result === "homerun" && !event.endsGame)
     makeRoom(draft, { since: draft.revealAt, until: over });
   const duration = over + (settled ? 0.2 : 0);
+  fillPens(draft, event, pens(duration));
   fillBench(draft, event, bench(duration));
   draft.quiet.push([relaxed, duration]);
   const script = draft.finish(event, duration);
