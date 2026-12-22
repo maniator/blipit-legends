@@ -2,6 +2,8 @@ import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export const Wrapper = styled.div`
+  /* Keeps its height when the page is crowded: what scrolls sideways could shrink to nothing. */
+  flex: none;
   overflow-x: auto;
   margin: ${({ theme }) => theme.spacing.sm} 0 0;
 
