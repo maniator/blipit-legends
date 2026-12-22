@@ -385,6 +385,11 @@ development_status:
     status: done
     description: "Story 14.13: PRs 395 and 408"
 
+  14-14-a-pregame-with-starters-lineups-and-warm-ups:
+    status: review
+    priority: P1
+    description: "Story 14.14: Introductions are in. Left: their recordings, team warm-ups and starters in the bullpens"
+
   14-15-radio-plays-on-with-the-phone-locked:
     status: done
     description: "Story 14.15: PRs 412 and 453. The owner confirmed it on their phone on 2026-12-22"
