@@ -56,8 +56,8 @@ it.each([
 });
 
 it("closes in on the fans who get a foul ball, when it stays to look", () => {
-  let looked = 0;
-  for (const seed of [42, 11]) {
+  const looked = new Set<string>();
+  for (const seed of [42, 11, 7]) {
     let stage: Stage | null = null;
     for (const event of playGame(seed).events) {
       const script = buildPlayScript(event, { stage, pacing: "realistic" });
@@ -66,7 +66,7 @@ it("closes in on the fans who get a foul ball, when it stays to look", () => {
       const cut = landed && script.shots.find((shot) => shot.t > landed.t0);
       if (event.kind !== "pitch" || event.result || !landed || !cut || cut.t < landed.t0 + 2)
         continue;
-      looked++;
+      looked.add(script.shots.findLast((shot) => shot.t <= landed.t0)!.kind);
       const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
       const rig = new CameraRig(camera);
       for (let time = landed.t0 - 2; time < cut.t - 0.5; time += DT)
@@ -79,5 +79,5 @@ it("closes in on the fans who get a foul ball, when it stays to look", () => {
       expect(Math.hypot(seen.x, seen.y)).toBeLessThan(0.3);
     }
   }
-  expect(looked).toBeGreaterThan(2);
+  expect([...looked].sort()).toEqual(["behind_pitcher", "center_field"]);
 });

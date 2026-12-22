@@ -51,7 +51,8 @@ const FANS = [8, 4.8] as const;
 
 /** Where a ball came down in the seats, once it has, if the camera stays long enough to look. */
 const catchAt = ({ script, shot, until }: Assignment, time: number): Vec3 | null => {
-  const follows = shot.subject === "ball" || shot.kind === "center_field";
+  const follows =
+    shot.subject === "ball" || shot.kind === "center_field" || shot.kind === "behind_pitcher";
   const last = follows && script.ball.findLast(({ t0 }) => t0 <= time);
   if (!last || last.kind !== "dead" || last.at[1] < 1) return null;
   return until > last.t0 + WORTH_CLOSING_IN ? last.at : null;
