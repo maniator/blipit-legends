@@ -82,6 +82,19 @@ describe("getting the 3D code before importing it", () => {
     await expect(fetchCode()).resolves.toBeUndefined();
   });
 
+  it("does not try an older build's code, which this page cannot use", async () => {
+    const script = document.createElement("script");
+    script.type = "module";
+    Object.defineProperty(script, "src", { value: at("assets/index-new.js") });
+    vi.spyOn(document, "querySelector").mockReturnValue(script);
+    saved.set(CODE_CACHE, new Map([[at("assets/broadcast/index-old.js"), "code"]]));
+    const old = { page: "assets/index-old.js", files: [{ path: CODE, bytes: 1, hash: "a" }] };
+    saved.set(MEDIA_CACHE, new Map([[LIST, JSON.stringify(old)]]));
+    site = new Map();
+    await expect(fetchCode()).rejects.toThrow(TypeError);
+    vi.restoreAllMocks();
+  });
+
   it("leaves a build without a list, as in development, to the import", async () => {
     site.set(LIST, new Response("<html>", { headers: { "Content-Type": "text/html" } }));
     await expect(fetchCode()).resolves.toBeUndefined();

@@ -27,8 +27,9 @@ export const fetchCode = async (): Promise<void> => {
   try {
     list = await listIn(await fetch(url(LIST), { cache: "no-cache" }));
   } catch (error) {
-    // Out of reach, but some 3D code is on the device: it may well be all that is needed.
-    if (saved.size > 0) return;
+    // Out of reach, but some 3D code is on the device. Unless it is known to be an older build's,
+    // it may well be all that is needed.
+    if (saved.size > 0 && !(copy && isNewerThanPage(copy))) return;
     throw error;
   }
   // A development server has no list, and a newer build's list does not name this page's files.

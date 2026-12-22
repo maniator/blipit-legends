@@ -11,13 +11,15 @@ const source: PresentationSource = {
 
 const open = async (whenReady = () => Promise.resolve()) => {
   const attach = vi.fn();
-  const gate = { attach } as unknown as PresentationGate;
+  const release = vi.fn();
+  const hold = vi.fn(() => release);
+  const gate = { attach, hold } as unknown as PresentationGate;
   const view = renderHook((props) => useHeldBack({ gate, source, whenReady, ...props }), {
     initialProps: { ready: false, park: "Oaks" },
   });
   const setReady = (ready: boolean, park = "Oaks") =>
     act(async () => view.rerender({ ready, park }));
-  return { attach, setReady, unmount: view.unmount };
+  return { attach, hold, release, setReady, unmount: view.unmount };
 };
 
 describe("holding the page back to what has been shown", () => {
@@ -34,6 +36,17 @@ describe("holding the page back to what has been shown", () => {
     await setReady(false);
     await setReady(true);
     expect(attach.mock.calls).toEqual([[source]]);
+  });
+
+  it("throws no pitch until the rebuilt picture is there", async () => {
+    const { hold, release, setReady } = await open();
+    await setReady(true);
+    expect(hold).not.toHaveBeenCalled();
+    await setReady(false);
+    expect(hold).toHaveBeenCalledTimes(1);
+    expect(release).not.toHaveBeenCalled();
+    await setReady(true);
+    expect(release).toHaveBeenCalledTimes(1);
   });
 
   it("starts over, welcome included, for another game in another park", async () => {

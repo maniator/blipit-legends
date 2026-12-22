@@ -44,4 +44,9 @@ export const useHeldBack = ({ gate, source, park, ready, whenReady }: Options): 
     attach(source);
     return () => attach(null);
   }, [attach, open, source]);
+
+  // Nor is anything new thrown behind the loading screen, whatever the pace.
+  const hold = gate?.hold;
+  const blind = open && !ready;
+  React.useEffect(() => (hold && blind ? hold() : undefined), [hold, blind]);
 };
