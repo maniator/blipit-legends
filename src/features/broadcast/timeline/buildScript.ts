@@ -121,7 +121,9 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   const duration = over + (settled ? 0.2 : 0);
   fillBench(draft, event, bench(duration));
   draft.quiet.push([relaxed, duration]);
-  return withFieldCalls(draft.finish(event, duration));
+  const script = draft.finish(event, duration);
+  // At high speed a shout would still be going on in the next play.
+  return pacing === "fast" ? script : withFieldCalls(script);
 };
 
 const act = (

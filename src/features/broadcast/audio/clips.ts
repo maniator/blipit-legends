@@ -71,7 +71,6 @@ export const CLIP_NAMES = [
   "call_short_going",
   "call_catcher_got",
   "call_catcher_one",
-  "call_catcher_two",
   "pa_pregame",
   "pa_stretch",
   "pa_pitching_change",

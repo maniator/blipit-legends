@@ -79,14 +79,24 @@ const single = (wave, { pitch, shout, wet, loudness }) => {
   });
   return [left];
 };
-const cutAt = (wave, cuts) =>
-  [0, ...cuts].map((from, i) => wave.slice(from * VOICE_RATE, (cuts[i] ?? Infinity) * VOICE_RATE));
-const sessionClips = (prefix, { clips, line, cuts }, options) => {
+/** Louder than this is speech. A breath between two shouts reaches about 0.03. */
+const SILENT = 0.04;
+/** Cuts at given places, which only suit one reading: another one would be cut in mid-word. */
+const cutAt = (wave, cuts, until = wave.length / VOICE_RATE) => {
+  const ends = [...cuts, until];
+  for (const cut of ends) {
+    const around = wave.slice((cut - 0.03) * VOICE_RATE, (cut + 0.03) * VOICE_RATE);
+    if (around.some((v) => Math.abs(v) > SILENT)) throw new Error(`Somebody speaks at ${cut} s`);
+  }
+  return ends.map((to, i) => wave.slice((ends[i - 1] ?? 0) * VOICE_RATE, to * VOICE_RATE));
+};
+const sessionClips = (prefix, { clips, line, cuts, until, unused = [] }, options) => {
   const wave = loadLine(cache, line);
-  const pieces = cuts ? cutAt(wave, cuts) : cutInto(wave, VOICE_RATE, clips.length);
+  const pieces = cuts ? cutAt(wave, cuts, until) : cutInto(wave, VOICE_RATE, clips.length);
   clips.forEach((clip, i) => {
     const name = `${prefix}_${clip}`;
-    if (wanted(name)) encode(path.join(out, `${name}.mp3`), single(pieces[i], options), "48k");
+    if (wanted(name) && !unused.includes(clip))
+      encode(path.join(out, `${name}.mp3`), single(pieces[i], options), "48k");
   });
 };
 const UMPIRE_AIR = { pitch: 0.95, shout: 0.15, wet: 0.22, loudness: -16 };
