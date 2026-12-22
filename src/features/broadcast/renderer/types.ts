@@ -140,6 +140,8 @@ export type LoadCharacterLibrary = (options: {
   /** Fetch only these faces, for a picture of a few known people. */
   faces?: readonly string[];
   onProgress?: (fraction: number) => void;
+  /** Called when a team's logo appears on its uniforms, a moment after the first player. */
+  onLogo?: () => void;
   signal?: AbortSignal;
 }) => Promise<CharacterLibrary>;
 

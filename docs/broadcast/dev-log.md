@@ -2,6 +2,13 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Team logos on uniforms
+
+- Players and coaches wear their team's mascot on the left sleeve, 8.8 cm wide, and its letter on the front of caps and batting helmets. Catcher's helmets have none, because the mask is in front. The league's mark keeps its places.
+- `renderer/characters/teamMarks.ts` draws both from the team's saved logo into one texture per team, 256 to 1024 pixels wide by picture quality, in the colors worn on the field. No file is downloaded for a team. The drawings load with the first player, and caps show the plain letter until they are ready. Teams that aren't saved any more keep the plain letter, and umpires wear only the league's mark.
+- They are placed and measured the same way as the league's mark, so `leagueMark.test.ts` covers both: left-handers and helmets for the other ear never show them reversed.
+- The fox's tail on an F now curls behind the letter. In front of its foot it read as an E.
+
 ## 2026-12-22 — Fielders call for the ball
 
 - Approved by the owner as a sample. "I got it!" and "Mine!" under a high fly, "You take it!" from a teammate close by, "One!" from the catcher on a slow ball with nobody on, and "He's going!" when a runner breaks. None at Fast, where they would run into the next play.

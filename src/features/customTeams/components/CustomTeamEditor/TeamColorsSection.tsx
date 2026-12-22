@@ -111,6 +111,7 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({
   const paleMain = road.jersey !== colors.primary;
   const letters = (state.abbreviation.trim() || "BL").toUpperCase();
   const player = state.lineup[0]?.name.trim().split(/\s+/).pop() || "Blipit";
+  const logo = state.mascot === undefined ? undefined : { mascot: state.mascot };
   const setColors = (change: Partial<TeamColors>) =>
     dispatch({ type: "SET_COLORS", colors: { ...colors, ...change } });
 
@@ -131,7 +132,12 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({
             </PreviewRow>
           )}
           {in3D ? (
-            <UniformModel colors={colors} abbreviation={letters} player={player} />
+            <UniformModel
+              colors={colors}
+              abbreviation={letters}
+              player={player}
+              logo={{ id: teamId, name: state.name, city: state.city, logo }}
+            />
           ) : (
             <UniformPreview colors={colors} abbreviation={state.abbreviation} />
           )}

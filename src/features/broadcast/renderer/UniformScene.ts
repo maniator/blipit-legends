@@ -1,5 +1,6 @@
 import { REST_SKELETON, sampleMotion, solvePose } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
+import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import {
   ACESFilmicToneMapping,
   CircleGeometry,
@@ -27,6 +28,8 @@ export interface UniformTeam {
   abbreviation: string;
   /** Last name on the back. */
   player: string;
+  /** What the logo is drawn from. */
+  logo: TeamWithLogo;
 }
 
 interface Model {
@@ -97,28 +100,31 @@ export class UniformScene {
     baseUrl: string,
     signal: AbortSignal,
   ): Promise<UniformScene> {
+    let scene: UniformScene | null = null;
     const library = await loadCharacterLibrary({
       quality: "medium",
       baseUrl,
       signal,
+      onLogo: () => scene?.draw(),
       faces: MODELS.map(({ spec }) => createIdentity({ ...spec, kind: "player" }).face),
     });
     try {
       signal.throwIfAborted();
-      return new UniformScene(new WebGLRenderer({ canvas, antialias: true }), library);
+      scene = new UniformScene(new WebGLRenderer({ canvas, antialias: true }), library);
+      return scene;
     } catch (error) {
       library.dispose();
       throw error;
     }
   }
 
-  dress({ colors, abbreviation, player }: UniformTeam): void {
+  dress({ colors, abbreviation, player, logo }: UniformTeam): void {
     this.cast.forEach((character) => character.dispose());
     this.cast = MODELS.map(({ motion, spec, home }, i) => {
       const character = this.library.create({
         ...spec,
         kind: "player",
-        look: { ...colors, home, abbreviation },
+        look: { ...colors, home, abbreviation, logo },
         jerseyName: player,
         catcherGear: false,
       });

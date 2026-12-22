@@ -6,8 +6,9 @@ import { applyShapes } from "./shape";
 
 /**
  * The league's mark, sewn on everybody's right sleeve and the back of every hat, and the team's own
- * logo on the left sleeve and the front of caps and batting helmets. Each is projected straight onto the bind pose, so a helmet or glove that is modeled
- * for the other side and reflected can never turn it around.
+ * logo on the left sleeve and the front of caps and batting helmets. Each is projected straight
+ * onto the bind pose, so a helmet or glove that is modeled for the other side and reflected can
+ * never turn it around.
  */
 export interface Placement {
   /** The whole tile, in metres; the drawing leaves a small margin. */

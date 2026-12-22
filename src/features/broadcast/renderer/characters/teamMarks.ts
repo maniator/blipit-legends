@@ -15,6 +15,9 @@ export interface TeamMark {
 /** Height in pixels of the texture, which is twice as wide. */
 const HEIGHT: Record<QualityLevel, number> = { low: 128, medium: 256, high: 512, ultra: 512 };
 
+/** Two teams on the field, and a few to spare. */
+const MOST_KEPT = 6;
+
 /**
  * Gives see-through pixels the average color of the drawing's edge. They are black otherwise, and
  * from far away that would darken the edge.
@@ -72,7 +75,10 @@ export class TeamMarks {
   private readonly known = new Map<string, TeamMark>();
   private open = true;
 
-  constructor(private readonly quality: QualityLevel) {}
+  constructor(
+    private readonly quality: QualityLevel,
+    private readonly onDrawn?: () => void,
+  ) {}
 
   /** Null for umpires, and for teams that aren't saved any more. */
   of(look: TeamLook | null): TeamMark | null {
@@ -83,9 +89,18 @@ export class TeamMarks {
     if (!mark) {
       mark = { map: { value: new Texture() }, shown: { value: 0 } };
       this.known.set(key, mark);
+      this.forgetOldest();
       void this.draw(look, mark);
     }
     return mark;
+  }
+
+  /** The team editor asks for a new logo with every color someone tries. */
+  private forgetOldest(): void {
+    if (this.known.size <= MOST_KEPT) return;
+    const [oldest] = this.known.keys();
+    this.known.get(oldest)!.map.value.dispose();
+    this.known.delete(oldest);
   }
 
   private async draw(look: TeamLook, { map, shown }: TeamMark): Promise<void> {
@@ -98,6 +113,7 @@ export class TeamMarks {
       texture.anisotropy = 8;
       texture.needsUpdate = true;
       shown.value = 1;
+      this.onDrawn?.();
     } catch (error) {
       appLog.warn("[broadcast] Could not draw a team's logo:", error);
     }

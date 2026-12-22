@@ -23,6 +23,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   colors,
   abbreviation,
   player,
+  logo,
   onRetry,
 }) => {
   const holder = React.useRef<HTMLDivElement>(null);
@@ -30,6 +31,8 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   const [status, setStatus] = React.useState<Status>("loading");
   const [degrees, setDegrees] = React.useState(0);
   const { primary, secondary } = colors;
+  const { id, name, city } = logo;
+  const mascot = logo.logo?.mascot;
 
   React.useEffect(() => {
     const host = holder.current;
@@ -74,11 +77,12 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     if (!scene) return;
     // New uniforms take a moment to make, so wait until typing or dragging a color pauses.
     const timer = setTimeout(() => {
-      scene.dress({ colors: { primary, secondary }, abbreviation, player });
+      const team = { id, name, city, logo: mascot ? { mascot } : undefined };
+      scene.dress({ colors: { primary, secondary }, abbreviation, player, logo: team });
       setStatus("ready");
     }, 100);
     return () => clearTimeout(timer);
-  }, [scene, primary, secondary, abbreviation, player]);
+  }, [scene, primary, secondary, abbreviation, player, id, name, city, mascot]);
   React.useEffect(() => scene?.turn(degrees * RADIANS), [scene, degrees]);
 
   const drag = (event: React.PointerEvent) => {
