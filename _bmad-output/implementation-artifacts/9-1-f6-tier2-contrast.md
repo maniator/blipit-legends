@@ -2,7 +2,7 @@
 
 **Sprint:** Sprint 2  
 **Epic:** F6 — Low-Contrast Text (Tier 2)  
-**Status:** planned  
+**Status:** done ([#263](https://github.com/maniator/blipit-legends/pull/263))  
 **Owner:** Amelia (impl) → Sally (WCAG sign-off)  
 **Effort:** M (depends on snapshot count)  
 **WCAG:** 1.4.3 "Contrast (Minimum)" Level AA (≥ 4.5:1)
