@@ -125,7 +125,8 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     const shown = teamColorsOf({ id: teamId, colors: state.colors });
     const before = teamColorsOf({ id: teamId, colors: saved.colors });
     const colorsChanged = shown.primary !== before.primary || shown.secondary !== before.secondary;
-    const logoChanged = state.mascot !== saved.mascot;
+    const logoChanged =
+      state.mascot !== saved.mascot || state.logoOnUniforms !== saved.logoOnUniforms;
     // Compared by content, so an edit that was undone doesn't count. Adding a player always does:
     // removing an imported one again still has to reach the database.
     const rosterChanged = state.playerAdded || rosterText(state) !== rosterText(saved);

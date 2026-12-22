@@ -2,6 +2,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import type { CrowdMusic } from "@blipit/scene3d/renderer/types";
 import type {
   ActorRole,
+  BenchLine,
   CrowdReaction,
   OrganPiece,
   PlayerCall,
@@ -37,6 +38,8 @@ export interface StadiumAudio {
   playUmpire(call: UmpireCall): void;
   /** A fielder shouting to the others. Nothing is heard if they have no recording of it. */
   playPlayer(call: PlayerCall, by: ActorRole, at: Vec3): void;
+  /** Someone in the home dugout. Silent when the same words were heard a short while ago. */
+  playBench(line: BenchLine): void;
   playCrowd(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
   /**
    * Returns the seconds the piece will last; it fades out by `maxDuration`. When a home hitter

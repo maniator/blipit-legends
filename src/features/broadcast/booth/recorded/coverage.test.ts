@@ -9,6 +9,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { airGame, makeNamedMatchup, RUN_WORDS } from "../testing/transcript";
 import type { Announcer } from "../types";
 import { PINCH_RUNNER, PINCH_RUNNER_COLOR } from "../writer/phrases/breaks";
+import { CLOSE_PITCH_SENTENCES } from "../writer/phrases/closePitches";
 import type { ClipLibrary } from "./library";
 import { createClipLibrary } from "./library";
 
@@ -63,6 +64,12 @@ it("has a call for a pinch runner at every base, and an answer to it", () => {
   for (const base of ["first", "second", "third"])
     expect(says("play_by_play", PINCH_RUNNER, base)).toEqual([]);
   expect(says("color", PINCH_RUNNER_COLOR, "")).toEqual([]);
+});
+
+it("has all that Walt says about a close pitch", () => {
+  const said = CLOSE_PITCH_SENTENCES.play_by_play.map(({ text }) => text);
+  expect(said.length).toBeGreaterThan(30);
+  expect(said.filter((text) => library.find("play_by_play", text) === null)).toEqual([]);
 });
 
 it("knows the last names that the game gives its players", () => {

@@ -13,6 +13,7 @@ yarn typecheck:help
 - **Pages** are in `src/content/docs/`, one file for each topic. The side menu is in `astro.config.mjs`.
 - **A new topic** goes into the side menu and onto the start page (`index.mdx`), and raises `TOPIC_COUNT` in `e2e/tests/help-page.spec.ts`.
 - **Write for players.** Say what they see and press, not how the code works. A change to a feature that a page explains changes the page too.
+- **Title and description** at the top of a page are what search results show ([docs/seo.md](../docs/seo.md)). Every page needs its own description, up to about 155 characters.
 - **Import numbers that the game decides**, where practical, so the help can't fall behind. `saves.mdx` takes the number of saves from the app's code.
 - **Link to a page** of the app instead of describing the way there.
 - **Headings are addresses.** The game's questions open the heading that explains them (`src/features/help/helpAddress.ts`). `yarn build:help` fails when one is gone.

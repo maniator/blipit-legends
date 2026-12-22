@@ -19,13 +19,15 @@ import { REST_SKELETON, sampleMotion, solvePose } from "../motion";
 import type { MotionName } from "../motion/types";
 import { loadCharacterLibrary } from "./characters";
 import { createIdentity } from "./characters/identity";
-import type { Character, CharacterLibrary, CharacterSpec } from "./types";
+import type { Character, CharacterLibrary, CharacterSpec, DrawLogos, TeamLook } from "./types";
 
 export interface UniformTeam {
   colors: TeamColors;
   abbreviation: string;
   /** Last name on the back. */
   player: string;
+  /** What the logo is drawn from. */
+  logo: NonNullable<TeamLook["logo"]>;
 }
 
 interface Model {
@@ -95,29 +97,34 @@ export class UniformScene {
     canvas: HTMLCanvasElement,
     baseUrl: string,
     signal: AbortSignal,
+    drawLogos: DrawLogos,
   ): Promise<UniformScene> {
+    let scene: UniformScene | null = null;
     const library = await loadCharacterLibrary({
       quality: "medium",
       baseUrl,
       signal,
+      drawLogos,
+      onLogo: () => scene?.draw(),
       faces: MODELS.map(({ spec }) => createIdentity({ ...spec, kind: "player" }).face),
     });
     try {
       signal.throwIfAborted();
-      return new UniformScene(new WebGLRenderer({ canvas, antialias: true }), library);
+      scene = new UniformScene(new WebGLRenderer({ canvas, antialias: true }), library);
+      return scene;
     } catch (error) {
       library.dispose();
       throw error;
     }
   }
 
-  dress({ colors, abbreviation, player }: UniformTeam): void {
+  dress({ colors, abbreviation, player, logo }: UniformTeam): void {
     this.cast.forEach((character) => character.dispose());
     this.cast = MODELS.map(({ motion, spec, home }, i) => {
       const character = this.library.create({
         ...spec,
         kind: "player",
-        look: { ...colors, home, abbreviation },
+        look: { ...colors, home, abbreviation, logo },
         jerseyName: player,
         catcherGear: false,
       });

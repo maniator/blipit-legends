@@ -129,6 +129,20 @@ describe("useAutoPlayScheduler", () => {
     expect(handleClick).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["the browser's voice", false, 8000],
+    ["the recorded announcers", true, 20000],
+  ])("waits for %s, but not for ever", (_, booth, limit) => {
+    const handlePitch = vi.fn();
+    vi.spyOn(announceModule, "isSpeechPending").mockReturnValue(true);
+    vi.spyOn(announceModule, "isBoothTalking").mockReturnValue(booth);
+    renderScheduler({ gameStarted: true, speed: 100, handlePitch });
+    vi.advanceTimersByTime(limit - 200);
+    expect(handlePitch).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(800);
+    expect(handlePitch).toHaveBeenCalledTimes(1);
+  });
+
   it("adds 1500ms pause at half-inning transition when muted", () => {
     const handleClick = vi.fn();
     vi.spyOn(announceModule, "isSpeechPending").mockReturnValue(false);

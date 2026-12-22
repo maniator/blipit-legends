@@ -1,6 +1,6 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
-import { pitchPoint } from "@blipit/scene3d/field/strikeZone";
+import { CONTACT_Z, pitchPoint } from "@blipit/scene3d/field/strikeZone";
 import { batSweetSpot, getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import {
@@ -35,8 +35,6 @@ const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
   changeup: { time: 0.51, bend: [2.4, 0.5, 0] },
 };
 
-/** Depth of the contact plane, just in front of the plate. */
-const CONTACT_Z = -0.5;
 const MITT_Z = 1.15;
 /** Half the thickness of the bat where it meets the ball. */
 const BARREL = 0.031;

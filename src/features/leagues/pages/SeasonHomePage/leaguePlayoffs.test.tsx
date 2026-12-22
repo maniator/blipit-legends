@@ -213,7 +213,7 @@ it("plays both leagues, and stops at the player's own games", async () => {
   await waitFor(() => expect(screen.getByRole("heading", { name: "The playoffs" })).toHaveFocus());
   expect(await statusOf("east-semi1", 1)).toBe("scheduled");
   expect(await statusOf("west-semi1", 2)).toBe("scheduled");
-}, 40_000);
+});
 
 it("plays one day of the playoffs for someone who only watches", async () => {
   await startSeason(null);
@@ -232,7 +232,7 @@ it("plays one day of the playoffs for someone who only watches", async () => {
   const button = await screen.findByRole("button", { name: "Simulate today's games" });
   await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled", "true"));
   expect(await statusOf("east-semi1", 2)).toBe("scheduled");
-}, 40_000);
+});
 
 it("folds the semifinals away once the finals of the leagues begin", async () => {
   await startSeason(null);

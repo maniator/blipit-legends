@@ -77,7 +77,7 @@ describe("a game on the new engine", () => {
     expect(record).toMatchObject({ status: "final", body: { game: { snapshot: null } } });
     expect(record.body.game.book).toEqual(neverLeft.book);
     expect(await store.open("test-1")).toEqual({ ok: false, why: "finished" });
-  }, 30_000);
+  });
 
   it("keeps the season game and what the app adds", async () => {
     const app = { name: "Visitors vs Hosts", seed: "abc" };
@@ -104,7 +104,7 @@ describe("a game on the new engine", () => {
     await playOn(store, late);
     expect(await store.keep(late)).toEqual(refused("over"));
     expect((await store.read("test-1"))?.status).toBe("final");
-  }, 30_000);
+  });
 
   it("isn't brought back by a save that comes after it was deleted", async () => {
     await store.create({ running: start() });
@@ -211,7 +211,7 @@ describe("the events of a game", () => {
     const [row] = await db.engineGames.storageInstance.findDocumentsById(["test-1"], true);
     expect(row).toMatchObject({ _deleted: true, body: {} });
     expect(row.body).toEqual({});
-  }, 30_000);
+  });
 
   it("go the next time when settling was cut short", async () => {
     await store.create({ running: start() });
@@ -223,7 +223,7 @@ describe("the events of a game", () => {
 
     await store.settle("test-1");
     expect(await store.readHalves("test-1")).toEqual([]);
-  }, 30_000);
+  });
 
   it("stay when they don't match the box score", async () => {
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -237,7 +237,7 @@ describe("the events of a game", () => {
     await store.settle("test-1");
     expect(await store.readHalves("test-1")).not.toEqual([]);
     expect(log).toHaveBeenCalled();
-  }, 30_000);
+  });
 
   it("stay while the game is on", async () => {
     await store.create({ running: start() });
@@ -272,7 +272,7 @@ describe("the events of a game", () => {
 
     expect(await store.keep(end)).toEqual(KEPT);
     expect(await store.readHalves("test-1")).toHaveLength(1);
-  }, 30_000);
+  });
 
   it("that can't be stored don't keep the game from being stored", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -305,7 +305,7 @@ describe("the end of a game whose last events are refused once", () => {
     expect((await store.read("test-1"))?.body.eventsKept).toBeUndefined();
     expect(await db.engineEvents.find().exec()).toEqual([]);
     expect(onProblem).not.toHaveBeenCalled();
-  }, 30_000);
+  });
 });
 
 describe("a device that is full", () => {
@@ -380,5 +380,5 @@ describe("a second tab", () => {
     } finally {
       await Promise.all(tabs.map((tab) => tab.close()));
     }
-  }, 30_000);
+  });
 });

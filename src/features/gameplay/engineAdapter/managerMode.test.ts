@@ -820,7 +820,7 @@ describe("computer manager", () => {
     expect(pitchesWith(3, 0)).toEqual(fresh);
     expect(pitchesWith(11, 0).misses).toBeGreaterThan(fresh.misses);
     expect(pitchesWith(0, 120).flight).toBeGreaterThan(fresh.flight);
-  }, 30_000);
+  });
 });
 
 describe("records", () => {

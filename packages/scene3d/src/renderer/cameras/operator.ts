@@ -90,6 +90,7 @@ const contextAt = (
     ball,
     ballLive: time > contact + 0.15 && until > contact + WORTH_FOLLOWING,
     focus: shot.focus ?? null,
+    pitchX: shot.pitchX,
     battingTeam: script.event.battingTeam,
     upright,
     station,

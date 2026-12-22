@@ -47,6 +47,10 @@ jobs:
       - name: Format check
         run: yarn format:check
 
+      # Here because lint always runs: ci.yml skips the unit tests for some of the files this reads.
+      - name: Check the list of what each change needs
+        run: yarn vitest run src/__tests__/what-to-check.test.ts
+
       - name: Check E2E spec sizes
         run: node scripts/check-spec-sizes.mjs
 
