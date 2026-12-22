@@ -112,7 +112,7 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 
 - A new game opens with a pregame: the stadium's welcome, the announcers' welcome, both starting pitchers, both batting orders with positions, and "play ball". 92 s at Realistic with the orders read out, 52 s when nobody can be heard reading them (not recorded yet, or the announcers muted), 24 s from a stadium seat, about 34 s at Brisk (cards only) and 4 s at Fast (title only). None at Instant.
 - `timeline/pregame.ts` owns the order and timing (`RUNDOWN`). It is a play script like any other, played by the Director before the first event (`introduce`), so cards, cameras and words share one clock. The cards moved from the queue's own timers to the script (`PlayScript.boards`).
-- "Skip intro" ends all of it and nothing else: the first pitch is played in full, and a quick second press is ignored. A game with a pitch already thrown never gets one, and neither does a game this tab has already introduced (`director/introduced.ts`).
+- "Skip intro" ends all of it and nothing else: the first pitch is played in full, and a quick second press is ignored. A game with a pitch already thrown never gets one, and neither does a game this device has already introduced (the last 30) (`director/introduced.ts`).
 - Substitutions and pitching changes can be made during it, without pausing. A player who comes in before his introduction is simply part of it. One who comes in later is still shown and announced before the first pitch.
 - A quicker pace or a seat in the stands shortens it at once.
 - The words are ready and not recorded yet. An order is read whole or not at all; `canReadLineups` decides beforehand, so the long version starts by itself once the recordings are in.

@@ -44,6 +44,8 @@ describe("the pregame", () => {
       buildPregame(sessionFor(first), { pacing: "realistic", ...options }).duration;
     expect(length({ read: false })).toBeCloseTo(RUNDOWN.unread.ready, 1);
     expect(length({ fromStands: true })).toBeCloseTo(RUNDOWN.seat.ready, 1);
+    expect(length({ fromStands: true, pacing: "brisk" })).toBeCloseTo(RUNDOWN.seat.ready, 1);
+    expect(length({ fromStands: true, pacing: "fast" })).toBeCloseTo(RUNDOWN.fast.ready, 1);
   });
 
   it("gives every three hitters their turn on the screen, whoever reads them", () => {

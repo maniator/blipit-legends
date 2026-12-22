@@ -102,8 +102,9 @@ export interface PregameOptions {
 }
 
 const planFor = ({ pacing, fromStands, read = true }: PregameOptions): Rundown => {
-  if (pacing !== "realistic") return RUNDOWN[pacing];
+  if (pacing === "fast") return RUNDOWN.fast;
   if (fromStands) return RUNDOWN.seat;
+  if (pacing === "brisk") return RUNDOWN.brisk;
   return read ? RUNDOWN.realistic : RUNDOWN.unread;
 };
 

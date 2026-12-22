@@ -1,23 +1,32 @@
 import type { State } from "@feat/gameplay/context/index";
 
 /**
- * The game whose introductions this tab has seen or skipped. Coming back to it from Classic, from
- * a reload or from a save before its first pitch goes straight to that pitch.
+ * The latest games whose introductions were seen or skipped on this device. Coming back to one of
+ * them from Classic, a reload or a save before its first pitch goes straight to that pitch.
  */
 const KEY = "broadcastIntroduced";
+/** More games than anybody leaves before the first pitch. */
+const KEPT = 30;
 
-export const rememberIntroduced = ({ gameInstanceId }: State): void => {
+const introduced = (): string[] => {
   try {
-    if (gameInstanceId) sessionStorage.setItem(KEY, gameInstanceId);
+    const ids: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(ids) ? ids : [];
   } catch {
     // Without storage the worst that happens is a second introduction.
+    return [];
   }
 };
 
-export const wasIntroduced = ({ gameInstanceId }: State): boolean => {
+export const rememberIntroduced = ({ gameInstanceId }: State): void => {
+  if (!gameInstanceId) return;
+  const ids = [...introduced().filter((id) => id !== gameInstanceId), gameInstanceId];
   try {
-    return Boolean(gameInstanceId) && sessionStorage.getItem(KEY) === gameInstanceId;
+    localStorage.setItem(KEY, JSON.stringify(ids.slice(-KEPT)));
   } catch {
-    return false;
+    // As above.
   }
 };
+
+export const wasIntroduced = ({ gameInstanceId }: State): boolean =>
+  gameInstanceId !== undefined && introduced().includes(gameInstanceId);
