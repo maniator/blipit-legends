@@ -9,14 +9,16 @@ Small leftovers from reviews and testing. Bigger items are stories in [epics.md]
 
 ## 3D Broadcast
 
+File names are relative to `src/features/broadcast/`.
+
 ### Fix first
 
-- **The crowd gives a hit away.** With two outs and two strikes, the hit cheer can start about 4 seconds before the result, and the "anticipate" sound plays too often. Both are at the end of `directBuildUp` in `timeline/direction.ts`.
-- **A 3D download that stalls never times out** (`offline/fetchCode.ts`, `renderer/characters/assets.ts`, `ballpark/crowd/library.ts`).
+- **A 3D download that stalls never times out** (`offline/fetchCode.ts`, `renderer/characters/assets.ts`, `renderer/ballpark/crowd/library.ts`).
 - Corner infielders move less on home runs than on other fly balls, which hints at the result. Not confirmed.
 
 ### Players
 
+- Feet: ANIM-6 (no foot skating) is still open in `docs/broadcast/requirements.md`. Measure it over full games once batches 377 and 384 are in.
 - Umpires, catchers and batters have few habits.
 - The hitter's front foot snaps on the turn into the box in a few plays. Not confirmed.
 - At Fast speed, two hitters can overlap in the dugout door. Not confirmed.
@@ -39,7 +41,7 @@ Small leftovers from reviews and testing. Bigger items are stories in [epics.md]
 
 ### Graphics, controls and loading
 
-- The "Now batting" card appears when you replace one of your batters while your team is in the field (`graphics/buildGraphics.ts`).
+- The "Now batting" card appears when you replace one of your batters while your team is in the field (`components/graphics/buildGraphics.ts`).
 - A tab left open through an update can load a newer media file, because the file names carry no version.
 - When the player files fail to load, simple figures appear and usage reports count it as a normal start.
 - The opening leaves out the starters' ERA on phones, its dugout shot doesn't match the lineup shown, and skipping it also skips the first pitch. Not confirmed.
