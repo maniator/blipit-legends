@@ -1,3 +1,4 @@
+import REST from "@feat/broadcast/motion/skeletonRest.json";
 import {
   Color,
   DoubleSide,
@@ -16,6 +17,13 @@ import { applySurface } from "./characterMaterial";
 /** Pinstripes across the cloth texture, which is 2.5 m wide: one every 28 mm. */
 const PINSTRIPES = "90.0";
 const THREADS = "1000.0";
+/** Per radian around the arm; sixteen in all. */
+const SLEEVE_STRIPES = "2.5465";
+const jointAt = (name: "upperarm_l" | "lowerarm_l") =>
+  new Vector3().fromArray(REST.bones[name].position);
+const inGlsl = (v: Vector3) => `vec3( ${v.toArray().map((n) => n.toFixed(5))} )`;
+const SHOULDER = jointAt("upperarm_l");
+const UPPER_ARM = jointAt("lowerarm_l").sub(SHOULDER).normalize();
 
 const KIT_HEAD = /* glsl */ `
 uniform sampler2D kitMask;
@@ -76,8 +84,15 @@ if ( vSheet > 2.5 ) {
 } else if ( vSheet > 0.5 ) {
   float trimmed;
   float pin = vNormalMapUv.x * ${PINSTRIPES};
-  float across = abs( fract( pin ) - 0.5 );
   float thin = fwidth( pin );
+  if ( vSheet < 1.5 && abs( vRest.x ) - 0.205 + 0.15 * ( vRest.y - 1.35 ) > 0.0 ) {
+    // Sleeves are cut separately, with their stripes running down the arm.
+    vec3 off = vec3( abs( vRest.x ), vRest.yz ) - ${inGlsl(SHOULDER)};
+    vec3 arm = ${inGlsl(UPPER_ARM)};
+    off -= arm * dot( off, arm );
+    pin = atan( off.z, dot( off.xy, vec2( - arm.y, arm.x ) ) ) * ${SLEEVE_STRIPES};
+  }
+  float across = abs( fract( pin ) - 0.5 );
   float stripes = trimming.z * ( 1.0 - smoothstep( 0.035, 0.035 + max( thin, 0.02 ), across ) ) * clamp( 0.25 / max( thin, 0.0001 ), 0.0, 1.0 );
   if ( vSheet < 1.5 ) {
     float front = step( 0.0, vRest.z );
