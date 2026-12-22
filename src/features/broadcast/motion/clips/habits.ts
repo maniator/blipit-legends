@@ -1,5 +1,7 @@
 import { type HabitKind, habitTakes, seatedHabit, standingHabit } from "../recorded/habits";
 import type { TakeKeys } from "../recorded/people";
+import type { Keys } from "../tracks";
+import { HANDS_ON_HIPS } from "./betweenField";
 import type { AuthoredClip, ClipBuilder } from "./shared";
 
 /**
@@ -41,6 +43,35 @@ const SPAT_AT = [1.75, 1.15];
 export const habitSpit: ClipBuilder = ({ style }) => {
   const nth = pick("spit", style);
   return { ...played(standingHabit("spit", nth)), markers: { release: SPAT_AT[nth] } };
+};
+
+/** Breathing hard is the same movement as breathing, only quicker and deeper. */
+const PANTING = { pace: 1.9, depth: 3.2 };
+/** Hands on the hips, head down, getting his breath back. */
+export const pitchSpent: ClipBuilder = () => {
+  const { armL, armR, ...body } = standingHabit("breathe", 0);
+  const duration = body.duration / PANTING.pace;
+  const quicker = (keys: Keys): Keys => keys.map(([t, ...row]) => [t / PANTING.pace, ...row]);
+  const [, , rested] = body.chest[0];
+  const { hipL, hipR } = HANDS_ON_HIPS;
+  const eased = (t: number) => Math.min(1, t / 0.8, (duration - t) / 0.8);
+  return {
+    ...played({ ...body, armL, armR }),
+    duration,
+    pelvis: quicker(body.pelvis),
+    hips: quicker(body.hips),
+    chest: quicker(body.chest).map(([t, yaw, pitch, roll]) => [
+      t,
+      yaw,
+      rested + (pitch - rested) * PANTING.depth + 9 * eased(t),
+      roll,
+    ]),
+    look: quicker(body.look).map(([t, x, y, z]) => [t, x, y - 3.4 * eased(t), z]),
+    footL: quicker(body.footL),
+    footR: quicker(body.footR),
+    armL: [armL[0], [0.7, hipL], [duration - 0.7, hipL], [duration, armL[0][1]]],
+    armR: [armR[0], [0.8, hipR], [duration - 0.65, hipR], [duration, armR[0][1]]],
+  };
 };
 
 export const sitBench = seated("sit", true);

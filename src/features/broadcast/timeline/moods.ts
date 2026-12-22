@@ -4,8 +4,10 @@ import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
 import type { BattedResult, PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { cosmeticFor, styleOf } from "./cosmetic";
+import { mouthFor } from "./mouths";
 import { sampleRoot } from "./sampling";
 import type { ActorTrack, PlayScript } from "./types";
+import { weariness } from "./weariness";
 
 /**
  * What people feel about a play, for the few faces a close-up shows. Nobody reacts before the
@@ -106,7 +108,11 @@ const moodOf = (
     if (feeling < 0) return { mood: "annoyed", intensity: strength };
     return { mood: felt > 0.75 && style > 0.35 ? "shouting" : "happy", intensity: strength };
   }
-  if (breath > 0) return { mood: "tired", intensity: breath };
+  // Between pitches a worn-out pitcher can't hide it; he pulls himself together to throw.
+  const worn = role === "P" ? weariness(script.event.before) : 0;
+  const gathered = time < revealAt && time > revealAt - 4 ? 0.4 : 1;
+  const spent = Math.max(breath, worn * gathered);
+  if (spent > 0.12) return { mood: "tired", intensity: spent };
   if (time > revealAt + 2) return { mood: "calm", intensity: 0 };
   const duel = role === "P" || role === "C" || role === "batter";
   return { mood: "focused", intensity: duel ? 0.55 + 0.4 * style : 0.35 };
@@ -147,5 +153,6 @@ export const faceFor = (
 ): FaceCue => ({
   ...moodOf(script, track, time, earlier),
   lookAt: gazeOf(script, track, time, ball),
+  habit: mouthFor(script, track, time),
   time,
 });

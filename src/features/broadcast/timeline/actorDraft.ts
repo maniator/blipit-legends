@@ -151,7 +151,10 @@ export class ActorDraft {
   private push(motion: MotionName, t0: number, t1: number, offset: number, target?: Vec3): void {
     const kept = this.track.segments.filter((s) => s.t0 < t0);
     if (kept.length) kept[kept.length - 1] = { ...kept[kept.length - 1], t1: t0 };
-    this.track.segments = [...kept, { t0, t1, motion, offset, params: this.params(target) }];
+    const params = motion.startsWith("rail_")
+      ? { ...this.params(target), height: this.scale }
+      : this.params(target);
+    this.track.segments = [...kept, { t0, t1, motion, offset, params }];
   }
 
   loop(motion: MotionName, t: number): void {

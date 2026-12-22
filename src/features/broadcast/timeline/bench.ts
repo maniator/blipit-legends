@@ -1,17 +1,35 @@
 import { benchSpot } from "@feat/broadcast/field/geometry";
+import { BEHIND_RAIL } from "@feat/broadcast/motion/clips/railSpot";
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
+import type { Placement } from "./actorDraft";
 import { throwingHand } from "./cast";
 import { chatter } from "./chatter";
 import { cosmeticFor } from "./cosmetic";
+import { offsetBy } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
 import type { ActorRole, Shot } from "./types";
 
-const SEATS = 6;
-const STANDING = 2;
+type Posture = "sit_bench" | "stand" | "rail_lean";
+/** Along the dugout in metres. Never evenly spaced: some sit together, some keep to themselves. */
+const PLACES: readonly { along: number; rest: Posture }[] = [
+  { along: -2.35, rest: "sit_bench" },
+  { along: -1.6, rest: "sit_bench" },
+  { along: -0.1, rest: "sit_bench" },
+  { along: 0.7, rest: "sit_bench" },
+  { along: 2.25, rest: "sit_bench" },
+  { along: -3.3, rest: "stand" },
+  { along: 1.35, rest: "rail_lean" },
+  { along: 2.15, rest: "rail_lean" },
+];
+const SEATS = PLACES.length;
+/** Metres behind the rail at which `benchSpot` puts someone standing. */
+const FROM_RAIL = 0.33;
+/** Metres anyone may be away from the exact place. */
+const LOOSE = 0.09;
 /** Longest anyone stays drawn after the last picture that shows them. */
 const LINGER = 6;
 
@@ -51,10 +69,20 @@ const seatPlan = (waiting: string[], team: 0 | 1, stage: Stage | null): (string 
   return seated.map((id) => id ?? standing.shift() ?? null);
 };
 
-/** Legs crossed over to one side or the other: half of them sit the other way round. */
-const seatedSide = (playerId: string | null, standing: boolean): "L" | "R" => {
-  if (standing || playerId === null) return throwingHand(playerId, "RF");
-  return cosmeticFor(`sits:${playerId}`).chance(0.5) ? "L" : "R";
+/** Half of the people sitting down sit the other way round, so no two rows of legs match. */
+const sideOf = (playerId: string | null, rest: Posture, seat: string): "L" | "R" =>
+  rest === "stand"
+    ? throwingHand(playerId, "RF")
+    : cosmeticFor(`sits:${playerId ?? seat}`).chance(0.5)
+      ? "L"
+      : "R";
+
+const placeFor = (team: 0 | 1, i: number): Placement => {
+  const { along, rest } = PLACES[i];
+  const loose = cosmeticFor(`place:${team}:${i}`).range(-LOOSE, LOOSE);
+  const spot = benchSpot(team, { seat: along + loose, standing: rest !== "sit_bench" });
+  if (rest !== "rail_lean") return spot;
+  return { ...spot, at: offsetBy(spot.at, spot.yaw, 0, FROM_RAIL - BEHIND_RAIL) };
 };
 
 /**
@@ -85,20 +113,25 @@ export const fillBench = (
       event.runs > 0 &&
       last > draft.revealAt;
     const row = seatPlan(waitingFor(before, team, busy), team, stage).map((playerId, i) => {
-      const standing = i >= SEATS - STANDING;
+      const { rest } = PLACES[i];
+      const role = `bench_${team * SEATS + i}` as ActorRole;
       const actor = draft.add({
-        role: `bench_${team * SEATS + i}` as ActorRole,
+        role,
         team,
         playerId,
-        ...benchSpot(team, { seat: standing ? i * 1.3 - 5.2 : i - 1.5, standing }),
-        side: seatedSide(playerId, standing),
+        ...placeFor(team, i),
+        side: sideOf(playerId, rest, role),
         equipment: { glove: "none", head: "cap" },
-        idle: standing ? "stand" : "sit_bench",
+        idle: rest,
       });
       if (happy) actor.play("celebrate", draft.revealAt + 0.2 * i, "celebrate");
       actor.track.visible = [from, until];
       return actor;
     });
-    chatter(row, { seed: `${event.seq}:${team}`, from, until: happy ? draft.revealAt : until });
+    const talkUntil = happy ? draft.revealAt : until;
+    for (const rest of ["sit_bench", "rail_lean"] as const) {
+      const together = row.filter((_, i) => PLACES[i].rest === rest);
+      chatter(together, { seed: `${event.seq}:${team}`, rest, from, until: talkUntil });
+    }
   }
 };

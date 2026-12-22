@@ -1,0 +1,143 @@
+import { getMotionInfo } from "@feat/broadcast/motion";
+import type { MotionName } from "@feat/broadcast/motion/types";
+import type { MouthAct, MouthHabit } from "@feat/broadcast/renderer/types";
+
+import type { Cosmetic } from "./cosmetic";
+import { cosmeticFor } from "./cosmetic";
+import { sampleRoot } from "./sampling";
+import type { ActorSegment, ActorTrack, PlayScript, ShotKind } from "./types";
+
+/**
+ * What players do with their mouths: gum and its bubbles, sunflower seeds and their shells,
+ * spitting, talking. Everything follows from who they are and which play it is, so a replay
+ * shows the same bubble and no two players chew in step.
+ */
+
+/** Everyone keeps to their own for the whole game. */
+export const chewOf = (id: string): MouthHabit["chewing"] => {
+  const taste = cosmeticFor(`chews:${id}`).next();
+  if (taste < 0.36) return "gum";
+  return taste < 0.62 ? "seeds" : null;
+};
+
+interface Planned {
+  kind: "bubble" | "shell";
+  t0: number;
+  t1: number;
+  seconds: number;
+}
+
+const CLOSE: ReadonlySet<ShotKind> = new Set<ShotKind>([
+  "face_close",
+  "player_close",
+  "pitcher_close",
+  "batter_close",
+  "pitcher_profile",
+]);
+/** Seconds between chances to do something, and how often it is taken. */
+const EVERY = { gum: 13, seeds: 6.5 } as const;
+const TAKEN = { gum: 0.4, seeds: 0.6 } as const;
+/** How often the camera catches it, once it has settled on a face. */
+const CAUGHT = 0.6;
+/** Before a shell leaves the lips, and after. */
+const SHELL = { before: 0.35, after: 1.1 };
+
+/** The hand is at the mouth, or the head goes with something else. */
+const BUSY: ReadonlySet<MotionName> = new Set<MotionName>([
+  "habit_face",
+  "habit_think",
+  "habit_spit",
+  "habit_laugh",
+  "talk_left",
+  "talk_right",
+  "sit_habit",
+  "sit_laugh",
+  "sit_talk_left",
+  "sit_talk_right",
+  "rail_talk_left",
+  "rail_talk_right",
+  "mound_talk",
+  "pitch_wipe",
+  "pitch_spent",
+  "bat_stance",
+  "bat_swing",
+  "celebrate",
+  "dejected",
+]);
+const STROLLING = 2.5;
+
+const segmentAt = ({ segments }: ActorTrack, t: number): ActorSegment | undefined => {
+  let found: ActorSegment | undefined;
+  for (const segment of segments) if (segment.t0 <= t) found = segment;
+  return found;
+};
+
+const free = (script: PlayScript, track: ActorTrack, t0: number, t1: number): boolean => {
+  if (t0 < 0 || t1 > script.duration) return false;
+  if (script.ball.some((b) => (b.kind === "flight" || b.kind === "roll") && b.t0 < t1 && b.t1 > t0))
+    return false;
+  if (track.segments.some((s) => s.t0 < t1 && s.t1 > t0 && BUSY.has(s.motion))) return false;
+  return [t0, (t0 + t1) / 2, t1].every((t) => sampleRoot(track, t).speed < STROLLING);
+};
+
+const act = (chews: "gum" | "seeds", t: number, vary: Cosmetic): Planned => {
+  if (chews === "seeds")
+    return { kind: "shell", t0: t, t1: t + SHELL.before + SHELL.after, seconds: SHELL.after };
+  const seconds = vary.range(1.7, 3.1);
+  // The gum goes back in and is chewed again for a moment.
+  return { kind: "bubble", t0: t, t1: t + seconds + 0.6, seconds };
+};
+
+const plan = (script: PlayScript, track: ActorTrack): readonly Planned[] => {
+  const id = track.playerId ?? track.role;
+  const chews = chewOf(id);
+  if (!chews || track.equipment.head === "mask") return [];
+  const vary = cosmeticFor(`mouth:${script.event.seq}:${id}`);
+  const wanted: Planned[] = [];
+  for (const { t, kind, subject } of script.shots)
+    if (subject === track.role && CLOSE.has(kind) && vary.chance(CAUGHT))
+      wanted.push(act(chews, t + vary.range(0.5, 1.3), vary));
+  const every = EVERY[chews];
+  for (let from = vary.range(-0.5, 0.5) * every; from < script.duration; from += every)
+    if (vary.chance(TAKEN[chews])) wanted.push(act(chews, from + vary.next() * every * 0.6, vary));
+  // The ones for the camera come first in the list, so they win over whatever overlaps them.
+  return wanted.reduce<Planned[]>((kept, one) => {
+    const clash = kept.some(({ t0, t1 }) => one.t0 < t1 + 2 && one.t1 > t0 - 2);
+    return clash || !free(script, track, one.t0, one.t1) ? kept : [...kept, one];
+  }, []);
+};
+
+const plans = new WeakMap<ActorTrack, readonly Planned[]>();
+const plannedFor = (script: PlayScript, track: ActorTrack): readonly Planned[] => {
+  let acts = plans.get(track);
+  if (!acts) plans.set(track, (acts = plan(script, track)));
+  return acts;
+};
+
+/** Seconds at either end of a recording in which people are still settling. */
+const SETTLING = 0.6;
+
+const actOf = (script: PlayScript, track: ActorTrack, time: number): MouthAct | null => {
+  const segment = segmentAt(track, time);
+  if (segment) {
+    const { motion, t0, t1, offset, params } = segment;
+    const at = offset + time - t0;
+    if (motion === "habit_spit") {
+      const { markers, duration } = getMotionInfo(motion, params);
+      const leaves = markers.release ?? 0;
+      return { kind: "spit", at: at - leaves, seconds: duration - leaves };
+    }
+    const settled = time > t0 + SETTLING && time < t1 - SETTLING;
+    if (settled && /talk/.test(motion)) return { kind: "talk", at, seconds: t1 - t0 };
+    if (settled && /laugh/.test(motion)) return { kind: "laugh", at, seconds: t1 - t0 };
+  }
+  const now = plannedFor(script, track).find(({ t0, t1 }) => time >= t0 && time < t1);
+  if (!now) return null;
+  const { kind, t0, seconds } = now;
+  return { kind, at: time - t0 - (kind === "shell" ? SHELL.before : 0), seconds };
+};
+
+export const mouthFor = (script: PlayScript, track: ActorTrack, time: number): MouthHabit => ({
+  chewing: track.team === null ? null : chewOf(track.playerId ?? track.role),
+  act: actOf(script, track, time),
+});

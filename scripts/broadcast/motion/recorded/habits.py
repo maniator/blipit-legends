@@ -26,6 +26,7 @@ STANDING = {
         ("idle-cough-01", 0, 3.6, 15),
     ],
     "cap": [("idle-scratch-head-01", 0, 5.0, 15)],
+    "breathe": [("idle-breathe-02", 0, 10.0, 8)],
     "think": [("gestic-thoughtful-01", 0, 13.6, 10)],
     "laugh": [("gestic-laugh-low", 0, 11.3, 12), ("gestic-laugh-loud", 0, 16.6, 10)],
     "talk_left": [("gestic-talk-left-01", 0, 14.8, 10), ("gestic-talk-left-01", 14.8, 29.6, 10)],

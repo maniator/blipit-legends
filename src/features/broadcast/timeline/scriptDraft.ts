@@ -20,6 +20,7 @@ import type {
 } from "./types";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
+import { weariness } from "./weariness";
 
 interface Throw {
   from: ActorRole;
@@ -161,6 +162,7 @@ export class ScriptDraft {
           seed: `${event.seq}`,
           duration,
           shots: this.shots,
+          worn: weariness(event.before),
         }),
       ),
       ball: this.ball,

@@ -12,7 +12,12 @@ import {
 } from "@feat/broadcast/motion";
 import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
 import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
-import type { Character, CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
+import type {
+  Character,
+  CharacterLibrary,
+  CharacterSpec,
+  FaceCue,
+} from "@feat/broadcast/renderer/types";
 import { travel } from "@feat/broadcast/timeline/route";
 import {
   ACESFilmicToneMapping,
@@ -42,6 +47,8 @@ export interface Placed {
   /** Seeds the look; the same id is the same player. */
   id: string;
   spec?: Partial<CharacterSpec>;
+  /** What the face shows, for close-ups. */
+  face?: FaceCue;
 }
 export interface Shot {
   actors: Placed[];
@@ -125,6 +132,7 @@ const draw = (shot: Shot, width: number, height: number): void => {
     character.setDistance(4);
     character.applyPose(solvePose(pose, REST_SKELETON));
     character.setBat(pose.batDir);
+    if (placed.face) character.setFace?.(placed.face);
   }
   renderer.setSize(width, height);
   renderer.render(scene, camera);

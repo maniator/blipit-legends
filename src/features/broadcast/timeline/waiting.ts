@@ -35,21 +35,21 @@ const split = (segment: ActorSegment, t: number): ActorSegment[] =>
       ];
 
 /** Motions someone falls back on when there is nothing to do. */
-const RESTING = new Set<MotionName>(["stand", "bat_rest", "sit_bench"]);
+const RESTING = new Set<MotionName>(["stand", "bat_rest", "sit_bench", "rail_lean"]);
 const kindOf = ({ role }: ActorTrack, { motion }: ActorSegment): IdleKind => {
   if (motion === "sit_bench") return "bench";
+  if (motion === "rail_lean") return "rail";
   return motion === "bat_rest" ? withBat(role) : kindFor(role);
 };
 
 const fill = (
   track: ActorTrack,
   segment: ActorSegment,
-  { seed, seenAt }: { seed: string; seenAt: readonly number[] },
+  { seed, ...options }: { seed: string; seenAt: readonly number[]; worn: number },
 ): ActorSegment[] => {
   const who = track.playerId ?? track.role;
   const wait = `${who}:${seed}:${segment.t0.toFixed(1)}`;
-  const options = { who, seenAt };
-  const plan = planIdle(kindOf(track, segment), wait, segment.t0, segment.t1, options);
+  const plan = planIdle(kindOf(track, segment), wait, segment.t0, segment.t1, { who, ...options });
   return plan.map(({ motion, t0, t1, offset, style }) => ({
     motion,
     t0,
@@ -68,6 +68,8 @@ interface Wait {
   duration: number;
   /** Pictures planned for this play: people are up to something when the camera finds them. */
   shots?: readonly Shot[];
+  /** How worn out the pitcher is, 0 to 1. */
+  worn?: number;
 }
 
 /**
@@ -76,7 +78,7 @@ interface Wait {
  */
 export const fillWaits = (
   track: ActorTrack,
-  { quiet, seed, duration, shots = [] }: Wait,
+  { quiet, seed, duration, shots = [], worn = 0 }: Wait,
 ): ActorTrack => {
   const seenAt = shots.filter(({ subject }) => subject === track.role).map(({ t }) => t + SETTLED);
   const batUntil = track.equipment.batUntil ?? -1;
@@ -90,15 +92,15 @@ export const fillWaits = (
     .flatMap((segment) => {
       if (!RESTING.has(segment.motion)) return [segment];
       // Nothing is ever at stake on the bench.
-      const seated = segment.motion === "sit_bench";
+      const atEase = segment.motion === "sit_bench" || segment.motion === "rail_lean";
       const edges = [...quiet.flat(), duration];
       const pieces = edges.reduce((parts, t) => parts.flatMap((p) => split(p, t)), [segment]);
       return pieces.flatMap((piece) => {
         const calm =
-          (seated && piece.t1 <= duration) ||
+          (atEase && piece.t1 <= duration) ||
           quiet.some(([from, to]) => piece.t0 >= from - 1e-6 && piece.t1 <= to + 1e-6);
         return calm && piece.t1 - piece.t0 >= WORTH_FILLING
-          ? fill(track, piece, { seed, seenAt })
+          ? fill(track, piece, { seed, seenAt, worn: track.role === "P" ? worn : 0 })
           : [piece];
       });
     });

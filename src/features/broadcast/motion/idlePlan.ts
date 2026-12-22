@@ -17,7 +17,8 @@ export type IdleKind =
   | "on_deck"
   | "coach"
   | "dugout"
-  | "bench";
+  | "bench"
+  | "rail";
 
 export interface IdleEntry {
   motion: MotionName;
@@ -150,6 +151,7 @@ const ROUTINES: Record<IdleKind, Routine> = {
       ["idle_fidget", 1],
     ],
   },
+  rail: { rest: "rail_lean", habits: [] },
   bench: { rest: "sit_bench", habits: [["sit_habit", 1]] },
   on_deck: {
     rest: "bat_rest",
@@ -185,6 +187,8 @@ export interface IdleOptions {
   who?: string;
   /** Moments a camera turns to this person; they are not caught resting if a habit fits. */
   seenAt?: readonly number[];
+  /** 0 fresh … 1 worn out: a tired pitcher wipes his brow and gets his breath back. */
+  worn?: number;
 }
 
 /** How much more or less than others someone does each thing. */
@@ -207,10 +211,14 @@ export const planIdle = (
   seed: string,
   from: number,
   until: number,
-  { who, seenAt = [] }: IdleOptions = {},
+  { who, seenAt = [], worn = 0 }: IdleOptions = {},
 ): IdleEntry[] => {
   const { rest, habits: common, break: routine } = ROUTINES[kind];
-  const habits = favourites(common, who);
+  const tired: Routine["habits"] = [
+    ["pitch_spent", 14 * worn],
+    ["pitch_wipe", 7 * worn],
+  ];
+  const habits = [...favourites(common, who), ...(worn > 0 ? tired : [])];
   const random = cosmeticFor(`idle:${kind}:${seed}`);
   const entries: IdleEntry[] = [];
   const used = new Set<MotionName>();

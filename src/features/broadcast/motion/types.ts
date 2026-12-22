@@ -122,6 +122,7 @@ export type MotionName =
   | "idle_stretch"
   | "idle_look"
   | "idle_fidget"
+  | "pitch_spent"
   | "habit_face"
   | "habit_cap"
   | "habit_think"
@@ -138,6 +139,12 @@ export type MotionName =
   | "sit_talk_right"
   | "sit_listen_left"
   | "sit_listen_right"
+  // Forearms on the dugout rail
+  | "rail_lean"
+  | "rail_talk_left"
+  | "rail_talk_right"
+  | "rail_listen_left"
+  | "rail_listen_right"
   | "umpire_rise"
   | "umpire_crouch"
   | "umpire_dust"
@@ -177,6 +184,8 @@ export interface MotionParams {
   turning?: number;
   /** Stable 0–1 values from the player's identity, for personal style. */
   style?: number;
+  /** Height relative to the reference athlete, for leaning on a rail that is as high for everyone. */
+  height?: number;
   /** Where the bat meets, or the glove receives, the ball, in the actor's frame. */
   target?: Vec3;
   /**

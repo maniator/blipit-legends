@@ -43,7 +43,8 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const style = Math.round(clamp(params.style ?? 0.5, 0, 1) * STYLE_STEPS) / STYLE_STEPS;
   const far = target !== undefined && target[0] < 0;
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
-  const id = `${name}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}`;
+  const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
+  const id = `${height}|${name}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}`;
   let ready = cache.get(id);
   if (!ready) {
     const context: ClipContext = {
@@ -51,6 +52,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       side: params.side,
       target: far ? [-1, 0, 0] : undefined,
       aim,
+      height,
     };
     ready = compileClip(CLIPS[name](context)) as ReadyClip;
     const { reach, markers } = ready.clip;

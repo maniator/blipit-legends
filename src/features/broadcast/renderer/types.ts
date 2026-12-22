@@ -34,6 +34,19 @@ export interface CharacterSpec {
 
 export type Mood = "calm" | "focused" | "happy" | "annoyed" | "tired" | "shouting";
 
+/** What a mouth is busy with, whatever the mood. */
+export interface MouthHabit {
+  chewing: "gum" | "seeds" | null;
+  act: MouthAct | null;
+}
+export interface MouthAct {
+  kind: "bubble" | "spit" | "shell" | "talk" | "laugh";
+  /** Seconds into it. For `spit` and `shell` 0 is when it leaves the lips; before that is negative. */
+  at: number;
+  /** How long all of it takes; a bubble pops at the end. */
+  seconds: number;
+}
+
 /** What someone's face should show right now. */
 export interface FaceCue {
   mood: Mood;
@@ -41,6 +54,7 @@ export interface FaceCue {
   intensity: number;
   /** World point the eyes follow, or null to look ahead. */
   lookAt: readonly [number, number, number] | null;
+  habit?: MouthHabit;
   /** Presentation seconds, so that faces pause with the broadcast. */
   time: number;
 }

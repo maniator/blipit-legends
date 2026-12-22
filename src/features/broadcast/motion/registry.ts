@@ -11,6 +11,7 @@ import * as ground from "./clips/fieldGround";
 import * as habits from "./clips/habits";
 import * as liveBall from "./clips/liveBall";
 import * as pitching from "./clips/pitching";
+import * as rail from "./clips/rail";
 import * as running from "./clips/running";
 import type { ClipBuilder } from "./clips/shared";
 import * as sliding from "./clips/sliding";
@@ -72,6 +73,11 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   sit_talk_right: habits.sitTalkRight,
   sit_listen_left: habits.sitListenLeft,
   sit_listen_right: habits.sitListenRight,
+  rail_lean: rail.railLean,
+  rail_talk_left: rail.railTalkLeft,
+  rail_talk_right: rail.railTalkRight,
+  rail_listen_left: rail.railListenLeft,
+  rail_listen_right: rail.railListenRight,
   warmup_throw: everyone.warmupThrow,
   pitch_rub: battery.pitchRub,
   pitch_wipe: battery.pitchWipe,
@@ -101,6 +107,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   idle_stretch: betweenField.idleStretch,
   idle_look: betweenField.idleLook,
   idle_fidget: betweenField.idleFidget,
+  pitch_spent: habits.pitchSpent,
   habit_face: habits.habitFace,
   habit_cap: habits.habitCap,
   habit_think: habits.habitThink,
