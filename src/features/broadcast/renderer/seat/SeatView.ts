@@ -1,4 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { contactOf } from "@feat/broadcast/timeline/contact";
 import { sampleBall } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
@@ -11,13 +12,15 @@ import { seatFor } from "./seats";
 
 /** Seconds to look up and find the ball after hearing the bat. */
 const NOTICE = 0.1;
-/** Metres in front of the eyes where the picture starts: past the viewer's own body in the crowd. */
-export const OWN_BODY = 0.7;
+/**
+ * Metres in front of the eyes where the picture starts. The crowd keeps farther away than this
+ * (`crowd/clearance.ts`), so that nobody is ever cut open; much less would make far lines flicker.
+ */
+export const SEAT_NEAR = 0.25;
 
 /** The ball once it is hit, for as long as the play has one. Never anything about the outcome. */
 export const ballToFollow = (script: PlayScript, time: number): Vec3 | null => {
-  const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
-  if (!contact || time < contact.t + NOTICE || time > script.duration) return null;
+  if (time < contactOf(script) + NOTICE || time > script.duration) return null;
   return sampleBall(script, time);
 };
 
@@ -53,6 +56,7 @@ export class SeatView {
       this.view = null;
       this.camera.near = this.usualNear;
       this.camera.updateProjectionMatrix();
+      this.listeners.forEach((listener) => listener());
       return;
     }
     const seat = seatFor(choice);
@@ -62,7 +66,8 @@ export class SeatView {
     this.view ??= new SeatCamera(this.camera, this.canvas, notify, this.still);
     this.view.covered = this.covered;
     this.view.sit(seat);
-    this.camera.near = OWN_BODY;
+    notify();
+    this.camera.near = SEAT_NEAR;
   }
 
   /** Motion that would bother this viewer: the head no longer turns by itself. */
@@ -84,6 +89,9 @@ export class SeatView {
   look(attention: Exclude<Attention, "own">): void {
     this.view?.look(attention);
   }
+
+  /** Whether the picture is what they see through binoculars. */
+  binoculars = (): boolean => this.view?.glasses ?? false;
 
   attention = (): Attention => this.view?.attention ?? "play";
 

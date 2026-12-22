@@ -360,7 +360,8 @@ export class BroadcastScene {
           .filter(({ visible }) => frame.time >= visible[0] && frame.time <= visible[1])
           .map((track) => sampleRoot(track, frame.time).at),
       );
-      this.setNear(nearPlaneOf({ seated, free: this.free !== null, metres: this.rig.metres }));
+      const free = this.free !== null;
+      this.setNear(nearPlaneOf({ inside, seated, free, metres: this.rig.metres }));
       this.camera.updateMatrixWorld();
       if (seated && this.feed)
         filmed = this.feed.update({

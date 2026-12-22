@@ -1,4 +1,5 @@
-import { OWN_BODY } from "@feat/broadcast/renderer/seat/SeatView";
+import { EYES_NEAR } from "@feat/broadcast/renderer/eyes/EyesView";
+import { SEAT_NEAR } from "@feat/broadcast/renderer/seat/SeatView";
 
 /** Metres from a camera at which the picture begins. */
 export const NEAR = 0.3;
@@ -12,15 +13,19 @@ const PASSING = 2.5;
  * Said to the graphics card, that tells hair from the helmet a few millimetres above it.
  */
 export const nearPlaneOf = ({
+  inside = false,
   seated,
   free,
   metres,
 }: {
+  /** Seen through the eyes of somebody on the field, with their own cap and hands close by. */
+  inside?: boolean;
   seated: boolean;
   free: boolean;
   /** From the camera to what it films. */
   metres: number;
 }): number => {
-  if (seated) return OWN_BODY;
+  if (inside) return EYES_NEAR;
+  if (seated) return SEAT_NEAR;
   return free ? NEAR : Math.min(PASSING, Math.max(NEAR, metres * CLEAR_AHEAD));
 };

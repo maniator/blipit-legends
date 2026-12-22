@@ -20,3 +20,8 @@ it("cuts nothing off for whoever flies the camera or sits in the stands", () => 
   expect(nearPlaneOf({ seated: true, free: false, metres: 100 })).toBeLessThan(1);
   expect(nearPlaneOf({ seated: false, free: false, metres: 1 })).toBeLessThanOrEqual(0.3);
 });
+
+it("shows the hands and the bill of the cap of whoever the viewer looks out of", () => {
+  const eyes = { inside: true, seated: false, free: false, metres: 100 };
+  expect(nearPlaneOf(eyes)).toBeLessThan(0.2);
+});
