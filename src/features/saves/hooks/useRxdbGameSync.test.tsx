@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { ContextValue, GameAction } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { NewEngineGameContext } from "@feat/gameplay/context/newEngine";
 import * as saveStoreModule from "@feat/saves/storage/saveStore";
 import {
   keepStartedGame,
@@ -58,6 +59,23 @@ describe("useRxdbGameSync", () => {
     });
     renderSync(makeRefs(null), { gameOver: true });
     expect(readStartedGame()).toBeNull();
+  });
+
+  it("drops a new-engine game's moves instead of adding them to a save", () => {
+    const refs = makeRefs();
+    const ctx = { current: makeContextValue({ pitchKey: 1, inning: 1 }) };
+    const { rerender } = renderHook(() => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <GameContext.Provider value={ctx.current}>
+          <NewEngineGameContext.Provider value={true}>{children}</NewEngineGameContext.Provider>
+        </GameContext.Provider>
+      ),
+    });
+    refs.actionBufferRef.current.push({ type: "new_engine_pitch" });
+    ctx.current = makeContextValue({ pitchKey: 2, inning: 1 });
+    rerender();
+    expect(refs.actionBufferRef.current).toEqual([]);
+    expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
   });
 
   it("does not flush on initial render", () => {

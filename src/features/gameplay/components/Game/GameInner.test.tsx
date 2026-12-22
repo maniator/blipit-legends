@@ -2,6 +2,8 @@ import * as React from "react";
 
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import type { NewEngine } from "@feat/gameplay/context/newEngine";
+import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
@@ -612,6 +614,34 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       );
     });
     expect(onConsumeGameSetup).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { game: "an exhibition game", seasonGameId: undefined, onNew: true },
+    { game: "a league game", seasonGameId: "sg_new", onNew: false },
+  ])("with the new engine switched on, $game is played by it: $onNew", async (start) => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const createSave = vi.fn().mockResolvedValue("save_1");
+    vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
+    localStorage.setItem(NEW_ENGINE_KEY, "1");
+    const newEngine: NewEngine = {
+      start: vi.fn((state) => ({ view: { ...state } })),
+      act: (game) => ({ game, lines: [], events: [] }),
+    };
+    const { container } = render(
+      <GameProviderWrapper newEngine={newEngine}>
+        <GameInner pendingGameSetup={{ ...pendingSetup, seasonGameId: start.seasonGameId }} />
+      </GameProviderWrapper>,
+    );
+    await act(async () => {});
+    localStorage.removeItem(NEW_ENGINE_KEY);
+    const engine = container.querySelector("[data-engine]")?.getAttribute("data-engine");
+    expect(engine).toBe(start.onNew ? "new" : "classic");
+    // getSeed is mocked at the top of this file.
+    if (start.onNew) expect(newEngine.start).toHaveBeenCalledWith(expect.anything(), 12345);
+    else expect(newEngine.start).not.toHaveBeenCalled();
+    // Its games can't be saved yet.
+    expect(createSave).toHaveBeenCalledTimes(start.onNew ? 0 : 1);
   });
 
   it("does not auto-start twice for the same pendingGameSetup reference", () => {

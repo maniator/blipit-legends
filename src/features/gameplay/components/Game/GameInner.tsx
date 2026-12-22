@@ -25,6 +25,7 @@ import {
   sanitizeManagerDecisionValues,
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { PresentationProvider } from "@feat/gameplay/context/presentation";
 import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
@@ -679,6 +680,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     ],
   );
 
+  const isNewEngineGame = useIsNewEngineGame();
   const noGame = nothingToContinue && !gameActive;
 
   return (
@@ -709,7 +711,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           </button>
         </StealClampNotice>
       )}
-      <GameDiv $broadcast={inBroadcast}>
+      <GameDiv $broadcast={inBroadcast} data-engine={isNewEngineGame ? "new" : "classic"}>
         {!inBroadcast && <LineScore />}
         <GameControls
           key={gameKey}

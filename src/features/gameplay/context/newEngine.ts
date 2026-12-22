@@ -74,7 +74,7 @@ export const withNewEngine =
     if (engine && newGame && !SESSION_ACTIONS.includes(action.type)) {
       const step = engine.act(newGame, action);
       if (step.game === newGame) return sim;
-      step.lines.forEach(log);
+      step.lines.forEach((line) => log(line));
       const events = step.events.map((event, i) => ({ ...event, seq: sim.nextSeq + i }));
       return {
         newGame: step.game,

@@ -570,6 +570,40 @@ describe("computer manager", () => {
     for (let seed = 2; seed < 12; seed++) expect(play(seed)).toEqual(first);
   });
 
+  it("35, reported: the computer never sends a pinch hitter up and then has them bunt", () => {
+    let sent = 0;
+    const decisionValues = settings({ stealEnabled: false });
+    for (let up = 0; up < 9; up++)
+      for (const score of [
+        [2, 2],
+        [2, 3],
+      ] as [number, number][])
+        for (let pitchNo = 100; pitchNo < 400; pitchNo += 100) {
+          const { playerOverrides } = makeNewEngineTeams();
+          const [away] = playerOverrides;
+          // The batter due up is the worst in the lineup, and the bench only a little better.
+          for (let slot = 1; slot <= 9; slot++) away[`A${slot}`].contactMod = 20;
+          away[`A${up + 1}`].contactMod = -20;
+          const game = startNewEngineGame(5, { playerOverrides });
+          game.pitch();
+          game.arrange((now) => {
+            Object.assign(now, { inning: 8, batting: 0, outs: 0, balls: 0, strikes: 0, score });
+            Object.assign(now, { pitchNo, asked: ["met"] });
+            now.bases = [runner(`A${((up + 7) % 9) + 1}`), runner(`A${((up + 6) % 9) + 1}`), null];
+            now.teams[0].up = up;
+          });
+          const batter = game.view().lineupOrder[0][up];
+          game.pitch({ decisionValues });
+          const hitter = game.view().lineupOrder[0][up];
+          expect(hitter).not.toBe(batter);
+          sent++;
+          while (game.view().batterIndex[0] === up && !game.view().gameOver)
+            game.pitch({ decisionValues });
+          expect(game.log).not.toContain("Batter squares to bunt...");
+        }
+    expect(sent).toBe(54);
+  });
+
   it("36, same: it brings in a reliever and says why", () => {
     const game = midGame((now) => {
       now.asked = [];

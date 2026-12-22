@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { NewEngineGameContext } from "@feat/gameplay/context/newEngine";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -456,6 +457,34 @@ describe("SavesModal", () => {
     renderModal({ gameStarted: true });
     await openPanel();
     expect(screen.getByTestId("save-game-button")).toBeInTheDocument();
+  });
+
+  it("says that a game on the new engine can't be saved, and saves nothing", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const store = makeMockStore();
+    vi.mocked(useSaveStore).mockReturnValue(store);
+    const log = vi.fn();
+    render(
+      <NewEngineGameContext.Provider value={true}>
+        <GameContext.Provider value={makeContextValue({ dispatchLog: log })}>
+          <SavesModal
+            strategy="balanced"
+            managedTeam={0}
+            managerMode={false}
+            currentSaveId={null}
+            onSaveIdChange={noop}
+            gameStarted
+          />
+        </GameContext.Provider>
+      </NewEngineGameContext.Provider>,
+    );
+    await openPanel();
+    fireEvent.click(screen.getByTestId("save-game-button"));
+    expect(store.createSave).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith({
+      type: "log",
+      payload: "Games on the new engine can't be saved yet.",
+    });
   });
 
   it("handleSave stores no function fields in the state snapshot (regression: DataCloneError)", async () => {
