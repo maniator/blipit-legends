@@ -1,4 +1,4 @@
-import type { TeamRoster } from "@feat/broadcast/renderer/types";
+import type { TeamRoster } from "@blipit/scene3d/renderer/types";
 import { defenseOf } from "@feat/broadcast/timeline/cast";
 import type { State } from "@feat/gameplay/context/index";
 

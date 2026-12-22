@@ -1,6 +1,6 @@
 import type { Track } from "@blipit/engine";
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { DEFENSIVE_POSITIONS, distance } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { DEFENSIVE_POSITIONS, distance } from "@blipit/scene3d/field/geometry";
 
 import type { ScriptDraft } from "./scriptDraft";
 

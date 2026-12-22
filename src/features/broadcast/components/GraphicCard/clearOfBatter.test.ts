@@ -1,6 +1,6 @@
-import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
+import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import { PerspectiveCamera, Vector3 } from "three";

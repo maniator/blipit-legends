@@ -1,6 +1,6 @@
-import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import type { MotionName } from "@blipit/scene3d/motion/types";
 
 import type { ActorDraft } from "../actorDraft";
 import { offsetBy } from "../route";

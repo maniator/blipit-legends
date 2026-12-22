@@ -1,9 +1,9 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { yawToward } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { yawToward } from "@blipit/scene3d/field/geometry";
+import type { Shot } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ScriptDraft } from "../scriptDraft";
-import type { Shot } from "../types";
 import { crossPlate, walkOn } from "./crossPlate";
 import type { Trot } from "./homeRun";
 import { sulk } from "./losers";

@@ -1,12 +1,12 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance } from "@feat/broadcast/field/geometry";
-import { easeLegs, sampleMotion } from "@feat/broadcast/motion";
-import { hipDrop } from "@feat/broadcast/motion/frame";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance } from "@blipit/scene3d/field/geometry";
+import { easeLegs, sampleMotion } from "@blipit/scene3d/motion";
+import { hipDrop } from "@blipit/scene3d/motion/frame";
+import { sampleActor } from "@blipit/scene3d/timeline/sampling";
 import { describe, expect, it } from "vitest";
 
 import { ActorDraft } from "./actorDraft";
 import { travel } from "./route";
-import { sampleActor } from "./sampling";
 
 const DEG = Math.PI / 180;
 

@@ -1,4 +1,5 @@
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
 import { expect, it } from "vitest";
 

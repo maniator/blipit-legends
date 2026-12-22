@@ -1,3 +1,6 @@
+import { sampleBall } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -5,10 +8,8 @@ import { playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { faceFor } from "./moods";
-import { sampleBall } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { ActorTrack, PlayScript } from "./types";
 
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 

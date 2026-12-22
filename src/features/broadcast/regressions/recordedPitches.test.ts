@@ -1,12 +1,13 @@
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { batSweetSpot, jointsOf } from "@blipit/scene3d/motion";
+import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
 import { narrate } from "@feat/broadcast/booth/testing/transcript";
 import { resultText } from "@feat/broadcast/components/graphics/playText";
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { batSweetSpot, jointsOf } from "@feat/broadcast/motion";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
-import type { ActorTrack, BallSegment, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PitchEvent, PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
 import { beforeAll, expect, it } from "vitest";
 

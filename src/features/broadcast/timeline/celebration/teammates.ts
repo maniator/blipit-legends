@@ -1,15 +1,15 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance, dugoutSpot, yawToward } from "@blipit/scene3d/field/geometry";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorRole } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorDraft } from "../actorDraft";
 import { seatIdle, seatsFor, seatSpot } from "../bench";
 import { throwingHand } from "../cast";
-import { cosmeticFor } from "../cosmetic";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
-import type { ActorRole } from "../types";
 
 export const sideOf = (team: 0 | 1): 1 | -1 => (team === 1 ? 1 : -1);
 

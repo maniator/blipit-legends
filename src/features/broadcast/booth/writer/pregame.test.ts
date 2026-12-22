@@ -1,5 +1,5 @@
+import type { BoothBeat } from "@blipit/scene3d/timeline/types";
 import { buildPregame, RUNDOWN } from "@feat/broadcast/timeline/pregame";
-import type { BoothBeat } from "@feat/broadcast/timeline/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
