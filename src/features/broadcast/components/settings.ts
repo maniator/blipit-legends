@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { AudioChannel } from "@feat/broadcast/audio/types";
-import type { CommentaryStyle } from "@feat/broadcast/booth/types";
+import type { CommentaryStyle, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { QualityLevel, TimeOfDay } from "@feat/broadcast/renderer/types";
 import type { Pacing, ShotKind } from "@feat/broadcast/timeline/types";
 import { useLocalStorage } from "usehooks-ts";
@@ -141,6 +141,16 @@ export const effectiveVolume = (settings: BroadcastSettings, channel: AudioChann
 /** "Off" is the commentary channel muted, so this and the volume control always agree. */
 export const announcerChoice = (settings: BroadcastSettings): AnnouncerChoice =>
   effectiveVolume(settings, "booth") === 0 ? "off" : settings.commentary;
+
+/**
+ * Radio can be followed without looking, as long as its voice may speak behind another app.
+ * Browsers silence the device's own voice there, and at Instant pace nobody speaks at all.
+ */
+export const playsAsRadio = (settings: BroadcastSettings, voice: VoiceEngineKind): boolean =>
+  announcerChoice(settings) === "radio" &&
+  settings.pacing !== "instant" &&
+  voice !== "device" &&
+  voice !== "silent";
 
 export const chooseAnnouncers = (
   settings: BroadcastSettings,

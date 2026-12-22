@@ -12,9 +12,10 @@ import type {
 } from "@feat/broadcast/components/props";
 import ReplayWipe from "@feat/broadcast/components/ReplayWipe";
 import { scorebugView } from "@feat/broadcast/components/scorebugView";
-import { useBroadcastSettings } from "@feat/broadcast/components/settings";
+import { playsAsRadio, useBroadcastSettings } from "@feat/broadcast/components/settings";
 import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
+import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
 import { Director } from "@feat/broadcast/director/Director";
 import { replaysFor } from "@feat/broadcast/director/replays";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
@@ -47,6 +48,8 @@ export interface BroadcastStageProps {
   alerts: AlertControls;
   paused: boolean;
   onPausedChange: (paused: boolean) => void;
+  /** Whether the game should go on while its page is hidden, as radio does. */
+  onPlaysUnseenChange: (playsUnseen: boolean) => void;
   onNewGame?: () => void;
   isCommitting: boolean;
   /** 3D cannot run here; the host goes back to Classic and says why. */
@@ -64,6 +67,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   alerts,
   paused,
   onPausedChange,
+  onPlaysUnseenChange,
   onNewGame,
   isCommitting,
   onUnavailable,
@@ -159,6 +163,14 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     if (status.phase === "failed") onUnavailable(status.reason);
   }, [status, onUnavailable]);
 
+  const asRadio = playsAsRadio(settings, sound.voice);
+  const silentAfterGame = shown.gameOver && !show.unfolding && !sound.caption;
+  const playsUnseen = usePlaysUnseen(asRadio, silentAfterGame);
+  React.useEffect(() => {
+    onPlaysUnseenChange(playsUnseen);
+    return () => onPlaysUnseenChange(false);
+  }, [playsUnseen, onPlaysUnseenChange]);
+
   const managing = manager.controls?.managerMode === true && !shown.gameOver;
   const floating = useFloatingWindow({
     host: stageRef,
@@ -170,6 +182,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       replaying: show.replaying,
     },
     onPausedChange,
+    opensItself: !asRadio && !shown.gameOver,
   });
 
   const last = events[events.length - 1];
@@ -255,6 +268,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     status,
     camera: settings.camera,
     floating: floating.active,
+    playsUnseen,
     onFrame: (scene) => {
       countFrame();
       if (status.phase === "ready") floating.paint(status.canvas);
