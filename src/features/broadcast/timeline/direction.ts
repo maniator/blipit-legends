@@ -4,6 +4,7 @@ import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/p
 import type { Assembly } from "./assemble";
 import { showCall } from "./calls";
 import type { Cosmetic } from "./cosmetic";
+import { cosmeticFor } from "./cosmetic";
 import type { Occasion } from "./coverage";
 import { coverContact, coverTrot, coverWait } from "./coverage";
 import type { Delivery } from "./pitchSequence";
@@ -12,6 +13,8 @@ import type { CrowdReaction, OrganPiece, Pacing } from "./types";
 
 const PA_SECONDS: Partial<Record<Assembly["kind"], number>> = { first_pitch: 8, stretch: 6 };
 const PA_CHANGE_SECONDS = 6;
+/** Back on the pitching shot this long before the pitch, when there is time to be. */
+const BACK_BEFORE = { usual: 3, hurried: 2.3 };
 
 /** Cameras, booth, crowd and organ for the time before the pitch. */
 export const directBuildUp = (
@@ -22,7 +25,8 @@ export const directBuildUp = (
   const { kind, ready } = assembly;
   const { before } = event;
   draft.shots.length = 0;
-  const live = Math.max(0.4, delivery.release - 2.3);
+  const { release } = delivery;
+  const live = Math.max(0.4, release - (release > 8 ? BACK_BEFORE.usual : BACK_BEFORE.hurried));
   const pressure = before.outs === 2 || before.strikes === 2 || before.baseLayout[1];
 
   const occasion: Occasion =
@@ -31,11 +35,22 @@ export const directBuildUp = (
       : kind === "same_batter"
         ? "between_pitches"
         : "break";
-  const looks = coverWait(before, { occasion, seconds: live, vary });
-  looks.forEach((look, i) => draft.shot({ t: (live * i) / looks.length, ...look }));
+  // The crew's own choices, so that cutting differently never changes what the players do.
+  const cuts = cosmeticFor(`cuts:${vary.next()}`);
+  const looks = coverWait(before, { occasion, seconds: live, vary: cuts });
+  // Nobody cuts to a metronome.
+  const shares = looks.map(() => cuts.range(0.75, 1.25));
+  const whole = shares.reduce((sum, share) => sum + share, 0);
+  let t = 0;
+  looks.forEach((look, i) => {
+    draft.shot({ t, ...look });
+    t += (live * shares[i]) / whole;
+  });
   playIn(draft, before, { kind, live, vary });
-  const look = before.baseLayout[0] && vary.chance(0.3) ? "behind_pitcher" : "center_field";
-  draft.shot({ t: live, kind: event.kind === "steal" ? "wide" : look, subject: null });
+  // A hitter's first pitch with somebody on second starts wide enough to remind us of the runner.
+  const opens = kind === "new_batter" && Boolean(before.baseLayout[1]);
+  // The same picture before a steal as before any pitch, or it would give the runner away.
+  draft.shot({ t: live, kind: "center_field", subject: null, opens });
 
   // The booth lets the public-address announcer finish.
   const announced = live > 16 ? (PA_SECONDS[kind] ?? 0) : 0;
@@ -88,11 +103,29 @@ const boothOpening = (kind: Assembly["kind"]) => {
   return kind === "new_batter" ? ("matchup" as const) : ("between_pitches" as const);
 };
 
-/** Seconds after contact to look at the outfielder, and before a home run lands to look away. */
-const CHASE = { after: 1.7, leaves: 1.1 };
+/**
+ * Seconds after contact to look at the outfielder, and the least that look must last while the
+ * ball is still up.
+ */
+const CHASE = { after: 2.4, atLeast: 1.3 };
 
-/** Seconds after contact that a hitter going for three rounds first, and how long to stay. */
-const RUNNING = { from: 4.3, seconds: 2.4 };
+/** When a batted ball first comes down, clears the wall or is caught, and when somebody has it. */
+const flightOf = ({ ball, revealAt }: ScriptDraft, contactAt: number) => {
+  const hit = ball.find(({ kind, t0 }) => kind === "flight" && t0 >= contactAt - 0.01);
+  const held = ball.find(({ kind, t0 }) => kind === "held" && t0 > contactAt);
+  return { down: Math.min(hit?.t1 ?? contactAt, revealAt), gathered: held?.t0 ?? null };
+};
+
+/**
+ * When to go to whoever is after a ball hit past the infield, or null to stay with the ball. It
+ * goes by what everybody can see, how long the ball stays up, and never by how the play ends: a
+ * cut that only came on hits would give them away.
+ */
+const chaseAt = (contactAt: number, down: number, caught: boolean): number | null => {
+  const t = contactAt + CHASE.after;
+  if (down >= t + CHASE.atLeast) return t;
+  return caught ? null : Math.max(t, down + 0.3);
+};
 
 /** Follow the ball once it is hit. */
 export const directContact = (
@@ -102,32 +135,26 @@ export const directContact = (
 ): void => {
   draft.cue({ t: contactAt, kind: "booth", beat: "contact" });
   const deep = draft.hit?.fielder?.endsWith("F") === true || event.result === "homerun";
-  const cover = coverContact(vary, deep);
+  const cover = coverContact(deep);
   draft.shot({ t: contactAt + 0.32, kind: cover, subject: "ball" });
   // Late in a fly ball the story is whoever is running under it.
   const under = draft.hit?.fielder;
-  const flight = draft.revealAt - contactAt;
-  if (event.result === "fly_out" && deep && under && flight > 3)
-    draft.shot({ t: draft.revealAt - 1.9, kind: cover, subject: under });
-  if (event.result !== "fly_out" && deep && under?.endsWith("F") && flight > CHASE.after + 1.5) {
+  const { down, gathered } = flightOf(draft, contactAt);
+  const chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
+  if (under && chase !== null && draft.revealAt > chase + 1) {
     // Past the infield there is only grass around the ball: show who is going after it.
-    const chasing = cover === "outfield_high" ? "outfield_track" : "outfield_high";
-    draft.shot({ t: contactAt + CHASE.after, kind: chasing, subject: under });
-    if (event.result === "homerun")
-      draft.shot({ t: draft.revealAt - CHASE.leaves, kind: cover, subject: "ball" });
+    draft.shot({ t: chase, kind: "outfield_high", subject: under });
+    // Over the wall it goes: where does it land?
+    if (event.result === "homerun") draft.shot({ t: draft.revealAt, kind: cover, subject: "ball" });
   }
-  // A triple takes long enough to look in on the runner on the way.
-  if (event.result === "triple" && flight > RUNNING.from + RUNNING.seconds + 3) {
-    draft.shot({ t: contactAt + RUNNING.from, kind: "runner", subject: "batter" });
-    draft.shot({ t: contactAt + RUNNING.from + RUNNING.seconds, kind: cover, subject: "ball" });
+  // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing. A triple
+  // is about whether he keeps going, so it stays with him from second base on.
+  if (event.result === "double" || event.result === "triple") {
+    const race = draft.revealAt - (event.result === "triple" ? 5 : 2.2);
+    // Not before the ball is picked up, if that leaves time for the race to the bag.
+    const picked = Math.min(draft.revealAt - 1.6, (gathered ?? race) + 0.5);
+    draft.shot({ t: Math.max(down + 0.3, race, picked), kind: "runner", subject: "batter" });
   }
-  // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing.
-  if (event.result === "double" || event.result === "triple")
-    draft.shot({
-      t: Math.max(contactAt + 2.4, draft.revealAt - 2.2),
-      kind: "runner",
-      subject: "batter",
-    });
   // Once the ball is on its way back in, the question is whether the hitter tries for more.
   if (event.result === "single" && deep)
     draft.shot({
@@ -192,12 +219,34 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
 /** Seconds a face is on the air. */
 const FACE_SECONDS = 2.2;
 
+/** Seconds on the fielder who made the play. */
+const HERO_SECONDS = 2;
+
+/** Whoever made the last out, once he has finished making it. */
+const showHero = (draft: ScriptDraft, { result }: PitchEvent): number => {
+  const hero = draft.hit?.fielder;
+  if (!hero || result === "sacrifice_fly") return 0;
+  const actor = draft.get(hero);
+  // The umpire's signal is seen to its end first.
+  const from = Math.max(draft.revealAt + 0.9, draft.call?.until ?? 0);
+  const t = Math.max(from, Math.min(actor.idleFrom, draft.revealAt + 2));
+  if (actor.track.visible[1] < t + HERO_SECONDS) return 0;
+  draft.shot({ t, kind: "player_close", subject: hero });
+  return t + HERO_SECONDS;
+};
+
 /**
- * A look at the hitter's face after a big hit, or the pitcher's after a run scores on an out.
- * Returns when the picture may change again.
+ * A look at the hitter's face after a big hit, the pitcher's after a run scores on an out, or the
+ * fielder who made a play. Returns when the picture may change again.
  */
-export const showFeeling = (draft: ScriptDraft, event: PitchEvent | StealEvent): number => {
+export const showFeeling = (
+  draft: ScriptDraft,
+  event: PitchEvent | StealEvent,
+  pacing: Pacing,
+): number => {
   if (event.kind !== "pitch" || event.outcome !== "in_play" || event.endsGame) return 0;
+  if (event.outs > 0 && event.runs === 0)
+    return pacing === "realistic" && !event.endsHalf ? showHero(draft, event) : 0;
   const long = event.result === "double" || event.result === "triple";
   if (event.result === "homerun" || (!long && event.runs === 0)) return 0;
   const subject = event.outs > 0 ? "P" : "batter";

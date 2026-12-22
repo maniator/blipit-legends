@@ -42,7 +42,7 @@ export default defineConfig({
         { label: "All topics", link: "/" },
         {
           label: "Watch a game",
-          items: ["getting-started", "baseball-basics", "game-screen"],
+          items: ["getting-started", "baseball-basics", "game-screen", "3d-broadcast"],
         },
         {
           label: "Take charge",

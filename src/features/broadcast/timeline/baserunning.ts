@@ -1,10 +1,12 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
+import { distance, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 
 import type { ActorDraft } from "./actorDraft";
+import { wayHome } from "./dugoutWay";
 import type { Bag } from "./fielding";
 import { bagSpot, outerEdge } from "./fielding";
+import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { ActorRole } from "./types";
 
@@ -142,9 +144,9 @@ export const headIn = (
   { t, team, jog = false }: { t: number; team: 0 | 1; jog?: boolean },
 ): number => {
   const actor = draft.get(role);
-  const dugout = dugoutSpot(team);
-  const t1 = t + distance(actor.where(t).at, dugout) / (jog ? 3.6 : 2);
-  actor.go({ t0: t, t1, via: [dugout] });
+  const via = wayHome(actor.where(t).at, team, role);
+  const t1 = t + routeLength([actor.where(t).at, ...via]) / (jog ? 3.6 : 2);
+  actor.go({ t0: t, t1, via });
   actor.hide(t1);
   return t1;
 };

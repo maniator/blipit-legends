@@ -24,9 +24,9 @@ const AT_BAG: Record<Bag, Umpire> = {
  * first base line extended, across from the runner and the tag.
  */
 const ANGLE: Record<Bag, GroundPoint> = {
-  0: [0.3, -4.9],
+  0: [1.2, -4.8],
   1: [1.6, -4.7],
-  2: [-0.3, -4.9],
+  2: [-1.2, -4.8],
   3: [1.5, 1.3],
 };
 
@@ -44,7 +44,10 @@ const ON_AIR = 1.2;
 const CUT = { call: 1.3, runner: 1 };
 /** Seconds a picture has to have been on for a cut away from it not to look like a mistake. */
 const SETTLED = 1.6;
-/** A throw that lands this long before the call is followed all the way instead. */
+/**
+ * A throw that lands this long before the call is followed all the way instead. The lens closes in
+ * that much later too, once the camera has caught up with the ball.
+ */
 const LANDED = 0.4;
 /** Metres a second an umpire hustles at most, and moves when there is time. */
 const PACE = { most: 5, easy: 3.2 };
@@ -142,16 +145,16 @@ export const callFair = (
   actor.sync({ motion: "umpire_fair", marker: "call", at });
 };
 
-/** Cameras on the infield that can show a bag with its umpire behind it. */
-const INFIELD: readonly ShotKind[] = ["infield_action", "infield_high"];
+/** The camera up behind the plate: from there every umpire stands just behind their bag. */
+const INFIELD: ShotKind = "infield_action";
 /** Metres from a bag within which a fielder counts as covering it. */
-const COVERS = 2.5;
+const COVERS = 1.5;
 
 /**
  * Bag, runner and umpire in one picture, and nothing cuts away from the signal. It is aimed at
  * whoever covers the bag, because the umpire stands just behind them. The camera that followed the
- * throw stays on; from anywhere else it is a cut, early enough to see the play. Out or safe makes
- * no difference to any of it.
+ * throw stays on and closes in once the ball is there; from anywhere else it is a cut, early
+ * enough to see the play. Out or safe makes no difference to any of it.
  */
 export const showCall = (draft: ScriptDraft): void => {
   if (!draft.call) return;
@@ -167,11 +170,9 @@ export const showCall = (draft: ScriptDraft): void => {
   const leg = draft.ball.find(({ t0, t1 }) => t >= t0 && t < t1);
   const landed = leg?.kind === "held" && leg.by === cover.role ? leg.t0 : Infinity;
   const now = showing(landed);
-  // From the side the umpire at the plate would be off the edge of a phone.
-  const cameras = bag === 3 ? INFIELD.slice(0, 1) : INFIELD;
-  const follows = now !== undefined && now.subject !== null && cameras.includes(now.kind);
+  const follows = now !== undefined && now.subject !== null && now.kind === INFIELD;
   const stays = landed <= t - LANDED && follows;
-  let on = stays ? landed : Math.min(t - CUT.call, beaten - CUT.runner);
+  let on = stays ? landed + LANDED : Math.min(t - CUT.call, beaten - CUT.runner);
   const last = showing(on);
   if (!stays && last && last.t > on - SETTLED) {
     // Two cuts in a row are one too many. One that was about to show the runner becomes this one.
@@ -180,7 +181,5 @@ export const showCall = (draft: ScriptDraft): void => {
   }
   const kept = draft.shots.filter((shot) => shot.t < on || shot.t >= until);
   draft.shots.splice(0, draft.shots.length, ...kept);
-  if (stays) return;
-  const kind = cameras.find((other) => other !== showing(on)?.kind) ?? cameras[0];
-  draft.shot({ t: on, kind, subject });
+  draft.shot({ t: on, kind: INFIELD, subject, size: "full" });
 };

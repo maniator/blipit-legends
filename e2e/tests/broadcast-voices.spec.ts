@@ -2,6 +2,7 @@ import { type BrowserContext, expect, type Locator, type Page, test } from "@pla
 
 import {
   enter3D,
+  fastForward,
   importTeamsFixture,
   resetAppState,
   SOFTWARE_3D,
@@ -71,8 +72,11 @@ const startGame = async (page: Page, settings?: object, pace?: number): Promise<
 const openSettings = async (page: Page): Promise<Locator> => {
   const panel = page.getByTestId("broadcast-settings");
   if (!(await panel.isVisible())) {
-    await page.keyboard.press("Shift");
-    await page.getByRole("button", { name: "Broadcast settings" }).click();
+    // The controls may fade out again before a slow machine gets to the click.
+    await expect(async () => {
+      await page.keyboard.press("Shift");
+      await page.getByRole("button", { name: "Broadcast settings" }).click({ timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
   }
   await expect(panel).toBeVisible();
   return panel;
@@ -395,12 +399,12 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     page,
     context,
   }) => {
-    test.setTimeout(300_000);
-    // Slower than speech even with several workers. It gets a couple of dozen clips to prove itself.
-    const { panel } = await studioGame(page, context, { effort: 6 });
+    // A device is judged after 24 clips, which takes about five minutes of play.
+    await fastForward(page, 4);
+    const { panel } = await studioGame(page, context, { effort: 1.5 });
     await pressIn(panel, /^Download \(/);
     const tooSlow = "This device is too slow for the studio voices.";
-    await expect(panel).toContainText(tooSlow, { timeout: 200_000 });
+    await expect(panel).toContainText(tooSlow, { timeout: 180_000 });
     const said = await hearMore(page, 2, "device");
     expect(said.every((line) => line.by === "device")).toBe(true);
     await goToNewGame(page);

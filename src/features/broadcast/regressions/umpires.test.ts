@@ -32,7 +32,7 @@ const SIGNALS: Partial<Record<UmpireCall, MotionName>> = {
   safe: "umpire_safe",
 };
 /** Share of the picture's height an umpire at a base has to fill, and for how many seconds. */
-const TALL = 0.11;
+const TALL = 0.1;
 const LONG = 0.7;
 
 const up = (point: Vec3, camera: PerspectiveCamera): number =>

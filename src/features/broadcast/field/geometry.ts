@@ -72,6 +72,25 @@ export const coachSpot = (base: "first" | "third"): GroundPoint =>
 
 /** Home team uses the first-base dugout. */
 export const dugoutSpot = (team: 0 | 1): GroundPoint => (team === 1 ? [23, 2] : [-23, 2]);
+
+/**
+ * The openings at either end of the dugout rail: a step in front of it, a step behind it, and the
+ * way along the dugout from there toward its middle.
+ */
+export const dugoutDoor = (
+  team: 0 | 1,
+  door: "plate" | "outfield",
+): { outside: GroundPoint; inside: GroundPoint; along: GroundPoint } => {
+  const side = team === 1 ? 1 : -1;
+  const [x, z] = door === "plate" ? [17.53, 6.2] : [27.24, -3.8];
+  const along = door === "plate" ? 1 : -1;
+  return {
+    outside: [side * (x - 0.62), z - 0.65],
+    inside: [side * (x + 0.75), z + 0.8],
+    along: [side * along * 0.7, along * -0.72],
+  };
+};
+
 /** A place on the dugout bench or at its rail; `seat` counts metres from the middle. */
 export const benchSpot = (
   team: 0 | 1,

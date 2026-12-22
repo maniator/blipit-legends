@@ -702,8 +702,25 @@ const heldAt = (script: PlayScript, seg: BallSegment, t: number): Vec3 | null =>
   return holder ? handPoint(holder, t, seg.hand) : null;
 };
 
-export const sampleBall = (script: PlayScript, t: number): Vec3 | null => {
-  const { ball } = script;
+/** Where a spare ball is, or null while it is out of the picture. */
+export const sampleSpareBall = (script: PlayScript, n: number, t: number): Vec3 | null => {
+  const ball = script.spareBalls[n];
+  if (!ball?.length || t < ball[0].t0 || t > ball[ball.length - 1].t1) return null;
+  return sampleSegments(script, ball, t);
+};
+
+/** The game ball stays in the pitcher's glove, out of sight, while they warm up with another. */
+export const gameBallShows = ({ spareBalls }: PlayScript, t: number): boolean =>
+  !spareBalls.some((ball) => {
+    const first = ball[0];
+    if (first?.kind !== "held" || first.by !== "P") return false;
+    return t >= first.t0 && t <= ball[ball.length - 1].t1;
+  });
+
+export const sampleBall = (script: PlayScript, t: number): Vec3 | null =>
+  sampleSegments(script, script.ball, t);
+
+const sampleSegments = (script: PlayScript, ball: BallSegment[], t: number): Vec3 | null => {
   let i = 0;
   while (i < ball.length - 1 && ball[i + 1].t0 <= t) i++;
   const seg = ball[i];

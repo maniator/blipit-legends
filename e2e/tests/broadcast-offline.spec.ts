@@ -3,6 +3,7 @@ import path from "path";
 
 import {
   enter3D,
+  fastForward,
   importTeamsFixture,
   loadFixture,
   pauseGame,
@@ -25,7 +26,7 @@ import {
  * network at all, for the page and for the service worker.
  */
 test.use({
-  viewport: { width: 1000, height: 600 },
+  viewport: { width: 1000, height: 760 },
   video: "off",
   launchOptions: SOFTWARE_3D,
 });
@@ -92,8 +93,11 @@ const choose3D = (page: Page): Promise<void> =>
   page.getByRole("radio", { name: /3D/ }).click({ force: true });
 
 const openSettings = async (page: Page): Promise<Locator> => {
-  await page.keyboard.press("Shift");
-  await page.getByRole("button", { name: "Broadcast settings" }).click();
+  // The controls may fade out again before a slow machine gets to the click.
+  await expect(async () => {
+    await page.keyboard.press("Shift");
+    await page.getByRole("button", { name: "Broadcast settings" }).click({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
   return page.getByTestId("broadcast-settings");
 };
 
@@ -256,6 +260,43 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
       })
       .toBeGreaterThan(1);
     expect(download.requested).toEqual([...STUDIO_FILES]);
+  });
+
+  test("the recorded announcers do the talking, and still do offline", async ({
+    page,
+    context,
+    cable,
+  }) => {
+    test.setTimeout(480_000);
+    // They save themselves once twelve lines were heard, one small file at a time.
+    await fastForward(page, 6);
+    await installVoices(page, undefined, { recordings: true });
+    await prepare(page, "broadcast");
+    await startGame(page);
+    await picture(page);
+    const { clips } = await page.evaluate(() =>
+      fetch("/broadcast/booth/manifest.json").then(
+        (list) => list.json() as Promise<{ clips: Record<string, Record<string, string>> }>,
+      ),
+    );
+    const files = new Set(Object.values(clips).flatMap((lines) => Object.values(lines)));
+    const saved = () =>
+      page.evaluate(async () => {
+        const store = await caches.open("ballgame-broadcast-booth");
+        return (await store.keys()).filter(({ url }) => url.endsWith(".mp3")).length;
+      });
+    await expect.poll(saved, { timeout: 330_000, intervals: [2000] }).toBe(files.size);
+    expect(new Set((await spokenLines(page)).map(({ by }) => by))).toEqual(new Set(["recorded"]));
+
+    await goOffline(page, context, cable);
+    await page.goto("/");
+    const missing = watchMissing(page);
+    await startGame(page);
+    await picture(page);
+    const heard = async () => (await spokenLines(page)).map(({ by }) => by);
+    await expect.poll(async () => (await heard()).length, { timeout: 60_000 }).toBeGreaterThan(5);
+    expect(new Set(await heard())).toEqual(new Set(["recorded"]));
+    expect(missing).toEqual([]);
   });
 
   /** 3D was never opened on this device, so there is nothing to open it from. */

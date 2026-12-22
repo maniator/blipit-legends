@@ -65,6 +65,19 @@ export const BugSlot = styled.div`
   min-width: 0;
 `;
 
+/** Says that this already happened. */
+export const ReplayTag = styled.div`
+  ${panelSurface}
+  width: fit-content;
+  margin-top: ${({ theme }) => theme.spacing.xs};
+  padding: 2px ${({ theme }) => theme.spacing.sm};
+  border-radius: ${({ theme }) => theme.radii.md};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+`;
+
 /** Cards run along the bottom of the picture, in the controls' place while those are away. */
 export const LowerSlot = styled.div<{ $covered: boolean; $clear: boolean }>`
   grid-area: ${({ $clear }) => ($clear ? "lower / lower / transport / lower" : "lower")};
