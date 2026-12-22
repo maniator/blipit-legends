@@ -24,6 +24,7 @@ import type { Seat } from "../ballpark/stands";
 import type { CameraMode } from "../cameras/CameraRig";
 import { CameraRig } from "../cameras/CameraRig";
 import { FreeCamera } from "../cameras/FreeCamera";
+import { EyesView } from "../eyes/EyesView";
 import { loadFilm } from "../finish/filmCurve";
 import { type Focus, focusFor } from "../finish/focus";
 import { PictureFinish } from "../finish/PictureFinish";
@@ -109,6 +110,8 @@ export class BroadcastScene {
   private free: FreeCamera | null = null;
   /** Someone watching from the stands instead of through the television cameras. */
   readonly seat: SeatView;
+  /** Someone watching through the eyes of a player or an umpire. */
+  readonly eyes: EyesView;
   private feed: LiveFeed | null = null;
   /** Seconds at the start of a play during which nobody should be missing. */
   readonly settingUp = SETTING_UP;
@@ -139,6 +142,7 @@ export class BroadcastScene {
       new Shirts(options.shirtNumbers),
     );
     this.seat = new SeatView(this.camera, options.canvas, (seat) => this.takeSeat(seat));
+    this.eyes = new EyesView(this.camera, options.canvas, () => this.takeEyes());
     this.portraits = new PortraitCamera(options.canvas, (id, picture) =>
       park.setPortrait(id, picture),
     );
@@ -153,6 +157,7 @@ export class BroadcastScene {
     this.rig.steady = options.reducedMotion;
     park.setReducedMotion(options.reducedMotion);
     this.seat.setStill(options.reducedMotion);
+    this.eyes.setStill(options.reducedMotion);
   }
 
   static async create(options: SceneOptions, parts: SceneParts): Promise<BroadcastScene> {
@@ -287,6 +292,7 @@ export class BroadcastScene {
 
   setReducedMotion(reduced: boolean): void {
     this.seat.setStill(reduced);
+    this.eyes.setStill(reduced);
     this.calm = reduced;
     this.rig.steady = reduced;
     this.park.setReducedMotion(reduced);
@@ -303,8 +309,17 @@ export class BroadcastScene {
     this.free = on ? new FreeCamera(this.camera, this.options.canvas) : null;
   }
 
+  /** Only one way of watching has the canvas at a time, whichever order they are switched in. */
+  private takeEyes(): void {
+    this.setFree(false);
+    this.seat.sit(null);
+  }
+
   private takeSeat(seat: Seat | null): void {
-    if (seat) this.setFree(false);
+    if (seat) {
+      this.setFree(false);
+      this.eyes.choose(null);
+    }
     this.park.keepClear(seat && [seat.x, seat.y, seat.z]);
     const { renderer, scene, park } = this;
     if (seat) this.feed ??= new LiveFeed({ renderer, scene, park, quality: this.options.quality });
@@ -327,15 +342,19 @@ export class BroadcastScene {
   render(frame: SceneFrame | null, mode: CameraMode, dt: number, passed = dt): void {
     this.applySize();
     this.clock += passed;
-    // Whatever is shown again is for the television cameras, wherever the viewer sits.
-    const seated = this.seat.taken && !frame?.replaying && frame?.until === undefined;
-    const shot = this.seat.taken && mode === "free" ? "auto" : mode;
+    // Whatever is shown again is for the television cameras, wherever the viewer is.
+    const happening = !frame?.replaying && frame?.until === undefined;
+    const seated = this.seat.taken && happening;
+    const inside = this.eyes.taken && happening;
+    const shot = (this.seat.taken || this.eyes.taken) && mode === "free" ? "auto" : mode;
     this.setFree(shot === "free");
     this.seat.setActive(seated);
     if (seated) this.seat.update(frame, dt);
+    this.eyes.setActive(inside);
+    if (inside && frame) this.eyes.update(frame, dt);
     let filmed = false;
     if (frame) {
-      if (!seated) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
+      if (!seated && !inside) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
         frame.script.actors
           .filter(({ visible }) => frame.time >= visible[0] && frame.time <= visible[1])
@@ -364,12 +383,13 @@ export class BroadcastScene {
     const focus = focusFor(this.rig.metres, this.camera.fov);
     // Whoever flies the camera decides what to look at, so nothing is left soft.
     // Nor does it streak, and neither for viewers who asked for less motion.
-    const own = this.free !== null || seated;
+    const own = this.free !== null || seated || inside;
     // Shadows one frame late go unnoticed, and make room for the picture on the big screen.
     this.renderer.shadowMap.autoUpdate = !filmed;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     this.renderer.shadowMap.autoUpdate = true;
-    if (frame) this.portraits.watch(frame, this.camera);
+    // A batter who is looked out of has no head to take a picture of.
+    if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }
 
   private setNear(near: number): void {
@@ -380,7 +400,8 @@ export class BroadcastScene {
 
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
   private pose({ script, time }: SceneFrame, camera: PerspectiveCamera, smaller = 1): void {
-    this.actors.update(script, time, camera, smaller);
+    const own = camera === this.camera ? this.eyes.own : null;
+    this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     this.ball.update(shows ? sampleBall(script, time) : null, { ball: script.ball, time }, camera);
@@ -414,6 +435,7 @@ export class BroadcastScene {
     this.options.canvas.removeEventListener("webglcontextlost", this.handleLost);
     this.free?.dispose();
     this.seat.dispose();
+    this.eyes.dispose();
     this.feed?.dispose();
     this.actors.dispose();
     this.ball.dispose();

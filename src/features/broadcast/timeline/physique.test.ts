@@ -54,6 +54,17 @@ describe("physiqueOf", () => {
     expect(taller.length).toBeGreaterThan(PEOPLE.length * 0.03);
   });
 
+  it("makes most of them athletic and only a few heavy", () => {
+    const bodies = PEOPLE.flatMap((id) =>
+      POSITIONS.map((position) => bodyOf(id, { position, powerMod: 5 })),
+    );
+    const share = (is: (body: (typeof bodies)[number]) => boolean) =>
+      bodies.filter(is).length / bodies.length;
+    expect(share(({ heavy }) => heavy > 0.3)).toBeLessThan(0.06);
+    expect(share(({ heavy }) => heavy > 0.3)).toBeGreaterThan(0);
+    expect(share(({ heavy }) => heavy < 0.1)).toBeGreaterThan(0.7);
+  });
+
   it("leans on ratings", () => {
     const position = "LF";
     expect(averageOf({ position, powerMod: 20 }).bulk).toBeGreaterThan(

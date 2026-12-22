@@ -21,7 +21,15 @@ import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometr
 import { chooseLevel } from "./character";
 import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
-import { ballplayerOffsets, frameOf, waistOf, waistOffsets } from "./frame";
+import {
+  ballplayerOffsets,
+  bellyOffsets,
+  frameOf,
+  girthOf,
+  girthOffsets,
+  waistOf,
+  waistOffsets,
+} from "./frame";
 import { settleHead } from "./head";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
@@ -407,7 +415,9 @@ describe("shapes", () => {
     const offsets = jersey.shapes.get("heavy")!;
     const frame =
       ballplayerOffsets(jersey)[3] * frameOf({ heavy: 0.5 }) +
-      waistOffsets(jersey)[3] * waistOf({ heavy: 0.5 });
+      waistOffsets(jersey)[3] * waistOf({ heavy: 0.5 }) +
+      girthOffsets(jersey)[3] * girthOf({ heavy: 0.5 }) +
+      bellyOffsets(jersey)[3] * 0.5;
     expect(position[3]).toBeCloseTo(jersey.position[3] + offsets[3] * 0.5 + frame, 5);
     expect(position).not.toEqual(jersey.position);
     for (let i = 0; i < normal.length; i += 3) {
@@ -547,7 +557,7 @@ describe("character", () => {
       return aim.angleTo(straight);
     };
     for (const build of [{}, { heavy: 0.4, power: 0.6 }, { heavy: 0.8, power: 0.6 }]) {
-      expect(sink(build)).toBeGreaterThan(0.1);
+      expect(sink(build)).toBeGreaterThan(0.05);
       expect(sink(build)).toBeLessThan(0.51);
     }
     // A thicker leg pushes it further, so the leg measured is this hitter's own.

@@ -79,7 +79,7 @@ it("carries the bat without flicking it from side to side, on the biggest hitter
       character.dispose();
     }
   }
-  // Not many are left: arms now keep a carried bat clear by themselves.
+  // Not many are left: arms keep a carried bat clear by themselves, and slimmer legs are in the way less.
   expect(turned).toBeGreaterThan(15);
   expect(jumps).toEqual([]);
 });

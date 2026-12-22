@@ -1,14 +1,24 @@
 import { generateSeed } from "@storage/generateId";
 
+import { parityFromSlider } from "./parityFromSlider";
+
+/** Mini preset: 8 teams total. */
+export const MINI_TEAM_COUNT = 8;
+
 export interface WizardLeague {
   id: string;
   name: string;
-  dhEnabled: boolean;
 }
+
+/** Who the player manages: a team of their own, one that is still to be generated, or nobody. */
+export type ManagedTeam =
+  | { kind: "own"; teamId: string }
+  | { kind: "generated"; index: number }
+  | { kind: "nobody" };
 
 export interface WizardState {
   _v: 1;
-  step: 1 | 2 | 3 | 5 | 6;
+  step: 1 | 2 | 5 | 6;
   preset: "mini";
   seasonLength: "sprint";
   /** Empty when the player leaves the name to us. */
@@ -21,8 +31,8 @@ export interface WizardState {
   autogenParity: number;
   autogenSeed: string;
   masterSeed: string;
-  /** The custom team ID the user will manage. Null means observer mode (allAutogen). */
-  userCustomTeamId: string | null;
+  /** Null until the player has chosen. Just watching is a choice too. */
+  managedTeam: ManagedTeam | null;
 }
 
 export type WizardAction =
@@ -35,19 +45,18 @@ export type WizardAction =
   | { type: "SET_AUTOGEN_PARITY"; parity: number }
   | { type: "REROLL_AUTOGEN_SEED" }
   | { type: "AUTOFILL_TEAM_SLOTS" }
-  | { type: "SET_DH"; leagueIndex: number; enabled: boolean }
   | { type: "SET_MASTER_SEED"; seed: string }
   | { type: "REROLL_MASTER_SEED" }
   | { type: "GO_TO_STEP"; step: WizardState["step"] }
   | { type: "NEXT_STEP" }
   | { type: "PREV_STEP" }
-  | { type: "SET_USER_TEAM"; customTeamId: string | null }
+  | { type: "SET_MANAGED_TEAM"; managedTeam: ManagedTeam }
   | { type: "SET_SEASON_NAME"; name: string }
   | { type: "RESET" };
 
-const STEP_ORDER: Array<WizardState["step"]> = [1, 2, 3, 5, 6];
+const STEP_ORDER: Array<WizardState["step"]> = [1, 2, 5, 6];
 
-const DEFAULT_LEAGUES: WizardLeague[] = [{ id: "league_0", name: "League", dhEnabled: true }];
+const DEFAULT_LEAGUES: WizardLeague[] = [{ id: "league_0", name: "League" }];
 
 export function makeInitialState(): WizardState {
   return {
@@ -64,8 +73,15 @@ export function makeInitialState(): WizardState {
     autogenParity: 50,
     autogenSeed: generateSeed(),
     masterSeed: generateSeed(),
-    userCustomTeamId: null,
+    managedTeam: null,
   };
+}
+
+/** How many teams are generated to fill the season. */
+export function generatedTeamCount({ teamMode, selectedTeamIds }: WizardState): number {
+  if (teamMode === "allAutogen") return MINI_TEAM_COUNT;
+  if (teamMode === "handpick") return 0;
+  return Math.max(0, MINI_TEAM_COUNT - selectedTeamIds.length);
 }
 
 function nextStep(current: WizardState["step"]): WizardState["step"] {
@@ -83,12 +99,12 @@ function prevStep(current: WizardState["step"]): WizardState["step"] {
 function buildLeagues(count: 1 | 2, existing: WizardLeague[]): WizardLeague[] {
   const leagues: WizardLeague[] = [];
   for (let i = 0; i < count; i++) {
-    leagues.push(existing[i] ?? { id: `league_${i}`, name: `League ${i + 1}`, dhEnabled: true });
+    leagues.push(existing[i] ?? { id: `league_${i}`, name: `League ${i + 1}` });
   }
   return leagues;
 }
 
-export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
+function applyAction(state: WizardState, action: WizardAction): WizardState {
   switch (action.type) {
     case "SET_LEAGUE_COUNT": {
       return {
@@ -113,14 +129,7 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
     case "KEEP_TEAMS": {
       const selectedTeamIds = state.selectedTeamIds.filter((id) => action.teamIds.includes(id));
       if (selectedTeamIds.length === state.selectedTeamIds.length) return state;
-      const { userCustomTeamId } = state;
-      const managedTeamIsKept =
-        userCustomTeamId !== null && action.teamIds.includes(userCustomTeamId);
-      return {
-        ...state,
-        selectedTeamIds,
-        userCustomTeamId: managedTeamIsKept ? userCustomTeamId : null,
-      };
+      return { ...state, selectedTeamIds };
     }
     case "SET_AUTOGEN_THEME": {
       return { ...state, autogenTheme: action.theme };
@@ -133,12 +142,6 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
     }
     case "AUTOFILL_TEAM_SLOTS": {
       return state;
-    }
-    case "SET_DH": {
-      const leagues = state.leagues.map((l, i) =>
-        i === action.leagueIndex ? { ...l, dhEnabled: action.enabled } : l,
-      );
-      return { ...state, leagues };
     }
     case "SET_MASTER_SEED": {
       return { ...state, masterSeed: action.seed };
@@ -155,8 +158,8 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
     case "PREV_STEP": {
       return { ...state, step: prevStep(state.step) };
     }
-    case "SET_USER_TEAM": {
-      return { ...state, userCustomTeamId: action.customTeamId };
+    case "SET_MANAGED_TEAM": {
+      return { ...state, managedTeam: action.managedTeam };
     }
     case "SET_SEASON_NAME": {
       return { ...state, seasonName: action.name };
@@ -170,6 +173,30 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
   }
 }
 
+const generatesSameTeams = (a: WizardState, b: WizardState): boolean =>
+  a.masterSeed === b.masterSeed &&
+  a.autogenSeed === b.autogenSeed &&
+  a.autogenTheme === b.autogenTheme &&
+  parityFromSlider(a.autogenParity) === parityFromSlider(b.autogenParity);
+
+function hasManagedTeam(state: WizardState, before: WizardState): boolean {
+  const { managedTeam, selectedTeamIds, teamMode } = state;
+  switch (managedTeam?.kind) {
+    case "own":
+      return teamMode !== "allAutogen" && selectedTeamIds.includes(managedTeam.teamId);
+    case "generated":
+      return managedTeam.index < generatedTeamCount(state) && generatesSameTeams(state, before);
+    default:
+      return true;
+  }
+}
+
+/** The player chooses again when the managed team is no longer in the season. */
+export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
+  const next = applyAction(state, action);
+  return hasManagedTeam(next, state) ? next : { ...next, managedTeam: null };
+}
+
 const SESSION_KEY = "league_wizard_v1";
 
 export function loadWizardState(): WizardState | null {
@@ -179,8 +206,9 @@ export function loadWizardState(): WizardState | null {
     const parsed = JSON.parse(raw) as unknown;
     if (typeof parsed !== "object" || parsed === null) return null;
     if ((parsed as { _v?: unknown })._v !== 1) return null;
-    // A setup begun before seasons had names has no name in it.
-    return { seasonName: "", ...parsed } as WizardState;
+    // A setup begun in an older version may lack a name or be at step 3, which is gone.
+    const state = { seasonName: "", managedTeam: null, ...parsed } as WizardState;
+    return (state.step as number) === 3 ? { ...state, step: 5 } : state;
   } catch {
     return null;
   }

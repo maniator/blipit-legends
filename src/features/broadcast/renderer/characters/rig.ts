@@ -7,7 +7,7 @@ import {
   type SkeletonRest,
   type SolvedPose,
 } from "@feat/broadcast/motion/types";
-import { Bone, Quaternion, Skeleton, Vector3 } from "three";
+import { Bone, Matrix4, Quaternion, Skeleton, Vector3 } from "three";
 
 import rig from "./rig.json";
 
@@ -117,6 +117,8 @@ export class CharacterRig {
   readonly root: Bone;
   private readonly bones = new Map<string, Bone>();
   private readonly helpers: Helper[];
+  private readonly gone = new Matrix4();
+  private readonly neck = new Vector3();
 
   constructor() {
     const parents = new Map<string, string | null>([
@@ -154,6 +156,23 @@ export class CharacterRig {
     const bone = this.bones.get(name);
     if (!bone) throw new Error(`Unknown bone ${name}`);
     return bone;
+  }
+
+  /**
+   * Shrinks the head, and whatever is worn on it, to nothing inside the neck for the picture being
+   * drawn. The next one starts from the bones again.
+   */
+  tuckHead(): void {
+    const { boneMatrices, boneTexture } = this.skeleton;
+    if (!boneMatrices) return;
+    const at = RIG_BONES.indexOf("head") * 16;
+    // Body and clothes share these bones, and one of them came first.
+    if (boneMatrices[at] === 0 && boneMatrices[at + 1] === 0 && boneMatrices[at + 2] === 0) return;
+    const m = this.gone.fromArray(boneMatrices, at);
+    // Where the joint is now, which is where every point of the head goes.
+    const joint = this.neck.fromArray(position("head") as number[]).applyMatrix4(m);
+    this.gone.makeScale(0, 0, 0).setPosition(joint).toArray(boneMatrices, at);
+    if (boneTexture) boneTexture.needsUpdate = true;
   }
 
   apply(pose: SolvedPose): void {
