@@ -1030,6 +1030,7 @@ Pushed all the way to Balanced, the slider in the league setup made teams less e
 The owner on 2026-12-22 wanted the page of a finished season to be exciting, and liked the first pictures.
 
 - **Done when:** It opens with the champion in the team's colors, and shows the title race, the season's leaders, the standings, the best games and past champions of that league. It says plainly how a tie for first was decided. "Play season 2" (19.27) sits there. Deleted teams still show by name.
+- **Pull request:** [#444](https://github.com/maniator/blipit-legends/pull/444)
 
 ### Story 19.22: Simulate one game from the schedule
 

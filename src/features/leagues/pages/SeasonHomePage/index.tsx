@@ -1,10 +1,15 @@
 import * as React from "react";
 
-import { FINAL_FORMAT, type TieBreak } from "@blipit/league";
+import { FINAL_FORMAT } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import FinalCard from "@feat/leagues/components/FinalCard";
+import LeagueChampions from "@feat/leagues/components/LeagueChampions";
+import NextSeasonButton from "@feat/leagues/components/NextSeasonButton";
+import { NextSteps } from "@feat/leagues/components/NextSeasonButton/styles";
+import SeasonRecap from "@feat/leagues/components/SeasonRecap";
+import SeasonStandings from "@feat/leagues/components/SeasonStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { useFinalSeries } from "@feat/leagues/hooks/useFinalSeries";
@@ -27,7 +32,6 @@ import SeasonName from "./SeasonName";
 import SkipAhead from "./SkipAhead";
 import {
   AdvanceReadyMsg,
-  ChampionBanner,
   GameActionRow,
   GameDayRow,
   NavCard,
@@ -41,20 +45,7 @@ import {
   SimulateError,
   SimulateSection,
   StandingsHeading,
-  StandingsRow,
-  StandingsTable,
-  StandingsTd,
-  StandingsTeamName,
-  StandingsTh,
-  TieNote,
-  YourTeam,
 } from "./styles";
-
-const WON_BY: Record<TieBreak, string> = {
-  "head-to-head": "on the games between the level teams",
-  "run-differential": "on run differential",
-  "coin-flip": "on a coin flip",
-};
 
 // ---------------------------------------------------------------------------
 // Inner component — requires SeasonContextProvider + RxDatabaseProvider
@@ -163,16 +154,10 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     }
   }, [launchingGame, nextGameId, seasonId, userSeasonTeamId]);
 
-  // The banner is above the buttons, so on a small screen the end of the season would go unseen.
-  const championRef = React.useRef<HTMLDivElement>(null);
+  // The season's look back takes the place of the buttons that ended it.
   const status = season?.status;
-  const earlierStatusRef = React.useRef(status);
-  React.useEffect(() => {
-    if (earlierStatusRef.current === "active" && status === "complete") {
-      championRef.current?.focus();
-    }
-    earlierStatusRef.current = status;
-  }, [status]);
+  const [wasActive, setWasActive] = React.useState(false);
+  if (status === "active" && !wasActive) setWasActive(true);
 
   const gamesQuery = React.useMemo(
     () => ({
@@ -202,18 +187,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     [completedGames, seasonTeamIds, rulesetVersion],
   );
 
-  // Build a lookup map: seasonTeamId → customTeamId → team name from rosterSnapshot
-  const teamNameById = React.useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const t of seasonTeams) {
-      const snap = t.rosterSnapshot as Record<string, unknown>;
-      const city = typeof snap.city === "string" && snap.city ? snap.city : "";
-      const snapName = typeof snap.name === "string" ? snap.name : t.customTeamId;
-      map[t.id] = city ? `${city} ${snapName}` : snapName;
-    }
-    return map;
-  }, [seasonTeams]);
-
   if (loading || gamesLoading) {
     return (
       <PageContainer data-testid="season-home">
@@ -240,20 +213,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     );
   }
 
-  // Only seasons that count the games between tied teams say what settled a tie.
-  const isTieShown = standings.some(({ wonTieBy, winPct }) => wonTieBy !== undefined && winPct > 0);
-  const championName =
-    season.status === "complete" && season.championTeamId
-      ? (teamNameById[season.championTeamId] ?? null)
-      : null;
-  // A tie matters most where it decides the title, or the last place in the final.
-  const [leader, runnerUp] = standings;
-  let tieStory: string | null = null;
-  if (finalSeries && runnerUp?.wonTieBy) {
-    tieStory = `${teamNameById[runnerUp.seasonTeamId] ?? "Second place"} reached the final ${WON_BY[runnerUp.wonTieBy]}.`;
-  } else if (!finalSeries && championName && leader?.wonTieBy) {
-    tieStory = `${championName} won the title ${WON_BY[leader.wonTieBy]}.`;
-  }
   const { day, totalDays, isInFinal } = seasonProgressOf(season);
 
   return (
@@ -266,105 +225,66 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
       <SeasonName season={season} />
 
-      <ManagedTeam
-        season={season}
-        seasonTeams={seasonTeams}
-        userSeasonTeamId={userSeasonTeamId}
-        disabled={simulating || launchingGame || skippingAhead}
-      />
-
-      {championName !== null && (
-        <ChampionBanner ref={championRef} tabIndex={-1} role="status" aria-label="Season champion">
-          <Icon name="trophy" /> Champion: {championName}
-        </ChampionBanner>
-      )}
-
-      <SeasonMeta>
-        <GameDayRow>{isInFinal ? "The final" : `Day ${day} / ${totalDays}`}</GameDayRow>
-        <SeasonProgress
-          value={day}
-          max={totalDays}
-          aria-label={`Season progress: day ${day} of ${totalDays}`}
-        />
-      </SeasonMeta>
-
-      {finalSeries && (
-        <FinalCard
-          season={season}
-          seasonTeams={seasonTeams}
-          series={finalSeries}
-          takesFocus={hasAdvanced}
-        />
-      )}
-
-      {standings.length > 0 ? (
+      {season.status === "complete" ? (
         <>
-          {finalSeries && <StandingsHeading>Regular season</StandingsHeading>}
-          <StandingsTable aria-label="Standings">
-            <thead>
-              <tr>
-                <StandingsTh scope="col">Team</StandingsTh>
-                <StandingsTh scope="col" aria-label="Wins">
-                  W
-                </StandingsTh>
-                <StandingsTh scope="col" aria-label="Losses">
-                  L
-                </StandingsTh>
-                <StandingsTh scope="col" aria-label="Win percentage">
-                  PCT
-                </StandingsTh>
-                <StandingsTh scope="col" aria-label="Run differential">
-                  RD
-                </StandingsTh>
-              </tr>
-            </thead>
-            <tbody>
-              {standings.map((row, i) => {
-                const teamPath = `/leagues/${seasonId}/teams/${row.seasonTeamId}`;
-                return (
-                  <StandingsRow
-                    key={row.seasonTeamId}
-                    $rank={i}
-                    onClick={() => navigate(teamPath)}
-                    onKeyDown={(e: React.KeyboardEvent) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        navigate(teamPath);
-                      }
-                    }}
-                    tabIndex={0}
-                    title="View team"
-                  >
-                    <StandingsTd>
-                      <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
-                      {row.seasonTeamId === userSeasonTeamId && <YourTeam> Your team</YourTeam>}
-                    </StandingsTd>
-                    <StandingsTd>{row.wins}</StandingsTd>
-                    <StandingsTd>{row.losses}</StandingsTd>
-                    <StandingsTd>{row.winPct.toFixed(3).replace(/^0/, "")}</StandingsTd>
-                    <StandingsTd>
-                      {row.runDifferential >= 0 ? "+" : ""}
-                      {row.runDifferential}
-                    </StandingsTd>
-                  </StandingsRow>
-                );
-              })}
-            </tbody>
-          </StandingsTable>
-          {isTieShown && (
-            <TieNote>
-              {tieStory && `${tieStory} `}
-              Teams level on PCT are ordered by their games against each other, then by run
-              differential (RD), then by a coin flip. Three or more level teams are compared as a
-              group.
-            </TieNote>
-          )}
+          <SeasonRecap season={season} backLabel="Season" takesFocus={wasActive}>
+            <NextSteps>
+              <NextSeasonButton season={season} />
+            </NextSteps>
+          </SeasonRecap>
+          <LeagueChampions season={season} />
         </>
       ) : (
-        <EmptyState
-          title="No games played yet"
-          body="Standings will appear as games are completed."
-        />
+        <>
+          <ManagedTeam
+            season={season}
+            seasonTeams={seasonTeams}
+            userSeasonTeamId={userSeasonTeamId}
+            disabled={simulating || launchingGame || skippingAhead}
+          />
+
+          <SeasonMeta>
+            <GameDayRow>{isInFinal ? "The final" : `Day ${day} / ${totalDays}`}</GameDayRow>
+            <SeasonProgress
+              value={day}
+              max={totalDays}
+              aria-label={`Season progress: day ${day} of ${totalDays}`}
+            />
+          </SeasonMeta>
+
+          {finalSeries && (
+            <FinalCard
+              season={season}
+              seasonTeams={seasonTeams}
+              series={finalSeries}
+              takesFocus={hasAdvanced}
+            />
+          )}
+
+          {standings.length > 0 ? (
+            <>
+              {finalSeries && <StandingsHeading>Regular season</StandingsHeading>}
+              <SeasonStandings
+                seasonId={season.id}
+                standings={standings}
+                seasonTeams={seasonTeams}
+                userSeasonTeamId={userSeasonTeamId}
+                hasFinal={finalSeries !== null}
+              />
+            </>
+          ) : (
+            <EmptyState
+              title="No games played yet"
+              body="Standings will appear as games are completed."
+            />
+          )}
+        </>
+      )}
+
+      {season.status === "abandoned" && (
+        <NextSteps>
+          <NextSeasonButton season={season} />
+        </NextSteps>
       )}
 
       {season.status === "active" && !finalSeries && (

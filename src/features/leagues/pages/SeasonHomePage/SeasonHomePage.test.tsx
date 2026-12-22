@@ -36,6 +36,9 @@ vi.mock("@feat/league/storage/leagueStore", () => ({
 }));
 vi.mock("@feat/leagues/hooks/useFinalSeries", () => ({ useFinalSeries: () => null }));
 vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({ keptLeagueGame: vi.fn() }));
+// These read the database themselves. LeaguesHubPage.test.tsx shows them on this page for real.
+vi.mock("@feat/leagues/components/SeasonRecap", () => ({ default: () => <p>Recap</p> }));
+vi.mock("@feat/leagues/components/LeagueChampions", () => ({ default: () => null }));
 vi.mock("@feat/leagues/utils/leftGames", () => ({ mayReplayLeftGames: vi.fn() }));
 
 const makeTeam = (id: string, name: string) => ({
@@ -176,12 +179,6 @@ describe("SeasonHomePage", () => {
       expect(screen.getByText(/ordered by their games against each other/)).toBeInTheDocument();
     });
 
-    it("name what settled the title once the season is over", () => {
-      games = [makeGame("f", 2, 1, "o"), makeGame("o", 2, 1, "f")];
-      openSeason(null, HEAD_TO_HEAD_RULESET, { status: "complete", championTeamId: "f" });
-      expect(screen.getByText(/Foxes won the title on a coin flip\./)).toBeInTheDocument();
-    });
-
     it("keep the order by runs in an older season", () => {
       openSeason(null, HEAD_TO_HEAD_RULESET - 1);
       expect(teamOrder()).toEqual(["Larks", "Foxes", "Owls", "Crows"]);
@@ -255,6 +252,7 @@ describe("SeasonHomePage", () => {
 
     it("is not offered once the season is over", () => {
       openSeason(null, 1, { status: "complete" });
+      expect(screen.getByText("Recap")).toBeVisible();
       expect(screen.queryByTestId("pick-team-form")).toBeNull();
     });
   });

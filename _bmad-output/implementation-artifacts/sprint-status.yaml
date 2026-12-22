@@ -813,7 +813,7 @@ development_status:
   19-23-a-finished-season-worth-looking-back-on:
     status: in-progress
     priority: P1
-    description: "Story 19.23: Built, pull request comes next"
+    description: "Story 19.23: PR 444"
 
   19-22-simulate-one-game-from-the-schedule:
     status: done
@@ -827,7 +827,7 @@ development_status:
   19-27-play-the-next-season-of-a-league:
     status: in-progress
     priority: P1
-    description: "Story 19.27: The rules and the store are in a pull request; the button comes with the finished season page"
+    description: "Story 19.27: The rules and the store are in PR 436; the button is on the finished season page"
 
   19-28-skipping-games-is-quick:
     status: in-progress
