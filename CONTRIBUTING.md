@@ -50,7 +50,7 @@ yarn test:coverage  # Vitest with coverage (lines/functions/statements ≥ 90%, 
 yarn build          # TypeScript compile + Vite bundle
 
 # E2E workflow (playwright-e2e.yml)
-yarn test:e2e       # Playwright E2E tests across 7 device projects
+yarn test:e2e       # Playwright E2E tests across 8 projects
 ```
 
 Run `yarn lint:fix && yarn format` to auto-fix import order and Prettier issues before checking lint.

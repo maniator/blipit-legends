@@ -21,12 +21,14 @@ export const RESULT: Record<BattedResult, string[]> = {
     "Double for {batter}!",
     "{ifGap}Into the gap, and {batter} has a stand-up double!",
     "{batter} doubles, {toward}!",
+    "A double!",
   ],
   triple: [
     "{batter} is on the way to third, and in there with a triple!",
     "Three bases! {batter} has a triple!",
     "It's rolling, and {batter} is going to make third! A triple!",
     "{batter} turns second, slides into third! Triple!",
+    "It's a triple!",
   ],
   homerun: [
     "And that ball is gone! Home run, {batter}!",
@@ -150,6 +152,24 @@ export const SCORING = {
     "{runs} runs are in.",
     "That brings home {runs}.",
   ],
+};
+/** The play and the run in one breath, when the next pitch is close. */
+export const RUN_IN_ONE: Partial<Record<BattedResult, string>> = {
+  single: "Base hit",
+  double: "A double",
+  triple: "A triple",
+  ground_out: "Out at first",
+  fielders_choice: "One out on the bases",
+  double_play: "Double play",
+  fly_out: "Caught",
+  line_out: "Caught",
+  pop_out: "Caught",
+  sacrifice_bunt: "The bunt works",
+  bunt_out: "Out on the bunt",
+};
+export const RUN_IN_ONE_TAIL = {
+  one: ["{play}, and a run scores!", "{play}, and a run is in!"],
+  many: ["{play}, and {runs} score!", "{play}, and {runs} runs are in!"],
 };
 export const HOMER_SIZE = {
   one: ["A solo shot.", "Nobody on, so it counts for one."],

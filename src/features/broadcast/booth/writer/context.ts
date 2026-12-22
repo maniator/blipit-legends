@@ -21,7 +21,7 @@ export interface Booth {
   lastRemark: Map<string, number>;
 }
 
-export const PRIORITY = { call: 10, score: 8, setup: 6, insight: 4, chatter: 2 } as const;
+export const PRIORITY = { call: 10, run: 9, score: 8, setup: 6, insight: 4, chatter: 2 } as const;
 
 export const pbp = (text: string | null, energy: Energy, priority: number): BoothLine[] =>
   text ? [{ speaker: "play_by_play", text, energy, priority }] : [];
