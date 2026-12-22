@@ -5,6 +5,7 @@ import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { Strategy } from "@feat/gameplay/context/index";
+import { decisionHelp } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
@@ -94,6 +95,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     currentSaveId,
     setCurrentSaveId,
     notifySaveLoaded,
+    pendingDecision,
   } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
   const handleLoadSave = (slot: SaveRecord) => {
@@ -134,6 +136,18 @@ const GameControls: React.FunctionComponent<Props> = ({
     },
     [paused, setPaused],
   );
+
+  // The help covers the game on every screen size, so pause until it closes. That also holds the
+  // countdown of a pending decision.
+  const pausedBeforeHelpRef = React.useRef(false);
+  const handleHelpOpenChange = (open: boolean) => {
+    if (open) {
+      pausedBeforeHelpRef.current = paused;
+      setPaused(true);
+    } else {
+      setPaused(pausedBeforeHelpRef.current);
+    }
+  };
 
   const inBroadcast = view === "broadcast";
   const managerControls: React.ComponentProps<typeof ManagerModeControls> = {
@@ -206,7 +220,10 @@ const GameControls: React.FunctionComponent<Props> = ({
             </HelpButton>
           }
         >
-          <InstructionsModal />
+          <InstructionsModal
+            openAt={pendingDecision && managerMode ? decisionHelp(pendingDecision.kind) : undefined}
+            onOpenChange={handleHelpOpenChange}
+          />
         </React.Suspense>
         {onViewChange && (
           <ViewSwitcher
@@ -283,7 +300,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         <React.Suspense fallback={null}>
           <DecisionArea>
             <DecisionSheet>
-              <DecisionPanel strategy={strategy} />
+              <DecisionPanel strategy={strategy} countdownPaused={paused} />
             </DecisionSheet>
           </DecisionArea>
         </React.Suspense>

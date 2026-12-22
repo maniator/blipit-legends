@@ -1,6 +1,7 @@
 import * as React from "react";
 
-import { useNavigate, useSearchParams } from "react-router";
+import { useBackFromHelp } from "@feat/help/hooks/useBackFromHelp";
+import { useSearchParams } from "react-router";
 
 import {
   BackBtn,
@@ -63,7 +64,7 @@ const buildMailtoUrl = (report: Report): string =>
 const buildIssueUrl = (report: Report): string => `${BUG_REPORT_BASE}&body=${buildReport(report)}`;
 
 const ContactPage: React.FunctionComponent = () => {
-  const navigate = useNavigate();
+  const handleBack = useBackFromHelp("/");
   const [searchParams] = useSearchParams();
   const [isOnline, setIsOnline] = React.useState(() => navigator.onLine);
 
@@ -92,7 +93,7 @@ const ContactPage: React.FunctionComponent = () => {
       <PageHeader>
         <BackBtn
           type="button"
-          onClick={() => navigate("/")}
+          onClick={handleBack}
           data-testid="contact-page-back-button"
           aria-label="Go back"
         >

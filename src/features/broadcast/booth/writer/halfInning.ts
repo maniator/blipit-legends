@@ -75,6 +75,6 @@ export const stretch = (booth: Booth): BoothLine[] => {
     priority: PRIORITY.insight,
   });
   if (chat.length) return [...news, ...chat];
-  const answer = booth.deck.draw(BREAK.STRETCH_REPLY, {});
+  const answer = booth.deck.draw(BREAK.STRETCH_REPLY, {}, { by: "color" });
   return [...news, ...reply(color(answer, "calm", PRIORITY.insight))];
 };

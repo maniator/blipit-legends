@@ -5,6 +5,7 @@ import { GameContext } from "@feat/gameplay/context/index";
 import { AWAY_AFTER_MS } from "@feat/gameplay/hooks/useAway";
 import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
 import { cancelAnnouncements, stopTune } from "@feat/gameplay/utils/announce";
+import { decisionHelp } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -341,5 +342,39 @@ describe("GameControls", () => {
       vi.useRealTimers();
       Reflect.deleteProperty(document, "hidden");
     }
+  });
+
+  it("waits while the help is open and carries on when it closes", async () => {
+    renderWithContext(<GameControls gameStarted />, makeContextValue({ gameOver: false }));
+    const pauseButton = screen.getByTestId("pause-play-button");
+    const dialog = await screen.findByTestId<HTMLDialogElement>("instructions-modal");
+
+    fireEvent.click(screen.getByTestId("instructions-help-button"));
+    expect(pauseButton).toHaveAttribute("aria-label", "Resume game");
+    fireEvent(dialog, new Event("close"));
+    expect(pauseButton).toHaveAttribute("aria-label", "Pause game");
+  });
+
+  it("explains a waiting question and holds its countdown", async () => {
+    localStorage.setItem("managerMode", "true");
+    renderWithContext(
+      <GameControls gameStarted />,
+      makeContextValue({ gameOver: false, pendingDecision: { kind: "bunt" } }),
+    );
+    await screen.findByTestId("manager-decision-panel");
+    fireEvent.click(await screen.findByTestId("instructions-help-button"));
+    expect(screen.getByTestId("instructions-frame")).toHaveAttribute("src", decisionHelp("bunt"));
+    expect(screen.getByText("timer paused")).toBeInTheDocument();
+  });
+
+  it("stays paused after the help if it was paused before", async () => {
+    renderWithContext(<GameControls gameStarted />, makeContextValue({ gameOver: false }));
+    const pauseButton = screen.getByTestId("pause-play-button");
+    const dialog = await screen.findByTestId<HTMLDialogElement>("instructions-modal");
+
+    fireEvent.click(pauseButton);
+    fireEvent.click(screen.getByTestId("instructions-help-button"));
+    fireEvent(dialog, new Event("close"));
+    expect(pauseButton).toHaveAttribute("aria-label", "Resume game");
   });
 });

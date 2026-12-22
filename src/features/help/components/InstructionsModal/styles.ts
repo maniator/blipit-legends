@@ -9,9 +9,9 @@ export const Dialog = styled.dialog`
   border: 2px solid ${({ theme }) => theme.colors.borderForm};
   border-radius: ${({ theme }) => theme.radii.dialog};
   padding: 0;
-  max-width: min(680px, 96vw);
+  max-width: min(1040px, 96vw);
   width: 100%;
-  height: min(700px, 90vh);
+  height: min(800px, 90dvh);
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   line-height: 1.6;
@@ -32,6 +32,8 @@ export const Dialog = styled.dialog`
     width: 100vw;
     max-width: 100vw;
     height: 100dvh;
+    /* Browsers keep a gap around modal dialogs unless told otherwise. */
+    max-height: none;
     border-radius: 0;
     border: none;
     margin: 0;
@@ -42,8 +44,7 @@ export const DialogHeader = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: ${({ theme }) => theme.spacing.xl} ${({ theme }) => theme.spacing.xxl}
-    ${({ theme }) => theme.spacing.lg};
+  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha40};
   flex-shrink: 0;
 `;
@@ -84,23 +85,9 @@ export const CloseXButton = styled.button`
   }
 `;
 
-export const ScrollBody = styled.div`
-  overflow-y: auto;
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xxl}
-    ${({ theme }) => theme.spacing.xl};
+export const HelpFrame = styled.iframe`
   flex: 1 1 0;
-`;
-
-export const CloseButton = styled.button`
-  display: block;
-  margin: ${({ theme }) => theme.spacing.lg} auto 0;
-  background: ${({ theme }) => theme.colors.accentPrimary};
-  color: ${({ theme }) => theme.colors.btnPrimaryText};
+  width: 100%;
   border: none;
-  border-radius: ${({ theme }) => theme.radii.pill};
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xxl};
-  font-family: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.md};
-  font-weight: 600;
-  cursor: pointer;
+  background: ${({ theme }) => theme.colors.bgGame};
 `;

@@ -2,7 +2,7 @@ import { SAMPLE_RATE } from "./kokoro";
 
 /** Plays one clip at a time into the mixer, with short fades and exact pause and resume. */
 export interface ClipPlayer {
-  play(samples: Float32Array, output: AudioNode, signal: AbortSignal): Promise<void>;
+  play(samples: Float32Array | AudioBuffer, output: AudioNode, signal: AbortSignal): Promise<void>;
   setPaused(paused: boolean): void;
   setVolume(volume: number): void;
   stop(): void;
@@ -21,8 +21,11 @@ export const createClipPlayer = (): ClipPlayer => {
       new Promise((resolve) => {
         if (signal.aborted) return resolve();
         const context = output.context;
-        const buffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
-        buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+        let buffer: AudioBuffer;
+        if (samples instanceof Float32Array) {
+          buffer = context.createBuffer(1, samples.length, SAMPLE_RATE);
+          buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+        } else buffer = samples;
         const gain = context.createGain();
         gain.gain.value = volume;
         gain.connect(output);
