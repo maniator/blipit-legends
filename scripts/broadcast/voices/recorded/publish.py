@@ -1,6 +1,6 @@
 """Puts the best clip of every line in the game.
 
-usage: publish.py report.json clips_dir public/broadcast/booth style
+usage: publish.py report.json clips_dir public/broadcast/booth television,radio
 
 Reads the report cut.py wrote. Of several good clips of one line, the one closest to the
 announcer's usual pitch wins, so that he sounds like one man from call to call.
@@ -14,7 +14,7 @@ def key_of(text):
 
 
 def main():
-    report, clips, out, style = json.load(open(sys.argv[1])), *sys.argv[2:5]
+    report, clips, out, styles = json.load(open(sys.argv[1])), *sys.argv[2:5]
     good = [r for r in report if "bad" not in r]
     usual = {(s, loud): statistics.median([r["pitch"][0] for r in good if r["speaker"] == s and
              r["text"].endswith("!") == loud and r["pitch"][0]] or [150])
@@ -22,7 +22,7 @@ def main():
     takes = collections.defaultdict(list)
     for r in good:
         if r["text"].rstrip()[-1] in ".!?…\"”": takes[r["speaker"], key_of(r["text"])].append(r)
-    manifest = {"style": style, "clips": {"play_by_play": {}, "color": {}}}
+    manifest = {"styles": styles.split(","), "clips": {"play_by_play": {}, "color": {}}}
     if not takes: sys.exit("No good clips in the report. The game keeps the ones it has.")
     # Built beside the real folder, so a failure half way leaves the game as it was.
     new = out.rstrip("/") + ".new"

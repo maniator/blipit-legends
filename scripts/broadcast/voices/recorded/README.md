@@ -15,7 +15,7 @@ No recording, name or catchphrase of a real announcer was used. Microsoft descri
 1. `python perform.py takes.json model_dir` performs each take. Python needs `torch` and `transformers` 5.27 or later.
 2. `python cut.py takes.json clips_dir models_dir --report report.json` cuts the takes into lines and checks them. It needs `librosa`, `praat-parselmouth`, `sherpa-onnx`, `soundfile` and `ffmpeg`, and the recognizer's files in `models_dir/pk`.
 3. Perform the lines the report marks as bad again, with other seeds, until few are left.
-4. `python publish.py report.json clips_dir public/broadcast/booth television` puts the best clip of each line in the game.
+4. `python publish.py report.json clips_dir public/broadcast/booth television,radio` puts the best clip of each line in the game.
 
 `takes.json` holds every script and seed behind the files now in the game.
 

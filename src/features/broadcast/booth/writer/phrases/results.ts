@@ -97,6 +97,8 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{fielder} calls everybody off, and makes the play.",
     "Harmless. {batter} pops out.",
     "Easy out. {batter} got under it.",
+    "{ifRecorded}And it's caught.",
+    "{ifRecorded}Popped out.",
   ],
   line_out: [
     "Caught! Right at somebody.",
@@ -105,6 +107,8 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{fielder} grabs it on a line! {outNumber}.",
     "Right into the glove. {outNumber}.",
     "{fielder} was right there. {batter} is out.",
+    "{ifRecorded}Lined out!",
+    "{ifRecorded}Right into the glove.",
   ],
   sacrifice_bunt: [
     "They take the out at first, and the bunt does its job.",

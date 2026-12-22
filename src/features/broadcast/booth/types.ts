@@ -39,7 +39,7 @@ export interface CommentaryWriter {
   reset(state: State): void;
 }
 
-export type VoiceEngineKind = "neural" | "device" | "silent";
+export type VoiceEngineKind = "recorded" | "neural" | "device" | "silent";
 
 export interface VoiceEngine {
   readonly kind: VoiceEngineKind;

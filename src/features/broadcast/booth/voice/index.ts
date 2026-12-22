@@ -41,6 +41,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   // With no other voice there is nothing to lose by using the studio voices from the start.
   let onStudio = false;
   const current = () => (onStudio && studio ? studio : backup);
+  let onRecordings = false;
+  const switchKind = (next: boolean) => {
+    if (next === onRecordings) return;
+    onRecordings = next;
+    onKindChange?.(next ? "recorded" : current().kind, "");
+  };
 
   const demote = (reason: string, hopeless = false) => {
     if (!studio) return;
@@ -52,7 +58,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     old.dispose();
   };
 
-  if (prefer === "auto" && pack?.getState().status === "ready") {
+  // Loading the studio voices takes much of a phone's memory, so not before a line needs them.
+  let opened = false;
+  const openStudio = () => {
+    if (opened) return;
+    opened = true;
+    if (prefer !== "auto" || pack?.getState().status !== "ready") return;
     if (isSlowDevice()) {
       queueMicrotask(() => onKindChange?.(backup.kind, TOO_SLOW));
     } else {
@@ -69,11 +80,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
           }),
       });
     }
-  }
+  };
+  if (!recorded) openStudio();
 
   return {
     get kind() {
-      return current().kind;
+      return onRecordings ? "recorded" : current().kind;
     },
     async whenReady(signal: AbortSignal) {
       // With the announcers off there is nothing to fetch for.
@@ -82,13 +94,17 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     },
     prepare(line: BoothLine, signal: AbortSignal) {
       if (recorded?.has(line)) return muted ? Promise.resolve() : recorded.prepare(line);
+      openStudio();
       // Before it is in use, this puts the studio voice to the test. Nobody waits for the result.
       const trial = studio?.prepare(line, signal).catch(() => undefined);
       return onStudio && trial ? trial : backup.prepare(line, signal).catch(() => undefined);
     },
-    speak: (line: BoothLine, signal: AbortSignal) =>
+    speak(line: BoothLine, signal: AbortSignal) {
       // A muted booth keeps time in the other engines, which know how long a line takes.
-      (recorded?.has(line) && !muted ? recorded : current()).speak(line, signal).catch(() => false),
+      const voice = recorded?.has(line) && !muted ? recorded : null;
+      if (!muted) switchKind(voice !== null);
+      return (voice ?? current()).speak(line, signal).catch(() => false);
+    },
     setPaused(next) {
       recorded?.setPaused(next);
       backup.setPaused(next);

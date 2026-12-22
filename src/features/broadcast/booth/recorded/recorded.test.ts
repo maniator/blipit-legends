@@ -6,7 +6,9 @@ import { playGame } from "@test/helpers/broadcast";
 
 import { makeNamedMatchup, narrate } from "../testing/transcript";
 import { createVoiceEngine } from "../voice/index";
+import type { VoicePack } from "../voice/pack";
 import { BANTER } from "../writer/banter/index";
+import { createCommentaryWriter } from "../writer/index";
 import type { ClipLibrary, RecordedManifest } from "./library";
 import { createClipLibrary, keyOf, sentencesOf } from "./library";
 
@@ -30,7 +32,7 @@ const manifest = (): RecordedManifest => {
   const clips: RecordedManifest["clips"] = { play_by_play: {}, color: {} };
   CALLS.forEach((text, i) => (clips.play_by_play[keyOf(text)] = `w${i}`));
   banter.forEach(({ speaker, text }, i) => (clips[speaker][keyOf(text)] = `b${i}`));
-  return { style: "television", clips };
+  return { styles: ["television"], clips };
 };
 
 /** Just enough of Cache Storage. */
@@ -254,6 +256,63 @@ describe("a broadcast spoken from recordings", () => {
     online = false;
     const library = await open();
     expect(library.covers("television")).toBe(false);
-    expect(says(library, "Foul ball.")).toBe(false);
+  });
+
+  it("never hands the game to another voice when the connection drops half way", async () => {
+    const library = await open();
+    const initial = makeNamedMatchup(4);
+    const { events } = playGame(4, initial);
+    const writer = createCommentaryWriter(undefined, library);
+    writer.reset(initial);
+    const write = (event: (typeof events)[number]) =>
+      writer.write({
+        beat: "result",
+        event,
+        presented: event.after,
+        available: 6,
+        style: "television",
+        significance: 0,
+      });
+    const before = events.slice(0, 80).flatMap(write);
+    expect(before.length).toBeGreaterThan(5);
+    online = false;
+    library
+      .all()
+      .slice(1, 100)
+      .forEach((url) => saved.set(absolute(url), new Response()));
+    await library.lost(library.all()[0]);
+    expect(library.covers("television")).toBe(false);
+    const later = events.slice(80).flatMap(write);
+    expect(later.length).toBeGreaterThan(5);
+    expect([...before, ...later].filter(({ clips }) => !clips)).toEqual([]);
+  });
+
+  it("keeps talking in a floating window, when the page itself is hidden", async () => {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const recordings = await open();
+    const { played, output } = speaker();
+    const onKindChange = vi.fn();
+    const engine = createVoiceEngine({ output, recordings, onKindChange });
+    document.dispatchEvent(new Event("visibilitychange"));
+    const line = said("Foul ball.", recordings.find("play_by_play", "Foul ball."));
+    expect(await engine.speak(line, never())).toBe(true);
+    expect(played).toHaveBeenCalledOnce();
+    expect(onKindChange.mock.calls).toEqual([["recorded", ""]]);
+    engine.dispose();
+  });
+
+  it("does not load the studio voices for a game that is recorded", async () => {
+    const recordings = await open();
+    const pack = { getState: () => ({ status: "ready", bytes: 1 }), files: vi.fn(() => []) };
+    const engine = createVoiceEngine({
+      output: speaker().output,
+      recordings,
+      pack: pack as unknown as VoicePack,
+    });
+    const line = said("Foul ball.", recordings.find("play_by_play", "Foul ball."));
+    await engine.prepare(line, never());
+    await engine.speak(line, never());
+    expect(pack.files).not.toHaveBeenCalled();
+    engine.dispose();
   });
 });

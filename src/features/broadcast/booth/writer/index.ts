@@ -126,8 +126,13 @@ export const createCommentaryWriter = (
   history: BanterHistory = createHistory(),
   recordings?: ClipLibrary,
 ): CommentaryWriter => {
-  const recorded = () =>
-    recordings && opened && recordings.covers(opened.style) ? recordings : null;
+  /** The recorded two stay for the whole game: a missing line is better than another voice. */
+  let staysRecorded = false;
+  const recorded = () => {
+    if (!recordings || !opened) return null;
+    staysRecorded ||= recordings.covers(opened.style);
+    return staysRecorded ? recordings : null;
+  };
   const repertoire = {
     active: () => recorded() !== null,
     has: (text: string, by: Announcer) => (recorded()?.find(by, text) ?? null) !== null,
@@ -157,6 +162,7 @@ export const createCommentaryWriter = (
 
   return {
     reset(state) {
+      staysRecorded = false;
       opened = fresh(state);
     },
     write(request) {

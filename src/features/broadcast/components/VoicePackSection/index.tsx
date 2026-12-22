@@ -1,13 +1,16 @@
 import * as React from "react";
 
+import { useRecordedBooth } from "@feat/broadcast/booth/recorded/useRecordedBooth";
 import type { VoiceEngineKind } from "@feat/broadcast/booth/types";
 import { useStudioVoices } from "@feat/broadcast/voices/useStudioVoices";
 
 import type { VoiceControls } from "../props";
+import { announcerChoice, useBroadcastSettings } from "../settings";
 import { QuietButton } from "../shared.styles";
 import { Buttons, Note, Progress, Status } from "./styles";
 
 const KIND_LABELS: Record<VoiceEngineKind, string> = {
+  recorded: "Recorded announcers",
   neural: "Studio voices",
   device: "This device's voice",
   silent: "No voice available",
@@ -31,6 +34,24 @@ const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
   const { state, choice, canWait, connection, download, waitForWifi, decline, remove } =
     useStudioVoices();
   const waiting = choice === "wifi" && connection !== "wifi";
+  const [settings] = useBroadcastSettings();
+  const announcers = announcerChoice(settings);
+  const recorded = useRecordedBooth(announcers === "off" ? null : announcers);
+
+  if (recorded)
+    return (
+      <div data-testid="broadcast-voices">
+        <Note>
+          The announcers are recorded, so there&rsquo;s nothing to download. Their voices were made
+          with AI.
+        </Note>
+        {state.status === "ready" && (
+          <QuietButton type="button" onClick={remove}>
+            Remove the old studio voices ({megabytes(state.bytes)})
+          </QuietButton>
+        )}
+      </div>
+    );
 
   return (
     <div data-testid="broadcast-voices">

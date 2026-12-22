@@ -8,7 +8,8 @@ import { savedClips } from "./saved";
  * that needs them is on its way.
  */
 export interface RecordedManifest {
-  style: CommentaryStyle;
+  /** The broadcasts these announcers work on. */
+  styles: CommentaryStyle[];
   /** Speaker to the words, as `keyOf` writes them, to the file's name without its extension. */
   clips: Record<Announcer, Record<string, string>>;
 }
@@ -30,7 +31,7 @@ export interface ClipLibrary {
   lost(url: string): Promise<void>;
 }
 
-/** With fewer files than this on the device, another voice tells the game better. */
+/** With fewer files than this on the device, another voice had better begin the game. */
 const ENOUGH_SAVED = 120;
 /** A list that takes longer than this is no use to a game already under way. */
 const LIST_MS = 6000;
@@ -47,7 +48,7 @@ export const sentencesOf = (text: string): string[] =>
 
 const isManifest = (value: unknown): value is RecordedManifest => {
   const m = value as RecordedManifest | null;
-  return typeof m?.style === "string" && !!m.clips?.play_by_play && !!m.clips.color;
+  return Array.isArray(m?.styles) && !!m.clips?.play_by_play && !!m.clips.color;
 };
 
 export const createClipLibrary = (baseUrl: string): ClipLibrary => {
@@ -57,7 +58,6 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
   let saved: ReadonlySet<string> | null = null;
   const missing = new Set<string>();
   const address = (name: string) => `${baseUrl}${name}.mp3`;
-  const usable = () => (saved && saved.size < ENOUGH_SAVED ? null : manifest);
 
   const list = `${baseUrl}manifest.json`;
 
@@ -82,7 +82,7 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
   };
 
   const find = (speaker: Announcer, text: string): string[] | null => {
-    const known = usable()?.clips[speaker];
+    const known = manifest?.clips[speaker];
     if (!known) return null;
     const clip = (words: string): string | null => {
       const name = known[keyOf(words)];
@@ -97,7 +97,8 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
   };
 
   const library: ClipLibrary = {
-    covers: (style) => usable()?.style === style,
+    covers: (style) =>
+      (!saved || saved.size >= ENOUGH_SAVED) && (manifest?.styles.includes(style) ?? false),
     find,
     all: () => [
       ...new Set(
