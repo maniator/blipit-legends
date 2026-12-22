@@ -25,6 +25,7 @@ vi.mock("@storage/db", async (importOriginal) => ({
 vi.mock("@feat/league/storage/storedTeams", async (importOriginal) => {
   const original = await importOriginal<typeof import("@feat/league/storage/storedTeams")>();
   return {
+    ...original,
     storedTeamIds: async (...args: Parameters<typeof original.storedTeamIds>) => {
       const ids = await original.storedTeamIds(...args);
       deletedElsewhere.forEach((id) => ids.delete(id));

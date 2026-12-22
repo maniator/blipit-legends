@@ -71,6 +71,8 @@ const MAX_WRITE_ATTEMPTS = 5;
  * keeps failing once another tab has written to the document, because tabs don't hear of each
  * other's writes.
  *
+ * `patch` can also work the changes out from the stored document.
+ *
  * `onlyIf` is asked about the stored document right before each try to write, for changes that no
  * longer make sense after something another tab did.
  *
@@ -81,7 +83,7 @@ const MAX_WRITE_ATTEMPTS = 5;
  */
 export async function patchStored<T>(
   { primary: id, collection }: RxDocument<T>,
-  patch: Partial<NoInfer<T>>,
+  patch: Partial<NoInfer<T>> | ((stored: NoInfer<T>) => Partial<NoInfer<T>>),
   onlyIf: (stored: NoInfer<T>) => boolean = () => true,
 ): Promise<boolean> {
   for (let attempt = 1; ; attempt++) {
@@ -90,7 +92,8 @@ export async function patchStored<T>(
     if (!previous) throw new Error(`Nothing to patch: ${id} is gone`);
     if (!onlyIf(previous)) return false;
     try {
-      const document = { ...previous, ...patch };
+      const changes = typeof patch === "function" ? patch(previous) : patch;
+      const document = { ...previous, ...changes };
       await writeSingle(collection.storageInstance, { previous, document }, "patch-stored");
       return true;
     } catch (err) {
