@@ -17,7 +17,8 @@ export {
   validatePlayerStatCaps,
   type ValidatePlayerStatCapsOptions,
 } from "./checkRoster";
-export { parseTeamColors } from "./colors";
+export { pickClubColors } from "./clubColors";
+export { colorsLookAlike, luminance, parseTeamColors } from "./colors";
 export { AVERAGE_FIELDING, estimatedFielding } from "./fielding";
 export { buildPlayerSig, buildTeamFingerprint } from "./fingerprints";
 export {

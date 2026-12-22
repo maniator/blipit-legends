@@ -918,6 +918,18 @@ The owner on 2026-12-22: "Can you also have a swarm redesign iconography and the
 
 - **Done when:** The owner has picked one of several directions, shown on real phone and desktop screens. The new logo is a true vector, still reads at the smallest app icon size, is original, and replaces the old one everywhere, including the installed app and the help site. Icons keep their labels for screen readers, and `docs/style-guide.md` describes the new set.
 
+### Story 21.9: Better colors for new teams
+
+The owner on 2026-12-22 asked how a new season's teams get their colors, and agreed to better ones. Until now there were ten pairs, given out at random.
+
+- **Done when:** Teams made for a new season get their colors saved with them, out of about 60 pairs, and no two teams of an 8-team season look alike, teams the player picked included. A name that suggests a color gets it when it's free. Teams made earlier keep the colors they have.
+
+### Story 21.10: A logo for every team
+
+The owner on 2026-12-22: "should it generate some sort of team logo". Out of five styles they chose mascots, with a decorated letter on caps.
+
+- **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot. Uploading a picture is not part of it.
+
 ## Epic 22: Project tools and older open work
 
 Reviews, checks and pull requests from before the 3D work.
