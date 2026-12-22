@@ -1,9 +1,19 @@
+# What each story is: _bmad-output/planning-artifacts/epics.md
+# Epic status: backlog, in-progress, done
+# Story status: backlog, ready-for-dev, in-progress (draft pull request or branch),
+#   review (pull request ready for review), done (merged to master)
+# Retrospective status: optional, done
+# Set a story to done only after the merge, not after a clean code review.
+# A description that starts with PAUSED or LATER says the work is set aside, and until when.
+#   Skip those when picking what to do next, whatever their status.
+# "After 306" means it merges after pull request 306. "After 12.6" means after story 12.6.
+# Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-05-11T19:10:00.000Z"
+last_updated: "2026-12-22T02:45:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
-story_location: "_bmad-output/planning-artifacts/accessibility-ux-sprint/03-sprint-stories.md"
+story_location: "_bmad-output/implementation-artifacts"
 
 development_status:
   epic-1:
@@ -79,47 +89,495 @@ development_status:
     status: done
     description: "A5: Buck F5 BSO sign-off artifact created at _bmad-output/implementation-artifacts/buck-f5-bso-signoff.md"
 
-  # Sprint 2 — planned (not yet started)
+  # Sprint 2 (stories 6.1 to 9.1 shipped in PR 263, merged 2026-05-12)
   epic-6:
-    status: planned
+    status: done
     description: "F5 — BSO Color-Only Information (Sprint 2)"
 
   epic-7:
-    status: planned
+    status: done
     description: "F2 — Logo PNG with srcset (Sprint 2)"
 
   epic-8:
-    status: planned
+    status: done
     description: "F4 — Font Size Minimum Bump (Sprint 2)"
 
   epic-9:
-    status: planned
+    status: done
     description: "F6 Tier 2 — Secondary Metadata Contrast (Sprint 2)"
 
   epic-10:
-    status: planned
+    status: in-progress
     description: "F8 — Focus Indicator Audit (Sprint 2)"
 
   6-1-f5-bso-accessibility:
-    status: planned
-    description: "Story 6.1: BSO text label + CVD dot border + ARIA; spec at 6-1-f5-bso-accessibility.md; Buck sign-off recorded"
+    status: done
+    description: "Story 6.1: CVD dot border and screen reader text; the visible text label was removed on purpose after review. PR 263"
 
   7-1-f2-logo-png-srcset:
-    status: planned
-    description: "Story 7.1: Switch blipit.svg (base64 PNG in SVG wrapper) to blipit-512.png with srcset; audit manifest.webmanifest"
+    status: done
+    description: "Story 7.1: Logo served as PNG with srcset. A true vector logo is in deferred-work.md. PR 263"
 
   8-1-f4-font-size-minimum:
-    status: planned
-    description: "Story 8.1: Raise xs/tiny/sm tokens to ≥ 12px minimum; snapshot regen via e2e-test-runner required"
+    status: done
+    description: "Story 8.1: xs, tiny and sm tokens are all 12px. PR 263"
 
   9-1-f6-tier2-contrast:
-    status: planned
-    description: "Story 9.1: Tier 2 contrast tokens (textDimmer, secondary metadata) bumped to WCAG AA; builds on Sprint 1 tokens"
+    status: done
+    description: "Story 9.1: textDimmer and textNavMid raised to WCAG AA, with guard tests. PR 263"
 
   10-1-f8-focus-ring-audit:
-    status: planned
-    description: "Story 10.1: Focus indicator audit; :focus-visible rings visible and meet WCAG 2.4.7 / 2.4.11 on all interactive elements"
+    status: ready-for-dev
+    description: "Story 10.1: Not part of PR 263. Many controls have :focus-visible styles, but the audit, its evidence and a keyboard test were never done"
 
   sprint-2-retrospective:
-    status: not-started
-    description: "Sprint 2 retrospective — to be run after all Sprint 2 stories are done"
+    status: optional
+    description: "Sprint 2 retrospective: after story 10.1"
+
+  epic-11:
+    status: done
+    description: "3D Broadcast (Beta)"
+
+  11-1-3d-broadcast-on-master:
+    status: done
+    description: "Story 11.1: PR 273. Merged 2026-12-21"
+
+  epic-11-retrospective:
+    status: optional
+    description: "Epic 11 retrospective"
+
+  epic-12:
+    status: in-progress
+    description: "Players who look and move like ballplayers"
+
+  12-1-recorded-running:
+    status: in-progress
+    description: "Story 12.1: PR 306. Merges first of the player pieces"
+
+  12-2-faces-height-and-build:
+    status: in-progress
+    description: "Story 12.2: PR 309. After 306"
+
+  12-3-uniforms-gloves-and-dirt:
+    status: in-progress
+    description: "Story 12.3: PR 333. After 309"
+
+  12-4-ballplayer-habits:
+    status: review
+    description: "Story 12.4: PR 326. After 306 and 309"
+
+  12-5-pitching-catching-and-fielding-movement:
+    status: in-progress
+    description: "Story 12.5: PR 332. Last of the player pieces"
+
+  12-6-home-run-walk-off-and-win-celebrations:
+    status: in-progress
+    description: "Story 12.6: PR 323. After 326"
+
+  12-7-restage-the-turn-at-home-plate-after-a-grand-slam:
+    status: backlog
+    description: "Story 12.7: Follow-up to 12.6; no pull request yet"
+
+  epic-12-retrospective:
+    status: optional
+    description: "Epic 12 retrospective"
+
+  epic-13:
+    status: in-progress
+    description: "A ballpark and picture that pass for television"
+
+  13-1-big-screen-livelier-fans-and-a-worn-park:
+    status: in-progress
+    description: "Story 13.1: PR 308. After 304"
+
+  13-2-real-clapping-and-cheers:
+    status: review
+    description: "Story 13.2: PR 304"
+
+  13-3-television-picture:
+    status: review
+    description: "Story 13.3: PR 324. After 310"
+
+  13-4-tv-cameras-and-automatic-replays:
+    status: in-progress
+    description: "Story 13.4: PR 329"
+
+  13-5-brighter-night-games-on-low-quality:
+    status: backlog
+    description: "Story 13.5: Found in the game review of 273; no pull request yet"
+
+  epic-13-retrospective:
+    status: optional
+    description: "Epic 13 retrospective"
+
+  epic-14:
+    status: in-progress
+    description: "Broadcast presentation and ways to watch"
+
+  14-1-opening-line-score-due-up-and-career-graphics:
+    status: review
+    description: "Story 14.1: PR 325"
+
+  14-2-warm-ups-between-innings:
+    status: in-progress
+    description: "Story 14.2: PR 328"
+
+  14-3-stadium-seat-and-radio:
+    status: in-progress
+    description: "Story 14.3: PR 317. After 329"
+
+  14-4-recorded-tv-announcers:
+    status: in-progress
+    description: "Story 14.4: PR 305. Recordings still to come"
+
+  14-5-radio-announcer-and-name-recordings:
+    status: backlog
+    description: "Story 14.5: Follows 14.4; no pull request yet"
+
+  14-6-announcers-mention-every-substitution-shift-and-run:
+    status: in-progress
+    description: "Story 14.6: PR 343"
+
+  14-7-more-menu-for-extra-3d-buttons:
+    status: in-progress
+    description: "Story 14.7: PR 345"
+
+  14-8-pinch-runners:
+    status: in-progress
+    description: "Story 14.8: PR 300. One fix is not pushed yet; overlaps with 320"
+
+  14-9-3d-shows-the-new-game-facts:
+    status: backlog
+    description: "Story 14.9: Needs 315 and 331 merged; pitch locations (312) are in"
+
+  14-10-team-colors-in-3d:
+    status: backlog
+    description: "Story 14.10: After 322; a trial version exists"
+
+  epic-14-retrospective:
+    status: optional
+    description: "Epic 14 retrospective"
+
+  epic-15:
+    status: in-progress
+    description: "3D that is fast, stable and tested"
+
+  15-1-first-picture-ready-behind-the-loading-bar:
+    status: review
+    description: "Story 15.1: PR 310"
+
+  15-2-results-stay-hidden-on-reload-and-failed-downloads-can-be-retried:
+    status: review
+    description: "Story 15.2: PR 342. Goes before 334 and 318"
+
+  15-3-stricter-complete-game-tests:
+    status: review
+    description: "Story 15.3: PR 334. After 342"
+
+  15-4-offline-and-announcer-voice-tests:
+    status: review
+    description: "Story 15.4: PR 318. After 342"
+
+  15-5-3d-usage-reports:
+    status: review
+    description: "Story 15.5: PR 314"
+
+  15-6-smooth-on-a-computer:
+    status: backlog
+    description: "Story 15.6: Measured on a Windows PC with an RTX 3060"
+
+  15-7-check-on-real-devices:
+    status: backlog
+    description: "Story 15.7: Can't be done in the cloud; needs real devices"
+
+  15-8-94-test-coverage-of-the-3d-code:
+    status: backlog
+    description: "Story 15.8"
+
+  epic-15-retrospective:
+    status: optional
+    description: "Epic 15 retrospective"
+
+  epic-16:
+    status: in-progress
+    description: "Regular game fixes"
+
+  16-1-count-kept-after-a-caught-stealing:
+    status: done
+    description: "Story 16.1: PR 292"
+
+  16-2-waiting-manager-decisions:
+    status: done
+    description: "Story 16.2: PR 295"
+
+  16-3-runner-outs-count-toward-innings-pitched:
+    status: done
+    description: "Story 16.3: PR 296"
+
+  16-4-imported-teams-no-longer-vanish:
+    status: done
+    description: "Story 16.4: PR 302"
+
+  16-5-keep-data-when-a-database-upgrade-fails:
+    status: review
+    description: "Story 16.5: PR 340. Goes before 322"
+
+  16-6-twelve-regular-game-fixes:
+    status: review
+    description: "Story 16.6: PR 320. Waits for 3D tests that don't depend on the seed, which the 3D lead is writing; 330 and 331 wait for them too. Help text in 316 describes the old rules, so whichever merges second updates it"
+
+  16-7-games-stuck-on-unknown-team:
+    status: review
+    description: "Story 16.7: PR 336. After 320"
+
+  16-8-readable-pinch-hitter-list-on-phones:
+    status: review
+    description: "Story 16.8: PR 344"
+
+  16-9-called-third-strikes-as-rare-as-in-the-majors:
+    status: in-progress
+    description: "Story 16.9: PR 330. After 320 and 331"
+
+  16-10-skipped-season-games-are-really-played:
+    status: in-progress
+    description: "Story 16.10: Built and tested on branch claude/skipped-league-games, so it still ships in today's engine; its pull request opens after 340, 320 and 336"
+
+  16-11-season-teams-cant-be-lost:
+    status: backlog
+    description: "Story 16.11: Next after 16.10"
+
+  16-12-decision-countdown-problems:
+    status: backlog
+    description: "Story 16.12: Branch claude/pause-decision-countdown covers pausing and Decision Tuning, not yet the substitution panel; 316 changes the same countdown"
+
+  16-13-game-start-and-finish-reports:
+    status: review
+    description: "Story 16.13: PR 337. After 314"
+
+  epic-16-retrospective:
+    status: optional
+    description: "Epic 16 retrospective"
+
+  epic-17:
+    status: in-progress
+    description: "Truer calls, hits and umpires"
+
+  17-1-real-pitch-locations:
+    status: done
+    description: "Story 17.1: PR 312. Merged 2026-12-21"
+
+  17-2-named-umpire-crews:
+    status: review
+    description: "Story 17.2: PR 315"
+
+  17-3-hit-locations-fielding-errors-and-weather:
+    status: in-progress
+    description: "Story 17.3: PR 331. Top gameplay priority"
+
+  17-4-ball-and-strike-challenges:
+    status: in-progress
+    description: "PAUSED until 17.3 is done. If the new engine replaces today's first, it is built there instead. Story 17.4: PR 313"
+
+  17-5-challenges-on-outs-at-the-bases:
+    status: backlog
+    description: "LATER: after 17.4, in the new engine. Story 17.5"
+
+  epic-17-retrospective:
+    status: optional
+    description: "Epic 17 retrospective"
+
+  epic-18:
+    status: in-progress
+    description: "New game engine"
+
+  18-1-core-and-referee:
+    status: in-progress
+    description: "Story 18.1: PR 338"
+
+  18-2-pitch-swing-and-call:
+    status: backlog
+    description: "Story 18.2: After 18.1"
+
+  18-3-ball-fielders-and-runners:
+    status: backlog
+    description: "Story 18.3: After 18.1; uses the rules from 331"
+
+  18-4-manager-mode-and-screens:
+    status: backlog
+    description: "Story 18.4: After 18.1"
+
+  18-5-records-and-season-games:
+    status: backlog
+    description: "Story 18.5: After 18.1, 340 and the league module in 19.2; finished once 18.3 gives real scores"
+
+  18-6-3d-and-classic-playback:
+    status: backlog
+    description: "Story 18.6: After 18.3"
+
+  18-7-remove-the-old-engine:
+    status: backlog
+    description: "Story 18.7: Last"
+
+  epic-18-retrospective:
+    status: optional
+    description: "Epic 18 retrospective"
+
+  epic-19:
+    status: in-progress
+    description: "Teams, saves, leagues and stats"
+
+  19-1-review-the-league-requirements:
+    status: review
+    description: "Story 19.1: PR 341. Waiting for the owner's review"
+
+  19-2-a-season-you-can-trust:
+    status: backlog
+    description: "Story 19.2: After 19.1; parts wait for 18.1 and 18.3"
+
+  19-3-the-final:
+    status: backlog
+    description: "Story 19.3: After 19.2"
+
+  19-4-bigger-leagues-and-full-playoffs:
+    status: backlog
+    description: "Story 19.4: After 19.3"
+
+  19-5-your-roster-matters:
+    status: backlog
+    description: "Story 19.5: After 19.4"
+
+  19-6-trades:
+    status: backlog
+    description: "Story 19.6: After 19.5"
+
+  19-7-years-instead-of-single-seasons:
+    status: backlog
+    description: "Story 19.7: After 19.6"
+
+  19-8-league-plans-waiting-on-a-condition:
+    status: backlog
+    description: "LATER: each has its own condition. Story 19.8"
+
+  epic-19-retrospective:
+    status: optional
+    description: "Epic 19 retrospective"
+
+  epic-20:
+    status: in-progress
+    description: "Extra 3D features"
+
+  20-1-highlights-after-a-3d-game:
+    status: in-progress
+    description: "PAUSED until 17.3 is done; branch claude/project-thread-t7hhio. Story 20.1"
+
+  20-2-photo-mode:
+    status: in-progress
+    description: "PAUSED until 17.3 is done; branch claude/project-thread-ba35wd. Story 20.2"
+
+  20-3-next-big-moment-button:
+    status: in-progress
+    description: "PAUSED until 17.3 is done; branch claude/project-thread-9ycka8. Story 20.3"
+
+  epic-20-retrospective:
+    status: optional
+    description: "Epic 20 retrospective"
+
+  epic-21:
+    status: in-progress
+    description: "Team looks and help"
+
+  21-1-choose-team-colors-in-the-editor:
+    status: review
+    description: "Story 21.1: PR 322. After 340"
+
+  21-2-searchable-help-site:
+    status: review
+    description: "Story 21.2: PR 316"
+
+  21-3-help-for-3d-broadcast-and-pinch-runners:
+    status: backlog
+    description: "Story 21.3: After 316; pinch runners also after 300"
+
+  epic-21-retrospective:
+    status: optional
+    description: "Epic 21 retrospective"
+
+  epic-22:
+    status: in-progress
+    description: "Project tools and older open work"
+
+  22-1-game-review-skill:
+    status: done
+    description: "Story 22.1: PR 335. Merged 2026-12-21"
+
+  22-2-ten-reviewers-for-game-reviews:
+    status: review
+    description: "Story 22.2: PR 346"
+
+  22-3-own-checks-for-the-3d-browser-tests:
+    status: review
+    description: "Story 22.3: PR 339"
+
+  22-4-game-session-refactor:
+    status: review
+    description: "Story 22.4: PR 270. Open since May with conflicts; decided with 18.4"
+
+  22-5-dexie-storage-migration-foundation:
+    status: review
+    description: "Story 22.5: PR 248. Open since spring; not part of the league plan"
+
+  22-6-postcss-update:
+    status: review
+    description: "Story 22.6: PR 271. Automatic update"
+
+  epic-22-retrospective:
+    status: optional
+    description: "Epic 22 retrospective"
+
+  epic-23:
+    status: backlog
+    description: "Later, once the current work is in"
+
+  23-1-play-it-yourself:
+    status: backlog
+    description: "LATER: not in version 1 of the new engine. Story 23.1"
+
+  23-2-more-manager-calls:
+    status: backlog
+    description: "LATER: not in version 1 of the new engine. Story 23.2"
+
+  23-3-real-ads-on-stadium-signs:
+    status: backlog
+    description: "LATER: names question first. Story 23.3"
+
+  23-4-height-and-weight-in-player-stats:
+    status: backlog
+    description: "LATER: after 309. Story 23.4"
+
+  23-5-varied-stadiums-and-jerseys:
+    status: backlog
+    description: "LATER. Story 23.5"
+
+  23-6-3d-as-the-default-view:
+    status: backlog
+    description: "LATER: needs a final yes. Story 23.6"
+
+  23-7-screens-in-their-own-package:
+    status: backlog
+    description: "LATER: after the open pull requests are in. Story 23.7"
+
+  23-8-light-and-dark-mode:
+    status: backlog
+    description: "Story 23.8: Planned before the 3D work; not started"
+
+  23-9-settings-page:
+    status: backlog
+    description: "Story 23.9: Planned before the 3D work; not started"
+
+  23-10-faster-team-and-save-lookups:
+    status: backlog
+    description: "Story 23.10: Check again after 19.2, which replaces the storage code"
+
+  epic-23-retrospective:
+    status: optional
+    description: "Epic 23 retrospective"
