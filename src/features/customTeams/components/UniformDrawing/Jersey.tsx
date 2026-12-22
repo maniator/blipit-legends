@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { automaticStripes, stripesAt } from "@blipit/scene3d/renderer/characters/stripes";
+import { automaticStripes, stripesAt } from "@blipit/league";
 import { chestLogo } from "@feat/teamLogos/chestLogo";
 import { useLogoArt } from "@feat/teamLogos/hooks/useLogoArt";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";

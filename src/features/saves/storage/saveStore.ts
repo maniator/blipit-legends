@@ -1,4 +1,4 @@
-import { type SeasonRecord, withRemappedLine } from "@blipit/league";
+import { parseTeamJersey, type SeasonRecord, withRemappedLine } from "@blipit/league";
 import { withNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
 import {
   ENGINE_EXPORT_VERSION,
@@ -642,10 +642,13 @@ function buildStore(getDbFn: GetDb) {
         // ── 2. customTeams (teams) — written after collision check ──────────
         if (Array.isArray(collections.customTeams) && collections.customTeams.length > 0) {
           await db.teams.bulkUpsert(
-            // Bundles can carry teams stored without `nameLowercase`, which hides them from lists.
-            (collections.customTeams as unknown as TeamRecord[]).map((team) =>
-              typeof team.name === "string" ? withNameLowercase(team) : team,
-            ),
+            (collections.customTeams as unknown as TeamRecord[]).map(({ jersey, ...rest }) => {
+              // A jersey this version doesn't know can't be drawn.
+              const known = parseTeamJersey(jersey);
+              const team: TeamRecord = { ...rest, ...(known && { jersey: known }) };
+              // Bundles can carry teams stored without `nameLowercase`, which hides them from lists.
+              return typeof team.name === "string" ? withNameLowercase(team) : team;
+            }),
           );
         }
 

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { LogoTeam } from "../types";
 import { boundsOf } from "./bounds";
-import { capColorsFor } from "./capColors";
+import { capColorsFor, CREAM } from "./capColors";
 import { composeCap } from "./capPicture";
-import { contrast } from "./colorMath";
+import { contrast, hueDistance } from "./colorMath";
 import { drawCapLetter } from "./index";
 import { findNamedObject, initialOf } from "./names";
 import { WORD_ENTRIES } from "./objectWords";
@@ -42,8 +42,6 @@ const expectCleanMarkup = (markup: string): void => {
 };
 
 describe("a letter on cloth that isn't the cap's color", () => {
-  const contrastOf = (a: string, b: string) => contrast(a, b).toFixed(1);
-
   it.each([
     ["home white", "#e9e8e4", "#0b2a5b"],
     ["road gray", "#9ea2a7", "#17181b"],
@@ -52,10 +50,20 @@ describe("a letter on cloth that isn't the cap's color", () => {
       const team = { primary: "#0b2a5b", secondary };
       const colors = capColorsFor(team, false, { cloth, letter });
       expect(colors).toMatchObject({ cap: cloth, letter });
-      expect(contrast(colors.letter, cloth)).toBeGreaterThan(3);
-      expect(contrastOf(colors.object, letter), secondary).not.toBe("1.0");
-      expect(contrastOf(colors.object, cloth), secondary).not.toBe("1.0");
+      for (const behind of [letter, cloth]) {
+        const standsOut =
+          contrast(colors.object, behind) > 1.25 || hueDistance(colors.object, behind) > 0.12;
+        expect(standsOut, `${secondary} on ${behind}`).toBe(true);
+      }
     }
+  });
+
+  it("draws details on a cream object in a dark color, as on the cap", () => {
+    const road = { cloth: "#9ea2a7", letter: "#17181b" };
+    const colors = capColorsFor({ primary: "#ffd700", secondary: "#000000" }, false, road);
+    expect(colors.object).toBe(CREAM);
+    expect(colors.creamObject).toBe(true);
+    expect(contrast(colors.onObject, colors.object)).toBeGreaterThan(3);
   });
 
   it("draws every named thing on white without leaking anything", () => {

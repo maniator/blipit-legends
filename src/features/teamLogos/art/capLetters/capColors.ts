@@ -60,9 +60,9 @@ const onPaleCloth = (colors: CapColors, team: TeamColors, { cloth, letter }: Pal
     object,
     outline: colors.outline,
     onCap: colors.outline,
-    onObject: CREAM,
+    onObject: object === CREAM ? colors.outline : CREAM,
     darkLetter: false,
-    creamObject: false,
+    creamObject: object === CREAM,
     paleObject: contrast(object, CREAM) < 1.3,
   };
 };

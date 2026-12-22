@@ -1,9 +1,8 @@
-import type { JerseyStripes } from "@blipit/league";
+import { automaticStripes, type JerseyStripes, stripesAt } from "@blipit/league";
 import { Color } from "three";
 
 import type { CharacterSpec, TeamLook } from "../types";
 import type { Identity } from "./identity";
-import { automaticStripes, stripesAt } from "./stripes";
 import { trait } from "./traits";
 
 /**

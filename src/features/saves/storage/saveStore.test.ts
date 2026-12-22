@@ -1514,7 +1514,7 @@ describe("SaveStore.importRxdbSaveV2", () => {
     expect(team?.name).toBe("Imported Team");
   });
 
-  it("fills in nameLowercase for custom teams from an older v2 bundle", async () => {
+  it("fills in nameLowercase and cleans the jersey of custom teams from a v2 bundle", async () => {
     const json = await makeV2Bundle({
       saves: [],
       events: [],
@@ -1525,6 +1525,7 @@ describe("SaveStore.importRxdbSaveV2", () => {
           createdAt: "2025-01-01T00:00:00.000Z",
           updatedAt: "2025-01-01T00:00:00.000Z",
           name: "Older Team",
+          jersey: { front: "bigMascot", stripes: "plaid" },
           metadata: { archived: false },
         },
       ],
@@ -1539,6 +1540,9 @@ describe("SaveStore.importRxdbSaveV2", () => {
 
     const team = await db.teams.findOne("ct_import_older").exec();
     expect(team?.nameLowercase).toBe("older team");
+    expect(team?.toJSON().jersey, "without the stripes nobody can draw").toEqual({
+      front: "bigMascot",
+    });
   });
 
   it("imports saves and events from v2 bundle", async () => {

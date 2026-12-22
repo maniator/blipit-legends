@@ -1,7 +1,6 @@
 import * as React from "react";
 
-import { JERSEY_FRONTS, JERSEY_STRIPES, jerseyFrontOf } from "@blipit/league";
-import { automaticStripes } from "@blipit/scene3d/renderer/characters/stripes";
+import { automaticStripes, JERSEY_FRONTS, JERSEY_STRIPES, jerseyFrontOf } from "@blipit/league";
 import { canRun3D } from "@feat/broadcast/support";
 import Jersey from "@feat/customTeams/components/UniformDrawing/Jersey";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
@@ -119,7 +118,9 @@ export const TeamJerseySection: React.FunctionComponent<Props> = ({ teamId, stat
     setUndone(undefined);
     setJersey(picked.front || picked.stripes ? picked : undefined);
   };
+  const canReset = !!(jersey ?? undone);
   const reset = () => {
+    if (!canReset) return;
     setUndone(jersey);
     setJersey(undone);
   };
@@ -175,7 +176,7 @@ export const TeamJerseySection: React.FunctionComponent<Props> = ({ teamId, stat
       <ResetRow>
         <GenerateBtn
           type="button"
-          aria-disabled={!jersey && !undone}
+          aria-disabled={!canReset}
           onClick={reset}
           data-testid="jersey-reset"
         >

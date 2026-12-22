@@ -31,7 +31,7 @@ describe("drawUniformLogos", () => {
 
   it("draws only the front of the jersey for a team with plain caps and sleeves", async () => {
     const hidden = { mascot: "fox", hiddenOnUniforms: true } as const;
-    expect(await drawUniformLogos({ ...field, logo: { ...logo, logo: hidden } })).toEqual({});
+    expect(await drawUniformLogos({ ...field, logo: { ...logo, logo: hidden } })).toBeNull();
     const jersey = { front: "bigMascot" } as const;
     const drawings = await drawUniformLogos({ ...field, logo: { ...logo, logo: hidden, jersey } });
     expect(drawings).toEqual({ chest: { size: "big", picture: expect.stringMatching(/^<svg /) } });
