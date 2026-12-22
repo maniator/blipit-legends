@@ -658,6 +658,23 @@ Every line needs a passing test on the new engine before the old one can be remo
 
 **[Pull request 331](https://github.com/maniator/blipit-legends/pull/331), real hit locations and fielding, finishes in today's game** with no more tuning. It is written, and it is the source of the new engine's fielding rules. What it doesn't do yet goes only into the new engine: bunts as real balls, runners thrown out going for an extra base, relays, balls off the wall, and foul pop-ups that get caught.
 
+### Brought over from pull request 270
+
+[Pull request 270](https://github.com/maniator/blipit-legends/pull/270) (May 2026) gave league and exhibition games their own pages. It has no gameplay code, so the engine doesn't change. These parts are built again on today's code. "270 thread" is "Bring PR 270 into new engine".
+
+| What                                                                                                             | Who builds it                                                                    | Done when                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Each league game has its own address, `/game/league/<season game id>`, and leaving it leads back to the schedule | 270 thread, on top of [379](https://github.com/maniator/blipit-legends/pull/379) | A reload resumes the game, watched or managed as before. A bookmark never starts a game, and a finished game is never replayed |
+| A season can be named when it is made, and renamed later                                                         | 270 thread                                                                       | Both work, and an empty name is refused                                                                                        |
+| A season doesn't start with a missing team (part of LG-4 in the [league requirements](../league-module/prd.md))  | 270 thread                                                                       | It is refused with a plain reason, and nothing is saved                                                                        |
+| Screen readers read the update banner properly                                                                   | 270 thread                                                                       | The emoji are skipped and the button has a name                                                                                |
+| Each league game keeps its own unfinished game. Today a second one overwrites the first                          | Piece 5                                                                          | Two league games left halfway both resume. Only `keptLeagueGame.ts`, which the page asks, has to change                        |
+| More generated city and team names, and "Twirllers" spelled right                                                | League module, with LG-5                                                         | They come with a new generator version, so older seeds make the same teams                                                     |
+| Moving what a page knows about its game (league or not, watched or managed) out of the page                      | Looked at again after pieces 4 and 5                                             | Decided then                                                                                                                   |
+| One file for each step of the season setup page                                                                  | Whoever next changes that page                                                   | Nothing visible changes                                                                                                        |
+
+Not kept: locking the managed team and hiding Saves in league games, because both take something away; its rules for reusing and naming generated teams, because today's are better; an own address for exhibition games; and its two session contexts as written.
+
 ### What happens to what you have
 
 |                           |                                                                                                                                                                                                                                     |
