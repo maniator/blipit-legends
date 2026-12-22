@@ -28,8 +28,9 @@ type Props = {
 const SubstitutionButton: React.FunctionComponent<{
   managedTeam: 0 | 1;
   teams: string[];
+  strategy: Strategy;
   onSubstituted?: () => void;
-}> = ({ managedTeam, teams, onSubstituted }) => {
+}> = ({ managedTeam, teams, strategy, onSubstituted }) => {
   const {
     dispatch,
     lineupOrder,
@@ -39,6 +40,9 @@ const SubstitutionButton: React.FunctionComponent<{
     playerOverrides,
     substitutedOut,
     pitcherBattersFaced,
+    atBat,
+    baseLayout,
+    baseRunnerIds,
     teams: gameTeams,
   } = useGameContext();
   const teamId = gameTeams[managedTeam];
@@ -79,13 +83,21 @@ const SubstitutionButton: React.FunctionComponent<{
           substitutedOut={substitutedOut[managedTeam]}
           pitcherRoles={pitcherRoles}
           pitcherBattersFaced={pitcherBattersFaced[managedTeam]}
+          runnerIds={
+            atBat === managedTeam
+              ? (baseRunnerIds ?? []).map((id, base) => (baseLayout[base] ? id : null))
+              : []
+          }
           waitReason={
             playOnScreen
               ? "You can substitute as soon as this play ends. Skip the play to end it now."
               : null
           }
           onSubstitute={(payload) => {
-            dispatch({ type: "make_substitution", payload: { teamIdx: managedTeam, ...payload } });
+            dispatch({
+              type: "make_substitution",
+              payload: { teamIdx: managedTeam, strategy, ...payload },
+            });
             setShowPanel(false);
             onSubstituted?.();
           }}
@@ -143,6 +155,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
           <SubstitutionButton
             managedTeam={managedTeam}
             teams={teams}
+            strategy={strategy}
             onSubstituted={onSubstituted}
           />
         )}

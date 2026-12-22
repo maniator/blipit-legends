@@ -21,15 +21,22 @@ export interface Organist {
 /** Neighboring keys used in turn, so a returning tune is not a carbon copy. */
 const KEY_CYCLE = [0, 2, -1, 1, -2];
 
+/** A brief tune should fill at least this much of the wait, so two seconds never stand in for five. */
+const MIN_BRIEF_SHARE = 0.5;
+
 export const createOrganist = (name: string, identity: OrganIdentity): Organist => {
   const rotation = createRotation<Tune>(`${name}|repertoire`);
   const plays = new Map<string, number>();
   const tempoOf = (tune: Tune): number => (tune.sung ? 1 : identity.tempo);
   return {
     choose: (piece, maxSeconds) => {
-      const pool = REPERTOIRE[piece].filter(
-        (tune) => shortestSeconds(tune, tempoOf(tune)) <= maxSeconds,
-      );
+      const lengthOf = (tune: Tune): number => shortestSeconds(tune, tempoOf(tune));
+      const fitting = REPERTOIRE[piece].filter((tune) => lengthOf(tune) <= maxSeconds);
+      const long = fitting.filter((tune) => !tune.brief);
+      const pool =
+        long.length > 0
+          ? long
+          : fitting.filter((tune) => lengthOf(tune) >= maxSeconds * MIN_BRIEF_SHARE);
       if (pool.length === 0) return null;
       const tune = rotation(pool);
       const count = plays.get(tune.id) ?? 0;

@@ -9,7 +9,7 @@
  * customTeamStore so tests can inject an in-memory DB via `makeLeagueStore`.
  */
 import { populateRoster } from "@feat/customTeams/storage/customTeamRosterPersistence";
-import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
 import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
 import { generateSchedule } from "@feat/league/schedule/generateSchedule";
@@ -352,32 +352,7 @@ function buildStore(getDbFn: GetDb) {
         idFactory: { teamId: () => generateTeamId() },
       });
 
-      // Upsert generated teams into the customTeams collection.
-      const ctStore = makeCustomTeamStore(() => Promise.resolve(db));
-      const teamIds: string[] = [];
-
-      for (const gen of generated) {
-        // Use the idFactory-generated ID via the meta.id override.
-        await ctStore.createCustomTeam(
-          {
-            name: gen.name,
-            abbreviation: gen.abbreviation,
-            nickname: gen.nickname,
-            city: gen.city,
-            slug: gen.slug,
-            roster: {
-              lineup: gen.roster.lineup,
-              bench: gen.roster.bench,
-              pitchers: gen.roster.pitchers,
-            },
-            metadata: gen.metadata,
-            autogen: gen.autogen,
-            statsProfile: gen.statsProfile,
-          },
-          { id: gen.id },
-        );
-        teamIds.push(gen.id);
-      }
+      const teamIds = await saveGeneratedTeams(db, generated);
 
       // Create a single league spanning all generated teams.
       const leagueId = fnv1a(`${masterSeed}:league:0`);

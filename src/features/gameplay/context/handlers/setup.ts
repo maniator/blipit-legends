@@ -39,6 +39,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
             /** Override the starting pitcher index per team. null = use 0 (default). */
             startingPitcherIdx?: [number | null, number | null];
             umpires?: GameUmpires;
+            /** Set when a game starts again, so that its stats still count once. */
             gameInstanceId?: string;
           };
       if (Array.isArray(p)) {
@@ -130,6 +131,7 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
       }
       return {
         ...state,
+        gameInstanceId: p.gameInstanceId ?? state.gameInstanceId,
         teams: p.teams,
         teamLabels: p.teamLabels ?? p.teams,
         ...(p.playerOverrides ? { playerOverrides: p.playerOverrides } : {}),
@@ -142,7 +144,6 @@ export const handleSetupAction = (state: State, action: GameAction): State | und
         handednessByTeam: newHandednessByTeam,
         pitcherGameLog: newPitcherGameLog,
         umpires: p.umpires,
-        gameInstanceId: p.gameInstanceId ?? state.gameInstanceId,
       };
     }
     default:

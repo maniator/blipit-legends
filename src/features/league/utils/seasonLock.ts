@@ -54,6 +54,32 @@ export async function readStored<T>(
   return documents as T[];
 }
 
+const CONFLICT_RETRIES = 10;
+const CONFLICT_WAIT_MS = 50;
+
+/**
+ * Patches a document as it is stored now. When another tab wrote to it first, it waits for that
+ * change to arrive here and tries again.
+ *
+ * It does what RxDB's `incrementalPatch` is for. That one must not be used: after a single failed
+ * write, all later ones wait forever.
+ */
+export async function patchLatest<T>(
+  doc: { getLatest(): { patch(patch: Partial<T>): Promise<unknown> } },
+  patch: Partial<T>,
+): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await doc.getLatest().patch(patch);
+      return;
+    } catch (err) {
+      const isConflict = (err as { code?: string } | null)?.code === "CONFLICT";
+      if (!isConflict || attempt >= CONFLICT_RETRIES) throw err;
+      await new Promise((resolve) => setTimeout(resolve, CONFLICT_WAIT_MS));
+    }
+  }
+}
+
 /** Whether the season can still be played, also when another tab has just abandoned it. */
 export async function isSeasonActive(db: BallgameDb, seasonId: string): Promise<boolean> {
   const [season] = await readStored<SeasonRecord>(db.seasons, { id: seasonId });

@@ -35,6 +35,7 @@ interface BatchOptions {
   capacity: number;
   rich: boolean;
   walking?: boolean;
+  light: number;
 }
 
 export const createBatches = () => {

@@ -5,7 +5,7 @@
 import "fake-indexeddb/auto";
 
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
-import { withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
+import { patchLatest, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
 import { createRxDatabase, overwritable, type RxDatabase } from "rxdb";
@@ -105,11 +105,48 @@ describe("overlapping advances in one tab", () => {
     );
     const running = store.simulateNextDay(id);
     await firstResult;
-    await season!.incrementalPatch({ status: "abandoned" });
+    await patchLatest(season!, { status: "abandoned" });
 
     expect((await running).gamesSimulated).toBeLessThan(4);
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
   }, 30_000);
+});
+
+describe("a season that is abandoned while one of its games is watched", () => {
+  it("does not get the result of that game", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    await patchLatest((await db.seasons.findOne(id).exec())!, { status: "abandoned" });
+
+    await applySeasonGameResult(db, gameId, makeGameSummary({ awayScore: 7, homeScore: 0 }));
+
+    expect(await readScores(db)).toEqual({});
+    expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
+  }, 30_000);
+});
+
+describe("writing to a season", () => {
+  const failOnce = (db: BallgameDb, error: Error) =>
+    vi.spyOn(db.seasonGames.storageInstance, "bulkWrite").mockRejectedValueOnce(error);
+
+  it("works again after one write failed", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    failOnce(db, new Error("disk full"));
+    await expect(store.simulateNextDay(id)).rejects.toThrow("disk full");
+    expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
+  }, 30_000);
+
+  it("tries again when another tab wrote to the same document first", async () => {
+    const conflict = Object.assign(new Error("changed"), { code: "CONFLICT" });
+    const patch = vi.fn().mockRejectedValueOnce(conflict).mockResolvedValueOnce(undefined);
+    await patchLatest({ getLatest: () => ({ patch }) }, { a: 1 });
+    expect(patch).toHaveBeenCalledTimes(2);
+
+    patch.mockRejectedValue(conflict);
+    await expect(patchLatest({ getLatest: () => ({ patch }) }, { a: 1 })).rejects.toBe(conflict);
+  });
 });
 
 describe("the season lock", () => {
@@ -278,7 +315,7 @@ describe("a season from before rosters were locked", () => {
     const { id } = await startSeason();
     const game = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
     const team = (await db.seasonTeams.findOne(game.homeSeasonTeamId).exec())!;
-    await team.incrementalPatch({ rosterSnapshot: { name: "Old" } });
+    await team.patch({ rosterSnapshot: { name: "Old" } });
     await db.teams.find({ selector: { id: team.customTeamId } }).remove();
 
     expect(await runHeadlessGame({ seasonGameId: game.id, claimToken: "t" })).toMatchObject({

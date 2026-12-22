@@ -52,7 +52,8 @@ export const ATTENDANCE: Record<QualityLevel, number> = {
   ultra: 21500,
 };
 
-const CASUAL = ["#e9e6df", "#2b2e33", "#5d6a78", "#8a2f2f", "#365a45", "#c9b48a", "#7a8fa8", "#444a3c", "#b46a45", "#d9d3c4", "#59405e", "#a8adb1", "#d8b04c", "#6e8f7a"]; // prettier-ignore
+/** What people wear to a game: mostly dark, white, grey and denim, with a bright one here and there. */
+const CASUAL = ["#e4e2dc", "#d8d6d0", "#1d2026", "#24272d", "#17191d", "#22304a", "#2a3a58", "#4a5a70", "#6f8199", "#8f9296", "#5c5f63", "#3f4238", "#5a2a2c", "#33493d", "#a89a80", "#6b5a48", "#8fa3b8", "#b9663c", "#7d3b52", "#c9a94e"]; // prettier-ignore
 type Party = readonly number[];
 const { man, woman, oldMan, oldWoman, teenBoy, teenGirl, boy, girl } = BODIES;
 
@@ -86,11 +87,11 @@ const partyOf = (seed: number, n: number): Party => {
 const demand = (seat: Seat, fill: number): number => {
   const section = SECTIONS[seat.section]!;
   const near = 1 - Math.min(1, Math.hypot(seat.x, seat.z) / 175);
-  const bias = { lower: 0.24, upper: -0.16, bleacher: 0.12, porch: 0.02 }[section.tier.name];
+  const bias = { lower: 0.3, upper: -0.16, bleacher: 0.24, porch: 0.2 }[section.tier.name];
   const depth = (seat.row / section.tier.rows) * 0.14;
   // Smaller crowds gather where the pitching camera looks.
   const pull = near ** 3 * 0.5 * Math.min(0.6, Math.max(0, 0.6 - fill));
-  return Math.min(0.955, Math.max(0.12, fill + bias + near * 0.2 + pull - depth - 0.02));
+  return Math.min(0.985, Math.max(0.12, fill + bias + near * 0.2 + pull - depth - 0.02));
 };
 
 /** The `fill` that sells the wanted share of seats once every section's pull is counted. */
@@ -122,7 +123,7 @@ const dress = (
 ) => {
   // prettier-ignore
   const p = (channel: number): number => pick(seed, i, channel);
-  const loyal = supports !== null && p(40) < (supports === 0 ? 0.82 : 0.62);
+  const loyal = supports !== null && p(40) < (supports === 0 ? 0.6 : 0.34);
   const team = supports === null ? null : teams[supports];
   const casual = new Color(choose(CASUAL, p(41)));
   let shirt = casual;
@@ -139,7 +140,7 @@ const dress = (
       [shirt, trim, pattern] = [primary, new Color(team.secondary), Pattern.logo];
     else [shirt, trim, pattern] = [primary, new Color(team.secondary), Pattern.jacket];
   }
-  if (!loyal && p(39) < 0.45) pattern = Pattern.own;
+  if (!loyal && p(39) < 0.5) pattern = Pattern.own;
   shirt = shirt.clone().multiplyScalar(between(0.78, 1.02, p(46)));
   const capColor = loyal && team ? new Color(p(47) < 0.8 ? team.primary : team.secondary) : new Color(choose(CASUAL, p(48))); // prettier-ignore
   return {

@@ -16,6 +16,7 @@ import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import type { GameSummary } from "@feat/gameplay/sim/headless";
 import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import { patchLatest } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { buildSeasonGameSetup } from "@feat/leagues/utils/buildSeasonGameSetup";
 import { loadSeasonTeamRoster } from "@feat/leagues/utils/loadSeasonTeamRoster";
@@ -137,8 +138,8 @@ export async function runHeadlessGame(input: RunHeadlessGameInput): Promise<Head
   if (gameDoc.status === "completed") return { status: "already_complete" };
   if (gameDoc.status === "in_progress") return { status: "already_claimed" };
 
-  await gameDoc.incrementalPatch({ status: "in_progress", claimedBy: claimToken });
-  const release = () => gameDoc.incrementalPatch({ status: "scheduled", claimedBy: null });
+  await patchLatest(gameDoc, { status: "in_progress", claimedBy: claimToken });
+  const release = () => patchLatest(gameDoc, { status: "scheduled", claimedBy: null });
 
   const [homeTeamDoc, awayTeamDoc] = await Promise.all([
     db.seasonTeams.findOne({ selector: { id: gameDoc.homeSeasonTeamId } }).exec(),

@@ -99,6 +99,27 @@ describe("derivePlayEvent over complete games", () => {
     expect(all.some((e) => e.kind === "pitching_change")).toBe(true);
   });
 
+  it("gives every pitch the location recorded for that very pitch", () => {
+    const pitches = games.flatMap((g) => g.events.filter((e) => e.kind === "pitch"));
+    for (const e of pitches) {
+      const record = e.after.atBatPitches!.at(-1)!;
+      expect(record.pitchKey).toBe(e.before.pitchKey);
+      expect(record.outcome).toBe(e.outcome);
+      expect(e.location).toEqual(record.location);
+    }
+    const results = new Set(pitches.map((e) => e.result));
+    for (const result of ["walk", "strikeout", "single"]) expect(results).toContain(result);
+    expect(pitches.some((e) => e.contact === "bunt")).toBe(true);
+    expect(pitches.some((e) => e.endsHalf)).toBe(true);
+  });
+
+  it("has no location for a pitch the simulator recorded none for", () => {
+    const { before, after, seq } = games[0].events.find((e) => e.kind === "pitch")!;
+    const unrecorded = { ...after, atBatPitches: undefined };
+    const event = derivePlayEvent(before, games[0].actions[0], unrecorded, seq);
+    expect(event).toMatchObject({ kind: "pitch", location: null });
+  });
+
   it("does not depend on commentary wording", () => {
     const replay = (transform: (s: string) => string) => {
       reinitSeed("wording");

@@ -9,7 +9,7 @@ type TeamsForGame = Pick<
   | "playerOverrides"
   | "seasonGameId"
   | "umpires"
->;
+> & { gameInstanceId?: string };
 
 /** Turns a game setup into the `setTeams` payload that both watched and skipped games start from. */
 export const buildSetTeamsPayload = ({
@@ -20,6 +20,7 @@ export const buildSetTeamsPayload = ({
   playerOverrides,
   seasonGameId,
   umpires,
+  gameInstanceId,
 }: TeamsForGame) => ({
   teams: [awayTeam, homeTeam] as [string, string],
   teamLabels: [awayTeamLabel, homeTeamLabel] as [string, string],
@@ -42,5 +43,5 @@ export const buildSetTeamsPayload = ({
   }),
   umpires,
   // A season game keeps one id however it is played, so its career stats count once.
-  ...(seasonGameId !== undefined && { gameInstanceId: seasonGameId }),
+  gameInstanceId: seasonGameId ?? gameInstanceId,
 });

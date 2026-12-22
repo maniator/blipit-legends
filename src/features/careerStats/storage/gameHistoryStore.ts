@@ -128,9 +128,9 @@ function buildStore(getDbFn: GetDb) {
     if (earlier && !isSameRun) {
       // The game itself goes last, so that an interrupted cleanup is noticed and done again.
       const query = { selector: { gameId } };
-      await db.batterGameStats.find(query).incrementalRemove();
-      await db.pitcherGameStats.find(query).incrementalRemove();
-      await earlier.incrementalRemove();
+      await db.batterGameStats.find(query).remove();
+      await db.pitcherGameStats.find(query).remove();
+      await earlier.remove();
     }
     await commitCompletedGame(...args);
   }

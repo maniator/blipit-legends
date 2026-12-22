@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { isSeasonActive } from "@feat/league/utils/seasonLock";
+import { isSeasonActive, patchLatest } from "@feat/league/utils/seasonLock";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,15 +9,16 @@ import { getDb } from "@storage/db";
 
 import AbandonSeasonButton from "./index";
 
-vi.mock("@feat/league/utils/seasonLock", () => ({ isSeasonActive: vi.fn() }));
+vi.mock("@feat/league/utils/seasonLock", () => ({
+  isSeasonActive: vi.fn(),
+  patchLatest: vi.fn(),
+}));
 vi.mock("@storage/db", () => ({ getDb: vi.fn() }));
-
-const patch = vi.fn();
 
 const mockSeason = (status: string) => {
   vi.mocked(isSeasonActive).mockResolvedValue(status === "active");
   vi.mocked(getDb).mockResolvedValue({
-    seasons: { findOne: () => ({ exec: async () => ({ status, incrementalPatch: patch }) }) },
+    seasons: { findOne: () => ({ exec: async () => ({ status }) }) },
   } as unknown as Awaited<ReturnType<typeof getDb>>);
 };
 
@@ -42,11 +43,14 @@ describe("AbandonSeasonButton", () => {
 
   it("abandons an active season only after the confirmation", async () => {
     await openDialog();
-    expect(patch).not.toHaveBeenCalled();
+    expect(patchLatest).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByTestId("confirm-abandon-season"));
 
-    expect(patch).toHaveBeenCalledWith(expect.objectContaining({ status: "abandoned" }));
+    expect(patchLatest).toHaveBeenCalledWith(
+      { status: "active" },
+      expect.objectContaining({ status: "abandoned" }),
+    );
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 
@@ -54,14 +58,14 @@ describe("AbandonSeasonButton", () => {
     await openDialog();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(patch).not.toHaveBeenCalled();
+    expect(patchLatest).not.toHaveBeenCalled();
   });
 
   it("leaves a season that has just finished alone", async () => {
     mockSeason("complete");
     await openDialog();
     await userEvent.click(screen.getByTestId("confirm-abandon-season"));
-    expect(patch).not.toHaveBeenCalled();
+    expect(patchLatest).not.toHaveBeenCalled();
   });
 
   it("stays open and says so when it fails", async () => {

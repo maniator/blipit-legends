@@ -8,12 +8,13 @@
  * again when a season is opened, in case the app was closed in between.
  *
  * Idempotent: does nothing if the game is already 'completed', also when another tab did it.
+ * It also does nothing once the season was abandoned.
  * Call it inside `withSeasonLock`.
  */
 import type { GameSummary } from "@feat/gameplay/sim/headless";
 import { computePitcherFatigueUpdates } from "@feat/league/sim/updatePitcherFatigue";
 import type { SeasonGameRecord, SeasonPlayerStateRecord } from "@feat/league/storage/types";
-import { readStored } from "@feat/league/utils/seasonLock";
+import { isSeasonActive, patchLatest, readStored } from "@feat/league/utils/seasonLock";
 import type { PitcherRest } from "@feat/league/utils/settleSeason";
 import { settleSeason } from "@feat/league/utils/settleSeason";
 import { appLog } from "@shared/utils/logger";
@@ -68,9 +69,11 @@ export async function applySeasonGameResult(
     ({ status }) => status === "completed",
   );
   if (isFinal) return;
+  // It was abandoned while this game was on, here or in another tab.
+  if (!(await isSeasonActive(db, gameDoc.seasonId))) return;
 
   const pitcherRest = await computePitcherRest(db, gameDoc, result.pitchers);
-  await gameDoc.incrementalPatch({
+  await patchLatest(gameDoc, {
     status: "completed",
     boxscore: { ...result, pitcherRest },
     completedAt: Date.now(),

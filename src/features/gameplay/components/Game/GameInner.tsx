@@ -8,6 +8,7 @@ import VoiceQuestion from "@feat/broadcast/components/VoiceQuestion";
 import { broadcastSupport } from "@feat/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
+import { reportGameStarted, useGameFinishedReport } from "@feat/gameplay/analytics/useGameReports";
 import Announcements from "@feat/gameplay/components/Announcements";
 import Diamond from "@feat/gameplay/components/Diamond";
 import GameControls from "@feat/gameplay/components/GameControls";
@@ -36,9 +37,15 @@ import {
   wasSeasonGameLast,
 } from "@feat/leagues/storage/seasonGameProgress";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
-import { useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
+import { type GameProgress, useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import {
+  forgetStartedGame,
+  keepStartedGame,
+  readStartedGame,
+  type StartedGame,
+} from "@feat/saves/storage/startedGame";
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
@@ -46,6 +53,7 @@ import { getSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/utils/rng"
 import { currentSeedStr } from "@shared/utils/saves";
 import { useLocalStorage } from "usehooks-ts";
 
+import { generateGameInstanceId, generateSaveId } from "@storage/generateId";
 import type { ExhibitionGameSetup } from "@storage/types";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
@@ -208,9 +216,21 @@ const GameInner: React.FunctionComponent<Props> = ({
   // Prevents useGameHistorySync from re-committing stats for a completed game.
   const [wasAlreadyFinalOnLoad, setWasAlreadyFinalOnLoad] = React.useState(false);
 
-  const { saveProgress } = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
+  const { captureProgress } = useRxdbGameSync(rxSaveIdRef, actionBufferRef, {
     wasAlreadyFinalOnLoad,
   });
+  // The started game whose save is still being made. If another game takes its place first,
+  // `leftAt` keeps where it stood, because by then the state on screen is the other game's.
+  const gameBeingSavedRef = React.useRef<{ leftAt?: GameProgress } | null>(null);
+  const leaveGameBeingSaved = React.useCallback(() => {
+    forgetStartedGame();
+    if (!gameBeingSavedRef.current) return;
+    gameBeingSavedRef.current.leftAt = captureProgress();
+    gameBeingSavedRef.current = null;
+    // Its plays were waiting for its save and must not end up in the other game's.
+    actionBufferRef.current.length = 0;
+  }, [captureProgress, actionBufferRef]);
+
   const { isCommitting } = useGameHistorySync(rxSaveIdRef, wasAlreadyFinalOnLoad, seasonGameIdRef);
   useSeasonGameSync(seasonGameIdRef);
   useSeasonGameProgress(
@@ -223,6 +243,13 @@ const GameInner: React.FunctionComponent<Props> = ({
     },
     gameKey,
   );
+  useGameFinishedReport({
+    gameActive,
+    gameOver,
+    wasAlreadyFinalOnLoad,
+    managed: managerMode,
+    view: gameView,
+  });
 
   React.useEffect(() => {
     onSavingStateChange?.(isCommitting);
@@ -250,7 +277,13 @@ const GameInner: React.FunctionComponent<Props> = ({
   // Skip auto-restore when navigating via "Load Saved Game" — the user explicitly chose a save.
   // Also skip when a fresh new game is pending — pendingGameSetup takes precedence over any
   // existing save so the finished-game state is never replayed on top of the new session.
-  const restoredRef = React.useRef(pendingGameSetup != null || pendingLoadSave != null);
+  // A game whose first save was cut off by a reload is started again instead.
+  const [startedGame] = React.useState(() =>
+    pendingGameSetup != null || pendingLoadSave != null ? null : readStartedGame(),
+  );
+  const restoredRef = React.useRef(
+    pendingGameSetup != null || pendingLoadSave != null || startedGame != null,
+  );
   const [rxAutoSave, setRxAutoSave] = React.useState<ResumableGame | null>(null);
   // Set once it is certain that there is no game to show: a reload with nothing to continue, or
   // a save that was never filled in.
@@ -350,16 +383,24 @@ const GameInner: React.FunctionComponent<Props> = ({
     onGameSessionStarted,
   ]);
 
-  const handleStart = ({
-    homeTeam,
-    awayTeam,
-    homeTeamLabel,
-    awayTeamLabel,
-    managedTeam,
-    playerOverrides,
-    seasonGameId,
-    umpires,
-  }: ExhibitionGameSetup) => {
+  const handleStart = (
+    start: ExhibitionGameSetup,
+    { saveId, gameInstanceId }: Pick<StartedGame, "saveId" | "gameInstanceId"> = {
+      saveId: generateSaveId(),
+      gameInstanceId: generateGameInstanceId(),
+    },
+  ) => {
+    const {
+      homeTeam,
+      awayTeam,
+      homeTeamLabel,
+      awayTeamLabel,
+      managedTeam,
+      playerOverrides,
+      seasonGameId,
+      umpires,
+    } = start;
+    leaveGameBeingSaved();
     markOtherGameStarted();
     // A fresh game is never "already final".
     setWasAlreadyFinalOnLoad(false);
@@ -382,6 +423,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         playerOverrides,
         seasonGameId,
         umpires: umpires ?? umpiresForSeed(currentSeedStr()),
+        gameInstanceId,
       }),
     });
 
@@ -400,6 +442,9 @@ const GameInner: React.FunctionComponent<Props> = ({
         awayTeam,
         decisionValues: sanitizeManagerDecisionValues(currentDecisionValues ?? {}),
       };
+      keepStartedGame({ saveId, gameInstanceId, setup: { ...start, seed: currentSeedStr() } });
+      const beingSaved: { leftAt?: GameProgress } = {};
+      gameBeingSavedRef.current = beingSaved;
       createSave(
         {
           homeTeamId: homeTeam,
@@ -407,22 +452,30 @@ const GameInner: React.FunctionComponent<Props> = ({
           seed: currentSeedStr(),
           setup,
         },
-        { name: `${awayTeamLabel} vs ${homeTeamLabel}` },
+        { id: saveId, name: `${awayTeamLabel} vs ${homeTeamLabel}` },
       )
-        .then((id) => {
-          rxSaveIdRef.current = id;
+        .then(async (id) => {
+          if (!beingSaved.leftAt) {
+            rxSaveIdRef.current = id;
+            gameBeingSavedRef.current = null;
+          }
           // Without this first snapshot, a game left in its first half could not be loaded.
-          saveProgress(id);
+          const { pitchKey, summary } = beingSaved.leftAt ?? captureProgress();
+          await SaveStore.updateProgress(id, pitchKey, summary);
         })
-        .catch(() => {});
+        .catch((err: unknown) => {
+          appLog.error("GameInner: could not save the new game", err);
+        });
     }
 
     setGameActive(true);
+    reportGameStarted(managedTeam !== null, gameView);
     onGameSessionStarted?.();
     setGameKey((k) => k + 1);
   };
 
   const handleNewGame = () => {
+    leaveGameBeingSaved();
     rxSaveIdRef.current = null;
     seasonGameIdRef.current = undefined;
     dispatch({ type: "reset" });
@@ -454,6 +507,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (!pendingGameSetup) return;
     if (pendingGameSetup === prevPendingSetup.current) return;
     prevPendingSetup.current = pendingGameSetup;
+    leaveGameBeingSaved();
     // Prevent auto-resume from overwriting this fresh session even if RxDB saves
     // load asynchronously after this effect fires.
     restoredRef.current = true;
@@ -478,7 +532,15 @@ const GameInner: React.FunctionComponent<Props> = ({
     }
     handleStartRef.current(pendingGameSetup);
     onConsumeGameSetup?.();
-  }, [pendingGameSetup, onConsumeGameSetup]);
+  }, [pendingGameSetup, onConsumeGameSetup, leaveGameBeingSaved]);
+
+  const prevStartedGame = React.useRef<StartedGame | null>(null);
+  React.useEffect(() => {
+    if (!startedGame || startedGame === prevStartedGame.current) return;
+    prevStartedGame.current = startedGame;
+    reinitSeed(startedGame.setup.seed);
+    handleStartRef.current(startedGame.setup, startedGame);
+  }, [startedGame]);
 
   // Restore game state when AppShell delivers a save loaded from the /saves page.
   const prevPendingLoad = React.useRef<SaveRecord | null>(null);
@@ -494,6 +556,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       onConsumePendingLoad?.();
       return;
     }
+    leaveGameBeingSaved();
 
     if (snap.rngState !== null) {
       restoreSeed(pendingLoadSave.seed);
@@ -543,6 +606,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     setDecisionValues,
     onGameSessionStarted,
     onConsumePendingLoad,
+    leaveGameBeingSaved,
   ]);
 
   // ── Modal-triggered save load ─────────────────────────────────────────────
@@ -558,6 +622,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
       // Prevent the auto-resume effect from re-running while we restore.
       restoredRef.current = true;
+      leaveGameBeingSaved();
 
       if (snap.rngState !== null) {
         restoreSeed(slot.seed);
@@ -603,6 +668,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       setStrategy,
       setDecisionValues,
       onGameSessionStarted,
+      leaveGameBeingSaved,
     ],
   );
 

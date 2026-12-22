@@ -5,7 +5,7 @@ import type {
 } from "@feat/league/storage/types";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
-import { readStored } from "@feat/league/utils/seasonLock";
+import { patchLatest, readStored } from "@feat/league/utils/seasonLock";
 
 import type { BallgameDb } from "@storage/db";
 
@@ -23,13 +23,13 @@ interface SettledBoxscore {
 
 /** Patches a document only when something differs, because every write wakes the live pages. */
 async function patchIfChanged<T extends object>(
-  doc: { toJSON(): unknown; incrementalPatch(patch: Partial<T>): Promise<unknown> } | null,
+  doc: (Parameters<typeof patchLatest<T>>[0] & { toJSON(): unknown }) | null,
   patch: Partial<T>,
 ): Promise<void> {
   if (!doc) return;
   const current = doc.toJSON() as T;
   const changed = (Object.keys(patch) as (keyof T)[]).some((key) => current[key] !== patch[key]);
-  if (changed) await doc.incrementalPatch(patch);
+  if (changed) await patchLatest(doc, patch);
 }
 
 /**
@@ -82,7 +82,7 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
   const nextDay =
     games.find((game) => game.status !== "completed")?.gameDay ?? (games.at(-1)?.gameDay ?? -1) + 1;
   if (nextDay > seasonDoc.currentGameDay) {
-    await seasonDoc.incrementalPatch({ currentGameDay: nextDay });
+    await patchLatest(seasonDoc, { currentGameDay: nextDay });
   }
 
   // ── Champion, if that was the last game ───────────────────────────────────
