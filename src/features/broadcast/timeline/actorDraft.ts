@@ -11,7 +11,7 @@ import {
 } from "@feat/broadcast/motion";
 import type { MotionMarker, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
-import { heightScaleOf, styleOf } from "./cosmetic";
+import { heightScaleOf, personOf, styleOf } from "./cosmetic";
 import { offsetBy, travel } from "./route";
 import type { ActorFrame, HandKind } from "./sampling";
 import { handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";
@@ -162,21 +162,21 @@ export class ActorDraft {
 
   private params(motion: MotionName, target?: Vec3): MotionParams {
     const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
-    const params: MotionParams = { side, style: styleOf(this.track.playerId) };
+    const params: MotionParams = { side, style: styleOf(personOf(this.track)) };
     return target ? { ...params, target } : params;
   }
 
   private push(motion: MotionName, t0: number, t1: number, offset: number, target?: Vec3): void {
     const kept = this.track.segments.filter((s) => s.t0 < t0);
     if (kept.length) kept[kept.length - 1] = { ...kept[kept.length - 1], t1: t0 };
-    this.track.segments = [
-      ...kept,
-      { t0, t1, motion, offset, params: this.params(motion, target) },
-    ];
+    const params = motion.startsWith("rail_")
+      ? { ...this.params(motion, target), height: this.scale }
+      : this.params(motion, target);
+    this.track.segments = [...kept, { t0, t1, motion, offset, params }];
   }
 
   loop(motion: MotionName, t: number): void {
-    this.push(motion, t, FOREVER, styleOf(this.track.playerId) * 2);
+    this.push(motion, t, FOREVER, styleOf(personOf(this.track)) * 2);
   }
 
   /** A motion with its own displacement hands the path over to where the body ended up. */
@@ -245,6 +245,26 @@ export class ActorDraft {
       last.params = { ...last.params, style };
     }
     this.loop(first?.motion ?? "stand", until);
+  }
+
+  /** Plays every recording left for right. */
+  get mirrored(): boolean {
+    return this.side === "L";
+  }
+
+  /** Plays a recording on the spot, chosen by `style`, cut short at `until`. */
+  act(
+    motion: MotionName,
+    t: number,
+    { style, until, then }: { style: number; until: number; then: MotionName },
+  ): void {
+    const { duration } = getMotionInfo(motion, { style });
+    const from = Math.max(0, t);
+    this.push(motion, from, Math.min(until, t + duration), from - t);
+    const { segments } = this.track;
+    const last = segments[segments.length - 1];
+    last.params = { ...last.params, style };
+    if (last.t1 < FOREVER) this.loop(then, last.t1);
   }
 
   /** Plays a motion once, or its first `longest` seconds. Returns when it ends. */

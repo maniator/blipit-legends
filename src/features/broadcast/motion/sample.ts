@@ -26,11 +26,15 @@ import { add, addScaled, clamp, length, lerp, normalize, scale, smooth, sub } fr
 
 /** Styles are quantized so a whole roster shares a small set of compiled clips. */
 const STYLE_STEPS = 16;
-interface ReadyClip extends CompiledClip {
-  clip: AuthoredClip;
+interface ReadyClip extends CompiledClip<AuthoredClip> {
   /** Contact point at the marker with no target. */
   contact?: Vec3;
 }
+/** The way to first base differs by hand; everything else is mirrored after it is sampled. */
+export const ONE_SIDED: ReadonlySet<MotionName> = new Set<MotionName>([
+  "bat_drop_run",
+  "bat_bunt_run",
+]);
 const cache = new Map<string, ReadyClip>();
 
 /** Halves, so every swing in a game comes from a small set too. */
@@ -44,16 +48,19 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const style = Math.round(clamp(params.style ?? 0.5, 0, 1) * STYLE_STEPS) / STYLE_STEPS;
   const far = target !== undefined && target[0] < 0;
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
-  const id = `${name}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}`;
+  const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
+  const side = ONE_SIDED.has(name) ? params.side : "R";
+  const id = `${height}|${name}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}`;
   let ready = cache.get(id);
   if (!ready) {
     const context: ClipContext = {
       style,
-      side: params.side,
+      side,
       target: far ? [-1, 0, 0] : undefined,
       aim,
+      height,
     };
-    ready = compileClip(CLIPS[name](context)) as ReadyClip;
+    ready = compileClip(CLIPS[name](context));
     const { reach, markers } = ready.clip;
     if (reach) {
       const pose = finishFrame(sampleClip(ready, markers[reach.marker] ?? 0));

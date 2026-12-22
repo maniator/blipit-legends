@@ -19,6 +19,7 @@ import type {
 } from "./types";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
+import { weariness } from "./weariness";
 
 interface Throw {
   from: ActorRole;
@@ -166,7 +167,13 @@ export class ScriptDraft {
       significance: this.significance,
       highlight: this.highlight,
       actors: [...this.actors.values()].map(({ track }) =>
-        fillWaits(track, { quiet: this.quiet, seed: `${event.seq}`, duration }),
+        fillWaits(track, {
+          quiet: this.quiet,
+          seed: `${event.seq}`,
+          duration,
+          shots: this.shots,
+          worn: weariness(event.before),
+        }),
       ),
       ball: this.ball,
       spareBalls: this.spares.map(({ segments }) => segments),

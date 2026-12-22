@@ -2,7 +2,7 @@ import type { GroundPoint } from "@feat/broadcast/field/geometry";
 
 import type { ActorDraft } from "./actorDraft";
 import { isLocomotion } from "./sampling";
-import type { ActorRole, PathKey } from "./types";
+import type { ActorRole, ActorSegment, PathKey } from "./types";
 
 /** Closer than this, two people walk through each other; metres from middle to middle. */
 const TOUCHING = 0.95;
@@ -33,12 +33,10 @@ export const spotAt = (path: readonly PathKey[], t: number): GroundPoint => {
 };
 
 /** The walk someone is on at `t`, away from its first and last moments. */
-const walkAt = ({ track }: ActorDraft, t: number): readonly [number, number] | null => {
-  const walk = track.segments.find(
+const walkAt = ({ track }: ActorDraft, t: number): ActorSegment | undefined =>
+  track.segments.find(
     ({ motion, t0, t1 }) => isLocomotion(motion) && t > t0 + ENDS && t < t1 - ENDS,
   );
-  return walk ? [walk.t0, walk.t1] : null;
-};
 
 const headingChange = (a: readonly GroundPoint[], b: readonly GroundPoint[]): number => {
   const [ax, az] = [a[1][0] - a[0][0], a[1][1] - a[0][1]];
@@ -50,7 +48,7 @@ const headingChange = (a: readonly GroundPoint[], b: readonly GroundPoint[]): nu
 /** Leans a walk to one side around `t`, and turns the walker with it. */
 const lean = (
   { track }: ActorDraft,
-  { t, by, walk: [t0, t1] }: { t: number; by: GroundPoint; walk: readonly [number, number] },
+  { t, by, walk: { t0, t1 } }: { t: number; by: GroundPoint; walk: ActorSegment },
 ): void => {
   const { path } = track;
   const moved = path.map((key): GroundPoint => {
@@ -94,20 +92,30 @@ export const keepApart = (
     since = 0,
     until,
     movable = () => true,
-  }: { since?: number; until: number; movable?: (role: ActorRole) => boolean },
+  }: {
+    since?: number;
+    until: number;
+    movable?: (role: ActorRole, motion: ActorSegment["motion"]) => boolean;
+  },
 ): void => {
   const all = [...people];
+  const walkers = new Set(
+    all.filter(({ track }) =>
+      track.segments.some(({ motion, t0, t1 }) => isLocomotion(motion) && t1 > since && t0 < until),
+    ),
+  );
   for (let pass = 0; pass < PASSES; pass += 1) {
     let met = false;
     all.forEach((a, i) =>
       all.slice(i + 1).forEach((b) => {
+        if (!walkers.has(a) && !walkers.has(b)) return;
         const close = meeting(a, b, [since, until]);
         if (!close) return;
         const { t, metres, gap } = close;
         // Both give way if both are walking, or else the one who is.
         const movers = [a, b].flatMap((one) => {
-          const walk = movable(one.track.role) && walkAt(one, t);
-          return walk ? [{ one, walk }] : [];
+          const walk = walkAt(one, t);
+          return walk && movable(one.track.role, walk.motion) ? [{ one, walk }] : [];
         });
         if (movers.length === 0) return;
         met = true;

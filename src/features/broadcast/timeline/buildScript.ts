@@ -97,7 +97,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   } else {
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
-  if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event));
+  if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
   const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
   // Before a celebration is planned, so that nobody runs through them.
   postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });

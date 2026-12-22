@@ -183,7 +183,12 @@ export type ShotKind =
   | "mound_visit"
   /** Low, from the infield side of `focus`: people celebrating, or `subject` among them. */
   | "gathering"
-  | "greeting";
+  | "greeting"
+  /** Pitcher and the runner on first in one picture. */
+  | "holding_runner";
+
+/** How much of a person fills the picture: head to toe, from the waist up, or the face. */
+export type FigureSize = "full" | "waist" | "face";
 
 export interface Shot {
   t: number;
@@ -192,6 +197,10 @@ export interface Shot {
   subject: ActorRole | "ball" | null;
   /** Spot the shot is framed around when nothing is followed. */
   focus?: GroundPoint;
+  /** For pictures of one person; each kind has its usual size. */
+  size?: FigureSize;
+  /** Starts wider than `size` and closes in gently. On the pitching shot, starts on the infield. */
+  opens?: boolean;
 }
 
 export interface BattedDirection {

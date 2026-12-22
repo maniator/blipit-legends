@@ -67,6 +67,7 @@ export const postCoaches = (
   if (walkingOut)
     keepApart(draft.actors.values(), {
       until: ready,
-      movable: (role) => /^(coach|exit)_/.test(role),
+      movable: (role, motion) =>
+        /^(coach|exit)_/.test(role) || (role === "batter" && motion !== "bat_walk"),
     });
 };

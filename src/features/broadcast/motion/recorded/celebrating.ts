@@ -36,7 +36,7 @@ export const celebratingTake = (
   settle?: number,
 ): TakeKeys & { touch: number } => {
   const take = takeOf(kind, nth);
-  return { ...keysOf(take, settle), touch: take.touch };
+  return { ...keysOf(take, { settle }), touch: take.touch };
 };
 
 /** The right arm at the moment two people take each other's hand. */

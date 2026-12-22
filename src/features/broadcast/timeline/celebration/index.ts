@@ -93,6 +93,13 @@ export const celebrateWin = (
     recut(draft, from + 1.1, [
       { t: from + 1.1, kind: "player_close", subject: "P" },
       { t: from + 3.4, kind: "gathering", subject: "P", focus: mound },
+      // The catcher has far to go: a look at the bench that lost meanwhile.
+      ...(shaken - from > 9
+        ? [
+            { t: from + 6.2, kind: "dugout", subject: null } as const,
+            { t: from + 8.4, kind: "gathering", subject: "P", focus: mound } as const,
+          ]
+        : []),
       { t: shaken + 0.8, kind: "crowd", subject: null },
       { t: Math.max(shaken + 3.4, meet - 2), kind: "greeting", subject: null, focus: line },
       { t: meet + 3.2, kind: "face_close", subject: "P" },

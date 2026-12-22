@@ -1,5 +1,5 @@
 import { benchSpot } from "@feat/broadcast/field/geometry";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import { BEHIND_RAIL } from "@feat/broadcast/motion/clips/railSpot";
 import type { State } from "@feat/gameplay/context/index";
 import type {
   PitchEvent,
@@ -9,15 +9,44 @@ import type {
 } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
+import type { ActorDraft, Placement } from "./actorDraft";
 import { throwingHand } from "./cast";
+import { chatter } from "./chatter";
+import { cosmeticFor } from "./cosmetic";
+import { deliveryOf } from "./delivery";
+import { fortune } from "./moods";
+import { offsetBy } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
 import type { ActorRole, Shot } from "./types";
 
-const SEATS = 6;
-const STANDING = 2;
+type Posture = "sit_bench" | "stand" | "rail_lean";
+/** Along the dugout in metres. Never evenly spaced: some sit together, some keep to themselves. */
+const PLACES: readonly { along: number; rest: Posture }[] = [
+  { along: -2.35, rest: "sit_bench" },
+  { along: -1.6, rest: "sit_bench" },
+  { along: -0.1, rest: "sit_bench" },
+  { along: 0.7, rest: "sit_bench" },
+  { along: 2.25, rest: "sit_bench" },
+  { along: -3.3, rest: "stand" },
+  { along: 1.35, rest: "rail_lean" },
+  { along: 2.15, rest: "rail_lean" },
+];
+const SEATS = PLACES.length;
+/** Places people take first, so that a short bench still has someone at the rail. */
+const FAVOURITES = [0, 6, 3, 5, 1, 7, 4, 2] as const;
+/** At most this many places go to people without a name. */
+const NAMELESS = 4;
+/** Metres behind the rail at which `benchSpot` puts someone standing. */
+const FROM_RAIL = 0.33;
+/** Metres anyone may be away from the exact place. */
+const LOOSE = 0.09;
 /** Longest anyone stays drawn after the last picture that shows them. */
 const LINGER = 6;
+/** Seconds after the news before anyone in the dugout chats again. */
+const SUNK_IN = 5;
+
+type Seats = (string | null | undefined)[];
 
 const AWAY = 0;
 const HOME = 1;
@@ -34,41 +63,72 @@ const seenIn = ({ kind, focus }: Shot, batting: 0 | 1): readonly (0 | 1)[] => {
     : [];
 };
 
-/** Teammates with nothing to do now: hitters waiting their turn, or the reserves. */
+/**
+ * Teammates with nothing to do now: hitters waiting their turn, then reserves, then those who
+ * have left the game. Relievers wait in the bullpen.
+ */
 export const waitingFor = (state: State, team: 0 | 1, busy: Set<string | null>): string[] => {
-  const known =
-    team === state.atBat
+  const known = [
+    ...(team === state.atBat
       ? Array.from({ length: 9 }, (_, i) => resolveBatterPlayerId(state, team, i))
-      : (state.rosterBench?.[team] ?? []);
-  return known.filter((id): id is string => id !== null && !busy.has(id));
+      : []),
+    ...(state.rosterBench?.[team] ?? []),
+    ...(state.substitutedOut?.[team] ?? []),
+  ];
+  return [...new Set(known)].filter((id): id is string => id !== null && !busy.has(id));
 };
 
 /**
- * Who sits where. Anyone seated in the last play keeps the place. Relievers and coaches the
- * simulator doesn't name make up the numbers.
+ * Who sits where. Anyone seated in the last play keeps the place, and the others go to their
+ * usual one if it is free. A team too small to fill the dugout gets people without a name
+ * (`null`), and a few places that nobody takes (`undefined`).
  */
-const seatPlan = (waiting: string[], team: 0 | 1, stage: Stage | null): (string | null)[] => {
+const seatPlan = (
+  waiting: string[],
+  { state, team, stage }: { state: State; team: 0 | 1; stage: Stage | null },
+): Seats => {
   const before = Array.from(
     { length: SEATS },
     (_, i) => stage?.players.find(({ role }) => role === `bench_${team * SEATS + i}`)?.playerId,
   );
-  const seated = before.map((id) => (id && waiting.includes(id) ? id : null));
+  const seated = before.map((id) => (id && waiting.includes(id) ? id : undefined));
+  /** Free, and nobody without a name is sitting there in the picture. */
+  const free = (i: number) => seated[i] === undefined && before[i] !== null;
+  waitingFor(state, team, new Set()).forEach((id, n) => {
+    const usual = FAVOURITES[n % SEATS];
+    if (waiting.includes(id) && !seated.includes(id) && free(usual)) seated[usual] = id;
+  });
   const standing = waiting.filter((id) => !seated.includes(id));
-  return seated.map((id) => id ?? standing.shift() ?? null);
+  for (const place of FAVOURITES) if (free(place)) seated[place] = standing.shift();
+  const from = SEATS - NAMELESS;
+  return seated.map((id, i) => id ?? (i < from && before[i] !== null ? undefined : null));
 };
 
-export const seatSpot = (team: 0 | 1, i: number): ReturnType<typeof benchSpot> => {
-  const standing = i >= SEATS - STANDING;
-  return benchSpot(team, { seat: standing ? i * 1.3 - 5.2 : i - 1.5, standing });
+/** How someone in this place passes the time. */
+export const seatIdle = (i: number): Posture => PLACES[i].rest;
+
+/** Half of the people sitting down sit the other way round, so no two rows of legs match. */
+export const seatSide = (playerId: string | null, team: 0 | 1, i: number): "L" | "R" =>
+  seatIdle(i) === "stand"
+    ? throwingHand(playerId, "RF")
+    : cosmeticFor(`sits:${playerId ?? `bench_${team * SEATS + i}`}`).chance(0.5)
+      ? "L"
+      : "R";
+
+export const seatSpot = (team: 0 | 1, i: number): Placement => {
+  const { along, rest } = PLACES[i];
+  const loose = cosmeticFor(`place:${team}:${i}`).range(-LOOSE, LOOSE);
+  const spot = benchSpot(team, { seat: along + loose, standing: rest !== "sit_bench" });
+  if (rest !== "rail_lean") return spot;
+  return { ...spot, at: offsetBy(spot.at, spot.yaw, 0, FROM_RAIL - BEHIND_RAIL) };
 };
-export const seatIdle = (i: number): MotionName => (i >= SEATS - STANDING ? "stand" : "sit_bench");
 
 /** Who is on the bench in this play, by seat, whether or not they get up during it. */
 export const seatsFor = (
   draft: ScriptDraft,
   event: PlayEvent,
   { team, stage }: { team: 0 | 1; stage: Stage | null },
-): (string | null)[] => {
+): Seats => {
   const busy = new Set(
     [...draft.actors.values()]
       .filter(({ track }) => !/^(mate|bench)_/.test(track.role))
@@ -76,7 +136,8 @@ export const seatsFor = (
   );
   stage?.players.forEach(({ role, playerId }) => role.startsWith("bench_") || busy.add(playerId));
   if (event.kind === "pinch_hitter") busy.add(event.inId).add(event.outId);
-  return seatPlan(waitingFor(event.before, team, busy), team, stage);
+  const state = event.before;
+  return seatPlan(waitingFor(state, team, busy), { state, team, stage });
 };
 
 /**
@@ -97,6 +158,7 @@ export const fillBench = (
       .map((mate) => [mate.track.playerId, mate]),
   );
 
+  const pitcher = draft.actors.get("P");
   for (const team of [AWAY, HOME] as const) {
     const visits = shots.filter((shot) => seenIn(shot, before.atBat).includes(team));
     if (!visits.length) continue;
@@ -108,24 +170,41 @@ export const fillBench = (
       event.kind === "pitch" &&
       event.runs > 0 &&
       last > draft.revealAt;
-    seatsFor(draft, event, { team, stage }).forEach((playerId, i) => {
+    const row = seatsFor(draft, event, { team, stage }).map((playerId, i): ActorDraft | null => {
+      if (playerId === undefined) return null;
       const mate = playerId ? mates.get(playerId) : undefined;
       if (mate) {
         // Sits here until it is time to run out and celebrate.
         mate.track.visible = [Math.min(from, mate.track.visible[0]), mate.track.visible[1]];
-        return;
+        return null;
       }
+      const role = `bench_${team * SEATS + i}` as ActorRole;
       const actor = draft.add({
-        role: `bench_${team * SEATS + i}` as ActorRole,
+        role,
         team,
         playerId,
         ...seatSpot(team, i),
-        side: throwingHand(playerId, "RF"),
+        side: seatSide(playerId, team, i),
         equipment: { glove: "none", head: "cap" },
         idle: seatIdle(i),
       });
-      if (happy) actor.play("celebrate", draft.revealAt + 0.2 * i, "celebrate");
       actor.track.visible = [from, until];
+      return actor;
     });
+    const sets = pitcher ? (deliveryOf(pitcher.track)?.set ?? draft.revealAt) : draft.revealAt;
+    const hurt =
+      (event.kind === "pitch" ? fortune(event) : 0) * (team === event.battingTeam ? 1 : -1) < 0;
+    for (const rest of ["sit_bench", "rail_lean"] as const) {
+      const pairs = row.filter((_, i) => PLACES[i].rest === rest);
+      // They stop to watch the pitch, and take it up again once the play has sunk in.
+      const seed = `${event.seq}:${team}`;
+      chatter(pairs, { seed, rest, from, until: Math.min(until, sets), laughs: true });
+      const after = Math.max(from, draft.revealAt + SUNK_IN);
+      if (!happy)
+        chatter(pairs, { seed: `${seed}:after`, rest, from: after, until, laughs: !hurt });
+    }
+    // Last, because whatever is planned earlier would push it out.
+    if (happy)
+      row.forEach((one, i) => one?.play("celebrate", draft.revealAt + 0.2 * i, "celebrate"));
   }
 };
