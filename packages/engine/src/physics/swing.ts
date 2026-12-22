@@ -30,7 +30,7 @@ const TURN = 4600;
 /** Share of its angle that a ball hit almost straight keeps; at the lines it keeps all of it. */
 const MIDDLE = 0.6;
 /** Degrees a ball goes up or down for each full miss: a bat over the ball beats it into the ground. */
-const [UP, DOWN] = [39, 64];
+const [UP, DOWN] = [39, 67];
 
 export interface SwingBy {
   batter: Ratings;
@@ -71,7 +71,8 @@ export const swingAt = (
   // Fair balls bunch toward the middle of the field. What is foul stays as foul as it was.
   const spray = turned * Math.min(1, MIDDLE + ((1 - MIDDLE) * Math.abs(turned)) / 45);
   // A bat over the ball drives it down, a bat under it lifts it.
-  const angle = 14 + under * ((under < 0 ? DOWN : UP) + 44 * Math.abs(under)) + dice.normal("angle") * 8;
+  const angle =
+    14 + under * ((under < 0 ? DOWN : UP) + 44 * Math.abs(under)) + dice.normal("angle") * 8;
   const flush = 1 - 1.05 * under * under - 0.3 * beside * beside - 0.35 * off * off;
   const speed = clamp(
     17 + 27 * flush + batter.power * 0.12 + style.drive + cut.drive + dice.normal("exit") * 4.6,

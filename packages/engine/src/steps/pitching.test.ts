@@ -487,13 +487,14 @@ describe("the computer's runner", () => {
     expect(going("bunt")).toMatchObject({ going: null, order: "bunt" });
   });
 
-  it("waits for a pitch to run on, and never goes on three balls", () => {
+  it("wants more to spare on the first pitch, and never goes on three balls", () => {
     const on = (balls: number, strikes: number, toSpare: number) =>
       isPitchToRunOn({ ...createGame(setup).now, balls, strikes }, toSpare);
     expect(on(0, 0, 0.02)).toBe(false);
     expect(on(0, 0, 0.12)).toBe(true);
     expect(on(0, 1, 0.02)).toBe(true);
-    expect(on(2, 1, 0.02)).toBe(false);
+    expect(on(2, 1, 0)).toBe(true);
+    expect(on(1, 0, -0.01)).toBe(false);
     expect(on(3, 1, 0.5)).toBe(false);
   });
 });

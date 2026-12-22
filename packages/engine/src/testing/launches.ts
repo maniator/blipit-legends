@@ -1,12 +1,9 @@
 import type { Game, Hand, Launch, PitchFlight, Setup } from "../contract";
 import { clamp } from "../math";
-import { batSide } from "../people";
 import { draw, drawNormal } from "../random";
-import type { Running } from "../save";
-import { keepUp, startRunning } from "../save";
 import { advance, createGame } from "../steps";
 import { startPlay } from "../steps/play";
-import { batterNow, dice, pitcherNow } from "../steps/work";
+import { dice } from "../steps/work";
 
 interface Shape {
   /** Share of balls in play. */
@@ -42,33 +39,6 @@ export const typicalLaunch = (seed: number, pitchNo: number, bats: Hand): Launch
     // Past a foul line it folds back, because this ball is in play.
     spray: Math.abs(spray) > 44 ? Math.sign(spray) * Math.max(0, 88 - Math.abs(spray)) : spray,
   };
-};
-
-/** Puts another ball in play than the one the swing made, right after contact. */
-export const swapLaunch = (game: Game): Game => {
-  const { phase, setup, now } = game;
-  if (phase.at !== "live" || phase.play.tick > 0 || phase.play.start !== "contact") return game;
-  if (phase.play.foul || phase.play.bunt) return game;
-  const bats = batSide(batterNow(game), pitcherNow(game));
-  const play = startPlay(game, dice(game), {
-    ...{ start: "contact", away: null, outs: [], batterRuns: true, bunt: false },
-    launch: typicalLaunch(setup.seed, now.pitchNo, bats),
-    flight: phase.pitch.flight.arrives,
-    going: now.going,
-  });
-  return play.foul ? game : { ...game, phase: { ...phase, play } };
-};
-
-/** A whole game in which every ball in play is hit like one in the majors. */
-export const playTypical = (setup: Setup): Running => {
-  let running = startRunning(createGame(setup));
-  const closed: Running["closed"] = [];
-  while (running.game.phase.at !== "final") {
-    const next = advance(running.game, { until: "phase" });
-    running = keepUp(running, { ...next, game: swapLaunch(next.game) });
-    closed.push(...running.closed);
-  }
-  return { ...running, closed };
 };
 
 export interface Moment {

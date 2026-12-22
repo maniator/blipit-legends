@@ -408,8 +408,12 @@ describe("a ball off the wall", () => {
 
 describe("over many games", () => {
   const games: GameEvent[][] = [];
-  for (let seed = 1; seed <= 25; seed++)
+  const isExtra = (e: GameEvent) => e.type === "halfStart" && e.inning > 9;
+  // At least 25 games, and on until three have gone to extra innings.
+  for (let seed = 1; seed <= 25 || games.filter((g) => g.some(isExtra)).length < 3; seed++) {
+    if (seed > 200) throw new Error("Hardly any game goes to extra innings");
     games.push(advance(createGame(testSetup(seed, { spread: 20 })), { until: "final" }).events);
+  }
   const plays = games.flat().flatMap((e) => (e.type === "playOver" ? [e] : []));
 
   it("there are hit batters and pitches that get away", () => {
@@ -425,7 +429,7 @@ describe("over many games", () => {
   });
 
   it("a runner starts on second in extra innings, and that run isn't earned", () => {
-    const extra = games.flat().filter((e) => e.type === "halfStart" && e.inning > 9);
+    const extra = games.flat().filter(isExtra);
     expect(extra.length).toBeGreaterThan(0);
     for (const e of extra) expect(e).toMatchObject({ runnerOnSecond: expect.any(String) });
     let scored = 0;

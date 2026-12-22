@@ -87,20 +87,22 @@ export const stealNeeds = (
   // Late and two behind, the runner's own run doesn't matter enough.
   if (now.inning >= 8 && ahead <= -2) return 1;
   const extra =
-    (now.outs === 0 ? 0.16 : 0.07) +
-    (lightBat ? 0 : 0.12) +
-    (Math.abs(ahead) > 1 ? 0.12 : 0) -
+    (now.outs === 0 ? 0.15 : 0.06) +
+    (lightBat ? 0 : 0.1) +
+    (Math.abs(ahead) > 1 ? 0.1 : 0) -
     (quickest ? 0.08 : 0);
   return least + Math.max(0, extra);
 };
 
+/** How far above what is needed a chance must be to run on the first pitch. */
+const FIRST_PITCH = 0.07;
 /**
- * Is this the pitch to run on? Only a chance well above what is needed is taken on any pitch.
- * Otherwise the runner waits for a count that often brings a slower breaking ball, and never
- * goes when the next ball would move them up for free.
+ * Is this the pitch to run on? Only a chance well above what is needed is taken on the first one,
+ * when everybody looks for it. Otherwise the runner waits a pitch or more, and never goes when
+ * the next ball would move them up for free.
  */
 export const isPitchToRunOn = ({ balls, strikes }: Situation, toSpare: number): boolean =>
-  balls < 3 && (toSpare >= 0.02 || (strikes > 0 && strikes >= balls));
+  balls < 3 && toSpare >= (balls + strikes === 0 ? FIRST_PITCH : 0);
 
 /** Late, close, nobody out, a runner on first to move over, and a batter who is no better than the rest of the lineup. */
 export const buntBrain = (

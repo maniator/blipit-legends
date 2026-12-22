@@ -2,12 +2,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { takeTurn } from "../../takeTurn";
 import type { GameEvent, Setup } from "../contract";
-import { playTypical, testSetup } from "./index";
+import { playGame, testSetup } from "./index";
 
 /** `ENGINE_GAMES=1000` measures closely. Fewer games get wider ranges, for the luck in them. */
 const GAMES = Number(process.env.ENGINE_GAMES ?? 60);
-/** Balls in play for each team in a major-league game. Swings don't miss often enough yet. */
-const IN_PLAY = 25.4;
 
 type PlayOver = Extract<GameEvent, { type: "playOver" }>;
 const isInfield = ({ fieldedBy }: PlayOver) => fieldedBy !== null && !fieldedBy.endsWith("F");
@@ -17,7 +15,7 @@ const tally = async (games: number) => {
   const add = (what: string, by = 1) => (count[what] = (count[what] ?? 0) + by);
   for (let seed = 1; seed <= games; seed++) {
     await takeTurn();
-    const { closed, game } = playTypical(testSetup(seed, { spread: 8 }));
+    const { closed, game } = playGame(testSetup(seed, { spread: 8 }));
     add("runs", game.now.score[0] + game.now.score[1]);
     for (const e of closed.flatMap((half) => half.events)) {
       if (e.type === "stopped") add("stopped");
@@ -34,6 +32,10 @@ const tally = async (games: number) => {
       if (outs.length === 3) add("triple plays");
       if (!batter || !e.launch) continue;
       add("in play");
+      if (Math.abs(e.launch.spray) < 45) {
+        add("fair");
+        add("angle off center", Math.abs(e.launch.spray));
+      }
       add(batter);
       if (batter === "single" && isInfield(e)) add("infield hits");
     }
@@ -41,15 +43,14 @@ const tally = async (games: number) => {
   return count;
 };
 
-describe("balls hit like those of the majors", () => {
+describe("whole games between average teams", () => {
   let count: Record<string, number> = {};
   let inPlay = 0;
-  let teams = 0;
+  const teams = GAMES * 2;
   beforeAll(
     async () => {
       count = await tally(GAMES);
       inPlay = count["in play"]!;
-      teams = inPlay / IN_PLAY;
     },
     600_000 + GAMES * 3000,
   );
@@ -73,7 +74,6 @@ describe("balls hit like those of the majors", () => {
 
   it("bring in 4.2 to 4.8 runs", () => {
     const luck = GAMES >= 1000 ? 0 : 2.5 * Math.sqrt(9.5 / teams);
-    // Runs grow faster than balls in play, so scaling them down like this is on the high side.
     const runs = count.runs! / teams;
     expect(runs).toBeGreaterThan(4.2 - luck);
     expect(runs).toBeLessThan(4.8 + luck);
@@ -87,12 +87,19 @@ describe("balls hit like those of the majors", () => {
     expect(average).toBeLessThan(0.3 + luck);
   });
 
+  it("send more balls up the middle than down the lines", () => {
+    // Spread evenly from line to line they would be 22.5 degrees off center.
+    const average = count["angle off center"]! / count.fair!;
+    expect(average).toBeGreaterThan(16);
+    expect(average).toBeLessThan(20);
+  });
+
   it("have 0.7 to 1.05 steals tried by each team in a game, 74% to 80% of them safe", () => {
     const { stolen = 0, caught = 0 } = count;
     const tried = stolen + caught;
     const luck = GAMES >= 1000 ? 0 : 2.5;
-    expect(tried / GAMES / 2).toBeGreaterThan(0.7 - luck * Math.sqrt(0.9 / GAMES / 2));
-    expect(tried / GAMES / 2).toBeLessThan(1.05 + luck * Math.sqrt(0.9 / GAMES / 2));
+    expect(tried / teams).toBeGreaterThan(0.7 - luck * Math.sqrt(0.9 / teams));
+    expect(tried / teams).toBeLessThan(1.05 + luck * Math.sqrt(0.9 / teams));
     expect(stolen / tried).toBeGreaterThan(0.74 - luck * Math.sqrt(0.18 / tried));
     expect(stolen / tried).toBeLessThan(0.8 + luck * Math.sqrt(0.18 / tried));
   });
@@ -114,7 +121,7 @@ describe("a team's gloves", () => {
       for (const team of [0, 1] as const)
         for (const { ratings } of Object.values(setup.teams[team].players))
           Object.assign(ratings, { fielding: team === side ? fielding : 0 });
-      const { score } = playTypical(setup).game.now;
+      const { score } = playGame(setup).game.now;
       if (score[side] > score[side === 0 ? 1 : 0]) won++;
     }
     return won / games;
