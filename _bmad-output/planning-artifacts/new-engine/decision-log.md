@@ -66,3 +66,11 @@ In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` 
 - Seasons of 480 to 1,440 games are planned, so skipped games keep no play list, and totals are recounted only for the two teams that played.
 - Replaying a game from its seed works only on the engine version that played it. Later, the stored play list is shown.
 - Awards need putouts, assists and errors per fielder and inherited runners per pitcher, so the book records them.
+
+## After the approval, 2026-12-21 evening
+
+- Naftali: "make sure the new engine has all the other fixes we are working on (or just make all of them there instead of doing 2x the work)". Written fixes finish in today's game, everything not yet written goes only into the new engine, and prd.md lists each fix with its test as a condition for removing the old engine.
+- Pull request 331 finishes in today's game. Both threads recommend it: it is hours from done, and piece 3 starts from its rules. "Add real hit locations and fielding" then takes piece 3.
+- Naftali: "ai manager should be deterministic as possible". The computer manager rolls no dice (FR-37). It sends a runner when the forecast clears its threshold, higher with nobody out or the game apart; bunts from the 7th with nobody out, tied or down one, a runner on and a below-average bat; walks a batter only when the next one is clearly worse; and changes pitchers at a fixed count that trouble lowers.
+- Steal forecasts use one fixed set of spare dice, so the same people in the same places always show the same chance.
+- Pitchers' and batters' own choices keep seeded variety.
