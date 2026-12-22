@@ -1,4 +1,6 @@
 import { dugoutSpot, UMPIRE_SPOTS } from "@feat/broadcast/field/geometry";
+import type { PlayerVoice } from "@feat/broadcast/timeline/fieldCalls";
+import { voiceOf } from "@feat/broadcast/timeline/fieldCalls";
 import type { OrganPiece, UmpireCall } from "@feat/broadcast/timeline/types";
 
 import { createAnnouncements } from "./announcements";
@@ -13,8 +15,7 @@ import { createOrganIdentity } from "./organ/identity";
 import { createOrganist } from "./organ/organist";
 import { createOrganPlayer } from "./organ/player";
 import { REPERTOIRE } from "./organ/repertoire";
-import type { PlayerVoice } from "./players";
-import { takesOf, voiceOf } from "./players";
+import { takesOf } from "./players";
 import type { Sounding } from "./sounding";
 import { createGate, createSounding } from "./sounding";
 import { createStage } from "./stage";

@@ -116,7 +116,7 @@ export type SoundId =
 export type UmpireCall = "ball" | "strike" | "strikeout" | "foul" | "out" | "safe" | "play_ball";
 
 /** What fielders shout to each other: claiming a ball, leaving it, a base to throw to, a steal. */
-export type PlayerCall = "mine" | "yours" | "one" | "two" | "going";
+export type PlayerCall = "mine" | "yours" | "one" | "going";
 
 export type CrowdReaction =
   | "murmur"

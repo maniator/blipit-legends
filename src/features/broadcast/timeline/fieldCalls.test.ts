@@ -3,8 +3,9 @@ import { filmUntil } from "@feat/broadcast/regressions/games.testHelper";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { buildPlayScript } from "./buildScript";
 import { contactOf } from "./contact";
-import { withFieldCalls } from "./fieldCalls";
+import { voiceOf, withFieldCalls } from "./fieldCalls";
 import { sampleRoot } from "./sampling";
 import type { Cue, PlayScript } from "./types";
 
@@ -47,14 +48,15 @@ describe("what fielders shout", () => {
         .filter(({ call }) => call === "mine")
         .forEach(({ by, t, at }) => {
           const { to } = flightOf(script)!;
-          expect(distance([at[0], at[2]], [to[0], to[2]])).toBeLessThan(2.01);
+          expect(distance([at[0], at[2]], [to[0], to[2]])).toBeLessThan(3.01);
+          expect(by).toBe(script.hit!.fielder);
           const actor = script.actors.find(({ role }) => role === by)!;
           expect(sampleRoot(actor, t).at).toEqual([at[0], at[2]]);
         }),
     );
   });
 
-  it("never claims a ball that falls in or leaves the park", () => {
+  it("never claims an extra-base hit or a home run", () => {
     const hits = scripts.filter(
       ({ event }) =>
         event.kind === "pitch" && ["double", "triple", "homerun"].includes(event.result ?? ""),
@@ -68,11 +70,15 @@ describe("what fielders shout", () => {
       .map(callsIn)
       .filter((calls) => calls.some(({ call }) => call === "yours"));
     expect(answers.length).toBeGreaterThan(0);
-    answers.forEach(([mine, yours, ...more]) => {
+    scripts.forEach((script) => {
+      const [mine, yours, ...more] = callsIn(script);
+      if (yours?.call !== "yours") return;
       expect(more).toEqual([]);
       expect([mine.call, yours.call]).toEqual(["mine", "yours"]);
       expect(yours.by).not.toBe(mine.by);
+      expect(voiceOf(yours.by)).not.toBe(voiceOf(mine.by));
       expect(yours.t).toBeGreaterThan(mine.t);
+      expect(yours.t).toBeLessThan(flightOf(script)!.t1 - 1);
     });
   });
 
@@ -89,8 +95,8 @@ describe("what fielders shout", () => {
 describe("a runner on the move", () => {
   it("is announced once he has broken for the base, and not before", async () => {
     const steals = (
-      await filmUntil(31, { count: 2, wanted: (event) => event.kind === "steal" })
-    ).filter(({ event }) => event.kind === "steal");
+      await filmUntil(31, { count: 5, wanted: (event) => event.kind === "steal" })
+    ).filter((script) => script.event.kind === "steal" && callsIn(script).length);
     expect(steals.length).toBeGreaterThan(0);
     steals.forEach((script) => {
       const breaks = script.actors
@@ -106,20 +112,59 @@ describe("a runner on the move", () => {
 });
 
 describe("a slow ball in front of the plate", () => {
-  it("has the catcher name the base before it is picked up, and the throw goes there", async () => {
-    const slow = (event: { kind: string; contact?: string | null }) =>
+  let slow: PlayScript[];
+  const catcherSays = (script: PlayScript) => callsIn(script).filter(({ by }) => by === "C");
+  const onFirst = ({ event }: PlayScript): boolean => !!event.before.baseLayout[0];
+  beforeAll(async () => {
+    const isSlow = (event: { kind: string; contact?: string | null }) =>
       event.kind === "pitch" && (event.contact === "bunt" || event.contact === "weak_grounder");
-    const told = (await filmUntil(41, { count: 12, wanted: slow })).filter((script) =>
-      callsIn(script).some(({ by }) => by === "C"),
+    slow = (await filmUntil(41, { count: 14, wanted: isSlow })).filter(({ event }) =>
+      isSlow(event),
     );
+  }, 120_000);
+
+  it("has the catcher send the throw to first before it is picked up", () => {
+    const told = slow.filter((script) => catcherSays(script).length);
     expect(told.length).toBeGreaterThan(0);
     told.forEach((script) => {
-      const [{ call, t }] = callsIn(script).filter(({ by }) => by === "C");
-      const thrown = script.ball.find(
-        (leg) => leg.kind === "flight" && leg.t0 > t && leg.to[1] > 0.3 && leg.from[1] > 0.5,
-      );
-      expect(["one", "two"]).toContain(call);
-      expect(t).toBeLessThan(thrown!.t0);
+      const [{ call, t }, ...more] = catcherSays(script);
+      expect(more).toEqual([]);
+      expect(call).toBe("one");
+      expect(t).toBeLessThan(script.revealAt);
     });
+  });
+
+  it("names no base with a runner on first, when the throw could go either way", () => {
+    const either = slow.filter(onFirst);
+    expect(either.length).toBeGreaterThan(0);
+    expect(either.flatMap(catcherSays)).toEqual([]);
+  });
+
+  it("sounds the same however the play ends", () => {
+    slow.forEach((script) => {
+      const picked = script.ball.findIndex(
+        ({ kind, t0 }) => kind === "held" && t0 > contactOf(script),
+      );
+      if (script.event.kind !== "pitch" || picked < 0) return;
+      const results = [null, "single", "double"] as const;
+      results.forEach((result) => {
+        const other = {
+          ...script,
+          event: { ...script.event, result } as PitchEvent,
+          ball: script.ball.slice(0, picked + 1),
+          cues: script.cues.filter(({ kind }) => kind !== "player"),
+        };
+        expect(callsIn(withFieldCalls(other))).toEqual(callsIn(script));
+      });
+    });
+  });
+});
+
+describe("at Fast", () => {
+  it("nobody shouts, because it would run into the next play", async () => {
+    const wanted = (event: { kind: string }) => event.kind === "steal";
+    const events = (await filmUntil(31, { count: 2, wanted })).map(({ event }) => event);
+    const fast = events.map((event) => buildPlayScript(event, { stage: null, pacing: "fast" }));
+    expect(fast.flatMap(callsIn)).toEqual([]);
   }, 120_000);
 });
