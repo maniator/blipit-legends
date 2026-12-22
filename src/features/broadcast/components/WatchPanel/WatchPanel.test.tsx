@@ -47,8 +47,12 @@ describe("ways to watch", () => {
       target: { value: "30" },
     });
     expect(saved().seat).toMatchObject({ section: 30, row: DEFAULT_SEAT.row });
-    fireEvent.change(screen.getByRole("slider"), { target: { value: "1" } });
-    expect(saved().seat).toMatchObject({ section: 30, row: 1 });
+    const slider = (name: string) => screen.getByRole<HTMLInputElement>("slider", { name });
+    const toTheEnd = (name: string) =>
+      fireEvent.change(slider(name), { target: { value: slider(name).max } });
+    toTheEnd("Row, front to back");
+    toTheEnd("Seat along the row");
+    expect(saved().seat).toEqual({ section: 30, row: 1, place: 1 });
     fireEvent.click(document.querySelector("[data-section='12']")!);
     expect(saved().seat).toMatchObject({ section: 12, row: 1 });
     const upper = FAVORITE_SEATS.find(({ label }) => label === "Upper deck")!;
