@@ -1,0 +1,52 @@
+import type { SeasonGameRecord } from "@feat/league/storage/types";
+import { readStored } from "@feat/league/utils/seasonLock";
+import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { appLog } from "@shared/utils/logger";
+
+import { getDb } from "@storage/db";
+
+const replayQuestion = (count: number): string =>
+  count === 1
+    ? "You left a league game partway. Simulating plays it again from the start. Continue?"
+    : `You left ${count} league games partway. Simulating plays them again from the start. Continue?`;
+
+interface Simulation {
+  seasonId: string;
+  /** The team the player manages. Its games are not simulated, and nothing after its next one. */
+  userSeasonTeamId: string | null;
+  /** The exception: a game of the player's team that is simulated first. */
+  ownGameId?: string;
+}
+
+/** The games that `simulateGame`, `advanceSeason` and `simulateNextDay` are about to play. */
+const gamesToSimulate = (
+  games: SeasonGameRecord[],
+  { userSeasonTeamId, ownGameId }: Simulation,
+): SeasonGameRecord[] => {
+  const pending = games
+    .filter(({ status }) => status !== "completed")
+    .sort((a, b) => a.gameDay - b.gameDay || (a.id < b.id ? -1 : 1));
+  const next = pending.findIndex(
+    ({ id, homeSeasonTeamId, awaySeasonTeamId }) =>
+      id !== ownGameId && [homeSeasonTeamId, awaySeasonTeamId].includes(userSeasonTeamId ?? ""),
+  );
+  return pending.filter(({ id }, i) => id === ownGameId || next === -1 || i < next);
+};
+
+/**
+ * Asks before games are simulated that the player left partway.
+ *
+ * @returns False when the player would rather finish them first.
+ */
+export const mayReplayLeftGames = async (simulation: Simulation): Promise<boolean> => {
+  const { seasonId } = simulation;
+  try {
+    const games = await readStored<SeasonGameRecord>((await getDb()).seasonGames, { seasonId });
+    const left = gamesToSimulate(games, simulation).filter(({ id }) => keptLeagueGame(id) !== null);
+    return left.length === 0 || window.confirm(replayQuestion(left.length));
+  } catch (err) {
+    // Simulating reads the same games and reports what is wrong.
+    appLog.warn("[leftGames] could not look for games that were left:", err);
+    return true;
+  }
+};

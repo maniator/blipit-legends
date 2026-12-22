@@ -8,7 +8,7 @@ import type { BroadcastGraphic } from "../graphics/graphic";
 import SeatCall from "../SeatCall";
 import SeatBar from ".";
 
-const setUp = (idle: boolean) => {
+const setUp = (idle: boolean, dismissed = false) => {
   let at: Attention = "play";
   const listeners = new Set<() => void>();
   const look = (to: Attention) => {
@@ -26,7 +26,7 @@ const setUp = (idle: boolean) => {
   };
   render(
     <ThemeProvider theme={theme}>
-      <SeatBar seat={seat} idle={idle} onChangeSeat={() => {}} />
+      <SeatBar seat={seat} idle={idle} dismissed={dismissed} onChangeSeat={() => {}} />
     </ThemeProvider>,
   );
   return look;
@@ -53,6 +53,12 @@ describe("the bar in a seat", () => {
     expect(bar).toHaveStyle({ opacity: "0" });
     act(() => look("own"));
     expect(bar).toHaveStyle({ opacity: "1" });
+  });
+
+  it("goes when the viewer taps it away, wherever they look", () => {
+    const look = setUp(true, true);
+    act(() => look("own"));
+    expect(screen.getByTestId("broadcast-seat")).toHaveStyle({ opacity: "0" });
   });
 });
 

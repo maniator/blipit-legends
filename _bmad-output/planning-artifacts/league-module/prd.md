@@ -2,7 +2,7 @@
 title: Teams, saves, leagues and stats
 created: 2026-12-21
 updated: 2026-12-22
-status: approved by Naftali on 2026-12-21; steps 1 and 2 are done, step 3 is in review
+status: approved by Naftali on 2026-12-21; steps 1 to 3 are done
 ---
 
 # Teams, saves, leagues and stats
@@ -343,7 +343,7 @@ Each release stands on its own, and a season never changes rules halfway.
 
 ```mermaid
 flowchart LR
-  r1["1. A season you<br/>can trust"]:::core --> r2["2. The final"] --> r3["3. Bigger leagues,<br/>full playoffs"] --> r4["4. Your roster<br/>matters"] --> r5["5. Trades"] --> r6["6. Years, not<br/>seasons"] --> r7["7. Waiting on<br/>a condition"]
+  r1["1. A season you<br/>can trust"]:::core --> r2["2. The final"] --> r3["3. Bigger leagues,<br/>full playoffs"] --> r4["4. Your roster<br/>matters"] --> r5["5. Trades"] --> r6["6. Years, not<br/>seasons"] --> r7["7. Contracts"] --> r8["8. Waiting on<br/>a condition"]
   classDef core fill:#17633a,color:#fff
 ```
 
@@ -355,7 +355,8 @@ flowchart LR
 | **4. Your roster matters**           | Players wear down and get hurt. You set the lineup and rotation between games. 23-man rosters, an injured list, and a list of moves                                                                     | Healthy regulars start 90% to 94% of games and catchers 75% to 80%. Opening roster plus moves always equals today's roster    |
 | **5. Trades**                        | Offers you can accept, refuse or make, and trades between other teams, until the deadline you set. UJ-5                                                                                                 | No trade breaks a roster, refreshes a tired arm or lands after the deadline                                                   |
 | **6. Years, not seasons**            | Awards, seasons that carry over to the next, an archive, playing out a whole season at once, sharing a season by its seed                                                                               | The same shared seed gives the same season on two devices with the same version. Archiving changes no career                  |
-| **7. Waiting on a condition**        | Kept in the plan, last. See [below](#waiting-on-a-condition)                                                                                                                                            | The condition is met                                                                                                          |
+| **7. Contracts**                     | A salary for every player and a payroll limit for every team. Between seasons, players whose contract ended can sign elsewhere. Planned for later after Naftali's question of December 22               | Its own requirements round comes first. Then: no signing or trade goes over the limit, and nobody is on two teams             |
+| **8. Waiting on a condition**        | Kept in the plan, last. See [below](#waiting-on-a-condition)                                                                                                                                            | The condition is met                                                                                                          |
 
 Release 1 has no date of its own: it is ready when the new engine is.
 
@@ -402,22 +403,23 @@ The league plans in the backlog are the source for releases 3 to 7. Each of thos
 
 ### Every backlog plan and where it goes
 
-| Plan                                                                                                                          | Where                                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Splitting exhibition and league game pages (Block A, S1 to S3)                                                                | Done, from pull request 270, in [#389](https://github.com/maniator/blipit-legends/pull/389) (story 22.4) |
-| No duplicate generated teams (D-01), league page link (D-02), lock in the team list (D-03)                                    | Release 1: LG-3, LG-26, LG-27                                                                            |
-| One backup file with leagues in it                                                                                            | Release 1                                                                                                |
-| Playoffs: four teams per league, best of 3, 5 and 7, the short (1, 3, 5) and long (5, 7, 7) versions, bracket page, reseeding | Release 3. Buck suggests no reseeding with only two rounds; decided then                                 |
-| 16 teams, two leagues, divisions, home team's DH rule between leagues                                                         | Release 3                                                                                                |
-| Wear, injuries, injured list, injury report, half the injury rate in playoffs                                                 | Release 4                                                                                                |
-| 23-man rosters, lineup and rotation editing, list of moves                                                                    | Release 4                                                                                                |
-| Trades you make, trades between computer teams, three levels of how eager they are, a deadline from 50% to 100% or none       | Release 5. 70% is the default                                                                            |
-| Awards, leaders page, carry-over between seasons, archive, playing out a season, shared seeds, replays                        | Release 6. Leaders come earlier, with the final's season page                                            |
-| 24 teams, managing every team, minor leagues                                                                                  | Waiting on a condition                                                                                   |
+| Plan                                                                                                                          | Where                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Splitting exhibition and league game pages (Block A, S1 to S3)                                                                | Done, from pull request 270, in [#389](https://github.com/maniator/blipit-legends/pull/389) (story 22.4)                                                       |
+| No duplicate generated teams (D-01), league page link (D-02), lock in the team list (D-03)                                    | Release 1: LG-3, LG-26, LG-27                                                                                                                                  |
+| One backup file with leagues in it                                                                                            | Release 1                                                                                                                                                      |
+| Playoffs: four teams per league, best of 3, 5 and 7, the short (1, 3, 5) and long (5, 7, 7) versions, bracket page, reseeding | Release 3. Buck suggests no reseeding with only two rounds; decided then                                                                                       |
+| 16 teams, two leagues, divisions, home team's DH rule between leagues                                                         | Release 3                                                                                                                                                      |
+| Wear, injuries, injured list, injury report, half the injury rate in playoffs                                                 | Release 4                                                                                                                                                      |
+| 23-man rosters, lineup and rotation editing, list of moves                                                                    | Release 4                                                                                                                                                      |
+| Trades you make, trades between computer teams, three levels of how eager they are, a deadline from 50% to 100% or none       | Release 5. 70% is the default                                                                                                                                  |
+| Awards, leaders page, carry-over between seasons, archive, playing out a season, shared seeds, replays                        | Release 6. Leaders come earlier, with the final's season page                                                                                                  |
+| Salaries, free agents (not in the backlog before; stories 19.19 and 19.20)                                                    | Release 7. Each league keeps its own free agents: players whose contract ended there. The unattached players on the device may be offered when a league starts |
+| 24 teams, managing every team, minor leagues                                                                                  | Waiting on a condition                                                                                                                                         |
 
 ## Not planned
 
-Now or later: salaries, free agents, aging, real MLB players, awards you define yourself, playing against other people online, rainouts and doubleheaders. Not in release 1: any playoffs, wear, injuries, trades or awards.
+Now or later: aging, real MLB players, awards you define yourself, playing against other people online, rainouts and doubleheaders. Not in release 1: any playoffs, wear, injuries, trades or awards.
 
 ## Order of work
 
@@ -481,7 +483,7 @@ Steps 5 to 7 finish before anyone can choose the new engine. Its plan asks for e
 Settled later, by whoever builds it:
 
 1. **How a longer season paces itself.** Sixteen teams for 60 games has no days off, and each day has eight games.
-2. **The exact numbers for wear, injuries and trades.** They get their own round before release 4.
+2. **The exact numbers for wear, injuries and trades.** They get their own round before release 4. Salaries and contracts get theirs before release 7.
 
 ### Assumed, not confirmed
 

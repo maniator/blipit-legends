@@ -8,6 +8,8 @@ export interface Mixer {
   /** Music through the public-address horns. */
   readonly organInput: AudioNode;
   setVolume(channel: AudioChannel, volume: number): void;
+  /** Somebody sitting in the crowd hears more of it than a broadcast lets through. */
+  setAmongCrowd(among: boolean): void;
   setMasterOpen(open: boolean, seconds: number): void;
   dispose(): void;
 }
@@ -30,6 +32,7 @@ const FAR_DECKS = [
   { seconds: 0.13, loudness: 0.42, side: -0.7 },
   { seconds: 0.27, loudness: 0.3, side: 0.75 },
 ];
+const AMONG_CROWD = 1.5;
 const CEILING = 0.96;
 /** Brings a full scene with announcers to about −16 LUFS. */
 const OUTPUT_LEVEL = 1.55;
@@ -118,7 +121,8 @@ export const createMixer = (ctx: BaseAudioContext, hallSeconds: number): Mixer =
   ) as Record<AudioChannel, GainNode>;
 
   const crowdDuck = gain(1);
-  crowdDuck.connect(faders.crowd);
+  const crowdNear = gain(1);
+  crowdDuck.connect(crowdNear).connect(faders.crowd);
   const musicDuck = gain(1);
   musicDuck.connect(faders.music);
 
@@ -198,6 +202,8 @@ export const createMixer = (ctx: BaseAudioContext, hallSeconds: number): Mixer =
       const target = Math.max(0, Math.min(1, volume)) * TRIM[channel];
       faders[channel].gain.setTargetAtTime(target, ctx.currentTime, 0.02);
     },
+    setAmongCrowd: (among) =>
+      void crowdNear.gain.setTargetAtTime(among ? AMONG_CROWD : 1, ctx.currentTime, 0.1),
     setMasterOpen: (open, seconds) => {
       const now = ctx.currentTime;
       master.gain.cancelScheduledValues(now);
