@@ -976,9 +976,9 @@ development_status:
     description: "Story 22.9: Cookie-free, in BlipIt's own PostHog project"
 
   22-10-ask-before-cookies-and-recordings:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 22.10: After 22.9. Off until the owner approves pictures of it"
+    description: "Story 22.10: The owner approved the question and what a recording shows"
 
   epic-22-retrospective:
     status: optional

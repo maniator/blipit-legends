@@ -1311,7 +1311,7 @@ The owner on 2026-12-22: "Can we add proper posthog analytics to blipit so every
 
 ### Story 22.10: Ask before cookies and recordings
 
-The owner on 2026-12-22 leans towards cookies and recordings, only for players who say yes to a small question. Nothing goes live before they have seen pictures of it.
+The owner wanted cookies and recordings, only for players who say yes to a small question, and approved pictures of both on 2026-12-22.
 
 - **Done when:** Players are asked once and can change their answer later. Without a yes, everything stays as in 22.9. Recordings hide what people type and name. The rules for children have been checked, and the owner has approved the question and what a recording shows.
 - **Depends on:** 22.9

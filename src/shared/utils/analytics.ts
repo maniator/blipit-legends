@@ -8,9 +8,22 @@
 export type EventValue = string | number | boolean;
 export type EventParams = Record<string, EventValue>;
 
+/** What `public/visits.js` offers the game. */
+export interface Reporter {
+  (name: string, params: EventParams, page: string): void;
+  /** Whether the player lets us remember the device and record. Undefined until they are asked. */
+  answer?: "yes" | "no";
+  setAnswer: (answer: "yes" | "no") => void;
+  /** The random id of this visit, and the one kept for a player who said yes. */
+  visit: string;
+  visitor?: string;
+  follow: (visit: string) => void;
+  project: { token: string; server: string };
+}
+
 declare global {
   interface Window {
-    blipitReport?: (name: string, params: EventParams, page: string) => void;
+    blipitReport?: Reporter;
   }
 }
 
@@ -69,6 +82,8 @@ const send = (name: string, params: EventParams): void => {
 
 export const sendEvent = (name: string, params: EventParams = {}): void =>
   send(name, Object.fromEntries(Object.entries(params).filter(allowed)));
+
+export const openRoute = (): string => page;
 
 /** A page was opened. Pass the route as it is written, `/teams/:teamId/edit`, never a real id. */
 export const sendPageView = (route: string): void => {

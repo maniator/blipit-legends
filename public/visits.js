@@ -1,14 +1,19 @@
 // Tells PostHog how the game is used, for the game (src/shared/utils/analytics.ts) and the help
-// pages. No cookies, nothing saved on the device, no recording and no names: each page load gets
-// a random id that is forgotten when the page closes. It sends nothing from any address but
-// blipit.net, nor for a browser that asks not to be tracked. docs/analytics.md lists what it
-// sends. It is a file of its own, copied as it is, so it must run in every browser the game does.
+// pages. No cookies and no names. Each page load gets a random id that is forgotten when the page
+// closes; only a player who said yes to the question in src/features/recording/ keeps one. It
+// sends nothing from any address but blipit.net, nor for a browser that asks not to be tracked.
+// docs/analytics.md lists what it sends. It is a file of its own, copied as it is, so it must run
+// in every browser the game does.
 (() => {
   // PostHog's public project token. It can only send events, not read them.
   const PROJECT = "phc_pC9XQ76zTjScuCgCTkqQwDXkstPrCjUSwqikErRgNnn9";
-  const SERVER = "https://us.i.posthog.com/i/v0/e/";
+  // The studio's own address for PostHog, shared by all its sites.
+  const SERVER = "https://e.gumlark.com";
   const HOST = "blipit.net";
   const DAY_MS = 24 * 60 * 60 * 1000;
+  const ANSWER_KEY = "blipit:recordingAnswer";
+  // Then the question is asked again, whatever the answer was.
+  const ANSWER_LASTS_MS = 180 * DAY_MS;
   const TAGS = ["utm_source", "utm_medium", "utm_campaign"];
   // A tag is kept only when it is a short plain word, so a link can't carry something personal.
   const PLAIN_WORD = /^(?=.*[a-z])[\w.+-]{1,64}$/i;
@@ -98,6 +103,17 @@
     if (value && PLAIN_WORD.test(value)) about[tag] = value;
   }
 
+  const keptAnswer = () => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(ANSWER_KEY));
+      if (kept && Date.now() - kept.at < ANSWER_LASTS_MS) return kept;
+      localStorage.removeItem(ANSWER_KEY);
+    } catch {
+      // No answer, or a browser that keeps nothing.
+    }
+    return {};
+  };
+
   let began = Date.now();
   const report = (event, details, page) => {
     // PostHog keeps no visit longer than a day, and an installed game can stay open for weeks.
@@ -115,13 +131,33 @@
     const body = JSON.stringify({
       api_key: PROJECT,
       event,
-      distinct_id: report.visit,
+      distinct_id: report.visitor ?? report.visit,
       properties,
     });
     // Beacons still arrive when the page is being closed.
-    navigator.sendBeacon(SERVER, body);
+    navigator.sendBeacon(`${SERVER}/i/v0/e/`, body);
   };
   report.visit = visitAround() ?? newVisit();
+  /** The recorder names its visits itself; events then belong to the one being recorded. */
+  report.follow = (visit) => {
+    report.visit = visit;
+    began = Date.now();
+  };
+  const { answer, visitor } = keptAnswer();
+  report.answer = answer;
+  report.visitor = visitor;
+  report.setAnswer = (answer) => {
+    report.answer = answer;
+    report.visitor = answer === "yes" ? report.visit : undefined;
+    if (answer === "no") report.follow(newVisit());
+    try {
+      const kept = { answer, at: Date.now(), visitor: report.visitor };
+      localStorage.setItem(ANSWER_KEY, JSON.stringify(kept));
+    } catch {
+      // The answer then holds until the page closes.
+    }
+  };
+  report.project = { token: PROJECT, server: SERVER };
   window.blipitReport = report;
 
   // Help pages say so on this script's tag, and have fixed addresses. The game reports its own

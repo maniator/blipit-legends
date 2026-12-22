@@ -5,6 +5,7 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 
 import { followEngineLink } from "@feat/gameplay/engineAdapter/switch";
+import { startRecordingIfAllowed } from "@feat/recording/recording";
 import { theme } from "@shared/theme";
 import { reportPages } from "@shared/utils/reportPages";
 import { initSeed } from "@shared/utils/rng";
@@ -17,6 +18,7 @@ import { router } from "./router";
 followEngineLink();
 initSeed();
 reportPages(router);
+startRecordingIfAllowed();
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */
 const UPDATE_DELAY_MS = 15_000;
