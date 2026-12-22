@@ -1,13 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { createMixedManagedSeason, resetAppState } from "../utils/helpers";
+import { createMixedManagedSeason, pitchesKept, resetAppState } from "../utils/helpers";
 
-/** The pitch the kept league game is at, after asking the page to keep it now. */
-const pitchesKept = (page: Page) =>
+const dropKeptGames = (page: Page) =>
   page.evaluate(() => {
-    window.dispatchEvent(new Event("pagehide"));
-    const kept = JSON.parse(localStorage.getItem("seasonGameInProgress") ?? "null");
-    return Number(kept?.stateSnapshot.state.pitchKey ?? -1);
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("seasonGameInProgress:")) localStorage.removeItem(key);
+    }
   });
 
 const openNextGame = async (page: Page, button: "play" | "watch") => {
@@ -59,12 +58,68 @@ test.describe("League game page", { tag: "@league" }, () => {
     await expect(page.getByTestId("scoreboard")).toBeVisible();
   });
 
+  test("two games that were left both go on where they were", async ({ page }) => {
+    await page.goto(`${page.url()}/schedule`);
+    const playButton = page.locator('[data-testid^="play-game-"]');
+    await expect(playButton).toHaveCount(1);
+    const managed = (await playButton.getAttribute("data-testid"))!.slice("play-game-".length);
+    const watched = await page
+      .locator('[data-testid^="watch-game-"]')
+      .evaluateAll(
+        (buttons, own) =>
+          buttons
+            .map((b) => b.getAttribute("data-testid")!.slice("watch-game-".length))
+            .find((id) => id !== own)!,
+        managed,
+      );
+    const playUntilLeft = async (button: string, id: string) => {
+      await page.getByTestId(`${button}-game-${id}`).click();
+      await expect.poll(() => pitchesKept(page, id), { timeout: 30_000 }).toBeGreaterThan(5);
+      await page.getByTestId("back-to-home-button").click();
+      await expect(page.getByTestId(`${button}-game-${id}`)).toContainText("Continue");
+      return pitchesKept(page, id);
+    };
+
+    const managedAt = await playUntilLeft("play", managed);
+    const watchedAt = await playUntilLeft("watch", watched);
+    await page.reload();
+    await expect(page.getByTestId(`play-game-${managed}`)).toHaveText("▶ Continue");
+    expect(await pitchesKept(page, managed)).toBe(managedAt);
+    expect(await pitchesKept(page, watched)).toBe(watchedAt);
+
+    await page.getByTestId(`play-game-${managed}`).click();
+    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
+    expect(await pitchesKept(page, managed)).toBeGreaterThanOrEqual(managedAt);
+  });
+
+  test("a league game loaded from Saves goes on as the league game", async ({ page }) => {
+    await openNextGame(page, "play");
+    const address = page.url();
+    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+    await page.getByTestId("saves-button").click();
+    await page.getByTestId("save-game-button").click();
+    // The button changes once the save is stored.
+    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
+    await page.goto("/saves");
+    // Without what was kept, only the save can bring the game back.
+    await dropKeptGames(page);
+
+    await page.getByTestId("load-save-button").first().click();
+
+    await expect(page).toHaveURL(address);
+    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
+    await expect(page.getByTestId("back-to-home-button")).toHaveText("← Schedule");
+    expect(await pitchesKept(page)).toBeGreaterThan(5);
+  });
+
   test("an address alone never starts a game, nor plays a finished one again", async ({ page }) => {
     await openNextGame(page, "watch");
     const address = page.url();
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("season-schedule")).toBeVisible();
-    await page.evaluate(() => localStorage.removeItem("seasonGameInProgress"));
+    await dropKeptGames(page);
 
     await page.goto(address);
     const notice = page.getByTestId("league-game-notice");

@@ -99,12 +99,12 @@ const GameControls: React.FunctionComponent<Props> = ({
 
   const { leadsTo, openSave } = useGamePlace();
   const handleLoadSave = (slot: SaveRecord) => {
-    if (openSave) {
-      openSave(slot);
-      return;
-    }
-    onLoadSave?.(slot);
-    notifySaveLoaded();
+    const loadHere = () => {
+      onLoadSave?.(slot);
+      notifySaveLoaded();
+    };
+    if (openSave) openSave(slot, loadHere);
+    else loadHere();
   };
 
   const { teams: customTeamDocs } = useCustomTeams();
@@ -217,7 +217,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         >
           <SavesModal
             strategy={strategy}
-            managedTeam={managedTeam}
+            managedTeam={managerModeAllowed ? managedTeam : null}
             managerMode={managerMode}
             decisionValues={decisionValues}
             currentSaveId={currentSaveId}

@@ -329,7 +329,7 @@ describe("GameControls", () => {
       const onLoadSave = vi.fn();
       renderLeagueGame(<GameControls gameStarted onLoadSave={onLoadSave} />);
       fireEvent.click(await screen.findByText("Load test save"));
-      expect(openSave).toHaveBeenCalledWith({ id: "save_1" });
+      expect(openSave).toHaveBeenCalledWith({ id: "save_1" }, expect.any(Function));
       expect(onLoadSave).not.toHaveBeenCalled();
     });
   });

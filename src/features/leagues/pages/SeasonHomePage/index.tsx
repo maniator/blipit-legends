@@ -5,6 +5,7 @@ import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/ty
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -84,6 +85,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       setSimulating(false);
     }
   }, [seasonId, userSeasonTeamId]);
+
+  const nextGameKept = nextGameId === null ? null : keptLeagueGame(nextGameId);
 
   const handlePlayNextGame = (choice: "manage" | "watch") => {
     if (!nextGameId) return;
@@ -300,7 +303,9 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           {nextGameReady && (
             <>
               <AdvanceReadyMsg data-testid="next-game-ready-msg">
-                Your next game is ready!
+                {nextGameKept
+                  ? `Your next game waits in inning ${nextGameKept.inning}.`
+                  : "Your next game is ready!"}
               </AdvanceReadyMsg>
               <GameActionRow data-testid="next-game-action-row">
                 <GameActionBtn
@@ -308,20 +313,26 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   $variant="primary"
                   onClick={() => handlePlayNextGame("manage")}
                   disabled={launchingGame}
-                  aria-label="Play next game in Manager Mode"
+                  aria-label={`${nextGameKept?.choice === "manage" ? "Continue" : "Play"} next game in Manager Mode`}
                   data-testid="play-next-game-button"
                 >
-                  ▶ Play in Manager Mode
+                  {nextGameKept?.choice === "manage"
+                    ? "▶ Continue in Manager Mode"
+                    : "▶ Play in Manager Mode"}
                 </GameActionBtn>
                 <GameActionBtn
                   type="button"
                   $variant="secondary"
                   onClick={() => handlePlayNextGame("watch")}
                   disabled={launchingGame}
-                  aria-label="Watch next game"
+                  aria-label={
+                    nextGameKept?.choice === "watch"
+                      ? "Continue watching next game"
+                      : "Watch next game"
+                  }
                   data-testid="watch-next-game-button"
                 >
-                  👁 Watch
+                  {nextGameKept?.choice === "watch" ? "👁 Continue watching" : "👁 Watch"}
                 </GameActionBtn>
                 <GameActionBtn
                   type="button"

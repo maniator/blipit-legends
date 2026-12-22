@@ -33,9 +33,9 @@ import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import {
   isSeasonGameOpen,
+  lastSeasonGameId,
   markOtherGameStarted,
   readSeasonGameProgress,
-  wasSeasonGameLast,
 } from "@feat/leagues/storage/seasonGameProgress";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { type GameProgress, useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
@@ -292,13 +292,13 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [nothingToContinue, setNothingToContinue] = React.useState(false);
 
   // After a reload the last game continues. If that was a season game, no save replaces it.
-  const [seasonGameWasLast] = React.useState(() => !restoredRef.current && wasSeasonGameLast());
+  const [seasonGameLeft] = React.useState(() => (restoredRef.current ? null : lastSeasonGameId()));
   React.useEffect(() => {
     if (restoredRef.current) return;
     let cancelled = false;
-    const progress = seasonGameWasLast ? readSeasonGameProgress() : null;
+    const progress = seasonGameLeft === null ? null : readSeasonGameProgress(seasonGameLeft);
     const findGame = async (): Promise<ResumableGame | "saved" | null> => {
-      if (!seasonGameWasLast) {
+      if (seasonGameLeft === null) {
         const all = await SaveStore.listSaves();
         return all.some((save) => save.stateSnapshot != null) ? "saved" : null;
       }
@@ -323,15 +323,15 @@ const GameInner: React.FunctionComponent<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [seasonGameWasLast]);
+  }, [seasonGameLeft]);
 
   React.useEffect(() => {
-    if (restoredRef.current || seasonGameWasLast) return;
+    if (restoredRef.current || seasonGameLeft !== null) return;
     const matched = findMatchedSave(saves);
     if (!matched) return;
     restoredRef.current = true;
     setRxAutoSave(matched);
-  }, [saves, seasonGameWasLast]);
+  }, [saves, seasonGameLeft]);
 
   // Restore state from the RxDB save as soon as it is loaded and auto-activate the session.
   // Guard against double-dispatch if customTeams updates after the initial restore.
@@ -517,8 +517,9 @@ const GameInner: React.FunctionComponent<Props> = ({
     restoredRef.current = true;
     // A season game that was left before its end continues where it was, managed or watched as
     // just chosen.
-    const kept = readSeasonGameProgress();
-    if (kept && kept.setup.seasonGameId === pendingGameSetup.seasonGameId) {
+    const { seasonGameId } = pendingGameSetup;
+    const kept = seasonGameId ? readSeasonGameProgress(seasonGameId) : null;
+    if (kept) {
       const { managedTeam: chosenTeam } = pendingGameSetup;
       const setup = { ...kept.setup, managedTeam: chosenTeam, managerMode: chosenTeam !== null };
       setRxAutoSave({ ...kept, setup, id: "" });

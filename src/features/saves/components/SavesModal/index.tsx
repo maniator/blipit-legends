@@ -23,7 +23,8 @@ import { useSavesModal } from "./useSavesModal";
 
 interface Props {
   strategy: Strategy;
-  managedTeam: 0 | 1;
+  /** Null while a league game is only watched. */
+  managedTeam: 0 | 1 | null;
   managerMode: boolean;
   decisionValues?: ManagerDecisionValues;
   currentSaveId: string | null;

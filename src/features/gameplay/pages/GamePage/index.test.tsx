@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -29,6 +29,7 @@ vi.mock("react-router", async (importOriginal) => {
 vi.mock("@feat/gameplay/components/Game", () => ({
   default: (props: Record<string, unknown>) => (
     <div data-testid="game-mock">
+      <LoadSaveInGame />
       <button
         data-testid="consume-setup"
         onClick={() => typeof props.onConsumeGameSetup === "function" && props.onConsumeGameSetup()}
@@ -47,12 +48,32 @@ vi.mock("@feat/gameplay/components/Game", () => ({
   ),
 }));
 
+const loadHere = vi.fn();
+/** Stands for the saves panel inside the game. */
+function LoadSaveInGame() {
+  const { openSave } = useGamePlace();
+  return (
+    <button onClick={() => openSave?.({ id: "save_1" } as SaveRecord, loadHere)}>load save</button>
+  );
+}
+
 import type { AppShellOutletContext } from "@feat/gameplay/components/AppShell";
-import { lastLeagueGameId } from "@feat/leagues/storage/keptLeagueGame";
+import { useGamePlace } from "@feat/gameplay/context/gamePlace";
+import {
+  continueLeagueGameFromSave,
+  lastLeagueGameId,
+  leagueGameIdOfSave,
+} from "@feat/leagues/storage/keptLeagueGame";
+
+import type { SaveRecord } from "@storage/types";
 
 import GamePage from "./index";
 
-vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({ lastLeagueGameId: vi.fn(() => null) }));
+vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({
+  lastLeagueGameId: vi.fn(() => null),
+  leagueGameIdOfSave: vi.fn(() => null),
+  continueLeagueGameFromSave: vi.fn(),
+}));
 
 const mockCtx: AppShellOutletContext = {
   onStartGame: vi.fn(),
@@ -98,6 +119,52 @@ describe("GamePage", () => {
     it("still opens the game or save it was given", () => {
       renderGamePage("/game", { pendingGameSetup: null, pendingLoadSave: { id: "save_1" } });
       expect(screen.getByTestId("game-mock")).toBeInTheDocument();
+    });
+  });
+
+  describe("with a save made in a league game", () => {
+    const pendingLoadSave = { id: "save_1" };
+    beforeEach(() => {
+      loadHere.mockClear();
+      vi.mocked(leagueGameIdOfSave).mockReturnValue("sg_1");
+    });
+    afterEach(() => vi.mocked(leagueGameIdOfSave).mockReturnValue(null));
+
+    it("goes on at the league game's page", async () => {
+      vi.mocked(continueLeagueGameFromSave).mockResolvedValue("sg_1");
+      renderGamePage("/game", { pendingGameSetup: null, pendingLoadSave });
+      expect(screen.queryByTestId("game-mock")).not.toBeInTheDocument();
+      expect(await screen.findByTestId("league-game-page")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["is over", () => Promise.resolve(null)],
+      ["can't be looked up", () => Promise.reject(new Error("no database"))],
+    ])("opens it as a copy, and says so, when that game %s", async (_, result) => {
+      vi.mocked(continueLeagueGameFromSave).mockImplementation(result);
+      renderGamePage("/game", { pendingGameSetup: null, pendingLoadSave });
+      expect(await screen.findByTestId("game-mock")).toBeInTheDocument();
+      expect(screen.getByText("Copy of a league game")).toBeInTheDocument();
+    });
+
+    it("does the same from inside another game", async () => {
+      vi.mocked(continueLeagueGameFromSave).mockResolvedValue(null);
+      renderGamePage();
+      fireEvent.click(screen.getByText("load save"));
+      expect(await screen.findByText("Copy of a league game")).toBeInTheDocument();
+      expect(loadHere).toHaveBeenCalledOnce();
+
+      // Another kind of save takes its place.
+      vi.mocked(leagueGameIdOfSave).mockReturnValue(null);
+      fireEvent.click(screen.getByText("load save"));
+      expect(screen.queryByText("Copy of a league game")).not.toBeInTheDocument();
+      expect(loadHere).toHaveBeenCalledTimes(2);
+
+      vi.mocked(leagueGameIdOfSave).mockReturnValue("sg_1");
+      vi.mocked(continueLeagueGameFromSave).mockResolvedValue("sg_1");
+      fireEvent.click(screen.getByText("load save"));
+      expect(await screen.findByTestId("league-game-page")).toBeInTheDocument();
+      expect(loadHere).toHaveBeenCalledTimes(2);
     });
   });
 

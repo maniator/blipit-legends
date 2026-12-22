@@ -1,7 +1,11 @@
 import * as React from "react";
 
 import { useGameContext } from "@feat/gameplay/context/index";
-import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
+import {
+  dropClosedSeasonGames,
+  writeSeasonGameProgress,
+} from "@feat/leagues/storage/seasonGameProgress";
+import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
 
@@ -45,6 +49,14 @@ export const useSeasonGameProgress = (
   React.useEffect(() => {
     write();
   }, [write, inning, atBat, sessionKey]);
+
+  // Makes room, because browsers allow only a few megabytes for everything kept this way.
+  React.useEffect(() => {
+    if (!seasonGameIdRef.current) return;
+    dropClosedSeasonGames().catch((err: unknown) => {
+      appLog.warn("[useSeasonGameProgress] could not tidy up kept games:", err);
+    });
+  }, [seasonGameIdRef, sessionKey]);
 
   React.useEffect(() => {
     const writeIfHidden = () => {
