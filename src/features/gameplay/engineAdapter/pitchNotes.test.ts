@@ -39,6 +39,24 @@ describe("notes about pitches", () => {
     for (const { swing, seen } of swings) expect(swing).toMatchObject({ aim: seen });
   });
 
+  it("times the swing at the pitch that was thrown, so that it explains hits and misses", () => {
+    /** How far off the bat was, where 1 is as far as it can be and still touch the ball. */
+    const offBy = ({ swing, crossed }: PitchNote): number => {
+      if (!swing || swing.bunt) return 0;
+      const { aim, lateMs } = swing;
+      return Math.hypot((aim.y - crossed.y) / 0.525, (aim.x - crossed.x) / 1.1, lateMs / 40);
+    };
+    const strikes = notes.filter(
+      ({ swing, crossed: { x, y } }) => swing && Math.abs(x) < 1 && Math.abs(y) < 1,
+    );
+    const missed = strikes.filter(({ result }) => result === "swingingStrike").map(offBy);
+    const touched = strikes.filter(({ result }) => result !== "swingingStrike").map(offBy);
+    expect(missed.length).toBeGreaterThan(5);
+    // A style or two strikes change the reach of the bat a little.
+    expect(Math.min(...missed)).toBeGreaterThan(0.9);
+    expect(Math.max(...touched)).toBeLessThan(1.5);
+  });
+
   it("leaves the game it looks into alone", () => {
     const { running } = startNewEngineGame(3).session();
     const before = structuredClone(running.game);

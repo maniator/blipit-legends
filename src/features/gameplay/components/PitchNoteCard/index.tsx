@@ -9,7 +9,7 @@ import { ACROSS, describePitch, UP } from "./describe";
 import { Card, Crossed, Quiet, Seen, Zone } from "./styles";
 
 /** All in inches. The picture reaches this far from the middle; wilder pitches sit at its edge. */
-const REACH = { x: 26, y: 32 };
+const REACH = { x: 26, y: 26 };
 const BALL = 1.5;
 const RING = 2.5;
 
@@ -56,7 +56,7 @@ const PitchNoteCard: React.FunctionComponent = () => {
           <p>
             <strong>{end}</strong>
           </p>
-          <Quiet>Dashed ring: what the batter saw and swung at. Dot: the pitch.</Quiet>
+          <Quiet>Dashed ring: what the batter saw. Dot: the pitch.</Quiet>
         </div>
       </Card>
     </section>

@@ -16,7 +16,7 @@ export const Card = styled.div`
 export const Zone = styled.svg`
   flex: none;
   width: 92px;
-  height: 113px;
+  height: 92px;
   background: ${({ theme }) => theme.colors.bgGame};
   border: 1px solid ${({ theme }) => theme.colors.borderPanel};
 
