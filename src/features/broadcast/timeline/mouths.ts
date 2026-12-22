@@ -61,7 +61,6 @@ const BUSY: ReadonlySet<MotionName> = new Set<MotionName>([
   "rail_talk_left",
   "rail_talk_right",
   "mound_talk",
-  "pitch_wipe",
   "pitch_spent",
   "pitch_set",
   "pitch_windup",

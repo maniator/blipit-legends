@@ -45,10 +45,9 @@ const ROUTINES: Record<IdleKind, Routine> = {
     rest: "stand",
     habits: [
       ["pitch_rub", 4],
-      ["pitch_wipe", 2],
       ["pitch_rosin", 2],
       ["habit_cap", 1.5],
-      ["habit_face", 1.5],
+      ["habit_face", 3],
       ["habit_spit", 1.5],
       ["idle_cap", 1],
       ["idle_look", 2],
@@ -204,7 +203,7 @@ export interface IdleOptions {
   who?: string;
   /** Moments a camera turns to this person; they are not caught resting if a habit fits. */
   seenAt?: readonly number[];
-  /** 0 fresh … 1 worn out: a tired pitcher wipes his brow and gets his breath back. */
+  /** 0 fresh … 1 worn out: a tired pitcher wipes his face and gets his breath back. */
   worn?: number;
 }
 
@@ -233,7 +232,7 @@ export const planIdle = (
   const { rest, habits: common, break: routine } = ROUTINES[kind];
   const tired: Routine["habits"] = [
     ["pitch_spent", 14 * worn],
-    ["pitch_wipe", 7 * worn],
+    ["habit_face", 7 * worn],
   ];
   const habits = [...favourites(common, who), ...(worn > 0 ? tired : [])];
   const random = cosmeticFor(`idle:${kind}:${seed}`);

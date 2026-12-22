@@ -95,7 +95,6 @@ export type MotionName =
   | "warmup_throw"
   // Between plays: one-shots that start and end in a neutral pose (see clips/neutral.ts)
   | "pitch_rub"
-  | "pitch_wipe"
   | "pitch_rosin"
   | "pitch_sign_nod"
   | "pitch_sign_shake"

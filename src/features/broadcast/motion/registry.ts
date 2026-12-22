@@ -80,7 +80,6 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   rail_listen_right: rail.railListenRight,
   warmup_throw: everyone.warmupThrow,
   pitch_rub: battery.pitchRub,
-  pitch_wipe: battery.pitchWipe,
   pitch_rosin: battery.pitchRosin,
   pitch_sign_nod: battery.pitchSignNod,
   pitch_sign_shake: battery.pitchSignShake,
