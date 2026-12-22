@@ -1,114 +1,105 @@
 /**
- * Regression tests for the Help page (/help) — specifically guards against
- * the mobile scrolling regression where flex children shrank to fit the fixed
- * 100dvh container height, making long content unscrollable.
+ * Help at /help, its topic pages at /help/:topicId, and the same pages in the in-game dialog.
  *
- * The "container scrollable" and "body overflow" tests are mobile-only because
- * on desktop the page uses normal document flow (min-height, no fixed height)
- * so the body scrolls naturally.  On mobile (≤768 px) body has overflow:hidden
- * and the PageContainer must act as the scroll container.
+ * The mobile tests also guard an old regression: body has overflow:hidden at ≤768 px, so the
+ * page container must scroll by itself instead of squeezing its content into the screen.
  */
 
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { disableAnimations, resetAppState } from "../utils/helpers";
+import { disableAnimations, resetAppState, startGameViaPlayBall } from "../utils/helpers";
 
-// Includes the two League Mode sections added with the Mini Sprint season docs.
-const HELP_SECTION_COUNT = 13;
+const TOPIC_COUNT = 12;
 
-/** Open every closed <details> in the help page and wait until all sections are open. */
-async function expandAllSections(page: Page): Promise<void> {
-  const closedSummaries = page.locator('[data-testid="help-page"] details:not([open]) > summary');
-  while ((await closedSummaries.count()) > 0) {
-    await closedSummaries.first().click();
-  }
-  await expect(page.locator('[data-testid="help-page"] details[open]')).toHaveCount(
-    HELP_SECTION_COUNT,
-  );
+async function openHelpFromHome(page: Page): Promise<void> {
+  await resetAppState(page);
+  await disableAnimations(page);
+  await page.getByTestId("home-help-button").click();
+  await expect(page.getByTestId("help-home")).toBeVisible({ timeout: 10_000 });
 }
 
-test.describe("Help page — all sections present", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-    await disableAnimations(page);
-    await page.getByTestId("home-help-button").click();
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
+test.describe("Help pages", () => {
+  test("every topic opens at its own address and fits the screen", async ({ page }) => {
+    await openHelpFromHome(page);
+    const cards = page.locator('[data-testid^="help-card-"]');
+    await expect(cards).toHaveCount(TOPIC_COUNT);
+    const paths = await cards.evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
+
+    for (const path of paths) {
+      await page.locator(`[data-testid^="help-card-"][href="${path}"]`).click();
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+      const overflow = await page
+        .getByTestId("help-page")
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(1);
+      await page.getByTestId("help-page-back-button").click();
+      await expect(page.getByTestId("help-home")).toBeVisible();
+    }
   });
 
-  test("all accordion sections are present", async ({ page }) => {
-    const sections = page.locator('[data-testid="help-page"] details');
-    await expect(sections).toHaveCount(HELP_SECTION_COUNT);
+  test("a link to a section opens on that section", async ({ page }) => {
+    await page.goto("/help/saves#where");
+    await expect(page.getByRole("heading", { name: "Where everything is stored" })).toBeInViewport({
+      timeout: 15_000,
+    });
   });
 
-  test("all sections can be expanded and show content", async ({ page }) => {
-    await expandAllSections(page);
-    // After expanding, every section body must have visible list items.
-    const listItems = page.locator('[data-testid="help-page"] details[open] li');
-    await expect(listItems.first()).toBeVisible();
-    const count = await listItems.count();
-    expect(count).toBeGreaterThan(0);
+  test("search finds an answer, and Back returns to the results", async ({ page }) => {
+    await openHelpFromHome(page);
+    // Real key presses, the last ones mid-word: these used to be lost or put in the wrong place.
+    const search = page.getByTestId("help-search");
+    await search.pressSequentially("lost sve");
+    await search.press("ArrowLeft");
+    await search.press("ArrowLeft");
+    await search.pressSequentially("a");
+    await expect(search).toHaveValue("lost save");
+    await page.getByTestId("help-result").first().click();
+    await expect(page).toHaveURL(/\/help\/saves#limit$/);
+    await expect(page.getByRole("heading", { name: "Where did my save go?" })).toBeInViewport();
+    await page.goBack();
+    await expect(page.getByTestId("help-search")).toHaveValue("lost save");
+  });
+
+  test("an unknown topic shows the topic list", async ({ page }) => {
+    await page.goto("/help/no-such-page");
+    await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-testid^="help-card-"]')).toHaveCount(TOPIC_COUNT);
   });
 });
 
-test.describe("Help page — mobile scrollability regression", { tag: "@mobile-only" }, () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-    await disableAnimations(page);
-    await page.getByTestId("home-help-button").click();
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
+test.describe("Help during a game", () => {
+  test("the game waits while help is open and carries on after", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "helpwaits" });
+    const pauseButton = page.getByTestId("pause-play-button");
+    const modal = page.getByTestId("instructions-modal");
+
+    await page.getByTestId("instructions-help-button").click();
+    await modal.getByTestId("help-card-manager-mode").click();
+    await expect(modal.getByTestId("help-topic-manager-mode")).toBeVisible();
+    await expect(page).toHaveURL(/\/game$/);
+    await expect(pauseButton).toHaveAttribute("aria-label", "Resume game");
+
+    await page.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+    await expect(pauseButton).toHaveAttribute("aria-label", "Pause game");
   });
+});
 
-  /**
-   * On mobile (≤768 px) body has overflow:hidden.  The PageContainer must be
-   * the scroll container (scrollHeight > clientHeight) rather than squishing
-   * its flex children into the fixed 100dvh height.
-   *
-   * Before the fix, flex-shrink:1 caused children to compress to fit 100dvh,
-   * so scrollHeight == clientHeight and scrolling was impossible.
-   */
-  test("PageContainer is scrollable when all sections are expanded", async ({ page }) => {
-    await expandAllSections(page);
-
+test.describe("Help page — mobile scrolling", { tag: "@mobile-only" }, () => {
+  test("the page scrolls to its end and the body does not grow", async ({ page }) => {
+    await page.goto("/help/manager-mode");
     const helpPage = page.getByTestId("help-page");
-    const { scrollHeight, clientHeight } = await helpPage.evaluate((el) => ({
-      scrollHeight: el.scrollHeight,
-      clientHeight: el.clientHeight,
-    }));
-
-    // Container must overflow and be scrollable.
-    expect(scrollHeight).toBeGreaterThan(clientHeight);
-  });
-
-  /**
-   * Confirms the PageContainer can actually be scrolled on mobile after all
-   * sections are expanded — scrollTop advances from 0, proving the container
-   * is the scroll host.
-   */
-  test("can scroll PageContainer to the bottom with all sections open", async ({ page }) => {
-    await expandAllSections(page);
-
-    const helpPage = page.getByTestId("help-page");
+    await expect(helpPage).toBeVisible({ timeout: 15_000 });
     await helpPage.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(page.getByRole("heading", { name: "Read next" })).toBeInViewport();
 
-    const scrollTop = await helpPage.evaluate((el) => el.scrollTop);
-    expect(scrollTop).toBeGreaterThan(0);
-  });
-
-  /**
-   * On mobile the body must not grow to fit expanded content.
-   * body { overflow: hidden } is applied at ≤768 px, so body.scrollHeight
-   * must stay at or near window.innerHeight.
-   */
-  test("body does not grow beyond viewport when all sections are open", async ({ page }) => {
-    await expandAllSections(page);
-
-    const { bodyScrollHeight, viewportHeight } = await page.evaluate(() => ({
-      bodyScrollHeight: document.body.scrollHeight,
+    const { bodyHeight, viewportHeight } = await page.evaluate(() => ({
+      bodyHeight: document.body.scrollHeight,
       viewportHeight: window.innerHeight,
     }));
-
     // 2px tolerance for sub-pixel rounding.
-    expect(bodyScrollHeight).toBeLessThanOrEqual(viewportHeight + 2);
+    expect(bodyHeight).toBeLessThanOrEqual(viewportHeight + 2);
   });
 });

@@ -1,14 +1,12 @@
+import { PageContainer } from "@shared/components/PageLayout/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+export { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
 
-export const PageTitle = styled.h1`
-  color: ${({ theme }) => theme.colors.accentPrimary};
-  font-size: ${({ theme }) => theme.fontSizes.h2};
-  margin: 0 0 ${({ theme }) => theme.spacing.lg};
-
-  ${mq.mobile} {
-    font-size: ${({ theme }) => theme.fontSizes.h3};
+/** Wider than other pages on a desktop, to fit the topic list beside the text. */
+export const HelpContainer = styled(PageContainer)`
+  ${mq.desktop} {
+    max-width: 1000px;
   }
 `;

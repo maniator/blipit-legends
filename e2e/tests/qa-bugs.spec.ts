@@ -203,18 +203,9 @@ test.describe("Help page — Protect swing documented (Bug 6)", () => {
     await resetAppState(page);
   });
 
-  test("Help page Manager Mode section mentions Protect swing on 0-2 count", async ({ page }) => {
-    await page.goto("/help");
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 15_000 });
-
-    // Open the Manager Mode section (it's collapsed by default).
-    // Use locator("summary") to target the <summary> element specifically —
-    // getByText() would also match "Manager Mode" inside the section body.
-    const summary = page.locator("summary").filter({ hasText: /^Manager Mode$/i });
-    await summary.click();
-
-    // The word "Protect" must now be visible in the expanded section.
-    await expect(page.getByText(/protect/i).first()).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByText(/0-2/i).first()).toBeVisible({ timeout: 5_000 });
+  test("Manager Mode help mentions Protect swing on 0-2 count", async ({ page }) => {
+    await page.goto("/help/manager-mode");
+    await expect(page.getByTestId("help-topic-manager-mode")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Count is 0-2\. Protect/)).toBeVisible();
   });
 });

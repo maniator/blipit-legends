@@ -2,108 +2,95 @@ import * as React from "react";
 
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
-import { describe, expect, it } from "vitest";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import HelpPage from "./index";
 
-function renderHelpPage() {
-  return render(
-    <MemoryRouter initialEntries={["/help"]}>
-      <Routes>
-        <Route path="/help" element={<HelpPage />} />
-        <Route index element={<div data-testid="home-screen" />} />
-        <Route path="/" element={<div data-testid="home-screen" />} />
-      </Routes>
-    </MemoryRouter>,
+function renderHelp(...entries: string[]) {
+  const router = createMemoryRouter(
+    [
+      { path: "/", element: <div data-testid="home-screen" /> },
+      { path: "/help/:topicId?", element: <HelpPage /> },
+    ],
+    { initialEntries: entries.length > 0 ? entries : ["/help"] },
   );
+  render(<RouterProvider router={router} />);
+  return router;
 }
 
+const path = (router: ReturnType<typeof renderHelp>) => {
+  const { pathname, search, hash } = router.state.location;
+  return pathname + search + hash;
+};
+
 describe("HelpPage", () => {
-  it("renders the help page", () => {
-    renderHelpPage();
-    expect(screen.getByTestId("help-page")).toBeInTheDocument();
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
   });
 
-  it("shows the How to Play heading", () => {
-    renderHelpPage();
-    expect(screen.getByText(/how to play/i)).toBeInTheDocument();
+  it("opens on the topic list", () => {
+    renderHelp();
+    expect(screen.getByRole("heading", { level: 1, name: "How to Play" })).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^help-card-/)).toHaveLength(12);
   });
 
-  it("shows a back button", () => {
-    renderHelpPage();
-    expect(screen.getByTestId("help-page-back-button")).toBeInTheDocument();
+  it("gives every topic its own address", async () => {
+    const router = renderHelp();
+    await userEvent.click(screen.getByTestId("help-card-saves"));
+    expect(path(router)).toBe("/help/saves");
+    const heading = screen.getByRole("heading", { level: 1, name: "Saves and backups" });
+    expect(heading).toHaveFocus();
   });
 
-  it("back button navigates back in history", async () => {
-    const user = userEvent.setup();
-    render(
-      <MemoryRouter initialEntries={["/", "/help"]}>
-        <Routes>
-          <Route path="/" element={<div data-testid="home-screen" />} />
-          <Route path="/help" element={<HelpPage />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-    expect(screen.getByTestId("help-page")).toBeInTheDocument();
-    await user.click(screen.getByTestId("help-page-back-button"));
+  it("opens straight on a section", () => {
+    renderHelp("/help/manager-mode#strategy");
+    expect(screen.getByRole("heading", { name: "Pick a strategy" })).toHaveFocus();
+  });
+
+  it("marks the current topic in the topic list beside the page", () => {
+    renderHelp("/help/teams");
+    const current = within(screen.getByTestId("help-sidebar")).getByRole("link", {
+      current: "page",
+    });
+    expect(current).toHaveTextContent("Teams and players");
+  });
+
+  it("goes back from a topic to all topics, then home", async () => {
+    const router = renderHelp("/help/teams");
+    await userEvent.click(screen.getByRole("button", { name: /all help topics/i }));
+    expect(path(router)).toBe("/help");
+    await userEvent.click(screen.getByRole("button", { name: /back to home/i }));
     expect(screen.getByTestId("home-screen")).toBeInTheDocument();
   });
 
-  it("shows help content sections", () => {
-    renderHelpPage();
-    expect(screen.getByText("Basics")).toBeInTheDocument();
-    expect(screen.getByText("Game Flow")).toBeInTheDocument();
-    // Manager Mode appears as a section header and in body text — use getAllBy
-    expect(screen.getAllByText(/manager mode/i).length).toBeGreaterThan(0);
-    expect(screen.getByText("Saves")).toBeInTheDocument();
-    // League Mode sections
-    expect(screen.getByText("Getting started with League Mode")).toBeInTheDocument();
-    expect(screen.getByText("Advancing and tracking your season")).toBeInTheDocument();
+  it("searches, opens an answer and returns to the results", async () => {
+    const router = renderHelp();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search the help" }), "lost save");
+    expect(screen.getByRole("status")).toHaveTextContent(/answer/);
+
+    await userEvent.click(screen.getAllByTestId("help-result")[0]);
+    expect(path(router)).toBe("/help/saves#limit");
+
+    await React.act(() => router.navigate(-1));
+    expect(screen.getByRole("searchbox")).toHaveValue("lost save");
   });
 
-  it("renders all 13 accordion sections", () => {
-    renderHelpPage();
-    const helpPage = screen.getByTestId("help-page");
-    // <details> elements have implicit ARIA role "group" — scope to the container.
-    const details = within(helpPage).getAllByRole("group");
-    expect(details).toHaveLength(13);
-    // Spot-check section titles via <summary> scoped to the container.
-    const rawSummaries = Array.from(helpPage.querySelectorAll("summary")).map((s) =>
-      s.textContent?.trim(),
-    );
-    expect(rawSummaries).toContain("Basics");
-    expect(rawSummaries).toContain("Getting started with League Mode");
-    expect(rawSummaries).toContain("Advancing and tracking your season");
-    expect(rawSummaries).toContain("Pre-game setup");
-    expect(rawSummaries).toContain("Game Flow");
-    expect(rawSummaries).toContain("Manager Mode");
-    expect(rawSummaries).toContain("Decision Tuning");
-    expect(rawSummaries).toContain("Hit types");
-    expect(rawSummaries).toContain("Saves");
-    expect(rawSummaries).toContain("Player Stats");
-    expect(rawSummaries).toContain("Reporting issues");
+  it("offers other ways forward when a search finds nothing", async () => {
+    renderHelp();
+    await userEvent.type(screen.getByRole("searchbox"), "zebra");
+    expect(screen.getByRole("status")).toHaveTextContent("Nothing found.");
+    expect(screen.getByRole("link", { name: "glossary" })).toBeInTheDocument();
   });
 
-  it("Reporting issues section mentions Contact / Report Bug", () => {
-    renderHelpPage();
-    expect(screen.getByText(/Contact \/ Report Bug/i)).toBeInTheDocument();
+  it("explains an address that doesn't exist and still shows the topics", () => {
+    renderHelp("/help/nope");
+    expect(screen.getByRole("alert")).toHaveTextContent(/doesn.t exist/);
+    expect(screen.getAllByTestId(/^help-card-/)).toHaveLength(12);
   });
 
-  it("each section has a summary (accordion toggle) and non-empty body content", () => {
-    renderHelpPage();
-    const helpPage = screen.getByTestId("help-page");
-    const details = Array.from(helpPage.querySelectorAll("details"));
-    for (const d of details) {
-      const summary = d.querySelector("summary");
-      expect(summary).toBeTruthy();
-      // Body text (everything after the summary) must be non-empty.
-      const bodyText = Array.from(d.childNodes)
-        .filter((node) => node !== summary)
-        .map((node) => node.textContent ?? "")
-        .join("")
-        .trim();
-      expect(bodyText.length).toBeGreaterThan(0);
-    }
+  it("names the browser tab after the topic", () => {
+    renderHelp("/help/leagues");
+    expect(document.title).toContain("League Mode");
   });
 });

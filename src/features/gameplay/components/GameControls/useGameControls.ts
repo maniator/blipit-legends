@@ -201,6 +201,7 @@ export const useGameControls = ({
     handlePitch,
     currentSaveId,
     setCurrentSaveId,
+    pendingDecision,
     notifySaveLoaded,
     ...playerControls,
   };

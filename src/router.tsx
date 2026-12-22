@@ -121,6 +121,8 @@ function GameRoute() {
  *       /stats/:teamId            → CareerStatsPage
  *       /stats/:teamId/players/:playerId → PlayerCareerPage
  *       /stats/players/:playerId  → PlayerCareerPage (no team context)
+ *       /help                     → HelpPage         (topic list and search)
+ *       /help/:topicId            → HelpPage         (one help topic)
  *       /career-stats             → redirect to /stats
  */
 export const router = createBrowserRouter([
@@ -154,7 +156,7 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: "help",
+            path: "help/:topicId?",
             element: (
               <LazyRoute>
                 <HelpPage />

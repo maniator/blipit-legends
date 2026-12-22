@@ -11,7 +11,7 @@ export const Dialog = styled.dialog`
   padding: 0;
   max-width: min(680px, 96vw);
   width: 100%;
-  height: min(700px, 90vh);
+  height: min(700px, 90dvh);
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   line-height: 1.6;
@@ -32,6 +32,8 @@ export const Dialog = styled.dialog`
     width: 100vw;
     max-width: 100vw;
     height: 100dvh;
+    /* Browsers keep a gap around modal dialogs unless told otherwise. */
+    max-height: none;
     border-radius: 0;
     border: none;
     margin: 0;
@@ -52,6 +54,27 @@ export const DialogTitle = styled.h2`
   margin: 0;
   font-size: ${({ theme }) => theme.fontSizes.dialogTitle};
   color: ${({ theme }) => theme.colors.accentPrimary};
+`;
+
+export const BackButton = styled.button`
+  min-height: ${({ theme }) => theme.sizes.btnMd};
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: ${({ theme }) => theme.colors.textLink};
+  font-family: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.display};
+  cursor: pointer;
+
+  &:hover {
+    color: ${({ theme }) => theme.colors.textPrimary};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+    border-radius: ${({ theme }) => theme.radii.sm};
+  }
 `;
 
 export const CloseXButton = styled.button`

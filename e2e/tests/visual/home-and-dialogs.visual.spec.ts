@@ -41,8 +41,7 @@ test.describe("Visual", () => {
    * How to Play modal — default state.
    *
    * Starts a game to reach the /game route where the "How to Play" button
-   * lives (inside GameControls). The "Basics" section is open by default;
-   * all other sections are collapsed.
+   * lives (inside GameControls). It opens on the topic list.
    */
   test("How to Play modal default state screenshot", async ({ page }) => {
     // Start a game so we're on /game where the How to Play button is available.
@@ -54,50 +53,12 @@ test.describe("Visual", () => {
       { maxDiffPixelRatio: 0.05 },
     );
   });
-
-  /**
-   * How to Play modal — all accordion sections expanded.
-   *
-   * Desktop-only to keep CI time reasonable; the accordion layout is the
-   * same across all viewports.  We programmatically open every closed
-   * <details> element and then wait until all 13 sections are structurally
-   * open before snapshotting.
-   */
-  test(
-    "How to Play modal all sections expanded screenshot",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      // Start a game to reach /game where the How to Play button is available.
-      await startGameViaPlayBall(page, { seed: "howtoplay2" });
-      await page.getByRole("button", { name: /how to play/i }).click();
-      await expect(page.getByTestId("instructions-modal")).toBeVisible();
-      // Use Playwright clicks (correct screen coordinates) so the dialog's
-      // outside-click handler doesn't close it due to clientX/Y = 0.
-      const closedSummaries = page.locator(
-        '[data-testid="instructions-modal"] details:not([open]) > summary',
-      );
-      while ((await closedSummaries.count()) > 0) {
-        await closedSummaries.first().click();
-      }
-      // Wait until all 13 sections are structurally open before snapshotting.
-      // HelpContent now has 13 sections (11 gameplay + 2 new League Mode sections).
-      // Both the /help page and the in-game How to Play modal share the same HelpContent.
-      await expect(page.locator('[data-testid="instructions-modal"] details[open]')).toHaveCount(
-        13,
-      );
-      await expect(page.getByTestId("instructions-modal")).toHaveScreenshot(
-        "instructions-modal-all-sections.png",
-        { maxDiffPixelRatio: 0.05 },
-      );
-    },
-  );
 });
 
 // ─── Help page (/help) ─────────────────────────────────────────────────────
 /**
  * Help page — reachable via "How to Play" link on Home.
- * Desktop-only: the page is a styled scrollable list; one baseline
- * is sufficient to catch copy regressions and layout changes.
+ * One baseline of the topic list and one of a topic page, on desktop and on a phone.
  */
 test.describe("Visual — Help page", () => {
   test.beforeEach(async ({ page }) => {
@@ -127,42 +88,25 @@ test.describe("Visual — Help page", () => {
     });
   });
 
-  /**
-   * Mobile regression snapshot — all accordion sections expanded on iphone-15.
-   *
-   * This captures the state that previously caused all sections to be squished
-   * into a fixed 100dvh container with no scrolling.  After expanding all
-   * sections, the test snapshots the help page at the initial scroll position
-   * (top of the page) to validate that content can expand and that the layout
-   * remains readable on a narrow viewport.
-   *
-   * Visual diff failures here most likely indicate a CSS regression in
-   * PageContainer mobile styles (flex-shrink / overflow-y).
-   */
-  test(
-    "help page all sections expanded screenshot (iphone-15)",
-    { tag: "@iphone-15-only" },
-    async ({ page }) => {
-      await page.getByTestId("home-help-button").click();
-      await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
+  /** A topic page with the topic list beside it, a drawing and a table. */
+  test("help topic screenshot (desktop)", { tag: "@desktop-only" }, async ({ page }) => {
+    await page.goto("/help/game-screen");
+    await expect(page.getByTestId("help-topic-game-screen")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("help-page")).toHaveScreenshot("help-topic.png", {
+      maxDiffPixelRatio: 0.05,
+    });
+  });
 
-      // Expand every closed section.
-      const closedSummaries = page.locator(
-        '[data-testid="help-page"] details:not([open]) > summary',
-      );
-      while ((await closedSummaries.count()) > 0) {
-        await closedSummaries.first().click();
-      }
-      // Help page now has 13 sections (11 gameplay sections + 2 new League Mode sections).
-      await expect(page.locator('[data-testid="help-page"] details[open]')).toHaveCount(13);
-
-      // Snapshot at the initial scroll position (top of page).
-      await expect(page.getByTestId("help-page")).toHaveScreenshot(
-        "help-page-mobile-all-sections.png",
-        { maxDiffPixelRatio: 0.05 },
-      );
-    },
-  );
+  /** On a phone, three-column tables turn into one block per row. */
+  test("help topic screenshot (iphone-15)", { tag: "@iphone-15-only" }, async ({ page }) => {
+    await page.goto("/help/manager-mode#questions");
+    await expect(page.getByRole("heading", { name: "What each question means" })).toBeInViewport({
+      timeout: 10_000,
+    });
+    await expect(page.getByTestId("help-page")).toHaveScreenshot("help-topic-mobile.png", {
+      maxDiffPixelRatio: 0.05,
+    });
+  });
 });
 
 // ─── Saves page (/saves) ──────────────────────────────────────────────────

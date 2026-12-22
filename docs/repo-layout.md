@@ -97,14 +97,14 @@
     │   │   │   └── index.tsx       # Custom team matchup selector (home/away + managed-team tabs)
     │   │   └── styles.ts           # Shared styled components for exhibition (CustomTeamMatchup tab styles)
     │   ├── help/                   # /help route + in-game modal
-    │   │   ├── pages/HelpPage/
-    │   │   │   ├── index.tsx           # Standalone How to Play page at /help
-    │   │   │   └── styles.ts           # Styled components for help page
-    │   │   ├── components/HelpContent/
-    │   │   │   ├── index.tsx           # All help sections JSX (reused by HelpPage + InstructionsModal)
-    │   │   │   └── styles.ts           # Section + list styled components for help content
+    │   │   ├── content/                # The help text: one file per topic in topics/, plus search.ts
+    │   │   ├── pages/HelpPage/         # /help (topic list and search) and /help/:topicId
+    │   │   ├── components/HelpBrowser/ # Topic list, search and article; shared by the route and the dialog
+    │   │   ├── components/HelpBlocks/  # Lists, tables, notes and links used inside the help text
+    │   │   ├── components/HelpDiagrams/ # Drawings of the field and the scoreboard
+    │   │   ├── components/HelpAnchor/  # A link on /help, a button in the dialog (which must not leave /game)
     │   │   └── components/InstructionsModal/
-    │   │       ├── index.tsx           # Full-screen scrollable <dialog>; collapsible <details> sections; ✕ close button
+    │   │       ├── index.tsx           # In-game <dialog>; the game waits while it is open
     │   │       └── styles.ts           # Styled components for modal; HelpButton re-exported from GameControls/styles
     │   ├── saves/                  # /saves route + save persistence
     │   │   ├── pages/SavesPage/

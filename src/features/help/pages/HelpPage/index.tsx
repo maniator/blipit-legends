@@ -1,36 +1,49 @@
 import * as React from "react";
 
-import HelpContent from "@feat/help/components/HelpContent";
-import { useNavigate } from "react-router";
+import HelpBrowser from "@feat/help/components/HelpBrowser";
+import { HELP_TOPICS, isHelpTopicId } from "@feat/help/content";
+import { useLocation, useNavigate, useParams } from "react-router";
 
-import { BackBtn, PageContainer, PageHeader, PageTitle } from "./styles";
+import { BackBtn, HelpContainer, PageHeader } from "./styles";
 
-/**
- * Standalone help page — renders the same content as InstructionsModal
- * but as a full page accessible from Home without starting a game.
- * InstructionsModal is left unchanged (still used in-game as a dialog).
- */
-
+/** The help at `/help`, with one address per topic: `/help/saves`, `/help/saves#limit`. */
 const HelpPage: React.FunctionComponent = () => {
   const navigate = useNavigate();
+  const { hash, key } = useLocation();
+  const { topicId: topicParam } = useParams();
+  // Outlives the topic pages, which share this route, so Back from an answer shows the results.
+  const [query, setQuery] = React.useState("");
+
+  const topicId = isHelpTopicId(topicParam) ? topicParam : undefined;
+  const pageTitle = topicId ? HELP_TOPICS[topicId].title : "How to Play";
+
+  React.useEffect(() => {
+    const previousTitle = document.title;
+    document.title = `${pageTitle} | BlipIt Legends help`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [pageTitle]);
 
   return (
-    <PageContainer data-testid="help-page">
+    <HelpContainer data-testid="help-page">
       <PageHeader>
         <BackBtn
           type="button"
-          onClick={() => navigate("/")}
+          onClick={() => navigate(topicParam ? "/help" : "/")}
           data-testid="help-page-back-button"
-          aria-label="Go back"
         >
-          ← Back
+          {topicParam ? "← All help topics" : "← Back to Home"}
         </BackBtn>
       </PageHeader>
-
-      <PageTitle>⚾ How to Play</PageTitle>
-
-      <HelpContent />
-    </PageContainer>
+      <HelpBrowser
+        location={{ topicId, sectionId: hash.slice(1) || undefined }}
+        visitKey={key}
+        query={query}
+        onQueryChange={setQuery}
+        notFound={topicParam !== undefined && topicId === undefined}
+      />
+    </HelpContainer>
   );
 };
 

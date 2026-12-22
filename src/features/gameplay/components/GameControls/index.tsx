@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { Strategy } from "@feat/gameplay/context/index";
+import type { HelpLocation } from "@feat/help/content/types";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
@@ -26,6 +27,9 @@ import VolumeControls from "./VolumeControls";
 const DecisionPanel = React.lazy(() => import("@feat/gameplay/components/DecisionPanel"));
 const InstructionsModal = React.lazy(() => import("@feat/help/components/InstructionsModal"));
 const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"));
+
+/** The help section that explains the question on screen. */
+const DECISION_HELP: HelpLocation = { topicId: "manager-mode", sectionId: "questions" };
 
 type Props = {
   onNewGame?: () => void;
@@ -74,6 +78,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     currentSaveId,
     setCurrentSaveId,
     notifySaveLoaded,
+    pendingDecision,
   } = useGameControls({ gameStarted });
 
   const handleLoadSave = (slot: SaveRecord) => {
@@ -114,6 +119,18 @@ const GameControls: React.FunctionComponent<Props> = ({
     },
     [paused, setPaused],
   );
+
+  // The help covers the game on every screen size, so pause until it closes. That also holds the
+  // countdown of a pending decision.
+  const pausedBeforeHelpRef = React.useRef(false);
+  const handleHelpOpenChange = (open: boolean) => {
+    if (open) {
+      pausedBeforeHelpRef.current = paused;
+      setPaused(true);
+    } else {
+      setPaused(pausedBeforeHelpRef.current);
+    }
+  };
 
   return (
     <>
@@ -164,7 +181,10 @@ const GameControls: React.FunctionComponent<Props> = ({
             </HelpButton>
           }
         >
-          <InstructionsModal />
+          <InstructionsModal
+            openAt={pendingDecision && managerMode ? DECISION_HELP : undefined}
+            onOpenChange={handleHelpOpenChange}
+          />
         </React.Suspense>
         <AutoPlayGroup>
           <SpeedRow>
@@ -235,7 +255,7 @@ const GameControls: React.FunctionComponent<Props> = ({
       </Controls>
       {gameStarted && managerMode && (
         <React.Suspense fallback={null}>
-          <DecisionPanel strategy={strategy} />
+          <DecisionPanel strategy={strategy} countdownPaused={paused} />
         </React.Suspense>
       )}
     </>

@@ -300,4 +300,40 @@ describe("GameControls", () => {
     expect(btn).toHaveAttribute("aria-label", "Pause game");
     expect(btn).toHaveTextContent("⏸");
   });
+
+  it("waits while the help is open and carries on when it closes", async () => {
+    renderWithContext(<GameControls gameStarted />, makeContextValue({ gameOver: false }));
+    const pauseButton = screen.getByTestId("pause-play-button");
+    const dialog = await screen.findByTestId<HTMLDialogElement>("instructions-modal");
+
+    fireEvent.click(screen.getByTestId("instructions-help-button"));
+    expect(pauseButton).toHaveAttribute("aria-label", "Resume game");
+    fireEvent(dialog, new Event("close"));
+    expect(pauseButton).toHaveAttribute("aria-label", "Pause game");
+  });
+
+  it("explains a waiting question and holds its countdown", async () => {
+    localStorage.setItem("managerMode", "true");
+    renderWithContext(
+      <GameControls gameStarted />,
+      makeContextValue({ gameOver: false, pendingDecision: { kind: "bunt" } }),
+    );
+    await screen.findByTestId("manager-decision-panel");
+    fireEvent.click(await screen.findByTestId("instructions-help-button"));
+    expect(
+      screen.getByRole("heading", { name: "What each question means", hidden: true }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("timer paused")).toBeInTheDocument();
+  });
+
+  it("stays paused after the help if it was paused before", async () => {
+    renderWithContext(<GameControls gameStarted />, makeContextValue({ gameOver: false }));
+    const pauseButton = screen.getByTestId("pause-play-button");
+    const dialog = await screen.findByTestId<HTMLDialogElement>("instructions-modal");
+
+    fireEvent.click(pauseButton);
+    fireEvent.click(screen.getByTestId("instructions-help-button"));
+    fireEvent(dialog, new Event("close"));
+    expect(pauseButton).toHaveAttribute("aria-label", "Resume game");
+  });
 });

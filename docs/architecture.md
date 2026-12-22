@@ -15,7 +15,8 @@ The app uses **React Router v7** (`react-router` package — not `react-router-d
 | `/teams/new`      | `ManageTeamsScreen` (create view) | URL-routed editor; browser-back returns to list                                              |
 | `/teams/:id/edit` | `ManageTeamsScreen` (edit view)   | Loader redirects to `/teams` if team ID missing; shows loading/not-found states on deep-link |
 | `/saves`          | `SavesPage`                       | Standalone saves list; navigates to `/game` only after a save is loaded                      |
-| `/help`           | `HelpPage`                        | How to Play; browser back returns to previous page                                           |
+| `/help`           | `HelpPage`                        | How to Play: topic list and search                                                           |
+| `/help/:topicId`  | `HelpPage`                        | One help topic; `#section` opens on that section. Unknown topics show the topic list         |
 
 **AppShellOutletContext** — all navigation callbacks and session state passed through outlet context to child routes:
 
