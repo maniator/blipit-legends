@@ -33,6 +33,8 @@ const ROWS = [
 
 /** Metres around a spot of the cuff from which bones pull on it. */
 const BLEND = 0.015;
+/** Metres from the wrist joint within which all of that skin is. */
+const NEARBY = 0.06;
 /** How much wider than the wrist the cuff may get toward the hand. */
 const WIDEST = 1.1;
 const FINGER = /^(thumb|index|middle|ring|pinky|fingers)/;
@@ -84,6 +86,7 @@ export const withCuff = (hand: PartGeometry): PartGeometry => {
     const values = wrist.map((p) => p[k]);
     return (Math.max(...values) + Math.min(...values)) / 2;
   });
+  const around = seen.flatMap(([ahead], i) => (Math.abs(ahead) < NEARBY && !moving[i] ? [i] : []));
   const centred = wrist.map(([ahead, x, y]) => [ahead, x - middle[0], y - middle[1]]);
   const [end, far] = MEASURED.map((range) => outline(centred, range));
   // It fits the wrist: the ball of the thumb comes out from under it.
@@ -122,8 +125,8 @@ export const withCuff = (hand: PartGeometry): PartGeometry => {
       let nearest = 0;
       let least = Infinity;
       const shares = new Map<number, number>();
-      seen.forEach((p, n) => {
-        if (moving[n]) return;
+      for (const n of around) {
+        const p = seen[n];
         const apart = Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]);
         if (apart < least) [least, nearest] = [apart, n];
         const says = Math.exp(-((apart / BLEND) ** 2));
@@ -132,7 +135,7 @@ export const withCuff = (hand: PartGeometry): PartGeometry => {
             hand.skinIndex[k],
             (shares.get(hand.skinIndex[k]) ?? 0) + says * hand.skinWeight[k],
           );
-      });
+      }
       for (let k = 0; k < 3; k++) {
         out.position[i * 3 + k] = WRIST[k] + AHEAD[k] * at[0] + ACROSS[k] * at[1] + PALM[k] * at[2];
         out.normal[i * 3 + k] = ACROSS[k] * x + PALM[k] * y;

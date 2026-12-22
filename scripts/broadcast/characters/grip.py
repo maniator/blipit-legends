@@ -25,8 +25,8 @@ WRAP = 8
 EASY = {"index": (25, 65, 34), "middle": (30, 75, 38), "ring": (30, 78, 38), "pinky": (25, 75, 38)}
 LOOSE = {"index": (24, 34, 20), "middle": (28, 36, 22), "ring": (29, 38, 22), "pinky": (20, 38, 22)}
 FIST = {"index": (68, 88, 48), "middle": (68, 90, 48), "ring": (66, 88, 46), "pinky": (62, 84, 44)}
-# The avatars stand with their fingers spread. Off the bat they come together: degrees sideways at
-# the knuckle, toward the thumb, and degrees that the curled finger leans that way.
+# Metres from the first segment of a loose index finger to the tip of the thumb beside it.
+THUMB_BESIDE = np.array([0, 0.016, 0.016])
 # A ball's radius and its center in the hand, `BALL_RADIUS` and `BALL_IN_FINGERS` in the game.
 BALL = 0.037
 BALL_AT = (0.135, 0, 0.052)
@@ -34,6 +34,8 @@ BALL_AT = (0.135, 0, 0.052)
 OVER_BALL = {"index": (0.016, (5, 20, 12)), "middle": (-0.002, (5, 20, 12)), "ring": (-0.022, (60, 30, 18)), "pinky": (-0.040, (60, 50, 30))}
 # Where the tip of the thumb is, seen from the center.
 UNDER_BALL = np.array([-0.45, 0.25, 0.86])
+# The avatars stand with their fingers spread. Off the bat they come together: degrees sideways at
+# the knuckle, toward the thumb, and degrees that the curled finger leans that way.
 GATHER = {"index": (-10, 0), "middle": (-4, 0), "ring": (3, 2), "pinky": (8, 9)}
 
 
@@ -228,6 +230,22 @@ def hold_ball(hand, center):
     return out
 
 
+def hang_thumb(hand):
+    """Bends that lay the thumb of a loose hand along the first finger, or it stands off like a claw."""
+    from scipy.optimize import least_squares
+
+    index = hand.bend("index", bends((*LOOSE["index"], *GATHER["index"])))[0]
+    beside = (index[0] + index[1] * 2) / 3 + THUMB_BESIDE
+
+    def miss(x):
+        joints, _ = hand.bend("thumb", x)
+        return np.r_[(joints[3] - beside) * 150, 1.5 * x[:3], 2 * (x[3] - 0.25), 2 * (x[4] - 0.3)]
+
+    x = least_squares(miss, [0, 0, 0, 0.25, 0.3], bounds=([-1.2] * 3 + [0, 0], [1.2] * 3 + [0.8, 0.8])).x
+    print("loose thumb", (x / DEGREE).round(), "tip mm", (hand.bend("thumb", x)[0] * 1000).round().tolist())
+    return x
+
+
 def holds(hand):
     """For every finger bone: how it is turned when loose, in a fist, and on a handle at each of `LEANS`."""
     square = hold(hand, 0, None)
@@ -237,7 +255,7 @@ def holds(hand):
     thumb = square["thumb"]
     ball = hold_ball(hand, np.array(BALL_AT))
     shapes = {name: (bends((*LOOSE[name], *GATHER[name])), bends((*FIST[name], *GATHER[name]))) for name in FINGERS[1:]}
-    shapes["thumb"] = (thumb * 0.35, thumb)
+    shapes["thumb"] = (hang_thumb(hand), thumb)
     out = {}
     for name in FINGERS:
         poses = [*shapes[name], *(h[name] for h in held), ball[name]]

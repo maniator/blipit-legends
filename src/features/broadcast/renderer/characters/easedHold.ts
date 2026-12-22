@@ -1,5 +1,6 @@
 import type { BatCarry } from "@feat/broadcast/renderer/types";
 
+import { sinceLast } from "./clearance";
 import type { Hold } from "./rig";
 
 /** Seconds in which fingers close around a handle or come off it. */
@@ -16,9 +17,7 @@ export class EasedHold implements Hold {
   /** Goes toward a hold, or away from the last one if the hand has none now. */
   toward(wanted: Hold | null, carry?: BatCarry): Hold {
     const share = wanted?.share ?? 0;
-    // Each play starts its own clock, and a longer leap in time starts afresh.
-    const passed =
-      !carry || this.at === null ? Infinity : carry.time < this.at ? 1 / 30 : carry.time - this.at;
+    const passed = carry ? sinceLast(this.at, carry) : Infinity;
     this.at = carry?.time ?? null;
     const free = this.share < 0.05 || passed > 0.5;
     if (wanted && wanted.share > 0) {

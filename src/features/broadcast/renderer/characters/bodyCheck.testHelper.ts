@@ -88,6 +88,8 @@ const FOREARM_RADIUS = 0.04;
 export interface Worn {
   glove: "none" | "field" | "mitt";
   throws: "L" | "R";
+  /** How far the throwing hand is closed on a ball. */
+  onBall?: number;
 }
 
 export class BodyCheck {
@@ -139,8 +141,13 @@ export class BodyCheck {
   }
 
   /** Puts the bones where the pose has them, and gives the triangles of the trunk and the legs. */
-  private body(pose: BodyPose, physique: Physique): Float64Array {
+  private body(
+    pose: BodyPose,
+    physique: Physique,
+    { throws, onBall = 0 }: { throws: "L" | "R"; onBall?: number } = { throws: "R" },
+  ): Float64Array {
     this.rig.apply(solvePose(pose, REST_SKELETON));
+    this.rig.holdBall(throws === "R" ? "r" : "l", onBall);
     this.rig.root.updateMatrixWorld(true);
     RIG_BONES.forEach((name, i) =>
       this.moves[i].multiplyMatrices(this.rig.bone(name).matrixWorld, this.rest[i]),
@@ -211,8 +218,8 @@ export class BodyCheck {
   }
 
   /** The deepest point of each hand, glove and forearm that is inside the trunk or a leg. */
-  look(pose: BodyPose, physique: Physique, { glove, throws }: Worn): Inside[] {
-    const soup = this.body(pose, physique);
+  look(pose: BodyPose, physique: Physique, { glove, throws, onBall }: Worn): Inside[] {
+    const soup = this.body(pose, physique, { throws, onBall });
     const joints = CORE.map((names) => names.map((name) => this.jointAt(name)));
     const near = (point: Vector3) =>
       joints.some(([from, to]) => toEdge(point, from, to) < THICKEST);

@@ -154,10 +154,12 @@ export class ActorPool {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
+    let opens = false;
     if (script !== this.current) {
       // A replay of an old play has no use for how the newest one went.
       const follows = this.current && this.current.event.seq < script.event.seq;
       this.earlier = follows ? this.current : null;
+      opens = this.earlier !== null;
       this.current = script;
       this.laundry.watch(script);
     }
@@ -169,7 +171,7 @@ export class ActorPool {
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
-      const distance = this.place(entry.character, track, time, camera);
+      const distance = this.place(entry.character, track, { time, opens }, camera);
       if (distance < FACES_WITHIN)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
     }
@@ -182,7 +184,7 @@ export class ActorPool {
   private place(
     character: Character,
     track: ActorTrack,
-    time: number,
+    { time, opens }: { time: number; opens: boolean },
     camera: PerspectiveCamera,
   ): number {
     const { root, scale, pose, hasBat, onBall } = sampleActor(track, time);
@@ -201,7 +203,7 @@ export class ActorPool {
     const distance = camera.position.distanceTo(this.sphere.center) * zoom;
     character.setDistance(distance);
     character.applyPose(solvePose(pose, REST_SKELETON));
-    const carry = { time, pace: hasBat ? paceOf(track, time) : 0 };
+    const carry = { time, pace: hasBat ? paceOf(track, time) : 0, opens };
     character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
     character.setBall?.(track.throws === "R" ? "r" : "l", onBall);
     return distance;

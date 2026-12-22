@@ -86,6 +86,7 @@ describe.each(SIDES)("fingers of the %s hand", (side) => {
     };
     for (const finger of ["index", "middle"] as const)
       expect((from("thumb").angleTo(from(finger)) * 180) / Math.PI, finger).toBeGreaterThan(90);
+    rig.dispose();
   });
 
   it.each([-20, -5, 0, 10, 20, 30])("wrap around a handle that leans %d degrees", (lean) => {

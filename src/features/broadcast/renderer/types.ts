@@ -77,6 +77,8 @@ export interface BatCarry {
   time: number;
   /** How fast its holder moves over the ground, in metres a second. */
   pace: number;
+  /** True in the first picture of a play that follows the last one, whose clock starts again. */
+  opens?: boolean;
 }
 
 export interface Character {
