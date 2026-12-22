@@ -17,7 +17,7 @@ import ShirtNumber from "@shared/components/ShirtNumber";
 import StatusPill from "@shared/components/StatusPill";
 import { useNavigate, useParams } from "react-router";
 
-import { PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
+import { LinkText, PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
 
 /** A player's name and position, which open the player's stats. */
 const RosterPlayer: React.FunctionComponent<{
@@ -31,7 +31,7 @@ const RosterPlayer: React.FunctionComponent<{
     <>
       <PitcherName>
         <ShirtNumber value={number} />
-        {name}
+        <LinkText>{name}</LinkText>
       </PitcherName>
       <PitcherRole>{role}</PitcherRole>
     </>

@@ -43,6 +43,9 @@ export const PitcherName = styled.span`
   flex: 1;
 `;
 
+/** The part of a link that is underlined: the name without the shirt number before it. */
+export const LinkText = styled.span``;
+
 /** Fills the row up to the status pill, so that a thumb can't miss the name. */
 export const PlayerLink = styled(Link)`
   flex: 1;
@@ -53,13 +56,13 @@ export const PlayerLink = styled(Link)`
   color: ${({ theme }) => theme.colors.textLink};
   text-decoration: none;
 
-  ${PitcherName} {
+  ${LinkText} {
     text-decoration: underline;
     text-decoration-color: ${({ theme }) => theme.colors.textHint};
     text-underline-offset: 4px;
   }
 
-  &:hover ${PitcherName} {
+  &:hover ${LinkText} {
     text-decoration-color: currentColor;
   }
 
