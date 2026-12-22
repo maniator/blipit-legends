@@ -87,7 +87,7 @@ describe.each(PACES)("a pinch runner, %s", (pacing) => {
         );
         expect(near, label).toBeLessThan(2.6);
         if (pacing === "realistic")
-          expect(distance(sampleRoot(fresh, 0).at, dugoutSpot(event.team)), label).toBeLessThan(5);
+          expect(distance(sampleRoot(fresh, 0).at, dugoutSpot(event.team)), label).toBeLessThan(8);
         const start = sampleRoot(old, 0).at;
         const left = distance(sampleRoot(old, duration).at, start);
         expect(left, label).toBeGreaterThan(pacing === "realistic" ? 0.8 : 0);

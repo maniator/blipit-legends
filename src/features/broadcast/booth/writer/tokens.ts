@@ -82,6 +82,7 @@ export const viewTokens = (view: BoothView): Tokens => {
   const position = positionWord(positionOf(state, view.batting, batter.id));
   const lead = Math.abs(view.margin);
   const [away, home] = state.score;
+  const leader = view.teams[away > home ? 0 : 1];
   return {
     ...teamTokens("bat", view.teams[view.batting]),
     ...teamTokens("field", view.teams[view.fielding]),
@@ -101,6 +102,8 @@ export const viewTokens = (view: BoothView): Tokens => {
     inning: ordinal(state.inning),
     half: state.atBat === 0 ? "top" : "bottom",
     standing: standing(view),
+    leaders: away !== home && leader.takesPluralVerb ? leader.short : undefined,
+    homeCity: view.teams[1].city,
     score: away === home ? undefined : scoreWords(away, home),
     lead: lead > 0 ? spell(lead) : undefined,
     leadRuns: lead > 0 ? plural(lead, "run") : undefined,

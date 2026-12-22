@@ -3,11 +3,12 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
+import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
 import { postCoaches } from "./coaches";
 import { cosmeticFor } from "./cosmetic";
 import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
-import { finale, retireSide } from "./halfEnd";
+import { retireSide } from "./halfEnd";
 import { playBall } from "./inPlay";
 import type { Delivery } from "./pitchSequence";
 import { deliver, returnToPitcher, swingAt } from "./pitchSequence";
@@ -22,6 +23,8 @@ export interface BuildOptions {
   /** Where the previous script left everyone; null when the broadcast joins the game here. */
   stage: Stage | null;
   pacing: Exclude<Pacing, "instant">;
+  /** Somebody watches from the stands, so the dugouts are in view the whole time. */
+  fromStands?: boolean;
 }
 
 /** How long the picture stays on the play once it is over. */
@@ -48,7 +51,8 @@ const keyOf = (event: PlayEvent): string => {
 
 /** Turns one typed event into the complete, synchronized picture of it. Pure. */
 export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
-  const { stage, pacing } = options;
+  const { stage, pacing, fromStands = false } = options;
+  const bench = (over: number) => ({ stage, throughout: fromStands ? over : null });
   const draft = new ScriptDraft();
   draft.significance = significanceOf(event);
 
@@ -59,17 +63,17 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
       event.kind === "pitching_change"
         ? changePitcher(draft, event, pacing)
         : event.kind === "pinch_hitter"
-          ? pinchHit(draft, event, pacing)
+          ? pinchHit(draft, event, { stage, pacing })
           : event.kind === "pinch_runner"
-            ? pinchRun(draft, event, pacing)
+            ? pinchRun(draft, event, { stage, pacing })
             : event.kind === "defensive_shift"
               ? shiftDefense(draft, event, pacing)
               : 0.5;
     draft.quiet.push([0, seconds]);
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
-    if (event.kind === "pinch_hitter" || event.kind === "pinch_runner")
-      fillBench(draft, event, stage);
+    const fromBench = event.kind === "pinch_hitter" || event.kind === "pinch_runner";
+    if (fromStands || fromBench) fillBench(draft, event, bench(seconds));
     return draft.finish(event, seconds);
   }
 
@@ -82,13 +86,14 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     draft.shot({ t: 0, kind: "wide", subject: null });
     const end = awardFirst(draft, event, { t, hurried: pacing === "fast" });
     directResult(draft, event, pacing);
+    if (fromStands) fillBench(draft, event, bench(end));
     return draft.finish(event, end);
   }
 
   draft.quiet.push([0, assembly.ready]);
   const delivery = deliver(draft, event, { assembly, vary });
   directBuildUp(draft, event, { assembly, delivery, vary });
-  let over = act(draft, event, { delivery, vary, hurried: pacing === "fast" });
+  let over = act(draft, event, { delivery, vary, hurried: pacing === "fast", stage, pacing });
   directResult(draft, event, pacing);
 
   const deadAt = over;
@@ -99,18 +104,19 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   } else {
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
-  if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event));
-  if (event.endsGame) over = finale(draft, event, { over, pacing });
+  if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
+  const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
+  // Before a celebration is planned, so that nobody runs through them.
+  postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
+  if (event.endsGame) over = celebrateWin(draft, event, { over, pacing, stage });
   else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
   // A ball over the fence or a runner safe at the bag leaves nothing to crouch for.
   const decided = event.kind === "steal" || (event.kind === "pitch" && event.result === "homerun");
   const relaxed = decided ? Math.min(deadAt, draft.revealAt + 0.5) : deadAt;
-  const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
   if (contactAt !== null) watchPlay(draft, { contactAt, until: relaxed });
   standDown(draft, relaxed);
-  postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
-  fillBench(draft, event, stage);
   const duration = over + (settled ? 0.2 : 0);
+  fillBench(draft, event, bench(duration));
   draft.quiet.push([relaxed, duration]);
   return draft.finish(event, duration);
 };
@@ -118,7 +124,11 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
 const act = (
   draft: ScriptDraft,
   event: Extract<PlayEvent, { kind: "pitch" | "steal" }>,
-  context: { delivery: Delivery; vary: ReturnType<typeof cosmeticFor>; hurried: boolean },
+  context: BuildOptions & {
+    delivery: Delivery;
+    vary: ReturnType<typeof cosmeticFor>;
+    hurried: boolean;
+  },
 ): number => {
   if (event.kind === "steal") return playSteal(draft, event, context);
   if (event.outcome === "foul") return playFoul(draft, event, context);

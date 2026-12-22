@@ -15,6 +15,9 @@ import type { BroadcastOverlayProps, MoreItem } from "../props";
 import ReplayBar from "../ReplayBar";
 import Scorebug from "../Scorebug";
 import { scorebugView, thirdOutView } from "../scorebugView";
+import SeatBar from "../SeatBar";
+import SeatCall from "../SeatCall";
+import SeatPicker from "../SeatPicker";
 import { nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
@@ -25,6 +28,7 @@ import { useHasKeyboard } from "../useHasKeyboard";
 import { useIdleControls } from "../useIdleControls";
 import { useShortcuts } from "../useShortcuts";
 import ViewActions from "../ViewActions";
+import { watchRow } from "../watchRow";
 import {
   BugSlot,
   Caption,
@@ -33,6 +37,7 @@ import {
   LowerSlot,
   Panel,
   PanelHeader,
+  ReplayTag,
   SideSlot,
   Stage,
   TransportSlot,
@@ -48,9 +53,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   onSettingsChange,
   playback,
   replay,
+  autoReplay = false,
   fullscreen,
   floating,
   picture,
+  seat = null,
+  pictureProblem = null,
   alerts,
   voice,
   manager,
@@ -75,7 +83,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     careers: useCareerBook(state),
     revealed,
     pacing: settings.pacing,
-    held: playback.paused || replaying,
+    held: playback.paused || replaying || autoReplay,
     unfolding: playback.unfolding,
     deciding,
   });
@@ -85,7 +93,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   // A game restarted from the final card gets its own final card.
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
-  const showFinal = state.gameOver && !graphic && !replaying && hiddenFinal !== gameKey;
+  const showFinal =
+    state.gameOver && !graphic && !replaying && !autoReplay && hiddenFinal !== gameKey;
 
   const hasKeyboard = useHasKeyboard();
   const closeRef = React.useRef<HTMLButtonElement>(null);
@@ -128,22 +137,54 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       openerRef.current.focus({ preventScroll: true });
   }, [open]);
 
+  // The view from a new seat has to be in sight while it is being chosen.
+  const seatRef = React.useRef(seat);
+  seatRef.current = seat;
+  const choosingSeat = panel === "seat" && seat !== null;
+  React.useEffect(() => {
+    if (!choosingSeat) return;
+    seatRef.current?.onCover(true);
+    return () => seatRef.current?.onCover(false);
+  }, [choosingSeat]);
+
   useShortcuts(settings.shortcuts, {
     k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
     n: playback.onSkip,
     r: replay ? replay.onExit : playback.onReplay,
-    c: () => onSettingsChange({ camera: nextCamera(settings.camera) }),
+    c:
+      settings.watching === "tv"
+        ? () => onSettingsChange({ camera: nextCamera(settings.camera) })
+        : seat && (() => seat.onLook(seat.attention() === "play" ? "screen" : "play")),
     f: fullscreen.onToggle,
     escape: panel ? () => setPanel(null) : null,
   });
 
   const controlsIdle = useIdleControls(
     overlayRef,
-    playback.paused || replaying || deciding || panel !== null || state.gameOver,
+    playback.paused ||
+      replaying ||
+      deciding ||
+      panel !== null ||
+      state.gameOver ||
+      settings.watching === "radio",
   );
 
+  const extras = [
+    ...more,
+    watchRow({
+      settings,
+      onChange: onSettingsChange,
+      pictureProblem,
+      onSeated: () => {
+        setPanel("seat");
+        // The list with the focus in it goes away.
+        setOpenings((count) => count + 1);
+      },
+    }),
+  ];
   const titles: Record<PanelName, string> = {
     settings: "Broadcast settings",
+    seat: "Seat map",
     manager: controls ? "Manager" : "Simulation",
     more: "More",
   };
@@ -154,12 +195,15 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
+          {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
         </BugSlot>
         <LowerSlot
           $covered={deciding || panel !== null}
           $clear={controlsIdle && !settings.captions}
         >
-          {graphic && !replaying && (
+          {seat && graphic && !replaying && <SeatCall graphic={graphic} />}
+          {/* Television puts cards on the picture; in the stands there is only the park. */}
+          {graphic && !replaying && !autoReplay && !seat && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
         </LowerSlot>
@@ -182,7 +226,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             />
           )}
           {panel && (
-            <Panel ref={panelRef} $yields={!inFront} aria-label={panelTitle}>
+            <Panel ref={panelRef} $yields={!inFront} $low={choosingSeat} aria-label={panelTitle}>
               <PanelHeader>
                 <h2>{panelTitle}</h2>
                 <IconButton
@@ -194,7 +238,13 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   <Icon name="close" />
                 </IconButton>
               </PanelHeader>
-              {panel === "more" && <MorePanel items={more} onClose={() => setPanel(null)} />}
+              {panel === "more" && <MorePanel items={extras} onClose={() => setPanel(null)} />}
+              {panel === "seat" && (
+                <SeatPicker
+                  seat={settings.seat}
+                  onChoose={(chosen) => onSettingsChange({ seat: chosen })}
+                />
+              )}
               {panel === "settings" && (
                 <SettingsPanel
                   settings={settings}
@@ -211,7 +261,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             </Panel>
           )}
         </SideSlot>
-        {settings.captions && caption && !floating?.failed && (
+        {settings.captions && settings.watching !== "radio" && caption && !floating?.failed && (
           <Caption $covered={inFront} data-testid="broadcast-caption">
             <strong>{ANNOUNCERS[caption.speaker].first}</strong>
             {caption.text}
@@ -236,7 +286,6 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               onSettingsChange={onSettingsChange}
               canManage={controls !== null}
               gameOver={state.gameOver}
-              hasMore={more.length > 0}
               openPanel={panel}
               onTogglePanel={togglePanel}
             />
@@ -245,17 +294,23 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             <ViewActions
               fullscreen={fullscreen}
               floating={floating}
-              crowded={more.length > 0}
               panelOpen={deciding || panel !== null}
             />
           )}
-          {settings.camera === "free" && !deciding && panel === null && (
-            <FreeViewBar
-              onReset={picture.onResetView}
-              onLeave={() => onSettingsChange({ camera: "auto" })}
-            />
-          )}
+          {settings.watching === "tv" &&
+            picture &&
+            settings.camera === "free" &&
+            !deciding &&
+            panel === null && (
+              <FreeViewBar
+                onReset={picture.onResetView}
+                onLeave={() => onSettingsChange({ camera: "auto" })}
+              />
+            )}
         </TransportSlot>
+        {seat && !replaying && !deciding && panel === null && (
+          <SeatBar seat={seat} idle={controlsIdle} onChangeSeat={() => togglePanel("seat")} />
+        )}
       </Frame>
     </Stage>
   );

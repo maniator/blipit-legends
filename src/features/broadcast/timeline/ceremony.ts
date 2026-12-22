@@ -11,6 +11,8 @@ import type {
 import { sendOff } from "./assemble";
 import { besideBag, headIn } from "./baserunning";
 import { battingSide } from "./cast";
+import { behindRail, lastPart, wayHome, wayOut } from "./dugoutWay";
+import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
 import { castFor, fieldSpot, leadOff, matchStage } from "./stage";
@@ -39,9 +41,10 @@ export const holdStage = (draft: ScriptDraft, event: PlayEvent, stage: Stage | n
     });
   }
   // Whoever was still on the way off keeps walking.
-  matched?.leaving
-    .filter(({ role }) => !role.startsWith("bench_"))
-    .forEach((player, index) => sendOff(draft, player, { index, gone: Infinity }));
+  const arrivals = new Map<string, number[]>();
+  matched?.leaving.forEach((player, index) =>
+    sendOff(draft, player, { index, gone: Infinity, others: [], arrivals }),
+  );
 };
 
 /** A reliever jogs in from the bullpen as the old pitcher walks off. */
@@ -82,33 +85,37 @@ export const changePitcher = (
 const STROLL = 1.7;
 
 /** The hitter due up goes back and someone else walks out with a bat. */
-export const pinchHit = (draft: ScriptDraft, event: SubstitutionEvent, pacing: Shown): number => {
-  const seconds = LENGTH[pacing].pinch;
+export const pinchHit = (
+  draft: ScriptDraft,
+  event: SubstitutionEvent,
+  { stage, pacing }: { stage: Stage | null; pacing: Shown },
+): number => {
   const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
   if (leaving) headIn(draft, leaving.track.role, { t: 0.3, team: event.team });
-  const from = dugoutSpot(event.team);
-  const deck: GroundPoint = [from[0] * 0.45, 3];
-  // Only as much of the way as a stroll with the bat covers, and time for a swing after it.
+  const deck: GroundPoint = [dugoutSpot(event.team)[0] * 0.45, 3];
+  // Up from their seat, if the last picture showed them in it.
+  const seat = stage?.players.find((p) => p.team === event.team && p.playerId === event.inId)?.at;
+  const way = [...(seat ? [seat] : []), ...wayOut(event.team, "relief"), deck];
   const swing = getMotionInfo("bat_loosen").duration + 0.1;
+  const all = routeLength(way) / STROLL + 0.7 + swing;
+  // Only as much of the way as a stroll with the bat covers, and time for a swing after it.
+  const usual = LENGTH[pacing].pinch;
+  const seconds = seat && pacing === "realistic" ? Math.max(usual, all) : usual;
   const swings = seconds > swing + 3;
   const walk = swings ? seconds - swing : seconds * 0.8;
-  const reach = Math.min(1, ((walk - 0.6) * STROLL) / distance(from, deck));
-  const start: GroundPoint = [
-    deck[0] + (from[0] - deck[0]) * reach,
-    deck[1] + (from[1] - deck[1]) * reach,
-  ];
+  const [start, ...via] = lastPart(way, (walk - 0.6) * STROLL);
   const hitter = draft.add({
     role: "relief",
     team: event.team,
     playerId: event.inId,
     at: start,
-    yaw: yawToward(start, deck),
+    yaw: yawToward(start, via[0]),
     side: battingSide(event.after, event.inId),
     throws: "R",
     equipment: { glove: "none", head: "helmet", batUntil: Infinity },
     idle: "bat_walk",
   });
-  hitter.go({ t0: 0, t1: walk, via: [deck], gait: "bat_walk", then: "bat_rest" });
+  hitter.go({ t0: 0, t1: walk, via, gait: "bat_walk", then: "bat_rest" });
   if (swings) hitter.play("bat_loosen", walk, "bat_rest");
   draft.shot({ t: 0, kind: "dugout", subject: "relief" });
   draft.shot({ t: seconds * 0.4, kind: "batter_close", subject: "relief" });
@@ -138,48 +145,56 @@ const stepRound = (from: GroundPoint, to: GroundPoint, standing: GroundPoint): G
   const [x, z] = [standing[0] - from[0], standing[1] - from[1]];
   const aside = x * dz - z * dx;
   const ahead = x * dx + z * dz;
-  if (ahead < 0 || Math.abs(aside) >= ELBOW_ROOM) return [];
+  if (ahead < 0 || ahead > metres || Math.abs(aside) >= ELBOW_ROOM) return [];
   const step = aside > 0 ? -ELBOW_ROOM : ELBOW_ROOM;
   return [[standing[0] + dz * step, standing[1] - dx * step]];
 };
 
 /** Someone jogs out of the dugout and takes over a base; whoever held it jogs off. */
-export const pinchRun = (draft: ScriptDraft, event: PinchRunnerEvent, pacing: Shown): number => {
+export const pinchRun = (
+  draft: ScriptDraft,
+  event: PinchRunnerEvent,
+  { stage, pacing }: { stage: Stage | null; pacing: Shown },
+): number => {
   const { team, base, inId } = event;
   const { longest, speed, after } = JOG_OUT[pacing];
   const old = draft.get(`runner_${(base + 1) as 1 | 2 | 3}`);
   const held = old.where(0).at;
-  const dugout = dugoutSpot(team);
   // Whoever still has a foot on the bag keeps it until the new runner is there.
   const bag = besideBag(base);
   const spot = distance(held, bag) < ELBOW_ROOM + 0.3 ? between(bag, leadOff(base).at, 0.6) : bag;
-  const way = distance(dugout, spot);
-  const share = Math.min(1, (longest * speed) / way);
-  const start = between(spot, dugout, share);
-  const arrive = (way * share) / speed;
+  // Up from their seat, if the last picture showed them in it.
+  const seat = stage?.players.find((p) => p.team === team && p.playerId === inId)?.at;
+  const out = wayHome(spot, team, "relief").reverse();
+  const passing = stepRound(out[out.length - 1], spot, held);
+  const all = [...(seat ? [seat] : []), ...out, ...passing, spot];
+  const way = lastPart(all, longest * speed);
+  const [start, ...via] = way;
+  const arrive = routeLength(way) / speed;
   const runner = draft.add({
     role: "relief",
     team,
     playerId: inId,
     at: start,
-    yaw: yawToward(start, spot),
+    yaw: yawToward(start, via[0]),
     side: "R",
     throws: "R",
     equipment: { glove: "none", head: "helmet" },
     idle: "stand",
   });
-  runner.go({ t0: 0, t1: arrive, via: [spot], yaw: yawToward(spot, [0, -14]) });
-  if (distance(held, dugout) < ELBOW_ROOM) {
+  runner.go({ t0: 0, t1: arrive, via, yaw: yawToward(spot, [0, -14]) });
+  if (behindRail(held, team) || distance(held, dugoutSpot(team)) < ELBOW_ROOM) {
     // Put on second for extra innings straight from the dugout: nobody ever saw them go out.
     old.hide(0);
   } else {
-    const off = [...stepRound(held, dugout, spot), dugout];
-    const t1 = arrive + 0.2 + distance(held, dugout) / 3.6;
+    const home = wayHome(held, team, old.track.role);
+    const off = [...stepRound(held, home[0], spot), ...home];
+    const t1 = arrive + 0.2 + routeLength([held, ...off]) / 3.6;
     old.face(arrive * 0.4, off[0]);
     old.go({ t0: arrive + 0.2, t1, via: off });
     old.hide(t1);
   }
-  const seen = share === 1 && pacing !== "fast";
+  const seen = pacing !== "fast" && way.length === all.length;
   if (seen) draft.shot({ t: 0, kind: "dugout", subject: "relief" });
   draft.shot({ t: seen ? arrive * 0.4 : 0, kind: "runner", subject: "relief" });
   const seconds = arrive + after;

@@ -62,6 +62,7 @@ export const TeamBand = styled.div<{ $color: string; $ink: string }>`
 
 /** What a board is about, under the team it belongs to. */
 export const BandNote = styled.span`
+  color: inherit;
   font-size: ${({ theme }) => theme.fontSizes.xs};
   font-weight: 600;
   line-height: 1.2;

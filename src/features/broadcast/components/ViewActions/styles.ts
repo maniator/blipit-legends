@@ -40,7 +40,7 @@ export const Actions = styled.div<{ $aside: boolean }>`
   }
 `;
 
-export const Label = styled.span<{ $brief: boolean }>`
+export const Label = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.md};
   font-weight: 700;
   white-space: nowrap;
@@ -50,6 +50,6 @@ export const Label = styled.span<{ $brief: boolean }>`
     ${hidden}
   }
   ${cq.smallSideways} {
-    ${({ $brief }) => $brief && hidden}
+    ${hidden}
   }
 `;
