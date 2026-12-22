@@ -294,8 +294,8 @@ export const fieldToss: ClipBuilder = () => {
       at(end, STAND.footR, 0, STEP),
     ],
     gripR: [
-      [0, 0.7],
-      [TOSS_AT - 0.01, 0.7],
+      [0, 0.45],
+      [TOSS_AT - 0.01, 0.45],
       [TOSS_AT + 0.05, 0.2],
       [end, 0.35],
     ],
