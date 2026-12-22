@@ -8,7 +8,7 @@ import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips
 import { finishFrame, type Frame } from "./frame";
 import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
-import { applyReach, ballPoint, palmPoint, solePoint } from "./reach";
+import { applyReach, ballPoint, leanInto, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
 import { CLIPS, GAITS, isLocomotion, type LocomotionName } from "./registry";
 import { BAT } from "./skeleton";
@@ -29,6 +29,8 @@ interface ReadyClip extends CompiledClip {
   clip: AuthoredClip;
   /** Contact point at the marker with no target. */
   contact?: Vec3;
+  /** For the latest ball swung at: how far the hips go out to it and how much the back bends. */
+  lean?: { key: string; hips: Vec3; bend: number };
 }
 const cache = new Map<string, ReadyClip>();
 /** Hardly two slides are alike, so only the latest are kept. */
@@ -142,6 +144,32 @@ const aimBat = (frame: Frame, delta: Vec3, w: number): Frame => {
   };
 };
 
+/** Seconds before and after contact over which the body goes out to a pitch and comes back. */
+const LEAN = [0.42, 0.4] as const;
+
+/**
+ * The hand by the knob carries the bat, and is the first to run out of arm on outside pitches.
+ * What the body has to add at contact is spread over the whole swing, or it would lurch.
+ */
+const leaning = (ready: ReadyClip, frame: Frame, { t, delta }: { t: number; delta: Vec3 }) => {
+  const { contact = 0 } = ready.clip.markers;
+  const share = window(t, contact, ...LEAN);
+  if (share <= 0) return frame;
+  const key = delta.join();
+  if (ready.lean?.key !== key) {
+    const pose = finishFrame(aimBat(sampleClip(ready, contact), delta, 1));
+    const { pelvis, chestRot } = leanInto(pose, "l", { both: true });
+    ready.lean = { key, hips: sub(pelvis, pose.pelvis), bend: chestRot[1] - pose.chestRot[1] };
+  }
+  const { hips, bend } = ready.lean;
+  const [yaw, pitch, roll] = frame.chestRot;
+  return {
+    ...frame,
+    pelvis: addScaled(frame.pelvis, hips, share),
+    chestRot: [yaw, pitch + bend * share, roll],
+  } satisfies Frame;
+};
+
 const sampleAuthored = (name: ClipName, time: number, params: MotionParams, target?: Vec3) => {
   const ready = clipFor(name, params, target);
   const t = localTime(ready.clip, time);
@@ -150,7 +178,8 @@ const sampleAuthored = (name: ClipName, time: number, params: MotionParams, targ
   if (!reach || !target || !ready.contact) return finishFrame(frame);
   const w = window(t, markers[reach.marker] ?? 0, reach.before, reach.after);
   const delta = sub(target, ready.contact);
-  if (reach.with === "bat") return finishFrame(aimBat(frame, delta, w));
+  if (reach.with === "bat")
+    return finishFrame(aimBat(leaning(ready, frame, { t, delta }), delta, w));
   if (reach.with === "glove" || reach.with === "throwing") {
     const pose = finishFrame(frame);
     return applyReach(

@@ -11,7 +11,7 @@ import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { distance, filmGame, label } from "./games.testHelper";
+import { distance, filmGame, jointsOf, label } from "./games.testHelper";
 
 /** Thickness of the bat at the barrel, as a radius. */
 const BARREL = 0.031;
@@ -27,8 +27,10 @@ const batLine = (batter: ActorTrack, t: number): Vec3[] => {
   if (!pose.batDir) return [];
   const length = Math.hypot(...pose.batDir);
   const [x, y, z] = pose.batDir.map((v) => v / length);
-  const left = handPoint("l", { wrist: pose.handL, dir: pose.handDirL, palm: pose.palmL }, GRIP);
-  const right = handPoint("r", { wrist: pose.handR, dir: pose.handDirR, palm: pose.palmR }, GRIP);
+  // The wrists as drawn: an arm that is too short leaves the bat short of where it was planned.
+  const { hand_l, hand_r } = jointsOf(pose);
+  const left = handPoint("l", { wrist: hand_l, dir: pose.handDirL, palm: pose.palmL }, GRIP);
+  const right = handPoint("r", { wrist: hand_r, dir: pose.handDirR, palm: pose.palmR }, GRIP);
   const up = (p: Vec3) => p[0] * x + p[1] * y + p[2] * z;
   const [gx, gy, gz] = up(left) < up(right) ? left : right;
   return Array.from({ length: 79 }, (_, i) => i / 100).map((k) =>

@@ -149,6 +149,41 @@ const easeWrist = (
 };
 
 /**
+ * Leans, steps the hips over and sinks until the arm on this side is long enough for where its
+ * hand is wanted. `both` hands stay put when they hold one bat.
+ */
+export const leanInto = (
+  pose: BodyPose,
+  side: Side,
+  { both = false }: { both?: boolean } = {},
+): BodyPose => {
+  const wrist = side === "l" ? pose.handL : pose.handR;
+  let next = pose;
+  for (let i = 0; i < 4; i += 1) {
+    const shoulder = shoulderOf(solveTorso(next, REST_SKELETON), side, wrist);
+    const line = sub(wrist, shoulder);
+    const short = length(line) - ARM_LIMIT;
+    if (short <= 0.001) break;
+    const pull = scale(normalize(line), short);
+    const shift = legsAllow(next, [pull[0], clamp(pull[1], -0.25, 0.12), pull[2]]);
+    const [yaw, pitch, roll] = next.chestRot;
+    const bend = clamp(-pull[1] * 0.9 + Math.hypot(pull[0], pull[2]) * 0.4, -0.12, 0.2);
+    next = {
+      ...next,
+      pelvis: add(next.pelvis, shift),
+      chestRot: [yaw, clamp(pitch + bend, -0.5, 0.9), roll],
+    };
+    // Everything that rides on the trunk moves with it; the reaching hand stays on the ball.
+    if (both) continue;
+    next =
+      side === "l"
+        ? { ...next, handR: add(next.handR, shift) }
+        : { ...next, handL: add(next.handL, shift) };
+  }
+  return next;
+};
+
+/**
  * Bring a held-ball point to `target`. The arm does what it can; what it cannot reach, the
  * trunk and legs make up by leaning, stepping the hips over and sinking.
  */
@@ -176,26 +211,5 @@ export const applyReach = (
     eased = easeWrist(withHand(pose, side, { ...eased, wrist }), side, authored);
     wrist = wristFor(eased);
   }
-  let next = withHand(pose, side, { ...eased, wrist });
-  for (let i = 0; i < 4; i += 1) {
-    const shoulder = shoulderOf(solveTorso(next, REST_SKELETON), side, wrist);
-    const line = sub(wrist, shoulder);
-    const short = length(line) - ARM_LIMIT;
-    if (short <= 0.001) break;
-    const pull = scale(normalize(line), short);
-    const shift = legsAllow(next, [pull[0], clamp(pull[1], -0.25, 0.12), pull[2]]);
-    const [yaw, pitch, roll] = next.chestRot;
-    const bend = clamp(-pull[1] * 0.9 + Math.hypot(pull[0], pull[2]) * 0.4, -0.12, 0.2);
-    next = {
-      ...next,
-      pelvis: add(next.pelvis, shift),
-      chestRot: [yaw, clamp(pitch + bend, -0.5, 0.9), roll],
-    };
-    // Everything that rides on the trunk moves with it; the reaching hand stays on the ball.
-    next =
-      side === "l"
-        ? { ...next, handR: add(next.handR, shift) }
-        : { ...next, handL: add(next.handL, shift) };
-  }
-  return next;
+  return leanInto(withHand(pose, side, { ...eased, wrist }), side);
 };

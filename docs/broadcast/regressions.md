@@ -17,6 +17,9 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Double play thrown with the back to first               | `regressions/fieldwork`                              |
 | Catcher pops up to throw; hips jump into a tag          | `regressions/fieldwork`                              |
 | Runs end frozen with a foot in the air                  | `regressions/fieldwork`                              |
+| Outfielders brake before a running catch                | `regressions/fieldwork`                              |
+| Front foot flicks across in a double-play turn          | `regressions/fieldwork`, `regressions/pivots`        |
+| Drawn bat short of an outside pitch                     | `regressions/clipping`                               |
 | Ball goes through the glove                             | `regressions/glove`                                  |
 | Ball clips in the glove, off the bat and on the ground  | `regressions/clipping`                               |
 | Pitch thrown while the last runner is leaving           | `timeline/fieldReady`                                |
