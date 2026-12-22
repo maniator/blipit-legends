@@ -1,6 +1,7 @@
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { cosmeticFor } from "./cosmetic";
+import { recordedPitchOf } from "./recordedPitch";
 import type { BenchLine, PlayScript } from "./types";
 
 /**
@@ -37,12 +38,13 @@ const beforehand = ({ before }: LivePlay): Said => {
 
 /** Once everybody has seen what the home hitter did. */
 const afterwards = (event: LivePlay, revealAt: number): Said => {
-  if (event.kind !== "pitch") return null;
+  // Nobody has a cheerful word for a man who was just hit by the ball.
+  if (event.kind !== "pitch" || recordedPitchOf(event)?.call === "hitBatter") return null;
   const { before, outcome, result } = event;
   const t = revealAt + REACTS;
   const full = before.balls === 3 && before.strikes === 2;
   if (full && (result === "strikeout" || result === "walk")) return { t, line: "battle" };
-  if (outcome === "foul" && before.strikes === 2) return { t, line: "stay" };
+  if (outcome === "foul" && !result && before.strikes === 2) return { t, line: "stay" };
   return outcome === "ball" && before.strikes > 0 ? { t, line: "eye" } : null;
 };
 

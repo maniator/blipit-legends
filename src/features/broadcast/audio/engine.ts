@@ -77,6 +77,8 @@ const MAX_REACTIONS = 4;
 const REACTION_HANDOVER = 0.5;
 const VOICE_HANDOVER = 0.06;
 const PLAYER_LEVEL = 0.6;
+/** Seconds a call for the ball can still be answered. */
+const CLAIM_LASTS = 3;
 
 export const createEngine = (options: EngineOptions): Engine => {
   const { ctx, identity, game = "", fetcher, chunkSeconds, onMusic } = options;
@@ -126,8 +128,9 @@ export const createEngine = (options: EngineOptions): Engine => {
   let disposed = false;
   const calls = new Map<UmpireCall, number>();
   const shouted = createRest();
-  /** Whether the last fielder to call for a ball was heard. */
-  let claimed = false;
+  /** When a fielder was last heard calling for a ball. */
+  let claimedAt = -Infinity;
+  const claimed = (): boolean => ctx.currentTime - claimedAt < CLAIM_LASTS;
   /** One umpire has one voice, so a new call replaces the last. */
   const umpire = createSounding(ctx);
   /** So does every player. */
@@ -193,6 +196,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       effects.flush(SKIP_FADE);
       life.skip(SKIP_FADE * 3);
       umpire.flush(SKIP_FADE);
+      claimedAt = -Infinity;
       Object.values(players).forEach((player) => player.flush(SKIP_FADE));
       crowd.calm();
       reactions.flush(SKIP_FADE * 3);
@@ -230,10 +234,10 @@ export const createEngine = (options: EngineOptions): Engine => {
       const voice = voiceOf(by);
       if (!voice || volumes.effects === 0) return;
       // Nobody answers a shout that wasn't heard.
-      if (call === "yours" && !claimed) return;
+      if (call === "yours" && !claimed()) return;
       const recorded = takesOf(call, by).filter((take) => clips.get(take));
       const take = shouted.take(recorded, ctx.currentTime);
-      if (call === "mine") claimed = take !== null;
+      if (call === "mine") claimedAt = take ? ctx.currentTime : -Infinity;
       const buffer = take && clips.get(take);
       if (!buffer) return;
       const source = ctx.createBufferSource();
@@ -247,7 +251,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       });
     },
     playBench: (line) => {
-      if (volumes.effects > 0 && (line !== "hands" || claimed)) dugout(line);
+      if (volumes.effects > 0 && (line !== "hands" || claimed())) dugout(line);
     },
     playCrowd: (reaction, intensity, favors) => {
       if (volumes.crowd === 0 || !repeats.pass(`crowd|${reaction}`, SAME_REACTION_GAP)) return;

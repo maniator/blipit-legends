@@ -101,7 +101,7 @@ export const createStadiumLife = (options: StadiumLifeOptions): StadiumLife => {
       },
       forgetAfter: (now: number): void => {
         rest.forgetAfter(now);
-        due = Math.min(due, now);
+        due = Math.min(due, now + spacing * 0.7);
       },
     };
   };

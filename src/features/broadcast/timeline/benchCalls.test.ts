@@ -38,6 +38,20 @@ describe("what the home bench shouts", () => {
     });
   });
 
+  it("has no cheerful word for a hitter who was hit by the ball, or is out on a foul bunt", () => {
+    const after = (script: PlayScript, change: object) => {
+      const event = { ...script.event, ...change } as PlayScript["event"];
+      return saidIn(withBenchCall({ ...script, event, cues: [] }));
+    };
+    saying("eye").forEach(({ script }) => {
+      expect(after(script, {})).toHaveLength(1);
+      expect(after(script, { result: "walk", recorded: { call: "hitBatter" } })).toEqual([]);
+    });
+    const stays = saying("stay");
+    expect(stays.length).toBeGreaterThan(0);
+    stays.forEach(({ script }) => expect(after(script, { result: "strikeout" })).toEqual([]));
+  });
+
   it("tells a fielder to use two hands only under a high ball he has called for", () => {
     let hands = 0;
     scripts.forEach((script) => {

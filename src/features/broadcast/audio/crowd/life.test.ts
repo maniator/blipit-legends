@@ -7,7 +7,7 @@ import { createStadiumLife } from "./life";
 const MINUTES = 30;
 
 /** Everything one evening in the stands plays, with when. */
-const evening = (seed: string, excitement: number) => {
+const evening = (seed: string, excitement: number, skipEvery = 0) => {
   const heard: { name: string; when: number }[] = [];
   const node = { connect: () => undefined, disconnect: () => undefined, pan: { value: 0 } };
   const ctx = {
@@ -17,6 +17,7 @@ const evening = (seed: string, excitement: number) => {
     createConstantSource: () => ({ start: () => undefined, stop: () => undefined }),
   };
   const sounding = {
+    flush: () => undefined,
     start: ({ buffer }: { buffer: { name: string } }, { when }: { when: number }) =>
       heard.push({ name: buffer.name, when }),
   };
@@ -26,10 +27,17 @@ const evening = (seed: string, excitement: number) => {
     output: node as unknown as AudioNode,
     seed,
     sounding: sounding as unknown as Sounding,
-    chunkSeconds: MINUTES * 60,
+    chunkSeconds: skipEvery ? 12 : MINUTES * 60,
   });
   life.setExcitement(excitement);
   life.setRunning(true);
+  // Turning the crowd off and on again plans anew, as a skip does.
+  for (let now = skipEvery; skipEvery && now < MINUTES * 60; now += skipEvery) {
+    ctx.currentTime = now;
+    life.setRunning(false);
+    heard.splice(0, heard.length, ...heard.filter(({ when }) => when <= now));
+    life.setRunning(true);
+  }
   return heard;
 };
 const voices = (heard: ReturnType<typeof evening>) =>
@@ -64,6 +72,18 @@ describe("life in the stands", () => {
         expect(when - (last.get(name) ?? -Infinity)).toBeGreaterThanOrEqual(40);
         last.set(name, when);
       });
+    });
+  });
+
+  it.each([5, 15])("still rests and spreads its voices when skipping every %s seconds", (every) => {
+    const heard = voices(evening("Harbor Kites", 0.4, every));
+    const gaps = heard.slice(1).map(({ when }, i) => when - heard[i].when);
+    expect(heard.length).toBeGreaterThan(MINUTES / 2);
+    expect(Math.min(...gaps)).toBeGreaterThan(10);
+    const last = new Map<string, number>();
+    heard.forEach(({ name, when }) => {
+      expect(when - (last.get(name) ?? -Infinity)).toBeGreaterThanOrEqual(240);
+      last.set(name, when);
     });
   });
 });
