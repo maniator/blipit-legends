@@ -8,6 +8,7 @@ import VoiceQuestion from "@feat/broadcast/components/VoiceQuestion";
 import { broadcastSupport } from "@feat/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
+import { type NotOpened, useNewGameKeeper } from "@feat/engineGames/hooks/useNewGameKeeper";
 import { reportGameStarted, useGameFinishedReport } from "@feat/gameplay/analytics/useGameReports";
 import Announcements from "@feat/gameplay/components/Announcements";
 import Diamond from "@feat/gameplay/components/Diamond";
@@ -28,7 +29,7 @@ import {
   sanitizeManagerDecisionValues,
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
-import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
+import { SaveNewGameContext, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { PresentationProvider } from "@feat/gameplay/context/presentation";
 import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { useTellGameMoment } from "@feat/gameplay/hooks/useTellGameMoment";
@@ -131,6 +132,26 @@ const keepAsLeagueCopy = (save: SaveRecord) => {
   });
 };
 
+const NOT_OPENED: Record<NotOpened, { title: string; text: string }> = {
+  elsewhere: {
+    title: "This game is open in another tab",
+    text: "Play on there, or close it there and open the game here again.",
+  },
+  newer: {
+    title: "This game was saved by a newer version of the app",
+    text: "Reload the page to update the app, then open the game again. The save is unchanged.",
+  },
+  missing: { title: "This game isn't there any more", text: "Its save was deleted." },
+  damaged: {
+    title: "This game can't be opened",
+    text: "The save is unchanged. You can still export it from the list of saves.",
+  },
+  "no engine": {
+    title: "This game couldn't be opened",
+    text: "Part of the app is missing. Reload the page and try again. The save is unchanged.",
+  },
+};
+
 /** Sits below the presentation provider, where a half-inning ends when the viewer sees it end. */
 const GameMomentTeller: React.FunctionComponent<{
   game: Parameters<typeof useTellGameMoment>[0];
@@ -156,8 +177,8 @@ interface Props {
   onBackToHome?: () => void;
   /** Called when the in-game New Game button is clicked; navigates to /exhibition/new. */
   onNewGame?: () => void;
-  /** Called when a game starts or a save is loaded, with false once it is known not to be saved. */
-  onGameSessionStarted?: (canResume?: boolean) => void;
+  /** Called when a game starts or a save is loaded. */
+  onGameSessionStarted?: () => void;
   /** Setup from /exhibition/new; auto-starts a game when it arrives. */
   pendingGameSetup?: ExhibitionGameSetup | null;
   /** Called after pendingGameSetup is consumed so GamePage can clear it. */
@@ -260,7 +281,10 @@ const GameInner: React.FunctionComponent<Props> = ({
   // The started game whose save is still being made. If another game takes its place first,
   // `leftAt` keeps where it stood, because by then the state on screen is the other game's.
   const gameBeingSavedRef = React.useRef<{ leftAt?: GameProgress } | null>(null);
-  const leaveGameBeingSaved = React.useCallback(() => {
+  const newGameKeeper = useNewGameKeeper(management);
+  const { open: openNewGame, leave: leaveNewGame } = newGameKeeper;
+  /** Call it while that game is still on screen. */
+  const setAsideGameBeingSaved = React.useCallback(() => {
     forgetStartedGame();
     forgetLeftGame();
     if (!gameBeingSavedRef.current) return;
@@ -269,8 +293,18 @@ const GameInner: React.FunctionComponent<Props> = ({
     // Its plays were waiting for its save and must not end up in the other game's.
     actionBufferRef.current.length = 0;
   }, [captureProgress, actionBufferRef]);
+  const leaveGameBeingSaved = React.useCallback(() => {
+    setAsideGameBeingSaved();
+    leaveNewGame();
+  }, [setAsideGameBeingSaved, leaveNewGame]);
 
-  const { isCommitting } = useGameHistorySync(rxSaveIdRef, wasAlreadyFinalOnLoad, seasonGameIdRef);
+  const { isCommitting } = useGameHistorySync(
+    rxSaveIdRef,
+    wasAlreadyFinalOnLoad,
+    seasonGameIdRef,
+    newGameKeeper.current,
+    newGameKeeper.notSaved === null,
+  );
   useSeasonGameSync(seasonGameIdRef);
   useSeasonGameProgress(seasonGameIdRef, management, gameKey);
   useGameFinishedReport({
@@ -316,7 +350,9 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
   const [rxAutoSave, setRxAutoSave] = React.useState<ResumableGame | null>(null);
   // Where this tab's game stood when the page was reloaded or left, ahead of what its save holds.
-  const [leftGame] = React.useState(() => (restoredRef.current ? null : readLeftGame()));
+  const [leftGame, setLeftGame] = React.useState(() =>
+    restoredRef.current ? null : readLeftGame(),
+  );
   // Set once it is certain that there is no game to show: a reload with nothing to continue, or
   // a save that was never filled in.
   const [nothingToContinue, setNothingToContinue] = React.useState(false);
@@ -327,6 +363,12 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
   React.useEffect(() => {
     if (restoredRef.current) return;
+    // It carries all it needs, and may be ahead of its save or not have one yet.
+    if (leftGame?.engineGame) {
+      restoredRef.current = true;
+      setRxAutoSave(leftGame);
+      return;
+    }
     let cancelled = false;
     const progress = seasonGameLeft === null ? null : readSeasonGameProgress(seasonGameLeft);
     const findGame = async (): Promise<ResumableGame | "saved" | null> => {
@@ -365,6 +407,93 @@ const GameInner: React.FunctionComponent<Props> = ({
     setRxAutoSave(matched);
   }, [saves, seasonGameLeft, leftGame]);
 
+  const [notOpened, setNotOpened] = React.useState<{ why: NotOpened; name?: string } | null>(null);
+
+  /**
+   * Puts a saved game on screen, with the settings it was saved with. A game on the new engine has
+   * to be read first, so that one follows a moment later.
+   *
+   * @returns Whether it is on screen.
+   */
+  const showSave = React.useCallback(
+    (save: ResumableGame): boolean | Promise<boolean> => {
+      const show = (setup: GameSaveSetup, gameOver: boolean) => {
+        setStrategy(setup.strategy);
+        setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
+        setManagedTeam(setup.managedTeam ?? 0);
+        setManagerMode(setup.managerMode && setup.managedTeam !== null);
+        maybeShowStealClampToast(setup.decisionValues, setShowStealClampToast);
+        setDecisionValues(
+          setup.decisionValues != null
+            ? sanitizeManagerDecisionValues(setup.decisionValues)
+            : getDefaultDecisionValues(),
+        );
+        // A season game has no save of its own; its result goes to the season instead.
+        rxSaveIdRef.current = save.id || null;
+        seasonGameIdRef.current = setup.seasonGameId;
+        // If its result was counted already, history sync must not do it again.
+        setWasAlreadyFinalOnLoad(gameOver);
+        setNotOpened(null);
+        setGameActive(true);
+        onGameSessionStarted?.();
+      };
+
+      const { stateSnapshot: snap } = save;
+      if (save.onNewEngine || save.engineGame) {
+        return openNewGame(save, setAsideGameBeingSaved).then((opened) => {
+          if (!opened) return false;
+          if (!opened.ok && opened.why === "missing" && save === leftGame) {
+            // This tab's last game was deleted since, so the next best save goes on.
+            forgetLeftGame();
+            restoredRef.current = false;
+            setLeftGame(null);
+            return false;
+          }
+          if (!opened.ok) {
+            setNotOpened({ why: opened.why, name: save.name });
+            setNothingToContinue(true);
+            return false;
+          }
+          // What is left there belongs to the game before.
+          actionBufferRef.current.length = 0;
+          reinitSeed(opened.labels.seed);
+          show(opened.labels.setup, opened.game.view.gameOver && opened.settled);
+          return true;
+        });
+      }
+      if (!snap) return false;
+      if (snap.rngState !== null) {
+        restoreSeed(save.seed);
+        restoreRng(snap.rngState);
+      } else {
+        reinitSeed(save.seed);
+      }
+      dispatch({
+        type: "restore_game",
+        payload: {
+          ...snap.state,
+          teamLabels: resolveRestoreLabels(snap.state, customTeams),
+          gameInstanceId: resolveInstanceId(save, snap.state),
+        },
+      });
+      show(save.setup, snap.state.gameOver === true);
+      return true;
+    },
+    [
+      dispatch,
+      actionBufferRef,
+      openNewGame,
+      setAsideGameBeingSaved,
+      leftGame,
+      customTeams,
+      setStrategy,
+      setManagedTeam,
+      setManagerMode,
+      setDecisionValues,
+      onGameSessionStarted,
+    ],
+  );
+
   // Restore state from the RxDB save as soon as it is loaded and auto-activate the session.
   // Guard against double-dispatch if customTeams updates after the initial restore.
   const prevRxAutoSaveRef = React.useRef<ResumableGame | null>(null);
@@ -372,66 +501,20 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (!rxAutoSave || rxAutoSave === prevRxAutoSaveRef.current) return;
     if (customTeamsLoading) return; // defer until custom teams are loaded
     prevRxAutoSaveRef.current = rxAutoSave;
-    const { stateSnapshot: snap, setup } = rxAutoSave;
-    if (!snap) return;
-    if (snap.rngState !== null) {
-      restoreSeed(rxAutoSave.seed);
-      restoreRng(snap.rngState);
-    } else {
-      reinitSeed(rxAutoSave.seed);
-    }
-    dispatch({
-      type: "restore_game",
-      payload: {
-        ...snap.state,
-        teamLabels: resolveRestoreLabels(snap.state, customTeams),
-        gameInstanceId: resolveInstanceId(rxAutoSave, snap.state),
-      },
-    });
-    setStrategy(setup.strategy);
-    setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
-    setManagedTeam(setup.managedTeam ?? 0);
-    setManagerMode(setup.managerMode && setup.managedTeam !== null);
-    maybeShowStealClampToast(setup.decisionValues, setShowStealClampToast);
-    setDecisionValues(
-      setup.decisionValues != null
-        ? sanitizeManagerDecisionValues(setup.decisionValues)
-        : getDefaultDecisionValues(),
-    );
-    // A season game has no save of its own; its result goes to the season instead.
-    rxSaveIdRef.current = rxAutoSave.id || null;
-    seasonGameIdRef.current = setup.seasonGameId;
-    // If the restored save was already FINAL, mark it so history sync skips re-commit.
-    setWasAlreadyFinalOnLoad(snap.state.gameOver === true);
-    setGameActive(true);
-    onGameSessionStarted?.();
-  }, [
-    dispatch,
-    rxAutoSave,
-    customTeams,
-    customTeamsLoading,
-    setStrategy,
-    setManagedTeam,
-    setManagerMode,
-    setDecisionValues,
-    onGameSessionStarted,
-  ]);
+    void showSave(rxAutoSave);
+  }, [rxAutoSave, customTeamsLoading, showSave]);
 
-  // The new engine's games can't be saved yet. Where it is switched on but could not be loaded,
-  // or can't play these teams, today's engine plays, and that game is saved like any other.
+  // Where the new engine is switched on but could not be loaded, or can't play these teams,
+  // today's engine plays. So who saves a game is known once it has started.
   const isNewEngineGame = useIsNewEngineGame();
-  const saveIfClassicRef = React.useRef<(() => void) | null>(null);
+  const saveStartedRef = React.useRef<((isNew: boolean) => void) | null>(null);
   React.useEffect(() => {
-    const save = saveIfClassicRef.current;
-    saveIfClassicRef.current = null;
-    if (!isNewEngineGame) save?.();
+    const save = saveStartedRef.current;
+    saveStartedRef.current = null;
+    save?.(isNewEngineGame);
     // One start at a time: the key changes together with the game.
   }, [gameKey, isNewEngineGame]);
-  // Without a save there is nothing to come back to, so nothing may offer that.
-  React.useEffect(() => {
-    if (isNewEngineGame) onGameSessionStarted?.(false);
-  }, [gameKey, isNewEngineGame, onGameSessionStarted]);
-  useWarnBeforeLeaving(isNewEngineGame && !gameOver);
+  useWarnBeforeLeaving(newGameKeeper.notSaved !== null && !gameOver);
 
   const handleStart = (
     start: ExhibitionGameSetup,
@@ -454,6 +537,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     const onNewEngine = isNewEngineOn() && seasonGameId === undefined;
     leaveGameBeingSaved();
     markOtherGameStarted();
+    setNotOpened(null);
     // A fresh game is never "already final".
     setWasAlreadyFinalOnLoad(false);
     // Exhibition games (no seasonGameId) always allow manager mode.
@@ -527,8 +611,17 @@ const GameInner: React.FunctionComponent<Props> = ({
         });
     };
     if (!pendingGameSetup?.disableSave) {
-      if (onNewEngine) saveIfClassicRef.current = saveNewGame;
-      else saveNewGame();
+      if (onNewEngine) {
+        saveStartedRef.current = (isNew) => {
+          if (!isNew) return saveNewGame();
+          rxSaveIdRef.current = gameInstanceId;
+          newGameKeeper.begin({
+            name: `${awayTeamLabel} vs ${homeTeamLabel}`,
+            seed: currentSeedStr(),
+            createdAt: Date.now(),
+          });
+        };
+      } else saveNewGame();
     }
 
     setGameActive(true);
@@ -613,66 +706,21 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (pendingLoadSave === prevPendingLoad.current) return;
     prevPendingLoad.current = pendingLoadSave;
 
-    const snap = pendingLoadSave.stateSnapshot;
-    if (!snap) {
+    if (!pendingLoadSave.stateSnapshot) {
       // No snapshot available — clear the pending state but don't restore.
       setNothingToContinue(true);
       onConsumePendingLoad?.();
       return;
     }
     leaveGameBeingSaved();
-
-    if (snap.rngState !== null) {
-      restoreSeed(pendingLoadSave.seed);
-      restoreRng(snap.rngState);
-    } else {
-      reinitSeed(pendingLoadSave.seed);
-    }
-    dispatch({
-      type: "restore_game",
-      payload: {
-        ...snap.state,
-        teamLabels: resolveRestoreLabels(snap.state, customTeams),
-        gameInstanceId: resolveInstanceId(pendingLoadSave, snap.state),
-      },
-    });
-
-    const setup = pendingLoadSave.setup;
     markOtherGameStarted();
-    seasonGameIdRef.current = setup.seasonGameId;
-    setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
-    setManagerMode(setup.managerMode && setup.managedTeam !== null);
-    setManagedTeam(setup.managedTeam ?? 0);
-    setStrategy(setup.strategy);
-    maybeShowStealClampToast(setup.decisionValues, setShowStealClampToast);
-    setDecisionValues(
-      setup.decisionValues != null
-        ? sanitizeManagerDecisionValues(setup.decisionValues)
-        : getDefaultDecisionValues(),
-    );
-
     keepAsLeagueCopy(pendingLoadSave);
-    rxSaveIdRef.current = pendingLoadSave.id;
-    // If the loaded save was already FINAL, mark it so history sync skips re-commit.
-    setWasAlreadyFinalOnLoad(snap.state.gameOver === true);
-    setGameActive(true);
-    onGameSessionStarted?.();
+    void showSave(pendingLoadSave);
     onConsumePendingLoad?.();
     return () => {
       prevPendingLoad.current = null;
     };
-  }, [
-    pendingLoadSave,
-    dispatch,
-    customTeams,
-    setManagerMode,
-    setManagedTeam,
-    setStrategy,
-    setDecisionValues,
-    onGameSessionStarted,
-    onConsumePendingLoad,
-    leaveGameBeingSaved,
-  ]);
+  }, [pendingLoadSave, showSave, onConsumePendingLoad, leaveGameBeingSaved]);
 
   // ── Modal-triggered save load ─────────────────────────────────────────────
   // Directly restores game state when the user loads a save from within the
@@ -681,61 +729,24 @@ const GameInner: React.FunctionComponent<Props> = ({
   // false→true gameActive dance needed now that the scheduler no longer reads
   // gameStateRef inside the timeout callback (the stale-ref guard was removed).
   const handleModalLoad = React.useCallback(
-    (slot: SaveRecord) => {
-      const snap = slot.stateSnapshot;
-      if (!snap) return;
+    (slot: SaveRecord): boolean | Promise<boolean> => {
+      if (!slot.stateSnapshot) return false;
 
       // Prevent the auto-resume effect from re-running while we restore.
       restoredRef.current = true;
-      leaveGameBeingSaved();
-
-      if (snap.rngState !== null) {
-        restoreSeed(slot.seed);
-        restoreRng(snap.rngState);
-      } else {
-        reinitSeed(slot.seed);
+      if (slot.onNewEngine) {
+        // Until it is open, the game on screen goes on and stays saved.
+        return Promise.resolve(showSave(slot)).then((isShown) => {
+          if (isShown) markOtherGameStarted();
+          return isShown;
+        });
       }
-      dispatch({
-        type: "restore_game",
-        payload: {
-          ...snap.state,
-          teamLabels: resolveRestoreLabels(snap.state, customTeams),
-          gameInstanceId: resolveInstanceId(slot, snap.state),
-        },
-      });
-
-      const { setup } = slot;
+      leaveGameBeingSaved();
       markOtherGameStarted();
-      // The league game being watched, if any, ends here: its result must not come from this save.
-      seasonGameIdRef.current = setup.seasonGameId;
-      setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
-      setManagerMode(setup.managerMode && setup.managedTeam !== null);
-      setManagedTeam(setup.managedTeam ?? 0);
-      setStrategy(setup.strategy);
-      maybeShowStealClampToast(setup.decisionValues, setShowStealClampToast);
-      setDecisionValues(
-        setup.decisionValues != null
-          ? sanitizeManagerDecisionValues(setup.decisionValues)
-          : getDefaultDecisionValues(),
-      );
-
       keepAsLeagueCopy(slot);
-      rxSaveIdRef.current = slot.id;
-      // If the loaded save was already FINAL, mark it so history sync skips re-commit.
-      setWasAlreadyFinalOnLoad(snap.state.gameOver === true);
-      setGameActive(true); // no-op if already active; triggers scheduler if game was over
-      onGameSessionStarted?.();
+      return showSave(slot);
     },
-    [
-      dispatch,
-      customTeams,
-      setManagerMode,
-      setManagedTeam,
-      setStrategy,
-      setDecisionValues,
-      onGameSessionStarted,
-      leaveGameBeingSaved,
-    ],
+    [showSave, leaveGameBeingSaved],
   );
 
   const noGame = nothingToContinue && !gameActive;
@@ -743,6 +754,33 @@ const GameInner: React.FunctionComponent<Props> = ({
   return (
     <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
       <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
+      {notOpened && (
+        <GameNote
+          variant="warn"
+          // With another game on screen, "this game" would be that one.
+          title={gameActive ? `"${notOpened.name}" wasn't opened` : NOT_OPENED[notOpened.why].title}
+          action={
+            gameActive && (
+              <ActionBtn type="button" onClick={() => setNotOpened(null)}>
+                OK
+              </ActionBtn>
+            )
+          }
+        >
+          {gameActive && `${NOT_OPENED[notOpened.why].title}. `}
+          {NOT_OPENED[notOpened.why].text}
+        </GameNote>
+      )}
+      {isNewEngineGame && newGameKeeper.notSaved === "failed" && (
+        <GameNote variant="warn" title="This game isn't being saved">
+          You can play on. This device may be out of space. What was saved before is still there.
+        </GameNote>
+      )}
+      {isNewEngineGame && newGameKeeper.notSaved === "deleted" && (
+        <GameNote variant="info" title="This game's save was deleted">
+          You can play on. To keep the game, choose &quot;Save current game&quot; under Saves.
+        </GameNote>
+      )}
       {noGame && (
         <StatusBanner
           variant="info"
@@ -777,20 +815,22 @@ const GameInner: React.FunctionComponent<Props> = ({
       )}
       <GameDiv $broadcast={inBroadcast} data-engine={isNewEngineGame ? "new" : "classic"}>
         {!inBroadcast && <LineScore />}
-        <GameControls
-          key={gameKey}
-          onNewGame={handleNewGame}
-          gameStarted={gameActive}
-          onLoadSave={handleModalLoad}
-          onBackToHome={onBackToHome}
-          isCommitting={isCommitting}
-          managerModeAllowed={managerModeAllowed}
-          view={gameView}
-          onViewChange={handleViewChange}
-          broadcastProblem={broadcastProblem}
-          broadcastFailure={broadcastFailure}
-          onBroadcastUnavailable={setBroadcastFailure}
-        />
+        <SaveNewGameContext.Provider value={newGameKeeper.saveNow}>
+          <GameControls
+            key={gameKey}
+            onNewGame={handleNewGame}
+            gameStarted={gameActive}
+            onLoadSave={handleModalLoad}
+            onBackToHome={onBackToHome}
+            isCommitting={isCommitting}
+            managerModeAllowed={managerModeAllowed}
+            view={gameView}
+            onViewChange={handleViewChange}
+            broadcastProblem={broadcastProblem}
+            broadcastFailure={broadcastFailure}
+            onBroadcastUnavailable={setBroadcastFailure}
+          />
+        </SaveNewGameContext.Provider>
         <GameBody $single={inBroadcast}>
           {!inBroadcast && (
             <FieldPanel>
