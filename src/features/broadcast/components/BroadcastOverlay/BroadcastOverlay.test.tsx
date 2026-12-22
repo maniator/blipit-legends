@@ -280,6 +280,21 @@ describe("manager decisions", () => {
     });
   });
 
+  it.each([
+    ["returns to a waiting decision after a change", false],
+    ["leaves the panel open for more changes while paused", true],
+  ])("%s", (_, paused) => {
+    const pendingDecision: DecisionType = { kind: "bunt" };
+    const { props, update } = setup({ pendingDecision });
+    update({ pendingDecision }, { playback: { ...props.playback, paused } });
+    press("Manager");
+    press("Substitution");
+    press("Change Pitcher");
+    const decision = screen.getByRole("group", { name: "Manager decision" });
+    if (paused) expect(decision).not.toHaveFocus();
+    else expect(decision).toHaveFocus();
+  });
+
   it("offers only AI tuning in spectator games", () => {
     const { controls: _none, tuning } = manager();
     setup(

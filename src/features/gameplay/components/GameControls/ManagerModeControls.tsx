@@ -21,13 +21,15 @@ type Props = {
   onStrategyChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onManagedTeamChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onRequestNotifPermission: () => void;
+  onSubstituted?: () => void;
 };
 
 /** Inner sub-component that accesses game context for the substitution button. */
 const SubstitutionButton: React.FunctionComponent<{
   managedTeam: 0 | 1;
   teams: string[];
-}> = ({ managedTeam, teams }) => {
+  onSubstituted?: () => void;
+}> = ({ managedTeam, teams, onSubstituted }) => {
   const {
     dispatch,
     lineupOrder,
@@ -85,6 +87,7 @@ const SubstitutionButton: React.FunctionComponent<{
           onSubstitute={(payload) => {
             dispatch({ type: "make_substitution", payload: { teamIdx: managedTeam, ...payload } });
             setShowPanel(false);
+            onSubstituted?.();
           }}
           onClose={() => setShowPanel(false)}
         />
@@ -105,6 +108,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
   onStrategyChange,
   onManagedTeamChange,
   onRequestNotifPermission,
+  onSubstituted,
 }) => (
   <>
     <ToggleLabel>
@@ -135,7 +139,13 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             <option value="power">Power</option>
           </Select>
         </ToggleLabel>
-        {gameStarted && !gameOver && <SubstitutionButton managedTeam={managedTeam} teams={teams} />}
+        {gameStarted && !gameOver && (
+          <SubstitutionButton
+            managedTeam={managedTeam}
+            teams={teams}
+            onSubstituted={onSubstituted}
+          />
+        )}
         {notifPermission === "granted" && (
           <NotifBadge $ok={true} data-testid="notif-permission-badge">
             🔔 on
