@@ -1,7 +1,8 @@
+import { autogenVersionFor } from "@feat/league/autogen/generateLeagueTeams";
 import type { SeasonTeamsRecipe } from "@feat/league/autogen/generateSeasonTeams";
 
 import { parityFromSlider } from "./parityFromSlider";
-import { generatedTeamCount, type WizardState } from "./wizardReducer";
+import { generatedTeamCount, seasonFormatOf, type WizardState } from "./wizardReducer";
 
 /** What to generate for this setup, or null when the player brings all teams. */
 export function seasonTeamsRecipe(state: WizardState): SeasonTeamsRecipe | null {
@@ -13,6 +14,7 @@ export function seasonTeamsRecipe(state: WizardState): SeasonTeamsRecipe | null 
     parity: parityFromSlider(state.autogenParity),
     masterSeed: state.masterSeed,
     autogenSubSeed: state.autogenSeed,
+    version: autogenVersionFor(seasonFormatOf(state).teams),
   };
 }
 

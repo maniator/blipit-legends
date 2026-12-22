@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 
 import * as React from "react";
 
+import { makeEngineGameStore } from "@feat/engineGames/storage/engineGameStore";
 import { makeSaveStore } from "@feat/saves/storage/saveStore";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { RxDatabaseProvider } from "rxdb/plugins/react";
@@ -10,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
+import { startNewEngineGame } from "@test/helpers/newEngine";
 
 import { useSaveStore } from "./useSaveStore";
 
@@ -62,6 +64,27 @@ describe("useSaveStore", () => {
 
     await waitFor(() => expect(result.current.saves).toHaveLength(1));
     expect(result.current.saves[0].name).toBe("Test Save");
+  });
+
+  it("shows no list before it has the games of both engines", async () => {
+    const setup = { homeTeamId: "A", awayTeamId: "B", seed: "abc", setup: {} as never };
+    await testStore.createSave(setup, { id: "save_1" });
+    const { session } = startNewEngineGame(1, { gameInstanceId: "game_1" });
+    const { running, view } = session();
+    const app = { name: "", seed: "1", createdAt: 1, setup: setup.setup, view };
+    await makeEngineGameStore(async () => db).create({ running, app });
+
+    const lengths = new Set<number>();
+    const { result } = renderHook(
+      () => {
+        const store = useSaveStore();
+        lengths.add(store.saves.length);
+        return store;
+      },
+      { wrapper: makeWrapper(db) },
+    );
+    await waitFor(() => expect(result.current.saves).toHaveLength(2));
+    expect([...lengths]).toEqual([0, 2]);
   });
 
   it("reactively removes saves when deleted", async () => {

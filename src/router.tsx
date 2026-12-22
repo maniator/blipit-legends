@@ -8,7 +8,7 @@ import RootLayout from "@feat/gameplay/components/RootLayout";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
-import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
+import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { appLog } from "@shared/utils/logger";
 import {
   createBrowserRouter,
@@ -61,9 +61,10 @@ function HomeRoute() {
         if (docs.length > 0) {
           const s = docs[0].toJSON() as unknown as SeasonRecord;
           setActiveSeasonId(s.id);
-          const totalGameDays = getTotalGameDays(s.preset, s.seasonLength);
-          const displayDay = Math.min(s.currentGameDay + 1, totalGameDays);
-          setActiveSeasonLabel(`${s.name} · day ${displayDay} / ${totalGameDays}`);
+          const { day, totalDays, isInFinal } = seasonProgressOf(s);
+          setActiveSeasonLabel(
+            `${s.name} · ${isInFinal ? "the final" : `day ${day} / ${totalDays}`}`,
+          );
         } else {
           setActiveSeasonId(null);
           setActiveSeasonLabel(null);

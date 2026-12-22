@@ -66,6 +66,7 @@ const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => 
 });
 
 const playedGame: GameBreakdown = {
+  finalGame: null,
   gameDay: 2,
   innings: 9,
   lineScore: [

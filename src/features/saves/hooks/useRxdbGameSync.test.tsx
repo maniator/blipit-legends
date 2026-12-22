@@ -13,6 +13,7 @@ import {
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { someNewGame } from "@test/helpers/newEngine";
 import { makeContextValue } from "@test/testHelpers";
 
 import { useRxdbGameSync } from "./useRxdbGameSync";
@@ -76,7 +77,9 @@ describe("useRxdbGameSync", () => {
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={ctx.current}>
-            <NewEngineGameContext.Provider value={true}>{children}</NewEngineGameContext.Provider>
+            <NewEngineGameContext.Provider value={someNewGame}>
+              {children}
+            </NewEngineGameContext.Provider>
           </GameContext.Provider>
         ),
       },
@@ -98,7 +101,7 @@ describe("useRxdbGameSync", () => {
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
           <GameContext.Provider value={now.ctx}>
-            <NewEngineGameContext.Provider value={now.onNew}>
+            <NewEngineGameContext.Provider value={now.onNew ? someNewGame : null}>
               {children}
             </NewEngineGameContext.Provider>
           </GameContext.Provider>

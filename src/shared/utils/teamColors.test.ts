@@ -7,6 +7,7 @@ import {
   matchupColors,
   TEAM_COLOR_OPTIONS,
   teamColorsOf,
+  textOn,
   uniformColors,
 } from "./teamColors";
 
@@ -129,5 +130,14 @@ describe("uniformColors", () => {
     expect(uniformColors({ primary: "#f2f2f2", secondary: "#e8d9b5" }, "home").lettering).toBe(
       "#17181b",
     );
+  });
+});
+
+describe("textOn", () => {
+  it.each([
+    ["#0b2a5b", "#f5f5f2"],
+    ["#ffd700", "#17181b"],
+  ])("writes on %s in %s", (background, ink) => {
+    expect(textOn(background)).toBe(ink);
   });
 });
