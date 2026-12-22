@@ -1,9 +1,11 @@
 import type { DefensivePosition, GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { distance, fenceDistance, HOME, yawToward } from "@feat/broadcast/field/geometry";
-import { getMotionInfo, getMotionPoint, WALL_BEHIND } from "@feat/broadcast/motion";
+import { BASES, distance, fenceDistance, HOME, yawToward } from "@feat/broadcast/field/geometry";
+import { getMotionPoint, WALL_BEHIND } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import type { BattedBallRecord } from "@feat/gameplay/context/ballInPlay/record";
 
+import { throwTime } from "./ballistics";
+import { leadOf, quickestRelease, REACT } from "./handling";
 import { offsetBy } from "./route";
 
 /**
@@ -29,8 +31,8 @@ export interface FielderAt {
 
 const FEET = 0.3048;
 /** Seconds after contact that a fielder sets off, and that the first step costs. */
-const SETTING_OFF = 0.28 + 0.2;
-/** Metres a second someone covers on the way to a ball, and flat out into a dive. */
+const SETTING_OFF = REACT + 0.2;
+/** Metres a second someone covers on the way to a ball, and flat out. */
 const RUN = 6.4;
 export const SPRINT = 7.6;
 /** Metres from the wall within which a fielder ends up against it. */
@@ -38,6 +40,8 @@ const AT_WALL = 3;
 const WALL_LEAP = 3.5;
 /** Seconds more than the simulator's that a ball to the wall may take. */
 const HANGS_UP = 0.9;
+/** Metres someone who catches it at a run needs to come to a stand. */
+const PULLING_UP = 7;
 /** Metres a fielder has to have run for a dive to go straight ahead. */
 const OUT_OF_A_RUN = 2.2;
 /** Reached for with the arm across the body. */
@@ -50,7 +54,6 @@ export const recordedSpot = ({ x, y }: { x: number; y: number }): GroundPoint =>
 
 const catchOf = (motion: MotionName, throws: "L" | "R", target?: Vec3): Vec3 =>
   getMotionPoint(motion, "catch", { side: throws, target }) ?? [0, 1.5, 0.5];
-const leadOf = (motion: MotionName): number => getMotionInfo(motion).markers.catch ?? 0.5;
 
 /** `from` toward `to`, but no further than `most`. */
 const within = (from: GroundPoint, to: GroundPoint, most: number): GroundPoint => {
@@ -144,13 +147,56 @@ export const recordedCatch = (
     const secured = againstTheWall(motion, fielder, { ground, time });
     if (secured) return secured;
   }
-  const running = effort === "running" && time > 1.8 && distance(spot, ground) > 5;
+  // On the run if there is no time to get under it, and room to pull up in front of the wall.
+  const metres = distance(spot, ground);
+  const early = time - SETTING_OFF - leadOf("field_catch_high");
+  const hurried = metres > 5 && (effort === "running" || metres > early * SPRINT);
+  const running = hurried && time > 1.8 && gap > PULLING_UP;
   const motion = effort === "leap" ? "field_leap" : running ? "field_catch_run" : "field_catch_high"; // prettier-ignore
   const [x, height, z] = catchOf(motion, throws);
   const spare = Math.max(0, time - SETTING_OFF - (running ? 0 : leadOf(motion)));
-  const reached = within(spot, ground, spare * (running ? SPRINT : RUN) + Math.hypot(x, z));
+  const reached = within(spot, ground, spare * SPRINT + Math.hypot(x, z));
   // Room to pull up in front of the wall.
   const limit = fenceDistance(angleOf(reached)) - 1.5;
   const at = within(HOME, reached, limit);
-  return { time, at: [at[0], height, at[1]], motion };
+  // On a bullet the hands go up as soon as anybody can react.
+  const soonest = REACT + leadOf(motion);
+  return { time: Math.max(time, soonest), at: [at[0], height, at[1]], motion };
+};
+
+/** Seconds from contact to first base, on the picture's clock. */
+export const TO_FIRST = 4.75;
+/** Slowest that a ball still rolls to somebody, metres a second on the whole way. */
+const DRIBBLES = 5;
+/** How deep in front of the feet a grounder is picked up, metres. */
+const LOW = 0.16;
+
+/**
+ * A ball on the ground to an infielder. For a hit the ball itself is what is late: `late` is by
+ * how many seconds the throw to first misses the hitter, who runs on a fixed clock. So whoever has
+ * it throws at once, instead of standing there until the runner is safe.
+ */
+export const recordedGrounder = (
+  { spot, throws, position }: FielderAt,
+  { fieldedAt }: BattedBallRecord,
+  { late, fumbles }: { late: number | null; fumbles: number },
+): Secured | null => {
+  if (!fieldedAt) return null;
+  const wanted = recordedSpot(fieldedAt);
+  const motion = "field_ground";
+  const depth = Math.max(3, distance(wanted, HOME));
+  const released = quickestRelease(0, motion);
+  const needed =
+    late === null ? 0 : TO_FIRST + late - throwTime(distance(wanted, BASES[0])) - released;
+  const slowest = Math.max(fieldedAt.time, depth / DRIBBLES);
+  const time = Math.max(0.7, fieldedAt.time, Math.min(needed - fumbles, slowest));
+  const [x, , z] = catchOf(motion, throws);
+  const steps = Math.max(0, time - SETTING_OFF - leadOf(motion)) * RUN;
+  const at = within(spot, wanted, steps + Math.hypot(x, z));
+  if (distance(at, HOME) < 3) return null;
+  // Across the body for whoever has it on the side of the throwing hand.
+  const yaw = yawToward(spot, HOME);
+  const left = (at[0] - spot[0]) * Math.cos(yaw) - (at[1] - spot[1]) * Math.sin(yaw);
+  const backhand = position !== "C" && left * (throws === "R" ? 1 : -1) < -1.4;
+  return { time, at: [at[0], LOW, at[1]], motion: backhand ? "field_backhand" : motion };
 };

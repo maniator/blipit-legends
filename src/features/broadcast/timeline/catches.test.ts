@@ -141,9 +141,11 @@ describe("catches, dives and tag-ups over whole games", () => {
         for (let t = waits.t0 + 0.3; t <= caught; t += 0.1) expect(foot(t), id).toBeLessThan(0.22);
         expect(distance(sampleRoot(track, caught + 2).at, bag), id).toBeGreaterThan(7);
         // Seen on the way, not only at the end.
-        const cut = script.shots.find(({ kind, subject }) => kind === "runner" && subject === role);
+        const cuts = script.shots.filter((s) => s.kind === "runner" && s.subject === role);
         const lead = event.moves.filter(({ from, to }) => typeof from === "number" && to !== from);
-        if (lead.length === 1) expect(cut!.t - caught, id).toBeCloseTo(0.3);
+        if (lead.length === 1) expect(cuts.at(-1)!.t - caught, id).toBeCloseTo(0.3);
+        // And before it, waiting on the bag, when the ball is up long enough to look away.
+        if (caught - waits.t0 > 4.7) expect(cuts.length, id).toBe(2);
         seen++;
       }
     }

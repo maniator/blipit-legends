@@ -1,5 +1,5 @@
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
-import { isSubstitution } from "@feat/gameplay/context/playEvents";
+import { battedBallOf, isSubstitution } from "@feat/gameplay/context/playEvents";
 
 const BY_RESULT: Record<string, number> = {
   homerun: 0.72,
@@ -25,6 +25,9 @@ export const significanceOf = (event: PlayEvent): number => {
   const lead = (score: readonly number[]): number => score[team] - score[1 - team];
   const swing = lead(before.score) <= 0 && lead(after.score) > 0 ? 0.2 : 0;
   const threat = event.endsHalf && before.baseLayout.filter(Boolean).length >= 2 ? 0.12 : 0;
-  const base = BY_RESULT[event.result] ?? 0.1;
+  const ball = battedBallOf(event);
+  const robbed =
+    event.outs > 0 && ball?.caught && (ball.effort === "dive" || ball.effort === "leap");
+  const base = Math.max(BY_RESULT[event.result] ?? 0.1, robbed ? 0.5 : 0);
   return Math.min(1, base + Math.min(0.24, event.runs * 0.07) + swing + late + threat);
 };

@@ -10,12 +10,12 @@ import { cosmeticFor } from "./cosmetic";
 import { wayHome } from "./dugoutWay";
 import type { Bag } from "./fielding";
 import { bagSpot, outerEdge } from "./fielding";
+import { TO_FIRST } from "./recordedPlay";
 import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { ActorRole } from "./types";
 
 /** Seconds, contact to bag. */
-export const TO_FIRST = 4.75;
 export const FROM_LEAD = 3.75;
 export const PER_BASE = 3.65;
 
@@ -36,28 +36,47 @@ export const FROM_BAG = 0.4;
 /** Seconds after contact by which a runner is back on the bag. */
 const BACK_BY = 1.7;
 
-/**
- * Back to the bag as a fly goes up, a foot on it and the eyes on the catch, and off at once when
- * it is made. Returns when the run is under way.
- */
-export const tagUp = (
+/** Back to the bag as a fly goes up, a foot on it and the eyes on whoever is under the ball. */
+export const waitOnBag = (
   draft: ScriptDraft,
   role: ActorRole,
-  { base, contactAt, caughtAt, at }: { base: Bag; contactAt: number; caughtAt: number; at: Vec3 },
-): { start: number; speed: number } => {
+  { base, contactAt, lands, at }: { base: Bag; contactAt: number; lands: number; at: Vec3 },
+): void => {
   const actor = draft.get(role);
   const bag = bagSpot(base);
   // Side on to the way ahead, which is to the right of someone facing the infield.
   const yaw = yawToward(bag, bagSpot((base + 1) as Bag)) + Math.PI / 2;
   const spot = offsetBy(bag, yaw, -TAG_BAG * actor.scale, 0);
-  const back = Math.min(contactAt + BACK_BY, caughtAt - 0.1);
+  const back = Math.min(contactAt + BACK_BY, lands - 0.1);
   actor.go({ t0: contactAt + 0.3, t1: back, via: [spot], yaw });
   actor.settleFacing(back, yaw, 0.4);
   actor.loop("runner_tag", back, [at[0], at[2]]);
-  return { start: actor.play("runner_tag_break", caughtAt + LEAVES, "run"), speed: 7.2 };
+};
+
+/** Off the bag at once when the ball is caught, or down. Returns how the run goes on. */
+export const leaveBag = (draft: ScriptDraft, role: ActorRole, t: number) => ({
+  start: draft.get(role).play("runner_tag_break", t + LEAVES, "run"),
+  speed: 7.2,
+});
+
+/** With two out nobody waits for a catch: on the way until it is made, and then pulling up. */
+export const runAnyway = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  { base, contactAt, lands }: { base: Bag; contactAt: number; lands: number },
+): void => {
+  const actor = draft.get(role);
+  const t0 = contactAt + 0.25;
+  const from = actor.setsOffFrom(t0).at;
+  const next = bagSpot((base + 1) as Bag);
+  const metres = Math.min(distance(from, next) - 4, (lands + 0.3 - t0 - 0.5) * 6.4);
+  if (metres < 2) return;
+  const k = metres / distance(from, next);
+  const stop: GroundPoint = [from[0] + (next[0] - from[0]) * k, from[1] + (next[1] - from[1]) * k];
+  actor.go({ t0, t1: t0 + 0.5 + metres / 6.4, via: [stop] });
 };
 /** Seconds after the catch that the push off the bag begins. */
-const LEAVES = 0.06;
+const LEAVES = 0.12;
 
 export type Finish = "through" | "slide" | "stop" | "round" | "score";
 

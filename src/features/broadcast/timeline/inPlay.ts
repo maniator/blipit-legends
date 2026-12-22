@@ -2,6 +2,7 @@ import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geome
 import { DEFENSIVE_POSITIONS, distance, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
+import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
 import { throwTime } from "./ballistics";
@@ -10,13 +11,15 @@ import {
   bluff,
   FROM_BAG,
   headIn,
+  leaveBag,
   naturalArrival,
+  runAnyway,
   runBases,
   SCORED,
   settleOnBag,
   slidesAgainst,
   slideVariety,
-  tagUp,
+  waitOnBag,
 } from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
@@ -31,16 +34,15 @@ import {
   fieldBall,
   inFrontOf,
   offBag,
-  quickestRelease,
-  REACT,
-  stepsAfter,
   supportPlay,
 } from "./fielding";
+import { quickestRelease, REACT, stepsAfter } from "./handling";
 import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 import { squaredBetween } from "./scriptDraft";
 import type { Stage } from "./stage";
 import type { ActorRole, Pacing } from "./types";
+import { throwAway } from "./wildThrow";
 
 type Shown = Exclude<Pacing, "instant">;
 
@@ -103,6 +105,29 @@ const AT_HOME: Record<Bag, readonly DefensivePosition[]> = {
 /** Metres from the bag where a teammate pulls up when the fielder takes it there alone. */
 const STANDS_BACK = 3;
 
+/** Seconds of waiting for a teammate from which a fielder brings the ball closer. */
+const CARRIES = 0.35;
+/** Metres from the bag from which they toss it. */
+const TOSSES = 4;
+
+/** Runs toward a bag with the ball while there is nobody to throw it to yet. Returns where to. */
+const carry = (
+  draft: ScriptDraft,
+  role: DefensivePosition,
+  { t0, t1, toward, stopAt }: { t0: number; t1: number; toward: GroundPoint; stopAt: number },
+): GroundPoint => {
+  const from = draft.get(role).where(t0).at;
+  const metres = distance(from, toward);
+  const k = Math.min(1 - stopAt / metres, ((t1 - t0 - 0.3) * 4) / metres);
+  if (k <= 0) return from;
+  const at: GroundPoint = [
+    from[0] + (toward[0] - from[0]) * k,
+    from[1] + (toward[1] - from[1]) * k,
+  ];
+  draft.get(role).go({ t0, t1, via: [at], then: "field_ready" });
+  return at;
+};
+
 /** Where the back foot of a double-play turn comes down on the bag. */
 const pivotSpot = (
   actor: ActorDraft,
@@ -127,25 +152,29 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     const bag = move.outAt as Bag;
     const more = i < outs.length - 1;
     const cover = coverFor(bag, plan.fielder, plan.beaten?.by);
-    const from = draft.get(holder).where(ready).at;
+    let from = draft.get(holder).where(ready).at;
     const onward = more ? bagSpot(outs[i + 1].outAt as Bag) : undefined;
     const spot = onward ? pivotSpot(draft.get(cover), { bag, from, onward }) : inFrontOf(bag);
-    const metres = distance(from, spot);
+    let metres = distance(from, spot);
     let arrive: number;
-    const near = metres < 7 && i === 0 && !more;
-    const unassisted = near && AT_HOME[bag].includes(holder);
+    const sets = stepsAfter(caughtAt, plan.fielded?.motion ?? "field_ground");
+    const breaks = contactAt + COVERS_AFTER;
+    // When whoever covers can have the ball, and when the fielder can be on the bag with it.
+    const reachable = breaks + 1.1 + distance(draft.get(cover).setsOffFrom(breaks).at, spot) / 5.6;
+    const onFoot = sets + distance(from, edgeOf(bag)) / (metres < 7 ? 4.6 : 5.2) + 0.25;
+    const inTime = Math.max(reachable, naturalArrival(move.from, bag, contactAt) - 0.3);
+    const alone = i === 0 && !more && AT_HOME[bag].includes(holder);
+    const unassisted = alone && (metres < 7 || onFoot < inTime);
     if (unassisted) {
       // Close enough to take it to their own bag unassisted.
       const step = edgeOf(bag);
-      const sets = stepsAfter(caughtAt, plan.fielded?.motion ?? "field_ground");
-      arrive = sets + distance(from, step) / 4.6 + 0.25;
+      arrive = onFoot;
       const actor = draft.get(holder);
       actor.go({ t0: sets, t1: arrive, via: [step] });
       // Off it again, out of the way of whoever comes through.
       actor.go({ t0: arrive + 0.05, t1: arrive + 0.6, via: [spot] });
       // Whoever came to cover sees it is not needed and leaves them the room.
       const helper = draft.get(cover);
-      const breaks = contactAt + COVERS_AFTER;
       const start = helper.setsOffFrom(breaks).at;
       const far = distance(start, spot);
       const k = Math.max(0, 1 - STANDS_BACK / far);
@@ -157,9 +186,16 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       helper.go({ t0: breaks, t1, via: [stop], yaw: yawToward(stop, step), then: "field_ready" });
     } else {
       const inbound = draft.get(cover);
-      const breaks = contactAt + COVERS_AFTER;
-      const reachable = breaks + 1.1 + distance(inbound.setsOffFrom(breaks).at, spot) / 5.6;
-      const release = Math.max(ready, reachable - throwTime(metres));
+      const free = ready;
+      let release = Math.max(free, reachable - throwTime(metres));
+      if (i === 0 && release - free > CARRIES) {
+        // Nobody there yet: on toward the bag with the ball, rather than stand and wait.
+        const t1 = release - 0.4;
+        from = carry(draft, holder, { t0: sets, t1, toward: spot, stopAt: TOSSES });
+        metres = distance(from, spot);
+        release = Math.max(release, reachable - throwTime(metres));
+      }
+      const near = metres < 7 && i === 0 && !more;
       arrive = release + throwTime(metres);
       const pinned = arrive - 0.8;
       if (distance(inbound.where(pinned).at, spot) > 0.3)
@@ -246,6 +282,47 @@ const winningRun = (
 
 /** Seconds a ball is in the air from which there is time to get back to the bag. */
 const QUICKEST_TAG = 1.2;
+/** Seconds up from which the runner on third goes back to the bag, whatever becomes of the ball. */
+const HIGH = 3.4;
+/** Seconds between two runners on the same bag. */
+const APART = 0.9;
+/** Metres a second below which a throw would be lobbed, from the outfield and the infield. */
+const EASIEST = { outfield: 25, infield: 28 };
+/** Seconds behind the runner from which an infielder keeps the ball. */
+const HOPELESS = 0.8;
+
+/** When a ball in the air is caught or comes down. */
+const landsAt = ({ segments }: BattedPlan): number => segments[0].t1;
+
+/**
+ * Whether a runner waits on the bag while the ball is up. On third that goes by what everybody can
+ * see, so it says nothing about how the play ends. Elsewhere runners who will stay come off a few
+ * steps, as they do, and only the ones who go on the catch wait for it.
+ */
+const waits = (
+  { event, plan, contactAt }: Pick<PlayContext, "event" | "plan" | "contactAt">,
+  { from, to }: RunnerMove,
+): boolean => {
+  if (from === "batter" || event.before.outs === 2) return false;
+  const hang = landsAt(plan) - contactAt;
+  if (from === 2 && hang > HIGH && plan.fielder.endsWith("F")) return true;
+  return CAUGHT.has(event.result ?? "") && to !== from && hang > QUICKEST_TAG;
+};
+
+/** The runners in the order they come round, none of them on the heels of the one ahead. */
+const spread = <T extends { bag: Bag; from: Bag | "batter"; arrive: number; stays: boolean }>(
+  runners: T[],
+): T[] => {
+  const order = ({ from }: T): number => (from === "batter" ? -1 : from);
+  let ahead: T | null = null;
+  for (const runner of [...runners].sort((a, b) => order(b) - order(a))) {
+    if (runner.stays) continue;
+    if (ahead && runner.bag >= ahead.bag)
+      runner.arrive = Math.max(runner.arrive, ahead.arrive + APART);
+    ahead = runner;
+  }
+  return runners;
+};
 
 /** Safe runners move up; a late throw makes the last one close when the ball is near. */
 const advanceSafely = (
@@ -255,43 +332,67 @@ const advanceSafely = (
 ): Outcome & { wonAt: number | null } => {
   const { draft, event, plan, contactAt, vary } = ctx;
   const { battingTeam: team } = event;
-  const tags = CAUGHT.has(event.result ?? "") && caughtAt - contactAt > QUICKEST_TAG;
-  const start = tags ? caughtAt + FROM_BAG : contactAt;
+  const lands = landsAt(plan);
+  const infield = !plan.fielder.endsWith("F");
   let settledAt = contactAt;
-  const safe = event.moves
-    .filter((m) => m.to !== "out")
-    .map((move) => {
-      const bag = bagOf(move.to);
-      const from: Bag | "batter" = move.from;
-      return { move, bag, from, arrive: naturalArrival(from, bag, start), stays: from === bag };
-    });
+  const safe = spread(
+    event.moves
+      .filter((m) => m.to !== "out")
+      .map((move) => {
+        const bag = bagOf(move.to);
+        const from: Bag | "batter" = move.from;
+        const start = waits(ctx, move) ? lands + FROM_BAG : contactAt;
+        return { move, bag, from, arrive: naturalArrival(from, bag, start), stays: from === bag };
+      }),
+  );
   const moving = safe.filter((s) => !s.stays);
   const won = winningRun(event, moving);
   const wonAt = won?.arrive ?? null;
   if (won) draft.wonBy = roleOf(won.move);
   // The throw goes after the lead runner it could plausibly get.
   const target = moving
+    // Nobody throws behind the hitter from the outfield.
+    .filter((s) => infield || s.bag !== 0)
     .filter((s) => s.arrive > (freeAt ?? 0) - 1 && (wonAt === null || s.bag === 3))
-    .sort((a, b) => b.bag - a.bag)[0];
+    // An infielder has a play at first, if anywhere.
+    .sort((a, b) => (infield ? a.bag - b.bag : b.bag - a.bag))[0];
   let close: typeof target | undefined;
   let thrown = 0;
-  // An infielder with nobody to throw out just holds the ball.
-  if (
+  const { error } = battedBallOf(event) ?? {};
+  // In time, but away from the first baseman.
+  const wild = infield && error?.kind === "throw" && error.position === plan.fielder;
+  if (wild && freeAt !== null && plan.fielder !== coverFor(0, plan.fielder, plan.beaten?.by)) {
+    const to = coverFor(0, plan.fielder, plan.beaten?.by);
+    settledAt = throwAway(draft, { from: plan.fielder, to, release: freeAt - 0.2, contactAt });
+  } else if (
     freeAt !== null &&
     plan.fielded &&
     (target || (plan.fielder.endsWith("F") && wonAt === null))
   ) {
     const bag: Bag = target?.bag ?? 1;
     const cover = coverFor(bag, plan.fielder, plan.beaten?.by);
-    const from = draft.get(plan.fielder).where(freeAt).at;
-    const flightTime = throwTime(distance(from, bagSpot(bag)));
-    const late = target ? target.arrive + vary.range(0.18, 0.7) : 0;
+    let from = draft.get(plan.fielder).where(freeAt).at;
+    let metres = distance(from, bagSpot(bag));
+    const late = target ? target.arrive + (infield ? 0.12 : vary.range(0.18, 0.7)) : 0;
+    // With time in hand they take something off the throw, rather than hold on to the ball.
+    const easiest = metres / EASIEST[infield ? "infield" : "outfield"];
+    let flightTime = Math.max(throwTime(metres), Math.min(late - freeAt, easiest));
     const pin = draft.get(cover);
     const breaks = contactAt + COVERS_AFTER;
     const covered = breaks + 1.1 + distance(pin.setsOffFrom(breaks).at, bagSpot(bag)) / 5.6;
-    const release = Math.max(freeAt, late - flightTime, covered - flightTime);
+    let release = Math.max(freeAt, late - flightTime, covered - flightTime);
+    if (cover !== plan.fielder && release - freeAt > CARRIES) {
+      // In with it a few steps meanwhile.
+      const t0 = stepsAfter(caughtAt, plan.fielded.motion);
+      from = carry(draft, plan.fielder, { t0, t1: release - 0.4, toward: bagSpot(bag), stopAt: TOSSES }); // prettier-ignore
+      flightTime *= distance(from, bagSpot(bag)) / metres;
+      metres = distance(from, bagSpot(bag));
+      release = Math.max(release, late - flightTime, covered - flightTime);
+    }
     const arrive = release + flightTime;
-    if (cover !== plan.fielder) {
+    const pointless = infield && target !== undefined && arrive - target.arrive > HOPELESS;
+    // Too late for anybody: an infielder keeps the ball.
+    if (cover !== plan.fielder && !pointless) {
       const contested = target !== undefined && arrive - target.arrive < 0.9;
       const post = contested ? inFrontOf(bag) : offBag(bag);
       if (distance(pin.where(arrive - 0.8).at, post) > 0.4)
@@ -303,9 +404,8 @@ const advanceSafely = (
       }
     }
   }
-  const infieldHit = plan.fielder.length < 3 && !plan.fielder.endsWith("F");
   const called = moving
-    .filter((s) => s === close || (s.bag === 0 && freeAt !== null && infieldHit))
+    .filter((s) => s === close || (s.bag === 0 && freeAt !== null && infield))
     .sort((a, b) => a.arrive - b.arrive);
   // The picture is on the throw if there is one worth waiting for.
   const decisive = close ?? called[called.length - 1];
@@ -319,17 +419,23 @@ const advanceSafely = (
   });
   for (const runner of safe) {
     const role = roleOf(runner.move);
+    const waiting = waits(ctx, runner.move) && plan.fielded;
+    if (waiting) {
+      const base = runner.from as Bag;
+      waitOnBag(draft, role, { base, contactAt, lands, at: waiting.at });
+    }
     if (runner.stays) {
-      bluff(draft, role, runner.bag, contactAt);
+      if (CAUGHT.has(event.result ?? "") && event.before.outs === 2)
+        runAnyway(draft, role, { base: runner.bag, contactAt, lands });
+      // Whoever tagged up and thinks better of it comes off a few steps all the same.
+      else bluff(draft, role, runner.bag, waiting ? lands : contactAt);
       continue;
     }
-    if (tags && runner.from !== "batter" && plan.fielded) {
-      const base = runner.from;
-      const off = tagUp(draft, role, { base, contactAt, caughtAt, at: plan.fielded.at });
+    if (waiting) {
       runBases(draft, role, {
         from: runner.from,
         to: runner.bag,
-        ...off,
+        ...leaveBag(draft, role, lands),
         arrive: runner.arrive,
         finish: finishFor(runner, { close: runner === close, plan }),
         slide: slideFor(ctx, runner.move, runner.bag),
@@ -446,7 +552,10 @@ export const playBall = (
         ? []
         : [bagOf(m.to)],
   );
-  supportPlay(draft, { plan, contactAt, bags });
+  const tagging = event.moves
+    .filter((move) => waits({ event, plan, contactAt }, move))
+    .map(({ from }) => from as Bag);
+  supportPlay(draft, { plan, contactAt, bags, tagging });
 
   if (CAUGHT.has(event.result ?? "") || (event.result === "bunt_out" && !bags.length)) {
     const start = leaveBox(ctx);

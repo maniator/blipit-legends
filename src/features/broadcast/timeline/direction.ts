@@ -1,3 +1,4 @@
+import type { MotionName } from "@feat/broadcast/motion/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
@@ -130,11 +131,15 @@ const chaseAt = (contactAt: number, down: number, caught: boolean): number | nul
 /** Seconds the picture stays on a catch before it goes to the runner who leaves on it. */
 const CATCH_SEEN = 0.3;
 
-/** The runner farthest along who goes on the catch. */
-const leadTagging = (draft: ScriptDraft): ActorRole | null =>
+/** Seconds after contact to look at a runner who waits on the bag, and for how long. */
+const LOOKS = { at: 1.8, lasts: 1.5 };
+
+/** The runner farthest along who does this. */
+const leadDoing = (draft: ScriptDraft, doing: MotionName): ActorRole | null =>
   (["runner_3", "runner_2", "runner_1"] as const).find((role) =>
-    draft.actors.get(role)?.track.segments.some(({ motion }) => motion === "runner_tag_break"),
+    draft.actors.get(role)?.track.segments.some(({ motion }) => motion === doing),
   ) ?? null;
+const onBag = (draft: ScriptDraft): ActorRole | null => leadDoing(draft, "runner_tag");
 
 /** Follow the ball once it is hit. */
 export const directContact = (
@@ -152,13 +157,18 @@ export const directContact = (
   const chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
   if (under && chase !== null && draft.revealAt > chase + 1) {
     // Past the infield there is only grass around the ball: show who is going after it.
-    draft.shot({ t: chase, kind: "outfield_high", subject: under });
+    // On the high ones there is time to see who waits on a bag. It comes whether or not the ball is
+    // caught, and before anybody could tell.
+    const waiting = down > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast ? onBag(draft) : null;
+    if (waiting) draft.shot({ t: contactAt + LOOKS.at, kind: "runner", subject: waiting });
+    const back = waiting ? contactAt + LOOKS.at + LOOKS.lasts : chase;
+    draft.shot({ t: back, kind: "outfield_high", subject: under });
     // Over the wall it goes: where does it land?
     if (event.result === "homerun") draft.shot({ t: draft.revealAt, kind: cover, subject: "ball" });
   }
   // A runner who tags up goes the moment the ball is caught: that is where the play is now.
-  const tagging = leadTagging(draft);
-  if (tagging && gathered !== null)
+  const tagging = leadDoing(draft, "runner_tag_break");
+  if (tagging && gathered === down)
     draft.shot({ t: gathered + CATCH_SEEN, kind: "runner", subject: tagging });
   // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing. A triple
   // is about whether he keeps going, so it stays with him from second base on.

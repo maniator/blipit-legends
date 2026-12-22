@@ -55,8 +55,11 @@ export const runnerTag: ClipBuilder = ({ style }) => ({
   footL: still(TAG.footL),
   footR: still(TAG.footR),
   waves: [
-    { on: "pelvis", at: 0, size: 0.02, cycles: 6 },
-    { on: "pelvis", at: 1, size: 0.008, cycles: 12, phase: 0.1 },
+    // Rocking on and off the back foot, and up and down with every look.
+    { on: "pelvis", at: 0, size: 0.045, cycles: 5 },
+    { on: "pelvis", at: 1, size: 0.028, cycles: 7, phase: 0.1 },
+    { on: "chest", at: 1, size: 5, cycles: 4, phase: 0.3 },
+    { on: "hips", at: 0, size: 4, cycles: 5, phase: 0.2 },
   ],
 });
 
