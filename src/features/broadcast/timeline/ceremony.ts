@@ -10,7 +10,7 @@ import type {
 
 import { sendOff } from "./assemble";
 import { besideBag, headIn } from "./baserunning";
-import { battingSide } from "./cast";
+import { battingSide, pitchingHand } from "./cast";
 import { alongBench, behindRail, lastPart, wayHome, wayIn, wayOut } from "./dugoutWay";
 import { spotAt } from "./keepApart";
 import { routeLength, travel } from "./route";
@@ -93,7 +93,7 @@ export const changePitcher = (
     playerId: event.inId,
     at,
     yaw: yawToward(at, mound),
-    side: "R",
+    side: pitchingHand(event.after, event.team, event.inId),
     equipment: { glove: "field", head: "cap" },
     idle: "jog",
   });

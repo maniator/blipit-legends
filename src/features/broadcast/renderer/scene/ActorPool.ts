@@ -32,7 +32,9 @@ const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
 
 const keyOf = (track: ActorTrack): string => {
   const { head, glove } = track.equipment;
-  return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
+  // The glove is built onto one hand. Without one, either hand is the same person.
+  const gloved = glove !== "none" && track.throws;
+  return [track.team ?? "ump", track.playerId ?? track.role, head, glove, gloved].join(":");
 };
 
 /** Left-handed hitters hold the knob end in the right hand, whichever hand they throw with. */
