@@ -27,7 +27,7 @@ export async function createDefaultCustomTeamsForTest(page: Page): Promise<void>
  */
 export async function startGameViaPlayBall(page: Page, options: GameConfig = {}): Promise<void> {
   await resetAppState(page);
-  await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+  await importTeamsFixture(page, options.teamsFixture ?? "fixture-teams.json", { minTeams: 2 });
   await page.getByTestId("home-new-game-button").click();
   await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
 

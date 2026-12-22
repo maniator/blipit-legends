@@ -1,0 +1,592 @@
+{
+  "type": "customTeams",
+  "formatVersion": 1,
+  "exportedAt": "2025-01-01T00:00:00.000Z",
+  "payload": {
+    "teams": [
+      {
+        "id": "ct_fixture_away_00",
+        "schemaVersion": 1,
+        "createdAt": "2025-01-01T00:00:00.000Z",
+        "updatedAt": "2025-01-01T00:00:00.000Z",
+        "name": "Visitors",
+        "abbreviation": "VIS",
+        "city": "",
+        "source": "custom",
+        "fingerprint": "1aeaeb85",
+        "metadata": {
+          "archived": false
+        },
+        "roster": {
+          "schemaVersion": 1,
+          "lineup": [
+            {
+              "id": "p_fix_away_1",
+              "name": "Away Player 1",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "C",
+              "handedness": "R",
+              "sig": "7849fa16",
+              "fingerprint": "7849fa16"
+            },
+            {
+              "id": "p_fix_away_2",
+              "name": "Away Player 2",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "1B",
+              "handedness": "R",
+              "sig": "9557c44f",
+              "fingerprint": "9557c44f"
+            },
+            {
+              "id": "p_fix_away_3",
+              "name": "Away Player 3",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "2B",
+              "handedness": "R",
+              "sig": "b14be5ec",
+              "fingerprint": "b14be5ec"
+            },
+            {
+              "id": "p_fix_away_4",
+              "name": "Away Player 4",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "3B",
+              "handedness": "R",
+              "sig": "4ec33c55",
+              "fingerprint": "4ec33c55"
+            },
+            {
+              "id": "p_fix_away_5",
+              "name": "Away Player 5",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "SS",
+              "handedness": "R",
+              "sig": "6935f972",
+              "fingerprint": "6935f972"
+            },
+            {
+              "id": "p_fix_away_6",
+              "name": "Away Player 6",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "LF",
+              "handedness": "R",
+              "sig": "014b9acb",
+              "fingerprint": "014b9acb"
+            },
+            {
+              "id": "p_fix_away_7",
+              "name": "Away Player 7",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "CF",
+              "handedness": "R",
+              "sig": "3471a9a8",
+              "fingerprint": "3471a9a8"
+            },
+            {
+              "id": "p_fix_away_8",
+              "name": "Away Player 8",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "RF",
+              "handedness": "R",
+              "sig": "29b10321",
+              "fingerprint": "29b10321"
+            },
+            {
+              "id": "p_fix_away_9",
+              "name": "Away Player 9",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "DH",
+              "handedness": "R",
+              "sig": "46f0444e",
+              "fingerprint": "46f0444e"
+            }
+          ],
+          "bench": [
+            {
+              "id": "p_fix_away_b1",
+              "name": "Away Bench 1",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "LF",
+              "handedness": "R",
+              "sig": "98ca0487",
+              "fingerprint": "7849fa16"
+            },
+            {
+              "id": "p_fix_away_b2",
+              "name": "Away Bench 2",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "1B",
+              "handedness": "R",
+              "sig": "c8110b4e",
+              "fingerprint": "7849fa16"
+            },
+            {
+              "id": "p_fix_away_b3",
+              "name": "Away Bench 3",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "C",
+              "handedness": "R",
+              "sig": "aad1ca21",
+              "fingerprint": "7849fa16"
+            }
+          ],
+          "pitchers": [
+            {
+              "id": "p_fix_away_p1",
+              "name": "Away Pitcher 1",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 20,
+                "speed": 20,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 50,
+                "control": 50,
+                "movement": 50,
+                "stamina": 60
+              },
+              "position": "SP",
+              "handedness": "R",
+              "pitchingRole": "SP",
+              "sig": "52e55e8f",
+              "fingerprint": "52e55e8f"
+            },
+            {
+              "id": "p_fix_away_r1",
+              "name": "Away Reliever 1",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 20,
+                "speed": 20,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 50,
+                "control": 50,
+                "movement": 50,
+                "stamina": 60
+              },
+              "position": "RP",
+              "handedness": "R",
+              "pitchingRole": "RP",
+              "sig": "71cc8e16",
+              "fingerprint": "52e55e8f"
+            },
+            {
+              "id": "p_fix_away_r2",
+              "name": "Away Reliever 2",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 20,
+                "speed": 20,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 50,
+                "control": 50,
+                "movement": 50,
+                "stamina": 60
+              },
+              "position": "RP",
+              "handedness": "R",
+              "pitchingRole": "RP",
+              "sig": "07e81783",
+              "fingerprint": "52e55e8f"
+            },
+            {
+              "id": "p_fix_away_r3",
+              "name": "Away Reliever 3",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 20,
+                "speed": 20,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 50,
+                "control": 50,
+                "movement": 50,
+                "stamina": 60
+              },
+              "position": "RP",
+              "handedness": "R",
+              "pitchingRole": "RP",
+              "sig": "e148d504",
+              "fingerprint": "52e55e8f"
+            }
+          ]
+        }
+      },
+      {
+        "id": "ct_fixture_home_00",
+        "schemaVersion": 1,
+        "createdAt": "2025-01-01T00:00:00.000Z",
+        "updatedAt": "2025-01-01T00:00:00.000Z",
+        "name": "Locals",
+        "abbreviation": "LCL",
+        "city": "",
+        "source": "custom",
+        "fingerprint": "4bcfef24",
+        "metadata": {
+          "archived": false
+        },
+        "roster": {
+          "schemaVersion": 1,
+          "lineup": [
+            {
+              "id": "p_fix_home_1",
+              "name": "Home Player 1",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "C",
+              "handedness": "R",
+              "sig": "b449013d",
+              "fingerprint": "b449013d"
+            },
+            {
+              "id": "p_fix_home_2",
+              "name": "Home Player 2",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "1B",
+              "handedness": "R",
+              "sig": "5d2d88b0",
+              "fingerprint": "5d2d88b0"
+            },
+            {
+              "id": "p_fix_home_3",
+              "name": "Home Player 3",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "2B",
+              "handedness": "R",
+              "sig": "ca8c14d3",
+              "fingerprint": "ca8c14d3"
+            },
+            {
+              "id": "p_fix_home_4",
+              "name": "Home Player 4",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "3B",
+              "handedness": "R",
+              "sig": "8824c07e",
+              "fingerprint": "8824c07e"
+            },
+            {
+              "id": "p_fix_home_5",
+              "name": "Home Player 5",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "SS",
+              "handedness": "R",
+              "sig": "4e360391",
+              "fingerprint": "4e360391"
+            },
+            {
+              "id": "p_fix_home_6",
+              "name": "Home Player 6",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "LF",
+              "handedness": "R",
+              "sig": "096658b4",
+              "fingerprint": "096658b4"
+            },
+            {
+              "id": "p_fix_home_7",
+              "name": "Home Player 7",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "CF",
+              "handedness": "R",
+              "sig": "d9c2ea37",
+              "fingerprint": "d9c2ea37"
+            },
+            {
+              "id": "p_fix_home_8",
+              "name": "Home Player 8",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "RF",
+              "handedness": "R",
+              "sig": "40a7fb22",
+              "fingerprint": "40a7fb22"
+            },
+            {
+              "id": "p_fix_home_9",
+              "name": "Home Player 9",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "DH",
+              "handedness": "R",
+              "sig": "e9dc1c05",
+              "fingerprint": "e9dc1c05"
+            }
+          ],
+          "bench": [
+            {
+              "id": "p_fix_home_b1",
+              "name": "Home Bench 1",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "LF",
+              "handedness": "R",
+              "sig": "0a84070e",
+              "fingerprint": "b449013d"
+            },
+            {
+              "id": "p_fix_home_b2",
+              "name": "Home Bench 2",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "1B",
+              "handedness": "R",
+              "sig": "ccf4ac47",
+              "fingerprint": "b449013d"
+            },
+            {
+              "id": "p_fix_home_b3",
+              "name": "Home Bench 3",
+              "role": "batter",
+              "batting": {
+                "contact": 50,
+                "power": 50,
+                "speed": 50,
+                "stamina": 50
+              },
+              "position": "C",
+              "handedness": "R",
+              "sig": "8a412d04",
+              "fingerprint": "b449013d"
+            }
+          ],
+          "pitchers": [
+            {
+              "id": "p_fix_home_p1",
+              "name": "Home Pitcher 1",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 20,
+                "speed": 20,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 50,
+                "control": 50,
+                "movement": 50,
+                "stamina": 60
+              },
+              "position": "SP",
+              "handedness": "R",
+              "pitchingRole": "SP",
+              "sig": "0d8c8b22",
+              "fingerprint": "0d8c8b22"
+            },
+            {
+              "id": "p_fix_home_r1",
+              "name": "Home Reliever 1",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 20,
+                "speed": 20,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 50,
+                "control": 50,
+                "movement": 50,
+                "stamina": 60
+              },
+              "position": "RP",
+              "handedness": "R",
+              "pitchingRole": "RP",
+              "sig": "7cb32b2d",
+              "fingerprint": "0d8c8b22"
+            },
+            {
+              "id": "p_fix_home_r2",
+              "name": "Home Reliever 2",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 20,
+                "speed": 20,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 50,
+                "control": 50,
+                "movement": 50,
+                "stamina": 60
+              },
+              "position": "RP",
+              "handedness": "R",
+              "pitchingRole": "RP",
+              "sig": "12ec7b64",
+              "fingerprint": "0d8c8b22"
+            },
+            {
+              "id": "p_fix_home_r3",
+              "name": "Home Reliever 3",
+              "role": "pitcher",
+              "batting": {
+                "contact": 20,
+                "power": 20,
+                "speed": 20,
+                "stamina": 50
+              },
+              "pitching": {
+                "velocity": 50,
+                "control": 50,
+                "movement": 50,
+                "stamina": 60
+              },
+              "position": "RP",
+              "handedness": "R",
+              "pitchingRole": "RP",
+              "sig": "2b4bb563",
+              "fingerprint": "0d8c8b22"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "sig": "1724d17a"
+}
