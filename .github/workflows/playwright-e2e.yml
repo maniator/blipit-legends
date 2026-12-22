@@ -5,9 +5,8 @@ on:
     branches:
       - master
   pull_request:
-    # "edited" is how GitHub announces that a pull request now points at master. It also
-    # fires for title and description edits; those start nothing (see the job's "if").
-    types: [opened, synchronize, reopened, edited]
+    # No "edited" here: a title or description edit would add an empty run for the same commit,
+    # and GitHub then blocks the merge although every required check has passed.
     branches:
       - master
   workflow_dispatch:
@@ -15,14 +14,12 @@ on:
 # Cancel any in-progress or queued run for the same ref when a new push lands,
 # so that stale runs don't consume unnecessary workflow compute time.
 concurrency:
-  group: playwright-e2e-${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && github.run_id || github.ref }}
+  group: playwright-e2e-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   e2e:
-    # When skipped, the matrix is not expanded, so no required check is reported as passed.
     name: E2E (${{ matrix.browser }}-shard-${{ matrix.shardIndex }})
-    if: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
