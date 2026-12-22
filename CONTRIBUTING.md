@@ -101,6 +101,36 @@ What needs more room, such as how a rule is worked out, goes into a `docs/` fold
 
 ---
 
+## Versioning
+
+The game has one version, `major.minor.patch`, in `package.json`. Everything else reads it from there: `/version.json`, analytics events, exported saves. The packages in `packages/` are private and keep their own.
+
+**Where a change goes.** A merge to `master` shows up on `staging.blipit.net`, which has its own saves. Players on `blipit.net` get only releases.
+
+**Every pull request that changes what players get** adds a note in `.changes/` with a level and a line for players, and leaves the version alone. [.changes/README.md](.changes/README.md) shows how, and `yarn release:check` tells whether one is missing.
+
+**To release** what is on `master`:
+
+1. Try it on staging.
+2. On a new branch from `master`, run `yarn release`. It raises the version by the highest level among the waiting notes, moves their lines into `CHANGELOG.md` and deletes them. For a milestone, name the version: `yarn release 2.0.0`.
+3. Read the new lines, name the branch `release/<version>`, commit and open the pull request. Nothing else goes into it.
+4. Merge it. The Release workflow tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
+
+Have one release open at a time. If a pull request with a note is merged meanwhile, make the release again.
+
+**To release a single fix** while `master` holds work that isn't ready:
+
+1. Start a branch `release/<version>` from the tag that is live, bring in the fix and its note, and run `yarn release`.
+2. Open a pull request to `master`, and wait for its checks.
+3. Run the Release workflow on that branch (Actions, Release, "Run workflow"). It goes live without the rest.
+4. Merge the pull request, so that `master` has the fix, the version and the changelog too. The workflow sees the tag and changes nothing.
+
+**To put an older release back**, run the Release workflow with its tag, such as `v1.2.0`. Don't when a release since then changed how saves are stored (a schema `version` in `src/storage`): older code can't open newer saves. Release a fix instead.
+
+A released number is never used again. Open and installed copies of the game stay on an old release for days, so compare analytics by `version`, never by date.
+
+---
+
 ## Pull request guidelines
 
 - **Small, focused PRs.** One concern per PR — easier to review and revert.
