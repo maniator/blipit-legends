@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-22T13:20:00.000Z"
+last_updated: "2026-12-22T13:25:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -742,7 +742,7 @@ development_status:
   22-3-own-checks-for-the-3d-browser-tests:
     status: in-progress
     priority: P1
-    description: "Story 22.3: PRs 339 and 363 are in. Left: a 3D check that always reports"
+    description: "Story 22.3: PRs 339, 363 and 393 are in. Left: a 3D check that always reports"
 
   22-4-game-session-refactor:
     status: done

@@ -859,7 +859,7 @@ Reviews, checks and pull requests from before the 3D work.
 3D tests run apart from the required checks, checks for replaced commits stop, and the last browser shard is a required check again.
 
 - **Done when:** 3D has one check that reports on every pull request, even one that skips the 3D tests, so that it can become required (15.9).
-- **Pull requests:** [#339](https://github.com/maniator/blipit-legends/pull/339), [#363](https://github.com/maniator/blipit-legends/pull/363)
+- **Pull requests:** [#339](https://github.com/maniator/blipit-legends/pull/339), [#363](https://github.com/maniator/blipit-legends/pull/363), [#393](https://github.com/maniator/blipit-legends/pull/393) (documents-only pull requests skip the tests)
 
 ### Story 22.4: Game session refactor
 
