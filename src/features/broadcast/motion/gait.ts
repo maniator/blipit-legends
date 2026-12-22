@@ -357,6 +357,12 @@ export interface GaitMoment {
   way?: MotionParams["way"];
 }
 
+/**
+ * Degrees by which the recordings' turns of the spine bend our back too far forward: their
+ * reference pose leans back a little. Measured from where their shoulders are over their hips.
+ */
+const STOOP = { jog: 9, run: 15 };
+
 /** Steepest anyone leans into a turn, radians, and the sideways pull, m/s², that comes close to it. */
 const BANK = { most: 0.3, pull: 9 };
 
@@ -433,7 +439,8 @@ export const gaitFrame = (
     size: clamp(vigor, 0.6, 1.15),
   });
   // The body leans into a start and into a sprint, and sinks and sits back against a stop.
-  const lean = clamp(push * 2.6, -9, 14) + 4 * drive(pace) + (style - 0.5) * 3;
+  const lean =
+    clamp(push * 4, -9, 20) + 4 * drive(pace) + (style - 0.5) * 3 - lerp(STOOP.jog, STOOP.run, k);
   const sink = 0.012 + 0.045 * drive(pace) + 0.012 * clamp(-push, 0, 4);
   // The faster someone runs, the flatter.
   const height =

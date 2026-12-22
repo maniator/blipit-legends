@@ -1,6 +1,8 @@
 import type { ArmGoal } from "../arms";
+import { boneOffset, REST_SKELETON } from "../skeleton";
+import { solveTorso } from "../solver";
 import { buildTrack, type Keys, sampleTrack, type Track } from "../tracks";
-import { lerp, smooth } from "../vec";
+import { add, DEG, lerp, rotate, smooth } from "../vec";
 import { armOf, LEFT_ARM, RIGHT_ARM, unpack } from "./people";
 import running from "./running.json";
 
@@ -72,22 +74,47 @@ export interface RunningMoment {
   size: number;
 }
 
+/** Columns that turn and tip the chest over the hips. */
+const TRUNK: ReadonlySet<number> = new Set([6]);
+/**
+ * Our spine turns as one piece, so the quick runner's shoulders would swing farther than they did,
+ * and the head from side to side with them. Measured on the shoulders and the head themselves.
+ */
+const STEADIER: Record<Runner, number> = { jogA: 0.85, jogB: 0.85, run: 0.68 };
+
+/** Share of the sideways lean of the back that the chest takes out again, as theirs did. */
+const LEVEL = 0.5;
+/** Degrees that the shoulders are out to the left of the hips. */
+const leansAside = (hips: readonly number[], chest: readonly number[]): number => {
+  const turned = ([yaw, pitch, roll]: readonly number[]) =>
+    [yaw * DEG, pitch * DEG, roll * DEG] as const;
+  const { chestOrigin, chest: upper } = solveTorso(
+    { pelvis: [0, 0, 0], pelvisRot: turned(hips), chestRot: turned(chest) },
+    REST_SKELETON,
+  );
+  const [x, y] = add(chestOrigin, rotate(upper, boneOffset(REST_SKELETON, "neck_01")));
+  return Math.atan2(x, y) / DEG;
+};
+
 /** Everything above the feet of someone running. */
 export const recordedRun = ({ phase, urgency, style, size }: RunningMoment): RunningBody => {
   const sampled = (runner: Runner): number[] => {
     const { track, mean } = cycleOf(runner);
     return sampleTrack(track, phase - Math.floor(phase)).map(
-      (v, c) => mean[c] + (v - mean[c]) * size,
+      (v, c) =>
+        mean[c] + (v - mean[c]) * (TRUNK.has(c) ? Math.min(1, size) * STEADIER[runner] : size),
     );
   };
   const mixed = (a: number[], b: number[], k: number): number[] =>
     a.map((v, c) => lerp(v, b[c], k));
   let row = urgency < 1 ? mixed(sampled("jogA"), sampled("jogB"), smooth(style)) : [];
   if (urgency > 0) row = urgency < 1 ? mixed(row, sampled("run"), urgency) : sampled("run");
+  const hips = row.slice(3, 6).map((v) => v / 10);
+  const [yaw, pitch, roll] = row.slice(6, 9).map((v) => v / 10);
   return {
     pelvis: row.slice(0, 3).map((v) => v / 1000),
-    hips: row.slice(3, 6).map((v) => v / 10),
-    chest: row.slice(6, 9).map((v) => v / 10),
+    hips,
+    chest: [yaw, pitch, roll + LEVEL * leansAside(hips, [yaw, pitch, roll])],
     gaze: row[9] / 10,
     armL: armOf(row, LEFT_ARM),
     armR: armOf(row, RIGHT_ARM),

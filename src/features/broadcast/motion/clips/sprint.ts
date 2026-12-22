@@ -77,7 +77,7 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   const bodyAt = (t: number, landed: "L" | "R", share: number): void => {
     const pose = running(landed, share);
     const [x, z] = spot(travel(t) + pose.pelvis[2] * grow(t), pose.pelvis[0] * grow(t));
-    const lean = lerp(22, 0, upright(t));
+    const lean = lerp(38, 0, upright(t));
     pelvis.push([t, x, pose.pelvis[1] - 0.1 * low(t), z]);
     hips.push([t, heading + pose.hips[0], pose.hips[1] + lean * 0.65, pose.hips[2]]);
     chest.push([t, pose.chest[0], pose.chest[1] + lean * 0.35, pose.chest[2]]);
