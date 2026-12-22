@@ -407,7 +407,7 @@ test.describe(
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Team A");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText("Team A")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(/Team A$/)).toBeVisible({ timeout: 15_000 });
 
       // Open Team A editor and export the first lineup player
       await page.getByTestId("custom-team-edit-button").first().click();
