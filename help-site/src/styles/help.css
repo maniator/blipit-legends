@@ -32,6 +32,26 @@
   display: none;
 }
 
+/* Made by src/scripts/music.ts. In a corner because a phone's header has no room left. */
+.music-button {
+  position: fixed;
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: var(--sl-z-index-toc);
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 50%;
+  background: var(--sl-color-bg-nav);
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+/* Room to scroll the last lines clear of the music button. */
+:root[data-music] main {
+  padding-bottom: 4rem;
+}
+
 .sl-markdown-content .diagram {
   padding: 1rem;
   border: 1px solid var(--sl-color-gray-5);

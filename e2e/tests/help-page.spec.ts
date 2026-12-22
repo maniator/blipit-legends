@@ -75,6 +75,61 @@ test("Credits are one tap from the help, and go back there", async ({ page }) =>
   await expect(page).toHaveURL(/\/help\/$/);
 });
 
+test.describe("The main theme in the help", { tag: "@desktop-only" }, () => {
+  /** Where in the recording each page started it. */
+  type Heard = { page: string; from: number };
+  const readHeard = (page: Page): Promise<Heard[]> =>
+    page.evaluate(() => JSON.parse(sessionStorage.getItem("heard") ?? "[]"));
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (when, from = 0) {
+        const heard = JSON.parse(sessionStorage.getItem("heard") ?? "[]");
+        heard.push({ page: location.pathname, from });
+        sessionStorage.setItem("heard", JSON.stringify(heard));
+        start.call(this, when, from);
+      };
+    });
+  });
+
+  test("carries on through the help and back, and can be muted there", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("home-screen").click({ position: { x: 5, y: 5 } });
+    await expect.poll(() => readHeard(page)).toEqual([{ page: "/", from: 0 }]);
+    // Long enough to tell carrying on from starting over.
+    await page.waitForTimeout(2_000);
+
+    await page.getByTestId("home-help-button").click();
+    await expect.poll(async () => (await readHeard(page)).length).toBe(2);
+    await page.waitForTimeout(1_000);
+    await page.getByRole("main").getByRole("link", { name: "Manager Mode" }).click();
+    await expect.poll(async () => (await readHeard(page)).length).toBe(3);
+    await page.waitForTimeout(1_000);
+    await page.getByRole("link", { name: "← Home" }).click();
+    await expect.poll(async () => (await readHeard(page)).length).toBe(4);
+
+    const heard = await readHeard(page);
+    expect(heard.map((start) => start.page)).toEqual(["/", "/help/", "/help/manager-mode/", "/"]);
+    for (const [index, start] of heard.slice(1).entries()) {
+      expect(start.from).toBeGreaterThan(heard[index].from + 0.5);
+    }
+
+    await page.getByTestId("home-help-button").click();
+    await page.getByRole("button", { name: "Mute music" }).click();
+    await expect(page.getByRole("button", { name: "Unmute music" })).toBeVisible();
+    await page.getByRole("link", { name: "← Home" }).click();
+    await expect(page.getByTestId("app-volume-bar").getByLabel("Music volume")).toHaveValue("0");
+  });
+
+  test("someone who comes straight to the help hears nothing", async ({ page }) => {
+    await page.goto("/help/");
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(page.getByRole("button", { name: "Mute music" })).toBeHidden();
+    expect(await readHeard(page)).toEqual([]);
+  });
+});
+
 test.describe("Help during a game", () => {
   test("a link into the app opens beside the game, which stays as it was", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "helpbug" });
@@ -117,6 +172,8 @@ test.describe("Help during a game", () => {
     await expect(pauseButton).toHaveAttribute("aria-label", "Resume game");
     // This would leave the game.
     await expect(help.getByRole("link", { name: "← Home" })).toBeHidden();
+    // The theme belongs to the home screen.
+    await expect(help.getByRole("button", { name: "Mute music" })).toBeHidden();
 
     const historyLength = await page.evaluate(() => window.history.length);
     await help.getByRole("main").getByRole("link", { name: "Manager Mode" }).click();

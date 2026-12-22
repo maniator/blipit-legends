@@ -1,6 +1,7 @@
 import { _alertVolume, _setHomeMasterGain } from "./audio";
 import { HOME_BEAT, scheduleHomePass } from "./homeMusicNotes";
 import { loadHomeTheme, playHomeTheme } from "./homeTheme";
+import { findThemePlace, leaveThemePlace } from "./themePlace";
 
 // ---------------------------------------------------------------------------
 // Home screen looping background music
@@ -10,6 +11,8 @@ import { loadHomeTheme, playHomeTheme } from "./homeTheme";
 export const HOME_LOOP_DURATION = 16 * HOME_BEAT;
 /** The recording opens with a drum roll, so it only needs a fade short enough to avoid a click. */
 export const HOME_THEME_FADE_IN_SEC = 0.05;
+/** Carrying on in the middle of the theme needs a softer start than its own opening. */
+export const HOME_THEME_CARRY_ON_FADE_SEC = 0.4;
 /** On a connection slower than this, the simple version plays instead. */
 export const HOME_THEME_WAIT_MS = 4000;
 /** Seconds to ramp the master gain from 0 → target when the simple version starts. */
@@ -22,6 +25,16 @@ const FADE_OUT_BUFFER_MS = 50;
 let _homeCtx: AudioContext | null = null;
 let _localMasterGain: GainNode | null = null;
 let _homeLoopId: ReturnType<typeof setTimeout> | null = null;
+
+let _themeUrl = "";
+let _themeSeconds: () => number = () => 0;
+
+const leavePlace = (): void => leaveThemePlace({ url: _themeUrl, seconds: _themeSeconds() });
+
+/** A page kept by the browser comes back as it was left, but the theme has moved on since. */
+const carryOnAfterReturn = (event: PageTransitionEvent): void => {
+  if (event.persisted) startHomeScreenMusic(_themeUrl);
+};
 
 /** Browsers hold sound back until one of these. */
 const GESTURES = ["click", "keydown", "touchstart"] as const;
@@ -38,11 +51,16 @@ const runWhileVisible = (): void => {
 
 /**
  * Start looping home-screen music: the recorded theme, or its simple built-in version when the
- * recording can't be loaded in time. Volume is controlled by alert volume via master gain.
+ * recording can't be loaded in time. Carries on from where the page before this one left it.
+ * Volume is controlled by alert volume via master gain.
  */
-export const startHomeScreenMusic = (): void => {
+export const startHomeScreenMusic = (themeUrl: string): void => {
   stopHomeScreenMusic();
   if (_alertVolume === 0) return;
+  const from = findThemePlace()?.seconds ?? 0;
+  _themeUrl = themeUrl;
+  // Until it plays, the place to carry on from stays the same.
+  _themeSeconds = () => from;
   try {
     const Ctx: typeof AudioContext =
       window.AudioContext ??
@@ -90,12 +108,12 @@ export const startHomeScreenMusic = (): void => {
     const tooSlow = () =>
       new Promise<null>((resolve) => setTimeout(() => resolve(null), HOME_THEME_WAIT_MS));
     const startPlaying = async (): Promise<void> => {
-      const theme = await Promise.race([loadHomeTheme(ctx), tooSlow()]).catch(() => null);
+      const theme = await Promise.race([loadHomeTheme(ctx, themeUrl), tooSlow()]).catch(() => null);
       // Muted, or gone to a game, while it was loading.
       if (_homeCtx !== ctx) return;
       if (theme) {
-        fadeIn(HOME_THEME_FADE_IN_SEC);
-        playHomeTheme(ctx, out, theme);
+        fadeIn(from > 0 ? HOME_THEME_CARRY_ON_FADE_SEC : HOME_THEME_FADE_IN_SEC);
+        _themeSeconds = playHomeTheme(ctx, out, theme, from);
       } else {
         loopFrom(fadeIn(HOME_FADE_IN_SEC));
       }
@@ -122,6 +140,8 @@ export const startHomeScreenMusic = (): void => {
     // fails to start it can be followed by one that does.
     ctx.onstatechange = onContextRunning;
     document.addEventListener("visibilitychange", runWhileVisible);
+    window.addEventListener("pagehide", leavePlace);
+    window.addEventListener("pageshow", carryOnAfterReturn);
     for (const gesture of GESTURES) document.addEventListener(gesture, runWhileVisible);
 
     // Where autoplay is allowed the context runs already, or will after this.
@@ -135,6 +155,8 @@ export const startHomeScreenMusic = (): void => {
 /** Stop and tear down the home-screen music with a short fade-out. */
 export const stopHomeScreenMusic = (): void => {
   document.removeEventListener("visibilitychange", runWhileVisible);
+  window.removeEventListener("pagehide", leavePlace);
+  window.removeEventListener("pageshow", carryOnAfterReturn);
   for (const gesture of GESTURES) document.removeEventListener(gesture, runWhileVisible);
   _setHomeMasterGain(null);
   if (_homeLoopId !== null) {
