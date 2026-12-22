@@ -18,7 +18,7 @@ export type EyesAttention = "play" | "own";
 /** Eyes above and in front of the joint that a head turns on, in metres. */
 const EYES = { up: 0.09, ahead: 0.1 };
 /** From here the picture starts: close enough for the viewer's own hands, bat and glove. */
-const NEAREST = 0.12;
+export const EYES_NEAR = 0.12;
 /**
  * How the view trails the real head as it moves about on its body: seconds behind, and metres at
  * most. Up and down is softest, or every stride and every crouch would shake the picture.
@@ -187,7 +187,7 @@ export class EyesView {
     this.controls?.setActive(active);
     if (active === this.active) return;
     this.active = active;
-    this.camera.near = active ? NEAREST : this.usualNear;
+    this.camera.near = active ? EYES_NEAR : this.usualNear;
     this.camera.updateProjectionMatrix();
     this.own = null;
     if (active) this.jump = true;
