@@ -1,5 +1,6 @@
 import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { EyesAttention } from "@feat/broadcast/renderer/eyes/EyesView";
+import type { EyesChoice } from "@feat/broadcast/renderer/eyes/roles";
 import type { Attention } from "@feat/broadcast/renderer/seat/gaze";
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
@@ -62,6 +63,8 @@ export interface EyesControls {
   /** Back to what they look at, after looking around. */
   onFollow: () => void;
   attention: () => EyesAttention;
+  /** Whose eyes these are now, after any substitution. */
+  choice: EyesChoice;
   subscribe: (listener: () => void) => () => void;
 }
 

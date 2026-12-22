@@ -72,3 +72,9 @@ automatically" in the settings turns them off.
 `regressions/telecast` measures whole games on upright and wide screens: how long pictures last,
 center field on every pitch, no camera on the grass, no frozen camera. `regressions/blocked`,
 `regressions/cameras`, `renderer/cameras/clearView` and `director/replays` cover the rest.
+
+## Through somebody's eyes
+
+None of the rules above apply there. A player or umpire looks at what they could see themselves: the pitcher or the
+plate until the ball is hit, then the ball, or the way ahead while they run. `renderer/eyes/attention.ts` decides where
+they look, and `EyesView.ts` how calmly the picture follows. Replays go back to the television cameras.

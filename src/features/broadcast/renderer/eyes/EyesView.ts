@@ -25,6 +25,8 @@ const NEAREST = 0.12;
  */
 const SWAY = { time: 0.14, leash: 0.12 };
 const BOB = { time: 0.36, leash: 0.8 };
+/** Further than this below the real head, the view is inside its own chest, which is left out. */
+const IN_CHEST = 0.2;
 /** Seconds a head takes to come round, and radians a second at most. */
 const CALM = { time: 0.42, fastest: 2.2 };
 /** The same once a ball is about to leave the picture. */
@@ -33,6 +35,8 @@ const HURRY = { time: 0.16, fastest: 3.6 };
 const NEAR_EDGE = 0.45;
 /** A person who gets this far in one picture did not walk there: the view cuts. */
 const CUT = 1.5;
+/** Metres a second nobody runs faster than, for devices that miss pictures. */
+const SPRINT = 10;
 /** Lens in degrees up and down: people far from the plate lean in a little while they wait. */
 const LENS = { wide: 44, far: 24, live: 56, upright: 58, uprightFar: 34, uprightLive: 74 };
 /** How far above the middle a ball in the air may be, as a share of the picture's height. */
@@ -45,8 +49,8 @@ const TIPPED = { down: -1.2, up: 1.2 };
 const NARROW = 640;
 /** Standing at the dugout rail. */
 const RAIL_EYES = 1.62;
-/** With motion turned off: slower than this, somebody has arrived. */
-const AT_REST = 0.15;
+/** With motion turned off: slower than this for so long, somebody has arrived. */
+const AT_REST = { speed: 0.15, seconds: 0.6 };
 /** With motion turned off: how far somebody moves before it is worth another picture. */
 const MOVED = 0.6;
 /**
@@ -126,6 +130,12 @@ export class EyesView {
   private lens = 0;
   private zoom = 1;
   private jump = true;
+  /** Seconds the person has been standing still. */
+  private resting = 0;
+  /** With motion turned off: the picture suits where the person is now. */
+  private settled = false;
+  /** With motion turned off: the viewer did something that needs another picture. */
+  private refit = false;
   private who: string | null = null;
   private looking: EyesAttention = "play";
   /** Whose head the camera is in right now; it must not fill the picture. */
@@ -184,10 +194,12 @@ export class EyesView {
   }
 
   setCovered(covered: boolean): void {
+    this.refit ||= covered !== this.covered;
     this.covered = covered;
   }
 
   look(attention: EyesAttention): void {
+    if (attention === "play") this.refit = true;
     if (attention === this.looking) return;
     this.looking = attention;
     this.listeners.forEach((listener) => listener());
@@ -217,29 +229,36 @@ export class EyesView {
     this.last = now;
 
     const track = personAt(script, time, this.choice);
+    if (!track && this.choice.kind === "role" && this.joint && !this.jump) {
+      // Between two people with this job, the view stays where the last one left it.
+      this.own = null;
+      this.aim(this.eyeAt(this.joint, this.gaze.yaw));
+      return;
+    }
     const head = track ? headOf(track, time) : railHead(this.teamOf(script));
     const who = track ? (track.playerId ?? track.role) : "rail";
     const someoneElse = who !== this.who;
     this.who = who;
     // With motion turned off a person may run off, and the view stays where it is.
-    const moved = !this.still && this.joint !== null && apart(this.joint, head.at) > CUT;
+    const far = CUT + SPRINT * seconds;
+    const moved = !this.still && this.joint !== null && apart(this.joint, head.at) > far;
     const cut = this.jump || !this.joint || someoneElse || moved;
     this.jump = false;
 
-    const eye = (joint: Vec3, yaw: number): Vec3 => [
-      joint[0] + Math.sin(yaw) * EYES.ahead,
-      joint[1] + EYES.up,
-      joint[2] + Math.cos(yaw) * EYES.ahead,
-    ];
     const live = time >= liveFrom(script);
-    if (this.still && !cut) {
-      // One steady picture until the person stands still somewhere else and nothing is going on.
-      const arrived = Math.hypot(...head.moving) < AT_REST && !live;
-      if (arrived && apart(this.joint!, head.at) > MOVED) this.joint = head.at;
-    } else this.joint = this.ride(head, cut ? 0 : seconds);
+    // Whoever looked away from the last person starts out with the play again.
+    if (cut) this.look("play");
+    // With motion turned off: one steady picture until the person stands still somewhere else.
+    this.resting = Math.hypot(...head.moving) < AT_REST.speed ? this.resting + seconds : 0;
+    const arrived = this.resting > AT_REST.seconds && !live;
+    const placed = cut || (arrived && (!this.settled || apart(this.joint!, head.at) > MOVED));
+    if (cut) this.settled = arrived;
+    else if (placed) this.settled = true;
+    if (!this.still) this.joint = this.ride(head, cut ? 0 : seconds);
+    else if (placed) this.joint = head.at;
     const joint = this.joint!;
 
-    const from = eye(joint, this.gaze.yaw);
+    const from = this.eyeAt(joint, this.gaze.yaw);
     const role = track?.role ?? "bench_0";
     const { gaze, ball } = lookOf(script, time, { role, eye: from, head });
     const { aspect } = this.camera;
@@ -247,7 +266,7 @@ export class EyesView {
     const fov = lensAt(metres, aspect, live && !this.still);
     this.lens = cut || this.still ? fov : ease(this.lens, fov, seconds / 2);
     const picture = { fov: this.lens, aspect, zoom: this.zoom };
-    if (this.looking === "play" || cut) {
+    if (this.looking === "play") {
       const wanted =
         this.covered && this.canvas.clientWidth <= NARROW
           ? aboveCover(gaze, picture)
@@ -258,11 +277,18 @@ export class EyesView {
       } else if (!this.still) {
         const pace = ball && nearEdge(from, this.gaze, ball, picture) ? HURRY : CALM;
         this.turnTo(wanted, { ...pace, dt: seconds });
-      } else if (!live) this.gaze = wanted;
+      } else if (placed || this.refit) this.gaze = wanted;
     }
-    this.aim(eye(joint, this.gaze.yaw));
+    this.refit = false;
+    this.aim(this.eyeAt(joint, this.gaze.yaw));
     const near = !this.still || apart(joint, head.at) < CLEAR;
-    this.own = track && near ? { track, unseen: this.still } : null;
+    const unseen = this.still || head.at[1] - joint[1] > IN_CHEST;
+    this.own = track && near ? { track, unseen } : null;
+  }
+
+  private eyeAt(joint: Vec3, yaw: number): Vec3 {
+    const [x, y, z] = joint;
+    return [x + Math.sin(yaw) * EYES.ahead, y + EYES.up, z + Math.cos(yaw) * EYES.ahead];
   }
 
   /** One step of the view after the head, or straight there when no time has passed. */
@@ -288,7 +314,10 @@ export class EyesView {
 
   private teamOf(script: PlayScript): 0 | 1 {
     const { choice } = this;
-    return choice?.kind === "player" ? choice.team : script.event.battingTeam;
+    const { battingTeam } = script.event;
+    if (choice?.kind === "player") return choice.team;
+    const bats = choice?.role === "batter" || choice?.role === "runner";
+    return bats ? battingTeam : battingTeam === 0 ? 1 : 0;
   }
 
   private aim([x, y, z]: Vec3): void {

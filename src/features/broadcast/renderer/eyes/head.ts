@@ -1,9 +1,10 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import { groundHeight } from "@feat/broadcast/field/ground";
 import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
 import { boneOffset } from "@feat/broadcast/motion/skeleton";
 import type { BoneName } from "@feat/broadcast/motion/types";
 import { add, multiply, rotate } from "@feat/broadcast/motion/vec";
-import { sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
+import { sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack } from "@feat/broadcast/timeline/types";
 
 export interface HeadPlace {
@@ -23,14 +24,20 @@ const LYING = 0.35;
 
 /** Seconds across which a pace is measured, so that it changes smoothly. */
 const PACE = 0.3;
+/** The hips on the ground: a slide or a first step carries the body metres from its root. */
+const hipsAt = ({ root, scale, pose }: ReturnType<typeof sampleActor>): GroundPoint => {
+  const [x, , z] = toWorld(root, scale, pose.pelvis);
+  return [x, z];
+};
 const movingAt = (track: ActorTrack, time: number): GroundPoint => {
-  const [from, to] = [-0.5, 0.5].map((k) => sampleRoot(track, time + k * PACE).at);
+  const [from, to] = [-0.5, 0.5].map((k) => hipsAt(sampleActor(track, time + k * PACE)));
   return [(to[0] - from[0]) / PACE, (to[1] - from[1]) / PACE];
 };
 
 /** Where a person's head is, worked out from the bones alone. */
 export const headOf = (track: ActorTrack, time: number): HeadPlace => {
-  const { root, scale, pose } = sampleActor(track, time);
+  const person = sampleActor(track, time);
+  const { root, scale, pose } = person;
   const { pelvisPosition, rotations } = solvePose(pose, REST_SKELETON);
   let at = pelvisPosition;
   let turn = rotations.pelvis;
@@ -42,10 +49,11 @@ export const headOf = (track: ActorTrack, time: number): HeadPlace => {
   }
   const [x, , z] = rotate(chest, [0, 0, 1]);
   const upright = Math.hypot(x, z) > LYING;
+  const [hipX, hipZ] = hipsAt(person);
   return {
     at: toWorld(root, scale, at),
     facing: root.yaw + (upright ? Math.atan2(x, z) : 0),
-    feet: toWorld(root, scale, [0, 0, 0]),
+    feet: [hipX, groundHeight(...root.at), hipZ],
     moving: movingAt(track, time),
   };
 };

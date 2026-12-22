@@ -64,14 +64,19 @@ describe("the picker", () => {
 });
 
 describe("the choice", () => {
-  it("goes round the quick ones, and starts over after anybody else", () => {
-    let choice = nextEyes({ kind: "role", role: "SS" });
-    const seen = QUICK_EYES.map(() => {
-      const now = choice;
-      choice = nextEyes(now);
-      return now.kind === "role" && now.role;
+  it.each([
+    [[1, 0, 0], [...QUICK_EYES]],
+    [[0, 0, 0], QUICK_EYES.filter((role) => role !== "runner")],
+  ])("goes round the quick ones with bases %s, and starts over", (baseLayout, wanted) => {
+    const now = { ...state, baseLayout } as typeof state;
+    let choice = nextEyes(now, { kind: "role", role: "SS" });
+    const seen = wanted.map(() => {
+      const { kind } = choice;
+      const role = kind === "role" && choice.role;
+      choice = nextEyes(now, choice);
+      return role;
     });
-    expect(seen).toEqual(QUICK_EYES);
+    expect(seen).toEqual(wanted);
   });
 
   it("falls back to the batter for a player from another game", () => {

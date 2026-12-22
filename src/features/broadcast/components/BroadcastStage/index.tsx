@@ -4,7 +4,6 @@ import { playName, track } from "@feat/broadcast/analytics/events";
 import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
 import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
-import { eyesFor } from "@feat/broadcast/components/eyesOptions";
 import MatchupStrip from "@feat/broadcast/components/MatchupStrip";
 import type {
   AlertControls,
@@ -29,7 +28,7 @@ import {
 } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
-import { useTakeOver } from "@feat/broadcast/hooks/useTakeOver";
+import { useStandIn } from "@feat/broadcast/hooks/useStandIn";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { Laundry } from "@feat/broadcast/renderer/scene/dirt";
@@ -179,12 +178,12 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   const inside = status.phase === "ready" && watching === "eyes";
   // By value, like the seat.
-  const eyes = JSON.stringify(eyesFor(shown, settings.eyes));
+  const standIn = useStandIn(shown, events, settings.eyes);
+  const eyes = JSON.stringify(standIn);
   React.useEffect(() => {
     if (status.phase === "ready")
       status.scene.eyes.choose(watching === "eyes" ? JSON.parse(eyes) : null);
   }, [status, watching, eyes]);
-  useTakeOver(show.revealed, settings.eyes, (next) => setSettings({ eyes: next }));
 
   const seen = React.useRef(events[events.length - 1]?.seq ?? 0);
   React.useEffect(() => {
@@ -427,6 +426,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
                     onCover: (covered) => status.scene.eyes.setCovered(covered),
                     onFollow: () => status.scene.eyes.look("play"),
                     attention: status.scene.eyes.attention,
+                    choice: standIn,
                     subscribe: status.scene.eyes.subscribe,
                   }
                 : null

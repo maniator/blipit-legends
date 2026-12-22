@@ -370,8 +370,8 @@ export class BroadcastScene {
     // Nor does it streak, and neither for viewers who asked for less motion.
     const own = this.free !== null || seated || inside;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
-    // Somebody who is looked out of has no head to take a picture of.
-    if (frame && !this.eyes.own) this.portraits.watch(frame, this.camera);
+    // A batter who is looked out of has no head to take a picture of.
+    if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }
 
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */

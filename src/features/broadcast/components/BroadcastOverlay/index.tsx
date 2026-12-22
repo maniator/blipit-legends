@@ -4,7 +4,7 @@ import { ANNOUNCERS } from "@feat/broadcast/booth";
 import { useGameContext } from "@feat/gameplay/context/index";
 
 import EyesBar from "../EyesBar";
-import { eyesFor, nextEyes } from "../eyesOptions";
+import { eyesName, nextEyes } from "../eyesOptions";
 import EyesPicker from "../EyesPicker";
 import FinalCard from "../FinalCard";
 import FreeViewBar from "../FreeViewBar";
@@ -160,7 +160,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       settings.watching === "tv"
         ? () => onSettingsChange({ camera: nextCamera(settings.camera) })
         : eyes
-          ? () => onSettingsChange({ eyes: nextEyes(eyesFor(state, settings.eyes)) })
+          ? () => onSettingsChange({ eyes: nextEyes(state, eyes.choice) })
           : seat && (() => seat.onLook(seat.attention() === "play" ? "screen" : "play")),
     f: fullscreen.onToggle,
     escape: panel ? () => setPanel(null) : null,
@@ -259,7 +259,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               {panel === "eyes" && (
                 <EyesPicker
                   state={state}
-                  eyes={settings.eyes}
+                  eyes={eyes?.choice ?? settings.eyes}
                   onChoose={(chosen) => onSettingsChange({ eyes: chosen })}
                 />
               )}
@@ -330,7 +330,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           <SeatBar seat={seat} idle={controlsIdle} onChangeSeat={() => togglePanel("seat")} />
         )}
         {eyes && !replaying && !deciding && panel === null && (
-          <EyesBar eyes={eyes} idle={controlsIdle} onChangePerson={() => togglePanel("eyes")} />
+          <EyesBar
+            who={eyesName(state, eyes.choice)}
+            eyes={eyes}
+            idle={controlsIdle}
+            onChangePerson={() => togglePanel("eyes")}
+          />
         )}
       </Frame>
     </Stage>

@@ -72,8 +72,8 @@ describe("the view", () => {
   afterEach(() => view.dispose());
 
   /** Shows a play the way the scene does, and calls back after every picture. */
-  const watch = (script: PlayScript, each: (time: number) => void = () => {}) => {
-    for (let time = 0; time <= script.duration; time += STEP) {
+  const watch = (script: PlayScript, each: (time: number) => void = () => {}, from = 0) => {
+    for (let time = from; time <= script.duration; time += STEP) {
       view.setActive(true);
       view.update({ script, time }, STEP);
       camera.updateMatrixWorld();
@@ -83,7 +83,7 @@ describe("the view", () => {
 
   it("rides along with the head, without a jolt or a whirl", () => {
     const plays = game.filter((s) => s.event.kind !== "session").slice(0, 14);
-    const worst = { turn: 0, bob: 0, off: 0 };
+    const worst = { turn: 0, bob: 0, jump: 0, off: 0, sunk: 0 };
     const where: Record<string, string> = {};
     const note = (key: keyof typeof worst, value: number, what: string) => {
       if (value > worst[key]) [worst[key], where[key]] = [value, what];
@@ -96,8 +96,11 @@ describe("the view", () => {
           const to = camera.getWorldDirection(new Vector3());
           const at = camera.position.clone();
           const what = `#${script.event.seq} ${name} ${time.toFixed(1)}`;
+          if (view.own && !view.own.unseen)
+            note("sunk", headAt(view.own.track, time).y - at.y, what);
           if (view.own) note("off", at.distanceTo(headAt(view.own.track, time)), what);
-          if (before && at.distanceTo(before.at) < 0.6) {
+          if (before) {
+            note("jump", at.distanceTo(before.at), what);
             note("turn", to.angleTo(before.to) / STEP, what);
             note("bob", Math.abs(at.y - before.at.y) / STEP, what);
           }
@@ -109,6 +112,10 @@ describe("the view", () => {
     expect(worst.turn, where.turn).toBeLessThan(4.6);
     expect(worst.bob, where.bob).toBeLessThan(1.8);
     expect(worst.off, where.off).toBeLessThan(0.9);
+    // Nobody covers more ground than this in one picture, so nothing may jump either.
+    expect(worst.jump, where.jump).toBeLessThan(0.36);
+    // Any lower and the view would be inside their own chest.
+    expect(worst.sunk, where.sunk).toBeLessThan(0.12);
   }, 120_000);
 
   it("keeps a batted ball in a fielder's picture", () => {
@@ -130,37 +137,76 @@ describe("the view", () => {
     }
   }, 60_000);
 
-  it("does not turn before the bat meets the ball, whatever happens next", () => {
-    const quiet = (s: PlayScript) =>
-      s.event.kind === "pitch" && s.revealAt < Infinity && liveFrom(s) < Infinity;
-    const script = game.find(quiet)!;
-    const contact = liveFrom(script);
-    view.choose(role("SS"));
-    const looks: Vector3[] = [];
-    watch(script, (time) => {
-      if (time > contact - 0.8 && time < contact - STEP)
-        looks.push(camera.getWorldDirection(new Vector3()));
-    });
-    expect(looks.length).toBeGreaterThan(10);
-    for (const look of looks) expect(look.angleTo(looks[0]!)).toBeLessThan(0.05);
+  it("does not move or turn before the bat meets the ball, whatever happens next", () => {
+    const results = ["homerun", "fly_out", "ground_out", "single", "strikeout", "walk"];
+    const plays = results.map((result) => game.find(ended(result))).filter((s) => s !== undefined);
+    expect(plays.length).toBeGreaterThan(4);
+    for (const name of ["batter", "C", "SS", "CF", "ump_plate", "runner"] as const) {
+      for (const script of plays) {
+        // Afresh, so that nobody is still turning round from the last play.
+        view.choose(role(name));
+        const crossed = script.ball.find((part) => part.kind === "flight" && part.t0 > 0.5)!.t1;
+        const looks: { to: Vector3; fov: number }[] = [];
+        const until = Math.min(crossed, liveFrom(script)) - STEP;
+        const look = (time: number) => {
+          if (time < until)
+            looks.push({ to: camera.getWorldDirection(new Vector3()), fov: camera.fov });
+        };
+        watch(script, look, Math.max(0, crossed - 0.6));
+        for (const { to, fov } of looks) {
+          expect(to.angleTo(looks[0]!.to), `${name}, #${script.event.seq}`).toBeLessThan(0.2);
+          expect(fov).toBeCloseTo(looks[0]!.fov, 0);
+        }
+      }
+    }
   });
 
-  it("holds one steady picture through the play with motion turned off", () => {
+  it("holds still with motion turned off, and only ever cuts", () => {
     view.setStill(true);
-    view.choose(role("batter"));
+    const plays = ["single", "walk", "strikeout"].map((result) => game.find(ended(result))!);
+    plays.push(
+      ...game.filter((s) => s.event.kind === "steal" || s.event.kind !== "pitch").slice(0, 4),
+    );
+    for (const name of ["batter", "runner", "P", "C"] as const)
+      for (const script of plays) {
+        view.choose(role(name));
+        const spots = new Set<string>();
+        watch(script, () => {
+          const to = camera.getWorldDirection(new Vector3());
+          spots.add([...camera.position.toArray(), ...to.toArray(), camera.fov].join());
+          expect(view.own?.unseen ?? true).toBe(true);
+        });
+        // On arrival, after walking off, and perhaps for somebody new.
+        expect(spots.size, `${name}, ${script.event.kind} #${script.event.seq}`).toBeLessThan(6);
+      }
+  });
+
+  it("goes back to the play when asked to, even with motion turned off and the ball in play", () => {
+    view.setStill(true);
+    view.choose(role("C"));
     const script = game.find(ended("single"))!;
-    const spots = new Set<string>();
-    let sawOneself = false;
-    watch(script, (time) => {
-      if (time < liveFrom(script)) return;
-      const to = camera.getWorldDirection(new Vector3());
-      spots.add([...camera.position.toArray(), ...to.toArray(), camera.fov].join());
-      sawOneself ||= view.own === null;
-      expect(view.own?.unseen ?? true).toBe(true);
-    });
-    // The batter runs off, and is drawn whole once the view is no longer theirs.
-    expect(spots.size).toBe(1);
-    expect(sawOneself).toBe(true);
+    const time = liveFrom(script) + 1;
+    const show = () => {
+      view.update({ script, time }, STEP);
+      return camera.getWorldDirection(new Vector3());
+    };
+    const before = show();
+    vi.spyOn(canvas, "clientHeight", "get").mockReturnValue(400);
+    canvas.dispatchEvent(Object.assign(new Event("keydown"), { key: "ArrowLeft" }));
+    canvas.dispatchEvent(Object.assign(new Event("keydown"), { key: "ArrowLeft" }));
+    expect(show().angleTo(before)).toBeGreaterThan(0.05);
+    view.look("play");
+    expect(show().angleTo(before)).toBeLessThan(0.01);
+  });
+
+  it("has a place on the field for every position and umpire, all game long", () => {
+    const missing: string[] = [];
+    for (const name of ["batter", "P", "C", "CF", "ump_plate", "ump_first"] as const)
+      for (const script of game)
+        for (const k of [0.1, 0.5, 0.9])
+          if (!personAt(script, k * script.duration, role(name)))
+            missing.push(`${name}, ${script.event.kind} #${script.event.seq} at ${k}`);
+    expect(missing).toEqual([]);
   });
 
   it("watches from the dugout rail while its player is nowhere on the field", () => {

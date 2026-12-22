@@ -46,7 +46,6 @@ export const paceOf = (track: ActorTrack, time: number): number => {
   return Math.hypot(to[0] - from[0], to[1] - from[1]) / PACE_SECONDS;
 };
 
-/** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 /** The person whose eyes the camera has. */
 export interface OwnBody {
   track: ActorTrack;
@@ -54,6 +53,7 @@ export interface OwnBody {
   unseen: boolean;
 }
 
+/** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 export class ActorPool {
   private readonly entries = new Map<string, Entry>();
   private readonly frustum = new Frustum();

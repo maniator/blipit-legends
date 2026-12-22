@@ -1,4 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { contactOf } from "@feat/broadcast/timeline/contact";
 import { gameBallShows, sampleBall } from "@feat/broadcast/timeline/sampling";
 import type { ActorRole, PlayScript } from "@feat/broadcast/timeline/types";
 
@@ -35,23 +36,21 @@ const turn = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(ang
 const within = (value: number, reach: number): number => Math.min(reach, Math.max(-reach, value));
 
 /** When there is a ball to follow: from contact, or from the catcher's throw on a steal. */
-export const liveFrom = ({ event, cues, ball }: PlayScript): number => {
+export const liveFrom = (script: PlayScript): number => {
+  const { event, ball } = script;
   if (event.kind === "steal") {
     const caught = ball.findIndex(
       (part, i) => part.kind === "held" && part.by === "C" && ball[i - 1]?.kind === "flight",
     );
     return ball[caught]?.t1 ?? Infinity;
   }
-  const contact = cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
-  return contact ? contact.t + NOTICE : Infinity;
+  return contactOf(script) + NOTICE;
 };
 
 export interface Looking {
   gaze: Gaze;
   /** A ball that has to stay in the picture, however quickly it moves. */
   ball: Vec3 | null;
-  /** The play is on, so the view opens up. */
-  live: boolean;
 }
 
 export const lookOf = (
@@ -84,6 +83,5 @@ export const lookOf = (
       pitch: Math.min(PITCH.up, Math.max(PITCH.down, gaze.pitch)),
     },
     ball: runs && running ? null : ball,
-    live,
   };
 };

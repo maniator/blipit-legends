@@ -627,6 +627,7 @@ describe("through somebody's eyes", () => {
     onCover: vi.fn(),
     onFollow: vi.fn(),
     attention: () => "play" as const,
+    choice: { kind: "role", role: "C" } as const,
     subscribe: () => () => {},
   });
 

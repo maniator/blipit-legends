@@ -20,9 +20,12 @@ export const eyesKey = (choice: EyesChoice): string =>
   choice.kind === "role" ? choice.role : `player:${choice.team}:${choice.id}`;
 
 /** The next of the quick choices, and the first one after anybody else. */
-export const nextEyes = (choice: EyesChoice): EyesChoice => {
-  const index = choice.kind === "role" ? QUICK_EYES.indexOf(choice.role) : -1;
-  return { kind: "role", role: QUICK_EYES[(index + 1) % QUICK_EYES.length]! };
+export const nextEyes = (state: State, choice: EyesChoice): EyesChoice => {
+  // With nobody on base the runner's view is the batter's, and the key would seem to do nothing.
+  const occupied = state.baseLayout.some(Boolean);
+  const quick = QUICK_EYES.filter((role) => role !== "runner" || occupied);
+  const index = choice.kind === "role" ? quick.indexOf(choice.role) : -1;
+  return { kind: "role", role: quick[(index + 1) % quick.length]! };
 };
 
 export interface EyesGroup {
@@ -72,14 +75,15 @@ export const eyesGroups = (state: State): EyesGroup[] => {
   ];
 };
 
-/** The choice as it applies to this game: a player from another one is not here. */
-export const eyesFor = (state: State, choice: EyesChoice | null): EyesChoice => {
-  if (choice?.kind !== "player") return choice ?? DEFAULT_EYES;
-  const { team, id } = choice;
-  const known = [
-    ...inOrder(state, team),
-    ...(state.rosterPitchers?.[team] ?? []),
-    ...(state.substitutedOut?.[team] ?? []),
-  ];
-  return known.includes(id) ? choice : DEFAULT_EYES;
-};
+/** Whether this player is in the game right now. */
+export const isPlaying = (state: State, choice: EyesChoice): boolean =>
+  choice.kind === "player" &&
+  playersOf(state, choice.team).options.some(({ key }) => key === eyesKey(choice));
+
+/** The choice as it applies to this game: a player who is not in it leaves the batter. */
+export const eyesFor = (state: State, choice: EyesChoice | null): EyesChoice =>
+  choice?.kind === "player" && !isPlaying(state, choice) ? DEFAULT_EYES : (choice ?? DEFAULT_EYES);
+
+/** Who that is, for the picture itself. */
+export const eyesName = (state: State, choice: EyesChoice): string =>
+  choice.kind === "role" ? ROLE_NAMES[choice.role] : playerName(state, choice.team, choice.id);

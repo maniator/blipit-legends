@@ -165,7 +165,7 @@ const backToPost = (from: GroundPoint, to: GroundPoint, seconds: number): Ground
 };
 
 /** The crew, on the way back to their posts from wherever the last play took them. */
-const addUmpires = (draft: ScriptDraft, stage: Stage | null, ready: number): void => {
+export const addUmpires = (draft: ScriptDraft, stage: Stage | null, ready: number): void => {
   const posts = [
     ["ump_plate", UMPIRE_SPOTS.plate],
     ["ump_first", UMPIRE_SPOTS.first],
