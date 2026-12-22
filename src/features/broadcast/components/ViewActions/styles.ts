@@ -14,10 +14,10 @@ export const Actions = styled.div`
     padding: 0 ${({ theme }) => theme.spacing.sm};
   }
 
-  /* Too narrow to sit beside the playback controls: goes to the corner under the scorebug. */
+  /* Too narrow to sit beside the playback controls: goes to the corner opposite the scorebug. */
   ${cq.narrow} {
     position: absolute;
-    top: calc(max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-top)) + 76px);
+    top: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-top));
     right: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
   }
 `;
@@ -26,4 +26,13 @@ export const Label = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.md};
   font-weight: 700;
   white-space: nowrap;
+
+  /* The scorebug needs the room; the name stays for screen readers. */
+  ${cq.narrow} {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 `;

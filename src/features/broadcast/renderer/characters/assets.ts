@@ -50,13 +50,7 @@ export interface CharacterAssets {
   textures: CharacterTextures;
 }
 
-/** Phones on the low preset never fetch the close-up models. */
-export const LEVELS_BY_QUALITY: Record<QualityLevel, readonly Level[]> = {
-  low: ["mid", "far"],
-  medium: ["near", "mid", "far"],
-  high: ["near", "mid", "far"],
-  ultra: ["near", "mid", "far"],
-};
+const LEVELS: readonly Level[] = ["near", "mid", "far"];
 
 interface Readable {
   count: number;
@@ -168,9 +162,8 @@ export const loadCharacterAssets = async (options: {
   const { quality, baseUrl, onProgress, signal } = options;
   const first = [...new Set(options.faces ?? people.map(({ face }) => face))];
   const root = `${baseUrl.replace(/\/$/, "")}/broadcast/characters`;
-  const levels = LEVELS_BY_QUALITY[quality];
   const names = Object.keys(TEXTURES) as (keyof CharacterTextures)[];
-  const total = levels.length * MODELS.length + names.length + first.length * 3;
+  const total = LEVELS.length * MODELS.length + names.length + first.length * 3;
   let done = 0;
   let opening = true;
   const track = async <T>(work: Promise<T>): Promise<T> => {
@@ -209,7 +202,7 @@ export const loadCharacterAssets = async (options: {
 
   try {
     const [sets, maps] = await Promise.all([
-      Promise.all(levels.map(loadParts)),
+      Promise.all(LEVELS.map(loadParts)),
       Promise.all(names.map((name) => texture(TEXTURES[name]))),
       Promise.all(first.map(loadFace)),
     ]);

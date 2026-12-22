@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
+import MatchupStrip from "@feat/broadcast/components/MatchupStrip";
 import type {
   AlertControls,
   ManagerControls,
@@ -241,55 +242,58 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     : null;
 
   return (
-    <StageFrame
-      ref={stageRef}
-      $fills={fullscreen.fillsViewport}
-      aria-label="3D broadcast"
-      data-testid="broadcast-stage"
-      data-ready={ready}
-    >
-      <canvas ref={canvasRef} hidden />
-      {status.phase === "loading" && (
-        <Loading role="status">
-          <p>Opening the ballpark…</p>
-          <progress max={1} value={status.progress || undefined} />
-        </Loading>
-      )}
-      {status.phase === "ready" && (
-        <BroadcastOverlay
-          teams={looks}
-          revealed={show.revealed}
-          settings={settings}
-          onSettingsChange={setSettings}
-          playback={{
-            paused,
-            onPausedChange,
-            onSkip: show.canSkip ? () => director.skip() : null,
-            onReplay: show.canReplay ? () => director.startReplay() : null,
-            unfolding: show.unfolding,
-          }}
-          replay={replay}
-          fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
-          floating={
-            floating.supported
-              ? { active: floating.active, failed: floating.failed, onToggle: floating.toggle }
-              : null
-          }
-          picture={{
-            autoLevel: autoQuality(),
-            size: () => ({ width: status.canvas.width, height: status.canvas.height }),
-            onResetView: () => status.scene.resetFreeView(),
-          }}
-          alerts={alerts}
-          voice={{ kind: sound.voice, reason: sound.voiceReason }}
-          manager={manager}
-          caption={sound.caption}
-          reducedMotion={reducedMotion}
-          onNewGame={onNewGame}
-          isCommitting={isCommitting}
-        />
-      )}
-    </StageFrame>
+    <>
+      <StageFrame
+        ref={stageRef}
+        $fills={fullscreen.fillsViewport}
+        aria-label="3D broadcast"
+        data-testid="broadcast-stage"
+        data-ready={ready}
+      >
+        <canvas ref={canvasRef} hidden />
+        {status.phase === "loading" && (
+          <Loading role="status">
+            <p>Opening the ballpark…</p>
+            <progress max={1} value={status.progress || undefined} />
+          </Loading>
+        )}
+        {status.phase === "ready" && (
+          <BroadcastOverlay
+            teams={looks}
+            revealed={show.revealed}
+            settings={settings}
+            onSettingsChange={setSettings}
+            playback={{
+              paused,
+              onPausedChange,
+              onSkip: show.canSkip ? () => director.skip() : null,
+              onReplay: show.canReplay ? () => director.startReplay() : null,
+              unfolding: show.unfolding,
+            }}
+            replay={replay}
+            fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
+            floating={
+              floating.supported
+                ? { active: floating.active, failed: floating.failed, onToggle: floating.toggle }
+                : null
+            }
+            picture={{
+              autoLevel: autoQuality(),
+              size: () => ({ width: status.canvas.width, height: status.canvas.height }),
+              onResetView: () => status.scene.resetFreeView(),
+            }}
+            alerts={alerts}
+            voice={{ kind: sound.voice, reason: sound.voiceReason }}
+            manager={manager}
+            caption={sound.caption}
+            reducedMotion={reducedMotion}
+            onNewGame={onNewGame}
+            isCommitting={isCommitting}
+          />
+        )}
+      </StageFrame>
+      {ready && <MatchupStrip />}
+    </>
   );
 };
 

@@ -44,6 +44,8 @@ export interface Surface {
   uniforms: Record<string, IUniform>;
   /** Uniforms and varyings. */
   head: string;
+  /** The same for the vertex shader, and what it works out once the bones are known. */
+  vertex?: { head: string; body: string };
   /** Replaces three's direct lighting. */
   light: string;
   /** Works out `diffuseColor`, and whatever `rough` and `metal` read. */
@@ -56,17 +58,27 @@ export interface Surface {
   also?: readonly (readonly [find: string, put: string])[];
 }
 
-/** Fragment text with three's own normal code written out, so that it can be changed. */
+/**
+ * Three turns its few shadow samples by a different angle in every pixel, which shows up close as
+ * a woven grid on faces and arms. One angle for all gives a plain soft edge.
+ */
+const SHADOWS = ShaderChunk.shadowmap_pars_fragment.replaceAll(
+  "interleavedGradientNoise( gl_FragCoord.xy ) * PI2",
+  "0.7",
+);
+/** Fragment text with three's own code written out where it has to be changed. */
 const spelled = (shader: string): string =>
-  shader.replace("#include <normal_fragment_begin>", ShaderChunk.normal_fragment_begin);
+  shader
+    .replace("#include <normal_fragment_begin>", ShaderChunk.normal_fragment_begin)
+    .replace("#include <shadowmap_pars_fragment>", SHADOWS);
 
 export const applySurface = (material: MeshStandardMaterial, surface: Surface): void => {
-  const { name, uniforms, head, light, color, rough, metal, bumps, also = [] } = surface;
+  const { name, uniforms, head, light, color, rough, metal, bumps, vertex, also = [] } = surface;
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}`)
-      .replace("#include <begin_vertex>", VERTEX_BODY);
+      .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}${vertex?.head ?? ""}`)
+      .replace("#include <begin_vertex>", `${VERTEX_BODY}${vertex?.body ?? ""}`);
     const fragment = spelled(shader.fragmentShader)
       .replace("#include <common>", `#include <common>\n${FRAGMENT_HEAD}${head}`)
       .replace(

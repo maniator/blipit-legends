@@ -316,7 +316,9 @@ describe("levels of detail", () => {
     expect(chooseLevel(80, "mid", "high")).toBe("far");
     expect(chooseLevel(10.5, "near", "high")).toBe("near");
     expect(chooseLevel(10.5, "mid", "high")).toBe("mid");
-    expect(chooseLevel(1, null, "low")).toBe("mid");
+    // Phones get moving faces too, in the tightest shots only.
+    expect(chooseLevel(3, null, "low")).toBe("near");
+    expect(chooseLevel(6, null, "low")).toBe("mid");
   });
 
   it("spends about 13k, 5k and 2k triangles", () => {
@@ -395,6 +397,17 @@ describe("character", () => {
     expect(bat.visible).toBe(false);
   });
 
+  it("puts the bat in the hand that is asked for, whichever hand the player throws with", () => {
+    const character = library.create({ ...player, throws: "R" });
+    character.applyPose(pose());
+    for (const hand of ["r", "l"] as const) {
+      character.setBat([0, 1, 0], hand);
+      const held = boneAt(character.object, `hand_${hand}`).children.some((c) => "isMesh" in c);
+      expect(held).toBe(true);
+    }
+    character.dispose();
+  });
+
   it("frees its geometry once and leaves the scene", () => {
     const { character, meshes } = visible(library, player);
     const freed = vi.fn();
@@ -408,14 +421,14 @@ describe("character", () => {
 describe("loading", () => {
   afterEach(serveFiles);
 
-  it("skips the close-up models on the low preset and reports progress", async () => {
+  it("brings the close-up models, whose faces move, to phones too and reports progress", async () => {
     const seen: number[] = [];
     const low = await loadCharacterAssets({
       quality: "low",
       baseUrl: "/app/",
       onProgress: (f) => seen.push(f),
     });
-    expect([...low.levels.keys()]).toEqual(["mid", "far"]);
+    expect([...low.levels.keys()]).toEqual(["near", "mid", "far"]);
     expect(seen.at(-1)).toBe(1);
   });
 

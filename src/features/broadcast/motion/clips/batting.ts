@@ -107,7 +107,7 @@ const FINISH = {
 const RECORDED_LAUNCH = 0.2;
 
 /** Load, stride, and swing with contact at `c`; `launch` seconds before it the hands go. */
-const swing = (
+export const swing = (
   style: number,
   { c, launch, end, aim }: { c: number; launch: number; end: number; aim?: SwingAim },
 ): AuthoredClip => {
