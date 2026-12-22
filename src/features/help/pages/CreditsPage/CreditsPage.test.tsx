@@ -35,6 +35,7 @@ it("credits every outside project the asset record names", () => {
     "Qwen",
     "Kokoro",
     "Norworth",
+    "Versilian",
     "Carnegie Mellon",
     "lamont-media",
     "3dscanx",

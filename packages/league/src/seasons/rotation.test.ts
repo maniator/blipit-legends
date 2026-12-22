@@ -1,10 +1,10 @@
 /**
  * Unit tests for selectPitchers (AI rotation policy).
  */
-import type { SeasonPlayerStateRecord } from "@feat/league/storage/types";
 import { describe, expect, it } from "vitest";
 
-import { selectPitchers } from "./aiRotationPolicy";
+import { selectPitchers } from "./rotation";
+import type { SeasonPlayerStateRecord } from "./types";
 
 const makeState = (
   playerId: string,
