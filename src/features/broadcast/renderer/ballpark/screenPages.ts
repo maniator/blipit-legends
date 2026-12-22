@@ -226,7 +226,7 @@ const LAMPS: readonly [string, "balls" | "strikes" | "outs", number, string][] =
 ];
 
 /** Runs by inning, runs, hits and the count. */
-export const drawStrip = (g: Ink, feed: ScoreboardFeed, teams: Teams): void => {
+export const drawStrip = (g: Ink, feed: ScoreboardFeed, teams: Teams, between: boolean): void => {
   const { stats, inning, half } = feed;
   g.fillStyle = "#07100d";
   g.fillRect(0, 0, STRIP.width, STRIP.height);
@@ -244,8 +244,8 @@ export const drawStrip = (g: Ink, feed: ScoreboardFeed, teams: Teams): void => {
     for (let k = 0; k < INNINGS; k++) {
       const n = first + k;
       const runs = inningCell(feed, i, n);
-      if (runs === null) continue;
       const batting = n === inning && i === half && !stats?.final;
+      if (runs === null || (batting && between)) continue;
       const color = batting ? "#ffe08a" : "#ffffff";
       write(g, runs, column(k), y + 2, { size: 38, align: "center", color });
     }

@@ -209,6 +209,8 @@ vec3 spectatorColor(out float gloss) {
       float light = (dot(c, vec3(0.3, 0.6, 0.1)) + 0.025) / (cloth + 0.025);
       if (kind < 6.5) c = mix(c, shirtColor(kind) * clamp(light, 0.3, 1.7), photo.a);
       c *= 0.86 + 0.28 * fract(vWear.y * 7.31) * step(vRest.w, 0.5);
+      // A few of the photographed shirts are hot pink, which catches the eye across the park.
+      c.rb -= 0.8 * max(0.0, min(c.r, c.b) - c.g);
       // Washed and faded, some more than others.
       c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.08 + 0.3 * fract(vWear.y * 11.7));
     } else if (part == 16.0) {

@@ -23,6 +23,8 @@ export interface Programme {
   follow(feed: ScoreboardFeed, now: number): void;
   /** What to show, and for how long it has been up. */
   at(now: number): { page: Page; since: number };
+  /** The next half has not begun. */
+  readonly between: boolean;
 }
 
 const SHOUT_SECONDS: Record<Shout, number> = {
@@ -153,6 +155,9 @@ export const createProgramme = (): Programme => {
         rested = now;
         asked++;
       }
+    },
+    get between() {
+      return standing.page.kind === "break";
     },
     at: (now) => {
       if (special && now < special.until) return special;

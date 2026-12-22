@@ -142,7 +142,7 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     if (id !== upNow.id) upNow = { id, since: now };
     stale = true;
     if (strip.ink) {
-      drawStrip(strip.ink, feed, teams);
+      drawStrip(strip.ink, feed, teams, programme.between);
       strip.texture.needsUpdate = true;
     }
     return page.kind === "noise" && page !== before;

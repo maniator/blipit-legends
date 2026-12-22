@@ -56,8 +56,8 @@ export interface SceneFrame {
   script: PlayScript;
   time: number;
   replaying: boolean;
-  /** Seconds of play in each second of the viewer's. */
-  rate: number;
+  /** Seconds of play in each second of the viewer's: 1 unless told otherwise. */
+  rate?: number;
 }
 
 /** Sharpest and softest picture per level, in device pixels per CSS pixel. */
@@ -252,7 +252,7 @@ export class BroadcastScene {
       const gone = outOfSight(frame.script, frame.time);
       this.ball.update(gone ? null : ball, held, this.camera);
       const soon = comingDown(frame.script, frame.time);
-      this.park.watchBall(ball, soon && { at: soon.at, seconds: soon.seconds / frame.rate });
+      this.park.watchBall(ball, soon && { at: soon.at, seconds: soon.seconds / (frame.rate ?? 1) });
     }
     this.park.update(this.clock, dt, this.camera);
     this.renderer.info.reset();

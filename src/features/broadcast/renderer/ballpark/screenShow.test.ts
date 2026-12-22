@@ -71,7 +71,9 @@ describe("the big screen's programme", () => {
     programme.follow(feed({ inning: 1, half: 0, outs: 2 }), 0);
     programme.follow(feed({ inning: 1, half: 1 }), 5);
     expect(programme.at(20).page.kind).toBe("break");
+    expect(programme.between).toBe(true);
     programme.follow(feed({ inning: 1, half: 1, balls: 1 }), 30);
+    expect(programme.between).toBe(false);
     expect(programme.at(31).page.kind).toBe("batter");
   });
 
