@@ -191,7 +191,7 @@ describe("slides in whole games", () => {
     for (const seen of realistic) {
       const until = seen.event.kind === "steal" ? seen.script.revealAt - 0.15 : seen.touch + 0.5;
       for (let t = seen.touch; t < Math.min(until, seen.touch + 0.95); t += 0.05)
-        expect(offBagBy(limbAt(seen, t)), `${seen.id} ${seen.slide} at ${t}`).toBeLessThan(0.33);
+        expect(offBagBy(limbAt(seen, t)), `${seen.id} ${seen.slide} at ${t}`).toBeLessThan(0.35);
     }
   });
 

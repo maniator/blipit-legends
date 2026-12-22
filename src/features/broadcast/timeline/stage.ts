@@ -222,5 +222,5 @@ export const matchStage = (
 export const nearDugout = (player: StagePlayer): boolean =>
   distance(player.at, dugoutSpot(player.team)) < 2.5 ||
   (["plate", "outfield"] as const).some(
-    (door) => distance(player.at, dugoutDoor(player.team, door).inside) < 1.2,
+    (door) => distance(player.at, dugoutDoor(player.team, door).inside) < 1.35,
   );
