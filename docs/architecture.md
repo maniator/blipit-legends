@@ -4,18 +4,30 @@
 
 ## Route Architecture (Stage 4A)
 
-The app uses **React Router v7** (`react-router` package — not `react-router-dom`) with the data router API (`createBrowserRouter` + `RouterProvider`) defined in `src/router.tsx`. `AppShell` is a **pure layout component** that renders only `<Outlet context={outletContext} />` — it does NOT mount the game persistently. `Game` lives at the `/game` route as a real route element (`GamePage`) that mounts on entry and unmounts on navigation away.
+The app uses **React Router v7** (`react-router` package — not `react-router-dom`) with the data router API (`createBrowserRouter` + `RouterProvider`) defined in `src/router.tsx`. `AppShell` is a **pure layout component** that renders only `<Outlet context={outletContext} />` — it does NOT mount the game persistently. `Game` lives at the `/game` route as a real route element (`GamePage`) that mounts on entry and unmounts on navigation away. League games have their own route, described below.
 
-| Route             | Component                         | Notes                                                                                        |
-| ----------------- | --------------------------------- | -------------------------------------------------------------------------------------------- |
-| `/`               | `HomeScreen`                      | New Game, Load Saved Game, Manage Teams, Help buttons                                        |
-| `/exhibition/new` | `ExhibitionSetupPage`             | Primary new-game entry point; defaults to Custom Teams tab                                   |
-| `/game`           | `GamePage`                        | Mounts on entry, unmounts on navigate-away; state persisted to RxDB on unmount               |
-| `/teams`          | `ManageTeamsScreen`               | Custom team list                                                                             |
-| `/teams/new`      | `ManageTeamsScreen` (create view) | URL-routed editor; browser-back returns to list                                              |
-| `/teams/:id/edit` | `ManageTeamsScreen` (edit view)   | Loader redirects to `/teams` if team ID missing; shows loading/not-found states on deep-link |
-| `/saves`          | `SavesPage`                       | Standalone saves list; navigates to `/game` only after a save is loaded                      |
-| `/help/…`         | static pages from `help-site/`    | How to Play. Not part of the app: see [The help site](#the-help-site)                        |
+| Route                        | Component                         | Notes                                                                                        |
+| ---------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------- |
+| `/`                          | `HomeScreen`                      | New Game, Load Saved Game, Manage Teams, Help buttons                                        |
+| `/exhibition/new`            | `ExhibitionSetupPage`             | Primary new-game entry point; defaults to Custom Teams tab                                   |
+| `/game`                      | `GamePage`                        | Mounts on entry, unmounts on navigate-away; state persisted to RxDB on unmount               |
+| `/game/league/:seasonGameId` | `LeagueGamePage`                  | One league game; see [League games](#league-games)                                           |
+| `/teams`                     | `ManageTeamsScreen`               | Custom team list                                                                             |
+| `/teams/new`                 | `ManageTeamsScreen` (create view) | URL-routed editor; browser-back returns to list                                              |
+| `/teams/:id/edit`            | `ManageTeamsScreen` (edit view)   | Loader redirects to `/teams` if team ID missing; shows loading/not-found states on deep-link |
+| `/saves`                     | `SavesPage`                       | Standalone saves list; navigates to `/game` only after a save is loaded                      |
+| `/help/…`                    | static pages from `help-site/`    | How to Play. Not part of the app: see [The help site](#the-help-site)                        |
+
+### League games
+
+`LeagueGamePage` gives each league game an address. The address only says which game: `loadLeagueGame` (`features/leagues/utils/leagueGame.ts`) reads from the season whether it can be played.
+
+- The season pages open it with `{ choice: "manage" | "watch" }` in `location.state`, which starts the game. Each choice is followed once (`LeagueGamePage/followedChoices.ts`), so a reload continues the game instead.
+- Without a choice, the game that was left continues if it is this one (`features/leagues/storage/keptLeagueGame.ts`). Otherwise the page asks, so a bookmark never starts a game.
+- A game that is finished, on a later day, in a season that ended, or not on this device is never played. The page says why.
+- `/game` with nothing to start hands over to the league page when a league game was played last.
+- The page tells the buttons inside the game where they lead through `GamePlaceProvider` (`features/gameplay/context/gamePlace.ts`). A save loaded there opens at `/game`.
+- Code that asks "is a game on this page?" uses `isGamePath` (`shared/utils/gamePath.ts`), never `pathname === "/game"`.
 
 **AppShellOutletContext** — all navigation callbacks and session state passed through outlet context to child routes:
 
