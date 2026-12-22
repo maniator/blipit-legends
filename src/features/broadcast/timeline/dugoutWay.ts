@@ -73,6 +73,15 @@ export const alongBench = (from: GroundPoint, team: 0 | 1): GroundPoint => {
   return [x + side * seat, z - seat];
 };
 
+/** Nearer than this to the opening, metres, nobody goes along the bench first. */
+const BY_THE_DOOR = 1.5;
+
+/** Out of the dugout from a seat: between the bench and the rail, past everyone's knees. */
+export const wayFromSeat = (from: GroundPoint, team: 0 | 1, role: ActorRole): GroundPoint[] => {
+  const out = wayOut(team, role);
+  return distance(from, out[0]) < BY_THE_DOOR ? out : [alongBench(from, team), ...out];
+};
+
 /** The last `metres` of a route. */
 export const lastPart = (route: readonly GroundPoint[], metres: number): GroundPoint[] => {
   const kept = [route[route.length - 1]];

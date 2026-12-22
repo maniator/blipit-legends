@@ -11,7 +11,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { resetAppState } from "../utils/helpers";
+import { createAutogenSeason, resetAppState } from "../utils/helpers";
 
 test.describe("League Mode", () => {
   test.beforeEach(async ({ page }) => {
@@ -159,6 +159,42 @@ test.describe("League Mode", () => {
       await backBtn.click();
 
       await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
+    },
+  );
+
+  // ---------------------------------------------------------------------------
+  // 9. Season team page: every player's stats
+  // ---------------------------------------------------------------------------
+
+  test(
+    "a tap on any player of a league team opens their season stats, and Back returns",
+    { tag: "@league" },
+    async ({ page }) => {
+      await createAutogenSeason(page);
+      await page.getByTestId("simulate-day-button").click();
+      await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 30_000 });
+      await page.getByTitle("View team").first().click();
+      const teamPage = page.getByTestId("season-team");
+      await expect(teamPage).toBeVisible();
+      const teamAddress = page.url();
+
+      const playerPage = page.getByTestId("season-player");
+      // The first hitter played on the first day; a team's last reliever may not have.
+      await page.getByRole("list", { name: "Starting lineup" }).getByRole("link").first().click();
+      await expect(playerPage.getByText("Season Totals")).toBeVisible();
+      await playerPage.getByRole("button", { name: "Career" }).click();
+      await expect(playerPage.getByText("Career Totals")).toBeVisible();
+      await playerPage.getByRole("button", { name: "Next player" }).click();
+      await page.goBack();
+      await expect(page).toHaveURL(teamAddress);
+
+      for (const list of ["Bench players", "Pitcher availability"]) {
+        const link = page.getByRole("list", { name: list }).getByRole("link").last();
+        await link.click();
+        await expect(playerPage.getByRole("heading", { level: 1 })).toBeVisible();
+        await playerPage.getByRole("button", { name: /^Back to/ }).click();
+        await expect(page).toHaveURL(teamAddress);
+      }
     },
   );
 });

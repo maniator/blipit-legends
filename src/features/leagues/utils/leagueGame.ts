@@ -5,6 +5,7 @@ import type { BallgameDb } from "@storage/db";
 import type { ExhibitionGameSetup, SeasonRecord } from "@storage/types";
 
 import { buildSeasonGameSetup } from "./buildSeasonGameSetup";
+import { seasonTeamName } from "./seasonTeam";
 
 interface Matchup {
   seasonId: string;
@@ -20,11 +21,6 @@ export type LeagueGame =
   | (Matchup & { status: "not_yet"; day: number })
   /** `playersSide` is the side of the team the player manages this season, if it plays here. */
   | (Matchup & { status: "open"; playersSide: 0 | 1 | null });
-
-const teamName = ({ rosterSnapshot, customTeamId }: SeasonTeamRecord): string => {
-  const { city, name } = rosterSnapshot as { city?: string; name?: string };
-  return [city, name ?? customTeamId].filter(Boolean).join(" ");
-};
 
 const loadRecords = async (db: BallgameDb, seasonGameId: string) => {
   // From the disk, because another tab may have finished the game or ended the season.
@@ -43,7 +39,11 @@ export const loadLeagueGame = async (db: BallgameDb, seasonGameId: string): Prom
   const records = await loadRecords(db, seasonGameId);
   if (!records) return { status: "unknown" };
   const { game, season, away, home } = records;
-  const matchup = { seasonId: season.id, awayName: teamName(away), homeName: teamName(home) };
+  const matchup = {
+    seasonId: season.id,
+    awayName: seasonTeamName(away),
+    homeName: seasonTeamName(home),
+  };
 
   if (game.status === "completed") {
     const { awayScore = 0, homeScore = 0 } = (game.boxscore ?? {}) as Record<

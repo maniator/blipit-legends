@@ -68,6 +68,15 @@ for (const { watching, goesOn } of [
     `${goesOn ? "goes on" : "waits"} while another app is in front (${watching})`,
     { tag: "@desktop-only" },
     async ({ page }) => {
+      await page.addInitScript(() => {
+        const RealAudio = window.Audio;
+        window.Audio = class extends RealAudio {
+          constructor(source?: string) {
+            super(source);
+            Object.assign(window, { lastRecording: this });
+          }
+        };
+      });
       // The park alone, because this machine has only the device's voices, which may not go on.
       await enter3D(page, { watching, pacing: "fast", muted: { booth: true } });
       await startGameIn3D(page);
@@ -78,6 +87,21 @@ for (const { watching, goesOn } of [
       });
       await page.waitForTimeout(3000);
       const left = await situation();
+      // A phone lets the sound go on only while a recording of some length is playing.
+      const recording = () =>
+        page.evaluate(() => {
+          const { lastRecording: audio } = window as { lastRecording?: HTMLAudioElement };
+          return audio ? { paused: audio.paused, long: audio.duration > 5 } : null;
+        });
+      expect(await recording()).toEqual(goesOn ? { paused: false, long: true } : null);
+      const onLockScreen = () =>
+        page.evaluate(() => [
+          navigator.mediaSession.playbackState,
+          navigator.mediaSession.metadata?.title ?? "",
+        ]);
+      expect(await onLockScreen()).toEqual(
+        goesOn ? ["playing", expect.stringMatching(/ \d+, .+ \d+$/)] : ["none", ""],
+      );
       if (goesOn) await expect.poll(situation, { timeout: 60_000 }).not.toBe(left);
       else {
         await page.waitForTimeout(15_000);

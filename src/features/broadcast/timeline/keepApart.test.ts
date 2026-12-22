@@ -13,6 +13,8 @@ const SEEDS = [42, 7, 3, 8, 11];
 const BREAKS = ["half_break", "stretch", "welcome"];
 /** People closer than this, middle to middle, are inside each other. */
 const INSIDE = 0.6;
+/** Metres from middle to middle at which two bodies are plainly in one place. */
+const SAME_SPOT = 0.3;
 
 const isBreak = (script: PlayScript): boolean =>
   script.cues.some((cue) => cue.kind === "booth" && BREAKS.includes(cue.beat));
@@ -46,6 +48,34 @@ it.each(SEEDS)("lets nobody walk or stand inside anybody else between innings, s
   }
   expect(breaks).toBeGreaterThan(15);
   expect(wrong).toEqual([]);
+});
+
+it.each([42, 3, 11])("has people go round each other in every play of a game, seed %i", (seed) => {
+  const stuck: string[] = [];
+  const brushes: string[] = [];
+  // Teammates hug after the last play, and hop about together.
+  for (const { actors, event, duration } of filmGame(seed).slice(0, -1)) {
+    const people = actors.filter(({ role }) => !role.startsWith("mate_"));
+    people.forEach((a, i) =>
+      people.slice(i + 1).forEach((b) => {
+        // Seats on the bench are closer together than that.
+        if (a.role.startsWith("bench_") && b.role.startsWith("bench_")) return;
+        let seconds = 0;
+        const from = Math.max(a.visible[0], b.visible[0], 0);
+        const to = Math.min(a.visible[1], b.visible[1], duration);
+        for (let t = from; t < to; t += 0.1) {
+          const [p, q] = [spotAt(a.path, t), spotAt(b.path, t)];
+          if (Math.hypot(p[0] - q[0], p[1] - q[1]) < SAME_SPOT) seconds += 0.1;
+        }
+        const what = `#${event.seq} ${a.role} and ${b.role}, ${seconds.toFixed(1)} s`;
+        if (seconds > 0) brushes.push(what);
+        if (seconds > 0.55) stuck.push(what);
+      }),
+    );
+  }
+  // Nobody ever stands in a teammate. Two people on the run may brush past each other, rarely.
+  expect(stuck).toEqual([]);
+  expect(brushes.length, brushes.join("; ")).toBeLessThanOrEqual(2);
 });
 
 it.each([42, 3])("sends nobody through the dugout rail, seed %i", (seed) => {

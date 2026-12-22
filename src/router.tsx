@@ -32,7 +32,9 @@ const LeagueSetupWizard = React.lazy(() => import("@feat/leagues/pages/LeagueSet
 const LeaguesHubPage = React.lazy(() => import("@feat/leagues/pages/LeaguesHubPage"));
 const PlayerCareerPage = React.lazy(() => import("@feat/careerStats/pages/PlayerCareerPage"));
 const SavesPage = React.lazy(() => import("@feat/saves/pages/SavesPage"));
+const SeasonGamePage = React.lazy(() => import("@feat/leagues/pages/SeasonGamePage"));
 const SeasonHomePage = React.lazy(() => import("@feat/leagues/pages/SeasonHomePage"));
+const SeasonPlayerPage = React.lazy(() => import("@feat/leagues/pages/SeasonPlayerPage"));
 const SeasonSchedulePage = React.lazy(() => import("@feat/leagues/pages/SeasonSchedulePage"));
 const SeasonTeamPage = React.lazy(() => import("@feat/leagues/pages/SeasonTeamPage"));
 
@@ -143,6 +145,7 @@ const resetStaleGamesLoader = async (): Promise<null> => {
  *       /stats/:teamId            → CareerStatsPage
  *       /stats/:teamId/players/:playerId → PlayerCareerPage
  *       /stats/players/:playerId  → PlayerCareerPage (no team context)
+ *       /leagues/:seasonId/teams/:seasonTeamId/players/:playerId → SeasonPlayerPage
  *       /help/*                   → HelpFallbackPage (hands over to the static help site)
  *       /career-stats             → redirect to /stats
  */
@@ -284,10 +287,26 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: "leagues/:seasonId/games/:seasonGameId",
+            element: (
+              <LazyRoute>
+                <SeasonGamePage />
+              </LazyRoute>
+            ),
+          },
+          {
             path: "leagues/:seasonId/teams/:seasonTeamId",
             element: (
               <React.Suspense fallback={null}>
                 <SeasonTeamPage />
+              </React.Suspense>
+            ),
+          },
+          {
+            path: "leagues/:seasonId/teams/:seasonTeamId/players/:playerId",
+            element: (
+              <React.Suspense fallback={null}>
+                <SeasonPlayerPage />
               </React.Suspense>
             ),
           },
