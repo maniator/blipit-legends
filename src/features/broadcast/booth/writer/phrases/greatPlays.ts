@@ -59,7 +59,7 @@ const ANY = [
   "The pitcher owes him a steak dinner!",
   "I'd pay to see that one again!",
 ];
-const CATCH = [...ANY, "You can't teach that! He just wanted it!"];
+const CATCH = [...ANY, "What a catch! What a catch!", "You can't teach that! He just wanted it!"];
 /** Jim, once the noise dies down. */
 export const GREAT_PLAY_REACTION: Record<GreatPlay, string[]> = {
   dive: [

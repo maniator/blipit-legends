@@ -607,7 +607,7 @@ JIM: Late.
 WALT: Do you ever miss it? Being down there?
 JIM: When somebody blocks a bad one and nobody claps.
 WALT: You'd clap?
-JIM: I'd know.
+JIM: I would know. Yeah, I'd know.
 -> DONE
 
 === booth_listening ===

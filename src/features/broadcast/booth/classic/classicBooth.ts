@@ -46,7 +46,7 @@ const sayOnce = (lines: BoothLine[]): BoothLine[] => {
 };
 
 /**
- * The announcer of the Classic view. There is no picture to keep in step with, so everything about
+ * The announcers of the Classic view. There is no picture to keep in step with, so everything about
  * a play is said in one go and the next pitch waits for it.
  */
 export const createClassicBooth = (options: ClassicBoothOptions): ClassicBooth => {

@@ -37,7 +37,7 @@ WALT: Well, I had to tell somebody! # excited
 === re_homerun_mustard ===
 # topic:mustard # slot:pitch # when:after_homerun
 WALT: You got mustard on my scorebook! # excited
-JIM: Worth it! # excited
+JIM: Worth it! Worth it! # excited
 WALT: It is not... okay. Yes. Worth it! # excited
 -> DONE
 
