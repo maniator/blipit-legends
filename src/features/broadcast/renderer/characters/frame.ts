@@ -23,7 +23,7 @@ const LIMBS: Record<string, { from: string; to: string; gain: Profile }> = {
 // prettier-ignore
 const TRUNK: Record<"side" | "front" | "back", Profile> = {
   side: [[0.85, -0.32], [0.97, -0.1], [1.1, 0], [1.3, -0.07], [1.45, 0.03], [1.55, 0]],
-  front: [[0.9, -0.05], [1.1, 0], [1.35, -0.12], [1.5, 0]],
+  front: [[0.9, -0.05], [1.1, 0], [1.35, -0.07], [1.5, 0]],
   back: [[0.82, -0.1], [0.95, -0.02], [1.1, 0.02], [1.35, -0.02], [1.5, 0.03], [1.56, 0]],
 };
 /**
@@ -55,6 +55,8 @@ const BELLY: Record<"side" | "front" | "back", Profile> = {
   front: [[0.94, 0], [1.05, 0.2], [1.17, 0.32], [1.38, 0]],
   back: [[0.95, 0], [1.1, 0.1], [1.35, 0]],
 };
+/** A thigh is deeper than it is wide, so less is taken in from front and back. */
+const DEPTH = 0.5;
 /** Legs have each other in the way, so they grow less toward the middle. */
 const INWARD = 0.45;
 
@@ -135,7 +137,8 @@ const pushFrom = (region: string, point: readonly number[]): readonly number[] =
     const share = ramp(y, 1.47, 1.55) * (1 - ramp(x, 0.1, 0.16));
     return trunk.map((d, k) => d + (neck[k] - d) * share);
   }
-  return apart(region, point, pushFromLimb(region, point));
+  const [x, y, z] = pushFromLimb(region, point);
+  return apart(region, point, [x, y, region === "thigh" ? z * DEPTH : z]);
 };
 
 const girthFrom = (region: string, point: readonly number[]): readonly number[] => {
@@ -220,4 +223,4 @@ export const waistOf = ({ heavy = 0, power = 0 }: Readonly<Record<string, number
 
 /** How much bigger all over: 0 is an ordinary big leaguer, and lean ones are below that. */
 export const girthOf = ({ heavy = 0, lean = 0, power = 0 }: Readonly<Record<string, number>>) =>
-  power + 0.4 * heavy - 1.1 * lean - 0.15;
+  power + 0.4 * heavy - 0.75 * lean - 0.15;

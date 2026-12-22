@@ -17,10 +17,10 @@ const REFERENCE = 183;
 const SHORTEST = 173;
 const TALLEST = 201;
 
-/** Usual height in centimetres, and how solid (+) or slight (−) people there tend to be. */
-const TYPICAL: Record<string, readonly [height: number, bulk: number]> = {
+/** Usual height in centimetres, how solid (+) or slight (−) people there are, and how stocky. */
+const TYPICAL: Record<string, readonly [height: number, bulk: number, stocky?: number]> = {
   P: [190, -0.05],
-  C: [186, 0.3],
+  C: [186, 0.35, 0.25],
   "1B": [190.5, 0.35],
   "2B": [182.5, -0.2],
   SS: [185, -0.25],
@@ -30,7 +30,7 @@ const TYPICAL: Record<string, readonly [height: number, bulk: number]> = {
   RF: [188.5, 0.1],
   DH: [188.5, 0.4],
 };
-const ANYONE = [187.5, 0] as const;
+const ANYONE: (typeof TYPICAL)[string] = [187.5, 0];
 /** The largest rating adjustment a player can have. */
 const FULL = 20;
 
@@ -73,7 +73,7 @@ export const physiqueOf = (
   if (role.startsWith("coach_")) return official(`${state.teams[team]}:${known ?? role}`);
   // Someone without a name on the bench still has a body of their own.
   const playerId = known ?? `${state.teams[team]}:${role}`;
-  const [typical, solid] = TYPICAL[listedAt(state, team, playerId)] ?? ANYONE;
+  const [typical, solid, stocky = 0] = TYPICAL[listedAt(state, team, playerId)] ?? ANYONE;
   const mods = state.resolvedMods?.[team]?.[playerId];
   const { powerMod = 0, speedMod = 0, velocityMod = 0, staminaMod = 0 } = mods ?? {};
   const [power, speed, velocity, stamina] = [powerMod, speedMod, velocityMod, staminaMod].map(
@@ -90,7 +90,11 @@ export const physiqueOf = (
     1,
   );
   /** How much of the bulk is belly rather than muscle. */
-  const soft = clamp(0.12 + 0.6 * own(playerId, "soft") - 0.15 * speed - 0.15 * stamina, 0, 0.8);
+  const soft = clamp(
+    0.12 + stocky + 0.6 * own(playerId, "soft") - 0.15 * speed - 0.15 * stamina,
+    0,
+    0.8,
+  );
   const solidity = Math.max(0, bulk);
   return {
     height: height / REFERENCE,

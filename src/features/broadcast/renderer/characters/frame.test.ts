@@ -54,6 +54,14 @@ describe("a ballplayer's frame", () => {
     expect(deep).toBeLessThan(29);
   });
 
+  it("keeps the chest of the lean deeper than their waist, and their thighs athletic", () => {
+    const build = { lean: 0.5 };
+    const jersey = applyShapes(near("jersey"), build).position;
+    expect(spread(jersey, 2, 1.3, 1.4)).toBeGreaterThan(spread(jersey, 2, 1.12, 1.18) * 1.04);
+    const pants = applyShapes(near("pants"), build).position;
+    expect(spread(pants, 2, 0.72, 0.8) * 100).toBeGreaterThan(18);
+  });
+
   it("tells a shortstop, a slugger and a heavy catcher apart", () => {
     const [short, slugger, catcher] = [
       sizes({ lean: 0.4, power: 0.05 }),
