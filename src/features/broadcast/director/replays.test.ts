@@ -1,10 +1,14 @@
+import { isSlide } from "@feat/broadcast/timeline/baserunning";
+import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import { sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { PerspectiveCamera } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { filmGame } from "../regressions/games.testHelper";
+import { playUntil } from "@test/helpers/broadcast";
+
+import { ending, filmGame } from "../regressions/games.testHelper";
 import { CameraRig } from "../renderer/cameras/CameraRig";
 import { castPlanned, castReplay } from "../renderer/cameras/casting";
 import { STATIONS } from "../renderer/cameras/stations";
@@ -36,7 +40,8 @@ describe("Plays shown again by themselves", () => {
   });
 
   it("take a few seconds, stay inside the play and never repeat the live picture", () => {
-    for (const script of big) {
+    const more = [...filmGame(11), ...filmGame(3)].filter((script) => replaysFor(script, LIKE_TV));
+    for (const script of [...big, ...more]) {
       const clips = replaysFor(script, LIKE_TV)!;
       const seconds = clips.reduce((sum, { from, to, rate }) => sum + (to - from) / rate, 0);
       expect(seconds).toBeGreaterThan(2);
@@ -57,17 +62,47 @@ describe("Plays shown again by themselves", () => {
     }
   });
 
-  it("look down on a base from across the field, clear of the net in front of the seats", () => {
+  it("show the slide of a runner who is out from its start", () => {
+    const forced = ending("fielders_choice");
+    const plays = playUntil(3, { wanted: forced, count: 6 })
+      .flat()
+      .filter(forced)
+      .map((event) => buildPlayScript(event, { stage: null, pacing: "realistic" }));
+    let slides = 0;
+    for (const script of plays) {
+      // However small the play, as if it had been big enough to see again.
+      const [clip] = replaysFor({ ...script, significance: 1 }, LIKE_TV) ?? [];
+      if (clip?.shot!.kind !== "runner") continue;
+      const { segments } = script.actors.find(({ role }) => role === clip.shot!.subject)!;
+      const slide = segments.findLast(({ motion }) => isSlide(motion));
+      if (!slide) continue;
+      slides++;
+      expect(clip.from).toBeLessThan(slide.t0);
+      expect(clip.to).toBeGreaterThan(slide.t0 + 1);
+    }
+    expect(slides).toBeGreaterThan(0);
+  });
+
+  it("and live pictures look down on a base from across the field, clear of the net", () => {
     let bases = 0;
-    for (const script of [...big, ...filmGame(11), ...filmGame(3)])
-      for (const { from, to, shot } of replaysFor(script, LIKE_TV) ?? []) {
-        if (shot!.kind !== "infield_high" || shot!.subject === "ball") continue;
-        const { at } = sampleRoot(script.actors.find(({ role }) => role === shot!.subject)!, to);
+    const above = ({ kind, subject }: Omit<Shot, "t">): boolean =>
+      kind === "infield_high" && subject !== null && subject !== "ball";
+    for (const script of [...big, ...filmGame(11), ...filmGame(3)]) {
+      const live = script.shots.flatMap((shot, i) =>
+        above(shot) ? [{ who: shot.subject, t: shot.t + 1, station: castPlanned(script, i)! }] : [],
+      );
+      const again = (replaysFor(script, LIKE_TV) ?? []).flatMap(({ from, to, shot }) =>
+        above(shot!)
+          ? [{ who: shot!.subject, t: to, station: castReplay(script, { t: from, ...shot! }, to)! }]
+          : [],
+      );
+      for (const { who, t, station } of [...live, ...again]) {
+        const { at } = sampleRoot(script.actors.find(({ role }) => role === who)!, t);
         if (Math.abs(at[0]) < 10) continue;
         bases++;
-        const [x] = STATIONS[castReplay(script, { t: from, ...shot! }, to)!];
-        expect(Math.sign(x)).toBe(-Math.sign(at[0]));
+        expect(Math.sign(STATIONS[station][0])).toBe(-Math.sign(at[0]));
       }
+    }
     expect(bases).toBeGreaterThan(0);
   });
 

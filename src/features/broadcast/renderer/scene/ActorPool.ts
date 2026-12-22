@@ -6,7 +6,6 @@ import type {
   CharacterSpec,
   TeamLook,
 } from "@feat/broadcast/renderer/types";
-import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import { faceFor } from "@feat/broadcast/timeline/moods";
 import { sampleActor, sampleBall, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
@@ -15,6 +14,7 @@ import { Frustum, Matrix4, Sphere, Vector3 } from "three";
 
 import { Laundry } from "./dirt";
 import { personId } from "./rosters";
+import { Shirts } from "./shirts";
 
 interface Entry {
   character: Character;
@@ -53,6 +53,9 @@ export class ActorPool {
   private readonly matrix = new Matrix4();
   private readonly sphere = new Sphere(new Vector3(), 2.2);
   private frameNumber = 0;
+  /** Where everyone is at one moment, which two cameras may ask for in the same frame. */
+  private readonly sampled = new Map<ActorTrack, ReturnType<typeof sampleActor>>();
+  private sampledAt = NaN;
   private current: PlayScript | null = null;
   private earlier: PlayScript | null = null;
   /** Kept out of sight until the end: shaders go when the last person wearing them does. */
@@ -63,23 +66,19 @@ export class ActorPool {
     private readonly library: CharacterLibrary,
     private readonly looks: readonly [TeamLook, TeamLook],
     private readonly laundry = new Laundry(),
+    private readonly shirts = new Shirts(),
   ) {}
 
   private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {
     const { team, playerId, equipment, throws } = track;
-    const { before, after } = script.event;
-    const find = (state: typeof before): string | undefined =>
-      team !== null && playerId ? state.playerOverrides?.[team]?.[playerId]?.nickname : undefined;
-    const name = find(before) ?? find(after) ?? "";
     const own = playerId ?? track.role;
-    const id = team === null ? `ump:${own}` : personId(before, team, own);
+    const id = team === null ? `ump:${own}` : personId(script.event.before, team, own);
     return {
       id,
       physique: track.physique,
       kind: team === null ? "umpire" : track.role.startsWith("coach_") ? "coach" : "player",
       look: team === null ? null : this.looks[team],
-      jerseyName: name.split(/\s+/).pop()?.toUpperCase() ?? "",
-      jerseyNumber: String(1 + Math.floor(cosmeticFor(`number:${id}`).next() * 68)),
+      ...this.shirts.wornBy(track, script),
       head: equipment.head,
       glove: equipment.glove,
       throws,
@@ -148,7 +147,8 @@ export class ActorPool {
     return missing !== undefined;
   }
 
-  update(script: PlayScript, time: number, camera: PerspectiveCamera): void {
+  /** `smaller` is how many times smaller than the viewer's this camera's picture is. */
+  update(script: PlayScript, time: number, camera: PerspectiveCamera, smaller = 1): void {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
@@ -159,6 +159,8 @@ export class ActorPool {
       this.current = script;
       this.laundry.watch(script);
     }
+    if (time !== this.sampledAt) this.sampled.clear();
+    this.sampledAt = time;
     const surroundings = { ball: sampleBall(script, time), earlier: this.earlier };
     for (const track of script.actors) {
       if (time < track.visible[0] || time > track.visible[1]) continue;
@@ -167,7 +169,7 @@ export class ActorPool {
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
-      const distance = this.place(entry.character, track, time, camera);
+      const distance = this.place(entry.character, track, time, camera, smaller);
       if (distance < FACES_WITHIN)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
     }
@@ -182,8 +184,11 @@ export class ActorPool {
     track: ActorTrack,
     time: number,
     camera: PerspectiveCamera,
+    smaller: number,
   ): number {
-    const { root, scale, pose, hasBat } = sampleActor(track, time);
+    const sample = this.sampled.get(track) ?? sampleActor(track, time);
+    this.sampled.set(track, sample);
+    const { root, scale, pose, hasBat } = sample;
     const { object } = character;
     const ground = groundHeight(...root.at);
     object.position.set(root.at[0], ground, root.at[1]);
@@ -196,7 +201,7 @@ export class ActorPool {
     if (!object.visible) return Infinity;
     // A long lens brings people close: what matters is how large they are in the picture.
     const zoom = Math.tan((camera.fov * Math.PI) / 360) / REFERENCE_LENS;
-    const distance = camera.position.distanceTo(this.sphere.center) * zoom;
+    const distance = camera.position.distanceTo(this.sphere.center) * zoom * smaller;
     character.setDistance(distance);
     character.applyPose(solvePose(pose, REST_SKELETON));
     const carry = { time, pace: hasBat ? paceOf(track, time) : 0 };
@@ -225,5 +230,6 @@ export class ActorPool {
       character.dispose();
     }
     this.entries.clear();
+    this.sampled.clear();
   }
 }

@@ -1,12 +1,25 @@
 import * as React from "react";
 
-import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import { simulateGame } from "@feat/league/storage/leagueStore";
+import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { GameActionBtn } from "@feat/leagues/components/styles";
+import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
+import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import {
+  type GameBreakdownLocationState,
+  gameBreakdownPath,
+} from "@feat/leagues/utils/gameBreakdownPath";
+import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
+import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
+import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import EmptyState from "@shared/components/EmptyState";
+import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { leagueGamePath } from "@shared/utils/gamePath";
+import { appLog } from "@shared/utils/logger";
 import { useNavigate, useParams } from "react-router";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 
@@ -15,15 +28,23 @@ import type { LeagueGameLocationState } from "@storage/types";
 import {
   DayHeader,
   DaySection,
+  FinishedGameRow,
   GameRow,
   GameRowActions,
+  GameRowArrow,
   GameRowAway,
   GameRowHome,
   GameRowResult,
   GameRowStatus,
   PageTitle,
   ScheduleList,
+  SimulateError,
 } from "./styles";
+
+const UNKNOWN_AWAY: SeasonTeamNames = { full: "Away", short: "AWAY" };
+const UNKNOWN_HOME: SeasonTeamNames = { full: "Home", short: "HOME" };
+
+const rowId = (gameId: string) => `schedule-game-${gameId}`;
 
 // ---------------------------------------------------------------------------
 // Inner component — requires SeasonContextProvider
@@ -49,20 +70,10 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     [gameResults],
   );
 
-  const teamNameById = React.useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const t of seasonTeams as SeasonTeamRecord[]) {
-      const snap = t.rosterSnapshot as Record<string, unknown>;
-      const abbrev =
-        typeof snap.abbreviation === "string"
-          ? snap.abbreviation
-          : typeof snap.name === "string"
-            ? snap.name.slice(0, 3).toUpperCase()
-            : t.id.slice(0, 3);
-      map[t.id] = abbrev;
-    }
-    return map;
-  }, [seasonTeams]);
+  const teamNamesById = React.useMemo(
+    () => new Map(seasonTeams.map((team) => [team.id, seasonTeamNames(team)])),
+    [seasonTeams],
+  );
 
   // Which season team ID does the user manage (if any)?
   const userSeasonTeamId = React.useMemo(() => {
@@ -75,6 +86,40 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     navigate(leagueGamePath(seasonGameId), { state });
   };
 
+  const [simulatingId, setSimulatingId] = React.useState<string | null>(null);
+  const [simulateError, setSimulateError] = React.useState<{
+    gameId: string;
+    message: string;
+  } | null>(null);
+  const justSimulatedId = React.useRef<string | null>(null);
+
+  const handleSimulate = async (gameId: string) => {
+    if (simulatingId !== null || !season || !mayReplayLeftGame(gameId)) return;
+    setSimulatingId(gameId);
+    setSimulateError(null);
+    try {
+      const problem = simulationProblem(await simulateGame(season.id, gameId));
+      if (problem) setSimulateError({ gameId, message: problem });
+      else justSimulatedId.current = gameId;
+    } catch (err: unknown) {
+      appLog.error("[SeasonSchedulePage] simulate error:", err);
+      const message =
+        err instanceof Error ? err.message : "Unable to simulate the game. Please try again.";
+      setSimulateError({ gameId, message });
+    } finally {
+      setSimulatingId(null);
+    }
+  };
+
+  // The pressed button gives way to the score, so keyboard and screen reader users go on there.
+  React.useEffect(() => {
+    const id = justSimulatedId.current;
+    if (!id || !games.some((game) => game.id === id && finalScoreOf(game))) return;
+    justSimulatedId.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    document.getElementById(rowId(id))?.focus({ preventScroll: true });
+  }, [games, simulatingId]);
+
   // Group games by gameDay
   const byDay = React.useMemo(() => {
     const map = new Map<number, SeasonGameRecord[]>();
@@ -85,6 +130,15 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     }
     return [...map.entries()].sort(([a], [b]) => a - b);
   }, [games]);
+
+  const { pageRef, rememberSpot } = useReturnToSpot(season ? games.length : 0);
+
+  const handleOpenBoxScore = (event: React.MouseEvent, gameId: string) => {
+    // The second tap of a double tap would open the page twice, and Back would seem stuck.
+    if (event.detail > 1) event.preventDefault();
+    const opensElsewhere = event.ctrlKey || event.metaKey || event.shiftKey;
+    if (!opensElsewhere) rememberSpot(rowId(gameId));
+  };
 
   if (loading || gamesLoading) {
     return (
@@ -119,7 +173,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
   }
 
   return (
-    <PageContainer data-testid="season-schedule">
+    <PageContainer ref={pageRef} data-testid="season-schedule">
       <PageHeader>
         <BackBtn
           type="button"
@@ -139,33 +193,56 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
             <DaySection key={day}>
               <DayHeader>Day {day + 1}</DayHeader>
               {dayGames.map((game) => {
-                const homeAbbrev = teamNameById[game.homeSeasonTeamId] ?? "HOME";
-                const awayAbbrev = teamNameById[game.awaySeasonTeamId] ?? "AWAY";
-                const bs =
-                  game.status === "completed" && game.boxscore
-                    ? (game.boxscore as Record<string, unknown>)
-                    : null;
-                const homeScore = bs && typeof bs.homeScore === "number" ? bs.homeScore : null;
-                const awayScore = bs && typeof bs.awayScore === "number" ? bs.awayScore : null;
+                const away = teamNamesById.get(game.awaySeasonTeamId) ?? UNKNOWN_AWAY;
+                const home = teamNamesById.get(game.homeSeasonTeamId) ?? UNKNOWN_HOME;
+                const finalScore = finalScoreOf(game);
+                if (finalScore) {
+                  const { awayScore, homeScore } = finalScore;
+                  const state: GameBreakdownLocationState = { fromSchedule: true };
+                  return (
+                    <FinishedGameRow
+                      key={game.id}
+                      id={rowId(game.id)}
+                      to={gameBreakdownPath(season.id, game.id)}
+                      state={state}
+                      onClick={(event) => handleOpenBoxScore(event, game.id)}
+                      aria-label={`${away.full} ${awayScore}, ${home.full} ${homeScore}. Open the box score`}
+                      data-testid={`game-row-${game.id}`}
+                    >
+                      <GameRowAway>
+                        <TeamName names={away} />
+                      </GameRowAway>
+                      <span aria-hidden="true">@</span>
+                      <GameRowHome>
+                        <TeamName names={home} />
+                      </GameRowHome>
+                      <GameRowResult>
+                        {awayScore}–{homeScore}
+                      </GameRowResult>
+                      <GameRowArrow aria-hidden="true">›</GameRowArrow>
+                    </FinishedGameRow>
+                  );
+                }
                 const isUserHome = userSeasonTeamId === game.homeSeasonTeamId;
                 const isUserAway = userSeasonTeamId === game.awaySeasonTeamId;
                 const isUserGame = isUserHome || isUserAway;
                 const isPlayable =
                   season.status === "active" && game.gameDay === season.currentGameDay;
                 const kept = isPlayable ? keptLeagueGame(game.id) : null;
+                const isSimulating = simulatingId === game.id;
                 return (
                   <GameRow key={game.id} data-testid={`game-row-${game.id}`}>
-                    <GameRowAway>{awayAbbrev}</GameRowAway>
+                    <GameRowAway>
+                      <TeamName names={away} />
+                    </GameRowAway>
                     <span aria-hidden="true">@</span>
-                    <GameRowHome>{homeAbbrev}</GameRowHome>
-                    {game.status === "completed" && homeScore !== null && awayScore !== null ? (
-                      <GameRowResult>
-                        {awayScore}–{homeScore}
-                      </GameRowResult>
-                    ) : isPlayable ? (
+                    <GameRowHome>
+                      <TeamName names={home} />
+                    </GameRowHome>
+                    {isPlayable ? (
                       <>
                         <GameRowStatus $status={game.status}>
-                          {game.status === "in_progress"
+                          {game.status === "in_progress" && !isSimulating
                             ? "Live"
                             : kept
                               ? `${kept.score.join("–")}, inning ${kept.inning}`
@@ -177,22 +254,44 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                               type="button"
                               $variant="primary"
                               onClick={() => openGame(game.id, "manage")}
+                              disabled={simulatingId !== null}
                               data-testid={`play-game-${game.id}`}
-                              aria-label={`${kept?.choice === "manage" ? "Continue" : "Play"} ${awayAbbrev} @ ${homeAbbrev} in Manager Mode`}
+                              aria-label={`${kept?.choice === "manage" ? "Continue" : "Play"} ${away.full} @ ${home.full} in Manager Mode`}
                             >
-                              {kept?.choice === "manage" ? "▶ Continue" : "▶ Play"}
+                              <Icon name="play" /> {kept?.choice === "manage" ? "Continue" : "Play"}
                             </GameActionBtn>
                           )}
                           <GameActionBtn
                             type="button"
                             $variant="secondary"
                             onClick={() => openGame(game.id, "watch")}
+                            disabled={simulatingId !== null}
                             data-testid={`watch-game-${game.id}`}
-                            aria-label={`${kept?.choice === "watch" ? "Continue watching" : "Watch"} ${awayAbbrev} @ ${homeAbbrev}`}
+                            aria-label={`${kept?.choice === "watch" ? "Continue watching" : "Watch"} ${away.full} @ ${home.full}`}
                           >
-                            {kept?.choice === "watch" ? "👁 Continue" : "👁 Watch"}
+                            <Icon name="watch" /> {kept?.choice === "watch" ? "Continue" : "Watch"}
+                          </GameActionBtn>
+                          <GameActionBtn
+                            type="button"
+                            $variant="secondary"
+                            onClick={() => void handleSimulate(game.id)}
+                            disabled={simulatingId !== null}
+                            aria-busy={isSimulating}
+                            data-testid={`simulate-game-${game.id}`}
+                            aria-label={`${isSimulating ? "Simulating" : "Simulate"} ${away.full} @ ${home.full}`}
+                          >
+                            {isSimulating ? (
+                              "Simulating…"
+                            ) : (
+                              <>
+                                <Icon name="skip" /> Simulate
+                              </>
+                            )}
                           </GameActionBtn>
                         </GameRowActions>
+                        {simulateError?.gameId === game.id && (
+                          <SimulateError>{simulateError.message}</SimulateError>
+                        )}
                       </>
                     ) : (
                       <GameRowStatus $status={game.status}>—</GameRowStatus>

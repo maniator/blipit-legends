@@ -135,11 +135,11 @@ When `requiresDuplicateConfirmation` is `true`, the import was blocked because i
 
 ### Player Fingerprints (`fingerprint` on `TeamPlayer`)
 
-Every player carries a persistent `fingerprint?: string` and `playerSeed?: string` stored in the DB. The fingerprint is `fnv1a(playerSeed + JSON.stringify({name, role, batting, pitching}))`, computed by `buildPlayerSig()` and written by `sanitizePlayer()`, both in `packages/league/src/teams/`. The `playerSeed` is generated once at creation via `generateSeed()` and never changes. The v1→v2 migration backfills fingerprints; the v2→v3 migration backfills `playerSeed` values and recomputes fingerprints with the seed. The `playerSeed ?? ""` fallback in `buildPlayerSig` ensures legacy bundles without a seed still parse cleanly.
+A player's optional `fingerprint` is stored in the DB. It is `fnv1a(JSON.stringify({name, role, batting, pitching}))`, without the `fielding` rating, computed by `buildPlayerSig()` and written by `sanitizePlayer()`, both in `packages/league/src/teams/`. It depends only on that content, so two players with the same name, role and stats match even when their IDs differ. Position, handedness, jersey number and pitching role don't count. An import compares fingerprints to warn about players who may already be on this device, and works one out for a stored player who has none.
 
-### Team Fingerprints (`fingerprint` on `CustomTeamDoc`)
+### Team Fingerprints (`fingerprint` on `TeamRecord`)
 
-Teams carry a `fingerprint?: string` and `teamSeed?: string`. The fingerprint is `fnv1a(teamSeed + name|abbreviation)` (both lowercased). Used for team-level duplicate detection on import — the same team re-imported after roster edits still deduplicates correctly (roster changes don't affect the fingerprint). Computed by `buildTeamFingerprint()` in `packages/league/src/teams/fingerprints.ts`. The `teamSeed` is generated once at creation and never regenerated (not even on `updateCustomTeam`). The `teamSeed ?? ""` fallback ensures legacy bundles still parse cleanly.
+A team's optional `fingerprint` is `fnv1a(id + name|abbreviation)`, with the name and abbreviation in lower case, computed by `buildTeamFingerprint()` in `packages/league/src/teams/fingerprints.ts`. An import skips a team whose fingerprint is already on this device. Roster changes don't affect it, so the same team is still recognized after trades. `updateCustomTeam` computes it again when the name or abbreviation changes. Because the ID is part of it, a copy of the team under another ID is not recognized as the same team.
 
 ### Export/Import Bundles
 

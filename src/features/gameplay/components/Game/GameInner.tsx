@@ -54,6 +54,7 @@ import {
   readStartedGame,
   type StartedGame,
 } from "@feat/saves/storage/startedGame";
+import Icon from "@shared/components/Icon";
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
@@ -802,7 +803,7 @@ const GameInner: React.FunctionComponent<Props> = ({
             aria-label="Dismiss steal threshold notice"
             onClick={() => setShowStealClampToast(false)}
           >
-            ×
+            <Icon name="close" />
           </button>
         </StealClampNotice>
       )}

@@ -147,14 +147,20 @@ export const callFair = (
 
 /** The camera up behind the plate: from there every umpire stands just behind their bag. */
 const INFIELD: ShotKind = "infield_action";
+/** Metres to either side of a bag that an upright picture of it shows well. */
+const BESIDE_BAG = 4.4;
+/** Pictures that come, or may come, from the camera high behind the plate. */
+const FROM_HOME: readonly ShotKind[] = [INFIELD, "outfield_track", "runner"];
+/** Metres from a bag within which whoever has the ball is in the same picture as the runner. */
+const NEAR_BAG = 5;
 /** Metres from a bag within which a fielder counts as covering it. */
 const COVERS = 1.5;
 
 /**
  * Bag, runner and umpire in one picture, and nothing cuts away from the signal. It is aimed at
- * whoever covers the bag, because the umpire stands just behind them. The camera that followed the
- * throw stays on and closes in once the ball is there; from anywhere else it is a cut, early
- * enough to see the play. Out or safe makes no difference to any of it.
+ * whoever covers the bag, because the umpire stands just behind them. At first the camera that
+ * followed the throw stays on and closes in once the ball is there; anywhere else it is a cut,
+ * early enough to see the slide. Out or safe makes no difference to any of it.
  */
 export const showCall = (draft: ScriptDraft): void => {
   if (!draft.call) return;
@@ -171,8 +177,14 @@ export const showCall = (draft: ScriptDraft): void => {
   const landed = leg?.kind === "held" && leg.by === cover.role ? leg.t0 : Infinity;
   const now = showing(landed);
   const follows = now !== undefined && now.subject !== null && now.kind === INFIELD;
-  const stays = landed <= t - LANDED && follows;
-  let on = stays ? landed + LANDED : Math.min(t - CUT.call, beaten - CUT.runner);
+  // Anywhere but at first there is a runner sliding in, whom the camera on the ball would miss
+  // while an infielder still has it somewhere else.
+  const slides = beaten - CUT.runner;
+  const holding = draft.ball.find(({ t0, t1 }) => slides >= t0 && slides < t1);
+  const near =
+    holding?.kind === "held" && distance(draft.get(holding.by).where(slides).at, base) < NEAR_BAG;
+  const stays = (bag === 0 || near) && landed <= t - LANDED && follows;
+  let on = stays ? landed + LANDED : Math.min(t - CUT.call, slides);
   const last = showing(on);
   if (!stays && last && last.t > on - SETTLED) {
     // Two cuts in a row are one too many. One that was about to show the runner becomes this one.
@@ -181,5 +193,20 @@ export const showCall = (draft: ScriptDraft): void => {
   }
   const kept = draft.shots.filter((shot) => shot.t < on || shot.t >= until);
   draft.shots.splice(0, draft.shots.length, ...kept);
-  draft.shot({ t: on, kind: INFIELD, subject, size: "full" });
+  // A cut goes to another camera: the one that is on already would seem to jump.
+  const before = showing(on)?.kind;
+  const same = !stays && before !== undefined && FROM_HOME.includes(before);
+  if (!same) return draft.shot({ t: on, kind: INFIELD, subject, size: "full" });
+  const { at } = draft.get(by).where(t);
+  // Only as far toward the umpire as a phone needs: the runner may come from the other side.
+  const metres = distance(at, base);
+  const share = Math.max(0, metres - BESIDE_BAG) / metres;
+  const between = (axis: 0 | 1) => base[axis] + (at[axis] - base[axis]) * share;
+  draft.shot({
+    t: on,
+    kind: "infield_high",
+    subject,
+    focus: [between(0), between(1)],
+    size: "full",
+  });
 };

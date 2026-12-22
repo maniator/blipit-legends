@@ -136,7 +136,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
                 aria-label={`Mute ${label.toLowerCase()}`}
                 onClick={() => onChange({ muted: { ...settings.muted, [channel]: !muted } })}
               >
-                <Icon name={muted ? "muted" : "sound"} />
+                <Icon name={muted ? "mute" : "sound"} />
               </IconButton>
             </Channel>
           );
@@ -158,7 +158,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
             aria-label="Mute manager alerts"
             onClick={alerts.onToggleMute}
           >
-            <Icon name={alerts.volume === 0 ? "muted" : "sound"} />
+            <Icon name={alerts.volume === 0 ? "mute" : "sound"} />
           </IconButton>
         </Channel>
       </Group>

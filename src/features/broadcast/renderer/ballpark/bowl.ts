@@ -1,9 +1,10 @@
 import type { ParkDesign } from "./design";
 import { offsetPoint, stops } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
+import { buildRailings } from "./railings";
 import { aisleAt, type Row, rowPath, type Section, SECTIONS, type Tier, TIERS } from "./stands";
 
-/** The seating bowl: stepped concrete, aisles, railings, club level, facade and roof. */
+/** The seating bowl: stepped concrete, aisles, club level, facade and roof. */
 
 export interface BowlParts {
   masonry: MeshBuilder;
@@ -50,19 +51,6 @@ const aisleStep = (
   );
   const edge = aisleAt(s, row.out + s.tier.tread * 0.53);
   parts.painted.box([edge.x, row.y + rise, edge.z], [halfWidth, 0.006, 0.03], yaw, "#d8b23a");
-};
-
-const railings = (section: Section, parts: BowlParts, design: ParkDesign): void => {
-  const { from, to, rows, tier } = section;
-  const first = rows[0]!;
-  if (tier.name === "lower") return;
-  const front = raise(rowPath(from, to, first.out - 0.06, 3), first.y);
-  for (const h of [0.35, 0.65, 0.95]) {
-    for (let i = 1; i < front.length; i++) {
-      parts.metal.beam(up(front[i - 1]!, h), up(front[i]!, h), 0.045, design.steel);
-    }
-  }
-  front.forEach((p) => parts.metal.beam(p, up(p, 0.95), 0.05, design.steel));
 };
 
 /** Painted fascia under the front of a deck, and the wall closing off its back. */
@@ -244,10 +232,8 @@ export const shade = (hex: string, by: number): string => {
 };
 
 export const buildBowl = (parts: BowlParts, design: ParkDesign): void => {
-  for (const s of SECTIONS) {
-    steps(s, parts, design);
-    railings(s, parts, design);
-  }
+  for (const s of SECTIONS) steps(s, parts, design);
+  buildRailings(parts.metal, design);
   for (const t of TIERS) {
     const sections = SECTIONS.filter((s) => s.tier === t);
     fascia(t, sections, parts, design);

@@ -4,7 +4,7 @@ import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { AWAY_AFTER_MS } from "@feat/gameplay/hooks/useAway";
-import { cancelAnnouncements, stopTune } from "@feat/gameplay/utils/announce";
+import { cancelAnnouncements, playVictoryFanfare, stopTune } from "@feat/gameplay/utils/announce";
 import { decisionHelp } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -371,7 +371,7 @@ describe("GameControls", () => {
     // Click once to pause
     fireEvent.click(btn);
     expect(btn).toHaveAttribute("aria-label", "Resume game");
-    expect(btn).toHaveTextContent("▶");
+    expect(btn.querySelector("[data-icon=play]")).toBeInTheDocument();
   });
 
   it("pause button shows Pause label when game is playing", () => {
@@ -379,7 +379,7 @@ describe("GameControls", () => {
     // Fresh render starts unpaused
     const btn = screen.getByTestId("pause-play-button");
     expect(btn).toHaveAttribute("aria-label", "Pause game");
-    expect(btn).toHaveTextContent("⏸");
+    expect(btn.querySelector("[data-icon=pause]")).toBeInTheDocument();
   });
 
   it("pausing the game stops the countdown of a waiting decision", async () => {
@@ -398,6 +398,32 @@ describe("GameControls", () => {
     expect(screen.getByText(/^auto-skip/)).toBeInTheDocument();
   });
 
+  it.each([
+    { managed: "0", fanfares: 0 },
+    { managed: "1", fanfares: 1 },
+  ])("a 2-5 final with team $managed managed: $fanfares fanfares", ({ managed, fanfares }) => {
+    localStorage.setItem("managerMode", "true");
+    localStorage.setItem("managedTeam", managed);
+    vi.mocked(playVictoryFanfare).mockClear();
+    const game = (gameOver: boolean) => (
+      <GameContext.Provider value={makeContextValue({ score: [2, 5], gameOver })}>
+        <GameControls gameStarted />
+      </GameContext.Provider>
+    );
+    const { rerender } = render(game(false));
+    rerender(game(true));
+    expect(playVictoryFanfare).toHaveBeenCalledTimes(fanfares);
+  });
+
+  it("cuts a tune short when the sound is turned off, and when the game is left", () => {
+    const { unmount } = renderWithContext(<GameControls gameStarted />);
+    vi.mocked(stopTune).mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Mute music" }));
+    expect(stopTune).toHaveBeenCalledOnce();
+    unmount();
+    expect(stopTune).toHaveBeenCalledTimes(2);
+  });
+
   it("pauses while the page is hidden, and keeps a pause the user chose", () => {
     const setHidden = (hidden: boolean) => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
@@ -409,6 +435,7 @@ describe("GameControls", () => {
       renderWithContext(<GameControls gameStarted />);
       const btn = screen.getByTestId("pause-play-button");
       vi.mocked(cancelAnnouncements).mockClear();
+      vi.mocked(stopTune).mockClear();
       setHidden(true);
       expect(btn).toHaveAttribute("aria-label", "Resume game");
       expect(cancelAnnouncements).toHaveBeenCalledOnce();

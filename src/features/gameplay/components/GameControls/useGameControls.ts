@@ -45,7 +45,7 @@ export const useGameControls = ({
   playsUnseen?: boolean;
 } = {}) => {
   const { dispatch, dispatchLog, log: _log, ...currentState }: ContextValue = useGameContext();
-  const { pendingDecision, teams, inning, atBat, gameOver } = currentState;
+  const { pendingDecision, teams, inning, atBat, gameOver, score } = currentState;
 
   const [speed, setSpeed] = useLocalStorage("speed", SPEED_NORMAL);
   const [announcementVolume, setAnnouncementVolumeState] = useLocalStorage("announcementVolume", 1);
@@ -137,7 +137,14 @@ export const useGameControls = ({
     stopTune();
   }, [away, broadcasting]);
 
-  useGameAudio(inning, atBat, gameOver, dispatchLog, !broadcasting);
+  // A tune that has begun doesn't follow the volume, and shouldn't outlast the view it is for.
+  React.useEffect(() => {
+    if (broadcasting || alertVolume === 0) stopTune();
+  }, [broadcasting, alertVolume]);
+  React.useEffect(() => stopTune, []);
+
+  const userLost = safeManagerMode && score[safeManagedTeam] < score[1 - safeManagedTeam];
+  useGameAudio(inning, atBat, gameOver, dispatchLog, { enabled: !broadcasting, userLost });
 
   const handlePitch = usePitchDispatch({
     dispatch,

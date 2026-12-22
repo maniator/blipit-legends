@@ -221,3 +221,17 @@ export function summarizeCareer(teamId: string, games: CompletedGameRecord[]): T
     last10: { wins: last10Wins, losses: last10Losses, ties: last10Ties },
   };
 }
+
+/**
+ * The stat lines that belong to a season, in the order its games were scheduled. `games` are the
+ * season's finished games: the lines of a game that never counted stay out.
+ */
+export function rowsOfSeason<Row extends { gameId: string }>(
+  rows: Row[],
+  games: { id: string; gameDay: number }[],
+): Row[] {
+  const dayOf = new Map(games.map(({ id, gameDay }) => [id, gameDay]));
+  return rows
+    .filter(({ gameId }) => dayOf.has(gameId))
+    .sort((a, b) => dayOf.get(a.gameId)! - dayOf.get(b.gameId)!);
+}

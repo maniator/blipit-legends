@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { createStadiumAudio } from "@feat/broadcast/audio";
 import type { AudioChannel, CrowdMusic, StadiumAudio } from "@feat/broadcast/audio/types";
+import { walkingUp } from "@feat/broadcast/audio/walkUps";
 import type { BoothConductor } from "@feat/broadcast/booth";
 import {
   createBoothConductor,
@@ -73,6 +74,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     const { settings: now } = latest.current;
     for (const channel of CHANNELS)
       audioRef.current?.setVolume(channel, effectiveVolume(now, channel));
+    audioRef.current?.setOnAir(now.watching !== "seat");
     engineRef.current?.setVolume(effectiveVolume(now, "booth"));
   }, []);
 
@@ -206,7 +208,10 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
         audio.playCrowd(cue.reaction, cue.intensity, cue.favors);
         break;
       case "organ":
-        audio.playOrgan(cue.piece, { maxDuration: cue.maxDuration });
+        audio.playOrgan(cue.piece, {
+          maxDuration: cue.maxDuration,
+          walkUp: cue.piece === "at_bat" ? walkingUp(script) : null,
+        });
         break;
       case "booth":
         if (cue.beat === "windup") audio.fadeOrgan(0.8);

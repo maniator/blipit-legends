@@ -19,7 +19,7 @@ export type Page =
   | { kind: "shout"; shout: Shout; count: number };
 
 export interface Programme {
-  /** Takes in the latest score and count. Going back in time starts afresh, without a shout. */
+  /** Takes in the latest score and count. Going to another moment starts afresh, without a shout. */
   follow(feed: ScoreboardFeed, now: number): void;
   /** What to show, and for how long it has been up. */
   at(now: number): { page: Page; since: number };
@@ -88,8 +88,11 @@ const newsIn = (before: ScoreboardFeed, after: ScoreboardFeed): Page | null => {
   return null;
 };
 
+/** Back in time, or to and from an old play. */
 const wentBack = (before: ScoreboardFeed, after: ScoreboardFeed): boolean =>
-  halfOf(after) < halfOf(before) || after.score.some((runs, team) => runs < before.score[team]!);
+  after.moment !== before.moment ||
+  halfOf(after) < halfOf(before) ||
+  after.score.some((runs, team) => runs < before.score[team]!);
 
 /** A pitch has been thrown since. A first pitch hit safely leaves the count as it was. */
 const pitched = (before: ScoreboardFeed, after: ScoreboardFeed): boolean => {

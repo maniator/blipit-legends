@@ -30,6 +30,7 @@ import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
 import type { Identity } from "./identity";
 import { createKitMaterial } from "./kitMaterial";
+import { fitMarks } from "./leagueMark";
 import { createOutfit } from "./outfit";
 import { CharacterRig } from "./rig";
 import { createSkinMaterial } from "./skinMaterial";
@@ -92,10 +93,9 @@ export const createCharacter = (
   const decals = createDecals(spec, DECAL_WIDTH[quality]);
   const lettering = decals && { map: decals, inks: decalInks(outfit) };
   const dirt = { value: new Vector3() };
-  const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, {
-    amount: dirt,
-    seed: trait(spec.id, "dirt"),
-  });
+  const soiled = { amount: dirt, seed: trait(spec.id, "dirt") };
+  const marks = fitMarks(assets.levels.get("mid")?.get("jersey"), identity.shapes, identity.scale);
+  const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, soiled, marks);
   const skin = createSkinMaterial({ textures: assets.textures, face, identity, hat: spec.head });
 
   const object = new Group();

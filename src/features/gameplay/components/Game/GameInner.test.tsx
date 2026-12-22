@@ -45,6 +45,7 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   canAnnounce: vi.fn().mockReturnValue(true),
   setSpeechRate: vi.fn(),
   playVictoryFanfare: vi.fn(),
+  stopTune: vi.fn(),
   play7thInningStretch: vi.fn(),
 }));
 

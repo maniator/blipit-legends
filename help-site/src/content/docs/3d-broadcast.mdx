@@ -3,6 +3,8 @@ title: "3D Broadcast"
 description: "Watch the game like a TV broadcast, and what to do if it won't run."
 ---
 
+import Icon from "../../components/Icon.astro";
+
 Watch the game in a 3D ballpark, with announcers, a crowd and replays. It is the same game with the same rules, shown in another way.
 
 :::note
@@ -18,18 +20,18 @@ The score and the play-by-play wait for the play on screen, so they don't give a
 
 ## The controls
 
-They hide while you watch. Move the mouse or tap the picture to bring them back.
+They hide while you watch. Tap or click the picture to show or hide them yourself. Moving the mouse or pressing any key also brings them back. The score stays, and so does a question that waits for your answer.
 
-| Control                   | What it does                                                                                 |
-| ------------------------- | -------------------------------------------------------------------------------------------- |
-| ⏸ Pause                   | Stops the game. Press it again to go on.                                                     |
-| ⏭ Skip                   | Jumps to the end of this play.                                                               |
-| ↺ Replay                  | Shows the last play again. Drag the bar or pick a speed, and press **Live** to go back.      |
-| Speed and camera          | Beside the other buttons when there is room. Otherwise, in Settings.                         |
-| Manager, a page of notes  | [Manager Mode](/help/manager-mode/), substitutions and Decision Tuning.                      |
-| Settings, two sliders     | Announcers, captions, sound and picture.                                                     |
-| Pop out, a box in a box   | Keeps the game in a small window over your other tabs and apps. Not every browser offers it. |
-| Full screen, four corners | Fills the screen. Press it again to go back.                                                 |
+| Control                            | What it does                                                                                 |
+| ---------------------------------- | -------------------------------------------------------------------------------------------- |
+| <Icon name="pause" /> Pause        | Stops the game. Press it again to go on.                                                     |
+| <Icon name="skip" /> Skip          | Jumps to the end of this play.                                                               |
+| <Icon name="replay" /> Replay      | Shows the last play again. Drag the bar or pick a speed, and press **Live** to go back.      |
+| Speed and camera                   | Beside the other buttons when there is room. Otherwise, in Settings.                         |
+| <Icon name="manager" /> Manager    | [Manager Mode](/help/manager-mode/), substitutions and Decision Tuning.                      |
+| <Icon name="settings" /> Settings  | Announcers, captions, sound and picture.                                                     |
+| <Icon name="float" /> Pop out      | Keeps the game in a small window over your other tabs and apps. Not every browser offers it. |
+| <Icon name="expand" /> Full screen | Fills the screen. Press it again to go back.                                                 |
 
 On an upright phone, Pop out and Full screen are at the top right of the picture. Press the little diamond in the scoreboard to see who is on base. Bigger screens list the names.
 
@@ -69,16 +71,22 @@ Settings also lets you play by day, at sunset or at night, under **Time of day**
 
 You get the same questions as in Classic, on top of the picture. The countdown stops while the game is paused, during a replay, and whenever the question is out of sight. [Manager Mode](/help/manager-mode/#what-each-question-means) explains each one.
 
+## Highlights
+
+When the game ends, press **Watch highlights** on the final card. The best plays run one after another, with the inning and the score as they stood. Go to the next or the previous one with the arrows, or press **Done** to go back to the final score.
+
+Closed the final card? **Highlights** is also under **More**, the three dots. It has only the plays since you last opened the game: a game you come back to partway shows the later ones, and a finished game opened from a save has none. There are no highlights on the radio.
+
 ## Keyboard shortcuts
 
-| Key | What it does                     |
-| --- | -------------------------------- |
-| K   | Pause or play                    |
-| N   | Next play                        |
-| R   | Replay, or back to the live game |
-| C   | Next camera                      |
-| F   | Full screen                      |
-| Esc | Close the panel that is open     |
+| Key | What it does                       |
+| --- | ---------------------------------- |
+| K   | Pause or play                      |
+| N   | Next play, or next highlight       |
+| R   | Replay, or back to the live game   |
+| C   | Next camera                        |
+| F   | Full screen                        |
+| Esc | Close the panel, or end highlights |
 
 If they get in your way, turn off **Keyboard shortcuts** in Settings.
 

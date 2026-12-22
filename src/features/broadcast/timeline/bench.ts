@@ -1,4 +1,5 @@
-import { benchSpot } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import { benchSpot, distance } from "@feat/broadcast/field/geometry";
 import { BEHIND_RAIL } from "@feat/broadcast/motion/clips/railSpot";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
@@ -94,6 +95,14 @@ const namelessFrom = (state: State, team: 0 | 1, waiting: number): number => {
   return SEATS - Math.max(0, Math.min(NAMELESS, wanted));
 };
 
+/** Metres from a seat within which somebody is still in it. */
+const IN_SEAT = 0.6;
+/** Someone who is up next can still be sitting there, no longer as one of the bench. */
+const isTaken = (stage: Stage | null, seat: GroundPoint): boolean =>
+  !!stage?.players.some(
+    ({ role, at }) => !role.startsWith("bench_") && distance(at, seat) < IN_SEAT,
+  );
+
 /**
  * Who sits where. Anyone seated in the last play keeps the place, and the others go to their
  * usual one if it is free. A team too small to fill the dugout gets people without a name
@@ -113,10 +122,13 @@ const seatPlan = (
     (_, i) => stage?.players.find(({ role }) => role === `bench_${team * SEATS + i}`)?.playerId,
   );
   /** Somebody gets up from here in this play, and nobody sits down on them. */
-  const kept = leaving === null ? -1 : before.indexOf(leaving);
+  const kept = before.map(
+    (id, i) =>
+      (!!id && (id === leaving || !waiting.includes(id))) || isTaken(stage, seatSpot(team, i).at),
+  );
   const seated = before.map((id) => (id && waiting.includes(id) ? id : undefined));
   /** Free, and nobody without a name is sitting there in the picture. */
-  const free = (i: number) => seated[i] === undefined && before[i] !== null && i !== kept;
+  const free = (i: number) => seated[i] === undefined && before[i] !== null && !kept[i];
   waitingFor(state, team, new Set()).forEach((id, n) => {
     const usual = FAVOURITES[n % SEATS];
     if (waiting.includes(id) && !seated.includes(id) && free(usual)) seated[usual] = id;
@@ -125,9 +137,13 @@ const seatPlan = (
   for (const place of FAVOURITES) if (free(place)) seated[place] = standing.shift();
   const from = namelessFrom(state, team, waiting.length);
   return seated.map(
-    (id, i) => id ?? (i === kept || (i < from && before[i] !== null) ? undefined : null),
+    (id, i) => id ?? (kept[i] || (i < from && before[i] !== null) ? undefined : null),
   );
 };
+
+/** Which place of their dugout somebody has, or null for anyone who is not on the bench. */
+export const seatIn = (role: ActorRole): number | null =>
+  role.startsWith("bench_") ? Number(role.slice("bench_".length)) % SEATS : null;
 
 /** How someone in this place passes the time. */
 export const seatIdle = (i: number): Posture => PLACES[i].rest;

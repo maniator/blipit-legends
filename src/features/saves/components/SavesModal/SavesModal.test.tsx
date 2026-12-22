@@ -278,7 +278,7 @@ describe("SavesModal", () => {
     // Error message logged to play-by-play (via dispatchLog)
   });
 
-  it("calls deleteSave when ✕ is clicked", async () => {
+  it("calls deleteSave when the delete button is clicked", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const mockDeleteSave = vi.fn().mockResolvedValue(undefined);
     vi.mocked(useSaveStore).mockReturnValue(
