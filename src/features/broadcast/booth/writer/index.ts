@@ -20,6 +20,7 @@ import { decision, managerStory, substitution } from "./dugout";
 import { halfBreak, stretch } from "./halfInning";
 import { createMemory } from "./memory";
 import * as plays from "./plays";
+import * as pregame from "./pregame";
 import * as setup from "./setup";
 import { estimateSeconds, secondsFor } from "./words";
 import { final } from "./wrapup";
@@ -73,6 +74,12 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
   switch (beat) {
     case "welcome":
       return setup.welcome(booth, presented);
+    case "starters":
+      return pregame.starters(booth, presented);
+    case "lineup_away":
+      return pregame.lineup(booth, presented, 0);
+    case "lineup_home":
+      return pregame.lineup(booth, presented, 1);
     case "matchup":
       return withStory(booth, () => setup.matchup(booth, presented));
     case "between_pitches":
@@ -117,6 +124,26 @@ const isPublic = ({ beat, event }: WriterRequest): boolean =>
   event.kind === "defensive_shift" ||
   event.kind === "session";
 
+/** Whether both batting orders of this game can be read out in the seconds they get. */
+export const canReadLineups = (
+  state: State,
+  {
+    style,
+    seconds,
+    recordings,
+  }: { style: CommentaryStyle; seconds: number; recordings?: ClipLibrary },
+): boolean => {
+  // A writer of its own, so the one on the air has used up none of its words.
+  const writer = createCommentaryWriter(createHistory(), recordings);
+  writer.reset(state);
+  const event = { kind: "session", seq: 0, before: state, after: state } as const;
+  const request = { event: { ...event, inning: 1, battingTeam: 0 as const }, presented: state };
+  return (["lineup_away", "lineup_home"] as const).every(
+    (beat) =>
+      writer.write({ ...request, beat, available: seconds, style, significance: 0 }).length > 0,
+  );
+};
+
 const seedOf = (state: State | null): string =>
   state ? (state.gameInstanceId ?? state.teamLabels.join("|")) : "booth";
 
@@ -152,6 +179,7 @@ export const createCommentaryWriter = (
     banter: converse(state),
     memory: createMemory(),
     style: "television" as CommentaryStyle,
+    recorded: repertoire.active,
     available: 0,
     sinceReset: 0,
     remarks: 0,
@@ -164,13 +192,19 @@ export const createCommentaryWriter = (
       staysRecorded = false;
       opened = fresh(state);
     },
+    aired(beat) {
+      if (beat === "starters") opened?.deck.tell(pregame.STARTERS_TOLD);
+    },
     write(request) {
       const booth = (opened ??= fresh(null));
       booth.style = request.style;
       booth.available = request.available;
       const lines = compose(booth, request);
       if (isPublic(request)) booth.memory.watched(request.event);
-      return booth.banter.settle(fitToTime(lines, request.available)).map(cast);
+      // A batting order has already been fitted, and must not lose anybody.
+      const whole = request.beat === "lineup_away" || request.beat === "lineup_home";
+      const fitted = whole ? lines : fitToTime(lines, request.available);
+      return booth.banter.settle(fitted).map(cast);
     },
   };
 };

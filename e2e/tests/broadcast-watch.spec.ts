@@ -1,6 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { enter3D, loadDecision, SOFTWARE_3D, stage, startGameIn3D } from "../utils/helpers";
+import {
+  enter3D,
+  introButton,
+  loadDecision,
+  skipIntroductions,
+  SOFTWARE_3D,
+  stage,
+  startGameIn3D,
+} from "../utils/helpers";
 import { installVoices } from "../utils/helpers.voices";
 
 /** Ways to follow a game: television, a seat in the stands, and radio without a picture. */
@@ -110,6 +118,48 @@ for (const { watching, goesOn } of [
       }
     },
   );
+
+for (const watching of ["tv", "radio"])
+  test(
+    `one tap skips the introductions and not the first pitch (${watching})`,
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await enter3D(page, { watching, muted: { booth: true } });
+      await startGameIn3D(page);
+      await expect(introButton(page)).toBeInViewport({ ratio: 1 });
+      await skipIntroductions(page);
+      const pitch = page.getByRole("button", { name: "Skip to the end of this play" });
+      const count = () => page.getByTestId("broadcast-scorebug").textContent();
+      const before = await count();
+      // The pitcher works up to it as on any other pitch, and nothing is given away meanwhile.
+      await expect(pitch).toBeEnabled({ timeout: 30_000 });
+      await page.waitForTimeout(2000);
+      expect(await count()).toBe(before);
+      await expect.poll(count, { timeout: 60_000 }).not.toBe(before);
+      await expect(introButton(page)).toHaveCount(0);
+    },
+  );
+
+test(
+  "a substitution during the introductions is in the lineup at once",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("managerMode", "true"));
+    await enter3D(page, { muted: { booth: true } });
+    await startGameIn3D(page, { managedTeam: "0", teamsFixture: "full-squad-teams.json" });
+    await press(page, "Manager");
+    await press(page, "Substitution");
+    const bench = page.getByLabel("Bench player to bring in");
+    await bench.selectOption({ index: 1 });
+    const change = page.getByRole("button", { name: "Sub In" });
+    await expect(change).toBeEnabled();
+    await change.dispatchEvent("click");
+    await expect(change).toHaveCount(0);
+    // The introductions go on, and nobody acts the change out before them.
+    await expect(introButton(page)).toBeAttached();
+    await expect(page.getByTestId("broadcast-graphic")).toBeVisible();
+  },
+);
 
 test(
   "a continued game goes on behind another app before anybody has spoken (radio)",

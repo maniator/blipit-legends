@@ -2,7 +2,7 @@ import { mq } from "@shared/utils/mediaQueries";
 import styled, { css, keyframes } from "styled-components";
 
 /** Sits behind the ordinary overlay, clear of the scorebug above and the controls below. */
-export const Set = styled.div`
+export const Set = styled.div<{ $introducing: boolean }>`
   position: absolute;
   inset: 0;
   display: flex;
@@ -21,6 +21,21 @@ export const Set = styled.div`
     ${({ theme }) => theme.colors.bgInputSm},
     ${({ theme }) => theme.colors.bgVoid} 75%
   );
+
+  /* On an upright phone the card needs the room under the words, and it names the teams itself. */
+  ${({ $introducing }) =>
+    $introducing &&
+    css`
+      ${mq.mobile} {
+        padding-bottom: 154px;
+        [data-spare] {
+          display: none;
+        }
+        p {
+          line-height: 1.3;
+        }
+      }
+    `}
 
   /* Sideways phones: the scorebug sits beside the words, and the bars make room for them. */
   ${mq.phoneLandscape} {

@@ -11,6 +11,8 @@ interface Options {
   ready: boolean;
   /** Settles once the first pitch may be thrown. */
   whenReady: () => Promise<void>;
+  /** The broadcast goes on the air, before the simulator may continue. */
+  onOpen: () => void;
 }
 
 /**
@@ -19,7 +21,7 @@ interface Options {
  * of day: letting go for those seconds would give away the play that was cut short. Another game
  * in another park starts over, with its own welcome.
  */
-export const useHeldBack = ({ gate, source, park, ready, whenReady }: Options): void => {
+export const useHeldBack = ({ gate, source, park, ready, whenReady, onOpen }: Options): void => {
   const attach = gate?.attach;
   const [openPark, setOpenPark] = React.useState<string | null>(null);
   /** The park the picture on screen belongs to. */
@@ -33,11 +35,15 @@ export const useHeldBack = ({ gate, source, park, ready, whenReady }: Options): 
     if (open || !ready || pictured.current !== park) return;
     let mounted = true;
     // The park is on screen meanwhile; the first pitch waits so the welcome is not cut off.
-    void whenReady().then(() => mounted && setOpenPark(park));
+    void whenReady().then(() => {
+      if (!mounted) return;
+      onOpen();
+      setOpenPark(park);
+    });
     return () => {
       mounted = false;
     };
-  }, [open, park, ready, whenReady]);
+  }, [open, park, ready, whenReady, onOpen]);
 
   React.useEffect(() => {
     if (!attach || !open) return;

@@ -30,4 +30,6 @@ export const cq = {
   smallSideways: `@container ${STAGE_CONTAINER} (min-width: 641px) and (max-width: 740px) and (max-height: 430px)`,
   /** Room for runner names, quick selects and full team names. */
   roomy: `@container ${STAGE_CONTAINER} (min-width: 900px) and (min-height: 431px)`,
+  /** Everything else. */
+  notRoomy: `@container ${STAGE_CONTAINER} ((max-width: 899px) or (max-height: 430px))`,
 } as const;

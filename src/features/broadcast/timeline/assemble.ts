@@ -449,6 +449,13 @@ const inFile = (way: GroundPoint[], place: number): GroundPoint[] => {
   return lastPart(way, metres - Math.min(metres / 2, place * 1.2));
 };
 
+interface AssembleOptions {
+  stage: Stage | null;
+  pacing: Exclude<Pacing, "instant">;
+  /** Seconds until everyone is ready, where something else decides how long that takes. */
+  wait?: number;
+}
+
 /** Metres within which two hitters on their way are in each other's. */
 const TOO_CLOSE = 1.1;
 /** Longest the next hitter waits for the first one, seconds. */
@@ -463,7 +470,7 @@ const comeTogether = ({ track, arrival }: ActorDraft, first: ActorDraft): boolea
 export const assemble = (
   draft: ScriptDraft,
   state: State,
-  { stage, pacing }: { stage: Stage | null; pacing: Exclude<Pacing, "instant"> },
+  { stage, pacing, wait }: AssembleOptions,
 ): Assembly => {
   const cast = castFor(state);
   const batterId = cast.find((m) => m.role === "batter")?.playerId ?? null;
@@ -476,7 +483,7 @@ export const assemble = (
   // Someone the last play only kept in the dugout, unseen, comes out in file like the others.
   for (const [role, { team, at }] of origins)
     if (team !== state.atBat && distance(at, dugoutSpot(team)) < 0.01) origins.delete(role);
-  const usual = LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12);
+  const usual = wait ?? LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12);
   // In a realistic broadcast the game waits for people. Shorter ones cut away and pick them up
   // farther along, so the field is just as clear when the pitch is thrown.
   const ready =

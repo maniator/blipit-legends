@@ -29,8 +29,8 @@ interface Watched {
   extras: string[];
 }
 
-/** Game time without any news. The seventh-inning stretch is the longest real wait, under a minute. */
-const LONGEST_QUIET_MS = 100_000;
+/** Game time without any news. The introductions are the longest real wait, a minute and a half. */
+const LONGEST_QUIET_MS = 140_000;
 const STOPPED = "the game stopped moving";
 
 /** Watches the page on every tick, and answers each decision with the next button along. */

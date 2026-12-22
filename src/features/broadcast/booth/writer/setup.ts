@@ -10,6 +10,7 @@ import { findInsights } from "./insights";
 import { INSIGHT } from "./phrases/insights";
 import * as OPEN from "./phrases/opening";
 import { FIRST_PITCH_RADIO, WINDUP_RADIO, WINDUP_TV } from "./phrases/pitches";
+import { STARTERS_TOLD } from "./pregame";
 import { viewTokens } from "./tokens";
 import type { BoothView } from "./view";
 import { buildView, leverage } from "./view";
@@ -89,7 +90,8 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
     const scoreIsFresh = booth.sinceReset <= 1;
     booth.sinceReset = 0;
     const opening = state.inning === 1 && view.pitches === 0;
-    if (opening) lines.push(...pbp(deck.draw(OPEN.STARTER, tokens), energy, PRIORITY.setup));
+    if (opening && !deck.hasTold(STARTERS_TOLD))
+      lines.push(...pbp(deck.draw(OPEN.STARTER, tokens), energy, PRIORITY.setup));
     const bank = scoreIsFresh ? OPEN.LEADOFF : OPEN.LEADOFF_SCORED;
     lines.push(...pbp(deck.draw(bank, tokens, budget), energy, PRIORITY.setup + 1));
   } else {

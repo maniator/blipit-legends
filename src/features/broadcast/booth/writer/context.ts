@@ -13,6 +13,8 @@ export interface Booth {
   banter: BanterDirector;
   memory: BoothMemory;
   style: CommentaryStyle;
+  /** Only recorded words can be said, and players go by their surnames. */
+  recorded(): boolean;
   available: number;
   /** Matchups since the score was last given. */
   sinceReset: number;

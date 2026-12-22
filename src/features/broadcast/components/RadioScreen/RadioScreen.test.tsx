@@ -15,6 +15,7 @@ const ui = (props: Partial<Props>) => (
       state="live"
       tooFast={false}
       reducedMotion={false}
+      pregame={false}
       game={["Comets", "Otters"]}
       {...props}
     />

@@ -5,7 +5,7 @@ import type { PlaybackControls } from "../props";
 import type { BroadcastSettings, CameraChoice } from "../settings";
 import { CAMERA_OPTIONS, PACING_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
-import { Bar, ManagerLabel, QuickSelects } from "./styles";
+import { Bar, ManagerLabel, QuickSelects, SkipLabel } from "./styles";
 
 export type PanelName = "manager" | "settings" | "seat" | "eyes" | "more";
 
@@ -29,7 +29,7 @@ const TransportBar: React.FunctionComponent<Props> = ({
   openPanel,
   onTogglePanel,
 }) => {
-  const { paused, onPausedChange, onSkip, onReplay } = playback;
+  const { paused, onPausedChange, onSkip, onReplay, pregame } = playback;
   const pauseLabel = paused ? "Resume" : "Pause";
   const managerLabel = canManage ? "Manager" : "Simulation";
   return (
@@ -47,10 +47,15 @@ const TransportBar: React.FunctionComponent<Props> = ({
         type="button"
         onClick={onSkip ?? undefined}
         disabled={!onSkip}
-        aria-label="Skip to the end of this play"
-        title="Skip play"
+        aria-label={pregame ? "Skip the introductions" : "Skip to the end of this play"}
+        title={pregame ? "Skip intro" : "Skip play"}
       >
         <Icon name="skip" />
+        {pregame && (
+          <SkipLabel>
+            Skip<span> intro</span>
+          </SkipLabel>
+        )}
       </IconButton>
       {settings.watching !== "radio" && (
         <IconButton
