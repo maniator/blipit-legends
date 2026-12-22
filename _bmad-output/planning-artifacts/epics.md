@@ -1070,6 +1070,14 @@ The owner on 2026-12-22: "when will we have full seasons with playoffs etc?", th
 
 - **Done when:** A new season can have 16 teams with 60 games each, 30 of them at home, in two leagues of two divisions of four. A team plays 12 games against each division rival and 6 against each team of the other division. The season page has a table for each division, and the next season keeps the divisions. Generated teams never share a city, nickname or abbreviation within a season, and seasons of eight teams come out as before.
 
+### Story 19.33: Set up the divisions yourself
+
+The owner on 2026-12-22: "shouldn't we allow for users to set up divisions themselves after team creation? (Theoretically)". Before this, a 16-team season always drew its divisions at random.
+
+- **Done when:** The setup of a 16-team season has a step in which you can swap teams between divisions, rename the two leagues and four divisions, or draw again. The random draw is the starting point, so you can also leave it alone. Every division keeps four teams, two leagues or two divisions of the same league can't share a name, and the schedule is made from the divisions you chose. Once the season is created they are fixed. The next season keeps teams and names. It works by touch and by keyboard.
+- **Not in this story:** changing divisions between seasons.
+- **Depends on:** 19.29
+
 ### Story 19.32: More player names
 
 A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.

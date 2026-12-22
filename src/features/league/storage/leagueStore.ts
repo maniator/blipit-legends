@@ -11,6 +11,7 @@
 import {
   autogenVersionFor,
   CURRENT_RULESET_VERSION,
+  type DivisionSetup,
   divisionsOf,
   drawDivisions,
   findSeasonFormat,
@@ -19,6 +20,7 @@ import {
   playoffFormatFor,
   type SeasonDivision,
   type SeasonLine,
+  sharedNameReason,
 } from "@blipit/league";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
@@ -77,6 +79,8 @@ export interface CreateSeasonInput {
   }>;
   /** Left out, a format with divisions draws them, and its two leagues, from all the teams. */
   divisions?: SeasonDivision[];
+  /** What the player changed about that draw: who is in which division, and the names. */
+  divisionSetup?: DivisionSetup;
   /** The custom team ID the user will manage. Null means observer mode. */
   userCustomTeamId?: string | null;
   /** Which season of its league this is. Left out for the first one. */
@@ -97,6 +101,8 @@ export interface QuickStartInput {
     theme: AutogenTheme;
     parity: AutogenParity;
   };
+  /** Only for a format with divisions. The generated teams are counted from 0. */
+  divisionSetup?: DivisionSetup;
   /** Which of the generated teams the player manages, counted from 0. Null means just watching. */
   managedTeamIndex?: number | null;
 }
@@ -245,8 +251,14 @@ function buildStore(getDbFn: GetDb) {
     }
     const { leagues, divisions } =
       format.hasDivisions && !input.divisions
-        ? drawDivisions(allCustomTeamIds, { masterSeed, dhEnabled: input.leagues[0].dhEnabled })
+        ? drawDivisions(allCustomTeamIds, {
+            masterSeed,
+            dhEnabled: input.leagues[0].dhEnabled,
+            setup: input.divisionSetup,
+          })
         : input;
+    const sharedName = divisions && sharedNameReason({ leagues, divisions });
+    if (sharedName) throw new Error(sharedName);
     const teams = await storedTeams(db, allCustomTeamIds);
     const problem = missingTeamsReason(allCustomTeamIds.map((id) => ({ exists: teams.has(id) })));
     if (problem) throw new Error(problem);
@@ -447,6 +459,7 @@ function buildStore(getDbFn: GetDb) {
               dhEnabled,
             },
           ],
+          divisionSetup: input.divisionSetup,
           userCustomTeamId: managedTeamIndex == null ? null : teamIds[managedTeamIndex],
         });
       });

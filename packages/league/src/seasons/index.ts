@@ -1,9 +1,13 @@
 export {
   deriveDivisionStandings,
+  DIVISION_NAME_MAX_LENGTH,
+  type DivisionSetup,
   divisionsOf,
   type DivisionStandings,
+  drawDivisionOrder,
   drawDivisions,
   type SeasonDivision,
+  sharedNameReason,
 } from "./divisions";
 export {
   FINAL_FORMAT,

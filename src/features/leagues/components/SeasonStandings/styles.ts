@@ -1,12 +1,14 @@
 import styled from "styled-components";
 
 export const LeagueTitle = styled.h2`
+  overflow-wrap: anywhere;
   font-size: ${({ theme }) => theme.fontSizes.h2};
   color: ${({ theme }) => theme.colors.textPrimary};
   margin: 0 0 ${({ theme }) => theme.spacing.sm};
 `;
 
 export const DivisionTitle = styled.h3`
+  overflow-wrap: anywhere;
   font-size: ${({ theme }) => theme.fontSizes.body};
   color: ${({ theme }) => theme.colors.textBody};
   margin: 0;
