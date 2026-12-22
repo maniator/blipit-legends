@@ -113,6 +113,31 @@ test.describe("Manager Mode", () => {
     await expect(panel).toContainText("timer paused");
   });
 
+  for (const [width, height] of [
+    [1280, 650],
+    [1000, 700],
+  ]) {
+    test(`a decision comes into view under an open panel at ${width}x${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await loadFixture(page, "pending-decision.json");
+      const panel = page.getByTestId("manager-decision-panel");
+      await expect(panel).toBeVisible({ timeout: 10_000 });
+      await page.getByRole("button", { name: /Decision Tuning/ }).click();
+      await page.getByRole("button", { name: /Substitution/ }).click();
+      await panel.getByRole("button", { name: "Skip" }).click();
+      await page.getByRole("main").evaluate((main) => {
+        main.scrollTo(0, 0);
+        window.scrollTo(0, 0);
+      });
+      // The game goes on by itself; the next question must be in plain sight.
+      await expect(panel).toBeVisible({ timeout: 60_000 });
+      await expect(panel).toBeInViewport({ ratio: 0.99 });
+      await expect(panel).toContainText("auto-skip");
+    });
+  }
+
   test("closing Decision Tuning after turning the phone resumes the game", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await startGameViaPlayBall(page, { seed: "turned" });

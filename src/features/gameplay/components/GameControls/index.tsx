@@ -132,6 +132,12 @@ const GameControls: React.FunctionComponent<Props> = ({
     [paused, setPaused],
   );
 
+  const handlePauseClick = () => {
+    // A choice made while the panel is open wins over what closing it would restore.
+    pausedBeforePanelRef.current = null;
+    setPaused(!paused);
+  };
+
   const inBroadcast = view === "broadcast";
   const managerControls: React.ComponentProps<typeof ManagerModeControls> = {
     managerMode,
@@ -218,7 +224,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             <SpeedRow>
               {gameStarted && !gameOver && (
                 <PausePlayButton
-                  onClick={() => setPaused(!paused)}
+                  onClick={handlePauseClick}
                   aria-label={paused ? "Resume game" : "Pause game"}
                   data-testid="pause-play-button"
                   title={paused ? "Resume" : "Pause"}
