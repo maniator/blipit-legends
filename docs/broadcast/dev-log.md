@@ -20,6 +20,21 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - They are placed and measured the same way as the league's mark, so `leagueMark.test.ts` covers both: left-handers and helmets for the other ear never show them reversed.
 - The fox's tail on an F now curls behind the letter. In front of its foot it read as an E.
 
+## 2026-12-22 — Dives, catches at the wall, tag-ups and late throws
+
+- Fielders dive, jump at the wall and catch where and when `battedBallOf` says they did, and only then. Outfielders brace against the wall or go up it; nobody runs through it after a catch.
+- Runners who go on a catch wait with a foot on the bag. On third they do that under every high fly, so it gives nothing away. The picture looks at them mid-flight, and again as they leave.
+- On infield hits the ball itself is late (slow, or off the heel of the glove), and the throw goes at once. It used to be on time, with the throw held back until the runner was safe. An error on the throw now goes over the first baseman's glove.
+- Nobody stands with the ball waiting for a teammate or a runner: they take it to the bag themselves or bring it closer. `timeline/catches.test.ts` watches this over whole games.
+
+- Runners on second and third wait on the bag under a home run as well, until it is over the wall. Trotting off at once told everybody that it was gone.
+
+## 2026-12-22 — No more knees in the air
+
+- Reported by the owner about two clips: "The running is unnatural again with knees in the air like jogging in place". The recorded run itself was fine. Two things around it were still drawn by hand: the sprint out of the box, off a lead or off the bag (`clips/sprint.ts`) lifted the thigh to 96 to 100°, and the first steps of a jog from standing (`pushOff.ts`) carried the foot forward high up, like climbing a stair (typically 69°, up to 73°).
+- The leg now swings the way the recorded runner's does: the heel comes up behind and the foot passes low. Thighs peak at 63 to 71° in a sprint start and at about 59°, at most 63°, out of a stand.
+- `regressions/running.test.ts` measures the knee lift of every such start in a whole game. It fails on the old running.
+
 ## 2026-12-22 — A left-handed reliever's glove
 
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.

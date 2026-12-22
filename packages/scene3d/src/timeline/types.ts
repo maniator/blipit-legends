@@ -55,7 +55,7 @@ export interface ActorSegment {
   /** Motion-local time at `t0`. */
   offset: number;
   params: MotionParams;
-  /** Where the eyes stay on the way, for someone running after a ball. */
+  /** Where the eyes stay, for someone running after a ball or waiting for its catch. */
   watch?: readonly [x: number, z: number];
 }
 

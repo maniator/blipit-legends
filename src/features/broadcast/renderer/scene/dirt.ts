@@ -13,6 +13,7 @@ const MARKS: Partial<Record<Motion, Partial<Dirt>>> = {
   slide_feet: { hip: 0.75, worn: 0.08 },
   slide_head: { hip: 0.1, chest: 0.75, worn: 0.08 },
   field_dive: { hip: 0.15, chest: 0.6, worn: 0.08 },
+  field_layout: { hip: 0.05, chest: 0.7, worn: 0.08 },
   field_ground: { worn: 0.05 },
   field_backhand: { worn: 0.05 },
   field_tag: { worn: 0.05 },

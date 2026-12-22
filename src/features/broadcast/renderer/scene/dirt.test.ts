@@ -8,7 +8,7 @@ import { Laundry } from "./dirt";
 
 /** Movements that bring someone down to the clay, or on a knee in it. */
 const DOWN = /^(slide_|field_(dive|ground|backhand|tag)|catcher_receive|pitch_(windup|stretch))/;
-const FALLS = ["slide_feet", "slide_head", "field_dive"];
+const FALLS = ["slide_feet", "slide_head", "field_dive", "field_layout"];
 
 /** All of it together, to compare one moment with another. */
 const total = ({ worn, hip, chest }: Dirt) => worn + hip + chest;
