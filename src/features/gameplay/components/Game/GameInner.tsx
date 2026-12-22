@@ -15,6 +15,7 @@ import GameControls from "@feat/gameplay/components/GameControls";
 import GameNote from "@feat/gameplay/components/GameNote";
 import HitLog from "@feat/gameplay/components/HitLog";
 import LineScore from "@feat/gameplay/components/LineScore";
+import PitchNoteCard from "@feat/gameplay/components/PitchNoteCard";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
 import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
@@ -783,6 +784,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           <LogPanel data-testid="log-panel">
             {inBroadcast && <BetaNote />}
             {inBroadcast && <VoiceQuestion />}
+            <PitchNoteCard />
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
             <PlayerStatsPanel activeTeam={activeTeam} />
             <HitLog activeTeam={activeTeam} />

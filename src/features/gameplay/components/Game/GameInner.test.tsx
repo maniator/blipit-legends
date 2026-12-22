@@ -672,7 +672,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
     localStorage.setItem(NEW_ENGINE_KEY, "1");
     const newEngine: NewEngine = {
-      start: vi.fn((state) => ({ view: { ...state } })),
+      start: vi.fn((state) => ({ view: { ...state }, notes: [] })),
       act: (game) => ({ game, lines: [], events: [] }),
     };
     const { container } = render(
