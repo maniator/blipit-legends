@@ -49,7 +49,9 @@ const raceStory = (
     return `Finished ${gamesAhead} ${gamesAhead === 1 ? "game" : "games"} ahead of ${names}.`;
   }
   const tie = `Tied at ${formatRecord(champion)} with ${names}`;
-  return decidedBy === "run-differential" ? `${tie}, and won on run differential.` : `${tie}.`;
+  return decidedBy === "run-differential"
+    ? `${tie}, and won on run differential.`
+    : `${tie}. Run differential was the same too, so a draw decided it.`;
 };
 
 /** The team that won it all, in its own colors. */

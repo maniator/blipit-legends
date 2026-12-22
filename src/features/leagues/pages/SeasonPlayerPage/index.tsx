@@ -87,7 +87,7 @@ const SeasonPlayerPageInner: React.FunctionComponent = () => {
   );
 
   const state = useLocation().state as SeasonPlayerLocationState;
-  const back = state?.back ?? {
+  const back: NonNullable<SeasonPlayerLocationState>["back"] = state?.back ?? {
     to: seasonTeamPath(seasonId, seasonTeamId),
     label: team ? seasonTeamName(team) : "Team",
   };
@@ -101,7 +101,7 @@ const SeasonPlayerPageInner: React.FunctionComponent = () => {
       <PageHeader>
         <BackBtn
           type="button"
-          onClick={() => navigate(back.to)}
+          onClick={() => (back.isPrevious ? navigate(-1) : navigate(back.to))}
           aria-label={`Back to ${back.label}`}
         >
           ← {back.label}

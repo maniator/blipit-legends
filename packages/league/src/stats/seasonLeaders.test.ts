@@ -46,6 +46,7 @@ describe("seasonLeaders", () => {
       teamId: "ct_a",
       name: "Name p1",
       value: 2,
+      tiedWith: 0,
     });
     expect(leader(leaders, "rbi")).toMatchObject({ playerId: "p2", teamId: "ct_b", value: 3 });
   });
@@ -73,6 +74,19 @@ describe("seasonLeaders", () => {
     );
     expect(leader(leaders, "era")).toMatchObject({ playerId: "starter", value: 3 });
     expect(leader(leaders, "saves")).toMatchObject({ playerId: "closer", value: 1 });
+  });
+
+  it("counts those who share the lead", () => {
+    const leaders = seasonLeaders(
+      [],
+      [
+        pitch("g1", "a", { outsPitched: 27, earnedRuns: 1, saves: 1 }),
+        pitch("g1", "b", { outsPitched: 27, earnedRuns: 1, saves: 1 }),
+        pitch("g1", "c", { outsPitched: 27, earnedRuns: 2, saves: 1 }),
+      ],
+    );
+    expect(leader(leaders, "saves")).toMatchObject({ playerId: "a", tiedWith: 2 });
+    expect(leader(leaders, "era")).toMatchObject({ playerId: "a", tiedWith: 1 });
   });
 
   it("leaves out what nobody did, but keeps a perfect ERA", () => {

@@ -181,11 +181,25 @@ test.describe("League Mode", () => {
 
       await page.goto("/leagues");
       await expect(page.getByTestId("champion-card")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId("champion-banners").getByRole("link")).toHaveCount(2);
+      await expect(page.getByTestId("champion-banners").getByRole("link")).toHaveCount(1);
 
-      await page.getByTestId("best-game-biggest-win").click();
+      // The app's own white must not win from the color that reads on the team's.
+      const colors = await page
+        .getByTestId("champion-card")
+        .evaluate((card) =>
+          [card, ...card.querySelectorAll("h2, p")].map((text) => getComputedStyle(text).color),
+        );
+      expect(new Set(colors).size).toBe(1);
+
+      const biggestWin = page.getByTestId("best-game-biggest-win");
+      await biggestWin.scrollIntoViewIfNeeded();
+      const leftAt = (await biggestWin.boundingBox())!.y;
+      await biggestWin.click();
       await expect(page.getByTestId("season-game")).toBeVisible();
       await page.getByRole("button", { name: "Back to leagues" }).click();
+      await expect
+        .poll(async () => Math.abs((await biggestWin.boundingBox())!.y - leftAt))
+        .toBeLessThan(5);
 
       await page.getByTestId("leader-hr").click();
       await expect(page.getByTestId("season-player")).toBeVisible();

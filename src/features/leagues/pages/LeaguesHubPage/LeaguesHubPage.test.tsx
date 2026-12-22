@@ -188,7 +188,9 @@ describe("LeaguesHubPage after a season", () => {
     expect(screen.getByTestId("best-game-biggest-win")).toHaveTextContent("Won by 1");
     fireEvent.click(leader);
     expect(router.state.location.pathname).toBe("/leagues/a/teams/a_owls/players/p_zion");
-    expect(router.state.location.state).toEqual({ back: { to: "/leagues", label: "Leagues" } });
+    expect(router.state.location.state).toEqual({
+      back: { to: "/leagues", label: "Leagues", isPrevious: true },
+    });
   });
 
   it("hangs a banner for every champion, newest first", async () => {
@@ -198,11 +200,31 @@ describe("LeaguesHubPage after a season", () => {
     const banners = within(await screen.findByTestId("champion-banners"));
     await banners.findByRole("link", { name: "Season a: Reno Owls" });
     expect(banners.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/leagues/new",
       "/leagues/b",
       "/leagues/a",
     ]);
     expect(screen.queryByTestId("hub-past-seasons")).not.toBeInTheDocument();
+  });
+
+  it("lists the champions of its own league on a season's page", async () => {
+    const line = { firstSeasonId: "a", number: 2 };
+    await addSeason("a", { createdAt: 1 });
+    await addSeason("other", { createdAt: 2 });
+    await addSeason("b", { createdAt: 3, championTeamId: "b_suns", featureFlags: { line } });
+    open("/leagues/a");
+    const banners = within(await screen.findByTestId("champion-banners"));
+    expect(banners.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/leagues/b",
+      "/leagues/a",
+    ]);
+  });
+
+  it("explains a tie that even run differential left open", async () => {
+    await addSeason("a");
+    await addGame("a", 0, ["kings", 0], ["owls", 1]);
+    await addGame("a", 1, ["kings", 0], ["suns", 1]);
+    open();
+    expect(await screen.findByTestId("champion-card")).toHaveTextContent("so a draw decided it");
   });
 
   it("keeps earlier champions in view when the last season was abandoned", async () => {
@@ -271,5 +293,23 @@ describe("LeaguesHubPage after a season", () => {
     expect(await screen.findByTestId("champion-card")).toHaveTextContent("Reno Owls");
     expect(screen.getByRole("table", { name: "Standings" })).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("lists only this league's champions on a finished season's page, from its second one on", async () => {
+    await addSeason("one");
+    await addSeason("two", {
+      createdAt: 2,
+      featureFlags: { line: { firstSeasonId: "one", number: 2 } },
+    });
+    await addSeason("other", { createdAt: 3 });
+
+    open("/leagues/two");
+
+    const section = await screen.findByRole("region", { name: "Champions of this league" });
+    const banners = await within(section).findAllByRole("link");
+    expect(banners.map((banner) => banner.getAttribute("href"))).toEqual([
+      "/leagues/two",
+      "/leagues/one",
+    ]);
   });
 });

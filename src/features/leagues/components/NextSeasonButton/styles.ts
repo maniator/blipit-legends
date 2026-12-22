@@ -39,6 +39,12 @@ export const PlayButton = styled.button`
   font-family: inherit;
   cursor: pointer;
   --icon-accent: currentColor;
+
+  /* A row of its own, or the next button moves under the finger while this one says "Starting…". */
+  ${mq.mobile} {
+    flex-basis: 100%;
+  }
+
   background: ${({ theme }) => theme.colors.accentPrimary};
   color: ${({ theme }) => theme.colors.btnPrimaryText};
 

@@ -11,6 +11,8 @@ export interface SeasonLeader {
   teamId: string;
   name: string;
   value: number;
+  /** How many others have the same number. */
+  tiedWith: number;
 }
 
 /** What the majors ask of a batting champion: 3.1 trips to the plate for each team game. */
@@ -54,6 +56,14 @@ export function seasonLeaders(
 
   const { hrLeader, rbiLeader } = battingLeaders(batters, 1);
   const { savesLeader, strikeoutsLeader } = pitchingLeaders(pitchers, 1);
+  const values: Record<SeasonLeaderKind, number[]> = {
+    avg: regulars.map(({ hits, atBats }) => (atBats === 0 ? 0 : hits / atBats)),
+    hr: batters.map(({ homers }) => homers),
+    rbi: batters.map(({ rbi }) => rbi),
+    era: workhorses.map(({ earnedRuns, outsPitched }) => (earnedRuns * 27) / outsPitched),
+    strikeouts: pitchers.map(({ strikeoutsRecorded }) => strikeoutsRecorded),
+    saves: pitchers.map(({ saves }) => saves),
+  };
   const leaders = {
     avg: battingLeaders(regulars, 1).avgLeader,
     hr: hrLeader,
@@ -68,6 +78,7 @@ export function seasonLeaders(
     // An ERA of 0.00 is the best there is; every other 0 means that nobody did it.
     if (!leader || (leader.value === 0 && kind !== "era")) return [];
     const { playerId, nameAtGameTime: name, value } = leader;
-    return [{ kind, playerId, teamId: teamOf.get(playerId)!, name, value }];
+    const tiedWith = values[kind].filter((other) => other === value).length - 1;
+    return [{ kind, playerId, teamId: teamOf.get(playerId)!, name, value, tiedWith }];
   });
 }

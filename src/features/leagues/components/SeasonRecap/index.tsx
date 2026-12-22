@@ -5,6 +5,7 @@ import TeamColorChip from "@feat/customTeams/components/TeamColorChip";
 import type { SeasonRecord } from "@feat/league/storage/types";
 import SeasonStandings from "@feat/leagues/components/SeasonStandings";
 import TeamName from "@feat/leagues/components/TeamName";
+import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import {
   type GameBreakdownLocationState,
   gameBreakdownPath,
@@ -30,6 +31,7 @@ import {
   Loading,
   Note,
   SectionHeading,
+  Tied,
 } from "./styles";
 import { useSeasonRecap } from "./useSeasonRecap";
 
@@ -71,16 +73,26 @@ const SeasonRecap: React.FunctionComponent<Props> = ({ season, backLabel, childr
   const { loading, teams, standings, leaders, bestGames, gamesWithoutStats } = useSeasonRecap(
     season.id,
   );
+  const { pageRef, rememberSpot } = useReturnToSpot(loading ? 0 : 1);
+  // On phones the page around this one scrolls.
+  const findPage = React.useCallback(
+    (recap: HTMLDivElement | null) => {
+      pageRef.current = (recap?.parentElement as HTMLDivElement | null) ?? null;
+    },
+    [pageRef],
+  );
   if (loading) return <Loading role="status">Loading…</Loading>;
 
   const champion = teams.find(({ record }) => record.id === season.championTeamId);
   const teamById = new Map(teams.map((team) => [team.record.id, team]));
   const teamByClub = new Map(teams.map((team) => [team.record.customTeamId, team]));
-  const playerState: SeasonPlayerLocationState = { back: { to: pathname, label: backLabel } };
+  const playerState: SeasonPlayerLocationState = {
+    back: { to: pathname, label: backLabel, isPrevious: true },
+  };
   const gameState: GameBreakdownLocationState = { from: backLabel };
 
   return (
-    <div data-testid="season-recap">
+    <div ref={findPage} data-testid="season-recap">
       {champion && (
         <ChampionCard season={season} champion={champion} teams={teams} standings={standings} />
       )}
@@ -90,20 +102,29 @@ const SeasonRecap: React.FunctionComponent<Props> = ({ season, backLabel, childr
         <section aria-labelledby="season-leaders">
           <SectionHeading id="season-leaders">Season leaders</SectionHeading>
           <LeaderGrid>
-            {leaders.map(({ kind, playerId, teamId, name, value }) => {
+            {leaders.map(({ kind, playerId, teamId, name, value, tiedWith }) => {
               const team = teamByClub.get(teamId);
               if (!team) return null;
               const { label, format } = LEADERS[kind];
               return (
-                <li key={kind}>
+                <li key={kind} id={`leader-${kind}`}>
                   <LeaderLink
                     to={seasonPlayerPath(season.id, team.record.id, playerId)}
                     state={playerState}
+                    onClick={() => rememberSpot(`leader-${kind}`)}
                     data-testid={`leader-${kind}`}
                   >
                     <LeaderLabel>{label}</LeaderLabel>
                     <LeaderValue>{format(value)}</LeaderValue>
-                    <LeaderName>{name}</LeaderName>
+                    <LeaderName>
+                      {name}
+                      {tiedWith > 0 && (
+                        <Tied>
+                          {" "}
+                          and {tiedWith} {tiedWith === 1 ? "other" : "others"}
+                        </Tied>
+                      )}
+                    </LeaderName>
                     <LeaderTeam>
                       <TeamColorChip colors={team.colors} />
                       {seasonTeamNames(team.record).short}
@@ -144,10 +165,11 @@ const SeasonRecap: React.FunctionComponent<Props> = ({ season, backLabel, childr
               const home = teamById.get(game.homeSeasonTeamId);
               if (!away || !home) return null;
               return (
-                <li key={kind}>
+                <li key={kind} id={`game-${kind}`}>
                   <GameLink
                     to={gameBreakdownPath(season.id, game.id)}
                     state={gameState}
+                    onClick={() => rememberSpot(`game-${kind}`)}
                     data-testid={`best-game-${kind}`}
                   >
                     <GameKind>{GAME_LABELS[kind]}</GameKind>

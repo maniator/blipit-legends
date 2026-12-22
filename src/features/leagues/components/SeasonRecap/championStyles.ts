@@ -20,6 +20,11 @@ export const Card = styled.section<{ $colors: TeamColors; $ink: string }>`
   color: ${({ $ink }) => $ink};
   forced-color-adjust: none;
 
+  /* The app makes all text white, which can't be read on a pale team color. */
+  * {
+    color: inherit;
+  }
+
   /* Pinstripes, as on a home uniform. */
   &::before {
     content: "";

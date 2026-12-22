@@ -50,6 +50,12 @@ export const Banner = styled.div<{ $colors: TeamColors; $ink: string }>`
   forced-color-adjust: none;
   --icon-accent: currentColor;
   color: ${({ $ink }) => $ink};
+
+  /* The app makes all text white, which can't be read on a pale team color. */
+  * {
+    color: inherit;
+  }
+
   background: linear-gradient(
     ${({ $colors }) => `${$colors.secondary} 0 7px, ${$colors.primary} 7px`}
   );
@@ -70,19 +76,21 @@ export const BannerRecord = styled.span`
   font-weight: 600;
 `;
 
+/** Not a link, so it looks like none. */
 export const EmptyBanner = styled.div`
   ${cloth}
   justify-content: center;
   padding-top: 0;
-  border: 2px dashed ${({ theme }) => theme.colors.accentPrimary};
+  border: 2px dashed ${({ theme }) => theme.colors.borderForm};
   border-radius: ${({ theme }) => theme.radii.sm};
-  color: ${({ theme }) => theme.colors.accentPrimary};
+  color: ${({ theme }) => theme.colors.textMuted};
   font-size: ${({ theme }) => theme.fontSizes.body};
   font-weight: 700;
 `;
 
 export const BannerSeason = styled.p`
   margin: 0;
+  text-align: center;
   font-size: ${({ theme }) => theme.fontSizes.base};
   color: ${({ theme }) => theme.colors.textBody};
   overflow-wrap: anywhere;

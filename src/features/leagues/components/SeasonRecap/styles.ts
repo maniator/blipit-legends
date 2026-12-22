@@ -71,6 +71,11 @@ export const LeaderName = styled.p`
   overflow-wrap: anywhere;
 `;
 
+export const Tied = styled.span`
+  font-weight: 400;
+  color: ${({ theme }) => theme.colors.textMuted};
+`;
+
 export const LeaderTeam = styled.p`
   margin: 0;
   font-size: ${({ theme }) => theme.fontSizes.base};

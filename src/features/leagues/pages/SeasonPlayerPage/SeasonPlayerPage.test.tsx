@@ -6,7 +6,7 @@ import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import SeasonTeamPage from "@feat/leagues/pages/SeasonTeamPage";
 import type { SeasonPlayerLocationState } from "@feat/leagues/utils/leaguePaths";
 import { seasonPlayerPath, seasonTeamPath } from "@feat/leagues/utils/leaguePaths";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -249,6 +249,15 @@ describe("SeasonPlayerPage", () => {
     expect(await screen.findByText("Season Totals")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Batting" })).not.toBeInTheDocument();
     expect(tables()[0][1].slice(0, 5)).toEqual(["1", "9.0", "5", "1", "7"]);
+  });
+
+  it("steps back to the page before it when that is where Back leads", async () => {
+    const router = open("/before");
+    const state = { back: { to: "/before", label: "Leagues", isPrevious: true } };
+    await act(() => router.navigate(zion, { state }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to Leagues" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/before"));
+    expect(router.state.historyAction).toBe("POP");
   });
 
   it("goes through the team without adding steps to Back", async () => {
