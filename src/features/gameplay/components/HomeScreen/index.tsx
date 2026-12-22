@@ -1,8 +1,9 @@
 import * as React from "react";
 
 import InstalledAppOffer from "@feat/broadcast/components/InstalledAppOffer";
+import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
-import { Attribution, AttributionLink, GhostBtn, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, SecondaryBtn, SecondaryQuietBtn, SectionLabel } from "./styles"; // prettier-ignore
+import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SecondaryQuietBtn, SectionLabel } from "./styles"; // prettier-ignore
 
 type Props = {
   onNewGame: () => void;
@@ -14,7 +15,7 @@ type Props = {
   onHelp?: () => void;
   /** When provided, shows a "Career Stats" button. */
   onCareerStats?: () => void;
-  /** When provided, shows a "Contact / Report Bug" button at the bottom of the menu. */
+  /** Opens the contact page. When provided, the menu ends with a report link, which uses it offline. */
   onContact?: () => void;
   /** Active season ID — when set, shows a Continue banner instead of the teaser. */
   activeSeasonId?: string | null;
@@ -122,9 +123,20 @@ const HomeScreen: React.FunctionComponent<Props> = ({
       {onContact && (
         <>
           <MenuDivider />
-          <GhostBtn onClick={onContact} data-testid="home-contact-button">
-            Contact / Report Bug
-          </GhostBtn>
+          <QuietLinkBtn
+            href={ISSUE_FORMS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => {
+              if (navigator.onLine) return;
+              // GitHub can't open, but the contact page can.
+              event.preventDefault();
+              onContact();
+            }}
+            data-testid="home-report-link"
+          >
+            Report a bug or idea
+          </QuietLinkBtn>
         </>
       )}
     </MenuGroup>

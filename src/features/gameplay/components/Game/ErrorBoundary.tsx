@@ -1,5 +1,12 @@
 import * as React from "react";
 
+import {
+  buildIssueUrl,
+  buildReportEmailUrl,
+  CONTACT_EMAIL,
+  describeReport,
+} from "@shared/utils/reportLinks";
+
 const GAME_LS_KEYS = [
   "speed",
   "announcementVolume",
@@ -8,10 +15,6 @@ const GAME_LS_KEYS = [
   "strategy",
   "managedTeam",
 ];
-
-function buildContactPath(): string {
-  return `/contact?source=error-boundary&url=${encodeURIComponent(window.location.href)}`;
-}
 
 const clearGameStorage = () => {
   try {
@@ -67,7 +70,8 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
   static getDerivedStateFromError(err: unknown): State {
     return {
       hasError: true,
-      message: err instanceof Error ? err.message : String(err),
+      // Some code sets a message that is not text.
+      message: String(err instanceof Error ? err.message : err),
       isChunkLoad: isChunkLoadError(err),
     };
   }
@@ -105,7 +109,10 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
     if (!this.state.hasError) return this.props.children;
 
     const { message, isChunkLoad } = this.state;
-    const contactPath = buildContactPath();
+    // Direct links: the contact page is a separate download, which may be what failed.
+    const details = describeReport({ source: "error-boundary", error: message });
+    const issueUrl = buildIssueUrl("bug_report.yml", details);
+    const emailUrl = buildReportEmailUrl(details);
 
     return (
       <div
@@ -142,11 +149,15 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
               Still broken after reloading?
             </p>
             <p style={{ color: "#cce0ff", fontSize: 13, maxWidth: 480 }}>
-              Please report it via the{" "}
-              <a href={contactPath} style={LINK_STYLE}>
-                contact page
+              Please report it{" "}
+              <a href={issueUrl} target="_blank" rel="noopener noreferrer" style={LINK_STYLE}>
+                on GitHub
               </a>{" "}
-              or email naftali@lubin.dev.
+              or email{" "}
+              <a href={emailUrl} style={LINK_STYLE}>
+                {CONTACT_EMAIL}
+              </a>
+              .
             </p>
             <button
               onClick={this.handleReset}
@@ -162,11 +173,15 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
               resetting will clear local app data (including saves) and reload the page.
             </p>
             <p style={{ color: "#cce0ff", fontSize: 13, maxWidth: 480 }}>
-              If this keeps happening, please report it via the{" "}
-              <a href={contactPath} style={LINK_STYLE}>
-                contact page
+              If this keeps happening, please report it{" "}
+              <a href={issueUrl} target="_blank" rel="noopener noreferrer" style={LINK_STYLE}>
+                on GitHub
               </a>{" "}
-              or email naftali@lubin.dev.
+              or email{" "}
+              <a href={emailUrl} style={LINK_STYLE}>
+                {CONTACT_EMAIL}
+              </a>
+              .
             </p>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <button
