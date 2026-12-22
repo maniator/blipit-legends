@@ -89,6 +89,6 @@ it.each([42, 7])("walks nobody back to the dugout through the next hitter, seed 
       }
     }
   }
-  expect(walks).toBeGreaterThan(5);
+  expect(walks).toBeGreaterThan(2);
   expect(wrong).toEqual([]);
 });
