@@ -25,3 +25,4 @@ No recording, name or catchphrase of a real announcer was used. Microsoft descri
 - One speaker turn for everything somebody says in a row. A turn per sentence brings in room noise.
 - Cut only between sentences. A cut inside one damages the words next to it, so names are recorded as whole sentences.
 - Josie shoots up when a line ends in "!". Her lines are written with a full stop for the performance.
+- Sentences are performed with " ... " between them (`perform.py` adds it). Without it he sometimes runs two together, and the cut lands inside the last word ("Price is aboa-"). `cut.py` refuses a clip that is still loud where it ends.

@@ -2,6 +2,8 @@ import * as React from "react";
 
 import type { AudioChannel } from "@feat/broadcast/audio/types";
 import type { CommentaryStyle, VoiceEngineKind } from "@feat/broadcast/booth/types";
+import type { EyesChoice } from "@feat/broadcast/renderer/eyes/roles";
+import { isEyesRole } from "@feat/broadcast/renderer/eyes/roles";
 import type { SeatChoice } from "@feat/broadcast/renderer/seat/seats";
 import type { QualityLevel, TimeOfDay } from "@feat/broadcast/renderer/types";
 import type { Pacing, ShotKind } from "@feat/broadcast/timeline/types";
@@ -12,8 +14,8 @@ export type QualityChoice = "auto" | QualityLevel;
 /** The player's answer about downloading the studio voices. "wifi" waits for Wi-Fi. */
 export type VoiceChoice = "ask" | "wifi" | "yes" | "no";
 export type AnnouncerChoice = CommentaryStyle | "off";
-/** How to follow the game: the television cameras, sound alone, or a seat in the stands. */
-export type Watching = "tv" | "radio" | "seat";
+/** How to follow the game: television, sound alone, a seat in the stands, or somebody's own eyes. */
+export type Watching = "tv" | "radio" | "seat" | "eyes";
 
 /** Viewer preferences for 3D Broadcast. Independent of Classic's speed and volumes. */
 export interface BroadcastSettings {
@@ -22,6 +24,8 @@ export interface BroadcastSettings {
   announcers: Partial<Record<Watching, AnnouncerChoice>>;
   /** Where the viewer sits. Null until they have chosen. */
   seat: SeatChoice | null;
+  /** Through whose eyes the viewer watches. Null until they have chosen. */
+  eyes: EyesChoice | null;
   pacing: Pacing;
   camera: CameraChoice;
   /** Slow-motion replays of big plays without being asked. */
@@ -43,6 +47,7 @@ export const WATCH_OPTIONS: Option<Watching>[] = [
   { value: "tv", label: "TV" },
   { value: "radio", label: "Radio" },
   { value: "seat", label: "A seat in the park" },
+  { value: "eyes", label: "A player or umpire" },
 ];
 
 export const PACING_OPTIONS: Option<Pacing>[] = [
@@ -101,6 +106,7 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   watching: "tv",
   announcers: {},
   seat: null,
+  eyes: null,
   pacing: "realistic",
   camera: "auto",
   replays: true,
@@ -132,6 +138,15 @@ const seatOf = (value: unknown): SeatChoice | null => {
   return { section: section as number, row, place };
 };
 
+const eyesOf = (value: unknown): EyesChoice | null => {
+  if (!isRecord(value)) return null;
+  const { kind, role, team, id } = value;
+  if (kind === "role" && isEyesRole(role)) return { kind, role };
+  if (kind === "player" && (team === 0 || team === 1) && typeof id === "string")
+    return { kind, team, id };
+  return null;
+};
+
 /** Replaces anything missing or invalid with its default, so old or edited storage is safe. */
 export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
   const source = isRecord(raw) ? raw : {};
@@ -142,6 +157,7 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     watching: pick(WATCH_OPTIONS, source.watching, defaults.watching),
     announcers: {},
     seat: seatOf(source.seat),
+    eyes: eyesOf(source.eyes),
     pacing: pick(PACING_OPTIONS, source.pacing, defaults.pacing),
     camera: pick(CAMERA_OPTIONS, source.camera, defaults.camera),
     replays: flag(source.replays, defaults.replays),
@@ -176,14 +192,17 @@ export const effectiveVolume = (settings: BroadcastSettings, channel: AudioChann
 export const announcerChoice = (settings: BroadcastSettings): AnnouncerChoice =>
   effectiveVolume(settings, "booth") === 0 ? "off" : settings.commentary;
 
+/** Inside the ballpark, where there are no television graphics, cameras or replays by themselves. */
+export const isInPark = (watching: Watching): boolean => watching === "seat" || watching === "eyes";
+
 /**
  * Radio can be followed without looking, as long as its voice may speak behind another app.
  * Browsers silence the device's own voice there, and at Instant pace nobody speaks at all. On the
- * radio any announcers will do, and even the park alone; from a seat there is a park to look at.
+ * radio any announcers will do, and even the park alone; in the park there is something to look at.
  */
 export const playsAsRadio = (settings: BroadcastSettings, voice: VoiceEngineKind): boolean => {
   const { watching, pacing } = settings;
-  if (watching === "seat" || pacing === "instant") return false;
+  if (isInPark(watching) || pacing === "instant") return false;
   const announcers = announcerChoice(settings);
   if (watching === "radio" && announcers === "off") return true;
   if (watching === "tv" && announcers !== "radio") return false;
@@ -210,7 +229,7 @@ export const chooseWatching = (
   watching: Watching,
 ): Partial<BroadcastSettings> => {
   if (watching === settings.watching) return {};
-  const usual = { tv: "television", radio: "radio", seat: "off" } as const;
+  const usual = { tv: "television", radio: "radio", seat: "off", eyes: "off" } as const;
   const announcers = { ...settings.announcers, [settings.watching]: announcerChoice(settings) };
   return {
     watching,

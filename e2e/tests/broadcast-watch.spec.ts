@@ -129,7 +129,7 @@ const badButtons = (page: Page) =>
   });
 
 const SMALL = [[320, 568], [360, 640], [390, 844], [568, 320], [740, 360]] as const; // prettier-ignore
-for (const watching of ["seat", "radio"] as const)
+for (const watching of ["seat", "eyes", "radio"] as const)
   test(
     `every control fits on small phones (${watching})`,
     { tag: "@desktop-only" },
@@ -143,6 +143,39 @@ for (const watching of ["seat", "radio"] as const)
       }
     },
   );
+
+/** What the picture calls itself to a screen reader: only one view may own it. */
+const picture = (page: Page) => stage(page).locator("canvas:not([hidden])");
+
+test(
+  "the eyes of a player or umpire can be picked, take decisions, and give way to a seat",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await enter3D(page, { watching: "eyes" });
+    await loadDecision(page);
+    const decision = page.getByTestId("manager-decision-panel");
+    await expect(decision).toBeVisible({ timeout: 60_000 });
+    await decision.getByRole("button").last().dispatchEvent("click");
+    await expect(decision).toHaveCount(0);
+
+    await press(page, "Change person");
+    const picker = page.getByTestId("eyes-picker");
+    await picker.getByRole("button", { name: "Plate umpire" }).dispatchEvent("click");
+    const people = picker.getByRole("combobox", { name: "Player or umpire" });
+    await expect(people).toHaveValue("ump_plate");
+    await people.selectOption({ index: 14 });
+    await expect(picker).toContainText("You stay with this player");
+    await press(page, "Close whose eyes");
+    await expect(picture(page)).toHaveAttribute("aria-label", /somebody's eyes/);
+
+    await press(page, "More");
+    await page.getByRole("combobox", { name: "Watch from" }).selectOption("seat");
+    await expect(page.getByTestId("seat-picker")).toBeVisible();
+    await expect(picture(page)).toHaveAttribute("aria-label", /^Your view of the ballpark/);
+    await expect(picture(page)).toHaveCSS("touch-action", "none");
+  },
+);
 
 const SCREENS = { phone: [390, 844], sideways: [844, 390], desktop: [1280, 800] } as const;
 for (const [screen, [width, height]] of Object.entries(SCREENS))
