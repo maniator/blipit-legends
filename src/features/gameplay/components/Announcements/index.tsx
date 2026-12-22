@@ -1,8 +1,9 @@
 import * as React from "react";
 
 import { useGameContext } from "@feat/gameplay/context/index";
+import { currentSeedStr } from "@shared/utils/saves";
 
-import { AnnouncementsArea, EmptyState, HeadingRow, Log, Toggle } from "./styles";
+import { AnnouncementsArea, EmptyState, GameSeed, HeadingRow, Log, Toggle } from "./styles";
 
 /** Pixels from the top edge within which auto-scroll to newest entry fires. */
 const SCROLL_THRESHOLD = 60;
@@ -46,22 +47,27 @@ const Announcements: React.FunctionComponent = () => {
         </Toggle>
       </HeadingRow>
       {expanded && (
-        <AnnouncementsArea
-          ref={areaRef}
-          aria-live="polite"
-          aria-atomic="false"
-          data-testid="play-by-play-log"
-        >
-          {log.length === 0 ? (
-            <EmptyState>Press &quot;Play Ball!&quot; to start the game.</EmptyState>
-          ) : (
-            log.map((announcement, idx) => (
-              <Log key={idx} data-log-index={log.length - 1 - idx}>
-                {resolveEntry(announcement)}
-              </Log>
-            ))
+        <>
+          <AnnouncementsArea
+            ref={areaRef}
+            aria-live="polite"
+            aria-atomic="false"
+            data-testid="play-by-play-log"
+          >
+            {log.length === 0 ? (
+              <EmptyState>Press &quot;Play Ball!&quot; to start the game.</EmptyState>
+            ) : (
+              log.map((announcement, idx) => (
+                <Log key={idx} data-log-index={log.length - 1 - idx}>
+                  {resolveEntry(announcement)}
+                </Log>
+              ))
+            )}
+          </AnnouncementsArea>
+          {log.length > 0 && (
+            <GameSeed data-testid="game-seed">Game seed: {currentSeedStr()}</GameSeed>
           )}
-        </AnnouncementsArea>
+        </>
       )}
     </>
   );
