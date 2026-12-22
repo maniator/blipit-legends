@@ -93,7 +93,7 @@ export const stopTune = (): void => {
   tune = null;
 };
 
-/** Triumphant rising fanfare played when the game ends. Respects alert volume. */
+/** Triumphant rising fanfare for the end of a game. Respects alert volume. */
 export const playVictoryFanfare = (): void => {
   if (_alertVolume === 0) return;
   try {
@@ -117,6 +117,25 @@ export const playVictoryFanfare = (): void => {
   } catch {}
 };
 
+/** Beats a second in the song, a brisk waltz. */
+const BALL_GAME_PACE = 156 / 60;
+/** The first eight bars of the 1908 chorus, three beats to a bar: [MIDI note, beats]. */
+const BALL_GAME: ReadonlyArray<readonly [number, number]> = [
+  [60, 2], // Take
+  [72, 1], // me
+  [69, 1], // out
+  [67, 1], // to
+  [64, 1], // the
+  [67, 3], // ball
+  [62, 3], // game
+  [60, 2], // Take
+  [72, 1], // me
+  [69, 1], // out
+  [67, 1], // with
+  [64, 1], // the
+  [67, 6], // crowd
+];
+
 /** Plays the opening bars of "Take Me Out to the Ball Game" for the 7th-inning stretch.
  *  Skips when alert volume is 0. */
 export const play7thInningStretch = (): void => {
@@ -130,23 +149,12 @@ export const play7thInningStretch = (): void => {
     const ctx = new Ctx();
     tune = ctx;
     const t = ctx.currentTime;
-    const n = (f: number, s: number, d: number) => makeFanfareNote(ctx, "sine", f, t + s, d, 0.22);
-
-    const q = 0.32;
-
-    n(392.0, 0 * q, q);
-    n(329.63, 1 * q, q);
-    n(261.63, 2 * q, q * 1.5);
-    n(261.63, 3.5 * q, q * 0.5);
-    n(329.63, 4 * q, q);
-    n(392.0, 5 * q, q);
-    n(392.0, 6 * q, q * 2);
-
-    n(440.0, 8 * q, q);
-    n(440.0, 9 * q, q);
-    n(440.0, 10 * q, q * 1.5);
-    n(349.23, 11.5 * q, q * 0.5);
-    n(440.0, 12 * q, q);
-    n(523.25, 13 * q, q * 2);
+    let beat = 0;
+    for (const [midi, beats] of BALL_GAME) {
+      const hz = 440 * 2 ** ((midi - 69) / 12);
+      const start = t + beat / BALL_GAME_PACE;
+      makeFanfareNote(ctx, "sine", hz, start, beats / BALL_GAME_PACE, 0.22);
+      beat += beats;
+    }
   } catch {}
 };

@@ -25,8 +25,8 @@ import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import {
   bagSpot,
+  breaksFor,
   coverFor,
-  COVERS_AFTER,
   fieldBall,
   inFrontOf,
   offBag,
@@ -34,6 +34,7 @@ import {
   REACT,
   supportPlay,
 } from "./fielding";
+import { keepApart } from "./keepApart";
 import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 import { squaredBetween } from "./scriptDraft";
@@ -142,7 +143,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       actor.go({ t0: arrive + 0.05, t1: arrive + 0.6, via: [spot] });
       // Whoever came to cover sees it is not needed and leaves them the room.
       const helper = draft.get(cover);
-      const breaks = contactAt + COVERS_AFTER;
+      const breaks = contactAt + breaksFor(bag, cover);
       const start = helper.setsOffFrom(breaks).at;
       const far = distance(start, spot);
       const k = Math.max(0, 1 - STANDS_BACK / far);
@@ -154,7 +155,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       helper.go({ t0: breaks, t1, via: [stop], yaw: yawToward(stop, step), then: "field_ready" });
     } else {
       const inbound = draft.get(cover);
-      const breaks = contactAt + COVERS_AFTER;
+      const breaks = contactAt + breaksFor(bag, cover);
       const reachable = breaks + 1.1 + distance(inbound.setsOffFrom(breaks).at, spot) / 5.6;
       const release = Math.max(ready, reachable - throwTime(metres));
       arrive = release + throwTime(metres);
@@ -241,6 +242,9 @@ const winningRun = (
   return scoring.sort((a, b) => a.arrive - b.arrive)[needed - 1] ?? null;
 };
 
+/** Between catcher and umpire, for whoever slid home and has to get to the first-base side. */
+const PAST_PLATE: GroundPoint = [0.9, 0.3];
+
 /** Safe runners move up; a late throw makes the last one close when the ball is near. */
 const advanceSafely = (
   ctx: PlayContext,
@@ -281,7 +285,7 @@ const advanceSafely = (
     const flightTime = throwTime(distance(from, bagSpot(bag)));
     const late = target ? target.arrive + vary.range(0.18, 0.7) : 0;
     const pin = draft.get(cover);
-    const breaks = contactAt + COVERS_AFTER;
+    const breaks = contactAt + breaksFor(bag, cover);
     const covered = breaks + 1.1 + distance(pin.setsOffFrom(breaks).at, bagSpot(bag)) / 5.6;
     const release = Math.max(freeAt, late - flightTime, covered - flightTime);
     const arrive = release + flightTime;
@@ -338,7 +342,9 @@ const advanceSafely = (
       // Nobody gets up from a slide before it is over, and nobody goes in after the run that wins
       // it: they turn round for the hitter.
       const upAt = runner.arrive + (runner === close ? 1.85 : SCORED);
-      if (!draft.wonBy) headIn(draft, role, { t: upAt, team, jog: true });
+      // The catcher who waited for the throw stands in front of the plate.
+      const by = runner === close && team === 1 ? PAST_PLATE : undefined;
+      if (!draft.wonBy) headIn(draft, role, { t: upAt, team, jog: true, by });
     } else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
   }
   return { settledAt, wonAt };
@@ -482,5 +488,27 @@ export const playBall = (
   draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.2];
   // Not over while the ball is still on its way to somebody.
   const lastCatch = Math.max(...draft.ball.map((b) => (b.kind === "flight" ? b.t1 : 0)));
-  return Math.max(draft.revealAt + 1, caughtAt + 1.2, lastCatch + 0.3, draft.call?.until ?? 0);
+  const over = Math.max(
+    draft.revealAt + 1,
+    caughtAt + 1.2,
+    lastCatch + 0.3,
+    draft.call?.until ?? 0,
+  );
+  // Whoever runs to cover or back up goes round the others, and so does a runner who only came
+  // off the bag to look. Runners on their way and the ball come first.
+  const back = new Set<ActorRole>(event.moves.filter((m) => m.from === m.to).map(roleOf));
+  keepApart(draft.actors.values(), {
+    since: contactAt,
+    until: over,
+    movable: (role) =>
+      back.has(role) || DEFENSIVE_POSITIONS.some((who) => who === role && who !== plan.fielder),
+  });
+  // A hitter runs round a catcher who comes out after the ball.
+  if (plan.fielder === "C")
+    keepApart([draft.get("batter"), draft.get("C")], {
+      since: contactAt,
+      until: over,
+      movable: (role) => role === "batter",
+    });
+  return over;
 };

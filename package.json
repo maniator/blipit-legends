@@ -15,6 +15,7 @@
     "build": "yarn build:help && vite build",
     "build:help": "astro build --root help-site --silent && node scripts/check-help-links.mjs",
     "vercel-build": "(yarn voices:build || echo 'Voice pack skipped; the booth will use device voices') && yarn build",
+    "brand:icons": "node scripts/brand/generate-icons.mjs",
     "voices:build": "node scripts/broadcast/voices/build-pack.mjs",
     "dev": "vite",
     "dev:help": "astro dev --root help-site",

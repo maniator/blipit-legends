@@ -25,6 +25,7 @@ export const ChoiceRow = styled.div`
 `;
 
 export const NoticeButton = styled.button<{ $primary: boolean }>`
+  ${({ $primary }) => $primary && "--icon-accent: currentColor;"}
   min-height: 44px;
   padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.xl};
   border-radius: ${({ theme }) => theme.radii.pill};

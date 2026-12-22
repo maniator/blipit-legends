@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-22T14:15:00.000Z"
+last_updated: "2026-12-22T14:35:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -184,7 +184,7 @@ development_status:
     status: done
     description: "Story 12.7: In PR 323"
 
-  12-8-uniform-numbers-and-dirt-that-last:
+  12-8-dirt-that-lasts:
     status: backlog
     priority: P2
     description: "Story 12.8: Can start"
@@ -209,7 +209,7 @@ development_status:
   12-13-hands-hips-and-grip-look-right:
     status: in-progress
     priority: P1
-    description: "Story 12.13: PR 391 is in. PR 397 fixes the wrists, PR 388 the hips; the fingers follow in their own"
+    description: "Story 12.13: PRs 391 and 397 are in. PR 388 fixes the hips; the fingers follow in their own"
 
   12-14-a-catchers-mitt-that-looks-like-one:
     status: backlog
@@ -217,14 +217,34 @@ development_status:
     description: "Story 12.14: Right after the fingers of 12.13"
 
   12-15-feet-follow-the-leg-in-slides-and-dives:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 12.15: Fixed and filmed, in a last review. Pull request follows 397"
+    description: "Story 12.15: PR 406"
 
   12-16-nobody-overlaps-in-ordinary-plays:
-    status: in-progress
+    status: review
     priority: P1
     description: "Story 12.16: PR 402"
+
+  12-17-players-built-like-athletes:
+    status: backlog
+    priority: P1
+    description: "Story 12.17: Right after the hips of 12.13 (PR 388), by the same thread"
+
+  12-18-the-ear-guard-faces-the-pitcher:
+    status: in-progress
+    priority: P1
+    description: "Story 12.18: Fixed and tested, goes in with the fingers of 12.13. No pull request yet"
+
+  12-19-names-on-the-coaches-shirts:
+    status: in-progress
+    priority: P1
+    description: "Story 12.19: Started, no pull request yet"
+
+  12-20-dives-catches-at-the-wall-and-tag-ups:
+    status: in-progress
+    priority: P1
+    description: "Story 12.20: Movements made, no pull request yet. Follows PR 406"
 
   epic-12-retrospective:
     status: optional
@@ -294,6 +314,21 @@ development_status:
     priority: P1
     description: "Story 13.13: Goes first. Cause found, no pull request yet"
 
+  13-15-railings-wherever-a-fan-could-fall:
+    status: review
+    priority: P1
+    description: "Story 13.15: Every open edge in the stands; PR 415"
+
+  13-16-a-seat-of-your-own-and-binoculars:
+    status: backlog
+    priority: P1
+    description: "Story 13.16: After 13.13, by the same thread"
+
+  13-17-the-station-logo-on-replays-like-real-tv:
+    status: backlog
+    priority: P1
+    description: "Story 13.17: After 13.6 and 21.7"
+
   epic-13-retrospective:
     status: optional
     description: "Epic 13 retrospective"
@@ -359,6 +394,21 @@ development_status:
     priority: P1
     description: "Story 14.13: Main theme is in (PR 395). Organ, break music and walk-up songs are approved and being built"
 
+  14-15-radio-plays-on-with-the-phone-locked:
+    status: in-progress
+    priority: P1
+    description: "Story 14.15: Cause found and first fix made, no pull request yet"
+
+  14-16-a-tap-shows-or-hides-the-controls:
+    status: in-progress
+    priority: P1
+    description: "Story 14.16: Started, no pull request yet"
+
+  14-17-hear-the-field-from-your-seat:
+    status: in-progress
+    priority: P1
+    description: "Story 14.17: Checking what each seat plays today. Comes after the music of 14.13"
+
   epic-14-retrospective:
     status: optional
     description: "Epic 14 retrospective"
@@ -405,7 +455,7 @@ development_status:
   15-9-3d-browser-tests-that-can-be-trusted:
     status: in-progress
     priority: P1
-    description: "Story 15.9: Ten Manager Mode tests fail on master; PR 403 fixes them. After 22.3"
+    description: "Story 15.9: The known failures are fixed (PR 403). After 22.3"
 
   15-10-whole-app-on-phones-mob-2:
     status: backlog
@@ -536,11 +586,10 @@ development_status:
   18-3-ball-fielders-and-runners:
     status: in-progress
     priority: P1
-    description: "Story 18.3: PR 380. Built and reviewed twice; goes in right after 374"
+    description: "Story 18.3: PR 380. Built and reviewed twice; goes in next"
 
   18-4-manager-mode-and-todays-screens:
-    status: review
-    priority: P1
+    status: done
     description: "Story 18.4: PR 374; the steal chance is rechecked after 18.3"
 
   18-5-a-place-to-store-games-of-the-new-engine:
@@ -560,12 +609,12 @@ development_status:
   18-8-save-resume-and-count-exhibition-games:
     status: backlog
     priority: P1
-    description: "Story 18.8: After 18.4"
+    description: "Story 18.8: 18.4 is in, so it can start"
 
   18-9-skipped-season-games-on-the-new-engine:
     status: backlog
     priority: P1
-    description: "Story 18.9: After 18.3 and 19.11"
+    description: "Story 18.9: After 18.3"
 
   18-10-watched-and-managed-season-games-on-the-new-engine:
     status: backlog
@@ -575,12 +624,12 @@ development_status:
   18-11-real-gloves-weather-and-errors-reach-the-new-engine:
     status: backlog
     priority: P1
-    description: "Story 18.11: PR 374 already passes gloves and weather. The rest after 18.3 and 18.4"
+    description: "Story 18.11: PR 374 passes gloves and weather. The rest after 18.3"
 
   18-12-tune-the-whole-engine-to-mlb-averages:
     status: backlog
     priority: P1
-    description: "Story 18.12: After 18.3, 18.4 and 18.11. Now also how long starters last. Checking the source numbers can start now"
+    description: "Story 18.12: After 18.3 and 18.11. Now also how long starters last. Checking the source numbers can start now"
 
   18-13-proof-at-full-size:
     status: backlog
@@ -590,7 +639,7 @@ development_status:
   18-14-speed-on-a-real-phone:
     status: backlog
     priority: P1
-    description: "Story 18.14: First run right after 18.4; the final one after 18.9 and 18.12"
+    description: "Story 18.14: The first run can start; the final one after 18.9 and 18.12"
 
   18-15-old-saves-stay-readable:
     status: backlog
@@ -600,7 +649,7 @@ development_status:
   18-16-tell-sound-announcers-and-score-when-a-play-is-shown:
     status: backlog
     priority: P2
-    description: "Story 18.16: After 18.4"
+    description: "Story 18.16: 18.4 is in, so it can start"
 
   18-17-players-can-choose-the-new-engine:
     status: backlog
@@ -667,7 +716,7 @@ development_status:
   19-9-teams-keep-their-history:
     status: backlog
     priority: P2
-    description: "Story 19.9: After 19.11"
+    description: "Story 19.9: 19.11 is in, so it can start"
 
   19-10-finding-your-way-in-leagues:
     status: backlog
@@ -675,8 +724,7 @@ development_status:
     description: "Story 19.10: Can start; small"
 
   19-11-league-package:
-    status: review
-    priority: P1
+    status: done
     description: "Story 19.11: PR 396"
 
   19-12-storage-package:
@@ -703,6 +751,36 @@ development_status:
     status: backlog
     priority: P2
     description: "Story 19.16: Can start"
+
+  19-17-a-league-players-stats-one-tap-from-the-team:
+    status: review
+    priority: P1
+    description: "Story 19.17: PR #410"
+
+  19-18-a-page-for-every-finished-league-game:
+    status: review
+    priority: P1
+    description: "Story 19.18: PR #409"
+
+  19-19-team-salaries-and-a-payroll-limit:
+    status: backlog
+    priority: P3
+    description: "LATER: after 19.6 and 19.7, and its own requirements first. Story 19.19"
+
+  19-20-free-agency-between-seasons:
+    status: backlog
+    priority: P3
+    description: "LATER: after 19.7 and 19.19, and its own requirements first. Story 19.20"
+
+  19-21-every-player-has-a-number-of-their-own:
+    status: in-progress
+    priority: P1
+    description: "Story 19.21: Agreed with the league plan. No pull request yet"
+
+  19-22-simulate-one-game-from-the-schedule:
+    status: in-progress
+    priority: P1
+    description: "Story 19.22"
 
   epic-19-retrospective:
     status: optional
@@ -765,7 +843,12 @@ development_status:
   21-7-new-logo-and-icons:
     status: in-progress
     priority: P1
-    description: "Story 21.7: Directions are being drawn. The owner picks one before anything changes"
+    description: "Story 21.7: The owner picked The Legend. Being put into the game, no pull request yet"
+
+  21-8-report-forms-on-github:
+    status: review
+    priority: P2
+    description: "Story 21.8: PR 413"
 
   epic-21-retrospective:
     status: optional
@@ -804,7 +887,7 @@ development_status:
   22-7-readme-and-architecture-docs-match-the-code:
     status: review
     priority: P2
-    description: "Story 22.7: PRs 398 and 399. 398 waits for 374 and 396"
+    description: "Story 22.7: PR 399 is in. PR 398 can go in next"
 
   22-8-shared-lists-stop-causing-conflicts:
     status: backlog
@@ -852,7 +935,7 @@ development_status:
   23-7-screens-in-their-own-package:
     status: backlog
     priority: P3
-    description: "LATER: after 18.7, or once the open pull requests are in if the owner says so. Story 23.7"
+    description: "LATER: after 18.7, agreed with the owner on 2026-12-22. Story 23.7"
 
   23-8-light-and-dark-mode:
     status: backlog

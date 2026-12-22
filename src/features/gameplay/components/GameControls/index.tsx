@@ -3,10 +3,12 @@ import * as React from "react";
 import BroadcastGate from "@feat/broadcast/components/BroadcastGate";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
+import { useBestPlays } from "@feat/broadcast/highlights/useBestPlays";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { Strategy } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
+import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
@@ -93,18 +95,17 @@ const GameControls: React.FunctionComponent<Props> = ({
     handleToggleAlertMute,
     currentSaveId,
     setCurrentSaveId,
-    notifySaveLoaded,
     pendingDecision,
   } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
   const { leadsTo, openSave } = useGamePlace();
-  const handleLoadSave = (slot: SaveRecord) => {
-    if (openSave) {
-      openSave(slot);
-      return;
-    }
-    onLoadSave?.(slot);
-    notifySaveLoaded();
+  const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
+    const loadHere = () => {
+      onLoadSave?.(slot);
+      onLoaded();
+    };
+    if (openSave) openSave(slot, loadHere);
+    else loadHere();
   };
 
   const { teams: customTeamDocs } = useCustomTeams();
@@ -160,6 +161,7 @@ const GameControls: React.FunctionComponent<Props> = ({
   };
 
   const inBroadcast = view === "broadcast";
+  const bestPlays = useBestPlays();
   const managerControls: React.ComponentProps<typeof ManagerModeControls> = {
     managerMode,
     strategy,
@@ -211,13 +213,13 @@ const GameControls: React.FunctionComponent<Props> = ({
         <React.Suspense
           fallback={
             <Button $variant="saves" disabled aria-label="Open saves panel">
-              💾 Saves
+              <Icon name="saves" /> Saves
             </Button>
           }
         >
           <SavesModal
             strategy={strategy}
-            managedTeam={managedTeam}
+            managedTeam={managerModeAllowed ? managedTeam : null}
             managerMode={managerMode}
             decisionValues={decisionValues}
             currentSaveId={currentSaveId}
@@ -229,7 +231,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         <React.Suspense
           fallback={
             <HelpButton disabled aria-label="How to play">
-              ?
+              <Icon name="help" size={20} />
             </HelpButton>
           }
         >
@@ -257,7 +259,7 @@ const GameControls: React.FunctionComponent<Props> = ({
                   data-testid="pause-play-button"
                   title={paused ? "Resume" : "Pause"}
                 >
-                  {paused ? "▶" : "⏸"}
+                  <Icon name={paused ? "play" : "pause"} />
                 </PausePlayButton>
               )}
               <ToggleLabel>
@@ -309,6 +311,7 @@ const GameControls: React.FunctionComponent<Props> = ({
           onNewGame={onNewGame}
           isCommitting={isCommitting}
           onUnavailable={onBroadcastUnavailable}
+          bestPlays={bestPlays}
           pictureProblem={broadcastProblem}
         />
       )}

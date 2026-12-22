@@ -47,10 +47,11 @@ node scripts/check-spec-sizes.mjs  # Enforce per-spec file size limits
 
 # CI workflow (ci.yml)
 yarn test:coverage  # Vitest with coverage (lines/functions/statements ≥ 90%, branches ≥ 80%)
+yarn packages:check # Type-check and test packages/ (the new engine, the league rules)
 yarn build          # TypeScript compile + Vite bundle
 
 # E2E workflow (playwright-e2e.yml)
-yarn test:e2e       # Playwright E2E tests across 8 projects
+yarn test:e2e       # Playwright E2E tests across 9 projects
 ```
 
 Run `yarn lint:fix && yarn format` to auto-fix import order and Prettier issues before checking lint.
@@ -66,6 +67,9 @@ src/
   features/          ← domain code (gameplay, saves, careerStats, customTeams, …)
   shared/            ← utilities used by 2+ unrelated features
   storage/           ← DB wiring, shared types, file I/O utilities
+packages/
+  engine/            ← the replacement game engine; used only when a hidden test switch is on
+  league/            ← the rules between games: teams, stats and seasons
 ```
 
 See [`docs/repo-layout.md`](docs/repo-layout.md) for the full directory tree and path aliases.
@@ -74,20 +78,20 @@ See [`docs/repo-layout.md`](docs/repo-layout.md) for the full directory tree and
 
 ## Docs map
 
-| Doc                                                    | When to read it                                                                       |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| [`docs/style-guide.md`](docs/style-guide.md)           | Before adding or changing any UI element, color, font size, or button variant         |
-| [`docs/architecture.md`](docs/architecture.md)         | Before touching routes, auto-play scheduler, Manager Mode, or the notification system |
-| [`docs/rxdb-persistence.md`](docs/rxdb-persistence.md) | Before changing any RxDB schema, collection, or persistence logic                     |
-| [`docs/e2e-testing.md`](docs/e2e-testing.md)           | Before writing or changing E2E tests, fixtures, or visual snapshots                   |
-| [`docs/repo-layout.md`](docs/repo-layout.md)           | For a full directory tour and path aliases                                            |
+| Doc                                                    | When to read it                                                                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| [`docs/style-guide.md`](docs/style-guide.md)           | Before adding or changing any UI element, color, font size, or button variant                                             |
+| [`docs/architecture.md`](docs/architecture.md)         | For how the parts fit together, and before touching routes, auto-play, Manager Mode, packages, or the notification system |
+| [`docs/rxdb-persistence.md`](docs/rxdb-persistence.md) | Before changing any RxDB schema, collection, or persistence logic                                                         |
+| [`docs/e2e-testing.md`](docs/e2e-testing.md)           | Before writing or changing E2E tests, fixtures, or visual snapshots                                                       |
+| [`docs/repo-layout.md`](docs/repo-layout.md)           | For a full directory tour and path aliases                                                                                |
 
 ---
 
 ## Pull request guidelines
 
 - **Small, focused PRs.** One concern per PR — easier to review and revert.
-- **No duplication.** Before building anything, check whether the logic or UI already exists. If it does, import it rather than re-implementing it. See the "No Duplication Policy" table in [`docs/repo-layout.md`](docs/repo-layout.md).
+- **No duplication.** Before building anything, check whether the logic or UI already exists. If it does, import it rather than re-implementing it.
 - **UI changes** — consult [`docs/style-guide.md`](docs/style-guide.md) before introducing any new color, font size, or component shape.
 - **Persistence/schema changes** — read [`docs/rxdb-persistence.md`](docs/rxdb-persistence.md) before touching any RxDB schema. Every schema change must bump `version` and include a migration strategy.
 - **E2E changes** — read [`docs/e2e-testing.md`](docs/e2e-testing.md). Visual snapshot baselines must be regenerated inside the CI Docker container — do not commit locally generated snapshots.
@@ -101,7 +105,7 @@ See [`docs/repo-layout.md`](docs/repo-layout.md) for the full directory tree and
 - ESLint v9 (flat config) + Prettier v3 enforce style automatically. Run `yarn lint:fix && yarn format` before committing.
 - Import order is enforced by `eslint-plugin-simple-import-sort`.
 - Target file length: ≤ 200 lines (≤ 100 lines ideal). Split larger files.
-- Seeded randomness: all `random()` calls go through `src/shared/utils/rng.ts`. Never call `Math.random()` in simulation code.
+- Seeded randomness: in `src/`, all `random()` calls go through `src/shared/utils/rng.ts`. `packages/engine` has its own `draw()`. Never call `Math.random()` in simulation code.
 
 ---
 

@@ -4,8 +4,7 @@ import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { AWAY_AFTER_MS } from "@feat/gameplay/hooks/useAway";
-import { useGameRefs } from "@feat/gameplay/hooks/useGameRefs";
-import { cancelAnnouncements, stopTune } from "@feat/gameplay/utils/announce";
+import { cancelAnnouncements, playVictoryFanfare, stopTune } from "@feat/gameplay/utils/announce";
 import { decisionHelp } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -32,13 +31,18 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   stopTune: vi.fn(),
 }));
 
-vi.mock("@feat/gameplay/hooks/useGameRefs", () => ({
-  useGameRefs: vi.fn(() => ({ skipDecision: false })),
-}));
-
+const onLoaded = vi.hoisted(() => vi.fn());
 vi.mock("@feat/saves/components/SavesModal", () => ({
-  default: ({ onLoadSave }: { onLoadSave?: (slot: unknown) => void }) => (
-    <button onClick={() => onLoadSave?.({ id: "save_1" })}>Load test save</button>
+  default: (props: {
+    managedTeam: unknown;
+    onLoadSave?: (slot: unknown, onLoaded: () => void) => void;
+  }) => (
+    <button
+      data-managed-team={String(props.managedTeam)}
+      onClick={() => props.onLoadSave?.({ id: "save_1" }, onLoaded)}
+    >
+      Load test save
+    </button>
   ),
 }));
 
@@ -88,13 +92,11 @@ describe("GameControls", () => {
     });
   });
 
-  it("loading a save calls onLoadSave and tells decision tracking about the load", async () => {
+  it("loading a save calls onLoadSave", async () => {
     const onLoadSave = vi.fn();
     renderWithContext(<GameControls gameStarted onLoadSave={onLoadSave} />);
-    expect(vi.mocked(useGameRefs).mock.lastCall?.[0].loadCount).toBe(0);
     await userEvent.click(await screen.findByText("Load test save"));
     expect(onLoadSave).toHaveBeenCalledWith({ id: "save_1" });
-    expect(vi.mocked(useGameRefs).mock.lastCall?.[0].loadCount).toBe(1);
   });
 
   it.each([
@@ -325,12 +327,25 @@ describe("GameControls", () => {
       expect(screen.getByTestId("new-game-button")).toHaveTextContent("Back to schedule");
     });
 
+    it.each([
+      [true, "0"],
+      [false, "null"],
+    ])("saves who is managed (Manager Mode allowed: %s)", async (managerModeAllowed, team) => {
+      renderLeagueGame(<GameControls gameStarted managerModeAllowed={managerModeAllowed} />);
+      expect(await screen.findByText("Load test save")).toHaveAttribute("data-managed-team", team);
+    });
+
     it("hands a loaded save to the page instead of replacing the league game", async () => {
+      onLoaded.mockClear();
       const onLoadSave = vi.fn();
       renderLeagueGame(<GameControls gameStarted onLoadSave={onLoadSave} />);
       fireEvent.click(await screen.findByText("Load test save"));
-      expect(openSave).toHaveBeenCalledWith({ id: "save_1" });
+      expect(openSave).toHaveBeenCalledWith({ id: "save_1" }, expect.any(Function));
       expect(onLoadSave).not.toHaveBeenCalled();
+      // The panel must not take the save for the game on screen, or it would write over it.
+      expect(onLoaded).not.toHaveBeenCalled();
+      openSave.mock.calls[0][1]();
+      expect(onLoaded).toHaveBeenCalledOnce();
     });
   });
 
@@ -356,7 +371,7 @@ describe("GameControls", () => {
     // Click once to pause
     fireEvent.click(btn);
     expect(btn).toHaveAttribute("aria-label", "Resume game");
-    expect(btn).toHaveTextContent("▶");
+    expect(btn.querySelector("[data-icon=play]")).toBeInTheDocument();
   });
 
   it("pause button shows Pause label when game is playing", () => {
@@ -364,7 +379,7 @@ describe("GameControls", () => {
     // Fresh render starts unpaused
     const btn = screen.getByTestId("pause-play-button");
     expect(btn).toHaveAttribute("aria-label", "Pause game");
-    expect(btn).toHaveTextContent("⏸");
+    expect(btn.querySelector("[data-icon=pause]")).toBeInTheDocument();
   });
 
   it("pausing the game stops the countdown of a waiting decision", async () => {
@@ -383,6 +398,32 @@ describe("GameControls", () => {
     expect(screen.getByText(/^auto-skip/)).toBeInTheDocument();
   });
 
+  it.each([
+    { managed: "0", fanfares: 0 },
+    { managed: "1", fanfares: 1 },
+  ])("a 2-5 final with team $managed managed: $fanfares fanfares", ({ managed, fanfares }) => {
+    localStorage.setItem("managerMode", "true");
+    localStorage.setItem("managedTeam", managed);
+    vi.mocked(playVictoryFanfare).mockClear();
+    const game = (gameOver: boolean) => (
+      <GameContext.Provider value={makeContextValue({ score: [2, 5], gameOver })}>
+        <GameControls gameStarted />
+      </GameContext.Provider>
+    );
+    const { rerender } = render(game(false));
+    rerender(game(true));
+    expect(playVictoryFanfare).toHaveBeenCalledTimes(fanfares);
+  });
+
+  it("cuts a tune short when the sound is turned off, and when the game is left", () => {
+    const { unmount } = renderWithContext(<GameControls gameStarted />);
+    vi.mocked(stopTune).mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Mute music" }));
+    expect(stopTune).toHaveBeenCalledOnce();
+    unmount();
+    expect(stopTune).toHaveBeenCalledTimes(2);
+  });
+
   it("pauses while the page is hidden, and keeps a pause the user chose", () => {
     const setHidden = (hidden: boolean) => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
@@ -394,6 +435,7 @@ describe("GameControls", () => {
       renderWithContext(<GameControls gameStarted />);
       const btn = screen.getByTestId("pause-play-button");
       vi.mocked(cancelAnnouncements).mockClear();
+      vi.mocked(stopTune).mockClear();
       setHidden(true);
       expect(btn).toHaveAttribute("aria-label", "Resume game");
       expect(cancelAnnouncements).toHaveBeenCalledOnce();

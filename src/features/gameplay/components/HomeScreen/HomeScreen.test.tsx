@@ -139,25 +139,33 @@ describe("HomeScreen", () => {
     expect(careerIndex).toBeLessThan(manageIndex);
   });
 
-  it("does NOT show Contact button when onContact is not provided", () => {
+  it("does NOT show the report link when onContact is not provided", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
-    expect(screen.queryByTestId("home-contact-button")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("home-report-link")).not.toBeInTheDocument();
   });
 
-  it("shows Contact button when onContact is provided", () => {
+  it("opens the GitHub forms in a new tab", () => {
     render(
       <HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onContact={noop} />,
     );
-    expect(screen.getByTestId("home-contact-button")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Report a bug or idea" });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://github.com/maniator/blipit-legends/issues/new/choose",
+    );
+    expect(link).toHaveAttribute("target", "_blank");
   });
 
-  it("calls onContact when Contact button is clicked", () => {
+  it("opens the contact page instead of GitHub when offline", () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     const onContact = vi.fn();
     render(
       <HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onContact={onContact} />,
     );
-    fireEvent.click(screen.getByTestId("home-contact-button"));
-    expect(onContact).toHaveBeenCalled();
+    const stayed = !fireEvent.click(screen.getByTestId("home-report-link"));
+    onLine.mockRestore();
+    expect(stayed).toBe(true);
+    expect(onContact).toHaveBeenCalledOnce();
   });
 
   it("links to Verticopolis in a new tab, so the game here stays open", () => {
@@ -218,25 +226,13 @@ describe("HomeScreen", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story 7.1 — F2: logo uses PNG srcset (no SVG raster wrapper)
-// ---------------------------------------------------------------------------
-describe("HomeScreen — logo PNG srcset (F2)", () => {
-  const noop = vi.fn();
-
-  it("renders the logo as a PNG img (not SVG)", () => {
+describe("HomeScreen logo", () => {
+  it("is named, and says how tall it is so the menu doesn't jump when it loads", () => {
+    const noop = vi.fn();
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
-    const img = screen.getByRole("img", { name: /blipit baseball legends/i });
-    expect(img.getAttribute("src")).toMatch(/\.png$/i);
-    expect(img.getAttribute("src")).not.toMatch(/\.svg$/i);
-  });
-
-  it("logo img has srcSet with 192w and 512w PNG variants", () => {
-    render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
-    const img = screen.getByRole("img", { name: /blipit baseball legends/i });
-    const srcSet = img.getAttribute("srcset") ?? "";
-    expect(srcSet).toContain("192w");
-    expect(srcSet).toContain("512w");
-    expect(srcSet).not.toContain(".svg");
+    const img = screen.getByRole("img", { name: "BlipIt Baseball Legends" });
+    expect(img).toHaveAttribute("src", "/images/logo.svg");
+    expect(img).toHaveAttribute("width");
+    expect(img).toHaveAttribute("height");
   });
 });

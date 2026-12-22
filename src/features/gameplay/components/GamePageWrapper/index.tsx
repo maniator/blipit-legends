@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import Icon from "@shared/components/Icon";
 import { useBeforeUnload, useBlocker } from "react-router";
 
 import { SavingBanner } from "./styles";
@@ -41,7 +42,7 @@ const GamePageWrapper: React.FunctionComponent<Props> = ({ children }) => {
       {children(setIsCommitting)}
       {blocker.state === "blocked" && (
         <SavingBanner role="status" aria-live="polite" data-testid="saving-stats-banner">
-          💾 Saving stats… Navigation will continue automatically.
+          <Icon name="saves" /> Saving stats… Navigation will continue automatically.
         </SavingBanner>
       )}
     </>

@@ -303,6 +303,31 @@ describe("play7thInningStretch", () => {
     play7thInningStretch();
     expect(window.AudioContext).not.toHaveBeenCalled();
   });
+
+  it("plays the notes of the song in waltz time", () => {
+    const notes: { hz: number; at: number }[] = [];
+    const param = { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() }; // prettier-ignore
+    (window.AudioContext as ReturnType<typeof vi.fn>).mockImplementationOnce(function () {
+      return {
+        currentTime: 0,
+        destination: {},
+        createGain: () => ({ connect: vi.fn(), gain: param }),
+        createOscillator: () => {
+          const frequency = { value: 0 };
+          const start = (at: number) => notes.push({ hz: Math.round(frequency.value), at });
+          return { connect: vi.fn(), frequency, start, stop: vi.fn() };
+        },
+        close: () => Promise.resolve(),
+      };
+    });
+    setAlertVolume(1);
+    play7thInningStretch();
+    // C C A G E G D, then the same again up to the long G.
+    const line = [262, 523, 440, 392, 330, 392];
+    expect(notes.map(({ hz }) => hz)).toEqual([...line, 294, ...line]);
+    const beats = notes.map(({ at }) => Math.round((at * 156) / 60));
+    expect(beats).toEqual([0, 2, 3, 4, 5, 6, 9, 12, 14, 15, 16, 17, 18]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -442,24 +467,24 @@ describe("startHomeScreenMusic", () => {
   });
 
   it("does not throw when alert volume > 0", () => {
-    expect(() => startHomeScreenMusic()).not.toThrow();
+    expect(() => startHomeScreenMusic("/main-theme.mp3")).not.toThrow();
   });
 
   it("creates an AudioContext when alert volume > 0", () => {
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     expect(window.AudioContext).toHaveBeenCalledOnce();
   });
 
   it("does not create AudioContext when alert volume is 0", () => {
     setAlertVolume(0);
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     expect(window.AudioContext).not.toHaveBeenCalled();
   });
 
   it("creates a master GainNode and connects it to destination", async () => {
     const AudioCtxMock = window.AudioContext as ReturnType<typeof vi.fn>;
     AudioCtxMock.mockClear();
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     const ctx = AudioCtxMock.mock.results[0]?.value as {
       createGain: ReturnType<typeof vi.fn>;
       createOscillator: ReturnType<typeof vi.fn>;
@@ -472,7 +497,7 @@ describe("startHomeScreenMusic", () => {
 
   it("schedules a re-loop timeout after starting when context is running", async () => {
     const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     await vi.advanceTimersByTimeAsync(0); // the recording fails to load, so loopFrom runs
     expect(setTimeoutSpy).toHaveBeenCalled();
   });
@@ -480,7 +505,7 @@ describe("startHomeScreenMusic", () => {
   it("schedules a fade-in gain ramp from 0 to alertVolume after resume", async () => {
     const AudioCtxMock = window.AudioContext as ReturnType<typeof vi.fn>;
     AudioCtxMock.mockClear();
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     // The first createGain() call inside startHomeScreenMusic creates the master gain node.
     const ctx = AudioCtxMock.mock.results[0]?.value as { createGain: ReturnType<typeof vi.fn> };
     const gainNode = ctx.createGain.mock.results[0]?.value as {
@@ -501,7 +526,7 @@ describe("startHomeScreenMusic", () => {
   it("registers interaction listeners when context is suspended", () => {
     mockSuspendedAudioContext();
     const addEventSpy = vi.spyOn(document, "addEventListener");
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     const eventTypes = addEventSpy.mock.calls.map(([type]) => type);
     expect(eventTypes).toContain("click");
     expect(eventTypes).toContain("keydown");
@@ -510,7 +535,7 @@ describe("startHomeScreenMusic", () => {
 
   it("keeps interaction listeners alive while context remains suspended", async () => {
     mockSuspendedAudioContext();
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     const removeEventSpy = vi.spyOn(document, "removeEventListener");
     // Flush the resume() .catch() microtask — listeners must NOT be removed yet.
     await Promise.resolve();
@@ -523,7 +548,7 @@ describe("startHomeScreenMusic", () => {
   it("sets onstatechange on the AudioContext to start music when context becomes running", () => {
     const AudioCtxMock = window.AudioContext as ReturnType<typeof vi.fn>;
     AudioCtxMock.mockClear();
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     const ctx = AudioCtxMock.mock.results[0]?.value as { onstatechange: unknown };
     expect(typeof ctx.onstatechange).toBe("function");
   });
@@ -546,7 +571,7 @@ describe("stopHomeScreenMusic", () => {
   it("calls AudioContext.close() after the fade-out delay when music is playing", async () => {
     const AudioCtxMock = window.AudioContext as ReturnType<typeof vi.fn>;
     AudioCtxMock.mockClear();
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     const ctx = AudioCtxMock.mock.results[0]?.value as { close: ReturnType<typeof vi.fn> };
     (ctx.close as ReturnType<typeof vi.fn>).mockClear();
     stopHomeScreenMusic();
@@ -558,7 +583,7 @@ describe("stopHomeScreenMusic", () => {
   it("schedules a gain ramp to 0 (fade-out) on stop", async () => {
     const AudioCtxMock = window.AudioContext as ReturnType<typeof vi.fn>;
     AudioCtxMock.mockClear();
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     await vi.advanceTimersByTimeAsync(0); // the recording fails to load, so the fade-in is scheduled
     const ctx = AudioCtxMock.mock.results[0]?.value as { createGain: ReturnType<typeof vi.fn> };
     const gainNode = (ctx.createGain as ReturnType<typeof vi.fn>).mock.results[0]?.value as {
@@ -578,7 +603,7 @@ describe("stopHomeScreenMusic", () => {
 
   it("cancels the loop timeout when music is stopped", async () => {
     const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout");
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     await vi.advanceTimersByTimeAsync(0); // the recording fails to load, so loopFrom runs
     stopHomeScreenMusic();
     expect(clearTimeoutSpy).toHaveBeenCalled();
@@ -587,7 +612,7 @@ describe("stopHomeScreenMusic", () => {
   it("clears onstatechange on stop so the handler cannot fire after teardown", () => {
     const AudioCtxMock = window.AudioContext as ReturnType<typeof vi.fn>;
     AudioCtxMock.mockClear();
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     const ctx = AudioCtxMock.mock.results[0]?.value as { onstatechange: unknown };
     stopHomeScreenMusic();
     expect(ctx.onstatechange).toBeNull();
@@ -609,7 +634,7 @@ describe("setAlertVolume — master gain integration", () => {
     const AudioCtxMock = window.AudioContext as ReturnType<typeof vi.fn>;
     // Clear so mock.results[0] is the context created by startHomeScreenMusic.
     AudioCtxMock.mockClear();
-    startHomeScreenMusic();
+    startHomeScreenMusic("/main-theme.mp3");
     const ctxInstance = AudioCtxMock.mock.results[0]?.value as {
       createGain: ReturnType<typeof vi.fn>;
     };

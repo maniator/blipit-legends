@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { DecisionType, Strategy } from "@feat/gameplay/context/index";
+import Icon from "@shared/components/Icon";
 
 import PinchHitterDecisionButtons from "./PinchHitterDecisionButtons";
 import { ActionButton, Odds, Prompt, SkipButton } from "./styles";
@@ -98,14 +99,16 @@ const DecisionButtons: React.FunctionComponent<Props> = ({
           <Prompt>Intentional walk or steal?</Prompt>
           <Odds>Steal success: {successPct}%</Odds>
           <ActionButton onClick={() => onDispatch({ type: "intentional_walk" })}>
-            🥾 Intentional Walk
+            <Icon name="walk" /> Intentional Walk
           </ActionButton>
           <ActionButton
             onClick={() => onDispatch({ type: "steal_attempt", payload: { base, successPct } })}
           >
-            ⚡ Steal! ({successPct}%)
+            <Icon name="steal" /> Steal! ({successPct}%)
           </ActionButton>
-          <SkipButton onClick={onSkip}>⏭ Skip</SkipButton>
+          <SkipButton onClick={onSkip}>
+            <Icon name="skip" /> Skip
+          </SkipButton>
         </>
       );
     }

@@ -127,11 +127,11 @@ The scoring runners and the batter meet past the plate without bunching up, and 
 - **Done when:** Nobody turns round at home on a grand slam (`celebration.test.ts`).
 - **Pull request:** [#323](https://github.com/maniator/blipit-legends/pull/323)
 
-### Story 12.8: Uniform numbers and dirt that last
+### Story 12.8: Dirt that lasts
 
-Teammates can wear the same number, and a reopened game loses its dirt. Custom players can already store a `jerseyNumber`, which 3D ignores.
+A reopened game loses its dirt. The numbers moved to 19.21 and 12.19.
 
-- **Done when:** 3D uses the stored number, and otherwise gives each roster different numbers, the same ones every game. A slide's dirt is still there after a reload and after leaving 3D. No database change. Each has a test.
+- **Done when:** A slide's dirt is still there after a reload and after leaving 3D. No database change. Each has a test.
 
 ### Story 12.9: Left-handers wear the glove on the right hand
 
@@ -162,7 +162,7 @@ Players keep apart at the dugout door and on a home run trot, and the catcher's 
 The owner on 2026-12-22: "The hands holding the bat look unnatural with fingers all over the place", and hands still clip through hips, gloves and bats. Later that day: "Still broken finger look", about a batter's free hand.
 
 - **Done when:** Fingers wrap the handle in every stance, for left and right-handed batters, and the ball sits in the pitcher's fingers. An empty hand hangs relaxed. A test fails when a wrist bends past its limit. Over 20 full games, no hand, glove or bat goes deeper into a body than the limits in `ownBody.test.ts`. The owner has seen a new close-up of the stance they sent.
-- **Pull requests:** [#391](https://github.com/maniator/blipit-legends/pull/391), merged: a hand closes only on a ball that is there. [#397](https://github.com/maniator/blipit-legends/pull/397) for the wrists and the bat's way round the body, [#388](https://github.com/maniator/blipit-legends/pull/388) for the hips. The fingers follow in their own pull request, after 397
+- **Pull requests:** [#391](https://github.com/maniator/blipit-legends/pull/391), merged: a hand closes only on a ball that is there. [#397](https://github.com/maniator/blipit-legends/pull/397), merged: the wrists and the bat's way round the body. [#388](https://github.com/maniator/blipit-legends/pull/388) for the hips. The fingers follow in their own pull request
 
 ### Story 12.14: A catcher's mitt that looks like one
 
@@ -176,7 +176,7 @@ Up close, the mitt looks like a lump, and there is a gap at the shin guard.
 The owner on 2026-12-22, about the clip of the slides from [#369](https://github.com/maniator/blipit-legends/pull/369): "First and last slide look like their feet broke". In the headfirst slide the feet bent up to 74°, where an ankle stops at around 40°, and in the hook the trailing foot was twisted about 105°.
 
 - **Done when:** Tests over whole games keep every foot in every slide and dive within what an ankle can do. The owner has seen the feet close up.
-- **Pull request:** follows [#397](https://github.com/maniator/blipit-legends/pull/397)
+- **Pull request:** [#406](https://github.com/maniator/blipit-legends/pull/406)
 
 ### Story 12.16: Nobody overlaps in ordinary plays
 
@@ -184,6 +184,32 @@ The owner on 2026-12-22, about the clip of the slides from [#369](https://github
 
 - **Done when:** The whole-game test in `timeline/keepApart.test.ts` passes: nobody stays inside anybody else, and there are at most two brief brushes in a game.
 - **Pull request:** [#402](https://github.com/maniator/blipit-legends/pull/402)
+
+### Story 12.17: Players built like athletes
+
+The owner on 2026-12-22: "why do all the players have such large chests and wide hips?" The batting stance has its own fix (12.13). This is about every player, in every pose: how much comes from the body, and how much from the loose clothes around it.
+
+- **Depends on:** the hips of 12.13, because both change the same shapes
+- **Done when:** Chest, waist, hip and thigh widths are measured against photos of real major leaguers, body and clothes apart. Most players look lean and athletic, and a shortstop, a catcher and a slugger differ clearly. A fresh reviewer has compared standing, walking and batting players with real photos. The owner has seen a line-up before and after.
+
+### Story 12.18: The ear guard faces the pitcher
+
+The owner on 2026-12-22: "need to fix left helmet, no? The ear guard on the wrong side". The game picked the side from the hand a player throws with, so everyone who bats left and throws right had it on the wrong ear.
+
+- **Done when:** Tests find the guard on the ear toward the pitcher for batters, players on deck, pinch hitters and switch hitters, and runners keep the helmet they batted in. The team letter isn't mirrored.
+- **Pull request:** goes in with the fingers of 12.13
+
+### Story 12.19: Names on the coaches' shirts
+
+The owner on 2026-12-22: "do the coaches have names? They seem to be the only people without names on shirts."
+
+- **Done when:** Each team's manager and coaches have names and numbers that stay the same from game to game, on their shirts in the club's lettering. No two people on a team, coaches included, wear the same number, checked by a test.
+
+### Story 12.20: Dives, catches at the wall and tag-ups
+
+In eight full games, 3D showed every diving catch and diving stop the game made as an ordinary one, and nine easy catches as dives. A catch with the back against the wall doesn't exist, and a runner tagging up is easy to miss.
+
+- **Done when:** Tests over whole games find the same dives, missed dives and leaps in 3D as in the game, and no others. There is a full-stretch dive, a catch against the wall and a jump at the wall. The runner tagging up and the throw are in the picture. The owner has seen a clip of all three.
 
 ## Epic 13: A ballpark and picture that pass for television
 
@@ -267,18 +293,40 @@ Fans were made to be seen from far away, and from a stadium seat (14.3) they are
 
 - Seats cut through legs, and fans sit sunk into their seats and lean back at odd angles
 - Cap brims, sunglasses and a shirt come apart in pieces
-- Phones lie on a flat, open palm, and hands hover above laps
+- Phones lie on a flat, open palm, and hands hover above laps and armrests
+- A clap where the hands pass each other and never meet
 - Faces look flat, and one head fills most of the view
 - "Is that triplets?": the same woman in the same clothes three times. The whole crowd is made from 17 people
 
 - **Depends on:** 13.13 goes first
-- **Done when:** From every seat you can pick, on an upright phone, no fan goes through a seat, caps, glasses and clothes are whole, hands close around what they hold, nearby heads look round, nobody's head blocks the field, and no two fans within ten seats of yours are the same person in the same clothes. The extra drawing and download are measured and written in the pull request. The owner has before and after pictures from the same seats.
+- **Done when:** From every seat you can pick, on an upright phone, no fan goes through a seat, caps, glasses and clothes are whole, hands close around what they hold, rest on something or meet in a clap, nearby heads look round, nobody's head blocks the field, and no two fans within ten seats of yours are the same person in the same clothes. The extra drawing and download are measured and written in the pull request. The owner has before and after pictures from the same seats.
 
 ### Story 13.13: The big screen stays smooth from a seat
 
 The owner on 2026-12-22: "watching the big screen from a seat makes everything choppy". About every fifth frame draws the whole park twice, the second time for the live picture on the screen.
 
 - **Done when:** The pull request gives the drawing cost of a frame before and after. The big screen may update less often, but your own view never waits for it. The owner confirms on their phone that it is smooth, because it can't be measured in the cloud.
+
+### Story 13.15: Railings wherever a fan could fall
+
+The owner on 2026-12-22, with a circle round the bare stepped side of the left-field bleachers: "how are people ok with no railing in places like where I circled?" Only the fronts of the upper deck, bleachers and porch had a rail.
+
+- **Done when:** Every deck has a rail at its front, unless a wall or the net is there, along each open side and beside the dugouts, and the aisles have handrails. A test drops a line over every edge of every section. The favorite seats keep a clear view of the bases, the plate and the outfield, and the front row behind a bullpen still sees its mounds.
+- **Pull request:** [#415](https://github.com/maniator/blipit-legends/pull/415)
+
+### Story 13.16: A seat of your own, and binoculars
+
+The owner on 2026-12-22: "am I sitting inside of a person somehow??" and "how am I able to zoom in? Do I have telescopic eyeballs?"
+
+- **Depends on:** 13.13 goes first
+- **Done when:** A test over every seat you can pick, not a sample, finds that seat empty, and no body, arm or hair comes through it, also when people stand, clap or walk past. By eye you can only lean in a little. To see closer you raise binoculars, with a round frame and a slight sway, or none with reduced motion. The binoculars are a proposal: the owner sees them before they go in.
+
+### Story 13.17: The station logo on replays, like real TV
+
+The owner on 2026-12-22: "the logo etc should show on replays etc like a real TV station would do, no?"
+
+- **Depends on:** 13.6 and the new logo (21.7)
+- **Done when:** The logo sweeps across the picture into and out of a replay, with the same wipe the highlights use (20.1). A small, see-through one stays in a corner, clear of the score box at every screen size. Both are on TV only, not from a seat or on radio. Reduced motion gets a plain cut, and the sweep doesn't slow the picture on a computer.
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -378,6 +426,25 @@ The recorded claps and cheers stay as they are. The regular game is 21.5 and 21.
 - **Done when:** The approved music is in the game. TV and radio have the break music, and a stadium seat doesn't. Every piece is original or openly licensed, with its source and license in `docs/broadcast/assets.md`, and works offline.
 - **Pull request:** [#395](https://github.com/maniator/blipit-legends/pull/395)
 
+### Story 14.15: Radio plays on with the phone locked
+
+The owner on 2026-12-22: "radio sounds stop when I leave the app or when I lock the phone". This is on Android, with the recorded announcers. The game's sound never tells the phone that it is media, so the phone silences it.
+
+- **Done when:** Radio goes on with the screen locked and in other apps, until the game ends or it is paused, with play, pause and the score on the lock screen. A manager decision still waits as long as it does today, and the lock screen says so. It stops for a phone call and carries on afterwards. The owner has tried it on their phone, because a test browser can't lock one.
+
+### Story 14.16: A tap shows or hides the controls
+
+The owner on 2026-12-22: "tap on the 3d screen should hide icons like on YouTube etc, no?" Today a tap only shows them, and they fade by themselves after about four seconds.
+
+- **Done when:** A tap on the picture shows the controls and the next one hides them, on TV, from a seat and with the free camera, tested at phone sizes. Dragging to look around doesn't count as a tap. The score stays. A waiting manager decision or an open panel never disappears, and a tap on a button only presses it. Keyboard and screen reader users still reach everything.
+
+### Story 14.17: Hear the field from your seat
+
+The owner on 2026-12-22: "I should be able to hear things on the field as well if I'm in the upper deck in left or right field with no TV or radio on, right?"
+
+- **Depends on:** the music of 14.13, by the same thread
+- **Done when:** From a seat you hear the bat, the ball in the mitt, the umpire and players calling, quieter and later the farther away you sit, under the crowd around you, with the stadium announcer and organ from the speakers. Behind home plate and in the upper deck sound clearly different, and it follows a change of seat. The owner has heard a clip from both.
+
 ## Epic 15: 3D that is fast, stable and tested
 
 3D starts quickly, never gets stuck and works on the devices people own.
@@ -446,7 +513,7 @@ TEST-1 asked for 94%. The last measurement, on 2026-12-21, was about 86%, and no
 
 ### Story 15.9: 3D browser tests that can be trusted
 
-The 3D check isn't required, so failures reach `master` unseen: it failed on three finished runs in a row on 2026-12-22. The main checks failed on two. [#377](https://github.com/maniator/blipit-legends/pull/377), merged since, carries fixes for both. Since then, ten 3D Manager Mode tests fail on `master`, because they look for the old wording of the defensive shift; [#403](https://github.com/maniator/blipit-legends/pull/403) fixes them.
+The 3D check isn't required, so failures reach `master` unseen: it failed on three finished runs in a row on 2026-12-22. The main checks failed on two. [#377](https://github.com/maniator/blipit-legends/pull/377), merged since, carries fixes for both. The ten Manager Mode tests that failed after that are fixed with [#403](https://github.com/maniator/blipit-legends/pull/403).
 
 - **Depends on:** 22.3, for a check that always reports
 - **Done when:** Ten finished runs in a row on `master` pass. Then the 3D check becomes required.
@@ -768,7 +835,7 @@ Release 4 of the PRD. Its numbered requirements come first.
 Release 5 of the PRD. Its numbered requirements come first.
 
 - **Depends on:** 19.5
-- **Done when:** Over 200 seasons with trades, every roster keeps its legal size and positions, a trade never changes anyone's rest, and none lands after the deadline.
+- **Done when:** Over 200 seasons with trades, every roster keeps its legal size and positions, a trade never changes anyone's rest, and none lands after the deadline. A traded player keeps their number if it's free on the new team, by the rule of 19.21.
 
 ### Story 19.7: Years instead of single seasons
 
@@ -779,7 +846,7 @@ Release 6 of the PRD. Its numbered requirements come first.
 
 ### Story 19.8: League plans waiting on a condition
 
-Release 7 of the PRD. Each part has its own condition:
+Release 8 of the PRD. Each part has its own condition:
 
 - 24 teams with 120 games: when 1,440 games fit the agreed time and size on a phone
 - Managing every team: after 19.5 and 19.6
@@ -798,7 +865,7 @@ LG-1 to LG-4. A team in an active season is already safe (16.11). Today, deletin
 
 LG-26 and LG-27, what is left of League v1. "View teams" opens all teams instead of that season's, and the editor says a team is locked only after you press Save.
 
-- **Done when:** "View teams" opens that season's teams. Cards of locked teams show a lock, and Edit says why before you type. Generated teams show "Auto". The last 11px text, in the season setup page, is 12px.
+- **Done when:** "View teams" opens that season's teams. Cards of locked teams show a lock, and Edit says why before you type. Generated teams show "Auto". The last 11px text, in the season setup page, is 12px. Going back from a player to the team page returns to the player that was tapped, not to the top. League pages don't say "not found" or "no games" before they have looked: the hub, season, schedule and setup pages move to `useStoredRecords`.
 
 ### Story 19.11: League package
 
@@ -841,6 +908,45 @@ LG-5 and LG-10 to LG-14: starters rotate, relievers rest, home games are even, t
 The PRD measures "no season ends stuck" and how many started seasons get finished. The app reports neither.
 
 - **Done when:** Starting, finishing and abandoning a season each send one report. Opening a season that is stuck, has no champion or doesn't add up sends one too. No names or ids.
+
+### Story 19.17: A league player's stats, one tap from the team
+
+The owner on 2026-12-22: "From clicking on a team in a league, why cant I click player to see stats?" The team page only printed the names.
+
+- **Done when:** Every name on a league team's page opens that player, with this season's stats first and the career one tap away. Back returns to the page the reader came from. It also works for a player without games and for a deleted team.
+
+### Story 19.18: A page for every finished league game
+
+The owner on 2026-12-22: "how do I see a game breakdown from the league history page?" and "on wider screen shouldn't I see the full team names?" A finished score in the schedule opened nothing, and a phone held sideways still showed three-letter names.
+
+- **Done when:** Every finished game in the schedule opens its own page, with runs by inning, batting and pitching for both teams, and the winning and losing pitcher. For older skipped games, where only the score was saved, the page says so. Player names open the page of 19.17. The schedule shows full team names wherever they fit.
+- **Left for the new engine:** errors, the order in which substitutes came in, and saves, which today's records don't have (18.9 and 18.10)
+
+### Story 19.19: Team salaries and a payroll limit
+
+The first half of "Contracts", release 7 of the PRD. The owner asked on 2026-12-22 whether salaries and free agency are planned. They are for later, and the exact rules and numbers get their own round with the owner first.
+
+- **Depends on:** 19.6, 19.7
+- **Done when:** The PRD has its numbered requirements. Over 200 seasons, every player has a salary, and no signing or trade puts a team over the limit.
+
+### Story 19.20: Free agency between seasons
+
+The second half of "Contracts", release 7 of the PRD. A player whose contract ends can sign with another team between seasons. Each league keeps its own free agents, so two leagues never sign the same player. Today's players without a team belong to the whole device, and may at most be offered when a league starts.
+
+- **Depends on:** 19.7, 19.19
+- **Done when:** The PRD has its numbered requirements. Over 200 leagues of several seasons, nobody is on two teams, every roster keeps its legal size and positions, and no other league or custom team changes.
+
+### Story 19.21: Every player has a number of their own
+
+Numbers were made up for the 3D picture, so teammates could share one. The owner on 2026-12-22, asked whether to choose them: "Sure! Make them random for existing teams etc and save to DB in next load".
+
+- **Done when:** Every player has a saved number that nobody else on the team wears. Existing teams get theirs the next time the app loads, safe when interrupted or open in two tabs, and players who have one keep it. You can change it in the team editor, which says so when it's taken. Lineups, stats and 3D show it, and season results stay the same. One rule covers every way to join a team: the number stays if it's free there, otherwise the newcomer gets a new one. Tested on recorded databases.
+
+### Story 19.22: Simulate one game from the schedule
+
+The owner on 2026-12-22, about the schedule: "shouldn't every game have a watch or simulate button? Why only watch?" Games could only be simulated from the season page, a whole day at a time.
+
+- **Done when:** Every unfinished game of the current day has a Simulate button next to Watch, also the managed team's game. It plays only that game and shows its score in the same row. A game that was left partway is played again only after a question. The last game of a day opens the next day, and the last game of the season crowns the champion. Later days stay closed, because each game decides who is rested for the next.
 
 ## Epic 20: Extra 3D features
 
@@ -916,7 +1022,16 @@ Found on 2026-12-22 while working on the music. In the regular game, the seventh
 
 The owner on 2026-12-22: "Can you also have a swarm redesign iconography and the logo? I really don't like it". Covers the logo, the app icon and the icons inside the game.
 
-- **Done when:** The owner has picked one of several directions, shown on real phone and desktop screens. The new logo is a true vector, still reads at the smallest app icon size, is original, and replaces the old one everywhere, including the installed app and the help site. Icons keep their labels for screen readers, and `docs/style-guide.md` describes the new set.
+The owner picked "The Legend" the same day.
+
+- **Done when:** The new logo is a true vector, still reads at the smallest app icon size, is original, and replaces the old one everywhere, including the installed app and the help site. Icons keep their labels for screen readers, and `docs/style-guide.md` describes the new set.
+
+### Story 21.8: Report forms on GitHub
+
+The owner on 2026-12-22: "we should make issue templates for GitHub than can be linked to instead of the current 'create GitHub issue' link", and Contact should open GitHub in a new tab instead of the contact page.
+
+- **Done when:** GitHub has a form for something broken, one for a play or call that looks wrong, and one for an idea. The home screen and the crash screen lead straight to them in a new tab. The report page keeps the email address, at the end, for players without a GitHub account.
+- **Pull request:** [#413](https://github.com/maniator/blipit-legends/pull/413)
 
 ## Epic 22: Project tools and older open work
 
@@ -963,7 +1078,7 @@ First step of a move from RxDB to Dexie. Closed without merging on 2026-12-22, b
 The owner asked on 2026-12-22 whether they are kept up to date. They didn't mention 3D or the packages, and the page on how saves are stored had old names and left out leagues.
 
 - **Done when:** Both are merged, with the README also covering [#374](https://github.com/maniator/blipit-legends/pull/374) and [#396](https://github.com/maniator/blipit-legends/pull/396), and the two paragraphs on spotting duplicate players and teams in `docs/rxdb-persistence.md` corrected.
-- **Pull requests:** [#398](https://github.com/maniator/blipit-legends/pull/398), which waits for 374 and 396, and [#399](https://github.com/maniator/blipit-legends/pull/399)
+- **Pull requests:** [#399](https://github.com/maniator/blipit-legends/pull/399), merged, and [#398](https://github.com/maniator/blipit-legends/pull/398)
 
 ### Story 22.8: Shared lists stop causing conflicts
 
@@ -1017,11 +1132,11 @@ New games open in 3D.
 
 ### Story 23.7: Screens in their own package
 
-Move the screens and 3D to their own package in the monorepo. The engine already has one, and the rules for teams, stats and seasons get theirs with 19.11.
+Move the screens and 3D to their own package in the monorepo. The engine already has one, and the rules for teams, stats and seasons have theirs since 19.11.
 
-The plan was to wait until the old engine is gone, so that the old code isn't moved first. On 2026-12-22 the owner asked when it happens, and Claude proposed to do it sooner: once the open pull requests are in, as one pull request that changes nothing else, with new 3D work paused meanwhile, because it renames nearly every file. The owner hasn't decided.
+On 2026-12-22 the owner agreed to wait until the new engine is in. The move renames nearly every file, so new 3D work would have to pause for it, and the old code would be moved only to be deleted.
 
-- **Depends on:** 18.7, unless the owner says sooner
+- **Depends on:** 18.7
 - **Done when:** The app builds from the new package with no visible change.
 
 ### Story 23.8: Light and dark mode

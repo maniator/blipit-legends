@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { takeTurn } from "../../takeTurn";
-import { batterBrain, isPitchToRunOn } from "../brains";
+import { batterBrain, isLightBat, isPitchToRunOn, stealNeeds } from "../brains";
 import type {
   Game,
   Hand,
@@ -14,11 +14,14 @@ import type {
   TeamNow,
   Umpire,
 } from "../contract";
+import { playerOf } from "../people";
 import { guessArrival, outsideBy, swingAt, umpireSeesStrike } from "../physics";
 import { diceFor } from "../random";
 import { openSaved, saveGame, startRunning } from "../save";
 import { type PitchSeen, ratesOf, TEAM_KINDS, testSetup, throwAtBats } from "../testing";
+import { stealChance } from "./forecast";
 import { advance, createGame } from "./index";
+import { fielding } from "./work";
 
 /* Pitches, swings and calls against real ones. Sources and ranges are in the requirements. */
 
@@ -487,13 +490,42 @@ describe("the computer's runner", () => {
     expect(going("bunt")).toMatchObject({ going: null, order: "bunt" });
   });
 
-  it("waits for a pitch to run on, and never goes on three balls", () => {
+  it("waits for that pitch in a game too", () => {
+    const ready = advance(createGame(testSetup(3)), { until: "phase" }).game;
+    const { batting, teams } = ready.now;
+    const lineup = teams[batting].batting.map((id) => playerOf(ready.setup, batting, id));
+    const [batter, runner] = [lineup[teams[batting].up]!, lineup[8]!];
+    const pitcher = playerOf(ready.setup, fielding(ready), teams[fielding(ready)].fielders.P);
+    const facts = {
+      lightBat: isLightBat(batter, lineup, pitcher),
+      quickest: lineup.every(({ ratings }) => ratings.speed <= runner.ratings.speed),
+    };
+    /** With a manager who asks for just so much less than the chance of this steal. */
+    const goes = (toSpare: number, balls: number, strikes: number): boolean => {
+      const bases: Situation["bases"] = [
+        { id: runner.id, pitcher: pitcher.id, earned: true },
+        null,
+        null,
+      ];
+      const now = structuredClone({ ...ready.now, outs: 1, bases, balls, strikes });
+      const chance = stealChance({ ...ready, now }, runner.id, 96);
+      const computerStealAt = chance - toSpare - stealNeeds(now, 0, facts);
+      Object.assign(now.teams[batting].settings, { stealAt: 1, computerStealAt });
+      const game: Game = { ...ready, now, phase: { at: "between" } };
+      return advance(game, { until: "phase" }).game.now.going === runner.id;
+    };
+    expect([goes(0.03, 0, 0), goes(0.03, 0, 1), goes(0.03, 1, 0)]).toEqual([false, true, true]);
+    expect([goes(0.12, 0, 0), goes(0.12, 3, 1)]).toEqual([true, false]);
+  });
+
+  it("wants more to spare on the first pitch, and never goes on three balls", () => {
     const on = (balls: number, strikes: number, toSpare: number) =>
       isPitchToRunOn({ ...createGame(setup).now, balls, strikes }, toSpare);
     expect(on(0, 0, 0.02)).toBe(false);
     expect(on(0, 0, 0.12)).toBe(true);
     expect(on(0, 1, 0.02)).toBe(true);
-    expect(on(2, 1, 0.02)).toBe(false);
+    expect(on(2, 1, 0)).toBe(true);
+    expect(on(1, 0, -0.01)).toBe(false);
     expect(on(3, 1, 0.5)).toBe(false);
   });
 });
