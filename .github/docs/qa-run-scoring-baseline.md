@@ -251,6 +251,34 @@ in the realistic 7–9 R/game band. BB% and K% are both within acceptable range.
 
 ---
 
+## Section 7 — Round 2: balls in play get a location (2026-12)
+
+The table that rolled a hit type for each batted-ball type is gone. Hits now come from where the ball goes and who can field it (`src/features/gameplay/context/ballInPlay/`), so the numbers were tuned again. Swings, strikeouts and walks were left alone.
+
+1,000 seeded in-process games per row, per team per game. "Before" is master at `335c635`.
+
+| Metric           | Target    | Custom before | Custom after | Stock before | Stock after |
+| ---------------- | --------- | ------------- | ------------ | ------------ | ----------- |
+| Runs             | 4.1–4.9   | 4.80          | 4.71         | 3.64         | 4.14        |
+| Singles          | 5.0–5.9   | 7.21          | 5.39         | 6.47         | 4.93        |
+| Doubles          | 1.4–1.9   | 2.09          | 1.75         | 1.92         | 1.75        |
+| Triples          | 0.08–0.22 | 0.59          | 0.18         | 0.55         | 0.31        |
+| Home runs        | 0.95–1.35 | 0.78          | 1.18         | 0.73         | 1.47        |
+| BABIP            | .285–.310 | .373          | .291         | .370         | .306        |
+| H/PA             | .212–.235 | .264          | .217         | .258         | .231        |
+| Double plays     | 0.6–0.9   | 1.10          | 0.60         | 0.54         | 0.32        |
+| Errors           | 0.40–0.65 | none          | 0.48         | none         | 0.44        |
+| Reached on error | 0.20–0.36 | none          | 0.32         | none         | 0.30        |
+| Infield hits     | 0.4–0.9   | not tracked   | 0.78         | not tracked  | 1.09        |
+| Dives (made)     | 0.8–1.8   | none          | 1.11 (42%)   | none         | 1.01 (42%)  |
+| BB% / K%         | not tuned | see round 1   | 10.1 / 22.6  | 3.5 / 30.1   | 3.3 / 30.4  |
+
+Custom teams are the tuning target. Stock teams have no ratings at all and walk a third as often as real ones, which is where their extra home runs and missing double plays come from.
+
+`src/test/calibration/ballInPlayRates.test.ts` holds the bands. `BALANCE_GAMES=1000` in front of it prints this table's numbers.
+
+---
+
 ## Notes
 
 - All browser runs use `metrics-teams.json` fixture (same 5 teams, same 10 matchup combos).
