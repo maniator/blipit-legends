@@ -14,7 +14,7 @@ import { createLetters } from "./letters";
 import type { CrowdLibrary } from "./library";
 import { Pattern, type Person, seatCrowd } from "./people";
 import { createPeopleTexture } from "./peopleTexture";
-import { type Chaser, planScramble } from "./scramble";
+import { type Chaser, NOTICE, planScramble } from "./scramble";
 import { SHIFT_STEPS } from "./shader";
 import { createWalkers, stepOf } from "./walkers";
 
@@ -29,8 +29,8 @@ export interface Crowd {
   keepTime(music: CrowdMusic | null): void;
   /** Where to look. Null returns eyes to the batter and pitcher. */
   setFocus(point: readonly [number, number, number] | null): void;
-  /** A ball will come down here this many seconds from now. Whoever sits there goes for it. */
-  expect(spot: Vec3, seconds: number): void;
+  /** A ball about to come down, for whoever sits there to go for. Null when there is none. */
+  expect(ball: { at: Vec3; seconds: number } | null): void;
   /** Leaves out whoever sits at this spot and just in front of it. Null brings them back. */
   keepClear(seat: readonly [number, number, number] | null): void;
   setReducedMotion(reduced: boolean): void;
@@ -74,6 +74,11 @@ const TURNED = 0.12;
 const HEAD_HEIGHT = 1.15;
 /** Seconds after which nobody is still up for a ball that came their way. */
 const FORGOTTEN = 14;
+
+/** Seconds a landing may be off before it is worth working out again. */
+const NEARLY = 0.25;
+/** A landing off by more than this is another showing of the same ball. */
+const ADJUSTED = 2;
 
 /** Six bits each, in the fraction of a number; the shader takes them apart again. */
 const packMouth = (open = 0, round = 0.5): number =>
@@ -151,7 +156,7 @@ export const createCrowd = ({
   const focus = INFIELD.clone();
   /** Where eyes are going; they take a moment to get there. */
   const goal = INFIELD.clone();
-  let chase: { spot: Vec3; lands: number; plan: Map<number, Chaser> } | null = null;
+  let chase: { spot: Vec3; lands: number; starts: number; plan: Map<number, Chaser> } | null = null;
   const shown = [0, 0, 0, 0];
   let reactions: Reaction[] = [];
   let music: Music | null = null;
@@ -348,7 +353,12 @@ export const createCrowd = ({
       const strength = Math.min(1, Math.max(0, intensity));
       if (strength === 0) return;
       const song =
-        kind === "stretch" && music?.sung && music.until === undefined ? music : undefined;
+        kind === "stretch" &&
+        music?.sung &&
+        music.until === undefined &&
+        now < music.at + music.seconds
+          ? music
+          : undefined;
       note({ kind, at: now, intensity: strength, favors, music: song });
     },
     keepTime: (next) => {
@@ -364,10 +374,21 @@ export const createCrowd = ({
       if (point) goal.set(...point);
       else goal.copy(INFIELD);
     },
-    expect: (spot, seconds) => {
+    expect: (ball) => {
+      if (!ball) {
+        // Skipped, or the replay stopped short: the ball never came.
+        if (chase && now < chase.lands - NEARLY) chase = null;
+        return;
+      }
+      const { at: spot, seconds } = ball;
       const lands = now + seconds;
-      const same = chase && Math.abs(chase.lands - lands) < 0.25 && spot.every((v, k) => v === chase!.spot[k]); // prettier-ignore
-      if (!same) chase = { spot, lands, plan: planScramble(people, spot, lands, now, seed) };
+      const known = chase !== null && spot.every((v, k) => v === chase!.spot[k]);
+      const drift = known ? lands - chase!.lands : Infinity;
+      if (Math.abs(drift) < NEARLY) return;
+      // Changing speed moves the landing; those already up stay up. A second look starts over.
+      const already = Math.abs(drift) < ADJUSTED && chase!.starts <= now;
+      const starts = already ? chase!.starts : Math.max(now, lands - NOTICE);
+      chase = { spot, lands, starts, plan: planScramble(people, { spot, lands, starts, seed }) };
     },
     keepClear: (seat) => {
       away = new Set(seat ? people.flatMap((p, i) => (blocks(p.seat, seat) ? [i] : [])) : []);

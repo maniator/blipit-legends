@@ -39,7 +39,7 @@ export const createSurface = (
           vec3 marks = texture2D(concretePhoto, vUv * 0.37).rgb * 4.0;
           diffuseColor.rgb *= mix(vec3(1.0), marks, wear) * (1.0 + wear * (stain - 0.5) * 0.9);
           // Red masonry is laid brick: running courses with pale mortar, no two quite alike.
-          if (vColor.r > vColor.b * 1.6) {
+          if (vColor.r > max(vColor.b * 1.6, vColor.g * 1.3)) {
             vec2 course = vUv / vec2(0.23, 0.076);
             course.x += 0.5 * mod(floor(course.y), 2.0);
             vec2 blur = fwidth(vUv / vec2(0.23, 0.076));

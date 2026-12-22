@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildSeats, handsNear, type Seat } from "../stands";
 import { behave } from "./behavior";
-import { planScramble } from "./scramble";
+import { NOTICE, planScramble } from "./scramble";
 
 const people = buildSeats()
   .filter((_, i) => i % 5 !== 0)
@@ -10,7 +10,7 @@ const people = buildSeats()
 const mind = { supports: 1, energy: 0.6, party: 3, friend: 0 } as const;
 const spot = handsNear(44, -14)!;
 const LANDS = 12;
-const plan = planScramble(people, spot, LANDS, 9, 77);
+const plan = planScramble(people, { spot, lands: LANDS, starts: LANDS - NOTICE, seed: 77 });
 const metres = ({ x, z }: Seat): number => Math.hypot(x - spot[0], z - spot[2]);
 
 describe("a ball into the seats", () => {
@@ -64,5 +64,36 @@ describe("a ball into the seats", () => {
         expect(gap).toBeGreaterThan(0.2);
       }
     }
+  });
+
+  it("moves from one pose to the next without a jump, whoever gets the ball", () => {
+    for (const seed of [77, 78, 79, 80]) {
+      const chasers = planScramble(people, { spot, lands: LANDS, starts: LANDS - 1, seed });
+      for (const [i, { reaction }] of chasers) {
+        const weights = (time: number): Record<string, number> => {
+          const { from, to, mix } = behave(mind, i, time, [reaction]);
+          return from === to ? { [to]: 1 } : { [from]: 1 - mix, [to]: mix };
+        };
+        let before = weights(LANDS - 1);
+        for (let time = LANDS - 1; time < LANDS + 12; time += 1 / 60) {
+          const now = weights(time);
+          for (const pose of Object.keys({ ...before, ...now })) {
+            if (pose.startsWith("sit")) continue;
+            const jump = Math.abs((now[pose] ?? 0) - (before[pose] ?? 0));
+            expect(jump, `${seed}: ${i} ${pose} at ${time.toFixed(2)}`).toBeLessThan(0.3);
+          }
+          before = now;
+        }
+      }
+    }
+  });
+
+  it("gives the ball to somebody even where few seats are taken", () => {
+    const few = people.filter((_, i) => i % 9 === 0);
+    const chasers = planScramble(few, { spot, lands: LANDS, starts: LANDS - NOTICE, seed: 5 });
+    const holding = [...chasers].filter(
+      ([i, { reaction }]) => behave(mind, i, LANDS + 3.3, [reaction]).to === "ball_up",
+    );
+    expect(holding).toHaveLength(1);
   });
 });

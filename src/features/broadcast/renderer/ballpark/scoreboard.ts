@@ -22,12 +22,16 @@ import { createProgramme, type Page } from "./screenShow";
 import { rowPath, TIERS } from "./stands";
 
 const FONT = "Inter, 'Helvetica Neue', Arial, sans-serif";
+const SCORE: Page = { kind: "break" };
 /** Pictures a second while something on the screen moves. */
 const RATE = 12;
+/** Seconds a batter's card is up before a live picture may take its place. */
+const CARD_SECONDS = 7;
 
 export interface Scoreboard {
   group: Group;
-  show(feed: ScoreboardFeed): void;
+  /** Returns true when the screen has just asked the crowd for noise. */
+  show(feed: ScoreboardFeed): boolean;
   setPortrait(playerId: string, picture: CanvasImageSource): void;
   setLivePicture(picture: Texture | null): void;
   /** Moves the ribbon boards and whatever is on the big screen. */
@@ -42,8 +46,6 @@ interface ScoreboardOptions {
   brightness: number;
   /** Half the resolution, for phones. */
   small: boolean;
-  /** The screen has just asked the crowd for noise. */
-  onNoise: () => void;
 }
 
 const createPanel = (size: { width: number; height: number }, scale: number) => {
@@ -60,7 +62,7 @@ const createPanel = (size: { width: number; height: number }, scale: number) => 
 
 /** Big screen above left-center with a line score beneath, and ribbon boards along the decks. */
 export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
-  const { design, teams, builders, brightness, small, onNoise } = options;
+  const { design, teams, builders, brightness, small } = options;
   const { painted, metal } = builders;
   const screen = createPanel(SCREEN, small ? 0.5 : 1);
   const strip = createPanel(STRIP, 1);
@@ -86,8 +88,8 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
   // Catwalk along the foot of the screen, where the crew gets at the panels.
   metal.beam(at(-half - 0.7, low - 0.6, 0.6), at(half + 0.7, low - 0.6, 0.6), 0.16, design.steel);
   metal.beam(
-    at(-half - 0.7, low - 0.15, 0.75),
-    at(half + 0.7, low - 0.15, 0.75),
+    at(-half - 0.7, low - 0.35, 0.75),
+    at(half + 0.7, low - 0.35, 0.75),
     0.06,
     design.steel,
   );
@@ -120,6 +122,7 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     outs: 0,
   };
   let heard = "";
+  let upNow: { id: string | null; since: number } = { id: null, since: 0 };
   let now = 0;
   let portrait: { id: string; picture: CanvasImageSource } | null = null;
   let live: Texture | null = null;
@@ -127,23 +130,28 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
   let drawnAt = -Infinity;
   let stale = true;
 
-  const show = (next: ScoreboardFeed): void => {
+  const show = (next: ScoreboardFeed): boolean => {
     const key = JSON.stringify(next);
-    if (key === heard) return;
+    if (key === heard) return false;
     heard = key;
     feed = next;
     const before = programme.at(now).page;
     programme.follow(next, now);
     const { page } = programme.at(now);
-    if (page.kind === "noise" && page !== before) onNoise();
+    const { id } = next.stats?.batter ?? { id: null };
+    if (id !== upNow.id) upNow = { id, since: now };
     stale = true;
-    if (!strip.ink) return;
-    drawStrip(strip.ink, feed, teams);
-    strip.texture.needsUpdate = true;
+    if (strip.ink) {
+      drawStrip(strip.ink, feed, teams);
+      strip.texture.needsUpdate = true;
+    }
+    return page.kind === "noise" && page !== before;
   };
 
   const paint = (still: boolean): void => {
-    const { page, since } = programme.at(now);
+    const { page: due, since } = programme.at(now);
+    // A race that does not move is no race: the score stays up instead.
+    const page = still && due.kind === "show" ? SCORE : due;
     const moving = isLively(page) && !still && Math.abs(now - drawnAt) >= 1 / RATE;
     if (!screen.ink || !(stale || page !== drawn || moving)) return;
     const own = portrait && portrait.id === feed.stats?.batter.id ? portrait.picture : null;
@@ -170,8 +178,9 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     update: (time, still, camera) => {
       now = time;
       ribbon.update(time, still);
-      // A shout, a call for noise or the show between innings takes the screen back for a while.
-      const onAir = live && !isLively(programme.at(now).page) ? live : screen.texture;
+      const { page, since } = programme.at(now);
+      const seen = now - Math.max(since, upNow.since) > CARD_SECONDS;
+      const onAir = live && page.kind === "batter" && seen ? live : screen.texture;
       picture.map = onAir;
       if (onAir === live) return;
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

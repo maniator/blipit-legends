@@ -95,7 +95,6 @@ const assemble = (
       builders,
       brightness: timeOfDay === "day" ? 1.1 : 0.95,
       small: quality === "low" || quality === "medium",
-      onNoise: () => crowd.react("applause", 0.9, 1),
     }),
   );
   const around = own(
@@ -137,7 +136,7 @@ const assemble = (
     setScoreboard: board.show,
     watchBall: (at, soon) => {
       crowd.setFocus(at);
-      if (soon) crowd.expect(soon.at, soon.seconds);
+      crowd.expect(soon);
     },
     setPortrait: board.setPortrait,
     setLivePicture: board.setLivePicture,

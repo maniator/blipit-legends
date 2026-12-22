@@ -55,7 +55,7 @@ const IDLE: readonly ClipName[] = ["sit", "lap", "back", "crossed", "forward", "
 const IDLE_WEIGHTS = [17, 15, 13, 7, 9, 7, 4, 7, 6, 4, 1.2, 8, 1, 0.4, 0.6];
 const RISE = 0.42;
 /** Time set aside at each end of a spell for getting up or sitting down. */
-const SETTLE = RISE * 2;
+export const SETTLE = RISE * 2;
 /** Which of a person's numbers sets their tempo. */
 const TEMPO = 5;
 
@@ -256,7 +256,7 @@ const withMusic = (spell: Spell, music: Music, seed: number): Spell | null => {
   const [early, late] = [pick(seed, 13), pick(seed, 14)];
   let start = spell.start + early * Math.max(0, music.at - spell.start - 2.5);
   if (ON_THE_BEAT.has(spell.name)) {
-    const first = music.claps[firstClap(pick(seed, TEMPO))];
+    const first = music.claps[firstClap(pick(seed, TEMPO), music.claps.length)];
     if (first === undefined) return null;
     start = Math.max(spell.start, music.at + first - SETTLE - 0.22 - 0.6 * early);
   }
@@ -298,10 +298,9 @@ const act = (
   }
   if (left < SETTLE) {
     const next = nearer(after());
-    if (clip.standing === isUp(next)) return step(clip.home, next, 2 - left / RISE);
-    return left < RISE
-      ? step("rise", next, 1 - left / RISE)
-      : step(clip.home, "rise", 2 - left / RISE);
+    const last = clip.last ?? clip.home;
+    if (clip.standing === isUp(next)) return step(last, next, 2 - left / RISE);
+    return left < RISE ? step("rise", next, 1 - left / RISE) : step(last, "rise", 2 - left / RISE);
   }
   const moment = clip.play(t - SETTLE, tempo, time - spell.news, spell.claps);
   // The first and last movements grow out of the starting pose and die away into it.

@@ -1,7 +1,7 @@
 import { drawShow } from "@feat/broadcast/bigscreen";
 
 import type { ScoreboardFeed, TeamLook } from "../types";
-import { type Page, type Shout, SHOW_SECONDS } from "./screenShow";
+import type { Page, Shout } from "./screenShow";
 
 /** Paints the big screen's pages and the line score under it. All sizes are in a fixed layout. */
 
@@ -72,7 +72,8 @@ const batterPage = (g: Ink, { feed, teams, portrait }: PageContext): void => {
   write(g, "NOW BATTING", 446, 58, { size: 34, color: "#d7dcd9", weight: 700 });
   write(g, batter.name.toUpperCase(), 446, 130, { size: 78, room: 550 });
   const { today } = batter;
-  write(g, today ? "TODAY" : "FIRST TIME UP TODAY", 446, 226, { size: 34, color: "#d7dcd9", weight: 700 }); // prettier-ignore
+  const unseen = knowsHow(feed) ? "FIRST TIME UP TODAY" : "";
+  write(g, today ? "TODAY" : unseen, 446, 226, { size: 34, color: "#d7dcd9", weight: 700 }); // prettier-ignore
   if (today) {
     const [average, ...rest] = today.split(", ");
     write(g, average!.replaceAll("-", " ").toUpperCase(), 446, 302, { size: 92, room: 550 });
@@ -103,6 +104,7 @@ const scorePage = (g: Ink, { feed, teams }: PageContext, title: string): void =>
     backdrop(g, team.primary, x + 6, 500);
     write(g, team.abbreviation, x + 256, 190, { size: 110, room: 420, align: "center" });
     write(g, String(feed.score[i]), x + 256, 370, { size: 230, align: "center" });
+    if (!knowsHow(feed)) return;
     const { hits } = feed.stats!;
     const label = `${hits[i]} ${hits[i] === 1 ? "HIT" : "HITS"}`;
     write(g, label, x + 256, 520, { size: 44, align: "center", color: "#d7dcd9" });
@@ -157,10 +159,30 @@ const party = (g: Ink, { teams, t }: PageContext, lines: readonly string[], beat
   });
 };
 
-const SHOUTS: Record<Shout, (count: number) => string[]> = {
+const SHOUTS: Record<Shout, (count: number, home: string) => string[]> = {
+  win: (_, home) => [home.toUpperCase(), "WIN!"],
   homerun: (runs) => (runs === 4 ? ["GRAND", "SLAM!"] : ["HOME", "RUN!"]),
   runs: (runs) => (runs === 1 ? ["RUN", "SCORES!"] : [`${runs} RUNS`, "SCORE!"]),
-  strikeout: (count) => ["STRIKEOUT!", Array(Math.min(12, count)).fill("K").join(" ")],
+  strikeout: (count) => [
+    "STRIKEOUT!",
+    count > 4 ? `K × ${count}` : Array(count).fill("K").join("  "),
+  ],
+};
+
+/** Old saves know the score but not how it came about; better to leave that out than show noughts. */
+const knowsHow = ({ stats, score }: ScoreboardFeed): boolean =>
+  stats !== undefined &&
+  stats.runs.every((line, team) => line.reduce((a, b) => a + b, 0) === score[team]);
+
+/** Runs a side scored in an inning, "X" for one the winners did not need, null before it begins. */
+export const inningCell = (feed: ScoreboardFeed, team: number, n: number): string | null => {
+  const { stats, inning, half, score } = feed;
+  if (!stats || !knowsHow(feed)) return null;
+  if (n > inning || (n === inning && team > half)) return null;
+  const runs = stats.runs[team]![n - 1] ?? 0;
+  // The home side can only win in its last inning by scoring in it.
+  if (stats.final && team === 1 && n === inning && score[1] > score[0] && !runs) return "X";
+  return String(runs);
 };
 
 /** Pages that keep moving while they are up. */
@@ -182,7 +204,7 @@ export const drawPage = (g: Ink, page: Page, context: PageContext): void => {
       return drawShow(g, {
         ...SCREEN,
         time: t,
-        duration: SHOW_SECONDS,
+        duration: page.seconds,
         seed: page.seed,
         park,
         home: abbreviation,
@@ -193,7 +215,7 @@ export const drawPage = (g: Ink, page: Page, context: PageContext): void => {
       // Counts of eight, so the words change over with the beat.
       return party(g, context, context.t % 3.2 < 1.6 ? ["MAKE SOME", "NOISE!"] : ["LOUDER!"], 2.5);
     case "shout":
-      return party(g, context, SHOUTS[page.shout](page.count), 2);
+      return party(g, context, SHOUTS[page.shout](page.count, context.teams[1].abbreviation), 2);
   }
 };
 
@@ -221,16 +243,15 @@ export const drawStrip = (g: Ink, feed: ScoreboardFeed, teams: Teams): void => {
     write(g, team.abbreviation, 78, y + 2, { size: 40, room: 124, align: "center" });
     for (let k = 0; k < INNINGS; k++) {
       const n = first + k;
-      // A side's inning shows once it has begun, and never the one they did not need to play.
-      const begun = n < inning || (n === inning && (i < half || i === half));
-      const runs = stats?.runs[i]![n - 1] ?? 0;
-      if (!stats || !begun) continue;
-      const batting = n === inning && i === half && !stats.final;
+      const runs = inningCell(feed, i, n);
+      if (runs === null) continue;
+      const batting = n === inning && i === half && !stats?.final;
       const color = batting ? "#ffe08a" : "#ffffff";
-      write(g, String(runs), column(k), y + 2, { size: 38, align: "center", color });
+      write(g, runs, column(k), y + 2, { size: 38, align: "center", color });
     }
     write(g, String(feed.score[i]), 664, y + 2, { size: 46, align: "center", color: "#ffe08a" });
-    if (stats) write(g, String(stats.hits[i]), 734, y + 2, { size: 42, align: "center" });
+    if (stats && knowsHow(feed))
+      write(g, String(stats.hits[i]), 734, y + 2, { size: 42, align: "center" });
   });
   LAMPS.forEach(([label, key, count, color], i) => {
     const y = 27 + i * 45;

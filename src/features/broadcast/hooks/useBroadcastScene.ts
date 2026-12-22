@@ -135,6 +135,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       return seconds;
     };
     let building = false;
+    /** Time the game went on without a picture. */
+    let unseen = 0;
     let waited = 0;
     const draw = () => {
       const now = performance.now();
@@ -148,7 +150,13 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       const still = director.snapshot().paused && !shown?.replaying;
       // Background frames are slow by design and say nothing about the device.
       if (!document.hidden) scene.measure(seconds);
-      scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
+      scene.render(
+        shown,
+        latest.current.camera,
+        still ? 0 : Math.min(seconds, 0.1),
+        still ? 0 : seconds + unseen,
+      );
+      unseen = 0;
       latest.current.onFrame?.(scene);
       drawn = performance.now();
     };
@@ -162,7 +170,9 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (performance.now() - drawn >= wait) draw();
     };
     const hidden = window.setInterval(() => {
-      if (document.hidden) advance();
+      if (!document.hidden) return;
+      const seconds = advance();
+      if (!director.snapshot().paused) unseen += seconds;
     }, HIDDEN_TICK_MS);
     return () => {
       overdue.current = () => {};

@@ -107,10 +107,14 @@ export class Director {
   snapshot = (): DirectorSnapshot => this.current;
 
   /** What to draw this frame. */
-  frame(): { script: PlayScript; time: number; replaying: boolean } | null {
-    if (this.replayState && this.lastPlay)
-      return { script: this.lastPlay, time: this.replayState.time, replaying: true };
-    return this.script ? { script: this.script, time: this.time, replaying: false } : null;
+  /** `rate` is how many seconds of play go by in each of the viewer's. */
+  frame(): { script: PlayScript; time: number; replaying: boolean; rate: number } | null {
+    if (this.replayState && this.lastPlay) {
+      const { time, rate } = this.replayState;
+      return { script: this.lastPlay, time, replaying: true, rate };
+    }
+    if (!this.script) return null;
+    return { script: this.script, time: this.time, replaying: false, rate: RATE[this.pacing] };
   }
 
   replay(): Replay | null {

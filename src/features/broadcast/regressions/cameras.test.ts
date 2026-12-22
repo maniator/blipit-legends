@@ -87,7 +87,6 @@ it.each([
     builders: { painted: new MeshBuilder(), metal: new MeshBuilder() },
     brightness: 1,
     small: true,
-    onNoise: () => {},
   });
   // The big screen and the line score under it.
   const [screen, strip] = board.group.children.map((face) => (face as Mesh).geometry);

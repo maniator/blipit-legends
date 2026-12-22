@@ -9,6 +9,7 @@ import {
   playerName,
 } from "@feat/broadcast/components/gameFacts";
 import type { ScoreboardFeed, TeamLook } from "@feat/broadcast/renderer/types";
+import type { Pacing } from "@feat/broadcast/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
 
@@ -20,6 +21,7 @@ const byTeam = (count: (team: 0 | 1) => number): Pair => [count(0), count(1)];
 export const scoreboardFeed = (
   state: State,
   looks: readonly [TeamLook, TeamLook],
+  about: { game: string; pacing: Pacing },
 ): ScoreboardFeed => {
   const batterId = currentBatterId(state);
   const pitcher = currentPitcher(state);
@@ -29,6 +31,7 @@ export const scoreboardFeed = (
   const runs = (team: 0 | 1): number[] =>
     Array.from(state.inningRuns[team], (scored: number | undefined) => scored ?? 0);
   return {
+    ...about,
     away: looks[0].abbreviation,
     home: looks[1].abbreviation,
     score: [...state.score],

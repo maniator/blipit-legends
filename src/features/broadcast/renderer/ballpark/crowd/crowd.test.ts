@@ -5,9 +5,10 @@ import { type InstancedBufferGeometry, Mesh, PerspectiveCamera, Texture, Vector3
 import { describe, expect, it, vi } from "vitest";
 
 import type { QualityLevel, TeamLook } from "../../types";
-import { buildSeats } from "../stands";
+import { buildSeats, handsNear } from "../stands";
 import { seedOf } from "../variety";
 import { createCrowd } from ".";
+import { FLOATS } from "./batches";
 import { plainFaces } from "./faces";
 import { parseCrowd } from "./library";
 import { seatCrowd } from "./people";
@@ -50,6 +51,16 @@ const triangles = (crowd: ReturnType<typeof open>): number =>
     const g = (child as Mesh).geometry as InstancedBufferGeometry;
     return sum + (g.index!.count / 3) * g.instanceCount;
   }, 0);
+
+const POSES = ["clap_high_open", "stoop_left", "stoop_right", "ball_up"].map(library.pose);
+/** How many are going for a ball: hands up, down on the floor or holding it. */
+const chasing = (crowd: ReturnType<typeof open>): number => {
+  const all = snapshot(crowd);
+  let count = 0;
+  for (let i = 0; i < all.length; i += FLOATS)
+    if (POSES.includes(all[i + (all[i + 3]! > 0.5 ? 2 : 1)]!)) count++;
+  return count;
+};
 
 // Thousands of seats and people take a while on a busy build machine.
 vi.setConfig({ testTimeout: 30_000 });
@@ -173,6 +184,34 @@ describe("createCrowd", () => {
     crowd.update(5, nearStands);
     expect(crowd.shown.reduce((a, b) => a + b)).toBe(full);
     crowd.dispose();
+  });
+
+  it("gets up once for a ball at any speed, and sits down if it never comes", () => {
+    const from: [number, number, number] = [0, 6, 0];
+    const at = handsNear(44, -14)!;
+    const watching = cameraAt(from, [...at], 12);
+    /** Shares of people on their feet, frame by frame, with `rate` seconds of play in each. */
+    const film = (rate: number, skipped = Infinity): number[] => {
+      const crowd = open("medium");
+      const up: number[] = [];
+      for (let time = 20, play = 0; time < 26; time += 1 / 30, play += rate / 30) {
+        const left = 3.2 - play;
+        const coming = left > 0 && play < skipped;
+        crowd.expect(coming ? { at: [...at], seconds: left / rate } : null);
+        crowd.update(time, watching);
+        up.push(chasing(crowd));
+      }
+      crowd.dispose();
+      return up;
+    };
+    for (const rate of [0.5, 1, 1.1, 1.9]) {
+      const up = film(rate).slice(0, Math.floor((3.2 / rate) * 30));
+      // In slow motion this film ends before the ball lands.
+      if (rate !== 0.5) expect(up.at(-1), `rate ${rate}`).toBeGreaterThan(5);
+      up.forEach((count, i) => expect(count).toBeGreaterThanOrEqual(up[i - 1] ?? 0));
+    }
+    const skipped = film(1, 2.2);
+    expect(skipped[Math.floor(3.2 * 30)]).toBe(0);
   });
 
   it("looks where it is told to", () => {

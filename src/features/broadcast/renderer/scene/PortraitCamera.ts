@@ -57,9 +57,10 @@ export class PortraitCamera {
     picture.width = WIDTH;
     picture.height = HEIGHT;
     const ink = picture.getContext("2d");
+    // Marked as done first: a device out of canvases should not be asked again every frame.
+    this.taken = batter.playerId;
     if (!ink) return;
     ink.drawImage(this.source, x, y, wide, tall, 0, 0, WIDTH, HEIGHT);
-    this.taken = batter.playerId;
     this.deliver(batter.playerId, picture);
   }
 }

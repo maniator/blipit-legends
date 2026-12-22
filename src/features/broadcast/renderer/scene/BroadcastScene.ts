@@ -25,7 +25,7 @@ import { FreeCamera } from "../cameras/FreeCamera";
 import { focusFor, PictureFinish } from "../finish/PictureFinish";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
-import { comingDown } from "./comingDown";
+import { comingDown, outOfSight } from "./comingDown";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
 import { PortraitCamera } from "./PortraitCamera";
@@ -56,6 +56,8 @@ export interface SceneFrame {
   script: PlayScript;
   time: number;
   replaying: boolean;
+  /** Seconds of play in each second of the viewer's. */
+  rate: number;
 }
 
 /** Sharpest and softest picture per level, in device pixels per CSS pixel. */
@@ -199,8 +201,9 @@ export class BroadcastScene {
     this.park.keepTime(music);
   }
 
-  setScoreboard(feed: ScoreboardFeed): void {
-    this.park.setScoreboard(feed);
+  /** Returns true when the big screen has just asked the home crowd for noise. */
+  setScoreboard(feed: ScoreboardFeed): boolean {
+    return this.park.setScoreboard(feed);
   }
 
   setReducedMotion(reduced: boolean): void {
@@ -223,10 +226,14 @@ export class BroadcastScene {
     this.free?.reset();
   }
 
-  /** Draws one frame. `dt` is presentation time, so a paused broadcast holds still. */
-  render(frame: SceneFrame | null, mode: CameraMode, dt: number): void {
+  /**
+   * Draws one frame. `dt` is presentation time, so a paused broadcast holds still, and is kept
+   * short for whatever moves by steps. `passed` is all of it, slow frames and hidden tabs
+   * included: the crowd and the screen go by that, or they would fall behind the music.
+   */
+  render(frame: SceneFrame | null, mode: CameraMode, dt: number, passed = dt): void {
     this.applySize();
-    this.clock += dt;
+    this.clock += passed;
     this.setFree(mode === "free");
     if (frame) {
       this.rig.update(frame, mode, Math.max(dt, 1 / 120));
@@ -242,8 +249,10 @@ export class BroadcastScene {
         (s) => s.kind === "held" && s.t0 <= frame.time && frame.time < s.t1,
       );
       const ball = sampleBall(frame.script, frame.time);
-      this.ball.update(ball, held, this.camera);
-      this.park.watchBall(ball, comingDown(frame.script, frame.time));
+      const gone = outOfSight(frame.script, frame.time);
+      this.ball.update(gone ? null : ball, held, this.camera);
+      const soon = comingDown(frame.script, frame.time);
+      this.park.watchBall(ball, soon && { at: soon.at, seconds: soon.seconds / frame.rate });
     }
     this.park.update(this.clock, dt, this.camera);
     this.renderer.info.reset();

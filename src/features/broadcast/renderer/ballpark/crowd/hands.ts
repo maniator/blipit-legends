@@ -40,11 +40,12 @@ export const applause = (t: number, k: number): number => {
   return stroke(count - n) * width * (0.12 + 0.88 * breath);
 };
 
-/** Claps it takes for everyone to join in; the sound of the crowd grows over the same ones. */
+/** Most claps it takes for everyone to join in; in a tune of a few bars they are quicker. */
 const JOINING = 6;
 
 /** The first clap this person takes part in. Nearly half are there from the start. */
-export const firstClap = (k: number): number => Math.max(0, Math.ceil((own(k, 6) - 0.45) / 0.55 * JOINING)); // prettier-ignore
+export const firstClap = (k: number, claps: number): number =>
+  Math.max(0, Math.ceil(((own(k, 6) - 0.45) / 0.55) * Math.min(JOINING, Math.floor(claps / 3))));
 
 /** Seconds around a beat for which hands stay together, and then take to open. */
 const [CONTACT, OPENING] = [0.027, 0.24];
@@ -52,7 +53,7 @@ const [CONTACT, OPENING] = [0.027, 0.24];
 /** Clapping along at `time` on these beats: together, but never as one. Beats must be in order. */
 export const onTheBeat = (time: number, k: number, claps: readonly number[]): number => {
   // Most are within a few hundredths of a second of the beat, with some stragglers.
-  const t = time - (((k * 7.3) % 1) - 0.35) * 0.085 - 0.02 * Math.sin(time * 0.8 + k * 30);
+  const t = time - (((k * 7.3) % 1) - 0.5) * 0.085 - 0.02 * Math.sin(time * 0.8 + k * 30);
   let next = 0;
   for (let end = claps.length; next < end; ) {
     const middle = (next + end) >> 1;
@@ -62,7 +63,8 @@ export const onTheBeat = (time: number, k: number, claps: readonly number[]): nu
   const opened = (n: number): number => {
     const at = claps[n];
     // Now and then somebody loses the beat and misses one.
-    if (at === undefined || n < firstClap(k) || (own(k, 5) + n * 0.618) % 1 < 0.08) return 1;
+    if (at === undefined || n < firstClap(k, claps.length) || (own(k, 5) + n * 0.618) % 1 < 0.08)
+      return 1;
     return ease((Math.abs(t - at) - CONTACT) / OPENING);
   };
   const apart = Math.min(opened(next - 1), opened(next));

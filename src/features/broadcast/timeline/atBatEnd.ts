@@ -128,10 +128,12 @@ export const playFoul = (
   callIt(draft, "ump_plate", cross + 0.75, "foul");
   draft.revealAt = cross + Math.min(1.2, hang);
   draft.highlight = [Math.max(0, delivery.release - 1), cross + 1.5];
-  // The umpire hands out a fresh ball.
-  draft.hold(cross + hang + 0.6, "C", "throwing");
   // Nobody follows the camera back from the seats: cut home to whoever is getting ready again.
-  const back = cross + hang + (kind === "back" ? 0.9 : 0.5);
+  // Unless the fans are worth watching: now and then see who comes up with it.
+  const linger = kind === "stands" && !hurried && vary.chance(0.5) ? 3 : 0.5;
+  const back = cross + hang + (kind === "back" ? 0.9 : linger);
+  // The umpire hands out a fresh ball, but not while the camera is still on the old one.
+  draft.hold(kind === "back" ? cross + hang + 0.6 : back + 0.1, "C", "throwing");
   draft.shot({
     t: back,
     ...vary.pick([

@@ -68,6 +68,8 @@ const reach = (
 export interface Clip {
   /** Pose the clip starts and ends in. */
   home: string;
+  /** Pose it ends in, where that is another one. */
+  last?: string;
   standing: boolean;
   prop?: Prop;
   /**

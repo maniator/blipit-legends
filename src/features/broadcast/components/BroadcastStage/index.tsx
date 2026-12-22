@@ -28,6 +28,7 @@ import {
   usePlayEvents,
 } from "@feat/gameplay/context/index";
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
+import { currentSeedStr } from "@shared/utils/saves";
 import { useMediaQuery } from "usehooks-ts";
 
 import { scoreboardFeed } from "./boardStats";
@@ -191,8 +192,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
-    status.scene.setScoreboard(scoreboardFeed(shown, looks));
+    const { scene } = status;
+    const about = { game: currentSeedStr(), pacing: settings.pacing };
+    const wantsNoise = scene.setScoreboard(scoreboardFeed(shown, looks, about));
     sound.audio()?.setExcitement(excitementOf(shown));
+    if (!wantsNoise) return;
+    scene.react("applause", 0.9, 1);
+    sound.audio()?.playCrowd("applause", 0.9, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, shown]);
 

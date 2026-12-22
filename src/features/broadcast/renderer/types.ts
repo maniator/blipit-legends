@@ -1,7 +1,7 @@
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
-import type { CrowdReaction } from "@feat/broadcast/timeline/types";
+import type { CrowdReaction, Pacing } from "@feat/broadcast/timeline/types";
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
@@ -81,6 +81,10 @@ export interface ScoreboardFeed {
   balls: number;
   strikes: number;
   outs: number;
+  /** Stable text for this one game, so two games of the same teams get different shows. */
+  game?: string;
+  /** How fast the viewer has it played, which decides how long a break lasts. */
+  pacing?: Pacing;
   /** Missing until a game is on. */
   stats?: BoardStats;
 }
@@ -112,12 +116,19 @@ export interface Ballpark {
    * they sing with the organ and not with the announcement. Without it they keep their own time.
    */
   keepTime(music: CrowdMusic | null): void;
-  setScoreboard(feed: ScoreboardFeed): void;
-  /** Where the ball is, for fans to watch, and where it comes down if that is `soon`. */
+  /** Returns true when the big screen has just asked the home crowd for noise. */
+  setScoreboard(feed: ScoreboardFeed): boolean;
+  /**
+   * Where the ball is, for fans to watch, and where it comes down if that is `soon`, in seconds of
+   * the viewer's own clock. Null once nothing is coming, so that nobody goes for a skipped ball.
+   */
   watchBall(at: Vec3 | null, soon: { at: Vec3; seconds: number } | null): void;
   /** A picture for a batter's card on the big screen. It is shown only while they are up. */
   setPortrait(playerId: string, picture: CanvasImageSource): void;
-  /** Shows this on the big screen instead of its own pages. Null gives the screen back. */
+  /**
+   * Shows this on the big screen while a batter is up, once their card has been seen. Everything
+   * else the screen has to say comes first. Null gives the screen back.
+   */
   setLivePicture(picture: Texture | null): void;
   /** Leaves out the fan at this spot and those just in front of it, for someone watching there. */
   keepClear(seat: readonly [number, number, number] | null): void;
