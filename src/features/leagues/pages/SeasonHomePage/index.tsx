@@ -5,17 +5,17 @@ import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/ty
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
-import { buildSeasonGameSetup } from "@feat/leagues/utils/buildSeasonGameSetup";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+import { leagueGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate, useParams } from "react-router";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 
-import { getDb } from "@storage/db";
-import type { GameLocationState } from "@storage/types";
+import type { LeagueGameLocationState } from "@storage/types";
 
+import SeasonName from "./SeasonName";
 import {
   AdvanceReadyMsg,
   ChampionBanner,
@@ -28,7 +28,6 @@ import {
   NavCardTitle,
   SeasonMeta,
   SeasonProgress,
-  SeasonTitle,
   SimulateButton,
   SimulateError,
   SimulateSection,
@@ -37,7 +36,6 @@ import {
   StandingsTd,
   StandingsTeamName,
   StandingsTh,
-  StatusChip,
 } from "./styles";
 
 // ---------------------------------------------------------------------------
@@ -87,46 +85,11 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     }
   }, [seasonId, userSeasonTeamId]);
 
-  const handlePlayNextGame = React.useCallback(
-    async (asManager: boolean) => {
-      if (!nextGameId || !seasonId) return;
-      setLaunchingGame(true);
-      try {
-        const db = await getDb();
-        const gameDoc = await db.seasonGames.findOne({ selector: { id: nextGameId } }).exec();
-        if (!gameDoc) throw new Error("Game record not found");
-        const game = gameDoc.toJSON() as unknown as SeasonGameRecord;
-        const [homeTeamDoc, awayTeamDoc] = await Promise.all([
-          db.seasonTeams.findOne({ selector: { id: game.homeSeasonTeamId } }).exec(),
-          db.seasonTeams.findOne({ selector: { id: game.awaySeasonTeamId } }).exec(),
-        ]);
-        if (!homeTeamDoc || !awayTeamDoc) throw new Error("Season team record not found");
-        const homeSeasonTeam = homeTeamDoc.toJSON() as unknown as SeasonTeamRecord;
-        const awaySeasonTeam = awayTeamDoc.toJSON() as unknown as SeasonTeamRecord;
-        // Derive managed side from actual game record (user may be home or away).
-        let managedTeam: 0 | 1 | null = null;
-        if (asManager && userSeasonTeamId) {
-          managedTeam = game.homeSeasonTeamId === userSeasonTeamId ? 1 : 0;
-        }
-        const setup = await buildSeasonGameSetup(
-          db,
-          game,
-          homeSeasonTeam,
-          awaySeasonTeam,
-          managedTeam,
-        );
-        const state: GameLocationState = { pendingGameSetup: setup, pendingLoadSave: null };
-        navigate("/game", { state });
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Unable to launch game. Please try again.";
-        appLog.error("[SeasonHomePage] launch game error:", err);
-        setSimError(msg);
-      } finally {
-        setLaunchingGame(false);
-      }
-    },
-    [nextGameId, seasonId, userSeasonTeamId, navigate],
-  );
+  const handlePlayNextGame = (choice: "manage" | "watch") => {
+    if (!nextGameId) return;
+    const state: LeagueGameLocationState = { choice };
+    navigate(leagueGamePath(nextGameId), { state });
+  };
 
   const handleAutoSimNextGame = React.useCallback(async () => {
     if (!nextGameId || !seasonId || launchingGame) return;
@@ -228,9 +191,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     );
   }
 
-  const statusLabel =
-    season.status === "active" ? "Active" : season.status === "complete" ? "Complete" : "Abandoned";
-
   const championName =
     season.status === "complete" && season.championTeamId
       ? (teamNameById[season.championTeamId] ?? null)
@@ -246,9 +206,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <SeasonTitle>
-        {season.name} <StatusChip $status={season.status}>{statusLabel}</StatusChip>
-      </SeasonTitle>
+      <SeasonName season={season} />
 
       {championName !== null && (
         <ChampionBanner role="status" aria-label="Season champion">
@@ -348,25 +306,19 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                 <GameActionBtn
                   type="button"
                   $variant="primary"
-                  onClick={() => {
-                    void handlePlayNextGame(true);
-                  }}
+                  onClick={() => handlePlayNextGame("manage")}
                   disabled={launchingGame}
-                  aria-busy={launchingGame}
-                  aria-label={launchingGame ? "Loading game…" : "Play next game in Manager Mode"}
+                  aria-label="Play next game in Manager Mode"
                   data-testid="play-next-game-button"
                 >
-                  {launchingGame ? "Loading…" : "▶ Play in Manager Mode"}
+                  ▶ Play in Manager Mode
                 </GameActionBtn>
                 <GameActionBtn
                   type="button"
                   $variant="secondary"
-                  onClick={() => {
-                    void handlePlayNextGame(false);
-                  }}
+                  onClick={() => handlePlayNextGame("watch")}
                   disabled={launchingGame}
-                  aria-busy={launchingGame}
-                  aria-label={launchingGame ? "Loading game…" : "Watch next game"}
+                  aria-label="Watch next game"
                   data-testid="watch-next-game-button"
                 >
                   👁 Watch
