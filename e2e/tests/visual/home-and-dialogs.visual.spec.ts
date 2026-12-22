@@ -51,7 +51,8 @@ test.describe("Visual", () => {
     await expect(help.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByTestId("instructions-modal")).toHaveScreenshot(
       "instructions-modal-default.png",
-      { maxDiffPixelRatio: 0.05 },
+      // WebKit in CI is slow to capture a page inside a frame.
+      { maxDiffPixelRatio: 0.05, timeout: 20_000 },
     );
   });
 });

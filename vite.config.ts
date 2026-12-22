@@ -5,6 +5,8 @@ import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
+import { offlineList } from "./scripts/broadcast/offlineList";
+
 /** Serves the built help pages in `vite dev`, which otherwise ignores folders in `public/`. */
 const helpPagesInDev = (): Plugin => ({
   name: "help-pages-in-dev",
@@ -32,6 +34,15 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: true,
     rollupOptions: {
       output: {
+        // Kept in their own folder so the service worker can leave them out of the first install.
+        chunkFileNames: ({ moduleIds }) =>
+          moduleIds.some((id) =>
+            /\/node_modules\/three\/|\/features\/broadcast\/(renderer|components\/BroadcastStage)\//.test(
+              id.split(path.sep).join("/"),
+            ),
+          )
+            ? "assets/broadcast/[name]-[hash].js"
+            : "assets/[name]-[hash].js",
         manualChunks(id) {
           const normalizedId = id.split(path.sep).join("/");
           if (
@@ -75,6 +86,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     helpPagesInDev(),
+    offlineList(path.resolve(__dirname, "dist")),
     VitePWA({
       strategies: "injectManifest",
       srcDir: ".",
@@ -89,8 +101,15 @@ export default defineConfig(({ mode }) => ({
           "manifest.webmanifest",
           "help/pagefind/**",
         ],
-        // Pagefind also writes ready-made search boxes, which the help does not use.
-        globIgnores: ["help/pagefind/*{ui,highlight}.*", "help/pagefind/wasm.unknown.*"],
+        globIgnores: [
+          // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
+          "assets/broadcast/**",
+          "**/*.worker-*.js",
+          "broadcast/**",
+          // Pagefind also writes ready-made search boxes, which the help does not use.
+          "help/pagefind/*{ui,highlight}.*",
+          "help/pagefind/wasm.unknown.*",
+        ],
       },
     }),
   ] as ViteUserConfig["plugins"],

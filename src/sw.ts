@@ -1,5 +1,7 @@
 /// <reference lib="webworker" />
 
+import { CODE_CACHE, MEDIA_CACHE } from "@feat/broadcast/offline/cacheNames";
+import { neverAPage } from "@feat/broadcast/offline/isPage";
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
 import {
@@ -8,6 +10,7 @@ import {
   precacheAndRoute,
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
+import { CacheFirst, NetworkFirst } from "workbox-strategies";
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
@@ -49,7 +52,39 @@ cleanupOutdatedCaches();
 // SPA navigation fallback — serve the precached index.html for every
 // same-origin navigation request so client-side routes work while offline.
 // ---------------------------------------------------------------------------
-registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html")));
+// License texts opened from the credits page are files, not pages of the app.
+registerRoute(
+  new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: [/^\/broadcast\//] }),
+);
+
+// ---------------------------------------------------------------------------
+// 3D Broadcast — too large to install for people who never open it, so whatever
+// it loads is kept from then on and it works offline afterwards. Code has a hash
+// in its name; models and sounds do not, so those are checked when online.
+// offlineCopy.ts saves the rest and clears out old files.
+// Voices are left alone: the booth manages its own download.
+// ---------------------------------------------------------------------------
+// The page saves files with a plain request; imports and images ask with other headers.
+const SAVED_BY_PAGE = { ignoreVary: true };
+registerRoute(
+  ({ url, sameOrigin }) =>
+    sameOrigin && /\/assets\/(broadcast\/|[^/]*\.worker-)/.test(url.pathname),
+  new CacheFirst({
+    cacheName: CODE_CACHE,
+    matchOptions: SAVED_BY_PAGE,
+    plugins: [neverAPage],
+  }),
+);
+registerRoute(
+  ({ url, sameOrigin }) =>
+    sameOrigin && /\/broadcast\/(characters|ballpark|audio)\//.test(url.pathname),
+  new NetworkFirst({
+    cacheName: MEDIA_CACHE,
+    matchOptions: SAVED_BY_PAGE,
+    networkTimeoutSeconds: 8,
+    plugins: [neverAPage],
+  }),
+);
 
 // Take immediate control of all open tabs on first install.
 clientsClaim();

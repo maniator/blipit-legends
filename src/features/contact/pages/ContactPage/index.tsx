@@ -1,7 +1,7 @@
 import * as React from "react";
 
-import { HELP_HOME } from "@feat/help/helpAddress";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useBackFromHelp } from "@feat/help/hooks/useBackFromHelp";
+import { useSearchParams } from "react-router";
 
 import {
   BackBtn,
@@ -62,8 +62,7 @@ function buildIssueUrl(fromErrorBoundary: boolean, reportedUrl?: string): string
 }
 
 const ContactPage: React.FunctionComponent = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const handleBack = useBackFromHelp("/");
   const [searchParams] = useSearchParams();
   const [isOnline, setIsOnline] = React.useState(() => navigator.onLine);
 
@@ -77,20 +76,6 @@ const ContactPage: React.FunctionComponent = () => {
       window.removeEventListener("offline", handleOffline);
     };
   }, []);
-
-  const handleBack = () => {
-    // The help is outside the app, so only the browser knows that the player came from there.
-    const isFirstPage = location.key === "default";
-    const cameFromHelp =
-      isFirstPage && document.referrer.startsWith(`${window.location.origin}${HELP_HOME}`);
-    if (cameFromHelp && window.history.length > 1) {
-      window.history.back();
-      return;
-    }
-    // Opened from the help in a game, in its own tab. Closing it shows the game again.
-    if (cameFromHelp) window.close();
-    navigate("/");
-  };
 
   const source = searchParams.get("source");
   const fromErrorBoundary = source === "error-boundary";

@@ -67,6 +67,14 @@ test("Report a bug goes straight to the report page", async ({ page }) => {
   await expect(page).toHaveURL(/\/help\/$/);
 });
 
+test("Credits are one tap from the help, and go back there", async ({ page }) => {
+  await page.goto("/help/");
+  await page.getByRole("link", { name: "Credits and licenses" }).click();
+  await expect(page.getByRole("heading", { name: "Credits" })).toBeVisible();
+  await page.getByRole("button", { name: "Go back to help" }).click();
+  await expect(page).toHaveURL(/\/help\/$/);
+});
+
 test.describe("Help during a game", () => {
   test("a link into the app opens beside the game, which stays as it was", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "helpbug" });

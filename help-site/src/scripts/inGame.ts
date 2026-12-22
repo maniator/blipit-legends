@@ -25,12 +25,12 @@ const handleClick = (event: MouseEvent): void => {
  * App pages that can open beside a game. Starting or loading a second game would change the
  * Manager Mode settings and saves of the one being played, so links to those pages become plain
  * text. An app installed on an iPhone or iPad opens links in Safari, which can't see the app's
- * teams and stats, so only the bug report is left there.
+ * teams and stats, so only pages without either stay links there.
  */
 const isInstalledOnIos = "standalone" in navigator && navigator.standalone === true;
 const PAGES_BESIDE_GAME = isInstalledOnIos
-  ? ["/contact"]
-  : ["/contact", "/teams", "/teams/new", "/stats"];
+  ? ["/contact", "/credits"]
+  : ["/contact", "/credits", "/teams", "/teams/new", "/stats"];
 
 const unlinkOtherAppPages = (): void => {
   for (const link of document.querySelectorAll<HTMLAnchorElement>("main a[href^='/']")) {

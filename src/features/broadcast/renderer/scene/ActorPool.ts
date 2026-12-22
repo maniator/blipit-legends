@@ -1,0 +1,191 @@
+import { groundHeight } from "@feat/broadcast/field/ground";
+import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
+import type {
+  Character,
+  CharacterLibrary,
+  CharacterSpec,
+  TeamLook,
+} from "@feat/broadcast/renderer/types";
+import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
+import { faceFor } from "@feat/broadcast/timeline/moods";
+import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
+import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { Object3D, PerspectiveCamera } from "three";
+import { Frustum, Matrix4, Sphere, Vector3 } from "three";
+
+interface Entry {
+  character: Character;
+  usedAt: number;
+}
+
+/** Enough for both sides, runners, umpires and a reliever, with headgear variants kept warm. */
+const KEEP = 44;
+/** The clock waits this early in a script until its whole cast is built. */
+export const SETTING_UP = 0.25;
+/** Metres, through the reference lens, within which a face is large enough to read. */
+const FACES_WITHIN = 16;
+/** Half-angle tangent of the 50° lens that detail distances are measured with. */
+const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
+
+const keyOf = (track: ActorTrack): string => {
+  const { head, glove } = track.equipment;
+  return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
+};
+
+/** Turns actor tracks into posed characters, reusing one character per player and outfit. */
+export class ActorPool {
+  private readonly entries = new Map<string, Entry>();
+  private readonly frustum = new Frustum();
+  private readonly matrix = new Matrix4();
+  private readonly sphere = new Sphere(new Vector3(), 2.2);
+  private frameNumber = 0;
+  private current: PlayScript | null = null;
+  private earlier: PlayScript | null = null;
+
+  constructor(
+    private readonly root: Object3D,
+    private readonly library: CharacterLibrary,
+    private readonly looks: readonly [TeamLook, TeamLook],
+  ) {}
+
+  private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {
+    const { team, playerId, equipment, throws } = track;
+    const { before, after } = script.event;
+    const find = (state: typeof before): string | undefined =>
+      team !== null && playerId ? state.playerOverrides?.[team]?.[playerId]?.nickname : undefined;
+    const name = find(before) ?? find(after) ?? "";
+    const id = `${team === null ? "ump" : before.teams[team]}:${playerId ?? track.role}`;
+    return {
+      id,
+      kind: team === null ? "umpire" : track.role.startsWith("coach_") ? "coach" : "player",
+      look: team === null ? null : this.looks[team],
+      jerseyName: name.split(/\s+/).pop()?.toUpperCase() ?? "",
+      jerseyNumber: String(1 + Math.floor(cosmeticFor(`number:${id}`).next() * 68)),
+      head: equipment.head,
+      glove: equipment.glove,
+      throws,
+      catcherGear: equipment.glove === "mitt",
+    };
+  }
+
+  private entryFor(track: ActorTrack, script: PlayScript): Entry {
+    const key = keyOf(track);
+    let entry = this.entries.get(key);
+    if (!entry) {
+      // New people count as just used: otherwise the first to go would be whoever was built last.
+      const character = this.library.create(this.specFor(track, script));
+      entry = { character, usedAt: this.frameNumber };
+      entry.character.object.name = `actor:${key}`;
+      this.root.add(entry.character.object);
+      this.entries.set(key, entry);
+    }
+    return entry;
+  }
+
+  /** Puts one of each kind of person in the scene while their materials are being prepared. */
+  async rehearse(prepare: () => Promise<void>): Promise<void> {
+    const extras = (["cap", "helmet", "mask"] as const).map((head) =>
+      this.library.create({
+        id: `rehearsal:${head}`,
+        kind: head === "mask" ? "umpire" : "player",
+        look: head === "mask" ? null : this.looks[head === "cap" ? 0 : 1],
+        jerseyName: "",
+        jerseyNumber: "0",
+        head,
+        glove: head === "cap" ? "field" : "none",
+        throws: "R",
+        catcherGear: false,
+      }),
+    );
+    extras.forEach(({ object }) => this.root.add(object));
+    try {
+      await prepare();
+    } finally {
+      for (const extra of extras) {
+        this.root.remove(extra.object);
+        extra.dispose();
+      }
+    }
+  }
+
+  /** Builds at most one missing character, so a new cast never stalls a frame. */
+  prepare(script: PlayScript): boolean {
+    const missing = script.actors.find((track) => !this.entries.has(keyOf(track)));
+    if (missing) this.entryFor(missing, script).character.object.visible = false;
+    return missing !== undefined;
+  }
+
+  update(script: PlayScript, time: number, camera: PerspectiveCamera): void {
+    this.frameNumber++;
+    this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.matrix);
+    if (script !== this.current) {
+      // A replay of an old play has no use for how the newest one went.
+      const follows = this.current && this.current.event.seq < script.event.seq;
+      this.earlier = follows ? this.current : null;
+      this.current = script;
+    }
+    const surroundings = { ball: sampleBall(script, time), earlier: this.earlier };
+    for (const track of script.actors) {
+      if (time < track.visible[0] || time > track.visible[1]) continue;
+      // As a play opens, people still being built join over the next frames instead of all in one.
+      if (time < SETTING_UP && !this.entries.has(keyOf(track))) continue;
+      const entry = this.entryFor(track, script);
+      entry.usedAt = this.frameNumber;
+      const distance = this.place(entry.character, track, time, camera);
+      if (distance < FACES_WITHIN)
+        entry.character.setFace?.(faceFor(script, track, time, surroundings));
+    }
+    for (const { character, usedAt } of this.entries.values())
+      if (usedAt !== this.frameNumber) character.object.visible = false;
+    if (this.entries.size > KEEP) this.evict(script);
+  }
+
+  /** Returns how far away the person appears to be; infinitely far when out of the picture. */
+  private place(
+    character: Character,
+    track: ActorTrack,
+    time: number,
+    camera: PerspectiveCamera,
+  ): number {
+    const { root, scale, pose, hasBat } = sampleActor(track, time);
+    const { object } = character;
+    const ground = groundHeight(...root.at);
+    object.position.set(root.at[0], ground, root.at[1]);
+    object.rotation.y = root.yaw;
+    object.scale.setScalar(scale);
+    // A slide carries the body metres from its root, in the direction the player faces.
+    const [x, , z] = toWorld(root, scale, pose.pelvis);
+    this.sphere.center.set(x, ground + 1, z);
+    object.visible = this.frustum.intersectsSphere(this.sphere);
+    if (!object.visible) return Infinity;
+    // A long lens brings people close: what matters is how large they are in the picture.
+    const zoom = Math.tan((camera.fov * Math.PI) / 360) / REFERENCE_LENS;
+    const distance = camera.position.distanceTo(this.sphere.center) * zoom;
+    character.setDistance(distance);
+    character.applyPose(solvePose(pose, REST_SKELETON));
+    character.setBat(hasBat ? pose.batDir : null);
+    return distance;
+  }
+
+  /** Lets the longest unused go, but never anyone in this play: the clock waits for its cast. */
+  private evict(script: PlayScript): void {
+    const cast = new Set(script.actors.map(keyOf));
+    const old = [...this.entries]
+      .filter(([key]) => !cast.has(key))
+      .sort((a, b) => a[1].usedAt - b[1].usedAt);
+    for (const [key, entry] of old.slice(0, this.entries.size - KEEP)) {
+      this.root.remove(entry.character.object);
+      entry.character.dispose();
+      this.entries.delete(key);
+    }
+  }
+
+  dispose(): void {
+    for (const { character } of this.entries.values()) {
+      this.root.remove(character.object);
+      character.dispose();
+    }
+    this.entries.clear();
+  }
+}
