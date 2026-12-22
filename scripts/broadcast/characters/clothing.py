@@ -4,8 +4,8 @@ from pathlib import Path
 
 import numpy as np
 from athlete import MORPHS
-from garments import BELT, collar, ramp, suit
-from meshops import Nearest, clip, compact, even_hems, normals, smooth, subdivide, triangulate
+from garments import BELT, neckline, ramp, suit
+from meshops import Nearest, clip, even_hems, normals, smooth, subdivide
 from part import Part, join, slab
 
 
@@ -18,20 +18,15 @@ def jersey(athlete, work):
     v, f, w, m = garment(work, "jersey")
     v, f, w, m = clip(v, f, v[:, 1] - (BELT - 0.010), w, m)  # the belt hides the join
     # The neckband lies on the skin and moves with it, so it neither stands up nor lets skin through.
-    skin_f = triangulate(athlete.group("body"))
-    skin_f = skin_f[np.all((athlete.vertices[skin_f, 1] > 1.36) & (np.abs(athlete.vertices[skin_f, 0]) < 0.22), axis=1)]
-    used, skin_f, skin_v = compact(skin_f, athlete.vertices)
-    skin_v, skin_f, skin_w, skin_m = subdivide(skin_v, skin_f, athlete.bone_weights()[used], athlete.morphs()[used], levels=2)
-    near = (1 - ramp(collar(v) - v[:, 1], 0.012, 0.075)) * (np.abs(v[:, 0]) < 0.17) * (v[:, 1] > 1.40)
-    near = smooth(near, f, 6)
-    close, lookup = near > 0.01, Nearest(skin_v)
-    move, follow, shape = np.zeros_like(v), w.copy(), m.copy()
-    move[close] = lookup.blend(v[close], skin_v, 3) + normals(v, f)[close] * 0.0045 - v[close]
-    follow[close] = lookup.blend(v[close], skin_w, 6)
-    shape[close] = lookup.blend(v[close], skin_m, 6)
+    skin = np.load(Path(work) / "torso.npz")
+    lookup = Nearest(skin["v"])
+    near = smooth(1 - ramp(neckline(v), 0.004, 0.045), f, 6)
+    close = near > 0.01
+    move, follow = np.zeros_like(v), w.copy()
+    move[close] = lookup.blend(v[close], skin["v"], 3) + normals(v, f)[close] * 0.0045 - v[close]
+    follow[close] = lookup.blend(v[close], skin["w"], 6)
     v = v + smooth(move * near[:, None], f, 4)
     w = w + (smooth(follow, f, 2) - w) * near[:, None]
-    m = m + (smooth(shape, f, 4) - m) * near[:, None, None]
     part = Part("jersey", v, f, w, m, "jersey")
     armhole = lambda p: np.abs(p[:, 0]) - 0.205 + 0.15 * (p[:, 1] - 1.35)  # noqa: E731
     part.split("sleeve", armhole).split("front", lambda p: p[:, 2] - 0.005)
@@ -41,7 +36,10 @@ def jersey(athlete, work):
 def pants(athlete, work, name):
     v, f, w, m = garment(work, name)
     v, f, w, m = clip(v, f, BELT - 0.008 - v[:, 1], w, m)
-    part = Part(name, v, f, w, m, "pants", density=0.8)
+    # The thighs leave room between them, or a bigger wearer's would grow through each other.
+    apart = (np.abs(v[:, 0]) ** 4 + (0.020 * ramp(-v[:, 1], -0.87, -0.81)) ** 4) ** 0.25
+    v[:, 0] = np.where(v[:, 0] < 0, -apart, apart)
+    part = Part(name, v, f, w, m, "pants")
     knee, hip, foot = (athlete.joints[f"{b}_l"] for b in ("calf", "thigh", "foot"))
     middle = lambda p: np.interp(p[:, 1], [foot[1], knee[1], hip[1]], [foot[2] - 0.01, knee[2] - 0.01, 0.0])  # noqa: E731
     return part.split("left", lambda p: p[:, 0]).split("front", lambda p: p[:, 2] - middle(p))

@@ -15,13 +15,14 @@ import {
 
 import { assemble, liningOf } from "./assemble";
 import type { CharacterAssets, Level } from "./assets";
-import { createDecals } from "./decals";
+import { createDecals, decalInks } from "./decals";
 import { EXPRESSIONS, LivingFace } from "./expression";
 import type { Identity } from "./identity";
 import { createKitMaterial } from "./kitMaterial";
 import { createOutfit } from "./outfit";
 import { CharacterRig } from "./rig";
 import { createSkinMaterial } from "./skinMaterial";
+import { trait } from "./traits";
 import { HAT_GAP } from "./tuck";
 
 /** Metres at which each level gives way to the next, for a normal (50 degree) lens. */
@@ -75,8 +76,13 @@ export const createCharacter = (
   const face = assets.faces.get(identity.face);
   if (!face) throw new Error(`Unknown face ${identity.face}`);
   const rig = new CharacterRig();
-  const decals = createDecals(spec, outfit, DECAL_WIDTH[quality]);
-  const kit = createKitMaterial(assets.textures, decals, outfit.paints.belt.base);
+  const decals = createDecals(spec, DECAL_WIDTH[quality]);
+  const lettering = decals && { map: decals, inks: decalInks(outfit) };
+  const dirt = { value: 0 };
+  const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, {
+    amount: dirt,
+    seed: trait(spec.id, "dirt"),
+  });
   const skin = createSkinMaterial(assets.textures, face, identity);
 
   const object = new Group();
@@ -197,6 +203,9 @@ export const createCharacter = (
       locate(bottom, handTurn);
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
+    },
+    setDirt: (amount) => {
+      dirt.value = amount;
     },
     setDistance,
     dispose: () => {

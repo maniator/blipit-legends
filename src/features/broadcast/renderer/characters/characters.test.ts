@@ -14,7 +14,7 @@ import { EXPRESSIONS } from "./expression";
 import { ballplayerOffsets, frameOf } from "./frame";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
-import { contrasting, createOutfit } from "./outfit";
+import { contrasting, createOutfit, letterColor } from "./outfit";
 import people from "./people.json";
 import { CharacterRig, MIRRORED_BONES, RIG_BONES } from "./rig";
 import { applyShapes } from "./shape";
@@ -196,8 +196,9 @@ describe("outfit", () => {
     const road = base({ ...player, look: { ...player.look!, home: false } });
     expect(base(player).cap.base).toBe(0x14305e);
     expect(base(player).jersey.base).not.toBe(road.jersey.base);
-    const umpire = base({ ...player, kind: "umpire", look: null });
-    expect(umpire.jersey.base).toBe(umpire.jersey.trim);
+    const umpire: CharacterSpec = { ...player, kind: "umpire", look: null };
+    expect(base(umpire).jersey.base).toBe(0x1c2230);
+    expect(createOutfit(umpire, createIdentity(umpire)).trimming).toEqual([0, 1, 0]);
   });
 
   it("falls back when a color cannot be read or would not stand out", () => {
@@ -205,6 +206,10 @@ describe("outfit", () => {
     expect(createOutfit(spec, createIdentity(spec)).paints.cap.base).toBe(0x1f3a68);
     expect(contrasting(0xffffff, 0xfefefe)).not.toBe(0xfefefe);
     expect(contrasting(0xffffff, 0x14305e)).toBe(0x14305e);
+    const gray = 0x9ea2a7;
+    expect(letterColor(gray, 0xffffff, 0x14305e), "pale club on road gray").toBe(0x14305e);
+    expect(letterColor(0xffffff, 0xc8102e, 0x14305e), "keeps its first color").toBe(0xc8102e);
+    expect(letterColor(gray, 0xa0a0a0, 0xb0b0b0), "two grays").toBe(0x17181b);
   });
 });
 

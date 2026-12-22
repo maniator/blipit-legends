@@ -2,7 +2,7 @@
 
 import numpy as np
 from garments import collar, ramp, sleeve
-from meshops import Nearest, edges, hollows
+from meshops import Nearest, edges, hollows, smooth as even
 from part import ZONES
 from scans import SURFACES
 from raster import bleed, blur, gather, noise, rasterize, to_tangent
@@ -259,12 +259,15 @@ def paint(athlete, parts, near, size):
         smooth = gather(low, low_bary, near[part.name], part.n)
         tangent = to_tangent(world, part.v, smooth, part.uv, near[part.name], low, height)
         normal[low >= 0] = tangent[low >= 0]
-        ao = gather(owner, bary, part.f, part.ao[:, None])[hit][:, 0]
+        garment = part.name in ("jersey", "pants", "pants_high")
+        # Loose cloth moves, so it keeps only a soft trace of the shade it hung in.
+        open_sky = 0.5 + 0.5 * even(part.ao, part.f, 12) if garment else part.ao
+        ao = gather(owner, bary, part.f, open_sky[:, None])[hit][:, 0]
         shade = np.clip(0.30 + 0.75 * ao, 0, 1) * sheet.shade * (1 + cloth * 0.012 * sheet.grain[1])
-        if part.name in ("jersey", "pants", "pants_high"):  # creases gather shadow, ridges catch light
+        if garment:  # creases gather shadow, ridges catch light
             crease = sum(hollows(part.v, part.f, part.n, steps) / depth for steps, depth in ((8, 0.0011), (40, 0.0050)))
             crease = gather(owner, bary, part.f, crease[:, None])[hit][:, 0]
-            shade *= 1 - 0.20 * np.clip(crease, -0.35, 1.6)
+            shade *= 1 - 0.18 * np.tanh(crease)
         if part.name in ("glove", "mitt"):
             fold = sum(hollows(part.v, part.f, part.n, steps) / depth for steps, depth in ((6, 0.0006), (30, 0.0030)))
             shade *= 1 - 0.24 * np.clip(gather(owner, bary, part.f, fold[:, None])[hit][:, 0], -0.4, 1.8)

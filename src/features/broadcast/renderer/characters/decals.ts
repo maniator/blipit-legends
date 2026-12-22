@@ -1,6 +1,7 @@
 import type { CharacterSpec } from "@feat/broadcast/renderer/types";
-import { CanvasTexture, Color, SRGBColorSpace } from "three";
+import { CanvasTexture, Color } from "three";
 
+import { type BlockText, canDraw, drawBlock } from "./blockLetters";
 import { contrasting, type Outfit } from "./outfit";
 
 /**
@@ -24,107 +25,91 @@ export const DECAL_TILES: Record<string, Tile> = {
 export const DECAL_BLANK: readonly [number, number] = [0.99, 0.01];
 
 const FONT = '"Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif';
-const css = (hex: number) => `#${new Color(hex).getHexString()}`;
+/** The texture says where cloth is sewn on, green, and where that is the letter itself, also red. */
+const EDGE = "#0f0";
+const FILL = "#ff0";
 
-interface Lettering {
-  text: string;
-  x: number;
-  y: number;
-  height: number;
-  maxWidth: number;
-  arch?: number;
-  fill: string;
-  edge: string;
-}
+/** Colors of the border and the letter, on the jersey and then on the cap. */
+export const decalInks = ({ paints: { jersey, cap } }: Outfit): Color[] =>
+  [
+    contrasting(jersey.trim, 0xf5f5f2, jersey.base),
+    jersey.trim,
+    contrasting(cap.trim, 0xf5f5f2, cap.base),
+    cap.trim,
+  ].map((hex) => new Color(hex));
 
-const letter = (g: CanvasRenderingContext2D, options: Lettering) => {
-  const { text, x, y, height, maxWidth, arch = 0, fill, edge } = options;
-  g.font = `900 ${height}px ${FONT}`;
+/** Block letters where the alphabet has them; anything else falls back to a font on the device. */
+const letter = (g: CanvasRenderingContext2D, options: BlockText) => {
+  if (canDraw(options.text)) return drawBlock(g, options);
+  const { text, x, y, height, maxWidth, layers } = options;
+  g.save();
+  g.font = `900 ${height * 1.2}px ${FONT}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.lineJoin = "round";
-  const gap = height * 0.05;
-  const widths = [...text].map((c) => g.measureText(c).width + gap);
-  const total = widths.reduce((a, b) => a + b, 0);
-  const squeeze = Math.min(1, maxWidth / total);
-  let cursor = -total / 2;
-  [...text].forEach((c, i) => {
-    const middle = cursor + widths[i] / 2;
-    cursor += widths[i];
-    const t = total > 0 ? middle / (total / 2) : 0;
-    g.save();
-    g.translate(x + middle * squeeze, y + arch * t * t);
-    g.rotate(Math.atan2(2 * arch * t, (total * squeeze) / 2));
-    g.scale(squeeze, 1);
-    g.strokeStyle = edge;
-    g.lineWidth = height * 0.16;
-    g.strokeText(c, 0, 0);
-    g.fillStyle = fill;
-    g.fillText(c, 0, 0);
-    g.restore();
-  });
+  for (const { color, grow } of layers) {
+    g.fillStyle = g.strokeStyle = color;
+    g.lineWidth = grow * 2 * height;
+    if (grow > 0) g.strokeText(text, x, y, maxWidth);
+    g.fillText(text, x, y, maxWidth);
+  }
+  g.restore();
 };
 
-export const createDecals = (
-  spec: CharacterSpec,
-  outfit: Outfit,
-  width: number,
-): CanvasTexture | null => {
+export const createDecals = (spec: CharacterSpec, width: number): CanvasTexture | null => {
   if (!spec.look || typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = width / 2;
   const g = canvas.getContext("2d");
   if (!g) return null;
-  const { jersey, cap } = outfit.paints;
-  const fill = css(jersey.trim);
-  const edge = css(contrasting(jersey.trim, jersey.base, 0xf5f5f2));
   const h = canvas.height;
-  // Clear pixels are black, which would bleed a dark outline around the jersey's lettering.
-  g.fillStyle = "rgba(255, 255, 255, 0.004)";
-  g.fillRect(0, 0, width / 2, h);
-  g.fillRect(width / 2, 0, width / 2, h / 2);
-
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, width, h);
+  const sewn = (grow: number) => [
+    { color: EDGE, grow },
+    { color: FILL, grow: 0 },
+  ];
   letter(g, {
-    text: spec.jerseyName.toUpperCase(),
+    text: spec.jerseyName,
     x: width * 0.25,
-    y: h * 0.15,
-    height: h * 0.13,
-    maxWidth: width * 0.4,
-    arch: h * 0.035,
-    fill,
-    edge: "transparent",
+    y: h * 0.17,
+    height: h * 0.15,
+    maxWidth: width * 0.36,
+    arch: h * 0.03,
+    weight: 0.19,
+    layers: [{ color: FILL, grow: 0 }],
   });
   letter(g, {
     text: spec.jerseyNumber,
     x: width * 0.25,
-    y: h * 0.57,
-    height: h * 0.54,
-    maxWidth: width * 0.34,
-    fill,
-    edge,
+    y: h * 0.56,
+    height: h * 0.45,
+    maxWidth: width * 0.32,
+    weight: 0.21,
+    layers: sewn(0.028),
   });
   letter(g, {
-    text: spec.look.abbreviation.toUpperCase(),
+    text: spec.look.abbreviation,
     x: width * 0.75,
-    y: h * 0.19,
-    height: h * 0.25,
+    y: h * 0.17,
+    height: h * 0.21,
     maxWidth: width * 0.4,
-    fill,
-    edge,
+    arch: h * 0.03,
+    weight: 0.23,
+    layers: sewn(0.04),
   });
   letter(g, {
-    text: spec.look.abbreviation.slice(0, 1).toUpperCase(),
+    text: spec.look.abbreviation.slice(0, 1),
     x: width * 0.625,
     y: h * 0.75,
-    height: h * 0.36,
+    height: h * 0.31,
     maxWidth: width * 0.2,
-    fill: css(cap.trim),
-    edge: css(cap.base),
+    weight: 0.24,
+    layers: sewn(0.035),
   });
 
   const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
 };

@@ -11,6 +11,10 @@ const CC0 = {
   license: "CC0 1.0 (public domain)",
   licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
 };
+const CC_BY = {
+  license: "CC BY 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+};
 const APACHE = {
   license: "Apache License 2.0",
   licenseUrl: "https://www.apache.org/licenses/LICENSE-2.0",
@@ -41,6 +45,18 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         by: "MakeHuman community. Reshaped and simplified.",
         source: "http://www.makehumancommunity.org",
         ...CC0,
+      },
+      {
+        what: "Fielders’ gloves",
+        by: "“glove_6-6-20_deci600k”, a 3D scan by lamont-media. Simplified, recolored and fitted to our players.",
+        source: "https://sketchfab.com/3d-models/521804314ee74a3e976c84e235757ea0",
+        ...CC_BY,
+      },
+      {
+        what: "Baseball shoes",
+        by: "“Used Cleat 3D Scan - UltraHD Sample”, a 3D scan by 3dscanx. Simplified, recolored and fitted to our players.",
+        source: "https://sketchfab.com/3d-models/bea4014ee75241d98b0053641d15f91e",
+        ...CC_BY,
       },
     ],
   },

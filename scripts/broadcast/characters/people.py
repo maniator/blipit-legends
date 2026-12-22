@@ -1,11 +1,12 @@
 """Builds the people: photo faces, arms, hands, uniforms and hats, at three levels of detail.
 
-Run: python people.py <anny data dir> <folder of Rocketbox engine .glb files> [--clothes]
-`--clothes` skips the faces and beards, and needs only the avatars named in BODY and CLOTHES.
+Run: python people.py <anny data dir> <folder of Rocketbox engine .glb files> <work dir> [--clothes]
+`--clothes` skips the faces and beards, and needs only the avatar named in BODY.
 Writes people-{near,mid,far}.glb, faces/*, cloth and arm textures, and people.json and rig.json.
 """
 
 import json
+import pickle
 import sys
 from pathlib import Path
 
@@ -13,7 +14,7 @@ import grip
 import numpy as np
 from athlete import BUILDS, MORPHS, REST, Athlete
 from expressions import EXPRESSIONS
-from garments import ramp
+from garments import neckline, ramp
 from glb import Writer
 from helmet import helmet
 from lod import LEVELS, ordered, simplify
@@ -23,16 +24,15 @@ from mathutils.bvhtree import BVHTree
 from part import ZONES, Part
 from PIL import Image, ImageFilter
 from rig import full_weights, helpers, top_four
-from rocketbox import Person, linear, rounded, save
+from rocketbox import BODY, Person, linear, rounded, save
 from skin import landmarks
-from wardrobe import KNEE_PANTS, HatBlock, cap, cloth_texture, collar, garments, jersey, neckline, under_collar, undershirt
+from wardrobe import HatBlock, cap, collar, undershirt
 
 ROOT = REST.parents[4]
 OUT = ROOT / "public/broadcast/characters"
 RENDERER = ROOT / "src/features/broadcast/renderer/characters"
 
 # Who lends what. Every name is an avatar in Microsoft Rocketbox.
-BODY, CLOTHES = "sports-male-04", "male-adult-14"
 PLAYERS = [
     "sports-male-01", "sports-male-02", "sports-male-04", "business-male-02", "business-male-03", "business-male-05",
     "business-male-06", "construction-male-08", "male-adult-01", "male-adult-07", "male-adult-08", "male-adult-10",
@@ -52,7 +52,7 @@ JAW = (0.25, 0.36, 0.5, 0.3)
 
 # Triangles at the near level. Paired parts count once.
 BUDGET = {
-    "head": 3000, "arm": 420, "wrist": 80, "hand": 1150, "jersey": 2000, "pants": 1900, "pants_high": 1500, "collar": 380,
+    "head": 3000, "arm": 420, "wrist": 80, "hand": 1150, "collar": 380,
     "undershirt": 160, "cap": 1300, "helmet": 2600,
 }  # fmt: skip
 FIRMER = {"mid": {"cap": 1.3, "helmet": 1.3, "head": 1.1}, "far": {"cap": 1.8, "helmet": 1.5, "head": 1.4}}
@@ -277,17 +277,13 @@ def faces(tailor, bare):
 if __name__ == "__main__":
     tailor = Tailor(sys.argv[1], sys.argv[2])
     names = tailor.names
-    wearer, body = tailor.person(CLOTHES), tailor.person(BODY)
-    shirt_cloth, slacks = garments(tailor, wearer)
-    shirt, bare = jersey(tailor, wearer, shirt_cloth), body.cut(body.is_body)
-    leg_v, leg_f, leg_n, leg_uv, leg_w = rounded(*slacks)
-    knee = clip(leg_v, leg_f, leg_v[:, 1] - KNEE_PANTS, leg_n, leg_uv, leg_w)
+    body = tailor.person(BODY)
+    bare = body.cut(body.is_body)
+    sewn = pickle.loads((Path(sys.argv[3]) / "parts.pickle").read_bytes())["jersey"]
+    shirt = sewn.v, sewn.f, sewn.n, np.zeros((len(sewn.v), 2)), wide_enough(sewn, names)
     parts = [
-        tailor.part("jersey", "jersey", "cloth", *under_collar(shirt)),
-        tailor.part("pants", "pants", "cloth", leg_v, leg_f, leg_n, leg_uv, leg_w),
-        tailor.part("pants_high", "pants", "cloth", *knee),
         tailor.part("collar", "collar", "plain", *collar(tailor, shirt)),
-        tailor.part("undershirt", "undershirt", "plain", *undershirt(tailor, bare, shirt)),
+        tailor.part("undershirt", "undershirt", "plain", *undershirt(bare)),
         *arm_and_hand(tailor, bare),
     ]
     block = HatBlock(tailor.athlete)
@@ -297,7 +293,6 @@ if __name__ == "__main__":
         hat.w = wide_enough(hat, names)
         parts.append(hat)
 
-    cloth_texture(wearer.images["body_color"], wearer.images["body_normal"])
     arm_texture(body.images["body_color"], body.images["body_normal"])
     if "--clothes" not in sys.argv:
         beards(tailor)

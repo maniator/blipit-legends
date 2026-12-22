@@ -1,8 +1,20 @@
-import { Color, DoubleSide, MeshStandardMaterial, type Texture, Vector2, Vector4 } from "three";
+import {
+  Color,
+  DoubleSide,
+  type IUniform,
+  MeshStandardMaterial,
+  type Texture,
+  Vector2,
+  Vector3,
+  Vector4,
+} from "three";
 
 import { DECAL_RECTS } from "./assemble";
 import type { CharacterTextures } from "./assets";
 import { applySurface } from "./characterMaterial";
+
+/** Pinstripes across the cloth texture, which is 2.5 m wide: one every 28 mm. */
+const PINSTRIPES = "90.0";
 
 const KIT_HEAD = /* glsl */ `
 uniform sampler2D kitMask;
@@ -10,51 +22,103 @@ uniform sampler2D clothMap;
 uniform sampler2D clothNormal;
 uniform sampler2D decalMap;
 uniform float lettered;
-uniform vec3 beltColor;
+/** Strength of the piping, the cuff stripes and the pinstripes. */
+uniform vec3 trimming;
+uniform float dirt;
+uniform vec3 dirtSeed;
 uniform vec4 decalRects[ ${DECAL_RECTS.length} ];
+uniform vec3 decalInks[ 4 ];
 varying vec3 vDecal;
+
+float hash13( vec3 p ) {
+  p = fract( p * 0.1031 );
+  p += dot( p, p.zyx + 31.32 );
+  return fract( ( p.x + p.y ) * p.z );
+}
+float cloud( vec3 p ) {
+  vec3 i = floor( p );
+  vec3 f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  vec2 e = vec2( 0.0, 1.0 );
+  return mix(
+    mix( mix( hash13( i ), hash13( i + e.yxx ), f.x ), mix( hash13( i + e.xyx ), hash13( i + e.yyx ), f.x ), f.y ),
+    mix( mix( hash13( i + e.xxy ), hash13( i + e.yxy ), f.x ), mix( hash13( i + e.xyy ), hash13( i + e.yyy ), f.x ), f.y ),
+    f.z );
+}
+/** 1 within \`reach\` of 0, soft by one pixel. */
+float band( float d, float reach ) {
+  float soft = fwidth( d ) + 1e-5;
+  return 1.0 - smoothstep( reach - 0.5 * soft, reach + 0.5 * soft, abs( d ) );
+}
 `;
 
 /** Sheets: 0 gear atlas, 1 jersey, 2 pants, 3 untextured. */
 const KIT_COLOR = /* glsl */ `
 #include <color_fragment>
 vec3 detail = texture2D( kitMask, vNormalMapUv ).rgb;
-vec3 weave = texture2D( clothMap, vNormalMapUv ).rgb;
+float drape = texture2D( clothMap, vNormalMapUv ).r;
 float metal = vTrim.a;
 if ( vSheet > 2.5 ) {
   detail = vec3( 1.0, 0.0, vTrim.a );
   metal = 0.0;
-  // The six panels of a cap meet at stitched seams.
+  // The six panels of a cap meet at stitched seams, and rows of stitching stiffen its bill.
   float seam = min( abs( vRest.x ), min( abs( vRest.x * 0.5 + ( vRest.z - 0.045 ) * 0.866 ), abs( vRest.x * 0.5 - ( vRest.z - 0.045 ) * 0.866 ) ) );
   float crown = step( 1.765, vRest.y ) * step( vRest.z, 0.15 ) * step( 0.85, vTrim.a );
   detail.r -= 0.35 * crown * smoothstep( 0.0014, 0.0004, seam );
+  float brim = step( 0.152, vRest.z ) * step( 0.85, vTrim.a );
+  float row = ( vRest.z + 6.0 * vRest.x * vRest.x ) / 0.0065;
+  float wide = fwidth( row );
+  detail.r -= 0.22 * brim * smoothstep( 0.34, 0.46, abs( fract( row ) - 0.5 ) ) * clamp( 1.0 - 2.0 * wide, 0.0, 1.0 );
+  // Wool shows as a fine unevenness; hard shells are smooth.
+  detail.r *= 1.0 + 0.16 * step( 0.85, vTrim.a ) * ( cloud( vRest.xyz * 900.0 ) - 0.5 ) * clamp( 1.0 - 500.0 * fwidth( vRest.y ), 0.0, 1.0 );
 } else if ( vSheet > 0.5 ) {
   float trimmed;
-  float edge = fwidth( vRest.x ) + 1e-5;
+  float pin = vNormalMapUv.x * ${PINSTRIPES};
+  float across = abs( fract( pin ) - 0.5 );
+  float thin = fwidth( pin );
+  float stripes = trimming.z * ( 1.0 - smoothstep( 0.035, 0.035 + max( thin, 0.02 ), across ) ) * clamp( 0.25 / max( thin, 0.0001 ), 0.0, 1.0 );
   if ( vSheet < 1.5 ) {
-    float piping = vRest.z > 0.0 ? smoothstep( 0.0030 + edge, 0.0030, abs( abs( vRest.x ) - 0.022 ) ) : 0.0;
-    float cuff = smoothstep( 0.0, 0.012, vRest.w - 0.70 ) * smoothstep( 0.0, 0.012, 0.77 - vRest.w );
-    trimmed = max( piping, cuff );
+    float front = step( 0.0, vRest.z );
+    float cuff = band( vRest.w - 0.735, 0.026 );
+    trimmed = max( front * band( abs( vRest.x ) - 0.024, 0.0032 ) * trimming.x, cuff * trimming.y );
   } else {
-    float stripe = abs( vRest.z - mix( 0.018, 0.012, vRest.y ) );
-    trimmed = smoothstep( 0.0060, 0.0045, stripe ) * step( 0.12, abs( vRest.x ) ) * step( vRest.y, 1.03 );
+    float stripe = vRest.z - mix( 0.018, 0.012, vRest.y );
+    trimmed = band( stripe, 0.0055 ) * step( 0.12, abs( vRest.x ) ) * step( vRest.y, 1.03 ) * trimming.x;
   }
-  detail = vec3( weave.r * 1.4, trimmed, mix( 0.92, 0.42, max( weave.g, weave.b ) ) );
+  detail = vec3( drape * 1.05, max( trimmed, stripes ), 0.92 );
   metal = 0.0;
 }
 diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
-if ( vSheet > 1.5 && vSheet < 2.5 ) {
-  diffuseColor.rgb = mix( diffuseColor.rgb, beltColor, weave.g );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.6, 0.61, 0.63 ), weave.b );
-}
 {
   vec2 inside = step( abs( vDecal.xy ), vec2( 0.5 ) );
   vec4 area = decalRects[ int( vDecal.z + 0.5 ) ];
   vec2 at = area.xy + vec2( vDecal.x + 0.5, 0.5 - vDecal.y ) * area.zw;
-  vec4 print = texture2D( decalMap, vec2( at.x, 1.0 - at.y ) );
-  diffuseColor.rgb = mix( diffuseColor.rgb, print.rgb, print.a * inside.x * inside.y * lettered );
+  // The tile changes from one vertex to the next, so the detail level follows the cloth instead.
+  vec2 dx = dFdx( vDecal.xy ) * abs( area.zw );
+  vec2 dy = dFdy( vDecal.xy ) * abs( area.zw );
+  vec2 sewnOn = textureGrad( decalMap, vec2( at.x, 1.0 - at.y ), dx, dy ).rg;
+  float sewn = sewnOn.g * inside.x * inside.y * lettered;
+  int ink = vDecal.z > 1.5 ? 2 : 0;
+  vec3 twill = mix( decalInks[ ink ], decalInks[ ink + 1 ], clamp( sewnOn.r / max( sewnOn.g, 0.01 ), 0.0, 1.0 ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, twill, sewn );
+  // The thread along the edge of a letter pulls it down into the cloth.
+  detail.r *= 1.0 - 0.8 * sewn * ( 1.0 - sewn );
+  detail.b = mix( detail.b, min( detail.b, 0.78 ), sewn );
 }
 diffuseColor.rgb *= detail.r;
+if ( dirt > 0.0 && vRest.y < 1.5 ) {
+  // Infield clay: hems and shoes first, then knees and seat, then a smear up one side from a slide.
+  vec3 spot = vRest.xyz + dirtSeed;
+  float grain = 0.65 * cloud( spot * vec3( 21.0, 13.0, 21.0 ) ) + 0.35 * cloud( spot * 74.0 );
+  float low = 1.0 - smoothstep( 0.02, 0.26, vRest.y );
+  float knee = exp( - pow( ( vRest.y - 0.50 ) / 0.075, 2.0 ) ) * smoothstep( 0.0, 0.05, vRest.z );
+  float side = smoothstep( 0.07, 0.17, vRest.x * sign( dirtSeed.x - 3.0 ) ) * smoothstep( 1.20, 0.95, vRest.y ) * smoothstep( 0.42, 0.62, vRest.y ) * step( abs( vRest.x ), 0.34 );
+  float worn = 0.55 * low * smoothstep( 0.0, 0.35, dirt ) + 0.62 * knee * smoothstep( 0.2, 0.8, dirt ) + 0.72 * side * smoothstep( 0.45, 1.0, dirt );
+  float clay = smoothstep( 0.55, 1.15, worn + 0.62 * grain ) * min( 1.0, worn * 1.5 ) * 0.8;
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.300, 0.150, 0.078 ) * ( 0.7 + 0.5 * grain ), clay );
+  detail.b = mix( detail.b, 0.96, clay );
+  metal *= 1.0 - clay;
+}
 `;
 
 /** Knit fibres stand off the surface: they catch light at grazing angles and soften its edge. */
@@ -80,10 +144,13 @@ const FACING = "float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;";
  */
 const FOLDED = `float faceDirection = gl_FrontFacing || ( vSheet > 0.5 && vSheet < 2.5 && vRest.w < 0.6 && vRest.y < 1.46 ) ? 1.0 : - 1.0;`;
 
+const BLANK = [0, 1, 2, 3].map(() => new Color());
+
 export const createKitMaterial = (
   textures: CharacterTextures,
-  decals: Texture | null,
-  belt: number,
+  decals: { map: Texture; inks: Color[] } | null,
+  trimming: readonly [piping: number, cuffs: number, pinstripes: number],
+  dirt: { amount: IUniform<number>; seed: number },
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({
     vertexColors: true,
@@ -106,9 +173,13 @@ export const createKitMaterial = (
       kitMask: { value: textures.kitMask },
       clothMap: { value: textures.cloth },
       clothNormal: { value: textures.clothNormal },
-      decalMap: { value: decals ?? textures.kitMask },
+      decalMap: { value: decals?.map ?? textures.kitMask },
+      decalInks: { value: decals?.inks ?? BLANK },
       lettered: { value: decals ? 1 : 0 },
-      beltColor: { value: new Color(belt) },
+      trimming: { value: new Vector3(...trimming) },
+      dirt: dirt.amount,
+      // Everybody gets dirty in places of their own.
+      dirtSeed: { value: new Vector3(dirt.seed * 6, dirt.seed * 17, dirt.seed * 29) },
       decalRects: { value: DECAL_RECTS.map((r) => new Vector4().fromArray(r)) },
     },
   });

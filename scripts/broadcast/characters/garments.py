@@ -1,6 +1,6 @@
 """Drapes jersey and pants over the athlete with Blender's cloth solver.
 
-Run: python garments.py <anny data dir> <work dir> <jersey|pants|pants_high>
+Run: python garments.py <anny data dir> <work dir> <jersey|pants|pants_high> <folder of Rocketbox engine .glb files>
 """
 
 import sys
@@ -37,6 +37,31 @@ def suit(athlete):
     f = triangulate(athlete.group("helper-tights"))
     used, f, v = compact(f, v)
     return v, f, athlete.bone_weights()[used], athlete.morphs()[used]
+
+
+def torso(athlete, data, avatars):
+    """(v, f, n, w) of the avatar whose neck, arms and chest show; w follows the skeleton's bones."""
+    from people import Tailor
+    from rocketbox import BODY
+
+    names, person = list(athlete.joints), Tailor(data, avatars).person(BODY)
+    v, f, n, _, w = person.cut(person.is_body)
+    w = w[:, : len(names)]
+    return v, f, n, w / np.maximum(w.sum(1, keepdims=True), 1e-9)
+
+
+def fitted(athlete, v, f, skin):
+    """The suit with the chest, back and shoulders of the body that shows at the neck and sleeves."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    tree = BVHTree.FromPolygons(skin[0].tolist(), skin[1].tolist())
+    arm = np.where(np.abs(v[:, 0]) > 0.2, sleeve(athlete, v), 0)
+    share = ramp(v[:, 1], 1.10, 1.25) * (1 - ramp(arm, 0.95, 1.1))
+    move = np.zeros_like(v)
+    for i in np.flatnonzero(share):
+        move[i] = np.array(tree.find_nearest(Vector(v[i]))[0]) - v[i]
+    return v + smooth(move, f, 6) * share[:, None]
 
 
 def drape(body, garment, pinned, *, grow, frames=60, stiffness=14, bend=0.35, damping=6):
@@ -85,6 +110,14 @@ def collar(v):
     return 1.592 - 0.52 * np.clip(v[:, 2] + 0.05, 0, 0.15) - notch
 
 
+def neckline(v):
+    """Metres outside the neck opening, seen from above: an oval with a soft V in front."""
+    x, z = np.abs(v[:, 0]), v[:, 2] - 0.004
+    front = 0.088 + 0.026 * np.clip(1 - x / 0.05, 0, 1)
+    r = np.hypot(x / 0.080, z / np.where(z > 0, front, 0.049))
+    return np.where(v[:, 1] > 1.38, (r - 1) * 0.075, 0.1)
+
+
 def sleeve(athlete, v):
     """Distance along the upper arm, 0 at the shoulder and 1 at the elbow."""
     a, b = athlete.joints["upperarm_l"], athlete.joints["lowerarm_l"]
@@ -92,12 +125,13 @@ def sleeve(athlete, v):
     return (q - a) @ (b - a) / ((b - a) @ (b - a))
 
 
-def jersey(athlete):
-    v, f, *carried = subdivide(*suit(athlete))
+def jersey(athlete, skin):
+    v, f, *carried = suit(athlete)
+    v, f, *carried = subdivide(fitted(athlete, v, f, skin), f, *carried)
     body = v, f
     arm = sleeve(athlete, v)
     out = np.where(np.abs(v[:, 0]) > 0.2, arm, -1)
-    keep = np.minimum(np.minimum(v[:, 1] - (BELT - 0.05), 0.80 - out), collar(v) - v[:, 1])
+    keep = np.minimum(np.minimum(v[:, 1] - (BELT - 0.05), 0.80 - out), neckline(v))
     v, f, *carried = clip(v, f, keep, *carried)
     arm = np.where(np.abs(v[:, 0]) > 0.2, sleeve(athlete, v), 0)
     loose = 0.010 + 0.022 * ramp(-v[:, 1], -1.46, -1.25) * (arm <= 0.2) + 0.030 * ramp(arm, 0.0, 0.7)
@@ -106,7 +140,7 @@ def jersey(athlete):
     loose = loose * (1 - tucked) + 0.005 * tucked
     n = smooth(normals(v, f), f, 12)
     rest = smooth(v, f, 14, fixed=boundary(f, len(v))) + n * loose[:, None]
-    neck = np.clip(1 - (collar(v) - v[:, 1]) / 0.02, 0, 1) * (np.abs(v[:, 0]) < 0.10)
+    neck = np.clip(1 - neckline(v) / 0.02, 0, 1)
     pinned = np.where(v[:, 1] < BELT + 0.004, 1.0, neck * 0.9)
     return body, (rest, f), pinned, carried, {"grow": 0.030}
 
@@ -137,15 +171,17 @@ def pants(athlete, hem, cuff):
 
 GARMENTS = {
     "jersey": jersey,
-    "pants": lambda a: pants(a, 0.075, False),
-    "pants_high": lambda a: pants(a, 0.44, True),
+    "pants": lambda a, _: pants(a, 0.075, False),
+    "pants_high": lambda a, _: pants(a, 0.44, True),
 }
 
-CREASES = {"jersey": {"grow": 0.060}, "pants": {"grow": 0.050}, "pants_high": {"grow": 0.055}}
+CREASES = {"jersey": {"grow": 0.060}, "pants": {"grow": 0.040}, "pants_high": {"grow": 0.038}}
 
 if __name__ == "__main__":
-    data, work, name = sys.argv[1:4]
-    body, (rest, f), pinned, (weights, morphs), options = GARMENTS[name](Athlete(data))
+    data, work, name, avatars = sys.argv[1:5]
+    athlete = Athlete(data)
+    skin = torso(athlete, data, avatars)
+    body, (rest, f), pinned, (weights, morphs), options = GARMENTS[name](athlete, skin)
     rest_mesh, f0 = rest, f
     v = drape(body, (rest, f), pinned, **options)
     v, f, rest, weights, morphs = subdivide(v, f, rest, weights, morphs)
@@ -154,4 +190,5 @@ if __name__ == "__main__":
     held = np.where(held[:, 0] > 0.5, held[:, 0], 0)
     v = drape(body, (v, f), held, **CREASES[name], frames=25, stiffness=20, bend=0.08, damping=4)
     np.savez_compressed(Path(work) / f"{name}.npz", v=v, f=f, rest=rest, w=weights, m=morphs)
+    np.savez_compressed(Path(work) / "torso.npz", v=skin[0], f=skin[1], n=skin[2], w=skin[3])
     print(name, len(v), "vertices", "finite" if np.isfinite(v).all() else "EXPLODED")

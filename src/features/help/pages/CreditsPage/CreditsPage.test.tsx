@@ -38,6 +38,8 @@ it("credits every outside project the asset record names", () => {
     "Kokoro",
     "Norworth",
     "Carnegie Mellon",
+    "lamont-media",
+    "3dscanx",
   ];
   for (const name of names) {
     expect(record).toContain(name);

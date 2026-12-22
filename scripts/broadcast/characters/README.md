@@ -11,7 +11,7 @@ Use Python 3.13 on 64-bit Linux. Run from this folder.
 
 ```bash
 python -m venv /tmp/characters
-/tmp/characters/bin/pip install bpy==5.3.1 numpy==2.5.5 pillow==13.0.0 meshoptimizer==0.2.30a0 \
+/tmp/characters/bin/pip install bpy==5.3.1 numpy==2.5.5 xatlas==0.0.11 pillow==13.0.0 meshoptimizer==0.2.30a0 \
   scipy==1.18.1 scikit-image==0.26.0 fast-simplification==0.2.0 matplotlib==3.11.2
 # The wheel is only read as data: nothing in it is installed or imported.
 /tmp/characters/bin/pip download anny==0.6.2 --no-deps -d /tmp/anny
@@ -24,15 +24,20 @@ for a in $(/tmp/characters/bin/python -c "import people; print(*people.PLAYERS, 
     https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb/resolve/main/engine/$a/$a.glb
 done
 
+# The glove and shoe scans, named by their Objaverse ids in scans.py. Read as data only.
+# Look up each id in object-paths.json.gz of https://huggingface.co/datasets/allenai/objaverse
+# and save the file it points to as /tmp/scans/<id>.glb.
+
 P=/tmp/characters/bin/python; D=/tmp/anny/src/anny/data; W=/tmp/characters-work; mkdir -p $W
 $P skeleton.py $D                                   # motion/skeletonRest.json; changes the pose contract
-for g in jersey pants pants_high; do $P garments.py $D $W $g & done; wait   # cloth simulation
+for g in jersey pants pants_high; do $P garments.py $D $W $g /tmp/rocketbox & done; wait   # cloth, a minute each
 $P parts.py $D $W                                   # every piece at full detail
-$P build.py $D $W                                   # gear textures and equipment-*.glb
-$P people.py $D /tmp/rocketbox                      # people-*.glb, faces/, cloth, rig.json, people.json
+$P build.py $D $W /tmp/scans                        # gear and cloth textures, equipment-*.glb
+$P people.py $D /tmp/rocketbox $W                   # people-*.glb, faces/, rig.json, people.json
 yarn prettier --write ../../../src/features/broadcast/renderer/characters/*.json
 ```
 
+`people.py ... --clothes` skips the faces, and then needs only `sports-male-04.glb`.
 Delete `$W/ao.npz` after moving a surface without changing its vertex count, so its shading is baked again.
 
 ## Stages
@@ -47,8 +52,10 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `paint_kit.py`, `occlusion.py`                          | Normal and mask textures                                                       |
 | `rocketbox.py`, `grip.py`                               | Fits an avatar to the skeleton; solves how each finger closes on a bat handle  |
 | `helmet.py`                                             | Batting helmet, as a distance field                                            |
+| `scans.py`                                              | Turns 3D scans of a real glove and shoe into light, unbranded models           |
+| `wardrobe.py`                                           | Caps, and the collar and undershirt that show at the neck                      |
 | `expressions.py`                                        | Which of the avatars' face shapes close-ups keep, for blinking, gaze and moods |
-| `people.py`                                             | Jersey, pants, collar, arms, hands, cap, helmet, faces, beards                 |
+| `people.py`                                             | Collar, arms, hands, cap, helmet, faces, beards                                |
 | `glb.py`, `build.py`                                    | Quantized, meshopt-compressed GLB files                                        |
 
 ## Rules the assets follow

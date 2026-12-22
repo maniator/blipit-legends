@@ -238,7 +238,8 @@ def cleat(folder, old, shapes):
     size = np.array([1.16, 1.10, 1.0]) * (high[2] - low[2]) / span[0]
     scan.move(np.array([[0, -size[0], 0], [0, 0, size[1]], [size[2], 0, 0]]), np.zeros(3))
     middle = (low + high) / 2
-    scan.v += [middle[0] - (scan.v[:, 0].min() + scan.v[:, 0].max()) / 2, -scan.v[:, 1].min(), low[2] - scan.v[:, 2].min()]
+    shift = [middle[0] - (scan.v[:, 0].min() + scan.v[:, 0].max()) / 2, -scan.v[:, 1].min(), low[2] - scan.v[:, 2].min()]
+    scan.move(np.eye(3), np.array(shift))
     scan.color = unmarked(scan)
     v, f, n, patches = reduced(scan, 1500)
     part = Part("shoe", v, f, Nearest(old.v).blend(v, old.w, 4), np.zeros((len(v), shapes, 3)), "shoe", n=n, density=1.3)

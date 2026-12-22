@@ -55,6 +55,8 @@ export interface Character {
   setBat(direction: readonly [number, number, number] | null): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
+  /** How dirty the uniform is: 0 fresh, 1 after a day of head-first slides. */
+  setDirt?(amount: number): void;
   /** Pick a level of detail for the distance from the camera in metres. */
   setDistance(metres: number): void;
   dispose(): void;
