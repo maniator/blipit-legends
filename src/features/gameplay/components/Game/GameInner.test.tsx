@@ -284,12 +284,16 @@ describe("GameInner — auto-save resume", () => {
       labels: { name: "A vs B", seed: SEED_STR, createdAt: 1, setup: slot.setup },
       settled: false,
     });
-    const resume = async (saves: SaveRecord[], open: NewEngine["open"]) => {
+    const resume = async (
+      saves: SaveRecord[],
+      open: NewEngine["open"],
+      more: Partial<NewEngine> = {},
+    ) => {
       const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
       vi.mocked(useSaveStore).mockReturnValue({ ...vi.mocked(useSaveStore)(), saves });
       await act(async () => {
         render(
-          <GameProviderWrapper newEngine={makeIdleEngine({ open })}>
+          <GameProviderWrapper newEngine={makeIdleEngine({ open, ...more })}>
             <PitchShown />
             <GameInner />
           </GameProviderWrapper>,
@@ -302,6 +306,38 @@ describe("GameInner — auto-save resume", () => {
       await resume([onNew], async ({ id }) => gameAt(id, 33));
       expect(await screen.findByText("pitch 33")).toBeInTheDocument();
       expect(rngModule.restoreRng).not.toHaveBeenCalled();
+    });
+
+    describe("and a save of the old engine", () => {
+      beforeEach(() => localStorage.setItem("_newEngine", "1"));
+      afterEach(() => localStorage.removeItem("_newEngine"));
+      const shownBefore = `pitch ${slot.stateSnapshot!.state.pitchKey ?? 0}`;
+      const open: NewEngine["open"] = async ({ id }) => gameAt(id, 33);
+
+      it("moves it and goes on with it", async () => {
+        const carryOver = vi.fn(async () => onNew);
+        await resume([slot], open, { carryOver });
+        expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+        expect(carryOver).toHaveBeenCalledExactlyOnceWith(slot);
+        expect(rngModule.restoreRng).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ["is too old to move", async () => null],
+        ["can't be moved now", () => Promise.reject(new Error("disk full"))],
+      ])("goes on as before when it %s", async (_, carryOver) => {
+        await resume([slot], open, { carryOver });
+        expect(await screen.findByText(shownBefore)).toBeInTheDocument();
+        expect(rngModule.restoreRng).toHaveBeenCalled();
+      });
+
+      it("leaves it alone while the new engine is off", async () => {
+        localStorage.removeItem("_newEngine");
+        const carryOver = vi.fn(async () => onNew);
+        await resume([slot], open, { carryOver });
+        expect(carryOver).not.toHaveBeenCalled();
+        expect(rngModule.restoreRng).toHaveBeenCalled();
+      });
     });
 
     it.each([

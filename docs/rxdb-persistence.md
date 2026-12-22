@@ -115,6 +115,7 @@ Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 - Games with a higher `format` than this app knows are never written to, except to delete them.
 - `createGameSaver` stores a game while it is played, at most once a second, and tries again by itself after a failed write. Give it `begin` for a new game. Await its `flush` after an answer and before the result shows. Hand it every `keepUp` result: the half innings it closed are in that one only. On leaving, await `stop` and then release the claim.
 - `claimGame` keeps a game to one tab.
+- Games of the old engine move over (`engineAdapter/carryOverSaves.ts`). `moveOldGames` looks for them after the app starts, and `GameInner` moves the one it opens. The new record is written first, and the old save is deleted after that. `body.app.carriedFrom` names that save, so a move that was cut short isn't done twice. A second save of the same game gets `countsAs`, the id under which its result counts. Both only happen while the new engine is on.
 - `storedDocs.ts` (`src/storage/`) reads and writes by what is on the disk instead of what this tab last saw. Don't use RxDB's incremental writes or `upsert` in new code (imports and `leagueStore` still use `upsert`): after one failed write that collection's later ones wait forever.
 - RxDB keeps deleted documents on the disk with everything in them, and the app doesn't run its cleanup. That is why `removeStoredDoc` empties the big fields.
 
