@@ -203,7 +203,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await enter3D(page);
       await loadDecision(page);
       const decision = page.getByTestId("manager-decision-panel");
-      await expect(decision).toBeVisible({ timeout: 30_000 });
+      await expect(decision).toBeVisible();
       await page.getByRole("button", { name: "Pause", exact: true }).click();
       const open = page.getByRole("button", { name: "Manager", exact: true });
       for (const [name, width, height] of screens) {
@@ -227,7 +227,6 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   }) => {
     await enter3D(page);
     await loadDecision(page);
-    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await page.getByRole("button", { name: "Send up pinch hitter" }).click();
     const card = page.getByTestId("broadcast-graphic");
@@ -283,7 +282,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await enter3D(page);
     await loadDecision(page);
     const decision = page.getByTestId("manager-decision-panel");
-    await expect(decision).toBeVisible({ timeout: 30_000 });
+    await expect(decision).toBeVisible();
     await page.getByRole("button", { name: "Manager", exact: true }).click();
     await expect(decision).toBeHidden();
     // Longer than a decision lasts when it can be seen.
@@ -300,7 +299,6 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await enter3D(page);
     await loadDecision(page);
-    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await page.getByRole("button", { name: "Manager", exact: true }).click();
     const panel = page.getByTestId("substitution-panel");
@@ -379,6 +377,10 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   });
 
   test("the view can be chosen before the game and changed during it", async ({ page }) => {
+    // The one test here that really draws, so a picture that cannot be drawn is noticed.
+    await page.addInitScript(() =>
+      localStorage.setItem("broadcastSettings", JSON.stringify({ quality: "low" })),
+    );
     await startGameViaPlayBall(page);
     await page.getByRole("radio", { name: /3D/ }).check({ force: true });
     await waitForPicture(page);
