@@ -4,6 +4,11 @@ Every picture and movement bug that Naftali or a review reported has a test that
 `src/features/broadcast/regressions/` film complete simulated games and measure positions, speeds
 and timing. Every one was run on the version that had the bug, and failed there.
 
+They must hold for any game, not only for the ones they usually film, because every change to the
+odds deals each seed another game. `BROADCAST_SEED=1000 yarn test src/features/broadcast` runs them
+on other games: any number will do. A test that needs a certain kind of play takes games with
+`playUntil` or `filmUntil` until it has seen enough of them.
+
 | Reported                                         | Test                                                 |
 | ------------------------------------------------ | ---------------------------------------------------- |
 | Pitcher throws toward second                     | `regressions/pitching`, `timeline/facing`            |
@@ -32,6 +37,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Fans' hands come off, people in the aisles split | `renderer/ballpark/crowd/joined`                     |
 | Page cannot scroll, controls cut off on phones   | `e2e/tests/broadcast.spec.ts`                        |
 | Changing quality during a play gives it away     | `hooks/useHeldBack`                                  |
+| Picture-in-Picture squished on an Android phone  | `floating/useFloatingWindow`                         |
 
 ## Only a person can judge
 

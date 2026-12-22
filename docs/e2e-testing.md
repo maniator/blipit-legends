@@ -63,6 +63,16 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `computeTeamsSignature(page, payload)`               | Evaluate `fnv1a(TEAMS_EXPORT_KEY + JSON.stringify(payload))` in the browser page context                                             |
 | `importTeamsFixture(page, fixtureName)`              | Navigate to `/teams`, set `import-teams-file-input` to fixture path, wait for `import-teams-success`                                 |
 
+**3D Broadcast** (`helpers.broadcast.ts`). Specs start with `test.use({ launchOptions: SOFTWARE_3D })` and are tagged `@desktop-only`; phones and tablets are viewport sizes in Chromium.
+
+| Helper                                          | Purpose                                                                                                                                                               |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enter3D(page, settings?)`                      | Open the app in 3D. Call before the first page load                                                                                                                   |
+| `startGameIn3D(page, options?)`                 | `startGameViaPlayBall`, then wait for the picture. `teamsFixture: "full-squad-teams.json"` gives both teams a bench and relievers                                     |
+| `waitForPicture(page)`                          | Wait until the ballpark and players have loaded                                                                                                                       |
+| `loadDecision(page, decision?, { editState }?)` | Load a save that is waiting on a manager decision                                                                                                                     |
+| `fastForward(page, speed?)`                     | Speed up the page clock and skip drawing, to play complete games. Frames are capped at 100 ms of game time, screenshots are blank, and decision countdowns shrink too |
+
 ### `data-testid` reference
 
 All stable test selectors added to the app:

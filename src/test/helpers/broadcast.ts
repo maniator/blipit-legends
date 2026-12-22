@@ -1,4 +1,5 @@
 import type { GameAction, PlayEvent, State } from "@feat/gameplay/context/index";
+import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import type { SimulationState } from "@feat/gameplay/context/playEvents";
 import { withPlayEvents } from "@feat/gameplay/context/playEvents";
 import reducerFactory from "@feat/gameplay/context/reducer";
@@ -42,7 +43,11 @@ export interface PlayedGame {
 const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
 
 /** Plays a full AI-vs-AI game through the production pitch-dispatch path. */
-export const playGame = (seed: number, initial: State = makeMatchupState()): PlayedGame => {
+export const playGame = (
+  seed: number,
+  initial: State = makeMatchupState(),
+  decisionValues = DEFAULT_MANAGER_DECISION_VALUES,
+): PlayedGame => {
   reinitSeed((seed + OTHER_GAMES).toString(36));
   const log: string[] = [];
   const step = withPlayEvents(
@@ -68,6 +73,7 @@ export const playGame = (seed: number, initial: State = makeMatchupState()): Pla
         strategy: "balanced",
         managedTeam: 0,
         skipDecision: false,
+        decisionValues,
       }),
     { initialProps: { state: sim.game } },
   );

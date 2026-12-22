@@ -57,7 +57,8 @@ const OPENING_PATIENCE_MS = 8000;
 const TURN_MS = 260;
 const SAME_SPEAKER_MS = 140;
 /** How long an important line may finish before the next call cuts in. */
-const FINISH_MS = 1400;
+export const finishMs = (priority: number): number =>
+  priority >= PRIORITY.call ? 2000 : priority >= PRIORITY.setup ? 1400 : 0;
 
 export const createBoothConductor = (options: BoothConductorOptions): BoothConductor => {
   const { writer, engine, onLine } = options;
@@ -117,8 +118,9 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
     const speaking = onAir;
     if (!speaking) return;
     if (incoming < PRIORITY.call) return;
-    if (speaking.priority < PRIORITY.setup) speaking.voice.abort();
-    else void timers.wait(FINISH_MS, speaking.voice.signal).then(() => speaking.voice.abort());
+    const patience = finishMs(speaking.priority);
+    if (patience === 0) speaking.voice.abort();
+    else void timers.wait(patience, speaking.voice.signal).then(() => speaking.voice.abort());
   };
   let currentTurn: AbortController | null = null;
 
