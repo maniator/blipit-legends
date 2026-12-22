@@ -739,7 +739,7 @@ Piece 1 goes alone until its interfaces are merged. Then 2, 3 and 4 run together
 
 ### How editor ratings become engine ratings
 
-The editor's fielding runs from 0 to 100 with 60 as average; the engine's ratings run from -20 to 20 around 0. Whoever makes the team sheet uses (rating - 60) / 3, which keeps 0 and 100 inside the range. How much a point is worth on the field is set by the win rates in the list above: about 58% at 100 and 41% at 0, against the same team at 60.
+The editor's numbers run from 0 to 100 with 60 as average; the engine's ratings run from -20 to 20 around 0. Whoever makes the team sheet uses (rating - 60) / 3, which keeps 0 and 100 inside the range. This goes for every rating, and it takes the number itself, not the preset that today's game rounds it to. How much a point is worth on the field is set by the win rates in the list above: about 58% at 100 and 41% at 0, against the same team at 60.
 
 ### Left for later pieces by the reviews of piece 1
 
