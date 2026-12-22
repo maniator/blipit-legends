@@ -8,7 +8,7 @@ import { makeNamedMatchup } from "../testing/transcript";
 import { hasAdvance, isTagUp, outOnFly } from "./advances";
 import { createCommentaryWriter } from "./index";
 
-const initial = makeNamedMatchup();
+const initial = makeNamedMatchup(4);
 let games: PlayedGame[];
 beforeAll(() => {
   games = Array.from({ length: 24 }, (_, i) => playGame(i + 1, initial));
