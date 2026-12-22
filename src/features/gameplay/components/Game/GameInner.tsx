@@ -20,13 +20,15 @@ import {
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import {
-  clearSeasonGameProgress,
   isSeasonGameOpen,
+  markOtherGameStarted,
   readSeasonGameProgress,
+  wasSeasonGameLast,
 } from "@feat/leagues/storage/seasonGameProgress";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
+import { SaveStore } from "@feat/saves/storage/saveStore";
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
@@ -204,7 +206,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   }, [gameOver, onGameOver]);
 
   // Reactive saves list — used for auto-resume detection on initial load.
-  const { saves, loading: savesLoading, createSave } = useSaveStore();
+  const { saves, createSave } = useSaveStore();
 
   // Set rxAutoSave once when the first seed-matched save appears in the reactive list.
   // Skip auto-restore when navigating via "Load Saved Game" — the user explicitly chose a save.
@@ -212,37 +214,51 @@ const GameInner: React.FunctionComponent<Props> = ({
   // existing save so the finished-game state is never replayed on top of the new session.
   const restoredRef = React.useRef(pendingGameSetup != null || pendingLoadSave != null);
   const [rxAutoSave, setRxAutoSave] = React.useState<ResumableGame | null>(null);
-  // A season game left by a reload comes before any save: it is what was being played.
-  const [seasonProgress, setSeasonProgress] = React.useState(() =>
-    restoredRef.current ? null : readSeasonGameProgress(),
-  );
+  // Set once it is certain that there is no game to show: a reload with nothing to continue, or
+  // a save that was never filled in.
+  const [nothingToContinue, setNothingToContinue] = React.useState(false);
+
+  // After a reload the last game continues. If that was a season game, no save replaces it.
+  const [seasonGameWasLast] = React.useState(() => !restoredRef.current && wasSeasonGameLast());
   React.useEffect(() => {
-    if (!seasonProgress || restoredRef.current) return;
+    if (restoredRef.current) return;
     let cancelled = false;
-    isSeasonGameOpen(seasonProgress.setup.seasonGameId)
-      .catch(() => false)
-      .then((open) => {
-        if (cancelled) return;
-        if (open) {
+    const progress = seasonGameWasLast ? readSeasonGameProgress() : null;
+    const findGame = async (): Promise<ResumableGame | "saved" | null> => {
+      if (!seasonGameWasLast) {
+        const all = await SaveStore.listSaves();
+        return all.some((save) => save.stateSnapshot != null) ? "saved" : null;
+      }
+      const open = progress !== null && (await isSeasonGameOpen(progress.setup.seasonGameId));
+      return open ? { ...progress, id: "" } : null;
+    };
+    findGame()
+      .catch((err: unknown) => {
+        appLog.warn("GameInner: could not look for a game to continue:", err);
+        return null;
+      })
+      .then((found) => {
+        // The player may have loaded a save in the meantime.
+        if (cancelled || restoredRef.current || found === "saved") return;
+        if (found) {
           restoredRef.current = true;
-          setRxAutoSave({ ...seasonProgress, id: "" });
+          setRxAutoSave(found);
         } else {
-          clearSeasonGameProgress();
-          setSeasonProgress(null);
+          setNothingToContinue(true);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [seasonProgress]);
+  }, [seasonGameWasLast]);
 
   React.useEffect(() => {
-    if (restoredRef.current || seasonProgress) return;
+    if (restoredRef.current || seasonGameWasLast) return;
     const matched = findMatchedSave(saves);
     if (!matched) return;
     restoredRef.current = true;
     setRxAutoSave(matched);
-  }, [saves, seasonProgress]);
+  }, [saves, seasonGameWasLast]);
 
   // Restore state from the RxDB save as soon as it is loaded and auto-activate the session.
   // Guard against double-dispatch if customTeams updates after the initial restore.
@@ -304,7 +320,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     playerOverrides: PlayerOverrides,
     seasonGameId?: string,
   ) => {
-    clearSeasonGameProgress();
+    markOtherGameStarted();
     // A fresh game is never "already final".
     setWasAlreadyFinalOnLoad(false);
     // Exhibition games (no seasonGameId) always allow manager mode.
@@ -379,7 +395,6 @@ const GameInner: React.FunctionComponent<Props> = ({
   };
 
   const handleNewGame = () => {
-    clearSeasonGameProgress();
     rxSaveIdRef.current = null;
     seasonGameIdRef.current = undefined;
     dispatch({ type: "reset" });
@@ -414,6 +429,16 @@ const GameInner: React.FunctionComponent<Props> = ({
     // Prevent auto-resume from overwriting this fresh session even if RxDB saves
     // load asynchronously after this effect fires.
     restoredRef.current = true;
+    // A season game that was left before its end continues where it was, managed or watched as
+    // just chosen.
+    const kept = readSeasonGameProgress();
+    if (kept && kept.setup.seasonGameId === pendingGameSetup.seasonGameId) {
+      const { managedTeam: chosenTeam } = pendingGameSetup;
+      const setup = { ...kept.setup, managedTeam: chosenTeam, managerMode: chosenTeam !== null };
+      setRxAutoSave({ ...kept, setup, id: "" });
+      onConsumeGameSetup?.();
+      return;
+    }
     // Capture the season game ID so useSeasonGameSync can record the result
     // after the game ends. Clear previous session's ID first.
     seasonGameIdRef.current = pendingGameSetup.seasonGameId;
@@ -445,6 +470,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     const snap = pendingLoadSave.stateSnapshot;
     if (!snap) {
       // No snapshot available — clear the pending state but don't restore.
+      setNothingToContinue(true);
       onConsumePendingLoad?.();
       return;
     }
@@ -464,7 +490,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     });
 
     const setup = pendingLoadSave.setup;
-    clearSeasonGameProgress();
+    markOtherGameStarted();
     seasonGameIdRef.current = setup.seasonGameId;
     setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
     setManagerMode(setup.managerMode && setup.managedTeam !== null);
@@ -527,7 +553,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       });
 
       const { setup } = slot;
-      clearSeasonGameProgress();
+      markOtherGameStarted();
       // The league game being watched, if any, ends here: its result must not come from this save.
       seasonGameIdRef.current = setup.seasonGameId;
       setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
@@ -558,9 +584,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     ],
   );
 
-  // Reached by a reload with nothing to continue, or by a save that was never filled in.
-  const noGame =
-    !gameActive && !rxAutoSave && !seasonProgress && savesLoading === false && !pendingGameSetup;
+  const noGame = nothingToContinue && !gameActive;
 
   return (
     <>

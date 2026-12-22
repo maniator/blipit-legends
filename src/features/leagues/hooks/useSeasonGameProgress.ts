@@ -1,10 +1,7 @@
 import * as React from "react";
 
 import { useGameContext } from "@feat/gameplay/context/index";
-import {
-  clearSeasonGameProgress,
-  writeSeasonGameProgress,
-} from "@feat/leagues/storage/seasonGameProgress";
+import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { getRngState } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
 
@@ -12,8 +9,9 @@ import type { GameSaveSetup } from "@storage/types";
 
 /**
  * Keeps the season game being played, so that it continues after a reload or after leaving
- * the game page. Written at each half-inning and whenever the page may be going away, and
- * dropped at the final out. Does nothing for other games.
+ * the game page. Written at each half-inning and whenever the page may be going away, but not
+ * after the final out: useSeasonGameSync drops it once the result is stored, so a failure in
+ * between can still be played out. Does nothing for other games.
  *
  * @param sessionKey - Changes whenever a new game starts, so its first half is kept too.
  */
@@ -23,7 +21,7 @@ export const useSeasonGameProgress = (
   sessionKey: number,
 ): void => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
-  const { inning, atBat, gameOver } = gameState;
+  const { inning, atBat } = gameState;
 
   const latestRef = React.useRef({ gameState, setup });
   latestRef.current = { gameState, setup };
@@ -47,10 +45,6 @@ export const useSeasonGameProgress = (
   React.useEffect(() => {
     write();
   }, [write, inning, atBat, sessionKey]);
-
-  React.useEffect(() => {
-    if (gameOver && seasonGameIdRef.current) clearSeasonGameProgress();
-  }, [gameOver, seasonGameIdRef]);
 
   React.useEffect(() => {
     const writeIfHidden = () => {

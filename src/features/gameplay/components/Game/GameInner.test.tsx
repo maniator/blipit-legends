@@ -3,6 +3,7 @@ import * as React from "react";
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
+import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
@@ -892,5 +893,92 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
       expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "restore_game" }));
       expect(rngModule.reinitSeed).toHaveBeenCalledWith("modalseed");
     });
+  });
+});
+
+// ─── Season games after a reload ─────────────────────────────────────────────
+
+describe("GameInner — continuing a season game", () => {
+  const kept = {
+    seed: "keptseed",
+    setup: {
+      strategy: "contact" as Strategy,
+      managedTeam: 1 as const,
+      managerMode: true,
+      homeTeam: "Home",
+      awayTeam: "Away",
+      seasonGameId: "sg_1",
+    },
+    stateSnapshot: { state: makeState({ inning: 5, pitchKey: 77 }), rngState: 4242 },
+  };
+  const seasonSetup = {
+    homeTeam: "Home",
+    awayTeam: "Away",
+    homeTeamLabel: "Home",
+    awayTeamLabel: "Away",
+    managedTeam: null,
+    playerOverrides: { away: {}, home: {}, awayOrder: [], homeOrder: [] },
+    seed: "fresh",
+    disableSave: true,
+    seasonGameId: "sg_1",
+  };
+  const renderGame = async (props: React.ComponentProps<typeof GameInner> = {}) => {
+    const dispatch = vi.fn();
+    vi.mocked(useSeasonGameSync).mockClear();
+    await act(async () => {
+      render(
+        <GameContext.Provider value={makeContextValue({ dispatch })}>
+          <GameInner {...props} />
+        </GameContext.Provider>,
+      );
+    });
+    const [seasonGameId] = vi.mocked(useSeasonGameSync).mock.calls[0];
+    const restored = dispatch.mock.calls.find(([a]) => a.type === "restore_game")?.[0].payload;
+    return { dispatch, seasonGameId, restored };
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(rngModule.restoreRng).mockClear();
+    vi.spyOn(progressModule, "isSeasonGameOpen").mockResolvedValue(true);
+  });
+
+  it("continues it after a reload, with its random position and season link", async () => {
+    progressModule.writeSeasonGameProgress(kept);
+    const { restored, seasonGameId } = await renderGame();
+    expect(restored).toMatchObject({ inning: 5, pitchKey: 77 });
+    expect(rngModule.restoreRng).toHaveBeenCalledWith(4242);
+    expect(seasonGameId.current).toBe("sg_1");
+    expect(JSON.parse(localStorage.getItem("managerMode")!)).toBe(true);
+    expect(screen.queryByTestId("no-game-new-game-button")).not.toBeInTheDocument();
+  });
+
+  it("opens no save in its place when it no longer counts", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const store = vi.mocked(useSaveStore)();
+    vi.mocked(useSaveStore).mockReturnValue({ ...store, saves: [makeModalSaveSlot()] });
+    vi.mocked(progressModule.isSeasonGameOpen).mockResolvedValue(false);
+    progressModule.writeSeasonGameProgress(kept);
+
+    const { restored } = await renderGame();
+
+    expect(restored).toBeUndefined();
+    expect(screen.getByTestId("no-game-new-game-button")).toBeInTheDocument();
+    vi.mocked(useSaveStore).mockReturnValue(store);
+  });
+
+  it("continues it when it is opened from the season again, watched or managed as chosen", async () => {
+    progressModule.writeSeasonGameProgress(kept);
+    const { restored } = await renderGame({ pendingGameSetup: seasonSetup });
+    expect(restored).toMatchObject({ inning: 5 });
+    expect(JSON.parse(localStorage.getItem("managerMode")!)).toBe(false);
+  });
+
+  it("starts a different season game from the beginning", async () => {
+    progressModule.writeSeasonGameProgress(kept);
+    const pendingGameSetup = { ...seasonSetup, seasonGameId: "sg_2" };
+    const { dispatch, restored } = await renderGame({ pendingGameSetup });
+    expect(restored).toBeUndefined();
+    expect(dispatch).toHaveBeenCalledWith({ type: "reset" });
   });
 });

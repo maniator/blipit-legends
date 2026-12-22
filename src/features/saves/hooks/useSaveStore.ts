@@ -8,8 +8,6 @@ import type { GameEvent, GameSetup, ProgressSummary, SaveRecord } from "@storage
 export interface SaveStoreHook {
   /** Reactively-updated list of all saves, sorted by most recently updated. */
   saves: SaveRecord[];
-  /** True until the list has been read for the first time. */
-  loading?: boolean;
   createSave: (setup: GameSetup, meta?: { name?: string }) => Promise<string>;
   appendEvents: (saveId: string, events: GameEvent[]) => Promise<void>;
   updateProgress: (saveId: string, progressIdx: number, summary?: ProgressSummary) => Promise<void>;
@@ -31,7 +29,7 @@ const SAVES_QUERY = { selector: {}, sort: [{ updatedAt: "desc" as const }] };
  * All write operations are stable `useCallback` wrappers around `SaveStore`.
  */
 export const useSaveStore = (): SaveStoreHook => {
-  const { results, loading } = useLiveRxQuery<SaveRecord>({
+  const { results } = useLiveRxQuery<SaveRecord>({
     collection: "saves",
     query: SAVES_QUERY,
   });
@@ -68,7 +66,6 @@ export const useSaveStore = (): SaveStoreHook => {
 
   return {
     saves,
-    loading,
     createSave,
     appendEvents,
     updateProgress,

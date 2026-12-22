@@ -49,6 +49,23 @@ test.describe("Stuck games", () => {
     await expect(page.getByTestId("no-game-new-game-button")).toHaveCount(0);
   });
 
+  test("a season game continues from the season page after the app is reopened", async ({
+    page,
+  }) => {
+    await createMixedManagedSeason(page);
+    const seasonUrl = page.url();
+    await page.getByTestId("simulate-day-button").click();
+    await page.getByTestId("watch-next-game-button").click();
+    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(5);
+
+    await page.goto(seasonUrl);
+    await page.getByTestId("simulate-day-button").click();
+    await page.getByTestId("watch-next-game-button").click();
+
+    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    expect(await pitchesKept(page)).toBeGreaterThan(5);
+  });
+
   test("the game page says so when there is no game", async ({ page }) => {
     await page.goto("/game");
     await page.getByTestId("no-game-new-game-button").click();

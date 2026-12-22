@@ -10,8 +10,10 @@ import { makeState } from "@test/testHelpers";
 import {
   clearSeasonGameProgress,
   isSeasonGameOpen,
+  markOtherGameStarted,
   readSeasonGameProgress,
   type SeasonGameProgress,
+  wasSeasonGameLast,
   writeSeasonGameProgress,
 } from "./seasonGameProgress";
 
@@ -38,8 +40,19 @@ describe("season game progress", () => {
       setup: progress.setup,
       stateSnapshot: { state: { inning: 4 }, rngState: 42 },
     });
-    clearSeasonGameProgress();
+    clearSeasonGameProgress("sg_other");
+    expect(readSeasonGameProgress()).not.toBeNull();
+    clearSeasonGameProgress("sg_1");
     expect(readSeasonGameProgress()).toBeNull();
+  });
+
+  it("remembers that a season game was last until another game starts, and keeps it", () => {
+    expect(wasSeasonGameLast()).toBe(false);
+    writeSeasonGameProgress(progress);
+    expect(wasSeasonGameLast()).toBe(true);
+    markOtherGameStarted();
+    expect(wasSeasonGameLast()).toBe(false);
+    expect(readSeasonGameProgress()).not.toBeNull();
   });
 
   it.each(["", "not json", "{}", '{"setup":{"seasonGameId":"sg_1"}}'])(
