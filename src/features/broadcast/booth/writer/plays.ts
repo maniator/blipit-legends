@@ -162,6 +162,10 @@ const scoreBank = ({ before, after, battingTeam: team }: PitchEvent): readonly s
     : RES.SWING_OF_SCORE.ahead;
 };
 
+/** The call of a sacrifice fly has the run in it, unless the catch was called by itself. */
+const tellsTheRun = ({ caught }: Booth, { result, seq }: PitchEvent): boolean =>
+  result === "sacrifice_fly" && caught !== seq;
+
 const scoringLines = (
   booth: Booth,
   event: PitchEvent,
@@ -176,7 +180,7 @@ const scoringLines = (
     lines.push(
       ...pbp(deck.draw(RES.HOMER_SIZE[runs === 1 ? "one" : "many"], tokens), "excited", 7),
     );
-  } else if (!homer && event.result !== "sacrifice_fly" && event.result !== "walk") {
+  } else if (!homer && event.result !== "walk" && !tellsTheRun(booth, event)) {
     lines.push(
       ...pbp(
         whoScored(booth, RES.SCORING[runs === 1 ? "one" : "many"], tokens, seconds),

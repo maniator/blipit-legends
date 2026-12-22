@@ -3,7 +3,7 @@ import type { BoothRequest } from "@feat/broadcast/booth/types";
 import { significanceOf } from "@feat/broadcast/timeline/significance";
 import { directionOf } from "@feat/broadcast/timeline/toward";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
-import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 /** `quick` is for the Fast speed: only the call of a play, and only a short one. */
@@ -38,7 +38,14 @@ const request = (
   beat: BoothBeat,
   event: PlayEvent,
   { presented, available }: { presented: State; available: number },
-): BoothRequest => ({ beat, event, presented, available, style: "radio", significance: significanceOf(event) });
+): BoothRequest => ({
+  beat,
+  event,
+  presented,
+  available,
+  style: "radio",
+  significance: significanceOf(event),
+});
 
 /** The first words of a game, or of the part of it that is left to play. */
 export const openingRequests = (event: PlayEvent): BoothRequest[] => {
@@ -52,6 +59,12 @@ export const openingRequests = (event: PlayEvent): BoothRequest[] => {
 /** A liner that ends as a ground out would sound like two different plays. */
 const isCalledOffTheBat = ({ contact, result }: PitchEvent): boolean =>
   contact !== null && result !== null && !(result === "ground_out" && contact === "line_drive");
+
+/** Whether Jim gets a turn of his own. The calls of a run already make room for him. */
+const hasReaction = (event: PitchEvent | StealEvent): boolean =>
+  (event.kind === "steal" || event.result !== null) &&
+  (event.runs === 0 || (event.kind === "pitch" && event.result === "homerun")) &&
+  significanceOf(event) >= WORTH_TALK;
 
 /** What there is to say once this has happened, in order. */
 export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothRequest[] => {
@@ -81,8 +94,7 @@ export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothReque
       ...at("result", runs > 0 ? SCORING_SECONDS : SECONDS.result),
       outsFollow: introduces && after.baseLayout.some(Boolean),
     },
-    // The calls of a run already make room for him.
-    ...(isPlay && runs === 0 && significanceOf(event) >= WORTH_TALK ? [at("aftermath")] : []),
+    ...(hasReaction(event) ? [at("aftermath")] : []),
   ];
   if (endsGame) return [...calls, at("final")];
   // The break ends with who comes to bat.

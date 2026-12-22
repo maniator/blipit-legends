@@ -15,7 +15,7 @@ def key_of(text):
 
 # Lines that name a player, a team, a city, a spot in the order, a score or where a ball went. No
 # game needs more than a few of them, so they are not all saved on a device.
-NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|(that's a base hit|base hit|a single|double|a two base hit) for [\w']+|home run [\w']+|the throw gets [\w']+ at first|(?!everybody|nobody)[\w']+ (is on with a (base hit|single)|is aboard|goes down on strikes|strikes out|is out on strikes|is retired)|the .+ (lead it|win it|are coming to bat)|it's baseball in .+|here's the batting order for the (?!visitors|home team).+|(leading off|batting \w+) the .+|(one|two|three|four|five|six|seven|eight|nine|ten) to (nothing|one|two|three|four|five|six|seven|eight|nine)|.+ (to (left|right|center) field|to (left|right) center))$")
+NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|(that's a base hit|base hit|a single|double|a two base hit) for [\w']+|home run [\w']+|the throw gets [\w']+ at first|(?!everybody|nobody)[\w']+ (is on with a (base hit|single)|is aboard|goes down on strikes|strikes out|is out on strikes|is retired)|the .+ (lead it|win it|are coming to bat)|it's baseball in .+|here's the batting order for the (?!visitors|home team).+|(leading off|batting \w+) the .+|with (one out|two outs) that brings up the .+|(one|two|three|four|five|six|seven|eight|nine|ten) to (nothing|one|two|three|four|five|six|seven|eight|nine)|.+ (to (left|right|center) field|to (left|right) center))$")
 
 
 def main():

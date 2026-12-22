@@ -3,7 +3,7 @@
 
 === re_homerun_teeth ===
 # topic:awe # slot:pitch # when:after_homerun
-JIM: Oh! Oh my. # excited
+JIM: Oh my! Oh my goodness! # excited
 WALT: Did you hear that? # excited
 JIM: Hear it? I felt it in my teeth! # excited
 -> DONE
@@ -29,7 +29,7 @@ JIM: Let me have it a second.
 
 === re_homerun_right_here ===
 # topic:laughing # slot:pitch # when:after_homerun
-WALT: Ha! Ha ha! Did you... # excited
+WALT: Ha ha! Did you see that? # excited
 JIM: I saw it! I was right here! # excited
 WALT: Well, I had to tell somebody! # excited
 -> DONE
@@ -307,7 +307,7 @@ WALT: That's breathing.
 
 === re_single_tiny_yes ===
 # topic:voice # slot:pitch # when:after_single
-WALT: Yes! Hit! # engaged
+WALT: Yes! A hit! # engaged
 JIM: Two words. You're getting better. # engaged
 WALT: I had nine more. I swallowed them.
 -> DONE
