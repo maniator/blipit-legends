@@ -1,5 +1,10 @@
 import * as React from "react";
 
+import BetaNote from "@feat/broadcast/components/BetaNote";
+import { useBroadcastSettings } from "@feat/broadcast/components/settings";
+import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
+import VoiceQuestion from "@feat/broadcast/components/VoiceQuestion";
+import { broadcastSupport } from "@feat/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
 import Announcements from "@feat/gameplay/components/Announcements";
@@ -17,6 +22,7 @@ import {
   sanitizeManagerDecisionValues,
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { PresentationProvider } from "@feat/gameplay/context/presentation";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import { useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -129,6 +135,25 @@ const GameInner: React.FunctionComponent<Props> = ({
     // when no value is stored in localStorage yet.
     getDefaultDecisionValues(),
   );
+
+  const [storedView, setGameView] = useLocalStorage<GameView>("gameView", "classic");
+  const [broadcastSettings] = useBroadcastSettings();
+  // Why 3D is off for the rest of this session; the stored preference is left alone.
+  const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
+  // A failed start may be a lost connection, so choosing 3D again tries again.
+  const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(null);
+  const gameView: GameView =
+    storedView === "broadcast" && broadcastProblem === null && broadcastFailure === null
+      ? "broadcast"
+      : "classic";
+  const handleViewChange = React.useCallback(
+    (view: GameView) => {
+      setBroadcastFailure(null);
+      setGameView(view);
+    },
+    [setGameView],
+  );
+  const inBroadcast = gameView === "broadcast";
 
   // Custom team docs for resolving display names when restoring legacy saves.
   // Used directly in restore callbacks and effects; no ref needed since
@@ -501,7 +526,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
 
   return (
-    <>
+    <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
       {showStealClampToast && (
         /* role="status" implies aria-live="polite" — no need to add it explicitly */
         <StealClampNotice role="status" data-testid="steal-clamp-notice">
@@ -515,8 +540,8 @@ const GameInner: React.FunctionComponent<Props> = ({
           </button>
         </StealClampNotice>
       )}
-      <GameDiv>
-        <LineScore />
+      <GameDiv $broadcast={inBroadcast}>
+        {!inBroadcast && <LineScore />}
         <GameControls
           key={gameKey}
           onNewGame={handleNewGame}
@@ -525,12 +550,21 @@ const GameInner: React.FunctionComponent<Props> = ({
           onBackToHome={onBackToHome}
           isCommitting={isCommitting}
           managerModeAllowed={managerModeAllowed}
+          view={gameView}
+          onViewChange={handleViewChange}
+          broadcastProblem={broadcastProblem}
+          broadcastFailure={broadcastFailure}
+          onBroadcastUnavailable={setBroadcastFailure}
         />
-        <GameBody>
-          <FieldPanel>
-            <Diamond />
-          </FieldPanel>
+        <GameBody $single={inBroadcast}>
+          {!inBroadcast && (
+            <FieldPanel>
+              <Diamond />
+            </FieldPanel>
+          )}
           <LogPanel data-testid="log-panel">
+            {inBroadcast && <BetaNote />}
+            {inBroadcast && <VoiceQuestion />}
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
             <PlayerStatsPanel activeTeam={activeTeam} />
             <HitLog activeTeam={activeTeam} />
@@ -538,7 +572,7 @@ const GameInner: React.FunctionComponent<Props> = ({
           </LogPanel>
         </GameBody>
       </GameDiv>
-    </>
+    </PresentationProvider>
   );
 };
 

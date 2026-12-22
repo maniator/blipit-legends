@@ -1,0 +1,202 @@
+import { dugoutSpot, UMPIRE_SPOTS } from "@feat/broadcast/field/geometry";
+import type { OrganPiece, UmpireCall } from "@feat/broadcast/timeline/types";
+
+import { createAnnouncements } from "./announcements";
+import type { ClipName, FetchClip } from "./clips";
+import { CLIP_NAMES, createClipLibrary } from "./clips";
+import { createCrowdPlayer } from "./crowd/crowdPlayer";
+import { createDugout } from "./crowd/dugout";
+import { createStadiumLife } from "./crowd/life";
+import { createFieldPlayer } from "./effects/fieldPlayer";
+import { createMixer } from "./mixer";
+import { createOrganIdentity } from "./organ/identity";
+import { createOrganist } from "./organ/organist";
+import { createOrganPlayer } from "./organ/player";
+import { createGate, createSounding } from "./sounding";
+import { createStage } from "./stage";
+import type { AudioChannel, StadiumAudio } from "./types";
+
+/** Everything that needs a live audio clock. `StadiumAudio` adds unlocking and pausing. */
+export interface Engine extends Omit<StadiumAudio, "unlock" | "setPaused" | "boothInput"> {
+  readonly booth: AudioNode;
+  setOpen(open: boolean, seconds: number): void;
+  /** Fetches whatever has not arrived yet. */
+  load(): Promise<void>;
+}
+
+export interface EngineOptions {
+  ctx: BaseAudioContext;
+  identity: string;
+  /** Varies the organ program between games at the same park. */
+  game?: string;
+  fetcher: FetchClip;
+  /** Offline rendering schedules the organ and the stands in one piece. */
+  chunkSeconds?: number;
+}
+
+const UMPIRE_TAKES: Record<UmpireCall, readonly ClipName[]> = {
+  ball: ["ump_ball_1", "ump_ball_2", "ump_ball_3"],
+  strike: ["ump_strike_1", "ump_strike_2", "ump_strike_3"],
+  strikeout: ["ump_strikeout_1", "ump_strikeout_2"],
+  foul: ["ump_foul_1", "ump_foul_2"],
+  out: ["ump_out_1", "ump_out_2", "ump_out_3"],
+  safe: ["ump_safe_1", "ump_safe_2", "ump_safe_3"],
+  play_ball: ["ump_play_ball_1"],
+};
+const BRIGHT = new Set<OrganPiece>(["charge", "run", "homerun", "victory", "stretch"]);
+/** Announcements are dropped rather than leaving the organ no room to play. */
+const MIN_MUSIC_AFTER_PA = 5;
+const PA_GAP = 0.35;
+const SKIP_FADE = 0.12;
+/** Seconds within which a repeat is the same moment reported twice, not a second event. */
+const SAME_SOUND_GAP = 0.06;
+const SAME_REACTION_GAP = 0.6;
+const MAX_REACTIONS = 4;
+const REACTION_HANDOVER = 0.5;
+const VOICE_HANDOVER = 0.06;
+
+export const createEngine = (options: EngineOptions): Engine => {
+  const { ctx, identity, game = "", fetcher, chunkSeconds } = options;
+  const house = createOrganIdentity(identity);
+  const mixer = createMixer(ctx, house.hall);
+  const clips = createClipLibrary(ctx, fetcher);
+  const stage = createStage(ctx, mixer.inputs.effects);
+  const volumes: Record<AudioChannel, number> = { booth: 1, crowd: 1, effects: 1, music: 1, pa: 1 };
+
+  const effects = createSounding(ctx);
+  const reactions = createSounding(ctx);
+  /** Announcements and crowd participation that belong to the organ's current number. */
+  const ceremony = createSounding(ctx);
+
+  const field = createFieldPlayer(ctx, stage, effects);
+  const crowd = createCrowdPlayer({
+    ctx,
+    clips,
+    output: mixer.inputs.crowd,
+    stage,
+    sounding: reactions,
+  });
+  const murmurs = createSounding(ctx);
+  const life = createStadiumLife({
+    ctx,
+    clips,
+    output: mixer.inputs.crowd,
+    seed: `${identity}|${game}`,
+    sounding: murmurs,
+    chunkSeconds,
+  });
+  const dugout = createDugout(ctx, clips, mixer.inputs.effects, dugoutSpot(1));
+  const announcements = createAnnouncements(ctx, clips, mixer.inputs.pa);
+  const organist = createOrganist(`${identity}|${game}`, house);
+  const organ = createOrganPlayer({
+    ctx,
+    identity: house,
+    destination: mixer.organInput,
+    chunkSeconds,
+  });
+  let loaded = false;
+  let disposed = false;
+  const calls = new Map<UmpireCall, number>();
+  /** One umpire has one voice, so a new call replaces the last. */
+  const umpire = createSounding(ctx);
+  const repeats = createGate(() => ctx.currentTime);
+
+  const fadeOrgan = (seconds: number): void => {
+    organ.fade(seconds);
+    ceremony.flush(seconds);
+  };
+
+  return {
+    booth: mixer.inputs.booth,
+    setOpen: mixer.setMasterOpen,
+    load: async () => {
+      // The hum first, since silence is what people notice.
+      await clips.load(["bed_low", "bed_high"]);
+      crowd.refresh();
+      await clips.load(CLIP_NAMES);
+      loaded = true;
+      dugout.refresh();
+      if (!disposed) life.setRunning(volumes.crowd > 0);
+    },
+    setVolume: (channel, volume) => {
+      volumes[channel] = volume;
+      mixer.setVolume(channel, volume);
+      if (channel === "crowd") {
+        crowd.setAudible(volume > 0);
+        if (loaded) life.setRunning(volume > 0);
+        if (volume === 0) reactions.flush(SKIP_FADE);
+      }
+      if (channel === "effects") dugout.setAudible(volume > 0);
+      if (channel === "music" && volume === 0) fadeOrgan(SKIP_FADE);
+    },
+    flush: () => {
+      effects.flush(SKIP_FADE);
+      murmurs.flush(SKIP_FADE * 3);
+      umpire.flush(SKIP_FADE);
+      crowd.calm();
+      reactions.flush(SKIP_FADE * 3);
+      fadeOrgan(SKIP_FADE);
+    },
+    setListener: (pose) => {
+      stage.setListener(pose);
+      dugout.setPresent(pose !== null);
+    },
+    setExcitement: (level) => {
+      crowd.setExcitement(level);
+      life.setExcitement(level);
+    },
+    playSound: (sound, at, gain) => {
+      if (volumes.effects === 0 || !repeats.pass(sound, SAME_SOUND_GAP)) return;
+      field.play(sound, at, gain);
+    },
+    playUmpire: (call) => {
+      const count = calls.get(call) ?? 0;
+      calls.set(call, count + 1);
+      const takes = UMPIRE_TAKES[call];
+      const buffer = clips.get(takes[count % takes.length]);
+      if (!buffer || volumes.effects === 0) return;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const [x, z] = UMPIRE_SPOTS.plate;
+      umpire.flush(VOICE_HANDOVER);
+      umpire.start(source, { gain: 0.6, destination: stage.place([x, 1.6, z]) });
+    },
+    playCrowd: (reaction, intensity, favors) => {
+      if (volumes.crowd === 0 || !repeats.pass(`crowd|${reaction}`, SAME_REACTION_GAP)) return;
+      // Late cues arrive together; the newest reaction is the one that still matters.
+      if (reactions.count() >= MAX_REACTIONS) reactions.flush(REACTION_HANDOVER);
+      crowd.react(reaction, intensity, favors);
+    },
+    playOrgan: (piece, { maxDuration }) => {
+      const start = ctx.currentTime + 0.03;
+      fadeOrgan(SKIP_FADE);
+      const spoken = volumes.pa > 0 ? announcements.lengthOf(piece) : 0;
+      const announced = spoken > 0 && spoken + PA_GAP + MIN_MUSIC_AFTER_PA <= maxDuration;
+      const wait = announced ? spoken + PA_GAP : 0;
+      if (announced) announcements.announce(piece, start, ceremony);
+      const choice = volumes.music > 0 ? organist.choose(piece, maxDuration - wait) : null;
+      if (!choice) return announced ? spoken : 0;
+      const { tune, performance } = choice;
+      const music = start + wait;
+      // A singalong belongs to the crowd; the organ only carries it.
+      organ.play(performance, music, { bright: BRIGHT.has(piece), level: tune.sung ? 0.6 : 1 });
+      if (volumes.crowd > 0) {
+        if (tune.sung) crowd.sing(music, performance.body, ceremony);
+        performance.claps.forEach((at) => crowd.clap(music + at, ceremony));
+        if (performance.shout)
+          crowd.shout(performance.shout.kind, music + performance.shout.at, ceremony);
+      }
+      return wait + performance.duration;
+    },
+    fadeOrgan,
+    dispose: () => {
+      fadeOrgan(0);
+      disposed = true;
+      crowd.dispose();
+      life.setRunning(false);
+      dugout.setAudible(false);
+      organ.dispose();
+      mixer.dispose();
+    },
+  };
+};

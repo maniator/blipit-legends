@@ -45,4 +45,6 @@ If reviewer logs show only `custom-instructions.json` and `EnableSkills=false`, 
 
 Both `bmad-code-review` and `bmad-party-mode` exist as real skill directories with `SKILL.md` files under `.agents/skills/`. These are consumed by Copilot cloud agent and Copilot CLI — not by native GitHub PR review.
 
+The Game Dev Studio skills (`gds-*`) are installed next to them. `gds-code-review` is the same review as `bmad-code-review` with game wording, so run one of them, not both. `blipit-game-review` is this repo's own skill: it plays the game and judges it, which no code review does.
+
 See [`docs/copilot-bmad-review.md`](docs/copilot-bmad-review.md) for log evidence that distinguishes real skill execution from instruction emulation.

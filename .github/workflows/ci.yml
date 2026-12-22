@@ -8,6 +8,7 @@ on:
     branches:
       - master
       - 'feat/**'
+      - 'claude/**'
   workflow_dispatch:
 
 # A newer commit on a pull request replaces the run for its older one. Every push to

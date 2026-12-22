@@ -1,0 +1,215 @@
+import skeletonRest from "@feat/broadcast/motion/skeletonRest.json";
+import type { SolvedPose } from "@feat/broadcast/motion/types";
+import type { Character, CharacterSpec, QualityLevel } from "@feat/broadcast/renderer/types";
+import {
+  type BufferGeometry,
+  Group,
+  Matrix4,
+  Mesh,
+  type MeshStandardMaterial,
+  Quaternion,
+  SkinnedMesh,
+  Sphere,
+  Vector3,
+} from "three";
+
+import { assemble, liningOf } from "./assemble";
+import type { CharacterAssets, Level } from "./assets";
+import { createDecals } from "./decals";
+import { EXPRESSIONS, LivingFace } from "./expression";
+import { createIdentity } from "./identity";
+import { createKitMaterial, createSkinMaterial } from "./materials";
+import { createOutfit } from "./outfit";
+import { CharacterRig } from "./rig";
+import { HAT_GAP } from "./tuck";
+
+/** Metres at which each level gives way to the next, for a normal (50 degree) lens. */
+const REACH: Record<QualityLevel, Record<Level, number>> = {
+  low: { near: 0, mid: 16, far: Infinity },
+  medium: { near: 6, mid: 24, far: Infinity },
+  high: { near: 10, mid: 34, far: Infinity },
+  ultra: { near: 16, mid: 50, far: Infinity },
+};
+/** Stops the level flickering while an actor hovers around a boundary. */
+const STICKINESS = 1.12;
+const DECAL_WIDTH: Record<QualityLevel, number> = {
+  low: 256,
+  medium: 512,
+  high: 1024,
+  ultra: 1024,
+};
+/** Radius around the pelvis that holds the figure in any stretch, with its bat or glove. */
+const REACHABLE = 1.9;
+const UP = new Vector3(0, 1, 0);
+/** Between the eyes, from the head joint. */
+const EYES = new Vector3(0, 1.715, 0.1).sub(new Vector3(...skeletonRest.bones.head.position));
+
+/** Both hands on the handle are closer together than this. */
+const TWO_HANDED = 0.24;
+
+const gripOffset = (side: "l" | "r"): Vector3 => {
+  const wrist = skeletonRest.bones[`hand_${side}`].position;
+  const grip = skeletonRest.hands[`hand_${side}`].grip;
+  return new Vector3(grip[0] - wrist[0], grip[1] - wrist[1], grip[2] - wrist[2]);
+};
+const GRIPS = { l: gripOffset("l"), r: gripOffset("r") };
+
+export const chooseLevel = (
+  metres: number,
+  current: Level | null,
+  quality: QualityLevel,
+): Level => {
+  const reach = REACH[quality];
+  const within = (level: Level) =>
+    metres <= reach[level] * (current === level ? STICKINESS : 1) && reach[level] > 0;
+  return within("near") ? "near" : within("mid") ? "mid" : "far";
+};
+
+export const createCharacter = (
+  assets: CharacterAssets,
+  spec: CharacterSpec,
+  quality: QualityLevel,
+): Character => {
+  const identity = createIdentity(spec);
+  const outfit = createOutfit(spec, identity);
+  const face = assets.faces.get(identity.face);
+  if (!face) throw new Error(`Unknown face ${identity.face}`);
+  const rig = new CharacterRig();
+  const decals = createDecals(spec, outfit, DECAL_WIDTH[quality]);
+  const kit = createKitMaterial(assets.textures, decals, outfit.paints.belt.base);
+  const skin = createSkinMaterial(assets.textures, face, identity.tint);
+
+  const object = new Group();
+  object.name = `character-${spec.id}`;
+  object.scale.setScalar(identity.scale);
+  object.add(rig.root);
+
+  const levels = new Map<Level, SkinnedMesh[]>();
+  let current: Level | null = null;
+  let disposed = false;
+  const bounds = new Sphere(new Vector3(0, 0.95, 0), REACHABLE);
+
+  const wear = (geometry: BufferGeometry, material: MeshStandardMaterial) => {
+    const mesh = new SkinnedMesh(geometry, material);
+    // The skeleton's inverse matrices were taken in this same space.
+    mesh.bind(rig.skeleton, new Matrix4());
+    mesh.boundingSphere = bounds;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    object.add(mesh);
+    return mesh;
+  };
+  const dress = (level: Level): SkinnedMesh[] => {
+    const known = levels.get(level);
+    if (known) return known;
+    const shared = assets.levels.get(level);
+    if (!shared) return [];
+    const parts = new Map([...shared, ["head", face.heads.get(level)!]]);
+    const lining = liningOf(parts, outfit.kit, identity.shapes);
+    const hat = lining && { lining, gap: HAT_GAP[level], helmet: spec.head === "helmet" };
+    const meshes = [
+      wear(assemble(parts, outfit.kit, outfit, identity.shapes, true), kit),
+      wear(assemble(parts, outfit.skin, outfit, identity.shapes, false, hat, EXPRESSIONS), skin),
+    ];
+    levels.set(level, meshes);
+    return meshes;
+  };
+  const setDistance = (metres: number) => {
+    if (disposed) return;
+    const next = chooseLevel(metres, current, quality);
+    if (next === current) return;
+    current = next;
+    const shown = dress(next);
+    for (const meshes of levels.values()) {
+      for (const mesh of meshes) mesh.visible = meshes === shown;
+    }
+  };
+  setDistance(REACH[quality].near + 1);
+
+  let bat: Mesh | null = null;
+  let bottom: "l" | "r" = spec.throws === "L" ? "r" : "l";
+  const hands = { l: rig.bone("hand_l"), r: rig.bone("hand_r") };
+  const turn = new Quaternion();
+  const at = { l: new Vector3(), r: new Vector3() };
+  const along = new Vector3();
+  const handTurn = new Quaternion();
+
+  /** Rotation and position of a hand in the actor's frame, from the bone chain alone. */
+  const locate = (side: "l" | "r", rotation: Quaternion) => {
+    rotation.identity();
+    at[side].set(0, 0, 0);
+    for (let bone = hands[side]; ; bone = bone.parent as typeof bone) {
+      at[side].applyQuaternion(bone.quaternion).add(bone.position);
+      rotation.premultiply(bone.quaternion);
+      if (bone === rig.root) break;
+    }
+  };
+
+  const living = new LivingFace(spec.id);
+  const head = rig.bone("head");
+  const toHead = new Matrix4();
+  const target = new Vector3();
+
+  return {
+    object,
+    scale: identity.scale,
+    applyPose: (pose: SolvedPose) => {
+      rig.apply(pose);
+      // Slides and dives travel metres from the actor's origin.
+      bounds.center.fromArray(pose.pelvisPosition);
+    },
+    setFace: (cue) => {
+      const influences = current && levels.get(current)?.[1]?.morphTargetInfluences;
+      if (!influences?.length) return;
+      let gaze: [yaw: number, pitch: number] | null = null;
+      if (cue.lookAt) {
+        head.updateWorldMatrix(true, false);
+        target.fromArray(cue.lookAt).applyMatrix4(toHead.copy(head.matrixWorld).invert()).sub(EYES);
+        const flat = Math.hypot(target.x, target.z);
+        gaze = [Math.atan2(target.x, target.z), Math.atan2(target.y, flat)];
+      }
+      living.update(cue, gaze);
+      EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
+    },
+    setBat: (direction) => {
+      if (!direction) {
+        if (bat) bat.visible = false;
+        return;
+      }
+      if (!bat) {
+        // Built from the finest level: it is small, and the eye follows it.
+        const parts = assets.levels.get("near") ?? assets.levels.get("mid")!;
+        const geometry = assemble(parts, [{ part: "bat" }], outfit, {}, true);
+        bat = new Mesh(geometry, kit);
+        bat.castShadow = true;
+      }
+      bat.visible = true;
+      along.set(direction[0], direction[1], direction[2]).normalize();
+      locate("l", turn);
+      locate("r", turn);
+      // The hand nearer the knob holds the bat; one-handed carries keep whoever had it.
+      if (at.l.distanceTo(at.r) < TWO_HANDED) {
+        const lead = at.l.dot(along) - at.r.dot(along);
+        if (Math.abs(lead) > 0.02) bottom = lead < 0 ? "l" : "r";
+      }
+      const hand = hands[bottom];
+      if (bat.parent !== hand) hand.add(bat);
+      locate(bottom, handTurn);
+      bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
+      bat.position.copy(GRIPS[bottom]);
+    },
+    setDistance,
+    dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      object.removeFromParent();
+      for (const meshes of levels.values()) meshes.forEach((m) => m.geometry.dispose());
+      levels.clear();
+      bat?.geometry.dispose();
+      kit.dispose();
+      skin.dispose();
+      decals?.dispose();
+      rig.dispose();
+    },
+  };
+};
