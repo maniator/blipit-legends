@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { useGameContext } from "@feat/gameplay/context/index";
+import { clearSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { appLog } from "@shared/utils/logger";
 
@@ -54,6 +55,7 @@ export const useSeasonGameSync = (
 
     getDb()
       .then((db) => applySeasonGameResult(db, seasonGameId, { homeScore, awayScore }))
+      .then(() => clearSeasonGameProgress(seasonGameId))
       .catch((err) => {
         appLog.error("[useSeasonGameSync] failed to apply season game result", err);
         // Non-fatal: career stats are already committed by useGameHistorySync.
