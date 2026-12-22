@@ -442,6 +442,8 @@ describe("character", () => {
       expect(sink(build)).toBeGreaterThan(0.12);
       expect(sink(build)).toBeLessThan(0.51);
     }
+    // A thicker leg pushes it further, so the leg measured is this hitter's own.
+    expect(sink({ heavy: 0.8, power: 0.6 })).toBeGreaterThan(sink({}) + 0.005);
   });
 
   it("puts the bat in the hand that is asked for, whichever hand the player throws with", () => {

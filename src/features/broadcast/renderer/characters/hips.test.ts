@@ -71,10 +71,11 @@ const steps = (reach: number[]) => reach.slice(1).map((v, i) => v - reach[i]);
 describe("hips in the batting stance", () => {
   it("widen in a curve from the belt down, without a shelf or a hard corner", () => {
     for (const level of ["near", "mid"] as const)
-      for (const build of BUILDS) {
-        const most = Math.max(...steps(outline(partOf(level), build)));
-        expect(most, `${level} ${JSON.stringify(build)}`).toBeLessThan(0.028);
-      }
+      for (const name of TROUSERS)
+        for (const build of BUILDS) {
+          const most = Math.max(...steps(outline(partOf(level, name), build)));
+          expect(most, `${level} ${name} ${JSON.stringify(build)}`).toBeLessThan(0.028);
+        }
   });
 
   it("stay narrow at the belt on heavy players", () => {

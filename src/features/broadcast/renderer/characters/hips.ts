@@ -12,12 +12,10 @@ const TROUSERS: ReadonlySet<string> = new Set(["pants", "pants_high"]);
 const SPREAD = 0.09;
 /** Heights in metres: nothing moves at the knee, everything between, nothing at the belt. */
 const [KNEE, THIGH, HIP, BELT] = [0.62, 0.72, 1.0, 1.06];
-/** Shorter edges count as this long, in metres, which allows steps of the length below. */
+/** Shorter edges count as this long, so that no place takes more than 0.8 from its neighbors. */
 const SHORTEST = 0.02;
 const STEP = 0.2 * SHORTEST ** 2;
 const STEPS = Math.ceil(SPREAD ** 2 / 2 / STEP);
-/** The most a point takes from its neighbors in one step. */
-const MOST = 0.9;
 
 interface Skinned {
   count: number;
@@ -79,7 +77,7 @@ const spotsOf = (part: Skinned, place: Uint16Array, places: number): Spots => {
       return { place: other, by: 1 / Math.max(SHORTEST ** 2, apart) };
     });
     const sum = pull.reduce((all, { by }) => all + by, 0);
-    const taken = Math.min(MOST, (free * 4 * STEP * sum) / others.size);
+    const taken = (free * 4 * STEP * sum) / others.size;
     for (const { place: other, by } of pull) {
       neighbor.push(other);
       share.push((taken * by) / sum);
