@@ -11,6 +11,7 @@ import {
   getDefaultDecisionValues,
   type ManagerDecisionValues,
 } from "@feat/gameplay/context/managerDecisionValues";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -83,6 +84,7 @@ export const useSavesModal = ({
     pitchKey,
     ...gameStateRest
   } = useAuthoritativeGameContext();
+  const isNewEngineGame = useIsNewEngineGame();
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
   const { saves, createSave, updateProgress, deleteSave, exportRxdbSave, importRxdbSave } =
     useSaveStore();
@@ -98,6 +100,10 @@ export const useSavesModal = ({
   const close = () => ref.current?.close();
 
   const handleSave = () => {
+    if (isNewEngineGame) {
+      log("Games on the new engine can't be saved yet.");
+      return;
+    }
     const teamLabel = (id: string) => resolveTeamLabel(id, customTeams);
     const name = `${teamLabel(teams[0])} vs ${teamLabel(teams[1])} · Inning ${inning}`;
     const fullState: State = { ...gameStateRest, teams, inning, pitchKey } as State;

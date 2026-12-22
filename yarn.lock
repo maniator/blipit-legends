@@ -1598,6 +1598,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@blipit/league@workspace:*, @blipit/league@workspace:packages/league":
+  version: 0.0.0-use.local
+  resolution: "@blipit/league@workspace:packages/league"
+  languageName: unknown
+  linkType: soft
+
 "@bruits/satteri-android-arm64@npm:0.11.7":
   version: 0.11.7
   resolution: "@bruits/satteri-android-arm64@npm:0.11.7"
@@ -5326,6 +5332,7 @@ __metadata:
     "@astrojs/check": "npm:^0.9.12"
     "@astrojs/starlight": "npm:^0.43.4"
     "@blipit/engine": "workspace:*"
+    "@blipit/league": "workspace:*"
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/sortable": "npm:^10.0.0"
     "@dnd-kit/utilities": "npm:^3.2.2"
