@@ -242,6 +242,11 @@ development_status:
     status: done
     description: "Story 12.21: PR 427"
 
+  12-23-a-look-that-is-a-players-own-for-good:
+    status: review
+    priority: P1
+    description: "Story 12.23: saved with each player"
+
   epic-12-retrospective:
     status: optional
     description: "Epic 12 retrospective"

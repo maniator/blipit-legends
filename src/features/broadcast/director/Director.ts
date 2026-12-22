@@ -1,6 +1,7 @@
 import type { Cue, Pacing, PregameMoment, Shot } from "@blipit/scene3d/timeline/types";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { PitchingPlans } from "@feat/broadcast/timeline/bullpen";
+import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { buildPregame, isUntouched } from "@feat/broadcast/timeline/pregame";
 import type { Stage } from "@feat/broadcast/timeline/stage";
@@ -168,6 +169,7 @@ export class Director {
   private pacing: Pacing;
   private fromStands = false;
   private plans: PitchingPlans | undefined;
+  private saved: SavedPlayerLooks | undefined;
   /** Real seconds since the introductions were skipped. */
   private sinceIntro = Infinity;
   private subscribers = new Set<() => void>();
@@ -354,6 +356,7 @@ export class Director {
         pacing,
         fromStands: this.fromStands,
         plans: this.plans,
+        saved: this.saved,
       }),
     );
     this.time = this.script?.duration ?? 0;
@@ -388,11 +391,11 @@ export class Director {
   }
 
   private pregameOf(event: PlayEvent): PlayScript | null {
-    const { pacing, fromStands, listener } = this;
+    const { pacing, fromStands, saved, listener } = this;
     if (pacing === "instant") return null;
     return attempt("introducing the teams", () => {
       const read = listener.readsLineups?.(event.before);
-      return buildPregame(event, { pacing, fromStands, read });
+      return buildPregame(event, { pacing, fromStands, read, saved });
     });
   }
 
@@ -460,7 +463,7 @@ export class Director {
   private startNext(): void {
     const event = this.queue.shift();
     if (!event || this.pacing === "instant") return;
-    const { script: last, time, pacing, fromStands, plans } = this;
+    const { script: last, time, pacing, fromStands, plans, saved } = this;
     const script = attempt("building a play", () => {
       const joining = !last || (last.event.kind === "session" && !last.boards);
       return buildPlayScript(event, {
@@ -468,6 +471,7 @@ export class Director {
         pacing,
         fromStands,
         plans,
+        saved,
       });
     });
     if (!script) {
@@ -612,6 +616,11 @@ export class Director {
   /** From the next play on, the bullpens get ready the way these managers would have them. */
   setPlans(plans: PitchingPlans): void {
     this.plans = plans;
+  }
+
+  /** Looks saved with the players, which the next script uses. */
+  setSavedLooks(saved: SavedPlayerLooks): void {
+    this.saved = saved;
   }
 
   setPacing(pacing: Pacing): void {

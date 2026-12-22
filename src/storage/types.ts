@@ -19,6 +19,7 @@ export type {
   CustomTeamMetadata,
   ExportedCustomTeams,
   PitcherPlayerRecord,
+  PlayerLook,
   PlayerRecord,
   TeamBatterPlayer,
   TeamColors,

@@ -36,6 +36,7 @@ import type { CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
 import { GraphicsLost } from "@feat/broadcast/downloadProblem";
 import { gateOpen } from "@feat/broadcast/timeline/bullpen";
+import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
@@ -65,6 +66,8 @@ export interface SceneOptions {
   laundry?: Laundry;
   /** Numbers saved with the players. */
   shirtNumbers: SavedNumbers;
+  /** How the players look, where that is saved. */
+  playerLooks?: SavedPlayerLooks;
   signal: AbortSignal;
   onProgress?: (fraction: number) => void;
   onContextLost: () => void;
@@ -135,7 +138,7 @@ export class BroadcastScene {
     renderer.info.autoReset = false;
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
-    this.bat = new LooseBat(scene);
+    this.bat = new LooseBat(scene, options.playerLooks);
     this.actors = new ActorPool(
       scene,
       library,

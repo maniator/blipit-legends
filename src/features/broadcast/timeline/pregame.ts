@@ -12,6 +12,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { assemble } from "./assemble";
 import { fillBench } from "./bench";
 import { postCoaches } from "./coaches";
+import type { SavedPlayerLooks } from "./physique";
 import { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
 
@@ -106,6 +107,8 @@ export interface PregameOptions {
   fromStands?: boolean;
   /** Someone can be heard reading the batting orders. */
   read?: boolean;
+  /** How the players look, where that is saved. */
+  saved?: SavedPlayerLooks;
 }
 
 const planFor = ({ pacing, fromStands, read = true }: PregameOptions): Rundown => {
@@ -186,7 +189,7 @@ export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScr
   const state = event.before;
   const { pacing, fromStands } = options;
   const plan = planFor(options);
-  const draft = new ScriptDraft(state);
+  const draft = new ScriptDraft(state, options.saved);
   const assembly = assemble(draft, state, { stage: null, pacing, wait: plan.ready });
   const duration = Math.max(plan.ready, assembly.ready);
   draft.quiet.push([0, duration]);

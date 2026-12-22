@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { parseLook } from "@blipit/league";
 import type { SavedLooks } from "@feat/broadcast/renderer/scene/teamLooks";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { appLog } from "@shared/utils/logger";
@@ -12,15 +13,22 @@ const lookUp = async (id: string): Promise<[id: string, look: SavedLooks[string]
     const team = await CustomTeamStore.getCustomTeam(id);
     if (!team) return [];
     const { name, city, colors, logo, abbreviation } = team;
+    const { lineup, bench = [], pitchers } = team.roster;
     const look = {
       colors: parseTeamColors(colors),
       abbreviation: abbreviation?.trim(),
       numbers: Object.fromEntries(teamShirtNumbers(team)),
+      players: Object.fromEntries(
+        [...lineup, ...bench, ...pitchers].flatMap((player) => {
+          const saved = parseLook(player.look);
+          return saved ? [[player.id, saved]] : [];
+        }),
+      ),
       logo: { id, name, city, colors, logo },
     };
     return [[id, look]];
   } catch (error) {
-    appLog.warn("[broadcast] Could not read a team's colors, logo and numbers:", error);
+    appLog.warn("[broadcast] Could not read a team's colors, logo and players:", error);
     return [];
   }
 };

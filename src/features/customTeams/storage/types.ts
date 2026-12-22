@@ -5,6 +5,7 @@ export type {
   CreateCustomTeamInput,
   CustomTeamMetadata,
   PitcherPlayerRecord,
+  PlayerLook,
   PlayerRecord,
   TeamBatterPlayer,
   TeamColors,

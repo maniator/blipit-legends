@@ -31,7 +31,7 @@ const withoutFielding = <T extends { fielding?: number }>(
  * bundle integrity are both content-driven.
  *
  * Design notes:
- *   - `position`, `handedness`, `jerseyNumber`, `pitchingRole` are intentionally excluded:
+ *   - `position`, `handedness`, `jerseyNumber`, `look`, `pitchingRole` are intentionally excluded:
  *     these are editable after creation and must not invalidate a previously issued sig.
  *   - The `fielding` rating is excluded for the same reason, and because it is filled in
  *     when a player gets a new ID.

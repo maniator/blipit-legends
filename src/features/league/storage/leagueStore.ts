@@ -61,6 +61,11 @@ import { getDb } from "@storage/db";
 import { generateSeasonId, generateSeasonTeamId, generateSeed } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
 import { SANCTIONED_WRITE_CTX, withSanctionedCustomTeamWrite } from "@storage/sanctionedWrite";
+import type { TeamPlayer } from "@storage/types";
+
+/** A season's own copy of its players leaves out their looks, which never change. */
+const withoutLooks = (players: readonly TeamPlayer[] = []) =>
+  players.map(({ look: _, ...player }) => player);
 
 // ---------------------------------------------------------------------------
 // Input / Output types
@@ -311,9 +316,9 @@ function buildStore(getDbFn: GetDb) {
           rosterSnapshot["city"] = team.city;
           rosterSnapshot["nickname"] = team.nickname;
           rosterSnapshot["slug"] = team.slug;
-          rosterSnapshot["lineup"] = roster.lineup;
-          rosterSnapshot["bench"] = roster.bench ?? [];
-          rosterSnapshot["pitchers"] = roster.pitchers;
+          rosterSnapshot["lineup"] = withoutLooks(roster.lineup);
+          rosterSnapshot["bench"] = withoutLooks(roster.bench);
+          rosterSnapshot["pitchers"] = withoutLooks(roster.pitchers);
         }
 
         const seasonTeamId = generateSeasonTeamId();

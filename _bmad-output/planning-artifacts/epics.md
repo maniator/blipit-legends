@@ -223,6 +223,12 @@ The owner asked on 2026-12-22 for the BlipIt mark on every player, the way real 
 - **Done when:** Every player, coach and base runner wears it on the right sleeve, at the back of the cap and at the back of the batting helmet, clear on light and dark team colors, by day and at night. The front of caps and helmets and the left sleeve stay free for the team's own logo (21.10). It is our own drawing, and the extra download is written in the pull request.
 - **Pull request:** [#427](https://github.com/maniator/blipit-legends/pull/427)
 
+### Story 12.23: A look that is a player's own for good
+
+A look was worked out from who else is on the team, so a roster change could give a player another face, and a new team changed nearly everything. The owner on 2026-12-22: "We need to make them static", and it has to be saved on the device. A screen to create a character is a later story (23.15).
+
+- **Done when:** Each player's face, beard, height, build and kit are saved with the player. They stay the same after a roster change, a new team, other ratings, and an export and import. Players from before keep the look they had, checked on a recorded database. Teammates don't share a face while there are enough faces.
+
 ## Epic 13: A ballpark and picture that pass for television
 
 The park, light, sound and cameras feel like a real broadcast.

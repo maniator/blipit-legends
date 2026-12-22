@@ -11,7 +11,13 @@
  * fix the code. If a change renames or replaces a field on purpose, translate the recorded rows here,
  * in the same pull request, and leave the recordings alone.
  */
-import { isShirtNumber } from "@blipit/league";
+import {
+  isPlayoffGame,
+  isShirtNumber,
+  parseLook,
+  pickChampion,
+  PLAYER_FACES,
+} from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
@@ -212,6 +218,19 @@ export function describeOldDatabase(name: string): void {
       expect(new Set(shirts).size).toBe(players.length);
     });
 
+    it("has a look saved for every player, with a face that no teammate has", async () => {
+      const players = await (await getDb()).players.find().exec();
+      expect(players.every(({ look }) => parseLook(look))).toBe(true);
+      const faces = players.map(({ teamId, look }) => `${teamId} ${look!.face}`);
+      // Only relievers may share one, on a team with more players than there are faces.
+      const teams = new Set(players.map(({ teamId }) => teamId));
+      const crowded = [...teams].reduce((over, id) => {
+        const size = players.filter(({ teamId }) => teamId === id).length;
+        return over + Math.max(0, size - PLAYER_FACES.length);
+      }, 0);
+      expect(new Set(faces).size).toBe(players.length - crowded);
+    });
+
     // Last, because it changes the database.
     it(
       "can finish its league",
@@ -221,17 +240,17 @@ export function describeOldDatabase(name: string): void {
         const days = new Set(games.map((game) => game.gameDay)).size;
         for (let day = 0; day < days; day++) await LeagueStore.simulateNextDay(id);
 
-        const season = await (await getDb()).seasons.findOne(id).exec();
+        // Newer seasons end with playoffs, which nobody skips by accident.
+        await LeagueStore.playAhead({ seasonId: id, withPlayoffs: true });
+
+        const season = (await (await getDb()).seasons.findOne(id).exec())!;
         const finished = await LeagueStore.getSeasonGames(id, "completed");
-        const teams = await LeagueStore.getSeasonTeams(id);
-        const [champion] = deriveStandings(
-          finished,
-          teams.map((team) => team.id),
-          season!.rulesetVersion,
-        );
-        expect(season?.status).toBe("complete");
-        expect(season?.championTeamId).toBe(champion.seasonTeamId);
-        expect(finished).toHaveLength(games.length);
+        const regular = finished.filter((game) => !isPlayoffGame(game));
+        const teams = (await LeagueStore.getSeasonTeams(id)).map((team) => team.id);
+        expect(season.status).toBe("complete");
+        expect(season.championTeamId).toBe(pickChampion(finished, teams, season));
+        expect(regular).toHaveLength(games.length);
+        expect(finished.length > regular.length).toBe(season.playoffFormat !== undefined);
       },
       TIMEOUT_MS,
     );

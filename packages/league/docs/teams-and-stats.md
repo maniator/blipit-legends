@@ -35,6 +35,14 @@ They detect damage and duplicates. They are no protection against someone who ch
 
 `teamStaff` names the manager and coaches from the team's ID. Nothing is stored, so changing the lists of names changes the coaches of existing teams.
 
+## Looks
+
+`playerLooks` says how everyone on a team looks: face (`faces.ts`), height and build (`bodies.ts`), and kit. It is meant to be saved with the player. A saved look never changes, also when ratings, position, or team do. Everyone else gets one that follows from their ID, position, and ratings, with a face that no teammate has while there are any left. After that, relievers share first.
+
+- `PLAYER_FACES` lists the faces by the names of the models in `@blipit/scene3d`. Those names are saved, so never rename or reuse one. A test in that package checks that both lists agree.
+- `parseLook` reads a saved or imported look. One that is incomplete or has an unknown face counts as none.
+- Changing how a look is drawn changes only new players.
+
 ## Pitching lines, saves, and holds
 
 `computePitcherGameStats` turns the pitchers' part of a game into one line for each, with saves, holds, and blown saves (`saveHoldBS.ts`). These count only for a pitcher who came in with a lead of one to three runs:

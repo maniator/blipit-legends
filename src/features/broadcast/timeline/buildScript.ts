@@ -15,6 +15,7 @@ import { directBuildUp, directContact, directResult, showFeeling } from "./direc
 import { withFieldCalls } from "./fieldCalls";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
+import type { SavedPlayerLooks } from "./physique";
 import type { Delivery } from "./pitchSequence";
 import { deliver, returnToPitcher, swingAsRecorded, swingAt } from "./pitchSequence";
 import { recordedPitchOf } from "./recordedPitch";
@@ -32,6 +33,8 @@ export interface BuildOptions {
   fromStands?: boolean;
   /** Who may relieve whom, for the bullpens. */
   plans?: PitchingPlans;
+  /** How the players look, where that is saved. */
+  saved?: SavedPlayerLooks;
 }
 
 /** How long the picture stays on the play once it is over. */
@@ -61,7 +64,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   const { stage, pacing, fromStands = false, plans } = options;
   const pens = (seconds: number) => ({ stage, plans, seconds, fromStands });
   const bench = (over: number) => ({ stage, throughout: fromStands ? over : null });
-  const draft = new ScriptDraft(event.before);
+  const draft = new ScriptDraft(event.before, options.saved);
   draft.significance = significanceOf(event);
 
   if (event.kind !== "pitch" && event.kind !== "steal") {
