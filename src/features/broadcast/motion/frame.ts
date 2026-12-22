@@ -83,7 +83,8 @@ export const shoulderOf = (torso: TorsoFrame, side: Side, wrist: Vec3): Vec3 =>
     ),
   );
 
-const restingShoulder = (torso: TorsoFrame, side: Side): Vec3 =>
+/** Where the shoulder is while the arm hangs: arms are authored from there. */
+export const restingShoulder = (torso: TorsoFrame, side: Side): Vec3 =>
   add(
     clavicleOrigin(torso, REST_SKELETON, side),
     rotate(torso.chest, boneOffset(REST_SKELETON, `upperarm_${side}`)),

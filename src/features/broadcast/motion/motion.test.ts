@@ -134,7 +134,7 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
   });
 
   it("is an exact mirror image for left-handers", () => {
-    if (name === "bat_drop_run") return; // First base is not on the mirrored side.
+    if (name === "bat_drop_run" || name === "bat_bunt_run") return; // First base is not on the mirrored side.
     const t = getMotionInfo(name).duration * 0.4;
     const [r, l] = [momentOf(name, t, RIGHT).joints, momentOf(name, t, LEFT).joints];
     for (const bone of ["hand_r", "foot_r", "calf_l", "head"] as const) {
@@ -161,7 +161,10 @@ describe("neighboring motions", () => {
     ["bat_swing", "bat_drop_run"],
     ["bat_drop_run", "run"],
     ["bat_take", "bat_stance"],
-    ["bat_practice", "bat_stance"],
+    ["bat_swing", "bat_recover"],
+    ["bat_recover", "bat_rest"],
+    ["bat_bunt", "bat_bunt_run"],
+    ["bat_bunt_run", "run"],
     ["catcher_crouch", "catcher_receive"],
     ["catcher_receive", "catcher_throw"],
     ["field_ready", "field_ground"],
