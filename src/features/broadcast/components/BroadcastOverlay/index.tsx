@@ -189,6 +189,11 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     tapEndsReplay: autoReplay || replayComing,
   });
 
+  // Free view has its own buttons in the logo's corner.
+  const cornerTaken =
+    deciding || panel !== null || showFinal || (settings.camera === "free" && !controlsIdle);
+  const hasLogo = settings.watching === "tv" && picture !== null && !cornerTaken;
+
   const extras = [
     ...more,
     watchRow({
@@ -212,9 +217,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
-      {settings.watching === "tv" && picture && !deciding && panel === null && !showFinal && (
-        <StationLogo controlsIdle={controlsIdle} />
-      )}
+      {hasLogo && <StationLogo cornerFree={controlsIdle || replaying} />}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />

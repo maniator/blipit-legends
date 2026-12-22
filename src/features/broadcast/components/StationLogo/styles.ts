@@ -8,7 +8,7 @@ export const Mark = styled.img<{ $cornerFree: boolean }>`
   top: max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-top));
   right: max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-right));
   height: clamp(28px, 6.5cqh, 64px);
-  opacity: 0.5;
+  opacity: 0.65;
   user-select: none;
 
   ${cq.narrow} {

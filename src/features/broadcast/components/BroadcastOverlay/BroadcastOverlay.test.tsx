@@ -759,6 +759,27 @@ describe("the station's logo", () => {
     expect(logo()).toBeNull();
   });
 
+  it("makes way for the buttons of free view while they show", () => {
+    setup({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, camera: "free" } });
+    expect(logo()).toBeNull();
+    act(() => vi.advanceTimersByTime(8100));
+    expect(logo()).toBeInTheDocument();
+  });
+
+  it("stays on a replay somebody asked for, whose controls leave the corner free", () => {
+    const replay = {
+      position: 0,
+      rate: 0.5,
+      onSeek: vi.fn(),
+      onRateChange: vi.fn(),
+      onExit: vi.fn(),
+    };
+    const { update } = setup();
+    const makingWay = logo()!.className;
+    update({}, { replay });
+    expect(logo()!.className).not.toBe(makingWay);
+  });
+
   it("leaves the corner to an open panel and to a manager decision", () => {
     const { update } = setup();
     press(/settings/i);

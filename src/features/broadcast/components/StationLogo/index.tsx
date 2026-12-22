@@ -3,17 +3,17 @@ import * as React from "react";
 import { Mark } from "./styles";
 
 type Props = {
-  /** The view buttons are out of the corner that they share with the logo on upright phones. */
-  controlsIdle: boolean;
+  /** On upright phones the view buttons take this corner while they show. */
+  cornerFree: boolean;
 };
 
 /** The channel's own mark in the corner of the picture, as a television station has. */
-const StationLogo: React.FunctionComponent<Props> = ({ controlsIdle }) => (
+const StationLogo: React.FunctionComponent<Props> = ({ cornerFree }) => (
   <Mark
     src="/images/logo-mark-white.svg"
     alt=""
     draggable={false}
-    $cornerFree={controlsIdle}
+    $cornerFree={cornerFree}
     data-testid="station-logo"
   />
 );
