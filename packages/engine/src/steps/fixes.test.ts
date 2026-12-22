@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { takeTurn } from "../../takeTurn";
 import type { Answer, Game, GameEvent, Order, OutMade, Setup } from "../contract";
 import { playerOf } from "../people";
 import { battedPath, landingOf, thrownPath } from "../physics";
@@ -133,8 +134,9 @@ describe("the mound", () => {
     );
   });
 
-  it("adds up with pitchers who bat, and even with nobody left in the bullpen", () => {
+  it("adds up with pitchers who bat, and even with nobody left in the bullpen", async () => {
     for (let seed = 1; seed <= 12; seed++) {
+      await takeTurn();
       const setup = noDh(seed);
       const bare = setup.teams.map((team) => ({ ...team, bullpen: [] }));
       for (const one of [setup, { ...setup, teams: [bare[0]!, bare[1]!] } as Setup]) {
@@ -318,9 +320,10 @@ describe("what is filed away", () => {
     expect(running.current).toEqual([]);
   });
 
-  it("logs who made each change, and a pinch hitter from the prompt once", () => {
+  it("logs who made each change, and a pinch hitter from the prompt once", async () => {
     let hitters = 0;
     for (let seed = 1; seed <= 15; seed++) {
+      await takeTurn();
       const { book } = playGame(testSetup(seed, { spread: 20 }));
       const { decisions } = book;
       hitters += decisions.filter((d) => d.kind === "pinchHitter").length;
@@ -425,9 +428,10 @@ describe("a runner who is going when the ball is caught", () => {
 });
 
 describe("a pitch that gets away", () => {
-  it("is in the play list exactly when someone moves up on it", () => {
+  it("is in the play list exactly when someone moves up on it", async () => {
     let away = 0;
     for (let seed = 1; seed <= 40; seed++) {
+      await takeTurn();
       const { events } = advance(createGame(testSetup(seed, { spread: 15 })), { until: "final" });
       const { book } = playGame(testSetup(seed, { spread: 15 }));
       const plays = events.flatMap((e) => (e.type === "playOver" && e.away ? [e] : []));
@@ -491,8 +495,9 @@ describe("orders from outside", () => {
 });
 
 describe("pitchers who bat", () => {
-  it("go on as the designated hitter when they are relieved", () => {
+  it("go on as the designated hitter when they are relieved", async () => {
     for (let seed = 1; seed <= 6; seed++) {
+      await takeTurn();
       const setup = testSetup(seed);
       const teams = setup.teams.map((team) => ({
         ...team,
