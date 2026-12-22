@@ -13,12 +13,19 @@ export const runningVersion = (hostname = window.location.hostname): string => {
   return isTrial ? `${version} (${sha})` : version;
 };
 
-/** The release that is online now, or null when that can't be told. */
-export const newestRelease = async (): Promise<Release | null> => {
+/**
+ * The release that is online now, or null when that can't be told. Null too when it is not newer
+ * than the one running: another build of the same version, or an older release put back.
+ */
+export const newerRelease = async (
+  running = import.meta.env.VITE_APP_VERSION,
+): Promise<Release | null> => {
   try {
     const response = await fetch("/version.json", { cache: "no-store" });
     const { version, sha, notes } = (await response.json()) as Partial<Release>;
-    return version && sha && Array.isArray(notes) ? { version, sha, notes } : null;
+    if (!version || !sha || !Array.isArray(notes)) return null;
+    const isNewer = version.localeCompare(running, "en", { numeric: true }) > 0;
+    return isNewer ? { version, sha, notes } : null;
   } catch {
     return null; // Offline, or a server without the file.
   }

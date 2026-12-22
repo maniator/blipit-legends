@@ -2,7 +2,7 @@ import * as React from "react";
 
 import Icon from "@shared/components/Icon";
 import type { GameMoment } from "@shared/utils/gameMoment";
-import { newestRelease, type Release } from "@shared/utils/release";
+import { newerRelease, type Release } from "@shared/utils/release";
 
 import { Actions, Banner, DismissButton, Message, News, ReloadButton } from "./styles";
 
@@ -37,7 +37,7 @@ const UpdateBanner: React.FunctionComponent<Props> = ({ moment = null, onDismiss
   const [release, setRelease] = React.useState<Release | null>(null);
   React.useEffect(() => {
     let isOpen = true;
-    void newestRelease().then((found) => isOpen && setRelease(found));
+    void newerRelease().then((found) => isOpen && setRelease(found));
     return () => {
       isOpen = false;
     };
