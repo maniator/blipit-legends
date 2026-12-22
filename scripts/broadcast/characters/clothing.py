@@ -57,7 +57,7 @@ def pants(athlete, work, name):
     return part.split("left", lambda p: p[:, 0]).split("front", lambda p: p[:, 2] - middle(p))
 
 
-def over_shoes(part, shoe, room=0.011):
+def over_shoes(part, shoe, room=0.014):
     """Lifts the hems of long pants off the shoes, which came through them at the heels and the laces."""
     side = np.where(part.v[:, 0] < 0, -1.0, 1.0)
     v = part.v * np.stack([side, np.ones(len(side)), np.ones(len(side))], 1)

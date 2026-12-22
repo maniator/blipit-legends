@@ -9,7 +9,7 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Large flat gray patches with hard edges on the thighs were painted creases that all hit the limit (`paint_kit.py`). They now fade, and soft folds are painted at the crotch, hips, seat and knees.
 - `kitMaterial.ts`: shade starts softly on cloth, and white cloth no longer glows yellow-green from the grass. This changes shirts too.
 - Shoes came through long pants at the heels. `over_shoes` in `clothing.py` lifts the hem off them.
-- Pants get 200 more triangles nearby (150 for the high ones), and shirts 30% more in the far model, or the league's mark lost its shape there. All files together shrink by about 33 KB.
+- Pants get 200 more triangles nearby (150 for the high ones) and more where knees and hips bend. Shirts get 30% more in the far model, or the league's mark lost its shape there. All files together shrink by about 33 KB.
 - `renderer/characters/gear.test.ts` measures the knot, the tab and the heels, and fails on the old files. Real phones not tried.
 
 ## 2026-12-22 — A left-handed reliever's glove

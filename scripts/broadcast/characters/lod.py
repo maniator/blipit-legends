@@ -64,7 +64,7 @@ def simplify(part, target, weights, names):
     # Texture coordinates count too, or straight cuts across curved seams sample the empty gutter.
     attributes = np.concatenate([part.n, weights[:, bends], part.uv * 2], 1).astype(np.float32)
     # Pants bend most, and hips.ts spreads the bend along the edges left here: too few make a shelf of the hip.
-    folds, bend = (0.5, 0.4) if part.name.startswith("pants") else (0.35, 0.25)
+    folds, bend = (0.5, 0.6) if part.name.startswith("pants") else (0.35, 0.25)
     importance = np.array([folds] * 3 + [bend] * len(bends) + [1.0] * 2, np.float32)
     out = np.zeros(len(f), np.uint32)
     count = mo.simplify_with_attributes(
