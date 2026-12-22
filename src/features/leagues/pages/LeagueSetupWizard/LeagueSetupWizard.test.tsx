@@ -59,6 +59,10 @@ const openWizard = (step: 2 | 6) => {
 const chosen = () => JSON.parse(sessionStorage.getItem("league_wizard_v1") ?? "{}").selectedTeamIds;
 
 beforeEach(async () => {
+  // Other test files replace this with one that opens nothing, and leave it so.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
   sessionStorage.clear();
   deletedElsewhere.clear();
   db = await createTestDb(getRxStorageMemory());
