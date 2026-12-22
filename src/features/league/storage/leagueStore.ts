@@ -12,7 +12,7 @@ import { CURRENT_RULESET_VERSION, SPRINT_SCHEDULE } from "@blipit/league";
 import { populateRoster } from "@feat/customTeams/storage/customTeamRosterPersistence";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
-import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
+import { generateSeasonTeams } from "@feat/league/autogen/generateSeasonTeams";
 import { generateSchedule } from "@feat/league/schedule/generateSchedule";
 import { advanceToUserGame } from "@feat/league/sim/advanceToUserGame";
 import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
@@ -40,7 +40,7 @@ import { nanoid } from "nanoid";
 
 import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
-import { generateSeasonId, generateSeasonTeamId, generateTeamId } from "@storage/generateId";
+import { generateSeasonId, generateSeasonTeamId } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
 import { SANCTIONED_WRITE_CTX, withSanctionedCustomTeamWrite } from "@storage/sanctionedWrite";
 import type { TeamRecord } from "@storage/types";
@@ -76,6 +76,8 @@ export interface QuickStartInput {
     theme: AutogenTheme;
     parity: AutogenParity;
   };
+  /** Which of the generated teams the player manages, counted from 0. Null means just watching. */
+  managedTeamIndex?: number | null;
 }
 
 export interface AdvanceSeasonInput {
@@ -328,7 +330,8 @@ function buildStore(getDbFn: GetDb) {
      * containing all generated teams.
      */
     async quickStart(input: QuickStartInput): Promise<SeasonRecord> {
-      const { masterSeed, dhEnabled, autogenOptions, autogenSeed, seasonName } = input;
+      const { masterSeed, dhEnabled, autogenOptions, autogenSeed, seasonName, managedTeamIndex } =
+        input;
       const db = await getDbFn();
 
       // Use the caller-supplied autogenSeed when provided; otherwise derive a
@@ -336,20 +339,7 @@ function buildStore(getDbFn: GetDb) {
       // produces the same teams when autogenSeed is omitted.
       const autogenSubSeed = autogenSeed ?? fnv1a(`${masterSeed}:autogen:qs`);
 
-      const generated = generateLeagueTeams({
-        count: autogenOptions.count,
-        theme: autogenOptions.theme,
-        parity: autogenOptions.parity,
-        masterSeed,
-        autogenSubSeed,
-        rosterMinimums: {
-          lineup: 9,
-          bench: 3,
-          startingPitchers: 5,
-          reliefPitchers: 3,
-        },
-        idFactory: { teamId: () => generateTeamId() },
-      });
+      const generated = generateSeasonTeams({ ...autogenOptions, masterSeed, autogenSubSeed });
 
       const teamIds = await saveGeneratedTeams(db, generated);
 
@@ -369,7 +359,32 @@ function buildStore(getDbFn: GetDb) {
             dhEnabled,
           },
         ],
+        userCustomTeamId: managedTeamIndex == null ? null : teamIds[managedTeamIndex],
       });
+    },
+
+    /**
+     * Gives the player a team to manage in a season they were only watching. It stays theirs
+     * until the season ends.
+     */
+    async manageTeam(seasonId: string, seasonTeamId: string): Promise<void> {
+      const db = await getDbFn();
+      const season = await db.seasons.findOne(seasonId).exec();
+      const team = await db.seasonTeams.findOne(seasonTeamId).exec();
+      if (!season || team?.seasonId !== seasonId) {
+        throw new Error(`Team ${seasonTeamId} is not in season ${seasonId}`);
+      }
+      // Not while games are being simulated, which could include one of this team's.
+      const isSaved = await withSeasonLock(() =>
+        patchStored(
+          season,
+          { userCustomTeamId: team.customTeamId },
+          ({ status, userCustomTeamId }) => status === "active" && !userCustomTeamId,
+        ),
+      );
+      if (!isSaved) {
+        throw new Error("This season is over or has a managed team. Reload the page to go on.");
+      }
     },
 
     /** Changes a season's name, also after it has ended. An empty name is refused. */
@@ -400,7 +415,7 @@ function buildStore(getDbFn: GetDb) {
       });
     },
 
-    /** Plays one game of the user's team without a screen. */
+    /** Plays one game without a screen. It must be a game of the current day. */
     async simulateGame(seasonId: string, seasonGameId: string): Promise<HeadlessGameOutcome> {
       return playInTurn(seasonId, async (db) =>
         (await isSeasonActive(db, seasonId))
@@ -623,5 +638,6 @@ export const {
   simulateNextDay,
   getActiveSeason,
   getSeasonTeams,
+  manageTeam,
   getSeasonGames,
 } = LeagueStore;

@@ -154,6 +154,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     state: currentState,
     reducedMotion,
     laundry,
+    shirtNumbers: Object.fromEntries(
+      Object.entries(savedLooks).map(([id, { numbers }]) => [id, numbers]),
+    ),
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
 

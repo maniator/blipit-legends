@@ -2,7 +2,7 @@ import { readStored } from "@feat/league/utils/seasonLock";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { mayReplayLeftGames } from "./leftGames";
+import { mayReplayLeftGame, mayReplayLeftGames } from "./leftGames";
 
 vi.mock("@storage/db", () => ({ getDb: vi.fn().mockResolvedValue({}) }));
 vi.mock("@feat/league/utils/seasonLock", () => ({ readStored: vi.fn() }));
@@ -58,6 +58,14 @@ describe("mayReplayLeftGames", () => {
     left("sg_mine", "sg_later", "sg_z");
     await mayReplayLeftGames({ ...mine, ownGameId: "sg_mine" });
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("2 league games"));
+  });
+
+  it("asks about a single game only when that one was left", () => {
+    left("sg_a");
+    expect(mayReplayLeftGame("sg_b")).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(mayReplayLeftGame("sg_a")).toBe(false);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("a league game partway"));
   });
 
   it("doesn't stand in the way when the games can't be read", async () => {
