@@ -155,10 +155,10 @@ describe("playoffs of two leagues", () => {
     ]);
   });
 
-  // Took 78 seconds on a slow GitHub machine.
-  it("end each of 200 seasons with one champion, in any order of play", () => {
+  // 200 seasons in parts, because all of them together can take GitHub's machines over a minute.
+  it.each([0, 50, 100, 150])("end each of 50 seasons with one champion, from seed %i", (from) => {
     const finalLengths = new Set<number>();
-    for (let seed = 0; seed < 200; seed++) {
+    for (let seed = from; seed < from + 50; seed++) {
       const season = startSeason(seed);
       const regular = playRegularSeason(season, seededRandom(seed));
       const games = playPlayoffs(season, regular, seededRandom(seed));
@@ -217,7 +217,7 @@ describe("playoffs of two leagues", () => {
       expect(inOrder(again)).toEqual(inOrder(games));
     }
     expect([...finalLengths].sort()).toEqual([4, 5, 6, 7]);
-  }, 60_000);
+  });
 
   it("gives the higher team of the final games one, two, six and seven at home", () => {
     for (let seed = 0; ; seed++) {
@@ -231,5 +231,5 @@ describe("playoffs of two leagues", () => {
       expect(hosts).toEqual([true, true, false, false, false, true, true]);
       return;
     }
-  }, 180_000);
+  });
 });
