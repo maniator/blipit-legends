@@ -207,7 +207,14 @@ describe("pitches", () => {
   });
 
   it("are judged by each strategy in its own way", () => {
-    const by = (style: Strategy) => ratesOf(throwAtBats(setup, 12_000, { style }));
+    const by = (style: Strategy) => {
+      const pitches = throwAtBats(setup, 12_000, { style });
+      // Hit hard and high enough to leave most parks.
+      const gone = pitches.filter(
+        ({ launch }) => launch && launch.speed > 45 && launch.angle > 20 && launch.angle < 38,
+      );
+      return { ...ratesOf(pitches), gone: gone.length };
+    };
     const [balanced, contact, power, patient, aggressive] = [
       by("balanced"),
       by("contact"),
@@ -221,6 +228,10 @@ describe("pitches", () => {
     expect(aggressive.walks).toBeLessThan(balanced.walks - 0.015);
     expect(patient.swing).toBeLessThan(balanced.swing - 0.05);
     expect(aggressive.swing).toBeGreaterThan(balanced.swing + 0.05);
+    // Power is the one for home runs.
+    for (const other of [balanced, contact, patient, aggressive]) {
+      expect(power.gone).toBeGreaterThan(other.gone);
+    }
   });
 
   it("are harder to miss for a batter protecting the plate on 0-2", () => {

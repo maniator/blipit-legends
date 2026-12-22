@@ -12,10 +12,10 @@ export type SwingResult = { hit: "miss" } | { hit: "foul" } | { hit: "ball"; lau
 /** `room` is how far off a swing may be and still touch the ball, `drive` metres a second. */
 const STYLE: Record<Strategy, { room: number; drive: number }> = {
   balanced: { room: 1, drive: 0 },
-  aggressive: { room: 0.99, drive: 0.7 },
+  aggressive: { room: 0.99, drive: 0.2 },
   patient: { room: 1, drive: 0 },
-  contact: { room: 1.055, drive: -0.2 },
-  power: { room: 0.93, drive: 0.8 },
+  contact: { room: 1.055, drive: -0.5 },
+  power: { room: 0.88, drive: 1.6 },
 };
 /** Protecting the plate: a short swing that touches more and hits softer. */
 const SHORT = { room: 1.38, drive: -4 };

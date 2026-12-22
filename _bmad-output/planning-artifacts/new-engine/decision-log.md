@@ -239,6 +239,7 @@ Asked for by Naftali, together with staying close to the majors.
 - **`majors.ts` has eight more numbers**, on pitch speed, exit speed, grounders and the mix of pitches.
 - **Old saves:** 59 games saved by the version before, at every kind of moment, opened and played on to the end.
 - **Test teams get other players for every seed**, because who a pitcher is now decides what he throws.
+- **Strategies: Power is now the one for home runs.** Aggressive hit more of them than Power (1.49 a game against 1.31), and Aggressive and Contact won 54% of their games. Now Power hits 1.47, Aggressive 1.36, Balanced 1.21, Contact 1.17 and Patient 1.10. Power also strikes out most, 10.1 times a game against 8.3 for Balanced. Each wins 50 to 51% against Balanced over 1,500 games or more, so none is the best one.
 - **Saves are layout 2**, so that an app from before says "saved by a newer version" and not "damaged".
 - **Left by the reviews:** starters and relievers have equally many pitches (in the majors relievers have fewer). A pitcher with only one slower pitch throws it to everybody. The teams that ship with the app hit a bit better than the majors (4.8 runs, 1.3 home runs before the last fixes), so the season check leaves them out. The recorded announcers don't say the three new names yet. A hard thrower's fastball isn't hit harder on average, because batters are late on it more often.
 

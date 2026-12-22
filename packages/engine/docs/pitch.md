@@ -43,14 +43,14 @@ A tired pitcher is worse. The number of pitches thrown (stamina sets when that b
 
 ## 3. The batter swings or takes
 
-`batterBrain` sees only `seen`, the count, and the manager's sign, never `spot`. It decides whether to swing, where to aim, and when. The team's strategy and the batter's contact shift how far off the zone they chase. The timing comes from `guessArrival`.
+`batterBrain` sees only `seen`, the count, and the manager's sign, never `spot`. It decides whether to swing, where to aim, and when. The team's strategy (`TEMPER`) and the batter's contact shift how far off the zone they chase. The timing comes from `guessArrival`.
 
 ## 4. Miss, foul, or contact
 
 `swingAt` (`src/physics/swing.ts`) compares where and when the bat came through with where and when the ball was:
 
 - Too far off: a miss. Off by a little less: a foul.
-- Otherwise the ball leaves the bat with a speed, an angle, and a direction. Over the ball drives it down, under it lifts it. Early is pulled, late goes the other way. Power adds speed, and so does a faster pitch, by about 0.18 for each unit when it is hit flush.
+- Otherwise the ball leaves the bat with a speed, an angle, and a direction. Over the ball drives it down, under it lifts it. Early is pulled, late goes the other way. Power adds speed, and so does a faster pitch, by about 0.18 for each unit when it is hit flush. The team's strategy (`STYLE`) trades contact for speed: Power hits the most home runs and strikes out the most, and no strategy wins more than another.
 
 **There is no roll for a hit or an out.** The fielders decide that. A ball hit high into foul ground is played too, because someone may catch it. Bunts are simpler: `buntAt` rolls whether it is missed, fouled, or put down.
 
