@@ -1,6 +1,8 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
+import { FieldHint } from "./styles";
+
 /** On short, wide screens the uniforms stay beside the swatches, so every pick can be seen. */
 export const ColorsLayout = styled.div`
   ${mq.shortNotMobile} {
@@ -16,6 +18,11 @@ export const PreviewColumn = styled.div`
     position: sticky;
     top: ${({ theme }) => theme.spacing.sm};
   }
+`;
+
+/** Keeps the note about road games clear of the swatches below it. */
+export const RoadHint = styled(FieldHint)`
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
 `;
 
 /** Keeps the reset button clear of the hint above it. */

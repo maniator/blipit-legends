@@ -1,6 +1,7 @@
 import * as React from "react";
 
-import { broadcastSupport } from "@feat/broadcast/support";
+import UniformModel from "@feat/broadcast/components/UniformModel";
+import { canRun3D } from "@feat/broadcast/support";
 import {
   autoTeamColors,
   TEAM_COLOR_OPTIONS,
@@ -21,15 +22,13 @@ import {
   PreviewColumn,
   PreviewRow,
   ResetRow,
+  RoadHint,
   Swatch,
   SwatchGrid,
   SwatchLabel,
   SwatchRadio,
 } from "./teamColorsStyles";
 import UniformPreview from "./UniformPreview";
-
-/** Three.js and the player models load only once somebody asks to see them. */
-const UniformModel = React.lazy(() => import("@feat/broadcast/components/UniformModel"));
 
 type ColorFieldProps = {
   id: string;
@@ -93,7 +92,7 @@ type Props = {
 
 export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, state, dispatch }) => {
   const [in3D, setIn3D] = React.useState(false);
-  const [canShow3D] = React.useState(() => broadcastSupport() === null);
+  const [canShow3D] = React.useState(canRun3D);
   const colors = teamColorsOf({ id: teamId, colors: state.colors });
   const automatic = autoTeamColors(teamId);
   const isAutomatic =
@@ -105,7 +104,7 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
     [home.capLetter, home.lettering, road.lettering].includes(colors.secondary);
   const paleMain = road.jersey !== colors.primary;
   const letters = (state.abbreviation.trim() || "BL").toUpperCase();
-  const player = state.lineup[0]?.name.trim().split(/\s+/).pop() ?? "";
+  const player = state.lineup[0]?.name.trim().split(/\s+/).pop() || "Blipit";
   const setColors = (change: Partial<TeamColors>) =>
     dispatch({ type: "SET_COLORS", colors: { ...colors, ...change } });
 
@@ -115,9 +114,7 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
       <ColorsLayout>
         <PreviewColumn>
           {in3D ? (
-            <React.Suspense fallback={null}>
-              <UniformModel colors={colors} abbreviation={letters} player={player} />
-            </React.Suspense>
+            <UniformModel colors={colors} abbreviation={letters} player={player} />
           ) : (
             <UniformPreview colors={colors} abbreviation={state.abbreviation} />
           )}
@@ -132,10 +129,10 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
               </GenerateBtn>
             </PreviewRow>
           )}
-          <FieldHint>
+          <RoadHint>
             At home your team always wears these. On the road against a team in a similar main
             color, it wears its accent, black or silver instead.
-          </FieldHint>
+          </RoadHint>
         </PreviewColumn>
         <div>
           <ColorField

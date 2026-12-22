@@ -9,7 +9,8 @@ const NOTHING_SAVED: SavedLooks = {};
 
 /** What users chose for these teams in the team editor. Null until it has been looked up. */
 export const useSavedLooks = ([away, home]: readonly [string, string]): SavedLooks | null => {
-  const [looks, setLooks] = React.useState<SavedLooks | null>(null);
+  const teams = `${away} ${home}`;
+  const [found, setFound] = React.useState<{ teams: string; looks: SavedLooks } | null>(null);
   React.useEffect(() => {
     let wanted = true;
     const lookUp = async (): Promise<SavedLooks> => {
@@ -32,10 +33,11 @@ export const useSavedLooks = ([away, home]: readonly [string, string]): SavedLoo
         appLog.warn("[broadcast] Could not read the teams' colors:", error);
         return NOTHING_SAVED;
       })
-      .then((found) => wanted && setLooks(found));
+      .then((looks) => wanted && setFound({ teams: `${away} ${home}`, looks }));
     return () => {
       wanted = false;
     };
   }, [away, home]);
-  return looks;
+  // Another game's teams would open the 3D game in the wrong colors first.
+  return found?.teams === teams ? found.looks : null;
 };

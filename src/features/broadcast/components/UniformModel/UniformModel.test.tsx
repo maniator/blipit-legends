@@ -25,7 +25,8 @@ describe("UniformModel", () => {
     await waitFor(() => expect(scene.dress).toHaveBeenCalledWith(team));
     const colors = { ...team.colors, primary: "#c8102e" };
     rerender(<UniformModel {...team} colors={colors} />);
-    expect(scene.dress).toHaveBeenLastCalledWith({ ...team, colors });
+    await waitFor(() => expect(scene.dress).toHaveBeenLastCalledWith({ ...team, colors }));
+    expect(scene.dress).toHaveBeenCalledTimes(2);
     expect(create).toHaveBeenCalledTimes(1);
   });
 
@@ -47,5 +48,27 @@ describe("UniformModel", () => {
     create.mockRejectedValue(new Error("offline"));
     render(<UniformModel {...team} />);
     expect(await screen.findByText(/couldn't load/)).toBeInTheDocument();
+    create.mockResolvedValue(scene as unknown as UniformScene);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(scene.dress).toHaveBeenCalledWith(team));
+    expect(screen.queryByText(/couldn't load/)).not.toBeInTheDocument();
+  });
+
+  it("offers to try again when the graphics card drops the picture", async () => {
+    const { container } = render(<UniformModel {...team} />);
+    await waitFor(() => expect(scene.dress).toHaveBeenCalled());
+    fireEvent(container.querySelector("canvas")!, new Event("webglcontextlost"));
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("throws away players that finish loading after it closed", async () => {
+    let finish = (_: UniformScene) => {};
+    create.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { unmount } = render(<UniformModel {...team} />);
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    unmount();
+    finish(scene as unknown as UniformScene);
+    await waitFor(() => expect(scene.dispose).toHaveBeenCalledTimes(1));
+    expect(scene.dress).not.toHaveBeenCalled();
   });
 });

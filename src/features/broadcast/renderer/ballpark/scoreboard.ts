@@ -1,3 +1,4 @@
+import { inkOn } from "@feat/broadcast/components/teamInk";
 import {
   CanvasTexture,
   Group,
@@ -36,6 +37,17 @@ const fit = (g: CanvasRenderingContext2D, text: string, width: number, size: num
   if (wide > width) g.font = `800 ${(size * width) / wide}px ${FONT}`;
 };
 
+/** How much black goes over a team's color, so that the board looks lit and not painted. */
+const SHADE = 0.35;
+
+/** Dark ink where a light team color would swallow the board's usual pale letters, else null. */
+const inkOnShaded = (primary: string): string | null => {
+  const channels = primary.match(/[0-9a-f]{2}/gi) ?? [];
+  const shaded = channels.map((hex) => Math.round(Number.parseInt(hex, 16) * (1 - SHADE)));
+  const ink = inkOn(`#${shaded.map((value) => value.toString(16).padStart(2, "0")).join("")}`);
+  return ink === inkOn("#000000") ? null : ink;
+};
+
 const drawBoard = (
   g: CanvasRenderingContext2D,
   feed: ScoreboardFeed,
@@ -55,15 +67,16 @@ const drawBoard = (
     g.fillRect(24, y, 650, 106);
     g.fillStyle = teams[i]!.secondary;
     g.fillRect(24, y, 14, 106);
-    g.fillStyle = "rgba(0,0,0,0.32)";
+    g.fillStyle = `rgba(0,0,0,${SHADE})`;
     g.fillRect(24, y, 650, 106);
-    g.fillStyle = "#ffffff";
+    const ink = inkOnShaded(teams[i]!.primary);
+    g.fillStyle = ink ?? "#ffffff";
     g.textAlign = "left";
     fit(g, name.toUpperCase(), 470, 62);
     g.fillText(name.toUpperCase(), 58, y + 56);
     g.textAlign = "right";
     g.font = `800 96px ${FONT}`;
-    g.fillStyle = "#ffe9a8";
+    g.fillStyle = ink ?? "#ffe9a8";
     g.fillText(String(feed.score[i]), 654, y + 58);
   });
   g.textAlign = "center";
@@ -173,9 +186,9 @@ const createRibbon = (design: ParkDesign, home: TeamLook, brightness: number) =>
   if (g) {
     g.fillStyle = home.primary;
     g.fillRect(0, 0, 1024, 32);
-    g.fillStyle = "rgba(0,0,0,0.35)";
+    g.fillStyle = `rgba(0,0,0,${SHADE})`;
     g.fillRect(0, 0, 1024, 32);
-    g.fillStyle = "#fff4d2";
+    g.fillStyle = inkOnShaded(home.primary) ?? "#fff4d2";
     g.font = `800 23px ${FONT}`;
     g.textBaseline = "middle";
     g.textAlign = "center";

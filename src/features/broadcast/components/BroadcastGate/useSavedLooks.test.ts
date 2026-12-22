@@ -40,3 +40,14 @@ it("lets the game start in automatic colors when the teams can't be read", async
   const { result } = renderHook(() => useSavedLooks(["ct_a", "ct_b"]));
   await waitFor(() => expect(result.current).toEqual({}));
 });
+
+it("forgets the last game's teams as soon as other teams play", async () => {
+  list.mockResolvedValue([makeTeam({ id: "ct_a", colors }), makeTeam({ id: "ct_c", colors })]);
+  const { result, rerender } = renderHook(({ away }) => useSavedLooks([away, "ct_b"]), {
+    initialProps: { away: "ct_a" },
+  });
+  await waitFor(() => expect(result.current).toHaveProperty("ct_a"));
+  rerender({ away: "ct_c" });
+  expect(result.current).toBeNull();
+  await waitFor(() => expect(result.current).toHaveProperty("ct_c"));
+});

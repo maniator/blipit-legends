@@ -9,7 +9,16 @@ test.describe.configure({ timeout: 240_000 });
 const pick = (page: Page, group: "main" | "accent", name: string) =>
   page.getByTestId(`ct-color-${group}`).getByRole("radio", { name }).check();
 
-test("a 3D game shows the picked colors @desktop-only", async ({ page }) => {
+const saveColors = async (page: Page, team: string, main: string, accent: string) => {
+  const row = page.getByTestId("custom-team-list-item").filter({ hasText: team });
+  await row.getByTestId("custom-team-edit-button").click();
+  await pick(page, "main", main);
+  await pick(page, "accent", accent);
+  await page.getByTestId("custom-team-save-button").click();
+  await expect(row).toBeVisible();
+};
+
+test("the score box of a 3D game shows the picked colors @desktop-only", async ({ page }) => {
   await enter3D(page);
   await loadDecision(page, undefined, {
     editState: (state) => {
@@ -18,21 +27,18 @@ test("a 3D game shows the picked colors @desktop-only", async ({ page }) => {
     },
     prepareTeams: async () => {
       await page.getByTestId("home-manage-teams-button").click();
-      const row = page.getByTestId("custom-team-list-item").filter({ hasText: "Locals" });
-      await row.getByTestId("custom-team-edit-button").click();
-      await pick(page, "main", "Purple");
-      await pick(page, "accent", "Yellow");
-      await page.getByTestId("custom-team-save-button").click();
-      await expect(row.getByTestId("team-color-chip")).toHaveAttribute(
-        "data-colors",
-        "#4b2a7b #ffd700",
-      );
+      await saveColors(page, "Locals", "Purple", "Yellow");
+      await saveColors(page, "Visitors", "White", "Navy");
       await page.goto("/");
     },
   });
   const home = page.getByTestId("broadcast-scorebug").getByTitle("Locals");
   await expect(home).toHaveCSS("background-color", "rgb(75, 42, 123)");
-  await expect(home).toContainText("LOC");
+  await expect(home.getByText("LOC")).toHaveCSS("color", "rgb(255, 255, 255)");
+  // Dark letters on a light team, or nobody could read them.
+  const away = page.getByTestId("broadcast-scorebug").getByTitle("Visitors");
+  await expect(away.getByText("VIS")).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(away.getByTestId("bug-score-0")).toHaveCSS("color", "rgb(0, 0, 0)");
 });
 
 test("the editor shows the uniforms on 3D players @desktop-only", async ({ page }) => {

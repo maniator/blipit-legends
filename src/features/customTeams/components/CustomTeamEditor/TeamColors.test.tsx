@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { broadcastSupport } from "@feat/broadcast/support";
+import { canRun3D } from "@feat/broadcast/support";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { autoTeamColors } from "@shared/utils/teamColors";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -14,7 +14,7 @@ import { CustomTeamLockedError } from "../../storage/errors";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
 import CustomTeamEditor from "./index";
 
-vi.mock("@feat/broadcast/support", () => ({ broadcastSupport: vi.fn(() => null) }));
+vi.mock("@feat/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
 vi.mock("@feat/broadcast/components/UniformModel", () => ({
   default: (props: object) => <output data-testid="uniform-model">{JSON.stringify(props)}</output>,
 }));
@@ -76,7 +76,7 @@ describe("team colors in the editor", () => {
   });
 
   it("offers no 3D players where 3D can't run", () => {
-    vi.mocked(broadcastSupport).mockReturnValueOnce("No 3D here");
+    vi.mocked(canRun3D).mockReturnValueOnce(false);
     show(team);
     expect(screen.queryByTestId("uniform-3d-toggle")).not.toBeInTheDocument();
   });

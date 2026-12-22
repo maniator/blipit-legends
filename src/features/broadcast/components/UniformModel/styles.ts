@@ -8,25 +8,48 @@ export const ModelFrame = styled.div`
   max-width: 560px;
   margin: 0 auto;
   overflow: hidden;
-  background: ${({ theme }) => theme.colors.fieldGrass};
+  background: ${({ theme }) => theme.colors.bgSurface};
   border-radius: ${({ theme }) => theme.radii.lg};
   cursor: grab;
   /* Sideways drags turn the players; up and down still scrolls the page. */
   touch-action: pan-y;
 `;
 
-export const ModelCanvas = styled.canvas`
+export const CanvasHolder = styled.div`
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+
+  & > canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
 `;
 
 export const ModelNote = styled.p`
   position: relative;
+  display: grid;
+  justify-items: center;
+  gap: ${({ theme }) => theme.spacing.md};
   margin: 0;
+  padding: ${({ theme }) => theme.spacing.md};
+  text-align: center;
   color: ${({ theme }) => theme.colors.textPrimary};
   font-size: ${({ theme }) => theme.fontSizes.base};
+`;
+
+/** Names the uniforms, each under its player. */
+export const Captions = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 480px;
+  margin: ${({ theme }) => theme.spacing.xs} auto 0;
+  text-align: center;
+`;
+
+export const Caption = styled.span`
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
 `;
 
 export const TurnLabel = styled.label`
