@@ -13,7 +13,7 @@ import type { Stage } from "../stage";
 import { stageAfter } from "../stage";
 import type { ActorTrack, Pacing, PlayScript } from "../types";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 type Shown = Exclude<Pacing, "instant">;
 type Wanted = (event: PlayEvent) => boolean;

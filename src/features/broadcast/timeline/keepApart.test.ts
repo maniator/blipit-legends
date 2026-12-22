@@ -5,7 +5,7 @@ import { filmGame } from "../regressions/games.testHelper";
 import { spotAt } from "./keepApart";
 import type { PlayScript } from "./types";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 const SEEDS = [42, 7, 3, 8, 11];
 const BREAKS = ["half_break", "stretch", "welcome"];

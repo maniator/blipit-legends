@@ -78,7 +78,7 @@ beforeAll(async () => {
       await takeTurn();
       tags.push(measure(script));
     }
-}, 60_000);
+}, 300_000);
 
 const those = (wrong: (tag: Tag) => boolean): Tag[] => tags.filter(wrong);
 

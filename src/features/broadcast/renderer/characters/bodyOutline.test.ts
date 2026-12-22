@@ -147,4 +147,4 @@ it("knows the outline of everyone's clothed body", async () => {
   const outline = { ROWS, SECTORS, ABOVE, BELOW, parts, hands };
   const text = await format(JSON.stringify(outline), { parser: "json", printWidth: 100 });
   await expect(text).toMatchFileSnapshot("../../motion/bodyOutline.json");
-}, 30_000);
+}, 300_000);

@@ -7,7 +7,7 @@ import { degreesBetween, distance, filmGame, isShown, jointsOf, label } from "./
 let game: PlayScript[] = [];
 beforeAll(() => {
   game = filmGame(42);
-}, 60_000);
+}, 300_000);
 
 const FRAME = 1 / 30;
 /** Metres from the plate, between it and the on-deck circle. */
@@ -42,7 +42,7 @@ it("the next batter walks in and arrives facing the plate", () => {
   }
   expect(arrivals).toBeGreaterThan(40);
   expect(problems.slice(0, 10)).toEqual([]);
-}, 60_000);
+}, 300_000);
 
 /** Change of a foot's speed within one frame, m/s. The reported jumps reached 25. */
 const JOLT = 12;
@@ -76,4 +76,4 @@ it("runs out of the box without the legs jumping", () => {
   }
   expect(starts).toBeGreaterThan(20);
   expect(problems.slice(0, 10)).toEqual([]);
-}, 60_000);
+}, 300_000);

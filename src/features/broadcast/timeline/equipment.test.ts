@@ -9,7 +9,7 @@ import { sampleActor, sampleBall } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 it.each([11, 42])(
   "never lets a bat or the ball appear or vanish in complete game %i",

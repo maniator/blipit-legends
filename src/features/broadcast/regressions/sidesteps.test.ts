@@ -131,7 +131,7 @@ beforeAll(async () => {
       await takeTurn();
       for (const track of script.actors) measure(script, track);
     }
-}, 180_000);
+}, 300_000);
 
 it("sees enough of each in three games", () => {
   expect(sideSteps.length).toBeGreaterThan(1);

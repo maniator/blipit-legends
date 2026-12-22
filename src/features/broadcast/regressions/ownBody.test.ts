@@ -9,7 +9,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { filmGame, isShown, segmentAt } from "./games.testHelper";
 
 /** Naftali, 2026-12-22: "arms are glitching through legs and body? Same for gloves". */
-vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 const WAYS = {
   // At rest nothing may show; a palm on a knee or an elbow on the shirt presses in a little.

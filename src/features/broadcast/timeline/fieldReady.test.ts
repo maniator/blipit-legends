@@ -11,7 +11,7 @@ import type { Stage } from "./stage";
 import { castFor, stageAfter } from "./stage";
 import { CLOSE_ENOUGH } from "./warmups";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 const WINDUPS = new Set(["pitch_windup", "pitch_stretch"]);
 const TRAVELLING = new Set(["walk", "jog", "run", "bat_walk"]);

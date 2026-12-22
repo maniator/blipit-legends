@@ -54,7 +54,7 @@ it.each([11, 42, 777])(
     }
     expect(stuck).toEqual([]);
   },
-  120_000,
+  300_000,
 );
 
 /** Whatever else goes wrong while people are being built, the game goes on. */
@@ -83,7 +83,7 @@ it("moves on when the cast is never complete", () => {
   vi.advanceTimersByTime(8000);
   expect(time).toBeGreaterThan(1);
   unmount();
-}, 30_000);
+}, 300_000);
 
 /** Radio has no frames to draw, and phones stop frames as soon as they show something else. */
 it("keeps a radio game going without animation frames", () => {

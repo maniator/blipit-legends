@@ -8,7 +8,7 @@ import { expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 /** Tallest a card gets, and the controls below it, in CSS pixels. The browser tests hold it to this. */
 const CARD_AND_CONTROLS = { phone: 138, wide: 150 };

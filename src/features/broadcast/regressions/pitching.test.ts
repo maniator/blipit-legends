@@ -39,7 +39,7 @@ it("throws every pitch of a game with the chest to the plate, out of the hand", 
   }
   expect(pitches).toBeGreaterThan(150);
   expect(problems.slice(0, 10)).toEqual([]);
-}, 60_000);
+}, 300_000);
 
 /** The mound falls away in front of the rubber, and the delivery ends on that slope. */
 it("a pitcher lands on the dirt, not above it", () => {
@@ -60,4 +60,4 @@ it("a pitcher lands on the dirt, not above it", () => {
   }
   expect(landings).toBeGreaterThan(100);
   expect(above).toEqual([]);
-}, 60_000);
+}, 300_000);

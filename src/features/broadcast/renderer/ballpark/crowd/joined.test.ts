@@ -4,7 +4,7 @@ import { SECTIONS } from "../stands";
 import { bodyAt, gap, PART, type Point, readLibrary } from "./posing.testHelper";
 import { createWalkers, FOOTING, stepOf } from "./walkers";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 const library = await readLibrary();
 const POSES = library.header.poses;

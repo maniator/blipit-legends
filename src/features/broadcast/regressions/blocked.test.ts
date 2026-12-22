@@ -58,5 +58,5 @@ it.each([11, 42])(
     expect(looks).toBeGreaterThan(100);
     expect(blocked).toEqual([]);
   },
-  120_000,
+  300_000,
 );

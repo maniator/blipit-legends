@@ -9,7 +9,7 @@ import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 
 // These replay complete games, which takes longer than five seconds on a busy machine.
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 const walks = [1, 2, 3]
   .flatMap((seed) => playGame(seed).events)

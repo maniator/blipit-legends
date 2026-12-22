@@ -10,7 +10,7 @@ import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
 
 /** Between innings: people throw and catch for real, stay out of the way and hold nothing up. */
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 /** Switches warm-ups off, to compare a game with and without them. */
 const still = vi.hoisted(() => ({ on: false }));

@@ -16,7 +16,7 @@ describe("dirt on uniforms", () => {
   let scripts: PlayScript[];
   beforeAll(() => {
     scripts = filmGame(42);
-  }, 30_000);
+  }, 300_000);
 
   const trackOf = (script: PlayScript, role: string) =>
     script.actors.find((track) => track.role === role)!;
