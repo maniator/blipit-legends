@@ -5,10 +5,14 @@ import { createPausableTimers, until } from "./pausable";
 
 /** The phone's or computer's own voices: the labeled fallback when studio voices cannot run. */
 
-const MALE = /\b(guy|davis|tony|david|mark|aaron|alex|fred|tom|evan|nathan|reed|eddy|male)\b/i;
-const FEMALE = /\b(aria|jenny|samantha|zira|ava|allison|susan|nicky|joelle|female)\b/i;
-/** Google's voices on Android are told apart only by a code in their address. */
-const ANDROID_MALE = /en-us-x-(iol|iom|tpd)\b/i;
+// Microsoft joins some names to a word, as in "AndrewMultilingual". The codes are Google's.
+const MALE =
+  /\b(guy|davis|tony|david|mark|aaron|alex|tom|evan|nathan|reed|eddy|daniel|rishi|george|ryan|james|andrew|brian|christopher|eric|roger|steffan|william|liam|arthur|gordon|oliver|male)(multilingual)?\b|en-us-x-(iol|iom|tpd)\b/i;
+const FEMALE =
+  /\b(aria|jenny|samantha|zira|ava|allison|susan|nicky|joelle|emma|michelle|ana|hazel|sonia|libby|karen|moira|tessa|kate|serena|martha|catherine|heera|neerja|female)(multilingual)?\b|en-us-x-(tpc|iob|iog|tpf|sfg)\b/i;
+/** Apple's joke voices, and the ones that sound like a robot. */
+const NOVELTY =
+  /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|fred|good news|jester|organ|ralph|superstar|trinoids|whisper|wobble|zarvox)\b/i;
 const POLISHED = /natural|neural|premium|enhanced|siri|google/i;
 
 const RATE: Record<Energy, number> = { calm: 1, engaged: 1.05, excited: 1.14, electric: 1.2 };
@@ -24,8 +28,7 @@ type Outcome = "heard" | "lost" | "held";
 
 const labelOf = ({ name, voiceURI = "" }: SpeechSynthesisVoice): string => `${name} ${voiceURI}`;
 
-const isKnownMale = (voice: SpeechSynthesisVoice): boolean =>
-  MALE.test(labelOf(voice)) || ANDROID_MALE.test(labelOf(voice));
+const isKnownMale = (voice: SpeechSynthesisVoice): boolean => MALE.test(labelOf(voice));
 
 /**
  * Pitch that brings a woman's voice down to a man's. Phones rarely say which of the two a voice
@@ -47,7 +50,7 @@ export const registerFor = (
 export const pickDeviceVoices = (
   voices: SpeechSynthesisVoice[],
 ): Record<Announcer, SpeechSynthesisVoice | null> => {
-  const anyEnglish = voices.filter((v) => /^en/i.test(v.lang));
+  const anyEnglish = voices.filter((v) => /^en/i.test(v.lang) && !NOVELTY.test(v.name));
   const american = anyEnglish.filter((v) => /^en[-_]US/i.test(v.lang));
   const english = american.length ? american : anyEnglish;
   const best = (matches: RegExp, avoid: RegExp, from = english) =>
@@ -85,18 +88,18 @@ export const createDeviceEngine = (): VoiceEngine => {
 
   const utter = (line: BoothLine, signal: AbortSignal): Promise<Outcome> =>
     new Promise((resolve) => {
-      const voices = pickDeviceVoices(synth.getVoices());
+      const installed = synth.getVoices();
+      const picked = pickDeviceVoices(installed);
+      // A browser that will not speak in our choice speaks in its own.
+      const own = installed.find((v) => v.default) ?? null;
+      const voices = trustVoice ? picked : { play_by_play: own, color: own };
       const voice = voices[line.speaker];
       const utterance = new SpeechSynthesisUtterance(line.text);
       utterance.voice = trustVoice ? voice : null;
-      utterance.lang = voice?.lang ?? "en-US";
+      // The browser's own voice may be another language's, but the words are English.
+      utterance.lang = voice && /^en/i.test(voice.lang) ? voice.lang : "en-US";
       utterance.rate = RATE[line.energy];
-      // Without a voice of our choosing it is the browser's default, whoever that is.
-      const register = registerFor(
-        line.speaker,
-        trustVoice ? voices : { play_by_play: null, color: null },
-      );
-      utterance.pitch = PITCH[line.energy] * register;
+      utterance.pitch = PITCH[line.energy] * registerFor(line.speaker, voices);
       utterance.volume = volume;
       const watchdog = new AbortController();
       let began = false;

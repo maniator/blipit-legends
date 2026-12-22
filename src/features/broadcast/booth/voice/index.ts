@@ -19,6 +19,8 @@ export interface VoiceEngineOptions {
   prefer?: "auto" | "device" | "silent";
   /** The booth changed voices by itself, with a sentence the settings panel can show. */
   onKindChange?: (kind: VoiceEngineKind, reason: string) => void;
+  /** Runs `takeOver` at a moment when a change of voice does not cut a play in two. */
+  betweenPlays?: (takeOver: () => void) => void;
 }
 
 const fallback = (): VoiceEngine =>
@@ -30,7 +32,8 @@ const fallback = (): VoiceEngine =>
  * its own voice. Either way there is always somebody talking.
  */
 export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
-  const { output, pack, recordings, prefer = "auto", onKindChange } = options;
+  const { output, pack, recordings, prefer = "auto" } = options;
+  const { onKindChange, betweenPlays = (go) => go() } = options;
   const recorded = recordings && prefer === "auto" ? createRecordedVoice(recordings, output) : null;
   let muted = false;
   let studio: VoiceEngine | null = null;
@@ -39,12 +42,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   let onStudio = false;
   const current = () => (onStudio && studio ? studio : backup);
 
-  const demote = (reason: string, slow = false) => {
+  const demote = (reason: string, hopeless = false) => {
     if (!studio) return;
     const old = studio;
     studio = null;
     onStudio = false;
-    if (slow) rememberSlowDevice();
+    if (hopeless) rememberSlowDevice();
     onKindChange?.(backup.kind, reason);
     old.dispose();
   };
@@ -58,11 +61,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
         pack,
         output,
         onUnusable: demote,
-        onProven: () => {
-          if (onStudio) return;
-          onStudio = true;
-          onKindChange?.("neural", "");
-        },
+        onProven: () =>
+          betweenPlays(() => {
+            if (onStudio || !studio) return;
+            onStudio = true;
+            onKindChange?.("neural", "");
+          }),
       });
     }
   }

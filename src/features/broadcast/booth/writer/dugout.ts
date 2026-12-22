@@ -27,7 +27,8 @@ export const managerStory = (booth: Booth, spare = 0): BoothLine[] => {
   // Half a story is worse than none, so both lines have to fit.
   const pairs = MANAGER_STORY[story].filter(
     (pair) =>
-      !booth.deck.hasTold(pair[0]) && secondsFor(pair.map((text) => ({ text }))) <= booth.available - spare,
+      !booth.deck.hasTold(pair[0]) &&
+      secondsFor(pair.map((text) => ({ text }))) <= booth.available - spare,
   );
   const fact = booth.deck.draw(
     pairs.map(([said]) => said),
