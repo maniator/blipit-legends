@@ -456,8 +456,7 @@ The recorded claps and cheers stay as they are. The regular game is 21.5 and 21.
 The owner on 2026-12-22: "radio sounds stop when I leave the app or when I lock the phone". This is on Android, with the recorded announcers. The game's sound never tells the phone that it is media, so the phone silences it.
 
 - **Done when:** Radio goes on with the screen locked and in other apps, until the game ends or it is paused, with play, pause and the score on the lock screen. A manager decision still waits as long as it does today, and the lock screen says so. It stops for a phone call and carries on afterwards. The owner has tried it on their phone, because a test browser can't lock one.
-- **Pull request:** [#412](https://github.com/maniator/blipit-legends/pull/412)
-- **Also:** [#453](https://github.com/maniator/blipit-legends/pull/453)
+- **Pull requests:** [#412](https://github.com/maniator/blipit-legends/pull/412), and [#453](https://github.com/maniator/blipit-legends/pull/453) for games you continue. The owner on 2026-12-22, on their Android phone: "Radio continues now"
 
 ### Story 14.16: A tap shows or hides the controls
 
@@ -537,7 +536,7 @@ Needs a person with the device. One line each, with device, browser, date and re
 5. A screen reader through one managed at-bat
 6. Sound on real speakers
 7. One season game in 3D from start to finish
-8. Radio with the phone locked, also through a call (14.15)
+8. Radio through a phone call (14.15). That it plays on is already confirmed
 9. The big screen from a stadium seat (13.13)
 
 - **Passes when:** The game finishes with no error, no missing sound and no control out of reach.

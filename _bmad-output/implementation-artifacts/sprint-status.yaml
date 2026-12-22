@@ -390,7 +390,7 @@ development_status:
 
   14-15-radio-plays-on-with-the-phone-locked:
     status: done
-    description: "Story 14.15: PR 412. The check on a real phone is part of 15.7"
+    description: "Story 14.15: PRs 412 and 453. The owner confirmed it on their phone on 2026-12-22"
 
   14-16-a-tap-shows-or-hides-the-controls:
     status: done
