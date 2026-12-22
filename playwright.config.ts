@@ -8,6 +8,45 @@ const recordDatabase = !!process.env.RECORD_DATABASE;
 // project and their own workflow (playwright-3d.yml), so the other tests don't wait for them.
 const BROADCAST_3D = "**/broadcast{,-*}.spec.ts";
 
+// Every spec that starts a game. A test in them that loads a save plays it on today's engine, so
+// new-engine.spec.ts has twins of those that matter to Manager Mode.
+const NEW_ENGINE_SPECS = [
+  "audio",
+  "batting-stats",
+  "determinism",
+  "game-analytics",
+  "help-page",
+  "home",
+  "layout",
+  "manage-teams-and-custom-game-flow",
+  "manager-mode",
+  "modals",
+  "new-engine",
+  "notifications",
+  "qa-regression",
+  "responsive-smoke",
+  "smoke",
+  "speed-and-pause",
+  "starting-pitcher-selection",
+  "stats",
+  "stuck-game",
+  "substitution",
+  "touch-targets",
+].map((name) => `**/${name}.spec.ts`);
+
+// Tests in those specs that save a game first. They join once the new engine's games can be saved.
+const NEEDS_SAVES = [
+  /Load Saved Game → load a save → stays on game screen/,
+  /custom team game: scoreboard, log, and saves list/,
+  /import a team via file, start an exhibition game, save it/,
+  /delete button removes a save from the list/,
+  /'Update save' shown instead/,
+  /'Save current game' IS shown after loading/,
+  /a save made in the first moments of a game/,
+  /a game reloaded before its first/,
+  /expands save-slot action button/,
+];
+
 export default defineConfig({
   testDir: "./e2e/tests",
   fullyParallel: true,
@@ -78,12 +117,37 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
     },
 
+    // ── The new engine ─────────────────────────────────────────────────────
+    // The same screens played by the new engine, which a hidden switch turns on.
+    {
+      name: "new-engine",
+      testMatch: NEW_ENGINE_SPECS,
+      // Its games can't be saved yet, and league games stay on today's engine until they can.
+      grepInvert: [/@mobile-only|@iphone-15-only|@flaky|@league/, ...NEEDS_SAVES],
+      // The pictures hold today's play-by-play, which is another game. The rest still counts.
+      ignoreSnapshots: true,
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        storageState: {
+          cookies: [],
+          origins: [
+            {
+              origin: "http://localhost:5173",
+              localStorage: [{ name: "_newEngine", value: "1" }],
+            },
+          ],
+        },
+      },
+    },
+
     // ── All other tests ────────────────────────────────────────────────────
     {
       name: "desktop",
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
@@ -97,6 +161,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -111,6 +176,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -125,6 +191,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -139,6 +206,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
@@ -153,6 +221,7 @@ export default defineConfig({
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
+        "**/new-engine.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
