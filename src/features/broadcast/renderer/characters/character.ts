@@ -52,7 +52,7 @@ const DECAL_WIDTH: Record<QualityLevel, number> = {
 const REACHABLE = 1.9;
 const UP = new Vector3(0, 1, 0);
 /** Between the eyes, from the head joint. */
-const EYES = new Vector3(0, 1.715, 0.1).sub(new Vector3(...skeletonRest.bones.head.position));
+const EYES = new Vector3(0, 1.7, 0.103).sub(new Vector3(...skeletonRest.bones.head.position));
 
 /** Both hands on the handle are closer together than this. */
 const TWO_HANDED = 0.24;

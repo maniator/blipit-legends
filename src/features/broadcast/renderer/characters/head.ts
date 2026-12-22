@@ -3,7 +3,7 @@
  * the head sits lower and a little larger, with everything worn on it.
  */
 const LOWER = 0.022;
-const LARGER = 0.05;
+export const LARGER = 0.05;
 /** The throat, about which it grows, and the stretch of neck that gives way. */
 const THROAT = [0, 1.6, 0.03] as const;
 const NECK = [1.5, 1.61] as const;
