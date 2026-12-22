@@ -9,6 +9,7 @@ import { throwTime } from "./ballistics";
 import type { Finish, Run } from "./baserunning";
 import {
   bluff,
+  everyoneWaits,
   FROM_BAG,
   headIn,
   leaveBag,
@@ -29,14 +30,15 @@ import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import {
   bagSpot,
+  breaksFor,
   coverFor,
-  COVERS_AFTER,
   fieldBall,
   inFrontOf,
   offBag,
   supportPlay,
 } from "./fielding";
 import { quickestRelease, REACT, stepsAfter } from "./handling";
+import { keepApart } from "./keepApart";
 import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 import { squaredBetween } from "./scriptDraft";
@@ -128,6 +130,24 @@ const carry = (
   return at;
 };
 
+/** Metres to leave beside the way of someone who takes the ball to the bag alone. */
+const BESIDE = 1.5;
+
+/** Moves a spot to the side of somebody's way, if it is on it. */
+const stepOff = (
+  spot: GroundPoint,
+  { from, to }: { from: GroundPoint; to: GroundPoint },
+): GroundPoint => {
+  const metres = Math.max(0.01, distance(from, to));
+  const [ux, uz] = [(to[0] - from[0]) / metres, (to[1] - from[1]) / metres];
+  const [dx, dz] = [spot[0] - from[0], spot[1] - from[1]];
+  const ahead = dx * ux + dz * uz;
+  const aside = dx * uz - dz * ux;
+  if (ahead < -BESIDE || ahead > metres + BESIDE || Math.abs(aside) >= BESIDE) return spot;
+  const by = (aside < 0 ? -BESIDE : BESIDE) - aside;
+  return [spot[0] + uz * by, spot[1] - ux * by];
+};
+
 /** Where the back foot of a double-play turn comes down on the bag. */
 const pivotSpot = (
   actor: ActorDraft,
@@ -158,7 +178,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     let metres = distance(from, spot);
     let arrive: number;
     const sets = stepsAfter(caughtAt, plan.fielded?.motion ?? "field_ground");
-    const breaks = contactAt + COVERS_AFTER;
+    const breaks = contactAt + breaksFor(bag, cover);
     // When whoever covers can have the ball, and when the fielder can be on the bag with it.
     const reachable = breaks + 1.1 + distance(draft.get(cover).setsOffFrom(breaks).at, spot) / 5.6;
     const onFoot = sets + distance(from, edgeOf(bag)) / (metres < 7 ? 4.6 : 5.2) + 0.25;
@@ -178,10 +198,11 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       const start = helper.setsOffFrom(breaks).at;
       const far = distance(start, spot);
       const k = Math.max(0, 1 - STANDS_BACK / far);
-      const stop: GroundPoint = [
+      const short: GroundPoint = [
         start[0] + (spot[0] - start[0]) * k,
         start[1] + (spot[1] - start[1]) * k,
       ];
+      const stop = stepOff(short, { from, to: step });
       const t1 = breaks + k * (far / 5.6 + 0.5);
       helper.go({ t0: breaks, t1, via: [stop], yaw: yawToward(stop, step), then: "field_ready" });
     } else {
@@ -282,8 +303,6 @@ const winningRun = (
 
 /** Seconds a ball is in the air from which there is time to get back to the bag. */
 const QUICKEST_TAG = 1.2;
-/** Seconds up from which the runner on third goes back to the bag, whatever becomes of the ball. */
-const HIGH = 3.4;
 /** Seconds between two runners on the same bag. */
 const APART = 0.9;
 /** Metres a second below which a throw would be lobbed, from the outfield and the infield. */
@@ -295,9 +314,10 @@ const HOPELESS = 0.8;
 const landsAt = ({ segments }: BattedPlan): number => segments[0].t1;
 
 /**
- * Whether a runner waits on the bag while the ball is up. On third that goes by what everybody can
- * see, so it says nothing about how the play ends. Elsewhere runners who will stay come off a few
- * steps, as they do, and only the ones who go on the catch wait for it.
+ * Whether a runner waits on the bag while the ball is up. On third, and on second under a deep fly,
+ * that goes by what everybody can see, so it says nothing about how the play ends. Otherwise
+ * runners who will stay come off a few steps, as they do, and only the ones who go on the catch
+ * wait for it.
  */
 const waits = (
   { event, plan, contactAt }: Pick<PlayContext, "event" | "plan" | "contactAt">,
@@ -305,7 +325,10 @@ const waits = (
 ): boolean => {
   if (from === "batter" || event.before.outs === 2) return false;
   const hang = landsAt(plan) - contactAt;
-  if (from === 2 && hang > HIGH && plan.fielder.endsWith("F")) return true;
+  const [fly] = plan.segments;
+  const [x, , z] = fly.kind === "flight" ? fly.to : [0, 0, 0];
+  if (plan.fielder.endsWith("F") && everyoneWaits(from, { hang, metres: Math.hypot(x, z) }))
+    return true;
   return CAUGHT.has(event.result ?? "") && to !== from && hang > QUICKEST_TAG;
 };
 
@@ -334,6 +357,9 @@ const spread = <T extends { bag: Bag; from: Bag | "batter"; arrive: number; stay
   }
   return runners;
 };
+
+/** Between catcher and umpire, for whoever slid home and has to get to the first-base side. */
+const PAST_PLATE: GroundPoint = [0.9, 0.3];
 
 /** Safe runners move up; a late throw makes the last one close when the ball is near. */
 const advanceSafely = (
@@ -380,9 +406,14 @@ const advanceSafely = (
   const { error } = battedBallOf(event) ?? {};
   // In time, but away from the first baseman.
   const wild = infield && error?.kind === "throw" && error.position === plan.fielder;
-  if (wild && freeAt !== null && plan.fielder !== coverFor(0, plan.fielder, plan.beaten?.by)) {
-    const to = coverFor(0, plan.fielder, plan.beaten?.by);
-    settledAt = throwAway(draft, { from: plan.fielder, to, release: freeAt - 0.2, contactAt });
+  const atFirst = coverFor(0, plan.fielder, plan.beaten?.by);
+  if (wild && freeAt !== null && plan.fielder !== atFirst) {
+    settledAt = throwAway(draft, {
+      from: plan.fielder,
+      to: atFirst,
+      release: freeAt - 0.2,
+      contactAt,
+    });
   } else if (
     freeAt !== null &&
     plan.fielded &&
@@ -397,7 +428,7 @@ const advanceSafely = (
     const easiest = metres / EASIEST[infield ? "infield" : "outfield"];
     let flightTime = Math.max(throwTime(metres), Math.min(late - freeAt, easiest));
     const pin = draft.get(cover);
-    const breaks = contactAt + COVERS_AFTER;
+    const breaks = contactAt + breaksFor(bag, cover);
     const covered = breaks + 1.1 + distance(pin.setsOffFrom(breaks).at, bagSpot(bag)) / 5.6;
     let release = Math.max(freeAt, late - flightTime, covered - flightTime);
     if (cover !== plan.fielder && release - freeAt > CARRIES) {
@@ -469,7 +500,9 @@ const advanceSafely = (
       // Nobody gets up from a slide before it is over, and nobody goes in after the run that wins
       // it: they turn round for the hitter.
       const upAt = runner.arrive + (runner === close ? 1.85 : SCORED);
-      if (!draft.wonBy) headIn(draft, role, { t: upAt, team, jog: true });
+      // The catcher who waited for the throw stands in front of the plate.
+      const by = runner === close && team === 1 ? PAST_PLATE : undefined;
+      if (!draft.wonBy) headIn(draft, role, { t: upAt, team, jog: true, by });
     } else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
   }
   return { settledAt, wonAt };
@@ -616,5 +649,27 @@ export const playBall = (
   draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.2];
   // Not over while the ball is still on its way to somebody.
   const lastCatch = Math.max(...draft.ball.map((b) => (b.kind === "flight" ? b.t1 : 0)));
-  return Math.max(draft.revealAt + 1, caughtAt + 1.2, lastCatch + 0.3, draft.call?.until ?? 0);
+  const over = Math.max(
+    draft.revealAt + 1,
+    caughtAt + 1.2,
+    lastCatch + 0.3,
+    draft.call?.until ?? 0,
+  );
+  // Whoever runs to cover or back up goes round the others, and so does a runner who only came
+  // off the bag to look. Runners on their way and the ball come first.
+  const back = new Set<ActorRole>(event.moves.filter((m) => m.from === m.to).map(roleOf));
+  keepApart(draft.actors.values(), {
+    since: contactAt,
+    until: over,
+    movable: (role) =>
+      back.has(role) || DEFENSIVE_POSITIONS.some((who) => who === role && who !== plan.fielder),
+  });
+  // A hitter runs round a catcher who comes out after the ball.
+  if (plan.fielder === "C")
+    keepApart([draft.get("batter"), draft.get("C")], {
+      since: contactAt,
+      until: over,
+      movable: (role) => role === "batter",
+    });
+  return over;
 };

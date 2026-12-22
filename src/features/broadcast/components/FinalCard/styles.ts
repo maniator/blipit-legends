@@ -35,7 +35,13 @@ export const Star = styled.p`
   }
 `;
 
+/** Always in sight, while the rest of a card too tall for the stage scrolls behind it. */
 export const Actions = styled.div`
+  position: sticky;
+  bottom: ${({ theme }) => `-${theme.spacing.lg}`};
+  margin: ${({ theme }) => `0 -${theme.spacing.lg} -${theme.spacing.lg}`};
+  padding: ${({ theme }) => `${theme.spacing.xs} ${theme.spacing.lg} ${theme.spacing.lg}`};
+  background: ${({ theme }) => theme.colors.bgSurface};
   display: flex;
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.sm};

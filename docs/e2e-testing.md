@@ -8,12 +8,13 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 ### Projects
 
-`playwright.config.ts` defines **8 projects**:
+`playwright.config.ts` defines **9 projects**:
 
 | Project             | Browser                    | Viewport | Runs                             |
 | ------------------- | -------------------------- | -------- | -------------------------------- |
 | `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only       |
 | `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only   |
+| `new-engine`        | Desktop Chrome             | 1280×800 | specs that play a game           |
 | `desktop`           | Desktop Chrome             | 1280×800 | all except `determinism.spec.ts` |
 | `tablet`            | WebKit (iPad gen 7)        | 820×1180 | all except `determinism.spec.ts` |
 | `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | all except `determinism.spec.ts` |
@@ -24,6 +25,8 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 The device projects also leave out the 3D specs, which set their own viewports.
 
 Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. Each spec's header says how to run it.
+
+The `new-engine` project turns on the hidden switch for the new game engine (`_newEngine` in localStorage) and plays the same specs on it. Its list of specs, and the few tests that wait until its games can be saved, are in `playwright.config.ts`. `startGameViaPlayBall` checks that the engine that was asked for plays the game. Screenshot comparisons are left out, because the same seed is another game there.
 
 The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
 
@@ -74,6 +77,7 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `waitForPicture(page)`                          | Wait until the ballpark and players have loaded                                                                                                                       |
 | `loadDecision(page, decision?, { editState }?)` | Load a save that is waiting on a manager decision                                                                                                                     |
 | `fastForward(page, speed?)`                     | Speed up the page clock and skip drawing, to play complete games. Frames are capped at 100 ms of game time, screenshots are blank, and decision countdowns shrink too |
+| `setClockSpeed(page, speed)`                    | Change the speed `fastForward` set, for example back to 1 to press buttons that hide by themselves                                                                    |
 
 `e2e/utils/helpers.network.ts` exports a `test` whose `cable` fixture cuts the connection to the site (`unplug`, `plugIn`). Use it with `context.setOffline(true)`, which tells the page but, in Chrome 145, soon stops applying to the service worker.
 
@@ -99,6 +103,10 @@ All stable test selectors added to the app:
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `export-save-button`, `delete-save-button`, `import-save-file-input`, `import-error`
 
 **Leagues hub (`/leagues`):** `leagues-hub`, `abandon-season-button`, `confirm-abandon-season`
+
+**Season schedule (`/leagues/:seasonId/schedule`):** `season-schedule`, `game-row-<season game id>` (a link once the game is finished), `play-game-<id>`, `watch-game-<id>`
+
+**League box score (`/leagues/:seasonId/games/:seasonGameId`):** `season-game`, `box-line-score`, `pitcher-results`, `final-score` (only without a line score), `missing-<part>`
 
 **Help (`/help/`, a static site):** use roles and names, not test ids. In the game: `instructions-modal`, `instructions-frame` (use `page.frameLocator`), `instructions-close-button`; unknown pages: `help-not-found`
 

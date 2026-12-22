@@ -3,16 +3,23 @@ import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
+import { everyoneWaits } from "./baserunning";
 import { showCall } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
 import type { Occasion } from "./coverage";
 import { coverContact, coverTrot, coverWait } from "./coverage";
+import type { Bag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 import type { ActorRole, CrowdReaction, OrganPiece, Pacing } from "./types";
 
-const PA_SECONDS: Partial<Record<Assembly["kind"], number>> = { first_pitch: 8, stretch: 6 };
+/** How long the booth leaves to the stadium announcer, or to the music that opens a break. */
+const BOOTH_WAITS: Partial<Record<Assembly["kind"], number>> = {
+  first_pitch: 8,
+  stretch: 6,
+  new_half: 5,
+};
 const PA_CHANGE_SECONDS = 6;
 /** Back on the pitching shot this long before the pitch, when there is time to be. */
 const BACK_BEFORE = { usual: 3, hurried: 2.3 };
@@ -53,10 +60,9 @@ export const directBuildUp = (
   // The same picture before a steal as before any pitch, or it would give the runner away.
   draft.shot({ t: live, kind: "center_field", subject: null, opens });
 
-  // The booth lets the public-address announcer finish.
-  const announced = live > 16 ? (PA_SECONDS[kind] ?? 0) : 0;
+  const wait = live > 16 ? (BOOTH_WAITS[kind] ?? 0) : 0;
   draft.cue({
-    t: announced || Math.min(0.4, ready / 4),
+    t: wait || Math.min(0.4, ready / 4),
     kind: "booth",
     beat: boothOpening(kind),
   });
@@ -139,13 +145,23 @@ const leadDoing = (draft: ScriptDraft, doing: MotionName): ActorRole | null =>
   (["runner_3", "runner_2", "runner_1"] as const).find((role) =>
     draft.actors.get(role)?.track.segments.some(({ motion }) => motion === doing),
   ) ?? null;
-const onBag = (draft: ScriptDraft): ActorRole | null => leadDoing(draft, "runner_tag");
+/** Whoever is back on a bag, unless only somebody who knows how the play ends would be. */
+const onBag = (draft: ScriptDraft, contactAt: number): ActorRole | null => {
+  const who = leadDoing(draft, "runner_tag");
+  const hit = draft.ball.find(({ kind, t0 }) => kind === "flight" && t0 >= contactAt - 0.01);
+  if (!who || hit?.kind !== "flight") return null;
+  const fly = { hang: hit.t1 - contactAt, metres: Math.hypot(hit.to[0], hit.to[2]) };
+  return everyoneWaits((Number(who.at(-1)) - 1) as Bag, fly) ? who : null;
+};
+
+/** How often a home run for the home side is also seen on the park's big screen. */
+const ON_SCREEN = 0.4;
 
 /** Follow the ball once it is hit. */
 export const directContact = (
   draft: ScriptDraft,
   event: PitchEvent,
-  { contactAt, vary }: { contactAt: number; vary: Cosmetic },
+  { contactAt, vary, pacing }: { contactAt: number; vary: Cosmetic; pacing: Pacing },
 ): void => {
   draft.cue({ t: contactAt, kind: "booth", beat: "contact" });
   const deep = draft.hit?.fielder?.endsWith("F") === true || event.result === "homerun";
@@ -159,7 +175,8 @@ export const directContact = (
     // Past the infield there is only grass around the ball: show who is going after it.
     // On the high ones there is time to see who waits on a bag. It comes whether or not the ball is
     // caught, and before anybody could tell.
-    const waiting = down > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast ? onBag(draft) : null;
+    const waiting =
+      down > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast ? onBag(draft, contactAt) : null;
     if (waiting) draft.shot({ t: contactAt + LOOKS.at, kind: "runner", subject: waiting });
     const back = waiting ? contactAt + LOOKS.at + LOOKS.lasts : chase;
     draft.shot({ t: back, kind: "outfield_high", subject: under });
@@ -194,7 +211,12 @@ export const directContact = (
       favors: event.battingTeam,
     });
   if (event.result === "homerun") {
-    for (const { after, look } of coverTrot(vary))
+    // Its own source of chance, so that cutting differently never changes what the players do.
+    const { before, seq, battingTeam } = event;
+    const taste = cosmeticFor(`trot:${before.gameInstanceId ?? ""}:${seq}`);
+    // At the fastest speed the play is over before the picture could come back to the hitter.
+    const onScreen = battingTeam === 1 && pacing !== "fast" && taste.chance(ON_SCREEN);
+    for (const { after, look } of coverTrot(vary, onScreen))
       draft.shot({ t: draft.revealAt + after, ...look });
   }
   showCall(draft);

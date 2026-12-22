@@ -33,6 +33,17 @@ export const naturalArrival = (from: Bag | "batter", to: Bag, t: number): number
 
 /** Seconds longer from a standing start on the bag than from a lead. */
 export const FROM_BAG = 0.4;
+/** Seconds up from which a runner on second or third goes back to the bag for a ball hit past the
+ * infield, and how far from the plate it comes down. On third any fly will do. */
+const GOES_BACK = { 1: { hang: 3.4, metres: 95 }, 2: { hang: 2.2, metres: 0 } } as const;
+
+/** Whether anybody on this base would wait there, going by nothing but the ball in the air. */
+export const everyoneWaits = (
+  base: Bag,
+  { hang, metres }: { hang: number; metres: number },
+): boolean =>
+  (base === 1 || base === 2) && hang > GOES_BACK[base].hang && metres >= GOES_BACK[base].metres;
+
 /** Seconds after contact by which a runner is back on the bag. */
 const BACK_BY = 1.7;
 
@@ -275,6 +286,9 @@ const slideInto = (
   draft.sound(arrive - lead * 0.6, "slide", point, 0.7);
 };
 
+/** Back to first behind the bag, metres from the middle of it. */
+const ROUND_FIRST: GroundPoint = [0.45, -1.3];
+
 /** Takes a few steps, reads the ball, and returns. */
 export const bluff = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number): void => {
   const actor = draft.get(role);
@@ -285,8 +299,13 @@ export const bluff = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number)
   const out: GroundPoint = [from[0] + (next[0] - home[0]) * k, from[1] + (next[1] - home[1]) * k];
   actor.go({ t0: t + 0.2, t1: t + 1.5, via: [out] });
   const spot = besideBag(base);
-  const t1 = t + 2.6 + distance(out, spot) / 2.6;
-  actor.go({ t0: t + 2.6, t1, via: [spot], yaw: yawToward(spot, [0, -14]) });
+  // Whoever takes a throw at first stands on the infield side of it.
+  const via: GroundPoint[] =
+    base === 0 ? [[home[0] + ROUND_FIRST[0], home[1] + ROUND_FIRST[1]], spot] : [spot];
+  // A hitter who runs through first is past it by then.
+  const back = t + (base === 0 ? 3.5 : 2.6);
+  const t1 = back + routeLength([out, ...via]) / 2.6;
+  actor.go({ t0: back, t1, via, yaw: yawToward(spot, [0, -14]) });
 };
 
 interface HeadIn {

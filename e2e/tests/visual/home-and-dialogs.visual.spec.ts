@@ -114,7 +114,7 @@ test.describe("Visual — Help page", () => {
 
 // ─── Saves page (/saves) ──────────────────────────────────────────────────
 /**
- * Exhibition Saves page — reachable via "Load Saved Game" on Home.
+ * Saves page — reachable via "Load Saved Game" on Home.
  * Captures the empty-state and the back-button layout.
  * Desktop-only: one baseline is sufficient for a simple list page.
  */

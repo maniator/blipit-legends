@@ -154,14 +154,23 @@ export const recordedCatch = (
   const running = hurried && time > 1.8 && gap > PULLING_UP;
   const motion = effort === "leap" ? "field_leap" : running ? "field_catch_run" : "field_catch_high"; // prettier-ignore
   const [x, height, z] = catchOf(motion, throws);
-  const spare = Math.max(0, time - SETTING_OFF - (running ? 0 : leadOf(motion)));
+  const spare = Math.max(
+    0,
+    time + (running ? 0 : HANGS_UP) - SETTING_OFF - (running ? 0 : leadOf(motion)),
+  );
   const reached = within(spot, ground, spare * SPRINT + Math.hypot(x, z));
   // Room to pull up in front of the wall.
   const limit = fenceDistance(angleOf(reached)) - 1.5;
   const at = within(HOME, reached, limit);
   // On a bullet the hands go up as soon as anybody can react.
   const soonest = REACT + leadOf(motion);
-  return { time: Math.max(time, soonest), at: [at[0], height, at[1]], motion };
+  // Not quite there yet: it hangs up a moment longer.
+  const there = running ? 0 : SETTING_OFF + leadOf(motion) + (metres - Math.hypot(x, z)) / SPRINT;
+  return {
+    time: Math.max(time, soonest, Math.min(there, time + HANGS_UP)),
+    at: [at[0], height, at[1]],
+    motion,
+  };
 };
 
 /** Seconds from contact to first base, on the picture's clock. */

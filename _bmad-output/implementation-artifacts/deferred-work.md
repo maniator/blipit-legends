@@ -4,7 +4,6 @@ Small leftovers from reviews and testing. Bigger items are stories in [epics.md]
 
 ## Accessibility
 
-- **Vector logo.** The logo is a sharp PNG now (story 7.1). A true vector version still has to be drawn.
 - **Contrast, tier 3.** The less important low-contrast text was never listed in `docs/style-guide.md` (story 9.1).
 
 ## 3D Broadcast
@@ -21,7 +20,7 @@ File names are relative to `src/features/broadcast/`.
 - Feet: ANIM-6 (no foot skating) is still open in `docs/broadcast/requirements.md`. Measure it over full games, now that batches 377 and 384 are in.
 - Umpires, catchers and batters have few habits.
 - The hitter's front foot snaps on the turn into the box in a few plays. Not confirmed.
-- At Fast speed, two hitters can overlap in the dugout door. Not confirmed.
+- On a walk-off home run, infielders stay 0.5 to 0.6 m from the batter's way ([#392](https://github.com/maniator/blipit-legends/pull/392)). Check after story 12.16.
 - A pitcher who breaks for first out of the delivery twists the feet for a few frames (`BROADCAST_SEED=3000`). Not confirmed.
 - A left-handed hitter's wrist turns too fast as the bat drops. Not confirmed.
 - Heavy builds have hips and thighs that are too wide and swollen bent arms. Check after story 12.3. Not confirmed.
@@ -31,6 +30,7 @@ File names are relative to `src/features/broadcast/`.
 ### Park and picture
 
 - At night, players have one soft shadow instead of several.
+- No test keeps the light level of night games on Low quality (story 13.5).
 - Wish: a faint streak behind the ball in wide shots.
 - A home run to straight center lands in front of the black batter's eye. Not confirmed.
 - A pitching change opens on a nearly empty mound for about 8 seconds. Not filmed.
@@ -53,11 +53,23 @@ File names are relative to `src/features/broadcast/`.
 
 Only crashes, lost data and wrong scores are still fixed in today's engine. Everything else goes on the list "Fixes that must carry over" in the [new engine PRD](../planning-artifacts/new-engine/prd.md), which is the only copy.
 
+Still to be added to that list, once [#374](https://github.com/maniator/blipit-legends/pull/374), which changes the same table, is merged. The first who edits the PRD after that moves them and deletes them here:
+
+- Every league game you leave is kept, and a save of one goes on in its season (story 16.14). The PRD has only the first half, under "Brought over from pull request 270".
+- A reload, also for a new version of the app, comes back to the same pitch, with an open decision still open (story 16.15).
+
 Idea, not decided: allow another manager decision in the same at-bat after a successful steal.
 
 ## Usage reports
 
 - Decided: the privacy note doesn't ask for consent to analytics cookies. Look at this again before advertising in Europe; see the risks in [#314](https://github.com/maniator/blipit-legends/pull/314).
+
+## Highlights after a 3D game
+
+From the game review of [#400](https://github.com/maniator/blipit-legends/pull/400):
+
+- Highlights can't be paused.
+- Sound and full screen can't be reached while highlights run, except by leaving them.
 
 ## Ideas not picked yet
 

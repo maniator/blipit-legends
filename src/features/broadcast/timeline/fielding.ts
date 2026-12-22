@@ -28,11 +28,14 @@ const beside =
     return [x + dx, z + dz];
   };
 
-/** Where a fielder waits at a bag nobody will be put out at: clear of the turn and of a lead. */
+/**
+ * Where a fielder waits at a bag nobody will be put out at: clear of the turn and of a lead. At
+ * third that is on the infield side, since runners go wide there and come home outside the line.
+ */
 export const offBag = beside([
   [-1.3, -0.4],
   [-0.3, -1.25],
-  [-0.3, 1.25],
+  [1.25, 0.1],
   [0.95, -0.85],
 ]);
 
@@ -61,7 +64,11 @@ export const outerEdge = beside([
 ]);
 
 /** Seconds after contact at which whoever covers a bag sets off for it. */
-export const COVERS_AFTER = REACT + 0.1;
+const COVERS_AFTER = REACT + 0.1;
+/** The catcher lets the hitter out of the box first. */
+const LETS_OUT = 0.9;
+export const breaksFor = (bag: Bag, who: DefensivePosition): number =>
+  COVERS_AFTER + (bag === 3 && who === "C" ? LETS_OUT : 0);
 
 const COVERS: Record<Bag, readonly DefensivePosition[]> = {
   0: ["1B", "P", "2B"],
@@ -241,7 +248,7 @@ export const supportPlay = (
     if (busy.has(who)) continue;
     busy.add(who);
     const actor = draft.get(who);
-    const t0 = contactAt + COVERS_AFTER;
+    const t0 = contactAt + breaksFor(bag, who);
     // A runner waiting to tag up has the near side of the bag.
     const spot = tagging.includes(bag) ? behindBag(bag) : offBag(bag);
     const metres = distance(actor.setsOffFrom(t0).at, spot);

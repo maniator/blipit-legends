@@ -3,8 +3,7 @@ import { BASES, distance, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 
 import { flight, hops, throwTime } from "./ballistics";
-import { COVERS_AFTER, inFrontOf, pursue } from "./fielding";
-import { TO_FIRST } from "./recordedPlay";
+import { breaksFor, inFrontOf, pursue } from "./fielding";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** How far past the bag, and how high, a throw gets away; and how far on it comes to rest. */
@@ -31,7 +30,7 @@ export const throwAway = (
   const start = release - getMotionInfo("field_throw").markers.release! * 0.8;
   const source = thrower.where(start).at;
   const metres = distance(source, bag);
-  const breaks = contactAt + COVERS_AFTER;
+  const breaks = contactAt + breaksFor(0, to);
   const covered = breaks + distance(catcher.setsOffFrom(breaks).at, spot) / 5.6 + 1;
   const passes = Math.max(release + throwTime(metres), covered);
 
@@ -55,8 +54,7 @@ export const throwAway = (
     flight(passes, down, beyond(0, MISSES.height), beyond(MISSES.lands, 0.04)),
     ...hops(down, rests, beyond(MISSES.lands, 0.04), rest, 3),
   );
-  // After it once the hitter is by: he comes through the bag at full speed.
-  const goes = Math.max(passes + 0.45, contactAt + TO_FIRST + 0.4);
+  const goes = passes + 0.45;
   const t = Math.max(rests, goes + distance(spot, [rest[0], rest[2]]) / 6 + 0.9);
   if (t > rests) draft.dead(rests, rest);
   pursue(draft, to, { t0: goes, t, at: rest, motion: "field_ground" });

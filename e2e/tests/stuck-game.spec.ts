@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   createMixedManagedSeason,
+  pitchesKept,
   resetAppState,
   skipDrawing,
   startGameViaPlayBall,
@@ -13,14 +14,6 @@ const teamNames = (page: Page) =>
     .getByTestId("scoreboard")
     .locator("tbody tr td:first-child")
     .evaluateAll((cells) => cells.map((cell) => cell.getAttribute("title")));
-
-/** The pitch the kept season game is at, after asking the page to keep it now. */
-const pitchesKept = (page: Page) =>
-  page.evaluate(() => {
-    window.dispatchEvent(new Event("pagehide"));
-    const kept = JSON.parse(localStorage.getItem("seasonGameInProgress") ?? "null");
-    return Number(kept?.stateSnapshot.state.pitchKey ?? -1);
-  });
 
 /**
  * A game must never open as a dead "Unknown Team" screen: every way back into /game either

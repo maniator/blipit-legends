@@ -16,7 +16,7 @@ import { recordedSpot } from "./recordedPlay";
 import { sampleActor, sampleRoot, toWorld } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { ActorTrack, PlayScript } from "./types";
+import type { ActorTrack, BallSegment, PlayScript } from "./types";
 
 /** Naftali, 2026-12-22: "No jumping at the wall to try to catch or anything? Diving catches?
  * Catch runner tagging up?" */
@@ -26,8 +26,12 @@ const DIVES: ReadonlySet<MotionName> = new Set(["field_dive", "field_layout"]);
 const LEAPS: ReadonlySet<MotionName> = new Set(["field_leap", "field_wall_leap"]);
 /** Games enough to see every kind of catch, whichever games they are. */
 const FIRST = 103;
-const ENOUGH = { dive: 4, leap: 2, missed: 1, tagging: 2 };
-const MOST_GAMES = 40;
+const ENOUGH = { dive: 4, leap: 2, missed: 1, tagging: 2, wild: 2, third: 1 };
+/** Games shown from start to end; of any more, only the rare plays are. */
+const WHOLE = 8;
+const MOST_GAMES = 60;
+/** Seconds in the air from which a runner on third is back on the bag. */
+const UP = 2.5;
 
 interface Play {
   id: string;
@@ -45,22 +49,62 @@ const whoDid = ({ actors }: PlayScript, motions: ReadonlySet<MotionName>): strin
 const heldFrom = ({ ball }: PlayScript, by: string): number =>
   ball.find((b) => b.kind === "held" && b.by === by && b.hand === "glove")!.t0;
 
+/** The game's own throwing error by an infielder. */
+const isWild = ({ event, ball }: Pick<Play, "event" | "ball">): boolean =>
+  event.result === "reached_on_error" &&
+  ball.error?.kind === "throw" &&
+  !ball.error.position.endsWith("F") &&
+  ball.error.position === ball.fielder?.position;
+
+const isRare = (event: PitchEvent): boolean => {
+  const ball = battedBallOf(event);
+  if (!ball) return false;
+  const { effort, missedDive } = ball;
+  if (effort === "dive" || effort === "leap" || missedDive || isWild({ event, ball })) return true;
+  return event.moves.some(({ from, to }) => from === 2 && to === "home") && ball.caught;
+};
+
+/** The first flight off the bat. */
+const flyOf = (script: PlayScript): Extract<BallSegment, { kind: "flight" }> => {
+  const contactAt = contactOf(script);
+  for (const b of script.ball) if (b.kind === "flight" && b.t0 >= contactAt) return b;
+  throw new Error("nothing hit");
+};
+
+/** Hit so far that whoever is on second goes back to the bag, caught or not. */
+const deepEnough = (script: PlayScript): boolean => {
+  const { to } = flyOf(script);
+  return Math.hypot(to[0], to[2]) >= 95;
+};
+
+/** A fly to the outfield with somebody on third and less than two out. */
+const highWithThird = ({ script, event }: Pick<Play, "script" | "event" | "ball">): boolean => {
+  if (event.before.outs === 2 || !event.before.baseLayout[2] || event.result === "homerun")
+    return false;
+  const { t0, t1 } = flyOf(script);
+  return t1 - t0 > UP && script.hit?.fielder?.endsWith("F") === true;
+};
+
 describe("catches, dives and tag-ups over whole games", () => {
   const plays: Play[] = [];
   beforeAll(async () => {
-    const seen = { dive: 0, leap: 0, missed: 0, tagging: 0 };
+    const seen = { dive: 0, leap: 0, missed: 0, tagging: 0, wild: 0, third: 0 };
     const short = (): boolean =>
       (Object.keys(ENOUGH) as (keyof typeof ENOUGH)[]).some((kind) => seen[kind] < ENOUGH[kind]);
     for (let seed = FIRST; short() && seed < FIRST + MOST_GAMES; seed += 1) {
       let stage: Stage | null = null;
       for (const event of playGame(seed).events) {
+        const rare = event.kind === "pitch" && isRare(event);
+        if (seed >= FIRST + WHOLE && !rare) continue;
         await takeTurn();
         const script = buildPlayScript(event, { stage, pacing: "realistic" });
-        stage = stageAfter(script);
+        stage = seed < FIRST + WHOLE ? stageAfter(script) : null;
         const ball = event.kind === "pitch" ? battedBallOf(event) : null;
         if (!ball || event.kind !== "pitch") continue;
         if (ball.effort === "dive" || ball.effort === "leap") seen[ball.effort] += 1;
         if (ball.missedDive) seen.missed += 1;
+        if (isWild({ event, ball })) seen.wild += 1;
+        if (highWithThird({ script, event, ball })) seen.third += 1;
         if (whoDid(script, new Set<MotionName>(["runner_tag_break"])).length > 0) seen.tagging += 1;
         plays.push({ id: `${seed} #${event.seq}`, script, event, ball });
       }
@@ -149,8 +193,10 @@ describe("catches, dives and tag-ups over whole games", () => {
         const waits = track.segments.find(({ motion }) => motion === "runner_tag")!;
         const contactAt = contactOf(script);
         // Or down on the grass, for whoever was on third.
-        const caught = script.ball.find((b) => b.kind === "flight" && b.t0 >= contactAt)!.t1;
+        const caught = flyOf(script).t1;
         const base = (Number(role.at(-1)) - 1) as 0 | 1 | 2;
+        // Nobody looks at a runner who only waits because the ball will be caught.
+        const waitsForAll = base === 2 || (base === 1 && deepEnough(script));
         const bag = bagSpot(base);
         const foot = (t: number): number => {
           const { pose, root, scale } = sampleActor(track, t);
@@ -165,7 +211,8 @@ describe("catches, dives and tag-ups over whole games", () => {
         if (lead.length === 1 && event.outs > 0)
           expect(cuts.at(-1)!.t - caught, id).toBeCloseTo(0.3);
         // And before it, waiting on the bag, when the ball is up long enough to look away.
-        if (caught - waits.t0 > 4.7) expect(cuts.length, id).toBe(2);
+        if (lead.length === 1 && caught - contactAt > 5)
+          expect(cuts.length, id).toBe(waitsForAll ? 2 : 1);
         seen++;
       }
     }
@@ -175,15 +222,10 @@ describe("catches, dives and tag-ups over whole games", () => {
   it("keeps a runner on third on the bag under a high fly, however it ends", () => {
     let seen = 0;
     for (const { id, script, event, ball } of plays) {
-      const { runner_3: onThird } = Object.fromEntries(script.actors.map((a) => [a.role, a]));
-      const flight = script.ball.find(
-        ({ kind, t0 }) => kind === "flight" && t0 >= contactOf(script),
-      );
-      const hang = flight ? flight.t1 - flight.t0 : 0;
-      if (!onThird || event.before.outs === 2 || event.result === "homerun" || hang < 3.5) continue;
-      if (!script.hit?.fielder?.endsWith("F") || !ball.fielder) continue;
-      expect(sampleRoot(onThird, flight!.t1 - 0.3).speed, id).toBeLessThan(0.2);
-      expect(distance(sampleRoot(onThird, flight!.t1 - 0.3).at, bagSpot(2)), id).toBeLessThan(1);
+      if (!highWithThird({ script, event, ball })) continue;
+      const { speed, at } = sampleRoot(actorOf(script, "runner_3"), flyOf(script).t1 - 0.3);
+      expect(speed, id).toBeLessThan(0.2);
+      expect(distance(at, bagSpot(2)), id).toBeLessThan(1);
       seen++;
     }
     expect(seen).toBeGreaterThan(0);
@@ -198,6 +240,41 @@ describe("catches, dives and tag-ups over whole games", () => {
         const [x, z] = sampleRoot(actorOf(script, who), t).at;
         const room = fenceDistance(Math.atan2(x, -z)) - Math.hypot(x, z);
         expect(room, `${id} at ${(t - caught).toFixed(1)}`).toBeGreaterThan(0.1);
+      }
+    }
+  });
+
+  it("sends the first baseman straight after a throw that gets by him", () => {
+    let seen = 0;
+    for (const { id, script, event, ball } of plays) {
+      if (!isWild({ event, ball })) continue;
+      const loose = script.ball.find((b) => b.kind === "dead" && b.t0 > contactOf(script));
+      if (!loose) continue;
+      expect(loose.t1 - loose.t0, id).toBeLessThan(2.2);
+      const chaser = script.ball.find((b) => b.kind === "held" && b.t0 >= loose.t1 - 0.01);
+      if (chaser?.kind !== "held") continue;
+      const early = loose.t0 + (loose.t1 - loose.t0) * 0.1;
+      expect(sampleRoot(actorOf(script, chaser.by), early).speed, id).toBeGreaterThan(1);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("has no two fielders run through each other before the result", () => {
+    const FIELDERS = ["P", "C", "1B", "2B", "SS", "3B", "LF", "CF", "RF"];
+    for (const { id, script } of plays) {
+      const tracks = script.actors.filter(({ role }) => FIELDERS.includes(role));
+      for (let t = contactOf(script); t < script.revealAt; t += 0.1) {
+        const spots = tracks.map((track) => sampleRoot(track, t).at);
+        spots.forEach((a, i) =>
+          spots.slice(i + 1).forEach((b, j) => {
+            const gap = distance(a, b);
+            if (gap < 0.5)
+              throw new Error(
+                `${id} ${tracks[i].role} ${tracks[i + 1 + j].role} ${gap.toFixed(2)} m apart, ${(t - contactOf(script)).toFixed(1)} s after contact`,
+              );
+          }),
+        );
       }
     }
   });

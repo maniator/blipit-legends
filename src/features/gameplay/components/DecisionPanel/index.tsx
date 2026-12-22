@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { Strategy, useGameContext } from "@feat/gameplay/context/index";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
 
@@ -14,6 +15,8 @@ import {
 } from "./notificationHelpers";
 import { CountdownFill, CountdownLabel, CountdownRow, CountdownTrack, Panel } from "./styles";
 
+const TIMED_OUT = { timedOut: true };
+
 type Props = {
   strategy: Strategy;
   /** Freezes the auto-skip timer while the decision cannot be seen or play is paused. */
@@ -23,6 +26,7 @@ type Props = {
 const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaused = false }) => {
   const game = useGameContext();
   const { dispatch, gameInstanceId, pendingDecision, pitchKey } = game;
+  const isNewEngineGame = useIsNewEngineGame();
   const [secondsLeft, setSecondsLeft] = React.useState(DECISION_TIMEOUT_SEC);
 
   // Read by the interval so that pausing does not restart the decision effect (and its chime).
@@ -158,7 +162,8 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       if (countdownPausedRef.current) return;
       setSecondsLeft((s) => {
         if (s <= 1) {
-          dispatch({ type: "skip_decision" });
+          // The new engine's log tells an answer that never came from a skip.
+          dispatch({ type: "skip_decision", ...(isNewEngineGame && { payload: TIMED_OUT }) });
           return DECISION_TIMEOUT_SEC;
         }
         return s - 1;
@@ -168,7 +173,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
       clearInterval(id);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [pendingDecision, dispatch, gameInstanceId, pitchKey]);
+  }, [pendingDecision, dispatch, gameInstanceId, pitchKey, isNewEngineGame]);
 
   if (!pendingDecision) return null;
 

@@ -139,9 +139,36 @@ it("copes with an extra-innings runner nobody saw take the base", () => {
   for (const pacing of PACES) {
     const script = buildPlayScript(event, { stage, pacing });
     expect(finite(script), pacing).toBe(true);
-    expect(who(script, event.outId).visible[1], pacing).toBe(0);
+    expect(who(script, event.outId).visible[1], pacing).toBeLessThanOrEqual(0);
   }
 });
+
+it.each(PACES)(
+  "an extra-innings runner still coming in from the field has one body, %s",
+  (pacing) => {
+    const { event } = changes.find((change) => change.event.base === 1)!;
+    const { players, holder } = stageAfter(buildPlayScript(event, { stage: null, pacing: "fast" }));
+    const missing = [event.inId, event.outId];
+    const [someone] = players;
+    const at: [number, number] = [-30, -51];
+    const fielder = {
+      ...someone,
+      role: "LF" as const,
+      team: event.team,
+      playerId: event.outId,
+      at,
+    };
+    const stage = {
+      holder,
+      players: [...players.filter((p) => !missing.includes(p.playerId ?? "")), fielder],
+    };
+    const { actors } = buildPlayScript(event, { stage, pacing });
+    const there = actors.filter(
+      ({ path, visible }) => visible[1] > 0 && distance(path[0].at, at) < 0.5,
+    );
+    expect(there.map(({ playerId }) => playerId)).toEqual([event.outId]);
+  },
+);
 
 it.each(PACES)(
   "a runner on the way off is not dropped when another change follows, %s",

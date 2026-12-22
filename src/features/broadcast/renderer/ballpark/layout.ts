@@ -185,6 +185,12 @@ export const dugoutCentre = (team: 0 | 1): number => {
   ).u;
 };
 
+/** The net behind the plate reaches a little past the far end of each dugout. */
+export const NET = {
+  from: dugoutCentre(1) - DUGOUT.length / 2 - 6,
+  to: dugoutCentre(0) + DUGOUT.length / 2 + 6,
+};
+
 /** Bullpens sit behind the outfield wall in both power alleys. */
 export const BULLPEN = { from: 0.44, to: 0.66, depth: 8.4, lanes: [1.9, 4.6] } as const;
 

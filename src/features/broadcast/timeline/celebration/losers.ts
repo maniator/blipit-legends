@@ -3,6 +3,7 @@ import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 
 import { FOREVER } from "../actorDraft";
 import type { Cosmetic } from "../cosmetic";
+import { keepApart } from "../keepApart";
 import type { ScriptDraft } from "../scriptDraft";
 import type { ActorRole } from "../types";
 import { pullUp } from "./crossPlate";
@@ -57,6 +58,7 @@ export const sulk = (
     clear?: boolean;
   },
 ): void => {
+  const sent = new Set<ActorRole>();
   for (const actor of draft.actors.values()) {
     const { role, visible, team: his } = actor.track;
     // Whoever is already on the way in keeps going.
@@ -80,5 +82,10 @@ export const sulk = (
       : party && { at: party, radius: 7 };
     const metres = distance(actor.where(leaves).at, dugoutSpot(team));
     goIn(actor, leaves, metres > 45 || hurries ? 2.2 : 1.5, crowd);
+    sent.add(role);
   }
+  // Round the umpires and each other. The winners are planned around this already.
+  const others = [...draft.actors.values()].filter(({ track }) => track.team !== 1 - team);
+  const until = Math.max(from, ...[...sent].map((role) => draft.get(role).arrival));
+  keepApart(others, { since: from, until, movable: (role) => sent.has(role) });
 };
