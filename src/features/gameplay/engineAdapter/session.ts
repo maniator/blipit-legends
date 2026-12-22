@@ -19,6 +19,7 @@ import type {
   NewGameStep,
 } from "@feat/gameplay/context/newEngine";
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
+import { appLog } from "@shared/utils/logger";
 
 import { ordersFor } from "./choices";
 import { recordChange, recordPlay } from "./history";
@@ -55,7 +56,8 @@ type Decided = EventOf<"decided">;
 
 /** One entry of the decision log, in the form that today's games keep it. */
 const decisionEntry = ({ kind, by, value, chance }: Decided, now: Situation): string => {
-  if (by === "skip" || by === "timeout") return "skip";
+  if (by === "skip") return "skip";
+  if (by === "timeout") return "skip:timeout";
   switch (kind) {
     case "shift":
       return `shift:${value === "shift" ? "on" : "off"}`;
@@ -123,7 +125,12 @@ class Teller {
     if (orders.length === 0) return;
     const wasAsked = this.game.open !== null;
     const result = advance(this.game, { orders, until: "now" });
-    if (result.events.some((e) => e.type === "refused")) return;
+    const refusal = result.events.find((e) => e.type === "refused");
+    if (refusal) {
+      // Today's game says nothing on screen about a move that can't be made either.
+      appLog.warn(`The new engine refused an order (${refusal.reason}):`, refusal.order);
+      return;
+    }
     // Someone else is up or on base now: whatever was asked is worked out for them at once.
     const again = wasAsked && !result.game.open ? advance(result.game, { until: "phase" }) : null;
     this.tell(
@@ -258,7 +265,7 @@ const act = (session: Session, action: GameAction): NewGameStep => {
     substitute(teller, session, action.payload as Substitution);
   } else if (open) {
     const reply = replyTo(open, action);
-    if (reply === "skip") teller.answer({ question: open.id, by: "skip" });
+    if (reply === "skip" || reply === "timeout") teller.answer({ question: open.id, by: reply });
     else if (reply) {
       teller.answer({ question: open.id, by: "person", value: reply.value });
       if (PLAYS_ON.includes(reply.value as string)) teller.playOn();

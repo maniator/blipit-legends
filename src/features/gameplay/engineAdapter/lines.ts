@@ -142,32 +142,29 @@ const groundLines = (play: Play, before: State): string[] => {
   const runs = runsLine(ruling.runs.length);
   const errors = errorLines(play, before);
   const { outs } = ruling;
+  const grounded = contactOf(play)?.endsWith("grounder") ?? true;
+  // A ball in the air that nobody caught, but that still got someone out.
+  const start = grounded ? "Ground ball to the infield" : "The ball drops in";
   if (ruling.batter === "error") return [...errors, ...runs, ...runnersOut(outs, play)];
   if (outs.length >= 2)
-    return [
-      bunt ? "Bunted into a double play!" : "Ground ball to the infield — double play!",
-      ...runs,
-      ...errors,
-    ];
+    return [bunt ? "Bunted into a double play!" : `${start} — double play!`, ...runs, ...errors];
   if (ruling.batter === "fieldersChoice") {
     const line = bunt
       ? "Fielder's choice! Lead runner thrown out — batter reaches first safely."
-      : "Ground ball to the infield — fielder's choice.";
+      : `${start} — fielder's choice.`;
     const allSafe = "Fielder's choice — everyone is safe!";
     return [outs.length > 0 ? line : allSafe, ...runs, ...errors];
   }
   if (ruling.batter === "sacrificeBunt")
     return ["Sacrifice bunt! Runner(s) advance.", ...runs, ...errors];
-  const first = bunt
-    ? "Bunt fielded — out at first."
-    : "Ground ball to the infield — out at first.";
+  const first = bunt ? "Bunt fielded — out at first." : `${start} — out at first.`;
   // The lead runner was the only one out, and it wasn't scored a fielder's choice.
   const others = outs.filter((out) => out.id !== batter);
   if (others.length > 0)
     return [
       bunt
         ? "Fielder's choice! Lead runner thrown out — batter reaches first safely."
-        : "Ground ball to the infield — fielder's choice.",
+        : `${start} — fielder's choice.`,
       ...runs,
       ...errors,
     ];

@@ -375,6 +375,17 @@ const GameInner: React.FunctionComponent<Props> = ({
     onGameSessionStarted,
   ]);
 
+  // The new engine's games can't be saved yet. Where it is switched on but could not be loaded,
+  // or can't play these teams, today's engine plays, and that game is saved like any other.
+  const isNewEngineGame = useIsNewEngineGame();
+  const saveIfClassicRef = React.useRef<(() => void) | null>(null);
+  React.useEffect(() => {
+    const save = saveIfClassicRef.current;
+    saveIfClassicRef.current = null;
+    if (!isNewEngineGame) save?.();
+    // One start at a time: the key changes together with the game.
+  }, [gameKey, isNewEngineGame]);
+
   const handleStart = (
     start: ExhibitionGameSetup,
     { saveId, gameInstanceId }: Pick<StartedGame, "saveId" | "gameInstanceId"> = {
@@ -434,7 +445,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         ...(onNewEngine && { newEngineSeed: getSeed() ?? 0 }),
       },
     });
-    // The new engine's games can't be saved yet, so this one must not write to an older save.
+    // Until its own save is there, nothing may be written to an older one.
     if (onNewEngine) rxSaveIdRef.current = null;
 
     // Create a new RxDB save for this session (fire-and-forget).
@@ -443,7 +454,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     // Skip for league season games (pendingGameSetup.disableSave === true) —
     // those are tracked via seasonGames records and must not appear in the
     // general Load Saved Game list. Career stats still commit via gameInstanceId.
-    if (!pendingGameSetup?.disableSave && !onNewEngine) {
+    const saveNewGame = () => {
       const setup: GameSaveSetup = {
         strategy,
         managedTeam,
@@ -476,6 +487,10 @@ const GameInner: React.FunctionComponent<Props> = ({
         .catch((err: unknown) => {
           appLog.error("GameInner: could not save the new game", err);
         });
+    };
+    if (!pendingGameSetup?.disableSave) {
+      if (onNewEngine) saveIfClassicRef.current = saveNewGame;
+      else saveNewGame();
     }
 
     setGameActive(true);
@@ -680,7 +695,6 @@ const GameInner: React.FunctionComponent<Props> = ({
     ],
   );
 
-  const isNewEngineGame = useIsNewEngineGame();
   const noGame = nothingToContinue && !gameActive;
 
   return (

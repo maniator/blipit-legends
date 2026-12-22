@@ -78,6 +78,26 @@ describe("useRxdbGameSync", () => {
     expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
   });
 
+  it("doesn't add a new-engine game's last moves to the save that is loaded after it", () => {
+    const refs = makeRefs(null);
+    const now = { onNew: true, ctx: makeContextValue({ pitchKey: 1 }) };
+    const { rerender } = renderHook(() => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <GameContext.Provider value={now.ctx}>
+          <NewEngineGameContext.Provider value={now.onNew}>
+            {children}
+          </NewEngineGameContext.Provider>
+        </GameContext.Provider>
+      ),
+    });
+    refs.actionBufferRef.current.push({ type: "skip_decision" });
+    refs.rxSaveIdRef.current = "save_1";
+    Object.assign(now, { onNew: false, ctx: makeContextValue({ pitchKey: 40 }) });
+    rerender();
+    expect(saveStoreModule.SaveStore.appendEvents).not.toHaveBeenCalled();
+    expect(refs.actionBufferRef.current).toEqual([]);
+  });
+
   it("does not flush on initial render", () => {
     const refs = makeRefs();
     renderSync(refs);

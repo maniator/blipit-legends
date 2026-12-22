@@ -82,6 +82,13 @@ export const useRxdbGameSync = (
     };
   }, []);
 
+  // What was done in a new engine's game must not end up in the save that is loaded after it.
+  const wasNewEngineGameRef = React.useRef(isNewEngineGame);
+  React.useEffect(() => {
+    if (wasNewEngineGameRef.current && !isNewEngineGame) actionBufferRef.current.length = 0;
+    wasNewEngineGameRef.current = isNewEngineGame;
+  }, [isNewEngineGame, actionBufferRef]);
+
   const prevPitchKeyRef = React.useRef<number | null>(null);
 
   // Flush buffered actions to RxDB when pitchKey advances.

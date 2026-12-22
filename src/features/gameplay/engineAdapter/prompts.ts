@@ -40,16 +40,24 @@ export const decisionFor = (view: State, question: Question): DecisionType | nul
   }
 };
 
+/** Sent along when nobody answered before the countdown ran out. */
+export interface SkipDecision {
+  timedOut?: boolean;
+}
+
 export interface Reply {
   value: AskMap[AskKind]["answer"];
 }
 
 /** What a button on the panel or on a notification says to the open question, if it fits it. */
-export const replyTo = (question: Question, action: GameAction): Reply | "skip" | null => {
+export const replyTo = (
+  question: Question,
+  action: GameAction,
+): Reply | "skip" | "timeout" | null => {
   const { kind } = question;
   switch (action.type) {
     case "skip_decision":
-      return "skip";
+      return (action.payload as SkipDecision | undefined)?.timedOut ? "timeout" : "skip";
     case "steal_attempt":
       return kind === "steal" ? { value: "go" } : null;
     case "bunt_attempt":

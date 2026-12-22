@@ -56,12 +56,13 @@ describe("useGameHistorySync", () => {
       expect(GameHistoryStore.commitCompletedGame).not.toHaveBeenCalled();
     });
 
-    it("does NOT commit a game on the new engine", () => {
+    it("does NOT commit a game on the new engine", async () => {
       vi.mocked(useGameContext).mockReturnValue(makeContextValue({ gameOver: true }));
-      renderHook(() => useGameHistorySync(makeRef(null), false), {
+      renderHook(() => useGameHistorySync(makeRef<string | null>("save_1"), false), {
         wrapper: ({ children }: { children: React.ReactNode }) =>
           React.createElement(NewEngineGameContext.Provider, { value: true }, children),
       });
+      await act(async () => {});
       expect(GameHistoryStore.commitCompletedGame).not.toHaveBeenCalled();
     });
 
