@@ -11,7 +11,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
 
 ```
 /
-├── .github/                        # GitHub config (copilot-instructions.md, workflows/)
+├── .github/                        # GitHub config (copilot-instructions.md, ISSUE_TEMPLATE/, workflows/)
 ├── .yarn/                          # Yarn releases
 ├── .yarnrc.yml                     # Yarn Berry config (nodeLinker: node-modules)
 ├── .gitignore
