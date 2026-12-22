@@ -307,8 +307,6 @@ describe("GameInner — auto-save resume", () => {
     });
 
     describe("and a save of the old engine", () => {
-      beforeEach(() => localStorage.setItem("_newEngine", "1"));
-      afterEach(() => localStorage.removeItem("_newEngine"));
       const shownBefore = `pitch ${slot.stateSnapshot!.state.pitchKey ?? 0}`;
       const open: NewEngine["open"] = async ({ id }) => gameAt(id, 33);
 
@@ -337,14 +335,6 @@ describe("GameInner — auto-save resume", () => {
         unmount();
         await act(async () => moved(onNew));
         expect(opened).not.toHaveBeenCalled();
-      });
-
-      it("leaves it alone while the new engine is off", async () => {
-        localStorage.removeItem("_newEngine");
-        const carryOver = vi.fn(async () => onNew);
-        await resume([slot], open, { carryOver });
-        expect(carryOver).not.toHaveBeenCalled();
-        expect(rngModule.restoreRng).toHaveBeenCalled();
       });
     });
 
