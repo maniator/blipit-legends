@@ -15,6 +15,7 @@ import type {
 } from "@storage/types";
 
 import { canonicalJSON } from "./canonicalJSON";
+import { forgetStartedGame } from "./startedGame";
 import type { V2BundleCollections } from "./types";
 
 // DOC_SCHEMA_VERSION is the schemaVersion field on SaveRecord/EventRecord rows —
@@ -137,7 +138,13 @@ function buildStore(getDbFn: GetDb) {
         setup: setup.setup,
         schemaVersion: DOC_SCHEMA_VERSION,
       };
-      await db.saves.insert(doc);
+      try {
+        await db.saves.insert(doc);
+      } catch (err) {
+        // The player left the game and came back while its save was still being made.
+        if (meta?.id && (err as { code?: string } | null)?.code === "CONFLICT") return id;
+        throw err;
+      }
       // New save has no events — seed counter at 0 to skip the DB-query path.
       nextIdxMap.set(id, 0);
       return id;
@@ -223,6 +230,8 @@ function buildStore(getDbFn: GetDb) {
         ...(summary?.stateSnapshot !== undefined && { stateSnapshot: summary.stateSnapshot }),
         ...(summary?.setup !== undefined && { setup: summary.setup }),
       });
+      // From here on a reload continues the save instead of starting the game again.
+      if (summary?.stateSnapshot) forgetStartedGame(saveId);
     },
 
     /**

@@ -3,6 +3,7 @@ import * as React from "react";
 import type { GameAction } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import { forgetStartedGame } from "@feat/saves/storage/startedGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
 
@@ -154,6 +155,8 @@ export const useRxdbGameSync = (
   // Update progress when the game ends.
   React.useEffect(() => {
     if (!gameOver) return;
+    // Its stats count now, so it must not start again, even if it could never be saved.
+    forgetStartedGame();
     // Skip if the save was already in FINAL state when loaded — re-marking it
     // is redundant and triggers a console error from updateProgress.
     if (wasAlreadyFinalOnLoadRef.current) return;

@@ -430,7 +430,6 @@ const GameInner: React.FunctionComponent<Props> = ({
           rxSaveIdRef.current = id;
           // Without this first snapshot, a game left in its first half could not be loaded.
           await saveProgress(id);
-          forgetStartedGame(saveId);
         })
         .catch((err: unknown) => {
           appLog.error("GameInner: could not save the new game", err);
@@ -443,6 +442,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   };
 
   const handleNewGame = () => {
+    forgetStartedGame();
     rxSaveIdRef.current = null;
     seasonGameIdRef.current = undefined;
     dispatch({ type: "reset" });
