@@ -1,7 +1,7 @@
 /** Links for reporting a problem: the forms in .github/ISSUE_TEMPLATE, and email. */
 export const CONTACT_EMAIL = "naftali@lubin.dev";
 
-const NEW_ISSUE_URL = "https://github.com/maniator/blipit-legends/issues/new";
+const NEW_ISSUE_URL = "https://github.com/gumlark/blipit-legends/issues/new";
 /** GitHub's page with all the forms to pick from. */
 export const ISSUE_FORMS_URL = `${NEW_ISSUE_URL}/choose`;
 

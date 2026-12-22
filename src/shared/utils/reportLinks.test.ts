@@ -19,7 +19,7 @@ describe("report links", () => {
   it("leaves out facts it doesn't have", () => {
     expect(describeReport({ source: "test" })).not.toMatch(/Problem code|Error/);
     expect(buildIssueUrl("feature_request.yml")).toBe(
-      "https://github.com/maniator/blipit-legends/issues/new?template=feature_request.yml",
+      "https://github.com/gumlark/blipit-legends/issues/new?template=feature_request.yml",
     );
   });
 });

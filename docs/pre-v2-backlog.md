@@ -19,7 +19,7 @@ feature work begins.
 ## Block A — Game Session Refactor
 
 > **Status, 2026-12-22:** the plan below was built once, in
-> [#270](https://github.com/maniator/blipit-legends/pull/270), and went stale while the game around
+> [#270](https://github.com/gumlark/blipit-legends/pull/270), and went stale while the game around
 > it changed. The parts worth keeping are built again on today's code. The original plan stays in
 > `docs/game-session-refactor/` and `_bmad-output/planning-artifacts/game-session-refactor/` for
 > reference; don't implement it as written.

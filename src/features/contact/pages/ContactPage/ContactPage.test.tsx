@@ -56,7 +56,7 @@ describe("ContactPage", () => {
       renderPage();
 
       const { origin, pathname, searchParams } = formUrl(testId);
-      expect(origin + pathname).toBe("https://github.com/maniator/blipit-legends/issues/new");
+      expect(origin + pathname).toBe("https://github.com/gumlark/blipit-legends/issues/new");
       expect(searchParams.get("template")).toBe(template);
       expect(searchParams.get("details")).toContain(`Browser/UA: ${navigator.userAgent}`);
       expect(searchParams.get("details")).toContain("Source: contact-page");
