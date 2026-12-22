@@ -338,6 +338,34 @@ describe("CareerStatsPage", () => {
     expect(screen.getByTestId("career-stats-page")).toBeInTheDocument();
   });
 
+  it("opens the first team that has played, not one with nothing to show", async () => {
+    const { getDb } = await import("@storage/db");
+    vi.mocked(getDb).mockResolvedValueOnce({
+      completedGames: {
+        find: vi.fn(() => ({
+          $: {
+            subscribe: (fn: (docs: unknown[]) => void) => {
+              fn([{ toJSON: () => ({ homeTeamId: "team_b", awayTeamId: "team_c" }) }]);
+              return { unsubscribe: vi.fn() };
+            },
+          },
+        })),
+      },
+    } as never);
+    vi.mocked(useCustomTeams).mockReturnValue({
+      teams: [makeTeamDoc("team_a", "New"), makeTeamDoc("team_b", "Played")],
+      loading: false,
+      createTeam: vi.fn(),
+      updateTeam: vi.fn(),
+      deleteTeam: vi.fn(),
+      refresh: vi.fn(),
+    });
+    renderPage("/stats");
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith("/stats/team_b", { replace: true }),
+    );
+  });
+
   it("handles error from getTeamCareerBattingStats — shows empty state", async () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [makeTeamDoc("team1", "Cubs", { city: "Chicago", abbreviation: "CHC" })],

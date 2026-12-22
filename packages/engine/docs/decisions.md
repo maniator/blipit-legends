@@ -66,15 +66,15 @@ It decides steals, bunts, intentional walks, pinch hitters, the strategy, and wh
 
 ## What a strategy is worth
 
-Averages per game for a team that keeps one strategy all game against one that stays on Balanced, 1,500 games each (750 for Contact and Power), with stealing, bunts and pinch hitters off:
+Averages per game for a team that keeps one strategy all game against one that stays on Balanced, 1,500 games each, with stealing, bunts and pinch hitters off:
 
 | Strategy   | Walks | Strikeouts | Hits | Home runs | Runs | On the bases                       |
 | ---------- | ----- | ---------- | ---- | --------- | ---- | ---------------------------------- |
 | Balanced   | 3.7   | 8.3        | 8.4  | 1.17      | 4.5  |                                    |
 | Aggressive | 2.2   | 7.6        | 9.0  | 1.46      | 4.6  | Bigger leads, dares more           |
 | Patient    | 5.6   | 9.8        | 7.7  | 1.11      | 4.9  | Smaller leads, dares less          |
-| Contact    | 3.2   | 7.1        | 9.0  | 1.24      | 4.8  | Slightly bigger leads, dares more  |
-| Power      | 3.7   | 9.3        | 8.2  | 1.37      | 4.7  | Slightly smaller leads, dares less |
+| Contact    | 3.2   | 7.1        | 9.0  | 1.23      | 4.7  | Slightly bigger leads, dares more  |
+| Power      | 3.7   | 9.3        | 8.2  | 1.35      | 4.6  | Slightly smaller leads, dares less |
 
 The app tells players this in a line each: `src/features/gameplay/components/StrategyPicker/strategies.ts` and the help page on Manager Mode. When `STYLE`, `TEMPER` or `RUNNING` changes, measure again and check those words.
 

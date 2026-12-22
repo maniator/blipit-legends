@@ -41,9 +41,7 @@ test.describe(
   "Career Stats — SV leader card suppressed when value is 0",
   { tag: "@desktop-only" },
   () => {
-    test("SV leader card shows placeholder when team has no game history (Bug 2 regression)", async ({
-      page,
-    }) => {
+    test("no SV leader card when team has no game history (Bug 2 regression)", async ({ page }) => {
       // Import a team with NO game history — no game stats exist, so there are 0 saves.
       // This directly tests the fix: savesLeader.value > 0 required to show the card.
       await resetAppState(page);
@@ -55,20 +53,7 @@ test.describe(
       // An imported team is listed even before it has played a game.
       await expect(page.getByTestId("career-stats-team-select")).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId("career-stats-no-teams")).not.toBeVisible();
-      await expect(page.getByTestId("saves-leader-card")).not.toBeVisible();
-    });
-
-    test("SV leader card shows 'SV — no data' placeholder when team has no save history", async ({
-      page,
-    }) => {
-      // Duplicate of the above but kept for naming clarity — both verify Bug 2.
-      await resetAppState(page);
-      await importTeamsFixture(page, "career-stats-e2e-team-with-bench.json");
-
-      await page.goto("/stats");
-      await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
-
-      await expect(page.getByText("SV — no data")).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId("career-stats-empty-no-games")).toBeVisible();
       await expect(page.getByTestId("saves-leader-card")).not.toBeVisible();
     });
   },

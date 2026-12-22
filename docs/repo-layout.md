@@ -251,6 +251,10 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   │   ├── PlayerDetails.tsx  # Expanded per-batter stats (AVG/OBP/SLG/OPS + counting stats)
     │       │   │   └── index.tsx       # Live batting stats table
     │       │   ├── RootLayout/index.tsx  # Top-level layout wrapper with ErrorBoundary
+    │       │   ├── StrategyPicker/
+    │       │   │   ├── index.tsx       # The team's strategy, and the list that opens in place to change it
+    │       │   │   ├── StrategyChoices.tsx  # One button a strategy; the pinch hitter prompt uses it too
+    │       │   │   └── strategies.ts   # What each strategy gains and costs, in a line
     │       │   ├── SubstitutionPanel/index.tsx  # Pinch hitter substitution UI
     │       │   ├── TeamTabBar/
     │       │   │   ├── styles.ts       # Styled components for team tab bar
