@@ -7,6 +7,7 @@ import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
+import { SaveStore } from "@feat/saves/storage/saveStore";
 import { readStartedGame } from "@feat/saves/storage/startedGame";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
@@ -42,6 +43,7 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   canAnnounce: vi.fn().mockReturnValue(true),
   setSpeechRate: vi.fn(),
   playVictoryFanfare: vi.fn(),
+  stopTune: vi.fn(),
   play7thInningStretch: vi.fn(),
 }));
 
@@ -538,33 +540,48 @@ describe("GameInner — custom team label resolution", () => {
     expect(restoredTeams[1]).toBe("Home");
   });
 
-  it("counts a save made during a season game apart from the season's own game", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const snapState = makeState({ gameInstanceId: "sg_1" });
-    vi.mocked(useSaveStore).mockReturnValue({
-      saves: [
-        {
-          ...makeAutoSaveSlot(),
-          stateSnapshot: { state: snapState, rngState: null },
-        } as SaveRecord,
-      ],
-      createSave: vi.fn().mockResolvedValue("save_1"),
-      appendEvents: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-      deleteSave: vi.fn().mockResolvedValue(undefined),
-      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
-      importRxdbSave: vi.fn().mockResolvedValue(undefined),
+  describe("with a save made during a season game", () => {
+    const seasonSave = {
+      ...makeAutoSaveSlot(),
+      stateSnapshot: { state: makeState({ gameInstanceId: "sg_1" }), rngState: null },
+    } as SaveRecord;
+    const copyId = `copy:${seasonSave.id}:sg_1`;
+    const renderWith = async (props: React.ComponentProps<typeof GameInner>, state = {}) => {
+      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+      const store = vi.mocked(useSaveStore)();
+      vi.mocked(useSaveStore).mockReturnValue({ ...store, saves: [seasonSave] });
+      const dispatch = vi.fn();
+      await act(async () => {
+        render(
+          <GameContext.Provider value={makeContextValue({ dispatch, ...state })}>
+            <GameInner {...props} />
+          </GameContext.Provider>,
+        );
+      });
+      return dispatch.mock.calls.find((c) => c[0]?.type === "restore_game")?.[0].payload;
+    };
+
+    it("counts it apart from the season's own game, and stores that at once", async () => {
+      const update = vi.mocked(SaveStore.updateProgress);
+      const restored = await renderWith({ pendingLoadSave: seasonSave });
+      expect(restored.gameInstanceId).toBe(copyId);
+      expect(update).toHaveBeenCalledWith(seasonSave.id, expect.any(Number), {
+        stateSnapshot: {
+          state: expect.objectContaining({ gameInstanceId: copyId }),
+          rngState: null,
+        },
+      });
+      update.mockClear();
     });
-    const dispatch = vi.fn();
-    await act(async () => {
-      render(
-        <GameContext.Provider value={makeContextValue({ dispatch })}>
-          <GameInner />
-        </GameContext.Provider>,
-      );
+
+    it("says that a copy doesn't count", async () => {
+      await renderWith({ pendingLoadSave: seasonSave }, { gameInstanceId: copyId });
+      expect(screen.getByText("Copy of a league game")).toBeInTheDocument();
     });
-    const restoreCall = dispatch.mock.calls.find((c) => c[0]?.type === "restore_game");
-    expect(restoreCall?.[0].payload.gameInstanceId).toBe(makeAutoSaveSlot().id);
+
+    it("doesn't resume it without being asked", async () => {
+      expect(await renderWith({})).toBeUndefined();
+    });
   });
 });
 

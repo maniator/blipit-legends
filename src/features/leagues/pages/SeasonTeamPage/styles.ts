@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import styled from "styled-components";
 
 export const PageTitle = styled.h1`
@@ -28,10 +29,10 @@ export const PitcherRow = styled.li`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: ${({ theme }) => theme.spacing.xs} 0;
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
   font-size: ${({ theme }) => theme.fontSizes.body};
   color: ${({ theme }) => theme.colors.textBody};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:last-child {
     border-bottom: none;
@@ -40,6 +41,33 @@ export const PitcherRow = styled.li`
 
 export const PitcherName = styled.span`
   flex: 1;
+`;
+
+/** Fills the row up to the status pill, so that a thumb can't miss the name. */
+export const PlayerLink = styled(Link)`
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  color: ${({ theme }) => theme.colors.textLink};
+  text-decoration: none;
+
+  ${PitcherName} {
+    text-decoration: underline;
+    text-decoration-color: ${({ theme }) => theme.colors.textHint};
+    text-underline-offset: 4px;
+  }
+
+  &:hover ${PitcherName} {
+    text-decoration-color: currentColor;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+    border-radius: ${({ theme }) => theme.radii.sm};
+  }
 `;
 
 export const PitcherRole = styled.span`

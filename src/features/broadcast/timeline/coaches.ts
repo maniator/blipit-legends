@@ -61,13 +61,15 @@ export const postCoaches = (
     if (event.endsHalf) {
       const t0 = Math.max(over + 0.5, coach.idleFrom);
       const via = wayIn(team, `coach_${base}`);
-      coach.go({ t0, t1: t0 + routeLength([post, ...via]) / STROLL, via });
+      const t1 = t0 + routeLength([post, ...via]) / STROLL;
+      coach.go({ t0, t1, via });
+      coach.hide(t1);
     }
   }
-  if (walkingOut)
-    keepApart(draft.actors.values(), {
-      until: ready,
-      movable: (role, motion) =>
-        /^(coach|exit)_/.test(role) || (role === "batter" && motion !== "bat_walk"),
-    });
+  keepApart(draft.actors.values(), {
+    until: ready,
+    movable: (role, motion) =>
+      /^(coach|exit)_/.test(role) ||
+      (role === "batter" ? motion !== "bat_walk" : !walkingOut && !role.startsWith("runner")),
+  });
 };

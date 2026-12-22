@@ -32,6 +32,7 @@ import { between, pick } from "./variety";
 
 export interface Surroundings {
   group: Group;
+  setTrees(shown: boolean): void;
   update(camera: Camera): void;
   dispose(): void;
 }
@@ -379,6 +380,10 @@ export const createSurroundings = (
   if (halo) group.add(halo.points);
   return {
     group,
+    /** Trees are most of what there is to draw out here, and hardly show in a small picture. */
+    setTrees: (shown: boolean): void => {
+      wood.visible = shown;
+    },
     /** Points ignore the lens, so grow the glow by hand when a long lens fills the frame. */
     update: (camera: Camera): void => {
       if (!halo) return;
