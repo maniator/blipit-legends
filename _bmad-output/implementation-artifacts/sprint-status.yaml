@@ -382,7 +382,7 @@ development_status:
   14-12-announcers-who-sound-like-people:
     status: in-progress
     priority: P1
-    description: "Story 14.12: Calls that were cut off are mended (PR 429). The full recording follows, no pull request yet"
+    description: "Story 14.12: Calls that were cut off are mended (PR 429). Jim Calder replaces Josie, and more of Walt's calls, in the next pull request"
 
   14-13-music-like-a-real-ballpark:
     status: done
@@ -883,7 +883,7 @@ development_status:
     status: done
     description: "Story 21.7: PR 425"
 
-  21-11-walt-and-josie-call-the-regular-game:
+  21-11-walt-and-jim-call-the-regular-game:
     status: backlog
     priority: P1
     description: "Story 21.11: After 14.12"

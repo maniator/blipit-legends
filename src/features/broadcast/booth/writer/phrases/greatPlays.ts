@@ -52,3 +52,29 @@ export const GREAT_PLAY: Record<GreatPlay, string[]> = {
     "Snagged! {batter} is robbed.",
   ],
 };
+
+const ANY = [
+  "Oh, that's a beautiful play!",
+  "How did he get to that one?",
+  "The pitcher owes him a steak dinner!",
+  "I'd pay to see that one again!",
+];
+const CATCH = [...ANY, "You can't teach that! He just wanted it!"];
+/** Jim, once the noise dies down. */
+export const GREAT_PLAY_REACTION: Record<GreatPlay, string[]> = {
+  dive: [
+    ...CATCH,
+    "That's dirt from his chin to his belt!",
+    "Oh my goodness! How did he get to that one?",
+  ],
+  leap: CATCH,
+  run: [
+    ...ANY,
+    "Oh my goodness! How did he get to that one?",
+    "He was moving the second it left the bat!",
+    "Good jump, good route, great catch!",
+  ],
+  hole: [...ANY, "Look at that arm! That's a long throw!"],
+  turn: ["Quick feet, quick hands! That's how you do it!"],
+  snag: [...ANY, "That's pure reflex, Walt!", "I think he caught that in self-defense!"],
+};

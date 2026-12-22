@@ -1,0 +1,70 @@
+import type { BoothLine } from "@feat/broadcast/booth/types";
+import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
+
+import type { Booth } from "./context";
+import { pbp, PRIORITY } from "./context";
+import { spokenPlayer } from "./names";
+import * as MOVED from "./phrases/advances";
+import type { Tokens } from "./tokens";
+import type { BoothView } from "./view";
+
+/** Time kept free for saying what the runners did. */
+export const ADVANCE_SECONDS = 2.4;
+
+const CAUGHT: ReadonlySet<PitchEvent["result"]> = new Set([
+  "fly_out",
+  "line_out",
+  "pop_out",
+  "sacrifice_fly",
+]);
+
+const tookABase = ({ from, to }: RunnerMove): boolean =>
+  typeof from === "number" && typeof to === "number" && to > from;
+
+const isInTheAir = ({ contact }: PitchEvent): boolean =>
+  contact !== null && !["weak_grounder", "hard_grounder", "bunt"].includes(contact);
+
+/** Did a runner tag up and take a base on a catch? */
+export const isTagUp = (event: PitchEvent): boolean =>
+  CAUGHT.has(event.result) && event.moves.some(tookABase);
+
+const bankFor = (event: PitchEvent): Record<"third" | "second" | "both", string[]> | null => {
+  if (event.result === "ground_out") return event.runs > 0 ? null : MOVED.MOVED_OVER;
+  if (!CAUGHT.has(event.result)) return null;
+  return event.runs > 0 ? MOVED.BEHIND_THE_RUN : MOVED.TAGGED_UP;
+};
+
+/** Is there something to say about the runners, besides who was out? */
+export const hasAdvance = (event: PitchEvent): boolean =>
+  !event.endsHalf && !event.endsGame && bankFor(event) !== null && event.moves.some(tookABase);
+
+/** The runner who moved up while somebody else was out. */
+export const advanceLine = (
+  { deck }: Booth,
+  view: BoothView,
+  event: PitchEvent,
+  tokens: Tokens,
+  maxSeconds: number,
+): BoothLine[] => {
+  const bank = hasAdvance(event) && bankFor(event);
+  if (!bank) return [];
+  const moved = event.moves.filter(tookABase);
+  const [{ playerId, to }] = moved;
+  const runner = playerId ? spokenPlayer(view.state, view.batting, playerId) : null;
+  const text = deck.draw(
+    bank[moved.length > 1 ? "both" : to === 2 ? "third" : "second"],
+    { ...tokens, runner: runner?.named ? runner.short : undefined },
+    { maxSeconds, strict: true },
+  );
+  return pbp(text, "engaged", PRIORITY.run);
+};
+
+/** A caught ball that cost a runner too, or null when nobody was caught off the bag. */
+export const outOnFly = (event: PitchEvent): readonly string[] | null => {
+  if (!isInTheAir(event)) return null;
+  const out = event.moves.find(({ from, to }) => typeof from === "number" && to === "out");
+  if (!out || event.outs < 2) return null;
+  return out.outAt === out.from
+    ? MOVED.RUNNER_OUT_ON_FLY.offTheBag
+    : MOVED.RUNNER_OUT_ON_FLY.tagging;
+};

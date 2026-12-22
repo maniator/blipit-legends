@@ -24,8 +24,8 @@ export const tokenize = (phonemes: string): number[] => {
   return [0, ...ids.slice(0, STYLE_ROWS - 2), 0];
 };
 
-export type VoiceName = "am_fenrir" | "am_michael" | "af_heart";
-export const VOICE_NAMES: readonly VoiceName[] = ["am_fenrir", "am_michael", "af_heart"];
+export type VoiceName = "am_fenrir" | "am_michael" | "am_eric";
+export const VOICE_NAMES: readonly VoiceName[] = ["am_fenrir", "am_michael", "am_eric"];
 export type VoiceBank = Record<VoiceName, Float32Array>;
 
 interface Delivery {
@@ -53,7 +53,7 @@ export const styleFor = (
   tokenCount: number,
 ): Float32Array => {
   const row = Math.min(Math.max(tokenCount - 2, 0), STYLE_ROWS - 1) * STYLE_SIZE;
-  if (speaker === "color") return voices.af_heart.slice(row, row + STYLE_SIZE);
+  if (speaker === "color") return voices.am_eric.slice(row, row + STYLE_SIZE);
   const { lift } = DELIVERY[energy];
   const bright = voices.am_fenrir.subarray(row, row + STYLE_SIZE);
   const warm = voices.am_michael.subarray(row, row + STYLE_SIZE);

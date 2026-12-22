@@ -148,7 +148,7 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
       },
       {
         what: "Announcers Walt Brannigan and Jim Calder",
-        by: "The announcers' voices are made by AI. Performed with the VibeVoice model, copyright © Microsoft Corporation, in voices invented with Qwen3-TTS by the Qwen team. No real person's voice is copied.",
+        by: "The announcers' voices are made by AI. Performed with the VibeVoice model, copyright © Microsoft Corporation, in voices invented with Qwen3-TTS by the Qwen team (Walt) and Maya1 by Maya Research, with the SNAC decoder by Hubert Siuzdak (Jim). No real person's voice is copied.",
         source: "https://huggingface.co/microsoft/VibeVoice-1.5B",
         license: "MIT License",
         licenseUrl: "https://huggingface.co/microsoft/VibeVoice-1.5B",

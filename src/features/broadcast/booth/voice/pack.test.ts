@@ -86,12 +86,25 @@ describe("voice pack", () => {
     expect(fetched).toEqual(["b.bin"]);
   });
 
+  it("fetches only what a new version changed", async () => {
+    await createVoicePack().download();
+    fetched = [];
+    content["b.bin"] = "bravo two";
+    publish("2");
+    const pack = createVoicePack();
+    expect(await pack.check()).toEqual({ status: "available", bytes: 9 });
+    expect(await pack.download()).toEqual({ status: "ready", bytes: 14 });
+    expect(fetched).toEqual(["manifest.json", "b.bin"]);
+    expect(await (await pack.read("a.bin")).text()).toBe("alpha");
+    content["b.bin"] = "bravo!";
+  });
+
   it("clears an older version and can be removed", async () => {
     const pack = createVoicePack();
     await pack.check();
     await pack.download();
     publish("2");
-    expect((await createVoicePack().check()).status).toBe("available");
+    expect((await createVoicePack().check()).status).toBe("ready");
     expect([...fakeCaches.stores.keys()].some((k) => k.endsWith("-1"))).toBe(false);
     await pack.remove();
     expect(pack.getState().status).toBe("available");

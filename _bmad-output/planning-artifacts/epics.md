@@ -436,7 +436,9 @@ A small box with a dot for each pitch of the at-bat.
 
 The owner picked a new voice for Josie on 2026-12-22 (sample 19). Of the emotion in sample 20 they said: "Sounds good to me for now. We can always tune more later". So the full recording has started, for both announcers in that style.
 
-- **Done when:** All 53 old Josie lines are recorded again, and the old and new voice are never mixed in a game. No call ends in a cut-off sound: about 250 of the first 1,383 recordings did. Walt's big calls are recorded with the new emotion, and his calls by name for 99 last names. The words and pitch of every recording are checked. The owner has an inning to listen to. Both voices are free and credited as AI.
+In the game they still sounded "absolutely terrible and emotionless". So the owner heard four new voices (sample 23), chose a friendly younger man, named him Jim Calder, and picked how he performs (sample 25, number 3).
+
+- **Done when:** Jim Calder has Josie's seat everywhere, and nothing of hers is left in the game: recordings, words, downloaded voices or the device's own. No call ends in a cut-off sound: about 250 of the first 1,383 recordings did. Walt's big calls are recorded with the new emotion, and his calls by name for 99 last names. The words and pitch of every recording are checked. The owner has an inning to listen to. Both voices are free and credited as AI.
 - **Pull request:** [#429](https://github.com/maniator/blipit-legends/pull/429)
 
 ### Story 14.13: Music like a real ballpark
@@ -1164,7 +1166,7 @@ The owner picked "The Legend" the same day.
 - **Done when:** The new logo is a true vector, still reads at the smallest app icon size, is original, and replaces the old one everywhere, including the installed app and the help site. Icons keep their labels for screen readers, and `docs/style-guide.md` describes the new set.
 - **Pull request:** [#425](https://github.com/maniator/blipit-legends/pull/425)
 
-### Story 21.11: Walt and Josie call the regular game
+### Story 21.11: Walt and Jim call the regular game
 
 The owner asked on 2026-12-22 for the recorded radio announcers in Classic, which uses the browser's own voice.
 

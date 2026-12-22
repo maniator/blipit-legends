@@ -2,6 +2,7 @@ import type { BoothLine, Energy } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
+import { ADVANCE_SECONDS, advanceLine, hasAdvance, outOnFly } from "./advances";
 import type { BattedBall, Booth, PitchSpot } from "./context";
 import { asItHappens, pbp, PRIORITY, reply } from "./context";
 import { positionWord, spokenPlayer } from "./names";
@@ -258,6 +259,8 @@ const outcomeBank = (event: PitchEvent): readonly string[] => {
     return event.swung ? PITCH.STRIKEOUT_SWINGING : PITCH.STRIKEOUT_BUNT;
   }
   if (result === "homerun" && runs === 4) return RES.GRAND_SLAM;
+  const caughtOff = outOnFly(event);
+  if (caughtOff) return caughtOff;
   return RES.RESULT[result!];
 };
 
@@ -298,11 +301,13 @@ export const pitchResult = (
   const scoring = event.runs > 0 && !walkOff && event.result !== "homerun";
   // Leave room to say that a run came in, and for the score too when it ties the game or
   // changes the lead.
-  const spare = event.result === "homerun" ? -TROT_SECONDS : 0;
+  const moved = hasAdvance(event);
+  const spare = event.result === "homerun" ? -TROT_SECONDS : moved ? ADVANCE_SECONDS : 0;
   const room = !scoring ? spare : swings(event) && available > 5 ? RUN_SECONDS + 2.4 : RUN_SECONDS;
   const special = great
     ? deck.draw(GREAT_PLAY[great], tokens, {
-        maxSeconds: available - (event.endsHalf || event.endsGame ? LAST_OUT_SECONDS : 0),
+        maxSeconds:
+          available - (event.endsHalf || event.endsGame ? LAST_OUT_SECONDS : Math.max(0, spare)),
         strict: true,
       })
     : null;
@@ -332,6 +337,9 @@ export const pitchResult = (
   if (event.runs > 0) {
     booth.sinceReset = 0;
     lines.push(...scoringLines(booth, event, tokens, available - secondsFor(lines)));
+  }
+  if (moved) {
+    lines.push(...advanceLine(booth, view, event, tokens, available - secondsFor(lines)));
   }
   if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
   if (event.endsHalf) {
