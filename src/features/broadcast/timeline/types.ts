@@ -144,6 +144,10 @@ export type OrganPiece =
 /** What the booth is being invited to talk about; the booth decides whether to. */
 export type BoothBeat =
   | "welcome"
+  /** The introductions before the first pitch. */
+  | "starters"
+  | "lineup_away"
+  | "lineup_home"
   | "matchup"
   | "between_pitches"
   | "windup"
@@ -235,6 +239,16 @@ export interface PlayScript {
   shots: Shot[];
   /** Where a batted ball goes; null when nothing was put in play. */
   hit: BattedDirection | null;
+  /** Only before the first pitch: what is up on the screen from when on. */
+  boards?: readonly PregameMoment[];
+}
+
+/** The matchup with its starting pitchers, or a batting order. `page` is the third being read. */
+export type PregameBoard = { kind: "title" } | { kind: "lineup"; team: 0 | 1; page: number | null };
+
+export interface PregameMoment {
+  t: number;
+  board: PregameBoard | null;
 }
 
 /** How much of the ceremony between and around plays is kept. */

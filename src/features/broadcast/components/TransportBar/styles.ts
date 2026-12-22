@@ -38,3 +38,10 @@ export const ManagerLabel = styled.span`
     display: none;
   }
 `;
+
+export const SkipLabel = styled.span`
+  padding-right: ${({ theme }) => theme.spacing.sm};
+  font-size: ${({ theme }) => theme.fontSizes.md};
+  font-weight: 700;
+  white-space: nowrap;
+`;

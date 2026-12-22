@@ -31,6 +31,8 @@ const STALE = { sound: 0.4, umpire: 0.8, crowd: 1.5, organ: 2, booth: 1.5 } as c
 export interface BroadcastSound {
   onScript: (script: PlayScript) => void;
   onCue: (cue: Cue, script: PlayScript, late: number) => void;
+  /** Writes again what is still to be said after `time`. */
+  onRevised: (script: PlayScript, time: number) => void;
   onFlush: () => void;
   /** Resolves when the booth can speak, or after a while if it cannot. Never rejects. */
   whenReady: () => Promise<void>;
@@ -192,6 +194,13 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     boothRef.current?.plan(boothRequests(script, { style: commentary, rate: RATE[pacing] }));
   }, []);
 
+  const onRevised = React.useCallback((script: PlayScript, time: number) => {
+    const { commentary, pacing } = latest.current.settings;
+    const cues = script.cues.filter(({ t }) => t > time);
+    const requests = boothRequests({ ...script, cues }, { style: commentary, rate: RATE[pacing] });
+    boothRef.current?.plan(requests);
+  }, []);
+
   const onCue = React.useCallback((cue: Cue, script: PlayScript, late: number) => {
     const audio = audioRef.current;
     if (!audio || cue.kind === "reveal" || late > STALE[cue.kind]) return;
@@ -230,5 +239,5 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   }, []);
 
   const audio = React.useCallback(() => audioRef.current, []);
-  return { onScript, onCue, onFlush, whenReady, audio, caption, voice, voiceReason };
+  return { onScript, onCue, onRevised, onFlush, whenReady, audio, caption, voice, voiceReason };
 };

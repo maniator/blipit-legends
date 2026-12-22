@@ -1,6 +1,7 @@
 import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { Attention } from "@feat/broadcast/renderer/seat/gaze";
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
+import type { PregameMoment } from "@feat/broadcast/timeline/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import type ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
 import type { PlayEvent } from "@feat/gameplay/context/index";
@@ -17,6 +18,8 @@ export interface PlaybackControls {
   onSkip: (() => void) | null;
   /** Show the last play again. Null when there is nothing to replay. */
   onReplay: (() => void) | null;
+  /** The introductions before the first pitch, while they are on. */
+  pregame: PregameMoment | null;
   /** The latest result is known but its play has not finished. */
   unfolding: boolean;
 }

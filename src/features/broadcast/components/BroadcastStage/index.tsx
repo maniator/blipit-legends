@@ -123,6 +123,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           if (cue.kind === "crowd")
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
+        onRevised: (script, time) => soundRef.current.onRevised(script, time),
         onOver: (script) => replaysFor(script, replayOptions.current),
         onFlush: () => soundRef.current.onFlush(),
       },
@@ -151,7 +152,14 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const onRadio = status.phase === "sound";
   const ready = status.phase === "ready" || onRadio;
   const park = JSON.stringify([identity, looks]);
-  useHeldBack({ gate, source: director, park, ready, whenReady: sound.whenReady });
+  const introduce = React.useCallback(() => {
+    const { current: state } = liveRef;
+    const { inning, atBat: battingTeam } = state;
+    const seq = director.snapshot().revealedSeq;
+    director.introduce({ kind: "session", seq, before: state, after: state, inning, battingTeam });
+  }, [director]);
+  const { whenReady } = sound;
+  useHeldBack({ gate, source: director, park, ready, whenReady, onOpen: introduce });
 
   // From now on 3D should work without a connection too. The game's own loading comes first.
   React.useEffect(() => {
@@ -381,6 +389,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
                       reportMoment("replay");
                     }
                   : null,
+              pregame: show.pregame,
               unfolding: show.unfolding,
             }}
             replay={replay}

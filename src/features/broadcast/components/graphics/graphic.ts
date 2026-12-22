@@ -20,7 +20,9 @@ export interface BoardPlayer {
 /** Three short rows in place of text, for graphics that are really small tables. */
 export type GraphicBoard =
   | { type: "teams"; teams: readonly [BoardPlayer, BoardPlayer] }
-  | { type: "due" | "lineup"; players: BoardPlayer[] }
+  | { type: "due"; players: BoardPlayer[] }
+  /** `reading` is the third of the order being read out, if anyone is reading it. */
+  | { type: "lineup"; players: BoardPlayer[]; reading: number | null }
   | {
       type: "innings";
       /** Which break this is, short: "Mid 3". */

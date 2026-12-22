@@ -130,7 +130,7 @@ export const Total = styled.td`
   }
 `;
 
-export const Players = styled.ol<{ $grid: boolean }>`
+export const Players = styled.ol<{ $grid: boolean; $turns: boolean }>`
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: repeat(3, ${ROW});
@@ -165,15 +165,31 @@ export const Players = styled.ol<{ $grid: boolean }>`
         font-size: ${({ theme }) => theme.fontSizes.xs};
       }
     `}
+  ${({ $turns }) =>
+    $turns &&
+    css`
+      ${cq.narrow} {
+        font-size: ${({ theme }) => theme.fontSizes.md};
+        ${Note} {
+          display: inline;
+        }
+      }
+    `}
 `;
 
-export const Player = styled.li`
+/** While an order is read out, three hitters at a time: a narrow stage shows only those three. */
+export const Player = styled.li<{ $read: boolean }>`
   display: flex;
   align-items: baseline;
   gap: ${({ theme }) => theme.spacing.s6};
   min-width: 0;
 
+  ${({ $read, theme }) =>
+    !$read && `${Name} { color: ${theme.colors.textBody}; font-weight: 500; }`}
   ${cq.phone} {
     gap: ${({ theme }) => theme.spacing.xs};
+  }
+  ${cq.narrow} {
+    ${({ $read }) => !$read && "display: none;"}
   }
 `;

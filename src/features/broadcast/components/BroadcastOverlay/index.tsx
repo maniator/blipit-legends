@@ -85,6 +85,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     pacing: settings.pacing,
     held: playback.paused || replaying || autoReplay,
     unfolding: playback.unfolding,
+    pregame: playback.pregame,
+    underway: playback.onSkip !== null,
     deciding,
   });
 
@@ -166,6 +168,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       deciding ||
       panel !== null ||
       state.gameOver ||
+      // The way past the introductions stays in sight as long as they last.
+      playback.pregame !== null ||
       settings.watching === "radio",
   );
 
