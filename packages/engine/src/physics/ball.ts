@@ -1,5 +1,5 @@
 import type { Bag, BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
-import { clamp, cos, hypot, radians, sin } from "../math";
+import { clamp, cos, hypot, keep, radians, sin } from "../math";
 import { intoWall, isFair, roomAt, wallHeight } from "./field";
 
 export const TICKS = 50;
@@ -39,7 +39,7 @@ const goneAt = (arc: Arc, seconds: number): number => {
   return arc.carry + rolling * (arc.roll - (FRICTION * rolling) / 2);
 };
 
-const millimetres = (metres: number): number => Math.round(metres * 1000) / 1000;
+const millimetres = (metres: number): number => keep(metres, 3);
 
 const trace = (arc: Arc, startTick: number): BallPath => {
   const { from, dir, hang, carry, wall } = arc;

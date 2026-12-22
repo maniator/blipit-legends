@@ -5,12 +5,15 @@ import type {
   Game,
   GameEvent,
   Phase,
+  PitchFlight,
   PlayerId,
   Setup,
   Side,
+  SwingAnswer,
   TeamNow,
 } from "../contract";
 import { sheetProblem } from "../people";
+import { isUmpire } from "../physics";
 import { ENGINE_VERSION } from "../steps";
 
 /** Layout of a saved game. Goes up when a field changes meaning; old layouts are then upgraded. */
@@ -113,11 +116,33 @@ export type Opened =
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
+const isSpot = (spot: unknown): boolean =>
+  isObject(spot) && Number.isFinite(spot.x) && Number.isFinite(spot.y);
+
+const isCount = (value: number, most: number): boolean =>
+  Number.isInteger(value) && value >= 0 && value <= most;
+
+const KINDS: unknown[] = ["fastball", "curveball", "slider", "changeup"];
+const STYLES: unknown[] = ["balanced", "aggressive", "patient", "contact", "power"];
+
 const isWholeTeam = (team: TeamNow): boolean =>
   team.batting.length === 9 &&
+  isCount(team.up, 8) &&
+  STYLES.includes(team.strategy) &&
   [team.bench, team.bullpen, team.used].every(Array.isArray) &&
-  [team.up, team.pitches, team.battersFaced, team.allowed].every(Number.isFinite) &&
+  [team.pitches, team.battersFaced, team.allowed].every(Number.isFinite) &&
   [team.fielders, team.turns, team.settings].every(isObject);
+
+const isFlight = ({ kind, speed, arrives, spot, seen }: PitchFlight): boolean =>
+  KINDS.includes(kind) &&
+  [speed, arrives].every((value) => Number.isFinite(value) && value > 0) &&
+  isSpot(spot) &&
+  isSpot(seen);
+
+const isSwing = (swing: SwingAnswer): boolean =>
+  swing.swing === false ||
+  swing.swing === "bunt" ||
+  (swing.swing === true && Number.isFinite(swing.at) && isSpot(swing.aim));
 
 const isWholePhase = (phase: Phase): boolean => {
   switch (phase.at) {
@@ -125,11 +150,11 @@ const isWholePhase = (phase: Phase): boolean => {
     case "set":
       return true;
     case "delivery":
-      return isObject(phase.plan.target);
+      return KINDS.includes(phase.plan.kind) && isSpot(phase.plan.target);
     case "flight":
-      return isObject(phase.flight.spot);
+      return isFlight(phase.flight);
     case "plate":
-      return isObject(phase.flight.spot) && isObject(phase.swing);
+      return isFlight(phase.flight) && isSwing(phase.swing);
     case "live": {
       const { ball, fielders, runners, control, intents, tick } = phase.play;
       const path = ball.mode === "held" ? null : ball.path;
@@ -148,7 +173,12 @@ const isWholePhase = (phase: Phase): boolean => {
       );
     }
     case "dead":
-      return phase.ruling.bases.length === 3 && Array.isArray(phase.ruling.outs);
+      return (
+        phase.ruling.bases.length === 3 &&
+        Array.isArray(phase.ruling.outs) &&
+        isCount(phase.ruling.count.balls, 3) &&
+        isCount(phase.ruling.count.strikes, 2)
+      );
     default:
       return false;
   }
@@ -160,14 +190,22 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
   return (
     setup.teams.length === 2 &&
     setup.teams.every((sheet) => sheetProblem(sheet) === null) &&
-    [setup.seed, setup.rules.innings, now.inning, now.outs, now.pitchNo].every(Number.isFinite) &&
+    [setup.seed, setup.rules.innings, now.inning, now.pitchNo].every(Number.isFinite) &&
     now.teams.length === 2 &&
     now.teams.every(isWholeTeam) &&
     now.bases.length === 3 &&
     now.bases.every((r) => r === null || typeof r.id === "string") &&
+    isCount(now.outs, 3) &&
+    isCount(now.balls, 3) &&
+    isCount(now.strikes, 2) &&
+    now.thrown.every((pitch) => KINDS.includes(pitch.kind) && isSpot(pitch.spot)) &&
+    (now.style === null || STYLES.includes(now.style)) &&
+    (!setup.umpires || isUmpire(setup.umpires.plate)) &&
     now.score.every(Number.isFinite) &&
     isWholePhase(phase) &&
-    [held, waiting, now.asked, current, book.plays, book.decisions].every(Array.isArray) &&
+    [held, waiting, now.asked, now.thrown, current, book.plays, book.decisions].every(
+      Array.isArray,
+    ) &&
     book.teams.every((team) => Array.isArray(team.mound) && isObject(team.batters)) &&
     // The book and the game are saved together, so they must have counted the same events.
     Number.isInteger(nextEvent) &&

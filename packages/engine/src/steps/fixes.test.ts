@@ -211,6 +211,13 @@ describe("the mound", () => {
       until: "phase",
     });
     expect(next.now.bases[1]?.pitcher).toBe(on);
+    // The same with nobody left to relieve, when somebody from the bench has to pitch.
+    const alone = structuredClone(game);
+    const team = alone.now.teams[side];
+    team.bullpen = [];
+    const order: Order = { do: "substitute", side, out: team.fielders.P, in: team.bench[0]! };
+    const { now } = advance(alone, { orders: [order], until: "phase" }).game;
+    expect(now.bases[1]?.pitcher).toBe(team.bench[0]);
   });
 
   it("goes with the run when a pitcher on base is replaced", () => {
@@ -447,23 +454,22 @@ describe("a steal or a bunt that hasn't happened yet", () => {
 describe("a runner who is going when the ball is caught", () => {
   it("goes back and stays there", () => {
     let back = 0;
-    for (const [seed, spread] of [
-      [1, 15],
-      [4, 15],
-      [15, 15],
-    ] as const) {
-      let game = createGame(testSetup(seed, { spread }));
-      let home = false;
+    for (let seed = 1; seed <= 200 && back < 8; seed++) {
+      let game = createGame(testSetup(seed, { spread: 15 }));
+      let [home, tagged] = [false, false];
       while (game.phase.at !== "final") {
         if (game.phase.at === "live" && game.phase.play.caught && game.phase.play.going) {
           const { play } = game.phase;
           const runner = play.runners.find((r) => r.id === play.going)!;
           if (home) {
             back++;
-            expect(play.intents[runner.id]?.do).not.toBe("advance");
+            // Only a runner who tags up may go now, never one who is still stealing.
+            const intent = play.intents[runner.id];
+            if (intent?.do === "advance" && !tagged) expect(intent.why?.reason).toBe("tagUp");
+            tagged = intent?.do === "advance";
           }
           home = !runner.mustReturn;
-        } else home = false;
+        } else home = tagged = false;
         game = advance(game, { until: game.phase.at === "live" ? "tick" : "phase" }).game;
       }
     }
@@ -637,7 +643,10 @@ describe("a save in the middle of a play", () => {
 describe("a foul pop in a game", () => {
   /** A game with a ball in the air over foul ground, on a 1-1 count. */
   const popped = (catches: boolean, strikes = 1, bunt = false): Game => {
-    const base = find((g) => g.phase.at === "live" && g.phase.play.start === "contact");
+    const base = find(
+      (g) =>
+        g.phase.at === "live" && g.phase.play.start === "contact" && !g.now.bases.some(Boolean),
+    );
     if (base.phase.at !== "live") throw new Error("Not live");
     const launch = { speed: 28, angle: 60, spray: 60 };
     const path = battedPath(launch, 0);

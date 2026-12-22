@@ -287,7 +287,7 @@ describe("the scorer", () => {
 });
 
 describe("a dive", () => {
-  const liner = { speed: 30, angle: 9, spray: 0 };
+  const liner = { speed: 26, angle: 9, spray: 0 };
   const path = battedPath(liner, 0);
   const at = ballAt(path, 52);
   const dive = (away: number) =>

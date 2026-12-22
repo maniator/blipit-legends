@@ -94,6 +94,14 @@ export const stealNeeds = (
   return least + Math.max(0, extra);
 };
 
+/**
+ * Is this the pitch to run on? Only a chance well above what is needed is taken on any pitch.
+ * Otherwise the runner waits for a count that often brings a slower breaking ball, and never
+ * goes when the next ball would move them up for free.
+ */
+export const isPitchToRunOn = ({ balls, strikes }: Situation, toSpare: number): boolean =>
+  balls < 3 && (toSpare >= 0.08 || (strikes > 0 && strikes >= balls));
+
 /** Late, close, nobody out, a runner on first to move over, and a batter who is no better than the rest of the lineup. */
 export const buntBrain = (
   now: Situation,
