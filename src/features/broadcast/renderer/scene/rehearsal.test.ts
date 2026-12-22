@@ -2,6 +2,7 @@ import type { Ballpark, Character, CharacterLibrary } from "@feat/broadcast/rend
 import { Group, Scene, WebGLRenderTarget } from "three";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { SHARP } from "../finish/optics";
 import { ActorPool } from "./ActorPool";
 import { BroadcastScene } from "./BroadcastScene";
 
@@ -39,15 +40,14 @@ vi.mock("../finish/PictureFinish", () => ({
       finished
         ? {
             exposure,
-            render: (_scene: unknown, _camera: unknown, focus: { strength: number }) => {
+            render: ({ focus }: { focus: { blur: number } }) => {
               drawing();
-              log.push(focus.strength > 0 ? "draw soft" : "draw sharp");
+              log.push(focus.blur > SHARP ? "draw soft" : "draw sharp");
             },
             dispose: () => log.push("free finish"),
           }
         : null,
   },
-  focusFor: () => ({ metres: 1, strength: 0 }),
 }));
 
 const park = {
