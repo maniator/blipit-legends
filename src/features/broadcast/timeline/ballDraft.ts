@@ -1,11 +1,9 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 
+import { FOREVER } from "./actorDraft";
 import { flightPosition } from "./ballistics";
 import type { HandKind } from "./sampling";
 import type { ActorRole, BallSegment } from "./types";
-
-/** Longer than any script: held or lying there until something else happens. */
-const FOREVER = 1e6;
 
 /** Where one ball is, written from first to last. Later calls end whatever was going on. */
 export class BallDraft {

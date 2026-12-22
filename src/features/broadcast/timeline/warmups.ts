@@ -14,9 +14,9 @@ import type { MotionName } from "@feat/broadcast/motion/types";
 import type { BallDraft } from "./ballDraft";
 import { flight } from "./ballistics";
 import type { Cosmetic } from "./cosmetic";
-import { sampleRoot, toLocal } from "./sampling";
+import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
-import type { ActorRole, BallSegment } from "./types";
+import type { ActorRole, BallSegment, PathKey } from "./types";
 
 /**
  * What the side in the field does between innings: the pitcher throws to the catcher, the first
@@ -56,16 +56,21 @@ export interface Warmups {
   moments: WarmupMoment[];
 }
 
-/** The pitcher has the ball this long before coming set, to turn round and take a sign. */
-const ARMED_BEFORE = 3.8;
+/** The pitcher has the ball this long before they are ready, to take the sign for the first pitch. */
+const armedBefore = (): number => getMotionInfo("pitch_sign_nod").duration + 1.4;
+/** Whoever threw it to them, a pitcher facing second or third has to turn round first. */
+const TURN_HOME = 2.4;
 /** The last spare ball is off the field this long before, so whoever threw it can walk back. */
 const CLEARED_BEFORE = 0.3;
 const WALK = 1.7;
-/** Meters of root travel that are not worth a walk back. */
-const CLOSE_ENOUGH = 0.35;
+/** Nobody whirls round to walk half a step: a throw or two from their spot, fielders stay there. */
+export const CLOSE_ENOUGH = 1.1;
 
 /** Farther than a few steps they jog. */
 const walkBack = (metres: number): number => metres / (metres < 4 ? WALK : 3.3) + 0.6;
+
+/** The pitcher and the catcher have marks of their own to be on. */
+const EXACT = 0.35;
 
 /** Throwing and catching at half effort, seconds. */
 const CATCH_TO_THROW = 1.9;
@@ -84,7 +89,7 @@ const settle = (draft: ScriptDraft, role: ActorRole, post: Post, from: number): 
   const actor = draft.get(role);
   const t0 = Math.max(from, actor.idleFrom);
   const metres = distance(actor.where(t0).at, post.at);
-  if (metres < CLOSE_ENOUGH) actor.face(t0, post.yaw);
+  if (metres < (role === "P" || role === "C" ? EXACT : CLOSE_ENOUGH)) actor.face(t0, post.yaw);
   else actor.go({ t0, t1: t0 + walkBack(metres), via: [post.at], yaw: post.yaw });
 };
 
@@ -162,6 +167,8 @@ const lobBack = (
 /** The ways a last warm-up pitch can end, and how long each takes from its release. */
 interface Ending {
   seconds: number;
+  /** What the pitcher needs after that until they face the plate again. */
+  turning: number;
   /** Who takes the throw to second, and who gets it next. Nobody when it just goes back. */
   bag?: "2B" | "SS";
   corner?: "3B";
@@ -171,10 +178,11 @@ const TO_SECOND = 1.25;
 const POP_UP = 1.35;
 const AT_THE_BAG = 1.7;
 const AROUND = 1.05;
-const plainEnding: Ending = { seconds: PITCH_SECONDS + RETURN_AFTER + LOB };
+const plainEnding: Ending = { seconds: PITCH_SECONDS + RETURN_AFTER + LOB, turning: 0 };
 const throwDown = (bag: "2B" | "SS", corner?: "3B"): Ending => ({
   bag,
   corner,
+  turning: TURN_HOME,
   seconds:
     PITCH_SECONDS + POP_UP + TO_SECOND + AT_THE_BAG + AROUND + (corner ? CATCH_TO_THROW + 0.9 : 0),
 });
@@ -286,6 +294,25 @@ const alongTheGround =
 
 /** Room to leave between a ball and whoever is running past, metres. */
 const CLEARANCE = 1.2;
+/** And more where it leaves the hand, which can be an arm and a stride away from the thrower. */
+const ARMS_LENGTH = 0.8;
+
+/** Where someone is, straight from the path: cheap enough to ask hundreds of times. */
+const spotAt = (path: readonly PathKey[], t: number): GroundPoint => {
+  const last = path[path.length - 1];
+  if (t <= path[0].t) return path[0].at;
+  if (t >= last.t) return last.at;
+  let lo = 0;
+  let hi = path.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (path[mid].t <= t) lo = mid;
+    else hi = mid;
+  }
+  const [a, b] = [path[lo], path[hi]];
+  const k = (t - a.t) / Math.max(1e-6, b.t - a.t);
+  return [a.at[0] + (b.at[0] - a.at[0]) * k, a.at[1] + (b.at[1] - a.at[1]) * k];
+};
 
 /** Is nobody in the way of a low ball between two people? */
 const isClear = (
@@ -298,13 +325,14 @@ const isClear = (
   return [...draft.actors.values()].every(({ track }) => {
     const { role, visible } = track;
     if (role === from || role === to || visible[1] <= t0) return true;
-    // A copy keeps its table of distances while nobody changes it.
-    const still = { ...track };
+    // Always right behind the catcher, who is there to stop the ball.
+    if (role === "ump_plate") return true;
     return Array.from({ length: steps + 1 }, (_, i) => i / steps).every((k) => {
       const t = t0 + (t1 - t0) * k;
       if (t > visible[1]) return true;
       const here: GroundPoint = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-      return distance(sampleRoot(still, t).at, here) > CLEARANCE;
+      const room = CLEARANCE + ARMS_LENGTH * Math.max(0, 1 - 3 * Math.min(k, 1 - k));
+      return distance(spotAt(track.path, t), here) > room;
     });
   });
 };
@@ -479,17 +507,19 @@ const STEPS_CLEAR = 0.9;
 const SHIFTS = [0, 0.5, 1, 1.5, 2];
 
 /** Spreads the pitches over the time there is, with nobody between the mound and the plate. */
-const planReleases = ({
-  opening,
-  last,
-  count,
-  crossing,
-}: { opening: number; last: number; count: number } & Pick<
-  WarmupOptions,
-  "crossing"
->): number[] => {
+const planReleases = (
+  draft: ScriptDraft,
+  {
+    opening,
+    last,
+    count,
+    crossing,
+  }: { opening: number; last: number; count: number } & Pick<WarmupOptions, "crossing">,
+): number[] => {
+  // The coaches are not on the field yet when this is planned.
   const clear = (release: number): boolean =>
-    crossing === null || Math.abs(release + PITCH_SECONDS / 2 - crossing) > STEPS_CLEAR;
+    (crossing === null || Math.abs(release + PITCH_SECONDS / 2 - crossing) > STEPS_CLEAR) &&
+    isClear(draft, ["P", "C"], [release, release + PITCH_SECONDS]);
   for (let n = count; n > 0; n -= 1)
     for (const later of SHIFTS)
       for (const sooner of SHIFTS) {
@@ -499,8 +529,10 @@ const planReleases = ({
           n > 1 ? Array.from({ length: n }, (_, i) => a + (i * (b - a)) / (n - 1)) : [b];
         if (releases.every(clear)) return releases;
       }
-  return [last];
+  return clear(last) ? [last] : [];
 };
+
+const inOrder = (moments: WarmupMoment[]): WarmupMoment[] => moments.sort((a, b) => a.t - b.t);
 
 export const warmUp = (
   draft: ScriptDraft,
@@ -511,9 +543,9 @@ export const warmUp = (
   const [pitcher, catcher] = [draft.get("P"), draft.get("C")];
   const lead = windupLead();
   const opening = Math.max(pitcher.idleFrom, catcher.idleFrom) + 0.4 + SET + lead;
-  const armedBy = ready - ARMED_BEFORE;
+  const armedBy = ready - armedBefore();
 
-  const lastFor = ({ seconds }: Ending): number => armedBy - seconds;
+  const lastFor = ({ seconds, turning }: Ending): number => armedBy - turning - seconds;
   const pitchesFor = (ending: Ending): number =>
     1 + Math.floor((lastFor(ending) - opening) / pitchEvery());
   const there = (role: DefensivePosition) => draft.get(role).idleFrom;
@@ -538,10 +570,16 @@ export const warmUp = (
     if (ending?.corner) needed.set(ending.corner, leaves);
     moments.push(...rollGrounders(draft, { until: until - 0.7, needed, posts }));
   }
-  if (!ending) return { armed: 0, moments };
+  const releases = ending
+    ? planReleases(draft, {
+        opening,
+        last: lastFor(ending),
+        count: pitchesFor(ending),
+        crossing,
+      })
+    : [];
+  if (!ending || !releases.length) return { armed: 0, moments: inOrder(moments) };
 
-  const last = lastFor(ending);
-  const releases = planReleases({ opening, last, count: pitchesFor(ending), crossing });
   const ball = draft.spareBall();
   ball.hold(0, "P", "glove");
   let caught = 0;
@@ -562,7 +600,7 @@ export const warmUp = (
   // From here on it is the ball the game is played with.
   ball.end(armed + 0.3);
   moments.push(...finish);
-  return { armed, moments: moments.sort((a, b) => a.t - b.t) };
+  return { armed, moments: inOrder(moments) };
 };
 
 /* ---------------------------------------------------------------- after a strikeout */
@@ -600,7 +638,7 @@ export const roundTheHorn = (
   const start = vary.chance(0.5) ? 0 : 1;
   const legs = [HORN[start], ...HORN.slice(2)]
     .map(timed)
-    .find((way) => way[way.length - 1].arrive < ready - ARMED_BEFORE / 2);
+    .find((way) => way[way.length - 1].arrive < ready - armedBefore() - TURN_HOME);
   if (!legs) return null;
   draft.hold(0, "C", "throwing");
   legs.forEach(({ from, to, release, arrive }, i) => {

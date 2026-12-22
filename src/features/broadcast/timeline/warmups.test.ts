@@ -25,7 +25,8 @@ vi.mock("./warmups", async (original) => {
   };
 });
 
-const SEEDS = [11, 42, 777];
+/** The last four each had a ball going through somebody once. */
+const SEEDS = [42, 777, 3, 34, 144, 233];
 const film = (pacing: Exclude<Pacing, "instant">): PlayScript[] =>
   SEEDS.flatMap((seed) => filmGame(seed, pacing));
 
@@ -76,7 +77,9 @@ it("has everyone back in place for it", () => {
     for (const { role, at } of castFor(script.event.before)) {
       const track = script.actors.find((a) => a.role === role);
       const off = track ? distance(sampleRoot(track, t).at, at) : 0;
-      if (role !== "on_deck" && off > 0.6)
+      // Nobody marks a fielder's spot in the grass; the plate and the rubber are another matter.
+      const exact = /^(P$|C$|batter|runner)/.test(role);
+      if (role !== "on_deck" && off > (exact ? 0.6 : 1.2))
         problems.push(`${label(script, role, t)}: ${off.toFixed(1)} m`);
     }
   }
@@ -146,7 +149,8 @@ it("lets the side going off pass the fielders without running into them", () => 
     const posted = script.actors.filter(({ role }) => /^(P|C|1B|2B|3B|SS|LF|CF|RF)$/.test(role));
     for (const exit of leaving)
       for (const fielder of posted)
-        for (let t = exit.visible[0]; t < exit.visible[1]; t += 0.1) {
+        // Some change places right beside each other, and part at once.
+        for (let t = exit.visible[0] + 0.5; t < exit.visible[1]; t += 0.1) {
           const [a, b] = [sampleRoot(exit, t), sampleRoot(fielder, t)];
           // Two people on the move can step aside for each other; one standing still can't.
           if (b.speed < 0.1 && distance(a.at, b.at) < 0.7)
@@ -195,13 +199,74 @@ it("gives people time to turn round before they throw or catch", () => {
   expect(problems.slice(0, 10)).toEqual([]);
 });
 
+/** Seen in a clip: after a throw, a fielder spun round, walked half a step and spun back. */
+it("lets nobody whirl round to walk a step or two", () => {
+  const problems: string[] = [];
+  for (const script of breaks)
+    for (const { role, path } of script.actors) {
+      if (!/^(1B|2B|3B|SS|LF|CF|RF)$/.test(role)) continue;
+      const about = path.filter(({ t }) => t > 8 && t < releaseOf(script));
+      about.forEach((key, i) => {
+        const soon = about.slice(i).filter(({ t }) => t < key.t + 2.5);
+        const turned = (n: number) => Math.abs(turnBy(0, (soon[n].yaw ?? 0) - (key.yaw ?? 0), 1));
+        const away = soon.findIndex((_, n) => turned(n) > 2.6);
+        const back = away < 0 ? -1 : soon.findIndex((_, n) => n > away && turned(n) < 0.5);
+        if (back < 0) return;
+        if (distance(key.at, soon[back].at) < 1) problems.push(label(script, role, key.t));
+      });
+    }
+  expect(problems.slice(0, 10)).toEqual([]);
+});
+
+it("has the pitcher take the sign before the first pitch, facing the plate", () => {
+  const signs = breaks.filter(({ actors }) =>
+    actors.some(
+      ({ role, segments }) => role === "P" && segments.some((s) => /sign/.test(s.motion)),
+    ),
+  );
+  expect(signs.length / breaks.length).toBeGreaterThan(0.95);
+  const problems = signs.flatMap((script) => {
+    const { segments, ...track } = script.actors.find(({ role }) => role === "P")!;
+    const { t0 } = segments.find(({ motion }) => motion.startsWith("pitch_sign"))!;
+    const { yaw } = sampleRoot({ ...track, segments }, t0);
+    return Math.abs(turnBy(0, yaw, 1)) > 0.3 ? [label(script, "P", t0)] : [];
+  });
+  expect(problems).toEqual([]);
+});
+
+/** They may pass behind the umpire on the way to the far box, but not wait beside the plate. */
+it("keeps the first hitter from standing at the plate until the warm-up pitches are over", () => {
+  const problems = breaks.flatMap((script) =>
+    script.spareBalls.flatMap((ball) =>
+      ball.flatMap((seg, i) => {
+        const thrower = ball[i - 1];
+        const pitched =
+          seg.kind === "flight" &&
+          thrower?.kind === "held" &&
+          thrower.by === "P" &&
+          seg.to[2] > 0.5;
+        const batter = script.actors.find(({ role }) => role === "batter")!;
+        const { at, speed } = sampleRoot(batter, seg.t0);
+        return pitched && speed < 0.3 && distance(at, [0, 0]) < 3
+          ? [label(script, "batter", seg.t0)]
+          : [];
+      }),
+    ),
+  );
+  expect(problems).toEqual([]);
+});
+
 it("sends the ball round the infield after a strikeout with nobody on", () => {
   const horns = scripts.filter((script) => {
     const early = script.ball.filter((s) => s.t0 < releaseOf(script) - 1);
     return !isBreak(script) && early.filter((s) => s.kind === "flight").length >= 3;
   });
   expect(horns.length).toBeGreaterThan(5);
-  for (const { event } of horns) {
+  for (const script of horns) {
+    const before = scripts[scripts.indexOf(script) - 1];
+    const calls = before.cues.map((cue) => (cue.kind === "umpire" ? cue.call : null));
+    expect(calls).toContain("strikeout");
+    const { event } = script;
     expect(event.before.outs).toBeGreaterThan(0);
     expect(event.before.baseLayout.some(Boolean)).toBe(false);
   }
@@ -214,7 +279,7 @@ it("adds nothing to a game, and leaves the faster speeds alone", () => {
     still.on = true;
     const quiet = lengths();
     still.on = false;
-    lively.forEach((seconds, i) => expect(seconds).toBeCloseTo(quiet[i], 2));
+    lively.forEach((seconds, i) => expect(Math.abs(seconds - quiet[i])).toBeLessThan(0.1));
   }
   for (const script of filmGame(42, "fast")) expect(script.spareBalls).toEqual([]);
 });

@@ -18,9 +18,9 @@ import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
 import { castFor, matchStage, nearDugout } from "./stage";
-import type { Pacing } from "./types";
+import type { ActorRole, Pacing } from "./types";
 import type { WarmupMoment } from "./warmups";
-import { roundTheHorn, warmUp } from "./warmups";
+import { CLOSE_ENOUGH, roundTheHorn, warmUp } from "./warmups";
 
 type CastMember = ReturnType<typeof castFor>[number];
 type PreKind = "same_batter" | "new_batter" | "new_half" | "stretch" | "opening" | "first_pitch";
@@ -133,17 +133,22 @@ interface Errand {
   deadline: number;
   /** Where others stand meanwhile. */
   others?: readonly GroundPoint[];
+  /** Closer than this is not worth a walk, metres. */
+  near?: number;
 }
+
+/** Nobody marks a fielder's spot in the grass, but the pitcher and the catcher have theirs. */
+const roams = (role: ActorRole): boolean => /^(1B|2B|3B|SS|LF|CF|RF)$/.test(role);
 
 /** Brings someone to a spot by a deadline at a believable speed, without ever jumping. */
 const bring = (
   actor: ActorDraft,
   to: { at: GroundPoint; yaw: number },
-  { start, deadline, others = [] }: Errand,
+  { start, deadline, others = [], near = 0.3 }: Errand,
 ): void => {
   const from = actor.where(start).at;
   const metres = distance(from, to.at);
-  if (metres < 0.3) {
+  if (metres < near) {
     actor.face(start, to.yaw);
     return;
   }
@@ -284,8 +289,11 @@ const secondsNeeded = (
   const arriving = cast.map((member) => {
     const from = origins.get(member.role)?.at ?? dugoutSpot(member.team!);
     const metres = distance(from, member.at);
+    const stays = roams(member.role) && metres < CLOSE_ENOUGH;
     const travel =
-      member.role === "batter" && metres > 1 ? walkUpSeconds(from, member) : strollSeconds(metres);
+      member.role === "batter" && metres > 1
+        ? walkUpSeconds(from, member)
+        : strollSeconds(stays ? 0 : metres);
     return SET_OFF + travel + SETTLE;
   });
   const going = leaving.filter((p) => !nearDugout(p)).map((p) => exitSeconds(p) + 0.8);
@@ -318,7 +326,12 @@ const resetInBox = (
 const comeToBat = (
   batter: ActorDraft,
   post: { yaw: number },
-  { plan, start, deadline }: { plan: WalkUp; start: number; deadline: number },
+  {
+    plan,
+    start,
+    deadline,
+    waits,
+  }: { plan: WalkUp; start: number; deadline: number; waits: boolean },
 ): void => {
   const { jogTo, route, stops } = plan;
   let t0 = start;
@@ -328,6 +341,8 @@ const comeToBat = (
     batter.go({ t0: start, t1: t0, via: [jogTo], then: "bat_rest" });
   }
   const latest = deadline - (stops ? STEP_IN : 0);
+  // Corners are rounded wide, which adds a little to the way.
+  if (waits) t0 = Math.max(t0, latest - walkSeconds(routeLength(route) * 1.03) - 0.5);
   const t1 = Math.min(latest, t0 + walkSeconds(routeLength(route)));
   batter.go({ t0, t1, via: route.slice(1), yaw: post.yaw, gait: "bat_walk" });
   if (stops) batter.play("bat_step_in", deadline - batter.lasts("bat_step_in"), "bat_stance");
@@ -405,13 +420,17 @@ export const assemble = (
       idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",
     });
     if (staying) resetInBox(actor, member, { from: start + 0.5, until: deadline, vary });
-    else if (plan) {
-      // The first hitter keeps clear of the plate while the pitcher warms up.
-      const late = runsOut && !plan.jogTo ? deadline - walkUpSeconds(source, member) - 0.5 : 0;
-      comeToBat(actor, member, { plan, start: Math.max(start, late), deadline });
-    } else if (eager)
+    // The first hitter keeps clear of the plate while the pitcher warms up.
+    else if (plan) comeToBat(actor, member, { plan, start, deadline, waits: runsOut });
+    else if (eager)
       bring(actor, member, { start, deadline: start + runOut(at, member.at), others });
-    else if (!inPlace) bring(actor, member, { start, deadline, others: runner ? [] : others });
+    else if (!inPlace)
+      bring(actor, member, {
+        start,
+        deadline,
+        others: runner ? [] : others,
+        near: roams(member.role) ? CLOSE_ENOUGH : undefined,
+      });
   }
   // The side going off runs round the fielders already at their posts.
   const posted = BREAKS.has(kind)
@@ -452,8 +471,8 @@ const returnBall = (
     draft.hold(0, "P", "glove");
     return 0;
   }
-  // The catcher has it, one more is out and nobody is on: a strikeout, or as good as one.
-  const celebrates = holder === "C" && state.outs > 0 && !state.baseLayout.some(Boolean);
+  const celebrates =
+    stage?.strikeout && holder === "C" && state.outs > 0 && !state.baseLayout.some(Boolean);
   if (celebrates && kind === "new_batter" && pacing === "realistic") {
     const posts = new Map(cast.map((member) => [member.role, member]));
     const back = roundTheHorn(draft, { ready, posts, vary });
