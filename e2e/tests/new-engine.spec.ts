@@ -333,9 +333,13 @@ test.describe("Games that were started on the old engine", () => {
   /** An old save of the eighth inning, with 3 to 4 on the scoreboard. */
   const expectSavedGameGoesOn = async (page: Page) => {
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
-    await expect.poll(async () => !!(await gameNow(page))?.engineGame).toBe(true);
-    const { inning, score } = (await gameNow(page))!.stateSnapshot.state;
-    expect(inning).toBeGreaterThanOrEqual(8);
+    // The game before it is on this engine too, and stays on screen until this one is there.
+    await expect
+      .poll(async () => (await gameNow(page))?.stateSnapshot.state.inning)
+      .toBeGreaterThanOrEqual(8);
+    const { engineGame, stateSnapshot } = (await gameNow(page))!;
+    expect(engineGame).toBeDefined();
+    const { score } = stateSnapshot.state;
     expect(score[0]).toBeGreaterThanOrEqual(3);
     expect(score[1]).toBeGreaterThanOrEqual(4);
     await waitForLogLines(page, 3);

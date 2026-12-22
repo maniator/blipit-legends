@@ -783,6 +783,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   React.useEffect(() => {
     if (!pendingLoadSave) return;
     if (pendingLoadSave === prevPendingLoad.current) return;
+    if (customTeamsLoading) return; // Once they are there it would be opened again.
     prevPendingLoad.current = pendingLoadSave;
 
     if (!pendingLoadSave.stateSnapshot) {
@@ -796,10 +797,14 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (!isMoved(pendingLoadSave)) keepAsLeagueCopy(pendingLoadSave);
     void showSave(pendingLoadSave);
     onConsumePendingLoad?.();
-    return () => {
-      prevPendingLoad.current = null;
-    };
-  }, [pendingLoadSave, showSave, isMoved, onConsumePendingLoad, leaveGameBeingSaved]);
+  }, [
+    pendingLoadSave,
+    customTeamsLoading,
+    showSave,
+    isMoved,
+    onConsumePendingLoad,
+    leaveGameBeingSaved,
+  ]);
 
   // ── Modal-triggered save load ─────────────────────────────────────────────
   // Directly restores game state when the user loads a save from within the

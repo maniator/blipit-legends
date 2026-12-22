@@ -1134,6 +1134,27 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       expect(last?.stateSnapshot?.state.inning).toBe(6);
     });
 
+    it("opens a loaded save once, when the teams are there", async () => {
+      const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
+      const before = vi.mocked(useCustomTeams).getMockImplementation()!;
+      const teams = (loading: boolean) => ({ ...before(), teams: [], loading });
+      const open = vi.fn<NewEngine["open"]>(async () => ({ ok: false, why: "damaged" }));
+      const save: SaveRecord = { ...loadedSave, id: "game_new", onNewEngine: true };
+      // As on the game page, the save is still handed down after it was opened.
+      const game = () => (
+        <GameProviderWrapper newEngine={makeIdleEngine({ open })}>
+          <GameInner pendingLoadSave={save} />
+        </GameProviderWrapper>
+      );
+      vi.mocked(useCustomTeams).mockImplementation(() => teams(true));
+      const view = await act(async () => render(game()));
+      vi.mocked(useCustomTeams).mockImplementation(() => teams(false));
+      await act(async () => view.rerender(game()));
+      await act(async () => view.rerender(game()));
+      vi.mocked(useCustomTeams).mockImplementation(before);
+      expect(open).toHaveBeenCalledOnce();
+    });
+
     it("doesn't put a game on the new engine into the save of the one before", async () => {
       const { started, updateProgress, show, finishSaving } = await startUnsavedGame();
       await show({ pendingLoadSave: { ...loadedSave, id: "game_new", onNewEngine: true } });
