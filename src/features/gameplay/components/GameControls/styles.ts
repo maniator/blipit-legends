@@ -551,3 +551,27 @@ export const DecisionResetConfirmRow = styled.div`
     }
   }
 `;
+
+/**
+ * Where the manager's decision shows. On a phone the stats fill the bottom of the screen and the
+ * page behind them can't scroll, so a panel in the page could end up with its buttons out of
+ * reach. There it lies over the stats until it's answered.
+ */
+export const DecisionArea = styled.div`
+  ${mq.mobile} {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    z-index: 11;
+    width: 100%;
+    max-height: 100dvh;
+    overflow-y: auto;
+    /* The panel's own color is slightly see-through, and here there is a table behind it. */
+    background: ${({ theme }) => theme.colors.bgVoid};
+    padding-bottom: env(safe-area-inset-bottom);
+
+    && > * {
+      margin-top: 0;
+    }
+  }
+`;

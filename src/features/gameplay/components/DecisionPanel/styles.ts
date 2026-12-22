@@ -86,3 +86,25 @@ export const Odds = styled.span`
   color: ${({ theme }) => theme.colors.textDecisionHighlight};
   font-size: ${({ theme }) => theme.fontSizes.base};
 `;
+
+/** Fills its own row but never more than the panel, however long the names are. */
+export const CandidateSelect = styled.select`
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s10};
+  background: ${({ theme }) => theme.colors.bgInput};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  border: 1px solid ${({ theme }) => theme.colors.borderForm};
+  border-radius: ${({ theme }) => theme.radii.md};
+  font-family: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid ${({ theme }) => theme.colors.textPrimary};
+    outline-offset: 2px;
+  }
+`;
