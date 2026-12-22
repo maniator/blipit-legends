@@ -48,7 +48,10 @@ test.describe("without scripts", () => {
   test("the home page still says what the game is and leads to the help", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("BlipIt Baseball Legends");
-    await expect(page.getByText("a baseball game that plays itself")).toBeVisible();
+    // Text locators skip what is inside <noscript>.
+    const intro = page.locator("noscript p").first();
+    await expect(intro).toBeVisible();
+    await expect(intro).toContainText("a baseball game that plays itself");
     await page.getByRole("link", { name: "How to Play" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible();
   });

@@ -1347,16 +1347,23 @@ The owner on 2026-12-22: "Can we add proper posthog analytics to blipit so every
 
 ### Story 22.10: Ask before cookies and recordings
 
-The owner on 2026-12-22 leans towards cookies and recordings, only for players who say yes to a small question. Nothing goes live before they have seen pictures of it.
+The owner wanted cookies and recordings, only for players who say yes to a small question, and approved pictures of both on 2026-12-22.
 
 - **Done when:** Players are asked once and can change their answer later. Without a yes, everything stays as in 22.9. Recordings hide what people type and name. The rules for children have been checked, and the owner has approved the question and what a recording shows.
+- **Depends on:** 22.9
+
+### Story 22.12: See the errors players run into
+
+The owner on 2026-12-22 wants error reporting in PostHog for all of the studio's projects.
+
+- **Done when:** Errors that nothing catches reach PostHog by themselves, with a readable place in the code, and without names or save contents.
 - **Depends on:** 22.9
 
 ### Story 22.13: Search engines find BlipIt and its help
 
 The owner on 2026-12-22: "Is proper seo set up for blipit and all related pages?", and "Ok fix it all please" about the Gumlark project's advice. How it works: `docs/seo.md`.
 
-- **Done when:** The home page says what the game is without scripts, with the same words on the home screen, and links to the help. `/sitemap.xml` is a real site map, `robots.txt` names it and the help's, and both are submitted in Google Search Console. Every help page has its own title, description and share picture. Structured data names Gumlark as the publisher. The owner has seen the new words before they go live.
+- **Done when:** The home page says what the game is without scripts, and links to the help. The home screen keeps its one short line, as the owner asked. `/sitemap.xml` is a real site map, `robots.txt` names it and the help's, and both are submitted in Google Search Console. Every help page has its own title, description and share picture. Structured data names Gumlark as the publisher. The owner has seen the new words before they go live.
 
 ### Story 22.14: See which visits come from search
 

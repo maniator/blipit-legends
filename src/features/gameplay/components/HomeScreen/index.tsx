@@ -2,6 +2,8 @@ import * as React from "react";
 
 import InstalledAppOffer from "@feat/broadcast/components/InstalledAppOffer";
 import { HELP_HOME } from "@feat/help/helpAddress";
+import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
+import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
 import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
@@ -46,9 +48,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
     <HomeLogo>
       <img src="/images/logo.svg" width={867} height={722} alt="BlipIt Baseball Legends" />
     </HomeLogo>
-    <HomeSubtitle>
-      Watch baseball that plays itself, or step in and manage. Free, no download.
-    </HomeSubtitle>
+    <HomeSubtitle>Self-playing baseball simulator</HomeSubtitle>
     <InstalledAppOffer />
 
     {/* ── League Mode — hero section ── */}
@@ -94,7 +94,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
 
     {/* ── Exhibition & utility section ── */}
     <SectionLabel>Exhibition</SectionLabel>
-    <MenuGroup>
+    <MenuGroup {...SHOWN_IN_RECORDINGS}>
       {onResumeCurrent && (
         <PrimaryBtn onClick={onResumeCurrent} data-testid="home-resume-current-game-button">
           <Icon name="play" /> Resume Current Game
@@ -152,7 +152,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
 
     <Attribution>
       <AttributionLink
-        href="https://gumlark.com"
+        href="https://gumlark.com/?utm_source=blipit"
         target="_blank"
         rel="noopener noreferrer"
         data-testid="home-studio-link"
@@ -160,6 +160,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
         A Gumlark game
       </AttributionLink>
     </Attribution>
+    <RecordingQuestion />
   </HomeContainer>
 );
 

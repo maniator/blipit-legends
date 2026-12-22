@@ -20,7 +20,7 @@ What search engines, AI assistants and link previews see of `blipit.net`, and wh
 - **A changed claim** in the home page's description also goes in its Open Graph, Twitter and JSON-LD copies. `src/test/seo.test.ts` fails when they differ.
 - **Preview deployments** are kept out of search by Vercel, which adds `X-Robots-Tag: noindex` to them.
 - **A missing `.xml`, `.txt`, `.json` or `.ico` file** answers 404 instead of the game (`vercel.json`), so a robot never reads the game's page as a site map. The service worker leaves those addresses alone too (`src/sw.ts`).
-- **The home screen** says it in fewer words than the description, so that the menu fits on small screens.
+- **The home screen keeps one short line** under the logo. The longer text belongs in the description, the structured data, the `<noscript>` and the help. Never add text to the app that only a robot can find.
 
 ## Measuring it
 

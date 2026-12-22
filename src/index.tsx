@@ -1,3 +1,4 @@
+import "./watchErrors";
 import "@fontsource-variable/inter";
 import "./index.scss";
 
@@ -6,6 +7,7 @@ import { createRoot } from "react-dom/client";
 
 import { followEngineLink } from "@feat/gameplay/engineAdapter/switch";
 import { moveOldGames } from "@feat/gameplay/utils/moveOldGames";
+import { startRecordingIfAllowed } from "@feat/recording/recording";
 import StudioIntro from "@shared/components/StudioIntro";
 import { theme } from "@shared/theme";
 import { appLog } from "@shared/utils/logger";
@@ -21,6 +23,7 @@ import { router } from "./router";
 followEngineLink();
 initSeed();
 reportPages(router);
+startRecordingIfAllowed();
 titlePages(router);
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */

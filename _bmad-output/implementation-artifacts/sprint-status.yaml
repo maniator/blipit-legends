@@ -985,21 +985,25 @@ development_status:
 
   22-9-posthog-instead-of-google-analytics:
     status: done
-    description: "Story 22.9: PR 475"
+    description: "Story 22.9: Cookie-free, in BlipIt's own PostHog project"
 
   22-10-ask-before-cookies-and-recordings:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 22.10: 22.9 is in, so it can start. Off until the owner approves pictures of it"
+    description: "Story 22.10: The owner approved the question and what a recording shows"
+
+  22-12-see-the-errors-players-run-into:
+    status: review
+    priority: P2
+    description: "Story 22.12: Uncaught errors in PostHog, without names"
 
   22-13-search-engines-find-blipit-and-its-help:
     status: in-progress
     priority: P1
-    description: "Story 22.13: Built. The owner sees the new words before it goes live"
+    description: "Story 22.13: PR 487"
 
   22-14-see-which-visits-come-from-search:
-    status: in-progress
-    priority: P2
+    status: done
     description: "Story 22.14: Three charts on the PostHog dashboard, no code"
 
   epic-22-retrospective:
