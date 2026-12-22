@@ -10,7 +10,7 @@ import type { SeatChoice } from "./seats";
 import { seatFor } from "./seats";
 
 /** Seconds to look up and find the ball after hearing the bat. */
-const NOTICE = 0.25;
+const NOTICE = 0.1;
 /** Metres in front of the eyes where the picture starts: past the viewer's own body in the crowd. */
 const OWN_BODY = 0.7;
 

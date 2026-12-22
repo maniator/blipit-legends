@@ -84,6 +84,7 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
           );
         })}
       </Favorites>
+      {screen && <Hint>{screen}</Hint>}
       <Sections>
         <SelectBox
           value={here.section}
@@ -134,7 +135,6 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
         ))}
         <Here cx={here.x} cy={here.z} r={4} />
       </Map>
-      {screen && <Hint>{screen}</Hint>}
       <Hint>
         You hear the crowd, the organ and the stadium announcer. Drag the picture to look around,
         and pinch or scroll to zoom in.

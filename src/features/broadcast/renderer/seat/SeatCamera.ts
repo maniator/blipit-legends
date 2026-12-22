@@ -6,6 +6,7 @@ import type { Attention, Gaze } from "./gaze";
 import {
   aboveCover,
   awaitPitch,
+  catchUp,
   drift,
   ease,
   followBall,
@@ -120,6 +121,8 @@ export class SeatCamera {
     if (this.attention !== "own")
       this.gaze = atOnce ? wanted.gaze : drift(this.gaze, wanted.gaze, dt);
     this.lens = atOnce ? wanted.fov : ease(this.lens, wanted.fov, dt);
+    if (ball && !atOnce && this.attention === "play")
+      this.gaze = catchUp(this.eye, this.gaze, ball, { fov: this.lens, aspect, zoom, dt });
     this.jump = false;
     const { yaw, pitch } = this.gaze;
     const [x, y, z] = this.eye;

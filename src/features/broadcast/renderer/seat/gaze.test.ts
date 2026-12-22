@@ -2,7 +2,17 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { Gaze } from "./gaze";
-import { aboveCover, awaitPitch, followBall, gazeAt, lensFor, zoomed } from "./gaze";
+import {
+  aboveCover,
+  awaitPitch,
+  catchUp,
+  drift,
+  ease,
+  followBall,
+  gazeAt,
+  lensFor,
+  zoomed,
+} from "./gaze";
 import { eyeAt, FAVORITE_SEATS, seatFor } from "./seats";
 
 const half = (degrees: number) => (degrees * Math.PI) / 360;
@@ -101,6 +111,26 @@ describe("following a ball from a seat", () => {
         expect(Math.abs(Math.atan2(Math.sin(away), Math.cos(away))), label).toBeLessThan(across);
       }
     }
+  });
+
+  it("never lets a high fly out of the picture on the way", () => {
+    for (const aspect of [390 / 400, 16 / 9])
+      for (const { label, seat } of FAVORITE_SEATS) {
+        const eye = eyeAt(seatFor(seat));
+        const start = awaitPitch(eye, { aspect, zoom: 1 });
+        const usual = { fov: lensFor(eye, aspect, 1), aspect, zoom: 1 };
+        let { gaze, fov } = start;
+        for (let t = 0.1, dt = 1 / 30; t < 4; t += dt) {
+          const ball: Vec3 = [-12 * t, 1 + 24 * t - 4.9 * t * t, -26 * t];
+          const wanted = followBall(eye, ball, usual);
+          fov = ease(fov, wanted.fov, dt);
+          gaze = catchUp(eye, drift(gaze, wanted.gaze, dt), ball, { fov, aspect, zoom: 1, dt });
+          const at = gazeAt(eye, ball);
+          const turn = Math.atan2(Math.sin(at.yaw - gaze.yaw), Math.cos(at.yaw - gaze.yaw));
+          expect(Math.abs(turn), label).toBeLessThan(Math.atan(Math.tan(half(fov)) * aspect));
+          expect(Math.abs(at.pitch - gaze.pitch), label).toBeLessThan(half(fov));
+        }
+      }
   });
 
   it("widens for a high fly instead of losing it", () => {

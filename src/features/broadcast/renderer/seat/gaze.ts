@@ -118,6 +118,23 @@ export const followBall = (eye: Vec3, ball: Vec3, lens: Lens): { gaze: Gaze; fov
   };
 };
 
+/** Share of the half-picture that a ball may reach before the head has to hurry after it. */
+const HURRY = 0.8;
+/** Fastest a head hurries, in radians a second. */
+const FASTEST = 4;
+
+/** The head as it really is, moved just enough to keep the ball it follows in the picture. */
+export const catchUp = (eye: Vec3, gaze: Gaze, ball: Vec3, lens: Lens & { dt: number }): Gaze => {
+  const at = gazeAt(eye, ball);
+  const limit = FASTEST * lens.dt;
+  const toward = (off: number, seen: number): number =>
+    within(within(off, 0, (seen / 2) * HURRY) - off, 0, limit);
+  return {
+    yaw: gaze.yaw + toward(shortest(gaze.yaw - at.yaw), seenAcross(lens)),
+    pitch: gaze.pitch + toward(gaze.pitch - at.pitch, seenUp(lens)),
+  };
+};
+
 /** Head and lens while everybody waits for a pitch. */
 export const awaitPitch = (
   eye: Vec3,
