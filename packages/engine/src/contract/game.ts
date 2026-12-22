@@ -89,6 +89,11 @@ export interface Situation {
   teams: [TeamNow, TeamNow];
   /** Counts up with every pitch; part of the key for every random draw. */
   pitchNo: number;
+  /**
+   * The pitches this batter has seen from this pitcher, first one first. A new batter or a new
+   * pitcher in the middle of a count starts over, so it can be shorter than the count.
+   */
+  thrown: SeenPitch[];
   /** Order for the next pitch only, but a bunt stays on until two strikes. */
   order: PitchOrder;
   /** How this one batter should hit, when a pinch hitter was sent up with a style. */
@@ -99,6 +104,13 @@ export interface Situation {
   asked: string[];
   /** Outs the fielders gave away this half inning; runs after a third one are not earned. */
   missedOuts: number;
+}
+
+export interface SeenPitch {
+  kind: PitchKind;
+  /** Where it truly crossed. */
+  spot: PlateSpot;
+  call: Call;
 }
 
 export interface PitchPlan {
@@ -114,7 +126,7 @@ export interface PitchFlight {
   arrives: number;
   /** Where it truly crosses. */
   spot: PlateSpot;
-  /** How far the batter's eye is off for this pitch. */
+  /** Where the batter thinks it will cross. */
   seen: PlateSpot;
 }
 

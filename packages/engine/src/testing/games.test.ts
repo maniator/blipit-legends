@@ -5,7 +5,7 @@ import type { Answer, Game, Order, Question } from "../contract";
 import { draw } from "../random";
 import { keepUp, startRunning } from "../save";
 import { advance, createGame } from "../steps";
-import { playGame, problemsIn, testSetup, testTeam } from "./index";
+import { playGame, problemsIn, TEAM_KINDS, testSetup, testTeam } from "./index";
 
 /** `ENGINE_GAMES=1000 yarn workspace @blipit/engine test` plays the full set. */
 const GAMES = Number(process.env.ENGINE_GAMES ?? 30);
@@ -16,6 +16,11 @@ const freeze = <T>(value: T): T => {
     Object.values(value).forEach(freeze);
   }
   return value;
+};
+
+const between = (value: number, low: number, high: number) => {
+  expect(value).toBeGreaterThan(low);
+  expect(value).toBeLessThan(high);
 };
 
 describe("whole games", () => {
@@ -50,44 +55,97 @@ describe("whole games", () => {
     expect(replaced).toBeGreaterThan(0);
   });
 
-  it("stay near real baseball", async () => {
-    let [runs, batters, strikeouts, walks, hits, atBats] = [0, 0, 0, 0, 0, 0];
-    let [taken, calledStrikes] = [0, 0];
-    for (let seed = 1; seed <= 20; seed++) {
-      await takeTurn();
-      const { book, closed } = playGame(testSetup(seed));
-      for (const e of closed.flatMap((half) => half.events)) {
-        if (e.type !== "call" || (e.call !== "ball" && e.call !== "calledStrike")) continue;
-        taken++;
-        if (e.call === "calledStrike") calledStrikes++;
-      }
-      for (const team of book.teams) {
-        runs += team.runs;
-        for (const b of Object.values(team.batters)) {
-          batters += b.pa;
-          strikeouts += b.so;
-          walks += b.bb;
-          hits += b.h;
-          atBats += b.ab;
+  it.each(["average", "starter", "generated", "strong"] as const)(
+    "have the strikeouts, walks and called strikes of real baseball, with %s teams",
+    async (kind) => {
+      const total = {
+        pa: 0,
+        so: 0,
+        bb: 0,
+        looking: 0,
+        taken: 0,
+        called: 0,
+        wrong: 0,
+        pitches: 0,
+        hbp: 0,
+        hr: 0,
+        runs: 0,
+      };
+      const spread = kind === "average" ? 0 : TEAM_KINDS[kind];
+      for (let seed = 1; seed <= GAMES; seed++) {
+        await takeTurn();
+        const { book, closed } = playGame(testSetup(seed, { spread }));
+        for (const e of closed.flatMap((half) => half.events)) {
+          if (e.type !== "call") continue;
+          total.pitches++;
+          if (e.call !== "ball" && e.call !== "calledStrike") continue;
+          total.taken++;
+          if (!e.correct) total.wrong++;
+          if (e.call !== "calledStrike") continue;
+          total.called++;
+          if (e.count.strikes === 2) total.looking++;
+        }
+        total.runs += book.teams[0].runs + book.teams[1].runs;
+        for (const b of book.teams.flatMap((team) => Object.values(team.batters))) {
+          total.pa += b.pa;
+          total.so += b.so;
+          total.bb += b.bb;
+          total.hbp += b.hbp;
+          total.hr += b.hr;
         }
       }
-    }
-    // Wide on purpose. Pieces 2 and 3 bring these into the requirements' ranges.
-    const between = (value: number, low: number, high: number) => {
-      expect(value).toBeGreaterThan(low);
-      expect(value).toBeLessThan(high);
-    };
-    between(runs / 40, 3, 6);
-    between(strikeouts / batters, 0.15, 0.28);
-    between(walks / batters, 0.05, 0.12);
-    between(hits / atBats, 0.21, 0.29);
-    between(calledStrikes / taken, 0.28, 0.4);
-  });
+      // The ranges in the requirements, and three standard errors of luck for this many games.
+      const within = (part: number, whole: number, low: number, high: number) => {
+        const luck = (rate: number) => 3 * Math.sqrt((rate * (1 - rate)) / whole);
+        expect(part / whole).toBeGreaterThan(low - luck(low));
+        expect(part / whole).toBeLessThan(high + luck(high));
+      };
+      within(total.so, total.pa, 0.21, 0.235);
+      within(total.looking, total.so, 0.21, 0.27);
+      within(total.bb, total.pa, 0.082, 0.095);
+      within(total.called, total.taken, 0.3, 0.35);
+      within(total.wrong, total.taken, 0.06, 0.08);
+      expect(total.pitches / total.pa).toBeGreaterThan(3.8 - 0.4 / Math.sqrt(GAMES));
+      expect(total.pitches / total.pa).toBeLessThan(4 + 0.4 / Math.sqrt(GAMES));
+      expect(total.hbp / total.pa).toBeLessThan(0.014 + 0.02 / Math.sqrt(GAMES));
+      // Wide, until the fielders and the ball's flight are finished.
+      between(total.runs / GAMES / 2, 3.5, 5.5);
+      between(total.hr / GAMES / 2, 0.7, 1.7);
+    },
+  );
+
+  it.each(["aggressive", "patient", "contact", "power"] as const)(
+    "aren't won by always telling a team to be %s",
+    async (value) => {
+      // The full set is 4,000 games for each strategy.
+      const games = GAMES >= 1000 ? GAMES * 4 : GAMES;
+      const off = { steal: false, bunt: false, intentionalWalk: false, pinchHitter: false };
+      let won = 0;
+      for (let seed = 1; seed <= games; seed++) {
+        await takeTurn();
+        const mine = (seed % 2) as 0 | 1;
+        const first = ([0, 1] as const).flatMap((side): Order[] => [
+          { do: "takeSeat", seat: { side, role: "manager" } },
+          { do: "settings", side, value: off },
+          { do: "strategy", side, value: side === mine ? value : "balanced" },
+        ]);
+        const answer = (q: Question) => ({ question: q.id, by: "skip" }) as const;
+        const { score } = playGame(testSetup(seed), { first, answer }).game.now;
+        if (score[mine] > score[mine === 0 ? 1 : 0]) won++;
+      }
+      // Only the full set can tell 54% from 56%; fewer games catch a runaway strategy.
+      expect(won / games).toBeLessThan(0.54 + 1 / Math.sqrt(games));
+    },
+    1_800_000,
+  );
 
   it("refuse a team that can't play", () => {
     const setup = testSetup(1);
     const short = { ...testTeam("short"), lineup: testTeam("short").lineup.slice(1) };
     expect(() => createGame({ ...setup, teams: [short, setup.teams[1]] })).toThrow("nine");
+    const plate = { id: "u", name: "U", missRate: Number.NaN, zone: "average" } as const;
+    const umpires = { plate, first: plate, second: plate, third: plate };
+    expect(() => createGame({ ...setup, umpires })).toThrow("umpire");
   });
 });
 

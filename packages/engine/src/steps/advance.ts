@@ -1,6 +1,7 @@
 import { pickReliever } from "../brains";
 import type { Advance, Answer, Game, Order, PlayerId, Setup, StopAt } from "../contract";
 import { playerOf, sheetProblem, startingTeam } from "../people";
+import { isUmpire } from "../physics";
 import { afterPlay } from "../referee";
 import { askManagers, newBatter, takeAnswer } from "./decide";
 import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
@@ -16,6 +17,8 @@ export const createGame = (setup: Setup): Game => {
     const problem = sheetProblem(sheet);
     if (problem) throw new Error(`${sheet.name}: ${problem}`);
   }
+  if (setup.umpires && !isUmpire(setup.umpires.plate))
+    throw new Error("The plate umpire needs a miss rate and a zone");
   const [away, home] = setup.teams;
   if (Object.keys(away.players).some((id) => id in home.players))
     throw new Error("The same player is on both teams");
@@ -33,6 +36,7 @@ export const createGame = (setup: Setup): Game => {
       bases: [null, null, null],
       teams: [startingTeam(setup.teams[0]), startingTeam(setup.teams[1])],
       pitchNo: 0,
+      thrown: [],
       order: null,
       style: null,
       going: null,
@@ -58,6 +62,7 @@ const startHalf = (work: Work): void => {
     balls: 0,
     strikes: 0,
     missedOuts: 0,
+    thrown: [],
     asked: [FRESH_HALF],
     style: null,
     order: null,
@@ -119,6 +124,10 @@ const finishPlay = (work: Work): void => {
   // A bunt stays on until it is down or there are two strikes, and a steal until the runner has
   // had the chance to finish it: a foul sends them back.
   const again = ruling.batter === null;
+  if (phase.pitch) {
+    const { flight, call } = phase.pitch;
+    now.thrown.push({ kind: flight.kind, spot: flight.spot, call });
+  }
   if (!(again && now.order === "bunt" && now.strikes < 2)) now.order = null;
   if (!(again && phase.pitch?.call === "foul")) now.going = null;
   now.asked = now.asked.filter((mark) => mark !== AFTER_WALK);
@@ -149,6 +158,7 @@ const finishPlay = (work: Work): void => {
     team.turns[batter] = (team.turns[batter] ?? 0) + 1;
     mound.battersFaced++;
     now.style = null;
+    now.thrown = [];
     now.asked = now.asked.filter((mark) => mark.startsWith("half"));
     if (ruling.batter === "intentionalWalk") now.asked.push(AFTER_WALK);
   }

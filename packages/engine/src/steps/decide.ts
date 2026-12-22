@@ -2,6 +2,7 @@ import {
   buntBrain,
   hookBrain,
   isBetterBat,
+  isPitchToRunOn,
   isWorthABat,
   rankBench,
   stealNeeds,
@@ -108,7 +109,8 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     context: (game, person) => {
       const { settings } = game.now.teams[batting(game)];
       const from = settings.steal ? wantsStealAsked(game.now)?.from : undefined;
-      if (!from) return null;
+      // The computer never runs on top of its own bunt sign.
+      if (!from || (!person && game.now.order === "bunt")) return null;
       const runner = game.now.bases[from - 1]!.id;
       const { stealAt, computerStealAt } = settings;
       const least = person ? stealAt : stealNeeds(game.now, Math.min(stealAt, computerStealAt));
@@ -116,6 +118,7 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       // A quick look first; only a race that could be worth it is run in full.
       if (!person && stealChance(game, runner, 32) < least - 0.1) return null;
       const chance = stealChance(game, runner, person ? 256 : 96);
+      if (!person && !isPitchToRunOn(game.now, chance - least)) return null;
       return chance >= least ? { runner, to: from === 1 ? 2 : 3, chance } : null;
     },
     ifSilent: "hold",
@@ -252,8 +255,8 @@ const consider = <K extends ManagerKind>(work: Work, kind: K): boolean => {
     if (asked.includes(ONCE_A_BATTER) || asked.includes(AFTER_WALK)) return false;
   const context = prompt.context(game, person);
   if (!context) {
-    // The race is worked out once, not before every pitch, for as long as nothing about it changes.
-    if (kind === "steal" && wantsStealAsked(game.now)) asked.push(NO_STEAL);
+    // A person is asked before the first pitch or not at all. The computer waits for its pitch.
+    if (person && kind === "steal" && wantsStealAsked(game.now)) asked.push(NO_STEAL);
     return false;
   }
   asked.push(markOf(kind));

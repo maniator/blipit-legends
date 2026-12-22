@@ -116,13 +116,20 @@ describe("how the end of a game is told", () => {
   });
 
   it("tells a walk-off only when the winning run ends the game", () => {
-    const { line, score } = lastLine(1, (now) => {
-      Object.assign(now, { batting: 1, score: [3, 3] });
-      now.bases[2] = { id: "H9", pitcher: "A-arm1", earned: true };
-      now.teams[1].up = 0;
-    });
-    expect(score[1]).toBeGreaterThan(score[0]);
-    expect(line).toBe("Walk-off! Hosts win!");
+    let walkOffs = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const { line, score } = lastLine(seed, (now) => {
+        Object.assign(now, { batting: 1, score: [3, 3] });
+        now.bases[2] = { id: "H9", pitcher: "A-arm1", earned: true };
+        now.teams[1].up = 0;
+      });
+      // The home team can only win in its own half from here.
+      if (score[1] > score[0]) walkOffs++;
+      expect(line).toBe(
+        score[1] > score[0] ? "Walk-off! Hosts win!" : "That's the ball game! Visitors win!",
+      );
+    }
+    expect(walkOffs).toBeGreaterThan(0);
   });
 
   it("tells a visitors' win as the end of the ball game", () => {
