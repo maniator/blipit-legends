@@ -13,6 +13,7 @@ import { describePinchHitters } from "./pinchHitters";
 import { recordPitch } from "./pitchLocation";
 import type { Strategy } from "./playerTypes";
 import { applyHandlersInOrder } from "./reducerHelpers";
+import { trackSettledDecision } from "./settledDecision";
 import { computeStealSuccessPct } from "./stealOdds";
 
 // Re-export stratMod so existing consumers (e.g. tests) can import from this module.
@@ -154,7 +155,9 @@ const reducer = (dispatchLogger: (action: LogAction) => void) => {
   }
 
   return function reducer(state: State, action: GameAction): State {
-    const next = apply(state, action);
+    const applied = apply(state, action);
+    const replaced = action.type === "reset" || action.type === "restore_game";
+    const next = replaced ? applied : trackSettledDecision(state, applied);
     if (import.meta.env.DEV) warnIfImpossible(next, { pitchKey: next.pitchKey ?? 0 });
     return next;
   };

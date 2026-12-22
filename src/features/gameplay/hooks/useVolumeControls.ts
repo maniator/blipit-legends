@@ -39,6 +39,16 @@ export const useVolumeControls = () => {
     setAlertVolume(safeAlertVolume);
   }, [safeAlertVolume]);
 
+  // Back from the help, the browser may show this page as it was left. The help can mute the music.
+  React.useEffect(() => {
+    const rereadVolume = (event: PageTransitionEvent) => {
+      if (event.persisted)
+        window.dispatchEvent(new StorageEvent("storage", { key: "alertVolume" }));
+    };
+    window.addEventListener("pageshow", rereadVolume);
+    return () => window.removeEventListener("pageshow", rereadVolume);
+  }, []);
+
   const prevAnnouncementVolumeRef = React.useRef(safeAnnouncementVolume);
   const prevAlertVolumeRef = React.useRef(safeAlertVolume);
 

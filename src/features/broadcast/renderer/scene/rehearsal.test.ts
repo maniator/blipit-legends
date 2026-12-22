@@ -67,6 +67,7 @@ const open = (
       canvas,
       quality: "high",
       adaptive: true,
+      shirtNumbers: {},
       timeOfDay: "day",
       looks: [look, look],
       identity: "rehearsal",
