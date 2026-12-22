@@ -8,7 +8,6 @@ import {
 } from "@feat/leagues/wizard/wizardReducer";
 
 import {
-  DisabledBadge,
   FieldGroup,
   FieldHint,
   FieldLabel,
@@ -26,6 +25,9 @@ interface Props {
 /** How many teams, and how many games each of them plays. */
 const FormatStep: React.FunctionComponent<Props> = ({ state, dispatch }) => {
   const chosen = seasonFormatOf(state);
+  const sizes = SEASON_FORMATS.filter(
+    ({ teams }, i) => SEASON_FORMATS.findIndex((format) => format.teams === teams) === i,
+  );
   const lengths = SEASON_FORMATS.filter(({ preset }) => preset === chosen.preset);
   const gamesInAll = (chosen.teams * chosen.gamesPerTeam) / 2;
 
@@ -38,14 +40,23 @@ const FormatStep: React.FunctionComponent<Props> = ({ state, dispatch }) => {
             League size
           </FieldLabel>
           <RadioRow>
-            <RadioOption>
-              <input type="radio" name="seasonSize" checked readOnly />8 teams
-            </RadioOption>
-            <RadioOption style={{ opacity: 0.5 }}>
-              <input type="radio" name="seasonSize" disabled />
-              16 teams <DisabledBadge>Coming soon</DisabledBadge>
-            </RadioOption>
+            {sizes.map(({ preset, seasonLength, teams }) => (
+              <RadioOption key={teams}>
+                <input
+                  type="radio"
+                  name="seasonSize"
+                  checked={teams === chosen.teams}
+                  onChange={() => dispatch({ type: "SET_FORMAT", preset, seasonLength })}
+                />
+                {teams} teams
+              </RadioOption>
+            ))}
           </RadioRow>
+          {chosen.hasDivisions && (
+            <FieldHint>
+              Two leagues of two divisions, drawn at random. Rivals in a division meet more often.
+            </FieldHint>
+          )}
         </div>
         <div role="radiogroup" aria-labelledby="season-length">
           <FieldLabel as="div" id="season-length">

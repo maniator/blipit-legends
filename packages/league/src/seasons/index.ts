@@ -1,4 +1,11 @@
 export {
+  deriveDivisionStandings,
+  divisionsOf,
+  type DivisionStandings,
+  drawDivisions,
+  type SeasonDivision,
+} from "./divisions";
+export {
   FINAL_FORMAT,
   type FinalSeries,
   finalSeriesOf,
@@ -32,6 +39,7 @@ export {
   seasonsOfSameLeague,
   withRemappedLine,
 } from "./seasonLine";
+export { type BestGame, type BestGameKind, bestGames } from "./seasonReview";
 export {
   deriveSeasonValues,
   isSeasonOver,
@@ -39,5 +47,5 @@ export {
   type PitcherRest,
   type SeasonValues,
 } from "./seasonValues";
-export { deriveStandings } from "./standings";
+export { deriveStandings, type TitleRace, titleRace } from "./standings";
 export type * from "./types";

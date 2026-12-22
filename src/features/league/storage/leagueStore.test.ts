@@ -7,7 +7,7 @@
  */
 import "fake-indexeddb/auto";
 
-import { seasonsOfSameLeague } from "@blipit/league";
+import { divisionsOf, seasonsOfSameLeague } from "@blipit/league";
 import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamStore";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BallgameDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
 
-import { AUTOGEN_VERSION } from "../autogen/generateLeagueTeams";
+import { autogenVersionFor } from "../autogen/generateLeagueTeams";
 import { makeLeagueStore } from "./leagueStore";
 import type { SeasonRecord } from "./types";
 
@@ -203,6 +203,95 @@ describe("createSeason", () => {
       .find({ selector: { seasonId: season.id } })
       .exec();
     expect(pitcherStates).toHaveLength(8);
+  });
+});
+
+describe("a season of two leagues with divisions", () => {
+  const TEAM_IDS = Array.from({ length: 16 }, (_, i) => `ct_div${String(i).padStart(2, "0")}`);
+  const input = {
+    ...makeSeasonInput(TEAM_IDS),
+    preset: "standard" as const,
+    seasonLength: "standard" as const,
+    userCustomTeamId: TEAM_IDS[3],
+  };
+
+  const insertTeams = async () => {
+    for (const id of TEAM_IDS) {
+      await insertTeam(db, id, `Team ${id}`);
+      await insertTeamPlayerFixtures(db, id);
+    }
+  };
+
+  /** Checks that everyone plays 60 games, one a day, and only inside the own league. */
+  const checkSchedule = async (season: SeasonRecord) => {
+    const teams = await store.getSeasonTeams(season.id);
+    const games = await store.getSeasonGames(season.id);
+    expect(games).toHaveLength(480);
+    const leagueOf = new Map(teams.map(({ id, leagueId }) => [id, leagueId]));
+    for (const { id } of teams) {
+      const home = games.filter((game) => game.homeSeasonTeamId === id);
+      const away = games.filter((game) => game.awaySeasonTeamId === id);
+      expect([home.length, away.length]).toEqual([30, 30]);
+      expect(new Set([...home, ...away].map(({ gameDay }) => gameDay)).size).toBe(60);
+    }
+    for (const { homeSeasonTeamId, awaySeasonTeamId } of games) {
+      expect(leagueOf.get(homeSeasonTeamId)).toBe(leagueOf.get(awaySeasonTeamId));
+    }
+  };
+
+  it("draws two leagues of eight and gives each its own schedule", async () => {
+    await insertTeams();
+    const season = await store.createSeason(input);
+
+    expect(season.leagues.map(({ teamIds }) => teamIds.length)).toEqual([8, 8]);
+    expect(divisionsOf(season).map(({ teamIds }) => teamIds.length)).toEqual([4, 4, 4, 4]);
+    // Until both leagues have playoffs, the best record wins the title.
+    expect(season.playoffFormat).toBeNull();
+    const teams = await store.getSeasonTeams(season.id);
+    for (const league of season.leagues) {
+      const own = teams.filter(({ leagueId }) => leagueId === league.id);
+      expect(own.map((t) => t.customTeamId).sort()).toEqual([...league.teamIds].sort());
+    }
+    await checkSchedule(season);
+  });
+
+  it("keeps the divisions in the next season", async () => {
+    await insertTeams();
+    const first = await store.createSeason(input);
+    const doc = await db.seasons.findOne(first.id).exec();
+    await doc!.patch({ status: "complete", completedAt: 5 });
+
+    const second = await store.playNextSeason(first.id);
+
+    expect(second.leagues).toEqual(first.leagues);
+    expect(divisionsOf(second)).toEqual(divisionsOf(first));
+    expect(second.featureFlags).toHaveProperty("line.number", 2);
+    await checkSchedule(second);
+  });
+
+  it("can be generated, with 16 names that need no number", async () => {
+    const season = await store.quickStart({
+      masterSeed: "qs_16",
+      dhEnabled: true,
+      format: { preset: "standard", seasonLength: "standard" },
+      autogenOptions: { count: 16, theme: "whimsical", parity: "mixed" },
+      managedTeamIndex: 12,
+    });
+    const teams = await store.getSeasonTeams(season.id);
+    const names = teams.map(({ rosterSnapshot: { city, name } }) => `${city} ${name}`);
+    expect(new Set(names).size).toBe(16);
+    expect(names.join()).not.toMatch(/\d/);
+    expect(teams.map((t) => t.customTeamId)).toContain(season.userCustomTeamId);
+  });
+
+  it("refuses another number of teams, and saves nothing", async () => {
+    await insertTeams();
+    const leagues = [{ ...input.leagues[0], teamIds: TEAM_IDS.slice(0, 8) }];
+    await expect(store.createSeason({ ...input, leagues })).rejects.toThrow(
+      "needs 16 teams, not 8",
+    );
+    expect(await db.seasons.find().exec()).toHaveLength(0);
+    expect(await db.seasonTeams.find().exec()).toHaveLength(0);
   });
 });
 
@@ -475,7 +564,7 @@ describe("quickStart", () => {
     for (const doc of teamDocs) {
       const team = doc.toJSON() as unknown as { autogen?: { version: number } };
       expect(team.autogen).toBeDefined();
-      expect(team.autogen!.version).toBe(AUTOGEN_VERSION);
+      expect(team.autogen!.version).toBe(autogenVersionFor(MINI_TEAM_COUNT));
     }
 
     // Season should have 8 enrolled teams

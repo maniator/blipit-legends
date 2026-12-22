@@ -21,4 +21,29 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await page.getByRole("button", { name: "Back to home" }).click();
     await expect(page.getByText(/day 2 \/ 28/)).toBeVisible();
   });
+
+  test("16 teams play in two leagues, with a table for each division", async ({ page }) => {
+    await resetAppState(page);
+    await page.goto("/leagues/new?mode=allAutogen");
+    await page.getByRole("radio", { name: "16 teams" }).check();
+    for (let i = 0; i < 3; i++) await page.getByTestId("wizard-next-button").click();
+    await page.getByRole("radio", { name: "Nobody, just watch" }).check();
+    await page.getByTestId("create-season-button").click();
+
+    await expect(page.getByText("Day 1 / 60", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^(East|West) League$/ })).toHaveCount(2);
+    await expect(page.getByRole("table")).toHaveCount(4);
+
+    await page.getByTestId("simulate-day-button").click();
+    await expect(page.getByText("Day 2 / 60", { exact: true })).toBeVisible({ timeout: 60_000 });
+    // Eight games were played, so eight of the sixteen teams have won one (ties aside).
+    const wins = await page.locator("tbody tr td:nth-child(2)").allTextContents();
+    const losses = await page.locator("tbody tr td:nth-child(3)").allTextContents();
+    expect(wins).toHaveLength(16);
+    expect(wins.filter((n) => n === "1").length).toBe(losses.filter((n) => n === "1").length);
+    expect(wins).toContain("1");
+
+    await page.getByTestId("season-nav-schedule").click();
+    await expect(page.getByRole("link", { name: /Open the box score/ })).toHaveCount(8);
+  });
 });
