@@ -17,6 +17,14 @@ export function nextSeasonName(previousName: string, number: number): string {
   // Only the number that the last season should have: "Summer Season 98" is a name of its own.
   const previousNumber = new RegExp(`(\\bseason) ${number - 1}$`, "i");
   const unnumbered = previousName.trim().replace(previousNumber, "$1");
-  const ending = /\bseason$/i.test(unnumbered) ? ` ${number}` : ` · Season ${number}`;
-  return unnumbered.slice(0, SEASON_NAME_MAX_LENGTH - ending.length).trimEnd() + ending;
+  // The word "season" is set apart first, so that shortening a long name never cuts into it.
+  const seasonWord = /( ·)? *\bseason$/i.exec(unnumbered)?.[0] ?? "";
+  const base = unnumbered.slice(0, unnumbered.length - seasonWord.length);
+  const ending = `${seasonWord || " · Season"} ${number}`;
+  const shortened = base
+    .slice(0, SEASON_NAME_MAX_LENGTH - ending.length)
+    // Half of an emoji.
+    .replace(/[\uD800-\uDBFF]$/, "")
+    .trimEnd();
+  return shortened + ending;
 }

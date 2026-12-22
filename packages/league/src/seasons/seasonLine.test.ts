@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextInLine, seasonLineOf, seasonsOfSameLeague } from "./seasonLine";
+import { nextInLine, seasonLineOf, seasonsOfSameLeague, withRemappedLine } from "./seasonLine";
 import type { SeasonRecord } from "./types";
 
 const makeSeason = (id: string, overrides: Partial<SeasonRecord> = {}): SeasonRecord => ({
@@ -34,15 +34,20 @@ describe("seasonLineOf", () => {
     expect(seasonLineOf(second)).toEqual({ firstSeasonId: "s1", number: 2 });
   });
 
-  it.each([null, "s1", {}, { firstSeasonId: "s1" }, { firstSeasonId: "s1", number: "2" }])(
-    "ignores a place it can't read: %j",
-    (line) => {
-      expect(seasonLineOf(makeSeason("s9", { featureFlags: { line } }))).toEqual({
-        firstSeasonId: "s9",
-        number: 1,
-      });
-    },
-  );
+  it.each([
+    null,
+    "s1",
+    {},
+    { firstSeasonId: "s1" },
+    { firstSeasonId: "s1", number: "2" },
+    { firstSeasonId: "s1", number: 1.5 },
+    { firstSeasonId: "s1", number: 0 },
+  ])("ignores a place it can't read: %j", (line) => {
+    expect(seasonLineOf(makeSeason("s9", { featureFlags: { line } }))).toEqual({
+      firstSeasonId: "s9",
+      number: 1,
+    });
+  });
 });
 
 describe("seasonsOfSameLeague", () => {
@@ -76,5 +81,22 @@ describe("nextInLine", () => {
   it("offers nothing before the first season is finished", () => {
     expect(nextInLine(first, [{ ...first, status: "active" }])).toBeNull();
     expect(nextInLine(first, [{ ...first, status: "abandoned" }])).toBeNull();
+  });
+});
+
+describe("withRemappedLine", () => {
+  const newIds = new Map([["s1", "s1-copy"]]);
+
+  it("points at the first season's new id and keeps other marks", () => {
+    const marked = { ...second, featureFlags: { ...second.featureFlags, other: true } };
+    expect(withRemappedLine(marked, newIds).featureFlags).toEqual({
+      line: { firstSeasonId: "s1-copy", number: 2 },
+      other: true,
+    });
+  });
+
+  it("leaves a first season, and one whose first season kept its id, as they are", () => {
+    expect(withRemappedLine(first, newIds)).toBe(first);
+    expect(withRemappedLine(second, new Map())).toBe(second);
   });
 });
