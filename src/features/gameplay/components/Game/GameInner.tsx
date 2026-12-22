@@ -8,6 +8,7 @@ import VoiceQuestion from "@feat/broadcast/components/VoiceQuestion";
 import { broadcastSupport } from "@feat/broadcast/support";
 import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
+import { reportGameStarted, useGameFinishedReport } from "@feat/gameplay/analytics/useGameReports";
 import Announcements from "@feat/gameplay/components/Announcements";
 import Diamond from "@feat/gameplay/components/Diamond";
 import GameControls from "@feat/gameplay/components/GameControls";
@@ -213,6 +214,13 @@ const GameInner: React.FunctionComponent<Props> = ({
     },
     gameKey,
   );
+  useGameFinishedReport({
+    gameActive,
+    gameOver,
+    wasAlreadyFinalOnLoad,
+    managed: managerMode,
+    view: gameView,
+  });
 
   React.useEffect(() => {
     onSavingStateChange?.(isCommitting);
@@ -420,6 +428,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     }
 
     setGameActive(true);
+    reportGameStarted(managedTeam !== null, gameView);
     onGameSessionStarted?.();
     setGameKey((k) => k + 1);
   };

@@ -5,6 +5,7 @@ import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
+import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
@@ -36,6 +37,8 @@ vi.mock("@feat/gameplay/utils/announce", () => ({
   playVictoryFanfare: vi.fn(),
   play7thInningStretch: vi.fn(),
 }));
+
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 
 vi.mock("@shared/utils/saves", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@shared/utils/saves")>();
@@ -545,6 +548,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
   };
 
   it("auto-starts the game when pendingGameSetup is provided", () => {
+    vi.mocked(analytics.sendEvent).mockClear();
     const onConsumeGameSetup = vi.fn();
     render(
       <GameProviderWrapper>
@@ -553,6 +557,9 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     );
     // onConsumeGameSetup must be called to clear the pending setup
     expect(onConsumeGameSetup).toHaveBeenCalled();
+    expect(vi.mocked(analytics.sendEvent).mock.calls).toEqual([
+      ["game_started", { manager: "off", view: "classic" }],
+    ]);
     // No new-game-dialog should exist (it has been removed)
     expect(screen.queryByTestId("new-game-dialog")).not.toBeInTheDocument();
   });
@@ -945,5 +952,73 @@ describe("GameInner — continuing a season game", () => {
     const { dispatch, restored } = await renderGame({ pendingGameSetup });
     expect(restored).toBeUndefined();
     expect(dispatch).toHaveBeenCalledWith({ type: "reset" });
+  });
+});
+
+describe("GameInner — usage reports", () => {
+  const sent = () => vi.mocked(analytics.sendEvent).mock.calls;
+  const useSaves = async (saves: SaveRecord[]) => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    vi.mocked(useSaveStore).mockReturnValue({
+      saves,
+      createSave: vi.fn().mockResolvedValue("save_1"),
+      appendEvents: vi.fn().mockResolvedValue(undefined),
+      updateProgress: vi.fn().mockResolvedValue(undefined),
+      deleteSave: vi.fn().mockResolvedValue(undefined),
+      exportRxdbSave: vi.fn().mockResolvedValue("{}"),
+      importRxdbSave: vi.fn().mockResolvedValue(undefined),
+    });
+  };
+  const game = (gameOver: boolean) => (
+    <GameContext.Provider value={makeContextValue({ gameOver })}>
+      <GameInner />
+    </GameContext.Provider>
+  );
+
+  beforeEach(() => vi.mocked(analytics.sendEvent).mockClear());
+
+  it("reports only the finish of a game continued from a save, and only once", async () => {
+    await useSaves([makeAutoSaveSlot() as SaveRecord]);
+    const { rerender } = render(game(false));
+    await act(async () => {});
+    expect(sent()).toEqual([]);
+    rerender(game(true));
+    rerender(game(true));
+    expect(sent()).toEqual([["game_finished", { manager: "on", view: "classic" }]]);
+  });
+
+  it("reports nothing for a save that was already finished", async () => {
+    const slot = makeAutoSaveSlot();
+    slot.stateSnapshot.state = makeState({ gameOver: true, teams: ["Mets", "Yankees"] });
+    await useSaves([slot as SaveRecord]);
+    await act(async () => {
+      render(
+        <GameProviderWrapper>
+          <GameInner />
+        </GameProviderWrapper>,
+      );
+    });
+    expect(screen.getByText("FINAL")).toBeInTheDocument();
+    expect(sent()).toEqual([]);
+  });
+
+  it("reports a start with Manager Mode on when a team is managed", async () => {
+    await useSaves([]);
+    const setup = {
+      homeTeam: "Yankees",
+      awayTeam: "Mets",
+      homeTeamLabel: "Yankees",
+      awayTeamLabel: "Mets",
+      managedTeam: 1 as const,
+      playerOverrides: { away: {}, home: {}, awayOrder: [], homeOrder: [] },
+    };
+    await act(async () => {
+      render(
+        <GameProviderWrapper>
+          <GameInner pendingGameSetup={setup} />
+        </GameProviderWrapper>,
+      );
+    });
+    expect(sent()).toEqual([["game_started", { manager: "on", view: "classic" }]]);
   });
 });
