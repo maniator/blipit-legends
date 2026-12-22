@@ -2,6 +2,15 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Pants that look sewn
+
+- The first try smoothed the whole crotch, and the owner was not sure: it looked molded. Now only the spot the cloth solver pinches is eased, and the folds that run into it stay.
+- The tab that hung between the legs was cloth that had sagged over to the other leg. `clothing.py` puts it back on its own side by where it was in the rest shape, so the legs part in a point.
+- Large flat gray patches with hard edges on the thighs were painted creases that all hit the limit (`paint_kit.py`). They now fade, and soft folds fan out from where the legs meet.
+- `kitMaterial.ts`: shade starts softly on cloth, and white cloth no longer glows yellow-green from the grass. This changes shirts too.
+- Pants get 200 more triangles nearby; the files shrink all the same.
+- `renderer/characters/gear.test.ts` measures the knot and the tab, and fails on the old files. Real phones not tried.
+
 ## 2026-12-22 — A left-handed reliever's glove
 
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.

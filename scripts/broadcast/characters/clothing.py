@@ -38,10 +38,19 @@ def jersey(athlete, work):
 
 def pants(athlete, work, name):
     v, f, w, m = garment(work, name)
-    v, f, w, m = clip(v, f, BELT - 0.008 - v[:, 1], w, m)
-    # The thighs leave room between them, or a bigger wearer's would grow through each other.
-    apart = (np.abs(v[:, 0]) ** 4 + (0.020 * ramp(-v[:, 1], -0.87, -0.81)) ** 4) ** 0.25
-    v[:, 0] = np.where(v[:, 0] < 0, -apart, apart)
+    leg = np.sign(np.load(Path(work) / f"{name}.npz")["rest"][:, 0])
+    v, f, w, m, leg = clip(v, f, BELT - 0.008 - v[:, 1], w, m, leg)
+    # The solver pinches the cloth where the legs meet. That spot is eased; the folds that run into it stay.
+    pinch = ramp(-np.abs(v[:, 0]), -0.055, -0.020) * ramp(v[:, 1], 0.80, 0.85) * ramp(-v[:, 1], -0.95, -0.90)
+    for _ in range(10):
+        v = v + pinch[:, None] * (smooth(v, f, 1) - v)
+    # The thighs leave room between them, more and more on the way down, or a bigger wearer's would grow
+    # through each other. At the top they meet in a point, as sewn legs do. Cloth that sagged past the middle
+    # goes back to its own leg: left there, it would be stretched into a web between the two.
+    gap = 0.020 * np.clip((0.865 - v[:, 1]) / 0.13, 0, 1)
+    own = np.where(leg < 0, -1, 1) * v[:, 0]
+    apart = (np.maximum(own, 0) ** 4 + gap**4) ** 0.25
+    v[:, 0] = np.where(gap > 0, np.where(leg < 0, -apart, apart), v[:, 0])
     part = Part(name, v, f, w, m, "pants")
     knee, hip, foot = (athlete.joints[f"{b}_l"] for b in ("calf", "thigh", "foot"))
     middle = lambda p: np.interp(p[:, 1], [foot[1], knee[1], hip[1]], [foot[2] - 0.01, knee[2] - 0.01, 0.0])  # noqa: E731
