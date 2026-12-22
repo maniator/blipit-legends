@@ -133,6 +133,10 @@ const OURS: ReadonlySet<number> = new Set([
   ...LEGS.flatMap((leg) => [leg.hip, leg.thigh]),
 ]);
 
+const TRUNK: ReadonlySet<number> = new Set([...OURS, bone("spine_02"), bone("spine_03")]);
+/** Cloth with this much of its weight on an arm is sleeve. */
+const SLEEVE = 0.3;
+
 /** Gives a vertex these bones. It holds four: the largest ones, made whole again. */
 const settle = (part: Skinned, i: number, carried: ReadonlyMap<number, number>): void => {
   const kept = [...carried].sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -149,9 +153,14 @@ const settle = (part: Skinned, i: number, carried: ReadonlyMap<number, number>):
 const holdWaist = <T extends Skinned>(part: T): T => {
   const held = { ...part, skinIndex: part.skinIndex.slice(), skinWeight: part.skinWeight.slice() };
   for (let i = 0; i < part.count; i++) {
-    const free = ramp(part.position[i * 3 + 1], WAIST, RIBS);
-    if (free === 1) continue;
-    const carried = new Map([[PELVIS, 1 - free]]);
+    // The ends of the sleeves hang as low as the ribs, and belong to the arms.
+    let arm = 0;
+    for (let k = i * 4; k < i * 4 + 4; k++)
+      if (!TRUNK.has(part.skinIndex[k])) arm += part.skinWeight[k];
+    const hold = (1 - ramp(part.position[i * 3 + 1], WAIST, RIBS)) * (1 - ramp(arm, 0, SLEEVE));
+    if (!hold) continue;
+    const free = 1 - hold;
+    const carried = new Map([[PELVIS, hold]]);
     for (let k = i * 4; k < i * 4 + 4; k++)
       carried.set(
         part.skinIndex[k],

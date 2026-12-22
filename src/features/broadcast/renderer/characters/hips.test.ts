@@ -144,4 +144,24 @@ describe("weights around the hips", () => {
         }
       }
   });
+
+  it("leave the sleeves to the arms", () => {
+    const pelvis = RIG_BONES.indexOf("pelvis");
+    let sleeves = 0;
+    for (const level of ["near", "mid", "far"] as const) {
+      const part = partOf(level, "jersey");
+      for (let i = 0; i < part.count; i++) {
+        let [arm, held] = [0, 0];
+        for (let k = i * 4; k < i * 4 + 4; k++) {
+          if (/^(upperarm|elbow|lowerarm)/.test(RIG_BONES[part.skinIndex[k]]))
+            arm += part.skinWeight[k];
+          if (part.skinIndex[k] === pelvis) held += part.skinWeight[k];
+        }
+        if (arm < 0.5 || part.position[i * 3 + 1] > 1.26) continue;
+        sleeves++;
+        expect(held, `${level} ${i}`).toBeLessThan(0.01);
+      }
+    }
+    expect(sleeves).toBeGreaterThan(10);
+  });
 });
