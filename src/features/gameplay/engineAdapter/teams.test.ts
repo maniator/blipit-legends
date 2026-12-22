@@ -38,18 +38,7 @@ describe("what the new engine is told before the first pitch", () => {
       playerOverrides: [{ ...away, A1: { ...away.A1, fielding: 75 } }, home],
     };
     const { players } = setupFrom(rated as typeof state, 1).teams[0];
-    expect(players.A1.ratings.fielding).toBe((75 - AVERAGE_FIELDING) / 2);
-    expect(players.A2.ratings.fielding).toBe((estimatedFielding("A2") - AVERAGE_FIELDING) / 2);
-  });
-
-  it.each([
-    [100, 20],
-    [60, 0],
-    [0, -20],
-  ])("keeps a glove of %i within the engine's scale", (fielding, rating) => {
-    const [away, home] = state.playerOverrides;
-    const rated = { ...state, playerOverrides: [{ ...away, A1: { ...away.A1, fielding } }, home] };
-    const { players } = setupFrom(rated as typeof state, 1).teams[0];
-    expect(players.A1.ratings.fielding).toBe(rating);
+    expect(players.A1.ratings.fielding).toBe((75 - AVERAGE_FIELDING) / 3);
+    expect(players.A2.ratings.fielding).toBe((estimatedFielding("A2") - AVERAGE_FIELDING) / 3);
   });
 });

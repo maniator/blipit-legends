@@ -19,9 +19,8 @@ export const nameOf = (state: State, side: Side, id: string): string =>
 const canRelieve = (player: PlayerCustomization | undefined): boolean =>
   player?.pitchingRole !== "SP";
 
-/** From 0-100 to the engine's scale, where 0 is average and 20 the best there is. */
-const gloveRating = (fielding: number): number =>
-  Math.max(-20, Math.min(20, (fielding - AVERAGE_FIELDING) / 2));
+/** From 0-100 to the scale that the engine's fielding is tuned on, where 0 is average. */
+const gloveRating = (fielding: number): number => (fielding - AVERAGE_FIELDING) / 3;
 
 const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Player => {
   const hand = state.handednessByTeam[side][id];
