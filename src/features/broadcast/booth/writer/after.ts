@@ -15,7 +15,7 @@ import * as BREAK from "./phrases/breaks";
 import * as REACT from "./phrases/reactions";
 import { reactionTokens, settledState } from "./plays";
 import type { Tokens } from "./tokens";
-import { teamTokens, viewTokens } from "./tokens";
+import { flag, teamTokens, viewTokens } from "./tokens";
 import { buildView, largestDeficit } from "./view";
 import { plural, secondsFor, spell } from "./words";
 
@@ -123,23 +123,33 @@ export const aftermath = (booth: Booth, event: PlayEvent, significance: number):
   return talk.length ? talk : say(REACT.REACTION[event.result]);
 };
 
+/** Seconds left free after the news of a move, because another often follows at once. */
+const HANDOVER = 1;
+
 export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[] => {
   const { deck } = booth;
   const { team, inId, outId, before } = event;
   const ks = before.pitcherGameLog[team]?.find((entry) => entry.pitcherId === outId);
   const incoming = spokenPlayer(event.after, team, inId);
+  const outgoing = spokenPlayer(before, team, outId);
   const pitching = event.kind === "pitching_change";
   const tokens: Tokens = {
     ...viewTokens(buildView(event.after)),
     ...teamTokens("team", spokenTeam(before.teamLabels[team])),
-    inFull: incoming.named ? incoming.full : pitching ? "a new pitcher" : "a new hitter",
-    out: spokenPlayer(before, team, outId).short,
+    inShort: incoming.named ? incoming.short : undefined,
+    inFull: incoming.named ? incoming.full : undefined,
+    out: outgoing.named ? outgoing.short : undefined,
+    ifUnnamed: flag(!incoming.named),
     thrown: ks && ks.pitchesThrown > 1 ? spell(ks.pitchesThrown) : undefined,
     ks: ks && ks.strikeoutsRecorded > 0 ? plural(ks.strikeoutsRecorded, "strikeout") : undefined,
   };
   const news = pitching ? BREAK.PITCHING_CHANGE : BREAK.PINCH_HITTER;
   const view = pitching ? BREAK.PITCHING_CHANGE_COLOR : BREAK.PINCH_HITTER_COLOR;
-  const call = pbp(deck.draw(news, tokens), "engaged", PRIORITY.call);
+  const call = pbp(
+    deck.draw(news, tokens, { maxSeconds: booth.available - HANDOVER }),
+    "engaged",
+    PRIORITY.call,
+  );
   const talk = react(
     booth,
     pitching ? "after_pitching_change" : "after_pinch_hitter",
@@ -157,7 +167,11 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
 const shift = (booth: Booth, event: ShiftEvent): BoothLine[] => {
   const tokens = viewTokens(buildView(event.after));
   const bank = event.on ? BREAK.SHIFT_ON : BREAK.SHIFT_OFF;
-  const news = pbp(booth.deck.draw(bank, tokens), "calm", PRIORITY.setup);
+  const news = pbp(
+    booth.deck.draw(bank, tokens, { maxSeconds: booth.available - HANDOVER }),
+    "calm",
+    PRIORITY.call,
+  );
   const talk = event.on ? react(booth, "after_shift", {}, secondsFor(news)) : [];
   if (talk.length) return [...news, ...talk];
   return [

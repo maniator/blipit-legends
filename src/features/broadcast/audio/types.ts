@@ -8,6 +8,18 @@ import type {
 
 export type AudioChannel = "booth" | "crowd" | "effects" | "music" | "pa";
 
+/** What the stands need to clap and sing along. Its clock stops while the broadcast is paused. */
+export interface CrowdMusic {
+  /** Seconds from now until the music starts, after any announcement. */
+  startsIn: number;
+  /** When hands come together, in seconds from the start of the music. */
+  claps: readonly number[];
+  /** How long the music lasts. */
+  seconds: number;
+  /** The crowd sings this one. */
+  sung: boolean;
+}
+
 /** Shared by Classic and 3D. Every method is safe to call before audio is unlocked. */
 export interface StadiumAudio {
   /** Resume the AudioContext from a user gesture. */
@@ -29,6 +41,11 @@ export interface StadiumAudio {
   playOrgan(piece: OrganPiece, options: { maxDuration: number }): number;
   /** Fade whatever the organ is playing, e.g. as the pitcher comes set. */
   fadeOrgan(seconds: number): void;
+  /**
+   * Hears about each tune as it is scheduled, even while the crowd is muted, and null when one is
+   * faded or stopped. A tune that plays to its end sends nothing more. Returns the unsubscriber.
+   */
+  onMusic(listener: (music: CrowdMusic | null) => void): () => void;
   /** Node for synthesized speech; ducks crowd and music while it is sounding. */
   boothInput(): AudioNode | null;
   dispose(): void;

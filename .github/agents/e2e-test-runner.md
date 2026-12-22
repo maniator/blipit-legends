@@ -51,6 +51,7 @@ Use the following pattern for all `docker run` invocations. The `n 24` step inst
 
 ```bash
 # Run all E2E tests using shards — mirrors the CI playwright-e2e.yml workflow exactly.
+# The 3D specs run apart from these, in playwright-3d.yml: --project=broadcast --workers=2.
 # CI runs 6 parallel jobs (3 Chromium + 3 WebKit shards); run them sequentially here.
 # Build once, then run each shard. The `--shard=N/3` flag splits the test suite evenly.
 
@@ -157,6 +158,7 @@ sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ 2>/dev/null || tru
 | Project             | Browser                    | Viewport | Notes                                                                  |
 | ------------------- | -------------------------- | -------- | ---------------------------------------------------------------------- |
 | `determinism`       | Desktop Chromium           | 1280×800 | `determinism.spec.ts` only; spawns two fresh browser contexts per test |
+| `broadcast`         | Desktop Chromium           | 1280×800 | `broadcast*.spec.ts` (3D) only; the device projects leave these out    |
 | `desktop`           | Desktop Chromium           | 1280×800 | Excludes `determinism.spec.ts`                                         |
 | `tablet`            | WebKit (iPad gen 7)        | 820×1180 | Excludes `determinism.spec.ts`                                         |
 | `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | Excludes `determinism.spec.ts`                                         |
