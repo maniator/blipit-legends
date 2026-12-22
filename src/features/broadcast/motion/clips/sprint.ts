@@ -163,7 +163,7 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
       [end, 0.45],
     ],
     gripR: [
-      [0, bat ? 1 : 0.4],
+      [0, bat?.hold[0][2] ? 1 : 0.4],
       [end, 0.45],
     ],
     ...(bat ? { bat: bat.keys, onBat: bat.hold, batUntil: bat.until } : {}),
