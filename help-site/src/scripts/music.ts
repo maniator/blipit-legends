@@ -9,6 +9,7 @@ import {
 } from "@feat/gameplay/utils/announce";
 import { findThemePlace } from "@feat/gameplay/utils/themePlace";
 import { HELP_FRAME_NAME } from "@feat/help/helpAddress";
+import { ICON_SHAPES, type IconName } from "@shared/components/Icon/shapes";
 
 /** The app's music volume (`useVolumeControls`), so muting here mutes there too. */
 const VOLUME_KEY = "alertVolume";
@@ -25,6 +26,13 @@ const readVolume = (key: string, storage: () => Storage): number => {
 /** Every help link loads a new page, so the level to go back to is kept outside it. */
 const BEFORE_MUTE_KEY = "musicVolumeBeforeMute";
 
+/** The same drawing as Icon.astro, which a script cannot use. */
+const iconMarkup = (name: IconName): string => {
+  const { main, accent } = ICON_SHAPES[name];
+  const accentPath = accent ? `<path class="icon-accent" d="${accent}"></path>` : "";
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${main}"></path>${accentPath}</svg>`;
+};
+
 const addMusic = (themeUrl: string): void => {
   let volume = 0;
   let volumeBeforeMute = readVolume(BEFORE_MUTE_KEY, () => sessionStorage) || 1;
@@ -36,7 +44,7 @@ const addMusic = (themeUrl: string): void => {
   button.className = "music-button";
 
   const label = (): void => {
-    button.textContent = isHeard ? "🎵" : "🔇";
+    button.innerHTML = iconMarkup(isHeard ? "music" : "mute");
     button.title = isHeard ? "Mute music" : volume > 0 ? "Play music" : "Unmute music";
     button.setAttribute("aria-label", button.title);
   };

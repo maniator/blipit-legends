@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { useBackFromHelp } from "@feat/help/hooks/useBackFromHelp";
+import Icon from "@shared/components/Icon";
 import {
   buildIssueUrl,
   buildReportEmailUrl,
@@ -85,7 +86,9 @@ const ContactPage: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <PageTitle>📬 Report a bug or idea</PageTitle>
+      <PageTitle>
+        <Icon name="contact" /> Report a bug or idea
+      </PageTitle>
       <Copy>Spotted something odd, or have an idea? Report it on GitHub, or email me.</Copy>
 
       {fromDataUpgrade && (
@@ -122,7 +125,8 @@ const ContactPage: React.FunctionComponent = () => {
           </FormList>
         ) : (
           <OfflineNote data-testid="contact-page-offline-note">
-            🔌 You appear to be offline. Connect to the internet to report it on GitHub.
+            <Icon name="offline" /> You appear to be offline. Connect to the internet to report it
+            on GitHub.
           </OfflineNote>
         )}
       </Card>

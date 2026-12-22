@@ -8,6 +8,7 @@ import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { Strategy } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
+import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
@@ -212,7 +213,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         <React.Suspense
           fallback={
             <Button $variant="saves" disabled aria-label="Open saves panel">
-              💾 Saves
+              <Icon name="saves" /> Saves
             </Button>
           }
         >
@@ -230,7 +231,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         <React.Suspense
           fallback={
             <HelpButton disabled aria-label="How to play">
-              ?
+              <Icon name="help" size={20} />
             </HelpButton>
           }
         >
@@ -258,7 +259,7 @@ const GameControls: React.FunctionComponent<Props> = ({
                   data-testid="pause-play-button"
                   title={paused ? "Resume" : "Pause"}
                 >
-                  {paused ? "▶" : "⏸"}
+                  <Icon name={paused ? "play" : "pause"} />
                 </PausePlayButton>
               )}
               <ToggleLabel>

@@ -442,7 +442,7 @@ describe("CustomTeamEditor — edit mode identity immutability", () => {
   it("identity lock hint is shown in edit mode", () => {
     renderEditor({ team: existingTeam });
     expect(
-      screen.getByText("🔒 Team identity fields and player names are locked after creation."),
+      screen.getByText("Team identity fields and player names are locked after creation."),
     ).toBeTruthy();
   });
 

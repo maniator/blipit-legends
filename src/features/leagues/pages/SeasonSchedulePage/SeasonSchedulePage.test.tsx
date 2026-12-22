@@ -1,16 +1,18 @@
 import * as React from "react";
 
+import { simulateGame } from "@feat/league/storage/leagueStore";
 import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { useLiveRxQuery } from "rxdb/plugins/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeState } from "@test/testHelpers";
 
 import SeasonSchedulePage from "./index";
 
 vi.mock("rxdb/plugins/react", () => ({ useLiveRxQuery: vi.fn() }));
+vi.mock("@feat/league/storage/leagueStore", () => ({ simulateGame: vi.fn() }));
 vi.mock("@feat/leagues/context/SeasonContext", () => ({
   SeasonContextProvider: ({ children }: React.PropsWithChildren) => children,
   useSeasonContext: () => ({ season, seasonTeams, loading: false, error: null }),
@@ -31,6 +33,20 @@ const Address = () => {
   return <output>{`${pathname} ${JSON.stringify(state)}`}</output>;
 };
 
+const keepGame = (managedTeam: 0 | 1 | null) =>
+  writeSeasonGameProgress({
+    seed: "s",
+    setup: {
+      strategy: "balanced",
+      managedTeam,
+      managerMode: managedTeam !== null,
+      homeTeam: "ct_home",
+      awayTeam: "ct_away",
+      seasonGameId: "sg_1",
+    },
+    stateSnapshot: { state: makeState({ inning: 6, score: [3, 2] }), rngState: 1 },
+  });
+
 const openSchedule = (
   status: string,
   { userCustomTeamId = null, ...gameOverrides }: Record<string, unknown> = {},
@@ -48,13 +64,22 @@ const openSchedule = (
     results: [{ toJSON: () => game }],
     loading: false,
   } as unknown as ReturnType<typeof useLiveRxQuery>);
-  render(
+  const page = () => (
     <MemoryRouter>
       <SeasonSchedulePage />
       <Address />
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+  const { rerender } = render(page());
   expect(screen.getByTestId("game-row-sg_1")).toBeInTheDocument();
+  /** What the database does once the game has a result. */
+  return (result: Record<string, unknown>) => {
+    vi.mocked(useLiveRxQuery).mockReturnValue({
+      results: [{ toJSON: () => ({ ...game, ...result }) }],
+      loading: false,
+    } as unknown as ReturnType<typeof useLiveRxQuery>);
+    rerender(page());
+  };
 };
 
 describe("SeasonSchedulePage", () => {
@@ -73,18 +98,7 @@ describe("SeasonSchedulePage", () => {
     [1, "Continue Foxes @ Boise Owls in Manager Mode", "Watch"],
     [null, "Play Foxes @ Boise Owls in Manager Mode", "Continue"],
   ] as const)("says where a game was left (managed team %s)", (managedTeam, play, watch) => {
-    writeSeasonGameProgress({
-      seed: "s",
-      setup: {
-        strategy: "balanced",
-        managedTeam,
-        managerMode: managedTeam !== null,
-        homeTeam: "ct_home",
-        awayTeam: "ct_away",
-        seasonGameId: "sg_1",
-      },
-      stateSnapshot: { state: makeState({ inning: 6, score: [3, 2] }), rngState: 1 },
-    });
+    keepGame(managedTeam);
     openSchedule("active", { userCustomTeamId: "ct_home" });
     expect(screen.getByText("3–2, inning 6")).toBeInTheDocument();
     expect(screen.getByTestId("play-game-sg_1")).toHaveAccessibleName(new RegExp(play, "i"));
@@ -117,5 +131,80 @@ describe("SeasonSchedulePage", () => {
     openSchedule("complete", { status: "completed", boxscore: { awayScore: 2, homeScore: 5 } });
     fireEvent.click(screen.getByRole("link", { name: /Open the box score/ }), { detail: 2 });
     expect(screen.getByText("/ null")).toBeInTheDocument();
+  });
+});
+
+describe("SeasonSchedulePage, simulating one game", () => {
+  const confirm = vi.fn();
+  const simulateButton = () => screen.getByTestId("simulate-game-sg_1");
+  const pressSimulate = () => act(async () => fireEvent.click(simulateButton()));
+
+  beforeEach(() => {
+    vi.stubGlobal("confirm", confirm.mockReset());
+    vi.mocked(simulateGame)
+      .mockReset()
+      .mockResolvedValue({ status: "completed", awayScore: 2, homeScore: 5 });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it.each([null, "ct_home"])("is offered for each of today's games (managing %s)", (managed) => {
+    openSchedule("active", { userCustomTeamId: managed });
+    expect(simulateButton()).toHaveAccessibleName("Simulate Foxes @ Boise Owls");
+  });
+
+  it("is not offered for a later day", () => {
+    openSchedule("active", { gameDay: 1 });
+    expect(screen.queryByTestId("simulate-game-sg_1")).not.toBeInTheDocument();
+  });
+
+  it("plays that game once, and holds the other buttons meanwhile", async () => {
+    let finish = () => {};
+    vi.mocked(simulateGame).mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({ status: "completed", awayScore: 2, homeScore: 5 });
+      }),
+    );
+    const store = openSchedule("active");
+    fireEvent.click(simulateButton());
+    fireEvent.click(simulateButton());
+    expect(simulateButton()).toHaveTextContent("Simulating…");
+    expect(screen.getByTestId("watch-game-sg_1")).toBeDisabled();
+    await act(async () => finish());
+    expect(simulateGame).toHaveBeenCalledExactlyOnceWith("s_1", "sg_1");
+
+    store({ status: "completed", boxscore: { awayScore: 2, homeScore: 5 } });
+    expect(screen.getByRole("link", { name: /Foxes 2, Boise Owls 5/ })).toHaveFocus();
+  });
+
+  it("asks before a game that was left is played again", async () => {
+    keepGame(null);
+    openSchedule("active");
+    confirm.mockReturnValue(false);
+    await pressSimulate();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(simulateGame).not.toHaveBeenCalled();
+    expect(screen.getByTestId("watch-game-sg_1")).toHaveTextContent("Continue");
+
+    confirm.mockReturnValue(true);
+    await pressSimulate();
+    expect(simulateGame).toHaveBeenCalledOnce();
+  });
+
+  it("says why a game could not be simulated, and lets the player try again", async () => {
+    openSchedule("active");
+    vi.mocked(simulateGame).mockRejectedValueOnce(new Error("Played in another tab."));
+    await pressSimulate();
+    expect(screen.getByRole("alert")).toHaveTextContent("Played in another tab.");
+    expect(simulateButton()).toBeEnabled();
+
+    vi.mocked(simulateGame).mockResolvedValueOnce({ status: "season_over" });
+    await pressSimulate();
+    expect(screen.getByRole("alert")).toHaveTextContent("This season was abandoned.");
+
+    await pressSimulate();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

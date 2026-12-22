@@ -115,3 +115,72 @@
 .header .social-icons::after {
   display: none;
 }
+
+.icon {
+  display: inline-block;
+  width: 1.3em;
+  height: 1.3em;
+  fill: currentColor;
+  fill-rule: evenodd;
+  vertical-align: -0.28em;
+}
+
+.icon-accent {
+  fill: var(--sl-color-accent);
+}
+
+/* The whole card is the link, as in Starlight's own cards. */
+.sl-markdown-content .topic-card {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  background: var(--sl-color-gray-7);
+}
+
+.topic-card > .icon {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--sl-color-gray-1);
+}
+
+/* The first card stands alone, right under a paragraph. */
+.sl-markdown-content p + .topic-card {
+  margin-top: 1rem;
+}
+
+/* Starlight spaces out neighbors in the text, which would push this below the icon. */
+.sl-markdown-content .topic-card .topic-card-text {
+  margin: 0;
+}
+
+.sl-markdown-content .topic-card a {
+  color: var(--sl-color-white);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.topic-card a::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.sl-markdown-content .topic-card p {
+  margin: 0.25rem 0 0;
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+}
+
+.topic-card:hover {
+  border-color: var(--sl-color-accent);
+}
+
+.topic-card:focus-within {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}

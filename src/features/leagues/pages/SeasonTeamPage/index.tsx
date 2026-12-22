@@ -15,11 +15,7 @@ import {
   type GameBreakdownLocationState,
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
-import {
-  type SeasonPlayerLocationState,
-  seasonPlayerPath,
-  seasonTeamPath,
-} from "@feat/leagues/utils/leaguePaths";
+import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import EmptyState from "@shared/components/EmptyState";
@@ -62,8 +58,7 @@ const RosterPlayer: React.FunctionComponent<RosterPlayerProps> = ({
   // Without an ID there are no stats to look up.
   if (typeof id !== "string" || !id) return label;
   const elementId = `team-player-${id}`;
-  const back = { to: seasonTeamPath(seasonId, seasonTeamId), label: teamName };
-  const state: SeasonPlayerLocationState = { back };
+  const state: SeasonPlayerLocationState = { openedFrom: teamName };
   return (
     <PlayerLink
       id={elementId}

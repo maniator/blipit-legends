@@ -23,6 +23,10 @@ const cssVars = {
   "--sl-color-accent-low": colors.bgInput,
   "--sl-color-accent": colors.accentPrimary,
   "--sl-color-accent-high": colors.accentBright,
+  // Note boxes
+  "--sl-color-blue-low": colors.bgInput,
+  "--sl-color-blue": colors.textLink,
+  "--sl-color-blue-high": colors.textLink,
   "--sl-color-text-accent": colors.textLink,
   "--sl-color-text-invert": colors.btnPrimaryText,
   "--help-title": colors.accentPrimary,
@@ -44,7 +48,8 @@ const isVercelBuild = process.env.VERCEL === "1";
 
 <Default />
 <meta name="theme-color" content={colors.bgSurface} />
-<link rel="apple-touch-icon" href="/images/blipit-180.png" />
+<link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <style is:inline set:html={css}></style>
 <script is:inline define:vars={{ frameName: HELP_FRAME_NAME }}>

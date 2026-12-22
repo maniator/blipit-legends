@@ -96,6 +96,8 @@ The app uses **React Router v7** (`react-router` package — not `react-router-d
 - The page tells the buttons inside the game where they lead through `GamePlaceProvider` (`features/gameplay/context/gamePlace.ts`). A save loaded there opens at `/game`.
 - Code that asks "is a game on this page?" uses `isGamePath` (`shared/utils/gamePath.ts`), never `pathname === "/game"`.
 
+The schedule offers Watch and Simulate, plus Play for the managed team, for each unfinished game of the current day. Simulate plays only that game (`simulateGame`), and settling its result moves the day or ends the season when it was the last one. A game that was left partway is only simulated after a question, as on the season page (`features/leagues/utils/leftGames.ts`).
+
 A finished game has a box score at `/leagues/:seasonId/games/:seasonGameId` (`SeasonGamePage`), opened from the schedule and from a team's results. `features/leagues/storage/gameBreakdown.ts` is the only place that knows where its parts are saved. Older games have fewer parts, and the page names what is missing instead of filling it in. The winning and losing pitcher aren't saved: `features/leagues/utils/pitchersOfRecord.ts` works them out from the line score and the pitchers' outs and runs.
 
 **AppShellOutletContext** — all navigation callbacks and session state passed through outlet context to child routes:

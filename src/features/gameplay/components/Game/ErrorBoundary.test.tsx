@@ -103,7 +103,7 @@ describe("ErrorBoundary", () => {
           <Thrower message="test error message" />
         </ErrorBoundary>,
       );
-      expect(screen.getByText("⚾ Something went wrong")).toBeTruthy();
+      expect(screen.getByText("Something went wrong")).toBeTruthy();
       expect(screen.getByText("test error message")).toBeTruthy();
       expect(screen.getByRole("button", { name: /reset/i })).toBeTruthy();
     });
