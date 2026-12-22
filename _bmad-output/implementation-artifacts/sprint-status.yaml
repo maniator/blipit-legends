@@ -901,10 +901,10 @@ development_status:
     status: done
     description: "Story 21.7: PR 425"
 
-  21-11-walt-and-josie-call-the-regular-game:
-    status: backlog
+  21-11-the-announcers-call-the-regular-game:
+    status: in-progress
     priority: P1
-    description: "Story 21.11: After 14.12"
+    description: "Story 21.11: Walt alone first; his partner follows with 14.12's new recordings"
 
   21-12-the-main-theme-plays-on-in-help:
     status: done

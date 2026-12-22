@@ -2,7 +2,7 @@ import * as React from "react";
 import { flushSync } from "react-dom";
 
 import { DecisionType } from "@feat/gameplay/context/index";
-import { isSpeechPending } from "@feat/gameplay/utils/announce";
+import { isBoothTalking, isSpeechPending } from "@feat/gameplay/utils/announce";
 import { appLog } from "@shared/utils/logger";
 
 /**
@@ -65,6 +65,8 @@ export const useAutoPlayScheduler = ({
     let cancelled = false;
     let needsInningPause = false;
     const MAX_SPEECH_WAIT_MS = 8000;
+    // The recorded announcers also sum up a half-inning and bring up the next hitter.
+    const MAX_BOOTH_WAIT_MS = 20000;
     const SPEECH_POLL_MS = 300;
     // Allow E2E tests to disable the muted half-inning pause to avoid CI timeouts.
     // Set localStorage.setItem("_e2eNoInningPause", "1") via addInitScript to skip the pause.
@@ -84,7 +86,8 @@ export const useAutoPlayScheduler = ({
         // Instant mode (speed === 0): skip all speech/inning delays.
         const isInstant = speed === 0;
 
-        if (!isInstant && !muted && isSpeechPending() && extraWait < MAX_SPEECH_WAIT_MS) {
+        const maxWait = isBoothTalking() ? MAX_BOOTH_WAIT_MS : MAX_SPEECH_WAIT_MS;
+        if (!isInstant && !muted && isSpeechPending() && extraWait < maxWait) {
           extraWait += SPEECH_POLL_MS;
           tick(SPEECH_POLL_MS);
           return;

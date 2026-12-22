@@ -10,6 +10,7 @@ import type { VoicePack } from "../voice/pack";
 import { BANTER } from "../writer/banter/index";
 import { createCommentaryWriter } from "../writer/index";
 import type { ClipLibrary, RecordedManifest } from "./library";
+import { createRecordedVoice } from "./engine";
 import { createClipLibrary, keyOf, sentencesOf } from "./library";
 import type { GameRecordings } from "./oneVoice";
 import { forOneGame } from "./oneVoice";
@@ -199,6 +200,19 @@ describe("a broadcast spoken from recordings", () => {
     expect(later.covers("television")).toBe(true);
     expect(says(later, "Just misses. One and two.")).toBe(true);
     engine.dispose();
+  });
+
+  it("saves nothing on its own for a game that never asked for the set", async () => {
+    vi.useFakeTimers();
+    const recordings = await open();
+    const voice = createRecordedVoice(recordings, speaker().output, { keep: false });
+    for (let i = 0; i < 12; i++) {
+      const line = said("Foul ball.", recordings.find("play_by_play", "Foul ball."));
+      expect(await voice.speak(line, never())).toBe(true);
+    }
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetched.filter((url) => url.endsWith(".mp3"))).toHaveLength(1);
+    voice.dispose();
   });
 
   it("saves the names that were said, and no others", async () => {

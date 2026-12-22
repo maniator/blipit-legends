@@ -16,7 +16,7 @@ import { flight, flightPosition, hops } from "./ballistics";
 import type { Cosmetic } from "./cosmetic";
 import { intoTheSeats } from "./intoTheSeats";
 import { offsetBy } from "./route";
-import type { BallSegment, BattedDirection } from "./types";
+import type { BallSegment } from "./types";
 
 /**
  * Illustrates where a ball already ruled a hit or an out went. Who fields it and which way it
@@ -53,14 +53,6 @@ const along = (angle: number, metres: number, y = BALL_RADIUS): Vec3 => [
   -Math.cos(angle) * metres,
 ];
 const angleOf = (p: GroundPoint): number => Math.atan2(p[0], -p[1]);
-export const directionOf = (angle: number): BattedDirection["toward"] => {
-  const deg = (angle * 180) / Math.PI;
-  if (deg < -27) return "left";
-  if (deg < -10) return "left_center";
-  if (deg <= 10) return "center";
-  return deg <= 27 ? "right_center" : "right";
-};
-
 const OUTFIELD = ["LF", "CF", "RF"] as const;
 const nearest = (
   at: GroundPoint,

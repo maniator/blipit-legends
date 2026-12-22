@@ -1221,12 +1221,13 @@ The owner picked "The Legend" the same day.
 - **Done when:** The new logo is a true vector, still reads at the smallest app icon size, is original, and replaces the old one everywhere, including the installed app and the help site. Icons keep their labels for screen readers, and `docs/style-guide.md` describes the new set.
 - **Pull request:** [#425](https://github.com/maniator/blipit-legends/pull/425)
 
-### Story 21.11: Walt and Josie call the regular game
+### Story 21.11: The announcers call the regular game
 
 The owner asked on 2026-12-22 for the recorded radio announcers in Classic, which uses the browser's own voice.
 
 - **Depends on:** the recordings of 14.12, by the same thread
-- **Done when:** You can choose them in Classic. The next pitch waits for them as it does for the voice today. On quick speeds they make only the short calls, and Instant stays silent. Lines without a recording stay on screen, so two voices never mix in a game. Nothing downloads with the sound off, and the offline set asks first. Manager decisions are still announced, on screen or aloud.
+- **Done when:** With the announcer's sound on, Walt's recordings call the game and the next pitch waits for them as it does for the voice today. One voice calls a whole game: the browser's own only where there are no recordings, so two never mix. On Fast he makes only the short calls of plays, and Instant stays silent. Lines without a recording stay on screen, and so do manager decisions. Nothing downloads with the sound off, and only what is heard is kept on the device: the whole set is saved by 3D Broadcast or when you ask for it.
+- **In two steps:** Walt alone first (2026-12-22). His partner joins him once the new partner's recordings are in, and with him the welcome, the sign-off and the banter, which need two.
 
 ### Story 21.12: The main theme plays on in help
 
