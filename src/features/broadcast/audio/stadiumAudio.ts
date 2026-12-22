@@ -33,7 +33,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
   let suspending: ReturnType<typeof setTimeout> | null = null;
   let listener: Parameters<StadiumAudio["setListener"]>[0] = null;
   let excitement: number | null = null;
-  let onAir = false;
+  let onAir = true;
   const volumes = new Map<AudioChannel, number>();
   const musicListeners = new Set<Parameters<StadiumAudio["onMusic"]>[0]>();
 

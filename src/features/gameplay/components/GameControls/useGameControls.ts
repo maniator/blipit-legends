@@ -54,6 +54,7 @@ export const useGameControls = ({
     batterIndex,
     gameOver,
     baseRunnerIds,
+    score,
     substitutedOut,
   } = currentState;
 
@@ -159,7 +160,8 @@ export const useGameControls = ({
     stopTune();
   }, [away, broadcasting]);
 
-  useGameAudio(inning, atBat, gameOver, dispatchLog, !broadcasting);
+  const userLost = safeManagerMode && score[safeManagedTeam] < score[1 - safeManagedTeam];
+  useGameAudio(inning, atBat, gameOver, dispatchLog, { enabled: !broadcasting, userLost });
 
   const handlePitch = usePitchDispatch({
     dispatch,
