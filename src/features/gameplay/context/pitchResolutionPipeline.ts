@@ -103,6 +103,7 @@ export function resolvePitch({
     // 3. Batter swings — resolve whiff / foul / contact.
     const outcomeRoll = getRandomInt(100);
     const swingOutcome = resolveSwingOutcome(outcomeRoll, {
+      strategy: effectiveStrategy,
       pitcherVelocityMod: pitcherMods.velocityMod,
       pitcherMovementMod: pitcherMods.movementMod,
       batterContactMod: effectiveBatterContactMod,

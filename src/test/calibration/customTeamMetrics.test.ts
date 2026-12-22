@@ -241,6 +241,7 @@ function runGame(awayTeam: FixtureTeam, homeTeam: FixtureTeam, seedStr: string):
     if (swingRoll < swingRate) {
       const outcomeRoll = getRandomInt(100);
       const swingOutcome = resolveSwingOutcome(outcomeRoll, {
+        strategy: effectiveStrategy,
         pitcherVelocityMod: pitcherMods.velocityMod,
         pitcherMovementMod: pitcherMods.movementMod,
         batterContactMod: batterMods.contactMod,

@@ -155,6 +155,7 @@ function runGame(seed: number): SimStats {
     if (swingRoll < swingRate) {
       const outcomeRoll = getRandomInt(100);
       const swingOutcome = resolveSwingOutcome(outcomeRoll, {
+        strategy: effectiveStrategy,
         pitcherVelocityMod: pitcherMods.velocityMod,
         pitcherMovementMod: pitcherMods.movementMod,
         batterContactMod: batterMods.contactMod,

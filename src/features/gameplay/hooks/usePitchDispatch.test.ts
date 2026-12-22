@@ -1,3 +1,4 @@
+import type { State } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import * as rngModule from "@shared/utils/rng";
 import { act, renderHook } from "@testing-library/react";
