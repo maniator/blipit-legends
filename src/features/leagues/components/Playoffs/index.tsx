@@ -17,6 +17,8 @@ type Props = {
   series: PlayoffSeries[];
   /** Whether they take the place of the button that the player just pressed. */
   takesFocus?: boolean;
+  /** What the Back button of a box score says. Left out, it leads to this season's page. */
+  openedFrom?: string;
 };
 
 const UNKNOWN: SeasonTeamNames = { full: "Unknown team", short: "?" };
@@ -42,6 +44,7 @@ const Playoffs: React.FunctionComponent<Props> = ({
   seasonTeams,
   series,
   takesFocus = false,
+  openedFrom,
 }) => {
   const teamById = new Map(seasonTeams.map((team) => [team.id, team]));
   const namesOf = (id: string) => {
@@ -90,6 +93,7 @@ const Playoffs: React.FunctionComponent<Props> = ({
           isPlayers={isPlayers}
           winningTeam={(one.winner && teamById.get(one.winner)) || null}
           series={one}
+          openedFrom={openedFrom}
           news={isFourTeams ? null : news}
           takesFocus={i === 0 && (takesFocus || !firstRounds.includes(one.round))}
         />

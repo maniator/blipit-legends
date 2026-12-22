@@ -10,7 +10,10 @@ import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord } from "@feat/lea
 import TeamName from "@feat/leagues/components/TeamName";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
-import { gameBreakdownPath } from "@feat/leagues/utils/gameBreakdownPath";
+import {
+  type GameBreakdownLocationState,
+  gameBreakdownPath,
+} from "@feat/leagues/utils/gameBreakdownPath";
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
 import { isSemifinal, SERIES_TITLE } from "@feat/leagues/utils/playoffNames";
 import type { SeasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
@@ -52,6 +55,8 @@ type Props = {
   news: string | null;
   /** Whether the card takes the place of the button that the player just pressed. */
   takesFocus: boolean;
+  /** What the Back button of a box score says. Left out, it leads to this season's page. */
+  openedFrom?: string;
 };
 
 const resultId = (gameId: string) => `result-${gameId}`;
@@ -162,6 +167,7 @@ const SeriesCard: React.FunctionComponent<Props> = ({
   winningTeam,
   news,
   takesFocus,
+  openedFrom,
 }) => {
   const isUndecided = season.status === "active" && series.winner === null;
   const nextGame = isUndecided ? series.games.find((game) => finalScoreOf(game) === null) : null;
@@ -182,6 +188,8 @@ const SeriesCard: React.FunctionComponent<Props> = ({
     focusIfLost(document.getElementById(resultId(game.id)));
   }, [series.games]);
 
+  const boxScoreState: GameBreakdownLocationState | null = openedFrom ? { openedFrom } : null;
+
   return (
     <Card aria-labelledby={titleId} data-testid={`${series.round}-card`}>
       <CardTitle id={titleId} ref={titleRef} tabIndex={-1}>
@@ -201,6 +209,7 @@ const SeriesCard: React.FunctionComponent<Props> = ({
                 <GameResultLink
                   id={resultId(game.id)}
                   to={gameBreakdownPath(season.id, game.id)}
+                  state={boxScoreState}
                   aria-label={`${name}: ${away.full} ${score.awayScore}, ${home.full} ${score.homeScore}. Open the box score`}
                 >
                   <GameName>{name}</GameName>

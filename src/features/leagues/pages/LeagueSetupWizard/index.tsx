@@ -1,6 +1,5 @@
 import * as React from "react";
 
-import { FINAL_FORMAT, FOUR_TEAM_FORMAT } from "@blipit/league";
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import { generateSeasonTeams } from "@feat/league/autogen/generateSeasonTeams";
@@ -15,6 +14,7 @@ import {
 } from "@feat/league/utils/seasonName";
 import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import { useActiveSeason } from "@feat/leagues/hooks/useActiveSeason";
+import { seasonFormatText } from "@feat/leagues/utils/seasonPresets";
 import Icon from "@shared/components/Icon";
 import ModalShell from "@shared/components/ModalShell";
 import StatusBanner from "@shared/components/StatusBanner";
@@ -28,19 +28,21 @@ import type { TeamRecord } from "@storage/types";
 import { PARITY_LABELS, parityFromSlider } from "../../wizard/parityFromSlider";
 import { managedTeamId, seasonTeamsRecipe } from "../../wizard/seasonTeams";
 import { validateAllSteps, validateWizardStep } from "../../wizard/validateWizardState";
-import type { PlayoffChoice, WizardState } from "../../wizard/wizardReducer";
+import type { WizardState } from "../../wizard/wizardReducer";
 import {
   clearWizardState,
   loadWizardState,
   makeInitialState,
+  PLAYOFFS,
   saveWizardState,
+  seasonFormatOf,
   wizardReducer,
 } from "../../wizard/wizardReducer";
+import FormatStep from "./FormatStep";
 import ManagedTeamPicker from "./ManagedTeamPicker";
 import {
   ActionButton,
   CheckboxRow,
-  DisabledBadge,
   ErrorList,
   ErrorText,
   FieldGroup,
@@ -64,73 +66,6 @@ import {
 // Step renderers
 // ---------------------------------------------------------------------------
 
-/** The answers to "How is the title decided?". */
-const PLAYOFFS: Record<PlayoffChoice, { label: string; hint: string }> = {
-  [FINAL_FORMAT]: {
-    label: "The final",
-    hint: "First and second place play a best of three for the title.",
-  },
-  [FOUR_TEAM_FORMAT]: {
-    label: "Four-team playoffs",
-    hint: "The top four play two semifinals, best of three. The winners play a best of five for the title.",
-  },
-};
-
-function Step1({ state, dispatch }: Pick<Step2Props, "state" | "dispatch">): React.ReactElement {
-  return (
-    <StepContainer>
-      <StepTitle>Format &amp; Length</StepTitle>
-      <FieldGroup>
-        <div>
-          <FieldLabel>Preset</FieldLabel>
-          <RadioRow>
-            <RadioOption>
-              <input type="radio" checked readOnly />
-              Mini (8 teams)
-            </RadioOption>
-            <RadioOption style={{ opacity: 0.5 }}>
-              <input type="radio" disabled />
-              Standard <DisabledBadge>Coming soon</DisabledBadge>
-            </RadioOption>
-          </RadioRow>
-        </div>
-        <div>
-          <FieldLabel>Season length</FieldLabel>
-          <RadioRow>
-            <RadioOption>
-              <input type="radio" checked readOnly />
-              Sprint (14 games/team)
-            </RadioOption>
-            <RadioOption style={{ opacity: 0.5 }}>
-              <input type="radio" disabled />
-              Full <DisabledBadge>Coming soon</DisabledBadge>
-            </RadioOption>
-          </RadioRow>
-        </div>
-        <div role="radiogroup" aria-labelledby="playoffs-label" aria-describedby="playoffs-hint">
-          <FieldLabel as="span" id="playoffs-label">
-            Playoffs
-          </FieldLabel>
-          <RadioRow>
-            {(Object.keys(PLAYOFFS) as PlayoffChoice[]).map((playoffFormat) => (
-              <RadioOption key={playoffFormat}>
-                <input
-                  type="radio"
-                  name="playoffs"
-                  checked={state.playoffFormat === playoffFormat}
-                  onChange={() => dispatch({ type: "SET_PLAYOFF_FORMAT", playoffFormat })}
-                />
-                {PLAYOFFS[playoffFormat].label}
-              </RadioOption>
-            ))}
-          </RadioRow>
-          <FieldHint id="playoffs-hint">{PLAYOFFS[state.playoffFormat].hint}</FieldHint>
-        </div>
-      </FieldGroup>
-    </StepContainer>
-  );
-}
-
 interface Step2Props {
   state: WizardState;
   dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
@@ -139,6 +74,7 @@ interface Step2Props {
 }
 
 function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.ReactElement {
+  const { teams } = seasonFormatOf(state);
   const parityLabel = PARITY_LABELS[parityFromSlider(state.autogenParity)];
   return (
     <StepContainer>
@@ -165,11 +101,11 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
           <div>
             <FieldLabel>
               {state.teamMode === "handpick"
-                ? "Select exactly 8 teams"
+                ? `Select exactly ${teams} teams`
                 : "Select teams to include (rest auto-generated)"}
             </FieldLabel>
             {state.teamMode === "mixed" && (
-              <FieldHint>Handpick at least 1 team and at most 7 teams.</FieldHint>
+              <FieldHint>Handpick at least 1 team and at most {teams - 1} teams.</FieldHint>
             )}
             {customTeams.length === 0 ? (
               <p style={{ margin: 0, fontSize: "12px", opacity: 0.7 }}>
@@ -322,12 +258,18 @@ function Step6({
     <StepContainer>
       <StepTitle>Review &amp; Create</StepTitle>
       <SummaryTable>
-        <SummaryKey>Preset</SummaryKey>
-        <SummaryValue>Mini · Sprint</SummaryValue>
+        <SummaryKey>Format</SummaryKey>
+        <SummaryValue>{seasonFormatText(state)}</SummaryValue>
         <SummaryKey>Playoffs</SummaryKey>
-        <SummaryValue>{PLAYOFFS[state.playoffFormat].label}</SummaryValue>
+        <SummaryValue>
+          {seasonFormatOf(state).hasDivisions
+            ? "None, the best record wins"
+            : PLAYOFFS[state.playoffFormat].label}
+        </SummaryValue>
         <SummaryKey>Leagues</SummaryKey>
-        <SummaryValue>{state.leagueCount}</SummaryValue>
+        <SummaryValue>
+          {seasonFormatOf(state).hasDivisions ? "2, with 2 divisions each" : state.leagueCount}
+        </SummaryValue>
         <SummaryKey>Teams</SummaryKey>
         <SummaryValue>{teamModeLabel}</SummaryValue>
         {state.teamMode !== "handpick" && (
@@ -469,8 +411,9 @@ function LeagueSetupWizardInner(): React.ReactElement {
           autogenSeed: state.autogenSeed,
           dhEnabled: true,
           playoffFormat: state.playoffFormat,
+          format: { preset: state.preset, seasonLength: state.seasonLength },
           autogenOptions: {
-            count: 8,
+            count: seasonFormatOf(state).teams,
             theme: state.autogenTheme,
             parity: parityFromSlider(state.autogenParity),
           },
@@ -479,7 +422,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
         });
       } else {
         // Mixed or handpick: selectedTeamIds are the user's custom teams.
-        // For mixed mode, fill remaining slots (up to 8) with autogenerated teams.
+        // For mixed mode, fill remaining slots with autogenerated teams.
         const db = await getDb();
         const allTeamIds = [...state.selectedTeamIds];
 
@@ -500,8 +443,8 @@ function LeagueSetupWizardInner(): React.ReactElement {
         season = await createSeason({
           name: seasonNameOr(state.seasonName, DEFAULT_SEASON_NAME),
           masterSeed: state.masterSeed,
-          preset: "mini",
-          seasonLength: "sprint",
+          preset: state.preset,
+          seasonLength: state.seasonLength,
           leagues: state.leagues.map((l) => ({
             id: l.id,
             name: l.name,
@@ -582,7 +525,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
   const stepContent = (() => {
     switch (state.step) {
       case 1:
-        return <Step1 state={state} dispatch={dispatch} />;
+        return <FormatStep state={state} dispatch={dispatch} />;
       case 2:
         return (
           <Step2

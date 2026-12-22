@@ -181,7 +181,7 @@ test.describe("League QA — playing ahead", () => {
 
       // The final is left for the player, one game at a time.
       await expect(page.getByTestId("final-card")).toBeVisible({ timeout: 120_000 });
-      await expect(page.getByLabel("Season champion")).toBeHidden();
+      await expect(page.getByTestId("champion-card")).toBeHidden();
       await expect(progress).toBeHidden();
     },
   );

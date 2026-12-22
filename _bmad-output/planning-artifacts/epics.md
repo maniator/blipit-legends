@@ -973,7 +973,7 @@ LG-19 and LG-20. Today's season import, which no screen uses yet, loses the link
 
 ### Story 19.15: New-season rules
 
-LG-5 and LG-10 to LG-14: starters rotate, relievers rest, home games are even, ties are settled, and with the designated hitter off the pitcher bats. The new version of the team generator also brings more city and team names and fixes "Twirllers"; today's list can't change, because seeds depend on it. The setup no longer asks about the designated hitter, because the answer did nothing (19.26). Bring it back here as one small checkbox, on by default, not as a page of its own.
+LG-5 and LG-10 to LG-14: starters rotate, relievers rest, home games are even, ties are settled, and with the designated hitter off the pitcher bats. The new version of the team generator also brings more city and team names and fixes "Twirllers"; today's list can't change, because seeds depend on it. Seasons of 16 teams have those names already (generator version 4, 19.29), so seasons of eight get them here, in version 5. The setup no longer asks about the designated hitter, because the answer did nothing (19.26). Bring it back here as one small checkbox, on by default, not as a page of its own.
 
 - **In parts:** even home games (rules version 2); ties by the games between the teams (rules version 3); starters and rest; designated hitter; the new team generator
 - **Depends on:** 18.9 and 18.12 for rest and pitchers who bat, because rest is tuned on real pitch counts. Even home games and ties can start: they come first, before 19.3
@@ -1030,6 +1030,7 @@ Pushed all the way to Balanced, the slider in the league setup made teams less e
 The owner on 2026-12-22 wanted the page of a finished season to be exciting, and liked the first pictures.
 
 - **Done when:** It opens with the champion in the team's colors, and shows the title race, the season's leaders, the standings, the best games and past champions of that league. It says plainly how a tie for first was decided. "Play season 2" (19.27) sits there. Deleted teams still show by name.
+- **Pull request:** [#444](https://github.com/maniator/blipit-legends/pull/444)
 
 ### Story 19.22: Simulate one game from the schedule
 
@@ -1056,6 +1057,25 @@ The owner on 2026-12-22 asked for longer seasons now, which are too slow to skip
 
 - **Done when:** Recording a result reads the season's games once, and every result, standing and stat is the same as before. A player can play a week, or play to the end, and sees how far it is. Stop ends it after the game being played, and what was played stays. Closing the app halfway loses nothing.
 - **Not in this story:** Stored totals per player, which need a database upgrade and so come after the backup (19.13).
+
+### Story 19.30: Longer seasons for eight teams
+
+The owner on 2026-12-22: "when will we have full seasons with playoffs etc?", then "Build all of it now". Part of 19.4, taken forward.
+
+- **Done when:** A new season can have 14, 28 or 42 games for each team. With 28 and 42, every team hosts exactly half and meets every other team equally often. All pages count the days of the season's own length, and the schedule has a link to the current day.
+
+### Story 19.29: Sixteen teams in two leagues
+
+The owner on 2026-12-22: "when will we have full seasons with playoffs etc?", then "Build all of it now". Part of 19.4, taken forward. Playoffs in both leagues follow there.
+
+- **Done when:** A new season can have 16 teams with 60 games each, 30 of them at home, in two leagues of two divisions of four. A team plays 12 games against each division rival and 6 against each team of the other division. The season page has a table for each division, and the next season keeps the divisions. Generated teams never share a city, nickname or abbreviation within a season, and seasons of eight teams come out as before.
+
+### Story 19.32: More player names
+
+A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.
+
+- **Done when:** New teams never have the same last name twice, and teams made together use every last name once before one comes back. Nobody is called Adam Adams or like a famous player. League and single teams share one list, of names that the recorded announcers know. First names go from 68 to 245. Saved teams keep their names.
+- **Then:** 201 more last names, for 300 in all. Each comes in with its recordings, in batches, with the announcers' work (Epic 14).
 
 ## Epic 20: Extra 3D features
 

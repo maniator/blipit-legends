@@ -1,4 +1,11 @@
 export {
+  deriveDivisionStandings,
+  divisionsOf,
+  type DivisionStandings,
+  drawDivisions,
+  type SeasonDivision,
+} from "./divisions";
+export {
   generateSchedule,
   type GenerateScheduleInput,
   type GenerateScheduleResult,
@@ -32,7 +39,7 @@ export {
   playoffSeriesOf,
   type SeasonRules,
 } from "./playoffs";
-export { getTotalGameDays, SPRINT_SCHEDULE, SPRINT_TOTAL_GAME_DAYS } from "./presets";
+export { findSeasonFormat, getTotalGameDays, SEASON_FORMATS, type SeasonFormat } from "./presets";
 export { type RotationPolicyInput, type RotationPolicyResult, selectPitchers } from "./rotation";
 export { CURRENT_RULESET_VERSION, HEAD_TO_HEAD_RULESET } from "./rulesetVersion";
 export { deriveScheduledGameSeed } from "./scheduledGameSeed";
@@ -43,6 +50,7 @@ export {
   seasonsOfSameLeague,
   withRemappedLine,
 } from "./seasonLine";
+export { type BestGame, type BestGameKind, bestGames } from "./seasonReview";
 export {
   deriveSeasonValues,
   isSeasonOver,
@@ -50,5 +58,5 @@ export {
   type PitcherRest,
   type SeasonValues,
 } from "./seasonValues";
-export { deriveStandings } from "./standings";
+export { deriveStandings, type TitleRace, titleRace } from "./standings";
 export type * from "./types";

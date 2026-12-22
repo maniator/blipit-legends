@@ -12,7 +12,7 @@
 import { finalScoreOf } from "./finalScore";
 import { isPlayoffGame } from "./playoffGames";
 import { rankTiedTeams } from "./tieBreaks";
-import type { SeasonGameRecord, TeamStandingRow } from "./types";
+import type { SeasonGameRecord, TeamStandingRow, TieBreak } from "./types";
 
 /**
  * Derives sorted standings from a list of completed season games.
@@ -28,7 +28,14 @@ export function deriveStandings(
   seasonTeamIds: string[],
   rulesetVersion: number,
 ): TeamStandingRow[] {
-  const regularGames = completedGames.filter((game) => !isPlayoffGame(game));
+  return rankTeams(countRecords(completedGames, seasonTeamIds), completedGames, rulesetVersion);
+}
+
+/** The record of each team, in the order of the ids. Playoff games don't count. */
+export function countRecords(
+  completedGames: SeasonGameRecord[],
+  seasonTeamIds: string[],
+): TeamStandingRow[] {
   const rows = new Map<string, TeamStandingRow>();
 
   // Initialize all teams with zeroed records.
@@ -36,7 +43,7 @@ export function deriveStandings(
     rows.set(id, { seasonTeamId: id, wins: 0, losses: 0, ties: 0, winPct: 0, runDifferential: 0 });
   }
 
-  for (const game of regularGames) {
+  for (const game of completedGames.filter((game) => !isPlayoffGame(game))) {
     const score = finalScoreOf(game);
     if (!score) continue;
     const { homeScore, awayScore } = score;
@@ -62,19 +69,59 @@ export function deriveStandings(
     away.runDifferential -= diff;
   }
 
-  // Compute winPct and sort.
-  const result = [...rows.values()].map((row) => {
+  return [...rows.values()].map((row) => {
     const gamesPlayed = row.wins + row.losses + row.ties;
     const winPct = gamesPlayed > 0 ? (row.wins + 0.5 * row.ties) / gamesPlayed : 0;
     return { ...row, winPct };
   });
+}
 
-  const winPcts = [...new Set(result.map(({ winPct }) => winPct))].sort((a, b) => b - a);
+/** Puts records in order. Only the teams in `records` are compared when some are level. */
+export function rankTeams(
+  records: TeamStandingRow[],
+  completedGames: SeasonGameRecord[],
+  rulesetVersion: number,
+): TeamStandingRow[] {
+  const regularGames = completedGames.filter((game) => !isPlayoffGame(game));
+  const winPcts = [...new Set(records.map(({ winPct }) => winPct))].sort((a, b) => b - a);
   return winPcts.flatMap((winPct) =>
     rankTiedTeams(
-      result.filter((row) => row.winPct === winPct),
+      records.filter((row) => row.winPct === winPct),
       regularGames,
       rulesetVersion,
     ),
   );
+}
+
+export interface TitleRace {
+  champion: TeamStandingRow;
+  /** Second place, best first: more than one team when they had the same record. */
+  rivals: TeamStandingRow[];
+  gamesAhead: number;
+  /** What put the champion first. */
+  decidedBy: "record" | TieBreak;
+}
+
+/**
+ * How the standings chose the champion. Null when they didn't: the champion isn't first in them, or
+ * there was nobody to beat.
+ *
+ * @param standings - As `deriveStandings` sorted them.
+ */
+export function titleRace(
+  [first, ...others]: TeamStandingRow[],
+  championTeamId: string,
+): TitleRace | null {
+  if (first?.seasonTeamId !== championTeamId || others.length === 0) return null;
+  const [second] = others;
+  // Older seasons don't say what settled a tie. Theirs went by run differential first.
+  const tieBreak =
+    first.wonTieBy ??
+    (first.runDifferential === second.runDifferential ? "coin-flip" : "run-differential");
+  return {
+    champion: first,
+    rivals: others.filter(({ winPct }) => winPct === second.winPct),
+    gamesAhead: (first.wins - second.wins + second.losses - first.losses) / 2,
+    decidedBy: first.winPct === second.winPct ? tieBreak : "record",
+  };
 }

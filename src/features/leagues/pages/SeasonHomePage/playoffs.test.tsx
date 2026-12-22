@@ -159,7 +159,7 @@ describe("the final of a season", () => {
     expect(await readSeason()).toMatchObject({ status: "active", currentGameDay: LAST_DAY + 1 });
 
     openPage();
-    const card = within(await screen.findByTestId("final-card"));
+    let card = within(await screen.findByTestId("final-card"));
     expect(card.getByRole("status")).toHaveTextContent("Owls against Foxes.");
     expect(screen.getByText("The final", { selector: "p" })).toBeInTheDocument();
     expect(screen.queryByTestId("simulate-day-button")).not.toBeInTheDocument();
@@ -169,13 +169,18 @@ describe("the final of a season", () => {
       expect(played).toBeLessThanOrEqual(3);
       fireEvent.click(await card.findByTestId("simulate-playoff-game"));
       await waitFor(async () => expect(await statusOf(FINAL[played - 1])).toBe("completed"));
-      await card.findByRole("link", { name: new RegExp(`^Game ${played}:`) });
+      // The last game brings the look back on the season, with a card of its own.
+      await screen.findByRole("link", { name: new RegExp(`^Game ${played}:`) });
     }
 
     const { championTeamId } = await readSeason();
     const series = finalSeriesOf(await readGames(), { playoffFormat: FINAL_FORMAT })!;
     expect(championTeamId).toBe(series.winner);
     expect(series.wins[championTeamId!]).toBe(2);
+    const champion = await screen.findByTestId("champion-card");
+    expect(champion).toHaveTextContent(new RegExp(`Beat (Owls|Foxes) 2–[01] in the final\\.`));
+    expect(within(champion).getByRole("heading", { name: championTeamId! })).toHaveFocus();
+    card = within(screen.getByTestId("final-card"));
     await waitFor(() =>
       expect(card.getByRole("status")).toHaveTextContent(`${championTeamId} won it 2–`),
     );
@@ -435,8 +440,9 @@ describe("a four-team playoff", () => {
     await winGame(gameId("final", 3), "Foxes");
     expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: "Foxes" });
 
-    const card = within(screen.getByTestId("final-card"));
-    expect(await card.findByText("Foxes won it 3–0.")).toBeInTheDocument();
+    // The page of a finished season keeps them all.
+    expect(await screen.findByText("Foxes won it 3–0.")).toBeInTheDocument();
+    expect(screen.getByTestId("champion-card")).toHaveTextContent(/3–0 in the final/);
     expect((await bracket()).getAllByRole("listitem")).toHaveLength(6);
     expect(screen.getAllByRole("link", { name: /^Game \d:/ })).toHaveLength(7);
     expect(screen.queryByTestId("simulate-playoff-game")).not.toBeInTheDocument();

@@ -38,6 +38,7 @@ import {
   GameRowHome,
   GameRowResult,
   GameRowStatus,
+  GoToDayLink,
   PageTitle,
   ScheduleList,
   SimulateError,
@@ -53,6 +54,7 @@ const headingOf = (game: SeasonGameRecord): string => {
   return playoffGameName(playoffGame).replace("Semifinal", "Semifinals");
 };
 
+const dayId = (gameDay: number) => `schedule-day-${gameDay}`;
 const rowId = (gameId: string) => `schedule-game-${gameId}`;
 
 // ---------------------------------------------------------------------------
@@ -181,6 +183,14 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     );
   }
 
+  // Not left to the browser, because the link would add a page to go back through.
+  const goToCurrentDay = (event: React.MouseEvent) => {
+    event.preventDefault();
+    const header = document.getElementById(dayId(season.currentGameDay));
+    header?.scrollIntoView();
+    header?.focus({ preventScroll: true });
+  };
+
   return (
     <PageContainer ref={pageRef} data-testid="season-schedule">
       <PageHeader>
@@ -193,6 +203,11 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
       <PageTitle>Schedule</PageTitle>
+      {season.status === "active" && season.currentGameDay > 0 && (
+        <GoToDayLink href={`#${dayId(season.currentGameDay)}`} onClick={goToCurrentDay}>
+          Go to day {season.currentGameDay + 1}
+        </GoToDayLink>
+      )}
 
       {byDay.length === 0 ? (
         <EmptyState title="No games scheduled" body="No games have been generated yet." />
@@ -200,7 +215,9 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
         <ScheduleList>
           {byDay.map(([day, dayGames]) => (
             <DaySection key={day}>
-              <DayHeader>{headingOf(dayGames[0])}</DayHeader>
+              <DayHeader id={dayId(day)} tabIndex={-1}>
+                {headingOf(dayGames[0])}
+              </DayHeader>
               {dayGames.map((game) => {
                 const away = teamNamesById.get(game.awaySeasonTeamId) ?? UNKNOWN_AWAY;
                 const home = teamNamesById.get(game.homeSeasonTeamId) ?? UNKNOWN_HOME;

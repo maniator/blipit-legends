@@ -9,12 +9,16 @@
  * customTeamStore so tests can inject an in-memory DB via `makeLeagueStore`.
  */
 import {
+  autogenVersionFor,
   CURRENT_RULESET_VERSION,
+  divisionsOf,
+  drawDivisions,
+  findSeasonFormat,
   isPlayoffGame,
   nextInLine,
   playoffFormatFor,
+  type SeasonDivision,
   type SeasonLine,
-  SPRINT_SCHEDULE,
 } from "@blipit/league";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
@@ -71,6 +75,8 @@ export interface CreateSeasonInput {
     teamIds: string[];
     dhEnabled: boolean;
   }>;
+  /** Left out, a format with divisions draws them, and its two leagues, from all the teams. */
+  divisions?: SeasonDivision[];
   /** The custom team ID the user will manage. Null means observer mode. */
   userCustomTeamId?: string | null;
   /** Which season of its league this is. Left out for the first one. */
@@ -86,6 +92,8 @@ export interface QuickStartInput {
   seasonName?: string;
   /** Optional explicit seed for autogen team generation. Defaults to fnv1a(masterSeed+":autogen:qs"). */
   autogenSeed?: string;
+  /** Left out, a short season of eight teams. */
+  format?: Pick<SeasonRecord, "preset" | "seasonLength">;
   autogenOptions: {
     count: number;
     theme: AutogenTheme;
@@ -140,23 +148,6 @@ export interface PlayAheadInput {
 // ---------------------------------------------------------------------------
 
 type GetDb = () => Promise<BallgameDb>;
-
-/**
- * Resolves schedule parameters from a preset + seasonLength combination.
- * Throws for unknown combinations so any new preset/length forces an explicit
- * decision here rather than silently generating a bad schedule.
- */
-function resolveScheduleParams(
-  preset: CreateSeasonInput["preset"],
-  seasonLength: CreateSeasonInput["seasonLength"],
-): { gamesPerTeam: number; seriesLength: number } {
-  if (preset === "mini" && seasonLength === "sprint") {
-    return SPRINT_SCHEDULE;
-  }
-  throw new Error(
-    `[leagueStore] Unsupported preset/seasonLength combination: ${preset}/${seasonLength}`,
-  );
-}
 
 async function assertNoActiveSeason(db: BallgameDb): Promise<void> {
   const active = await readStored<SeasonRecord>(db.seasons, { status: "active" });
@@ -247,19 +238,19 @@ function buildStore(getDbFn: GetDb) {
    * The caller holds the season lock and has checked that no other season is active.
    */
   async function writeSeason(db: BallgameDb, input: CreateSeasonInput): Promise<SeasonRecord> {
-    const {
-      name,
-      masterSeed,
-      preset,
-      seasonLength,
-      leagues,
-      userCustomTeamId,
-      line,
-      playoffFormat,
-    } = input;
-    const { gamesPerTeam, seriesLength } = resolveScheduleParams(preset, seasonLength);
+    const { name, masterSeed, preset, seasonLength, userCustomTeamId, line, playoffFormat } = input;
+    const format = findSeasonFormat(preset, seasonLength);
+    if (!format) throw new Error(`Unsupported season: ${preset}/${seasonLength}`);
+    const { gamesPerTeam, seriesLength } = format;
 
-    const allCustomTeamIds = leagues.flatMap((l) => l.teamIds);
+    const allCustomTeamIds = input.leagues.flatMap((l) => l.teamIds);
+    if (format.hasDivisions && allCustomTeamIds.length !== format.teams) {
+      throw new Error(`This season needs ${format.teams} teams, not ${allCustomTeamIds.length}.`);
+    }
+    const { leagues, divisions } =
+      format.hasDivisions && !input.divisions
+        ? drawDivisions(allCustomTeamIds, { masterSeed, dhEnabled: input.leagues[0].dhEnabled })
+        : input;
     const teams = await storedTeams(db, allCustomTeamIds);
     const problem = missingTeamsReason(allCustomTeamIds.map((id) => ({ exists: teams.has(id) })));
     if (problem) throw new Error(problem);
@@ -274,9 +265,6 @@ function buildStore(getDbFn: GetDb) {
     // seasonTeamIdByCustomTeamId for schedule generation
     const seasonTeamIdByCustomTeamId: Record<string, string> = {};
 
-    // Collect all custom team IDs across all leagues for the schedule call.
-    // For multi-league seasons each league gets its own schedule; for now
-    // the mini preset has a single league, so we iterate regardless.
     const leagueRecords: Array<{
       id: string;
       name: string;
@@ -331,12 +319,16 @@ function buildStore(getDbFn: GetDb) {
 
     // ── 2. Generate schedule (per league) ────────────────────────────────
     const allGames: Omit<SeasonGameRecord, "claimedBy">[] = [];
-    for (const league of leagues) {
+    for (const [i, league] of leagues.entries()) {
       if (league.teamIds.length < 2) continue;
       const { games } = generateSchedule({
-        masterSeed,
+        // Its own seed, or both leagues would play their series in the same order.
+        masterSeed: i === 0 ? masterSeed : `${masterSeed}:${league.id}`,
         rulesetVersion: CURRENT_RULESET_VERSION,
         teamIds: league.teamIds,
+        divisions: divisions
+          ?.filter(({ leagueId }) => leagueId === league.id)
+          .map(({ teamIds }) => teamIds),
         gamesPerTeam,
         seriesLength,
         seasonId,
@@ -397,7 +389,9 @@ function buildStore(getDbFn: GetDb) {
       rulesetVersion: CURRENT_RULESET_VERSION,
       userCustomTeamId: userCustomTeamId ?? null,
       playoffFormat: playoffFormatFor(leagues, playoffFormat),
-      ...(line && { featureFlags: { line } }),
+      ...((line || divisions) && {
+        featureFlags: { ...(line && { line }), ...(divisions && { divisions }) },
+      }),
     };
     await db.seasons.upsert(seasonDoc);
 
@@ -416,12 +410,13 @@ function buildStore(getDbFn: GetDb) {
 
     /**
      * Quick-start: auto-generates `autogenOptions.count` teams, upserts them
-     * into the customTeams collection, then calls createSeason with one league
-     * containing all generated teams.
+     * into the customTeams collection, then creates a season with all of them. They are in one
+     * league, unless the format has divisions.
      */
     async quickStart(input: QuickStartInput): Promise<SeasonRecord> {
       const { masterSeed, dhEnabled, autogenOptions, autogenSeed, seasonName, managedTeamIndex } =
         input;
+      const format = input.format ?? { preset: "mini", seasonLength: "sprint" };
       return withSeasonLock(async () => {
         const db = await getDbFn();
         // Before any team is generated, so that a refused season leaves none behind.
@@ -432,18 +427,22 @@ function buildStore(getDbFn: GetDb) {
         // produces the same teams when autogenSeed is omitted.
         const autogenSubSeed = autogenSeed ?? fnv1a(`${masterSeed}:autogen:qs`);
 
-        const generated = generateSeasonTeams({ ...autogenOptions, masterSeed, autogenSubSeed });
+        const generated = generateSeasonTeams({
+          ...autogenOptions,
+          masterSeed,
+          autogenSubSeed,
+          version: autogenVersionFor(autogenOptions.count),
+        });
 
         const teamIds = await saveGeneratedTeams(db, generated);
 
-        // Create a single league spanning all generated teams.
+        // A single league spanning all generated teams. A format with divisions splits it.
         const leagueId = fnv1a(`${masterSeed}:league:0`);
 
         return writeSeason(db, {
           name: seasonNameOr(seasonName, QUICK_START_SEASON_NAME),
           masterSeed,
-          preset: "mini",
-          seasonLength: "sprint",
+          ...format,
           leagues: [
             {
               id: leagueId,
@@ -460,8 +459,8 @@ function buildStore(getDbFn: GetDb) {
 
     /**
      * Starts the next season of a league: the same teams with their rosters as they are now, the
-     * same managed team, length, playoffs and designated hitter rule, and a new schedule. It gets the newest
-     * ruleset.
+     * same managed team, divisions, length, playoffs and designated hitter rule, and a new schedule.
+     * It gets the newest ruleset.
      *
      * @param seasonId Any season of the league.
      */
@@ -478,12 +477,14 @@ function buildStore(getDbFn: GetDb) {
         const { after, line } = next;
 
         await assertTeamsCanPlayOn(db, after);
+        const divisions = divisionsOf(after);
         return writeSeason(db, {
           name: nextSeasonName(after.name, line.number),
           masterSeed: generateSeed(),
           preset: after.preset,
           seasonLength: after.seasonLength,
           leagues: after.leagues,
+          ...(divisions.length > 0 && { divisions }),
           userCustomTeamId: after.userCustomTeamId,
           line,
           playoffFormat: after.playoffFormat,
