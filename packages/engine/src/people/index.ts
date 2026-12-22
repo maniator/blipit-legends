@@ -38,9 +38,14 @@ export const battingRatings = (player: Player): Ratings => {
 /** What a pitcher starts the day with, 1 when rested. At worst 12% is missing. */
 export const pitcherShape = (player: Player): number => 1 - 0.12 * tired(player);
 
-/** Metres a second at full speed. A rating of 20 is about 0.35 seconds quicker to first. */
-export const runSpeed = (player: Player): number =>
-  8.3 * (1 + clamp(player.ratings.speed, -20, 20) * 0.005);
+/**
+ * Metres a second at full speed. A rating of 20 is about 0.35 seconds quicker to first. Below
+ * average a point costs half: the slowest big leaguer is no statue, and many teams are built slow.
+ */
+export const runSpeed = ({ ratings }: Player): number => {
+  const speed = clamp(ratings.speed, -20, 20);
+  return 8.23 * (1 + (speed > 0 ? speed : speed * 0.4) * 0.005);
+};
 export const fieldSpeed = runSpeed;
 
 /** Good gloves stand out more than poor ones, who are still professionals. */
@@ -67,7 +72,7 @@ export const armSpeed = (player: Player, spot: FieldSpot): number =>
  * was thrown to them, such as the pivot of a double play.
  */
 export const releaseTime = (spot: FieldSpot, quick = false): number =>
-  quick ? 0.7 : isOutfield(spot) ? 0.9 : spot === "C" ? 0.85 : 0.8;
+  quick ? 0.67 : isOutfield(spot) ? 0.9 : spot === "C" ? 0.85 : 0.8;
 
 /**
  * Seconds a fielder needs to stop and turn before throwing, after a run of so many metres.

@@ -57,6 +57,13 @@ export const batValue = (player: Player, throws: Hand, pitcher: Player): number 
 export const isBetterBat = (one: Player, other: Player, pitcher: Player): boolean =>
   batValue(one, pitcher.throws, pitcher) - batValue(other, pitcher.throws, pitcher) >= 4;
 
+/** Worse than the rest of the lineup against this pitcher. */
+export const isLightBat = (batter: Player, lineup: readonly Player[], pitcher: Player): boolean => {
+  const value = (player: Player) => batValue(player, pitcher.throws, pitcher);
+  const average = lineup.reduce((sum, player) => sum + value(player), 0) / lineup.length;
+  return value(batter) < average;
+};
+
 /** Best bat first. */
 export const rankBench = (bench: readonly Player[], pitcher: Player): PlayerId[] =>
   [...bench]
@@ -64,14 +71,28 @@ export const rankBench = (bench: readonly Player[], pitcher: Player): PlayerId[]
     .sort((a, b) => b.value - a.value || a.i - b.i)
     .map(({ player }) => player.id);
 
-/** Chance a steal needs before the computer sends the runner. */
-export const stealNeeds = (now: Situation, least: number): number => {
+/**
+ * Chance a steal needs before the computer sends the runner. The best moment is one out, a close
+ * game and a light bat up; early in the inning or with a good bat there is more to lose. A slow
+ * team still runs with its quickest player.
+ */
+export const stealNeeds = (
+  now: Situation,
+  least: number,
+  { lightBat, quickest }: { lightBat: boolean; quickest: boolean },
+): number => {
   const ahead = lead(now, now.batting);
   // Nobody runs in a game that is already decided, or with the middle of an inning at stake.
   if (ahead <= -4 || ahead >= 5) return 1;
   // Late and two behind, the runner's own run doesn't matter enough.
   if (now.inning >= 8 && ahead <= -2) return 1;
-  return least + (now.outs === 0 ? 0.08 : 0.03) + (Math.abs(ahead) > 2 ? 0.06 : 0);
+  return (
+    least +
+    (now.outs === 0 ? 0.15 : 0.06) +
+    (lightBat ? 0 : 0.12) +
+    (Math.abs(ahead) > 1 ? 0.12 : 0) -
+    (quickest ? 0.08 : 0)
+  );
 };
 
 /** Late, close, nobody out, a runner on first to move over, and a batter who is no better than the rest of the lineup. */
@@ -84,9 +105,7 @@ export const buntBrain = (
   const ahead = lead(now, now.batting);
   if (now.inning < 7 || now.outs > 0 || ahead < -1 || !now.bases[0] || now.bases[2])
     return "swingAway";
-  const value = (player: Player) => batValue(player, pitcher.throws, pitcher);
-  const average = lineup.reduce((sum, player) => sum + value(player), 0) / lineup.length;
-  return value(batter) < average ? "bunt" : "swingAway";
+  return isLightBat(batter, lineup, pitcher) ? "bunt" : "swingAway";
 };
 
 /** Is a better bat worth a player from the bench at this score? */

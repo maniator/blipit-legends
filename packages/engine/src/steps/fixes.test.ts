@@ -77,6 +77,29 @@ describe("the chance of a steal", () => {
     stealChance(one, runner, 64);
     expect(stealChance(two, runner, 64)).toBe(stealChance(fresh, runner, 64));
   });
+
+  const chanceAt = (speed: number, tries = 256) => {
+    const setup = structuredClone(testSetup(1)) as Setup;
+    const game = advance(createGame(setup), { until: "phase" }).game;
+    const id = setup.teams[0].lineup[3]!.id;
+    Object.assign(game.setup.teams[0].players[id]!.ratings, { speed });
+    game.now.bases = [{ id, pitcher: "x", earned: true }, null, null];
+    return stealChance(game, id, tries);
+  };
+
+  it("leaves something to ask about on the slowest team, and little doubt with the fastest", () => {
+    expect(chanceAt(-20)).toBeGreaterThan(0.62);
+    expect(chanceAt(-10)).toBeGreaterThan(0.67);
+    expect(chanceAt(0)).toBeGreaterThan(0.72);
+    expect(chanceAt(0)).toBeLessThan(0.82);
+    expect(chanceAt(20)).toBeGreaterThan(0.88);
+    expect(chanceAt(20)).toBeLessThan(0.97);
+  });
+
+  it("is within two points of what thousands of races give", () => {
+    for (const speed of [-10, 0])
+      expect(Math.abs(chanceAt(speed) - chanceAt(speed, 6000))).toBeLessThan(0.02);
+  });
 });
 
 describe("an open prompt", () => {

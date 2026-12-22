@@ -1,7 +1,7 @@
 import type { Game, PlayerId, Setup } from "../contract";
 import { batSide, FIELD_SPOTS, isOutfield } from "../people";
 import { TICKS } from "../physics";
-import { diceFor } from "../random";
+import { bell, type Dice, diceFor } from "../random";
 import { handsOf, startPlay, stepPlay } from "./play";
 import { batterNow, fielding, pitcherNow } from "./work";
 
@@ -9,6 +9,20 @@ import { batterNow, fielding, pitcherNow } from "./work";
 const SPARE = 0x5ea1;
 /** Races already run for a game: safe or out, by who is in the race. That is all it depends on. */
 const known = new WeakMap<Setup, Map<string, boolean[]>>();
+
+const share = (x: number): number => x - Math.floor(x);
+/**
+ * Dice for one race. The jump decides most races, so good and bad jumps come up exactly as often
+ * as they should (a sequence that fills the square evenly) and a few hundred races are enough.
+ */
+const raceDice = (race: number, going: PlayerId): Dice => {
+  const dice = diceFor(SPARE, -1 - race);
+  const jump = bell(share(0.5 + race * 0.7548776662466927), share(0.5 + race * 0.5698402909980532));
+  return {
+    chance: dice.chance,
+    normal: (...key) => (key[0] === "jump" && key[1] === going ? jump : dice.normal(...key)),
+  };
+};
 
 /**
  * The chance a runner steals the next base: the real race, run `tries` times with a fixed set of
@@ -33,7 +47,7 @@ export const stealChance = (game: Game, going: PlayerId, tries: number): number 
   const hands = handsOf(quiet);
   const speed = 39.5 * (1 + pitcherNow(quiet).ratings.velocity * 0.002);
   for (let i = ends.length; i < tries; i++) {
-    const dice = diceFor(SPARE, -1 - i);
+    const dice = raceDice(i, going);
     const play = startPlay(quiet, dice, {
       start: "steal",
       launch: null,

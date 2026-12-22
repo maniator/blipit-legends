@@ -25,6 +25,7 @@ const tally = (games: number) => {
       )
         add("dives");
       if (e.type !== "playOver") continue;
+      if (e.steal) add(e.steal.safe ? "stolen" : "caught");
       const { batter, outs } = e.ruling;
       add("errors", e.errors.length);
       if (outs.length === 2 && batter !== "strikeout") add("double plays");
@@ -76,6 +77,16 @@ describe("balls hit like those of the majors", () => {
     expect(average).toBeLessThan(0.3 + luck);
   });
 
+  it("have 0.7 to 1.05 steals tried by each team in a game, 74% to 80% of them safe", () => {
+    const { stolen = 0, caught = 0 } = count;
+    const tried = stolen + caught;
+    const luck = GAMES >= 1000 ? 0 : 2.5;
+    expect(tried / GAMES / 2).toBeGreaterThan(0.7 - luck * Math.sqrt(0.9 / GAMES / 2));
+    expect(tried / GAMES / 2).toBeLessThan(1.05 + luck * Math.sqrt(0.9 / GAMES / 2));
+    expect(stolen / tried).toBeGreaterThan(0.74 - luck * Math.sqrt(0.18 / tried));
+    expect(stolen / tried).toBeLessThan(0.8 + luck * Math.sqrt(0.18 / tried));
+  });
+
   it("never leave a play that doesn't end, and hardly ever make a triple play", () => {
     expect(count.stopped ?? 0).toBe(0);
     expect(count["triple plays"] ?? 0).toBeLessThanOrEqual(2 + GAMES / 150);
@@ -102,7 +113,11 @@ describe("a team's gloves", () => {
   it.runIf(GAMES >= 1000).each([
     [40 / 3, 0.58],
     [-20, 0.41],
-  ])("rated %d win about %d of their games", (fielding, share) => {
-    expect(Math.abs(wins(fielding, GAMES) - share)).toBeLessThan(0.03);
-  });
+  ])(
+    "rated %d win about %d of their games",
+    (fielding, share) => {
+      expect(Math.abs(wins(fielding, GAMES) - share)).toBeLessThan(0.03);
+    },
+    GAMES * 3000,
+  );
 });

@@ -51,8 +51,10 @@ const THINK = 5;
 const TRACK = 5;
 /** Seconds after the pitcher's first move at which a runner takes off. */
 const JUMP = 0;
+/** How much the jump differs from one try to the next, in seconds. */
+const JUMP_LUCK = 0.24;
 /** Metres a runner stands off each base before the pitch, and by the time the ball is hit. */
-const LEAD: Record<1 | 2 | 3, number> = { 1: 4.1, 2: 5.9, 3: 3 };
+const LEAD: Record<1 | 2 | 3, number> = { 1: 5.5, 2: 7.7, 3: 3 };
 const SECOND_LEAD: Record<1 | 2 | 3, number> = { 1: 5.2, 2: 6.4, 3: 4.2 };
 
 const alignment = (game: Game, from: PlayStart): Alignment => {
@@ -109,7 +111,7 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart): LivePlay => 
     let pace = 0;
     if (goes) {
       // Left on the pitcher's first move, after a jump.
-      const jump = JUMP + clamp(dice.normal("jump", id), -2.5, 2.5) * 0.15;
+      const jump = JUMP + clamp(dice.normal("jump", id), -2.5, 2.5) * JUMP_LUCK;
       const start = jumpOff(WINDUP + from.flight - jump, speed);
       along += start.ran;
       pace = start.pace;

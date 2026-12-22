@@ -122,4 +122,8 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - **Line drives:** runners freeze and go back. They were doubled off every time before.
 - **With runners on first and third,** the one on third goes home on a grounder up the middle.
 - **Speed:** a steal forecast keeps every race it has run, so a closer look only adds to a quick one.
-- **How rates are tested:** the swings of piece 1 don't hit balls like major leaguers do, and piece 2 is changing them. So the test hits balls of its own, 43% grounders, 24.5% liners, 25.5% flies and 7% pop-ups, and counts per 25.4 balls in play. `ENGINE_GAMES=1000` runs it at full size.
+- **How rates are tested:** the swings of piece 1 don't hit balls like major leaguers do, and piece 2 is changing them. So the test hits balls of its own, 44% grounders, 24.5% liners, 24.5% flies and 7% pop-ups, and counts per 25.4 balls in play. `ENGINE_GAMES=1000` runs it at full size.
+- **Steals.** Most hitters on the teams that ship with the game are as slow as the ratings allow, so nobody on them ran. Below average a point of speed now counts 0.4 of one above it, runners start 5.5 m off first and 7.7 m off second, and jumps differ more from one try to the next.
+- **The computer runs by rules:** it asks for the best chance with one out, a close game and a light bat up, more in any other spot, and a little less for its quickest runner, so that slow teams run too.
+- **The steal forecast spreads its jumps evenly** instead of drawing them. With 256 races drawn at random, the same draws came up in every game and the number was 2 to 3 points too high.
+- **After the reviews:** a relay from the outfield to home takes over at 92 m instead of 72. High pops near the infield send runners back. With two out the sure out comes first. Infielders wait for whoever covers the base.
