@@ -1,7 +1,7 @@
 /**
  * SV/HLD/BS eligibility rules engine for a single team's pitcher appearances in one game.
  *
- * Extracted from computePitcherGameStats.ts so each module stays under the ~200-line target.
+ * Extracted from pitcherGameStats.ts so each module stays under the ~200-line target.
  *
  * Rules summary:
  *  SAVE (SV)         — finishing relief pitcher (i !== 0) on the winning team, ≥ 3 outs pitched,
@@ -12,7 +12,7 @@
  *                       or go-ahead run.  0-out appearances are still eligible for BS.
  */
 
-import type { PitcherLogEntry } from "@feat/gameplay/context/index";
+import type { PitcherOuting } from "./types";
 
 /** Per-pitcher SV/HLD/BS totals for one game. */
 export type SaveHoldBSResult = Record<string, { saves: number; holds: number; blownSaves: number }>;
@@ -25,7 +25,7 @@ export type SaveHoldBSResult = Record<string, { saves: number; holds: number; bl
  * @param teamIdx  - 0 = away team's pitchers, 1 = home team's pitchers.
  */
 export function computeSaveHoldBS(
-  entries: PitcherLogEntry[],
+  entries: PitcherOuting[],
   teamWon: boolean,
   teamIdx: 0 | 1,
 ): SaveHoldBSResult {

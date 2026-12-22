@@ -1,5 +1,9 @@
+import { parseTeamColors } from "@blipit/league";
+
 import { fnv1a } from "@storage/hash";
 import type { TeamColors, TeamRecord } from "@storage/types";
+
+export { parseTeamColors };
 
 /** Colors offered in the team editor. Every automatic color is one of them. */
 export const TEAM_COLOR_OPTIONS: readonly { name: string; value: string }[] = [
@@ -69,18 +73,6 @@ const unitHash = (text: string): number => {
 /** The colors a team wears until somebody picks some. The same id always gives the same pair. */
 export const autoTeamColors = (teamId: string): TeamColors =>
   AUTO_COLORS[Math.floor(unitHash(`club:${teamId}`) * AUTO_COLORS.length)];
-
-const parseHex = (value: unknown): string | undefined =>
-  typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : undefined;
-
-/** Returns clean colors, or undefined when either one isn't a #rrggbb value. */
-export const parseTeamColors = (value: unknown): TeamColors | undefined => {
-  if (!value || typeof value !== "object") return undefined;
-  const { primary, secondary } = value as Partial<Record<keyof TeamColors, unknown>>;
-  const main = parseHex(primary);
-  const accent = parseHex(secondary);
-  return main && accent ? { primary: main, secondary: accent } : undefined;
-};
 
 export const teamColorsOf = (team: Pick<TeamRecord, "id" | "colors">): TeamColors =>
   parseTeamColors(team.colors) ?? autoTeamColors(team.id);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { HITTER_BAT_BUDGET, PITCHER_STAT_CAP, pitcherStatTotal } from "../statBudget";
 import { generateDefaultCustomTeamDraft, makeAbbreviation } from "./generateDefaultTeam";
+import { HITTER_BAT_BUDGET, PITCHER_STAT_CAP, pitcherStatTotal } from "./statCaps";
 
 describe("generateDefaultCustomTeamDraft", () => {
   it("same seed produces same output (determinism)", () => {
