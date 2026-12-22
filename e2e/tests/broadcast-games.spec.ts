@@ -16,7 +16,10 @@ import {
  * Director.test.ts check that), what the picture looks like, or anything about Safari.
  */
 test.use({ launchOptions: SOFTWARE_3D });
-test.describe.configure({ timeout: 1_800_000 });
+// One retry only: three tries at a game that runs out of time would hold up the whole run.
+test.describe.configure({ timeout: 1_800_000, retries: 1 });
+// The picture is blank here, and recording it slows a game by a third.
+test.use({ video: "off", trace: "off" });
 
 /** What the in-page watcher saw while the game ran. */
 interface Watched {
@@ -160,7 +163,7 @@ const finishGame = async (page: Page, crashes: string[]) => {
   await expect(async () => {
     const failed = crashes.length > 0 || (await readWatched()).problems.length > 0;
     expect(failed || (await over.isVisible())).toBe(true);
-  }).toPass({ timeout: 780_000, intervals: [1000] });
+  }).toPass({ timeout: 1_200_000, intervals: [1000] });
   const watched = await readWatched();
   expect([...crashes, ...watched.problems]).toEqual([]);
   const score = await page.getByTestId("scoreboard").innerText();
