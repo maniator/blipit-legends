@@ -5,7 +5,7 @@ import type { Game, GameEvent, Order } from "../contract";
 import { battingRatings, playerOf } from "../people";
 import { advance, createGame } from "../steps";
 import { playGame, testSetup } from "../testing";
-import { isBetterBat } from "./manager";
+import { isBetterBat, isLightBat, stealNeeds } from "./manager";
 
 /** What the computer decides right now: its calls, changes and strategy, but not the pitch. */
 const decisions = (game: Game) => {
@@ -100,5 +100,35 @@ describe("the computer manager", () => {
       }
     }
     expect(sent).toBeGreaterThan(10);
+  });
+});
+
+describe("when the computer runs", () => {
+  const { now, setup } = createGame(testSetup(1));
+  const close = { ...now, batting: 0 as const, outs: 1 };
+  const average = { lightBat: true, quickest: false };
+
+  it("asks for less with one out, a close game, a light bat up or its quickest runner on", () => {
+    const best = stealNeeds(close, 0.67, average);
+    expect(stealNeeds({ ...close, outs: 0 }, 0.67, average)).toBeGreaterThan(best);
+    expect(stealNeeds({ ...close, score: [3, 0] }, 0.67, average)).toBeGreaterThan(best);
+    expect(stealNeeds(close, 0.67, { ...average, lightBat: false })).toBeGreaterThan(best);
+    expect(stealNeeds(close, 0.67, { ...average, quickest: true })).toBeLessThan(best);
+  });
+
+  it("doesn't run in a game that is decided, or late when one run isn't enough", () => {
+    expect(stealNeeds({ ...close, score: [6, 0] }, 0.67, average)).toBe(1);
+    expect(stealNeeds({ ...close, score: [0, 4] }, 0.67, average)).toBe(1);
+    expect(stealNeeds({ ...close, inning: 8, score: [0, 2] }, 0.67, average)).toBe(1);
+  });
+
+  it("calls a bat light when it is worse than the rest of the lineup", () => {
+    const [team] = setup.teams;
+    const lineup = team.lineup.map(({ id }) => structuredClone(playerOf(setup, 0, id)));
+    const pitcher = playerOf(setup, 1, setup.teams[1].startingPitcher);
+    Object.assign(lineup[0]!.ratings, { contact: -20, power: -20 });
+    Object.assign(lineup[1]!.ratings, { contact: 20, power: 20 });
+    expect(isLightBat(lineup[0]!, lineup, pitcher)).toBe(true);
+    expect(isLightBat(lineup[1]!, lineup, pitcher)).toBe(false);
   });
 });
