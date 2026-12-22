@@ -557,8 +557,6 @@ describe("sanitizePlayer — stat cap enforcement (clamp + cap integration)", ()
   });
 });
 
-// ── sanitizePlayer — fingerprint storage (integration via store) ──────────────
-
 describe("fielding ratings", () => {
   const unrated = makePlayer();
   const rated = makePlayer({

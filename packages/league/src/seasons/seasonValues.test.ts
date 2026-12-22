@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveSeasonValues, type PitcherRest } from "./seasonValues";
+import { deriveSeasonValues, isSeasonOver, pickChampion, type PitcherRest } from "./seasonValues";
 import type { SeasonGameRecord } from "./types";
 
 const rest = (id: string, pitcherDaysRest: number): PitcherRest => ({
@@ -61,5 +61,17 @@ describe("deriveSeasonValues", () => {
 
   it("knows no rest from a game finished before rest was kept with it", () => {
     expect(deriveSeasonValues([game(0, ["a", "b"], won)], ["a", "b"]).pitcherRest).toEqual([]);
+  });
+});
+
+describe("the end of a season", () => {
+  it("is over only once every game has been played", () => {
+    expect(isSeasonOver([game(0, ["a", "b"], won), game(1, ["b", "a"])])).toBe(false);
+    expect(isSeasonOver([game(0, ["a", "b"], won), game(1, ["b", "a"], won)])).toBe(true);
+  });
+
+  it("makes the standings leader the champion", () => {
+    expect(pickChampion([game(0, ["b", "a"], won)], ["a", "b"])).toBe("b");
+    expect(pickChampion([], [])).toBeNull();
   });
 });

@@ -43,8 +43,8 @@ interface TeamPlayerBase {
    * and so is included in the fingerprint, even though stamina is mutable
    * after player creation — editing stamina therefore re-keys the fingerprint.
    * Used for global duplicate detection across all teams in the local install.
-   * Computed by `buildPlayerSig` in `customTeamSignatures.ts` and stored by
-   * `sanitizePlayer` in `customTeamSanitizers.ts`. Absent on documents created
+   * Computed by `buildPlayerSig` in `fingerprints.ts` and stored by
+   * `sanitizePlayer` in `checkRoster.ts`. Absent on documents created
    * before schema v2 — backfilled by the v1→v2 migration strategy in `db.ts`.
    */
   fingerprint?: string;

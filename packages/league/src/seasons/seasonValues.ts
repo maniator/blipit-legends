@@ -22,7 +22,7 @@ export interface SeasonValues {
 }
 
 /**
- * Everything a season keeps besides its games, worked out from the games alone.
+ * What a season keeps while it is being played, worked out from its games alone.
  *
  * Every value is final ("9 wins") and not a step ("one more win"), so working it out twice
  * does no harm.
@@ -47,3 +47,14 @@ export function deriveSeasonValues(
       (games.at(-1)?.gameDay ?? -1) + 1,
   };
 }
+
+/** Whether the season has no games left to play. */
+export const isSeasonOver = (games: SeasonGameRecord[]): boolean =>
+  games.every(({ status }) => status === "completed");
+
+/**
+ * The champion of a season that is over: the standings leader. `deriveStandings` breaks every
+ * tie, so the answer is the same on every run. Null for a season without teams.
+ */
+export const pickChampion = (games: SeasonGameRecord[], seasonTeamIds: string[]): string | null =>
+  deriveStandings(games, seasonTeamIds)[0]?.seasonTeamId ?? null;

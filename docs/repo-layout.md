@@ -26,7 +26,7 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
 ├── packages/                       # Parts that run without the app, checked by `yarn packages:check`
 │   ├── engine/                     # @blipit/engine: one game, pitch by pitch
-│   └── league/                     # @blipit/league: the rules between games. No database, page, clock or made-up IDs
+│   └── league/                     # @blipit/league: the rules between games. No database, page or clock. New IDs are handed in
 │       └── src/
 │           ├── teams/              # Making and checking teams and players, stat caps, fingerprints
 │           ├── stats/              # Pitching lines, saves and holds, career totals, leaders
@@ -166,13 +166,13 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
     │   │   │   ├── editorState.ts      # EditorState, EditorAction, editorReducer, validateEditorState
     │   │   │   │                       #   TRANSFER_PLAYER: { fromSection, toSection, playerId, toIndex }
     │   │   │   ├── playerConstants.ts  # DEFAULT_LINEUP_POSITIONS, BATTER_POSITION_OPTIONS, PITCHER_POSITION_OPTIONS
-    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (180, fielding at half price), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal
+    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (180, fielding at half price), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal (lives in @blipit/league)
     │   │   │   └── styles.ts           # Styled components; includes ImportPlayerBtn, PlayerDuplicateBanner
     │   │   ├── adapters/
     │   │   │   └── customTeamAdapter.ts  # customTeamToDisplayName, customTeamToGameId,
     │   │   │                             #   customTeamToPlayerOverrides, resolveTeamLabel, etc.
     │   │   ├── generation/
-    │   │   │   └── generateDefaultTeam.ts  # generateDefaultCustomTeamDraft(seed) — deterministic random team
+    │   │   │   └── generateDefaultTeam.ts  # generateDefaultCustomTeamDraft(seed) — deterministic random team (lives in @blipit/league)
     │   │   ├── hooks/
     │   │   │   └── useImportCustomTeams.ts  # Shared import logic: file upload, paste JSON, clipboard paste,
     │   │   │                                #   duplicate-player confirmation flow

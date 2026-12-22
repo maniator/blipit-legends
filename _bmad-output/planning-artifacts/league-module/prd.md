@@ -441,13 +441,21 @@ flowchart LR
 | Step                  | Who                                                          | Waits for                                                                                                           |
 | --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | 1. Safety net         | This plan's thread (`src/test/safetyNet/`)                   | Nothing                                                                                                             |
-| 2. Today's bugs       | "Fix intentional walks and other game bugs"                  | Under way                                                                                                           |
+| 2. Today's bugs       | "Fix intentional walks and other game bugs"                  | Done                                                                                                                |
 | 3. League module      | The thread from step 1 (`packages/league/`)                  | Step 2, so that nobody's open work is moved under them                                                              |
 | 4. Settling           | "Fix intentional walks and other game bugs" (engine piece 5) | Step 3, the failed-upgrade fix (pull request 340) and engine piece 1. It is finished once piece 3 gives real scores |
 | 5. Storage module     | The thread from step 1                                       | Step 4. The old saves code is not moved; it is deleted later                                                        |
 | 6. Backup and restore | The thread from step 1                                       | Step 5                                                                                                              |
 | 7. New-season rules   | "Fix intentional walks and other game bugs"                  | Step 4                                                                                                              |
 | 8. The final          | Decided then                                                 | Release 1                                                                                                           |
+
+Step 3 leaves some rules in the app, to follow with the steps that change them:
+
+- `SeasonTeamPage` counts a team's wins and losses by itself. It should use `deriveStandings`.
+- The career pages have their own copies of some totals and of the ERA and WHIP sums (`usePlayerCareerData.ts`, `useCareerStatsSorting.ts`, `PlayerDetails.tsx`, `careerBook.ts`).
+- What makes a roster complete is in the team editor (`editorState.ts`). LG-4 needs it.
+- When two generated teams are the same one is in `generatedTeams.ts`. LG-3 changes it.
+- `buildGameStatRows.ts` and `computeBattingStatsFromLogs.ts` read the old engine and go away with it.
 
 Steps 5 to 7 finish before anyone can choose the new engine. Its plan asks for every check to pass by then, FR-32 and FR-34 included.
 

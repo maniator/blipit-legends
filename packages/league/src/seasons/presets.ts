@@ -1,10 +1,14 @@
 /**
  * Season preset constants for League Mode v1.
- *
- * These values mirror the schedule parameters in leagueStore and are used
- * by UI components that need to display total game-day counts without
- * querying the full `seasonGames` collection.
  */
+
+/**
+ * Sprint season schedule parameters for the mini preset.
+ * - gamesPerTeam=14, seriesLength=2:
+ *     8 teams × 7 opponents → 14 % (7 × 2) === 0 ✓
+ *     total games = 8 × 14 / 2 = 56 (≥ 30 acceptance threshold)
+ */
+export const SPRINT_SCHEDULE = { gamesPerTeam: 14, seriesLength: 2 };
 
 /**
  * Total game days in a Mini/Sprint season (8 teams, 14 gamesPerTeam, 2-game series).

@@ -8,6 +8,7 @@
  * Follow the `buildStore(getDbFn)` / singleton pattern from saveStore and
  * customTeamStore so tests can inject an in-memory DB via `makeLeagueStore`.
  */
+import { CURRENT_RULESET_VERSION, SPRINT_SCHEDULE } from "@blipit/league";
 import { populateRoster } from "@feat/customTeams/storage/customTeamRosterPersistence";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
@@ -39,22 +40,6 @@ import { generateSeasonId, generateSeasonTeamId, generateTeamId } from "@storage
 import { fnv1a } from "@storage/hash";
 import { SANCTIONED_WRITE_CTX, withSanctionedCustomTeamWrite } from "@storage/sanctionedWrite";
 import type { TeamRecord } from "@storage/types";
-
-// ---------------------------------------------------------------------------
-// Season constants
-// ---------------------------------------------------------------------------
-
-/**
- * Sprint season schedule parameters for the mini preset.
- * - gamesPerTeam=14, seriesLength=2:
- *     8 teams × 7 opponents → 14 % (7 × 2) === 0 ✓
- *     total games = 8 × 14 / 2 = 56 (≥ 30 acceptance threshold)
- */
-const SPRINT_GAMES_PER_TEAM = 14;
-const SPRINT_SERIES_LENGTH = 2;
-
-/** Monotonic ruleset version applied to all new seasons. */
-const RULESET_VERSION = 1;
 
 // ---------------------------------------------------------------------------
 // Input / Output types
@@ -126,7 +111,7 @@ function resolveScheduleParams(
   seasonLength: CreateSeasonInput["seasonLength"],
 ): { gamesPerTeam: number; seriesLength: number } {
   if (preset === "mini" && seasonLength === "sprint") {
-    return { gamesPerTeam: SPRINT_GAMES_PER_TEAM, seriesLength: SPRINT_SERIES_LENGTH };
+    return SPRINT_SCHEDULE;
   }
   throw new Error(
     `[leagueStore] Unsupported preset/seasonLength combination: ${preset}/${seasonLength}`,
@@ -315,7 +300,7 @@ function buildStore(getDbFn: GetDb) {
         masterSeed,
         leagues: leagueRecords,
         currentGameDay: 0,
-        rulesetVersion: RULESET_VERSION,
+        rulesetVersion: CURRENT_RULESET_VERSION,
         userCustomTeamId: userCustomTeamId ?? null,
       };
       await db.seasons.upsert(seasonDoc);
@@ -466,8 +451,9 @@ function buildStore(getDbFn: GetDb) {
       // Retrieve the stored season for rulesetVersion.
       const seasonDoc = await db.seasons.findOne(game.seasonId).exec();
       const rulesetVersion = seasonDoc
-        ? ((seasonDoc.toJSON() as unknown as SeasonRecord).rulesetVersion ?? RULESET_VERSION)
-        : RULESET_VERSION;
+        ? ((seasonDoc.toJSON() as unknown as SeasonRecord).rulesetVersion ??
+          CURRENT_RULESET_VERSION)
+        : CURRENT_RULESET_VERSION;
 
       const patches = computePitcherFatigueUpdates({
         seasonId: game.seasonId,

@@ -93,7 +93,7 @@ export function pitchingLeaders(
     // ERA formula: (earnedRuns * 27) / outsPitched — this is equivalent to the
     // standard baseball formula (earnedRuns * 9) / IP because 3 outs = 1 IP.
     // Using outs directly avoids a division then multiplication by 3.
-    // Mirrors computeERA in computePitcherGameStats.ts.
+    // Mirrors computeERA in pitcherGameStats.ts.
     (r) => (r.outsPitched === 0 ? Infinity : (r.earnedRuns * 27) / r.outsPitched),
     true, // lower ERA is better
   );
