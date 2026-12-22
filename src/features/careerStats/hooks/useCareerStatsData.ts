@@ -5,12 +5,18 @@ import {
   loadTeamLines,
   type StatLines,
 } from "@feat/careerStats/storage/careerGames";
-import { type CareerParts, careerParts } from "@feat/careerStats/utils/gameChoices";
+import {
+  type CareerParts,
+  careerParts,
+  NO_PARTS,
+  playoffSeasonsOf,
+} from "@feat/careerStats/utils/gameChoices";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate, useParams } from "react-router";
 
 import { getDb } from "@storage/db";
+
 /** Everything of one team, before any games are picked out of it. */
 interface TeamCareer extends StatLines {
   teamId: string;
@@ -20,7 +26,7 @@ interface TeamCareer extends StatLines {
 const NO_CAREER: Omit<TeamCareer, "teamId"> = {
   batting: [],
   pitching: [],
-  parts: careerParts([], [], []),
+  parts: NO_PARTS,
 };
 
 async function loadTeamCareer(teamId: string): Promise<TeamCareer> {
@@ -28,7 +34,13 @@ async function loadTeamCareer(teamId: string): Promise<TeamCareer> {
     loadTeamLines(teamId),
     loadCareerGames([teamId]),
   ]);
-  return { teamId, ...lines, parts: careerParts(gamesOf.get(teamId)!, seasons, seasonTeams) };
+  const games = gamesOf.get(teamId)!;
+  const playoffSeasonIds = playoffSeasonsOf(games);
+  return {
+    teamId,
+    ...lines,
+    parts: careerParts({ games, seasons, seasonTeams, playoffSeasonIds }),
+  };
 }
 
 export function useCareerStatsData() {
@@ -100,10 +112,16 @@ export function useCareerStatsData() {
     loadTeamCareer(selectedTeamId)
       .catch((err) => {
         appLog.error("[useCareerStatsData] Failed to load stats for team:", selectedTeamId, err);
-        return { teamId: selectedTeamId, ...NO_CAREER };
+        return null;
       })
       .then((career) => {
-        if (!cancelled) setAnswer(career);
+        if (cancelled) return;
+        // Numbers that are there already are better than none.
+        setAnswer(
+          (old) =>
+            career ??
+            (old?.teamId === selectedTeamId ? old : { teamId: selectedTeamId, ...NO_CAREER }),
+        );
       });
     return () => {
       cancelled = true;

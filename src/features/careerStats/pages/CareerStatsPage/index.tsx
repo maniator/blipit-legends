@@ -22,7 +22,7 @@ import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import {
   CareerContainer,
@@ -38,6 +38,7 @@ import {
 
 const CareerStatsPage: React.FunctionComponent = () => {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const [activeTab, setActiveTab] = React.useState<CareerStatsTab>("batting");
 
   const {
@@ -91,11 +92,11 @@ const CareerStatsPage: React.FunctionComponent = () => {
   const openPlayerCareer = React.useCallback(
     (playerId: string) => {
       navigate(
-        `/stats/${encodeURIComponent(selectedTeamId)}/players/${encodeURIComponent(playerId)}`,
+        `/stats/${encodeURIComponent(selectedTeamId)}/players/${encodeURIComponent(playerId)}${search}`,
         { state: { isFromTeam: true } satisfies PlayerCareerLocationState },
       );
     },
-    [navigate, selectedTeamId],
+    [navigate, selectedTeamId, search],
   );
 
   return (
@@ -194,7 +195,9 @@ const CareerStatsPage: React.FunctionComponent = () => {
 
           {isEmpty && chosen.games.length > 0 && (
             <EmptyState data-testid="career-stats-empty-headless-only">
-              These games have no player stats. Every new game, played or simulated, adds them.
+              {chosen.games.every(({ isForfeit }) => isForfeit)
+                ? "Nobody played in these games: they were forfeits."
+                : "These games have no player stats. Every new game, played or simulated, adds them."}
             </EmptyState>
           )}
 

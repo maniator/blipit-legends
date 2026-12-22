@@ -23,7 +23,7 @@ const PlayerCareerPage: React.FunctionComponent = () => {
   const { loading, record, player, teamDoc, rosterPlayerKeys, prevKey, nextKey, navigateToPlayer } =
     usePlayerCareerData(playerId);
 
-  // Opened from the team's stats, Back returns to that very visit, with its place and its games.
+  // Opened from the team's stats, Back returns to that visit, with the games picked there.
   const isFromTeam = (useLocation().state as PlayerCareerLocationState)?.isFromTeam;
   const goBack = () => {
     if (isFromTeam) navigate(-1);

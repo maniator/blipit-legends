@@ -90,14 +90,14 @@ Only for the logo and what carries it, such as the band around a 3D replay.
 
 Only on the back of a player's card (`CareerCard`), dark on cream. Each text color has a contrast of at least 4.5:1 on both stocks.
 
-| Token                       | Value     | Typical use                                    |
-| --------------------------- | --------- | ---------------------------------------------- |
-| `theme.colors.cardStock`    | `#faedd2` | The card                                       |
-| `theme.colors.cardStockAlt` | `#f2e3c5` | Bands with league names, and the picked line   |
-| `theme.colors.cardInk`      | `#0a2624` | Names and numbers                              |
-| `theme.colors.cardLabel`    | `#12605e` | Column headings and what describes a player    |
-| `theme.colors.cardAccent`   | `#994200` | The shirt number and notes such as "Champions" |
-| `theme.colors.cardRule`     | `#cdb98f` | Thin rules between lines, never the only sign  |
+| Token                       | Value     | Typical use                                        |
+| --------------------------- | --------- | -------------------------------------------------- |
+| `theme.colors.cardStock`    | `#faedd2` | The card                                           |
+| `theme.colors.cardStockAlt` | `#f2e3c5` | Every other line, and the "Did you know?" box      |
+| `theme.colors.cardInk`      | `#0a2624` | Names and numbers                                  |
+| `theme.colors.cardLabel`    | `#12605e` | Headings, notes, and the bands with league names   |
+| `theme.colors.cardAccent`   | `#994200` | The shirt number, the career line, the picked line |
+| `theme.colors.cardRule`     | `#cdb98f` | Thin rules between lines, never the only sign      |
 
 ### Borders
 

@@ -76,7 +76,7 @@ export const CardTable = styled.table`
 
   th,
   td {
-    padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.s5};
+    padding: ${({ theme }) => theme.spacing.xs} min(${({ theme }) => theme.spacing.s5}, 1vw);
     text-align: right;
     white-space: nowrap;
   }

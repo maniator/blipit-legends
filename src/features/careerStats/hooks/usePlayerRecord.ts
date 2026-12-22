@@ -7,7 +7,12 @@ import {
 } from "@feat/careerStats/storage/careerGames";
 import { withDecisions } from "@feat/careerStats/storage/decisions";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
-import { type CareerParts, careerParts } from "@feat/careerStats/utils/gameChoices";
+import {
+  type CareerParts,
+  careerParts,
+  NO_PARTS,
+  playoffSeasonsOf,
+} from "@feat/careerStats/utils/gameChoices";
 import { appLog } from "@shared/utils/logger";
 
 export interface PlayerRecord extends StatLines, Pick<CareerGames, "seasonTeams"> {
@@ -20,7 +25,7 @@ const NOTHING: PlayerRecord = {
   batting: [],
   pitching: [],
   seasonTeams: [],
-  parts: careerParts([], [], []),
+  parts: NO_PARTS,
   teamGameCounts: new Map(),
 };
 
@@ -44,8 +49,16 @@ async function loadPlayerRecord(playerId: string): Promise<PlayerRecord> {
     .flatMap(([teamId, all]) => all.filter(({ id }) => teamOfGame.get(id) === teamId))
     .sort((a, b) => a.playedAt - b.playedAt);
   const games = await withDecisions(own, new Set(pitching.map(({ gameId }) => gameId)));
+  // Only the team the player was on in a season says how it went. Another team of the player's may
+  // have been in it too.
+  const ownTeams = new Map(own.map(({ id, seasonId }) => [seasonId, teamOfGame.get(id)]));
+  const isOfOwnTeam = (seasonId: string | null, teamId: string) =>
+    seasonId !== null && ownTeams.get(seasonId) === teamId;
+  const teamSeasonGames = [...gamesOf].flatMap(([teamId, all]) =>
+    all.filter(({ seasonId }) => isOfOwnTeam(seasonId, teamId)),
+  );
   const teamGameCounts = new Map<string, number>();
-  for (const { kind, seasonId } of [...gamesOf.values()].flat()) {
+  for (const { kind, seasonId } of teamSeasonGames) {
     if (kind !== "season" || !seasonId) continue;
     teamGameCounts.set(seasonId, (teamGameCounts.get(seasonId) ?? 0) + 1);
   }
@@ -58,7 +71,12 @@ async function loadPlayerRecord(playerId: string): Promise<PlayerRecord> {
     batting: counted(batting),
     pitching: counted(pitching),
     seasonTeams,
-    parts: careerParts(games, seasons, seasonTeams),
+    parts: careerParts({
+      games,
+      seasons,
+      seasonTeams: seasonTeams.filter((t) => isOfOwnTeam(t.seasonId, t.customTeamId)),
+      playoffSeasonIds: playoffSeasonsOf(teamSeasonGames),
+    }),
     teamGameCounts,
   };
 }

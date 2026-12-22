@@ -40,7 +40,12 @@ const StatTable = <Totals,>({
 }: Props<Totals>): React.ReactElement => {
   const [isOpen, setIsOpen] = React.useState(false);
   const seasonCount = leagues.reduce((count, { rows }) => count + rows.length, 0);
-  const hidden = isOpen || seasonCount <= MOST_SEASONS ? 0 : seasonCount - LAST_SEASONS;
+  const canFold = seasonCount > MOST_SEASONS;
+  const isChosenOld = leagues
+    .flatMap(({ rows }) => rows)
+    .slice(0, -LAST_SEASONS)
+    .some(({ part }) => part.key === chosenKey);
+  const hidden = !canFold || isOpen || isChosenOld ? 0 : seasonCount - LAST_SEASONS;
   // The older ones come first.
   let toSkip = hidden;
   const shownLeagues = leagues
@@ -73,12 +78,13 @@ const StatTable = <Totals,>({
     </Tr>
   );
 
-  const main = career ?? others[0];
+  const allRows = [...leagues.flatMap(({ rows }) => rows), older, career, ...others];
+  const main = allRows.find((row) => row?.part.key === chosenKey) ?? career ?? others[0];
   return (
     <>
-      {hidden > 0 && (
-        <AllSeasonsButton type="button" onClick={() => setIsOpen(true)}>
-          Show all {seasonCount} seasons
+      {canFold && !isChosenOld && (
+        <AllSeasonsButton type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
+          {isOpen ? "Show only the last seasons" : `Show all ${seasonCount} seasons`}
         </AllSeasonsButton>
       )}
       <TableScroll role="region" aria-label={caption} tabIndex={0}>
@@ -116,7 +122,7 @@ const StatTable = <Totals,>({
       {main && (
         <>
           <ExtrasTitle>
-            Also in {main.part.label === "Career" ? "the career" : main.part.label}
+            Also in {main.part.label === "Career" ? "the career" : main.part.fullName}
           </ExtrasTitle>
           <Extras>
             {columns

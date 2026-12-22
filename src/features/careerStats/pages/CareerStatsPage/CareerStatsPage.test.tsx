@@ -279,6 +279,18 @@ describe("CareerStatsPage", () => {
     expect(within(table).getByText("Summer (Jul 9, 2026)")).toBeInTheDocument();
   });
 
+  it("names a league after its first season, also when only a later one is known", async () => {
+    const name = "Coast League · Season 2";
+    const teamIds = ["us", "them"];
+    await addSeason(db, { id: "s_2", name, number: 2, firstSeasonId: "s_1", teamIds });
+    await addGame(db, { id: "sg_1", seasonId: "s_2" });
+    await addGame(db, { id: "s_gone:final:1" });
+    open("/stats/us?games=season:s_2");
+    const table = await seasonTable();
+    expect(screen.getByRole("status")).toHaveTextContent("Coast League, Season 2: 1 game");
+    expect(within(table).getByText("Older playoffs")).toBeInTheDocument();
+  });
+
   it("agrees with the career history on games that are in both", async () => {
     await addGame(db, { id: "game_1", batting: { ann: { atBats: 4, hits: 1 } } });
     await addGame(db, { id: "game_2", score: [0, 2] });

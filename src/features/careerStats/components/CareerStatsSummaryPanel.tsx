@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { SeasonLeader, SeasonLeaderKind } from "@blipit/league";
+import { LONGEST_SEASON, type SeasonLeader, type SeasonLeaderKind } from "@blipit/league";
 import { formatRPG, formatWinPct } from "@feat/careerStats/hooks/careerStatsShared";
 import {
   GamesStatus,
@@ -118,7 +118,7 @@ const CareerStatsSummaryPanel: React.FunctionComponent<Props> = ({
       <LeaderCardsRow data-testid="pitching-leaders-row">{PITCHING.map(leaderOf)}</LeaderCardsRow>
       <LeaderPlaceholderText>
         To lead in average, a player needs 3.1 trips to the plate for each team game. For ERA, it is
-        one inning.
+        one inning. No more than {LONGEST_SEASON} team games are asked for.
       </LeaderPlaceholderText>
     </TeamSummarySection>
   );

@@ -39,8 +39,11 @@ export interface StoredGames {
 
 /** What a season gets added to its id when it is imported a second time. */
 const COPY = /-imported-\w+$/;
+/** A saved game that was played on after its league game was over. It counts for no season. */
+const isPlayedCopy = (id: string): boolean => id.startsWith("copy:");
 /** A league game: one from the schedule, or one of the playoffs. Exhibitions have other ids. */
-const isLeagueGameId = (id: string): boolean => id.startsWith("sg_") || isPlayoffGame({ id });
+const isLeagueGameId = (id: string): boolean =>
+  !isPlayedCopy(id) && (id.startsWith("sg_") || isPlayoffGame({ id }));
 
 const runKey = (seed: string, homeScore: number, awayScore: number): string =>
   JSON.stringify([seed, homeScore, awayScore]);

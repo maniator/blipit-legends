@@ -85,7 +85,7 @@ test.describe("Career Stats smoke", () => {
   test("Player Career page shows empty state for unknown player", async ({ page }) => {
     await page.goto("/stats/test_team/players/unknown_player_key_abc");
     await expect(page.getByTestId("player-career-page")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/no batting data/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/no games yet/i)).toBeVisible({ timeout: 10_000 });
   });
 
   test("Career Stats page renders visible content on current viewport", async ({ page }) => {
@@ -177,7 +177,7 @@ test.describe("Career Stats with seeded history", () => {
     // Wait for the table to appear (stats load asynchronously).
     // Use getByRole("button", exact) to target the table-row PlayerLink, not leader cards.
     await expect(playerRowButton(page, "J. Slugger")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("M. Contact")).toBeVisible({ timeout: 5_000 });
+    await expect(playerRowButton(page, "M. Contact")).toBeVisible({ timeout: 5_000 });
   });
 
   test("batting tab shows correct counting stats for J. Slugger", async ({ page }) => {

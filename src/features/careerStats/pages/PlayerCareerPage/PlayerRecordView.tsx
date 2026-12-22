@@ -8,7 +8,7 @@ import GamesPicker from "@feat/careerStats/components/GamesPicker";
 import { useGameChoice } from "@feat/careerStats/hooks/useGameChoice";
 import type { PlayerRecord } from "@feat/careerStats/hooks/usePlayerRecord";
 import { battingTotals, cardRows, pitchingTotals } from "@feat/careerStats/utils/cardRows";
-import { ALL_GAMES, hasChoice } from "@feat/careerStats/utils/gameChoices";
+import { ALL_GAMES, allParts, hasChoice } from "@feat/careerStats/utils/gameChoices";
 import {
   BATTING_COLUMNS,
   PITCHING_COLUMNS,
@@ -91,8 +91,8 @@ const PlayerRecordView: React.FunctionComponent<Props> = ({
   const logged =
     side === "batting" ? batting.filter(isChosen).length : pitching.filter(isChosen).length;
 
-  const battingRows = cardRows(parts, batting, battingTotals);
-  const pitchingRows = cardRows(parts, pitching, pitchingTotals);
+  const battingRows = cardRows({ parts, lines: batting, totalsOf: battingTotals });
+  const pitchingRows = cardRows({ parts, lines: pitching, totalsOf: pitchingTotals });
   const allPitchingRows = [
     ...pitchingRows.leagues.flatMap(({ rows }) => rows),
     ...(pitchingRows.older ? [pitchingRows.older] : []),
@@ -101,6 +101,8 @@ const PlayerRecordView: React.FunctionComponent<Props> = ({
   // Exhibitions and older league games don't say who won and lost them.
   const hasDecisions = allPitchingRows.some(({ totals }) => totals.decisions !== undefined);
   const pitchingColumns = PITCHING_COLUMNS.filter(({ short }) => short !== "W-L" || hasDecisions);
+  const isDefaultEmpty =
+    defaultChoice !== ALL_GAMES && !allParts(parts).some(({ key }) => key === defaultChoice);
   const hasStats = batting.length > 0 || pitching.length > 0;
 
   const tabOf = (tab: "batting" | "pitching", label: string) => (
@@ -153,6 +155,7 @@ const PlayerRecordView: React.FunctionComponent<Props> = ({
           <SectionLabel>Game log</SectionLabel>
           {hasChoice(parts) && <GamesPicker parts={parts} chosen={chosen} onChoose={choose} />}
           <GamesStatus role="status">
+            {isDefaultEmpty && "No regular-season games this season. "}
             {chosen.fullName}: {logged === 0 ? "no games yet" : countOf(logged)}
           </GamesStatus>
           {logged > 0 && side === "batting" && (

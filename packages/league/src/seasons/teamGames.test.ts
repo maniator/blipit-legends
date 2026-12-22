@@ -76,6 +76,12 @@ describe("teamGames", () => {
     ]);
   });
 
+  it("counts a copy of a league game as an exhibition", () => {
+    const copies = [run("copy:save_1:sg_1"), run("copy:save_2:s_1:final:1")];
+    const games = teamGames("us", stored(["s_1"], [scheduled("sg_1", "s_1")], copies));
+    expect(games.map(({ kind }) => kind).sort()).toEqual(["exhibition", "exhibition", "season"]);
+  });
+
   it("knows a watched game of old by its seed and score", () => {
     const watched = run("game_old", { seed: "seed sg_1" });
     const [game, ...rest] = teamGames("us", stored(["s_1"], [scheduled("sg_1", "s_1")], [watched]));

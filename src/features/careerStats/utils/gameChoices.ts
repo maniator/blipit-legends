@@ -14,6 +14,8 @@ export const EXHIBITION_GAMES = "exhibitions";
 /** League games whose season isn't stored any more, as after importing only a career history. */
 export const OLDER_LEAGUE_GAMES = "older";
 
+export const OLDER_PLAYOFF_GAMES = "older-playoffs";
+
 export const seasonChoice = (seasonId: string): string => `season:${seasonId}`;
 export const playoffsChoice = (seasonId: string): string => `playoffs:${seasonId}`;
 const leagueChoice = (firstSeasonId: string): string => `league:${firstSeasonId}`;
@@ -40,7 +42,7 @@ export interface SeasonPart extends GamePart {
 export interface LeaguePart {
   key: string;
   name: string;
-  /** All of the league's regular seasons. */
+  /** All of the league's regular seasons. Without games for someone who was only in playoffs. */
   whole: GamePart;
   /** Oldest first. */
   seasons: SeasonPart[];
@@ -53,29 +55,47 @@ export interface CareerParts {
   playoffs: GamePart | null;
   exhibitions: GamePart | null;
   older: GamePart | null;
+  /** The same for playoffs. They are among `playoffs` too. */
+  olderPlayoffs: GamePart | null;
   /** The one that played last comes first. */
   leagues: LeaguePart[];
 }
 
+/** Null without games. */
 const partOf = (
-  key: string,
-  label: string,
-  games: TeamGame[],
-  rest: Partial<GamePart> = {},
-): GamePart | null => (games.length === 0 ? null : { key, label, fullName: label, games, ...rest });
+  part: Omit<GamePart, "fullName"> & Partial<Pick<GamePart, "fullName">>,
+): GamePart | null => (part.games.length === 0 ? null : { fullName: part.label, ...part });
 
 const dayOf = (time: number): string =>
   new Date(time).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-/** Adds the day it began to every name that stands there more than once. */
+const minuteOf = (time: number): string =>
+  `${dayOf(time)}, ${new Date(time).toLocaleTimeString("en-US", { timeStyle: "short" })}`;
+
+/** Adds the day it began, and the time if need be, to every name that is there more than once. */
 const tellApart = <T extends { createdAt: number }>(items: T[], nameOf: (item: T) => string) => {
+  const isTwinIn = (names: string[], i: number) =>
+    names.filter((name) => name === names[i]).length > 1;
   const names = items.map(nameOf);
-  return new Map(
-    items.map((item, i) => {
-      const isTwin = names.filter((name) => name === names[i]).length > 1;
-      return [item, isTwin ? `${names[i]} (${dayOf(item.createdAt)})` : names[i]];
-    }),
+  const dated = items.map(({ createdAt }, i) =>
+    isTwinIn(names, i) ? `${names[i]} (${dayOf(createdAt)})` : names[i],
   );
+  return new Map(
+    items.map((item, i) => [
+      item,
+      isTwinIn(dated, i) ? `${names[i]} (${minuteOf(item.createdAt)})` : dated[i],
+    ]),
+  );
+};
+
+/** What a league is called: like its first season, also when only a later one is known. */
+const leagueNameOf = (season: SeasonRecord): string => {
+  const { number } = seasonLineOf(season);
+  if (number === 1) return season.name;
+  const name = season.name
+    .replace(new RegExp(` · season ${number}$`, "i"), "")
+    .replace(new RegExp(`(\\bseason) ${number}$`, "i"), "$1");
+  return name || season.name;
 };
 
 /** "Season 2", or the name that the player gave the season. */
@@ -92,18 +112,42 @@ const noteOf = ({ status }: SeasonRecord, isChampion: boolean, isInPlayoffs: boo
   return isInPlayoffs ? "In the playoffs" : undefined;
 };
 
-export function careerParts(
-  games: TeamGame[],
-  seasons: SeasonRecord[],
-  seasonTeams: Pick<SeasonTeamRecord, "id">[],
-): CareerParts {
+const OLDER_NOTE = "Their season isn't on this device";
+const isOfNoSeason = ({ seasonId }: TeamGame): boolean => seasonId === null;
+
+interface Career {
+  /** Oldest first. */
+  games: TeamGame[];
+  seasons: SeasonRecord[];
+  /** The entries of the team in those seasons. Of a player, the team they were on. */
+  seasonTeams: Pick<SeasonTeamRecord, "id">[];
+  /** The seasons in which the team, if not the player, was in the playoffs. */
+  playoffSeasonIds: ReadonlySet<string>;
+}
+
+export function careerParts({
+  games,
+  seasons,
+  seasonTeams,
+  playoffSeasonIds,
+}: Career): CareerParts {
   const teamEntries = new Set(seasonTeams.map(({ id }) => id));
-  const lastPlayed = (part: GamePart) => part.games.at(-1)!.playedAt;
+  const lastPlayed = ({ seasons: own }: LeaguePart) =>
+    Math.max(
+      ...own
+        .flatMap(({ games: g, playoffs }) => [...g, ...(playoffs?.games ?? [])])
+        .map((g) => g.playedAt),
+    );
 
   const firstSeasonIds = new Set(seasons.map((season) => seasonLineOf(season).firstSeasonId));
   const leagues = [...firstSeasonIds].map((firstSeasonId) => {
     const ordered = seasonsOfSameLeague({ id: firstSeasonId }, seasons);
-    return { firstSeasonId, ordered, createdAt: ordered[0].createdAt, name: ordered[0].name };
+    return {
+      firstSeasonId,
+      ordered,
+      createdAt: ordered[0].createdAt,
+      name: leagueNameOf(ordered[0]),
+    };
   });
   const leagueNames = tellApart(leagues, ({ name }) => name);
 
@@ -123,40 +167,67 @@ export function careerParts(
           key: seasonChoice(season.id),
           label,
           fullName,
-          note: noteOf(season, isChampion, inPlayoffs.length > 0),
+          note: noteOf(season, isChampion, playoffSeasonIds.has(season.id)),
           games: own.filter(({ kind }) => kind === "season"),
           season,
           isChampion,
-          playoffs: partOf(playoffsChoice(season.id), "Playoffs", inPlayoffs, {
+          playoffs: partOf({
+            key: playoffsChoice(season.id),
+            label: "Playoffs",
             fullName: `${fullName}, playoffs`,
+            games: inPlayoffs,
           }),
         },
       ];
     });
-    const whole = partOf(
-      leagueChoice(league.firstSeasonId),
-      "All seasons",
-      parts.flatMap((part) => part.games),
-      { fullName: `${name}, all seasons` },
-    );
-    return whole ? [{ key: league.firstSeasonId, name, whole, seasons: parts }] : [];
+    if (parts.length === 0) return [];
+    const whole: GamePart = {
+      key: leagueChoice(league.firstSeasonId),
+      label: "All seasons",
+      fullName: `${name}, all seasons`,
+      games: parts.flatMap((part) => part.games),
+    };
+    return [{ key: league.firstSeasonId, name, whole, seasons: parts }];
   });
 
   const ofKind = (kind: TeamGame["kind"]) => games.filter((game) => game.kind === kind);
   return {
     all: { key: ALL_GAMES, label: "All games", fullName: "All games", games },
-    league: partOf(LEAGUE_GAMES, "League games", ofKind("season")),
-    playoffs: partOf(PLAYOFF_GAMES, "Playoffs", ofKind("playoffs")),
-    exhibitions: partOf(EXHIBITION_GAMES, "Exhibitions", ofKind("exhibition")),
-    older: partOf(
-      OLDER_LEAGUE_GAMES,
-      "Older league games",
-      ofKind("season").filter(({ seasonId }) => seasonId === null),
-      { note: "Their season isn't on this device" },
-    ),
-    leagues: leagueParts.sort((a, b) => lastPlayed(b.whole) - lastPlayed(a.whole)),
+    league: partOf({ key: LEAGUE_GAMES, label: "League games", games: ofKind("season") }),
+    playoffs: partOf({ key: PLAYOFF_GAMES, label: "Playoffs", games: ofKind("playoffs") }),
+    exhibitions: partOf({
+      key: EXHIBITION_GAMES,
+      label: "Exhibitions",
+      games: ofKind("exhibition"),
+    }),
+    older: partOf({
+      key: OLDER_LEAGUE_GAMES,
+      label: "Older league games",
+      note: OLDER_NOTE,
+      games: ofKind("season").filter(isOfNoSeason),
+    }),
+    olderPlayoffs: partOf({
+      key: OLDER_PLAYOFF_GAMES,
+      label: "Older playoffs",
+      note: OLDER_NOTE,
+      games: ofKind("playoffs").filter(isOfNoSeason),
+    }),
+    leagues: leagueParts.sort((a, b) => lastPlayed(b) - lastPlayed(a)),
   };
 }
+
+export const NO_PARTS: CareerParts = careerParts({
+  games: [],
+  seasons: [],
+  seasonTeams: [],
+  playoffSeasonIds: new Set(),
+});
+
+/** The seasons whose playoffs any of `games` was in. */
+export const playoffSeasonsOf = (games: TeamGame[]): Set<string> =>
+  new Set(
+    games.flatMap(({ kind, seasonId }) => (kind === "playoffs" && seasonId ? [seasonId] : [])),
+  );
 
 /** Every part that can be picked. */
 export const allParts = (parts: CareerParts): GamePart[] =>
@@ -166,11 +237,12 @@ export const allParts = (parts: CareerParts): GamePart[] =>
     parts.playoffs,
     parts.exhibitions,
     parts.older,
+    parts.olderPlayoffs,
     ...parts.leagues.flatMap(({ whole, seasons }) => [
       whole,
       ...seasons.flatMap((season) => [season, season.playoffs]),
     ]),
-  ].filter((part): part is GamePart => part !== null);
+  ].filter((part): part is GamePart => part === parts.all || Boolean(part?.games.length));
 
 /** Whether there is anything to choose between. */
 export const hasChoice = (parts: CareerParts): boolean =>

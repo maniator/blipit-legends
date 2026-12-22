@@ -23,7 +23,7 @@ export function formatDate(createdAt: number): string {
 
 export function usePlayerCareerData(playerId: string | undefined) {
   const navigate = useNavigate();
-  const { state } = useLocation();
+  const { state, search } = useLocation();
   const { teamId } = useParams<{ teamId?: string }>();
 
   // Fetch the team doc directly from DB by its ID — no array scan needed.
@@ -52,9 +52,9 @@ export function usePlayerCareerData(playerId: string | undefined) {
       const path = teamId
         ? `/stats/${encodeURIComponent(teamId)}/players/${encodeURIComponent(id)}`
         : `/stats/players/${encodeURIComponent(id)}`;
-      navigate(path, { replace: true, state });
+      navigate(path + search, { replace: true, state });
     },
-    [navigate, teamId, state],
+    [navigate, teamId, state, search],
   );
 
   const shirtNumber = React.useMemo(

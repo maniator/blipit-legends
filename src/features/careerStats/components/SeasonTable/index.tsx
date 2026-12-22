@@ -68,7 +68,7 @@ type Props = { parts: CareerParts; chosen: GamePart; onChoose: (key: string) => 
 const SeasonTable: React.FunctionComponent<Props> = ({ parts, chosen, onChoose }) => {
   const [isOpen, setIsOpen] = React.useState(false);
   const titleId = React.useId();
-  const { all, exhibitions, older, leagues } = parts;
+  const { all, exhibitions, older, olderPlayoffs, leagues } = parts;
   const seasonCount = leagues.reduce((count, { seasons }) => count + seasons.length, 0);
 
   const rowOf = (part: GamePart, rest: Partial<RowProps> = {}) => (
@@ -136,6 +136,7 @@ const SeasonTable: React.FunctionComponent<Props> = ({ parts, chosen, onChoose }
         ))}
         <tbody>
           {older && rowOf(older)}
+          {olderPlayoffs && rowOf(olderPlayoffs)}
           {exhibitions && rowOf(exhibitions)}
           {rowOf(all, { isTotal: true })}
         </tbody>

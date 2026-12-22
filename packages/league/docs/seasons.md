@@ -74,7 +74,7 @@ Seasons of the same league share a line (`seasonLine.ts`): the ID of the first s
 
 - Before 2026-12-22 a watched league game was saved under an ID of its own. It is matched to the schedule by its seed and score.
 - A season that was imported twice is there twice. Its copy only adds games that the original doesn't have.
-- A league game whose season isn't stored any more keeps its kind, without a season.
+- A league game whose season isn't stored any more keeps its kind, without a season. One that was watched before 2026-12-22 can't be told from an exhibition then.
 
 ## Looking back
 

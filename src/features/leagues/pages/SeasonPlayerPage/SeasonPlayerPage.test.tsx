@@ -235,7 +235,7 @@ describe("SeasonPlayerPage", () => {
     expect(card.slice(1).map((row) => [row[0], ...row.slice(1, 4), row.at(-1)])).toEqual([
       ["Tomato Ball", "Tomato Ball"],
       ["Season 1Playing now", "2", "20", "4", ".200"],
-      ["Career", "2", "20", "4", ".200"],
+      ["CareerRegular seasons", "2", "20", "4", ".200"],
       ["Exhibitions", "1", "10", "9", ".900"],
     ]);
     expect(log[0][0]).toBe("Day");
@@ -250,6 +250,15 @@ describe("SeasonPlayerPage", () => {
       expect(screen.getByRole("status")).toHaveTextContent("Exhibitions: 1 game"),
     );
     expect(tables()[1][0][0]).toBe("Date");
+  });
+
+  it("says so when the player has no games this season", async () => {
+    await addStats("game_1", 9, 2);
+    open(zion);
+    await screen.findByText("Exhibitions");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "No regular-season games this season. All games: 1 game",
+    );
   });
 
   it("never says that nothing is there while it is still looking", async () => {

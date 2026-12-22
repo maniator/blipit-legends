@@ -20,7 +20,7 @@ const PLATE_APPEARANCES_PER_GAME = 3.1;
 /** What the majors ask of an ERA champion: one inning for each team game. */
 const OUTS_PER_GAME = 3;
 /** Games of a team in the longest season. Over several seasons, no more than this is asked for. */
-export const LONGEST_SEASON = 42;
+export const LONGEST_SEASON = 60;
 
 type Line = { gameId: string; teamId: string; playerId: string };
 

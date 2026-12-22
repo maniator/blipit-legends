@@ -51,7 +51,8 @@ const SeasonPlayerPageInner: React.FunctionComponent = () => {
     [seasonTeams],
   );
 
-  const state = useLocation().state as SeasonPlayerLocationState;
+  const location = useLocation();
+  const state = location.state as SeasonPlayerLocationState;
   const backLabel = state?.openedFrom ?? (team ? seasonTeamName(team) : "Team");
 
   // Players replace each other in the history, so the page before is always the one to go back to.
@@ -60,7 +61,10 @@ const SeasonPlayerPageInner: React.FunctionComponent = () => {
 
   // Replaces the address, so that the phone's Back button leads out from any player.
   const showPlayer = ({ id }: TeamPlayer) =>
-    navigate(seasonPlayerPath(seasonId, seasonTeamId, id), { replace: true, state });
+    navigate(seasonPlayerPath(seasonId, seasonTeamId, id) + location.search, {
+      replace: true,
+      state,
+    });
 
   return (
     <PlayerCareerContainer data-testid="season-player">

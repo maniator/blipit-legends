@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, parsePath, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,7 +56,7 @@ const open = (path: string, state: unknown = null) => {
       { path: "/stats/players/:playerId", element: <PlayerCareerPage /> },
       { path: "*", element: <p>Elsewhere</p> },
     ],
-    { initialEntries: ["/before", { pathname: path, state }], initialIndex: 1 },
+    { initialEntries: ["/before", { ...parsePath(path), state }], initialIndex: 1 },
   );
   render(<RouterProvider router={router} />);
   return router;
@@ -201,7 +201,7 @@ describe("PlayerCareerPage", () => {
     await screen.findByRole("table", { name: "Pitching by season" });
     expect(screen.getByRole("columnheader", { name: "Wins and losses" })).toBeInTheDocument();
     const rows = rowsOf("Pitching by season");
-    expect(rows.find(([name]) => name === "Career")![2]).toBe("1-0");
+    expect(rows.find(([name]) => name!.startsWith("Career"))![2]).toBe("1-0");
     expect(rows.find(([name]) => name === "Exhibitions")![2]).toBe("—");
   });
 
@@ -223,6 +223,62 @@ describe("PlayerCareerPage", () => {
     });
     open("/stats/us/players/arm");
     await screen.findByRole("table", { name: "Pitching by season" });
+    expect(rowsOf("Pitching by season").find(([name]) => name === "Career")![2]).toBe("1-0");
+  });
+
+  it("gives a title only to the team the player was on that season", async () => {
+    const teamIds = ["us", "them", "champs"];
+    await addSeason(db, { id: "s_1", name: "Alpha", teamIds, champion: "champs" });
+    await addSeason(db, { id: "s_2", name: "Beta", teamIds, createdAt: 2 });
+    const batting = { bat: { atBats: 4, hits: 1 } };
+    await addGame(db, { id: "sg_1", seasonId: "s_1", batting });
+    await addGame(db, { id: "sg_2", seasonId: "s_1", home: "champs", away: "them" });
+    // Then the player went to the champions.
+    await addGame(db, { id: "sg_3", seasonId: "s_2", home: "champs", away: "them", batting });
+    open("/stats/us/players/bat");
+    expect(await screen.findByText("Career")).toBeInTheDocument();
+    expect(screen.queryByText(/champions/i)).not.toBeInTheDocument();
+  });
+
+  it("lists more numbers of the picked line, and keeps the pick for the next player", async () => {
+    await addLongCareer(db);
+    const router = open("/stats/us/players/bat");
+    expect(await screen.findByText("Also in the career")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Gamma League, Season 2/ }));
+    expect(await screen.findByText("Also in Gamma League, Season 2")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("player-career-next"));
+    await screen.findByRole("heading", { name: "Morgan Hayes" });
+    expect(router.state.location.search).toBe("?games=season%3AGamma2");
+  });
+
+  it("shows an old season that is picked, though old ones are folded away", async () => {
+    await addLongCareer(db);
+    open("/stats/us/players/bat?games=season:Alpha1");
+    const row = await screen.findByRole("button", { name: "Alpha League, Season 1" });
+    expect(row).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("lets someone who was only in the playoffs pick them", async () => {
+    await addSeason(db, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
+    const batting = { bat: { atBats: 4, hits: 1 } };
+    await addGame(db, { id: "s_1:final:1", seasonId: "s_1", batting });
+    await addGame(db, { id: "game_1", batting });
+    open("/stats/us/players/bat");
+    const picker = await screen.findByTestId("career-games-select");
+    fireEvent.change(picker, { target: { value: "playoffs:s_1" } });
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Alpha, Season 1, playoffs: 1 game"),
+    );
+  });
+
+  it("doesn't let a tied game hide wins and losses", async () => {
+    await addSeason(db, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
+    const pitching = { arm: { outsPitched: 27 } };
+    const decision = { winnerId: "arm", loserId: "x" };
+    await addGame(db, { id: "sg_1", seasonId: "s_1", pitching, decision });
+    await addGame(db, { id: "sg_2", seasonId: "s_1", gameDay: 1, score: [2, 2], pitching });
+    open("/stats/us/players/arm");
+    await screen.findByText("Career");
     expect(rowsOf("Pitching by season").find(([name]) => name === "Career")![2]).toBe("1-0");
   });
 });

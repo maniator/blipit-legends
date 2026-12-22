@@ -29,11 +29,15 @@ export interface CardRows<Totals> {
 type Line = { gameId: string };
 
 /** The rows that have any of `lines` in them. Seasons go from the oldest down, as on a real card. */
-export function cardRows<L extends Line, Totals>(
-  parts: CareerParts,
-  lines: L[],
-  totalsOf: (lines: L[], games: TeamGame[]) => Totals | undefined,
-): CardRows<Totals> {
+export function cardRows<L extends Line, Totals>({
+  parts,
+  lines,
+  totalsOf,
+}: {
+  parts: CareerParts;
+  lines: L[];
+  totalsOf: (lines: L[], games: TeamGame[]) => Totals | undefined;
+}): CardRows<Totals> {
   const rowOf = (part: GamePart | null): CardRow<Totals>[] => {
     if (!part) return [];
     const ids = new Set(part.games.map(({ id }) => id));
@@ -42,7 +46,14 @@ export function cardRows<L extends Line, Totals>(
     return totals ? [{ part, totals }] : [];
   };
   const [older = null] = rowOf(parts.older);
-  const [career = null] = rowOf(parts.league && { ...parts.league, label: "Career" });
+  const [career = null] = rowOf(
+    parts.league && {
+      ...parts.league,
+      label: "Career",
+      // Otherwise it looks as if it should be the sum of all the lines.
+      note: parts.playoffs || parts.exhibitions ? "Regular seasons" : undefined,
+    },
+  );
   return {
     leagues: [...parts.leagues]
       .reverse()
@@ -58,7 +69,9 @@ export const battingTotals = (
   lines: BatterGameStatRecord[],
 ): TeamCareerBattingStatsRow | undefined => totalBattingByPlayer(lines)[0];
 
-/** With the pitcher's wins and losses, if they are known of every one of the games. */
+const isTie = ({ runsFor, runsAgainst }: TeamGame): boolean => runsFor === runsAgainst;
+
+/** With the pitcher's wins and losses, if they are known of every game that somebody won. */
 export function pitchingTotals(
   lines: PitcherGameStatRecord[],
   games: TeamGame[],
@@ -66,7 +79,9 @@ export function pitchingTotals(
   const [totals] = totalPitchingByPlayer(lines);
   if (!totals) return undefined;
   const own = new Set(lines.map(({ gameId }) => gameId));
-  const decisions = games.filter(({ id }) => own.has(id)).map(({ decision }) => decision);
+  const decisions = games
+    .filter((game) => own.has(game.id) && !isTie(game))
+    .map(({ decision }) => decision);
   if (!decisions.every((decision) => decision !== null)) return totals;
   const wins = decisions.filter(({ winnerId }) => winnerId === totals.playerId).length;
   const losses = decisions.filter(({ loserId }) => loserId === totals.playerId).length;
