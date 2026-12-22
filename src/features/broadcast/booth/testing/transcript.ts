@@ -192,7 +192,7 @@ export const airGame = (
 export const asScript = (beats: SpokenBeat[]): string =>
   beats
     .flatMap(({ beat, lines }) =>
-      lines.map((l) => `${l.speaker === "color" ? "JOSIE" : "WALT "} [${beat}] ${l.text}`),
+      lines.map((l) => `${l.speaker === "color" ? "JIM" : "WALT "} [${beat}] ${l.text}`),
     )
     .join("\n");
 

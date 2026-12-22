@@ -15,7 +15,7 @@ import { viewTokens } from "./tokens";
 import { buildView, largestDeficit } from "./view";
 import { spell } from "./words";
 
-/** How likely Josie is to have something to say about a play, 0–1. */
+/** How likely Jim is to have something to say about a play, 0–1. */
 const appetite = (booth: Booth, event: PitchEvent, significance: number): number => {
   if (!event.result) return 0;
   const base = booth.style === "radio" ? 0.42 : 0.22;
