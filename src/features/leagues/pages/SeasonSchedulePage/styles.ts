@@ -83,29 +83,6 @@ export const GameRowHome = styled.span`
   ${teamColumn}
 `;
 
-/** For upright phones, which have no room for two full names. */
-export const ShortTeamName = styled.span`
-  ${mq.notMobile} {
-    display: none;
-  }
-
-  ${mq.phoneLandscape} {
-    display: none;
-  }
-`;
-
-export const FullTeamName = styled.span`
-  display: none;
-
-  ${mq.notMobile} {
-    display: inline;
-  }
-
-  ${mq.phoneLandscape} {
-    display: inline;
-  }
-`;
-
 /** Shows that a finished game can be opened. */
 export const GameRowArrow = styled.span`
   color: ${({ theme }) => theme.colors.textHint};

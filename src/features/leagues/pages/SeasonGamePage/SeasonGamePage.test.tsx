@@ -64,7 +64,6 @@ const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => 
 });
 
 const playedGame: GameBreakdown = {
-  seasonId: "s_1",
   gameDay: 2,
   innings: 9,
   lineScore: [
@@ -179,6 +178,15 @@ describe("SeasonGamePage", () => {
     expect(screen.getByTestId("final-score")).toHaveTextContent("AWY 2, HOM 6");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.queryByTestId("pitcher-results")).not.toBeInTheDocument();
+  });
+
+  it("credits no pitcher when the runs by inning weren't saved", () => {
+    open({ ...playedGame, lineScore: null, pitchersOfRecord: null, missing: ["line-score"] });
+    expect(screen.getByTestId("missing-line-score")).toHaveTextContent(
+      "the winning and losing pitcher aren't known",
+    );
+    expect(screen.queryByTestId("pitcher-results")).not.toBeInTheDocument();
+    expect(screen.queryByText(/SV/)).not.toBeInTheDocument();
   });
 
   it.each([

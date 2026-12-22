@@ -1,18 +1,10 @@
 import * as React from "react";
 
-import {
-  DividerTd,
-  Table,
-  Td,
-  TeamFullLabel,
-  TeamMobileLabel,
-  TeamTd,
-  TeamTh,
-  Th,
-} from "@feat/gameplay/components/LineScore/styles";
+import { DividerTd, Table, Td, Th } from "@feat/gameplay/components/LineScore/styles";
+import TeamName from "@feat/leagues/components/TeamName";
 import type { GameBreakdown } from "@feat/leagues/storage/gameBreakdown";
 
-import { LineScoreScroller } from "./styles";
+import { LineScoreScroller, LineScoreTeamTd, LineScoreTeamTh } from "./styles";
 
 const AWAY = 0;
 const HOME = 1;
@@ -32,7 +24,7 @@ const BoxLineScore: React.FunctionComponent<Props> = ({ teams, lineScore }) => {
       <Table aria-label="Runs by inning">
         <thead>
           <tr>
-            <TeamTh scope="col">Team</TeamTh>
+            <LineScoreTeamTh scope="col">Team</LineScoreTeamTh>
             {lineScore[AWAY].map((_, index) => (
               <Th key={index} scope="col">
                 {index + 1}
@@ -50,10 +42,9 @@ const BoxLineScore: React.FunctionComponent<Props> = ({ teams, lineScore }) => {
         <tbody>
           {([AWAY, HOME] as const).map((side) => (
             <tr key={side}>
-              <TeamTd title={teams[side].names.full}>
-                <TeamMobileLabel>{teams[side].names.short}</TeamMobileLabel>
-                <TeamFullLabel>{teams[side].names.full}</TeamFullLabel>
-              </TeamTd>
+              <LineScoreTeamTd title={teams[side].names.full}>
+                <TeamName names={teams[side].names} />
+              </LineScoreTeamTd>
               {lineScore[AWAY].map((_, index) => (
                 <Td key={index}>{cellOf(side, index)}</Td>
               ))}

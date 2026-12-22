@@ -1,4 +1,6 @@
 import { StatsTable, Td, Th } from "@feat/careerStats/styles";
+import { TeamTd, TeamTh } from "@feat/gameplay/components/LineScore/styles";
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export const PageTitle = styled.h1`
@@ -17,6 +19,19 @@ export const GameMeta = styled.p`
 export const LineScoreScroller = styled.div`
   flex: none;
   overflow-x: auto;
+`;
+
+/** Sideways phones show full names here, which the live line score doesn't. */
+export const LineScoreTeamTh = styled(TeamTh)`
+  ${mq.phoneLandscape} {
+    max-width: 160px;
+  }
+`;
+
+export const LineScoreTeamTd = styled(TeamTd)`
+  ${mq.phoneLandscape} {
+    max-width: 160px;
+  }
 `;
 
 export const FinalScore = styled.p`

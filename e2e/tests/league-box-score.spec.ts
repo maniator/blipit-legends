@@ -30,6 +30,20 @@ test.describe("League box score", { tag: "@league" }, () => {
     );
     expect(overflow).toBeLessThanOrEqual(0);
 
+    const player = page
+      .getByRole("table", { name: /pitching$/ })
+      .last()
+      .getByRole("button")
+      .first();
+    await player.scrollIntoViewIfNeeded();
+    const playerBefore = (await player.boundingBox())!.y;
+    await player.click();
+    await expect(page.getByTestId("box-line-score")).toHaveCount(0);
+    await page.goBack();
+    await expect
+      .poll(async () => Math.abs((await player.boundingBox())!.y - playerBefore))
+      .toBeLessThan(3);
+
     await page.getByRole("button", { name: "Back to schedule" }).click();
     await expect(lastGame).toBeVisible();
     await expect

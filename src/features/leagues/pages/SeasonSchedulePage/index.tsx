@@ -2,7 +2,9 @@ import * as React from "react";
 
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { GameActionBtn } from "@feat/leagues/components/styles";
+import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import {
   type GameBreakdownLocationState,
@@ -21,7 +23,6 @@ import {
   DayHeader,
   DaySection,
   FinishedGameRow,
-  FullTeamName,
   GameRow,
   GameRowActions,
   GameRowArrow,
@@ -31,20 +32,12 @@ import {
   GameRowStatus,
   PageTitle,
   ScheduleList,
-  ShortTeamName,
 } from "./styles";
-import { useKeepScheduleSpot } from "./useKeepScheduleSpot";
 
 const UNKNOWN_AWAY: SeasonTeamNames = { full: "Away", short: "AWAY" };
 const UNKNOWN_HOME: SeasonTeamNames = { full: "Home", short: "HOME" };
 
-/** Shows the full name where there is room for it. */
-const TeamName: React.FunctionComponent<{ names: SeasonTeamNames }> = ({ names }) => (
-  <>
-    <ShortTeamName>{names.short}</ShortTeamName>
-    <FullTeamName>{names.full}</FullTeamName>
-  </>
-);
+const rowId = (gameId: string) => `schedule-game-${gameId}`;
 
 // ---------------------------------------------------------------------------
 // Inner component — requires SeasonContextProvider
@@ -97,9 +90,14 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
     return [...map.entries()].sort(([a], [b]) => a - b);
   }, [games]);
 
-  const { pageRef, rowId, rememberSpot } = useKeepScheduleSpot(
-    loading || gamesLoading ? 0 : games.length,
-  );
+  const { pageRef, rememberSpot } = useReturnToSpot(season ? games.length : 0);
+
+  const handleOpenBoxScore = (event: React.MouseEvent, gameId: string) => {
+    // The second tap of a double tap would open the page twice, and Back would seem stuck.
+    if (event.detail > 1) event.preventDefault();
+    const opensElsewhere = event.ctrlKey || event.metaKey || event.shiftKey;
+    if (!opensElsewhere) rememberSpot(rowId(gameId));
+  };
 
   if (loading || gamesLoading) {
     return (
@@ -166,7 +164,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
                       id={rowId(game.id)}
                       to={gameBreakdownPath(season.id, game.id)}
                       state={state}
-                      onClick={() => rememberSpot(game.id)}
+                      onClick={(event) => handleOpenBoxScore(event, game.id)}
                       aria-label={`${away.full} ${awayScore}, ${home.full} ${homeScore}. Open the box score`}
                       data-testid={`game-row-${game.id}`}
                     >

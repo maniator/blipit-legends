@@ -77,4 +77,10 @@ describe("SeasonSchedulePage", () => {
     fireEvent.click(row);
     expect(screen.getByText('/leagues/s_1/games/sg_1 {"fromSchedule":true}')).toBeInTheDocument();
   });
+
+  it("ignores the second tap of a double tap", () => {
+    openSchedule("complete", { status: "completed", boxscore: { awayScore: 2, homeScore: 5 } });
+    fireEvent.click(screen.getByRole("link", { name: /Open the box score/ }), { detail: 2 });
+    expect(screen.getByText("/ null")).toBeInTheDocument();
+  });
 });

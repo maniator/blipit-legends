@@ -1,13 +1,12 @@
 import * as React from "react";
 
-import { TotalsRow } from "@feat/careerStats/styles";
+import { PlayerLink, TotalsRow } from "@feat/careerStats/styles";
 import { formatIP } from "@feat/careerStats/utils/computePitcherGameStats";
 import type { TeamBreakdown } from "@feat/leagues/storage/gameBreakdown";
 import type { PitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
 
 import type { BatterGameStatRecord, PitcherGameStatRecord } from "@storage/types";
 
-import PlayerName from "./PlayerName";
 import {
   BoxTable,
   HitNotes,
@@ -63,21 +62,27 @@ const describeHits = (batters: BatterGameStatRecord[]) =>
     return hitters.length > 0 ? [{ label, text: hitters.join(", ") }] : [];
   });
 
+/** Gets the id of the tapped row too, to come back to it. */
+export type OpenPlayer = (playerId: string, rowId: string) => void;
+
 type StatTableProps<Row> = {
   title: string;
   label: string;
+  /** Starts the id of each row, so a player who also pitched has one in both tables. */
+  rowIdPrefix: string;
   rows: Row[];
   columns: Column<Row>[];
-  playerPath: (playerId: string) => string;
+  onOpenPlayer: OpenPlayer;
   markOf?: (row: Row) => string | null;
 };
 
 const StatTable = <Row extends { playerId: string; nameAtGameTime: string }>({
   title,
   label,
+  rowIdPrefix,
   rows,
   columns,
-  playerPath,
+  onOpenPlayer,
   markOf,
 }: StatTableProps<Row>) => {
   const write = ({ format = String }: Column<Row>, value: number) => format(value);
@@ -96,10 +101,13 @@ const StatTable = <Row extends { playerId: string; nameAtGameTime: string }>({
       <tbody>
         {rows.map((row) => {
           const mark = markOf?.(row);
+          const rowId = `${rowIdPrefix}-${row.playerId}`;
           return (
-            <tr key={row.playerId}>
+            <tr key={row.playerId} id={rowId}>
               <NameTd>
-                <PlayerName name={row.nameAtGameTime} path={playerPath(row.playerId)} />
+                <PlayerLink type="button" onClick={() => onOpenPlayer(row.playerId, rowId)}>
+                  {row.nameAtGameTime}
+                </PlayerLink>
                 {mark && <PitcherMark> ({mark})</PitcherMark>}
               </NameTd>
               {columns.map((column) => (
@@ -129,12 +137,13 @@ export const pitcherMark = (
   { playerId, saves, holds, blownSaves }: PitcherGameStatRecord,
   ofRecord: PitchersOfRecord | null,
 ): string | null => {
+  // The winning pitcher can't also get the save or a hold, so those need a known winner.
+  const canHaveSaveOrHold = ofRecord !== null && playerId !== ofRecord.winnerId;
   const marks = [
     playerId === ofRecord?.winnerId && "W",
     playerId === ofRecord?.loserId && "L",
-    // The winning pitcher can't also get the save or a hold.
-    playerId !== ofRecord?.winnerId && saves > 0 && "SV",
-    playerId !== ofRecord?.winnerId && holds > 0 && "HLD",
+    canHaveSaveOrHold && saves > 0 && "SV",
+    canHaveSaveOrHold && holds > 0 && "HLD",
     blownSaves > 0 && "BS",
   ].filter(Boolean);
   return marks.length > 0 ? marks.join(", ") : null;
@@ -143,11 +152,11 @@ export const pitcherMark = (
 type Props = {
   team: TeamBreakdown;
   pitchersOfRecord: PitchersOfRecord | null;
-  playerPath: (playerId: string) => string;
+  onOpenPlayer: OpenPlayer;
 };
 
-const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, playerPath }) => {
-  const { batters, pitchers, names } = team;
+const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, onOpenPlayer }) => {
+  const { batters, pitchers, names, customTeamId } = team;
   const hitNotes = describeHits(batters);
   return (
     <TeamSection aria-label={names.full}>
@@ -156,9 +165,10 @@ const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, playe
         <StatTable
           title="Batting"
           label={`${names.full} batting`}
+          rowIdPrefix={`batting-${customTeamId}`}
           rows={batters}
           columns={BATTING_COLUMNS}
-          playerPath={playerPath}
+          onOpenPlayer={onOpenPlayer}
         />
       )}
       {hitNotes.length > 0 && (
@@ -175,9 +185,10 @@ const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, playe
         <StatTable
           title="Pitching"
           label={`${names.full} pitching`}
+          rowIdPrefix={`pitching-${customTeamId}`}
           rows={pitchers}
           columns={PITCHING_COLUMNS}
-          playerPath={playerPath}
+          onOpenPlayer={onOpenPlayer}
           markOf={(row) => pitcherMark(row, pitchersOfRecord)}
         />
       )}

@@ -41,7 +41,6 @@ export type MissingPart =
   | "player-stats";
 
 export interface GameBreakdown {
-  seasonId: string;
   gameDay: number;
   innings: number | null;
   /** Runs in each inning. A pair, like every pair here, is [away, home]. */
@@ -101,6 +100,10 @@ async function findCompletedGame(
   );
   return olderRun ? (olderRun.toJSON() as CompletedGameRecord) : null;
 }
+
+/** Older runs counted the inning after the last out, which was never played, if the visitors won. */
+const inningsOfOlderRun = ({ innings, homeScore, awayScore }: CompletedGameRecord): number =>
+  awayScore > homeScore ? innings - 1 : innings;
 
 /** @returns Null when the game doesn't exist or isn't finished. */
 export async function loadGameBreakdown(
@@ -162,9 +165,9 @@ export async function loadGameBreakdown(
   }
 
   return {
-    seasonId: game.seasonId,
     gameDay: game.gameDay,
-    innings: isForfeit || wasNeverPlayed ? null : (saved.innings ?? run?.innings ?? null),
+    innings:
+      isForfeit || wasNeverPlayed ? null : (saved.innings ?? (run ? inningsOfOlderRun(run) : null)),
     lineScore,
     teams,
     pitchersOfRecord:

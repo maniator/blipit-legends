@@ -5,6 +5,7 @@
  */
 import * as React from "react";
 
+import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
 import type {
   GameBreakdown,
   MissingPart,
@@ -26,28 +27,35 @@ const MISSING_NOTES: Record<MissingPart, string> = {
   "never-played":
     "This game was skipped before skipped games were really played. Only its score was made up and saved, so there are no innings or player stats to show.",
   forfeit: "One of the teams no longer existed, so this game was a 9–0 forfeit. Nobody played.",
-  "line-score": "This is an older game. Its runs by inning weren't saved.",
+  "line-score":
+    "This is an older game. Its runs by inning weren't saved, so the winning and losing pitcher aren't known.",
   "player-stats": "This game's player stats weren't saved.",
 };
 
 const pitchersWithResults = ({ teams, pitchersOfRecord }: GameBreakdown) => {
   const pitchers = teams.flatMap((team) => team.pitchers);
+  if (!pitchersOfRecord) return [];
   const nameOf = (id: string | undefined) =>
     pitchers.find(({ playerId }) => playerId === id)?.nameAtGameTime;
   const saver = pitchers.find(
-    ({ playerId, saves }) => saves > 0 && playerId !== pitchersOfRecord?.winnerId,
+    ({ playerId, saves }) => saves > 0 && playerId !== pitchersOfRecord.winnerId,
   );
   return [
-    { result: "Win", name: nameOf(pitchersOfRecord?.winnerId) },
-    { result: "Loss", name: nameOf(pitchersOfRecord?.loserId) },
+    { result: "Win", name: nameOf(pitchersOfRecord.winnerId) },
+    { result: "Loss", name: nameOf(pitchersOfRecord.loserId) },
     { result: "Save", name: saver?.nameAtGameTime },
   ].filter(({ name }) => name !== undefined);
 };
 
-const playerPathIn = (team: TeamBreakdown) => (playerId: string) =>
-  `/stats/${encodeURIComponent(team.customTeamId)}/players/${encodeURIComponent(playerId)}`;
+const playerPath = ({ customTeamId }: TeamBreakdown, playerId: string) =>
+  `/stats/${encodeURIComponent(customTeamId)}/players/${encodeURIComponent(playerId)}`;
 
-const Breakdown: React.FunctionComponent<{ breakdown: GameBreakdown }> = ({ breakdown }) => {
+type BreakdownProps = {
+  breakdown: GameBreakdown;
+  onOpenPlayer: (path: string, rowId: string) => void;
+};
+
+const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenPlayer }) => {
   const { teams, lineScore, innings, gameDay, missing, pitchersOfRecord } = breakdown;
   const [away, home] = teams;
   const extraInnings = innings !== null && innings !== REGULATION_INNINGS ? ` (${innings})` : "";
@@ -89,7 +97,7 @@ const Breakdown: React.FunctionComponent<{ breakdown: GameBreakdown }> = ({ brea
               key={team.customTeamId}
               team={team}
               pitchersOfRecord={pitchersOfRecord}
-              playerPath={playerPathIn(team)}
+              onOpenPlayer={(playerId, rowId) => onOpenPlayer(playerPath(team, playerId), rowId)}
             />
           ),
       )}
@@ -97,7 +105,9 @@ const Breakdown: React.FunctionComponent<{ breakdown: GameBreakdown }> = ({ brea
   );
 };
 
-const Content: React.FunctionComponent<{ loaded: LoadedBreakdown }> = ({ loaded }) => {
+type ContentProps = Pick<BreakdownProps, "onOpenPlayer"> & { loaded: LoadedBreakdown };
+
+const Content: React.FunctionComponent<ContentProps> = ({ loaded, onOpenPlayer }) => {
   switch (loaded.status) {
     case "loading":
       return <EmptyState title="Loading…" body="Loading the game." />;
@@ -111,7 +121,7 @@ const Content: React.FunctionComponent<{ loaded: LoadedBreakdown }> = ({ loaded 
         />
       );
     case "ready":
-      return <Breakdown breakdown={loaded.breakdown} />;
+      return <Breakdown breakdown={loaded.breakdown} onOpenPlayer={onOpenPlayer} />;
   }
 };
 
@@ -124,6 +134,13 @@ const SeasonGamePage: React.FunctionComponent = () => {
   }>();
   const loaded = useGameBreakdown(seasonGameId);
 
+  const { pageRef, rememberSpot } = useReturnToSpot(loaded.status === "ready" ? 1 : 0);
+
+  const openPlayer = (path: string, rowId: string) => {
+    rememberSpot(rowId);
+    navigate(path);
+  };
+
   const goBack = () => {
     const { fromSchedule } = (state ?? {}) as GameBreakdownLocationState;
     if (fromSchedule) navigate(-1);
@@ -131,13 +148,13 @@ const SeasonGamePage: React.FunctionComponent = () => {
   };
 
   return (
-    <PageContainer data-testid="season-game">
+    <PageContainer ref={pageRef} data-testid="season-game">
       <PageHeader>
         <BackBtn type="button" onClick={goBack} aria-label="Back to schedule">
           ← Schedule
         </BackBtn>
       </PageHeader>
-      <Content loaded={loaded} />
+      <Content loaded={loaded} onOpenPlayer={openPlayer} />
     </PageContainer>
   );
 };

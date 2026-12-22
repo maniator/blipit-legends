@@ -183,8 +183,15 @@ describe("loadGameBreakdown", () => {
     await addBatter("game_x", "away_b2");
     const { teams, innings, missing } = (await loadGameBreakdown(db, "old"))!;
     expect(teams[0].batters.map(({ playerId }) => playerId)).toEqual(["away_b2", "away_bench"]);
-    expect(innings).toBe(10);
+    expect(innings).toBe(9);
     expect(missing).toContain("line-score");
+  });
+
+  it("counts the innings of an old game that the home team won as they were saved", async () => {
+    const score = { homeScore: 4, awayScore: 3 };
+    await addGame("old", { status: "completed", boxscore: score });
+    await addRun("game_x", { ...score, innings: 11, seed: "old" });
+    expect((await loadGameBreakdown(db, "old"))!.innings).toBe(11);
   });
 
   it("shows only the score when nothing else was saved", async () => {
