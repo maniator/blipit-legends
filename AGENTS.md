@@ -1,6 +1,6 @@
 # AGENTS.md — Copilot Coding Agent Instructions
 
-This repository is `maniator/blipit-legends`. All agent-routing guidance, custom agent descriptions, gotchas, and key file references live in the canonical sources below — this file is intentionally a thin pointer to avoid duplication.
+This repository is `gumlark/blipit-legends`. All agent-routing guidance, custom agent descriptions, gotchas, and key file references live in the canonical sources below — this file is intentionally a thin pointer to avoid duplication.
 
 | What you need                                                   | Where to look                                                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |

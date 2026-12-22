@@ -222,7 +222,7 @@ describe("LeaguesHubPage after a season", () => {
     expect(screen.queryByTestId("leader-hr")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Regular season" })).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Reno Owls Your team 1 0/ })).toBeInTheDocument();
-    expect(screen.getByTestId("best-game-biggest-win")).toHaveTextContent(/Game \d of the final/);
+    expect(screen.getByTestId("best-game-biggest-win")).toHaveTextContent(/The final, game \d/);
 
     fireEvent.click(within(screen.getByTestId("final-card")).getAllByRole("link")[0]);
     expect(router.state.location.state).toEqual({ openedFrom: "Leagues" });
@@ -289,6 +289,8 @@ describe("LeaguesHubPage after a season", () => {
     expect(screen.queryByTestId("season-recap")).not.toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Season a: Reno Owls" })).toBeInTheDocument();
     expect(screen.getByTestId("hub-past-seasons")).toBeInTheDocument();
+    // The league of the last season never finished one, so there is nothing to go on from.
+    expect(screen.queryByTestId("next-champion-banner")).not.toBeInTheDocument();
   });
 
   it("crowns the stored champion, also when another team led the standings", async () => {
@@ -319,6 +321,34 @@ describe("LeaguesHubPage after a season", () => {
     expect(playNextSeason).toHaveBeenCalledExactlyOnceWith("a");
     finish({ id: "next" } as SeasonRecord);
     await waitFor(() => expect(router.state.location.pathname).toBe("/leagues/next"));
+  });
+
+  it("starts the next season from the empty banner, once", async () => {
+    await addSeason("a");
+    let finish = (_: SeasonRecord) => {};
+    vi.mocked(playNextSeason).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const router = open();
+    const button = await screen.findByRole("button", { name: /^Who’s next\? Play season 2$/ });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent("Starting…");
+    expect(playNextSeason).toHaveBeenCalledExactlyOnceWith("a");
+    finish({ id: "next" } as SeasonRecord);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/leagues/next"));
+  });
+
+  it("says on the empty banner which league plays on when the banners are of several", async () => {
+    await addSeason("a", { createdAt: 1 });
+    await addSeason("b", { createdAt: 2, championTeamId: "b_suns" });
+    vi.mocked(playNextSeason).mockRejectedValue(new Error("These teams were deleted: Owls."));
+    open();
+    const button = await screen.findByTestId("next-champion-banner");
+    expect(button).toHaveTextContent("Season b · Season 2");
+    fireEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent("These teams were deleted: Owls.");
+    expect(playNextSeason).toHaveBeenCalledExactlyOnceWith("b");
+    expect(button).toBeEnabled();
   });
 
   it("says why the league can't go on", async () => {

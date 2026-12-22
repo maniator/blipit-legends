@@ -7,7 +7,13 @@
  */
 import "fake-indexeddb/auto";
 
-import { divisionsOf, seasonsOfSameLeague } from "@blipit/league";
+import {
+  divisionsOf,
+  FINAL_FORMAT,
+  FOUR_TEAM_FORMAT,
+  seasonsOfSameLeague,
+  TWO_LEAGUE_FORMAT,
+} from "@blipit/league";
 import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamStore";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -245,8 +251,7 @@ describe("a season of two leagues with divisions", () => {
 
     expect(season.leagues.map(({ teamIds }) => teamIds.length)).toEqual([8, 8]);
     expect(divisionsOf(season).map(({ teamIds }) => teamIds.length)).toEqual([4, 4, 4, 4]);
-    // Until both leagues have playoffs, the best record wins the title.
-    expect(season.playoffFormat).toBeNull();
+    expect(season.playoffFormat).toBe(TWO_LEAGUE_FORMAT);
     const teams = await store.getSeasonTeams(season.id);
     for (const league of season.leagues) {
       const own = teams.filter(({ leagueId }) => leagueId === league.id);
@@ -255,9 +260,32 @@ describe("a season of two leagues with divisions", () => {
     await checkSchedule(season);
   });
 
-  it("keeps the divisions in the next season", async () => {
+  it("keeps the player's divisions, in this season and the next", async () => {
     await insertTeams();
-    const first = await store.createSeason(input);
+    const order = TEAM_IDS.map((_, i) => 15 - i);
+    const first = await store.createSeason({
+      ...input,
+      divisionSetup: { order, names: { league_east: "Coast", league_east_north: "Harbor" } },
+    });
+    expect(first.leagues.map(({ name }) => name)).toEqual(["Coast", "West League"]);
+    expect(divisionsOf(first)[0]).toEqual({
+      id: "league_east_north",
+      leagueId: "league_east",
+      name: "Harbor",
+      teamIds: TEAM_IDS.slice(12).reverse(),
+    });
+    await checkSchedule(first);
+    // The rivals of the division meet twelve times, the others of the league six.
+    const teams = await store.getSeasonTeams(first.id);
+    const idOf = (teamId: string) => teams.find((t) => t.customTeamId === teamId)!.id;
+    const meetings = async (a: string, b: string) =>
+      (await store.getSeasonGames(first.id)).filter((game) =>
+        [idOf(a), idOf(b)].every((id) =>
+          [game.homeSeasonTeamId, game.awaySeasonTeamId].includes(id),
+        ),
+      ).length;
+    expect(await meetings(TEAM_IDS[15], TEAM_IDS[12])).toBe(12);
+    expect(await meetings(TEAM_IDS[15], TEAM_IDS[11])).toBe(6);
     const doc = await db.seasons.findOne(first.id).exec();
     await doc!.patch({ status: "complete", completedAt: 5 });
 
@@ -282,6 +310,16 @@ describe("a season of two leagues with divisions", () => {
     expect(new Set(names).size).toBe(16);
     expect(names.join()).not.toMatch(/\d/);
     expect(teams.map((t) => t.customTeamId)).toContain(season.userCustomTeamId);
+  });
+
+  it.each([
+    [{ order: [0, 1, 2], names: {} }, "exactly one division"],
+    [{ order: null, names: { league_west: "East League" } }, "can't both be called"],
+  ])("refuses divisions that don't work, and saves nothing", async (divisionSetup, reason) => {
+    await insertTeams();
+    await expect(store.createSeason({ ...input, divisionSetup })).rejects.toThrow(reason);
+    expect(await db.seasons.find().exec()).toHaveLength(0);
+    expect(await db.seasonTeams.find().exec()).toHaveLength(0);
   });
 
   it("refuses another number of teams, and saves nothing", async () => {
@@ -357,6 +395,19 @@ describe("playNextSeason", () => {
     const teams = await store.getSeasonTeams(second.id);
     expect(teams.map(({ customTeamId }) => customTeamId).sort()).toEqual(TEAM_IDS);
     expect(await store.getSeasonGames(second.id, "scheduled")).toHaveLength(56);
+  });
+
+  it("keeps the playoffs that the player chose for the league", async () => {
+    const first = await playFirstSeason();
+    expect(first.playoffFormat).toBe(FINAL_FORMAT);
+    await db.seasons.findOne(first.id).patch({ playoffFormat: FOUR_TEAM_FORMAT });
+    expect((await store.playNextSeason(first.id)).playoffFormat).toBe(FOUR_TEAM_FORMAT);
+  });
+
+  it("gives a league from before the playoffs the final", async () => {
+    const first = await playFirstSeason();
+    await db.seasons.findOne(first.id).patch({ playoffFormat: null });
+    expect((await store.playNextSeason(first.id)).playoffFormat).toBe(FINAL_FORMAT);
   });
 
   it("leaves the finished season as it was", async () => {

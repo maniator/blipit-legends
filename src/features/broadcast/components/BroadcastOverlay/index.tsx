@@ -20,7 +20,7 @@ import MorePanel from "../MorePanel";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
 import ReplayBar from "../ReplayBar";
 import Scorebug from "../Scorebug";
-import { scorebugView, thirdOutView } from "../scorebugView";
+import { pitchReading, scorebugView, thirdOutView } from "../scorebugView";
 import SeatBar from "../SeatBar";
 import SeatCall from "../SeatCall";
 import SeatPicker from "../SeatPicker";
@@ -56,6 +56,7 @@ const NO_EXTRAS: readonly MoreItem[] = [];
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   teams,
   revealed,
+  thrown,
   settings,
   onSettingsChange,
   playback,
@@ -96,6 +97,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     pacing: settings.pacing,
     held: playback.paused || replaying || autoReplay,
     unfolding: playback.unfolding,
+    pregame: playback.pregame,
+    underway: playback.onSkip !== null,
     deciding,
   });
 
@@ -191,7 +194,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   const onRadio = settings.watching === "radio";
   const { idle: controlsIdle, dismissed } = useIdleControls(overlayRef, {
-    held: playback.paused || replay !== null || (state.gameOver && highlights === null),
+    held:
+      playback.paused ||
+      replay !== null ||
+      // The way past the introductions stays in sight as long as they last.
+      playback.pregame !== null ||
+      (state.gameOver && highlights === null),
     locked: deciding || panel !== null || onRadio,
     tapEndsReplay: autoReplay || replayComing,
   });
@@ -231,7 +239,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       {hasLogo && <StationLogo cornerFree={controlsIdle || replaying} />}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
-          <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
+          <Scorebug
+            view={view}
+            teams={teams}
+            teamNames={state.teamLabels}
+            pitch={pitchReading(thrown)}
+          />
           {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
           {highlights && (
             <ReplayTag data-testid="highlights-tag">
