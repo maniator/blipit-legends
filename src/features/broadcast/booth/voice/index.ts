@@ -33,12 +33,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   let onStudio = false;
   const current = () => (onStudio && studio ? studio : backup);
 
-  const demote = (reason: string, slow = false) => {
+  const demote = (reason: string, hopeless = false) => {
     if (!studio) return;
     const old = studio;
     studio = null;
     onStudio = false;
-    if (slow) rememberSlowDevice();
+    if (hopeless) rememberSlowDevice();
     onKindChange?.(backup.kind, reason);
     old.dispose();
   };

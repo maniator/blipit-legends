@@ -11,9 +11,12 @@ import { createSynthPool, planWorkers } from "./synthPool";
 export interface NeuralOptions extends Omit<SynthPoolOptions, "onFailure" | "onClip"> {
   /** Where speech goes, normally `StadiumAudio.boothInput`. Null until audio is unlocked. */
   output: () => AudioNode | null;
-  /** Called once if this device cannot keep up or the model will not start. */
-  onUnusable: (reason: string, slow?: boolean) => void;
-  /** Called once if this device makes speech comfortably faster than it is spoken. */
+  /**
+   * Called once if this device cannot keep up or the model will not start. `hopeless` means that
+   * making speech took longer than saying it, so the next game need not find out again.
+   */
+  onUnusable: (reason: string, hopeless?: boolean) => void;
+  /** Called once, as soon as this device makes speech faster than it is spoken. */
   onProven?: () => void;
 }
 
@@ -22,10 +25,12 @@ const CALL_GRACE_MS = 900;
 const TALK_GRACE_MS = 2200;
 /** This many late lines in a row means the device is too slow after all. */
 const MISSES_ALLOWED = 3;
-/** Clips timed before judging the device. The one before them is slower, and not counted. */
-const TRIAL_CLIPS = 4;
+/** The device is judged by its latest clips. The very first one is slower, and not counted. */
+const JUDGED_CLIPS = 4;
+/** It gets this many clips to keep up: the first ones are made while the stadium still loads. */
+const TRIAL_CLIPS = 24;
 /** Making a clip may take this share of its length. The game needs the rest of the device. */
-const COMFORTABLE = 0.6;
+const COMFORTABLE = 0.8;
 export const TOO_SLOW = "This device is too slow for the studio voices.";
 const SPLIT_OVER = 70;
 const MIN_PART = 24;
@@ -72,23 +77,29 @@ export const createNeuralEngine = (options: NeuralOptions): VoiceEngine => {
   const timers = createPausableTimers();
   const player = createClipPlayer();
   const workers = poolOptions.plan?.workers ?? planWorkers().workers;
-  let clips = 0;
-  let made = 0;
-  let lasts = 0;
+  const timed: { made: number; lasts: number }[] = [];
+  /** Seconds spent making each second of speech. */
+  const effort = (clips: typeof timed) =>
+    clips.reduce((sum, { made }) => sum + made, 0) /
+    clips.reduce((sum, { lasts }) => sum + lasts, 0);
+  let warm = false;
   let judged = false;
   const giveUp = () => {
     judged = true;
-    onUnusable(TOO_SLOW, true);
+    onUnusable(TOO_SLOW, timed.length >= JUDGED_CLIPS && effort(timed) > 1);
   };
   const time = (madeInS: number, lastsS: number) => {
     // A page in the background is slowed down by the browser, which says nothing of the device.
-    if (judged || document.hidden || clips++ === 0) return;
-    made += madeInS / workers;
-    lasts += lastsS;
-    if (clips <= TRIAL_CLIPS) return;
-    judged = true;
-    if (made <= lasts * COMFORTABLE) onProven?.();
-    else giveUp();
+    if (judged || document.hidden) return;
+    if (!warm) {
+      warm = true;
+      return;
+    }
+    timed.push({ made: madeInS / workers, lasts: lastsS });
+    if (timed.length >= JUDGED_CLIPS && effort(timed.slice(-JUDGED_CLIPS)) <= COMFORTABLE) {
+      judged = true;
+      onProven?.();
+    } else if (timed.length >= TRIAL_CLIPS) giveUp();
   };
   const pool = createSynthPool({
     ...poolOptions,
