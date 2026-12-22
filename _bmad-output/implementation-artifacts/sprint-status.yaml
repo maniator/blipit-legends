@@ -662,9 +662,9 @@ development_status:
     description: "Story 18.18: After 18.17. Needs the owner's yes"
 
   18-20-try-the-new-engine-by-link:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 18.20: For the owner, on a phone. Goes in after PR 380"
+    description: "Story 18.20: For the owner, on a phone. PR 452"
 
   18-19-finer-running-fielding-and-scoring:
     status: backlog
