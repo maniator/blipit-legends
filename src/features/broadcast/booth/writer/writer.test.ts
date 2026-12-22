@@ -170,7 +170,7 @@ describe("commentary writer over complete games", () => {
     for (const { tv } of aired) {
       const color = aboutTheGame(tv).flatMap((b) => b.lines.filter((l) => l.speaker === "color"));
       const texts = color.map((l) => l.text);
-      // Josie does not repeat herself in close succession, and rarely at all.
+      // Jim does not repeat himself in close succession, and rarely at all.
       texts.forEach((t, i) => expect(texts.slice(i + 1, i + 9)).not.toContain(t));
       expect(new Set(texts).size / texts.length).toBeGreaterThan(0.75);
       const calls = tv.flatMap((b) => b.lines.map((l) => l.text));

@@ -35,7 +35,7 @@ const STORY_GAP = 4;
 const CALLBACK_GAP = 40;
 /** Exchanges before the same subject may come up again. */
 const TOPIC_SPACING = 6;
-/** Josie's old pitcher is a treat, so she is rationed outside the longer stories. */
+/** Jim's old pitcher is a treat, so he is rationed outside the longer stories. */
 const BEV_LIMIT = 2;
 
 const isStory = (e: Exchange) => e.id.startsWith("story_");

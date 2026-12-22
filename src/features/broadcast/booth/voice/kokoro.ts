@@ -45,7 +45,7 @@ const DELIVERY: Record<Energy, Delivery> = {
 
 export const deliveryFor = (energy: Energy): Delivery => DELIVERY[energy];
 
-/** Style vector for a line: Walt is an original blend of two voices, Josie a single one. */
+/** Style vector for a line: Walt is an original blend of two voices, Jim a single one. */
 export const styleFor = (
   voices: VoiceBank,
   speaker: Announcer,

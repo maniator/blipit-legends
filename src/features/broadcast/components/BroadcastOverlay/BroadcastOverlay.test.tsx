@@ -545,7 +545,7 @@ describe("controls", () => {
     const { update } = setup({}, { caption });
     expect(screen.queryByTestId("broadcast-caption")).toBeNull();
     update({}, { caption, settings: { ...DEFAULT_BROADCAST_SETTINGS, captions: true } });
-    expect(screen.getByTestId("broadcast-caption")).toHaveTextContent("JosieHe sat on that one.");
+    expect(screen.getByTestId("broadcast-caption")).toHaveTextContent("JimHe sat on that one.");
   });
 });
 

@@ -1,7 +1,7 @@
 import type { ManagerStory } from "../managerMoves";
 
 /**
- * A move and what followed it: Walt states the facts, Josie has the last word. Nobody is named,
+ * A move and what followed it: Walt states the facts, Jim has the last word. Nobody is named,
  * so every pair works in any game and can be recorded as it stands.
  */
 export const MANAGER_STORY: Record<ManagerStory, readonly (readonly [string, string])[]> = {

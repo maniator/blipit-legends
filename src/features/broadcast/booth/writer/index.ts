@@ -57,7 +57,7 @@ const withStory = (booth: Booth, next: () => BoothLine[]): BoothLine[] => {
   return [...story, ...next()];
 };
 
-/** A run gets the whole wait to itself, so Josie follows on directly if there is time left. */
+/** A run gets the whole wait to itself, so Jim follows on directly if there is time left. */
 const withReaction = (
   booth: Booth,
   { event, significance }: WriterRequest,
