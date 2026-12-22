@@ -148,6 +148,7 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
   await skipDrawing(page);
   await page.addInitScript((k) => {
     const LONGEST_FRAME = 100;
+    const slowed = window as { clockSpeed?: number };
     const now = performance.now.bind(performance);
     const timeout = window.setTimeout.bind(window);
     const stopTimeout = window.clearTimeout.bind(window);
@@ -200,7 +201,7 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
       timeout(again, 0);
       const elapsed = now() - real;
       real += elapsed;
-      clock += Math.min(elapsed * k, LONGEST_FRAME);
+      clock += Math.min(elapsed * (slowed.clockSpeed ?? k), LONGEST_FRAME);
       for (const [id, timer] of [...timers].sort((a, b) => a[1].due - b[1].due)) {
         if (timer.due > clock || !timers.has(id)) continue;
         if (timer.every === null) timers.delete(id);
@@ -214,3 +215,9 @@ export const fastForward = async (page: Page, speed = 20): Promise<void> => {
     again();
   }, speed);
 };
+
+/** Changes the speed `fastForward` set, for example to press buttons that go away by themselves. */
+export const setClockSpeed = (page: Page, speed: number): Promise<void> =>
+  page.evaluate((k) => {
+    (window as { clockSpeed?: number }).clockSpeed = k;
+  }, speed);

@@ -118,15 +118,45 @@ export const createSeats = (design: ParkDesign, quality: QualityLevel, light = 1
   const material = seatMaterial();
   material.color.setScalar(light);
   const meshes = [new Mesh(near, material), new Mesh(far, material)];
+  const filmed = instanced(farSeat(design.seat), seats.length);
+  const filmedMesh = new Mesh(filmed, material);
+  filmedMesh.visible = false;
   const group = new Group();
   meshes.forEach((m) => {
     m.receiveShadow = true;
     group.add(m);
   });
+  group.add(filmedMesh);
   const view = createView();
   let drawn = "";
+  let drawnFilm = "";
   return {
     group,
+    /** Plain seats for a second camera, until the function it returns is called. */
+    film: (camera: Camera): (() => void) => {
+      const ids = view.sections(camera).map(({ id }) => id).sort((a, b) => a - b); // prettier-ignore
+      if (ids.join() !== drawnFilm) {
+        drawnFilm = ids.join();
+        const list = filmed.getAttribute("place") as InstancedBufferAttribute;
+        let n = 0;
+        for (const id of ids) {
+          const { start, count } = ranges[id]!;
+          list.array.set(places.subarray(start * 4, (start + count) * 4), n * 4);
+          n += count;
+        }
+        filmed.instanceCount = n;
+        list.clearUpdateRanges();
+        list.addUpdateRange(0, n * 4);
+        list.needsUpdate = true;
+      }
+      const shown = meshes.map((m) => m.visible);
+      meshes.forEach((m) => (m.visible = false));
+      filmedMesh.visible = filmed.instanceCount > 0;
+      return () => {
+        meshes.forEach((m, i) => (m.visible = shown[i]!));
+        filmedMesh.visible = false;
+      };
+    },
     update: (camera: Camera): void => {
       const visible = view.sections(camera);
       const key = visible.map((v) => v.id * 2 + Number(v.pixels > 70)).sort((a, b) => a - b).join(); // prettier-ignore
@@ -154,6 +184,7 @@ export const createSeats = (design: ParkDesign, quality: QualityLevel, light = 1
     dispose: (): void => {
       near.dispose();
       far.dispose();
+      filmed.dispose();
       material.dispose();
     },
   };

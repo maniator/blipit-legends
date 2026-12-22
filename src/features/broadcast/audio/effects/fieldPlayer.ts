@@ -37,7 +37,8 @@ export const createFieldPlayer = (
       counts.set(sound, count + 1);
       const source = ctx.createBufferSource();
       source.buffer = take(sound, count % TAKES);
-      sounding.start(source, { gain, destination: stage.place(at) });
+      const { node, seconds } = stage.place(at);
+      sounding.start(source, { gain, destination: node, when: ctx.currentTime + seconds });
     },
   };
 };

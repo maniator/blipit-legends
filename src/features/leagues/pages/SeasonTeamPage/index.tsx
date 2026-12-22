@@ -7,13 +7,33 @@ import type {
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
+import { seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
+import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import StatusPill from "@shared/components/StatusPill";
 import { useNavigate, useParams } from "react-router";
-import { useLiveRxQuery } from "rxdb/plugins/react";
 
-import { PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
+import { PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
+
+/** A player's name and position, which open the player's stats. */
+const RosterPlayer: React.FunctionComponent<{ id: unknown; name: string; role: string }> = ({
+  id,
+  name,
+  role,
+}) => {
+  const { seasonId = "", seasonTeamId = "" } = useParams();
+  const label = (
+    <>
+      <PitcherName>{name}</PitcherName>
+      <PitcherRole>{role}</PitcherRole>
+    </>
+  );
+  // Without an ID there are no stats to look up.
+  if (typeof id !== "string" || !id) return label;
+  return <PlayerLink to={seasonPlayerPath(seasonId, seasonTeamId, id)}>{label}</PlayerLink>;
+};
 
 // ---------------------------------------------------------------------------
 // Inner component — requires SeasonContextProvider
@@ -35,14 +55,9 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     [seasonId, seasonTeamId],
   );
 
-  const { results: gameResults, loading: gamesLoading } = useLiveRxQuery<SeasonGameRecord>({
-    collection: "seasonGames",
-    query: gamesQuery,
-  });
-
-  const games = React.useMemo(
-    () => gameResults.map((d) => d.toJSON() as unknown as SeasonGameRecord),
-    [gameResults],
+  const { records: games, loading: gamesLoading } = useStoredRecords<SeasonGameRecord>(
+    "seasonGames",
+    gamesQuery,
   );
 
   const playerStateQuery = React.useMemo(
@@ -52,16 +67,8 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     [seasonId, seasonTeamId],
   );
 
-  const { results: playerStateResults, loading: playerStatesLoading } =
-    useLiveRxQuery<SeasonPlayerStateRecord>({
-      collection: "seasonPlayerState",
-      query: playerStateQuery,
-    });
-
-  const playerStates = React.useMemo(
-    () => playerStateResults.map((d) => d.toJSON() as unknown as SeasonPlayerStateRecord),
-    [playerStateResults],
-  );
+  const { records: playerStates, loading: playerStatesLoading } =
+    useStoredRecords<SeasonPlayerStateRecord>("seasonPlayerState", playerStateQuery);
 
   const teamRecord = React.useMemo<SeasonTeamRecord | null>(
     () => seasonTeams.find((t) => t.id === seasonTeamId) ?? null,
@@ -119,10 +126,6 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
   }
 
   const snap = teamRecord.rosterSnapshot as Record<string, unknown>;
-  const snapCity = typeof snap.city === "string" && snap.city ? snap.city : "";
-  const snapName = typeof snap.name === "string" ? snap.name : teamRecord.customTeamId;
-  const teamName = snapCity ? `${snapCity} ${snapName}` : snapName;
-
   const completedGames = games.filter((g) => g.status === "completed");
 
   let wins = 0;
@@ -171,7 +174,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <PageTitle>{teamName}</PageTitle>
+      <PageTitle>{seasonTeamName(teamRecord)}</PageTitle>
       <RecordLine>
         {wins}–{losses}
         {ties > 0 ? `–${ties}` : ""}
@@ -186,8 +189,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
               const position = typeof player.position === "string" ? player.position : "";
               return (
                 <PitcherRow key={`lineup-${i}`}>
-                  <PitcherName>{playerName}</PitcherName>
-                  <PitcherRole>{position}</PitcherRole>
+                  <RosterPlayer id={player.id} name={playerName} role={position} />
                 </PitcherRow>
               );
             })}
@@ -204,8 +206,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
               const position = typeof player.position === "string" ? player.position : "";
               return (
                 <PitcherRow key={`bench-${i}`}>
-                  <PitcherName>{playerName}</PitcherName>
-                  <PitcherRole>{position}</PitcherRole>
+                  <RosterPlayer id={player.id} name={playerName} role={position} />
                 </PitcherRow>
               );
             })}
@@ -233,8 +234,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
               const pillTooltip = `${daysRest} day${daysRest === 1 ? "" : "s"} rest · availability ${Math.round(availability * 100)}%`;
               return (
                 <PitcherRow key={playerId || pitcherName}>
-                  <PitcherName>{pitcherName}</PitcherName>
-                  <PitcherRole>{role}</PitcherRole>
+                  <RosterPlayer id={playerId} name={pitcherName} role={role} />
                   <StatusPill variant={pillVariant} title={pillTooltip} />
                 </PitcherRow>
               );

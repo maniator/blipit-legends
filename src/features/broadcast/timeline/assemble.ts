@@ -15,8 +15,8 @@ import type { ActorDraft } from "./actorDraft";
 import { coachCrosses } from "./coachWalk";
 import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
-import { behindRail, doorFor, lastPart, wayIn, wayOut } from "./dugoutWay";
-import { keepApart } from "./keepApart";
+import { behindRail, doorFor, lastPart, wayFromSeat, wayIn, wayOut } from "./dugoutWay";
+import { keepApart, spotAt } from "./keepApart";
 import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
@@ -368,7 +368,7 @@ const secondsNeeded = (
     const from = origin?.at ?? dugoutSpot(member.team!);
     const lane =
       origin && isInDugout(origin)
-        ? [from, ...wayOut(member.team!, member.role), waitingSpot(member.team!)]
+        ? [from, ...wayFromSeat(from, member.team!, member.role), waitingSpot(member.team!)]
         : [];
     const metres = distance(from, member.at);
     const stays = roams(member.role) && metres < CLOSE_ENOUGH;
@@ -456,6 +456,16 @@ interface AssembleOptions {
   wait?: number;
 }
 
+/** Metres within which two hitters on their way are in each other's. */
+const TOO_CLOSE = 1.1;
+/** Longest the next hitter waits for the first one, seconds. */
+const LETS_BY = 4;
+const comeTogether = ({ track, arrival }: ActorDraft, first: ActorDraft): boolean => {
+  for (let t = 0; t < arrival + 0.5; t += 0.1)
+    if (distance(spotAt(track.path, t), spotAt(first.track.path, t)) < TOO_CLOSE) return true;
+  return false;
+};
+
 /** Puts everyone the state calls for on the field, walking on from wherever they were. */
 export const assemble = (
   draft: ScriptDraft,
@@ -490,11 +500,12 @@ export const assemble = (
   const comingOut = ({ role, team, at }: CastMember): GroundPoint[] => {
     const seat = origins.get(role);
     if (seat) {
-      const out = [seat.at, ...wayOut(team!, role)];
+      const out = [seat.at, ...wayFromSeat(seat.at, team!, role)];
       return role === "batter" ? [...out, waitingSpot(team!), at] : [...out, at];
     }
     if (role === "batter") return [...wayOut(team!, role, 2), waitingSpot(team!), at];
     if (role === "on_deck") return [...wayOut(team!, role, 1), at];
+    if (role.startsWith("runner")) return [...wayOut(team!, role, 3), at];
     const mates = fresh.filter((m) => doorFor(m.role) === doorFor(role) && m.team === team);
     const behind = mates.length - 1 - mates.findIndex((m) => m.role === role);
     return inFile([wayIn(team!, role)[0], at], behind);
@@ -532,12 +543,14 @@ export const assemble = (
     // Picked up along the way, someone is already facing where they go.
     const cutTo = distance(source, at) > 0.3;
     const next = plan && !plan.jogTo ? plan.route[1] : (still[0] ?? member.at);
-    const actor = draft.add({
-      ...member,
-      at,
-      yaw: (cutTo ? null : origin?.yaw) ?? (inPlace ? member.yaw : yawToward(at, next)),
-      idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",
-    });
+    const enter = (): ActorDraft =>
+      draft.add({
+        ...member,
+        at,
+        yaw: (cutTo ? null : origin?.yaw) ?? (inPlace ? member.yaw : yawToward(at, next)),
+        idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",
+      });
+    const actor = enter();
     if (staying) resetInBox(actor, member, { from: start + 0.5, until: deadline, vary });
     // The first hitter keeps clear of the plate while the pitcher warms up.
     else if (plan) comeToBat(actor, member, { plan, start, deadline, waits: runsOut });
@@ -548,14 +561,24 @@ export const assemble = (
         others,
         lane: still.slice(0, -1),
       });
-    else if (!inPlace)
-      bring(actor, member, {
-        start,
+    else if (!inPlace) {
+      const errand = {
         deadline,
         others: runner ? [] : others,
         near: roams(member.role) ? CLOSE_ENOUGH : undefined,
         lane: still.slice(0, -1),
-      });
+      };
+      bring(actor, member, { ...errand, start });
+      // In from the field, the next hitter lets the first one go by, rather than get to the circle
+      // at the same time. Out of the dugout they come in file.
+      const first =
+        member.role === "on_deck" && origin && !seated ? draft.actors.get("batter") : undefined;
+      let second = actor;
+      for (let wait = 0.5; first && wait < LETS_BY && comeTogether(second, first); wait += 0.5) {
+        second = enter();
+        bring(second, member, { ...errand, start: start + wait });
+      }
+    }
   }
   // The side going off runs round the fielders already at their posts.
   const posted = BREAKS.has(kind)

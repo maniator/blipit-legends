@@ -20,6 +20,7 @@ import {
   fenceAt,
   HOME_PLATE_U,
   LOW_WALL_HEIGHT,
+  NET,
   offsetPoint,
   stops,
   WALL_LENGTH,
@@ -220,8 +221,7 @@ export const createFences = (
   boardMesh.receiveShadow = true;
 
   const netting = new MeshBuilder();
-  const from = gaps[0]! - half - 6;
-  const to = gaps[1]! + half + 6;
+  const { from, to } = NET;
   const cell = 1 / 0.2;
   netting.strip(
     span(from, to, 0.12, LOW_WALL_HEIGHT, 3),

@@ -120,6 +120,7 @@ const TransportBar: React.FunctionComponent<Props> = ({
         onClick={() => onTogglePanel("more")}
         aria-expanded={openPanel === "more"}
         aria-label="More"
+        data-testid="more-button"
         title="More"
       >
         <Icon name="more" />

@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import type { ClipView } from "@feat/broadcast/director/Director";
+import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { PregameBoard } from "@feat/broadcast/timeline/types";
 import type { ContextValue, DecisionType, PlayEvent, State } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
@@ -66,6 +68,8 @@ const setup = (
       unfolding: false,
     },
     replay: null,
+    highlights: null,
+    onWatchHighlights: null,
     fullscreen: { active: false, onToggle: vi.fn() },
     floating: null,
     picture: { autoLevel: "medium", size: () => null, onResetView: vi.fn() },
@@ -643,6 +647,94 @@ describe("final card", () => {
     expect(onNewGame).toHaveBeenCalled();
     press("Hide");
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
+  });
+});
+
+describe("highlights", () => {
+  const { events, final } = playGame(42);
+  const homer = events.find((event) => event.kind === "pitch" && event.runs > 0)!;
+  const clip = (patch: Partial<ClipView> = {}): ClipView => ({
+    kind: "highlights",
+    script: buildPlayScript(homer, { stage: null, pacing: "realistic" }),
+    index: 1,
+    count: 6,
+    cover: "open",
+    revealed: false,
+    ...patch,
+  });
+  const controls = (patch: Partial<ClipView> = {}) => ({
+    clip: clip(patch),
+    partial: false,
+    onNext: vi.fn(),
+    onPrevious: vi.fn(),
+    onExit: vi.fn(),
+  });
+  const shownScore = () =>
+    [0, 1].map((i) => Number(screen.getByTestId(`bug-score-${i}`).textContent));
+
+  it("are offered on the final card, unless nothing was seen", () => {
+    const onWatchHighlights = vi.fn();
+    const { update } = setup(final, { onWatchHighlights });
+    press("Watch highlights");
+    expect(onWatchHighlights).toHaveBeenCalledOnce();
+    update(final, { onWatchHighlights: null });
+    expect(screen.getByTestId("broadcast-final")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Watch highlights" })).toBeNull();
+  });
+
+  it("show the score and inning as they stood, then as the play left them", () => {
+    const { update } = setup(final, { highlights: controls() });
+    expect(shownScore()).toEqual(homer.before.score);
+    const caption = screen.getByTestId("highlight-caption");
+    expect(caption).toHaveTextContent(`of the ${homer.inning}`);
+    // The pitch has not been thrown yet.
+    expect(caption).toHaveTextContent(/batting$/);
+    expect(caption.querySelector("strong")).toBeNull();
+    expect(screen.getByTestId("highlights-tag")).toBeInTheDocument();
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    update(final, { highlights: controls({ revealed: true }) });
+    expect(shownScore()).toEqual(homer.after.score);
+    expect(caption.querySelector("strong")).not.toBeNull();
+    update(final, { highlights: null });
+    expect(shownScore()).toEqual(final.score);
+    expect(screen.getByTestId("broadcast-final")).toBeInTheDocument();
+  });
+
+  it("say when plays from before a reload are missing", () => {
+    setup(final, { highlights: { ...controls(), partial: true } });
+    expect(screen.getByTestId("highlights-tag")).toHaveTextContent("since you came back");
+  });
+
+  it("hand the keyboard back to the final card", () => {
+    const onWatchHighlights = vi.fn();
+    const { update } = setup(final, { highlights: controls(), onWatchHighlights });
+    update(final, { highlights: null, onWatchHighlights });
+    expect(screen.getByRole("button", { name: "Watch highlights" })).toHaveFocus();
+  });
+
+  it("ignore keys pressed in a dialog in front of them", () => {
+    const highlights = controls();
+    setup(final, { highlights });
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    document.body.append(dialog);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    dialog.remove();
+    expect(highlights.onExit).not.toHaveBeenCalled();
+  });
+
+  it("can be stepped through and left by button or key", () => {
+    const highlights = controls();
+    setup(final, { highlights });
+    expect(screen.getByRole("button", { name: "Next highlight" })).toHaveFocus();
+    press("Next highlight");
+    press("Previous highlight");
+    press("Done");
+    fireEvent.keyDown(document.body, { key: "n" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(highlights.onNext).toHaveBeenCalledTimes(2);
+    expect(highlights.onPrevious).toHaveBeenCalledOnce();
+    expect(highlights.onExit).toHaveBeenCalledTimes(2);
   });
 });
 
