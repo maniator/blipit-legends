@@ -98,9 +98,9 @@ setManagerModeAllowed(seasonGameId == null || managedTeam !== null);
 
 `/help/` is a separate [Starlight](https://starlight.astro.build) site in `help-site/`: plain HTML pages written in Markdown (`help-site/src/content/docs/`), with a side menu and a built-in search.
 
-- **Build:** `yarn build` runs `yarn build:help` first, which writes `public/help/` (not in Git) and checks every link between the pages. Vite then copies it into `dist/`.
+- **Build:** `yarn build` runs `yarn build:help` first, which writes `public/help/` (not in Git) and checks every link between the pages and into the app. Vite then copies it into `dist/`.
 - **Writing:** `yarn dev:help` shows edits as you save. To see the help inside the app with `yarn dev`, run `yarn build:help` first. Where practical, numbers that the game decides are imported from its code, as in `saves.mdx`.
 - **Look:** the colors come from `src/shared/theme.ts`, through `help-site/src/components/Head.astro`.
-- **In a game:** the `?` button (`InstructionsModal`) frames the same pages, because leaving `/game` would unmount the game. It opens on the question being asked, if there is one (`helpAddress.ts`). The game and the countdown wait meanwhile. `help-site/src/scripts/inGame.ts` keeps links inside the frame and passes Escape on.
+- **In a game:** the `?` button (`InstructionsModal`) frames the same pages, because leaving `/game` would unmount the game. It opens on the question being asked, if there is one (`helpAddress.ts`). The game and the countdown wait meanwhile. `help-site/src/scripts/inGame.ts` keeps help links inside the frame, opens links into the app (`/contact`, `/teams`) in a new tab so the game stays, and passes Escape on.
 - **Offline:** the app's service worker saves the pages and their search index with everything else.
 - **Other addresses:** the app only sees `/help/x` without its final slash, which `HelpFallbackPage` passes on, and pages that don't exist.

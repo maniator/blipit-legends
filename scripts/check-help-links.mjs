@@ -1,5 +1,6 @@
 /**
- * Checks that every link inside the built help leads to a page and section that exist.
+ * Checks that every link inside the built help leads to a page and section that exist, and that
+ * links into the app match a route.
  * Runs after `astro build` as part of `yarn build:help`.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -20,10 +21,23 @@ const pages = new Map(
     }),
 );
 
+const routes = new Set(
+  [
+    ...readFileSync(path.resolve(import.meta.dirname, "../src/router.tsx"), "utf8").matchAll(
+      /\bpath: "([^":*]+)"/g,
+    ),
+  ].map(([, route]) => `/${route}`),
+);
+routes.add("/");
+
 const broken = [];
 const check = (from, href) => {
   const { origin, pathname, hash } = new URL(href, `https://help.test${from}`);
-  if (origin !== "https://help.test" || !pathname.startsWith("/help")) return;
+  if (origin !== "https://help.test") return;
+  if (!pathname.startsWith("/help")) {
+    if (!routes.has(pathname)) broken.push(`${from} -> ${href}`);
+    return;
+  }
   const target = pages.get(pathname);
   const id = decodeURIComponent(hash.slice(1));
   if (!target || (id && !target.includes(` id="${id}"`))) broken.push(`${from} -> ${href}`);

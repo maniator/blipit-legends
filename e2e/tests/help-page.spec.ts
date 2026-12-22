@@ -59,7 +59,28 @@ test.describe("Help pages", () => {
   });
 });
 
+test("Report a bug goes straight to the report page", async ({ page }) => {
+  await page.goto("/help/");
+  await page.getByRole("link", { name: "Report a bug" }).click();
+  await expect(page.getByTestId("contact-page-issue-link")).toBeVisible();
+});
+
 test.describe("Help during a game", () => {
+  test("a link into the app opens beside the game, which stays as it was", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "helpbug" });
+    await page.getByTestId("instructions-help-button").click();
+    const opened = page.waitForEvent("popup");
+    await page
+      .frameLocator('[data-testid="instructions-frame"]')
+      .getByRole("link", { name: "Report a bug" })
+      .click();
+    await expect((await opened).getByTestId("contact-page-issue-link")).toBeVisible();
+
+    await expect(page).toHaveURL(/\/game$/);
+    await page.getByTestId("instructions-close-button").click();
+    await expect(page.getByTestId("pause-play-button")).toHaveAttribute("aria-label", "Pause game");
+  });
+
   test("the game waits while help is open and carries on after", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "helpwaits" });
     const pauseButton = page.getByTestId("pause-play-button");

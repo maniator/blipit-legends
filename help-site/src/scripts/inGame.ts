@@ -17,7 +17,21 @@ const handleClick = (event: MouseEvent): void => {
   const url = new URL(link.href);
   // `replace` keeps help pages out of the game's history, so Back still means the game.
   if (isHelpPage(url)) window.location.replace(url);
+  // App pages, such as Manage Teams, open beside the game.
   else window.open(url, "_blank", "noopener");
+};
+
+/**
+ * An app installed on an iPhone or iPad opens these in Safari, which can't see the app's teams and
+ * saves, so there they stay plain text. The bug report works anywhere.
+ */
+const unlinkAppPages = (): void => {
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("main a[href^='/']")) {
+    const { pathname } = new URL(link.href);
+    if (!pathname.startsWith("/help/") && pathname !== "/contact") {
+      link.replaceWith(...link.childNodes);
+    }
+  }
 };
 
 const handleKeyDown = (event: KeyboardEvent): void => {
@@ -29,6 +43,7 @@ const handleKeyDown = (event: KeyboardEvent): void => {
 };
 
 if (window.name === HELP_FRAME_NAME) {
+  if ("standalone" in navigator && navigator.standalone === true) unlinkAppPages();
   document.addEventListener("click", handleClick);
   document.addEventListener("keydown", handleKeyDown, { capture: true });
 }
