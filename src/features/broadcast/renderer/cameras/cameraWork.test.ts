@@ -54,3 +54,33 @@ it.each([
   }
   expect(problems.slice(0, 10)).toEqual([]);
 });
+
+it.each(["auto", "behind_pitcher"] as const)(
+  "closes in on the fans who get a foul ball, when it stays to look (%s)",
+  (chosen) => {
+    let looked = 0;
+    for (const seed of [42, 11, 7]) {
+      let stage: Stage | null = null;
+      for (const event of playGame(seed).events) {
+        const script = buildPlayScript(event, { stage, pacing: "realistic" });
+        stage = stageAfter(script);
+        const landed = script.ball.find((s) => s.kind === "dead" && s.at[1] > 1 && Math.abs(s.at[0]) > 30); // prettier-ignore
+        const cut = landed && script.shots.find((shot) => shot.t > landed.t0);
+        if (event.kind !== "pitch" || event.result || !landed || !cut || cut.t < landed.t0 + 2)
+          continue;
+        looked++;
+        const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
+        const rig = new CameraRig(camera);
+        for (let time = landed.t0 - 2; time < cut.t - 0.5; time += DT)
+          rig.update({ script, time, replaying: false }, chosen, DT);
+        camera.updateMatrixWorld();
+        const at = new Vector3(...(landed.kind === "dead" ? landed.at : [0, 0, 0]));
+        const metres = camera.position.distanceTo(at);
+        expect(2 * metres * Math.tan((camera.fov * Math.PI) / 360)).toBeLessThan(7);
+        const seen = at.project(camera);
+        expect(Math.hypot(seen.x, seen.y)).toBeLessThan(0.3);
+      }
+    }
+    expect(looked).toBeGreaterThan(5);
+  },
+);

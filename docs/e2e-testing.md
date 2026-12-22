@@ -23,6 +23,8 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 The device projects also leave out the 3D specs, which set their own viewports.
 
+Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. Each spec's header says how to run it.
+
 The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
 
 ### Static project routing tags (avoid runtime `test.skip`)
@@ -73,6 +75,19 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `loadDecision(page, decision?, { editState }?)` | Load a save that is waiting on a manager decision                                                                                                                     |
 | `fastForward(page, speed?)`                     | Speed up the page clock and skip drawing, to play complete games. Frames are capped at 100 ms of game time, screenshots are blank, and decision countdowns shrink too |
 
+`e2e/utils/helpers.network.ts` exports a `test` whose `cable` fixture cuts the connection to the site (`unplug`, `plugIn`). Use it with `context.setOffline(true)`, which tells the page but, in Chrome 145, soon stops applying to the service worker.
+
+`e2e/utils/helpers.voices.ts` holds what the announcer tests need, and is imported directly:
+
+| Helper                                                  | Purpose                                                                                      |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `installVoices(page, msPerWord?)`                       | Stand-in for the browser's speech that records every line. Copies Chrome's habits on Android |
+| `serveStudioVoices(context, options?)`                  | Small studio voice download; can hold, break, repair or cut off files, be too slow, or crash |
+| `spokenLines`, `lineOnAir`, `timesCut`                  | What was said and by which voice, what is being said now, and how often a line was cut off   |
+| `floatPicture(page)`                                    | Tells the page its picture is in a floating window (picture-in-picture)                      |
+| `installAppSwitching`, `leaveForAnotherApp`, `comeBack` | Hide the page as another app would, and show it again                                        |
+| `skipDrawing(page)`                                     | Runs 3D without drawing, for tests that listen rather than look                              |
+
 ### `data-testid` reference
 
 All stable test selectors added to the app:
@@ -83,11 +98,11 @@ All stable test selectors added to the app:
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `export-save-button`, `delete-save-button`, `import-save-file-input`, `import-error`
 
-**Help page (`/help`):** `help-page`, `help-page-back-button`
+**Help (`/help/`, a static site):** use roles and names, not test ids. In the game: `instructions-modal`, `instructions-frame` (use `page.frameLocator`), `instructions-close-button`; unknown pages: `help-not-found`
 
-**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `custom-team-edit-button`, `custom-team-delete-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`, `export-all-teams-button`, `export-team-button`, `import-teams-file-input`, `import-teams-success`, `import-teams-error`, `teams-duplicate-banner`, `teams-duplicate-confirm-button`, `teams-duplicate-cancel-button`
+**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-color-chip`, `custom-team-edit-button`, `custom-team-delete-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`, `export-all-teams-button`, `export-team-button`, `import-teams-file-input`, `import-teams-success`, `import-teams-error`, `teams-duplicate-banner`, `teams-duplicate-confirm-button`, `teams-duplicate-cancel-button`
 
-**Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-editor-error-summary`, `custom-team-save-error-hint`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`
+**Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-editor-error-summary`, `custom-team-save-error-hint`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `uniform-home`, `uniform-road`
 
 **In-game controls (GameControls / SavesModal):** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `import-save-textarea`, `import-save-button`, `back-to-home-button`, `new-game-button` (visible only after FINAL)
 
@@ -105,7 +120,7 @@ When an intentional UI change requires new baselines, you have two options:
 
 **Option 2 — Use the `update-visual-snapshots` GitHub Actions workflow:**
 
-- It fires **automatically** on every push to any non-master branch.
+- It fires **automatically** on every push to a pull request into `master` (not without one, and not while it has a merge conflict).
 - For manual control: **Actions → "Update Visual Snapshots" → Run workflow → select your branch → Run workflow**.
 - The workflow runs inside the same Playwright container as CI, regenerates all snapshot PNGs, and commits them back to your branch (without `[skip ci]`), so `playwright-e2e.yml` runs against the updated baselines on that commit.
 
@@ -130,13 +145,15 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 
 `.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. See `e2e/README.md`.
 
-`.github/workflows/update-visual-snapshots.yml` — snapshot regeneration workflow (auto-triggers on every push to non-master branches):
+`.github/workflows/update-visual-snapshots.yml` — snapshot regeneration workflow (auto-triggers on pull requests into `master`):
 
 - Runs inside the **same** `mcr.microsoft.com/playwright:v1.58.2-noble` container as `playwright-e2e.yml`.
-- **Auto-trigger:** every push to any non-master branch.
+- **Auto-trigger:** every push to a pull request into `master` (not without one, and not while it has a merge conflict).
 - **Manual trigger:** Actions → "Update Visual Snapshots" → Run workflow → select branch.
 - Commits updated PNGs back to the branch; the commit triggers `playwright-e2e` to validate them.
 - Concurrency group: cancels stale queued runs when a newer push arrives. `playwright-e2e`, `ci` and `lint` do the same per pull request; every push to `master` keeps its own `ci` and `lint` run.
+
+Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base becomes `master`; the checks then start by themselves. Editing a title or description starts only the description check; the others show as skipped, never under the name of a required check.
 
 ---
 

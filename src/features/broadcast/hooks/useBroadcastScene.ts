@@ -16,8 +16,6 @@ export type SceneStatus =
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
   | { phase: "failed"; reason: string };
 
-/** `fetch` rejects with a TypeError when nothing answered; anything else is about this device. */
-
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
 export const autoQuality = (): QualityLevel => {
   const cores = navigator.hardwareConcurrency || 4;
@@ -55,8 +53,11 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     host.replaceWith(surface);
     const restore = () => surface.replaceWith(host);
     setStatus({ phase: "loading", progress: 0 });
+    let failed = false;
     const fail = (error: unknown) => {
-      if (abort.signal.aborted) return;
+      // Losing the graphics while loading also ends the loading.
+      if (abort.signal.aborted || failed) return;
+      failed = true;
       appLog.error("[broadcast] 3D view unavailable:", error);
       visitFailed(failureReason(error));
       setStatus({ phase: "failed", reason: whyFailed(error) });
@@ -137,6 +138,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       return seconds;
     };
     let building = false;
+    /** Time the game went on without a picture. */
+    let unseen = 0;
     let waited = 0;
     let broken = false;
     const show = () => {
@@ -155,7 +158,13 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       const still = paused && !clip;
       // Background frames are slow by design and say nothing about the device.
       if (!document.hidden) scene.measure(seconds);
-      scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
+      scene.render(
+        shown,
+        latest.current.camera,
+        still ? 0 : Math.min(seconds, 0.1),
+        still ? 0 : seconds + unseen,
+      );
+      unseen = 0;
       latest.current.onFrame?.(scene);
       drawn = performance.now();
     };
@@ -178,7 +187,9 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (performance.now() - drawn >= wait) draw();
     };
     const hidden = window.setInterval(() => {
-      if (document.hidden) advance();
+      if (!document.hidden) return;
+      const seconds = advance();
+      if (!director.snapshot().paused) unseen += seconds;
     }, HIDDEN_TICK_MS);
     return () => {
       overdue.current = () => {};

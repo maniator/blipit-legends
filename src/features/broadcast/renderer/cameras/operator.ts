@@ -43,6 +43,19 @@ export interface Assignment {
   again: boolean;
 }
 
+/** With this long left once a ball is among the fans, the lens closes in on whoever got it. */
+const WORTH_CLOSING_IN = 1.5;
+const FANS = [8, 4.8] as const;
+
+/** Where a ball came down in the seats, once it has, if the camera stays long enough to look. */
+const catchAt = ({ script, shot, until }: Assignment, time: number): Vec3 | null => {
+  const follows =
+    shot.subject === "ball" || shot.kind === "center_field" || shot.kind === "behind_pitcher";
+  const last = follows && script.ball.findLast(({ t0 }) => t0 <= time);
+  if (!last || last.kind !== "dead" || last.at[1] < 1) return null;
+  return until > last.t0 + WORTH_CLOSING_IN ? last.at : null;
+};
+
 /** Where the ball is, or was last seen: a foul in the seats is gone but the camera stays with it. */
 const ballAt = (script: PlayScript, time: number): Vec3 | null => {
   const contact = contactOf(script);
@@ -105,6 +118,8 @@ export class Operator {
         station: this.station,
       });
       framing = frameShot(this.assignment.shot.kind, context);
+      const caught = catchAt(this.assignment, sample * EVERY);
+      if (caught) framing = { ...framing, target: caught, span: FANS };
       this.framings.set(sample, framing);
     }
     return framing;

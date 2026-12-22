@@ -47,7 +47,10 @@ const batterEye = (painted: MeshBuilder, masonry: MeshBuilder): void => {
   };
   masonry.strip(path(0.34, 0.5), path(8, 2.2), "#3c5a2b");
   // Kept low where the pitching camera looks over it, and tall behind that camera.
-  painted.strip(path(14, 0), path(14, 13), "#10241b");
+  painted.strip(path(14, 0), path(14, 13), "#2b5a40");
+  // Boards, so it reads as something built instead of a hole in the picture.
+  for (let y = 2.9; y < 13; y += 0.72)
+    painted.strip(path(13.97, y), path(13.93, y + 0.09), "#1d422e");
   masonry.strip(path(8, 2.2), path(14, 2.6), "#33502a");
 };
 
@@ -163,11 +166,11 @@ const city = (design: ParkDesign, a: Atmosphere, facades: Texture, count: number
   const tint = new Color();
   for (let i = 0; i < count; i++) {
     const angle = leaning(pick(design.seed, i, 60));
-    const r = between(330, 760, pick(design.seed, i, 61));
+    const r = between(480, 1150, pick(design.seed, i, 61));
     const downtown = Math.exp(-(((angle - 0.38) / 0.33) ** 2));
     const h =
       between(14, 34, pick(design.seed, i, 62)) +
-      downtown * between(20, 150, pick(design.seed, i, 63) ** 2);
+      downtown * between(20, 130, pick(design.seed, i, 63) ** 2);
     const w = between(11, 26, pick(design.seed, i, 64));
     const d = between(11, 24, pick(design.seed, i, 65));
     const x = Math.sin(angle) * r;
@@ -202,6 +205,8 @@ const city = (design: ParkDesign, a: Atmosphere, facades: Texture, count: number
   geometry.setAttribute("kind", new BufferAttribute(new Float32Array(kinds), 1));
   geometry.setIndex(index);
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+  // At night a building is its windows; the floodlights do not reach the walls.
+  if (a.floodlights > 0.8) material.color.setScalar(0.3);
   material.defines = { ...material.defines, USE_UV: "" };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.lit = { value: a.floodlights };
@@ -250,20 +255,44 @@ const city = (design: ParkDesign, a: Atmosphere, facades: Texture, count: number
   return new Mesh(geometry, material);
 };
 
-const trees = (design: ParkDesign, detail: Texture, count: number): InstancedMesh => {
-  const geometry = new IcosahedronGeometry(1, 3);
-  const at = geometry.getAttribute("position");
-  const seeds = new Map<string, number>();
-  for (let i = 0; i < at.count; i++) {
-    const key = [at.getX(i), at.getY(i), at.getZ(i)].map((v) => v.toFixed(3)).join();
-    const bump = seeds.get(key) ?? 0.8 + pick(design.seed, seeds.size, 70) * 0.42;
-    seeds.set(key, bump);
-    at.setXYZ(i, at.getX(i) * bump, at.getY(i) * bump, at.getZ(i) * bump);
+/** A crown made of several overlapping boughs, with a trunk's worth of gap beneath. */
+const crown = (seed: number): BufferGeometry => {
+  const at: number[] = [];
+  const normals: number[] = [];
+  const BOUGHS = 8;
+  for (let i = 0; i < BOUGHS; i++) {
+    const turn = i * 2.4;
+    const rise = (i / (BOUGHS - 1)) * 1.5 - 0.6;
+    const out = Math.sqrt(Math.max(0.05, 1 - (rise * 0.85) ** 2)) * 0.55;
+    const size = 0.42 + pick(seed, i, 70) * 0.22;
+    const middle = new Vector3(Math.sin(turn) * out, rise, Math.cos(turn) * out);
+    const bough = new IcosahedronGeometry(size, 1).getAttribute("position");
+    for (let v = 0; v < bough.count; v++) {
+      const p = new Vector3().fromBufferAttribute(bough, v);
+      // Half its own roundness, half the whole crown's, as light falls on foliage.
+      const n = p.clone().divideScalar(size);
+      p.add(middle);
+      n.add(p).normalize();
+      at.push(p.x, p.y, p.z);
+      normals.push(n.x, n.y, n.z);
+    }
   }
-  // Rounded normals make each crown read as foliage instead of facets.
-  geometry.setAttribute("normal", at.clone());
-  geometry.normalizeNormals();
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
+  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+  return geometry;
+};
+
+const trees = (
+  design: ParkDesign,
+  detail: Texture,
+  count: number,
+  night: boolean,
+): InstancedMesh => {
+  const geometry = crown(design.seed);
   const material = new MeshStandardMaterial({ roughness: 1 });
+  // The floodlights point at the field and hardly reach what stands behind them.
+  if (night) material.color.setScalar(0.13);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detail };
     shader.vertexShader = shader.vertexShader
@@ -282,7 +311,10 @@ const trees = (design: ParkDesign, detail: Texture, count: number): InstancedMes
         /* glsl */ `
         float leaf = texture2D(detailMap, vLeaf.xy * 0.55).g * 0.5 + texture2D(detailMap, vLeaf.zy * 0.55 + 0.3).g * 0.5;
         float clump = texture2D(detailMap, vLeaf.xz * 0.21 + vLeaf.y * 0.17).b;
-        diffuseColor.rgb *= (0.25 + 1.5 * leaf) * (0.45 + clump);`,
+        // Edges break up into leaves instead of ending in a smooth outline.
+        float edge = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+        if (edge < 0.62 && leaf < 0.62 - edge * 0.62) discard;
+        diffuseColor.rgb *= (0.05 + 1.9 * leaf * leaf) * (0.25 + 1.1 * clump);`,
       );
   };
   const mesh = new InstancedMesh(geometry, material, count);
@@ -321,16 +353,25 @@ export const createSurroundings = (
   amount: number,
 ): Surroundings => {
   batterEye(builders.painted, builders.masonry);
+  const night = a.floodlights > 0.8;
   const banks = towers(builders.metal, design);
   const lamps = lampBanks(banks, builders.metal, a.floodlights);
   const skyline = city(design, a, photos.facades, Math.round(130 * amount));
-  const wood = trees(design, detail, Math.round(260 * amount));
+  const wood = trees(design, detail, Math.round(230 * amount), night);
   const land = new Mesh(
     // Farther than any camera sees, in pieces: two enormous triangles are clipped so coarsely that
     // from some angles they came out in front of the field.
     new PlaneGeometry(2400, 2400, 24, 24).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
-    new MeshStandardMaterial({ color: "#3f4636", roughness: 1 }),
+    new MeshStandardMaterial({
+      color: night ? "#0a0b0a" : "#3f4636",
+      roughness: 1,
+      // So large and so close under the field that it could win over the grass from some seats.
+      // Drawn right after the sky and leaving no depth, it can never cover anything.
+      depthWrite: false,
+    }),
   );
+  land.name = "land";
+  land.renderOrder = -9;
   const group = new Group();
   group.add(land, skyline, wood, lamps);
   const halo = a.floodlights > 0 ? halos(banks, a.floodlights) : null;

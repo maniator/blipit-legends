@@ -131,8 +131,24 @@ const whoScored = (
     { maxSeconds, strict: true },
   ) ?? deck.draw(bank, tokens, { maxSeconds });
 
+const SHORT = { maxSeconds: 2.5, strict: true };
+/** A home run needs no hurry: nobody pitches while the hitter goes around the bases. */
+const TROT_SECONDS = 1.5;
 /** Time kept free for saying that a run came in. */
 const RUN_SECONDS = 1.6;
+
+/** Ways to say what the runs did to the score. */
+const scoreBank = ({ before, after, battingTeam: team }: PitchEvent): readonly string[] => {
+  const other = (1 - team) as 0 | 1;
+  const wasBy = before.score[team] - before.score[other];
+  const isBy = after.score[team] - after.score[other];
+  if (isBy === 0) return RES.SWING_OF_SCORE.tied;
+  if (wasBy > 0 || isBy < 0) return RES.SWING_OF_SCORE.plain;
+  const first = before.score[0] + before.score[1] === 0 && before.inning <= 5;
+  return first
+    ? [...RES.SWING_OF_SCORE.first, ...RES.SWING_OF_SCORE.ahead]
+    : RES.SWING_OF_SCORE.ahead;
+};
 
 const scoringLines = (
   booth: Booth,
@@ -141,17 +157,14 @@ const scoringLines = (
   seconds: number,
 ): BoothLine[] => {
   const { deck } = booth;
-  const { before, after, battingTeam: team, runs } = event;
-  const other = (1 - team) as 0 | 1;
-  const wasBy = before.score[team] - before.score[other];
-  const isBy = after.score[team] - after.score[other];
+  const { runs } = event;
   const homer = event.result === "homerun";
   const lines: BoothLine[] = [];
   if (homer && runs < 4) {
     lines.push(
       ...pbp(deck.draw(RES.HOMER_SIZE[runs === 1 ? "one" : "many"], tokens), "excited", 7),
     );
-  } else if (!homer && event.result !== "sacrifice_fly") {
+  } else if (!homer && event.result !== "sacrifice_fly" && event.result !== "walk") {
     lines.push(
       ...pbp(
         whoScored(booth, RES.SCORING[runs === 1 ? "one" : "many"], tokens, seconds),
@@ -160,16 +173,8 @@ const scoringLines = (
       ),
     );
   }
-  const first = before.score[0] + before.score[1] === 0;
-  const bank =
-    isBy === 0
-      ? RES.SWING_OF_SCORE.tied
-      : wasBy <= 0 && isBy > 0
-        ? first && before.inning <= 5
-          ? [...RES.SWING_OF_SCORE.first, ...RES.SWING_OF_SCORE.ahead]
-          : RES.SWING_OF_SCORE.ahead
-        : RES.SWING_OF_SCORE.plain;
-  const swing = isBy === 0 || (wasBy <= 0 && isBy > 0);
+  const bank = scoreBank(event);
+  const swing = swings(event);
   lines.push(...pbp(deck.draw(bank, tokens), swing ? "excited" : "engaged", PRIORITY.score));
   return lines;
 };
@@ -220,6 +225,8 @@ const pitchTokens = (
     ifHigh: flag(spot === "high"),
     ifInside: flag(spot === "inside"),
     ifOutside: flag(spot === "outside"),
+    ifNoRuns: flag(event.runs === 0),
+    ifEmpty: flag(!event.before.baseLayout.some(Boolean)),
     ifMiddle: flag(spot === "middle"),
     ifCorner: flag(spot !== undefined && spot !== "middle"),
   };
@@ -276,7 +283,8 @@ export const pitchResult = (
   const scoring = event.runs > 0 && !walkOff && event.result !== "homerun";
   // Leave room to say that a run came in, and for the score too when it ties the game or
   // changes the lead.
-  const room = !scoring ? 0 : swings(event) && available > 5 ? RUN_SECONDS + 2.4 : RUN_SECONDS;
+  const spare = event.result === "homerun" ? -TROT_SECONDS : 0;
+  const room = !scoring ? spare : swings(event) && available > 5 ? RUN_SECONDS + 2.4 : RUN_SECONDS;
   let lines = pbp(
     deck.draw(outcomeBank(event), tokens, { maxSeconds: available - room }),
     energy,
@@ -286,8 +294,18 @@ export const pitchResult = (
   if (scoring && play && available - secondsFor(lines) < RUN_SECONDS) {
     booth.sinceReset = 0;
     const tail = RES.RUN_IN_ONE_TAIL[event.runs === 1 ? "one" : "many"];
-    lines = pbp(deck.draw(tail, { ...tokens, play }), energy, PRIORITY.call);
-    return event.endsGame ? [...lines, ...finalCall(booth, event, tokens)] : lines;
+    const both = pbp(deck.draw(tail, { ...tokens, play }), energy, PRIORITY.call);
+    // Not everything is recorded in one breath. Then the play itself comes first.
+    if (both.length) lines = both;
+    else {
+      const bank = RES.SCORING[event.runs === 1 ? "one" : "many"];
+      const words = [...lines.map(({ text }) => text), deck.draw(bank, tokens)];
+      lines = pbp(words.filter(Boolean).join(" "), energy, PRIORITY.call);
+    }
+    if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
+    // A tie or a new leader is worth running late for.
+    const news = swings(event) ? deck.draw(scoreBank(event), tokens, SHORT) : null;
+    return news && lines.length ? [{ ...lines[0], text: `${lines[0].text} ${news}` }] : lines;
   }
   if (walkOff) return lines;
   if (event.runs > 0) {

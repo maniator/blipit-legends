@@ -13,14 +13,15 @@ const VoiceQuestion: React.FunctionComponent<React.PropsWithChildren<{ title?: s
   title = "Want more natural announcers?",
   children,
 }) => {
-  const { state, choice } = useStudioVoices();
+  const { state, choice, recorded } = useStudioVoices();
   const [asked, setAsked] = React.useState(false);
-  const asking = choice === "ask" && state.status === "available";
+  const asking = recorded === false && choice === "ask" && state.status === "available";
   // Stays to show the download it started, until that is over.
   React.useEffect(() => {
     if (asking) setAsked(true);
   }, [asking]);
   const following = asked && (state.status === "downloading" || state.status === "failed");
+  if (recorded !== false) return null;
   if (!asking && !(following && choice !== "no")) return null;
 
   return (
