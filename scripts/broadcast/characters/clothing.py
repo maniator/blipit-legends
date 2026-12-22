@@ -79,7 +79,7 @@ def over_shoes(part, shoe, room=0.014):
     v[:, 1] = np.where(v[:, 1] < 0.07, 0.07 - (0.07 - v[:, 1]) * 0.043 / max(0.07 - v[:, 1].min(), 0.043), v[:, 1])
     whole = np.zeros((weld.max() + 1, 3))
     whole[weld] = v
-    v = even_hems(whole, weld[part.f], 6)[weld]
+    v = np.where(v[:, 1:2] < 0.20, even_hems(whole, weld[part.f], 6)[weld], v)
     part.v = v * np.stack([side, np.ones(len(side)), np.ones(len(side))], 1)
     part.n = welded_normals(part.v, part.f, weld)
 

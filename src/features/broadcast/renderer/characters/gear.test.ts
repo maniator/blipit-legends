@@ -109,6 +109,7 @@ describe("pants", () => {
     };
     const cloth = reach("pants");
     const room = reach("shoe").flatMap((shoe, i) => (shoe && cloth[i] ? [cloth[i] - shoe] : []));
+    expect(room.length).toBeGreaterThan(2);
     expect(Math.min(...room)).toBeGreaterThan(0.006);
   });
 });

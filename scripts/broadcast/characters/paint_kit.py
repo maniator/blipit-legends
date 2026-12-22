@@ -123,7 +123,7 @@ def paint_pants(s):
     reach, angle = np.hypot(away, y - 0.850), np.arctan2(y - 0.850, away)
     fan = np.sin(angle * 11 + np.where(x < 0, 0.4, 2.1) + 14 * reach + np.where(front, 0, 1.3))
     fan *= np.clip((away - 0.008) / 0.03, 0, 1) * np.clip((reach - 0.02) / 0.03, 0, 1) * np.clip((0.21 - reach) / 0.13, 0, 1)
-    fan *= np.where(angle > -0.9, 1, 0) * (0.65 + 0.35 * np.sin(angle * 3 + x * 30))
+    fan *= np.clip((angle + 1.2) / 0.6, 0, 1) * (0.65 + 0.35 * np.sin(angle * 3 + x * 30))
     # It also gathers behind the knee and under the seat.
     knee = j["calf_l"][1]
     gather = np.sin((y + 0.35 * np.abs(away - 0.11)) * 190 + 5 * np.sin(away * 40 + np.where(x < 0, 1, 3)))
