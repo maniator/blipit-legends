@@ -105,6 +105,22 @@ describe("SeasonHomePage", () => {
     expect(screen.getAllByText(/Continue/)).toHaveLength(1);
   });
 
+  it("keeps the next game on offer when the player would rather finish it than play ahead", async () => {
+    vi.stubGlobal("confirm", () => true);
+    openSeason("ct_mine");
+    await click("simulate-day-button");
+    vi.mocked(mayReplayLeftGames).mockResolvedValue(false);
+    await click("play-to-end-button");
+    expect(playAhead).not.toHaveBeenCalled();
+    expect(screen.getByTestId("play-next-game-button")).toBeEnabled();
+
+    vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
+    vi.mocked(playAhead).mockResolvedValue({ gamesSimulated: 4 });
+    await click("play-to-end-button");
+    expect(screen.queryByTestId("play-next-game-button")).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   describe("the managed team", () => {
     const pick = async (value: string) => {
       fireEvent.change(screen.getByTestId("pick-team-select"), { target: { value } });
@@ -141,6 +157,23 @@ describe("SeasonHomePage", () => {
       expect(screen.getByTestId("pick-team-button")).toBeEnabled();
     });
 
+    it("can't be picked while games are played ahead", async () => {
+      vi.stubGlobal("confirm", () => true);
+      let finish = () => {};
+      vi.mocked(playAhead).mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => resolve({ gamesSimulated: 4 });
+        }),
+      );
+      openSeason(null);
+      fireEvent.change(screen.getByTestId("pick-team-select"), { target: { value: "mine" } });
+      await click("play-to-end-button");
+      expect(screen.getByTestId("pick-team-button")).toBeDisabled();
+      await act(async () => finish());
+      expect(screen.getByTestId("pick-team-button")).toBeEnabled();
+      vi.unstubAllGlobals();
+    });
+
     it("says why it could not be picked, and can be tried again", async () => {
       vi.mocked(manageTeam).mockRejectedValueOnce(new Error("Reload the page"));
       openSeason(null);
@@ -154,21 +187,5 @@ describe("SeasonHomePage", () => {
       openSeason(null, "complete");
       expect(screen.queryByTestId("pick-team-form")).toBeNull();
     });
-  });
-
-  it("keeps the next game on offer when the player would rather finish it than play ahead", async () => {
-    vi.stubGlobal("confirm", () => true);
-    openSeason("ct_mine");
-    await click("simulate-day-button");
-    vi.mocked(mayReplayLeftGames).mockResolvedValue(false);
-    await click("play-to-end-button");
-    expect(playAhead).not.toHaveBeenCalled();
-    expect(screen.getByTestId("play-next-game-button")).toBeEnabled();
-
-    vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
-    vi.mocked(playAhead).mockResolvedValue({ gamesSimulated: 4 });
-    await click("play-to-end-button");
-    expect(screen.queryByTestId("play-next-game-button")).not.toBeInTheDocument();
-    vi.unstubAllGlobals();
   });
 });

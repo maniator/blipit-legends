@@ -243,7 +243,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         season={season}
         seasonTeams={seasonTeams}
         userSeasonTeamId={userSeasonTeamId}
-        disabled={simulating || launchingGame}
+        disabled={simulating || launchingGame || skippingAhead}
       />
 
       {championName !== null && (

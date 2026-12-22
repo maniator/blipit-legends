@@ -65,7 +65,7 @@ export async function readStored<T>(
 
 const MAX_WRITE_ATTEMPTS = 5;
 
-type Patch<T> = Partial<T> | ((stored: T) => Partial<T>);
+type Patch<T> = Partial<NoInfer<T>> | ((stored: NoInfer<T>) => Partial<NoInfer<T>>);
 
 /**
  * Patches documents as they are on the disk now, whatever this tab last knew of them. A normal
@@ -85,7 +85,7 @@ type Patch<T> = Partial<T> | ((stored: T) => Partial<T>);
  */
 export async function patchAllStored<T>(
   collection: RxCollection<T>,
-  patches: ReadonlyMap<string, Patch<NoInfer<T>>>,
+  patches: ReadonlyMap<string, Patch<T>>,
   onlyIf: (stored: NoInfer<T>) => boolean = () => true,
 ): Promise<string[]> {
   const written: string[] = [];
@@ -129,7 +129,7 @@ export async function patchAllStored<T>(
  */
 export async function patchStored<T>(
   { primary: id, collection }: RxDocument<T>,
-  patch: Patch<NoInfer<T>>,
+  patch: Patch<T>,
   onlyIf?: (stored: NoInfer<T>) => boolean,
 ): Promise<boolean> {
   const written = await patchAllStored<T>(collection, new Map([[id, patch]]), onlyIf);
