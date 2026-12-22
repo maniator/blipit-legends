@@ -86,8 +86,6 @@ export class PictureFinish {
   private readonly plain = new Color();
   private seed = 0;
   private readonly off = switchedOff();
-  /** The first picture takes every pass, so that each program is ready behind the loading bar. */
-  private first = true;
 
   /** Null when this device or quality level draws straight to the screen. */
   static create(renderer: WebGLRenderer, quality: QualityLevel): PictureFinish | null {
@@ -251,11 +249,10 @@ export class PictureFinish {
       this.pass(programs.occlusion, this.shade[0]);
       this.pass(programs.soften, this.shade[1]);
     }
-    if (this.first || this.focus.value.y > SHARP || this.swing.amount.value > 0) {
+    if (this.focus.value.y > SHARP || this.swing.amount.value > 0) {
       this.pass(programs.backdrop, this.backdrop);
       this.pass(programs.smear, this.smeared);
     }
-    this.first = false;
     if (this.off.has("glow")) this.fill(this.glow[0], 0);
     else this.shine();
     renderer.toneMapping = curve;

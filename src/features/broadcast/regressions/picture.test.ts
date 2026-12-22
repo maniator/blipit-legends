@@ -17,6 +17,7 @@ vi.mock("three", async (original) => {
     initTexture = () => {};
     getRenderTarget = () => null;
     setRenderTarget = () => {};
+    clear = () => {};
     dispose = () => {};
     setPixelRatio = (value: number) => {
       ratio = value;
