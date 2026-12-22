@@ -11,7 +11,7 @@ export const MANAGER_STORY: Record<ManagerStory, readonly (readonly [string, str
       "The manager went to the bench, and the bench came through.",
       "Somebody's getting a pat on the back.",
     ],
-    ["One swing off the bench, and there it is.", "You sit for two hours for that one at-bat."],
+    ["Straight off the bench, and there it is.", "You sit for two hours for that one at-bat."],
     ["The pinch-hitter delivers.", "Look at that dugout. They're happier than the hitter is."],
   ],
   steal_then_scored: [

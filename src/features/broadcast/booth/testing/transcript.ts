@@ -1,4 +1,5 @@
 import type { BoothLine, BoothRequest, CommentaryStyle } from "@feat/broadcast/booth/types";
+import { significanceOf } from "@feat/broadcast/timeline/significance";
 import type { BoothBeat } from "@feat/broadcast/timeline/types";
 import { customTeamToPlayerOverrides } from "@feat/customTeams/adapters/customTeamAdapter";
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
@@ -57,19 +58,16 @@ const TIME: Record<BoothBeat, number> = {
   final: 25,
 };
 
-const significanceOf = (event: PlayEvent): number => {
-  if (event.kind !== "pitch" || !event.result) return 0;
-  return Math.min(1, event.runs * 0.3 + (event.result === "homerun" ? 0.5 : 0.1));
-};
+const isMove = ({ kind }: PlayEvent) => kind === "pitching_change" || kind === "pinch_hitter";
 
 /** Beats the director raises for one play, in the order they air. */
 export const beatsFor = (event: PlayEvent, newBatter: boolean): BoothBeat[] => {
   if (event.kind === "session") return ["welcome"];
-  if (event.kind === "defensive_shift") return ["decision"];
-  if (event.kind !== "pitch" && event.kind !== "steal") return ["substitution"];
+  if (event.kind !== "pitch" && event.kind !== "steal") return ["result"];
   const beats: BoothBeat[] = [newBatter ? "matchup" : "between_pitches", "windup"];
   if (event.kind === "steal" || event.contact) beats.push("contact");
-  beats.push("result", "aftermath");
+  beats.push("result");
+  if (significanceOf(event) >= 0.25) beats.push("aftermath");
   if (event.endsGame) beats.push("final");
   else if (event.endsHalf) {
     beats.push("half_break");
@@ -113,12 +111,12 @@ export const narrate = (
     lastBatter = event.kind === "pitch" && event.result ? "" : at;
     let revealed = false;
     for (const beat of beats) {
-      if (beat === "result" || beat === "substitution" || beat === "decision") revealed = true;
+      if (beat === "result") revealed = true;
       const request: BoothRequest = {
         beat,
         event,
         presented: revealed ? event.after : event.before,
-        available: TIME[beat] * pace,
+        available: (isMove(event) ? TIME.substitution : TIME[beat]) * pace,
         style,
         significance: significanceOf(event),
         ...(withBall ? { ball: ballFor(event) } : {}),

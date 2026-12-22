@@ -16,6 +16,9 @@ SPEAKERS = {"0": "play_by_play", "1": "color"}
 # Median and top pitch in Hz, for calm lines and for big calls. Above these they are somebody else.
 CEILING = {"play_by_play": ((212, 268), (250, 315)), "color": ((235, 330), (260, 360))}
 DIGITS = "oh one two three four five six seven eight nine ten eleven twelve".split()
+ORDINALS = "- first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split()
+FACTS = {*DIGITS, *ORDINALS, "top", "bottom", "middle", "end", "left", "right", "center", "corners", "loaded",
+         "no", "not", "nobody", "nothing", "never", "in", "out", "outs", "safe", "tied", "ball", "strike", "foul"}
 SAME = {"homerun": "home run", "ok": "okay", "0h": "oh", "whoo": "woo", "o": "oh", "zero": "oh"}
 
 
@@ -30,9 +33,19 @@ def words_of(text):
     out = []
     for w in re.findall(r"[a-z0-9']+", text):
         w = w.strip("'")
-        w = DIGITS[int(w)] if w.isdigit() and int(w) < 13 else SAME.get(w, w)
-        out += w.split()
+        if w.isdigit(): w = DIGITS[int(w)] if int(w) < 13 else " ".join(DIGITS[int(d)] for d in w)
+        elif re.fullmatch(r"\d+(st|nd|rd|th)", w) and 0 < int(w[:-2]) < 13: w = ORDINALS[int(w[:-2])]
+        out += SAME.get(w, w).split()
     return out
+
+
+def facts_of(words):
+    """The words a line cannot get wrong: "fifth" for "sixth" looks nearly right, and is false."""
+    return [w for w in " ".join(words).replace("ten", "one oh").split() if w in FACTS or w.endswith("n't")]
+
+
+def agrees(text, heard):
+    return facts_of(words_of(text)) == facts_of(heard.split())
 
 
 class Ear:
@@ -117,6 +130,7 @@ def settle(y, sr, median, top, limit):
 def tidy(y, sr):
     """Trim to the speech, leave a natural edge, and bring calm and big calls to steady levels."""
     db = level(y, sr); loud = np.where(db > max(db.max() - 38, -52))[0]
+    if not len(loud): return None, y
     a = max(0, loud[0] * sr // 100 - sr * 3 // 100); b = min(len(y), (loud[-1] + 1) * sr // 100 + sr // 10)
     y = y[a:b].copy()
     f = sr // 100; y[:f] *= np.linspace(0, 1, f); y[-4 * f:] *= np.linspace(1, 0, 4 * f)
@@ -136,6 +150,11 @@ def encode(y, sr, folder):
     return name, len(data)
 
 
+def save(rows, report):
+    if not report: return
+    json.dump(rows, open(f"{report}.new", "w"), indent=1); os.replace(f"{report}.new", report)
+
+
 def main():
     takes, folder, models = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3]
     report = sys.argv[sys.argv.index("--report") + 1] if "--report" in sys.argv else None
@@ -143,6 +162,11 @@ def main():
     # Takes already in the report were cut before.
     done = json.load(open(report)) if report and os.path.exists(report) else []
     cut = {row["take"] for row in done}
+    # The rules may have become stricter since.
+    for row in done:
+        if "bad" in row: continue
+        if not agrees(row["text"], row["heard"]): row["bad"] = "facts"
+        elif not row["pitch"][0]: row["bad"] = "pitch"
     for take in takes:
         if not os.path.exists(take["out"]) or os.path.basename(take["out"]) in cut: continue
         y, sr = sf.read(take["out"], dtype="float32"); db = level(y, sr); heard = ear.hear(y, sr)
@@ -158,8 +182,11 @@ def main():
                 for b in pauses(db, last, after[0])[:4] if after else [len(db)]:
                     if b - a < 15 or (best and best[0] > .97): continue
                     now, clip = tidy(y[a * sr // 100:b * sr // 100], sr)
+                    if now is None: continue
                     back = " ".join(words_of(" ".join(w for w, _ in ear.hear(clip, sr))))
                     same = difflib.SequenceMatcher(None, want.replace(" ", ""), back.replace(" ", "")).ratio()
+                    # Both have to be right. A higher score with a wrong number loses.
+                    if not agrees(text, back): same *= .85
                     if not best or same > best[0]: best = (same, back, now, clip)
             if not best: row["bad"] = "not heard"; continue
             same, row["heard"], now, clip = best; row["match"] = round(same, 2)
@@ -174,13 +201,16 @@ def main():
             row["pitch"] = [round(p) for p in tone]; row["seconds"] = round(len(clip) / sr, 2)
             row["rate"] = round(len(text) / row["seconds"], 1)
             if row["match"] < .88: row["bad"] = "words"
-            elif high(tone): row["bad"] = "pitch"
+            elif not agrees(text, row["heard"]): row["bad"] = "facts"
+            # No measurable pitch means a whisper or a breath.
+            elif high(tone) or not tone[0]: row["bad"] = "pitch"
             elif row["rate"] < 5 and len(text) > 14: row["bad"] = "slow"
             goal = -18 if text.endswith("!") else -20.5
             gain = min(10 ** ((goal - now) / 20), .95 / max(1e-4, np.abs(clip).max()))
             row["file"], row["bytes"] = encode(clip * gain, sr, folder)
         print(take["out"], sum("bad" not in r for r in done), "good of", len(done), flush=True)
-    if report: json.dump(done, open(report, "w"), indent=1)
+        save(done, report)
+    save(done, report)
 
 
 if __name__ == "__main__":

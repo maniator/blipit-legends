@@ -96,6 +96,7 @@ export const FINAL = [
   "The final score: {winnerBare} {hi}, {loserBare} {lo}.",
   "Your final from the ballpark: {winnerBare} {hi}, {loserBare} {lo}.",
   "{ifRecorded}Your final score: {hi} to {lo}.",
+  "{ifRecorded}And that is your final from the ballpark.",
 ];
 export const FINAL_EXTRA = [
   "It took {innings} innings, but {winner} win{winner:s} it, {hi} to {lo}.",

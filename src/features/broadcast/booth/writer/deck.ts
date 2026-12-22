@@ -1,3 +1,5 @@
+import type { Announcer } from "@feat/broadcast/booth/types";
+
 import { fnv1a } from "@storage/hash";
 
 import type { Tokens } from "./tokens";
@@ -23,12 +25,14 @@ export interface DrawOptions {
   maxSeconds?: number;
   /** Return null, rather than the shortest line, when nothing is short enough. */
   strict?: boolean;
+  /** Who will say it. Walt, unless told otherwise. */
+  by?: Announcer;
 }
 
 /** While the booth is recorded, the only words there are. */
 export interface Repertoire {
   active(): boolean;
-  has(text: string): boolean;
+  has(text: string, by: Announcer): boolean;
 }
 
 /** Names are recorded as surnames, so on those broadcasts that is what everybody goes by. */
@@ -44,7 +48,7 @@ export const createDeck = (seed: string, recorded?: Repertoire): Deck => {
   const hash = (label: string) => parseInt(fnv1a(`${clock}|${seed}|${label}`), 16) / 0xffffffff;
 
   return {
-    draw(bank, tokens, { maxSeconds = Infinity, strict = false } = {}) {
+    draw(bank, tokens, { maxSeconds = Infinity, strict = false, by = "play_by_play" } = {}) {
       clock++;
       const limited = recorded?.active() ?? false;
       // Calls that name nobody are for the recordings, which cannot know every player.
@@ -59,7 +63,7 @@ export const createDeck = (seed: string, recorded?: Repertoire): Deck => {
           const text = sentenceCase(fill(template, facts));
           return { template, text, seconds: estimateSeconds(text) };
         })
-        .filter(({ text }) => !limited || recorded?.has(text));
+        .filter(({ text }) => !limited || recorded?.has(text, by));
       if (options.length === 0) return null;
       const fitting = options.filter((o) => o.seconds <= maxSeconds);
       if (fitting.length === 0 && strict) return null;

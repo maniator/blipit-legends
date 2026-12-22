@@ -118,9 +118,12 @@ const countCall = (booth: Booth, event: PitchEvent, tokens: Tokens): BoothLine[]
   return pbp(text, full ? "engaged" : "calm", PRIORITY.call);
 };
 
-/** When we know who scored, say who. */
-const bySpecifics = (bank: readonly string[], tokens: Tokens): readonly string[] =>
-  tokens.scorer || tokens.scorers ? bank.filter((t) => t.includes("{scorer")) : bank;
+/** Says who scored, if that is known and can be said. */
+const whoScored = ({ deck }: Booth, bank: readonly string[], tokens: Tokens): string | null =>
+  deck.draw(
+    bank.filter((t) => t.includes("{scorer")),
+    tokens,
+  ) ?? deck.draw(bank, tokens);
 
 const scoringLines = (booth: Booth, event: PitchEvent, tokens: Tokens): BoothLine[] => {
   const { deck } = booth;
@@ -136,11 +139,7 @@ const scoringLines = (booth: Booth, event: PitchEvent, tokens: Tokens): BoothLin
     );
   } else if (!homer && event.result !== "sacrifice_fly") {
     lines.push(
-      ...pbp(
-        deck.draw(bySpecifics(RES.SCORING[runs === 1 ? "one" : "many"], tokens), tokens),
-        "excited",
-        9,
-      ),
+      ...pbp(whoScored(booth, RES.SCORING[runs === 1 ? "one" : "many"], tokens), "excited", 9),
     );
   }
   const first = before.score[0] + before.score[1] === 0;

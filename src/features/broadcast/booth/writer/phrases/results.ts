@@ -146,6 +146,8 @@ export const WALK_OFF = [
   "Here comes the winning run! {home} win{home:s} it! A walk-off for {batter}!",
   "They're coming out of the dugout! {home} walk{home:s} it off!",
   "That's the ball game! {batter} has won it for {home}!",
+  "{ifRecorded}Here comes the winning run! And that's the ball game!",
+  "{ifRecorded}And that's the ball game! They win it in the last at-bat!",
 ];
 export const FINAL_OUT = [
   "And that's the ball game! {winner} win{winner:s} it!",
@@ -160,7 +162,6 @@ export const SCORING = {
     "In come {scorers}.",
     "{runs} runs are in.",
     "That brings home {runs}.",
-    "{ifRecorded}And they'll all come in to score!",
   ],
 };
 export const HOMER_SIZE = {

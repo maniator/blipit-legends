@@ -7,7 +7,7 @@ import { playGame } from "@test/helpers/broadcast";
 import { makeNamedMatchup, narrate } from "../testing/transcript";
 import { createVoiceEngine } from "../voice/index";
 import { BANTER } from "../writer/banter/index";
-import type { RecordedManifest } from "./library";
+import type { ClipLibrary, RecordedManifest } from "./library";
 import { createClipLibrary, keyOf, sentencesOf } from "./library";
 
 const HERE = "/broadcast/booth/";
@@ -38,12 +38,15 @@ let saved: Map<string, Response>;
 let fetched: string[];
 let online: boolean;
 let missing: Set<string>;
+/** Files that never arrive. */
+let stuck: Set<string>;
 
 beforeEach(() => {
   saved = new Map();
   fetched = [];
   online = true;
   missing = new Set();
+  stuck = new Set();
   vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online);
   vi.stubGlobal("caches", {
     open: async (name: string) => {
@@ -57,6 +60,7 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", async (url: string) => {
     fetched.push(url);
+    if (stuck.has(url)) return new Promise(() => undefined);
     // The list is kept by the service worker, along with whatever clips were saved.
     if (url.endsWith("manifest.json")) return new Response(JSON.stringify(manifest()));
     if ((!online && !saved.has(absolute(url))) || missing.has(url)) throw new TypeError("offline");
@@ -81,6 +85,8 @@ const said = (text: string, clips: string[] | null): BoothLine => ({
   priority: 10,
   ...(clips ? { clips } : {}),
 });
+/** Can Walt say this? */
+const says = (library: ClipLibrary, text: string) => library.find("play_by_play", text) !== null;
 const never = () => new AbortController().signal;
 
 /** A mixer channel that plays every clip in an instant. */
@@ -172,12 +178,13 @@ describe("a broadcast spoken from recordings", () => {
     expect(played).toHaveBeenCalledTimes(12);
     expect(saved.size).toBe(1);
     await vi.advanceTimersByTimeAsync(120_000);
-    expect([...saved.keys()].sort()).toEqual(recordings.all().map(absolute).sort());
+    const everything = [...recordings.all(), recordings.list].map(absolute);
+    expect([...saved.keys()].sort()).toEqual(everything.sort());
 
     online = false;
     const later = await open();
     expect(later.covers("television")).toBe(true);
-    expect(later.has("Just misses. One and two.")).toBe(true);
+    expect(says(later, "Just misses. One and two.")).toBe(true);
     engine.dispose();
   });
 
@@ -191,10 +198,55 @@ describe("a broadcast spoken from recordings", () => {
     online = false;
     const lost = said("Oh and one.", recordings.find("play_by_play", "Oh and one."));
     expect(await engine.speak(lost, never())).toBe(false);
-    await vi.waitFor(() => expect(recordings.has("Foul ball.")).toBe(true));
-    expect(recordings.has("Oh and one.")).toBe(false);
+    await vi.waitFor(() => expect(says(recordings, "Foul ball.")).toBe(true));
+    expect(says(recordings, "Oh and one.")).toBe(false);
     window.dispatchEvent(new Event("online"));
-    expect(recordings.has("Oh and one.")).toBe(true);
+    expect(says(recordings, "Oh and one.")).toBe(true);
+    engine.dispose();
+  });
+
+  it("loses one line, not the announcers, when a single file is missing", async () => {
+    const recordings = await open();
+    missing.add(`${HERE}w0.mp3`);
+    const engine = createVoiceEngine({ output: speaker().output, recordings });
+    const lost = said("Oh and one.", recordings.find("play_by_play", "Oh and one."));
+    expect(await engine.speak(lost, never())).toBe(false);
+    expect(says(recordings, "Oh and one.")).toBe(false);
+    expect(says(recordings, "Foul ball.")).toBe(true);
+    engine.dispose();
+  });
+
+  it("drops a call that would come too late, and never says half of one", async () => {
+    vi.useFakeTimers();
+    const recordings = await open();
+    stuck.add(`${HERE}w1.mp3`);
+    const { played, output } = speaker();
+    const engine = createVoiceEngine({ output, recordings });
+    const text = "Just misses. One and two.";
+    const result = engine.speak(said(text, recordings.find("play_by_play", text)), never());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await result).toBe(false);
+    expect(played).not.toHaveBeenCalled();
+    engine.dispose();
+  });
+
+  it("saves nothing more once the announcers are turned off, and carries on later", async () => {
+    vi.useFakeTimers();
+    const recordings = await open();
+    const engine = createVoiceEngine({ output: speaker().output, recordings });
+    const line = said("Foul ball.", recordings.find("play_by_play", "Foul ball."));
+    for (let i = 0; i < 12; i++) await engine.speak(line, never());
+    await vi.advanceTimersByTimeAsync(5000);
+    engine.setVolume(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    const before = saved.size;
+    expect(before).toBeGreaterThan(5);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(saved.size).toBe(before);
+    engine.setVolume(1);
+    await engine.speak(line, never());
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(saved.size).toBe(recordings.all().length + 1);
     engine.dispose();
   });
 
@@ -202,6 +254,6 @@ describe("a broadcast spoken from recordings", () => {
     online = false;
     const library = await open();
     expect(library.covers("television")).toBe(false);
-    expect(library.has("Foul ball.")).toBe(false);
+    expect(says(library, "Foul ball.")).toBe(false);
   });
 });

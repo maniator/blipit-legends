@@ -1,4 +1,5 @@
 import { BOOTH_CACHE } from "@feat/broadcast/offline/cacheNames";
+import { isPage } from "@feat/broadcast/offline/isPage";
 
 /** The device's own copy of the recordings, which the service worker answers from. */
 const open = async (): Promise<Cache | null> =>
@@ -18,24 +19,30 @@ const onMeteredPlan = (): boolean =>
 
 /**
  * Saves the whole set, one small file at a time so the game never notices, and drops recordings
- * that have since been replaced. Stops quietly at the first failure; the next game carries on.
+ * that have since been replaced. The list is saved too: the service worker does not see the first
+ * visit. False if it stopped early, to be carried on another time.
  */
 export const saveClips = async (
-  urls: readonly string[],
-  quiet: () => Promise<void>,
-): Promise<void> => {
+  { urls, list }: { urls: readonly string[]; list: string },
+  /** Waits for a good moment. False to stop. */
+  quiet: () => Promise<boolean>,
+): Promise<boolean> => {
   const cache = await open();
-  if (!cache || urls.length === 0 || onMeteredPlan()) return;
+  if (!cache || urls.length === 0 || onMeteredPlan()) return false;
   const have = await savedClips(urls);
   for (const url of urls) {
     if (have.has(url)) continue;
-    await quiet();
+    if (!(await quiet())) return false;
     const response = await fetch(url).catch(() => null);
     const audio = response?.headers.get("content-type")?.startsWith("audio/");
-    if (!response?.ok || !audio) return;
+    if (!response?.ok || !audio) return false;
     await cache.put(absolute(url), response);
   }
+  const names = await fetch(list).catch(() => null);
+  if (!names?.ok || isPage(names)) return false;
+  await cache.put(absolute(list), names);
   const wanted = new Set(urls.map(absolute));
   const old = (await cache.keys()).filter(({ url }) => url.endsWith(".mp3") && !wanted.has(url));
   await Promise.all(old.map((request) => cache.delete(request)));
+  return true;
 };

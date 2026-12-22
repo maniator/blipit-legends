@@ -1,4 +1,5 @@
 import type {
+  Announcer,
   BoothLine,
   BoothRequest,
   CommentaryStyle,
@@ -14,11 +15,12 @@ import { createHistory } from "./banter/history";
 import type { Booth, PitchSpot } from "./context";
 import { PRIORITY } from "./context";
 import { createDeck } from "./deck";
+import { decision, managerStory, substitution } from "./dugout";
 import { halfBreak, stretch } from "./halfInning";
 import { createMemory } from "./memory";
 import * as plays from "./plays";
 import * as setup from "./setup";
-import { estimateSeconds } from "./words";
+import { estimateSeconds, secondsFor } from "./words";
 import { final } from "./wrapup";
 
 /** A request may also say where the pitch crossed, once the presentation decides that. */
@@ -44,13 +46,20 @@ export const fitToTime = (lines: BoothLine[], available: number): BoothLine[] =>
   });
 };
 
+/** Finishes a thought about the last play before moving on. */
+const withStory = (booth: Booth, next: () => BoothLine[]): BoothLine[] => {
+  const story = managerStory(booth);
+  booth.available -= secondsFor(story);
+  return [...story, ...next()];
+};
+
 const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
   const { beat, event, presented } = request;
   switch (beat) {
     case "welcome":
       return setup.welcome(booth, presented);
     case "matchup":
-      return setup.matchup(booth, presented);
+      return withStory(booth, () => setup.matchup(booth, presented));
     case "between_pitches":
       return setup.betweenPitches(booth, presented);
     case "windup":
@@ -60,6 +69,10 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
       if (event.kind !== "pitch" || !event.contact) return [];
       return plays.contact(booth, presented, event.contact, request.ball);
     case "result":
+      // For anything but a play, the news is the move itself.
+      if (event.kind === "pitching_change" || event.kind === "pinch_hitter")
+        return substitution(booth, event);
+      if (event.kind === "defensive_shift") return decision(booth, event, presented);
       if (event.kind === "steal") return plays.stealResult(booth, event);
       if (event.kind !== "pitch") return [];
       return plays.pitchResult(booth, event, request.ball, request.pitchSpot);
@@ -67,11 +80,11 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
       return after.aftermath(booth, event, request.significance);
     case "substitution":
       if (event.kind !== "pitching_change" && event.kind !== "pinch_hitter") return [];
-      return after.substitution(booth, event);
+      return substitution(booth, event);
     case "decision":
-      return after.decision(booth, event, presented);
+      return decision(booth, event, presented);
     case "half_break":
-      return halfBreak(booth, presented);
+      return withStory(booth, () => halfBreak(booth, presented));
     case "stretch":
       return stretch(booth);
     case "final":
@@ -99,7 +112,7 @@ export const createCommentaryWriter = (
     recordings && opened && recordings.covers(opened.style) ? recordings : null;
   const repertoire = {
     active: () => recorded() !== null,
-    has: (text: string) => recorded()?.has(text) ?? true,
+    has: (text: string, by: Announcer) => (recorded()?.find(by, text) ?? null) !== null,
   };
   const sayableBy = ({ speaker, text }: BoothLine) =>
     recorded() === null || recorded()?.find(speaker, text) !== null;

@@ -12,8 +12,9 @@ export interface BoothMemory {
   watched(event: PlayEvent): void;
   retiredInARow(pitchingTeam: 0 | 1): number;
   pitchesThisAtBat(): number;
-  /** The manager's decision that this play follows up on, if any. */
-  storyOf(event: PlayEvent): ManagerStory | null;
+  /** The manager's decision that the last play followed up on, until somebody has told it. */
+  story(): ManagerStory | null;
+  storyTold(): void;
   /** False for saves whose hit log does not go back to the first inning. */
   logsComplete(state: State): boolean;
 }
@@ -51,7 +52,8 @@ export const createMemory = (): BoothMemory => {
     },
     retiredInARow: (team) => retired[team],
     pitchesThisAtBat: () => seen,
-    storyOf: moves.storyOf,
+    story: moves.story,
+    storyTold: moves.storyTold,
     logsComplete(state) {
       // Every run needs a plate appearance; a log that starts mid-game leaves runs unexplained.
       const logged = state.outLog.length + state.playLog.length;

@@ -1,6 +1,7 @@
 import type { BoothLine } from "@feat/broadcast/booth/types";
 
 import { createClipPlayer } from "../voice/playback";
+import { PRIORITY } from "../writer/context";
 import type { ClipLibrary } from "./library";
 import { saveClips } from "./saved";
 
@@ -22,6 +23,23 @@ const LINES_BEFORE_SAVING = 12;
 /** Between two files saved in the background. */
 const QUIET_MS = 400;
 const KEEP = 80;
+/** How late a line may start. A call that comes after the play is worse than none. */
+const GRACE_MS = { call: 900, talk: 2200 };
+
+/** The work, unless it takes too long or the line is called off. */
+const inTime = <T>(work: Promise<T>, ms: number, signal: AbortSignal): Promise<T | null> =>
+  new Promise((resolve) => {
+    const giveUp = () => settle(null);
+    const timer = setTimeout(giveUp, ms);
+    const settle = (value: T | null) => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", giveUp);
+      resolve(value);
+    };
+    if (signal.aborted) return giveUp();
+    signal.addEventListener("abort", giveUp, { once: true });
+    work.then(settle, giveUp);
+  });
 
 export const createRecordedVoice = (
   library: ClipLibrary,
@@ -32,6 +50,8 @@ export const createRecordedVoice = (
   let heard = 0;
   let gone = false;
   let talking = false;
+  let saving = false;
+  let saved = false;
   let volume = 1;
 
   const load = (url: string): Promise<ArrayBuffer | null> => {
@@ -46,8 +66,8 @@ export const createRecordedVoice = (
       })
       .catch(() => {
         files.delete(url);
-        // The line is skipped, and from here on the writer picks from what the device has.
-        void library.useSavedOnly();
+        // The line is skipped, and the writer picks others from here on.
+        void library.lost(url);
         return null;
       });
     files.set(url, file);
@@ -58,11 +78,28 @@ export const createRecordedVoice = (
     return file;
   };
 
-  /** Waits for a moment when nobody is talking and nothing is about to be fetched. */
+  const silenced = () => gone || volume === 0;
+
+  /** Waits for a moment when nobody is talking. Turning the announcers off ends the saving. */
   const quiet = async () => {
     do await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
-    while (talking && !gone);
-    if (gone) throw new Error("The broadcast is over");
+    while (talking && !silenced());
+    return !silenced();
+  };
+
+  const keepTheRest = async () => {
+    if (saved || saving || ++heard < LINES_BEFORE_SAVING) return;
+    saving = true;
+    saved = await saveClips({ urls: library.all(), list: library.list }, quiet).catch(() => false);
+    saving = false;
+  };
+
+  /** Every part of the line, or null: half a sentence is worse than none. */
+  const parts = async (line: BoothLine, node: AudioNode): Promise<AudioBuffer[] | null> => {
+    const found = await Promise.all((line.clips ?? []).map(load));
+    if (!found.length || found.includes(null)) return null;
+    // Decoding empties the buffer it is given, and a call may be wanted again.
+    return Promise.all(found.map((part) => node.context.decodeAudioData(part!.slice(0))));
   };
 
   return {
@@ -72,24 +109,22 @@ export const createRecordedVoice = (
     },
     async speak(line, signal) {
       const node = output();
-      if (!node || volume === 0) return false;
-      const parts = await Promise.all((line.clips ?? []).map(load));
+      if (!node || silenced()) return false;
+      const patience = line.priority >= PRIORITY.call ? GRACE_MS.call : GRACE_MS.talk;
+      const clips = await inTime(parts(line, node), patience, signal);
+      if (!clips) return false;
       talking = true;
       try {
-        for (const part of parts) {
-          if (!part || signal.aborted) return false;
-          // Decoding empties the buffer it is given, and a call may be wanted again.
-          const audio = await node.context.decodeAudioData(part.slice(0)).catch(() => null);
-          if (!audio) return false;
-          await player.play(audio, node, signal);
+        for (const clip of clips) {
+          if (signal.aborted || silenced()) return false;
+          await player.play(clip, node, signal);
         }
       } finally {
         talking = false;
       }
-      if (++heard === LINES_BEFORE_SAVING) {
-        void saveClips(library.all(), quiet).catch(() => undefined);
-      }
-      return !signal.aborted;
+      if (signal.aborted) return false;
+      void keepTheRest();
+      return true;
     },
     setPaused: (paused) => player.setPaused(paused),
     setVolume(next) {

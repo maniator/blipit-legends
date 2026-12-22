@@ -23,13 +23,17 @@ def main():
     for r in good:
         if r["text"].rstrip()[-1] in ".!?…\"”": takes[r["speaker"], key_of(r["text"])].append(r)
     manifest = {"style": style, "clips": {"play_by_play": {}, "color": {}}}
-    shutil.rmtree(out, ignore_errors=True); os.makedirs(out); size = seconds = 0
+    if not takes: sys.exit("No good clips in the report. The game keeps the ones it has.")
+    # Built beside the real folder, so a failure half way leaves the game as it was.
+    new = out.rstrip("/") + ".new"
+    shutil.rmtree(new, ignore_errors=True); os.makedirs(new); size = seconds = 0
     for (speaker, key), rows in sorted(takes.items()):
         # A clip whose pitch could not be measured is mostly whispered or breathy.
         best = min(rows, key=lambda r: abs(r["pitch"][0] - usual[speaker, r["text"].endswith("!")]))
         manifest["clips"][speaker][key] = best["file"]
-        shutil.copy(f"{clips}/{best['file']}.mp3", out); size += best["bytes"]; seconds += best["seconds"]
-    json.dump(manifest, open(f"{out}/manifest.json", "w"), indent=0, sort_keys=True)
+        shutil.copy(f"{clips}/{best['file']}.mp3", new); size += best["bytes"]; seconds += best["seconds"]
+    json.dump(manifest, open(f"{new}/manifest.json", "w"), indent=0, sort_keys=True)
+    shutil.rmtree(out, ignore_errors=True); os.replace(new, out)
     print(f"{len(takes)} lines, {size / 1e6:.2f} MB, {seconds / 60:.1f} minutes, usual pitch {usual}")
 
 

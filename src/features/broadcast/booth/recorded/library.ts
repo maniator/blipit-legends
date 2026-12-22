@@ -16,20 +16,24 @@ export interface RecordedManifest {
 export interface ClipLibrary {
   /** True while this broadcast style is spoken from recordings. */
   covers(style: CommentaryStyle): boolean;
-  /** Could either announcer say this from recordings? */
-  has(text: string): boolean;
   /** Addresses of the files that make up the line, or null if any of it was never recorded. */
   find(speaker: Announcer, text: string): string[] | null;
-  /** Every file there is. */
+  /** Every file there is, and the list of them. */
   all(): string[];
+  readonly list: string;
   /** Fetches the list the first time. Resolves once known whether there are recordings. */
   ready(): Promise<void>;
-  /** A file could not be had: until the network is back, offer only what is on the device. */
-  useSavedOnly(): Promise<void>;
+  /**
+   * A file could not be had. Offline, only what is on the device is offered until the network is
+   * back; otherwise it is that one file, and its line is not offered again.
+   */
+  lost(url: string): Promise<void>;
 }
 
 /** With fewer files than this on the device, another voice tells the game better. */
 const ENOUGH_SAVED = 120;
+/** A list that takes longer than this is no use to a game already under way. */
+const LIST_MS = 6000;
 
 export const keyOf = (text: string): string =>
   text
@@ -51,18 +55,30 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
   let loading: Promise<void> | null = null;
   /** Null while the network answers. */
   let saved: ReadonlySet<string> | null = null;
+  const missing = new Set<string>();
   const address = (name: string) => `${baseUrl}${name}.mp3`;
   const usable = () => (saved && saved.size < ENOUGH_SAVED ? null : manifest);
 
+  const list = `${baseUrl}manifest.json`;
+
+  const offerSavedOnly = async () => {
+    if (saved) return;
+    const found = await savedClips(library.all());
+    // The network may have come back while the device was looking.
+    if (navigator.onLine) return;
+    saved = found;
+    addEventListener("online", () => (saved = null), { once: true });
+  };
+
   const load = async () => {
-    const value: unknown = await fetch(`${baseUrl}manifest.json`)
+    const value: unknown = await fetch(list, { signal: AbortSignal.timeout(LIST_MS) })
       .then((response) => response.json())
       // Not part of this build, or offline before it was ever fetched.
       .catch(() => null);
     if (isManifest(value)) manifest = value;
     // Ask again next time, in case it was only the network.
     else loading = null;
-    if (manifest && !navigator.onLine) await library.useSavedOnly();
+    if (manifest && !navigator.onLine) await offerSavedOnly();
   };
 
   const find = (speaker: Announcer, text: string): string[] | null => {
@@ -70,7 +86,9 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
     if (!known) return null;
     const clip = (words: string): string | null => {
       const name = known[keyOf(words)];
-      return name && (!saved || saved.has(address(name))) ? address(name) : null;
+      if (!name) return null;
+      const url = address(name);
+      return missing.has(url) || (saved && !saved.has(url)) ? null : url;
     };
     // A line performed whole sounds better than the same words put together.
     const whole = clip(text);
@@ -80,20 +98,17 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
 
   const library: ClipLibrary = {
     covers: (style) => usable()?.style === style,
-    has: (text) => find("play_by_play", text) !== null || find("color", text) !== null,
     find,
     all: () => [
       ...new Set(
         Object.values(manifest?.clips ?? {}).flatMap((c) => Object.values(c).map(address)),
       ),
     ],
+    list,
     ready: () => (loading ??= load()),
-    async useSavedOnly() {
-      if (saved) return;
-      saved = new Set();
-      addEventListener("online", () => (saved = null), { once: true });
-      const found = await savedClips(library.all());
-      if (saved) saved = found;
+    async lost(url) {
+      if (navigator.onLine) missing.add(url);
+      else await offerSavedOnly();
     },
   };
   return library;

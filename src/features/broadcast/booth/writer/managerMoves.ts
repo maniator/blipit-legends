@@ -17,8 +17,9 @@ export type ManagerStory =
 export interface ManagerMoves {
   /** Take in a play once its outcome is public. */
   watched(event: PlayEvent): void;
-  /** The story this play completed, if any. */
-  storyOf(event: PlayEvent): ManagerStory | null;
+  /** The story the last play completed, until it is told. */
+  story(): ManagerStory | null;
+  storyTold(): void;
   forget(): void;
 }
 
@@ -65,8 +66,9 @@ export const createManagerMoves = (): ManagerMoves => {
     }
     if (event.result !== null) pinchHitter = null;
     if (event.result !== "sacrifice_bunt") return;
-    for (const { playerId, to } of event.moves) {
-      if (playerId && typeof to === "number") moved.set(playerId, "bunt_then_scored");
+    for (const { playerId, from, to } of event.moves) {
+      const advanced = from !== "batter" && typeof to === "number" && to > from;
+      if (playerId && advanced) moved.set(playerId, "bunt_then_scored");
     }
   };
 
@@ -83,6 +85,11 @@ export const createManagerMoves = (): ManagerMoves => {
       if (latest?.seq === event.seq) return;
       const story = event.kind === "pitch" && event.result !== null ? complete(event) : null;
       latest = { seq: event.seq, story };
+      if (event.kind === "pitch" || event.kind === "steal") {
+        // Home or out, that runner's trip is over. The next one is a new story.
+        for (const { playerId, to } of event.moves)
+          if (playerId && typeof to !== "number") moved.delete(playerId);
+      }
       if (event.kind === "pinch_hitter") pinchHitter = event.inId;
       if (event.kind === "pitching_change") {
         reliever = event.after.baseLayout.some(Boolean) ? event.inId : null;
@@ -95,6 +102,9 @@ export const createManagerMoves = (): ManagerMoves => {
       if (event.kind === "pitch") pitched(event);
       if ((event.kind === "pitch" || event.kind === "steal") && event.endsHalf) newHalf();
     },
-    storyOf: (event) => (latest?.seq === event.seq ? latest.story : null),
+    story: () => latest?.story ?? null,
+    storyTold() {
+      if (latest) latest = { ...latest, story: null };
+    },
   };
 };

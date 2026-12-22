@@ -36,9 +36,31 @@ const follow = (...events: PlayEvent[]) => {
   const moves = createManagerMoves();
   return events.map((event) => {
     moves.watched(event);
-    return moves.storyOf(event);
+    return moves.story();
   });
 };
+
+describe("a move as the broadcast shows it", () => {
+  it("is announced when it is revealed", () => {
+    const initial = makeNamedMatchup(3);
+    const before = narrate(playGame(3, initial).events.slice(0, 1), initial)[0].event.after;
+    const [inId] = before.rosterBench[0];
+    const outId = before.lineupOrder[0][0];
+    const event: PlayEvent = {
+      kind: "pinch_hitter",
+      seq: 9,
+      before,
+      after: before,
+      inning: 1,
+      battingTeam: 0,
+      team: 0,
+      inId,
+      outId,
+    };
+    const beats = narrate([event], before);
+    expect(beats.find((b) => b.beat === "result")?.lines[0]?.speaker).toBe("play_by_play");
+  });
+});
 
 describe("the manager's moves", () => {
   it("remembers a pinch-hitter only until that at-bat is over", () => {
@@ -105,6 +127,33 @@ describe("the manager's moves", () => {
     };
     expect(follow(change, end)[1]).toBe("new_pitcher_got_out_of_it");
     expect(follow(change, pitch(2, { runs: 1 }))[1]).toBe("new_pitcher_was_hit");
+  });
+
+  it("forgets a runner who has scored or been put out", () => {
+    const steal: PlayEvent = {
+      ...base,
+      seq: 1,
+      kind: "steal",
+      batterId: "b1",
+      pitcherId: "p1",
+      success: true,
+      moves: [{ playerId: "r1", from: 0, to: 1 }],
+      outs: 0,
+      runs: 0,
+      endsHalf: false,
+      endsGame: false,
+    };
+    const out = pitch(2, { moves: [{ playerId: "r1", from: 1, to: "out" }] });
+    const later = pitch(3, { runs: 1, moves: [scores("r1")] });
+    expect(follow(steal, out, later)[2]).toBeNull();
+  });
+
+  it("gives no credit to a bunt that moved nobody", () => {
+    const bunt = pitch(1, {
+      result: "sacrifice_bunt",
+      moves: [{ playerId: "r1", from: 1, to: 1 }],
+    });
+    expect(follow(bunt, pitch(2, { runs: 1, moves: [scores("r1")] }))[1]).toBeNull();
   });
 
   it("comes up in real games, with an answer, and never twice the same way", () => {

@@ -37,7 +37,13 @@ export const welcome = (booth: Booth, state: State): BoothLine[] => {
   // A broadcast has to say hello, so the greeting outranks the clock.
   return [
     ...pbp(booth.deck.draw(OPEN.WELCOME, tokens, fit), "engaged", PRIORITY.call),
-    ...reply(color(booth.deck.draw(OPEN.WELCOME_REPLY, tokens), "engaged", PRIORITY.insight)),
+    ...reply(
+      color(
+        booth.deck.draw(OPEN.WELCOME_REPLY, tokens, { by: "color" }),
+        "engaged",
+        PRIORITY.insight,
+      ),
+    ),
   ];
 };
 
@@ -54,7 +60,7 @@ const insightLine = (booth: Booth, view: BoothView, budget: number): BoothLine[]
     const text = booth.deck.draw(
       INSIGHT[insight.bank],
       { ...base, ...insight.tokens },
-      { maxSeconds: budget, strict: true },
+      { maxSeconds: budget, strict: true, by: "color" },
     );
     // The same sentence twice in one game is what makes a booth sound canned.
     if (!text || booth.deck.hasTold(text)) continue;
