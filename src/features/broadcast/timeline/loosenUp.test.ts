@@ -13,8 +13,8 @@ const opening = (seed: number): PlayEvent => {
   const { seq, before, inning, battingTeam } = playGame(seed).events[0];
   return { kind: "session", seq, before, after: before, inning, battingTeam };
 };
-const build = (seed: number, seconds = 26): PlayScript =>
-  buildLoosening(opening(seed), { seconds, pacing: "realistic" });
+const build = (seed: number, seconds = 23): PlayScript =>
+  buildLoosening(opening(seed), { seconds });
 
 describe("the teams loosening up before a game", () => {
   it("has both teams out there, each player once, throwing, stretching and running", () => {
@@ -37,15 +37,21 @@ describe("the teams loosening up before a game", () => {
     expect(build(42)).toEqual(build(42));
   });
 
-  it("has everyone in the dugout in time for the introductions", () => {
-    for (const seed of [42, 7, 3]) expect(stageAfter(build(seed)).players).toEqual([]);
+  it("ends with the visitors on the way in and the home side still out there", () => {
+    for (const seconds of [23, 11]) {
+      const { players } = stageAfter(build(42, seconds));
+      expect(players.filter(({ team }) => team === 1).length).toBe(7);
+      const first = build(42, seconds).actors.find(({ role }) => role === "mate_0")!;
+      const metres = (t: number) => Math.hypot(...sampleActor(first, t).root.at);
+      expect(metres(seconds)).toBeLessThan(metres(0) - 3);
+    }
   });
 
   it("keeps everyone apart and at a pace people can run", () => {
     const wrong: string[] = [];
     for (const [seed, seconds] of [
-      [42, 26],
-      [7, 14],
+      [42, 23],
+      [7, 11],
       [3, 8],
     ])
       for (let { actors } = build(seed, seconds), t = 0; t < seconds; t += 0.1) {
@@ -74,7 +80,7 @@ describe("the teams loosening up before a game", () => {
           expect(Math.hypot(...now.map((v, i) => v - last![i])), t.toFixed(2)).toBeLessThan(0.8);
         last = now;
       }
-      expect(segments[segments.length - 1].t1).toBeLessThan(script.duration);
+      expect(segments[segments.length - 1].kind).toBe("held");
     }
   });
 });

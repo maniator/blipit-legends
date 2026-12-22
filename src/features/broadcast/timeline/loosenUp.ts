@@ -14,18 +14,18 @@ import { wayIn } from "./dugoutWay";
 import { keepApart } from "./keepApart";
 import { routeLength } from "./route";
 import { ScriptDraft } from "./scriptDraft";
-import type { ActorRole, Pacing, PlayScript } from "./types";
+import type { ActorRole, PlayScript } from "./types";
 
 /**
  * Before the game: each team loosens up on its own side of the outfield. Some play catch, some
- * stretch and some run, and then they all go in. It is a script of its own, so whatever comes
- * next picks everyone up where they are.
+ * stretch and some run. Then the visitors head in, while the home side stays out and takes its
+ * positions from there. It is a script of its own, so whatever comes next picks everyone up where
+ * they are.
  */
 
 export interface LoosenOptions {
-  /** How long it may take. Whoever is not in the dugout by then is still on the way. */
+  /** How long it takes. The visitors are still on the way in when it ends. */
   seconds: number;
-  pacing: Exclude<Pacing, "instant">;
   /** Somebody in the stands can look anywhere at any time. */
   fromStands?: boolean;
 }
@@ -41,24 +41,24 @@ const spotFor = (team: 0 | 1, [along, inward]: Place): GroundPoint => {
 /** Partners throw in from the line and back, one pair beside the other. */
 const PAIRS: readonly (readonly [Place, Place])[] = [
   [
-    [36, 2],
-    [37, 21],
+    [43, 2],
+    [44, 21],
   ],
   [
-    [42, 2.6],
-    [43, 24],
+    [48.5, 2.6],
+    [49.5, 24],
   ],
 ];
 /** Standing about in a loose group. */
 const STRETCHERS: readonly Place[] = [
-  [49, 5],
-  [51.4, 7.2],
-  [48.4, 8.4],
+  [55, 5],
+  [57.4, 7.2],
+  [54.4, 8.4],
 ];
 /** Side by side from the line toward center, and back at a walk. */
 const RUNNERS: readonly Place[] = [
-  [56, 3],
-  [58.2, 3.6],
+  [61, 3],
+  [63.2, 3.6],
 ];
 const RUN = 24;
 const RUN_SPEED = 5.6;
@@ -67,16 +67,28 @@ const JOG_IN = 3.7;
 
 /** Metres a second of an easy throw, and seconds from a catch to the next release. */
 const TOSS = 19;
-const CATCH_TO_THROW = 2.1;
+const CATCH_TO_THROW = 1.7;
 /** Seconds before a throw at which whoever has the ball stands ready. */
 const FIRST_THROW = 1.7;
 /** Seconds between two people going through the same door. */
 const IN_TURN = 0.6;
 
-/** The last one is in this long before it ends. */
-const IN_BY = 0.4;
-/** At least this share is spent loosening up, however far they have to go. */
-const SHARE = { realistic: 0.2, brisk: 0.7, fast: 1 } as const;
+/** Share of it after which the visitors start in, and seconds between one and the next. */
+const HEADS_IN = 0.72;
+const ONE_BY_ONE = 0.45;
+/** Nobody is in the middle of a throw when it ends. */
+const DONE_BY = 0.3;
+/** Seconds a picture needs at least. */
+const SHORTEST_LOOK = 3;
+
+/** Wide first, then a run, a catch, a stretch and the visitors. A short one has the first few. */
+const LOOKS = [
+  { at: 0, kind: "overview", subject: null },
+  { at: 0.15, kind: "outfield_track", subject: "3B" },
+  { at: 0.36, kind: "outfield_track", subject: "LF" },
+  { at: 0.56, kind: "player_close", subject: "2B" },
+  { at: 0.69, kind: "outfield_track", subject: "mate_0" },
+] as const;
 
 const DEFENSE = ["LF", "CF", "RF", "1B", "2B", "3B", "SS"] as const;
 
@@ -138,11 +150,15 @@ const runOut = (
 
 export const buildLoosening = (
   event: PlayEvent,
-  { seconds, pacing, fromStands = false }: LoosenOptions,
+  { seconds, fromStands = false }: LoosenOptions,
 ): PlayScript => {
   const state = event.before;
   const vary = cosmeticFor(`loosen:${state.gameInstanceId ?? state.teams.join()}`);
   const draft = new ScriptDraft(state);
+  const count = Math.min(LOOKS.length, Math.max(1, Math.floor(seconds / SHORTEST_LOOK)));
+  const lookAt = (i: number): number => seconds * (count < LOOKS.length ? i / count : LOOKS[i].at);
+  /** The runners set off as the picture gets to them. */
+  const secondLook = lookAt(1) + 0.3;
 
   for (const team of [0, 1] as const) {
     const people = squad(state, team);
@@ -158,7 +174,7 @@ export const buildLoosening = (
         ? spotFor(team, partner)
         : runs
           ? spotFor(team, [along, inward + RUN])
-          : spotFor(team, [49.6 + vary.range(-0.5, 0.5), 6.9]);
+          : spotFor(team, [55.6 + vary.range(-0.5, 0.5), 6.9]);
       const hand = throwingHand(playerId, i < 4 ? (role as DefensivePosition) : "LF");
       return draft.add({
         role,
@@ -173,22 +189,16 @@ export const buildLoosening = (
       });
     });
 
-    // In through the outfield door, one after the other and the nearest first. Whoever has far to go
-    // stops sooner, and when time is short they are still on the way when the picture changes.
     const [outside, inside] = wayIn(team, "exit_0");
-    const metres = ({ track: { role } }: ActorDraft): number => {
-      const i = people.findIndex((one) => one.role === role);
-      const [along, inward] = places[i];
-      const from = spotFor(team, [along, inward + (i < firstRunner ? 0 : RUN)]);
-      return routeLength([from, outside, inside]);
-    };
+    const metres = (actor: ActorDraft): number => distance(actor.where(0).at, outside);
+    // The nearest first, so that nobody overtakes anybody.
+    const goesIn = team === state.atBat;
     const inOrder = [...actors].sort((a, b) => metres(a) - metres(b));
     const leaves = new Map(
-      inOrder.map((actor, i) => {
-        const arrives = seconds - IN_BY - IN_TURN * (inOrder.length - 1 - i);
-        const t = Math.max(arrives - metres(actor) / JOG_IN, seconds * SHARE[pacing]);
-        return [actor, t] as const;
-      }),
+      inOrder.map((actor, i) => [
+        actor,
+        goesIn ? seconds * HEADS_IN + ONE_BY_ONE * i : seconds - DONE_BY,
+      ]),
     );
 
     const catches = PAIRS.flatMap((_, i) => {
@@ -205,13 +215,13 @@ export const buildLoosening = (
       runOut(actor, {
         team,
         place,
-        start: 0.6 + i * vary.range(0.1, 0.35),
+        start: secondLook + i * vary.range(0.15, 0.4),
         until: leaves.get(actor)!,
       });
     });
 
     let last = 0;
-    for (const actor of inOrder) {
+    for (const actor of goesIn ? inOrder : []) {
       const catching = catches.find(({ holder }) => holder === actor.track.role);
       const t0 = Math.max(leaves.get(actor)!, actor.idleFrom, catching?.done ?? 0);
       const way = [actor.where(t0).at, outside, inside];
@@ -225,16 +235,9 @@ export const buildLoosening = (
   keepApart(draft.actors.values(), { since: 0, until: seconds });
 
   draft.quiet.push([0, seconds]);
-  // Wide first, then one of each: a throw, a stretch, and the other side at it too.
-  const looks = [
-    { kind: "overview", subject: null },
-    { kind: "outfield_track", subject: "LF" },
-    { kind: "player_close", subject: "2B" },
-    { kind: "outfield_track", subject: "mate_0" },
-    { kind: "wide", subject: null },
-  ] as const;
-  const shown = Math.max(1, Math.min(looks.length, Math.floor(seconds / 3.5)));
-  looks.slice(0, shown).forEach((look, i) => draft.shot({ t: (seconds * i) / shown, ...look }));
+  LOOKS.slice(0, count).forEach(({ kind, subject }, i) =>
+    draft.shot({ t: lookAt(i), kind, subject }),
+  );
   if (fromStands) fillBench(draft, event, { stage: null, throughout: seconds });
   return draft.finish(event, seconds);
 };
