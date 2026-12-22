@@ -30,6 +30,7 @@ import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
 import type { Identity } from "./identity";
 import { createKitMaterial } from "./kitMaterial";
+import { fitMarks } from "./leagueMark";
 import { createOutfit } from "./outfit";
 import { CharacterRig } from "./rig";
 import { createSkinMaterial } from "./skinMaterial";
@@ -92,10 +93,9 @@ export const createCharacter = (
   const decals = createDecals(spec, DECAL_WIDTH[quality]);
   const lettering = decals && { map: decals, inks: decalInks(outfit) };
   const dirt = { value: new Vector3() };
-  const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, {
-    amount: dirt,
-    seed: trait(spec.id, "dirt"),
-  });
+  const soiled = { amount: dirt, seed: trait(spec.id, "dirt") };
+  const marks = fitMarks(assets.levels.get("mid")?.get("jersey"), identity.shapes, identity.scale);
+  const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, soiled, marks);
   const skin = createSkinMaterial({ textures: assets.textures, face, identity, hat: spec.head });
 
   const object = new Group();
@@ -106,6 +106,7 @@ export const createCharacter = (
   const levels = new Map<Level, SkinnedMesh[]>();
   let current: Level | null = null;
   let disposed = false;
+  let headless = false;
   const bounds = new Sphere(new Vector3(0, 0.95, 0), REACHABLE);
 
   const wear = (geometry: BufferGeometry, material: MeshStandardMaterial) => {
@@ -115,6 +116,8 @@ export const createCharacter = (
     mesh.boundingSphere = bounds;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    // Shadows are drawn before the picture, so they still have the whole person.
+    mesh.onBeforeRender = () => headless && rig.tuckHead();
     object.add(mesh);
     return mesh;
   };
@@ -262,6 +265,9 @@ export const createCharacter = (
     },
     setDirt: ({ worn, hip, chest }) => {
       dirt.value.set(worn, hip, chest);
+    },
+    setHeadless: (wanted) => {
+      headless = wanted;
     },
     setDistance: (metres) => {
       // Whoever is close enough for a face gets one right after this.

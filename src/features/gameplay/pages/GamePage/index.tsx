@@ -6,6 +6,7 @@ import GameNote from "@feat/gameplay/components/GameNote";
 import GamePageWrapper from "@feat/gameplay/components/GamePageWrapper";
 import type { GamePlace } from "@feat/gameplay/context/gamePlace";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
+import { useTellNoGame } from "@feat/gameplay/hooks/useTellGameMoment";
 import { continueLeagueGameFromSave, lastLeagueGameId } from "@feat/leagues/storage/keptLeagueGame";
 import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
@@ -80,6 +81,8 @@ const GamePage: React.FunctionComponent = () => {
     }
     return () => lookupRef.current?.abort();
   }, [isLookingUp]);
+
+  useTellNoGame(isLookingUp && retry !== null);
 
   const place = React.useMemo<GamePlace>(
     () => ({

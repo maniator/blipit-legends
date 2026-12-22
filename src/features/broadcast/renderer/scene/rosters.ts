@@ -9,6 +9,18 @@ export const personId = (state: State, team: 0 | 1, player: string): string =>
 /** Batters who come up soon enough to be wanted in the first picture. */
 const SOON = 3;
 
+/** Everyone on a team in this game, those who have left it included. */
+export const squadOf = (state: State, team: 0 | 1): string[] => [
+  ...new Set(
+    [
+      ...(state.lineupOrder?.[team] ?? []),
+      ...(state.rosterPitchers?.[team] ?? []),
+      ...(state.rosterBench?.[team] ?? []),
+      ...(state.substitutedOut?.[team] ?? []),
+    ].filter(Boolean),
+  ),
+];
+
 /** Everyone who may appear for either side, and who of them is out there now. */
 export const rostersOf = (state: State): [TeamRoster, TeamRoster] => {
   const rosterOf = (team: 0 | 1): TeamRoster => {
@@ -21,18 +33,12 @@ export const rostersOf = (state: State): [TeamRoster, TeamRoster] => {
             ...(state.baseRunnerIds ?? []),
           ]
         : Object.values(defenseOf(state, team));
-    const everyone = [
-      ...lineup,
-      ...(state.rosterPitchers?.[team] ?? []),
-      ...(state.rosterBench?.[team] ?? []),
-      ...(state.substitutedOut?.[team] ?? []),
-    ];
     const ids = (players: readonly (string | null | undefined)[]) =>
       [...new Set(players)].flatMap((id) => (id ? [personId(state, team, id)] : []));
     const pitchers = state.rosterPitchers?.[team] ?? [];
     const pitching = pitchers[state.activePitcherIdx?.[team] ?? 0];
     return {
-      everyone: ids([...everyone, ...playing]),
+      everyone: ids([...squadOf(state, team), ...playing]),
       bullpen: ids(pitchers.filter((id) => id !== pitching)),
       playing: ids(playing),
     };

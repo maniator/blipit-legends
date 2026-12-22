@@ -96,7 +96,9 @@ The app uses **React Router v7** (`react-router` package — not `react-router-d
 - The page tells the buttons inside the game where they lead through `GamePlaceProvider` (`features/gameplay/context/gamePlace.ts`). A save loaded there opens at `/game`.
 - Code that asks "is a game on this page?" uses `isGamePath` (`shared/utils/gamePath.ts`), never `pathname === "/game"`.
 
-A finished game has a box score at `/leagues/:seasonId/games/:seasonGameId` (`SeasonGamePage`), opened from the schedule. `features/leagues/storage/gameBreakdown.ts` is the only place that knows where its parts are saved. Older games have fewer parts, and the page names what is missing instead of filling it in. The winning and losing pitcher aren't saved: `features/leagues/utils/pitchersOfRecord.ts` works them out from the line score and the pitchers' outs and runs.
+The schedule offers Watch and Simulate, plus Play for the managed team, for each unfinished game of the current day. Simulate plays only that game (`simulateGame`), and settling its result moves the day or ends the season when it was the last one. A game that was left partway is only simulated after a question, as on the season page (`features/leagues/utils/leftGames.ts`).
+
+A finished game has a box score at `/leagues/:seasonId/games/:seasonGameId` (`SeasonGamePage`), opened from the schedule and from a team's results. `features/leagues/storage/gameBreakdown.ts` is the only place that knows where its parts are saved. Older games have fewer parts, and the page names what is missing instead of filling it in. The winning and losing pitcher aren't saved: `features/leagues/utils/pitchersOfRecord.ts` works them out from the line score and the pitchers' outs and runs.
 
 **AppShellOutletContext** — all navigation callbacks and session state passed through outlet context to child routes:
 
@@ -216,5 +218,6 @@ Rules for changing it:
 - **Writing:** `yarn dev:help` shows edits as you save. To see the help inside the app with `yarn dev`, run `yarn build:help` first. Where practical, numbers that the game decides are imported from its code, as in `saves.mdx`.
 - **Look:** the colors come from `src/shared/theme.ts`, through `help-site/src/components/Head.astro`.
 - **In a game:** the `?` button (`InstructionsModal`) frames the same pages, because leaving `/game` would unmount the game. It opens on the question being asked, if there is one (`helpAddress.ts`). The game and the countdown wait meanwhile. `help-site/src/scripts/inGame.ts` keeps help links inside the frame, opens `/contact`, `/credits`, `/teams` and `/stats` in a new tab so the game stays, turns links that could start a second game into plain text, and passes Escape on.
+- **Music:** every help page is a new page load, so the main theme can't play straight through. Each page notes how far the theme got (`themePlace.ts`, in `sessionStorage`), and the next one carries on from there, in the app or in the help (`help-site/src/scripts/music.ts`, with a mute button). It is silent in the game's help window, and for someone who opens the help without having heard the theme.
 - **Offline:** the app's service worker saves the pages and their search index with everything else.
 - **Other addresses:** the app only sees `/help/x` without its final slash, which `HelpFallbackPage` passes on, and pages that don't exist.

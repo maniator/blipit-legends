@@ -33,6 +33,10 @@ const gamesToSimulate = (
   return pending.filter(({ id }, i) => id === ownGameId || next === -1 || i < next);
 };
 
+/** Asks before a single game is simulated that the player left partway. */
+export const mayReplayLeftGame = (seasonGameId: string): boolean =>
+  keptLeagueGame(seasonGameId) === null || window.confirm(replayQuestion(1));
+
 /**
  * Asks before games are simulated that the player left partway.
  *

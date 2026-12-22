@@ -3,25 +3,31 @@ title: "League Mode"
 description: "Run an eight-team season and crown a champion."
 ---
 
+import Icon from "../../components/Icon.astro";
+
 A season is eight teams playing 14 games each. Manage one of them, or sit back and watch the standings change.
 
 ## Start a season
 
 1. Open [Leagues](/leagues) and press **Start a Season**.
 2. Choose where the teams come from: **All autogen** makes all eight, **Mixed** uses some of yours, and **Handpick** uses eight of yours.
-3. With Mixed or Handpick, choose the team you will manage. In an all-autogen season you watch.
-4. On the last step, give the season a name if you like, then press **Create Season**.
+3. The last step lists every team. Choose the one you will manage, or **Nobody, just watch**.
+4. Give the season a name if you like, then press **Create Season**.
 
 :::tip
-You can have one active season at a time. The generated teams also show up in [Manage Teams](/teams).
+You can have one active season at a time. The generated teams also show up in [Manage Teams](/teams), where you can change their colors. Each new team starts in colors that no other team of the season wears.
 :::
+
+If you only watch, you can still pick a team later: choose it on the season page and press **Manage this team**. You keep that team until the season ends.
 
 ## Move the season along
 
-- **▶ Simulate Next Day** plays every game on the next day of an all-autogen season.
-- **▶ Advance Season** appears when you manage a team. It plays the other games up to your next one.
-- For your game, choose **▶ Play in Manager Mode**, **👁 Watch** or **⚡ Auto-simulate**.
-- Open **Schedule** to watch other games from the current day.
+- <Icon name="play" /> **Simulate Next Day** plays every game of the next day when you don't manage
+  a team.
+- <Icon name="play" /> **Advance Season** appears when you manage a team. It plays the other games
+  up to your next one.
+- For your game, choose <Icon name="play" /> **Play in Manager Mode**, <Icon name="watch" /> **Watch** or <Icon name="skip" /> **Auto-simulate**.
+- Open **Schedule** to watch or simulate any game of the current day, one at a time. Later days open once every game of the current day is finished, because each game decides which pitchers are rested for the next.
 - Tap a finished game on the schedule to see its box score: runs by inning, batting and pitching for both teams, and the winning and losing pitcher.
 - To rename a season, press the pencil next to its name on the season page. You can also do that after it has ended.
 - To stop a season early, press **Abandon season** on the [Leagues](/leagues) page. This can't be undone.
@@ -40,6 +46,7 @@ If you saved a league game under **Saves**, loading it takes the league game bac
 - Run differential is runs scored minus runs allowed.
 - Tap a team to see its record, roster, tired pitchers and results.
 - Tap a player there to see their stats this season. Press **Career** for every game they ever played.
+- Tap one of the team's results there to see that game's box score.
 - The best record wins the title. If teams are level, the better run differential wins. There are no playoffs.
 
 ## How simulated scores work

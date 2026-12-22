@@ -13,8 +13,15 @@ const initials = (label: string): string => {
   return text.slice(0, 3).toUpperCase();
 };
 
-/** What users chose in the team editor, by team id. */
-export type SavedLooks = Readonly<Record<string, { colors?: TeamColors; abbreviation?: string }>>;
+/** What is saved about a team that shows on the field. */
+interface SavedLook {
+  colors?: TeamColors;
+  abbreviation?: string;
+  /** Each player's shirt number, by player id. */
+  numbers?: Readonly<Record<string, number>>;
+}
+/** By team id. */
+export type SavedLooks = Readonly<Record<string, SavedLook>>;
 
 /**
  * [away, home] colors and lettering. Teams wear their automatic colors unless others were picked.

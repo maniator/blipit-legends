@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import mainThemeUrl from "@feat/gameplay/assets/main-theme.mp3";
 import { startHomeScreenMusic, stopHomeScreenMusic } from "@feat/gameplay/utils/announce";
 
 /**
@@ -12,7 +13,7 @@ export const useHomeScreenMusic = (alertVolume: number): void => {
   const isUnmuted = alertVolume > 0;
   React.useEffect(() => {
     if (isUnmuted) {
-      startHomeScreenMusic();
+      startHomeScreenMusic(mainThemeUrl);
     } else {
       stopHomeScreenMusic();
     }

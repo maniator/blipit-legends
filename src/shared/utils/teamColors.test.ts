@@ -1,3 +1,4 @@
+import { pickClubColors } from "@blipit/league";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -32,6 +33,21 @@ describe("autoTeamColors", () => {
     const offered = TEAM_COLOR_OPTIONS.map((option) => option.value);
     for (let i = 0; i < 200; i++) {
       const { primary, secondary } = autoTeamColors(`ct_${i}`);
+      expect(offered).toContain(primary);
+      expect(offered).toContain(secondary);
+    }
+  });
+});
+
+describe("colors of new generated teams", () => {
+  it("are colors that the editor offers", () => {
+    const offered = TEAM_COLOR_OPTIONS.map((option) => option.value);
+    const teams = Array.from({ length: 80 }, (_, i) => ({
+      city: `City ${i}`,
+      nickname: "Hoppers",
+      autogen: { baseSeed: "s" },
+    }));
+    for (const { primary, secondary } of pickClubColors(teams)) {
       expect(offered).toContain(primary);
       expect(offered).toContain(secondary);
     }
