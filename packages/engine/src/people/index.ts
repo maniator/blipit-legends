@@ -75,7 +75,7 @@ export const releaseTime = (spot: FieldSpot, quick = false): number =>
  */
 export const turnTime = (spot: FieldSpot, ran: number, settled = false): number =>
   (settled ? 0.25 : 1) *
-  (isOutfield(spot) ? clamp(ran / 18, 0, 1) * 1.45 : clamp(ran / 30, 0, 0.4));
+  (isOutfield(spot) ? clamp(ran / 18, 0, 1) * 1.15 : clamp(ran / 30, 0, 0.4));
 
 /** Seconds before a fielder is moving the right way. */
 export const firstStep = (player: Player, spot: FieldSpot): number => {
@@ -99,7 +99,7 @@ const RISK: Record<FieldSpot, number> = {
 /** Chance of a mistake with the glove and with the arm on an ordinary play. */
 export const mistakes = (player: Player, spot: FieldSpot): { drop: number; wild: number } => {
   const share = RISK[spot] * Math.max(0.3, 1 - glove(player) * 0.0525);
-  return { drop: 0.028 * share, wild: 0.026 * share };
+  return { drop: 0.0315 * share, wild: 0.0292 * share };
 };
 /** How often a hard chance gets away, against an average fielder. */
 export const hardMisses = (player: Player): number => clamp(1 - glove(player) * 0.014, 0.6, 1.4);

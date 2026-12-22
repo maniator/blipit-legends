@@ -8,16 +8,19 @@ const GO: RunIntent = { do: "advance" };
 const BACK: RunIntent = { do: "retreat" };
 const STAY: RunIntent = { do: "hold" };
 
+/** Seconds in the air below which a ball is a line drive to a runner. */
+const LINER = 1.9;
+
 /** Seconds to spare a runner wants before trying for a bag nobody makes them take. */
 const daylight = (view: FieldView, me: Runner, next: Bag): number => {
   const grounder = view.ball.mode === "batted" && !view.caught && me.from !== 0;
-  if (next === 4) return view.outs === 2 ? -0.05 : 0.12;
-  if (next === 2) return me.from === 0 ? -0.08 : 0;
+  if (next === 4) return view.outs === 2 ? -0.15 : 0.02;
+  if (next === 2) return me.from === 0 ? -0.2 : 0;
   // A triple has to be a sure thing.
   if (me.from === 0) return view.outs === 1 ? 0.5 : 0.65;
   // The first or the third out is never worth it at third.
   if (grounder && me.from === 2 && me.touched === 2) return 0.1;
-  return view.outs === 1 ? 0.1 : 0.22;
+  return view.outs === 1 ? -0.1 : 0;
 };
 
 /**
@@ -42,6 +45,9 @@ export const runnerBrain = (
     const off = me.along - me.touched * LEG;
     const since = (view.tick - ball.path.startTick) / TICKS;
     const hang = ball.path.lands / TICKS;
+    // A line drive leaves no time to get back, once it is clear that someone has it.
+    if (hang > 0.5 && hang < LINER && since < hang && read.shortBy < 0.3)
+      return since < 0.6 || home ? STAY : BACK;
     if (read.inAir) {
       // It should be caught: tag up when it is deep enough, otherwise wait a few steps off.
       const deep = hypot(read.meetAt[0], read.meetAt[1]);

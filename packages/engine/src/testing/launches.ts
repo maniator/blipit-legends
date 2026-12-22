@@ -1,4 +1,4 @@
-import type { Game, Hand, Launch, Setup } from "../contract";
+import type { Game, Hand, Launch, PitchFlight, Setup } from "../contract";
 import { clamp } from "../math";
 import { batSide } from "../people";
 import { draw, drawNormal } from "../random";
@@ -23,9 +23,9 @@ interface Shape {
 const MIX: readonly Shape[] = [
   { share: 0.26, speed: [32, 6], angle: [-15, 11, -55, 5], pull: [12, 24] },
   { share: 0.18, speed: [43.4, 2.7], angle: [-3, 5, -18, 7], pull: [12, 22] },
-  { share: 0.24, speed: [42, 4.5], angle: [16, 5, 7, 27], pull: [5, 22] },
+  { share: 0.245, speed: [42, 4.5], angle: [16, 5, 7, 27], pull: [5, 22] },
   { share: 0.19, speed: [37.6, 4], angle: [36, 7, 24, 52], pull: [-4, 22] },
-  { share: 0.06, speed: [46, 2], angle: [29, 4.5, 20, 42], pull: [4, 22] },
+  { share: 0.055, speed: [46, 2], angle: [29, 4.5, 20, 42], pull: [4, 22] },
   { share: 0.07, speed: [33, 4], angle: [63, 9, 46, 84], pull: [-3, 24] },
 ];
 
@@ -69,4 +69,44 @@ export const playTypical = (setup: Setup): Running => {
     closed.push(...running.closed);
   }
   return { ...running, closed };
+};
+
+export interface Moment {
+  /** Whether a teammate is on first, second and third. */
+  on?: readonly [boolean, boolean, boolean];
+  outs?: number;
+  inning?: number;
+  shift?: boolean;
+  bunt?: boolean;
+  /** Changes the dice, and nothing else. */
+  roll?: number;
+}
+
+/** One ball hit by the first batter of a game, and everything that came of it. */
+export const hitBall = (setup: Setup, launch: Launch, moment: Moment = {}) => {
+  const { on = [false, false, false], outs = 0, inning = 3, shift = false, bunt = false } = moment;
+  const fresh = createGame(setup);
+  const { batting, teams } = fresh.now;
+  const pitcher = teams[1 - batting]!.fielders.P;
+  const mates = teams[batting].batting;
+  const bases = on.map((there, i) =>
+    there ? { id: mates[3 + i]!, pitcher, earned: true } : null,
+  ) as Game["now"]["bases"];
+  const nine = structuredClone(teams) as Game["now"]["teams"];
+  nine[batting === 0 ? 1 : 0].shift = shift;
+  const now = { ...fresh.now, bases, outs, inning, teams: nine, pitchNo: moment.roll ?? 1 };
+  const game: Game = { ...fresh, now };
+  const flight = { arrives: 0.42 } as PitchFlight;
+  const play = startPlay(game, dice(game), {
+    ...{ start: "contact", launch, flight: 0.42, going: null, batterRuns: true, bunt },
+    ...{ away: null, outs: [] },
+  });
+  const phase = {
+    ...{ at: "live", play, decided: null, pitch: { flight, call: "inPlay", correct: true } },
+    count: play.foul ? { balls: 0, strikes: 1 } : null,
+  } as Game["phase"];
+  const { events } = advance({ ...game, phase }, { until: "pitch" });
+  const over = events.find((e) => e.type === "playOver");
+  if (over?.type !== "playOver") throw new Error("The play isn't over");
+  return { play, events, over, mates };
 };

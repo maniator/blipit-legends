@@ -18,9 +18,9 @@ export const READY: Record<FieldSpot, GroundSpot> = {
   "2B": [11, -43.4],
   "3B": [-20.6, -28.2],
   SS: [-11.3, -43.4],
-  LF: [-40.8, -79.9],
-  CF: [0, -96.3],
-  RF: [40.8, -79.9],
+  LF: [-39.8, -77.9],
+  CF: [0, -93.5],
+  RF: [39.8, -77.9],
 };
 
 export const distance = (a: GroundSpot, b: GroundSpot): number => hypot(a[0] - b[0], a[1] - b[1]);

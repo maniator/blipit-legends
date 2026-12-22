@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+
+import type { GameEvent, Setup } from "../contract";
+import { playTypical, testSetup } from "./index";
+
+/** `ENGINE_GAMES=1000` measures closely. Fewer games get wider ranges, for the luck in them. */
+const GAMES = Number(process.env.ENGINE_GAMES ?? 60);
+/** Balls in play for each team in a major-league game. Swings don't miss often enough yet. */
+const IN_PLAY = 25.4;
+
+type PlayOver = Extract<GameEvent, { type: "playOver" }>;
+const isInfield = ({ fieldedBy }: PlayOver) => fieldedBy !== null && !fieldedBy.endsWith("F");
+
+const tally = (games: number) => {
+  const count: Record<string, number> = {};
+  const add = (what: string, by = 1) => (count[what] = (count[what] ?? 0) + by);
+  for (let seed = 1; seed <= games; seed++) {
+    const { closed } = playTypical(testSetup(seed, { spread: 8 }));
+    for (const e of closed.flatMap((half) => half.events)) {
+      if (e.type === "stopped") add("stopped");
+      if (
+        (e.type === "missed" && e.how === "dive") ||
+        (e.type === "fielded" && e.effort === "dive")
+      )
+        add("dives");
+      if (e.type !== "playOver") continue;
+      const { batter, outs } = e.ruling;
+      add("errors", e.errors.length);
+      if (outs.length === 2 && batter !== "strikeout") add("double plays");
+      if (outs.length === 3) add("triple plays");
+      if (!batter || !e.launch) continue;
+      add("in play");
+      add(batter);
+      if (batter === "single" && isInfield(e)) add("infield hits");
+    }
+  }
+  return count;
+};
+
+describe("balls hit like those of the majors", () => {
+  const count = tally(GAMES);
+  const inPlay = count["in play"]!;
+  const teams = inPlay / IN_PLAY;
+
+  it.each([
+    ["single", 5.0, 5.9],
+    ["double", 1.4, 1.9],
+    ["triple", 0.08, 0.22],
+    ["homeRun", 1.05, 1.25],
+    ["errors", 0.42, 0.6],
+    ["double plays", 0.65, 0.85],
+    ["error", 0.2, 0.36],
+    ["infield hits", 0.5, 1.05],
+    ["dives", 0.8, 1.8],
+  ] as const)("%s: %d to %d for each team in a game", (what, low, high) => {
+    const luck = GAMES >= 1000 ? 0 : 2.5 * Math.sqrt((low + high) / 2 / teams);
+    const rate = (count[what] ?? 0) / teams;
+    expect(rate).toBeGreaterThan(low - luck);
+    expect(rate).toBeLessThan(high + luck);
+  });
+
+  it("fall in for a hit .282 to .300 of the time", () => {
+    const hits = ["single", "double", "triple"].reduce((sum, hit) => sum + (count[hit] ?? 0), 0);
+    const luck = GAMES >= 1000 ? 0 : 0.02;
+    const average = hits / (inPlay - count.homeRun!);
+    expect(average).toBeGreaterThan(0.282 - luck);
+    expect(average).toBeLessThan(0.3 + luck);
+  });
+
+  it("never leave a play that doesn't end, and hardly ever make a triple play", () => {
+    expect(count.stopped ?? 0).toBe(0);
+    expect(count["triple plays"] ?? 0).toBeLessThanOrEqual(2 + GAMES / 150);
+  });
+});
+
+describe("a team's gloves", () => {
+  /** The same average teams, but one of them fields better or worse. */
+  const wins = (fielding: number, games: number): number => {
+    let won = 0;
+    for (let seed = 1; seed <= games; seed++) {
+      const setup = structuredClone(testSetup(seed, { spread: 5 })) as Setup;
+      const side = (seed % 2) as 0 | 1;
+      for (const team of [0, 1] as const)
+        for (const { ratings } of Object.values(setup.teams[team].players))
+          Object.assign(ratings, { fielding: team === side ? fielding : 0 });
+      const { score } = playTypical(setup).game.now;
+      if (score[side] > score[side === 0 ? 1 : 0]) won++;
+    }
+    return won / games;
+  };
+
+  // A rating of 100 in the editor is 13.3 here, 60 is 0 and 0 is -20. It takes many games to see.
+  it.runIf(GAMES >= 1000).each([
+    [40 / 3, 0.58],
+    [-20, 0.41],
+  ])("rated %d win about %d of their games", (fielding, share) => {
+    expect(Math.abs(wins(fielding, GAMES) - share)).toBeLessThan(0.03);
+  });
+});
