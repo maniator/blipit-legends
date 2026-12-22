@@ -1,0 +1,183 @@
+import * as React from "react";
+
+import type { BroadcastSettings } from "@feat/broadcast/components/settings";
+import type { Director } from "@feat/broadcast/director/Director";
+import { whyFailed } from "@feat/broadcast/downloadProblem";
+import { createBallpark } from "@feat/broadcast/renderer/ballpark";
+import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
+import { SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
+import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
+import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
+import { appLog } from "@shared/utils/logger";
+
+export type SceneStatus =
+  | { phase: "loading"; progress: number }
+  | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
+  | { phase: "failed"; reason: string };
+
+/** `fetch` rejects with a TypeError when nothing answered; anything else is about this device. */
+
+/** Conservative on phones: heat and battery matter more than the last bit of detail. */
+export const autoQuality = (): QualityLevel => {
+  const cores = navigator.hardwareConcurrency || 4;
+  const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  if (touch) return cores >= 6 ? "medium" : "low";
+  return cores >= 8 ? "high" : "medium";
+};
+
+interface Options {
+  canvas: React.RefObject<HTMLCanvasElement | null>;
+  settings: BroadcastSettings;
+  looks: readonly [TeamLook, TeamLook];
+  identity: string;
+  reducedMotion: boolean;
+}
+
+/** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
+export const useBroadcastScene = (options: Options): SceneStatus => {
+  const { canvas, settings, looks, identity, reducedMotion } = options;
+  const { quality, timeOfDay } = settings;
+  const [status, setStatus] = React.useState<SceneStatus>({ phase: "loading", progress: 0 });
+  const looksKey = JSON.stringify(looks);
+  const reduced = React.useRef(reducedMotion);
+  reduced.current = reducedMotion;
+
+  React.useEffect(() => {
+    const host = canvas.current;
+    if (!host) return;
+    const abort = new AbortController();
+    let scene: BroadcastScene | null = null;
+    // A canvas keeps its first context for life, so every scene gets a fresh one.
+    const surface = document.createElement("canvas");
+    surface.setAttribute("aria-hidden", "true");
+    surface.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
+    host.replaceWith(surface);
+    const restore = () => surface.replaceWith(host);
+    setStatus({ phase: "loading", progress: 0 });
+    const fail = (error: unknown) => {
+      if (abort.signal.aborted) return;
+      appLog.error("[broadcast] 3D view unavailable:", error);
+      setStatus({ phase: "failed", reason: whyFailed(error) });
+    };
+    BroadcastScene.create(
+      {
+        canvas: surface,
+        quality: quality === "auto" ? autoQuality() : quality,
+        adaptive: quality === "auto",
+        timeOfDay,
+        looks: JSON.parse(looksKey) as readonly [TeamLook, TeamLook],
+        identity,
+        baseUrl: import.meta.env.BASE_URL,
+        reducedMotion: reduced.current,
+        signal: abort.signal,
+        onProgress: (progress) =>
+          !abort.signal.aborted && setStatus({ phase: "loading", progress }),
+        onContextLost: () => fail(new Error("WebGL context lost")),
+      },
+      { createBallpark, loadCharacterLibrary },
+    ).then((created) => {
+      if (abort.signal.aborted) {
+        created.dispose();
+        return;
+      }
+      scene = created;
+      setStatus({ phase: "ready", scene: created, canvas: surface });
+    }, fail);
+    return () => {
+      abort.abort();
+      scene?.dispose();
+      restore();
+    };
+  }, [canvas, quality, timeOfDay, looksKey, identity]);
+
+  React.useEffect(() => {
+    if (status.phase === "ready") status.scene.setReducedMotion(reducedMotion);
+  }, [status, reducedMotion]);
+
+  return status;
+};
+
+interface LoopOptions {
+  director: Director;
+  status: SceneStatus;
+  camera: BroadcastSettings["camera"];
+  /** A floating window is showing the picture, so keep drawing while the page is hidden. */
+  floating?: boolean;
+  onFrame?: (scene: BroadcastScene) => void;
+}
+
+/** Hidden tabs get no animation frames; a slow timer keeps the game moving instead. */
+const HIDDEN_TICK_MS = 500;
+/** Without a frame for this long, the page is not being shown even if it claims to be. */
+const FRAME_OVERDUE_MS = 250;
+/** Breathing room between background frames, so a slow device never builds up a backlog. */
+const BACKGROUND_GAP_MS = 15;
+/** The game never waits longer than this for people to be built, whatever goes wrong. */
+const LONGEST_WAIT = 6;
+
+export const useBroadcastLoop = (options: LoopOptions): void => {
+  const { director, status, camera, floating = false, onFrame } = options;
+  const latest = React.useRef({ camera, onFrame });
+  latest.current = { camera, onFrame };
+  const overdue = React.useRef<() => void>(() => {});
+
+  React.useEffect(() => {
+    if (status.phase !== "ready") return;
+    const { scene } = status;
+    let last = performance.now();
+    let drawn = last;
+    let frame = 0;
+    const advance = (): number => {
+      const now = performance.now();
+      const seconds = (now - last) / 1000;
+      last = now;
+      director.advance(seconds);
+      return seconds;
+    };
+    let building = false;
+    let waited = 0;
+    const draw = () => {
+      const now = performance.now();
+      const incomplete = building && (director.frame()?.time ?? 0) < SETTING_UP;
+      waited = incomplete ? waited + (now - last) / 1000 : 0;
+      const early = incomplete && waited < LONGEST_WAIT;
+      const seconds = early ? (now - last) / 1000 : advance();
+      if (early) last = now;
+      const shown = director.frame();
+      building = !!shown && !shown.replaying && scene.prepare(shown.script);
+      const still = director.snapshot().paused && !shown?.replaying;
+      // Background frames are slow by design and say nothing about the device.
+      if (!document.hidden) scene.measure(seconds);
+      scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
+      latest.current.onFrame?.(scene);
+      drawn = performance.now();
+    };
+    const loop = () => {
+      frame = requestAnimationFrame(loop);
+      draw();
+    };
+    frame = requestAnimationFrame(loop);
+    overdue.current = () => {
+      const wait = document.hidden ? BACKGROUND_GAP_MS : FRAME_OVERDUE_MS;
+      if (performance.now() - drawn >= wait) draw();
+    };
+    const hidden = window.setInterval(() => {
+      if (document.hidden) advance();
+    }, HIDDEN_TICK_MS);
+    return () => {
+      overdue.current = () => {};
+      cancelAnimationFrame(frame);
+      window.clearInterval(hidden);
+    };
+  }, [director, status]);
+
+  React.useEffect(() => {
+    if (!floating) return;
+    // Written in one expression so that the bundler recognises the worker.
+    const ticker = new Worker(new URL("../floating/ticker.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    ticker.onmessage = () => overdue.current();
+    return () => ticker.terminate();
+  }, [floating]);
+};

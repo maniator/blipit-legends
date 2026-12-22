@@ -41,6 +41,20 @@ describe("ManagerDecisionValuesPanel", () => {
     );
   });
 
+  it("reports closing when it goes away while open, and only then", async () => {
+    const onOpenChange = vi.fn();
+    const props = { ...defaultProps, onOpenChange };
+    const first = render(<ManagerDecisionValuesPanel {...props} />);
+    onOpenChange.mockClear();
+    first.unmount();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    const second = render(<ManagerDecisionValuesPanel {...props} />);
+    await userEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    second.unmount();
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
   it("does not show panel until toggle is clicked", () => {
     render(<ManagerDecisionValuesPanel {...defaultProps} />);
     expect(screen.queryByTestId("manager-decision-tuning-panel")).toBeNull();

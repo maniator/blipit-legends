@@ -1,5 +1,5 @@
 import { mq } from "@shared/utils/mediaQueries";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 /**
  * Height of the fixed log panel on mobile.  Must stay in sync between
@@ -8,7 +8,56 @@ import styled from "styled-components";
  */
 const MOBILE_LOG_HEIGHT = "33dvh";
 
-export const GameDiv = styled.main`
+/**
+ * With the 3D picture, the page always scrolls below desktop size: browser bars can leave very
+ * little height, and nothing may become unreachable. On phones the picture runs edge to edge.
+ */
+const broadcastFrame = css`
+  ${mq.tablet} {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  ${mq.mobile} {
+    width: 100%;
+    overflow-y: auto;
+    border: 0;
+    padding: 0 0 env(safe-area-inset-bottom);
+
+    > :first-child {
+      padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+    }
+    > :last-child {
+      flex: none;
+      overflow: visible;
+    }
+    [data-testid="log-panel"] {
+      position: static;
+      height: auto;
+      box-sizing: border-box;
+      box-shadow: none;
+    }
+  }
+  /* The picture comes first and the page controls follow it, so that it gets all the height. */
+  ${mq.phoneLandscape} {
+    width: 100%;
+    border: 0;
+    padding: 0;
+
+    > :first-child {
+      order: 1;
+      padding: ${({ theme }) => theme.spacing.xs}
+        max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right))
+        ${({ theme }) => theme.spacing.xs}
+        max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-left));
+    }
+    > :last-child {
+      order: 2;
+    }
+  }
+`;
+
+export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   color: ${({ theme }) => theme.colors.textPrimary};
   display: flex;
   flex-direction: column;
@@ -30,9 +79,11 @@ export const GameDiv = styled.main`
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
     padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
   }
+
+  ${({ $broadcast }) => $broadcast && broadcastFrame}
 `;
 
-export const GameBody = styled.div`
+export const GameBody = styled.div<{ $single?: boolean }>`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.md};
@@ -41,7 +92,7 @@ export const GameBody = styled.div`
 
   ${mq.desktop} {
     display: grid;
-    grid-template-columns: 2.2fr 1fr;
+    grid-template-columns: ${({ $single }) => ($single ? "1fr" : "2.2fr 1fr")};
     gap: ${({ theme }) => theme.spacing.xl};
     align-items: stretch;
   }
