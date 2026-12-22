@@ -2,16 +2,21 @@ import { execFileSync } from "node:child_process";
 
 import { version } from "../package.json";
 
+/** A commit on `production` names the one it puts live (put-live.yml). */
+const nameOf = (sha: string, message: string): string =>
+  (/^Live: ([\da-f]{7})\b/.exec(message)?.[1] ?? sha).slice(0, 7);
+
 const commit = (): string => {
   try {
     const [own, subject] = execFileSync("git", ["log", "-1", "--format=%H%n%s"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).split("\n");
-    // A commit on `production` names the one it puts live (put-live.yml).
-    return (/^Live: ([\da-f]{7})$/.exec(subject)?.[1] ?? own).slice(0, 7);
+    return nameOf(own, subject);
   } catch {
-    return process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "unknown"; // No history here.
+    // No history here. Vercel also tells the commit when its settings allow that.
+    const { VERCEL_GIT_COMMIT_SHA: own, VERCEL_GIT_COMMIT_MESSAGE: message = "" } = process.env;
+    return own ? nameOf(own, message) : "unknown";
   }
 };
 

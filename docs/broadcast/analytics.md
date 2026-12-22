@@ -2,7 +2,7 @@
 
 What the game tells PostHog about 3D Broadcast, so that fixes start with what players really run into.
 
-- Only the live site (`blipit.net`) reports. Previews, local builds and tests do not, see [../analytics.md](../analytics.md).
+- Only the live site (`blipit.net`) and the staging site report, and staging's events are marked `environment: preview`. Previews, local builds and tests do not, see [../analytics.md](../analytics.md).
 - Nothing is sent when PostHog is blocked or the device is offline. A start that fails because the player is offline is therefore missing from the reports.
 - No player, team or save names, no seeds, nothing anybody typed. Values are fixed codes, numbers and yes/no. `sendEvent` drops any text with a space or a capital letter.
 - Every event also says the device type, browser and system.

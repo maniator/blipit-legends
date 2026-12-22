@@ -66,7 +66,7 @@ cleanupOutdatedCaches();
 // License texts opened from the credits page are files, not pages of the app.
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL("/index.html"), {
-    denylist: [/^\/broadcast\//, /^\/version\.json$/],
+    denylist: [/^\/broadcast\//, /^\/version\.json(\?|$)/],
   }),
 );
 

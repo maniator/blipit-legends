@@ -35,13 +35,21 @@ jobs:
           set -euo pipefail
           tip() { gh api "$GIT/matching-refs/heads/$1" --jq ".[] | select(.ref == \"refs/heads/$1\") | .object.sha"; }
           source="$(tip master)"
+          # GitHub can still answer with the commit before the merge that started this run.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$source" --jq .status)" = behind ]; then
+            source="$GITHUB_SHA"
+          fi
           live="$(tip production)"
           tree="$(gh api "$GIT/commits/$source" --jq .tree.sha)"
+          # Vercel can refuse commits by someone it doesn't know, such as this workflow.
+          name="$(gh api "$GIT/commits/$source" --jq .author.name)"
+          email="$(gh api "$GIT/commits/$source" --jq .author.email)"
           # scripts/buildStamp.ts reads the commit from this message.
           parents=()
           if [ -n "$live" ]; then parents+=(-f "parents[]=$live"); fi
           parents+=(-f "parents[]=$source")
-          commit="$(gh api "$GIT/commits" -f message="Live: ${source:0:7}" -f tree="$tree" "${parents[@]}" --jq .sha)"
+          commit="$(gh api "$GIT/commits" -f message="Live: ${source:0:7}" -f tree="$tree" \
+            -f "author[name]=$name" -f "author[email]=$email" "${parents[@]}" --jq .sha)"
           if [ -n "$live" ]; then
             gh api -X PATCH "$GIT/refs/heads/production" -f sha="$commit" > /dev/null
           else

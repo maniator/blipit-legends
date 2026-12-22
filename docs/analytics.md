@@ -30,7 +30,7 @@ League games simulated without being opened are not counted.
 
 ## Errors
 
-`src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, those behind the "something went wrong" page, and those the game logs with `appLog.error` before it goes on. They are sent like the events above: live site only, no cookies, nothing for a browser that asks not to be tracked.
+`src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, those behind the "something went wrong" page, and those the game logs with `appLog.error` before it goes on. They are sent like the events above: live and staging sites only, no cookies, nothing for a browser that asks not to be tracked.
 
 - An error is sent as its type, the place in our code and a short fixed text: the beginning of a message that browsers write themselves, or an error code. Anything else can hold a name or a whole save, so it is left out; the place in the code tells those errors apart.
 - Errors from browser extensions are not sent. Errors inside workers and on the help pages are not covered yet. A page load sends each error once, and ten at most.
