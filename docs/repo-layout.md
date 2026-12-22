@@ -4,6 +4,11 @@
 
 ## Repository Layout
 
+A file in `src/` that only passes on names from `@blipit/league` is an old import path, kept while
+open pull requests still use it. Change the rule in the package, and import from `@blipit/league` in
+new code. ESLint stops the package from using the app, the database or the clock, and keeps its
+folders in order: seasons may use stats and teams, stats may use teams, and teams use neither.
+
 ```
 /
 ├── .github/                        # GitHub config (copilot-instructions.md, workflows/)
@@ -15,10 +20,18 @@
 ├── eslint.config.mjs               # ESLint flat config (TS + React + import-sort + Prettier + e2e overrides)
 ├── tsconfig.json                   # TypeScript config with path aliases (jsx: react-jsx)
 ├── vite.config.ts                  # Vite + Vitest config: React plugin, path aliases, vite-plugin-pwa, test section
-├── playwright.config.ts            # Playwright E2E config: 8 projects (determinism + broadcast + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
+├── playwright.config.ts            # Playwright E2E config: 9 projects (determinism + broadcast + new-engine + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
+├── packages/                       # Parts that run without the app, checked by `yarn packages:check`
+│   ├── engine/                     # @blipit/engine: one game, pitch by pitch
+│   └── league/                     # @blipit/league: the rules between games. No database, page or clock. New IDs are handed in
+│       └── src/
+│           ├── teams/              # Making and checking teams and players, stat caps, fingerprints
+│           ├── stats/              # Pitching lines, saves and holds, career totals, leaders
+│           ├── seasons/            # Schedule, standings, rest, starters, what a season is worth so far
+│           └── base/               # Hash and seeded numbers
 ├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # PWA manifest: name "Ballgame", icons, theme_color #000000
@@ -79,7 +92,7 @@
     ├── storage/                    # Shared persistence infra (DB wiring + thin re-exports; no feature logic)
     │   ├── db.ts                   # Lazy-singleton BallgameDb; adds all collections via schemas imported from features/;
     │   │                           #   exports getDb(), _createTestDb()
-    │   ├── hash.ts                 # fnv1a(str): string — FNV-1a 32-bit hash, 8 hex chars
+    │   ├── hash.ts                 # fnv1a(str): string — FNV-1a 32-bit hash, 8 hex chars (lives in @blipit/league)
     │   ├── generateId.ts           # nanoid-based ID generators: generateTeamId(), generatePlayerId(), generateSaveId(), generateSeed()
     │   ├── saveIO.ts               # formatSaveDate, downloadJson, readFileAsText, saveFilename,
     │   │                           #   teamsFilename, playerFilename, slugify (internal)
@@ -137,8 +150,8 @@
     │   │   │   ├── schema.ts             # players, games, playerGameStats, pitcherGameStats schemas (v0)
     │   │   │   └── types.ts              # GameDoc, PlayerGameStatDoc, TeamCareerSummary, …
     │   │   ├── utils/
-    │   │   │   ├── computePitcherGameStats.ts  # Per-pitcher stats (IP, ERA, WHIP, SV/HLD/BS)
-    │   │   │   └── computeSaveHoldBS.ts        # SV/HLD/BS determination logic
+    │   │   │   ├── buildGameStatRows.ts        # Stat rows from a finished game
+    │   │   │   └── computePitcherGameStats.ts  # Old import path for @blipit/league
     │   │   └── styles.ts               # Shared styled components for career stats pages
     │   ├── customTeams/            # /teams + /teams/:id/edit routes — team builder
     │   │   ├── pages/ManageTeamsScreen/
@@ -153,13 +166,13 @@
     │   │   │   ├── editorState.ts      # EditorState, EditorAction, editorReducer, validateEditorState
     │   │   │   │                       #   TRANSFER_PLAYER: { fromSection, toSection, playerId, toIndex }
     │   │   │   ├── playerConstants.ts  # DEFAULT_LINEUP_POSITIONS, BATTER_POSITION_OPTIONS, PITCHER_POSITION_OPTIONS
-    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (180, fielding at half price), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal
+    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (180, fielding at half price), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal (lives in @blipit/league)
     │   │   │   └── styles.ts           # Styled components; includes ImportPlayerBtn, PlayerDuplicateBanner
     │   │   ├── adapters/
     │   │   │   └── customTeamAdapter.ts  # customTeamToDisplayName, customTeamToGameId,
     │   │   │                             #   customTeamToPlayerOverrides, resolveTeamLabel, etc.
     │   │   ├── generation/
-    │   │   │   └── generateDefaultTeam.ts  # generateDefaultCustomTeamDraft(seed) — deterministic random team
+    │   │   │   └── generateDefaultTeam.ts  # generateDefaultCustomTeamDraft(seed) — deterministic random team (lives in @blipit/league)
     │   │   ├── hooks/
     │   │   │   └── useImportCustomTeams.ts  # Shared import logic: file upload, paste JSON, clipboard paste,
     │   │   │                                #   duplicate-player confirmation flow
@@ -262,7 +275,8 @@
     │           ├── audio.ts            # Web Audio API: playDecisionChime, playVictoryFanfare, play7thInningStretch
     │           ├── getRandomInt.ts     # Random number helper — delegates to rng.ts random()
     │           ├── homeMusic.ts        # Home screen looping background music
-    │           ├── homeMusicNotes.ts   # Musical note sequences for home screen
+    │           ├── homeMusicNotes.ts   # The theme's notes, and its simple built-in version
+    │           ├── homeTheme.ts        # Loads and plays the recorded theme (assets/main-theme.mp3, built by scripts/music/)
     │           └── tts.ts              # Web Speech API: announce, cancelAnnouncements, setSpeechRate, isSpeechPending
     ├── shared/                     # Genuinely cross-feature utilities (2+ unrelated features)
     │   ├── components/PageLayout/

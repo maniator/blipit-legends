@@ -13,6 +13,7 @@ import {
   fromYawPitchRoll,
   lerp,
   mix,
+  normalize,
   rotate,
   smooth,
   sub,
@@ -93,13 +94,17 @@ export const turnSeconds = (turn: number): number =>
   Math.abs(turn) < ALIGNED ? 0.25 : 0.16 + pairsFor(turn) * 0.4 + Math.abs(turn) * 0.13;
 
 export interface Placed {
+  /** Where the ball of the foot is with the foot turned by `yaw` and `pitch`, however loose it is. */
   ball: Vec3;
   yaw: number;
   pitch: number;
+  /** How far the foot hangs from its shin, as in `BodyPose.footLoose`. */
+  loose: number;
 }
 export const placedFoot = (pose: BodyPose, side: Side): Placed => {
   const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
-  return { ball: solePoint(pose, side), yaw, pitch };
+  const loose = pose.footLoose?.[side === "l" ? 0 : 1] ?? 0;
+  return { ball: solePoint({ ...pose, footLoose: undefined }, side), yaw, pitch, loose };
 };
 
 /** Does going from one pose to another need the feet to be lifted? */
@@ -219,6 +224,7 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
       ball: [x, stands ? Math.min(a.ball[1], b.ball[1]) : y, z],
       yaw: a.yaw + (bend + turn) * k,
       pitch: stands ? Math.min(a.pitch, b.pitch) : lerp(a.pitch, b.pitch, k),
+      loose: stands ? 0 : lerp(a.loose, b.loose, k),
     };
   };
   const local = clamp(progress, 0, 1) * pairs;
@@ -259,6 +265,7 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
     pitch:
       lerp(from.pitch, touch, heel) +
       peels * (6 + 26 * Math.min(1, far)) * DEG * Math.sin(Math.PI * Math.min(1, swing * 1.25)),
+    loose: lerp(from.loose, to.loose, k),
   };
 };
 
@@ -269,6 +276,15 @@ export const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
   const hip = add(pose.pelvis, rotate(body, boneOffset(REST_SKELETON, `thigh_${side}`)));
   const aim = add(rotate(body, [out * 0.08, 0, 1]), [Math.sin(foot.yaw), 0, Math.cos(foot.yaw)]);
   return bendDirection(hip, ankleOver(foot), aim, outward);
+};
+
+/** `kneeOf`, giving way to where the movement itself has the knee as `own` goes to 1. */
+export const kneeTowards = (pose: BodyPose, side: Side, foot: Placed, own: number): Vec3 => {
+  const knee = side === "l" ? pose.kneeL : pose.kneeR;
+  if (own <= 0) return kneeOf(pose, side, foot);
+  return own >= 1
+    ? knee
+    : normalize(mix(normalize(kneeOf(pose, side, foot)), normalize(knee), own));
 };
 
 /** Hips, and the shoulders a little further, turned with arms and bat over the feet. */
@@ -341,6 +357,7 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
     pelvisRot: [yaw, pitch, roll + sink],
     chestRot: [turnedChest, bend, tilt - sink],
   };
+  const arriving = smooth((p - 0.75) / 0.25);
   return {
     ...settled,
     headRot: [
@@ -352,16 +369,18 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
     footR: ankleOver(right),
     footRotL: [left.yaw, left.pitch],
     footRotR: [right.yaw, right.pitch],
-    kneeL: kneeOf(settled, "l", left),
-    kneeR: kneeOf(settled, "r", right),
+    footLoose: [left.loose, right.loose],
+    kneeL: kneeTowards(settled, "l", left, arriving),
+    kneeR: kneeTowards(settled, "r", right, arriving),
   };
 };
 
-const feetOf = ({ footL, footR, footRotL, footRotR, kneeL, kneeR }: BodyPose) => ({
+const feetOf = ({ footL, footR, footRotL, footRotR, footLoose, kneeL, kneeR }: BodyPose) => ({
   footL,
   footR,
   footRotL,
   footRotR,
+  footLoose,
   kneeL,
   kneeR,
 });

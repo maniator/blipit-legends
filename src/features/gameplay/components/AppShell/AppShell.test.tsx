@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useOutletContext } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@feat/gameplay/hooks/useHomeScreenMusic", () => ({ useHomeScreenMusic: vi.fn() }));
 vi.mock("@storage/db", () => ({
   getDb: vi.fn().mockResolvedValue({
     completedGames: {

@@ -34,6 +34,7 @@ import {
   normalize,
   reject,
   rotate,
+  smooth,
   sub,
 } from "./vec";
 
@@ -44,6 +45,8 @@ export interface FootGoal {
   pitch: number;
   /** Extra outward turn of the knee, degrees. */
   splay?: number;
+  /** How far the foot carries no weight and just follows the shin, 0 to 1. */
+  loose?: number;
 }
 
 export interface BatGoal {
@@ -133,21 +136,24 @@ const holdHandle = (
     const { joint } = solveJoint(shoulder, wrist, bend, UPPER_ARM, FOREARM);
     return { forearm: normalize(sub(wrist, joint)), bend };
   };
-  // Worked out from the handle, not from the wrist that results: fed back into itself, a forearm
-  // in line with the handle has two answers and the wrist flips between them.
+  const wrap = (forearm: Vec3): { wrist: Vec3; dir: Vec3; palm: Vec3 } => {
+    const along = clamp(dot(forearm, handle), -0.45, 0.6);
+    // Knuckles follow the forearm, so the wrist stays straight. Only when the handle runs nearly
+    // along the forearm are they drawn down and ahead of the chest, or the wrist would flip.
+    const straight = reject(forearm, handle);
+    const lost = 1 - smooth((Math.hypot(...straight) - 0.25) / 0.7);
+    const ahead = rotate(torso.chest, [-s * 0.2, -0.6, 0.3]);
+    const across = normalize(reject(addScaled(straight, ahead, 1.1 * lost), handle));
+    const dir = normalize(addScaled(across, handle, along * 0.75));
+    let palm = normalize(cross(dir, handle));
+    if (s < 0) palm = [-palm[0], -palm[1], -palm[2]];
+    return { wrist: addScaled(addScaled(grip, dir, -GRIP.along), palm, -GRIP.out), dir, palm };
+  };
+  // Guessed from the handle, then once more from where that puts the wrist. Repeated until it
+  // settled, a forearm in line with the handle has two answers and the wrist flips between them.
   const near = addScaled(grip, normalize(sub(shoulderOf(torso, side, grip), grip)), GRIP.along);
-  const { forearm } = settle(near);
-  const along = clamp(dot(forearm, handle), -0.45, 0.6);
-  // Knuckles follow the forearm, drawn down and ahead of the chest. Without that
-  // pull the wrist would flip when the handle runs along the forearm.
-  const ahead = rotate(torso.chest, [-s * 0.2, -0.6, 0.3]);
-  const across = normalize(reject(addScaled(forearm, ahead, 1.1), handle));
-  const dir = normalize(addScaled(across, handle, along * 0.75));
-  let palm = normalize(cross(dir, handle));
-  if (s < 0) palm = [-palm[0], -palm[1], -palm[2]];
-  const wrist = addScaled(addScaled(grip, dir, -GRIP.along), palm, -GRIP.out);
-  const { bend } = settle(wrist);
-  return { wrist, dir, palm, bend };
+  const held = wrap(settle(wrap(settle(near).forearm).wrist).forearm);
+  return { ...held, bend: settle(held.wrist).bend };
 };
 
 const headRotation = (torso: TorsoFrame, look: Vec3): Vec3 => {
@@ -257,6 +263,9 @@ export const finishFrame = (frame: Frame): BodyPose => {
     footR: ankleOver(frame.footR),
     footRotL: [frame.footL.yaw, frame.footL.pitch],
     footRotR: [frame.footR.yaw, frame.footR.pitch],
+    ...((frame.footL.loose || frame.footR.loose) && {
+      footLoose: [frame.footL.loose ?? 0, frame.footR.loose ?? 0] as const,
+    }),
     gripL: frame.gripL,
     gripR: frame.gripR,
     batDir,

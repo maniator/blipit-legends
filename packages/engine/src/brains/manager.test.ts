@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { takeTurn } from "../../takeTurn";
 import type { Game, GameEvent, Order } from "../contract";
-import { playerOf } from "../people";
+import { battingRatings, playerOf } from "../people";
 import { advance, createGame } from "../steps";
 import { playGame, testSetup } from "../testing";
 import { isBetterBat, isLightBat, stealNeeds } from "./manager";
@@ -89,7 +89,10 @@ describe("the computer manager", () => {
             e.side === 0 ? 1 : 0,
             now.teams[e.side ? 0 : 1].fielders.P,
           );
-          const [on, off] = [e.in, e.out].map((id) => playerOf(setup, e.side, id));
+          const [on, off] = [e.in, e.out].map((id) => {
+            const player = playerOf(setup, e.side, id);
+            return { ...player, ratings: battingRatings(player, now.teams[e.side].turns[id]) };
+          });
           expect(isBetterBat(on!, off!, pitcher)).toBe(true);
           sent++;
         }

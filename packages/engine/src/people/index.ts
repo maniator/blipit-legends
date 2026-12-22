@@ -28,12 +28,21 @@ export const batSide = (batter: Player, pitcher: Player): Hand =>
 
 const tired = (player: Player): number => 1 - clamp(player.condition ?? 1, 0, 1);
 
-/** Ratings at the plate. A worn-out hitter is about 5% worse. */
-export const battingRatings = (player: Player): Ratings => {
+/**
+ * Ratings at the plate. A hitter who starts the day worn out is about 5% worse. From the fourth
+ * turn at bat or so on, each one costs a little more, by the numbers that Manager Mode shows.
+ */
+export const battingRatings = (player: Player, turns = 0): Ratings => {
+  const { contact, power, stamina } = player.ratings;
+  const fresh = 3 + Math.sign(stamina) * Math.round(Math.abs(stamina) / 10);
+  const long = Math.min(8, Math.max(0, turns - fresh));
   const lost = 4 * tired(player);
-  if (lost === 0) return player.ratings;
-  const { contact, power } = player.ratings;
-  return { ...player.ratings, contact: contact - lost, power: power - lost };
+  if (lost === 0 && long === 0) return player.ratings;
+  return {
+    ...player.ratings,
+    contact: contact - lost - Math.round(long * 1.26),
+    power: power - lost - Math.round(long * 0.72),
+  };
 };
 /** What a pitcher starts the day with, 1 when rested. At worst 12% is missing. */
 export const pitcherShape = (player: Player): number => 1 - 0.12 * tired(player);

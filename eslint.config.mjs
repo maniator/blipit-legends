@@ -219,6 +219,86 @@ export default tseslint.config(
     },
   },
 
+  // The league package: teams, stats and seasons. It runs with no database, page or clock, and
+  // IDs are handed in, so that the same season always gives the same answer.
+  {
+    files: ["packages/league/src/**/*.{ts,tsx,mts}"],
+    languageOptions: { globals: {} },
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?!\\.)|^(\\.\\./){2}|^\\./.*\\.\\.",
+              message: "The league package imports nothing from outside its own folder.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportExpression, TSImportType",
+          message: "Import at the top of the file, where the import rules can see it.",
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        "window",
+        "document",
+        "navigator",
+        "localStorage",
+        "indexedDB",
+        "fetch",
+        "setTimeout",
+        "setInterval",
+        "requestAnimationFrame",
+        "performance",
+        "crypto",
+        "globalThis",
+        "Date",
+      ],
+      "no-restricted-properties": [
+        "error",
+        { object: "Math", property: "random", message: "Use seededRandom() from ../base." },
+      ],
+      "no-console": "error",
+    },
+  },
+  // Seasons may use stats and teams, stats may use teams, and teams use neither.
+  ...Object.entries({
+    ".": ["base", "teams", "stats", "seasons"],
+    base: [],
+    teams: ["base"],
+    stats: ["base", "teams"],
+    seasons: ["base", "teams", "stats"],
+  }).map(([part, below]) => ({
+    files: [`packages/league/src/${part === "." ? "" : `${part}/**/`}*.{ts,tsx,mts}`],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: `^(?!\\./(?!.*\\.\\.)|\\.\\./(${below.join("|") || "-"})$)`,
+              message: `In the league package, ${part} may import only: ${below.join(", ") || "nothing"}.`,
+            },
+          ],
+        },
+      ],
+    },
+  })),
+  {
+    files: ["packages/league/**/*.test.ts", "packages/league/vitest.config.ts"],
+    rules: {
+      "no-restricted-imports": "off",
+      "no-restricted-properties": "off",
+      "no-restricted-globals": "off",
+      "no-restricted-syntax": "off",
+    },
+  },
+
   // Prettier (must be last – disables all conflicting formatting rules)
   prettierRecommended,
 );

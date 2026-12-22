@@ -1,8 +1,8 @@
 import { batterBrain, pitcherBrain } from "../brains";
 import type {
-  AskMap,
   Call,
   CalledPitch,
+  Game,
   Phase,
   PitchFlight,
   PitchPlan,
@@ -10,7 +10,7 @@ import type {
   Ruling,
   SwingAnswer,
 } from "../contract";
-import { batSide, battingRatings, pitcherShape, playerOf } from "../people";
+import { batSide, pitcherShape, playerOf } from "../people";
 import {
   battedPath,
   buntAt,
@@ -38,6 +38,7 @@ import { isHeld, playerSeat } from "./seats";
 import {
   batterId,
   batterNow,
+  batterRatings,
   batting,
   dice,
   emit,
@@ -49,11 +50,18 @@ import {
 
 type At<A extends Phase["at"]> = Extract<Phase, { at: A }>;
 
+/** The answer a person gave to the question that was open, used once. */
+const takeChosen = (game: Game): Game["chosen"] => {
+  const { chosen } = game;
+  game.chosen = null;
+  return chosen;
+};
+
 /** The pitcher picks a pitch. Stops when a person holds that seat. */
-export const choosePitch = (work: Work, answer: AskMap["pitch"]["answer"] | null): void => {
+export const choosePitch = (work: Work): void => {
   const { game } = work;
   const pitcher = pitcherNow(game);
-  let plan: PitchPlan | null = answer;
+  let plan = takeChosen(game) as PitchPlan | null;
   if (!plan) {
     const seat = playerSeat(fielding(game), pitcher.id);
     if (isHeld(game, seat)) {
@@ -99,7 +107,7 @@ export const deliver = (work: Work, { plan }: At<"delivery">): void => {
     plan,
     {
       pitcher: pitcher.ratings,
-      batter: battingRatings(batter),
+      batter: batterRatings(game),
       sameSide: batSide(batter, pitcher) === pitcher.throws,
       fresh,
     },
@@ -116,11 +124,7 @@ export const deliver = (work: Work, { plan }: At<"delivery">): void => {
 };
 
 /** The batter swings or takes. Stops when a person holds that seat. */
-export const chooseSwing = (
-  work: Work,
-  { flight }: At<"flight">,
-  answer: SwingAnswer | null,
-): void => {
+export const chooseSwing = (work: Work, { flight }: At<"flight">): void => {
   const { game } = work;
   const { now } = game;
   const batter = batterNow(game);
@@ -132,7 +136,7 @@ export const chooseSwing = (
     strikes: now.strikes,
     sign: now.order,
   };
-  let swing = answer;
+  let swing = takeChosen(game) as SwingAnswer | null;
   if (!swing) {
     const seat = playerSeat(batting(game), batter.id);
     if (isHeld(game, seat)) {
@@ -148,7 +152,7 @@ export const chooseSwing = (
     }
     const d = dice(game);
     const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const ratings = battingRatings(batter);
+    const ratings = batterRatings(game);
     const timing = guessArrival(flight, ratings, now.thrown, d);
     swing = batterBrain(context, strategy, timing, d.chance("eager"), ratings.contact);
   }
@@ -199,7 +203,7 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
     say(call, strike === isStrike(flight.spot));
   } else {
     const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const ratings = battingRatings(batter);
+    const ratings = batterRatings(game);
     const result =
       swing.swing === "bunt"
         ? buntAt(flight, ratings, d)
