@@ -48,6 +48,9 @@ const cutOff: Seen[] = [];
 /** Hardest that people slow down after catching a fly at a run, m/s². */
 const slowing: Seen[] = [];
 
+/** Metres from the bag to the nearest foot of whoever takes the ball there without a throw. */
+const unassisted: Seen[] = [];
+
 const FEET = ["l", "r"] as const;
 type Point = "hips" | "shoulders" | "l" | "r";
 const placesAt = (track: ActorTrack, t: number): Record<Point, Vec3> => {
@@ -86,6 +89,25 @@ const watchCatches = (script: PlayScript, track: ActorTrack): void =>
     const away = distance(toWorld(root, scale, wrist), span.to);
     catches.push({ where: label(script, track.role, next.t0), value: away });
   });
+
+const watchUnassisted = (script: PlayScript): void => {
+  const { event, ball, revealAt } = script;
+  const out = event.kind === "pitch" && event.moves.find(({ to }) => to === "out");
+  const last = ball[ball.length - 1];
+  const struck = ball.findIndex((b, i) => b.kind === "flight" && ball[i - 1]?.kind === "flight");
+  if (!out || out.outAt === undefined || struck < 0 || last.kind !== "held") return;
+  if (ball.slice(struck).some((b, i, rest) => b.kind === "flight" && rest[i - 1]?.kind === "held"))
+    return;
+  const track = script.actors.find(({ role }) => role === last.by)!;
+  const [x, z] = BASES[out.outAt];
+  let nearest = Infinity;
+  for (let t = revealAt - 2; t < revealAt + 0.5; t += 1 / 30) {
+    const { l, r } = placesAt(track, t);
+    for (const foot of [l, r])
+      if (foot[1] < 0.05) nearest = Math.min(nearest, Math.hypot(foot[0] - x, foot[2] - z));
+  }
+  unassisted.push({ where: label(script, track.role, revealAt), value: nearest });
+};
 
 const watchPivot = (script: PlayScript, track: ActorTrack, { t0 }: ActorSegment): void => {
   const thrown = script.ball.find(({ kind, t0: at }) => kind === "flight" && at > t0 + 0.4);
@@ -154,6 +176,7 @@ beforeAll(async () => {
   for (const seed of [42, 7])
     for (const script of filmGame(seed)) {
       await takeTurn();
+      watchUnassisted(script);
       const [last] = script.ball.filter(({ kind }) => kind === "flight").slice(-1);
       if (last && !(script.event.kind === "pitch" && script.event.result === "homerun"))
         cutOff.push({ where: label(script, "ball", last.t1), value: last.t1 - script.duration });
@@ -195,6 +218,11 @@ it("the glove as drawn is where the ball is caught", () => {
 
 it("someone who catches a fly at a run pulls up after the catch, not in it", () => {
   expect(brakes.filter(({ value }) => value > 1.5)).toEqual([]);
+});
+
+it("an out without a throw is made with a foot on the bag", () => {
+  expect(unassisted.length).toBeGreaterThan(2);
+  expect(unassisted.filter(({ value }) => value > 0.2)).toEqual([]);
 });
 
 it("nobody brakes harder than people can", () => {

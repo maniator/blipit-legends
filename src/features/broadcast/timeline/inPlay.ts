@@ -61,16 +61,29 @@ const leaveBox = ({ draft, event, contactAt }: PlayContext): number => {
 
 /** Metres from the middle of a bag to where a foot drags across its edge. */
 const BAG_EDGE = 0.17;
+const edgeOf = (bag: Bag): GroundPoint => {
+  const [middle, front] = [bagSpot(bag), inFrontOf(bag)];
+  const out = BAG_EDGE / distance(middle, front);
+  const at = (n: 0 | 1): number => middle[n] + (front[n] - middle[n]) * out;
+  return [at(0), at(1)];
+};
+/** Whose bag it is. Anybody else with the ball close by tosses it to whoever covers. */
+const AT_HOME: Record<Bag, readonly DefensivePosition[]> = {
+  0: ["1B"],
+  1: ["SS", "2B"],
+  2: ["3B"],
+  3: ["C"],
+};
+
 /** Where the back foot of a double-play turn comes down on the bag. */
 const pivotSpot = (
   actor: ActorDraft,
   { bag, from, onward }: { bag: Bag; from: GroundPoint; onward: GroundPoint },
 ): GroundPoint => {
-  const [middle, front] = [bagSpot(bag), inFrontOf(bag)];
-  const out = BAG_EDGE / distance(middle, front);
-  const at = (n: 0 | 1): number => middle[n] + (front[n] - middle[n]) * out;
+  const middle = bagSpot(bag);
+  const [x, z] = edgeOf(bag);
   const { yaw } = squaredBetween(yawToward(middle, from), yawToward(middle, onward));
-  return actor.spotFor("field_pivot", "touch", [at(0), 0, at(1)], yaw);
+  return actor.spotFor("field_pivot", "touch", [x, 0, z], yaw);
 };
 
 /** Fielders retire runners on the bases, one throw after another. */
@@ -91,10 +104,15 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     const spot = onward ? pivotSpot(draft.get(cover), { bag, from, onward }) : inFrontOf(bag);
     const metres = distance(from, spot);
     let arrive: number;
-    if (metres < 7 && i === 0 && !more) {
-      // Close enough to take it to the bag unassisted.
-      arrive = Math.max(caughtAt + 0.6, caughtAt + metres / 4.6 + 0.7);
-      draft.get(holder).go({ t0: caughtAt + 0.45, t1: arrive, via: [spot] });
+    const near = metres < 7 && i === 0 && !more;
+    if (near && AT_HOME[bag].includes(holder)) {
+      // Close enough to take it to their own bag unassisted.
+      const step = edgeOf(bag);
+      arrive = caughtAt + distance(from, step) / 4.6 + 0.7;
+      const actor = draft.get(holder);
+      actor.go({ t0: caughtAt + 0.45, t1: arrive, via: [step] });
+      // Off it again, out of the way of whoever comes through.
+      actor.go({ t0: arrive + 0.3, t1: arrive + 1.1, via: [spot] });
     } else {
       const inbound = draft.get(cover);
       const breaks = contactAt + 0.35;
@@ -109,7 +127,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
         : bag === 0
           ? "field_stretch_first"
           : "field_catch_high";
-      const throwMotion = i > 0 ? null : "field_throw";
+      const throwMotion = i > 0 ? null : near ? "field_toss" : "field_throw";
       draft.throwTo({ from: holder, to: cover, release, arrive, throwMotion, catchMotion, onward });
       holder = cover;
       if (more) {

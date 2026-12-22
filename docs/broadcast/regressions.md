@@ -21,6 +21,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Front foot flicks across in a double-play turn          | `regressions/fieldwork`, `regressions/pivots`        |
 | Drawn bat short of an outside pitch                     | `regressions/clipping`                               |
 | Play over with a throw still in the air                 | `regressions/fieldwork`                              |
+| Out at first without a foot on the bag                  | `regressions/fieldwork`                              |
 | Tag on a steal reaches behind the back                  | `regressions/tags`                                   |
 | Pitcher lands above the dirt of the mound               | `timeline/smoothness`, `regressions/pitching`        |
 | Ball goes through the glove                             | `regressions/glove`                                  |
