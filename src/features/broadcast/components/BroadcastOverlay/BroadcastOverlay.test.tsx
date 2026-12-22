@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
-import type { BroadcastOverlayProps } from "../props";
+import type { BroadcastOverlayProps, MoreItem } from "../props";
 import { DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastOverlay from ".";
 
@@ -401,6 +401,69 @@ describe("controls", () => {
     expect(screen.queryByTestId("broadcast-caption")).toBeNull();
     update({}, { caption, settings: { ...DEFAULT_BROADCAST_SETTINGS, captions: true } });
     expect(screen.getByTestId("broadcast-caption")).toHaveTextContent("JosieHe sat on that one.");
+  });
+});
+
+describe("extras", () => {
+  const action = (onPress: (() => void) | null): MoreItem => ({
+    kind: "action",
+    id: "photo",
+    icon: "expand",
+    label: "Take a photo",
+    note: "Pauses the game",
+    onPress,
+  });
+
+  it("has no button for them until there are some", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+  });
+
+  it("closes the list, then does what was asked", () => {
+    const onPress = vi.fn();
+    setup({}, { more: [action(onPress)] });
+    press("More");
+    press(/Take a photo/);
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId("broadcast-more")).toBeNull();
+  });
+
+  it("keeps one that can't be used now in the list", () => {
+    setup({}, { more: [action(null)] });
+    press("More");
+    expect(screen.getByRole("button", { name: /Take a photo/ })).toBeDisabled();
+  });
+
+  it("stays open while a choice is changed", () => {
+    const onChange = vi.fn();
+    const options = [
+      { value: "tv", label: "TV" },
+      { value: "seat", label: "A seat in the park" },
+    ];
+    const watch: MoreItem = {
+      kind: "choice",
+      id: "watch",
+      icon: "float",
+      label: "Watch from",
+      value: "tv",
+      options,
+      onChange,
+    };
+    setup({}, { more: [watch] });
+    press("More");
+    fireEvent.change(screen.getByRole("combobox", { name: "Watch from" }), {
+      target: { value: "seat" },
+    });
+    expect(onChange).toHaveBeenCalledWith("seat");
+    expect(screen.getByTestId("broadcast-more")).toBeInTheDocument();
+  });
+
+  it("leaves a waiting decision answerable while the list is open", () => {
+    const pendingDecision: DecisionType = { kind: "bunt" };
+    setup({ pendingDecision }, { more: [action(vi.fn())] });
+    press("More");
+    expect(screen.getByTestId("manager-decision-panel")).toBeInTheDocument();
+    expect(screen.getByTestId("broadcast-more")).toBeInTheDocument();
   });
 });
 

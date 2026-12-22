@@ -20,6 +20,12 @@ export const Actions = styled.div`
     top: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-top));
     right: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-right));
   }
+  /* A panel opens on the right here, so they go beside the scorebug instead. */
+  ${cq.smallSideways} {
+    position: absolute;
+    top: max(${({ theme }) => theme.spacing.sm}, env(safe-area-inset-top));
+    left: calc(max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-left)) + 184px);
+  }
 `;
 
 export const Label = styled.span`
@@ -28,7 +34,7 @@ export const Label = styled.span`
   white-space: nowrap;
 
   /* The scorebug needs the room; the name stays for screen readers. */
-  ${cq.narrow} {
+  ${cq.phone} {
     position: absolute;
     width: 1px;
     height: 1px;
