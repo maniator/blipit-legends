@@ -1,13 +1,16 @@
+import { getMotionInfo, REST_SKELETON, sampleMotion, solvePose } from "@feat/broadcast/motion";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { Texture, TextureLoader } from "three";
+import { Matrix4, Texture, TextureLoader, Vector3 } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { type CharacterAssets, loadCharacterAssets, type PartGeometry } from "./assets";
-import { easeHips, legShare } from "./hips";
-import { RIG_BONES } from "./rig";
+import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
+import { easeHips } from "./hips";
+import { CharacterRig, RIG_BONES } from "./rig";
+import { applyShapes } from "./shape";
 
 const FOLDER = path.resolve("public/broadcast/characters");
+const TROUSERS = ["pants", "pants_high"];
 let assets: CharacterAssets;
 beforeAll(async () => {
   vi.stubGlobal("fetch", async (url: string) => {
@@ -15,70 +18,114 @@ beforeAll(async () => {
     return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
   });
   vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
-  assets = await loadCharacterAssets({ quality: "high", baseUrl: "/" });
+  assets = await loadCharacterAssets({ quality: "high", baseUrl: "/", faces: ["male-adult-01"] }); // prettier-ignore
 });
 afterAll(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-/** How much of a vertex each group of bones carries. */
-const carriedBy = (part: PartGeometry, i: number, bones: RegExp): number => {
-  let sum = 0;
-  for (let k = i * 4; k < i * 4 + 4; k++)
-    if (bones.test(RIG_BONES[part.skinIndex[k]])) sum += part.skinWeight[k];
-  return sum;
+const partOf = (level: Level, name = "pants") => assets.levels.get(level)!.get(name)!;
+
+const BANDS = 14;
+const BAND = 0.02;
+/** How far the hips reach to either side in the batting stance, by 2 cm of height from the belt down. */
+const outline = (part: PartGeometry, build: Record<string, number>): number[] => {
+  const pose = { side: "R", style: 0.5 } as const;
+  const { duration } = getMotionInfo("bat_stance", pose);
+  const rig = new CharacterRig();
+  rig.apply(solvePose(sampleMotion("bat_stance", duration / 2, pose), REST_SKELETON));
+  rig.root.updateMatrixWorld(true);
+  const toPelvis = new Matrix4().copy(rig.root.matrixWorld).invert();
+  const bones = rig.skeleton.bones.map(
+    (bone, i) =>
+    new Matrix4().multiplyMatrices(toPelvis, bone.matrixWorld).multiply(rig.skeleton.boneInverses[i]), // prettier-ignore
+  );
+  const { position } = applyShapes(part, build);
+  const at = Array.from({ length: part.count }, (_, i) => {
+    const sum = new Vector3();
+    for (let k = i * 4; k < i * 4 + 4; k++) {
+      const moved = new Vector3().fromArray(position, i * 3).applyMatrix4(bones[part.skinIndex[k]]);
+      sum.addScaledVector(moved, part.skinWeight[k]);
+    }
+    return sum;
+  });
+  const reach = Array.from({ length: BANDS }, () => 0);
+  // Along the edges, as the corners alone lie too far apart.
+  for (let i = 0; i < part.index.length; i++) {
+    const a = at[part.index[i]];
+    const b = at[part.index[i % 3 === 2 ? i - 2 : i + 1]];
+    for (let t = 0; t <= 1; t += 0.05) {
+      const band = Math.floor((0.05 - (a.y + (b.y - a.y) * t)) / BAND);
+      if (band >= 0 && band < BANDS)
+        reach[band] = Math.max(reach[band], Math.abs(a.x + (b.x - a.x) * t));
+    }
+  }
+  rig.dispose();
+  return reach;
 };
 
-describe("cloth around the hips", () => {
-  it("goes over to the leg little by little on the outside of the thigh", () => {
-    expect(legShare(0.17, 1.04)).toBe(0);
-    expect(legShare(0.17, 0.69)).toBe(1);
-    let last = 0;
-    for (let y = 1.04; y > 0.68; y -= 0.01) {
-      const share = legShare(0.17, y);
-      expect(share).toBeGreaterThanOrEqual(last);
-      // A sudden step here is the shelf that showed at the hip in the batting stance.
-      expect(share - last).toBeLessThan(0.06);
-      last = share;
-    }
-  });
+const BUILDS: Record<string, number>[] = [{}, { heavy: 0.8, power: 0.6 }];
+const steps = (reach: number[]) => reach.slice(1).map((v, i) => v - reach[i]);
 
-  it("keeps every vertex fully carried, at every level of detail", () => {
-    for (const [level, parts] of assets.levels)
-      for (const name of ["pants", "pants_high", "belt", "jersey"]) {
-        const part = parts.get(name);
-        if (!part) continue;
-        for (let i = 0; i < part.count; i++)
-          expect(carriedBy(part, i, /./), `${level} ${name} ${i}`).toBeCloseTo(1, 2);
+describe("hips in the batting stance", () => {
+  it("widen in a curve from the belt down, without a shelf or a hard corner", () => {
+    for (const level of ["near", "mid"] as const)
+      for (const build of BUILDS) {
+        const most = Math.max(...steps(outline(partOf(level), build)));
+        expect(most, `${level} ${JSON.stringify(build)}`).toBeLessThan(0.028);
       }
   });
 
-  it("leaves the outside of the hip mostly on the pelvis at the height of the joint", () => {
-    const pants = assets.levels.get("near")!.get("pants")!;
-    let seen = 0;
-    for (let i = 0; i < pants.count; i++) {
-      const [x, y] = pants.position.subarray(i * 3);
-      if (Math.abs(x) < 0.15 || y < 0.93 || y > 1.02) continue;
-      seen++;
-      expect(carriedBy(pants, i, /^thigh/)).toBeLessThan(0.1);
-      expect(carriedBy(pants, i, /^(pelvis|spine)/)).toBeGreaterThan(0.25);
-    }
-    expect(seen).toBeGreaterThan(5);
+  it("stay narrow at the belt on heavy players", () => {
+    const [, belt] = outline(partOf("near"), BUILDS[1]);
+    expect(belt).toBeLessThan(0.214);
   });
 
-  it("changes neither the knees nor other parts, nor the model files' own data", () => {
-    const bone = (name: string) => RIG_BONES.indexOf(name);
+  it("look alike from near and from further away", () => {
+    for (const build of BUILDS) {
+      const [near, mid] = [outline(partOf("near"), build), outline(partOf("mid"), build)];
+      near.forEach((reach, i) => expect(Math.abs(reach - mid[i])).toBeLessThan(0.015));
+    }
+  });
+});
+
+describe("weights of the trousers", () => {
+  it("stay whole, and the same on both sides of a texture seam", () => {
+    for (const level of ["near", "mid", "far"] as const)
+      for (const name of TROUSERS) {
+        const part = partOf(level, name);
+        const seen = new Map<string, string>();
+        for (let i = 0; i < part.count; i++) {
+          const weights = Array.from(part.skinWeight.subarray(i * 4, i * 4 + 4));
+          expect(weights.reduce((sum, w) => sum + w, 0)).toBeCloseTo(1, 2);
+          const y = part.position[i * 3 + 1];
+          if (y < 0.72 || y > 1) continue;
+          const at = part.position.subarray(i * 3, i * 3 + 3).join();
+          const carried = weights.map((w, k) => `${part.skinIndex[i * 4 + k]}:${w.toFixed(4)}`);
+          expect(seen.get(at) ?? carried.join()).toBe(carried.join());
+          seen.set(at, carried.join());
+        }
+      }
+  });
+
+  it("change around the hips only, and never in the model file's own data", () => {
+    const thigh = RIG_BONES.indexOf("thigh_l");
+    const pelvis = RIG_BONES.indexOf("pelvis");
     const part = {
-      count: 2,
-      position: new Float32Array([0.17, 0.9, 0, 0.15, 0.55, 0]),
-      skinIndex: new Uint8Array([bone("thigh_l"), 0, 0, 0, bone("thigh_l"), bone("calf_l"), 0, 0]),
-      skinWeight: new Float32Array([1, 0, 0, 0, 0.5, 0.5, 0, 0]),
+      count: 4,
+      // Belt, hip, thigh, knee.
+      position: new Float32Array([0.15, 1.1, 0, 0.17, 0.95, 0, 0.17, 0.85, 0, 0.15, 0.55, 0]),
+      skinIndex: new Uint8Array([pelvis, 0, 0, 0, pelvis, 0, 0, 0, thigh, 0, 0, 0, thigh, 0, 0, 0]),
+      skinWeight: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+      index: new Uint16Array([0, 1, 2, 1, 2, 3]),
     } as unknown as PartGeometry;
     const eased = easeHips("pants", part);
-    expect(Array.from(eased.skinWeight.slice(4))).toEqual([0.5, 0.5, 0, 0]);
-    expect(carriedBy(eased, 0, /^thigh/)).toBeLessThan(0.5);
-    expect(Array.from(part.skinWeight.slice(0, 4))).toEqual([1, 0, 0, 0]);
-    expect(easeHips("hand", part)).toBe(part);
+    const own = (i: number) => eased.skinWeight[i * 4];
+    expect([own(0), own(3)]).toEqual([1, 1]);
+    expect(own(1)).toBeLessThan(0.95);
+    expect(own(2)).toBeLessThan(0.95);
+    expect(part.skinWeight[4]).toBe(1);
+    expect(easeHips("jersey", part)).toBe(part);
   });
 });

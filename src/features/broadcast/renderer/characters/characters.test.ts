@@ -419,7 +419,7 @@ describe("character", () => {
     expect(bat.visible).toBe(false);
   });
 
-  it("lays a hanging bat against the thigh of a big hitter instead of into it", () => {
+  it("lays a hanging bat against the thigh instead of into it, on any build", () => {
     const sink = (shapes: Partial<Physique>) => {
       const physique = { height: 1, heavy: 0, lean: 0, power: 0, ...shapes };
       const character = library.create({ ...player, physique });
@@ -438,9 +438,10 @@ describe("character", () => {
       character.dispose();
       return aim.angleTo(straight);
     };
-    const [slim, big] = [sink({}), sink({ heavy: 1, power: 1 })];
-    expect(big).toBeGreaterThan(slim + 0.01);
-    expect(big).toBeLessThan(0.51);
+    for (const build of [{}, { heavy: 0.4, power: 0.6 }, { heavy: 0.8, power: 0.6 }]) {
+      expect(sink(build)).toBeGreaterThan(0.12);
+      expect(sink(build)).toBeLessThan(0.51);
+    }
   });
 
   it("puts the bat in the hand that is asked for, whichever hand the player throws with", () => {
