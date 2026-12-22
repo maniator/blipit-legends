@@ -2,6 +2,7 @@ import type { Performance } from "./arrange";
 import type { Cabinet } from "./cabinet";
 import { createCabinet } from "./cabinet";
 import type { OrganIdentity } from "./identity";
+import { interpret } from "./perform";
 import type { OrganVoices } from "./voices";
 import { createOrganVoices } from "./voices";
 
@@ -10,8 +11,15 @@ const CHUNK = 4;
 const LEAD_IN = 1.5;
 const HANDOVER = 0.12;
 
+export interface PlayOptions {
+  bright: boolean;
+  level: number;
+  /** Varies the playing, not the tune. */
+  seed: string;
+}
+
 export interface OrganPlayer {
-  play(performance: Performance, start: number, options: { bright: boolean; level: number }): void;
+  play(performance: Performance, start: number, options: PlayOptions): void;
   /** Releases the keys over `seconds`; the hall rings on. */
   fade(seconds: number): void;
   dispose(): void;
@@ -58,13 +66,21 @@ export const createOrganPlayer = (options: OrganPlayerOptions): OrganPlayer => {
     release.start(now);
     release.stop(now + Math.max(0.02, seconds) + 0.05);
     current = null;
+    cabinet.settle();
   };
 
-  const play: OrganPlayer["play"] = (performance, start, { bright, level }) => {
+  const play: OrganPlayer["play"] = (performance, start, { bright, level, seed }) => {
     if (current && current.end > start) fade(HANDOVER);
     const gain = ctx.createGain();
     gain.gain.value = level;
     gain.connect(cabinet.input);
+    const { notes, swell, rotor } = interpret(performance, { seed, bright });
+    const pedal = ctx.createGain();
+    pedal.connect(gain);
+    pedal.gain.setValueAtTime(swell[0].gain, start);
+    swell.forEach((step) => pedal.gain.linearRampToValueAtTime(step.gain, start + step.at));
+    cabinet.settle();
+    rotor.forEach((turn) => cabinet.spin(turn.fast, start + turn.at));
     const voices = bright ? full : house;
     const playing: Playing = {
       gain,
@@ -78,11 +94,11 @@ export const createOrganPlayer = (options: OrganPlayerOptions): OrganPlayer => {
     // Group by group, driven by the audio clock: pausing freezes it and background tabs keep it.
     const placeFrom = (from: number): void => {
       const until = from + chunkSeconds;
-      while (next < performance.notes.length && performance.notes[next].at < until) {
-        voices.play(performance.notes[next], start, gain);
+      while (next < notes.length && notes[next].at < until) {
+        voices.play(notes[next], start, pedal);
         next += 1;
       }
-      if (next >= performance.notes.length) return;
+      if (next >= notes.length) return;
       const prompt = ctx.createConstantSource();
       prompt.offset.value = 0;
       prompt.connect(gain);

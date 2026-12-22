@@ -190,6 +190,86 @@ describe("createStadiumAudio", () => {
     expect(seconds).toBeLessThanOrEqual(9);
   });
 
+  describe("opening a break the way TV does", () => {
+    const themes = (ctx: FakeAudioContext) =>
+      ctx.nodes.filter(
+        (node) => (node.buffer as { name?: string } | undefined)?.name === "tv_break",
+      );
+
+    it("plays the theme, then lets the park's organ be heard", async () => {
+      const ctx = await unlock();
+      audio.setOnAir(true);
+      const heard: (CrowdMusic | null)[] = [];
+      audio.onMusic((music) => heard.push(music));
+      const seconds = audio.playOrgan("half_inning", { maxDuration: 18 });
+      expect(themes(ctx)).toHaveLength(1);
+      const { startsIn, seconds: length } = heard[0]!;
+      expect(startsIn).toBeGreaterThan(1);
+      expect(ctx.keysBetween(0, startsIn - 0.05)).toBe(0);
+      expect(startsIn + length).toBeCloseTo(seconds, 1);
+      expect(seconds).toBeLessThanOrEqual(18);
+    });
+
+    it.each([
+      ["from a seat in the park", () => audio.setOnAir(false), "half_inning", 18],
+      ["with the music off", () => audio.setVolume("music", 0), "half_inning", 18],
+      ["in a break too short for both", () => {}, "half_inning", 5],
+      ["while a batter walks up", () => {}, "at_bat", 18],
+    ] as const)("leaves the theme out %s", async (_, change, piece, maxDuration) => {
+      const ctx = await unlock();
+      audio.setOnAir(true);
+      change();
+      audio.playOrgan(piece, { maxDuration });
+      expect(themes(ctx)).toHaveLength(0);
+    });
+
+    it("cuts the theme off when the game is skipped ahead", async () => {
+      const ctx = await unlock();
+      audio.setOnAir(true);
+      audio.playOrgan("half_inning", { maxDuration: 18 });
+      const [theme] = themes(ctx);
+      const end = theme.stopAt;
+      audio.flush();
+      expect(theme.stopAt).toBeLessThan(end);
+    });
+  });
+
+  describe("a home hitter walking up", () => {
+    const songs = (ctx: FakeAudioContext) =>
+      ctx.sounding().filter((name) => name.startsWith("walkup_"));
+
+    it("hears their own song in place of the organ, the same one every time", async () => {
+      const ctx = await unlock();
+      const heard: (CrowdMusic | null)[] = [];
+      audio.onMusic((music) => heard.push(music));
+      const seconds = audio.playOrgan("at_bat", { maxDuration: 18, walkUp: 3 });
+      const [first] = songs(ctx);
+      expect(first).toBeDefined();
+      expect(ctx.keysBetween(0, 18)).toBe(0);
+      expect(heard).toEqual([expect.objectContaining({ claps: [], sung: false, seconds: 2 })]);
+      expect(seconds).toBeCloseTo(2, 0);
+      audio.fadeOrgan(0.8);
+      expect(heard.at(-1)).toBeNull();
+      ctx.currentTime = 5;
+      expect(songs(ctx)).toEqual([]);
+      audio.playOrgan("at_bat", { maxDuration: 18, walkUp: 3 });
+      expect(songs(ctx)).toEqual([first]);
+    });
+
+    it("gets the organ when there is no time for the whole song", async () => {
+      const ctx = await unlock();
+      audio.playOrgan("at_bat", { maxDuration: 1.9, walkUp: 3 });
+      expect(songs(ctx)).toEqual([]);
+    });
+
+    it("walks up in silence with the music off", async () => {
+      const ctx = await unlock();
+      audio.setVolume("music", 0);
+      expect(audio.playOrgan("at_bat", { maxDuration: 18, walkUp: 3 })).toBe(0);
+      expect(songs(ctx)).toEqual([]);
+    });
+  });
+
   it("splits the crowd by who benefited", async () => {
     const ctx = await unlock();
     audio.playCrowd("cheer", 0.8, 1);

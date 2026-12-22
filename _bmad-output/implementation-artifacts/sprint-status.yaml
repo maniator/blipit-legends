@@ -333,7 +333,7 @@ development_status:
   14-13-music-like-a-real-ballpark:
     status: in-progress
     priority: P1
-    description: "Story 14.13: Research under way; samples for the owner come first"
+    description: "Story 14.13: Main theme merged (#395); organ, TV break music and walk-up songs next; then the wrong notes in the seventh-inning song of the regular game"
 
   epic-14-retrospective:
     status: optional

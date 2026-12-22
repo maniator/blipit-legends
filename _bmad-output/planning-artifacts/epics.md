@@ -330,6 +330,7 @@ The owner picked a new voice for Josie on 2026-12-22 (sample 19) and said the em
 The owner asked on 2026-12-22 for more realistic music everywhere: the background music in the regular game, and the organ and stadium music in 3D. The recorded claps and cheers stay as they are.
 
 - **Done when:** The owner has approved before-and-after samples, and the approved music is in the game. Every piece is original or openly licensed, with its source and license in `docs/broadcast/assets.md`, and works offline.
+- **Pull request:** [#395](https://github.com/maniator/blipit-legends/pull/395) for the main theme
 
 ## Epic 15: 3D that is fast, stable and tested
 
