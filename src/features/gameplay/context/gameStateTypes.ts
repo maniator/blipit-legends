@@ -6,6 +6,7 @@ import type { Weather } from "./ballInPlay/weather";
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
 import type { ErrorEntry, PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
 import type { LogAction } from "./logReducer";
+import type { PitchRecord } from "./pitchLocation/types";
 import type {
   Handedness,
   ResolvedPlayerMods,
@@ -138,6 +139,15 @@ export interface State {
   missedOutRunnerIds: string[];
   /** Outs that errors have cost the current pitcher this half-inning. */
   missedOuts: number;
+  /**
+   * Pitches of the current at-bat, oldest first, each with where it crossed the plate.
+   * A finished at-bat stays readable until the next one's first pitch replaces it.
+   * A substitute who comes in mid-count joins the same list, so read who batted, who threw
+   * and from which side on each pitch. Empty before the first pitch. A save from before this field that resumes mid-count
+   * lists only the pitches thrown since: the first entry's count is then not 0-0.
+   * Absent only on states built without it, such as older saves before backfill.
+   */
+  atBatPitches?: PitchRecord[];
 }
 
 export interface ContextValue extends State {

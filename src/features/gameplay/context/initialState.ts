@@ -69,6 +69,7 @@ export const createFreshGameState = (
   unearnedRunnerIds: [] as string[],
   missedOutRunnerIds: [] as string[],
   missedOuts: 0,
+  atBatPitches: [],
 });
 
 /**
@@ -155,5 +156,6 @@ export const backfillRestoredState = (restored: State): State => {
     unearnedRunnerIds: base.unearnedRunnerIds ?? [],
     missedOutRunnerIds: base.missedOutRunnerIds ?? [],
     missedOuts: base.missedOuts ?? 0,
+    atBatPitches: base.atBatPitches ?? [],
   };
 };
