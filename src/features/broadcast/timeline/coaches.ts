@@ -1,12 +1,10 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
 import { coachSpot, distance, dugoutSpot, HOME } from "@feat/broadcast/field/geometry";
 import { yawToward } from "@feat/broadcast/field/geometry";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
+import { SETS_OFF, STROLL, walkOutFrom } from "./coachWalk";
 import type { ScriptDraft } from "./scriptDraft";
-
-const STROLL = 1.8;
 
 /** Seconds after contact before a coach can tell where the ball is headed. */
 const READS_IT = 1.5;
@@ -18,23 +16,6 @@ interface CoachOptions {
   /** When the play is over and the side may leave the field. */
   over: number;
 }
-
-const SETS_OFF = 0.3;
-
-/** Short breaks pick coaches up on the way to their boxes. */
-const walkOutFrom = (dugout: GroundPoint, post: GroundPoint, ready: number): GroundPoint => {
-  const k = Math.min(1, (Math.max(0, ready - 2) * STROLL) / distance(dugout, post));
-  return [post[0] + (dugout[0] - post[0]) * k, post[1] + (dugout[1] - post[1]) * k];
-};
-
-/** When the coach with the longer walk is between the mound and the plate, if ever. */
-export const coachCrosses = (team: 0 | 1, ready: number): number | null => {
-  const post = coachSpot(team === 1 ? "third" : "first");
-  const from = walkOutFrom(dugoutSpot(team), post, ready);
-  if (Math.sign(from[0]) === Math.sign(post[0])) return null;
-  const share = from[0] / (from[0] - post[0]);
-  return SETS_OFF + (distance(from, post) * share) / STROLL;
-};
 
 /**
  * The batting side's coaches in their boxes. They walk out with their team, send runners on or

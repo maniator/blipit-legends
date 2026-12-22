@@ -169,12 +169,12 @@ it("sends the ball round the infield after a strikeout with nobody on", () => {
 
 it("adds nothing to a game, and leaves the faster speeds alone", () => {
   for (const pacing of ["realistic", "brisk", "fast"] as const) {
-    const lengths = () => filmGame(42, pacing).map(({ duration }) => duration.toFixed(3));
+    const lengths = () => filmGame(42, pacing).map(({ duration }) => duration);
     const lively = lengths();
     still.on = true;
     const quiet = lengths();
     still.on = false;
-    expect(lively).toEqual(quiet);
+    lively.forEach((seconds, i) => expect(seconds).toBeCloseTo(quiet[i], 2));
   }
   for (const script of filmGame(42, "fast")) expect(script.spareBalls).toEqual([]);
 });

@@ -114,13 +114,14 @@ const warmupPitch = (
   const pitcher = draft.get("P");
   const start = release - windupLead();
   pitcher.loop("pitch_set", start - SET);
-  draft.get("C").loop("catcher_crouch", Math.max(draft.get("C").idleFrom, start - 0.6));
+  const catcher = draft.get("C");
+  // Not before they have turned round again after the last throw.
+  catcher.loop("catcher_crouch", Math.max(catcher.idleFrom, catcher.arrival, start - 0.6));
   pitcher.sync({ motion: "pitch_windup", marker: "release", at: release, then: "stand" });
   const caught = release + PITCH_SECONDS;
   const mitt: Vec3 = [vary.range(-0.2, 0.2), vary.range(0.5, 0.95), 1.15];
   ball.hold(start - SET, "P", "throwing");
   ball.fly(flight(release, caught, pitcher.hand("throwing", release), mitt));
-  const catcher = draft.get("C");
   const { root } = catcher.frame(caught);
   catcher.sync({
     motion: "catcher_receive",

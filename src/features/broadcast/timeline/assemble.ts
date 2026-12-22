@@ -11,7 +11,7 @@ import { getMotionExit, getMotionInfo } from "@feat/broadcast/motion";
 import type { State } from "@feat/gameplay/context/index";
 
 import type { ActorDraft } from "./actorDraft";
-import { coachCrosses } from "./coaches";
+import { coachCrosses } from "./coachWalk";
 import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
 import { offsetBy, routeLength } from "./route";
