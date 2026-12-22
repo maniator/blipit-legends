@@ -1,7 +1,7 @@
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
-import type { Cue, Pacing, PlayScript } from "@feat/broadcast/timeline/types";
+import type { Cue, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 /**
@@ -17,11 +17,38 @@ export interface DirectorListener {
   onFlush?(): void;
 }
 
-export interface Replay {
+/** A stretch of a play that has already been seen, to be shown again. */
+export interface Clip {
+  script: PlayScript;
   from: number;
   to: number;
-  time: number;
   rate: number;
+  /** The shots that were on air, or the replay cameras. */
+  look: "live" | "replay";
+  /** One camera for the whole clip, whatever `look` says. */
+  shot?: Omit<Shot, "t">;
+}
+
+/**
+ * Who asked for the clips. Highlights bring the sounds of the field and crowd back; the
+ * announcers and the crowd carry on over a replay the broadcast starts by itself.
+ */
+export type ClipKind = "manual" | "auto" | "highlights";
+
+export interface Replay extends Clip {
+  time: number;
+}
+
+/** Which clip of how many is on screen. */
+export interface ClipView {
+  kind: ClipKind;
+  script: PlayScript;
+  index: number;
+  count: number;
+  /** Covers the cut from one clip to the next. */
+  cover: "closing" | "closed" | "open";
+  /** The clip has reached the moment its outcome was first known. */
+  revealed: boolean;
 }
 
 export interface DirectorSnapshot {
@@ -35,6 +62,8 @@ export interface DirectorSnapshot {
   unfolding: boolean;
   paused: boolean;
   replaying: boolean;
+  /** Set while clips are on screen. The same object until something in it changes. */
+  clip: ClipView | null;
   canReplay: boolean;
   canSkip: boolean;
 }
@@ -46,6 +75,20 @@ const MAX_QUEUE = 8;
 /** A hidden tab may wake once a second or less; never swallow more than this at once. */
 const MAX_STEP = 5;
 const REPLAY_RATE = 0.5;
+/** Seconds a clip starts and ends behind the cover. */
+export const COVER = { closed: 0.15, closing: 0.35 } as const;
+const HIGHLIGHT_SOUNDS: ReadonlySet<Cue["kind"]> = new Set(["sound", "umpire", "crowd"]);
+
+export interface DirectorFrame {
+  script: PlayScript;
+  time: number;
+  /** Seconds since this script or clip came on. */
+  elapsed: number;
+  /** Use the replay cameras. */
+  replaying: boolean;
+  /** The camera to use instead of any other. */
+  shot?: Omit<Shot, "t">;
+}
 
 export class Director {
   private queue: PlayEvent[] = [];
@@ -54,6 +97,9 @@ export class Director {
   private nextCue = 0;
   private shownReveal = true;
   private stage: Stage | null = null;
+  private clips: readonly Clip[] = [];
+  private clipKind: ClipKind = "manual";
+  private clipIndex = 0;
   private replayState: Replay | null = null;
   private lastPlay: PlayScript | null = null;
   private paused = false;
@@ -76,6 +122,7 @@ export class Director {
       unfolding: false,
       paused: false,
       replaying: false,
+      clip: null,
       canReplay: false,
       canSkip: false,
     };
@@ -90,10 +137,13 @@ export class Director {
   snapshot = (): DirectorSnapshot => this.current;
 
   /** What to draw this frame. */
-  frame(): { script: PlayScript; time: number; replaying: boolean } | null {
-    if (this.replayState && this.lastPlay)
-      return { script: this.lastPlay, time: this.replayState.time, replaying: true };
-    return this.script ? { script: this.script, time: this.time, replaying: false } : null;
+  frame(): DirectorFrame | null {
+    if (this.replayState) {
+      const { script, time, from, look, shot } = this.replayState;
+      return { script, time, elapsed: time - from, replaying: look === "replay", shot };
+    }
+    const { script, time } = this;
+    return script ? { script, time, elapsed: time, replaying: false } : null;
   }
 
   replay(): Replay | null {
@@ -104,6 +154,25 @@ export class Director {
     return this.script !== null && this.time < this.script.duration;
   }
 
+  private clipView(): ClipView | null {
+    const replay = this.replayState;
+    if (!replay) return null;
+    const { script, time, from, to, rate } = replay;
+    const closing = (to - time) / rate < COVER.closing;
+    const closed = (time - from) / rate < COVER.closed;
+    const next: ClipView = {
+      kind: this.clipKind,
+      script,
+      index: this.clipIndex,
+      count: this.clips.length,
+      cover: closed ? "closed" : closing ? "closing" : "open",
+      revealed: time >= script.revealAt,
+    };
+    const { clip } = this.current;
+    const keys = Object.keys(next) as (keyof ClipView)[];
+    return clip && keys.every((key) => next[key] === clip[key]) ? clip : next;
+  }
+
   private publish(patch: Partial<DirectorSnapshot> = {}): void {
     const next: DirectorSnapshot = {
       ...this.current,
@@ -112,6 +181,7 @@ export class Director {
       unfolding: this.playing && this.shownReveal,
       paused: this.paused,
       replaying: this.replayState !== null,
+      clip: this.clipView(),
       canReplay: this.lastPlay !== null && (this.script !== this.lastPlay || this.shownReveal),
       canSkip: this.playing,
     };
@@ -140,7 +210,7 @@ export class Director {
     this.listener.onFlush?.();
     this.queue = [];
     this.standBy(event);
-    this.replayState = null;
+    this.clearClips();
     this.lastPlay = null;
     this.publish({ revealed: null, revealedSeq: event.seq });
   }
@@ -186,6 +256,7 @@ export class Director {
     if (dt <= 0) return;
     if (this.replayState) {
       if (!this.replayPaused) this.advanceReplay(dt);
+      this.publish();
       return;
     }
     if (this.paused) return;
@@ -257,21 +328,56 @@ export class Director {
 
   startReplay(): void {
     if (!this.lastPlay || !this.current.canReplay) return;
-    this.listener.onFlush?.();
     const [from, to] = this.lastPlay.highlight;
+    this.playClips([{ script: this.lastPlay, from, to, rate: REPLAY_RATE, look: "replay" }]);
+  }
+
+  /**
+   * Shows plays the audience already knows, one after another, while the live clock stands
+   * still. Never reveals anything, whatever is in the clips.
+   */
+  playClips(clips: readonly Clip[], kind: ClipKind = "manual"): void {
+    if (!clips.length) return;
+    if (kind !== "auto") this.listener.onFlush?.();
     this.replayPaused = false;
-    this.replayState = { from, to, time: from, rate: REPLAY_RATE };
+    this.clips = clips;
+    this.clipKind = kind;
+    this.showClip(0);
+    this.publish();
+  }
+
+  private showClip(index: number): void {
+    const clip = this.clips[index];
+    this.clipIndex = index;
+    this.replayState = { ...clip, time: clip.from };
+  }
+
+  /** Jumps to another clip. Past the last one, back to live. */
+  skipClip(step: 1 | -1): void {
+    if (!this.replayState) return;
+    const index = Math.max(0, this.clipIndex + step);
+    if (index >= this.clips.length) {
+      this.endReplay();
+      return;
+    }
+    if (this.clipKind !== "auto") this.listener.onFlush?.();
+    this.showClip(index);
     this.publish();
   }
 
   private advanceReplay(dt: number): void {
     const replay = this.replayState!;
     const time = replay.time + Math.min(dt, 0.25) * replay.rate;
-    if (time >= replay.to) {
-      this.endReplay();
-      return;
-    }
-    this.replayState = { ...replay, time };
+    if (this.clipKind === "highlights") this.emitClipCues(replay, time);
+    if (time < replay.to) this.replayState = { ...replay, time };
+    else if (this.clipIndex + 1 < this.clips.length) this.showClip(this.clipIndex + 1);
+    else this.endReplay();
+  }
+
+  private emitClipCues({ script, time: last }: Replay, now: number): void {
+    for (const cue of script.cues)
+      if (cue.t > last && cue.t <= now && HIGHLIGHT_SOUNDS.has(cue.kind))
+        this.listener.onCue?.(cue, script, now - cue.t);
   }
 
   seekReplay(position: number): void {
@@ -285,9 +391,17 @@ export class Director {
     if (this.replayState) this.replayState = { ...this.replayState, rate };
   }
 
+  private clearClips(): void {
+    this.replayState = null;
+    this.clips = [];
+    this.clipIndex = 0;
+  }
+
   endReplay(): void {
     if (!this.replayState) return;
-    this.replayState = null;
+    // Bat, ball and crowd of a highlight must not ring on over the live picture.
+    if (this.clipKind === "highlights") this.listener.onFlush?.();
+    this.clearClips();
     this.publish();
   }
 }

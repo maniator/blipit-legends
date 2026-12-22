@@ -138,14 +138,18 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     let waited = 0;
     const draw = () => {
       const now = performance.now();
-      const incomplete = building && (director.frame()?.time ?? 0) < SETTING_UP;
+      const incomplete = building && (director.frame()?.elapsed ?? 0) < SETTING_UP;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
       const early = incomplete && waited < LONGEST_WAIT;
       const seconds = early ? (now - last) / 1000 : advance();
       if (early) last = now;
       const shown = director.frame();
+      const { clip, paused } = director.snapshot();
       building = !!shown && !shown.replaying && scene.prepare(shown.script);
-      const still = director.snapshot().paused && !shown?.replaying;
+      // A highlight opens in the middle of a play, so its people must all be there first. The
+      // last picture stays up behind the cover meanwhile.
+      if (clip && building && waited < LONGEST_WAIT) return;
+      const still = paused && !clip;
       // Background frames are slow by design and say nothing about the device.
       if (!document.hidden) scene.measure(seconds);
       scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
