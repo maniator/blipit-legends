@@ -23,6 +23,12 @@ export const ResetRow = styled.div`
   margin-top: ${({ theme }) => theme.spacing.md};
 `;
 
+export const PreviewRow = styled.div`
+  display: flex;
+  justify-content: center;
+  margin: ${({ theme }) => theme.spacing.sm} 0 ${({ theme }) => theme.spacing.md};
+`;
+
 export const UniformRow = styled.div`
   display: flex;
   justify-content: center;

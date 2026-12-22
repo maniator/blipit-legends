@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { broadcastSupport } from "@feat/broadcast/support";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { autoTeamColors } from "@shared/utils/teamColors";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -13,6 +14,10 @@ import { CustomTeamLockedError } from "../../storage/errors";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
 import CustomTeamEditor from "./index";
 
+vi.mock("@feat/broadcast/support", () => ({ broadcastSupport: vi.fn(() => null) }));
+vi.mock("@feat/broadcast/components/UniformModel", () => ({
+  default: (props: object) => <output data-testid="uniform-model">{JSON.stringify(props)}</output>,
+}));
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 
@@ -54,6 +59,26 @@ describe("team colors in the editor", () => {
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
+  });
+
+  it("shows the picked colors on 3D players when asked", async () => {
+    show(team);
+    fireEvent.click(swatch("main", "Navy"));
+    expect(screen.queryByTestId("uniform-model")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("uniform-3d-toggle"));
+    const model = await screen.findByTestId("uniform-model");
+    expect(JSON.parse(model.textContent!)).toMatchObject({
+      colors: { primary: swatch("main", "Navy").value },
+      abbreviation: "EAG",
+    });
+    fireEvent.click(screen.getByTestId("uniform-3d-toggle"));
+    expect(screen.queryByTestId("uniform-model")).not.toBeInTheDocument();
+  });
+
+  it("offers no 3D players where 3D can't run", () => {
+    vi.mocked(broadcastSupport).mockReturnValueOnce("No 3D here");
+    show(team);
+    expect(screen.queryByTestId("uniform-3d-toggle")).not.toBeInTheDocument();
   });
 
   it("starts on the automatic colors of a team that never picked any", () => {

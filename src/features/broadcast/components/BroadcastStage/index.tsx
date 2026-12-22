@@ -24,7 +24,7 @@ import {
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
-import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
+import { type SavedLooks, teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
 import {
   useAuthoritativeGameContext,
   useGameContext,
@@ -37,6 +37,7 @@ import { excitementOf } from "./excitement";
 import { Loading, StageFrame } from "./styles";
 
 export interface BroadcastStageProps {
+  savedLooks: SavedLooks;
   manager: ManagerControls;
   alerts: AlertControls;
   paused: boolean;
@@ -54,6 +55,7 @@ const saverMode = (): boolean =>
   (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
+  savedLooks,
   manager,
   alerts,
   paused,
@@ -107,7 +109,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   });
   const show = React.useSyncExternalStore(director.subscribe, director.snapshot);
 
-  const looks = teamLooks(live);
+  const looks = teamLooks(live, savedLooks);
   const status = useBroadcastScene({
     canvas: canvasRef,
     settings,

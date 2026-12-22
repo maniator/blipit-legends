@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { broadcastSupport } from "@feat/broadcast/support";
 import {
   autoTeamColors,
   TEAM_COLOR_OPTIONS,
@@ -18,6 +19,7 @@ import {
   CustomColorInput,
   CustomColorLabel,
   PreviewColumn,
+  PreviewRow,
   ResetRow,
   Swatch,
   SwatchGrid,
@@ -25,6 +27,9 @@ import {
   SwatchRadio,
 } from "./teamColorsStyles";
 import UniformPreview from "./UniformPreview";
+
+/** Three.js and the player models load only once somebody asks to see them. */
+const UniformModel = React.lazy(() => import("@feat/broadcast/components/UniformModel"));
 
 type ColorFieldProps = {
   id: string;
@@ -87,6 +92,8 @@ type Props = {
 };
 
 export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, state, dispatch }) => {
+  const [in3D, setIn3D] = React.useState(false);
+  const [canShow3D] = React.useState(() => broadcastSupport() === null);
   const colors = teamColorsOf({ id: teamId, colors: state.colors });
   const automatic = autoTeamColors(teamId);
   const isAutomatic =
@@ -97,6 +104,8 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
     colors.primary !== colors.secondary &&
     [home.capLetter, home.lettering, road.lettering].includes(colors.secondary);
   const paleMain = road.jersey !== colors.primary;
+  const letters = (state.abbreviation.trim() || "BL").toUpperCase();
+  const player = state.lineup[0]?.name.trim().split(/\s+/).pop() ?? "";
   const setColors = (change: Partial<TeamColors>) =>
     dispatch({ type: "SET_COLORS", colors: { ...colors, ...change } });
 
@@ -105,7 +114,28 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
       <SectionHeading>Team Colors</SectionHeading>
       <ColorsLayout>
         <PreviewColumn>
-          <UniformPreview colors={colors} abbreviation={state.abbreviation} />
+          {in3D ? (
+            <React.Suspense fallback={null}>
+              <UniformModel colors={colors} abbreviation={letters} player={player} />
+            </React.Suspense>
+          ) : (
+            <UniformPreview colors={colors} abbreviation={state.abbreviation} />
+          )}
+          {canShow3D && (
+            <PreviewRow>
+              <GenerateBtn
+                type="button"
+                onClick={() => setIn3D((shown) => !shown)}
+                data-testid="uniform-3d-toggle"
+              >
+                {in3D ? "Back to the simple picture" : "See it on 3D players"}
+              </GenerateBtn>
+            </PreviewRow>
+          )}
+          <FieldHint>
+            At home your team always wears these. On the road against a team in a similar main
+            color, it wears its accent, black or silver instead.
+          </FieldHint>
         </PreviewColumn>
         <div>
           <ColorField

@@ -4,9 +4,13 @@ import { openVisit, visitFailed } from "@feat/broadcast/analytics/visit";
 import { failureReason, whyFailed } from "@feat/broadcast/downloadProblem";
 
 import type BroadcastStage from "../BroadcastStage";
+import { useSavedLooks } from "./useSavedLooks";
 
 type Stage = typeof BroadcastStage;
-type Props = React.ComponentProps<Stage>;
+type Props = Omit<React.ComponentProps<Stage>, "savedLooks"> & {
+  /** Ids of the two teams. */
+  teams: readonly [string, string];
+};
 
 /** Reports a crash of the 3D view and passes it on to whoever handles it. */
 class ReportCrash extends React.Component<
@@ -31,7 +35,8 @@ class ReportCrash extends React.Component<
  * Downloads the 3D view when it is first asked for. Unlike `React.lazy`, a failed download is
  * reported and can be tried again, so someone offline keeps their game in Classic.
  */
-const BroadcastGate: React.FunctionComponent<Props> = (props) => {
+const BroadcastGate: React.FunctionComponent<Props> = ({ teams, ...props }) => {
+  const savedLooks = useSavedLooks(teams);
   const [Loaded, setLoaded] = React.useState<Stage | null>(null);
   const report = React.useRef(props.onUnavailable);
   React.useEffect(() => {
@@ -53,10 +58,10 @@ const BroadcastGate: React.FunctionComponent<Props> = (props) => {
       leave();
     };
   }, []);
-  if (!Loaded) return null;
+  if (!Loaded || !savedLooks) return null;
   return (
     <ReportCrash>
-      <Loaded {...props} />
+      <Loaded {...props} savedLooks={savedLooks} />
     </ReportCrash>
   );
 };

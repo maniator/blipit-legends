@@ -264,6 +264,7 @@ const GameControls: React.FunctionComponent<Props> = ({
       </Controls>
       {inBroadcast && (
         <BroadcastGate
+          teams={teams}
           manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
           alerts={{
             volume: alertVolume,
