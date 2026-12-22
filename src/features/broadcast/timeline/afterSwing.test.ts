@@ -1,7 +1,7 @@
 import type { PitchEvent, PlayEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { playGame, playUntil } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import type { ActorSegment, PlayScript } from "./types";
@@ -42,7 +42,8 @@ it("a hitter who strikes out finishes the swing, or steps out, before the head g
 });
 
 it("every pinch hitter takes a practice swing", () => {
-  const changes = events.filter((e): e is SubstitutionEvent => e.kind === "pinch_hitter");
+  const wanted = (e: PlayEvent): e is SubstitutionEvent => e.kind === "pinch_hitter";
+  const changes = playUntil(2, { wanted, count: 9 }).flat().filter(wanted);
   expect(changes.length).toBeGreaterThan(8);
   for (const event of changes) {
     const script = film(event);
@@ -54,8 +55,11 @@ it("every pinch hitter takes a practice swing", () => {
 });
 
 it("a bunter leaves the box in stride, bat in hand until the hands are free", () => {
-  const runs = pitches
-    .filter((event) => JSON.stringify(event).includes("bunt"))
+  const wanted = (e: PlayEvent) =>
+    e.kind === "pitch" && e.contact === "bunt" && e.outcome === "in_play";
+  const runs = playUntil(2, { wanted, count: 4 })
+    .flat()
+    .filter(wanted)
     .map(film)
     .filter((script) => hitterOf(script).some(({ motion }) => motion === "bat_bunt_run"));
   expect(runs.length).toBeGreaterThan(0);
@@ -69,4 +73,4 @@ it("a bunter leaves the box in stride, bat in hand until the hands are free", ()
     expect(equipment.batUntil).toBeGreaterThan(run.t0);
     expect(equipment.batUntil).toBeLessThanOrEqual(last.t1);
   }
-});
+}, 30_000);

@@ -176,20 +176,32 @@ const SCREENS = {
   desktop: { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false },
 };
 
-const GAMES = [
-  { screen: "phone", pacing: "fast", seed: "phone1", managedTeam: undefined, busy: false },
-  { screen: "phone", pacing: "instant", seed: "phone2", managedTeam: "0", busy: false },
-  { screen: "tablet", pacing: "brisk", seed: "tablet1", managedTeam: undefined, busy: false },
+const GAMES: {
+  screen: keyof typeof SCREENS;
+  pacing: string;
+  seed: string;
+  managedTeam?: "0" | "1";
+  /** Makes substitutions and switches view along the way. */
+  busy?: boolean;
+  watching?: "seat" | "radio";
+}[] = [
+  { screen: "phone", pacing: "fast", seed: "phone1" },
+  { screen: "phone", pacing: "instant", seed: "phone2", managedTeam: "0" },
+  { screen: "tablet", pacing: "brisk", seed: "tablet1" },
   { screen: "tablet", pacing: "fast", seed: "tablet2", managedTeam: "1", busy: true },
   // This seed froze for good on a real computer, at the start of the bottom of the 1st.
-  { screen: "desktop", pacing: "realistic", seed: "1ru62ex", managedTeam: undefined, busy: false },
-  { screen: "desktop", pacing: "brisk", seed: "desktop2", managedTeam: "0", busy: false },
-  { screen: "desktop", pacing: "instant", seed: "desktop3", managedTeam: undefined, busy: false },
-  { screen: "phone", pacing: "realistic", seed: "phone3", managedTeam: "1", busy: false },
-] as const;
+  { screen: "desktop", pacing: "realistic", seed: "1ru62ex" },
+  { screen: "desktop", pacing: "brisk", seed: "desktop2", managedTeam: "0" },
+  { screen: "phone", pacing: "fast", seed: "seat1", managedTeam: "1", watching: "seat" },
+  { screen: "phone", pacing: "fast", seed: "radio1", managedTeam: "0", watching: "radio" },
+  { screen: "desktop", pacing: "realistic", seed: "radio2", watching: "radio" },
+  { screen: "desktop", pacing: "instant", seed: "desktop3" },
+  { screen: "phone", pacing: "realistic", seed: "phone3", managedTeam: "1" },
+];
 
-for (const { screen, pacing, seed, managedTeam, busy } of GAMES) {
-  const how = busy ? "managed with changes" : managedTeam ? "managed" : "watched";
+for (const { screen, pacing, seed, managedTeam, busy = false, watching = "tv" } of GAMES) {
+  const role = busy ? "managed with changes" : managedTeam ? "managed" : "watched";
+  const how = `${role}${watching === "tv" ? "" : `, ${watching}`}`;
   test.describe(`Complete 3D game on a ${screen}`, { tag: "@desktop-only" }, () => {
     test.use(SCREENS[screen]);
 
@@ -201,7 +213,7 @@ for (const { screen, pacing, seed, managedTeam, busy } of GAMES) {
       const crashes: string[] = [];
       page.on("pageerror", (error) => crashes.push(error.message));
 
-      await enter3D(page, { pacing });
+      await enter3D(page, { pacing, watching });
       await fastForward(page);
       await page.addInitScript(manager, Boolean(managedTeam));
       await watchGame(page, busy);

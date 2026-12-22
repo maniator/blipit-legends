@@ -7,15 +7,11 @@ import { expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { distance, filmGame, isShown, label } from "./games.testHelper";
+import { distance, ending, filmGame, filmUntil, isShown, label } from "./games.testHelper";
 
 /** Reported: empty dugouts, also behind a pinch hitter walking out. */
 it("shows teammates in the dugout a pinch hitter comes out of", async () => {
-  const scripts: PlayScript[] = [];
-  for (const seed of [11, 42, 777]) {
-    await takeTurn();
-    scripts.push(...filmGame(seed));
-  }
+  const scripts = await filmUntil(42, { wanted: ({ kind }) => kind === "pinch_hitter", count: 6 });
   const visits = scripts
     .filter(({ event }) => event.kind === "pinch_hitter")
     .flatMap((script) =>
@@ -37,14 +33,15 @@ it("shows teammates in the dugout a pinch hitter comes out of", async () => {
 /** Reported: a walked batter was never shown walking, and at Fast stopped 20 metres short. */
 it.each(["realistic", "brisk", "fast"] as const)(
   "walks end at first base, %s",
-  (pacing) => {
-    const ends = filmGame(42, pacing).flatMap((script) => {
+  async (pacing) => {
+    const walks = { wanted: ending("walk"), count: 3 };
+    const ends = (await filmUntil(42, walks, pacing)).flatMap((script) => {
       const { event } = script;
       if (event.kind !== "pitch" || event.result !== "walk") return [];
       const batter = script.actors.find(({ role }) => role === "batter")!;
       return [distance(sampleRoot(batter, script.duration).at, FIRST)];
     });
-    expect(ends.length).toBeGreaterThan(0);
+    expect(ends.length).toBeGreaterThan(2);
     expect(Math.max(...ends)).toBeLessThan(3);
   },
   60_000,

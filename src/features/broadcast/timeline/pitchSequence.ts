@@ -2,6 +2,7 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
 import { pitchPoint } from "@feat/broadcast/field/strikeZone";
 import { getMotionInfo } from "@feat/broadcast/motion";
+import type { MotionName } from "@feat/broadcast/motion/types";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
@@ -10,7 +11,6 @@ import type { Cosmetic } from "./cosmetic";
 import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
-import type { UmpireCall } from "./types";
 
 /** Seconds from hand to plate and extra acceleration that bends the path (arm side = +x here). */
 const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
@@ -71,10 +71,14 @@ const takeSign = (
   { set, armed, vary }: { set: number; armed: number; vary: Cosmetic },
 ): void => {
   const pitcher = draft.get("P");
-  const motion = vary.chance(0.25) ? "pitch_sign_shake" : "pitch_sign_nod";
-  const start = set - pitcher.lasts(motion);
   // Nobody takes a sign with their back to the catcher.
-  if (start < Math.max(armed + 0.8, 1.5, pitcher.arrival)) return;
+  const earliest = Math.max(armed + 0.8, 1.5, pitcher.arrival);
+  const fits = (sign: MotionName) => set - pitcher.lasts(sign) >= earliest;
+  // Shaking one off takes longer; without the time for it they agree at once.
+  const motion =
+    vary.chance(0.25) && fits("pitch_sign_shake") ? "pitch_sign_shake" : "pitch_sign_nod";
+  if (!fits(motion)) return;
+  const start = set - pitcher.lasts(motion);
   pitcher.play(motion, start, "pitch_set");
   const catcher = draft.get("C");
   const down = Math.max(0.5, set - SIGNING);
@@ -116,7 +120,9 @@ export const deliver = (
   takeSign(draft, { set, armed: assembly.armed, vary });
   pitcher.loop("pitch_set", set);
   pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
-  catcher.loop("catcher_crouch", Math.max(0, Math.min(assembly.ready - 0.9, set - 1.8)));
+  // Only once back from a throw to the mound: the way back takes steps.
+  const down = Math.max(0, Math.min(assembly.ready - 0.9, set - 1.8), catcher.arrival);
+  catcher.loop("catcher_crouch", Math.min(down, release - 0.8));
   draft.get("ump_plate").loop("umpire_ready", Math.max(0, assembly.ready - 0.5));
   for (const role of ["1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const)
     draft.get(role).loop("field_ready", Math.max(0, release - vary.range(1, 1.5)));
@@ -186,25 +192,6 @@ export const swingAt = (
     then: "stand",
     target: toLocal(root, batter.scale, point),
   });
-};
-
-const CALL_MOTION = {
-  strike: "umpire_strike",
-  strikeout: "umpire_strikeout",
-  out: "umpire_out",
-  safe: "umpire_safe",
-} as const;
-
-/** Voice and signal together. */
-export const callIt = (
-  draft: ScriptDraft,
-  umpire: "ump_plate" | "ump_first" | "ump_third",
-  t: number,
-  call: UmpireCall,
-): void => {
-  draft.cue({ t, kind: "umpire", call });
-  const motion = CALL_MOTION[call as keyof typeof CALL_MOTION];
-  if (motion) draft.get(umpire).sync({ motion, marker: "call", at: t });
 };
 
 /** Catcher stands and lobs it back. */

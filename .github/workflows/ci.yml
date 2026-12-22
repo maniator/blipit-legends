@@ -5,9 +5,8 @@ on:
     branches:
       - master
   pull_request:
-    # "edited" is how GitHub announces that a pull request now points at master. It also
-    # fires for title and description edits; those start nothing (see the job's "if").
-    types: [opened, synchronize, reopened, edited]
+    # No "edited" here: a title or description edit would add an empty run for the same commit,
+    # and GitHub then blocks the merge although every required check has passed.
     branches:
       - master
   workflow_dispatch:
@@ -15,15 +14,11 @@ on:
 # A newer commit on a pull request replaces the run for its older one. Every push to
 # master keeps its own run.
 concurrency:
-  group: ci-${{ (github.event_name == 'push' || (github.event.action == 'edited' && !github.event.changes.base.ref.from)) && github.run_id || github.ref }}
+  group: ci-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    # A skipped required check counts as passed, so a description edit must not report under
-    # the required name.
-    name: ${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && 'Nothing to check for an edited description' || 'build' }}
-    if: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -50,6 +45,9 @@ jobs:
 
       - name: Typecheck E2E tests
         run: yarn typecheck:e2e
+
+      - name: Typecheck and test packages
+        run: yarn packages:check
 
       - name: Test
         run: yarn test:coverage

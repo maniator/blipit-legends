@@ -106,7 +106,8 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
   - Pinch-hitter (7th inning+, runner on 2nd or 3rd, &lt; 2 outs)
   - Defensive shift
   - Count-based swing/take choices
-- **Browser notifications** — optional notifications alert you when a Manager decision is ready, even when the tab is in the background.
+- **Browser notifications** — optional notifications remind you of a Manager decision that is waiting when you leave the tab, or that comes up while you watch in Picture-in-Picture or listen to the radio announcers.
+- **Pauses when you leave** — the game stops while its tab or app is in the background and goes on when you come back. Picture-in-Picture keeps it playing, and so do the radio announcers unless they use the device's own voice. Chrome and Edge on a computer can open Picture-in-Picture by themselves.
 - **10-second auto-skip** — decisions auto-skip with a countdown bar if you don't act in time.
 - **Career Stats** — a dedicated stats page tracking every team's win/loss record, run differential, batting leaders (HR, AVG, RBI), and pitching leaders (ERA, SV, K) across all completed games. Drill into any player for a full career batting and pitching breakdown.
 - **RxDB persistence** — saves, game events, and custom team data are all stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.

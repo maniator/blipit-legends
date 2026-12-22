@@ -65,7 +65,7 @@ describe("scoreboardFeed", () => {
 
   it("marks the last half as not needed when the home side has already won", () => {
     let spared = 0;
-    for (const seed of [101, 212, 286, 323]) {
+    for (let seed = 101; seed < 131 && spared < 2; seed++) {
       const { events, final } = playGame(seed);
       const batted = events.some(
         ({ kind, before }) => kind === "pitch" && before.atBat === 1 && before.inning >= 9,

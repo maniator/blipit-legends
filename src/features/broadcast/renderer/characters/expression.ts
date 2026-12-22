@@ -1,5 +1,6 @@
 import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
 
+import { mouthAt } from "./habits/mouth";
 import { trait } from "./identity";
 
 /** The shapes stored in every close-up head; `left` and `right` are the person's own. */
@@ -65,17 +66,10 @@ const glance = (id: string, time: number): readonly [yaw: number, pitch: number]
   return [(trait(id, `yaw:${slot}`) - 0.5) * 0.14, (trait(id, `pitch:${slot}`) - 0.5) * 0.08];
 };
 
-/** Some chew gum, for a while at a time. */
-const chewing = (id: string, time: number): number => {
-  if (trait(id, "gum") > 0.35) return 0;
-  const bout = Math.sin(time * 0.37 + trait(id, "bout") * 6.3);
-  return clamp(bout * 4 + 1, 0, 1);
-};
-
 /** The face before any easing. `gaze` is where the eyes should point, in radians from ahead. */
 export const expressionAt = (
   id: string,
-  { mood, intensity, time }: Pick<FaceCue, "mood" | "intensity" | "time">,
+  { mood, intensity, time, habit }: Pick<FaceCue, "mood" | "intensity" | "time" | "habit">,
   gaze: readonly [yaw: number, pitch: number] | null,
 ): Record<Expression, number> => {
   const face = Object.fromEntries(EXPRESSIONS.map((name) => [name, 0])) as Record<
@@ -93,10 +87,12 @@ export const expressionAt = (
   face.press += Math.max(0, lips) * 0.16;
   face.smile += Math.max(0, -lips) * 0.07;
 
-  const gum = mood === "shouting" ? 0 : chewing(id, time) * (1 - 0.6 * intensity);
-  const bite = time * 2 * Math.PI * (1.25 + 0.3 * phase);
-  face.open += gum * 0.09 * (1 + Math.sin(bite));
-  face.chew += gum * 0.35 * (0.5 + 0.5 * Math.sin(bite + 1.1));
+  const mouth = habit && mouthAt(id, habit, { mood, intensity, time });
+  if (mouth) {
+    for (const name of ["open", "press", "smile", "frown"] as const) face[name] *= 1 - mouth.takes;
+    for (const [name, amount] of Object.entries(mouth.shapes) as [Expression, number][])
+      face[name] += amount;
+  }
   if (mood === "tired") face.open += 0.12 * intensity * Math.sin(time * 3.6 + phase * 6);
 
   const seen = gaze && Math.abs(gaze[0]) < SIDEWAYS ? gaze : [0, 0];
@@ -113,6 +109,8 @@ export const expressionAt = (
   return face;
 };
 
+/** A mouth that eased this slowly would mumble, and a bubble would deflate instead of popping. */
+const QUICK: ReadonlySet<Expression> = new Set(["press", "open", "chew"]);
 const EYES: ReadonlySet<Expression> = new Set(["look_left", "look_right", "look_up", "look_down"]);
 
 /** Eases a face from one cue to the next. A leap forward in time starts afresh. */
@@ -130,8 +128,10 @@ export class LivingFace {
     const passed = this.at === null ? Infinity : cue.time < this.at ? 1 / 30 : cue.time - this.at;
     this.at = cue.time;
     const fresh = passed > 0.5;
+    // Moods come and go slowly; only gum, seeds and words make the mouth quick.
+    const busy = cue.mood !== "shouting" && Boolean(cue.habit?.act ?? cue.habit?.chewing);
     for (const name of EXPRESSIONS) {
-      const rate = EYES.has(name) ? 30 : 5;
+      const rate = EYES.has(name) ? 30 : busy && QUICK.has(name) ? 22 : 5;
       const share = fresh || name === "blink" ? 1 : 1 - Math.exp(-passed * rate);
       this.values[name] += (target[name] - this.values[name]) * share;
     }
