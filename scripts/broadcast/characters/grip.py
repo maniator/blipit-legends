@@ -13,10 +13,14 @@ DEGREE = np.pi / 180
 # How far the thumb's side of the handle lies toward the fingertips, in degrees from square.
 LEANS = (-20, 0, 12, 30)
 # The avatars have slim office fingers. In a batting glove, clenched, they are fuller than that.
-SCALE = {"thumb": 1.08, "index": 1.15, "middle": 1.15, "ring": 1.15, "pinky": 1.15}
+# Their index finger is short as well, too short to come around a handle with the others.
+SCALE = {"thumb": 1.08, "index": 1.22, "middle": 1.15, "ring": 1.15, "pinky": 1.15}
 # Between the middles of two fingers that lie against each other around a handle.
 APART = 0.0195
 ORDER = {"index": 1.5, "middle": 0.5, "ring": -0.5, "pinky": -1.45}
+# How far around the handle every fingertip should come, and how much that weighs.
+ROUND = 215 * DEGREE
+WRAP = 8
 # Bends in degrees: knuckle, middle joint, last joint.
 EASY = {"index": (25, 65, 34), "middle": (30, 75, 38), "ring": (30, 78, 38), "pinky": (25, 75, 38)}
 LOOSE = {"index": (24, 34, 20), "middle": (28, 36, 22), "ring": (28, 38, 22), "pinky": (28, 36, 24)}
@@ -132,10 +136,14 @@ def hold(hand, lean, before):
         def miss(x, name=name, row=row, easy=easy):
             joints, skin = hand.bend(name, x)
             gaps = np.array([gap(s) for s in skin])
-            firm = np.where(gaps < 0, 5000, [350, 700, 700])
+            # The first segment may press into the handle: palm and handle hide that from every side.
+            firm = np.where(gaps < 0, [500, 2500, 2500], [350, 700, 700])
+            tip = off(joints[3:])[0]
+            # How far the tip has come around the handle, from where the handle meets the palm.
+            around = np.arctan2(tip @ np.cross(along, [0, 0, 1]), -tip[2]) % (2 * np.pi)
             aside = ((joints[1:] - hand.grip) @ along - row) * 60
             near = 7 * (x - before[name]) if before else [0]
-            return np.r_[gaps * firm, 2 * (x[:3] - easy), 5 * (x[2] - 0.5 * x[1]), 4 * x[3], aside, near]
+            return np.r_[gaps * firm, WRAP * min(0, around - ROUND), 2 * (x[:3] - easy), 5 * (x[2] - 0.5 * x[1]), 4 * x[3], aside, near]
 
         limits = ([0, 0, 0, -0.35], [80 * DEGREE, 105 * DEGREE, 62 * DEGREE, 0.35])
         starts = [bends(s) for s in ((5, 30, 20), (15, 60, 35), (25, 50, 30), (40, 60, 40), (5, 90, 40))]

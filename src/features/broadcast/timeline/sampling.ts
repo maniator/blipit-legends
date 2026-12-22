@@ -15,11 +15,11 @@ import {
   footworkSeconds,
   getMotionInfo,
   needsSteps,
+  placeBatArm,
   planMotionSteps,
   reachWithArm,
   sampleMotion,
   shiftArms,
-  tuckBatArm,
   UNMOVED,
 } from "@feat/broadcast/motion";
 import { solePoint } from "@feat/broadcast/motion/reach";
@@ -697,7 +697,7 @@ const withBatOf = (track: ActorTrack, t: number) => {
   const side = bottomHand(track);
   return (pose: BodyPose, { motion }: ActorSegment): BodyPose => {
     if (pose.batDir) return pose;
-    const carried = RUNS.has(motion) ? tuckBatArm(pose, side) : pose;
+    const carried = placeBatArm(pose, side, RUNS.has(motion) ? "tucked" : "hanging");
     return { ...carried, batDir: batInFist(carried, side, CARRIED_BAT) };
   };
 };

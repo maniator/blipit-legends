@@ -8,12 +8,13 @@ import type { ActorTrack } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { type Bone, type Object3D, Quaternion, Texture, TextureLoader, Vector3 } from "three";
+import { type Object3D, Quaternion, Texture, TextureLoader, Vector3 } from "three";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { batOf } from "./hands.testHelper";
 import { loadCharacterLibrary } from "./index";
 
 // Many plays at sixty pictures a second take a while on a busy machine.
@@ -39,16 +40,6 @@ afterAll(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-const batOf = (root: Object3D): Object3D => {
-  let bat: Object3D | null = null;
-  root.traverse((o) => {
-    if ((o as Bone).isBone && /^hand_[lr]$/.test(o.name)) {
-      bat = o.children.find((c) => "isMesh" in c && c.visible) ?? bat;
-    }
-  });
-  return bat!;
-};
 
 it("carries the bat without flicking it from side to side, on the biggest hitters", async () => {
   let stage: Stage | null = null;

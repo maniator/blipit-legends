@@ -28,13 +28,14 @@ import { loadFilm } from "../finish/filmCurve";
 import { type Focus, focusFor } from "../finish/focus";
 import { PictureFinish } from "../finish/PictureFinish";
 import { LiveFeed } from "../seat/LiveFeed";
-import { OWN_BODY, SeatView } from "../seat/SeatView";
+import { SeatView } from "../seat/SeatView";
 import { ActorPool, SETTING_UP } from "./ActorPool";
 import { BallView } from "./BallView";
 import { comingDown, outOfSight } from "./comingDown";
 import type { Laundry } from "./dirt";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
+import { NEAR, nearPlaneOf } from "./nearPlane";
 import { PortraitCamera } from "./PortraitCamera";
 import { createSketchLibrary } from "./sketchCharacters";
 import { warmUp } from "./warmUp";
@@ -84,11 +85,6 @@ const PIXEL_RATIO: Record<QualityLevel, { min: number; max: number }> = {
 };
 /** Ultra draws finer than an ordinary monitor shows, which steadies thin lines and faces. */
 const ULTRA_FINER_THAN_SCREEN = 1.5;
-
-/** Metres from a camera at which the picture begins. */
-const NEAR = 0.3;
-/** Share of the way to whatever a television camera films that has nothing in it. */
-const CLEAR_AHEAD = 0.05;
 
 /** As many as people ever warm up with at once: pitcher, infield and outfield. */
 const SPARE_BALLS = 3;
@@ -332,8 +328,7 @@ export class BroadcastScene {
           .filter(({ visible }) => frame.time >= visible[0] && frame.time <= visible[1])
           .map((track) => sampleRoot(track, frame.time).at),
       );
-      const filmed = Math.max(NEAR, this.rig.metres * CLEAR_AHEAD);
-      this.setNear(seated ? OWN_BODY : this.free ? NEAR : filmed);
+      this.setNear(nearPlaneOf({ seated, free: this.free !== null, metres: this.rig.metres }));
       this.camera.updateMatrixWorld();
       if (seated)
         this.feed?.update({
@@ -361,10 +356,6 @@ export class BroadcastScene {
     if (frame) this.portraits.watch(frame, this.camera);
   }
 
-  /**
-   * Television cameras stand far away and nothing is right in front of them. Said to the graphics
-   * card, that tells hair from the helmet a few millimetres above it.
-   */
   private setNear(near: number): void {
     if (Math.abs(near / this.camera.near - 1) < 0.02) return;
     this.camera.near = near;

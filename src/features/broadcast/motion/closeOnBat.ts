@@ -39,25 +39,48 @@ export const batInFist = (pose: BodyPose, side: Side, toward: Vec3): Vec3 => {
   return addScaled(scale(thumb, Math.cos(lean)), dir, Math.sin(lean));
 };
 
-/** Where someone who runs keeps the hand with the bat, from the shoulder: up in front of the hip. */
-const TUCKED: Vec3 = [0.07, -0.36, 0.27];
-/** How much the arm is held there; the rest still pumps along with the legs. */
-const STEADY = 0.85;
+/** An arm that has a bat to look after, seen from its own shoulder: x away from the body, y up, z ahead. */
+interface BatArm {
+  wrist: Vec3;
+  elbow: Vec3;
+  dir: Vec3;
+  /** How much the arm is held there; the rest still moves with the body. */
+  steady: number;
+}
 
-/** Runs with a bat in one hand: that arm hardly swings, or the bat would beat against the legs. */
-export const tuckBatArm = (pose: BodyPose, side: Side): BodyPose => {
+const BAT_ARMS = {
+  /** Running: up in front of the hip, hardly swinging, or the bat would beat against the legs. */
+  tucked: {
+    wrist: [0.07, -0.36, 0.27],
+    elbow: [0.45, -0.3, -0.84],
+    dir: [-0.1, -0.1, 0.99],
+    steady: 0.85,
+  },
+  /** Standing about: down beside the leg. */
+  hanging: {
+    wrist: [0.17, -0.49, 0.08],
+    elbow: [0.4, 0, -0.9],
+    dir: [0.02, -0.98, 0.2],
+    steady: 1,
+  },
+} as const satisfies Record<string, BatArm>;
+
+/** Gives the arm with the bat something of its own to do in a motion that knows of no bat. */
+export const placeBatArm = (pose: BodyPose, side: Side, how: keyof typeof BAT_ARMS): BodyPose => {
+  const { wrist, elbow, dir, steady } = BAT_ARMS[how];
   const [wristKey, dirKey, palmKey] = keysOf(side);
   const elbowKey = side === "l" ? "elbowL" : "elbowR";
   const s = side === "l" ? 1 : -1;
   const torso = solveTorso(pose, REST_SKELETON);
-  const seen = ([x, y, z]: Vec3): Vec3 => rotate(torso.chest, [x * s, y, z]);
+  const frame = how === "tucked" ? torso.chest : torso.pelvis;
+  const seen = ([x, y, z]: Vec3): Vec3 => rotate(frame, [x * s, y, z]);
   const shoulder = shoulderOf(torso, side, pose[wristKey]);
-  const toward = (from: Vec3, to: Vec3): Vec3 => normalize(mix(normalize(from), seen(to), STEADY));
+  const toward = (from: Vec3, to: Vec3): Vec3 => normalize(mix(normalize(from), seen(to), steady));
   return {
     ...pose,
-    [wristKey]: mix(pose[wristKey], add(shoulder, seen(TUCKED)), STEADY),
-    [elbowKey]: toward(pose[elbowKey], [0.45, -0.3, -0.84]),
-    [dirKey]: toward(pose[dirKey], [-0.1, -0.1, 0.99]),
+    [wristKey]: mix(pose[wristKey], add(shoulder, seen(wrist)), steady),
+    [elbowKey]: toward(pose[elbowKey], elbow),
+    [dirKey]: toward(pose[dirKey], dir),
     [palmKey]: toward(pose[palmKey], [-1, 0, 0]),
   };
 };
