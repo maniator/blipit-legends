@@ -7,6 +7,7 @@ import type { CareerStatsTab } from "@feat/careerStats/hooks/careerStatsShared";
 import { useCareerStatsData } from "@feat/careerStats/hooks/useCareerStatsData";
 import { useCareerStatsSorting } from "@feat/careerStats/hooks/useCareerStatsSorting";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
@@ -93,6 +94,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
       ) : (
         <>
           <TeamSelectorRow>
+            <TeamLogo team={selectedCustomTeam} size={40} />
             <TeamSelectLabel htmlFor="career-stats-team-select">Team:</TeamSelectLabel>
             <TeamSelect
               id="career-stats-team-select"

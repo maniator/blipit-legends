@@ -6,7 +6,6 @@ import {
   finalGameNumber,
   type SeasonLeaderKind,
 } from "@blipit/league";
-import TeamColorChip from "@feat/customTeams/components/TeamColorChip";
 import type { SeasonRecord } from "@feat/league/storage/types";
 import FinalCard from "@feat/leagues/components/FinalCard";
 import SeasonStandings from "@feat/leagues/components/SeasonStandings";
@@ -18,6 +17,7 @@ import {
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
 import { seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 
 import ChampionCard from "./ChampionCard";
 import { formatWinPct } from "./format";
@@ -151,7 +151,7 @@ const SeasonRecap: React.FunctionComponent<Props> = ({
                       )}
                     </LeaderName>
                     <LeaderTeam>
-                      <TeamColorChip colors={team.colors} />
+                      <TeamLogo team={team.logo} size={20} />
                       {seasonTeamNames(team.record).short}
                     </LeaderTeam>
                   </LeaderLink>

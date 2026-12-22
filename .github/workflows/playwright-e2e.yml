@@ -7,6 +7,8 @@ on:
   pull_request:
     # No "edited" here: a title or description edit would add an empty run for the same commit,
     # and GitHub then blocks the merge although every required check has passed.
+    # Drafts skip this workflow, so leaving draft has to start it, and going back stops it.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches:
       - master
   workflow_dispatch:
@@ -20,6 +22,7 @@ concurrency:
 jobs:
   e2e:
     name: E2E (${{ matrix.browser }}-shard-${{ matrix.shardIndex }})
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -182,7 +185,7 @@ jobs:
     needs: [e2e]
     # Also runs when a shard fails, but not after a cancellation: with always(), a replaced
     # run held up its replacement until this job got a machine.
-    if: ${{ !cancelled() && needs.e2e.outputs.docs-only != 'true' }}
+    if: ${{ !cancelled() && needs.e2e.result != 'skipped' && needs.e2e.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -1,4 +1,3 @@
-import { mq } from "@shared/utils/mediaQueries";
 import { Link } from "react-router";
 import styled, { css } from "styled-components";
 
@@ -73,6 +72,7 @@ export const FinishedGameRow = styled(Link)`
   }
 `;
 
+/** Wide enough for three letters, so that the @ signs line up on a phone. */
 const teamColumn = css`
   font-weight: 600;
   color: ${({ theme }) => theme.colors.textPrimary};
@@ -81,16 +81,6 @@ const teamColumn = css`
 
 export const GameRowAway = styled.span`
   ${teamColumn}
-  /* Three-letter names line up at the @. Full names differ too much in length for that. */
-  text-align: right;
-
-  ${mq.notMobile} {
-    text-align: left;
-  }
-
-  ${mq.phoneLandscape} {
-    text-align: left;
-  }
 `;
 
 export const GameRowHome = styled.span`

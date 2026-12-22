@@ -1,5 +1,7 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { HOME, RUBBER } from "@feat/broadcast/field/geometry";
+import { getMotionInfo } from "@feat/broadcast/motion";
+import type { MotionName } from "@feat/broadcast/motion/types";
 import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
 import type { BattedResult, PlayEvent } from "@feat/gameplay/context/playEvents";
 
@@ -119,6 +121,24 @@ const reaction = (
   return { feeling, felt, fresh, strength: clamp(felt) * joy };
 };
 
+const PLUNKED: ReadonlySet<MotionName> = new Set(["bat_plunked_high", "bat_plunked_low"]);
+/** Seconds a pitch that got someone keeps hurting. */
+const SORE = 2.6;
+/** The hitter a pitch got: it hurts, and then it rankles, first base or not. */
+const soreness = (
+  { event, duration }: PlayScript,
+  track: ActorTrack,
+  time: number,
+): { mood: Mood; intensity: number } | null => {
+  if (track.role !== "batter" || event.kind !== "pitch") return null;
+  const blow = track.segments.find(({ motion }) => PLUNKED.has(motion));
+  if (!blow) return null;
+  const since = time - blow.t0 + blow.offset - getMotionInfo(blow.motion).markers.contact!;
+  if (since < 0) return null;
+  if (since < SORE) return { mood: "hurt", intensity: 1 - 0.6 * clamp((since - 1) / (SORE - 1)) };
+  return { mood: "annoyed", intensity: 0.5 * clamp((duration - time) / 3) };
+};
+
 const moodOf = (
   script: PlayScript,
   track: ActorTrack,
@@ -127,6 +147,8 @@ const moodOf = (
 ): { mood: Mood; intensity: number } => {
   const { revealAt } = script;
   const { team, playerId, role } = track;
+  const sore = soreness(script, track, time);
+  if (sore) return sore;
   if (team === null) return { mood: "focused", intensity: time < revealAt ? 0.35 : 0 };
 
   const style = styleOf(playerId);

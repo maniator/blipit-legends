@@ -6,6 +6,7 @@ import type {
   BattedResult,
   MoveDestination,
   PitchEvent,
+  RecordedPitch,
   RunnerMove,
 } from "@feat/gameplay/context/playEvents";
 
@@ -67,6 +68,18 @@ const movesIn = (play: Play, before: State): RunnerMove[] => {
   return ruling.batter === null ? runners : [...runners, move(batter, "batter")];
 };
 
+const recordedPitch = ({ pitch, call, swing, over, path }: Play): RecordedPitch | undefined =>
+  pitch && call && swing
+    ? {
+        flight: pitch.flight,
+        call,
+        swing: swing.answer,
+        launch: over.launch,
+        path,
+        track: over.track,
+      }
+    : undefined;
+
 /**
  * One pitch as the 3D picture, the announcers and the sounds know it. Today's engine has no steal
  * during a pitch, so a steal is told as an event of its own right after it.
@@ -88,6 +101,7 @@ export const pitchEvents = (play: Play, before: State, after: State): Unnumbered
     swung: !bunt && (outcome === "swinging_strike" || outcome === "foul" || outcome === "in_play"),
     contact: play.call === "inPlay" ? contactOf(play) : null,
     result: resultOf(play),
+    recorded: recordedPitch(play),
   };
   // A run scores on a steal only when the ball gets away too; that is told as one event.
   if (!steal || ruling.runs.length > 0)

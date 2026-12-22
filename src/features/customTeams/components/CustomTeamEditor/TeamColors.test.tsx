@@ -165,7 +165,7 @@ describe("team colors in the editor", () => {
     updateTeam.mockRejectedValue(new CustomTeamLockedError("ct_a"));
     show(team);
     await save();
-    expect(screen.getByRole("alert").textContent).toContain("change only its colors");
+    expect(screen.getByRole("alert").textContent).toContain("change only its colors or logo");
   });
 
   it("does not save colors that nobody picked", async () => {

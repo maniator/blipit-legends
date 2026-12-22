@@ -9,6 +9,7 @@ import { useGameContext } from "@feat/gameplay/context/index";
 import { type GameKeeper, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { countInnings } from "@feat/gameplay/sim/summarizeGame";
 import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
+import { countLeagueGame } from "@feat/leagues/utils/finishNewEngineGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState, getSeed } from "@shared/utils/rng";
 
@@ -100,12 +101,11 @@ export const useGameHistorySync = (
     inFlight.add(gameId);
     setIsCommitting(true);
 
-    const { statRows, pitcherRows } = buildGameStatRows(state, gameId);
-
     const gameMeta = {
       playedAt: Date.now(),
       seed: getSeed()?.toString(36) ?? "",
-      rngState: getRngState(),
+      // The new engine has dice of its own. Counting a game again must find the same run.
+      rngState: isNewEngineGame ? null : getRngState(),
       homeTeamId: state.teams[1],
       awayTeamId: state.teams[0],
       homeScore: state.score[1],
@@ -115,10 +115,14 @@ export const useGameHistorySync = (
       ...(saveId ? { committedBySaveId: saveId } : {}),
     };
 
-    const commit = seasonGameIdRef?.current
-      ? commitSeasonGameStats
-      : GameHistoryStore.commitCompletedGame;
-    const count = () => commit(gameId, gameMeta, statRows, pitcherRows);
+    const isLeagueGame = Boolean(seasonGameIdRef?.current);
+    const count = () => {
+      // On today's engine, useSeasonGameSync stores the result of a league game.
+      if (isLeagueGame && isNewEngineGame) return countLeagueGame(gameId, state, gameMeta);
+      const { statRows, pitcherRows } = buildGameStatRows(state, gameId);
+      const commit = isLeagueGame ? commitSeasonGameStats : GameHistoryStore.commitCompletedGame;
+      return commit(gameId, gameMeta, statRows, pitcherRows);
+    };
     const keeper = isNewEngineGame ? currentKeeperRef.current?.() : null;
     const counted = keeper?.id === gameId ? countAndSettle(keeper, count) : count();
     counted

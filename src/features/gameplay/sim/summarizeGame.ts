@@ -1,4 +1,4 @@
-import type { State } from "@feat/gameplay/context/index";
+import type { OfficialScore, State } from "@feat/gameplay/context/gameStateTypes";
 import { Hit } from "@shared/constants/hitTypes";
 
 /** The result of a finished game, as a season stores it. Pairs are [away, home]. */
@@ -11,6 +11,10 @@ export interface GameSummary {
   hits: [number, number];
   /** Every pitcher who appeared, per team, the starter first. */
   pitchers: [string[], string[]];
+  /** Only for games of the new engine. */
+  officialScore?: OfficialScore;
+  /** Everyone who batted in each spot, per team, in order. Only for games of the new engine. */
+  battingOrder?: [string[][], string[][]];
 }
 
 /**
@@ -27,10 +31,13 @@ export const summarizeGame = ({
   inningRuns,
   playLog,
   pitcherGameLog,
+  officialScore,
+  slotHistory,
 }: Pick<
   State,
-  "score" | "inning" | "atBat" | "inningRuns" | "playLog" | "pitcherGameLog"
->): GameSummary => {
+  "score" | "inning" | "atBat" | "inningRuns" | "playLog" | "pitcherGameLog" | "officialScore"
+> &
+  Partial<Pick<State, "slotHistory">>): GameSummary => {
   const innings = countInnings({ inning, atBat });
   const hitsOf = (team: 0 | 1) =>
     playLog.filter((play) => play.team === team && play.event !== Hit.Walk).length;
@@ -46,5 +53,6 @@ export const summarizeGame = ({
     lineScore: [runsByInning(0), runsByInning(1)],
     hits: [hitsOf(0), hitsOf(1)],
     pitchers: [pitchersOf(0), pitchersOf(1)],
+    ...(officialScore && { officialScore, battingOrder: slotHistory }),
   };
 };

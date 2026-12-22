@@ -118,6 +118,9 @@ export type MotionName =
   | "mound_talk"
   | "bat_rest"
   | "bat_step_out"
+  // Hit by a pitch, above or below the belt
+  | "bat_plunked_high"
+  | "bat_plunked_low"
   | "bat_step_in"
   | "bat_relax"
   | "bat_leave"

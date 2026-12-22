@@ -75,6 +75,17 @@ Use tokens by semantic role, not by hex.
 | `theme.colors.bgGame`    | `#061917` | Line score and game panels |
 | `theme.colors.bgDeep`    | `#030e0c` | Deep background sections   |
 
+### Logo
+
+Only for the logo and what carries it, such as the band around a 3D replay.
+
+| Token                       | Value     |
+| --------------------------- | --------- |
+| `theme.colors.brandCream`   | `#fcebc8` |
+| `theme.colors.brandMustard` | `#f6a62a` |
+| `theme.colors.brandTomato`  | `#e8512b` |
+| `theme.colors.brandTeal`    | `#12605e` |
+
 ### Borders
 
 | Token                       | Value     |
@@ -194,6 +205,13 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 
 - `TeamColorsSection` (team editor): 32px round swatches, each in a 44px label around a visually hidden radio, so arrow keys and screen readers work as in any radio group.
 - Team colors are data, not theme tokens. They come from `src/shared/utils/teamColors.ts`, and those of generated teams from `packages/league/src/teams/clubColors.ts`. They are the one place a component may paint with a hex value from outside the theme. For text on a team color, use `textOn`. Give every swatch a border, because dark colors vanish on the app background.
+
+### Team logos
+
+- Show a team's logo with `TeamLogo` (`src/features/teamLogos`), always beside the team's name. It is hidden from screen readers, because the name says it all.
+- Sizes: 20px in line scores and tabs, 24px in schedules, standings and on the 3D scorebug, 26px on the 3D title card, 32px beside a line of text, 40px beside a select or a table heading, 48px in lists of teams and beside the champion, 56px in the mascot picker, 88px on a team's own page, 128px in the team editor. Up to 40px it draws a simpler version.
+- The art brings its own light outline, so it needs no background or border.
+- A mascot's id is saved with teams, so never rename one. A change to how a mascot is chosen, or to `nameHash`, changes the logos of existing teams.
 
 ### Modals and dialogs
 

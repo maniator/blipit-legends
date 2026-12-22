@@ -93,30 +93,6 @@ def glove(athlete):
     return part.split("palm", lambda p: ((p - hand.origin) @ hand.axes[2]) - 0.026 - 0.24 * np.clip((p - hand.origin) @ hand.axes[1] - 0.08, 0, 1))
 
 
-def mitt(athlete):
-    hand = Hand(athlete)
-
-    def shape(p):
-        turn = np.linspace(0, 2 * np.pi, 21)[:-1]
-        centre = np.array([-0.020, 0.105, 0.030])
-        ring = np.stack([centre[0] + 0.098 * np.sin(turn), centre[1] + 0.112 * np.cos(turn), centre[2] + 0.016 * np.cos(turn) + 0.010], 1)
-        d = None
-        for a, b in zip(ring, np.roll(ring, -1, 0)):
-            bead = capsule(p, a, b, 0.0265)
-            d = bead if d is None else np.minimum(d, bead)
-        d = union(d, ellipsoid(p, centre - [0, 0, 0.012], (0.100, 0.112, 0.024)), 0.014)
-        d = subtract(d, ellipsoid(p, centre + [-0.004, 0.006, 0.048], (0.084, 0.096, 0.064)), 0.010)
-        cuff = capsule(p, (-0.026, -0.004, 0.012), (0.026, -0.004, 0.012), 0.026)
-        wrist = ellipsoid(p, (0, -0.020, 0.012), (0.034, 0.050, 0.020))
-        return subtract(union(d, cuff, 0.016), wrist, 0.005)
-
-    def fingers(v):
-        return 0.4 * ramp(v[:, 1], 0.10, 0.18) * ramp(v[:, 0], -0.05, 0.0), 0.4 * ramp(-v[:, 0], 0.06, 0.10) * ramp(v[:, 1], 0.05, 0.12)
-
-    part, _ = hand.leather("mitt", shape, (-0.17, -0.05, -0.05), (0.13, 0.27, 0.12), 0.0044, fingers, 0.8)
-    return part.split("palm", lambda p: ((p - hand.origin) @ hand.axes[2]) - 0.034)
-
-
 def webbing(v, f, n, w, m, width, behind, lines):
     """Flat straps over a surface, along lines in (x, y) on whichever side `behind` is positive."""
     q, near = np.stack([np.abs(v[:, 0]), v[:, 1]], 1), np.full(len(v), np.inf)
@@ -147,6 +123,15 @@ def chest_protector(athlete, work):
     return join("chest_protector", slab("chest_protector", v, f, w, m, 0.018, "pad", density=0.7), straps)
 
 
+LIPS = 0.042, -0.006, -0.054  # lower edges of the plates over the knee, from the joint
+
+
+def plates(y, knee):
+    """Two plates over the knee and one below it, each lapping over the next: 1 at the lower lip."""
+    lips = knee + np.array(LIPS)
+    return sum(ramp(-y, -lip - 0.040, -lip - 0.004) * ramp(y, lip - 0.0015, lip + 0.0015) for lip in lips)
+
+
 def shin_guard(athlete):
     v, f, w, m = left_leg(athlete, 0.10, 0.66)
     knee, ankle = athlete.joints["calf_l"], athlete.joints["foot_l"]
@@ -159,15 +144,18 @@ def shin_guard(athlete):
     v, f, n, w, m = clip(v, f, np.minimum.reduce([facing * 0.1, y - 0.125, knee[1] + 0.085 - y]), n, w, m)
     y = v[:, 1]
     cup = 0.010 * np.exp(-(((y - knee[1]) / 0.045) ** 2))
-    steps = 0.004 * (np.abs(((y - ankle[1]) / 0.085) % 1 - 0.5) < 0.40)
-    centre = 0.006 * np.exp(-(((v[:, 0] - np.interp(y, [ankle[1], knee[1]], [ankle[0], knee[0]])) / 0.018) ** 2))
-    v = v + n * (0.016 + 0.014 * ramp(y, 0.40, 0.47) + cup + steps + centre)[:, None]
+    centre = 0.007 * np.exp(-(((v[:, 0] - np.interp(y, [ankle[1], knee[1]], [ankle[0], knee[0]])) / 0.016) ** 2)) * ramp(-y, -0.42, -0.38)
+    # The hem of the pants bunches up below the knee, on the inside of the leg most of all.
+    hem = 0.012 * np.exp(-(((y - knee[1] + 0.070) / 0.045) ** 2))
+    # The top plate leans in to the thigh, so that nobody looks down into the guard.
+    lean = 0.013 * ramp(y, knee[1] + 0.045, knee[1] + 0.085)
+    v = v + n * (0.018 + 0.014 * ramp(y, 0.37, 0.44) + cup + centre + hem + 0.005 * plates(y, knee[1]) - lean)[:, None]
     # Plates ride with the shin; only the knee cup follows the joint.
     names = list(athlete.joints)
     follow = ramp(y, knee[1] - 0.02, knee[1] + 0.06)
     w = np.zeros_like(w)
     w[:, names.index("calf_l")], w[:, names.index("thigh_l")] = 1 - 0.6 * follow, 0.6 * follow
-    return join("shin_guard", slab("shin_guard", v, f, w, m, 0.014, "guard", density=0.6), straps)
+    return join("shin_guard", slab("shin_guard", v, f, w, m, 0.030, "guard", density=0.6), straps)
 
 
 BAT_PROFILE = [

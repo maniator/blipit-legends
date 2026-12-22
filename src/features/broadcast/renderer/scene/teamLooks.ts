@@ -1,5 +1,6 @@
 import type { TeamLook } from "@feat/broadcast/renderer/types";
 import type { State } from "@feat/gameplay/context/index";
+import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import { autoTeamColors, matchupColors } from "@shared/utils/teamColors";
 
 import type { TeamColors } from "@storage/types";
@@ -19,6 +20,8 @@ interface SavedLook {
   abbreviation?: string;
   /** Each player's shirt number, by player id. */
   numbers?: Readonly<Record<string, number>>;
+  /** What its logo is drawn from. */
+  logo?: TeamWithLogo;
 }
 /** By team id. */
 export type SavedLooks = Readonly<Record<string, SavedLook>>;
@@ -37,6 +40,7 @@ export const teamLooks = (
       ...colors,
       home: team === 1,
       abbreviation: saved[teams[team]]?.abbreviation || initials(teamLabels?.[team] ?? teams[team]),
+      logo: saved[teams[team]]?.logo,
     }),
   ) as [TeamLook, TeamLook];
 };

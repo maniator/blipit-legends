@@ -7,6 +7,7 @@ import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/inde
 import type { NewGame } from "@feat/gameplay/context/newEngine";
 import { NewEngineGameContext, throwPitch } from "@feat/gameplay/context/newEngine";
 import { newEngine } from "@feat/gameplay/engineAdapter";
+import { readSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { act, render, waitFor } from "@testing-library/react";
@@ -69,10 +70,10 @@ const openPage = () => {
     now,
     unmount,
     send,
-    start: async (gameInstanceId = ID) => {
+    start: async (gameInstanceId = ID, seasonGameId?: string) => {
       const payload = { ...makeNewEngineTeams(), newEngineSeed: 1, gameInstanceId };
       await send({ type: "setTeams", payload });
-      await act(async () => now.keeper.begin(NAME));
+      await act(async () => now.keeper.begin({ ...NAME, seasonGameId }));
     },
     pitches: async (count: number, choices = {}) => {
       for (let i = 0; i < count && !now.ctx.gameOver; i++)
@@ -107,6 +108,32 @@ describe("useNewGameKeeper", () => {
         },
       ]),
     );
+  });
+
+  it("keeps a league game for its schedule, without taking the place of a save", async () => {
+    localStorage.clear();
+    const store = vi.spyOn(SaveStore, "storeEngineGame");
+    let page = openPage();
+    await page.start(ID, ID);
+    expect(await page.now.keeper.saveNow()).toBe(ID);
+    // The season's pages know of it before the first pitch.
+    expect(readSeasonGameProgress(ID)).toMatchObject({ engineGame: { name: NAME.name } });
+    await page.pitches(30);
+    const before = page.view();
+    page.unmount();
+    expect(store).not.toHaveBeenCalled();
+    expect(await SaveStore.listSaves()).toEqual([]);
+    expect(readLeftGame()).toBeNull();
+    expect((await EngineGameStore.read(ID))?.seasonGameId).toBe(ID);
+
+    const left = readSeasonGameProgress(ID)!;
+    expect(left.stateSnapshot.state.pitchKey).toBe(before.pitchKey);
+    page = openPage();
+    expect(await page.open({ ...left, id: ID })).toMatchObject({
+      ok: true,
+      labels: { setup: { seasonGameId: ID } },
+    });
+    expect(page.view()).toEqual(before);
   });
 
   it("goes on from the same pitch after leaving, to the same end as a game never left", async () => {

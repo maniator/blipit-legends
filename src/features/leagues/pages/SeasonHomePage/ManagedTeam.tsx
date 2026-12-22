@@ -3,6 +3,8 @@ import * as React from "react";
 import { manageTeam } from "@feat/league/storage/leagueStore";
 import { FieldSelect, GameActionBtn } from "@feat/leagues/components/styles";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import { appLog } from "@shared/utils/logger";
 
 import type { SeasonRecord, SeasonTeamRecord } from "@storage/types";
@@ -13,6 +15,8 @@ interface Props {
   season: Pick<SeasonRecord, "id" | "status">;
   seasonTeams: SeasonTeamRecord[];
   userSeasonTeamId: string | null;
+  /** By season team id. */
+  logos: ReadonlyMap<string, TeamWithLogo>;
   /** While games are being simulated. */
   disabled: boolean;
 }
@@ -22,6 +26,7 @@ const ManagedTeam: React.FunctionComponent<Props> = ({
   season,
   seasonTeams,
   userSeasonTeamId,
+  logos,
   disabled,
 }) => {
   const [picked, setPicked] = React.useState("");
@@ -43,6 +48,7 @@ const ManagedTeam: React.FunctionComponent<Props> = ({
   if (managed) {
     return (
       <ManagedTeamLine ref={lineRef} tabIndex={-1} data-testid="managed-team">
+        <TeamLogo team={logos.get(managed.id)} size={32} gap />
         Your team: <strong>{seasonTeamName(managed)}</strong>
       </ManagedTeamLine>
     );
