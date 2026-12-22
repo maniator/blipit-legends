@@ -17,7 +17,7 @@ const TOWARD_BALL = 0.75;
 /** Seconds for the head to cover most of the way to something new. */
 const EASE = 0.45;
 /** Metres of field, either side of the middle, that a seat should take in by itself. */
-const HALF_FIELD = 24;
+const HALF_FIELD = 17;
 const NARROWEST = 24;
 const WIDEST = 54;
 /** An upright phone sees more up and down, so that enough fits across. */

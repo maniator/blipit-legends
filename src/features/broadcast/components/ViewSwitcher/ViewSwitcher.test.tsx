@@ -30,6 +30,23 @@ describe("ViewSwitcher", () => {
     expect(watching()).toBe("tv");
   });
 
+  it("keeps to two choices in a game's top row, unless 3D cannot be used", () => {
+    const names = () => screen.getAllByRole<HTMLInputElement>("radio").map(({ value }) => value);
+    const ui = (reason: string | null) => (
+      <ThemeProvider theme={theme}>
+        <ViewSwitcher compact view="classic" onViewChange={vi.fn()} unavailableReason={reason} />
+      </ThemeProvider>
+    );
+    const { rerender, unmount } = render(ui(null));
+    expect(names()).toEqual(["classic", "broadcast"]);
+    rerender(ui("No WebGL 2."));
+    expect(names()).toEqual(["classic", "broadcast", "radio"]);
+    unmount();
+    localStorage.setItem("broadcastSettings", JSON.stringify({ watching: "radio" }));
+    render(ui(null));
+    expect(names()).toEqual(["classic", "radio"]);
+  });
+
   it("switches view", () => {
     const onViewChange = vi.fn();
     render(

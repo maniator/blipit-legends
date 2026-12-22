@@ -13,6 +13,11 @@ export interface ViewSwitcherProps {
   unavailableReason?: string | null;
   /** Why 3D did not start last time. It can be tried again. */
   lastFailure?: string | null;
+  /**
+   * For the game's top row, where only two choices fit on a small phone: classic, and the way of
+   * following the broadcast that is in use. "Ways to watch" inside the broadcast has them all.
+   */
+  compact?: boolean;
 }
 
 /** Radio is a broadcast without the picture, so it needs neither the download nor a 3D device. */
@@ -29,6 +34,7 @@ export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
   onViewChange,
   unavailableReason = null,
   lastFailure = null,
+  compact = false,
 }) => {
   const note = unavailableReason ?? lastFailure;
   const name = React.useId();
@@ -37,6 +43,9 @@ export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
   const onRadio = settings.watching === "radio";
   const possible = onRadio || unavailableReason === null;
   const chosen: Choosable = view === "classic" || !possible ? "classic" : onRadio ? "radio" : view;
+  const spare = onRadio ? "broadcast" : "radio";
+  const views =
+    compact && unavailableReason === null ? VIEWS.filter(({ value }) => value !== spare) : VIEWS;
   const choose = (value: Choosable) => {
     if (value === "radio") setSettings(chooseWatching(settings, "radio"));
     else if (value === "broadcast" && onRadio) setSettings(chooseWatching(settings, "tv"));
@@ -46,7 +55,7 @@ export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
     <div data-testid="view-switcher">
       <Switch aria-describedby={note ? reasonId : undefined}>
         <SrOnly as="legend">Game view</SrOnly>
-        {VIEWS.map(({ value, label }) => (
+        {views.map(({ value, label }) => (
           <Choice key={value}>
             <input
               type="radio"

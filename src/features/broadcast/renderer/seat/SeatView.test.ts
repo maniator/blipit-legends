@@ -94,7 +94,10 @@ describe("watching from a seat", () => {
   });
 
   it("gives the canvas back when the viewer leaves", () => {
+    // From a seat, the picture starts past the viewer's own hat and arms.
+    expect(camera.near).toBeCloseTo(0.7);
     view.sit(null);
+    expect(camera.near).toBeCloseTo(0.3);
     expect(view.taken).toBe(false);
     expect(canvas.style.touchAction).toBe("");
     const before = camera.position.clone();

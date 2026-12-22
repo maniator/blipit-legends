@@ -11,6 +11,8 @@ import { seatFor } from "./seats";
 
 /** Seconds to look up and find the ball after hearing the bat. */
 const NOTICE = 0.25;
+/** Metres in front of the eyes where the picture starts: past the viewer's own body in the crowd. */
+const OWN_BODY = 0.7;
 
 /** The ball once it is hit, for as long as the play has one. Never anything about the outcome. */
 export const ballToFollow = (script: PlayScript, time: number): Vec3 | null => {
@@ -25,12 +27,15 @@ export class SeatView {
   private listeners = new Set<() => void>();
   private still = false;
   private last = 0;
+  private readonly usualNear: number;
 
   constructor(
     private readonly camera: PerspectiveCamera,
     private readonly canvas: HTMLCanvasElement,
     private readonly onSeat: (seat: Seat | null) => void = () => {},
-  ) {}
+  ) {
+    this.usualNear = camera.near;
+  }
 
   get taken(): boolean {
     return this.view !== null;
@@ -39,15 +44,19 @@ export class SeatView {
   /** Null leaves the stands. */
   sit(choice: SeatChoice | null): void {
     if (!choice) {
-      if (this.view) this.onSeat(null);
-      this.view?.dispose();
+      if (!this.view) return;
+      this.onSeat(null);
+      this.view.dispose();
       this.view = null;
+      this.camera.near = this.usualNear;
+      this.camera.updateProjectionMatrix();
       return;
     }
     const notify = () => this.listeners.forEach((listener) => listener());
     this.view ??= new SeatCamera(this.camera, this.canvas, notify, this.still);
     const seat = seatFor(choice);
     this.view.sit(seat);
+    this.camera.near = OWN_BODY;
     this.onSeat(seat);
   }
 

@@ -208,6 +208,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         </React.Suspense>
         {onViewChange && (
           <ViewSwitcher
+            compact
             view={view}
             onViewChange={onViewChange}
             unavailableReason={broadcastProblem}
