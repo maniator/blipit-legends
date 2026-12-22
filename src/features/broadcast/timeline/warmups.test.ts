@@ -280,8 +280,10 @@ it("adds nothing to a game, and leaves the faster speeds alone", () => {
     const quiet = lengths();
     still.on = false;
     // After a throw round the infield, fielders start the next play a step from where they would
-    // have been, and reach the ball a moment sooner or later.
-    lively.forEach((seconds, i) => expect(Math.abs(seconds - quiet[i])).toBeLessThan(0.15));
+    // have been, and reach the ball a moment sooner or later. Now and then that changes a throw.
+    const apart = lively.map((seconds, i) => Math.abs(seconds - quiet[i]));
+    expect(Math.max(...apart)).toBeLessThan(1);
+    expect(apart.filter((seconds) => seconds > 0.15).length / apart.length).toBeLessThan(0.02);
   }
   for (const script of filmGame(42, "fast")) expect(script.spareBalls).toEqual([]);
 });

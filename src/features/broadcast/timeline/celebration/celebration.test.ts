@@ -83,7 +83,11 @@ describe("celebrations", () => {
 
   beforeAll(async () => {
     const wanted: Wanted = (e) => homer(e) || over(e);
+    const slam: Wanted = (e) => homer(e) && e.kind === "pitch" && e.runs === 4;
     for (const seed of [9, 10, 11, 5, 777]) all.push(...(await film(seed, wanted)));
+    // Four runs at once are rare enough that five games may not have it.
+    for (let seed = 12; seed < 60 && !only(all, slam).length; seed++)
+      if (playGame(seed).events.some(slam)) all.push(...(await film(seed, wanted)));
     for (const seed of [3, 26, 35]) all.push(...(await film(seed, over, { late: true })));
     homers = only(all, homer);
     slams = homers.filter(({ event }) => event.kind === "pitch" && event.runs === 4);

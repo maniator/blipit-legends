@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { playUntil } from "@test/helpers/broadcast";
 
+import { ending, filmUntil } from "../regressions/games.testHelper";
 import { buildPlayScript } from "./buildScript";
 import { sampleActor, sampleBall, sampleRoot } from "./sampling";
 
@@ -34,6 +35,23 @@ describe("fielders away from the ball", () => {
         }
     expect(guarding).toBeGreaterThan(10);
   });
+
+  it("stay out of the way of a home run trot", async () => {
+    // From where the last play left them, or nobody would be near the way to second.
+    const wanted = ending("homerun");
+    const scripts = await filmUntil(11, { wanted, count: 5 });
+    for (const script of scripts.filter(({ event }) => wanted(event))) {
+      const trots = script.actors.filter(({ role }) => /^(batter|runner_\d)$/.test(role));
+      for (const actor of script.actors.filter(({ role }) => INFIELD.has(role)))
+        for (let t = script.revealAt; t < script.revealAt + 20; t += 0.1)
+          for (const trot of trots) {
+            const metres = distance(sampleRoot(trot, t).at, sampleRoot(actor, t).at);
+            expect(metres, `#${script.event.seq} ${actor.role} at ${t.toFixed(1)}`).toBeGreaterThan(
+              0.5,
+            );
+          }
+    }
+  }, 90_000);
 
   it("turn to look at a home run on its way out", () => {
     const homers = film("homerun");

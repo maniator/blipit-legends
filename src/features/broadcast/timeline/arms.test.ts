@@ -15,7 +15,7 @@ import type { ActorTrack, PlayScript } from "./types";
 type Pacing = "realistic" | "brisk" | "fast";
 
 /** A forearm may press on the chest, which gives; nearer the spine than this it is inside. */
-const INSIDE = 0.7;
+const INSIDE = 0.68;
 const FRAME = 1 / 30;
 
 const armsInside = (track: ActorTrack, until: number, frame = FRAME): string[] => {

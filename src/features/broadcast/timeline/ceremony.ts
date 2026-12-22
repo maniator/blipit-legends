@@ -152,6 +152,9 @@ const JOG_OUT: Record<Shown, { longest: number; speed: number; after: number }> 
 /** Metres two people keep between them as one takes the other's place. */
 const ELBOW_ROOM = 1.3;
 
+/** Where the new runner waits: at the bag, or as far along the way to their lead as there is room. */
+const TAKES_OVER = [0, 0.6, 0.8, 1, 1.2] as const;
+
 const between = (from: GroundPoint, to: GroundPoint, share: number): GroundPoint => [
   from[0] + (to[0] - from[0]) * share,
   from[1] + (to[1] - from[1]) * share,
@@ -181,8 +184,8 @@ export const pinchRun = (
   const old = draft.get(`runner_${(base + 1) as 1 | 2 | 3}`);
   const held = old.where(0).at;
   // Whoever still has a foot on the bag keeps it until the new runner is there.
-  const bag = besideBag(base);
-  const spot = distance(held, bag) < ELBOW_ROOM + 0.3 ? between(bag, leadOff(base).at, 0.6) : bag;
+  const spots = TAKES_OVER.map((share) => between(besideBag(base), leadOff(base).at, share));
+  const spot = spots.find((at) => distance(held, at) > ELBOW_ROOM + 0.3) ?? spots[0];
   // Up from their seat, if the last picture showed them in it.
   const seat = stage?.players.find((p) => p.team === team && p.playerId === inId)?.at;
   const out = wayHome(spot, team, "relief").reverse();

@@ -13,6 +13,8 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { degreesBetween, distance, filmGame, jointsOf, label } from "./games.testHelper";
 
 const FRAME = 1 / 60;
+/** From the middle of a bag to the nearest edge, metres. */
+const HALF_BAG = 0.2286;
 const FIELDER = /^(P|C|[123]B|SS|[LCR]F)$/;
 
 interface Seen {
@@ -161,6 +163,11 @@ const watchPivot = (script: PlayScript, track: ActorTrack, { t0 }: ActorSegment)
   onTheBag.push({ where, value: Math.min(...metres) });
 };
 
+const watchTurn = (script: PlayScript, track: ActorTrack, { t0 }: ActorSegment): void => {
+  const value = fastest(track, ["l", "r"], [t0, t0 + 1]);
+  turns.push({ where: label(script, track.role, t0), value });
+};
+
 const watchStop = (script: PlayScript, track: ActorTrack, t1: number): void => {
   let [longest, now] = [0, 0];
   let last = placesAt(track, t1 - 0.5);
@@ -198,7 +205,7 @@ const watch = (script: PlayScript, track: ActorTrack): void =>
     }
     if (motion === "field_pivot") {
       watchPivot(script, track, seg);
-      add(turns, fastest(track, ["l", "r"], [t0, t0 + 1]));
+      watchTurn(script, track, seg);
     }
     if (motion === "field_catch_run") {
       const caught = t0 + 0.5 - seg.offset;
@@ -227,15 +234,25 @@ beforeAll(async () => {
         }
     }
   // Games in which a first baseman takes bunts and slow grounders to the bag alone.
-  for (const seed of [12, 13])
+  for (
+    let seed = 12;
+    seed < 14 || (seed < 24 && !(unassisted.length > 4 && pivots.length > 3));
+    seed++
+  )
     for (const script of filmGame(seed)) {
       await takeTurn();
       watchUnassisted(script);
-      watchReturn(script);
+      if (seed < 14) watchReturn(script);
+      for (const track of script.actors)
+        for (const seg of track.segments)
+          if (seg.motion === "field_pivot") {
+            watchPivot(script, track, seg);
+            watchTurn(script, track, seg);
+          }
     }
 }, 180_000);
 
-it("sees enough of everything in two games", () => {
+it("sees enough of everything", () => {
   expect(lowPockets.length).toBeGreaterThan(40);
   expect(pivots.length).toBeGreaterThan(1);
   expect(risings.length).toBeGreaterThan(12);
@@ -269,7 +286,7 @@ it("someone who catches a fly at a run pulls up after the catch, not in it", () 
 
 it("an out without a throw is made with a foot on the bag", () => {
   expect(unassisted.length).toBeGreaterThan(2);
-  expect(unassisted.filter(({ value }) => value > 0.2)).toEqual([]);
+  expect(unassisted.filter(({ value }) => value > HALF_BAG)).toEqual([]);
 });
 
 it("a runner who is out that way does not run through the fielder", () => {
