@@ -3,16 +3,17 @@
  * checked-out merge commit, with at least two commits of history. When in doubt, and on every push
  * to master, everything runs.
  *
- * It prints these outputs:
+ * It prints these outputs. The workflows skip a check only when told to, so if one were missing,
+ * the check would run.
  * - docs-only: "true" when there is nothing to test or build.
  * - packages: the packages to check, as arguments for `yarn packages:check`: those that changed and
- *   those that use them. Empty for none.
+ *   those that use them. "none" for none.
  * - unit: which of the app's unit tests run: "all", "changed" (those that import, directly or not,
  *   a file that changed) or "none".
  * - browser: "true" when the browser tests run.
  */
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -26,11 +27,17 @@ const ABOUT_A_PACKAGE = /^(packages\/[^/]+|help-site)\/(README\.md|docs\/.+\.md)
 const IN_THE_APP = /^(src|packages|public|help-site)\//;
 
 const DOCUMENT_FOLDERS =
-  /^(docs|_bmad|_bmad-output|\.agents|\.claude|\.github\/(agents|docs|instructions|ISSUE_TEMPLATE))\//;
+  /^(docs|_bmad|_bmad-output|\.agents|\.claude|\.github\/(agents|docs|instructions))\//;
 
-/** Runs in a unit test only, so the app, the browser tests and other packages never see it. */
+/** The forms for bug reports and ideas. A unit test checks that the app's links fit them. */
+const REPORT_FORM = /^\.github\/ISSUE_TEMPLATE\//;
+
+/** Runs in its own unit tests only, so nothing else ever sees it. */
 const UNIT_TEST = /\.test\.tsx?$/;
-const PACKAGE_TEST = /\.(test|testHelper)\.ts$|^packages\/[^/]+\/vitest\.(config|setup)\.ts$/;
+const PACKAGE_TEST = /\.test\.ts$|^packages\/[^/]+\/vitest\.(config|setup)\.ts$/;
+
+/** Shared by unit tests, also by those of the app and of other packages. */
+const TEST_HELPER = /\.testHelper\.ts$/;
 
 /** Vitest follows imports of these. Anything else in a package may be read in another way. */
 const PACKAGE_CODE = /^packages\/[^/]+\/src\/.+\.(ts|json)$/;
@@ -39,10 +46,10 @@ const FOLDER = path.resolve(import.meta.dirname, "../packages");
 
 /** Folder name to package.json. */
 const MANIFESTS = Object.fromEntries(
-  readdirSync(FOLDER).map((folder) => [
-    folder,
-    JSON.parse(readFileSync(path.join(FOLDER, folder, "package.json"), "utf8")),
-  ]),
+  readdirSync(FOLDER)
+    .map((folder) => [folder, path.join(FOLDER, folder, "package.json")])
+    .filter(([, file]) => existsSync(file))
+    .map(([folder, file]) => [folder, JSON.parse(readFileSync(file, "utf8"))]),
 );
 const PACKAGES = Object.keys(MANIFESTS);
 
@@ -63,6 +70,7 @@ export const withUsers = (name, manifests = MANIFESTS) => {
 export const isDocument = (file) =>
   (!IN_THE_APP.test(file) || ABOUT_A_PACKAGE.test(file)) &&
   !READ_BY_TESTS.includes(file) &&
+  !REPORT_FORM.test(file) &&
   (file.endsWith(".md") || DOCUMENT_FOLDERS.test(file));
 
 const EVERYTHING = { packages: PACKAGES, unit: "all", browser: true };
@@ -77,9 +85,10 @@ const checksFor = (file) => {
   if (name && PACKAGE_TEST.test(file)) return { packages: [name], unit: "none", browser: false };
   if (name) {
     const unit = PACKAGE_CODE.test(file) ? "changed" : "all";
-    return { packages: withUsers(name), unit, browser: true };
+    return { packages: withUsers(name), unit, browser: !TEST_HELPER.test(file) };
   }
 
+  if (REPORT_FORM.test(file)) return { packages: [], unit: "all", browser: false };
   if (file.startsWith("src/")) return { packages: [], unit: "all", browser: !UNIT_TEST.test(file) };
   if (file.startsWith("public/")) return { packages: [], unit: "all", browser: true };
   if (/^(help-site|e2e\/tests|e2e\/utils)\//.test(file)) {
@@ -121,7 +130,7 @@ const main = () => {
   const { docsOnly, packages, unit, browser } = whatToCheck(files);
   const outputs = [
     `docs-only=${docsOnly}`,
-    `packages=${packages.map((name) => `--filter=${MANIFESTS[name].name}`).join(" ")}`,
+    `packages=${packages.map((name) => `--filter=${MANIFESTS[name].name}`).join(" ") || "none"}`,
     `unit=${unit}`,
     `browser=${browser}`,
   ].join("\n");

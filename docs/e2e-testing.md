@@ -183,18 +183,20 @@ A pull request runs only the checks that its changes call for. `scripts/what-to-
 | ------------------------------------------------ | ---------------------------------- | ------------------------------------------------ | ------------- |
 | Code in `packages/*/src`                         | That package and those that use it | Those that import, directly or not, what changed | Yes           |
 | Another file of a package                        | That package and those that use it | All                                              | Yes           |
+| Only a package's `*.testHelper.ts`               | That package and those that use it | Those that import, directly or not, what changed | No            |
 | Only the unit tests of a package                 | That package                       | None                                             | No            |
 | `src/`, `public/`                                | None                               | All                                              | Yes           |
 | Only unit tests in `src/`                        | None                               | All                                              | No            |
 | `e2e/tests/`, `e2e/utils/`, `help-site/`         | None                               | None                                             | Yes           |
+| `.github/ISSUE_TEMPLATE/`                        | None                               | All                                              | No            |
 | Only documents                                   | None                               | None                                             | No            |
 | Anything else, such as `yarn.lock` or a workflow | All                                | All                                              | Yes           |
 
 A pull request that changes several of these gets the checks of each. `lint` always runs all of it, and `build` always builds the app, except for documents. The 3D tests and the photo booth have their own lists, the `paths` in their workflows. `master` always runs everything.
 
-The required `build` and browser jobs still start and pass when there is nothing for them to do, because GitHub blocks a merge while a required check hasn't reported. When only the tests that import a change run, the app's coverage isn't counted: neither its code nor its tests changed.
+The required `build` and browser jobs still start and pass when there is nothing for them to do, because GitHub blocks a merge while a required check hasn't reported. When only the tests that import a change run, the app's coverage isn't counted, because neither its code nor its tests changed. A package can still move it a little; `master` counts it.
 
-A new package needs nothing here: who uses it is read from each `package.json`. Unit tests in `src/__tests__/what-to-check.test.ts`, which `lint` runs too, guard what the table relies on: a package uses nothing from outside itself and names the packages it imports, and the app's tests don't read package code, browser tests or the help site as files.
+A new package needs nothing here: who uses it is read from each `package.json`. Unit tests in `src/__tests__/what-to-check.test.ts`, which `lint` runs too, guard what the table relies on: the code of a package uses nothing from outside its folder and names the packages it imports, and the app's tests don't read package code, browser tests or the help site as files.
 
 Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, except for a README and a `docs/` folder at the top of a package or of `help-site/`. Nor does `docs/broadcast/assets.md`, which a unit test reads.
 

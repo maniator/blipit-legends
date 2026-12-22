@@ -57,7 +57,7 @@ jobs:
 
       # A part covers too little to judge by itself: `build` holds the total to the limits.
       - name: Test
-        if: steps.changes.outputs.unit == 'all'
+        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         run: >-
           yarn vitest run --coverage --shard=${{ matrix.part }}/6
           --reporter=default --reporter=github-actions --reporter=blob
@@ -65,7 +65,8 @@ jobs:
           --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
           --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
 
-      # Only packages changed, so the app's own coverage stays as it was and isn't counted.
+      # Neither the app nor its tests changed, so its coverage isn't counted here. A package can
+      # still move it a little, which the run on master counts.
       - name: Test what uses the changed packages
         if: steps.changes.outputs.unit == 'changed'
         run: >-
@@ -73,7 +74,7 @@ jobs:
           --reporter=default --reporter=github-actions
 
       - name: Keep this part's report
-        if: steps.changes.outputs.unit == 'all'
+        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         uses: actions/upload-artifact@v4
         with:
           name: unit-report-${{ matrix.part }}
@@ -98,21 +99,21 @@ jobs:
         run: node scripts/what-to-check.mjs
 
       - name: Use Node.js
-        if: steps.changes.outputs.packages != ''
+        if: steps.changes.outputs.packages != 'none'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
-        if: steps.changes.outputs.packages != ''
+        if: steps.changes.outputs.packages != 'none'
         run: corepack enable
 
       - name: Install dependencies
-        if: steps.changes.outputs.packages != ''
+        if: steps.changes.outputs.packages != 'none'
         run: yarn install
 
       - name: Typecheck and test packages
-        if: steps.changes.outputs.packages != ''
+        if: steps.changes.outputs.packages != 'none'
         run: yarn packages:check ${{ steps.changes.outputs.packages }}
 
   build:
@@ -165,7 +166,7 @@ jobs:
         run: yarn typecheck:e2e
 
       - name: Collect the parts
-        if: steps.changes.outputs.unit == 'all'
+        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         uses: actions/download-artifact@v4
         with:
           pattern: unit-report-*
@@ -173,11 +174,11 @@ jobs:
           merge-multiple: true
 
       - name: Coverage of all parts together
-        if: steps.changes.outputs.unit == 'all'
+        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         run: yarn vitest run --merge-reports=${{ github.workspace }}/unit-report --coverage --reporter=dot
 
       - name: Upload coverage report
-        if: always() && steps.changes.outputs.unit == 'all'
+        if: always() && steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report

@@ -13,11 +13,14 @@ const TESTS = import.meta.glob<string>(
   { query: "?raw", import: "default", eager: true },
 );
 
-const PACKAGE_FILES = import.meta.glob<string>("../../packages/*/src/**/*.ts", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+const PACKAGE_FILES = import.meta.glob<string>(
+  ["../../packages/*/*.{ts,json}", "../../packages/*/src/**/*.ts"],
+  {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  },
+);
 
 describe("documents-only pull requests", () => {
   it.each([
@@ -44,6 +47,7 @@ describe("documents-only pull requests", () => {
     ["packages/engine/package.json"],
     ["docs/broadcast/assets.md"],
     ["package.json"],
+    [".github/ISSUE_TEMPLATE/bug_report.yml"],
     [".github/workflows/ci.yml"],
     ["e2e/tests/smoke.spec.ts"],
     ["scripts/what-to-check.mjs"],
@@ -64,21 +68,26 @@ describe("documents-only pull requests", () => {
       [...source.matchAll(PATHS)].map(([, file]) => `${file} in ${test}`),
     );
     expect(named).toContainEqual(expect.stringMatching(/^docs\/broadcast\/assets\.md in /));
-    expect(named.filter((entry) => isDocument(entry.split(" in ")[0]))).toEqual([]);
+    // A name without an extension is a folder, of which a test may read every file.
+    const covers = (name: string) => isDocument(/\.\w+$/.test(name) ? name : `${name}/file.yml`);
+    expect(named).toContainEqual(expect.stringMatching(/^\.github\/ISSUE_TEMPLATE in /));
+    expect(named.filter((entry) => covers(entry.split(" in ")[0]))).toEqual([]);
   });
 });
 
 describe("checks by what changed", () => {
-  const ALL = ["engine", "league", "scene3d"];
+  // Not spelled out, so that a new package needs no change here.
+  const ALL = whatToCheck([]).packages;
 
   it.each([
     // A package, its tests, and the parts of it that a test may read without importing them.
     [["packages/engine/src/index.ts"], ["engine"], "changed", true],
     [["packages/scene3d/src/motion/recorded/run.json"], ["scene3d"], "changed", true],
     [["packages/engine/src/index.test.ts"], ["engine"], "none", false],
+    [["packages/scene3d/src/motion/some.testHelper.ts"], ["scene3d"], "changed", false],
     [["packages/engine/vitest.config.ts"], ["engine"], "none", false],
     [["packages/scene3d/public/broadcast/ballpark/crowd.bin"], ["scene3d"], "all", true],
-    [["packages/league/package.json"], ["league", "scene3d"], "all", true],
+    [["packages/league/package.json"], withUsers("league"), "all", true],
     [
       ["packages/engine/src/index.ts", "packages/scene3d/src/motion/vec.ts"],
       ["engine", "scene3d"],
@@ -88,6 +97,7 @@ describe("checks by what changed", () => {
     // The app.
     [["src/index.tsx"], [], "all", true],
     [["src/router.test.tsx"], [], "all", false],
+    [[".github/ISSUE_TEMPLATE/bug_report.yml"], [], "all", false],
     [["public/manifest.webmanifest"], [], "all", true],
     [["src/index.tsx", "packages/engine/src/index.ts", "README.md"], ["engine"], "all", true],
     // Around the app.
@@ -106,6 +116,11 @@ describe("checks by what changed", () => {
     expect(whatToCheck(files)).toMatchObject({ packages, unit, browser });
   });
 
+  it("knows every package, and that the 3D package uses the league's", () => {
+    expect(ALL).toEqual(expect.arrayContaining(["engine", "league", "scene3d"]));
+    expect(withUsers("league")).toContain("scene3d");
+  });
+
   it("finds the packages that use a package, also through another one", () => {
     const manifests = {
       engine: { name: "@x/engine" },
@@ -120,7 +135,7 @@ describe("checks by what changed", () => {
   // The files that a pull request can change without running the unit tests that use them.
   it("no unit test uses browser tests or the help site, or reads a package's code as a file", () => {
     const READS =
-      /["'`][^"'`\n]*\b(?:e2e\/(?:tests|utils)|help-site|packages\/[\w-]+\/src)\/[^"'`\n]*["'`]/g;
+      /["'`][^"'`\n]*\b(?:e2e\/(?:tests|utils)|help-site|packages\/[^"'`\n/]+\/src)\b[^"'`\n]*["'`]|["'`]@blipit\/[^"'`\n]*\.test["'`]/g;
     const found = Object.entries(TESTS)
       .filter(([file]) => /^\.\.?\//.test(file) && !/^\.\.\/\.\.\/(e2e|packages)\//.test(file))
       .flatMap(([file, source]) =>
@@ -130,12 +145,17 @@ describe("checks by what changed", () => {
   });
 
   it("no package uses files from outside it", () => {
-    const found = Object.entries(PACKAGE_FILES).flatMap(([file, source]) => {
+    const outside = (file: string, source: string) => {
       const inside = file.split("/").length - 5;
       return [...source.matchAll(/["'`]((?:\.\.\/)+)[^"'`\n]*["'`]/g)]
-        .filter(([, up]) => up.length / 3 > inside + 1)
+        .filter(([, up]) => up.length / 3 > inside)
         .map(([text]) => `${text} in ${file}`);
-    });
+    };
+    const engine = "../../packages/engine/src/index.ts";
+    expect(outside(engine, 'import "../../league/src/index";')).toHaveLength(1);
+    expect(outside(engine, 'import "../takeTurn";')).toEqual([]);
+
+    const found = Object.entries(PACKAGE_FILES).flatMap(([file, source]) => outside(file, source));
     expect(Object.keys(PACKAGE_FILES).length).toBeGreaterThan(100);
     expect(found).toEqual([]);
   });
