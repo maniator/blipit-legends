@@ -186,7 +186,8 @@ const sampleAuthored = (name: ClipName, time: number, params: MotionParams, targ
   const t = localTime(ready.clip, time);
   let frame = sampleClip(ready, t);
   const { reach, markers } = ready.clip;
-  if (!reach || !target || !ready.contact) return finishFrame(frame);
+  if (!reach || !target || !ready.contact)
+    return finishFrame(!reach && target ? watching(frame, target) : frame);
   const w = window(t, markers[reach.marker] ?? 0, reach.before, reach.after);
   const delta = sub(target, ready.contact);
   if (reach.with === "bat")

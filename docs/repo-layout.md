@@ -107,7 +107,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
     │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
-    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt only
+    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts for 3D
     │   │   ├── components/TeamLogo/  # The one component that shows a logo
     │   │   └── hooks/              # useLogoArt, useSavedTeams
     │   ├── contact/pages/ContactPage/  # /contact route
@@ -319,6 +319,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   └── utils/
     │       ├── analytics.ts        # sendEvent: fixed codes to PostHog (public/visits.js), live site only
     │       ├── reportPages.ts      # Reports each page that opens, by its route
+    │       ├── pageTitles.ts       # Names the browser tab after the page that is open; see docs/seo.md
     │       ├── logger.ts           # Shared colored console logger; exports createLogger(tag) + appLog singleton
     │       ├── mediaQueries.ts     # Breakpoints + mq helpers: mq.mobile, mq.desktop, mq.tablet, mq.notMobile
     │       ├── rng.ts              # Seeded PRNG (mulberry32): initSeed, reinitSeed, random, getSeed, getRngState, restoreRng, restoreSeed, generateFreshSeed

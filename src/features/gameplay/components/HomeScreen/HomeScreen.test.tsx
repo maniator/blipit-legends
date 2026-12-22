@@ -97,6 +97,15 @@ describe("HomeScreen", () => {
     expect(onHelp).toHaveBeenCalled();
   });
 
+  it("links to the help, for search engines and for opening it in a new tab", () => {
+    const onHelp = vi.fn();
+    render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onHelp={onHelp} />);
+    const link = screen.getByRole("link", { name: "How to Play" });
+    expect(link).toHaveAttribute("href", "/help/");
+    fireEvent.click(link, { ctrlKey: true });
+    expect(onHelp).not.toHaveBeenCalled();
+  });
+
   it("does NOT show Career Stats button when onCareerStats is not provided", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
     expect(screen.queryByTestId("home-career-stats-button")).not.toBeInTheDocument();
@@ -173,6 +182,7 @@ describe("HomeScreen", () => {
     const studioLink = screen.getByRole("link", { name: "A Gumlark game" });
     expect(studioLink).toHaveAttribute("href", "https://gumlark.com/?utm_source=blipit");
     expect(studioLink).toHaveAttribute("target", "_blank");
+    expect(studioLink).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.queryByText(/created by/i)).toBeNull();
   });
 

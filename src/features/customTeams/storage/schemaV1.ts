@@ -14,7 +14,7 @@ import type { PlayerRecord, TeamRecord } from "./types";
 export const FREE_AGENT_TEAM_ID = "team_free_agents";
 
 const teamsSchemaV1: RxJsonSchema<TeamRecord> = {
-  version: 4,
+  version: 5,
   primaryKey: "id",
   type: "object",
   properties: {
@@ -37,10 +37,13 @@ const teamsSchemaV1: RxJsonSchema<TeamRecord> = {
         secondary: { type: "string", maxLength: 7 },
       },
     },
-    /** Picked logo. Absent while the team's name decides its mascot. */
+    /** Chosen logo. Absent while the name decides the mascot and uniforms show it. */
     logo: {
       type: "object",
-      properties: { mascot: { type: "string", maxLength: 32 } },
+      properties: {
+        mascot: { type: "string", maxLength: 32 },
+        hiddenOnUniforms: { type: "boolean" },
+      },
     },
     metadata: { type: "object", additionalProperties: true },
     statsProfile: { type: "string", maxLength: 64 },
@@ -72,7 +75,7 @@ const teamsSchemaV1: RxJsonSchema<TeamRecord> = {
   indexes: ["updatedAt", "nameLowercase"],
 };
 
-/** Collection config for the `teams` collection. Includes v0 → v4 migrations. */
+/** Collection config for the `teams` collection. Includes v0 → v5 migrations. */
 export const teamsV1CollectionConfig = {
   schema: teamsSchemaV1,
   migrationStrategies: {
@@ -98,6 +101,8 @@ export const teamsV1CollectionConfig = {
     3: (oldDoc: Record<string, unknown>) => oldDoc,
     // v3 → v4: adds optional logo. Without one the team's name decides, so nothing to fill in.
     4: (oldDoc: Record<string, unknown>) => oldDoc,
+    // v4 → v5: adds optional logo.hiddenOnUniforms. Older teams wear their logo.
+    5: (oldDoc: Record<string, unknown>) => oldDoc,
   },
 };
 

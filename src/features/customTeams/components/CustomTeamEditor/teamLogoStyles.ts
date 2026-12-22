@@ -26,6 +26,21 @@ export const LogoButtons = styled.div`
   }
 `;
 
+export const OnUniforms = styled.label`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  min-height: 44px;
+  color: ${({ theme }) => theme.colors.textBody};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  cursor: pointer;
+
+  & > input {
+    accent-color: ${({ theme }) => theme.colors.accentPrimary};
+    cursor: pointer;
+  }
+`;
+
 export const MascotGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));

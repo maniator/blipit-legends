@@ -1,6 +1,7 @@
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import { getMotionInfo } from "@blipit/scene3d/motion/sample";
 import { legBends, momentOf } from "@blipit/scene3d/motion/testProbe";
+import type { MotionName } from "@blipit/scene3d/motion/types";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
@@ -12,17 +13,21 @@ import { buildPlayScript } from "./buildScript";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 
+/** Both catch the ball at the same moment. */
+const DIVES = new Set<MotionName>(["field_dive", "field_layout"]);
 const SIDES = ["l", "r"] as const;
-const { duration, markers } = getMotionInfo("field_dive");
+const { markers } = getMotionInfo("field_dive");
 
 // Reported by Naftali on 2026-12-22 for the slides, "their feet broke"; the dive had it too.
 describe.each([
-  ["forehand", [1.7, 0.35, 0.4]],
-  ["backhand", [-1.5, 0.35, 0.3]],
-] as const)("a fielder's dive to the %s", (_, target) => {
+  ["dive to the forehand", "field_dive", [1.7, 0.35, 0.4]],
+  ["dive to the backhand", "field_dive", [-1.5, 0.35, 0.3]],
+  ["dive out of a run", "field_layout", [0.2, 0.3, 3.5]],
+] as const)("a fielder's %s", (_, motion, target) => {
   it("turns no foot further than an ankle goes, and keeps the shoes out of the ground", () => {
+    const { duration } = getMotionInfo(motion);
     for (let t = 0; t < duration; t += 1 / 60) {
-      const { pose } = momentOf("field_dive", t, { side: "R", target: [...target] });
+      const { pose } = momentOf(motion, t, { side: "R", target: [...target] });
       for (const side of SIDES) {
         const { ankle, footTwist, footTilt } = legBends(pose, side);
         const at = `${side} foot at ${t.toFixed(2)}`;
@@ -38,7 +43,7 @@ describe.each([
 
 it("in whole games no foot jumps or turns too far from the catch until the fielder gets up", async () => {
   const dives: { id: string; track: ActorTrack; t0: number }[] = [];
-  for (const seed of [42, 3, 7]) {
+  for (const seed of [19, 23, 31]) {
     let stage: Stage | null = null;
     for (const event of playGame(seed).events) {
       await takeTurn();
@@ -46,7 +51,7 @@ it("in whole games no foot jumps or turns too far from the catch until the field
       stage = stageAfter(script);
       for (const track of script.actors)
         for (const { motion, t0, offset } of track.segments)
-          if (motion === "field_dive")
+          if (DIVES.has(motion))
             dives.push({ id: `${seed} #${event.seq} ${track.role}`, track, t0: t0 - offset });
     }
   }

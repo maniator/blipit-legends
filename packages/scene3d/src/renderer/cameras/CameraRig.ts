@@ -1,7 +1,9 @@
 import type { PerspectiveCamera } from "three";
 
 import type { Vec3 } from "../../field/geometry";
+import { sampleRoot } from "../../timeline/sampling";
 import type { PlayScript, Shot, ShotKind } from "../../timeline/types";
+import { thrownPitch } from "../zone/thrownPitch";
 import { Operator } from "./operator";
 import { fovFor } from "./shots";
 
@@ -20,9 +22,16 @@ interface View {
 }
 
 /** A clip's own camera, set up for the moment the clip starts. */
-const clipShot = ({ shot, time, elapsed = time }: View): Shot | null =>
+const clipShot = ({ script, shot, time, elapsed = time }: View): Shot | null => {
+  if (!shot) return null;
   // Rounded, or the start would creep with every frame and look like a new shot.
-  shot ? { ...shot, t: Math.round((time - elapsed) * 1000) / 1000 } : null;
+  const t = Math.round((time - elapsed) * 1000) / 1000;
+  const pitch = shot.kind === "plate_zone" && thrownPitch(script);
+  const batter = script.actors.find(({ role }) => role === "batter");
+  if (!pitch || !batter) return { ...shot, t };
+  // The hitter's side of the plate, and how far off it the pitch was, decide the framing.
+  return { ...shot, t, focus: sampleRoot(batter, t).at, pitchX: pitch.at(pitch.cross)[0] };
+};
 
 const REPLAY_ANGLES: ShotKind[] = ["behind_plate", "infield_action", "infield_high"];
 /** Seconds a camera that stays on air takes to come back to the next pitch. */
@@ -39,7 +48,12 @@ const ONE_CAMERA = 1.5;
  * a breath of zoom. The pitching camera is locked off, so it hardly moves.
  */
 const WANDER = { hand: 0.011, locked: 0.0015, breath: 0.012 };
-const LOCKED: ReadonlySet<ShotKind> = new Set(["center_field", "scoreboard", "skyline"]);
+const LOCKED: ReadonlySet<ShotKind> = new Set([
+  "center_field",
+  "plate_zone",
+  "scoreboard",
+  "skyline",
+]);
 
 const wander = (time: number, seed: number): readonly [x: number, y: number, zoom: number] => [
   Math.sin(time * 0.83 + seed) * 0.6 + Math.sin(time * 1.91 + seed * 2.3) * 0.4,
@@ -47,13 +61,14 @@ const wander = (time: number, seed: number): readonly [x: number, y: number, zoo
   Math.sin(time * 0.41 + seed * 0.6),
 ];
 
-const shotAt = ({ script, time }: View): Shot => {
-  let current: Shot = script.shots[0] ?? { t: 0, kind: "center_field", subject: null };
-  for (const shot of script.shots) {
-    if (shot.t > time) break;
-    current = shot;
+/** The picture a script has on the air at `time`, and when the next one replaces it. */
+export const onAir = (script: PlayScript, time: number): { shot: Shot; until: number } => {
+  let shot: Shot = script.shots[0] ?? { t: 0, kind: "center_field", subject: null };
+  for (const next of script.shots) {
+    if (next.t > time) break;
+    shot = next;
   }
-  return current;
+  return { shot, until: script.shots.find(({ t }) => t > shot.t)?.t ?? Infinity };
 };
 
 /** Cuts between shots and follows smoothly within one. */
@@ -80,7 +95,8 @@ export class CameraRig {
     if (mode === "free") return;
     const { script, time, replaying } = view;
     const own = mode === "auto" ? clipShot(view) : null;
-    const directed = own ?? shotAt(view);
+    const live = onAir(script, time);
+    const directed = own ?? live.shot;
     const directing = own !== null || (mode === "auto" && !replaying);
     let { kind } = directed;
     if (mode !== "auto") kind = mode;
@@ -89,9 +105,8 @@ export class CameraRig {
     const shot: Shot = directing ? directed : { t: directed.t, kind, subject: "ball" };
 
     const upright = this.camera.aspect < 0.85;
-    const next = script.shots.find(({ t }) => t > directed.t)?.t ?? Infinity;
     // A clip ends where it ends, whatever was on the air when.
-    const until = own ? (view.until ?? Infinity) : directing ? next : Infinity;
+    const until = own ? (view.until ?? Infinity) : directing ? live.until : Infinity;
     const assignment = {
       script,
       shot,

@@ -78,11 +78,34 @@ They never run while a manager has to decide, at Fast or Instant, in a camera th
 while the page is hidden, or for the end of the game. Any press ends one, and still does what it normally does. "Show replays
 automatically" in the settings turns them off.
 
+### Close pitches
+
+`closePitch/closeLook.ts` decides which taken pitches the announcers find close. Each of them judges
+the pitch by eye, so either can be wrong about a call that was right, or the other way round. It
+needs what the new engine records (where the pitch crossed, apart from the call), so games on the
+older engine have none of this. None of it changes the game, and the same game has the same talk.
+
+- **A glance:** the strike zone, the way of the pitch and where it crossed appear over the live
+  center field picture for a moment after the call. An amber disc touched the zone, a green ring did
+  not. About 35 a game.
+- **A replay with a discussion** (`closePitch/breakdown.ts`): a tighter picture from center field
+  (`plate_zone`), the pitch slowly on its way, then a still of a few seconds at the zone. First the
+  announcers say what they thought, then what the picture shows. Close calls that end an at-bat
+  always get one, other close calls now and then, and so does a third strike swung at far off the
+  plate. About 14 a game; Brisk keeps the ones that ended an at-bat. A call whose replay is not
+  shown (at Fast speed, or with replays off) gets the glance instead.
+
+Unlike other replays this one doesn't wait for the play to end: about two seconds after the call the
+picture cuts away, and the play goes on unseen, but the game only takes note of its end once the
+replay is over, so no question to the manager can come up in the middle of one. The rules above hold for it too: a manager's
+decision comes first, and any press ends it. The zone belongs to the directed television cameras,
+so a viewer in a seat or with a camera of their own never sees it.
+
 ## What keeps it this way
 
 `regressions/telecast` measures whole games on upright and wide screens: how long pictures last,
 center field on every pitch, no camera on the grass, no frozen camera. `regressions/blocked`,
-`regressions/cameras`, `renderer/cameras/clearView` and `director/replays` cover the rest.
+`regressions/cameras`, `renderer/cameras/clearView`, `director/replays`, `closePitch` and `renderer/zone` cover the rest.
 
 ## Through somebody's eyes
 
