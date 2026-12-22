@@ -70,6 +70,8 @@ const walkBack = (metres: number): number => metres / (metres < 4 ? WALK : 3.3) 
 /** Throwing and catching at half effort, seconds. */
 const CATCH_TO_THROW = 1.9;
 const QUIET = 0.35;
+/** Easy throws arrive at the chest; nobody has to reach for them. */
+const EASY = { catchMotion: "field_catch_chest" } as const;
 
 const spotOf = (posts: WarmupOptions["posts"], role: ActorRole): Post => {
   const post = posts.get(role);
@@ -145,7 +147,7 @@ const lobBack = (
 ): number => {
   const release = caught + RETURN_AFTER;
   const arrive = release + LOB;
-  draft.throwTo({ from: "C", to: "P", release, arrive, ball, gain: QUIET });
+  draft.throwTo({ from: "C", to: "P", release, arrive, ball, gain: QUIET, ...EASY });
   settle(draft, "C", spotOf(posts, "C"), release + 0.7);
   return arrive;
 };
@@ -210,13 +212,29 @@ const finishWith = (
   let free = arrive + AT_THE_BAG;
   if (corner) {
     turnTo(draft, corner, bag, arrive);
-    draft.throwTo({ from: bag, to: corner, release: free, arrive: free + 0.9, ball, gain: QUIET });
+    draft.throwTo({
+      from: bag,
+      to: corner,
+      release: free,
+      arrive: free + 0.9,
+      ball,
+      gain: QUIET,
+      ...EASY,
+    });
     settle(draft, bag, spotOf(posts, bag), free + 0.7);
     holder = corner;
     free += 0.9 + CATCH_TO_THROW;
     turnTo(draft, "P", corner, free - CATCH_TO_THROW);
   }
-  draft.throwTo({ from: holder, to: "P", release: free, arrive: free + AROUND, ball, gain: QUIET });
+  draft.throwTo({
+    from: holder,
+    to: "P",
+    release: free,
+    arrive: free + AROUND,
+    ball,
+    gain: QUIET,
+    ...EASY,
+  });
   settle(draft, holder, spotOf(posts, holder), free + 0.7);
   settle(draft, "C", spotOf(posts, "C"), release + 0.8);
   return { armed: free + AROUND, moments };
@@ -313,7 +331,8 @@ const rollGrounders = (
     const rolling = LANDS_AFTER + Math.max(6, metres - 6) / ROLL;
     const release = Math.max(free + 1.2, draft.get(role).idleFrom + 1.4 - rolling) + wait;
     const fielded = release + rolling;
-    const back = fielded + 1.45;
+    // Up and throwing in one movement.
+    const back = fielded + 1.15;
     return { role, release, fielded, back, arrive: back + metres / 26 };
   };
   for (;;) {
@@ -321,7 +340,7 @@ const rollGrounders = (
     const next = INFIELD.flatMap((role) => WAITS.map((wait) => plan(role, wait)))
       .filter(({ role, back }) => back + 2 < (needed.get(role) ?? Infinity))
       // The ball is put away afterwards, which takes a throw as well.
-      .filter(({ arrive }) => arrive + CATCH_TO_THROW + PUT_AWAY <= until)
+      .filter(({ arrive }) => arrive + CATCH_TO_THROW - 1.2 + TURN + PUT_AWAY <= until)
       .sort((a, b) => taken.get(a.role)! - taken.get(b.role)! || a.release - b.release)
       .find(
         ({ role, release, fielded, back, arrive }) =>
@@ -346,7 +365,7 @@ const rollGrounders = (
       ball,
       gain: QUIET,
     });
-    draft.throwTo({ from: role, to: "1B", release: back, arrive, ball, gain: QUIET });
+    draft.throwTo({ from: role, to: "1B", release: back, arrive, ball, gain: QUIET, ...EASY });
     settle(draft, role, spotOf(posts, role), back + 0.7);
     moments.push({
       t: release + 0.4,
@@ -359,11 +378,13 @@ const rollGrounders = (
   }
   if (!ball || team === null) return moments;
   const { at } = benchSpot(team, { seat: -3.5, standing: false });
-  putAway(draft, ball, { by: "1B", to: [at[0], 0.9, at[1]], release: free + 1.2 });
-  settle(draft, "1B", spotOf(posts, "1B"), free + 2);
+  putAway(draft, ball, { by: "1B", to: [at[0], 0.9, at[1]], release: free + TURN });
+  settle(draft, "1B", spotOf(posts, "1B"), free + TURN + 0.8);
   return moments;
 };
 
+/** Seconds from the last catch until the ball leaves for the dugout, a long way round. */
+const TURN = 1.8;
 /** Seconds a ball takes on its way out of the picture. */
 const PUT_AWAY = 1.6;
 
@@ -580,7 +601,7 @@ export const roundTheHorn = (
     const after = legs[i + 1]?.to;
     if (to === "P") turnTo(draft, "P", from, Math.max(pitcher.idleFrom, release - 1.2));
     else turnTo(draft, to, from, Math.max(0.3, release - 1));
-    draft.throwTo({ from, to, release, arrive, gain: 0.5 });
+    draft.throwTo({ from, to, release, arrive, gain: 0.5, ...EASY });
     if (after) turnTo(draft, to, after, arrive + 0.35);
     settle(draft, from, spotOf(posts, from), release + 0.8);
   });
