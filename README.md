@@ -1,6 +1,6 @@
 # ⚾ Ballgame
 
-A self-playing, talking baseball simulator that runs entirely in your browser. Watch a full 9-inning game unfold pitch by pitch — or jump in as the Manager and call the shots yourself.
+A self-playing, talking baseball simulator that runs entirely in your browser. Watch a full 9-inning game unfold pitch by pitch, on a classic scoreboard or in a 3D ballpark, or jump in as the Manager and call the shots yourself.
 
 **[▶ Play it live](https://blipit.net/)**
 
@@ -81,9 +81,10 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 ## Features
 
 - **Installable PWA** — add to your Android or desktop home screen for a native app experience with its own ⚾ icon.
-- **League Mode** — create a Mini season with 8 teams, a 14-day Sprint schedule, and full standings tracking. Choose All autogen, Mixed, or Hand-pick team mode. Four autogen themes: Classic (city + animal), Sci-fi (planet + role), Whimsical (food + verb-er), or Mix. Use the parity slider to control how evenly matched teams are. Advance the season day-by-day with the Simulate Next Day button — each simulation is fully deterministic from the master seed.
-- **Step-by-step or auto-play** — press _Batter Up!_ (or Spacebar) for one pitch at a time, or enable Auto-play and choose Slow / Normal / Fast speed.
-- **Play-by-play announcements** — the Web Speech API narrates every pitch, hit, and out.
+- **3D Broadcast (beta)** — watch the same game like a TV broadcast, in a 3D ballpark with a crowd, replays and announcers. See [3D Broadcast](#3d-broadcast-beta).
+- **League Mode** — create a Mini season with 8 teams, a 14-day Sprint schedule, and full standings tracking. Choose All autogen, Mixed, or Hand-pick team mode. Four autogen themes: Classic (city + animal), Sci-fi (planet + role), Whimsical (food + verb-er), or Mix. Use the parity slider to control how evenly matched teams are. Manage one team or just watch, and advance the season day by day. Games you skip are really played, with the same rules as the ones you watch, and are fully deterministic from the master seed.
+- **Auto-play** — the game plays itself at Slow, Normal, Fast or Instant speed. Pause and resume whenever you like.
+- **Play-by-play announcements** — in the Classic view, the Web Speech API narrates every pitch, hit, and out. 3D Broadcast has its own two announcers.
 - **Live scoreboard** — line score with per-inning runs, hits, balls/strikes/outs indicator, and an EXTRA INNINGS banner when the game goes deep.
 - **Live batting stats panel** — AB, H, HR, RBI, AVG, OBP, and SLG for every batter in both lineups, updated in real time.
 - **Realistic game logic** — four pitch types (fastball, curveball, slider, changeup), ground-ball double plays, walk-off wins, extra-inning tiebreak runners, and a home-team "no need to bat" rule.
@@ -104,8 +105,9 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
   - Sacrifice bunt
   - Intentional walk while your team is in the field (7th inning+, close game, 2 outs)
   - Pinch-hitter (7th inning+, runner on 2nd or 3rd, &lt; 2 outs)
-  - Defensive shift
+  - Defensive shift (off until you turn it on in Decision Tuning)
   - Count-based swing/take choices
+  - Pitching changes, pinch hitters and pinch runners from the Substitution panel
 - **Browser notifications** — optional notifications remind you of a Manager decision that is waiting when you leave the tab, or that comes up while you watch in Picture-in-Picture or listen to the radio announcers.
 - **Pauses when you leave** — the game stops while its tab or app is in the background and goes on when you come back. Picture-in-Picture keeps it playing, and so do the radio announcers unless they use the device's own voice. Chrome and Edge on a computer can open Picture-in-Picture by themselves.
 - **10-second auto-skip** — decisions auto-skip with a countdown bar if you don't act in time.
@@ -113,6 +115,19 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **RxDB persistence** — saves, game events, and custom team data are all stored locally in IndexedDB via [RxDB](https://rxdb.info). No server required. Auto-save resumes your last game on reload.
 - **Save management** — a dedicated saves page for naming and managing game slots, loading previous games, exporting saves as JSON for backup/sharing, and importing from a file.
 - **Volume controls** — independent sliders and mute buttons for voice announcements and alert chimes.
+
+### 3D Broadcast (beta)
+
+3D Broadcast is another way to watch, not another game: the same simulation decides every play, and 3D shows it. It is in beta, so expect a few visual errors on the field.
+
+- **Turn it on** with the **Classic / 3D** switch on the New Game screen, or at any time during a game. Classic is the default.
+- **Watch your way:** on TV, on the radio (which needs no 3D picture), or from a seat you pick in the stands.
+- **Announcers:** two voices, in a television or a radio style, with optional captions.
+- **Cameras and replays:** an automatic director, fixed cameras, a free view, and replays.
+- **Manager Mode** asks the same questions as in Classic, on top of the picture.
+- **Downloads only when you use it,** and then works offline. The 3D picture needs a browser with WebGL 2.
+
+How to use it is in the [in-app help](https://blipit.net/help/3d-broadcast/). How it is built is in [docs/broadcast/architecture.md](docs/broadcast/architecture.md).
 
 ---
 
@@ -136,9 +151,22 @@ yarn test:e2e
 # Update visual regression snapshots
 yarn test:e2e:update-snapshots
 
+# Type-check and test the packages in packages/
+yarn packages:check
+
 # Production build → dist/
 yarn build
 ```
+
+### What's in the repository
+
+| Path                                 | What it is                                                                                                        |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `src/`                               | The app: screens, today's game engine, 3D Broadcast and storage                                                   |
+| [`packages/engine`](packages/engine) | `@blipit/engine`, the replacement game engine. Still being built: **no game you can play in the app uses it yet** |
+| `help-site/`                         | The help pages at `/help/`                                                                                        |
+| `e2e/`                               | Playwright browser tests                                                                                          |
+| `docs/`                              | Reference docs, starting with [docs/architecture.md](docs/architecture.md)                                        |
 
 ---
 
@@ -151,6 +179,7 @@ Co-located next to their source files. Run with:
 ```bash
 yarn test               # one-shot
 yarn test:coverage      # with coverage report (90 % lines/functions/statements, 80 % branches)
+yarn packages:check     # type-check and test packages/ (they have their own tests and coverage limits)
 ```
 
 ### E2E tests (Playwright)
@@ -179,6 +208,10 @@ yarn test:e2e:update-snapshots      # regenerate visual regression baselines
 | `manage-teams-and-custom-game-flow.spec.ts` | Full Create/Edit/Delete team + start custom game                                                    |
 | `import-export-teams.spec.ts`               | Export/import round-trip, legacy file import, tamper detection, dedup skip                          |
 | `substitution.spec.ts`                      | Pinch hitter substitution flow                                                                      |
+| `league.spec.ts`                            | League setup and season flow                                                                        |
+| `broadcast*.spec.ts`                        | 3D Broadcast: full games, Manager Mode, offline use, announcers (`broadcast` project only)          |
+
+These are the main ones. The full set is in [`e2e/tests/`](e2e/tests).
 
 **Key implementation notes:**
 
@@ -214,12 +247,15 @@ Consult it before adding or changing any UI element — it covers:
 | Bundler      | Vite v7                           |
 | Unit testing | Vitest + Testing Library          |
 | E2E testing  | Playwright (8 projects)           |
-| Speech       | Web Speech API                    |
+| 3D           | three.js on WebGL 2               |
+| Speech       | Web Speech API, recorded clips    |
 | Audio        | Web Audio API                     |
 | Randomness   | Seeded PRNG (mulberry32)          |
 | Local DB     | RxDB v17 (IndexedDB via Dexie)    |
 | Drag & Drop  | @dnd-kit                          |
 | PWA          | Web App Manifest + Service Worker |
+| Packages     | Yarn workspaces + Turborepo       |
+| Help site    | Astro Starlight                   |
 | Deployment   | Vercel                            |
 
 ---
@@ -232,7 +268,8 @@ Quick links:
 
 - [docs/](docs/) — full documentation index
 - [docs/style-guide.md](docs/style-guide.md) — UI style guide (consult before any visual change)
-- [docs/architecture.md](docs/architecture.md) — route architecture and auto-play design
+- [docs/architecture.md](docs/architecture.md) — how the parts fit together, routes, auto-play and Manager Mode
+- [docs/broadcast/architecture.md](docs/broadcast/architecture.md) — how 3D Broadcast is built
 - [docs/rxdb-persistence.md](docs/rxdb-persistence.md) — persistence layer and schema migration rules
 - [docs/e2e-testing.md](docs/e2e-testing.md) — Playwright E2E setup and visual snapshot workflow
 

@@ -47,6 +47,7 @@ node scripts/check-spec-sizes.mjs  # Enforce per-spec file size limits
 
 # CI workflow (ci.yml)
 yarn test:coverage  # Vitest with coverage (lines/functions/statements ≥ 90%, branches ≥ 80%)
+yarn packages:check # Type-check and test packages/ (the new engine)
 yarn build          # TypeScript compile + Vite bundle
 
 # E2E workflow (playwright-e2e.yml)
@@ -66,6 +67,8 @@ src/
   features/          ← domain code (gameplay, saves, careerStats, customTeams, …)
   shared/            ← utilities used by 2+ unrelated features
   storage/           ← DB wiring, shared types, file I/O utilities
+packages/
+  engine/            ← the replacement game engine; the game doesn't use it yet
 ```
 
 See [`docs/repo-layout.md`](docs/repo-layout.md) for the full directory tree and path aliases.
@@ -74,13 +77,13 @@ See [`docs/repo-layout.md`](docs/repo-layout.md) for the full directory tree and
 
 ## Docs map
 
-| Doc                                                    | When to read it                                                                       |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| [`docs/style-guide.md`](docs/style-guide.md)           | Before adding or changing any UI element, color, font size, or button variant         |
-| [`docs/architecture.md`](docs/architecture.md)         | Before touching routes, auto-play scheduler, Manager Mode, or the notification system |
-| [`docs/rxdb-persistence.md`](docs/rxdb-persistence.md) | Before changing any RxDB schema, collection, or persistence logic                     |
-| [`docs/e2e-testing.md`](docs/e2e-testing.md)           | Before writing or changing E2E tests, fixtures, or visual snapshots                   |
-| [`docs/repo-layout.md`](docs/repo-layout.md)           | For a full directory tour and path aliases                                            |
+| Doc                                                    | When to read it                                                                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| [`docs/style-guide.md`](docs/style-guide.md)           | Before adding or changing any UI element, color, font size, or button variant                                             |
+| [`docs/architecture.md`](docs/architecture.md)         | For how the parts fit together, and before touching routes, auto-play, Manager Mode, packages, or the notification system |
+| [`docs/rxdb-persistence.md`](docs/rxdb-persistence.md) | Before changing any RxDB schema, collection, or persistence logic                                                         |
+| [`docs/e2e-testing.md`](docs/e2e-testing.md)           | Before writing or changing E2E tests, fixtures, or visual snapshots                                                       |
+| [`docs/repo-layout.md`](docs/repo-layout.md)           | For a full directory tour and path aliases                                                                                |
 
 ---
 
