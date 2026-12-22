@@ -23,6 +23,11 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Held there by `renderer/characters/hands.test.ts`, `renderer/characters/turnedBat.test.ts`, `motion/closeOnBat.test.ts`, `regressions/ownBat.test.ts` and `renderer/scene/nearPlane.test.ts`.
 - Adds 1.4 KB of finger angles to the compressed 3D code, and nothing else to download. Real phones not tried.
 
+## 2026-12-22 — A left-handed reliever's glove
+
+- A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.
+- He now comes in with the arm the game gives him, and a body is only used again for the same glove hand. Held there by `regressions/gloveHand.test.ts`, which plays complete games and looks at everybody with a glove. No new downloads.
+
 ## 2026-12-22 — The league's mark on every uniform
 
 - Players, coaches and umpires wear the BlipIt mark: a patch just under 8 cm wide on the right sleeve, a 3 cm one at the back of the cap, and a 4 cm sticker at the back of batting and catcher's helmets. The left sleeve and the fronts stay free for club logos.
