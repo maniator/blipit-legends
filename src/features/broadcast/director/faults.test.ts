@@ -1,0 +1,68 @@
+import type { PlayEvent } from "@feat/gameplay/context/index";
+import { appLog } from "@shared/utils/logger";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+
+import { playGame } from "@test/helpers/broadcast";
+
+import { Director } from "./Director";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+/** Plays that cannot be built, by sequence number. */
+const broken = vi.hoisted(() => new Set<number>());
+vi.mock("@feat/broadcast/timeline/buildScript", async (original) => {
+  const real = await original<typeof import("@feat/broadcast/timeline/buildScript")>();
+  const buildPlayScript: typeof real.buildPlayScript = (event, options) => {
+    if (broken.has(event.seq)) throw new Error("no such pose");
+    return real.buildPlayScript(event, options);
+  };
+  return { ...real, buildPlayScript };
+});
+
+let events: PlayEvent[];
+beforeAll(() => {
+  events = playGame(42).events.slice(0, 12);
+});
+afterEach(() => {
+  broken.clear();
+  vi.restoreAllMocks();
+});
+
+const watch = (director: Director): number[] => {
+  const revealed: number[] = [];
+  let next = 0;
+  for (let step = 0; step < 20_000; step++) {
+    const { settled, revealedSeq } = director.snapshot();
+    if (revealedSeq > (revealed.at(-1) ?? 0)) revealed.push(revealedSeq);
+    if (settled && next === events.length) break;
+    if (settled) director.enqueue([events[next++]]);
+    director.advance(0.25);
+  }
+  expect(director.snapshot().settled).toBe(true);
+  return revealed;
+};
+
+it("goes on past a play that cannot be shown", () => {
+  const log = vi.spyOn(appLog, "error").mockImplementation(() => {});
+  [events[1], events[4], events[5]].forEach(({ seq }) => broken.add(seq));
+  expect(watch(new Director("fast"))).toEqual(events.map(({ seq }) => seq));
+  expect(log).toHaveBeenCalled();
+});
+
+it("settles several waiting plays when none of them can be shown", () => {
+  vi.spyOn(appLog, "error").mockImplementation(() => {});
+  events.forEach(({ seq }) => broken.add(seq));
+  const director = new Director("fast");
+  director.enqueue(events.slice(0, 5));
+  expect(director.snapshot()).toMatchObject({ settled: true, revealedSeq: events[4].seq });
+});
+
+it("goes on when the sound or the crowd fails", () => {
+  vi.spyOn(appLog, "error").mockImplementation(() => {});
+  const fail = () => {
+    throw new Error("audio is gone");
+  };
+  const director = new Director("fast", { onScript: fail, onCue: fail, onFlush: fail });
+  expect(watch(director)).toEqual(events.map(({ seq }) => seq));
+  expect(() => director.setPacing("instant")).not.toThrow();
+});

@@ -1392,6 +1392,33 @@ describe("SaveStore.importRxdbSaveV2", () => {
     expect(team?.name).toBe("Imported Team");
   });
 
+  it("fills in nameLowercase for custom teams from an older v2 bundle", async () => {
+    const json = await makeV2Bundle({
+      saves: [],
+      events: [],
+      customTeams: [
+        {
+          id: "ct_import_older",
+          schemaVersion: 1,
+          createdAt: "2025-01-01T00:00:00.000Z",
+          updatedAt: "2025-01-01T00:00:00.000Z",
+          name: "Older Team",
+          metadata: { archived: false },
+        },
+      ],
+      seasons: [],
+      seasonTeams: [],
+      seasonGames: [],
+      seasonPlayerState: [],
+      seasonTransactions: [],
+      gameHistory: [],
+    });
+    await store.importRxdbSaveV2(json);
+
+    const team = await db.teams.findOne("ct_import_older").exec();
+    expect(team?.nameLowercase).toBe("older team");
+  });
+
   it("imports saves and events from v2 bundle", async () => {
     await insertMinimalTeam(db, "ct_rt_home");
     await insertMinimalTeam(db, "ct_rt_away");
