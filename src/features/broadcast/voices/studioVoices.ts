@@ -1,3 +1,4 @@
+import { downloadStep, track } from "@feat/broadcast/analytics/events";
 import type { VoicePack } from "@feat/broadcast/booth/voice/pack";
 import { createVoicePack } from "@feat/broadcast/booth/voice/pack";
 
@@ -8,8 +9,18 @@ import { createVoicePack } from "@feat/broadcast/booth/voice/pack";
 let shared: VoicePack | null = null;
 let running: AbortController | null = null;
 
-export const studioVoicePack = (): VoicePack =>
-  (shared ??= createVoicePack(`${import.meta.env.BASE_URL}broadcast/voices/`));
+const createReportedPack = (): VoicePack => {
+  const pack = createVoicePack(`${import.meta.env.BASE_URL}broadcast/voices/`);
+  let before = pack.getState().status;
+  pack.subscribe(({ status }) => {
+    const step = downloadStep(before, status);
+    before = status;
+    if (step) track("broadcast_download", { item: "voices", step });
+  });
+  return pack;
+};
+
+export const studioVoicePack = (): VoicePack => (shared ??= createReportedPack());
 
 /** Looks for the voices, unless a download is already telling us about them. */
 export const checkStudioVoices = async (): Promise<void> => {

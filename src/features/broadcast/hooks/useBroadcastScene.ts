@@ -1,8 +1,9 @@
 import * as React from "react";
 
+import { visitFailed } from "@feat/broadcast/analytics/visit";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import type { Director } from "@feat/broadcast/director/Director";
-import { whyFailed } from "@feat/broadcast/downloadProblem";
+import { failureReason, GraphicsLost, whyFailed } from "@feat/broadcast/downloadProblem";
 import { createBallpark } from "@feat/broadcast/renderer/ballpark";
 import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
 import { SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
@@ -57,6 +58,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const fail = (error: unknown) => {
       if (abort.signal.aborted) return;
       appLog.error("[broadcast] 3D view unavailable:", error);
+      visitFailed(failureReason(error));
       setStatus({ phase: "failed", reason: whyFailed(error) });
     };
     BroadcastScene.create(
@@ -72,7 +74,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         signal: abort.signal,
         onProgress: (progress) =>
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
-        onContextLost: () => fail(new Error("WebGL context lost")),
+        onContextLost: () => fail(new GraphicsLost("WebGL context lost")),
       },
       { createBallpark, loadCharacterLibrary },
     ).then((created) => {

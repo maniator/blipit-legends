@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { track } from "@feat/broadcast/analytics/events";
 import { useBroadcastSettings } from "@feat/broadcast/components/settings";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import VoiceQuestion from "@feat/broadcast/components/VoiceQuestion";
@@ -149,6 +150,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     (view: GameView) => {
       setBroadcastFailure(null);
       setGameView(view);
+      track("game_view_chosen", { view, place: "game" });
     },
     [setGameView],
   );
