@@ -236,3 +236,14 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - Two saves of the same game become two games. Only the first to end counts in career stats.
 - A save that was used in the last ten minutes doesn't move by itself, because an older version of the app may be playing it in another tab. It moves when it is opened.
 - An older version of the app knows the new kind of save file by its number (3) and refuses it. In the database the games are in a collection of their own, which it doesn't touch.
+
+## What league games still needed (December 22, 2026)
+
+- League games tell the engine how rested each pitcher is, from the season's own record. It uses this for how well they pitch and for which reliever the computer brings in.
+- Five pitchers take turns starting: everybody marked SP, then those marked SP/RP, then the others until there are five. A staff of fewer than seven keeps two for relief, so its starters are still tired most days. The team editor makes a team of five pitchers, so more of them would help there. Before, the first one started every game, or everybody marked SP/RP took turns. A season in progress with such a team does this from its next game on, and its starters are rested after about three games.
+- On the new engine the computer doesn't use those who take turns in relief (`startsSoon`), as it never did with pitchers marked SP. Without that, 87% of the starts of such teams were made by a tired pitcher, because they had relieved in between. A manager can still bring them in. Today's engine still uses them in relief.
+- A blown save is now "the other team caught up while this pitcher was in". The log of a game on the new engine says so. Games on today's engine, and those already counted, keep the old rule: as many runs as the lead.
+- Saves go by the whole official rule: also one out with the tying run on base, at bat or on deck, or three innings with any lead. The winning pitcher gets no save or hold. The review measured that one official save in four was missing. A hold still needs a win, which is stricter than the majors.
+- The list of relievers in Manager Mode says who is fresh, tired or spent. The computer always knew.
+- Games outside a league that were over when the app closed, but not in the career stats yet, are counted three seconds after the next start. League games already were, when the league pages open.
+- The tests of a whole season (`seasonOverlap`, `seasonFinish`) run on both engines. On the new one the longest of them play three days instead of fourteen, because its games take about half a second each.

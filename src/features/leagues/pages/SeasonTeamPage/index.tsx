@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { isPlayoffGame, playoffGameOf } from "@blipit/league";
+import { isPlayoffGame, playoffGameOf, resolveRole } from "@blipit/league";
 import { getPitcherFatigueConstants } from "@feat/league/ruleset/pitcherFatigueConstants";
 import type {
   SeasonGameRecord,
@@ -27,6 +27,7 @@ import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import ShirtNumber from "@shared/components/ShirtNumber";
 import StatusPill from "@shared/components/StatusPill";
+import { restOf } from "@shared/components/StatusPill/restOf";
 import { useNavigate, useParams } from "react-router";
 
 import { GameLink, LinkText, PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading, TeamHeader } from "./styles"; // prettier-ignore
@@ -294,16 +295,14 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
             {rosterPitchers.map((pitcher) => {
               const playerId = typeof pitcher.id === "string" ? pitcher.id : "";
               const pitcherName = typeof pitcher.name === "string" ? pitcher.name : playerId;
-              const role = typeof pitcher.pitchingRole === "string" ? pitcher.pitchingRole : "RP";
+              const role =
+                typeof pitcher.pitchingRole === "string"
+                  ? pitcher.pitchingRole
+                  : resolveRole(playerId, snap);
               const ps = playerStateById.get(playerId);
               const availability = ps?.pitcherAvailability ?? 1.0;
               const daysRest = ps?.pitcherDaysRest ?? 0;
-              const pillVariant =
-                availability >= fatigueConstants.spEligibilityThreshold
-                  ? "fresh"
-                  : availability >= 0.25
-                    ? "tired"
-                    : "spent";
+              const pillVariant = restOf(availability, fatigueConstants.spEligibilityThreshold);
               const pillTooltip = `${daysRest} day${daysRest === 1 ? "" : "s"} rest · availability ${Math.round(availability * 100)}%`;
               return (
                 <PitcherRow key={playerId || pitcherName}>
