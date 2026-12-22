@@ -1118,6 +1118,22 @@ The owner on 2026-12-22, about "Who's next?" on the leagues page: it "looks like
 - **Done when:** A tap on the banner starts that league's next season, as "Play season 2" (19.27) does, and it names the league when the banners are of several. It isn't there when no season can follow. The setup says that divisions are drawn once and kept.
 - **Pull request:** [#468](https://github.com/maniator/blipit-legends/pull/468)
 
+### Story 19.36: Trades between leagues
+
+A later idea of the owner's from 2026-12-22, once several leagues can run at once: "Eventually we might want cross league trades etc, but we can put that in the back burner along with mergers etc". Nobody builds it yet. This is about separate leagues, each with its own seasons. Trades inside one league, also a 16-team one, are 19.6.
+
+- **The owner decides first:** when two leagues can trade, since they can be at different points of their seasons, and whether both have to agree to it.
+- **To work out:** what happens to the player's stats, rest and shirt number, and later to their salary and contract (19.19, 19.20).
+- **Depends on:** several leagues at once (19.35, which comes with its own pull request), 19.6
+
+### Story 19.37: League mergers
+
+The second later idea from the owner's message quoted in 19.36: two leagues become one. Nobody builds it yet.
+
+- **The owner decides first:** what a merger is. For example, whether all teams come along, what the new league is called, and whether it can only happen between seasons.
+- **To work out:** league sizes, since a season takes only certain numbers of teams, new divisions, two teams with the same name, and keeping both leagues' champions and stats.
+- **Depends on:** several leagues at once (19.35, which comes with its own pull request), 19.7, 19.29
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.

@@ -826,6 +826,16 @@ development_status:
     status: done
     description: "Story 19.34: PR 468"
 
+  19-36-trades-between-leagues:
+    status: backlog
+    priority: P3
+    description: "LATER: an idea of the owner, after 19.6 and several leagues at once. Its rules first. Story 19.36"
+
+  19-37-league-mergers:
+    status: backlog
+    priority: P3
+    description: "LATER: an idea of the owner, after 19.7 and several leagues at once. Its rules first. Story 19.37"
+
   epic-19-retrospective:
     status: optional
     description: "Epic 19 retrospective"
