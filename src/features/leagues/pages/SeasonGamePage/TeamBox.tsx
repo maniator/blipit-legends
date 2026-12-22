@@ -105,7 +105,13 @@ const StatTable = <Row extends { playerId: string; nameAtGameTime: string }>({
           return (
             <tr key={row.playerId} id={rowId}>
               <NameTd>
-                <PlayerLink type="button" onClick={() => onOpenPlayer(row.playerId, rowId)}>
+                <PlayerLink
+                  type="button"
+                  onClick={(event) => {
+                    // The second tap of a double tap would open the page twice, and Back would seem stuck.
+                    if (event.detail <= 1) onOpenPlayer(row.playerId, rowId);
+                  }}
+                >
                   {row.nameAtGameTime}
                 </PlayerLink>
                 {mark && <PitcherMark> ({mark})</PitcherMark>}
@@ -156,7 +162,7 @@ type Props = {
 };
 
 const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, onOpenPlayer }) => {
-  const { batters, pitchers, names, customTeamId } = team;
+  const { batters, pitchers, names, seasonTeamId } = team;
   const hitNotes = describeHits(batters);
   return (
     <TeamSection aria-label={names.full}>
@@ -165,7 +171,7 @@ const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, onOpe
         <StatTable
           title="Batting"
           label={`${names.full} batting`}
-          rowIdPrefix={`batting-${customTeamId}`}
+          rowIdPrefix={`batting-${seasonTeamId}`}
           rows={batters}
           columns={BATTING_COLUMNS}
           onOpenPlayer={onOpenPlayer}
@@ -185,7 +191,7 @@ const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, onOpe
         <StatTable
           title="Pitching"
           label={`${names.full} pitching`}
-          rowIdPrefix={`pitching-${customTeamId}`}
+          rowIdPrefix={`pitching-${seasonTeamId}`}
           rows={pitchers}
           columns={PITCHING_COLUMNS}
           onOpenPlayer={onOpenPlayer}
