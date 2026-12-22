@@ -55,7 +55,7 @@ export type {
 } from "@feat/saves/storage/types";
 
 // Cross-feature / app-shell types (genuinely shared)
-import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/index";
+import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/playerTypes";
 import type { GameUmpires } from "@feat/gameplay/umpires/types";
 import type { SaveRecord } from "@feat/saves/storage/types";
 

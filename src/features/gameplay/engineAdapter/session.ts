@@ -13,12 +13,7 @@ import {
   startRunning,
 } from "@blipit/engine";
 import type { GameAction, State } from "@feat/gameplay/context/gameStateTypes";
-import type {
-  ManagerChoices,
-  NewEngine,
-  NewGame,
-  NewGameStep,
-} from "@feat/gameplay/context/newEngine";
+import type { ManagerChoices, NewEngine, NewGameStep } from "@feat/gameplay/context/newEngine";
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import { appLog } from "@shared/utils/logger";
 
@@ -37,14 +32,9 @@ import {
 import type { Play } from "./play";
 import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
 import { decisionFor, percent, replyTo } from "./prompts";
+import type { Session } from "./sessionType";
 import { setupFrom, type Side } from "./teams";
 import { show } from "./view";
-
-export interface Session extends NewGame {
-  readonly running: Running;
-  /** Half innings that ended since the game was started or opened, for the keeper to store. */
-  readonly closed: readonly ClosedHalf[];
-}
 
 /**
  * The open question for the screens. One that is asked again word for word keeps its identity, so

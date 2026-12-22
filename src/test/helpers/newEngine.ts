@@ -14,7 +14,7 @@ import type { ModPreset, TeamCustomPlayerOverrides } from "@feat/gameplay/contex
 import { withPlayEvents } from "@feat/gameplay/context/playEvents";
 import reducer from "@feat/gameplay/context/reducer";
 import { newEngine } from "@feat/gameplay/engineAdapter";
-import type { Session } from "@feat/gameplay/engineAdapter/session";
+import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { show } from "@feat/gameplay/engineAdapter/view";
 
 const SPOTS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];

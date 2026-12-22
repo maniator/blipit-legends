@@ -1,7 +1,6 @@
 import type { GameEvent, SavedGame, Side } from "@blipit/engine";
-import type { State } from "@feat/gameplay/context/index";
-
-import type { GameSaveSetup } from "@storage/types";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
+import type { GameSaveSetup } from "@feat/saves/storage/types";
 
 /** `settled` means that everything that follows from the final result has been stored too. */
 export type EngineGameStatus = "live" | "final" | "settled";
