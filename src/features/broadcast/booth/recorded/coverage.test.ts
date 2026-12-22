@@ -74,6 +74,7 @@ describe.each([
     );
     expect(runs.length).toBeGreaterThan(10);
     const words = runs.map(({ lines }) => lines.map(({ text }) => text).join(" "));
-    expect(words.filter((text) => !RUN_WORDS.test(text) && !/ball game|sacrifice fly/i.test(text))).toEqual([]);
+    const tellsOfRuns = /ball game|sacrifice fly|good for (two|three)/i;
+    expect(words.filter((t) => !RUN_WORDS.test(t) && !tellsOfRuns.test(t))).toEqual([]);
   });
 });
