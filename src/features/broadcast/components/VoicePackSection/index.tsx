@@ -86,6 +86,12 @@ const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
       {state.status === "ready" && (
         <>
           <Note role="status">Studio voices are downloaded ({megabytes(state.bytes)}).</Note>
+          {voice?.kind === "device" && !voice.reason && !voice.muted && (
+            <Note>
+              This device is trying them out. If it&rsquo;s fast enough, they take over in the first
+              few minutes.
+            </Note>
+          )}
           <QuietButton type="button" onClick={remove}>
             Remove studio voices
           </QuietButton>

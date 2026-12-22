@@ -3,6 +3,10 @@ import { defineConfig, devices } from "@playwright/test";
 const isCI = !!process.env.CI;
 const takeScreenshots = !!process.env.PLAYWRIGHT_SCREENSHOTS;
 
+// 3D Broadcast specs draw 3D without a graphics card, which is slow. They have their own
+// project and their own workflow (playwright-3d.yml), so the other tests don't wait for them.
+const BROADCAST_3D = "**/broadcast{,-*}.spec.ts";
+
 export default defineConfig({
   testDir: "./e2e/tests",
   fullyParallel: true,
@@ -52,10 +56,20 @@ export default defineConfig({
         ]
       : []),
 
+    // ── 3D Broadcast ───────────────────────────────────────────────────────
+    // Chromium only: the specs set their own viewports to cover phones and tablets.
+    {
+      name: "broadcast",
+      testMatch: BROADCAST_3D,
+      grepInvert: /@flaky/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
+    },
+
     // ── All other tests ────────────────────────────────────────────────────
     {
       name: "desktop",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/take-screenshots.spec.ts",
@@ -67,6 +81,7 @@ export default defineConfig({
     {
       name: "tablet",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
@@ -79,6 +94,7 @@ export default defineConfig({
     {
       name: "iphone-15-pro-max",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
@@ -91,6 +107,7 @@ export default defineConfig({
     {
       name: "iphone-15",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
@@ -103,6 +120,7 @@ export default defineConfig({
     {
       name: "pixel-7",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
@@ -115,6 +133,7 @@ export default defineConfig({
     {
       name: "pixel-5",
       testIgnore: [
+        BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",

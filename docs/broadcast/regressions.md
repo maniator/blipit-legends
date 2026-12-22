@@ -26,10 +26,12 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Scoreboard cut off on an upright phone           | `regressions/cameras`                                |
 | Pixelated picture                                | `regressions/picture`                                |
 | Blank frame when the picture changes size        | `regressions/picture`                                |
+| Picture freezes as the loading bar goes away     | `renderer/scene/rehearsal`                           |
 | Free view leaves the park, no way back           | `renderer/cameras/FreeCamera`                        |
 | Hats float, helmets clip                         | `renderer/characters/headgear`                       |
 | Fans' hands come off, people in the aisles split | `renderer/ballpark/crowd/joined`                     |
 | Page cannot scroll, controls cut off on phones   | `e2e/tests/broadcast.spec.ts`                        |
+| Picture-in-Picture squished on an Android phone  | `floating/useFloatingWindow`                         |
 
 ## Only a person can judge
 
