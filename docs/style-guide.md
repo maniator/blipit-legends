@@ -252,11 +252,12 @@ const SmallButton = styled.button`
 
 When applying `::before` hit-area expansion to **adjacent buttons in a flex row**, the `gap` between them **must be ≥ 2 × inset** to prevent overlapping hit areas. Overlapping pseudo-elements mis-route taps to the wrong button.
 
-| Component               | Button size | Inset                      | Required gap                                           |
-| ----------------------- | ----------- | -------------------------- | ------------------------------------------------------ |
-| `HelpButton`            | 25px        | −5px desktop / −3px mobile | 10px desktop / 6px mobile (Controls gap provides this) |
-| `ActionBtn` (save card) | 32px height | −6px                       | ≥ 12px (`spacing.md`)                                  |
-| Modal close buttons     | 28px        | −8px                       | N/A (isolated, no adjacent button)                     |
+| Component               | Button size | Inset                             | Required gap                                           |
+| ----------------------- | ----------- | --------------------------------- | ------------------------------------------------------ |
+| `HelpButton`            | 25px        | −5px desktop / −3px mobile        | 10px desktop / 6px mobile (Controls gap provides this) |
+| `ActionBtn` (save card) | 32px height | −6px                              | ≥ 12px (`spacing.md`)                                  |
+| Modal close buttons     | 28px        | −8px                              | N/A (isolated, no adjacent button)                     |
+| `AttributionLink`       | 16px text   | −16px top, −12px bottom and sides | 16px above, 12px below; its neighbors don't expand     |
 
 **Pre-PR checklist item:** Before submitting a PR that adds or changes `::before` inset on any button in a flex container, verify the adjacent `gap` value satisfies `gap ≥ 2 × |inset|`.
 
