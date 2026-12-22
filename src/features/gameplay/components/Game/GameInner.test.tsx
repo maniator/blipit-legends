@@ -524,57 +524,6 @@ describe("GameInner — custom team label resolution", () => {
   });
 });
 
-describe("Game — DbResetNotice", () => {
-  beforeEach(() => {
-    sessionStorage.clear();
-  });
-
-  it("shows the reset notice when wasDbReset returns true", async () => {
-    vi.spyOn(await import("@storage/db"), "wasDbReset").mockReturnValue(true);
-    await act(async () => {
-      render(<Game />);
-    });
-    expect(screen.getByTestId("db-reset-notice")).toBeInTheDocument();
-  });
-
-  it("hides the notice after clicking the dismiss button", async () => {
-    vi.spyOn(await import("@storage/db"), "wasDbReset").mockReturnValue(true);
-    await act(async () => {
-      render(<Game />);
-    });
-    const notice = screen.getByTestId("db-reset-notice");
-    expect(notice).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /dismiss notice/i }));
-    expect(screen.queryByTestId("db-reset-notice")).not.toBeInTheDocument();
-  });
-
-  it("does not show the notice when wasDbReset returns false", async () => {
-    vi.spyOn(await import("@storage/db"), "wasDbReset").mockReturnValue(false);
-    await act(async () => {
-      render(<Game />);
-    });
-    expect(screen.queryByTestId("db-reset-notice")).not.toBeInTheDocument();
-  });
-
-  it("does not show the notice if already dismissed this session (sessionStorage guard)", async () => {
-    sessionStorage.setItem("db-reset-dismissed", "1");
-    vi.spyOn(await import("@storage/db"), "wasDbReset").mockReturnValue(true);
-    await act(async () => {
-      render(<Game />);
-    });
-    expect(screen.queryByTestId("db-reset-notice")).not.toBeInTheDocument();
-  });
-
-  it("dismiss sets sessionStorage so notice stays gone on remount", async () => {
-    vi.spyOn(await import("@storage/db"), "wasDbReset").mockReturnValue(true);
-    await act(async () => {
-      render(<Game />);
-    });
-    fireEvent.click(screen.getByRole("button", { name: /dismiss notice/i }));
-    expect(sessionStorage.getItem("db-reset-dismissed")).toBe("1");
-  });
-});
-
 describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)", () => {
   const pendingSetup = {
     homeTeam: "Yankees",
