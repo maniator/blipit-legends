@@ -4,9 +4,9 @@ import styled, { css } from "styled-components";
 /**
  * Height of the fixed log panel on mobile.  Must stay in sync between
  * `LogPanel` (height) and `GameDiv` (padding-bottom) so the field area
- * is never obscured by the log. The substitution panel covers the same strip.
+ * is never obscured by the log.
  */
-export const MOBILE_LOG_HEIGHT = "33dvh";
+const MOBILE_LOG_HEIGHT = "33dvh";
 
 /**
  * With the 3D picture, the page always scrolls below desktop size: browser bars can leave very
@@ -71,17 +71,14 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
     overflow: hidden;
     padding: ${({ theme }) => theme.spacing.lg};
 
-    /* Phones held sideways and other low screens: scroll, or an open panel ends out of reach. */
+    /* Phones held sideways and other low windows: too short for the field and the stats at once. */
     ${mq.shortNotMobile} {
-      height: auto;
-      min-height: 100dvh;
-      overflow: visible;
+      overflow-y: auto;
     }
   }
 
   ${mq.mobile} {
     height: 100dvh;
-    /* Scrolls only when the controls and a waiting decision do not fit above the log. */
     overflow: hidden auto;
     overflow-anchor: none;
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
@@ -110,6 +107,10 @@ export const GameBody = styled.div<{ $single?: boolean }>`
     min-height: 0;
     margin-top: ${({ theme }) => theme.spacing.s10};
     gap: ${({ theme }) => theme.spacing.md};
+
+    ${mq.shortNotMobile} {
+      flex: none;
+    }
   }
 
   ${mq.mobile} {
@@ -137,32 +138,6 @@ export const LoadingScreen = styled.p`
   text-align: center;
   margin: ${({ theme }) => theme.spacing.s48} auto;
   font-family: monospace;
-`;
-
-export const DbResetNotice = styled.div`
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 9999;
-  background: ${({ theme }) => theme.colors.bgWarn};
-  color: ${({ theme }) => theme.colors.textPrimary};
-  padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.lg};
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing.md};
-  font-size: ${({ theme }) => theme.fontSizes.subLg};
-
-  button {
-    background: none;
-    border: 1px solid ${({ theme }) => theme.colors.borderWhiteAlpha};
-    color: ${({ theme }) => theme.colors.textPrimary};
-    cursor: pointer;
-    padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.sm};
-    border-radius: ${({ theme }) => theme.radii.sm};
-    font-size: ${({ theme }) => theme.fontSizes.bodyLg};
-  }
 `;
 
 /**
@@ -213,6 +188,11 @@ export const LogPanel = styled.div`
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+
+    /* All of it shows, and the page scrolls to it. */
+    ${mq.shortNotMobile} {
+      flex: none;
+    }
   }
 
   ${mq.mobile} {

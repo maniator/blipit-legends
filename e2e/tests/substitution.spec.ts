@@ -7,7 +7,7 @@
  * 3. Substitution panel shows batter and pitcher sections
  * 4. Panel can be closed without making a change
  * 5. A pinch runner takes over the base, the lineup slot and nothing else
- * 6. On short phones every control can be reached, also while a decision waits
+ * 6. On low screens every control and the stats can be reached while a decision waits
  */
 import { expect, type Locator, test } from "@playwright/test";
 
@@ -93,7 +93,9 @@ test.describe("Manager Substitution Panel", () => {
     ).toHaveCount(0);
   });
 
-  test("every control can be reached on short phones while a decision waits", async ({ page }) => {
+  test("every control and the stats can be reached on low screens while a decision waits", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 664 });
     await loadFixture(
       page,
@@ -104,11 +106,16 @@ test.describe("Manager Substitution Panel", () => {
     await expect(decision).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: /^substitution$/i }).click();
     const panel = page.getByTestId("substitution-panel");
+    const stats = page.getByTestId("log-panel");
 
-    // Playwright's own scrolling also moves containers that a finger can't, so check what a
-    // person can reach by scrolling the page, or the panel, above the strip that covers it.
-    const isOnTop = (control: Locator) =>
+    // Playwright's own scrolling also moves containers that a finger can't, so scroll only the
+    // page, and check that nothing covers the control then.
+    const canReach = (control: Locator) =>
       control.evaluate((el) => {
+        const main = document.querySelector("main")!;
+        if (getComputedStyle(main).overflowY === "auto") {
+          main.scrollTop += el.getBoundingClientRect().top - 8;
+        }
         const { x, y, width, height } = el.getBoundingClientRect();
         const top = document.elementFromPoint(x + width / 2, y + height / 2);
         return el === top || el.contains(top);
@@ -120,64 +127,33 @@ test.describe("Manager Substitution Panel", () => {
       [320, 568],
       [390, 844],
       [640, 360],
+      [852, 393],
+      [915, 412],
+      [932, 430],
+      [1000, 600],
+      [1000, 700],
     ]) {
       await page.setViewportSize({ width, height });
-      const size = `${width}x${height}`;
-      for (const button of await decision.getByRole("button").all()) {
-        await button.evaluate((el) => {
-          const main = document.querySelector("main")!;
-          if (getComputedStyle(main).overflowY !== "auto") return;
-          main.scrollTop += el.getBoundingClientRect().top - window.innerHeight / 3;
-        });
-        expect(await isOnTop(button), `${await button.textContent()} at ${size}`).toBe(true);
-      }
-      for (const control of await panel.locator("select, button").all()) {
+      for (const control of await panel.or(decision).locator("select, button").all()) {
         const name = (await control.getAttribute("aria-label")) ?? (await control.textContent());
-        await panel.evaluate(
-          (el, y) => {
-            el.scrollTop += y - el.getBoundingClientRect().top - el.clientHeight / 2;
-          },
-          (await control.boundingBox())!.y,
-        );
-        expect(await isOnTop(control), `${name} at ${size}`).toBe(true);
+        expect(await canReach(control), `${name} at ${width}x${height}`).toBe(true);
       }
     }
-  });
 
-  test("every control can be reached by scrolling the page on phones held sideways", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 852, height: 393 });
-    await loadFixture(
-      page,
-      "pending-decision-pinch-hitter.json",
-      "pending-decision-pinch-hitter-teams.json",
-    );
-    const decision = page.getByTestId("manager-decision-panel");
-    await expect(decision).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("button", { name: /^substitution$/i }).click();
-    const panel = page.getByTestId("substitution-panel");
-
+    // Nothing of the stats is cut off: the page scrolls to them instead.
+    await decision.getByRole("button", { name: "Skip" }).click();
+    await expect(decision).toBeHidden();
     for (const [width, height] of [
-      [852, 393],
-      [932, 430],
+      [780, 360],
+      [915, 412],
+      [1000, 600],
+      [1000, 700],
     ]) {
       await page.setViewportSize({ width, height });
-      for (const control of [
-        panel.getByRole("button", { name: "Send In to Run" }),
-        decision.getByRole("button", { name: "Skip" }),
-      ]) {
-        // Only the page itself scrolls under a finger; hidden containers do not.
-        const inView = await control.evaluate((el) => {
-          document.querySelector("main")!.scrollTop = 0;
-          window.scrollTo(0, 0);
-          window.scrollTo(0, el.getBoundingClientRect().top - window.innerHeight / 2);
-          const { x, y, width, height } = el.getBoundingClientRect();
-          const top = document.elementFromPoint(x + width / 2, y + height / 2);
-          return el === top || el.contains(top);
-        });
-        expect(inView, `${await control.textContent()} at ${width}x${height}`).toBe(true);
-      }
+      const hidden = await stats.evaluate((el) => el.scrollHeight - el.clientHeight);
+      expect(hidden, `stats at ${width}x${height}`).toBeLessThanOrEqual(1);
+      const last = stats.getByRole("button", { name: /play-by-play/i });
+      expect(await canReach(last), `play-by-play at ${width}x${height}`).toBe(true);
     }
   });
 });

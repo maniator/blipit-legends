@@ -9,12 +9,12 @@ import { appLog } from "@shared/utils/logger";
 import { RxDatabaseProvider } from "rxdb/plugins/react";
 
 import type { BallgameDb } from "@storage/db";
-import { getDb, wasDbReset } from "@storage/db";
+import { getDb } from "@storage/db";
 import type { ExhibitionGameSetup } from "@storage/types";
 import type { SaveRecord } from "@storage/types";
 
 import GameInner from "./GameInner";
-import { DbResetNotice, LoadingScreen } from "./styles";
+import { LoadingScreen } from "./styles";
 
 type Props = {
   onBackToHome?: () => void;
@@ -49,7 +49,6 @@ const Game: React.FunctionComponent<Props> = ({
 }) => {
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
-  const [dbResetNotice, setDbResetNotice] = React.useState(false);
 
   // Cancel any in-flight TTS when the game page unmounts (e.g. user navigates away).
   React.useEffect(() => {
@@ -68,14 +67,7 @@ const Game: React.FunctionComponent<Props> = ({
 
   React.useEffect(() => {
     getDb()
-      .then((resolvedDb) => {
-        // Show the reset notice at most once per browser session even if the
-        // component unmounts and remounts (e.g. route change).
-        if (wasDbReset() && sessionStorage.getItem("db-reset-dismissed") !== "1") {
-          setDbResetNotice(true);
-        }
-        setDb(resolvedDb);
-      })
+      .then(setDb)
       .catch((err: unknown) => appLog.error("DB init failed:", err));
   }, []);
 
@@ -94,25 +86,6 @@ const Game: React.FunctionComponent<Props> = ({
       database={db as unknown as Parameters<typeof RxDatabaseProvider>[0]["database"]}
     >
       <GameProviderWrapper onDispatch={onDispatch} announcePreprocessor={announcePreprocessor}>
-        {dbResetNotice && (
-          <DbResetNotice data-testid="db-reset-notice">
-            <span>
-              Your local game data (saves, events, teams, and custom teams) was reset due to an app
-              update. Sorry for the inconvenience!
-            </span>
-            <button
-              type="button"
-              aria-label="Dismiss notice"
-              title="Dismiss notice"
-              onClick={() => {
-                sessionStorage.setItem("db-reset-dismissed", "1");
-                setDbResetNotice(false);
-              }}
-            >
-              ×
-            </button>
-          </DbResetNotice>
-        )}
         <GameInner
           actionBufferRef={actionBufferRef}
           onBackToHome={onBackToHome}

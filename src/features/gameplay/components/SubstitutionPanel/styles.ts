@@ -1,30 +1,7 @@
-import { MOBILE_LOG_HEIGHT } from "@feat/gameplay/components/Game/styles";
 import { mq } from "@shared/utils/mediaQueries";
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 
-/** Covers the stats at the bottom and scrolls, so that a waiting decision above stays in reach. */
-const sheet = css`
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 11;
-  box-sizing: border-box;
-  height: ${MOBILE_LOG_HEIGHT};
-  margin: 0;
-  padding: 0 ${({ theme }) => theme.spacing.md} env(safe-area-inset-bottom);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-radius: 0;
-`;
-
-const sheetHeader = css`
-  position: sticky;
-  top: 0;
-  margin-bottom: 0;
-  padding: ${({ theme }) => theme.spacing.s6} 0;
-  background: ${({ theme }) => theme.colors.bgSurface};
-`;
-
-export const Panel = styled.div<{ $sheet: boolean }>`
+export const Panel = styled.div`
   background: ${({ theme }) => theme.colors.bgSurface};
   border: 1px solid ${({ theme }) => theme.colors.borderCard};
   border-radius: ${({ theme }) => theme.radii.lg};
@@ -36,19 +13,14 @@ export const Panel = styled.div<{ $sheet: boolean }>`
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.md};
     max-width: 100%;
-    ${({ $sheet }) => $sheet && sheet}
   }
 `;
 
-export const PanelHeader = styled.div<{ $sheet: boolean }>`
+export const PanelHeader = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: ${({ theme }) => theme.spacing.s10};
-
-  ${mq.mobile} {
-    ${({ $sheet }) => $sheet && sheetHeader}
-  }
 `;
 
 export const PanelTitle = styled.h4`

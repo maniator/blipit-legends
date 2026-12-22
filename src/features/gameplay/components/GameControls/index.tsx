@@ -16,6 +16,8 @@ import {
   AutoPlayGroup,
   Button,
   Controls,
+  DecisionArea,
+  DecisionSheet,
   HelpButton,
   PausePlayButton,
   SpeedLabel,
@@ -255,9 +257,7 @@ const GameControls: React.FunctionComponent<Props> = ({
               onToggleAnnouncementMute={handleToggleAnnouncementMute}
               onToggleAlertMute={handleToggleAlertMute}
             />
-            {gameStarted && managerModeAllowed && (
-              <ManagerModeControls {...managerControls} substitutionSheet />
-            )}
+            {gameStarted && managerModeAllowed && <ManagerModeControls {...managerControls} />}
             {gameStarted && <ManagerDecisionValuesPanel {...tuning} />}
           </AutoPlayGroup>
         )}
@@ -279,7 +279,11 @@ const GameControls: React.FunctionComponent<Props> = ({
       )}
       {!inBroadcast && gameStarted && managerMode && (
         <React.Suspense fallback={null}>
-          <DecisionPanel strategy={strategy} />
+          <DecisionArea>
+            <DecisionSheet>
+              <DecisionPanel strategy={strategy} />
+            </DecisionSheet>
+          </DecisionArea>
         </React.Suspense>
       )}
     </>

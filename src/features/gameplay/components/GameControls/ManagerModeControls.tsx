@@ -22,7 +22,6 @@ type Props = {
   onManagedTeamChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onRequestNotifPermission: () => void;
   onSubstituted?: () => void;
-  substitutionSheet?: boolean;
 };
 
 /** Inner sub-component that accesses game context for the substitution button. */
@@ -31,8 +30,7 @@ const SubstitutionButton: React.FunctionComponent<{
   teams: string[];
   strategy: Strategy;
   onSubstituted?: () => void;
-  substitutionSheet?: boolean;
-}> = ({ managedTeam, teams, strategy, onSubstituted, substitutionSheet }) => {
+}> = ({ managedTeam, teams, strategy, onSubstituted }) => {
   const {
     dispatch,
     lineupOrder,
@@ -85,7 +83,6 @@ const SubstitutionButton: React.FunctionComponent<{
           substitutedOut={substitutedOut[managedTeam]}
           pitcherRoles={pitcherRoles}
           pitcherBattersFaced={pitcherBattersFaced[managedTeam]}
-          sheet={substitutionSheet}
           runnerIds={
             atBat === managedTeam
               ? (baseRunnerIds ?? []).map((id, base) => (baseLayout[base] ? id : null))
@@ -124,7 +121,6 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
   onManagedTeamChange,
   onRequestNotifPermission,
   onSubstituted,
-  substitutionSheet,
 }) => (
   <>
     <ToggleLabel>
@@ -161,7 +157,6 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             teams={teams}
             strategy={strategy}
             onSubstituted={onSubstituted}
-            substitutionSheet={substitutionSheet}
           />
         )}
         {notifPermission === "granted" && (
