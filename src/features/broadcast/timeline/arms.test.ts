@@ -76,7 +76,8 @@ describe("a pinch hitter", () => {
           const hitter = script.actors.find((actor) => actor.playerId === id);
           if (!hitter) return;
           expect(armsInside(hitter, script.duration)).toEqual([]);
-          if (event.kind !== "pinch_hitter") return;
+          // Another pinch hitter may be sent up for them right after.
+          if (event.kind !== "pinch_hitter" || event.inId !== id) return;
           expect(hitter.segments.every(({ params }) => params.side === side)).toBe(true);
           for (let t = 0; t < script.duration; t += 0.1)
             expect(sampleRoot(hitter, t).speed).toBeLessThan(2.4);
