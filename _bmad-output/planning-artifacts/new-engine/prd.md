@@ -580,7 +580,7 @@ Averages can be right while every game looks alike. So shutouts, blowouts and on
 
 - Swinging, pitching, fielding or running yourself. The seats are there; the controls are not.
 - New manager decisions or any redesign of a screen.
-- Ball and strike challenges. They come first after version 1, since you already approved them. If they reach today's engine before the switch, they count as part of Manager Mode and move into version 1.
+- Ball and strike challenges. They come much later, once the new engine is settled, and removing the old engine doesn't wait for them. If they reach today's engine before the switch, they count as part of Manager Mode and move into version 1.
 - Pickoffs, long rundowns, balks, stealing home, interference.
 - Injuries, trades, multiplayer.
 
@@ -594,15 +594,17 @@ flowchart LR
   c -. "go back, until the old one is removed" .-> a
 ```
 
-| Step               | What has to be true                                                                                                                                                                                                                                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hidden to opt-in   | Every Manager Mode item passes, and so does every check in FR-1 to FR-37, on test games                                                                                                                                                                                                                          |
-| Opt-in to default  | Every realism range is met. 50 full browser games finish on phone, tablet and desktop sizes. NFR-1 and NFR-2 are met on a real phone. You watch three full games and nothing breaks the TV illusion. Going back has been rehearsed                                                                               |
-| Old engine removed | Straight after it becomes the default. Every check above has passed, so has every line under [Fixes that must carry over](#fixes-that-must-carry-over), no bug that loses data or a manager function is open, and the backup file and the viewer for old saves are live. No waiting period, since this is a beta |
+| Step               | What has to be true                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hidden to opt-in   | Every Manager Mode item passes, and so does every check in FR-1 to FR-37, on test games                                                                                                                                                                                                                                                                                                                  |
+| Opt-in to default  | Every realism range is met. 50 full browser games finish on phone, tablet and desktop sizes. NFR-1 and NFR-2 are met on a real phone. You watch three full games and nothing breaks the TV illusion, and you say yes to the switch. Going back has been rehearsed                                                                                                                                        |
+| Old engine removed | You say yes to removing it, a separate yes from the switch. It can be straight after it becomes the default. Every check above has passed, so has every line under [Fixes that must carry over](#fixes-that-must-carry-over) except challenges, no bug that loses data or a manager function is open, and the backup file and the viewer for old saves are live. No waiting period, since this is a beta |
 
 **Going back** is possible until the old engine is removed, and means new exhibition games start on it again. A season begun on the new engine stays on it. After that, problems are fixed forward. We never go back by putting an older version of the app online, because it may not open a newer database.
 
-**While both exist, nothing is built twice.** Fixes already written finish in today's game. New gameplay work goes only into the new engine, and so do really played skipped league games. After that, today's engine gets fixes only for crashes, lost data and wrong scores, and each one joins the list below.
+**Merging a piece is not switching.** Each piece merges once its reviews and checks pass. Making the new engine the default, and removing the old one, each need your own yes.
+
+**While both exist, nothing is built twice.** Fixes already written finish in today's game, really played skipped league games ([379](https://github.com/maniator/blipit-legends/pull/379)) among them. New gameplay work goes only into the new engine. After that, today's engine gets fixes only for crashes, lost data and wrong scores, and each one joins the list below.
 
 ### Fixes that must carry over
 
@@ -657,6 +659,15 @@ Every line needs a passing test on the new engine before the old one can be remo
 | Game review of skipped games                                                   | Results show extra innings                                                                                                                                                                                                                                                                                               | Screen test on a ten-inning result                                                                                                       | 5               | To do                        |
 
 **[Pull request 331](https://github.com/maniator/blipit-legends/pull/331), real hit locations and fielding, finishes in today's game** with no more tuning. It is written, and it is the source of the new engine's fielding rules. What it doesn't do yet goes only into the new engine: bunts as real balls, runners thrown out going for an extra base, relays, balls off the wall, and foul pop-ups that get caught.
+
+**Also on the list**, from the backlog review of 2026-12-22. These count like the lines above:
+
+| What must stay fixed                                                                                                                                                                                          | Test                                                    | Piece | Now                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ----- | ------------------------------------- |
+| Two different seed texts are two different games, whatever their length or signs. Besides the hyphen above: `worldseries2026` and `worldseries2027` are the same game today, and very long texts all become 0 | Each pair gives different games                         | 4     | To do                                 |
+| A sacrifice bunt that scores a run gives the batter a run batted in                                                                                                                                           | A box score with a run-scoring sacrifice bunt           | 3     | Half: the engine does it, no test yet |
+| "Save current game" during a season game can't make a copy whose stats count twice. Today the copy has no link to the season                                                                                  | Finish both the game and the copy: the stats count once | 5     | To do                                 |
+| No error is logged when a manager's decision runs out                                                                                                                                                         | Let one run out on a new game, with an empty error log  | 4     | To do                                 |
 
 ### Brought over from pull request 270
 
@@ -750,7 +761,6 @@ None of these stops piece 1.
 ### Assumed, not confirmed
 
 - You are the final judge of whether it looks like TV.
-- Challenges come straight after version 1.
 - The umpire miss rate follows the majors rather than the 1% to 7% first guess.
 
 ## Manager Mode checklist
