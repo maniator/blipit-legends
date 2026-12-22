@@ -8,6 +8,7 @@ export type {
   PlayerRecord,
   TeamBatterPlayer,
   TeamColors,
+  TeamLogoChoice,
   TeamPitcherPlayer,
   TeamPlayer,
   TeamPlayerBatting,

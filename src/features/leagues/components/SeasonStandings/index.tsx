@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { deriveDivisionStandings, deriveStandings, type TieBreak } from "@blipit/league";
 import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 
 import DivisionTables from "./DivisionTables";
@@ -49,6 +50,7 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
     };
   }, [season, seasonTeams, games]);
   const nameById = new Map(seasonTeams.map((team) => [team.id, seasonTeamName(team)]));
+  const logos = useSeasonLogos(seasonTeams);
   const managedTeam = seasonTeams.find(
     ({ customTeamId }) => customTeamId === season.userCustomTeamId,
   );
@@ -64,6 +66,7 @@ const SeasonStandings: React.FunctionComponent<Props> = ({
         tables={tables}
         seasonId={season.id}
         nameById={nameById}
+        logos={logos}
         managedTeamId={managedTeam?.id}
       />
       {isTieShown && (

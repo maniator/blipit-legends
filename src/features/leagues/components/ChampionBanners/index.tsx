@@ -3,8 +3,9 @@ import * as React from "react";
 import type { SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { formatRecord } from "@feat/leagues/components/SeasonRecap/format";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
+import { seasonTeamLogo } from "@feat/leagues/utils/seasonTeamLogo";
 import { seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
-import Icon from "@shared/components/Icon";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import { teamColorsOf, textOn } from "@shared/utils/teamColors";
 
 import type { TeamRecord } from "@storage/types";
@@ -63,14 +64,13 @@ const ChampionBanners: React.FunctionComponent<Props> = ({ seasons, roomForNext 
         const champion = championById.get(season.championTeamId ?? "");
         if (!champion) return null;
         const { full, short } = seasonTeamNames(champion);
-        const colors = teamColorsOf(
-          clubById.get(champion.customTeamId) ?? { id: champion.customTeamId },
-        );
+        const logo = clubById.get(champion.customTeamId) ?? seasonTeamLogo(champion);
+        const colors = teamColorsOf(logo);
         return (
           <li key={season.id}>
             <BannerLink to={`/leagues/${season.id}`} aria-label={`${season.name}: ${full}`}>
               <Banner $colors={colors} $ink={textOn(colors.primary)}>
-                <Icon name="trophy" size={26} />
+                <TeamLogo team={logo} size={44} />
                 <BannerTeam>{short}</BannerTeam>
                 {champion.wins > 0 && <BannerRecord>{formatRecord(champion)}</BannerRecord>}
               </Banner>

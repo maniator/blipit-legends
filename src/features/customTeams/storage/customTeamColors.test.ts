@@ -113,3 +113,41 @@ describe("team colors in exported files", () => {
     );
   });
 });
+
+describe("picked mascots", () => {
+  const FOX = { mascot: "fox" };
+
+  it("are saved with a new team", async () => {
+    const id = await store.createCustomTeam({ ...input(), logo: FOX });
+    expect((await store.getCustomTeam(id))?.logo).toEqual(FOX);
+  });
+
+  it("can change during a season, alone or with the colors, and go back to the name's", async () => {
+    const id = await store.createCustomTeam(input());
+    await lockInSeason(id);
+    await store.updateCustomTeam(id, { logo: FOX });
+    expect((await store.getCustomTeam(id))?.logo).toEqual(FOX);
+    await store.updateCustomTeam(id, { colors: COLORS, logo: null });
+    const team = await store.getCustomTeam(id);
+    expect(team?.logo).toBeUndefined();
+    expect(team?.colors).toEqual(COLORS);
+    await expect(store.updateCustomTeam(id, { logo: FOX, city: "Reno" })).rejects.toThrow(
+      CustomTeamLockedError,
+    );
+  });
+
+  it("survive an export and import, and bad ones are ignored", async () => {
+    const bad = { mascot: "<svg onload=x>" };
+    await store.importCustomTeams(
+      exportCustomTeams([
+        makeTeam({ id: "ct_in", logo: FOX }),
+        makeTeam({ id: "ct_bad", name: "Rockets", logo: bad }),
+      ]),
+      { allowDuplicatePlayers: true },
+    );
+    expect((await store.getCustomTeam("ct_in"))?.logo).toEqual(FOX);
+    const team = await store.getCustomTeam("ct_bad");
+    expect(team?.name).toBe("Rockets");
+    expect(team?.logo).toBeUndefined();
+  });
+});

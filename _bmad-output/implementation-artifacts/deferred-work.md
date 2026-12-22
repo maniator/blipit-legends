@@ -79,6 +79,13 @@ From the game review of [#400](https://github.com/maniator/blipit-legends/pull/4
 - Highlights can't be paused.
 - Sound and full screen can't be reached while highlights run, except by leaving them.
 
+## Team logos
+
+From the code review of story 21.10:
+
+- Once a team is deleted, its finished seasons draw it in automatic colors with the mascot from its name, and career stats and saved games show no logo for it. Saving the colors and mascot when a season ends would fix the seasons.
+- The letters for caps (`art/capLetters`) are drawn but not loaded by the app until 3D caps use them.
+
 ## Leagues in two tabs
 
 From the code review of story 19.28, older than that change. Not confirmed:

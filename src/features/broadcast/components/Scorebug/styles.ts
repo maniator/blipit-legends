@@ -66,6 +66,15 @@ export const TeamRow = styled.div<{ $color: string; $ink: string }>`
   }
 `;
 
+/** A phone has no room for it beside three letters. */
+export const BugLogo = styled.span`
+  display: flex;
+
+  ${cq.phone} {
+    display: none;
+  }
+`;
+
 export const Abbreviation = styled.span`
   color: inherit;
   flex: 1;
