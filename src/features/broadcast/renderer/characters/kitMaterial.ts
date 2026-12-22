@@ -200,7 +200,7 @@ void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometry
 /** Every sheet is read, whichever is used, so that neighbouring pixels agree on the mip level. */
 const KIT_BUMPS = `vec3 mapN = vSheet > 2.5 ? vec3( 0.0, 0.0, 1.0 ) : mix( texture2D( normalMap, vNormalMapUv ), texture2D( clothNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0;
 // Folds of thin pants show in any light.
-mapN.xy *= 1.0 + 0.6 * step( 1.5, vSheet ) * step( vSheet, 2.5 )`;
+mapN.xy *= 1.0 + 0.9 * step( 1.5, vSheet ) * step( vSheet, 2.5 )`;
 
 const FACING = "float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;";
 /**

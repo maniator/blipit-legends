@@ -124,8 +124,16 @@ def paint_pants(s):
     fan = np.sin(angle * 11 + np.where(x < 0, 0.4, 2.1) + 14 * reach + np.where(front, 0, 1.3))
     fan *= np.clip((away - 0.008) / 0.03, 0, 1) * np.clip((reach - 0.02) / 0.03, 0, 1) * np.clip((0.17 - reach) / 0.10, 0, 1)
     fan *= np.where(angle > -0.9, 1, 0) * (0.65 + 0.35 * np.sin(angle * 3 + x * 30))
-    s.height += 0.0016 * fan
-    s.shade *= 1 - 0.07 * np.clip(-fan, 0, 1)
+    # Cloth is pulled aslant over the hip, and gathers behind the knee and under the seat.
+    pull = np.sin((y + 0.55 * away) * 150 + 9 * np.sin(away * 17 + np.where(x < 0, 0, 2)))
+    pull *= np.exp(-(((y - 0.925) / 0.045) ** 2) - ((away - 0.115) / 0.040) ** 2) * front
+    knee = j["calf_l"][1]
+    gather = np.sin((y + 0.35 * np.abs(away - 0.11)) * 190 + 5 * np.sin(away * 40 + np.where(x < 0, 1, 3)))
+    gather *= np.exp(-(((y - knee) / 0.055) ** 2)) + 0.8 * np.exp(-(((y - 0.80) / 0.035) ** 2))
+    gather *= np.clip((-0.02 - z) / 0.03, 0, 1)
+    folds = 1.5 * fan + 0.8 * pull + 0.8 * gather
+    s.height += 0.0016 * folds
+    s.shade *= 1 + 0.07 * np.clip(folds, -1.5, 1.0)
     # The fly folds over from the wearer's left and curves in at its foot.
     seam(front & (y > 0.865), x, deep=0.0018)
     edge = 0.034 * np.sqrt(np.clip((y - 0.905) / 0.045, 0, 1))
@@ -309,9 +317,10 @@ def paint(athlete, parts, near, size):
             crease = sum(hollows(part.v, part.f, part.n, steps) / depth for steps, depth in ((8, 0.0011), (40, 0.0050)))
             trousers = part.name.startswith("pants")
             if trousers:  # deep folds, which would all come out as one flat gray with hard edges
-                crease = 0.6 * even(crease, part.f, 3)
+                crease = 0.8 * even(crease, part.f, 2)
             crease = gather(owner, bary, part.f, crease[:, None])[hit][:, 0]
-            shade *= 1 - (0.30 if trousers else 0.20) * np.tanh(crease)
+            # Pants stay a little below white, so that ridges can be lighter than the cloth around them.
+            shade *= (0.92 if trousers else 1) * (1 - (0.24 if trousers else 0.20) * np.tanh(crease))
         if part.name == "glove":
             fold = sum(hollows(part.v, part.f, part.n, steps) / depth for steps, depth in ((6, 0.0006), (30, 0.0030)))
             shade *= 1 - 0.24 * np.clip(gather(owner, bary, part.f, fold[:, None])[hit][:, 0], -0.4, 1.8)
