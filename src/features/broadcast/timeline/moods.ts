@@ -1,13 +1,14 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { HOME, RUBBER } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
 import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
 import type { BattedResult, PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import { cosmeticFor, styleOf } from "./cosmetic";
 import { deliveryOf } from "./delivery";
 import { mouthFor } from "./mouths";
+import type { PlunkReaction } from "./plunkReaction";
+import { isPlunkReaction } from "./plunkReaction";
 import { sampleRoot } from "./sampling";
 import type { ActorTrack, PlayScript } from "./types";
 import { weariness } from "./weariness";
@@ -121,9 +122,14 @@ const reaction = (
   return { feeling, felt, fresh, strength: clamp(felt) * joy };
 };
 
-const PLUNKED: ReadonlySet<MotionName> = new Set(["bat_plunked_high", "bat_plunked_low"]);
 /** Seconds a pitch that got someone keeps hurting. */
 const SORE = 2.6;
+/** Seconds until something else shows on the faces of those who won't let it. */
+const HIDES_IT: Partial<Record<PlunkReaction, { after: number; mood: Mood }>> = {
+  bat_plunked_tough: { after: 0.7, mood: "focused" },
+  bat_plunked_stare: { after: 0.75, mood: "annoyed" },
+  bat_plunked_fired: { after: 0.6, mood: "shouting" },
+};
 /** The hitter a pitch got: it hurts, and then it rankles, first base or not. */
 const soreness = (
   { event, duration }: PlayScript,
@@ -131,11 +137,15 @@ const soreness = (
   time: number,
 ): { mood: Mood; intensity: number } | null => {
   if (track.role !== "batter" || event.kind !== "pitch") return null;
-  const blow = track.segments.find(({ motion }) => PLUNKED.has(motion));
-  if (!blow) return null;
+  const blow = track.segments.find(({ motion }) => isPlunkReaction(motion));
+  if (!blow || !isPlunkReaction(blow.motion)) return null;
   const since = time - blow.t0 + blow.offset - getMotionInfo(blow.motion).markers.contact!;
   if (since < 0) return null;
+  const hides = HIDES_IT[blow.motion];
+  if (hides && since > hides.after && since < SORE) return { mood: hides.mood, intensity: 0.8 };
   if (since < SORE) return { mood: "hurt", intensity: 1 - 0.6 * clamp((since - 1) / (SORE - 1)) };
+  // Winning the game that way makes up for it.
+  if (event.endsGame) return null;
   return { mood: "annoyed", intensity: 0.5 * clamp((duration - time) / 3) };
 };
 

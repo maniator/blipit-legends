@@ -121,6 +121,13 @@ export type MotionName =
   // Hit by a pitch, above or below the belt
   | "bat_plunked_high"
   | "bat_plunked_low"
+  | "bat_plunked_arm"
+  | "bat_plunked_tough"
+  | "bat_plunked_stare"
+  | "bat_plunked_hop"
+  | "bat_plunked_knee"
+  | "bat_plunked_fall"
+  | "bat_plunked_fired"
   | "bat_step_in"
   | "bat_relax"
   | "bat_leave"

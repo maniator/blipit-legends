@@ -1,14 +1,16 @@
 import { narrate } from "@feat/broadcast/booth/testing/transcript";
 import { resultText } from "@feat/broadcast/components/graphics/playText";
 import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { batSweetSpot, jointsOf } from "@feat/broadcast/motion";
+import { batSweetSpot, getMotionInfo, jointsOf } from "@feat/broadcast/motion";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
+import type { PlunkReaction } from "@feat/broadcast/timeline/plunkReaction";
+import { isPlunkReaction } from "@feat/broadcast/timeline/plunkReaction";
+import { sampleActor, sampleBall, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { ActorTrack, BallSegment, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PitchEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { playNewEngineGame } from "@test/helpers/newEngineBroadcast";
 
@@ -175,30 +177,118 @@ it("a hit batter is hit: the ball stops at the body and never gets to the catche
   }
 });
 
-it("a hit batter turns away, folds up over it, and the ball drops at their feet", () => {
-  for (const { script, batter, release } of shown.filter((s) => s.recorded.call === "hitBatter")) {
-    const blow = script.ball.filter((s) => s.kind === "flight" && s.t0 > release)[0].t0;
-    const trunk = (t: number) => {
-      const { pose, root, scale } = sampleActor(batter, t);
-      const joints = jointsOf(pose);
-      const [left, right, hips, neck] = (
-        ["upperarm_l", "upperarm_r", "pelvis", "neck_01"] as const
-      ).map((bone) => toWorld(root, scale, joints[bone]));
-      return {
-        // How far the chest faces the mound, from -1, the back to it, to 1.
-        faces: (right[0] - left[0]) / Math.hypot(left[0] - right[0], left[2] - right[2]),
-        bent: Math.hypot(neck[0] - hips[0], neck[2] - hips[2]) / (neck[1] - hips[1]),
-        hips,
-      };
-    };
-    expect(trunk(blow).faces, label(script, "faces the pitcher", blow)).toBeLessThan(-0.35);
-    expect(trunk(blow + 0.7).bent, label(script, "stands up", blow)).toBeGreaterThan(0.6);
-    expect(trunk(blow + 2.4).bent, label(script, "still bent", blow)).toBeLessThan(0.3);
-    const rest = sampleBall(script, blow + 2)!;
-    expect(rest[1]).toBeLessThan(0.06);
-    const [x, , z] = trunk(blow).hips;
-    expect(Math.hypot(rest[0] - x, rest[2] - z), label(script, "ball far", blow)).toBeLessThan(2.6);
+describe("hit by a pitch", () => {
+  /*
+   * Naftali: "Everything looks good aside for hit by pitch", and then: "Hit by pitch should have
+   * more reactions?" Every tenth pitch of a game is thrown at the hitter instead, from the belly
+   * button to the shin and from both sides, as few games have more than one of these.
+   */
+  interface Plunked {
+    event: PitchEvent;
+    script: PlayScript;
+    batter: ActorTrack;
+    /** When the ball gets them. */
+    blow: number;
+    motion: PlunkReaction;
   }
+  const plunked: Plunked[] = [];
+  const HEIGHTS = [1.1, 0.6, 0.1, -0.4, -1, -1.5];
+
+  beforeAll(async () => {
+    let n = 0;
+    for (const event of await playNewEngineGame(3)) {
+      if (event.kind !== "pitch" || !event.recorded || event.seq % 10) continue;
+      const plain = buildPlayScript(event, { stage: null, pacing: "realistic" });
+      const spot = plain.actors.find(({ role }) => role === "batter")!.path[0].at;
+      const side = Math.sign(spot[0]);
+      const location = { x: side * 2.25, y: HEIGHTS[n++ % HEIGHTS.length] };
+      const hit: PitchEvent = {
+        ...event,
+        outcome: "ball",
+        result: "walk",
+        runs: 0,
+        moves: [{ from: "batter", to: 0 } as PitchEvent["moves"][number]],
+        location,
+        recorded: { ...event.recorded, call: "hitBatter", launch: null, path: null },
+      };
+      const script = buildPlayScript(hit, { stage: null, pacing: "realistic" });
+      const batter = script.actors.find(({ role }) => role === "batter")!;
+      const taken = batter.segments.find(({ motion }) => isPlunkReaction(motion))!;
+      const lead = getMotionInfo(taken.motion, taken.params).markers.contact!;
+      const near = taken.t0 - taken.offset + lead;
+      const blow = script.ball.find((s) => s.t0 > near - 0.03 && s.t0 < near + 0.03)!.t0;
+      plunked.push({ event: hit, script, batter, blow, motion: taken.motion as PlunkReaction });
+    }
+  }, 300_000);
+
+  const trunk = ({ batter }: Plunked, t: number) => {
+    const { pose, root, scale } = sampleActor(batter, t);
+    const joints = jointsOf(pose);
+    const [left, right, hips, neck] = (
+      ["upperarm_l", "upperarm_r", "pelvis", "neck_01"] as const
+    ).map((bone) => toWorld(root, scale, joints[bone]));
+    return {
+      // How far the chest faces the mound, from -1, the back to it, to 1.
+      faces: (right[0] - left[0]) / Math.hypot(left[0] - right[0], left[2] - right[2]),
+      bent: Math.hypot(neck[0] - hips[0], neck[2] - hips[2]) / (neck[1] - hips[1]),
+      hips,
+    };
+  };
+
+  it("shows many ways to take it, and no hurt arm for a ball off the leg", () => {
+    expect(new Set(plunked.map(({ motion }) => motion)).size).toBeGreaterThan(5);
+    for (const { script, blow, motion } of plunked) {
+      const [, height] = sampleBall(script, blow)!;
+      if (/_(arm|high|fired)$/.test(motion))
+        expect(height, label(script, motion, blow)).toBeGreaterThan(0.6);
+      if (/_(hop|knee|low)$/.test(motion))
+        expect(height, label(script, motion, blow)).toBeLessThan(1.1);
+    }
+  });
+
+  it("turns them away from every one, and has them on their feet before they go", () => {
+    for (const one of plunked) {
+      const { script, batter, blow, motion } = one;
+      expect(trunk(one, blow).faces, label(script, "faces the pitcher", blow)).toBeLessThan(-0.35);
+      const { t1 } = batter.segments.find((s) => s.motion === motion)!;
+      expect(trunk(one, t1).bent, label(script, "still bent", t1)).toBeLessThan(0.3);
+      if (/_(high|low|knee|hop)$/.test(motion))
+        expect(trunk(one, blow + 0.7).bent, label(script, "stands up", blow)).toBeGreaterThan(0.45);
+    }
+  });
+
+  it("keeps the camera on whoever is down, and sends nobody down at high speed", () => {
+    const down = plunked.filter(({ motion }) => /_(fall|knee)$/.test(motion));
+    expect(down.length).toBeGreaterThan(0);
+    for (const { event, script, batter, blow, motion } of down) {
+      const { t1 } = batter.segments.find((s) => s.motion === motion)!;
+      const away = script.shots.filter(
+        (shot) => shot.t > blow && shot.t < t1 && shot.subject !== "batter",
+      );
+      expect(away, label(script, motion, blow)).toEqual([]);
+
+      const quick = buildPlayScript(event, { stage: null, pacing: "fast" });
+      const hitter = quick.actors.find(({ role }) => role === "batter")!;
+      const taken = hitter.segments.find((s) => isPlunkReaction(s.motion))!;
+      expect(taken.motion).toMatch(/_(high|low)$/);
+    }
+  });
+
+  it("leaves the ball on the ground close by, and out of their way to first", () => {
+    for (const one of plunked) {
+      const { script, batter, blow } = one;
+      const rest = sampleBall(script, blow + 2.6)!;
+      expect(rest[1]).toBeLessThan(0.06);
+      expect(distance(rest, [trunk(one, blow).hips[0], 0, trunk(one, blow).hips[2]])).toBeLessThan(
+        6,
+      );
+      for (let t = blow + 2.6; t < script.duration; t += 0.05) {
+        const [x, z] = sampleRoot(batter, t).at;
+        const off = Math.hypot(rest[0] - x, rest[2] - z);
+        expect(off, label(script, "steps on the ball", t)).toBeGreaterThan(0.25);
+      }
+    }
+  });
 });
 
 /** Beyond the lines from home plate. */
