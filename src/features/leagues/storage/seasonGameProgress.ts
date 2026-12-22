@@ -61,9 +61,16 @@ const moveSingleGame = (): void => {
   }
 };
 
+/**
+ * Games on the new engine whose note could not be written. The database has them, so they can go
+ * on while this page is open, and the next one finds them again.
+ */
+const unwritten = new Map<string, SeasonGameProgress>();
+
 /** @returns False when there was no room for it, or storage is blocked. */
 export const writeSeasonGameProgress = (progress: SeasonGameProgress): boolean => {
   const { seasonGameId } = progress.setup;
+  unwritten.delete(seasonGameId);
   try {
     moveSingleGame();
     localStorage.setItem(KEY_PREFIX + seasonGameId, JSON.stringify(progress));
@@ -71,16 +78,26 @@ export const writeSeasonGameProgress = (progress: SeasonGameProgress): boolean =
     return true;
   } catch (err) {
     appLog.warn("[seasonGameProgress] could not keep the season game:", err);
+    if (progress.engineGame) unwritten.set(seasonGameId, progress);
     return false;
   }
 };
 
 export const clearSeasonGameProgress = (seasonGameId: string): void => {
+  unwritten.delete(seasonGameId);
   try {
     moveSingleGame();
     localStorage.removeItem(KEY_PREFIX + seasonGameId);
   } catch (err) {
     appLog.warn("[seasonGameProgress] could not drop the season game:", err);
+  }
+};
+
+const markLastSeasonGame = (seasonGameId: string): void => {
+  try {
+    localStorage.setItem(LAST_GAME_KEY, seasonGameId);
+  } catch {
+    // Then a plain "continue" opens nothing. The season's pages still do.
   }
 };
 
@@ -105,6 +122,8 @@ export const lastSeasonGameId = (): string | null => {
 };
 
 export const readSeasonGameProgress = (seasonGameId: string): SeasonGameProgress | null => {
+  const kept = unwritten.get(seasonGameId);
+  if (kept) return kept;
   try {
     moveSingleGame();
     return parseProgress(localStorage.getItem(KEY_PREFIX + seasonGameId));
@@ -124,22 +143,32 @@ const liveEngineGames = async (db: BallgameDb): Promise<EngineGameRecord[]> =>
     ({ seasonGameId }) => seasonGameId !== "",
   );
 
-/** Notes the league games on the new engine that are kept, but whose note could not be written. */
+/** Notes the league games on the new engine that are kept, where no note is as far as the game. */
 export const noteKeptEngineGames = async (db: BallgameDb): Promise<void> => {
+  const open: EngineGameRecord[] = [];
+  for (const game of await liveEngineGames(db)) {
+    if (await isSeasonGameOpen(game.id, async () => db)) open.push(game);
+  }
   const last = lastSeasonGameId();
-  for (const { id, body } of await liveEngineGames(db)) {
+  let hasNoted = false;
+  for (const { id, body } of open) {
     const { view, setup, seed, name = "", createdAt = 0 } = body.app;
-    if (!view || !setup || seed === undefined || readSeasonGameProgress(id)) continue;
+    if (!view || !setup || seed === undefined) continue;
+    const noted = readSeasonGameProgress(id);
+    // A note without this engine's game is of a save that took the game's place.
+    if (noted && (!noted.engineGame || pitchOf(noted) >= view.pitchKey)) continue;
     writeSeasonGameProgress({
       seed,
       setup: { ...setup, seasonGameId: id },
       stateSnapshot: { state: view, rngState: null },
       engineGame: { game: body.game, stored: true, name, createdAt },
     });
+    hasNoted = true;
   }
+  if (!hasNoted) return;
   // Noting a game doesn't make it the last one played.
   if (last === null) markOtherGameStarted();
-  else localStorage.setItem(LAST_GAME_KEY, last);
+  else markLastSeasonGame(last);
 };
 
 /** Drops kept games that can't go on: they were finished another way, or their season ended. */

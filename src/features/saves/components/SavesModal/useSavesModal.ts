@@ -133,7 +133,7 @@ export const useSavesModal = ({
     if (isNewEngineGame) {
       // It has one save, which is kept up to date. This stores it now, or again if it was deleted.
       const isListed = saves.some(({ id }) => id === gameStateRest.gameInstanceId);
-      if (!isKeptLeagueGame && !isListed && !mayAddSave()) return;
+      if (!isListed && !mayAddSave()) return;
       void saveNewGame().then((id) => {
         if (id !== null) onSaveIdChange(id);
         // The play-by-play is behind this window.

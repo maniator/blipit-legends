@@ -74,6 +74,8 @@ type StatTableProps<Row> = {
   columns: Column<Row>[];
   onOpenPlayer: OpenPlayer;
   markOf?: (row: Row) => string | null;
+  /** Rows that stand a little to the right, under the player they came in for. */
+  indented?: ReadonlySet<string>;
 };
 
 const StatTable = <Row extends { playerId: string; nameAtGameTime: string }>({
@@ -84,6 +86,7 @@ const StatTable = <Row extends { playerId: string; nameAtGameTime: string }>({
   columns,
   onOpenPlayer,
   markOf,
+  indented,
 }: StatTableProps<Row>) => {
   const write = ({ format = String }: Column<Row>, value: number) => format(value);
   return (
@@ -104,7 +107,7 @@ const StatTable = <Row extends { playerId: string; nameAtGameTime: string }>({
           const rowId = `${rowIdPrefix}-${row.playerId}`;
           return (
             <tr key={row.playerId} id={rowId}>
-              <NameTd>
+              <NameTd $indented={indented?.has(row.playerId)}>
                 <PlayerLink
                   type="button"
                   onClick={(event) => {
@@ -162,7 +165,7 @@ type Props = {
 };
 
 const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, onOpenPlayer }) => {
-  const { batters, pitchers, names, seasonTeamId } = team;
+  const { batters, substitutes, pitchers, names, seasonTeamId } = team;
   const hitNotes = describeHits(batters);
   return (
     <TeamSection aria-label={names.full}>
@@ -174,6 +177,7 @@ const TeamBox: React.FunctionComponent<Props> = ({ team, pitchersOfRecord, onOpe
           rowIdPrefix={`batting-${seasonTeamId}`}
           rows={batters}
           columns={BATTING_COLUMNS}
+          indented={substitutes}
           onOpenPlayer={onOpenPlayer}
         />
       )}

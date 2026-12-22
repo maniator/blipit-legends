@@ -196,6 +196,32 @@ test.describe("Manager Mode on the new engine", () => {
   });
 });
 
+test.describe("Trying the new engine by link", () => {
+  test("the link turns it on with a card about each swing, and the button turns it off", async ({
+    page,
+  }) => {
+    await page.goto("/exhibition/new?engine=today");
+    await expect(page.getByTestId("play-ball-button")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Trying the new engine")).toHaveCount(0);
+
+    await page.goto("/exhibition/new?engine=new");
+    await expect(page.getByText("Trying the new engine")).toBeVisible();
+    await expect(page).toHaveURL(/\/exhibition\/new$/);
+    await page.goto("/");
+    await startGameViaPlayBall(page, { seed: "bylink" });
+    await expect(page.getByTestId("pitch-note")).toContainText(/Looked like a (strike|ball)/, {
+      timeout: 30_000,
+    });
+
+    await page.goto("/exhibition/new");
+    await page.getByTestId("engine-trial-off").click();
+    await page.goto("/");
+    await startGameViaPlayBall(page, { seed: "bylink" });
+    await waitForLogLines(page, 3);
+    await expect(page.getByTestId("pitch-note")).toHaveCount(0);
+  });
+});
+
 test.describe("Saved games on the new engine", () => {
   test("a game has one save, which stays deleted until the player saves again", async ({
     page,
@@ -252,8 +278,7 @@ test.describe("League games on the new engine", () => {
     await openSavesModal(page);
     const modal = page.getByTestId("saves-modal");
     await expect(modal).toContainText("Continue it from the schedule.");
-    await page.getByTestId("save-game-button").click();
-    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
+    await expect(page.getByTestId("save-game-button")).toHaveCount(0);
     await expect(modal.getByTestId("load-save-button")).toHaveCount(0);
 
     await page.goto("/saves");

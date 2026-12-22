@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 
 import { newEngine } from "@feat/gameplay/engineAdapter";
 import {
+  clearSeasonGameProgress,
   dropClosedSeasonGames,
   lastSeasonGameId,
   noteKeptEngineGames,
@@ -101,28 +102,34 @@ afterEach(async () => {
 });
 
 describe("league games on the new engine, when the league pages open", () => {
-  it("counts one that was over when the app closed, once", async () => {
-    // An id that doesn't look like those of other league games.
-    const id = "s_1:final:1";
-    await addGame(id);
-    await addGame("sg_later");
-    const { score } = await keepGame(id, Infinity);
-    expect(await statusOf(id)).toBe("final");
+  it.each([
+    { id: "sg_first", wins: [0, 1] },
+    // Its id looks different, and the final is not part of the standings.
+    { id: "s_1:final:1", wins: [0, 0] },
+  ])(
+    "counts one that was over when the app closed, once ($id)",
+    async ({ id, wins }) => {
+      await addGame(id);
+      await addGame("sg_later");
+      const { score } = await keepGame(id, Infinity);
+      expect(await statusOf(id)).toBe("final");
 
-    await countFinishedLeagueGames(db);
-    await countFinishedLeagueGames(db);
+      await countFinishedLeagueGames(db);
+      await countFinishedLeagueGames(db);
 
-    const [result] = await readStoredDocs(db.seasonGames, [id]);
-    expect(result).toMatchObject({
-      status: "completed",
-      boxscore: { awayScore: score[0], homeScore: score[1], officialScore: expect.anything() },
-    });
-    expect(await db.completedGames.find().exec()).toHaveLength(1);
-    expect(await db.batterGameStats.find().exec()).not.toHaveLength(0);
-    expect(await statusOf(id)).toBe("settled");
-    const teams = await readStoredDocs(db.seasonTeams, ["st_away", "st_home"]);
-    expect(teams.map(({ wins }) => wins).sort()).toEqual([0, 1]);
-  }, 30_000);
+      const [result] = await readStoredDocs(db.seasonGames, [id]);
+      expect(result).toMatchObject({
+        status: "completed",
+        boxscore: { awayScore: score[0], homeScore: score[1], officialScore: expect.anything() },
+      });
+      expect(await db.completedGames.find().exec()).toHaveLength(1);
+      expect(await db.batterGameStats.find().exec()).not.toHaveLength(0);
+      expect(await statusOf(id)).toBe("settled");
+      const teams = await readStoredDocs(db.seasonTeams, ["st_away", "st_home"]);
+      expect(teams.map((team) => team.wins).sort()).toEqual(wins);
+    },
+    30_000,
+  );
 
   it("names a champion when the last game of a season was watched", async () => {
     await addGame("sg_last");
@@ -153,6 +160,33 @@ describe("league games on the new engine, when the league pages open", () => {
     expect(readSeasonGameProgress("sg_1")?.seed).toBe("noted");
     await countFinishedLeagueGames(db);
     expect(await statusOf("sg_1")).toBe("live");
+  });
+
+  it("goes on with a game that the browser has no room to note", async () => {
+    await addGame("sg_1");
+    const { pitchKey } = await keepGame("sg_1", 20);
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    await noteKeptEngineGames(db);
+    setItem.mockRestore();
+    expect(readSeasonGameProgress("sg_1")?.stateSnapshot.state.pitchKey).toBe(pitchKey);
+    clearSeasonGameProgress("sg_1");
+    expect(readSeasonGameProgress("sg_1")).toBeNull();
+  });
+
+  it("leaves alone which game was last, and games that have a result", async () => {
+    await addGame("sg_1");
+    await addGame("sg_2");
+    await keepGame("sg_1", 5);
+    await noteKeptEngineGames(db);
+    writeSeasonGameProgress(readSeasonGameProgress("sg_1")!);
+    await keepGame("sg_2", 5);
+    const doc = await db.seasonGames.findOne("sg_2").exec();
+    await doc!.patch({ status: "completed", boxscore: { homeScore: 1, awayScore: 0 } });
+    await noteKeptEngineGames(db);
+    expect(lastSeasonGameId()).toBe("sg_1");
+    expect(readSeasonGameProgress("sg_2")).toBeNull();
   });
 
   it("drops a game that was left once it has another result, note or no note", async () => {

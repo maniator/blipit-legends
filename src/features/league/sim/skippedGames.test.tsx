@@ -261,9 +261,9 @@ describe.each([
   });
 
   it("frees the game again when it cannot be played", async () => {
-    vi.spyOn(db.seasonPlayerState, "find").mockImplementationOnce(() => {
-      throw new Error("db down");
-    });
+    vi.spyOn(db.seasonPlayerState.storageInstance, "query").mockRejectedValueOnce(
+      new Error("db down"),
+    );
 
     await expect(skip("sg_1")).rejects.toThrow("db down");
 

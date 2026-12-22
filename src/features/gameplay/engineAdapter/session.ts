@@ -13,7 +13,12 @@ import {
   startRunning,
 } from "@blipit/engine";
 import type { GameAction, State } from "@feat/gameplay/context/gameStateTypes";
-import type { ManagerChoices, NewEngine, NewGameStep } from "@feat/gameplay/context/newEngine";
+import type {
+  ManagerChoices,
+  NewEngine,
+  NewGameStep,
+  PitchNote,
+} from "@feat/gameplay/context/newEngine";
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import { appLog } from "@shared/utils/logger";
 
@@ -29,6 +34,7 @@ import {
   shiftLine,
   styleLine,
 } from "./lines";
+import { type NextSwing, nextSwing, pitchNote } from "./pitchNotes";
 import type { Play } from "./play";
 import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
 import { decisionFor, percent, replyTo } from "./prompts";
@@ -45,6 +51,9 @@ const withDecision = (view: State, { open }: Game, shown: State["pendingDecision
   const same = asked && shown && JSON.stringify(asked) === JSON.stringify(shown);
   return { ...view, pendingDecision: same ? shown : asked };
 };
+
+/** Enough for the 3D picture, which shows a pitch some time after it was played. */
+const NOTES_KEPT = 20;
 
 /** These happen on the next pitch, which follows as soon as the answer is stored. */
 const PLAYS_ON = ["go", "bunt", "walk"];
@@ -100,12 +109,15 @@ class Teller {
   /** Sent up by an answer that is in the decision log already. */
   private sent: string | null = null;
   private told = false;
+  private notes: readonly PitchNote[];
+  private swing: NextSwing | null = null;
   private closed: readonly ClosedHalf[];
   private answered: Session["answered"];
 
   constructor(private readonly from: Session) {
     this.running = from.running;
     this.view = from.view;
+    this.notes = from.notes;
     this.closed = from.closed;
     this.answered = from.answered;
   }
@@ -117,8 +129,8 @@ class Teller {
   /** What was moved so far. Nothing at all when nothing was. */
   finish(): NewGameStep {
     if (!this.told) return { game: this.from, lines: [], events: [] };
-    const { running, view, closed, answered } = this;
-    const game: Session = { running, view, closed, ...(answered && { answered }) };
+    const { running, view, closed, notes, answered } = this;
+    const game: Session = { running, view, closed, notes, ...(answered && { answered }) };
     return { game, lines: this.lines, events: this.events };
   }
 
@@ -128,6 +140,7 @@ class Teller {
     if (this.game.open) return;
     if (this.game.phase.at === "between") this.tell(advance(this.game, { until: "phase" }));
     if (this.game.open || this.game.phase.at === "final") return;
+    this.swing = nextSwing(this.game);
     this.tell(advance(this.game, { until: "pitch" }));
   }
 
@@ -189,6 +202,9 @@ class Teller {
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     this.lines.push(...playLines(whole, before), ...this.reasons, ...ending);
     this.reasons = [];
+    const note = pitchNote(whole, before, this.swing);
+    if (note) this.notes = [...this.notes, note].slice(-NOTES_KEPT);
+    this.swing = null;
     this.events.push(...pitchEvents(whole, before, this.view));
   }
 
@@ -303,7 +319,7 @@ const act = (session: Session, action: GameAction): NewGameStep => {
 
 const start = (state: State, seed: number): Session => {
   const running = startRunning(createGame(setupFrom(state, seed)));
-  return { running, view: show(state, running), closed: [] };
+  return { running, view: show(state, running), closed: [], notes: [] };
 };
 
 export const newEngine: NewEngine = {

@@ -1,6 +1,7 @@
 import type { FielderNow, GroundSpot, RunnerNow } from "../contract";
 import { clamp, hypot } from "../math";
 import { TICKS } from "./ball";
+import { isAtFence } from "./field";
 
 /** Metres a second gained every second. A fielder reads the ball while speeding up; a runner just goes. */
 const FIELDER_PICKUP = 4.6;
@@ -99,8 +100,13 @@ export const REACH = {
   standing: { reach: 1.05, top: 2.4 },
   dive: { reach: 2.45, top: 1.2 },
   leap: { reach: 1.05, top: 3.05 },
+  /** With a foot against the fence and the glove over it. */
+  fence: { reach: 1.05, top: 3.4 },
   /** A pitcher follows through off balance, so only a ball right at them is theirs. */
   pitcher: { reach: 0.5, top: 2.4 },
 } as const;
+/** How far someone in a dive or a leap reaches from this spot. */
+export const lungeReach = (how: "dive" | "leap", spot: GroundSpot) =>
+  how === "leap" && isAtFence(spot) ? REACH.fence : REACH[how];
 /** Seconds a dive and a leap last. */
 export const LUNGE_LASTS = { dive: 0.35, leap: 0.45 };

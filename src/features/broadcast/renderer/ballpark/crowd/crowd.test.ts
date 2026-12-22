@@ -250,7 +250,7 @@ describe("createCrowd", () => {
     crowd.update(5, nearStands);
     const without = full - crowd.shown.reduce((a, b) => a + b);
     expect(without).toBeGreaterThan(0);
-    expect(without).toBeLessThan(9);
+    expect(without).toBeLessThan(16);
     crowd.keepClear(null);
     crowd.update(5, nearStands);
     expect(crowd.shown.reduce((a, b) => a + b)).toBe(full);

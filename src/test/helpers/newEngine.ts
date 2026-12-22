@@ -71,7 +71,7 @@ export const WATCHING: ManagerChoices = {
 
 /** A new engine whose games stand still and are never stored. */
 export const makeIdleEngine = (change: Partial<NewEngine> = {}): NewEngine => ({
-  start: (state) => ({ view: { ...state } }),
+  start: (state) => ({ view: { ...state }, notes: [] }),
   act: (game) => ({ game, lines: [], events: [] }),
   begin: ({ view }) => makeIdleKeeper(view.gameInstanceId),
   open: async () => ({ ok: false, why: "missing" }),
@@ -91,7 +91,7 @@ export const makeIdleKeeper = (id = "game"): GameKeeper => ({
 });
 
 /** For screens that only ask whether the new engine plays. */
-export const someNewGame: NewGame = { view: createFreshGameState(["A", "B"]) };
+export const someNewGame: NewGame = { view: createFreshGameState(["A", "B"]), notes: [] };
 
 type EngineGame = Session["running"]["game"];
 

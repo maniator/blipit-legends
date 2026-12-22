@@ -1,9 +1,8 @@
+import { findSeasonFormat, SEASON_FORMATS, type SeasonFormat } from "@blipit/league";
+
 import { generateSeed } from "@storage/generateId";
 
 import { parityFromSlider } from "./parityFromSlider";
-
-/** Mini preset: 8 teams total. */
-export const MINI_TEAM_COUNT = 8;
 
 export interface WizardLeague {
   id: string;
@@ -19,8 +18,8 @@ export type ManagedTeam =
 export interface WizardState {
   _v: 1;
   step: 1 | 2 | 5 | 6;
-  preset: "mini";
-  seasonLength: "sprint";
+  preset: SeasonFormat["preset"];
+  seasonLength: SeasonFormat["seasonLength"];
   /** Empty when the player leaves the name to us. */
   seasonName: string;
   leagueCount: 1 | 2;
@@ -36,6 +35,7 @@ export interface WizardState {
 }
 
 export type WizardAction =
+  | ({ type: "SET_FORMAT" } & Pick<SeasonFormat, "preset" | "seasonLength">)
   | { type: "SET_LEAGUE_COUNT"; count: 1 | 2 }
   | { type: "SET_TEAM_MODE"; mode: WizardState["teamMode"] }
   | { type: "TOGGLE_TEAM_SELECT"; teamId: string }
@@ -77,11 +77,16 @@ export function makeInitialState(): WizardState {
   };
 }
 
+export const seasonFormatOf = ({ preset, seasonLength }: WizardState): SeasonFormat =>
+  findSeasonFormat(preset, seasonLength) ?? SEASON_FORMATS[0];
+
 /** How many teams are generated to fill the season. */
-export function generatedTeamCount({ teamMode, selectedTeamIds }: WizardState): number {
-  if (teamMode === "allAutogen") return MINI_TEAM_COUNT;
+export function generatedTeamCount(state: WizardState): number {
+  const { teamMode, selectedTeamIds } = state;
+  const { teams } = seasonFormatOf(state);
+  if (teamMode === "allAutogen") return teams;
   if (teamMode === "handpick") return 0;
-  return Math.max(0, MINI_TEAM_COUNT - selectedTeamIds.length);
+  return Math.max(0, teams - selectedTeamIds.length);
 }
 
 function nextStep(current: WizardState["step"]): WizardState["step"] {
@@ -112,6 +117,9 @@ function applyAction(state: WizardState, action: WizardAction): WizardState {
         leagueCount: action.count,
         leagues: buildLeagues(action.count, state.leagues),
       };
+    }
+    case "SET_FORMAT": {
+      return { ...state, preset: action.preset, seasonLength: action.seasonLength };
     }
     case "SET_TEAM_MODE": {
       return { ...state, teamMode: action.mode };

@@ -104,7 +104,8 @@ export const useGameHistorySync = (
     const gameMeta = {
       playedAt: Date.now(),
       seed: getSeed()?.toString(36) ?? "",
-      rngState: getRngState(),
+      // The new engine has dice of its own. Counting a game again must find the same run.
+      rngState: isNewEngineGame ? null : getRngState(),
       homeTeamId: state.teams[1],
       awayTeamId: state.teams[0],
       homeScore: state.score[1],

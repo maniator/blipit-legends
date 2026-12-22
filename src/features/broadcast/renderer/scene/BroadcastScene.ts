@@ -36,6 +36,7 @@ import { comingDown, outOfSight } from "./comingDown";
 import type { Laundry } from "./dirt";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
+import { NEAR, nearPlaneOf } from "./nearPlane";
 import { PortraitCamera } from "./PortraitCamera";
 import { type SavedNumbers, Shirts } from "./shirts";
 import { createSketchLibrary } from "./sketchCharacters";
@@ -96,7 +97,7 @@ const FEED_IS_SMALLER = 4;
 const SPARE_BALLS = 3;
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
-  readonly camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
+  readonly camera = new PerspectiveCamera(30, 16 / 9, NEAR, 900);
   private readonly scene = new Scene();
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
@@ -359,6 +360,8 @@ export class BroadcastScene {
           .filter(({ visible }) => frame.time >= visible[0] && frame.time <= visible[1])
           .map((track) => sampleRoot(track, frame.time).at),
       );
+      const free = this.free !== null;
+      this.setNear(nearPlaneOf({ inside, seated, free, metres: this.rig.metres }));
       this.camera.updateMatrixWorld();
       if (seated && this.feed)
         filmed = this.feed.update({
@@ -388,6 +391,12 @@ export class BroadcastScene {
     this.renderer.shadowMap.autoUpdate = true;
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
+  }
+
+  private setNear(near: number): void {
+    if (Math.abs(near / this.camera.near - 1) < 0.02) return;
+    this.camera.near = near;
+    this.camera.updateProjectionMatrix();
   }
 
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */

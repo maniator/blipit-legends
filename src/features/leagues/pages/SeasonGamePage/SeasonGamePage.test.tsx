@@ -62,11 +62,13 @@ const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => 
   hits: 0,
   errors: null,
   batters: [],
+  substitutes: new Set(),
   pitchers: [],
   ...overrides,
 });
 
 const playedGame: GameBreakdown = {
+  finalGame: null,
   gameDay: 2,
   innings: 9,
   lineScore: [
@@ -158,6 +160,16 @@ describe("SeasonGamePage", () => {
     ]);
     expect(screen.getByText("Name h1", { selector: "p" })).toHaveTextContent("HR: Name h1");
     expect(screen.getByText("Name a1 2", { selector: "p" })).toHaveTextContent("2B: Name a1 2");
+  });
+
+  it("sets a substitute a little to the right of the player they came in for", () => {
+    const [away, home] = playedGame.teams;
+    open({ ...playedGame, teams: [away, { ...home, substitutes: new Set(["h2"]) }] });
+    const batting = within(screen.getByRole("table", { name: "HOM Club batting" }));
+    const left = (name: string) =>
+      getComputedStyle(batting.getByText(name).closest("td")!).paddingLeft;
+    expect(parseFloat(left("Name h1"))).toBe(0);
+    expect(parseFloat(left("Name h2"))).toBeGreaterThan(0);
   });
 
   it("shows errors only for games that kept them", () => {

@@ -47,7 +47,7 @@ const insertTeam = (id: string, name: string) =>
     metadata: {},
   });
 
-const openWizard = (step: 2 | 6, changes: Partial<WizardState> = {}) => {
+const openWizard = (step: 1 | 2 | 6, changes: Partial<WizardState> = {}) => {
   saveWizardState({
     ...makeInitialState(),
     step,
@@ -199,6 +199,39 @@ describe("LeagueSetupWizard, the team to manage", () => {
     expect(screen.getByTestId("master-seed-input")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("wizard-next-button"));
     expect(options()).toHaveLength(9);
-    expect(screen.queryByText(/DH|Designated/)).toBeNull();
+    // As a word: the random seed on this page can have the two letters in it.
+    expect(screen.queryByText(/\bDH\b|Designated/)).toBeNull();
+  });
+});
+
+describe("LeagueSetupWizard, the season's length", () => {
+  it("creates a season of the chosen length, and says so on the way", async () => {
+    openWizard(1, {
+      teamMode: "allAutogen",
+      selectedTeamIds: [],
+      managedTeam: { kind: "nobody" },
+    });
+    expect(await screen.findByRole("radio", { name: "14 games" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "42 games" }));
+    expect(screen.getByRole("radio", { name: "42 games" })).toBeChecked();
+    expect(screen.getByText("168 games in all.")).toBeVisible();
+
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByTestId("wizard-next-button"));
+    expect(screen.getByText("8 teams, 42 games each")).toBeVisible();
+    fireEvent.click(screen.getByTestId("create-season-button"));
+    expect(await screen.findByTestId("season", {}, { timeout: 10_000 })).toBeInTheDocument();
+
+    expect((await db.seasons.findOne().exec())!.toJSON()).toMatchObject({
+      preset: "mini",
+      seasonLength: "marathon",
+    });
+    expect(await db.seasonGames.find().exec()).toHaveLength(168);
+  });
+
+  it("keeps the length with the player's own teams", async () => {
+    openWizard(6, { seasonLength: "standard", selectedTeamIds: ["ct_here"] });
+    fireEvent.click(await screen.findByTestId("create-season-button"));
+    expect(await screen.findByTestId("season", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(await db.seasonGames.find().exec()).toHaveLength(112);
   });
 });

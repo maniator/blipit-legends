@@ -1,5 +1,6 @@
-import { deriveStandings, type TeamStandingRow } from "./standings";
-import type { SeasonGameRecord, SeasonPlayerStateRecord } from "./types";
+import { FINAL_FORMAT, finalSeriesOf, type SeasonRules } from "./final";
+import { deriveStandings } from "./standings";
+import type { SeasonGameRecord, SeasonPlayerStateRecord, TeamStandingRow } from "./types";
 
 /** How rested one pitcher is once a game is over. */
 export type PitcherRest = Pick<
@@ -30,12 +31,13 @@ export interface SeasonValues {
 export function deriveSeasonValues(
   seasonGames: SeasonGameRecord[],
   seasonTeamIds: string[],
+  rulesetVersion: number,
 ): SeasonValues {
   const games = [...seasonGames].sort((a, b) => a.gameDay - b.gameDay);
   const completed = games.filter((game) => game.status === "completed");
 
   return {
-    standings: deriveStandings(completed, seasonTeamIds),
+    standings: deriveStandings(completed, seasonTeamIds, rulesetVersion),
     pitcherRest: seasonTeamIds.flatMap((id) => {
       const lastGame = completed.findLast(
         (game) => game.homeSeasonTeamId === id || game.awaySeasonTeamId === id,
@@ -48,13 +50,25 @@ export function deriveSeasonValues(
   };
 }
 
-/** Whether the season has no games left to play. */
-export const isSeasonOver = (games: SeasonGameRecord[]): boolean =>
-  games.every(({ status }) => status === "completed");
+/** Whether the season has no games left to play, its final included. */
+export const isSeasonOver = (
+  games: SeasonGameRecord[],
+  { playoffFormat }: Pick<SeasonRules, "playoffFormat">,
+): boolean =>
+  playoffFormat === FINAL_FORMAT
+    ? finalSeriesOf(games)?.winner != null
+    : games.every(({ status }) => status === "completed");
 
 /**
- * The champion of a season that is over: the standings leader. `deriveStandings` breaks every
- * tie, so the answer is the same on every run. Null for a season without teams.
+ * The champion of a season that is over: the winner of the final, or the standings leader in a
+ * season without one. `deriveStandings` breaks every tie, so the answer is the same on every run.
+ * Null for a season without teams, and for a final that nobody has won yet.
  */
-export const pickChampion = (games: SeasonGameRecord[], seasonTeamIds: string[]): string | null =>
-  deriveStandings(games, seasonTeamIds)[0]?.seasonTeamId ?? null;
+export const pickChampion = (
+  games: SeasonGameRecord[],
+  seasonTeamIds: string[],
+  { rulesetVersion, playoffFormat }: SeasonRules,
+): string | null =>
+  playoffFormat === FINAL_FORMAT
+    ? (finalSeriesOf(games)?.winner ?? null)
+    : (deriveStandings(games, seasonTeamIds, rulesetVersion)[0]?.seasonTeamId ?? null);

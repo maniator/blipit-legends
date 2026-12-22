@@ -4,8 +4,13 @@ import type { ContextValue, GameAction, State } from "./gameStateTypes";
 import { createFreshGameState } from "./initialState";
 import type { LogAction } from "./logReducer";
 import { logReducer } from "./logReducer";
-import type { NewEngine } from "./newEngine";
-import { NewEngineContext, NewEngineGameContext, withNewEngine } from "./newEngine";
+import type { NewEngine, PitchNote } from "./newEngine";
+import {
+  NewEngineContext,
+  NewEngineGameContext,
+  PitchNotesContext,
+  withNewEngine,
+} from "./newEngine";
 import type { PlayEvent } from "./playEvents";
 import { withPlayEvents } from "./playEvents";
 import reducer from "./reducer";
@@ -50,6 +55,7 @@ const PlayEventsContext = React.createContext<PlayEvent[]>([]);
 /** Recent typed simulation events, oldest first. Empty outside a GameProviderWrapper. */
 export const usePlayEvents = (): PlayEvent[] => React.useContext(PlayEventsContext);
 
+const NO_NOTES: readonly PitchNote[] = [];
 const initialState: State = createFreshGameState(["A", "B"]);
 
 export const GameProviderWrapper: React.FunctionComponent<{
@@ -117,7 +123,9 @@ export const GameProviderWrapper: React.FunctionComponent<{
         <PlayEventsContext.Provider value={events}>
           <NewEngineContext.Provider value={newEngine}>
             <NewEngineGameContext.Provider value={newGame}>
-              {children}
+              <PitchNotesContext.Provider value={newGame?.notes ?? NO_NOTES}>
+                {children}
+              </PitchNotesContext.Provider>
             </NewEngineGameContext.Provider>
           </NewEngineContext.Provider>
         </PlayEventsContext.Provider>

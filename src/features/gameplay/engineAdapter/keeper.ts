@@ -174,9 +174,15 @@ const open = async (
       EngineGameStore.settle(id).catch((err: unknown) => {
         appLog.warn(`Could not clean up after game ${id}:`, err);
       });
-    return { ok: true, game: { view }, labels, keeper: finishedKeeper(id, claim), settled };
+    return {
+      ok: true,
+      game: { view, notes: [] },
+      labels,
+      keeper: finishedKeeper(id, claim),
+      settled,
+    };
   }
-  const game: Session = { running, view, closed: [] };
+  const game: Session = { running, view, closed: [], notes: [] };
   const begin = record ? undefined : appOf(game, labels);
   const keeper = makeKeeper({ id, claim: Promise.resolve(claim), onSaving, begin });
   return { ok: true, game, labels, keeper, settled: true };

@@ -23,7 +23,8 @@ const letPageGoOn = (): Promise<void> =>
 
 /**
  * Plays the game described by `setup` on the new engine, from its seed to the last out: the same
- * game that somebody who only watches would see. Stores nothing.
+ * game that somebody who only watches would see, with the manager settings as they come. Stores
+ * nothing.
  * @returns Null when the new engine can't play these teams.
  */
 export const runNewEngineGameSim = async ({

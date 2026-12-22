@@ -1,3 +1,4 @@
+import { CURRENT_RULESET_VERSION } from "@blipit/league";
 import { generateSchedule } from "@feat/league/schedule/generateSchedule";
 import { getRngState, reinitSeed } from "@shared/utils/rng";
 import { describe, expect, it } from "vitest";
@@ -66,6 +67,7 @@ describe("umpiresForSeasonGame", () => {
   const makeSchedule = (seasonId: string, seriesLength = 2) =>
     generateSchedule({
       masterSeed: "abc",
+      rulesetVersion: CURRENT_RULESET_VERSION,
       teamIds,
       gamesPerTeam: 7 * seriesLength,
       seriesLength,
