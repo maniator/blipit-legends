@@ -51,8 +51,8 @@ export {
   pitcherStatTotal,
 } from "./statCaps";
 export {
-  STAFF_NAMES,
   STAFF_ROLES,
+  STAFF_SURNAMES,
   type StaffMember,
   type StaffRole,
   surnameOf,

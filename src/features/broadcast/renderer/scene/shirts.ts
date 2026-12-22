@@ -16,8 +16,8 @@ interface Shirt {
   jerseyNumber: string;
 }
 
-/** Numbers saved with players, by player id. */
-export type SavedNumbers = Readonly<Record<string, number>>;
+/** Numbers saved with players, by team id and then by player id. */
+export type SavedNumbers = Readonly<Record<string, Readonly<Record<string, number>> | undefined>>;
 
 /**
  * Who sits in the dugout places that no player fills, by seat: the manager and a coach at the rail,
@@ -43,19 +43,24 @@ interface Club {
   staff: Record<StaffRole, StaffMember>;
 }
 
-/** Names and numbers for everybody's back. They never change during a game. */
+/** Names and numbers for everybody's back. */
 export class Shirts {
   private readonly clubs = new Map<string, Club>();
 
   constructor(private readonly saved: SavedNumbers = {}) {}
 
-  private readonly wearer = (id: string) => ({ id, jerseyNumber: this.saved[id] });
+  private wearer(team: string, id: string) {
+    return { id, jerseyNumber: this.saved[team]?.[id] };
+  }
 
   private clubOf(state: State, team: 0 | 1): Club {
     const id = state.teams[team];
     let club = this.clubs.get(id);
     if (!club) {
-      const numbers = shirtNumbers(id, squadOf(state, team).map(this.wearer));
+      const numbers = shirtNumbers(
+        id,
+        squadOf(state, team).map((player) => this.wearer(id, player)),
+      );
       const names = Object.values(state.playerOverrides?.[team] ?? {}).flatMap(
         ({ nickname }) => nickname ?? [],
       );
@@ -66,11 +71,14 @@ export class Shirts {
   }
 
   /** Someone the lineups don't mention, such as a runner in an old save, gets a free number. */
-  private numberOf({ id, numbers }: Club, person: string): number {
+  private numberOf({ id, numbers, staff }: Club, person: string): number {
     const known = numbers.get(person);
     if (known !== undefined) return known;
-    const others = [...numbers].map(([player, jerseyNumber]) => ({ id: player, jerseyNumber }));
-    const number = shirtNumbers(id, [...others, this.wearer(person)]).get(person)!;
+    const others = [
+      ...[...numbers].map(([player, jerseyNumber]) => ({ id: player, jerseyNumber })),
+      ...Object.entries(staff).map(([role, { number }]) => ({ id: role, jerseyNumber: number })),
+    ];
+    const number = shirtNumbers(id, [...others, this.wearer(id, person)]).get(person)!;
     numbers.set(person, number);
     return number;
   }

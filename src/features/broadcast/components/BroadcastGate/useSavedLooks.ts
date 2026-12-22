@@ -8,13 +8,25 @@ import { parseTeamColors } from "@shared/utils/teamColors";
 
 import type { TeamWithRoster } from "@storage/types";
 
-const NOTHING_SAVED: SavedLooks = {};
-
 /** From the whole roster, so that nobody's number depends on who plays today. */
 const numbersOf = ({ id, roster }: TeamWithRoster): Record<string, number> =>
   Object.fromEntries(
     shirtNumbers(id, [...roster.lineup, ...(roster.bench ?? []), ...roster.pitchers]),
   );
+
+/** Nothing for a team that isn't saved, or can't be read: that is no reason to lose the game. */
+const lookUp = async (id: string): Promise<[id: string, look: SavedLooks[string]][]> => {
+  try {
+    const team = await CustomTeamStore.getCustomTeam(id);
+    if (!team) return [];
+    const { colors, abbreviation } = team;
+    const look = { colors: parseTeamColors(colors), abbreviation: abbreviation?.trim() };
+    return [[id, { ...look, numbers: numbersOf(team) }]];
+  } catch (error) {
+    appLog.warn("[broadcast] Could not read a team's colors and numbers:", error);
+    return [];
+  }
+};
 
 /** What users chose for these teams in the team editor. Null until it has been looked up. */
 export const useSavedLooks = ([away, home]: readonly [string, string]): SavedLooks | null => {
@@ -22,32 +34,9 @@ export const useSavedLooks = ([away, home]: readonly [string, string]): SavedLoo
   const [found, setFound] = React.useState<{ teams: string; looks: SavedLooks } | null>(null);
   React.useEffect(() => {
     let wanted = true;
-    const lookUp = async (): Promise<SavedLooks> => {
-      const saved = await Promise.all([away, home].map((id) => CustomTeamStore.getCustomTeam(id)));
-      return Object.fromEntries(
-        saved.flatMap((team) =>
-          team
-            ? [
-                [
-                  team.id,
-                  {
-                    colors: parseTeamColors(team.colors),
-                    abbreviation: team.abbreviation?.trim(),
-                    numbers: numbersOf(team),
-                  },
-                ],
-              ]
-            : [],
-        ),
-      );
-    };
-    lookUp()
-      .catch((error: unknown) => {
-        // Automatic colors are no reason to lose the game.
-        appLog.warn("[broadcast] Could not read the teams' colors and numbers:", error);
-        return NOTHING_SAVED;
-      })
-      .then((looks) => wanted && setFound({ teams: `${away} ${home}`, looks }));
+    void Promise.all([away, home].map(lookUp)).then((looks) => {
+      if (wanted) setFound({ teams: `${away} ${home}`, looks: Object.fromEntries(looks.flat()) });
+    });
     return () => {
       wanted = false;
     };

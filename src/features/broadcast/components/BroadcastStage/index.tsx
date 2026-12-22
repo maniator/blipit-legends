@@ -136,7 +136,6 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const show = React.useSyncExternalStore(director.subscribe, director.snapshot);
 
   const looks = teamLooks(live, savedLooks);
-  const [awayId, homeId] = live.teams;
   const status = useBroadcastScene({
     canvas: canvasRef,
     settings,
@@ -145,7 +144,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     state: currentState,
     reducedMotion,
     laundry,
-    shirtNumbers: { ...savedLooks[awayId]?.numbers, ...savedLooks[homeId]?.numbers },
+    shirtNumbers: Object.fromEntries(
+      Object.entries(savedLooks).map(([id, { numbers }]) => [id, numbers]),
+    ),
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
 

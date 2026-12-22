@@ -71,7 +71,7 @@ it("shows the numbers saved with the players, and works around them", () => {
   const state = named(makeMatchupState());
   const [first, second] = state.lineupOrder[0];
   const own = new Shirts().wornBy(track("batter", 0, second), during(state)).jerseyNumber;
-  const shirts = new Shirts({ [first]: Number(own) });
+  const shirts = new Shirts({ [state.teams[0]]: { [first]: Number(own) } });
   expect(shirts.wornBy(track("batter", 0, first), during(state)).jerseyNumber).toBe(own);
   expect(shirts.wornBy(track("batter", 0, second), during(state)).jerseyNumber).not.toBe(own);
 });
@@ -85,6 +85,17 @@ it("gives a runner an old save can't name a number nobody else has", () => {
     (id) => shirts.wornBy(track("batter", 0, id), during(state)).jerseyNumber,
   );
   expect(others).not.toContain(jerseyNumber);
+});
+
+it("keeps someone who turns up late out of a coach's number", () => {
+  const state = named(makeMatchupState());
+  const coach = track("coach_third", 0);
+  const { jerseyNumber } = new Shirts().wornBy(coach, during(state));
+  const shirts = new Shirts({ [state.teams[0]]: { late: Number(jerseyNumber) } });
+  expect(shirts.wornBy(coach, during(state)).jerseyNumber).toBe(jerseyNumber);
+  expect(shirts.wornBy(track("batter", 0, "late"), during(state)).jerseyNumber).not.toBe(
+    jerseyNumber,
+  );
 });
 
 it("leaves umpires' backs empty", () => {

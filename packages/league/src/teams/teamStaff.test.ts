@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { generateLeagueTeams } from "./generateLeagueTeams";
 import { LAST_NAMES } from "./nameConstants";
 import { shirtNumbers } from "./shirtNumbers";
-import { STAFF_NAMES, STAFF_ROLES, surnameOf, teamStaff } from "./teamStaff";
+import { STAFF_ROLES, STAFF_SURNAMES, surnameOf, teamStaff } from "./teamStaff";
 
 const nobody = { names: [], numbers: [] };
 
@@ -50,11 +50,30 @@ describe("teamStaff", () => {
   });
 
   it("has surnames that are all different, fit on a shirt and no generated player has", () => {
-    const surnames = STAFF_NAMES.map(surnameOf);
-    expect(new Set(surnames).size).toBe(surnames.length);
-    for (const surname of surnames) {
+    expect(new Set(STAFF_SURNAMES).size).toBe(STAFF_SURNAMES.length);
+    for (const surname of STAFF_SURNAMES) {
       expect(surname.length).toBeLessThanOrEqual(9);
       expect(LAST_NAMES).not.toContain(surname);
     }
   });
+
+  it("seldom has the same person working for both teams of a game", () => {
+    const staffs = Array.from({ length: 60 }, (_, i) =>
+      Object.values(teamStaff(`ct_${i}`, nobody)).map(({ name }) => name),
+    );
+    const all = staffs.flat();
+    // 360 people from 2,304 possible names.
+    expect(new Set(all).size).toBeGreaterThan(320);
+  });
+});
+
+it.each([
+  ["Sam Ortiz", "Ortiz"],
+  ["Ken Hill Jr.", "Hill"],
+  ["Ken Hill III", "Hill"],
+  ["Alex Reed 23", "Reed"],
+  ["Ichi", "Ichi"],
+  ["", ""],
+])("reads the surname of %s", (name, surname) => {
+  expect(surnameOf(name)).toBe(surname);
 });

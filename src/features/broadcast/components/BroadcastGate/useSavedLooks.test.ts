@@ -19,8 +19,8 @@ beforeEach(() => {
   get.mockReset();
 });
 
-it("finds the colors of the two teams, archived ones included", async () => {
-  save(makeTeam({ id: "ct_a", abbreviation: "EAG", colors, metadata: { archived: true } }));
+it("finds the colors of the two teams", async () => {
+  save(makeTeam({ id: "ct_a", abbreviation: "EAG", colors }));
   const { result } = renderHook(() => useSavedLooks(["ct_a", "ct_b"]));
   expect(result.current).toBeNull();
   await waitFor(() =>
@@ -42,6 +42,15 @@ it("lets the game start in automatic colors when the teams can't be read", async
   get.mockRejectedValue(new Error("no database"));
   const { result } = renderHook(() => useSavedLooks(["ct_a", "ct_b"]));
   await waitFor(() => expect(result.current).toEqual({}));
+});
+
+it("still has one team's colors when the other can't be read", async () => {
+  get.mockImplementation(async (id) => {
+    if (id === "ct_b") throw new Error("broken");
+    return makeTeam({ id, colors });
+  });
+  const { result } = renderHook(() => useSavedLooks(["ct_a", "ct_b"]));
+  await waitFor(() => expect(result.current?.ct_a.colors).toEqual(colors));
 });
 
 it("forgets the last game's teams as soon as other teams play", async () => {

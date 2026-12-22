@@ -60,7 +60,7 @@ export interface SceneOptions {
   /** How dirty everyone is, which outlives a change of quality. */
   laundry?: Laundry;
   /** Numbers saved with the players. */
-  shirtNumbers?: SavedNumbers;
+  shirtNumbers: SavedNumbers;
   signal: AbortSignal;
   onProgress?: (fraction: number) => void;
   onContextLost: () => void;

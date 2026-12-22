@@ -48,7 +48,7 @@ interface Options {
   /** The same one all game. */
   laundry: Laundry;
   /** Numbers saved with the players of both teams. Read when the scene is built. */
-  shirtNumbers?: SavedNumbers;
+  shirtNumbers: SavedNumbers;
 }
 
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
