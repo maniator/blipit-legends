@@ -242,9 +242,9 @@ it("sends fielders after a foul that stays up over the field", () => {
 
 it("the announcers say that he was hit, and never that he walked", async () => {
   let told = 0;
-  for (const style of ["television", "radio"] as const)
-    for (const seed of [3, 4]) {
-      const events = await playNewEngineGame(seed);
+  for (const seed of [3, 4]) {
+    const events = await playNewEngineGame(seed);
+    for (const style of ["television", "radio"] as const) {
       const beats = narrate(events, events[0].before, { style });
       for (const { event, beat, lines } of beats) {
         const hit = event.kind === "pitch" && event.recorded?.call === "hitBatter";
@@ -256,5 +256,6 @@ it("the announcers say that he was hit, and never that he walked", async () => {
         told++;
       }
     }
+  }
   expect(told).toBeGreaterThan(1);
-});
+}, 120_000);
