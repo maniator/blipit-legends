@@ -36,11 +36,11 @@ const CALLBACK_GAP = 40;
 /** Exchanges before the same subject may come up again. */
 const TOPIC_SPACING = 6;
 /** Jim's old pitcher is a treat, so he is rationed outside the longer stories. */
-const BEV_LIMIT = 2;
+const GUS_LIMIT = 2;
 
 const isStory = (e: Exchange) => e.id.startsWith("story_");
 const isReaction = (e: Exchange) => e.when.startsWith("after_");
-const mentionsBev = (e: Exchange) => !isStory(e) && e.lines.some((l) => /\bBev\b/.test(l.text));
+const mentionsGus = (e: Exchange) => !isStory(e) && e.lines.some((l) => /\bGus\b/.test(l.text));
 const BY_ID = new Map(BANTER.map((e) => [e.id, e]));
 
 interface Offer {
@@ -78,8 +78,8 @@ export const createBanterDirector = (
     e.not.some((id) => aired.has(id)) ||
     [...aired.keys()].some((id) => BY_ID.get(id)?.not.includes(e.id)) ||
     (!e.after && topics.slice(-TOPIC_SPACING).includes(e.topic)) ||
-    (mentionsBev(e) &&
-      [...aired.keys()].filter((id) => mentionsBev(BY_ID.get(id)!)).length >= BEV_LIMIT);
+    (mentionsGus(e) &&
+      [...aired.keys()].filter((id) => mentionsGus(BY_ID.get(id)!)).length >= GUS_LIMIT);
 
   /** Lower airs first: finish what was started, then what this listener has not heard for longest. */
   const rank = (e: Exchange): number => {
