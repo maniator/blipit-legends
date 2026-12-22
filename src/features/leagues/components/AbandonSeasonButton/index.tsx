@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 
-import { isSeasonActive, patchLatest } from "@feat/league/utils/seasonLock";
+import { isSeasonActive, patchStored } from "@feat/league/utils/seasonLock";
 import { appLog } from "@shared/utils/logger";
 
 import { getDb } from "@storage/db";
@@ -42,7 +42,7 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
       if (await isSeasonActive(db, season.id)) {
         const seasonDoc = await db.seasons.findOne(season.id).exec();
         if (seasonDoc) {
-          await patchLatest(seasonDoc, { status: "abandoned", completedAt: Date.now() });
+          await patchStored(seasonDoc, { status: "abandoned", completedAt: Date.now() });
         }
       }
     } catch (err) {

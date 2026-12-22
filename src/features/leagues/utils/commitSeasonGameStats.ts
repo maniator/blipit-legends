@@ -1,13 +1,13 @@
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
-import type { SeasonGameRecord } from "@feat/league/storage/types";
+import type { SeasonGameRecord, SeasonRecord } from "@feat/league/storage/types";
 import { readStored, withSeasonLock } from "@feat/league/utils/seasonLock";
 
 import { getDb } from "@storage/db";
 
 /**
  * Stores the career stats of a watched or managed season game, unless another run of the game
- * already counts for the season (it was played in another tab meanwhile). The stats would then
- * disagree with the standings.
+ * already counts for the season (it was played in another tab meanwhile), or the season was
+ * abandoned before the game ended. The stats would then disagree with the standings.
  */
 export const commitSeasonGameStats = (
   ...args: Parameters<typeof GameHistoryStore.replaceCompletedGame>
@@ -22,5 +22,10 @@ export const commitSeasonGameStats = (
       (result.homeScore !== homeScore ||
         result.awayScore !== awayScore ||
         result.innings !== innings);
-    if (!anotherRunCounts) await GameHistoryStore.replaceCompletedGame(...args);
+    if (anotherRunCounts) return;
+    if (game && !result) {
+      const [season] = await readStored<SeasonRecord>(db.seasons, { id: game.seasonId });
+      if (season?.status === "abandoned") return;
+    }
+    await GameHistoryStore.replaceCompletedGame(...args);
   });

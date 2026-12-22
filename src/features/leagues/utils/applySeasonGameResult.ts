@@ -14,7 +14,7 @@
 import type { GameSummary } from "@feat/gameplay/sim/headless";
 import { computePitcherFatigueUpdates } from "@feat/league/sim/updatePitcherFatigue";
 import type { SeasonGameRecord, SeasonPlayerStateRecord } from "@feat/league/storage/types";
-import { isSeasonActive, patchLatest, readStored } from "@feat/league/utils/seasonLock";
+import { isSeasonActive, patchStored, readStored } from "@feat/league/utils/seasonLock";
 import type { PitcherRest } from "@feat/league/utils/settleSeason";
 import { settleSeason } from "@feat/league/utils/settleSeason";
 import { appLog } from "@shared/utils/logger";
@@ -73,7 +73,7 @@ export async function applySeasonGameResult(
   if (!(await isSeasonActive(db, gameDoc.seasonId))) return;
 
   const pitcherRest = await computePitcherRest(db, gameDoc, result.pitchers);
-  await patchLatest(gameDoc, {
+  await patchStored(gameDoc, {
     status: "completed",
     boxscore: { ...result, pitcherRest },
     completedAt: Date.now(),

@@ -5,7 +5,7 @@
 import "fake-indexeddb/auto";
 
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
-import { patchLatest, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
+import { patchStored, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
 import { createRxDatabase, overwritable, type RxDatabase } from "rxdb";
@@ -75,6 +75,24 @@ const readScores = async (db: BallgameDb) =>
     ]),
   );
 
+const meta = (homeScore: number, awayScore: number) => ({
+  playedAt: 1,
+  seed: "x",
+  rngState: homeScore,
+  homeTeamId: "h",
+  awayTeamId: "a",
+  homeScore,
+  awayScore,
+  innings: 9,
+});
+const pitcher = (gameId: string, playerId: string) =>
+  ({
+    gameId,
+    teamId: "h",
+    opponentTeamId: "a",
+    playerId,
+  }) as unknown as PitcherRow;
+
 afterEach(closeAll);
 
 describe("overlapping advances in one tab", () => {
@@ -105,7 +123,7 @@ describe("overlapping advances in one tab", () => {
     );
     const running = store.simulateNextDay(id);
     await firstResult;
-    await patchLatest(season!, { status: "abandoned" });
+    await patchStored(season!, { status: "abandoned" });
 
     expect((await running).gamesSimulated).toBeLessThan(4);
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
@@ -113,15 +131,18 @@ describe("overlapping advances in one tab", () => {
 });
 
 describe("a season that is abandoned while one of its games is watched", () => {
-  it("does not get the result of that game", async () => {
+  it("does not get the result of that game, nor do the career stats", async () => {
     const db = await memoryDb();
     const { id } = await startSeason();
     const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
-    await patchLatest((await db.seasons.findOne(id).exec())!, { status: "abandoned" });
+    await patchStored((await db.seasons.findOne(id).exec())!, { status: "abandoned" });
 
     await applySeasonGameResult(db, gameId, makeGameSummary({ awayScore: 7, homeScore: 0 }));
 
+    await commitSeasonGameStats(gameId, meta(0, 7), [], [pitcher(gameId, "late")]);
+
     expect(await readScores(db)).toEqual({});
+    expect(await db.completedGames.find().exec()).toEqual([]);
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
   }, 30_000);
 });
@@ -138,15 +159,17 @@ describe("writing to a season", () => {
     expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
   }, 30_000);
 
-  it("tries again when another tab wrote to the same document first", async () => {
-    const conflict = Object.assign(new Error("changed"), { code: "CONFLICT" });
-    const patch = vi.fn().mockRejectedValueOnce(conflict).mockResolvedValueOnce(undefined);
-    await patchLatest({ getLatest: () => ({ patch }) }, { a: 1 });
-    expect(patch).toHaveBeenCalledTimes(2);
-
-    patch.mockRejectedValue(conflict);
-    await expect(patchLatest({ getLatest: () => ({ patch }) }, { a: 1 })).rejects.toBe(conflict);
-  });
+  it("keeps the stats of a skipped game when one write failed", async () => {
+    const db = await memoryDb();
+    await startSeason();
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    vi.spyOn(db.batterGameStats.storageInstance, "bulkWrite").mockRejectedValueOnce(
+      new Error("disk full"),
+    );
+    await runHeadlessGame({ seasonGameId: gameId, claimToken: "t" });
+    expect(await db.batterGameStats.find({ selector: { gameId } }).exec()).not.toHaveLength(0);
+    expect(await db.pitcherGameStats.find({ selector: { gameId } }).exec()).not.toHaveLength(0);
+  }, 30_000);
 });
 
 describe("the season lock", () => {
@@ -205,24 +228,6 @@ describe("the season lock with other tabs", () => {
 });
 
 describe("career stats of a season game that was played twice", () => {
-  const meta = (homeScore: number, awayScore: number) => ({
-    playedAt: 1,
-    seed: "x",
-    rngState: homeScore,
-    homeTeamId: "h",
-    awayTeamId: "a",
-    homeScore,
-    awayScore,
-    innings: 9,
-  });
-  const pitcher = (gameId: string, playerId: string) =>
-    ({
-      gameId,
-      teamId: "h",
-      opponentTeamId: "a",
-      playerId,
-    }) as unknown as PitcherRow;
-
   it("come from the run that counts for the season, and only from it", async () => {
     const db = await memoryDb();
     const { id } = await startSeason();
@@ -235,12 +240,16 @@ describe("career stats of a season game that was played twice", () => {
     // Watched to the end, but the app closed before the season got the result.
     await commitSeasonGameStats(game.id, meta(50, 60), [], [pitcher(game.id, "ghost")]);
     expect((await savedStats()).header.homeScore).toBe(50);
+    // Watched again, it went differently.
+    await commitSeasonGameStats(game.id, meta(51, 60), [], [pitcher(game.id, "again")]);
+    expect((await savedStats()).header.homeScore).toBe(51);
+    expect((await savedStats()).pitchers.map((row) => row.playerId)).toEqual(["again"]);
 
     const outcome = await store.simulateGame(id, game.id);
     const { header, pitchers } = await savedStats();
     expect(outcome).toMatchObject({ homeScore: header.homeScore, awayScore: header.awayScore });
     expect(pitchers.length).toBeGreaterThan(1);
-    expect(pitchers.map((row) => row.playerId)).not.toContain("ghost");
+    expect(pitchers.map((row) => row.playerId)).not.toContain("again");
 
     // Another tab was still showing the game.
     await commitSeasonGameStats(game.id, meta(70, 80), [], [pitcher(game.id, "ghost")]);
@@ -301,9 +310,16 @@ describe("a tab that is behind another one", () => {
     // A game that was being watched there ends later than the same game in the other tab.
     await applySeasonGameResult(behind, gameId, makeGameSummary({ awayScore: 77, homeScore: 0 }));
 
+    // The season can still be abandoned there, although that tab has never seen the other's writes.
+    await patchStored((await behind.seasons.findOne(id).exec())!, { name: "Renamed there" });
+
     await closeAll();
     const reloaded = await openTab(schemas);
     expect(await readScores(reloaded)).toEqual(before);
+    expect(await reloaded.seasons.findOne(id).exec()).toMatchObject({
+      name: "Renamed there",
+      currentGameDay: 1,
+    });
     switchTo(reloaded);
     expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
   }, 30_000);

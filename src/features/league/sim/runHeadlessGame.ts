@@ -16,7 +16,7 @@ import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import type { GameSummary } from "@feat/gameplay/sim/headless";
 import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
-import { patchLatest } from "@feat/league/utils/seasonLock";
+import { patchStored } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { buildSeasonGameSetup } from "@feat/leagues/utils/buildSeasonGameSetup";
 import { loadSeasonTeamRoster } from "@feat/leagues/utils/loadSeasonTeamRoster";
@@ -70,6 +70,9 @@ const forfeitedBy = (side: "home" | "away"): GameSummary => ({
   pitchers: [[], []],
 });
 
+/** Nobody comes back for the stats once the game counts, so a failed write is tried again. */
+const MAX_STATS_ATTEMPTS = 3;
+
 /** Plays the game and stores everything that comes out of it. */
 async function playAndRecord(
   db: BallgameDb,
@@ -95,26 +98,25 @@ async function playAndRecord(
   const summary = summarizeGame(finalState);
   const { homeScore, awayScore, innings } = summary;
 
-  try {
-    const { statRows, pitcherRows } = buildGameStatRows(finalState, game.id);
-    await GameHistoryStore.replaceCompletedGame(
-      game.id,
-      {
-        playedAt: Date.now(),
-        seed: game.derivedSeed,
-        rngState,
-        homeTeamId: homeTeam.customTeamId,
-        awayTeamId: awayTeam.customTeamId,
-        homeScore,
-        awayScore,
-        innings,
-      },
-      statRows,
-      pitcherRows,
-    );
-  } catch (err) {
-    // The season must not stop because stats could not be written.
-    appLog.warn("[runHeadlessGame] could not store the player stats:", err);
+  const { statRows, pitcherRows } = buildGameStatRows(finalState, game.id);
+  const meta = {
+    playedAt: Date.now(),
+    seed: game.derivedSeed,
+    rngState,
+    homeTeamId: homeTeam.customTeamId,
+    awayTeamId: awayTeam.customTeamId,
+    homeScore,
+    awayScore,
+    innings,
+  };
+  for (let attempt = 1; attempt <= MAX_STATS_ATTEMPTS; attempt++) {
+    try {
+      await GameHistoryStore.replaceCompletedGame(game.id, meta, statRows, pitcherRows);
+      break;
+    } catch (err) {
+      // The season must not stop because stats could not be written.
+      appLog.warn(`[runHeadlessGame] could not store the player stats (try ${attempt}):`, err);
+    }
   }
 
   await applySeasonGameResult(db, game.id, summary);
@@ -138,8 +140,8 @@ export async function runHeadlessGame(input: RunHeadlessGameInput): Promise<Head
   if (gameDoc.status === "completed") return { status: "already_complete" };
   if (gameDoc.status === "in_progress") return { status: "already_claimed" };
 
-  await patchLatest(gameDoc, { status: "in_progress", claimedBy: claimToken });
-  const release = () => patchLatest(gameDoc, { status: "scheduled", claimedBy: null });
+  await patchStored(gameDoc, { status: "in_progress", claimedBy: claimToken });
+  const release = () => patchStored(gameDoc, { status: "scheduled", claimedBy: null });
 
   const [homeTeamDoc, awayTeamDoc] = await Promise.all([
     db.seasonTeams.findOne({ selector: { id: gameDoc.homeSeasonTeamId } }).exec(),

@@ -17,7 +17,7 @@
  *
  * Call this once on app startup before enabling any season navigation, and await it.
  */
-import { patchLatest, readStored } from "@feat/league/utils/seasonLock";
+import { patchStored, readStored } from "@feat/league/utils/seasonLock";
 import { appLog } from "@shared/utils/logger";
 
 import type { BallgameDb } from "@storage/db";
@@ -37,7 +37,7 @@ export async function resetStaleInProgressGames(openDb?: BallgameDb): Promise<nu
 
   await Promise.all(
     stale.map((doc) =>
-      patchLatest(doc, {
+      patchStored(doc, {
         status: "scheduled",
         claimedBy: null,
       }),
