@@ -7,6 +7,8 @@ import { createPausableTimers, until } from "./pausable";
 
 const MALE = /\b(guy|davis|tony|david|mark|aaron|alex|fred|tom|evan|nathan|reed|eddy|male)\b/i;
 const FEMALE = /\b(aria|jenny|samantha|zira|ava|allison|susan|nicky|joelle|female)\b/i;
+/** Google's voices on Android are told apart only by a code in their address. */
+const ANDROID_MALE = /en-us-x-(iol|iom|tpd)\b/i;
 const POLISHED = /natural|neural|premium|enhanced|siri|google/i;
 
 const RATE: Record<Energy, number> = { calm: 1, engaged: 1.05, excited: 1.14, electric: 1.2 };
@@ -20,18 +22,47 @@ const VOICE_CHANCES = 2;
 /** "held" means a pause cut the line off, so it is owed again. */
 type Outcome = "heard" | "lost" | "held";
 
+const labelOf = ({ name, voiceURI = "" }: SpeechSynthesisVoice): string => `${name} ${voiceURI}`;
+
+const isKnownMale = (voice: SpeechSynthesisVoice): boolean =>
+  MALE.test(labelOf(voice)) || ANDROID_MALE.test(labelOf(voice));
+
+/**
+ * Pitch that brings a woman's voice down to a man's. Phones rarely say which of the two a voice
+ * is, and the usual one is a woman's.
+ */
+const LOWERED = 0.6;
+
+/** What makes a voice sound like this announcer, whoever's voice the device lends us. */
+export const registerFor = (
+  speaker: Announcer,
+  voices: Record<Announcer, SpeechSynthesisVoice | null>,
+): number => {
+  const mine = voices[speaker];
+  if (speaker === "play_by_play") return mine && isKnownMale(mine) ? 1 : LOWERED;
+  // With only a man's voice installed, pitch is what tells the two of them apart.
+  return mine && mine === voices.play_by_play && isKnownMale(mine) ? 1.3 : 1;
+};
+
 export const pickDeviceVoices = (
   voices: SpeechSynthesisVoice[],
 ): Record<Announcer, SpeechSynthesisVoice | null> => {
-  const american = voices.filter((v) => /^en[-_]US/i.test(v.lang));
-  const english = american.length ? american : voices.filter((v) => /^en/i.test(v.lang));
-  const best = (matches: RegExp, avoid: RegExp) =>
-    [...english]
-      .filter((v) => !avoid.test(v.name) || matches.test(v.name))
-      .map((v) => ({ v, score: (matches.test(v.name) ? 4 : 0) + (POLISHED.test(v.name) ? 2 : 0) }))
+  const anyEnglish = voices.filter((v) => /^en/i.test(v.lang));
+  const american = anyEnglish.filter((v) => /^en[-_]US/i.test(v.lang));
+  const english = american.length ? american : anyEnglish;
+  const best = (matches: RegExp, avoid: RegExp, from = english) =>
+    [...from]
+      .filter((v) => !avoid.test(labelOf(v)) || matches.test(labelOf(v)))
+      .map((v) => ({
+        v,
+        score: (matches.test(labelOf(v)) ? 4 : 0) + (POLISHED.test(v.name) ? 2 : 0),
+      }))
       .sort((a, b) => b.score - a.score)[0]?.v ?? null;
   // "Female" contains no whole word "male", so the two patterns never both match a label.
-  const lead = best(MALE, FEMALE);
+  // A man with another accent is still a better Walt than a voice that may be a woman's.
+  const men = (from: SpeechSynthesisVoice[]) => from.filter(isKnownMale);
+  const lead =
+    best(MALE, FEMALE, men(english)) ?? best(MALE, FEMALE, men(anyEnglish)) ?? best(MALE, FEMALE);
   const partner = best(FEMALE, MALE) ?? english.find((v) => v !== lead) ?? null;
   return { play_by_play: lead ?? english[0] ?? null, color: partner ?? lead ?? null };
 };
@@ -60,9 +91,11 @@ export const createDeviceEngine = (): VoiceEngine => {
       utterance.voice = trustVoice ? voice : null;
       utterance.lang = voice?.lang ?? "en-US";
       utterance.rate = RATE[line.energy];
-      // With a single installed voice, pitch is what tells the two announcers apart.
-      const shared = voices.play_by_play === voices.color;
-      const register = !shared ? 1 : line.speaker === "color" ? 1.18 : 0.88;
+      // Without a voice of our choosing it is the browser's default, whoever that is.
+      const register = registerFor(
+        line.speaker,
+        trustVoice ? voices : { play_by_play: null, color: null },
+      );
       utterance.pitch = PITCH[line.energy] * register;
       utterance.volume = volume;
       const watchdog = new AbortController();
