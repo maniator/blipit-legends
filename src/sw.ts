@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 
 import { CODE_CACHE, MEDIA_CACHE } from "@feat/broadcast/offline/cacheNames";
+import { neverAPage } from "@feat/broadcast/offline/isPage";
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
 import {
@@ -65,6 +66,7 @@ registerRoute(
   new CacheFirst({
     cacheName: CODE_CACHE,
     matchOptions: SAVED_BY_PAGE,
+    plugins: [neverAPage],
   }),
 );
 registerRoute(
@@ -74,6 +76,7 @@ registerRoute(
     cacheName: MEDIA_CACHE,
     matchOptions: SAVED_BY_PAGE,
     networkTimeoutSeconds: 8,
+    plugins: [neverAPage],
   }),
 );
 
