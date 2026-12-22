@@ -6,6 +6,7 @@ import { expect, it, vi } from "vitest";
 
 import { useBroadcastScene } from "./useBroadcastScene";
 
+vi.mock("@feat/broadcast/offline/fetchCode", () => ({ fetchCode: async () => {} }));
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 
 it("reports graphics lost while loading once, though loading fails as well", async () => {

@@ -40,7 +40,7 @@ type Option<T> = { value: T; label: string };
 export const WATCH_OPTIONS: Option<Watching>[] = [
   { value: "tv", label: "TV" },
   { value: "radio", label: "Radio" },
-  { value: "seat", label: "Stadium seat" },
+  { value: "seat", label: "A seat in the park" },
 ];
 
 export const PACING_OPTIONS: Option<Pacing>[] = [

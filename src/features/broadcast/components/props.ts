@@ -129,7 +129,7 @@ export interface BroadcastOverlayProps {
   alerts: AlertControls;
   voice: VoiceControls;
   manager: ManagerControls;
-  /** Extras behind the "More" button, in order. Without any, there is no button. */
+  /** Extras behind the "More" button, in order. How to watch always comes last. */
   more?: readonly MoreItem[];
   /** Commentary line being spoken, for captions. */
   caption: BoothLine | null;

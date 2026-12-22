@@ -7,7 +7,7 @@ import { CAMERA_OPTIONS, PACING_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
 import { Bar, ManagerLabel, QuickSelects } from "./styles";
 
-export type PanelName = "manager" | "settings" | "watch" | "more";
+export type PanelName = "manager" | "settings" | "seat" | "more";
 
 type Props = {
   playback: PlaybackControls;
@@ -16,8 +16,6 @@ type Props = {
   /** False in spectator games, where the panel only tunes the AI. */
   canManage: boolean;
   gameOver: boolean;
-  /** There are extras to list. */
-  hasMore: boolean;
   openPanel: PanelName | null;
   onTogglePanel: (panel: PanelName) => void;
 };
@@ -28,13 +26,11 @@ const TransportBar: React.FunctionComponent<Props> = ({
   onSettingsChange,
   canManage,
   gameOver,
-  hasMore,
   openPanel,
   onTogglePanel,
 }) => {
   const { paused, onPausedChange, onSkip, onReplay } = playback;
   const pauseLabel = paused ? "Resume" : "Pause";
-  const watchLabel = settings.watching === "seat" ? "Change seat" : "Ways to watch";
   const managerLabel = canManage ? "Manager" : "Simulation";
   return (
     <Bar role="toolbar" aria-label="Broadcast controls" data-testid="broadcast-transport">
@@ -97,16 +93,6 @@ const TransportBar: React.FunctionComponent<Props> = ({
       </QuickSelects>
       <IconButton
         type="button"
-        onClick={() => onTogglePanel("watch")}
-        aria-expanded={openPanel === "watch"}
-        aria-label={watchLabel}
-        title="Watch on TV, listen on the radio, or sit in the stands"
-      >
-        <Icon name="watch" />
-        <ManagerLabel>{settings.watching === "seat" ? "Change seat" : "Watch"}</ManagerLabel>
-      </IconButton>
-      <IconButton
-        type="button"
         onClick={() => onTogglePanel("manager")}
         aria-expanded={openPanel === "manager"}
         aria-label={managerLabel}
@@ -124,17 +110,15 @@ const TransportBar: React.FunctionComponent<Props> = ({
       >
         <Icon name="settings" />
       </IconButton>
-      {hasMore && (
-        <IconButton
-          type="button"
-          onClick={() => onTogglePanel("more")}
-          aria-expanded={openPanel === "more"}
-          aria-label="More"
-          title="More"
-        >
-          <Icon name="more" />
-        </IconButton>
-      )}
+      <IconButton
+        type="button"
+        onClick={() => onTogglePanel("more")}
+        aria-expanded={openPanel === "more"}
+        aria-label="More"
+        title="More"
+      >
+        <Icon name="more" />
+      </IconButton>
     </Bar>
   );
 };

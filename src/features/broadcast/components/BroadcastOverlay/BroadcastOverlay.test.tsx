@@ -555,9 +555,14 @@ describe("extras", () => {
     onPress,
   });
 
-  it("has no button for them until there are some", () => {
-    setup();
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+  it("always offers ways to watch, after everything else", () => {
+    setup({}, { more: [action(vi.fn())] });
+    press("More");
+    const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
+    expect(rows).toEqual([
+      expect.stringContaining("Take a photo"),
+      expect.stringContaining("Watch from"),
+    ]);
   });
 
   it("closes the list, then does what was asked", () => {
@@ -575,28 +580,24 @@ describe("extras", () => {
     expect(screen.getByRole("button", { name: /Take a photo/ })).toBeDisabled();
   });
 
+  const watchFrom = (value: string) =>
+    fireEvent.change(screen.getByRole("combobox", { name: "Watch from" }), { target: { value } });
+
   it("stays open while a choice is changed", () => {
-    const onChange = vi.fn();
-    const options = [
-      { value: "tv", label: "TV" },
-      { value: "seat", label: "A seat in the park" },
-    ];
-    const watch: MoreItem = {
-      kind: "choice",
-      id: "watch",
-      icon: "float",
-      label: "Watch from",
-      value: "tv",
-      options,
-      onChange,
-    };
-    setup({}, { more: [watch] });
+    const onSettingsChange = vi.fn();
+    setup({}, { onSettingsChange });
     press("More");
-    fireEvent.change(screen.getByRole("combobox", { name: "Watch from" }), {
-      target: { value: "seat" },
-    });
-    expect(onChange).toHaveBeenCalledWith("seat");
+    watchFrom("radio");
+    expect(onSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ watching: "radio" }));
     expect(screen.getByTestId("broadcast-more")).toBeInTheDocument();
+  });
+
+  it("goes on to the seats when a seat is chosen", () => {
+    setup();
+    press("More");
+    watchFrom("seat");
+    expect(screen.getByTestId("seat-picker")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close seat map" })).toHaveFocus();
   });
 
   it("leaves a waiting decision answerable while the list is open", () => {

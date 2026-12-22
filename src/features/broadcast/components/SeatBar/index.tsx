@@ -8,10 +8,11 @@ type Props = {
   seat: SeatControls;
   /** The other controls have stepped out of the picture. */
   idle: boolean;
+  onChangeSeat: () => void;
 };
 
 /** Where to look from a seat. Dragging looks anywhere else, and these lead back. */
-const SeatBar: React.FunctionComponent<Props> = ({ seat, idle }) => {
+const SeatBar: React.FunctionComponent<Props> = ({ seat, idle, onChangeSeat }) => {
   const attention = React.useSyncExternalStore(seat.subscribe, seat.attention);
   const Play = attention === "play" ? TextButton : QuietButton;
   const Screen = attention === "screen" ? TextButton : QuietButton;
@@ -33,6 +34,9 @@ const SeatBar: React.FunctionComponent<Props> = ({ seat, idle }) => {
       >
         Big screen
       </Screen>
+      <QuietButton type="button" onClick={onChangeSeat}>
+        Change seat
+      </QuietButton>
     </Bar>
   );
 };

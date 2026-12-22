@@ -41,19 +41,20 @@ test.describe("Radio", { tag: "@desktop-only" }, () => {
   test("keeps the game when the picture is turned on and off", async ({ page }) => {
     await enter3D(page, { watching: "radio" });
     await startGameIn3D(page);
-    await press(page, "Ways to watch");
+    await press(page, "More");
+    const from = page.getByRole("combobox", { name: "Watch from" });
     const picture: string[] = [];
     page.on(
       "request",
       (request) => FOR_THE_PICTURE.test(request.url()) && picture.push(request.url()),
     );
-    await page.getByTestId("broadcast-watch").getByText("TV", { exact: true }).click();
+    await from.selectOption("tv");
     await expect(stage(page).locator("canvas:not([hidden])")).toBeVisible({ timeout: 120_000 });
     await expect(stage(page)).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
     // Television does ask for what the test above looks for and must not find.
     expect(picture.length).toBeGreaterThan(3);
-    await press(page, "Ways to watch");
-    await page.getByTestId("broadcast-watch").getByText("Radio").dispatchEvent("click");
+    await press(page, "More");
+    await from.selectOption("radio");
     await expect(page.getByTestId("radio-screen")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
   });
@@ -109,7 +110,7 @@ for (const [screen, [width, height]] of Object.entries(SCREENS))
         "aria-pressed",
         "true",
       );
-      await press(page, "Close ways to watch");
+      await press(page, "Close seat map");
       await press(page, "Big screen");
       await expect(page.getByRole("button", { name: "Big screen" })).toHaveAttribute(
         "aria-pressed",

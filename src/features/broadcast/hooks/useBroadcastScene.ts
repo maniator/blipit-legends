@@ -5,6 +5,7 @@ import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
 import type { Director } from "@feat/broadcast/director/Director";
 import { failureReason, GraphicsLost, whyFailed } from "@feat/broadcast/downloadProblem";
+import { fetchCode } from "@feat/broadcast/offline/fetchCode";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
 import { appLog } from "@shared/utils/logger";
@@ -22,6 +23,15 @@ export const autoQuality = (): QualityLevel => {
   const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
   if (touch) return cores >= 6 ? "medium" : "low";
   return cores >= 8 ? "high" : "medium";
+};
+
+/** The picture's code is on the page, so nothing needs to be fetched for it any more. */
+let arrived = false;
+const pictureCode = async () => {
+  if (!arrived) await fetchCode({ picture: true });
+  const code = await import("@feat/broadcast/renderer/stadium");
+  arrived = true;
+  return code;
 };
 
 interface Options {
@@ -70,8 +80,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       setStatus({ phase: "failed", reason: whyFailed(error) });
     };
     const open = async () => {
-      const { BroadcastScene, createBallpark, loadCharacterLibrary } =
-        await import("@feat/broadcast/renderer/stadium");
+      const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
       abort.signal.throwIfAborted();
       const options = {
         canvas: surface,

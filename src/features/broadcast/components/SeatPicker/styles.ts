@@ -1,49 +1,5 @@
 import styled from "styled-components";
 
-export const Ways = styled.div`
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, auto));
-  gap: ${({ theme }) => theme.spacing.xs};
-  padding: ${({ theme }) => theme.spacing.xxs};
-  background: ${({ theme }) => theme.colors.bgInputSm};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.pill};
-`;
-
-export const Way = styled.label`
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  padding: 0 ${({ theme }) => theme.spacing.sm};
-  border-radius: ${({ theme }) => theme.radii.pill};
-  font-size: ${({ theme }) => theme.fontSizes.md};
-  font-weight: 600;
-  text-align: center;
-  cursor: pointer;
-
-  input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: inherit;
-  }
-  &:has(input:checked) {
-    background: ${({ theme }) => theme.colors.accentPrimary};
-    color: ${({ theme }) => theme.colors.btnPrimaryText};
-  }
-  &:has(input:disabled) {
-    opacity: 0.5;
-    cursor: default;
-  }
-  &:has(input:focus-visible) {
-    outline: 3px solid ${({ theme }) => theme.colors.accentBright};
-    outline-offset: 2px;
-  }
-`;
-
 export const Hint = styled.p`
   margin: ${({ theme }) => theme.spacing.xs} 0;
   color: ${({ theme }) => theme.colors.textMuted};

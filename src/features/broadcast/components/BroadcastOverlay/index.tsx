@@ -17,6 +17,7 @@ import Scorebug from "../Scorebug";
 import { scorebugView, thirdOutView } from "../scorebugView";
 import SeatBar from "../SeatBar";
 import SeatCall from "../SeatCall";
+import SeatPicker from "../SeatPicker";
 import { nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
@@ -27,7 +28,7 @@ import { useHasKeyboard } from "../useHasKeyboard";
 import { useIdleControls } from "../useIdleControls";
 import { useShortcuts } from "../useShortcuts";
 import ViewActions from "../ViewActions";
-import WatchPanel from "../WatchPanel";
+import { watchRow } from "../watchRow";
 import {
   BugSlot,
   Caption,
@@ -126,7 +127,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   // The view from a new seat has to be in sight while it is being chosen.
   const seatRef = React.useRef(seat);
   seatRef.current = seat;
-  const choosingSeat = panel === "watch" && seat !== null;
+  const choosingSeat = panel === "seat" && seat !== null;
   React.useEffect(() => {
     if (!choosingSeat) return;
     seatRef.current?.onCover(true);
@@ -155,9 +156,22 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       settings.watching === "radio",
   );
 
+  const extras = [
+    ...more,
+    watchRow({
+      settings,
+      onChange: onSettingsChange,
+      pictureProblem,
+      onSeated: () => {
+        setPanel("seat");
+        // The list with the focus in it goes away.
+        setOpenings((count) => count + 1);
+      },
+    }),
+  ];
   const titles: Record<PanelName, string> = {
     settings: "Broadcast settings",
-    watch: "Ways to watch",
+    seat: "Seat map",
     manager: controls ? "Manager" : "Simulation",
     more: "More",
   };
@@ -210,12 +224,11 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   <Icon name="close" />
                 </IconButton>
               </PanelHeader>
-              {panel === "more" && <MorePanel items={more} onClose={() => setPanel(null)} />}
-              {panel === "watch" && (
-                <WatchPanel
-                  settings={settings}
-                  onChange={onSettingsChange}
-                  pictureProblem={pictureProblem}
+              {panel === "more" && <MorePanel items={extras} onClose={() => setPanel(null)} />}
+              {panel === "seat" && (
+                <SeatPicker
+                  seat={settings.seat}
+                  onChoose={(chosen) => onSettingsChange({ seat: chosen })}
                 />
               )}
               {panel === "settings" && (
@@ -262,7 +275,6 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               onSettingsChange={onSettingsChange}
               canManage={controls !== null}
               gameOver={state.gameOver}
-              hasMore={more.length > 0}
               openPanel={panel}
               onTogglePanel={togglePanel}
             />
@@ -271,7 +283,6 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             <ViewActions
               fullscreen={fullscreen}
               floating={floating}
-              crowded={more.length > 0}
               panelOpen={deciding || panel !== null}
             />
           )}
@@ -287,7 +298,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             )}
         </TransportSlot>
         {seat && !replaying && !deciding && panel === null && (
-          <SeatBar seat={seat} idle={controlsIdle} />
+          <SeatBar seat={seat} idle={controlsIdle} onChangeSeat={() => togglePanel("seat")} />
         )}
       </Frame>
     </Stage>

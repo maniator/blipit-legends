@@ -26,7 +26,7 @@ const setUp = (idle: boolean) => {
   };
   render(
     <ThemeProvider theme={theme}>
-      <SeatBar seat={seat} idle={idle} />
+      <SeatBar seat={seat} idle={idle} onChangeSeat={() => {}} />
     </ThemeProvider>,
   );
   return look;

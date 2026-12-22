@@ -15,7 +15,7 @@ export interface ViewSwitcherProps {
   lastFailure?: string | null;
   /**
    * For the game's top row, where only two choices fit on a small phone: classic, and the way of
-   * following the broadcast that is in use. "Ways to watch" inside the broadcast has them all.
+   * following the broadcast that is in use. "More" inside the broadcast has them all.
    */
   compact?: boolean;
 }
