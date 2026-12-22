@@ -59,6 +59,9 @@ export const HomeSubtitle = styled.p`
   color: ${({ theme }) => theme.colors.textSubdued};
   font-size: ${({ theme }) => theme.fontSizes.body};
   margin: 0;
+  max-width: 420px;
+  line-height: 1.4;
+  text-wrap: balance;
   text-align: center;
 `;
 
@@ -134,7 +137,7 @@ export const SecondaryBtn = styled.button`
   }
 `;
 
-export const SecondaryQuietBtn = styled(SecondaryBtn)`
+const SecondaryQuietBtn = styled(SecondaryBtn)`
   color: ${({ theme }) => theme.colors.textSecondaryLink};
   border-color: ${({ theme }) => theme.colors.borderPanel};
   background: ${({ theme }) => theme.colors.bgSubtle};
@@ -157,6 +160,7 @@ export const QuietLinkBtn = styled(SecondaryQuietBtn).attrs({ as: "a" })<
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0.25em;
   text-decoration: none;
 `;
 
