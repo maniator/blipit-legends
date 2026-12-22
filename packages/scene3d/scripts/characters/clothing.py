@@ -4,9 +4,13 @@ from pathlib import Path
 
 import numpy as np
 from athlete import MORPHS
-from garments import BELT, neckline, ramp, suit
+from garments import BELT, neckline, ramp, sleeve, suit
 from meshops import Nearest, clip, even_hems, normals, smooth, subdivide
 from part import Part, join, slab
+
+
+HANG = 0.015
+"""Metres: the most room, or nearly, between an arm and its sleeve."""
 
 
 def garment(work, name):
@@ -14,8 +18,35 @@ def garment(work, name):
     return even_hems(d["v"], d["f"], 40), d["f"], smooth(d["w"], d["f"], 4), d["m"]
 
 
+def trim_sleeves(athlete, v, f, w, m, skin):
+    """(v, f, w, m) with the sleeves, which hang from the solver like bells, taken in and hemmed straight.
+
+    Cloth keeps its folds, but no part of it stays much farther from the arm than HANG.
+    """
+    lap, hem = np.abs(v[:, 0]) > 0.2, 0.87
+    along = np.where(lap, sleeve(athlete, v), 0)
+    a, b = athlete.joints["upperarm_l"], athlete.joints["lowerarm_l"]
+    fold = lambda p: np.abs(p[:, :1]) * [1, 0, 0] + p * [0, 1, 1]  # noqa: E731
+    limb = [i for i, name in enumerate(athlete.joints) if name.startswith(("upperarm", "lowerarm"))]
+    # The arm between points is found on many small faces, so cloth isn't drawn to the corners of large ones.
+    fine, faces, share = subdivide(skin["v"], skin["f"], skin["w"][:, limb].sum(1, keepdims=True), levels=2)
+    arm = fold(fine[share[:, 0] > 0.75])
+    on = np.flatnonzero(along > 0.05)
+    near = Nearest(arm).blend(fold(v[on]), arm, 3)
+    gap = fold(v[on]) - near
+    far = np.linalg.norm(gap, axis=1, keepdims=True)
+    closer = HANG * (1 - np.exp(-far / HANG))
+    move = np.zeros_like(v)
+    move[on] = gap * (closer / np.maximum(far, 1e-6) - 1) * ramp(along[on], 0.08, 0.42)[:, None]
+    side = np.where(v[:, 0] < 0, -1, 1)[:, None] * [1, 0, 0] + [0, 1, 1]
+    v = v + smooth(move, f, 5) * side
+    # One straight end across the arm, instead of wherever the cloth slid to.
+    return clip(v, f, np.where(np.abs(v[:, 0]) > 0.2, hem - sleeve(athlete, v), 1), w, m)
+
+
 def jersey(athlete, work):
     v, f, w, m = garment(work, "jersey")
+    v, f, w, m = trim_sleeves(athlete, v, f, w, m, np.load(Path(work) / "torso.npz"))
     v, f, w, m = clip(v, f, v[:, 1] - (BELT - 0.010), w, m)  # the belt hides the join
     # The shirt billows over the belt without hiding it: what sagged past the top edge is lifted.
     edge, soft = BELT + 0.004, 0.012
