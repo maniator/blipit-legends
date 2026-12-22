@@ -1033,11 +1033,26 @@ that, swinging more would no longer have been worth choosing.
 Batting average and home runs depend on what happens after contact, which this pass leaves alone.
 Runs: two longer reviews measured a small drop, 4.75 to 4.59 (6,000 games) and 4.71 to 4.64 (2,000).
 
+**With PRs #320 (strategies change whiffs) and #331 (real hit locations)**, measured afterwards, 1,000 games
+each. The numbers above are from before both. "Before" here is those two without this pass.
+
+| Metric                 | Custom before | Custom after | Stock before | Stock after |
+| ---------------------- | ------------- | ------------ | ------------ | ----------- |
+| Strikeouts looking     | 60%           | 25%          | 60%          | 23%         |
+| K%                     | 22.2%         | 21.5%        | 30.2%        | 27.5%       |
+| BB%                    | 9.9%          | 8.3%         | 3.2%         | 2.8%        |
+| Batting average        | .244          | .250         | .239         | .251        |
+| Runs per team per game | 4.80          | 4.77         | 4.31         | 4.51        |
+
+The "stock before" column and the stock looking share are over 600 games.
+
 **In the browser** (45 games each, production builds): looking 62.5% → 25.8%, K% 23.1% → 24.2%, BB%
 10.5% → 8.6%, runs per team 4.88 → 4.57.
 
 **Strategies:** Contact's lead over Balanced shrinks by about 0.3 to 0.5 runs per game, because called
-strikes were what it avoided best. PR #320, which cuts its swinging strikes too, more than restores it.
+strikes were what it avoided best. PR #320, which cuts its swinging strikes too, more than restores it: with both, it leads by 0.8 runs per team. Power gives up
+about 0.6 runs (5.46 to 4.89, both teams on it for 2,400 games), because its extra whiffs now multiply a higher
+base. It still beats Balanced and hits the most home runs.
 
 **Average-rated teams still walk too little.** Ratings are read as distance from 60, and the metrics and
 generated teams sit well below that. The two starter teams (Lakewood and Riverside) sit near it, and so

@@ -1355,7 +1355,7 @@ describe("strikeout tracking", () => {
 
   it("wait resulting in a strikeout appends to strikeoutLog", () => {
     // Force a strike outcome by making random always return a value in strike range
-    vi.spyOn(rngModule, "random").mockReturnValue(0); // 0/1000 < 500 → strike
+    vi.spyOn(rngModule, "random").mockReturnValue(0); // 0 is under any threshold → strike
     const { state } = dispatchAction(
       makeState({ strikes: 2, atBat: 1, batterIndex: [0, 4], lineupOrder: NINE_HOME }),
       "wait",
@@ -1365,7 +1365,7 @@ describe("strikeout tracking", () => {
   });
 
   it("wait resulting in a walk (ball 4) on 2-strike count does NOT add a K", () => {
-    // Force a ball outcome: random = 999 (> 500 threshold → ball)
+    // Force a ball outcome: random = 999, over any threshold → ball
     vi.spyOn(rngModule, "random").mockReturnValue(0.999);
     const { state } = dispatchAction(
       makeState({ strikes: 2, balls: 3, atBat: 0, batterIndex: [0, 0] }),

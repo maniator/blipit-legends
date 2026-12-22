@@ -132,6 +132,11 @@ describe("computeFatigueFactor", () => {
 // ---------------------------------------------------------------------------
 
 describe("computeSwingRate", () => {
+  it("starts from a base for each count of strikes", () => {
+    // Tuned together with the called-strike and whiff rates: see Pass 12 in the QA baseline.
+    expect([0, 1, 2].map((strikes) => computeSwingRate(strikes))).toEqual([390, 520, 700]);
+  });
+
   it("increases with more strikes (0→1→2)", () => {
     const rate0 = computeSwingRate(0);
     const rate1 = computeSwingRate(1);
