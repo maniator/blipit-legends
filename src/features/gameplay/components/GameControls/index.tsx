@@ -92,7 +92,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     currentSaveId,
     setCurrentSaveId,
     notifySaveLoaded,
-  } = useGameControls({ gameStarted });
+  } = useGameControls({ gameStarted, managerModeAllowed });
 
   const handleLoadSave = (slot: SaveRecord) => {
     onLoadSave?.(slot);
