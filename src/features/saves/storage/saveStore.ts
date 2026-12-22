@@ -1,3 +1,4 @@
+import { type SeasonRecord, withRemappedLine } from "@blipit/league";
 import { withNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
 
 import { type BallgameDb, getDb } from "@storage/db";
@@ -552,9 +553,10 @@ function buildStore(getDbFn: GetDb) {
         for (const season of incomingSeasons) {
           const originalId = season["id"] as string;
           const rewrittenId = idRemap.get(originalId) ?? originalId;
-          await db.seasons.upsert({ ...season, id: rewrittenId } as unknown as Parameters<
-            typeof db.seasons.upsert
-          >[0]);
+          await db.seasons.upsert({
+            ...withRemappedLine(season as unknown as SeasonRecord, idRemap),
+            id: rewrittenId,
+          });
         }
 
         // Rewrites seasonId AND id fields for all child collections.

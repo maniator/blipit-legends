@@ -19,6 +19,7 @@ import { useLiveRxQuery } from "rxdb/plugins/react";
 
 import type { LeagueGameLocationState } from "@storage/types";
 
+import ManagedTeam from "./ManagedTeam";
 import SeasonName from "./SeasonName";
 import SkipAhead from "./SkipAhead";
 import {
@@ -237,6 +238,13 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       </PageHeader>
 
       <SeasonName season={season} />
+
+      <ManagedTeam
+        season={season}
+        seasonTeams={seasonTeams}
+        userSeasonTeamId={userSeasonTeamId}
+        disabled={simulating || launchingGame || skippingAhead}
+      />
 
       {championName !== null && (
         <ChampionBanner ref={championRef} tabIndex={-1} role="status" aria-label="Season champion">

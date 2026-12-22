@@ -147,7 +147,12 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
       <EditorTitle>{team ? "Edit Team" : "Create Team"}</EditorTitle>
 
       <TeamInfoSection state={state} isEditMode={isEditMode} dispatch={dispatch} />
-      <TeamColorsSection teamId={teamId} state={state} dispatch={dispatch} />
+      <TeamColorsSection
+        teamId={teamId}
+        generatedColors={team?.autogen ? team.colors : undefined}
+        state={state}
+        dispatch={dispatch}
+      />
 
       {state.error && (
         <ErrorMsg

@@ -65,10 +65,14 @@ export async function readStored<T>(
 
 const MAX_WRITE_ATTEMPTS = 5;
 
+type Patch<T> = Partial<NoInfer<T>> | ((stored: NoInfer<T>) => Partial<NoInfer<T>>);
+
 /**
  * Patches documents as they are on the disk now, whatever this tab last knew of them. A normal
  * `patch` keeps failing once another tab has written to a document, because tabs don't hear of
  * each other's writes. All documents go in one write, which is much faster than one each.
+ *
+ * A patch can also work the changes out from the stored document.
  *
  * `onlyIf` is asked about each stored document right before each try to write it, for changes
  * that no longer make sense after something another tab did.
@@ -81,7 +85,7 @@ const MAX_WRITE_ATTEMPTS = 5;
  */
 export async function patchAllStored<T>(
   collection: RxCollection<T>,
-  patches: ReadonlyMap<string, Partial<NoInfer<T>>>,
+  patches: ReadonlyMap<string, Patch<T>>,
   onlyIf: (stored: NoInfer<T>) => boolean = () => true,
 ): Promise<string[]> {
   const written: string[] = [];
@@ -97,9 +101,10 @@ export async function patchAllStored<T>(
     const rows = left.flatMap((id) => {
       const previous = storedById.get(id);
       if (!previous) throw new Error(`Nothing to patch: ${id} is gone`);
-      return onlyIf(previous)
-        ? [{ id, previous, document: { ...previous, ...patches.get(id) } }]
-        : [];
+      if (!onlyIf(previous)) return [];
+      const patch = patches.get(id);
+      const changes = typeof patch === "function" ? patch(previous) : patch;
+      return [{ id, previous, document: { ...previous, ...changes } }];
     });
     if (rows.length === 0) break;
 
@@ -124,7 +129,7 @@ export async function patchAllStored<T>(
  */
 export async function patchStored<T>(
   { primary: id, collection }: RxDocument<T>,
-  patch: Partial<NoInfer<T>>,
+  patch: Patch<T>,
   onlyIf?: (stored: NoInfer<T>) => boolean,
 ): Promise<boolean> {
   const written = await patchAllStored<T>(collection, new Map([[id, patch]]), onlyIf);
@@ -138,7 +143,7 @@ export async function isSeasonActive(db: BallgameDb, seasonId: string): Promise<
 }
 
 /**
- * @throws When another tab has played on in the season since this tab read it. Continuing from
+ * @throws When another tab has played on in the season, or picked a team to manage, since this tab read it. Continuing from
  * old data would replace results that are already final.
  */
 export async function assertSeasonUpToDate(db: BallgameDb, seasonId: string): Promise<void> {
@@ -154,10 +159,13 @@ export async function assertSeasonUpToDate(db: BallgameDb, seasonId: string): Pr
   const isUpToDate =
     storedGames.every(({ id, status }) => knownGames.get(id)?.status === status) &&
     storedSeasons.every(
-      ({ currentGameDay, status }) =>
-        knownSeason?.currentGameDay === currentGameDay && knownSeason.status === status,
+      ({ currentGameDay, status, userCustomTeamId }) =>
+        knownSeason?.currentGameDay === currentGameDay &&
+        knownSeason.status === status &&
+        // Otherwise this tab would play the games of a team that is now managed in the other one.
+        (knownSeason.userCustomTeamId ?? null) === (userCustomTeamId ?? null),
     );
   if (!isUpToDate) {
-    throw new Error("This season was played in another tab. Reload the page to continue here.");
+    throw new Error("This season changed in another tab. Reload the page to continue here.");
   }
 }

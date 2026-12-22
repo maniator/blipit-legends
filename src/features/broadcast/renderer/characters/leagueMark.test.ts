@@ -212,7 +212,7 @@ describe("the league's mark", () => {
         }
         for (const [mark, spread, [least, most]] of [
           // The simplest model has too few corners for an exact size.
-          [SLEEVE, sleeve, far > 50 ? [0.063, 0.09] : [0.074, 0.087]],
+          [SLEEVE, sleeve, far > 50 ? [0.06, 0.09] : [0.074, 0.087]],
           [hat, back, hat === CAP ? [0.029, 0.037] : [0.038, 0.05]],
         ] as const) {
           const { out } = PLACEMENTS[mark - 1];

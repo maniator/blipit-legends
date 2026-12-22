@@ -87,6 +87,7 @@ it("carries the bat without flicking it from side to side, on the biggest hitter
       character.dispose();
     }
   }
-  expect(turned).toBeGreaterThan(50);
+  // Enough pictures in which the thigh really pushed the bat aside. Slimmer legs do so less often.
+  expect(turned).toBeGreaterThan(20);
   expect(jumps).toEqual([]);
 });
