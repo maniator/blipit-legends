@@ -92,8 +92,11 @@ const choose3D = (page: Page): Promise<void> =>
   page.getByRole("radio", { name: /3D/ }).click({ force: true });
 
 const openSettings = async (page: Page): Promise<Locator> => {
-  await page.keyboard.press("Shift");
-  await page.getByRole("button", { name: "Broadcast settings" }).click();
+  // The controls may fade out again before a slow machine gets to the click.
+  await expect(async () => {
+    await page.keyboard.press("Shift");
+    await page.getByRole("button", { name: "Broadcast settings" }).click({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
   return page.getByTestId("broadcast-settings");
 };
 
