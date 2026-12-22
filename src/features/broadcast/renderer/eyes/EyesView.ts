@@ -1,8 +1,9 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
 
+import type { OwnBody } from "../scene/ActorPool";
 import { aboveCover, ease, type Gaze, gazeAt, type Lens, zoomed } from "../seat/gaze";
 import { LookControls } from "../seat/LookControls";
 import { liveFrom, lookOf } from "./attention";
@@ -48,8 +49,11 @@ const RAIL_EYES = 1.62;
 const AT_REST = 0.15;
 /** With motion turned off: how far somebody moves before it is worth another picture. */
 const MOVED = 0.6;
-/** With motion turned off: once this far from the head, the camera sees the person from outside. */
-const OWN_HEAD = 0.45;
+/**
+ * With motion turned off: until somebody who leaves is this far away, they are left out of the
+ * picture. A shoulder brushing past a view that stands still would fill it.
+ */
+const CLEAR = 1.4;
 const KEYS_HELP =
   "The game through somebody's eyes. Arrow keys look around, plus and minus zoom, Home goes back to the play.";
 
@@ -125,7 +129,7 @@ export class EyesView {
   private who: string | null = null;
   private looking: EyesAttention = "play";
   /** Whose head the camera is in right now; it must not fill the picture. */
-  inside: ActorTrack | null = null;
+  own: OwnBody | null = null;
 
   constructor(
     private readonly camera: PerspectiveCamera,
@@ -175,7 +179,7 @@ export class EyesView {
     this.active = active;
     this.camera.near = active ? NEAREST : this.usualNear;
     this.camera.updateProjectionMatrix();
-    this.inside = null;
+    this.own = null;
     if (active) this.jump = true;
   }
 
@@ -257,7 +261,8 @@ export class EyesView {
       } else if (!live) this.gaze = wanted;
     }
     this.aim(eye(joint, this.gaze.yaw));
-    this.inside = !this.still || apart(joint, head.at) < OWN_HEAD ? track : null;
+    const near = !this.still || apart(joint, head.at) < CLEAR;
+    this.own = track && near ? { track, unseen: this.still } : null;
   }
 
   /** One step of the view after the head, or straight there when no time has passed. */

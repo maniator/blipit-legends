@@ -371,12 +371,12 @@ export class BroadcastScene {
     const own = this.free !== null || seated || inside;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     // Somebody who is looked out of has no head to take a picture of.
-    if (frame && !this.eyes.inside) this.portraits.watch(frame, this.camera);
+    if (frame && !this.eyes.own) this.portraits.watch(frame, this.camera);
   }
 
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
   private pose({ script, time }: SceneFrame, camera: PerspectiveCamera): void {
-    this.actors.update(script, time, camera, camera === this.camera ? this.eyes.inside : null);
+    this.actors.update(script, time, camera, camera === this.camera ? this.eyes.own : null);
     this.bat.update(script, time);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     this.ball.update(shows ? sampleBall(script, time) : null, { ball: script.ball, time }, camera);

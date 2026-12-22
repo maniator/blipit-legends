@@ -47,6 +47,13 @@ export const paceOf = (track: ActorTrack, time: number): number => {
 };
 
 /** Turns actor tracks into posed characters, reusing one character per player and outfit. */
+/** The person whose eyes the camera has. */
+export interface OwnBody {
+  track: ActorTrack;
+  /** Leaves out all of them, and not just the head. */
+  unseen: boolean;
+}
+
 export class ActorPool {
   private readonly entries = new Map<string, Entry>();
   private readonly frustum = new Frustum();
@@ -148,12 +155,12 @@ export class ActorPool {
     return missing !== undefined;
   }
 
-  /** `inside` is whoever the camera looks out of, whose own head would be in the way. */
+  /** `own` is whoever the camera looks out of, whose head or whole body would be in the way. */
   update(
     script: PlayScript,
     time: number,
     camera: PerspectiveCamera,
-    inside: ActorTrack | null = null,
+    own: OwnBody | null = null,
   ): void {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -172,11 +179,12 @@ export class ActorPool {
       if (time < SETTING_UP && !this.entries.has(keyOf(track))) continue;
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
-      entry.character.setHeadless?.(track === inside);
+      entry.character.setHeadless?.(track === own?.track);
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
       const distance = this.place(entry.character, track, time, camera);
-      if (distance < FACES_WITHIN && track !== inside)
+      if (distance < FACES_WITHIN && track !== own?.track)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
+      if (own?.unseen && track === own.track) entry.character.object.visible = false;
     }
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;

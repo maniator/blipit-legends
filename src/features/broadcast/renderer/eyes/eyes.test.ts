@@ -96,7 +96,7 @@ describe("the view", () => {
           const to = camera.getWorldDirection(new Vector3());
           const at = camera.position.clone();
           const what = `#${script.event.seq} ${name} ${time.toFixed(1)}`;
-          if (view.inside) note("off", at.distanceTo(headAt(view.inside, time)), what);
+          if (view.own) note("off", at.distanceTo(headAt(view.own.track, time)), what);
           if (before && at.distanceTo(before.at) < 0.6) {
             note("turn", to.angleTo(before.to) / STEP, what);
             note("bob", Math.abs(at.y - before.at.y) / STEP, what);
@@ -155,7 +155,8 @@ describe("the view", () => {
       if (time < liveFrom(script)) return;
       const to = camera.getWorldDirection(new Vector3());
       spots.add([...camera.position.toArray(), ...to.toArray(), camera.fov].join());
-      sawOneself ||= view.inside === null;
+      sawOneself ||= view.own === null;
+      expect(view.own?.unseen ?? true).toBe(true);
     });
     // The batter runs off, and is drawn whole once the view is no longer theirs.
     expect(spots.size).toBe(1);
@@ -165,7 +166,7 @@ describe("the view", () => {
   it("watches from the dugout rail while its player is nowhere on the field", () => {
     view.choose({ kind: "player", team: 1, id: "in-the-bullpen" });
     view.update({ script: game[5]!, time: 1 }, STEP);
-    expect(view.inside).toBeNull();
+    expect(view.own).toBeNull();
     // Home sits on the first-base side.
     expect(camera.position.x).toBeGreaterThan(15);
     expect(camera.position.y).toBeGreaterThan(1.4);
@@ -206,10 +207,10 @@ describe("the view", () => {
     view.setActive(true);
     view.update({ script: game[5]!, time: 1 }, STEP);
     expect(camera.near).toBeLessThan(0.2);
-    expect(view.inside?.role).toBe("C");
+    expect(view.own?.track.role).toBe("C");
     view.setActive(false);
     expect(camera.near).toBe(0.3);
-    expect(view.inside).toBeNull();
+    expect(view.own).toBeNull();
     view.setActive(true);
     view.choose(null);
     expect(view.taken).toBe(false);
