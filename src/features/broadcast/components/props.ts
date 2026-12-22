@@ -61,6 +61,8 @@ export interface VoiceControls {
   kind: VoiceEngineKind;
   /** Why the booth is not using the studio voices, when it gave them up by itself. */
   reason: string | null;
+  /** With the announcers off nothing is spoken, so no voice is being tried out either. */
+  muted?: boolean;
 }
 
 export interface ManagerControls {
