@@ -7,7 +7,7 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Approved by the owner as a sample. "I got it!" and "Mine!" under a high fly, "You take it!" from a teammate close by, "One!" or "Two!" from the catcher on a slow ball in front of the plate, and "He's going!" when a runner breaks.
 - `timeline/fieldCalls.ts` reads the finished script and only adds `player` cues. A claim needs a fielder within two metres of where the ball comes down with more than a second left, which everybody can see, so it doesn't follow the result.
 - 13 clips, 143 kB, four men. The first takes were yelled so high that a voice classifier heard 12 of 13 as a woman. The new ones were chosen from several rounds: median pitch 170 to 330 Hz, all 13 heard as male.
-- Not checked by ear by whoever made them; the owner listens.
+- Whoever made them could not hear them. The owner has, on TV and from a seat, and approved them.
 
 ## 2026-12-22 — Feet that follow the shin
 
