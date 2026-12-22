@@ -768,7 +768,7 @@ development_status:
     description: "Story 21.7: Directions are being drawn. The owner picks one before anything changes"
 
   21-8-report-forms-on-github:
-    status: in-progress
+    status: review
     priority: P2
     description: "Story 21.8: PR 413"
 
