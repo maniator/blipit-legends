@@ -9,6 +9,7 @@ import {
   armShift,
   ballPoint,
   batInFist,
+  BLEND_SECONDS,
   borrowArm,
   closeOnBat,
   easeLegs,
@@ -31,8 +32,6 @@ import { blendPoses, movePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
-
-const BLEND_SECONDS = 0.22;
 
 /** Motions moved by the path; every other motion carries its own displacement. */
 const LOCOMOTION: ReadonlySet<MotionName> = new Set([

@@ -12,12 +12,19 @@ beforeAll(() => {
   game = filmGame(42);
 }, 300_000);
 
+/**
+ * A forearm turns about 90 degrees by itself and the shoulder adds to it, as in the bottom hand of
+ * a hitter. From about 150 the skin in the middle of it folds like a joint.
+ */
+const MOST = 135;
+/** Degrees a frame. It went from one side right round to the other in one. */
+const JERK = 40;
 const DEG = Math.PI / 180;
 const FRAME = 1 / 60;
 const SIDES = ["l", "r"] as const;
 type Side = (typeof SIDES)[number];
 
-/** Degrees a hand is turned about its forearm, -180 to 180. An arm gives way at about 90. */
+/** Degrees a hand is turned about its forearm, -180 to 180. */
 const wrung = (pose: BodyPose, side: Side): number => {
   const [x, y, z, w] = solvePose(pose, REST_SKELETON).rotations[`hand_${side}`];
   const [ax, ay, az] = boneOffset(REST_SKELETON, `hand_${side}`);
@@ -61,7 +68,7 @@ it("lets go of the bat without wringing the forearm", () => {
         jerk = Math.max(jerk, Math.abs(now - before));
         before = now;
       }
-      if (most > 135 || jerk > 40)
+      if (most > MOST || jerk > JERK)
         problems.push(
           `${label(script, `batter ${side}`, drop.t0)}: ${most.toFixed(0)}°, ${jerk.toFixed(0)}° in a frame`,
         );

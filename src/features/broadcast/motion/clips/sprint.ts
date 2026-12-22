@@ -2,6 +2,7 @@ import { type ArmGoal } from "../arms";
 import type { ArmKey } from "../clip";
 import { RUN, runningRows, swingRows } from "../gait";
 import type { Keys } from "../tracks";
+import { BLEND_SECONDS } from "../types";
 import { DEG, lerp, smooth } from "../vec";
 import type { AuthoredClip } from "./shared";
 
@@ -30,7 +31,7 @@ export interface SprintStart {
 }
 
 /** Seconds that a start goes on as a run past its end, and between its poses there. */
-const RUNS_ON = 0.24;
+const RUNS_ON = BLEND_SECONDS + 0.02;
 const RUN_ON_STEP = 0.04;
 
 const TOP_SPEED = 8.2;
@@ -131,7 +132,7 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   const off = plants[plants.length - 2] + 0.1;
   rear.push([off - 0.08, ...planted], [off, planted[0], 0, planted[2], heading, 55]);
   const [ex, ez] = spot(last, 0);
-  /** A foot of the steady run, `ahead` metres past the last landing. */
+  /** A foot of the steady run at a moment past the last landing. */
   const steady = (side: "L" | "R", t: number): number[] => {
     const rows = runningRows(topSpeed, travel(t) - last);
     const [aside, height, ahead, yaw, lift] = side === "L" ? rows.footL : rows.footR;
@@ -140,7 +141,7 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   };
   rear.push(steady("R", end));
   // On at speed for as long as it takes to blend into the run that follows.
-  for (let k = 1; k <= RUNS_ON / RUN_ON_STEP; k += 1) {
+  for (let k = 1; k <= Math.round(RUNS_ON / RUN_ON_STEP); k += 1) {
     const t = end + k * RUN_ON_STEP;
     bodyAt(t, "L", (travel(t) - last) / running("L", 0).step);
     feet.L.push(steady("L", t));

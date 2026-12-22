@@ -176,6 +176,9 @@ export type MotionName =
 
 export type MotionMarker = "release" | "contact" | "catch" | "plant" | "touch" | "call";
 
+/** Seconds in which one motion turns into the next. */
+export const BLEND_SECONDS = 0.22;
+
 export interface MotionInfo {
   /** Seconds at natural athletic speed. Looping motions report one cycle. */
   duration: number;

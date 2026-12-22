@@ -76,7 +76,7 @@ export interface RunningMoment {
   arms: number;
 }
 
-/** Columns that turn and tip the chest over the hips. */
+/** The column that turns the chest over the hips. */
 const TRUNK: ReadonlySet<number> = new Set([6]);
 /**
  * Our spine turns as one piece, so the quick runner's shoulders would swing farther than they did,

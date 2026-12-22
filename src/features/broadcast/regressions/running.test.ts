@@ -155,5 +155,51 @@ it("goes from the first steps into the run without skidding", () => {
         skids.push(most);
       });
   expect(skids.length).toBeGreaterThan(20);
-  expect(Math.max(...skids)).toBeLessThan(0.35);
+  expect(Math.max(...skids)).toBeLessThan(0.2);
+}, 300_000);
+
+/** Reported: "legs that bend or break when a runner hits the bag". Seen again with a steeper run. */
+it("keeps the knees under the hips at speed", () => {
+  const WIDE = 18;
+  const wide: string[] = [];
+  let runs = 0;
+  for (const script of game)
+    for (const track of script.actors) {
+      if (!/^(batter|runner_)/.test(track.role)) continue;
+      for (const { motion, t0, t1 } of track.segments) {
+        if (motion !== "run") continue;
+        runs++;
+        let [most, when] = [0, t0];
+        for (let t = t0; t < Math.min(t1, script.duration); t += 1 / 60) {
+          if (!isShown(track, t) || sampleRoot(track, t).speed < 5) continue;
+          const joints = jointsOf(sampleActor(track, t).pose);
+          for (const side of ["l", "r"] as const) {
+            const thigh = joints[`calf_${side}`].map((v, i) => v - joints[`thigh_${side}`][i]);
+            const out = ((side === "l" ? 1 : -1) * thigh[0]) / Math.hypot(...thigh);
+            const degrees = (Math.asin(out) * 180) / Math.PI;
+            if (degrees > most) [most, when] = [degrees, t];
+          }
+        }
+        if (most > WIDE) wide.push(`${label(script, track.role, when)}: ${most.toFixed(0)}°`);
+      }
+    }
+  expect(runs).toBeGreaterThan(30);
+  // Somebody who turns sharply at a base may.
+  expect(wide.length / runs, wide.join(", ")).toBeLessThan(0.06);
+}, 300_000);
+
+/** Found in review: gentler stops left fielders less time for the way there, so they ran too fast. */
+it("has no fielder run faster than a ballplayer can", () => {
+  const FIELDERS = /^(P|C|1B|2B|SS|3B|LF|CF|RF)$/;
+  const problems: string[] = [];
+  for (const script of game)
+    for (const track of script.actors) {
+      if (!FIELDERS.test(track.role)) continue;
+      for (let t = 0; t < script.duration; t += 0.1) {
+        const { speed } = sampleRoot(track, t);
+        if (isShown(track, t) && speed > 9.2)
+          problems.push(`${label(script, track.role, t)}: ${speed.toFixed(1)} m/s`);
+      }
+    }
+  expect(problems.slice(0, 10)).toEqual([]);
 }, 300_000);

@@ -14,6 +14,10 @@ const STRAIGHT_ON = 0.12;
 
 /** How hard someone who has been running slows down, m/s²: a hard stop, but one people make. */
 const PULLS_UP = 5;
+/** Seconds within which anybody comes to a stop. */
+const QUICKEST_STOP = 0.6;
+/** Metres a second that nobody runs only to make room for a gentle stop. */
+const FASTEST = 8.5;
 
 /** A waypoint, or the circle someone turns on to pass it. `radius` is positive in one sense. */
 interface Turn {
@@ -137,8 +141,11 @@ export const travel = (
   if (total < 0.05 || span <= 0.02) return null;
 
   const up = Math.min(0.9, span * 0.35);
-  const down = carry ? 0 : Math.min(Math.max(0.6, total / span / PULLS_UP), span * 0.33);
   const start = Math.min(from, (total / span) * 1.5);
+  // A gentle stop leaves less time for the rest: not when somebody would have to run too fast.
+  const spare = 2 * (span - up / 2 - (total - (start * up) / 2) / FASTEST);
+  const gentle = Math.max(QUICKEST_STOP, Math.min(total / span / PULLS_UP, spare));
+  const down = carry ? 0 : Math.min(gentle, span * 0.33);
   const top = (total - (start * up) / 2) / (span - up / 2 - down / 2);
   const covered = (s: number): number => {
     if (s < up) return start * s + ((top - start) * s * s) / (2 * up);

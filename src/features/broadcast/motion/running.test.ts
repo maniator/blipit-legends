@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sampleMotion } from "./index";
+import { recordedRun } from "./recorded/running";
 import { REST_SKELETON } from "./skeleton";
 import { type JointPositions, jointPositions, solvePose } from "./solver";
 
@@ -50,4 +51,22 @@ describe.each([3.5, 4.5, 5.3, 6.2, 7, 8.2])("a steady run at %d m/s", (speed) =>
     expect(reach(hips)).toBeLessThan(18);
     expect(reach(head)).toBeLessThan(0.09);
   });
+});
+
+/** Reported by a reviewer: the recording ended a little off where it began, so the trunk jolted once a stride. */
+it.each([
+  ["one jogger", 0, 0],
+  ["the other jogger", 0, 1],
+  ["the runner", 1, 0.5],
+])("the recorded stride of %s goes round without a jolt", (_, urgency, style) => {
+  const STEPS = 60;
+  const trunk = Array.from({ length: STEPS + 2 }, (__, i) => {
+    const { chest, hips } = recordedRun({ phase: i / STEPS, urgency, style, size: 1, arms: 0 });
+    return [chest[0], chest[1], hips[0], hips[1]];
+  });
+  for (let i = 1; i <= STEPS; i += 1)
+    trunk[i].forEach((now, axis) => {
+      const change = trunk[i + 1][axis] - 2 * now + trunk[i - 1][axis];
+      expect(Math.abs(change), `axis ${axis} at ${i} of ${STEPS}`).toBeLessThan(1);
+    });
 });

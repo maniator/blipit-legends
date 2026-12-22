@@ -393,9 +393,9 @@ export const batDropRun: ClipBuilder = ({ side, style }) => {
         // Back out over the shoulder the way it came, and down beside him, barrel first. Pointing
         // straight behind him it would wring the forearm right round, like a second elbow.
         [0.075, 0.13, 1.42, -0.4, -0.95, 0.08, -0.05],
-        [0.135, 0.28, 1.24, -0.37, -0.35, 0.22, -0.91],
-        [0.2, 0.42, 1.02, -0.26, 0.74, -0.23, -0.63],
-        [0.33, 0.66, 0.84, -0.02, 0.43, -0.85, -0.3],
+        [0.145, 0.28, 1.24, -0.37, -0.35, 0.22, -0.91],
+        [0.23, 0.42, 1.02, -0.26, 0.74, -0.23, -0.63],
+        [0.34, 0.66, 0.84, -0.02, 0.43, -0.85, -0.3],
       ],
       hold: [
         [0, ...from.onBat],

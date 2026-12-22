@@ -206,16 +206,22 @@ const kneeDirection = (torso: TorsoFrame, origin: Vec3, foot: FootGoal, side: Si
   const out = side === "l" ? 1 : -1;
   const forward = rotate(torso.pelvis, [0, 0, 1]);
   const yaw = foot.yaw + out * (foot.splay ?? 0) * DEG;
-  const down = clamp(foot.pitch, -0.6, 1.4);
+  const dip = clamp(foot.pitch, -0.6, 1.4);
   const toe: Vec3 = [
-    Math.sin(yaw) * Math.cos(down),
-    -Math.sin(down) * 0.3,
-    Math.cos(yaw) * Math.cos(down),
+    Math.sin(yaw) * Math.cos(dip),
+    -Math.sin(dip) * 0.3,
+    Math.cos(yaw) * Math.cos(dip),
   ];
   const outward = rotate(torso.pelvis, [out, 0, 0]);
   const open = 0.08 + Math.max(0, foot.splay ?? 0) / 40;
   const hip = add(origin, rotate(torso.pelvis, boneOffset(REST_SKELETON, `thigh_${side}`)));
-  return bendDirection(hip, ankleOver(foot), addScaled(add(forward, toe), outward, open), outward);
+  const ankle = ankleOver(foot);
+  // A heel kicked up behind leaves the knee pointing at the ground, never out to the side.
+  const leg = normalize(sub(ankle, hip), [0, -1, 0]);
+  const behind = smooth(clamp(-dot(leg, forward) / 0.6, 0, 1));
+  const down = cross(leg, rotate(torso.pelvis, [1, 0, 0]));
+  const spare = mix(outward, down, behind);
+  return bendDirection(hip, ankle, addScaled(add(forward, toe), outward, open), spare);
 };
 
 /** Turn an authored frame into the solver's goals. */
