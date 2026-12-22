@@ -9,6 +9,7 @@ import type {
 import TeamName from "@feat/leagues/components/TeamName";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
 import { useReturnToSpot } from "@feat/leagues/hooks/useReturnToSpot";
+import { useSeasonShirtNumbers } from "@feat/leagues/hooks/useSeasonShirtNumbers";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import {
@@ -20,10 +21,11 @@ import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+import ShirtNumber from "@shared/components/ShirtNumber";
 import StatusPill from "@shared/components/StatusPill";
 import { useNavigate, useParams } from "react-router";
 
-import { GameLink, PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
+import { GameLink, LinkText, PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
 
 const UNKNOWN_OPPONENT: SeasonTeamNames = { full: "Opponent", short: "OPP" };
 
@@ -33,6 +35,7 @@ const gameRowId = (gameId: string) => `team-game-${gameId}`;
 
 type RosterPlayerProps = {
   id: unknown;
+  number?: number;
   name: string;
   role: string;
   teamName: string;
@@ -43,6 +46,7 @@ type RosterPlayerProps = {
 /** A player's name and position, which open the player's stats. */
 const RosterPlayer: React.FunctionComponent<RosterPlayerProps> = ({
   id,
+  number,
   name,
   role,
   teamName,
@@ -51,7 +55,10 @@ const RosterPlayer: React.FunctionComponent<RosterPlayerProps> = ({
   const { seasonId = "", seasonTeamId = "" } = useParams();
   const label = (
     <>
-      <PitcherName>{name}</PitcherName>
+      <PitcherName>
+        <ShirtNumber value={number} />
+        <LinkText>{name}</LinkText>
+      </PitcherName>
       <PitcherRole>{role}</PitcherRole>
     </>
   );
@@ -125,6 +132,10 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     const opensElsewhere = event.ctrlKey || event.metaKey || event.shiftKey;
     if (!opensElsewhere) rememberSpot(elementId);
   };
+
+  const numbers = useSeasonShirtNumbers(teamRecord);
+  const numberOf = ({ id }: Record<string, unknown>): number | undefined =>
+    typeof id === "string" ? numbers.get(id) : undefined;
 
   if (!allLoaded) {
     return (
@@ -227,6 +238,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                 <PitcherRow key={`lineup-${i}`}>
                   <RosterPlayer
                     id={player.id}
+                    number={numberOf(player)}
                     name={playerName}
                     role={position}
                     teamName={teamName}
@@ -250,6 +262,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                 <PitcherRow key={`bench-${i}`}>
                   <RosterPlayer
                     id={player.id}
+                    number={numberOf(player)}
                     name={playerName}
                     role={position}
                     teamName={teamName}
@@ -284,6 +297,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                 <PitcherRow key={playerId || pitcherName}>
                   <RosterPlayer
                     id={playerId}
+                    number={numberOf(pitcher)}
                     name={pitcherName}
                     role={role}
                     teamName={teamName}

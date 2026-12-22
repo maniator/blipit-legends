@@ -15,6 +15,8 @@ import PlayerStatFields from "./PlayerStatFields";
 import {
   FieldLabel,
   MetaGroup,
+  NumberError,
+  NumberInput,
   PlayerCard,
   PlayerHeader,
   PlayerMeta,
@@ -29,6 +31,10 @@ type Props = {
   player: EditorPlayer;
   isPitcher?: boolean;
   isExistingPlayer?: boolean;
+  /** The number they are saved with, which they keep while the field is empty. */
+  savedNumber?: number;
+  /** The name of a teammate who wears the same number. */
+  numberSharedWith?: string;
   onChange: (patch: EditorPlayerPatch) => void;
   onRemove: () => void;
   /** Called when the user clicks the export button. Undefined = no export button shown. */
@@ -39,6 +45,8 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
   player,
   isPitcher = false,
   isExistingPlayer = false,
+  savedNumber,
+  numberSharedWith,
   onChange,
   onRemove,
   onExport,
@@ -53,10 +61,11 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
     opacity: isDragging ? 0.5 : 1,
   };
 
+  const numberErrorId = `number-error-${player.id}`;
   const positionOptions = isPitcher ? PITCHER_POSITION_OPTIONS : BATTER_POSITION_OPTIONS;
 
   return (
-    <PlayerCard ref={setNodeRef} style={style}>
+    <PlayerCard ref={setNodeRef} style={style} data-testid="custom-team-player-row">
       <PlayerHeader>
         <span
           {...attributes}
@@ -111,6 +120,23 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
       </PlayerHeader>
       <PlayerMeta>
         <MetaGroup>
+          <FieldLabel htmlFor={`number-${player.id}`}>Number</FieldLabel>
+          <NumberInput
+            id={`number-${player.id}`}
+            value={player.jerseyNumber ?? ""}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+              const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+              onChange({ jerseyNumber: digits === "" ? undefined : Number(digits) });
+            }}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder={savedNumber === undefined ? "Auto" : `${savedNumber}`}
+            aria-invalid={numberSharedWith !== undefined}
+            aria-describedby={numberSharedWith === undefined ? undefined : numberErrorId}
+            data-testid="custom-team-player-number-input"
+          />
+        </MetaGroup>
+        <MetaGroup>
           <FieldLabel htmlFor={`pos-${player.id}`}>Position</FieldLabel>
           <SelectInput
             id={`pos-${player.id}`}
@@ -148,6 +174,11 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
           </SelectInput>
         </MetaGroup>
       </PlayerMeta>
+      {numberSharedWith !== undefined && (
+        <NumberError id={numberErrorId} role="status">
+          {numberSharedWith || "A teammate"} also wears number {player.jerseyNumber}.
+        </NumberError>
+      )}
       <PlayerStatFields player={player} isExistingPlayer={isExistingPlayer} onChange={onChange} />
     </PlayerCard>
   );

@@ -60,12 +60,14 @@ interface Landing {
   /** When the first of them get up. */
   starts: number;
   seed: number;
+  /** Leaves out some people altogether. */
+  mayJoin?: (seat: Seat) => boolean;
 }
 
 /** What each person near a landing ball does, by their number. */
 export const planScramble = (
   people: readonly { seat: Seat }[],
-  { spot, lands, starts: at, seed }: Landing,
+  { spot, lands, starts: at, seed, mayJoin }: Landing,
 ): Map<number, Chaser> => {
   const [x, y, z] = spot;
   const fans: Fan[] = [];
@@ -74,6 +76,7 @@ export const planScramble = (
     const dz = z - seat.z;
     const metres = Math.hypot(dx, dz);
     if (metres > REACH || Math.abs(seat.y + HANDS - y) > 2) return;
+    if (mayJoin && !mayJoin(seat)) return;
     fans.push({ i, seat, metres, aside: dx * Math.cos(seat.yaw) - dz * Math.sin(seat.yaw) });
   });
   fans.sort((a, b) => a.metres - b.metres);

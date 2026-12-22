@@ -102,8 +102,8 @@ describe("arms, hands and gloves stay out of their owner's body", () => {
     let noticeable = 0;
     for (const { script, track, t } of moments) {
       await takeTurn();
-      const { pose } = sampleActor(track, t);
-      const wearing = { glove: track.equipment.glove, throws: track.throws };
+      const { pose, onBall } = sampleActor(track, t);
+      const wearing = { glove: track.equipment.glove, throws: track.throws, onBall };
       const inside = check.look(pose, track.physique, wearing);
       if (inside.some(({ depth }) => depth > 0.02)) noticeable++;
       for (const { what, side, depth } of inside)

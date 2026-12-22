@@ -2,13 +2,24 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { startNewEngineGame } from "@test/helpers/newEngine";
 
-import { isNewEngineOn, NEW_ENGINE_KEY, readableSeed } from "./switch";
+import {
+  followEngineLink,
+  isEngineTrial,
+  isNewEngineOn,
+  NEW_ENGINE_KEY,
+  readableSeed,
+} from "./switch";
 
 const seedOf = (text: string) => parseInt(readableSeed(text), 36);
 
+const blocked = () => {
+  throw new Error("blocked");
+};
+const BLOCKED_STORAGE = { getItem: blocked, setItem: blocked, removeItem: blocked };
+
 describe("the switch for the new engine", () => {
   afterEach(() => {
-    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     localStorage.clear();
   });
 
@@ -19,9 +30,42 @@ describe("the switch for the new engine", () => {
   });
 
   it("is off where the browser keeps nothing", () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
+    localStorage.setItem(NEW_ENGINE_KEY, "1");
+    vi.stubGlobal("localStorage", BLOCKED_STORAGE);
+    expect(isNewEngineOn()).toBe(false);
+  });
+});
+
+describe("the link that turns the new engine on", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+    window.history.replaceState(null, "", "/");
+  });
+  const open = (address: string) => {
+    window.history.replaceState({ idx: 0 }, "", address);
+    followEngineLink();
+    return window.location.pathname + window.location.search + window.location.hash;
+  };
+
+  it("turns it on, stays on without the link, and is turned off by the other link", () => {
+    expect(open("/exhibition/new?engine=new&a=1#b")).toBe("/exhibition/new?a=1#b");
+    expect(window.history.state).toEqual({ idx: 0 });
+    expect([isNewEngineOn(), isEngineTrial()]).toEqual([true, true]);
+    open("/");
+    expect(isEngineTrial()).toBe(true);
+    expect(open("/?engine=today")).toBe("/");
+    expect([isNewEngineOn(), isEngineTrial()]).toEqual([false, false]);
+  });
+
+  it.each(["/", "/?engine=", "/?engine=fast"])("does nothing for %s", (address) => {
+    expect(open(address)).toBe(address);
+    expect(isNewEngineOn()).toBe(false);
+  });
+
+  it("leaves today's engine on where the browser keeps nothing", () => {
+    vi.stubGlobal("localStorage", BLOCKED_STORAGE);
+    expect(open("/?engine=new")).toBe("/");
     expect(isNewEngineOn()).toBe(false);
   });
 });

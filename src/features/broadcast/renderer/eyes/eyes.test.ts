@@ -3,6 +3,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { filmGame, jointsOf } from "../../regressions/games.testHelper";
+import { contactOf } from "../../timeline/contact";
 import { sampleActor, sampleBall, toWorld } from "../../timeline/sampling";
 import { liveFrom } from "./attention";
 import { EyesView, lensAt } from "./EyesView";
@@ -12,6 +13,8 @@ import type { EyesChoice, EyesRole } from "./roles";
 
 const role = (name: EyesRole): EyesChoice => ({ kind: "role", role: name });
 const STEP = 1 / 30;
+/** Sine of the angle from which a ball is as good as overhead: 65 degrees. */
+const OVERHEAD = 0.906;
 const ended = (result: string) => (s: PlayScript) =>
   s.event.kind === "pitch" && s.event.result === result;
 
@@ -127,7 +130,9 @@ describe("the view", () => {
         watch(script, (time) => {
           const ball = sampleBall(script, time);
           if (!ball || time < liveFrom(script) + 0.6 || time > script.revealAt) return;
-          if (camera.position.distanceTo(spot.set(...ball)) < 3) return;
+          const metres = camera.position.distanceTo(spot.set(...ball));
+          // Nobody bends their head far enough back for a ball right above them.
+          if (metres < 3 || (ball[1] - camera.position.y) / metres > OVERHEAD) return;
           spot.project(camera);
           all++;
           if (Math.abs(spot.x) < 1 && Math.abs(spot.y) < 1 && spot.z < 1) seen++;
@@ -145,7 +150,8 @@ describe("the view", () => {
       for (const script of plays) {
         // Afresh, so that nobody is still turning round from the last play.
         view.choose(role(name));
-        const crossed = script.ball.find((part) => part.kind === "flight" && part.t0 > 0.5)!.t1;
+        // The pitch that is hit or missed, not one of the warm-up throws of a new pitcher.
+        const crossed = contactOf(script);
         const looks: { to: Vector3; fov: number }[] = [];
         const until = Math.min(crossed, liveFrom(script)) - STEP;
         const look = (time: number) => {

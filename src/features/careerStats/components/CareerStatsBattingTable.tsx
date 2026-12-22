@@ -13,6 +13,7 @@ import {
   Td,
   Th,
 } from "@feat/careerStats/pages/CareerStatsPage/styles";
+import ShirtNumber from "@shared/components/ShirtNumber";
 
 type Props = {
   rows: BattingRow[];
@@ -20,6 +21,8 @@ type Props = {
   onHeaderClick: (event: React.MouseEvent<HTMLTableCellElement>) => void;
   onHeaderKeyDown: (event: React.KeyboardEvent<HTMLTableCellElement>) => void;
   onPlayerSelect: (playerId: string) => void;
+  /** By player id. Players who left the team have none. */
+  shirtNumbers: ReadonlyMap<string, number>;
 };
 
 const CareerStatsBattingTable: React.FunctionComponent<Props> = ({
@@ -28,6 +31,7 @@ const CareerStatsBattingTable: React.FunctionComponent<Props> = ({
   onHeaderClick,
   onHeaderKeyDown,
   onPlayerSelect,
+  shirtNumbers,
 }) => (
   <TableWrapper>
     <StatsTable>
@@ -160,6 +164,7 @@ const CareerStatsBattingTable: React.FunctionComponent<Props> = ({
         {rows.map((row) => (
           <tr key={row.playerId}>
             <Td>
+              <ShirtNumber value={shirtNumbers.get(row.playerId)} />
               <PlayerLink type="button" onClick={() => onPlayerSelect(row.playerId)}>
                 {row.nameAtGameTime}
               </PlayerLink>

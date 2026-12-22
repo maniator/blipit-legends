@@ -51,7 +51,7 @@ const LENGTH: Record<Reaction["kind"], number> = {
 /** The song, with room for the announcement before it. */
 export const LONGEST_REACTION = SONG_SECONDS + 25;
 
-const IDLE: readonly ClipName[] = ["sit", "lap", "back", "crossed", "forward", "folded", "armOver", "drink", "snack", "phone", "photo", "talk" as ClipName, "point", "clap", "clapLow"]; // prettier-ignore
+const IDLE: readonly ClipName[] = ["sit", "lap", "back", "crossed", "forward", "folded", "knees", "drink", "snack", "phone", "photo", "talk" as ClipName, "point", "clap", "clapLow"]; // prettier-ignore
 const IDLE_WEIGHTS = [17, 15, 13, 7, 9, 7, 4, 7, 6, 4, 1.2, 8, 1, 0.4, 0.6];
 const RISE = 0.42;
 /** Time set aside at each end of a spell for getting up or sitting down. */
