@@ -1,8 +1,9 @@
+import { contactOf } from "@blipit/scene3d/timeline/contact";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorRole, Pacing, Shot } from "@blipit/scene3d/timeline/types";
 import { breakdownClip } from "@feat/broadcast/closePitch/breakdown";
 import { isSlide } from "@feat/broadcast/timeline/baserunning";
-import { contactOf } from "@feat/broadcast/timeline/contact";
-import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
-import type { ActorRole, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
 import type { Clip } from "./Director";
 

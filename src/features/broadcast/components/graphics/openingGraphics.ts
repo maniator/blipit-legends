@@ -1,4 +1,4 @@
-import type { PregameBoard } from "@feat/broadcast/timeline/types";
+import type { PregameBoard } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import { generateRoster } from "@shared/utils/roster";
 

@@ -1,5 +1,5 @@
-import { sampleActor, sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
 import { degreesBetween, distance, filmGame, isShown, jointsOf, label } from "./games.testHelper";

@@ -1,15 +1,16 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { HOME, RUBBER } from "@feat/broadcast/field/geometry";
-import { getMotionInfo } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
-import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { HOME, RUBBER } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import type { FaceCue, Mood } from "@blipit/scene3d/renderer/types";
+import { cosmeticFor, styleOf } from "@blipit/scene3d/timeline/cosmetic";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { BattedResult, PlayEvent } from "@feat/gameplay/context/playEvents";
 
-import { cosmeticFor, styleOf } from "./cosmetic";
 import { deliveryOf } from "./delivery";
 import { mouthFor } from "./mouths";
-import { sampleRoot } from "./sampling";
-import type { ActorTrack, PlayScript } from "./types";
 import { weariness } from "./weariness";
 
 /**

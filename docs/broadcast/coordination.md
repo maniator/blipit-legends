@@ -21,9 +21,9 @@ How the parallel workstreams fit together. The lead thread owns this file, the i
 | Workstream | Owns                                                                                                                                   | Implements                                   |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Lead       | `src/features/gameplay/**`, `field/`, `timeline/`, `hooks/`, `renderer/scene/`, `renderer/cameras/`, all `types.ts`, `docs/broadcast/` | `PlayScript`, director, cameras, wiring      |
-| Characters | `scripts/broadcast/characters/`, `public/broadcast/characters/`, `renderer/characters/`                                                | `LoadCharacterLibrary`                       |
+| Characters | `packages/scene3d/scripts/characters/`, `packages/scene3d/public/broadcast/characters/`, `renderer/characters/`                        | `LoadCharacterLibrary`                       |
 | Motion     | `motion/` except `types.ts`, `scripts/broadcast/motion/`                                                                               | `SampleMotion`, `GetMotionInfo`, `SolvePose` |
-| Ballpark   | `scripts/broadcast/ballpark/`, `public/broadcast/ballpark/`, `renderer/ballpark/`                                                      | `CreateBallpark`                             |
+| Ballpark   | `scripts/broadcast/ballpark/`, `packages/scene3d/public/broadcast/ballpark/`, `renderer/ballpark/`                                     | `CreateBallpark`                             |
 | Audio      | `audio/`, `scripts/broadcast/audio/`, `public/broadcast/audio/`                                                                        | `CreateStadiumAudio`                         |
 | Booth      | `booth/`, `scripts/broadcast/voices/`                                                                                                  | `CommentaryWriter`, `VoiceEngine`            |
 | Overlay    | `components/`                                                                                                                          | Scorebug, graphics, Manager Mode dock        |

@@ -1,6 +1,7 @@
+import { thrownPitch } from "@blipit/scene3d/renderer/zone/thrownPitch";
+import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { Clip } from "@feat/broadcast/director/Director";
-import { thrownPitch } from "@feat/broadcast/renderer/zone/thrownPitch";
-import type { Pacing, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
 import { closeLookOf } from "./closeLook";
 

@@ -1,10 +1,11 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
-import { groundHeight } from "@feat/broadcast/field/ground";
-import { GRIP, handPoint } from "@feat/broadcast/motion/skeleton";
-import { BallView, freedomOf } from "@feat/broadcast/renderer/scene/BallView";
-import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { GRIP, handPoint } from "@blipit/scene3d/motion/skeleton";
+import { BallView, freedomOf } from "@blipit/scene3d/renderer/scene/BallView";
+import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { Mesh } from "three";
 import { PerspectiveCamera, Scene } from "three";
 import { beforeAll, expect, it } from "vitest";

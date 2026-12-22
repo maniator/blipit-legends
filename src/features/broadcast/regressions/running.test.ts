@@ -1,6 +1,6 @@
-import { FIRST } from "@feat/broadcast/field/geometry";
-import { sampleActor, sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import { FIRST } from "@blipit/scene3d/field/geometry";
+import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
 import { ending, filmGame, filmUntil, isShown, jointsOf, label } from "./games.testHelper";

@@ -1,4 +1,7 @@
-import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
+import { distance, dugoutSpot } from "@blipit/scene3d/field/geometry";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PinchRunnerEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { withPlayEvents } from "@feat/gameplay/context/playEvents";
 import reducerFactory from "@feat/gameplay/context/reducer";
@@ -9,10 +12,8 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { besideBag } from "./baserunning";
 import { buildPlayScript } from "./buildScript";
-import { sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { leadOff, stageAfter } from "./stage";
-import type { ActorTrack, PlayScript } from "./types";
 
 const PACES = ["realistic", "brisk", "fast"] as const;
 const step = withPlayEvents(reducerFactory(() => {}));

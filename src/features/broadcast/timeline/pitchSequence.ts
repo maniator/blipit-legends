@@ -1,14 +1,20 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
-import { CONTACT_Z, pitchPoint } from "@feat/broadcast/field/strikeZone";
-import { batSweetSpot, getMotionInfo } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
+import { CONTACT_Z, pitchPoint } from "@blipit/scene3d/field/strikeZone";
+import { batSweetSpot, getMotionInfo } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import {
+  flight,
+  flightPosition,
+  flightReaches,
+  flightThrough,
+} from "@blipit/scene3d/timeline/ballistics";
+import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import { toLocal } from "@blipit/scene3d/timeline/sampling";
 import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
 import type { Assembly } from "./assemble";
-import { flight, flightPosition, flightReaches, flightThrough } from "./ballistics";
-import type { Cosmetic } from "./cosmetic";
 import {
   DAYLIGHT,
   LOWEST_BAT,
@@ -18,7 +24,6 @@ import {
   underneath,
   wasHit,
 } from "./recordedPitch";
-import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
 

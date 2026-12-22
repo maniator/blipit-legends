@@ -1,15 +1,15 @@
+import { onAir } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import type { ZoneFrame } from "@blipit/scene3d/renderer/zone/zoneShow";
+import { touchesZone, zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
+import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 import { breakdownClip } from "@feat/broadcast/closePitch/breakdown";
 import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
-import { sampleBall } from "@feat/broadcast/timeline/sampling";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
 import { isStrike } from "../../../../../packages/engine/src/physics/umpire";
-import { onAir } from "../cameras/CameraRig";
 import type { Filmed } from "./pitches.testHelper";
 import { filmGame } from "./pitches.testHelper";
-import type { ZoneFrame } from "./zoneShow";
-import { touchesZone, zoneShow } from "./zoneShow";
 
 const filmed: Filmed[] = [];
 beforeAll(async () => {

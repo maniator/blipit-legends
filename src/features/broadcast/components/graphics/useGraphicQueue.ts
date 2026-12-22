@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { Pacing, PregameMoment } from "@feat/broadcast/timeline/types";
+import type { Pacing, PregameMoment } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { usePlayEvents } from "@feat/gameplay/context/index";
 

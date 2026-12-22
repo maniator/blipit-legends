@@ -1,11 +1,11 @@
+import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import { breakdownClip } from "@feat/broadcast/closePitch/breakdown";
-import { sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, expect, it } from "vitest";
 
 import type { Filmed } from "../zone/pitches.testHelper";
 import { filmGame } from "../zone/pitches.testHelper";
-import { CameraRig } from "./CameraRig";
 
 const SCREENS = { upright: 0.46, tablet: 0.72, wide: 1.78, sideways: 2.16 };
 /** Metres from the middle of a hitter's hips to the front of him. */

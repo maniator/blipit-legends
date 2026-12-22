@@ -1,5 +1,5 @@
 import type { PlateSpot } from "@blipit/engine";
-import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 
 /** What somebody took a pitch for from where they sat. */
