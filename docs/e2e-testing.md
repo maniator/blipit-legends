@@ -173,7 +173,7 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 
 Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base is `master` and it then gets a push, or is closed and reopened. Changing the base alone starts nothing, and the pull request stays blocked until the required checks have run. The workflows must not listen for `edited`: a title or description edit then adds an empty run for the same commit, and GitHub blocks the merge although every required check has passed.
 
-A pull request that changes only documents runs `lint`, which checks their formatting. The `ci` and `playwright-e2e` jobs still start and pass, because GitHub blocks a merge while a required check hasn't reported, but they skip the tests and the build. `scripts/docs-only.mjs` decides, over the whole pull request. Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, nor does `docs/broadcast/assets.md`, which a unit test reads. `master` always runs everything.
+A pull request that changes only documents runs `lint`, which checks their formatting. The `ci` and `playwright-e2e` jobs still start and pass, because GitHub blocks a merge while a required check hasn't reported, but they skip the tests and the build. `scripts/docs-only.mjs` decides, over the whole pull request. Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, except for a README and a `docs/` folder at the top of a package or of `help-site/`. Nor does `docs/broadcast/assets.md`, which a unit test reads. `master` always runs everything.
 
 ---
 

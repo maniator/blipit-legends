@@ -10,14 +10,17 @@ import { pathToFileURL } from "node:url";
 /** Documents that a unit test reads. `src/__tests__/docs-only.test.ts` checks this list. */
 const READ_BY_TESTS = ["docs/broadcast/assets.md"];
 
-/** Markdown in here is part of the app, the help site or a test. */
+/** Describes a package or the help site, and is no part of what they build. */
+const ABOUT_A_PACKAGE = /^(packages\/[^/]+|help-site)\/(README\.md|docs\/.+\.md)$/;
+
+/** Any other Markdown in here is part of the app, the help site or a test. */
 const IN_THE_APP = /^(src|packages|public|help-site)\//;
 
 const DOCUMENT_FOLDERS =
   /^(docs|_bmad|_bmad-output|\.agents|\.claude|\.github\/(agents|docs|instructions|ISSUE_TEMPLATE))\//;
 
 export const isDocument = (file) =>
-  !IN_THE_APP.test(file) &&
+  (!IN_THE_APP.test(file) || ABOUT_A_PACKAGE.test(file)) &&
   !READ_BY_TESTS.includes(file) &&
   (file.endsWith(".md") || DOCUMENT_FOLDERS.test(file));
 
