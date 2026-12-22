@@ -103,6 +103,8 @@ const BEHIND_UMPIRE: GroundPoint[] = [
   [4.4, 3.6],
   [0.4, 4.9],
 ];
+/** Seconds in which someone who scores standing up slows down past the plate. */
+const OVER_PLATE = 1.25;
 /** Seconds after touching the plate that someone who scored turns for the dugout. */
 export const SCORED = 1.6;
 /**
@@ -247,7 +249,7 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
   if (finish === "score") {
     const [beside, onward] = PAST_HOME;
     actor.go({ t0: start, t1: arrive, via, from: speed, carry: true, onward: beside });
-    actor.go({ t0: arrive, t1: arrive + 1.7, via: [beside, onward], from: 6.4 });
+    actor.go({ t0: arrive, t1: arrive + OVER_PLATE, via: [beside, onward], from: 6.4 });
     return;
   }
   if (finish === "round") {
@@ -257,9 +259,14 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
   actor.go({ t0: start, t1: arrive, via, from: speed });
 };
 
-/** Metres a second on the way round with two outs, and the seconds lost getting up to it. */
-const FLAT_OUT = 7;
-const GETS_GOING = 0.35;
+/** Metres a second on the way round with two outs, as on any hit, and the seconds to get to it. */
+const FLAT_OUT = 7.6;
+const GETS_GOING = 0.9;
+/** Metres covered in the first `seconds`: the same first steps however soon the ball is caught. */
+const coveredIn = (seconds: number): number =>
+  seconds < GETS_GOING
+    ? (FLAT_OUT * seconds * seconds) / (2 * GETS_GOING)
+    : FLAT_OUT * (seconds - GETS_GOING / 2);
 /** Seconds after a catch that whoever is running sees it. */
 const SEES_CATCH = 0.1;
 /** Seconds below which there is no time to get going. */
@@ -285,7 +292,7 @@ export const runUntilGone = (
 ): { from: Bag; start: number; speed: number } | null => {
   const actor = draft.get(role);
   const bags = bagsBetween(from, 3);
-  let [here, left] = [actor.where(start).at, (gone - start - GETS_GOING) * FLAT_OUT];
+  let [here, left] = [actor.where(start).at, coveredIn(gone - start)];
   const via: GroundPoint[] = [];
   let until = gone;
   for (const bag of bags) {
@@ -303,6 +310,7 @@ export const runUntilGone = (
           ? goingRound(way, actor.where(start).at, { t0: start, t1: until, spotAt: around })
           : way,
         carry: true,
+        ramp: GETS_GOING,
         onward: to,
       });
       return { from: (bag - 1) as Bag, start: until, speed: actor.speedAt(until - 0.02) };
@@ -334,7 +342,7 @@ export const runAnyway = (
     return;
   }
   const arrive = naturalArrival(from, 3, start - SETS_OFF);
-  runBases(draft, role, { from, to: 3, start, arrive, finish: "score" });
+  runBases(draft, role, { from, to: 3, start, arrive, finish: "score", around });
 };
 
 /** Where a runner who is staying pulls up: metres past the bag, and outside the line. */

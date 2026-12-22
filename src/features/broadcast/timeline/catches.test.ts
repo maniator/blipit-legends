@@ -353,6 +353,23 @@ describe("catches, dives and tag-ups over whole games", () => {
     expect(seen.caught).toBeGreaterThan(0);
   });
 
+  it("sets off alike with two outs, however soon the ball is caught", () => {
+    const speeds: { when: string; speed: number }[] = [];
+    for (const { id, script, event } of plays) {
+      if (event.before.outs !== 2) continue;
+      const contactAt = contactOf(script);
+      for (const base of [0, 1]) {
+        if (!event.before.baseLayout[base]) continue;
+        const track = actorOf(script, `runner_${base + 1}`);
+        // Reactions differ a little; nobody may be so far ahead of the rest that it tells.
+        const { speed } = sampleRoot(track, contactAt + 0.5);
+        speeds.push({ when: `${id} ${track.role}`, speed });
+      }
+    }
+    expect(speeds.length).toBeGreaterThan(20);
+    expect(speeds.filter(({ speed }) => speed > 3.8)).toEqual([]);
+  });
+
   it("keeps every outfielder who catches a fly this side of the wall", () => {
     for (const { id, script, event, ball } of plays) {
       const who = script.hit?.fielder;
