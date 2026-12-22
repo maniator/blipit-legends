@@ -12,7 +12,7 @@ import type {
   SwingAnswer,
   TeamNow,
 } from "../contract";
-import { sheetProblem } from "../people";
+import { PITCH_KINDS, sheetProblem } from "../people";
 import { isUmpire } from "../physics";
 import { ENGINE_VERSION } from "../steps";
 
@@ -122,7 +122,7 @@ const isSpot = (spot: unknown): boolean =>
 const isCount = (value: number, most: number): boolean =>
   Number.isInteger(value) && value >= 0 && value <= most;
 
-const KINDS: unknown[] = ["fastball", "curveball", "slider", "changeup"];
+const KINDS: readonly unknown[] = PITCH_KINDS;
 const STYLES: unknown[] = ["balanced", "aggressive", "patient", "contact", "power"];
 
 const isWholeTeam = (team: TeamNow): boolean =>

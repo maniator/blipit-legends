@@ -29,6 +29,10 @@ const ROOM = { y: 0.525, x: 1.1, at: 0.04 };
 const TURN = 4600;
 /** Share of its angle that a ball hit almost straight keeps; at the lines it keeps all of it. */
 const MIDDLE = 0.5;
+/** How much lower than dead center the bat hits a ball hardest, in full misses. */
+const LOW = 0.11;
+/** What each metre a second of the pitch above or below the usual one adds to a ball hit flush. */
+const PACE = { usual: 40.3, gives: 0.18 };
 /** Degrees toward the batter's own side: any ball, one hit on top, and one hit hard in the air. */
 const PULLED = { any: 3, onTop: 13, hard: 5 };
 /** Degrees a ball goes up or down for each full miss: a bat over the ball beats it into the ground. */
@@ -72,10 +76,17 @@ export const swingAt = (
   const turned = pull * (-late * TURN + 5 + flight.spot.x * pull * 6) + dice.normal("spray") * 8;
   // A bat over the ball drives it down, a bat under it lifts it.
   const turnsBy = under < 0 ? DOWN : UP + 44 * under;
-  const angle = 14 + under * turnsBy + dice.normal("angle") * 8;
-  const flush = 1 - 1.05 * under * under - 0.3 * beside * beside - 0.35 * off * off;
+  const angle = 15 + under * turnsBy + dice.normal("angle") * 8;
+  // The hardest balls leave the bat on a line, a little lower than the one it meets squarely.
+  const square = under + LOW;
+  const flush = 1 - 1.05 * square * square - 0.3 * beside * beside - 0.35 * off * off;
   const speed = clamp(
-    17 + 27 * flush + batter.power * 0.12 + style.drive + cut.drive + dice.normal("exit") * 4.6,
+    17.7 +
+      (27 + PACE.gives * (flight.speed - PACE.usual)) * flush +
+      batter.power * 0.12 +
+      style.drive +
+      cut.drive +
+      dice.normal("exit") * 5.6,
     12,
     53,
   );

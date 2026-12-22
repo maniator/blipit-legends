@@ -2,9 +2,12 @@ import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 
 export const PITCH_WORDS: Record<PitchType, string[]> = {
   fastball: ["fastball", "heater", "four-seamer"],
+  sinker: ["sinker", "fastball"],
+  cutter: ["cutter", "fastball"],
   curveball: ["curveball", "curve", "breaking ball"],
   slider: ["slider", "breaking ball"],
   changeup: ["changeup", "off-speed pitch", "change"],
+  splitter: ["splitter", "off-speed pitch"],
 };
 
 /** Television: mostly let the picture work. */

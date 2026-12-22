@@ -226,3 +226,16 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - **Naftali asked that every change stays close to the majors.** `majors.ts` compares 22 numbers with the 2026 season from Retrosheet, and two tests fail when one leaves its range.
 - **Still open:** games are a little too close. In leagues 31% are won by one run (majors 27.5%), 22% by five or more (28.6%), and 12% go to extra innings (8.6%). Giving pitchers good and bad days, 8 points up or down, changed none of it.
 - **Left by the reviews of this step:** nobody steals with two outs, which real teams do often. Runners take fewer extra bases on singles than in the majors (first to third 20%, second to home 40%, over 1,596 games). Few saves, because league bullpens hardly differ and the best arm is sometimes used before the ninth. A reliever may leave before he has faced three batters. No manager knows that a no-hitter is going, because the situation doesn't count hits.
+
+## Seven pitches, and speed that comes back off the bat, 2026-12-22
+
+Asked for by Naftali, together with staying close to the majors.
+
+- **A fast pitch comes off the bat harder.** Each mile an hour of the pitch adds about 0.18 to a ball hit flush, and less to one hit off center. Physicists measure about 0.2 ([Alan Nathan](https://baseball.physics.illinois.edu/)).
+- **Three new pitches: sinker, cutter and splitter**, beside the fastball (the four-seam one), slider, curveball and changeup. Batters see a sinker higher than it ends up, so they beat it into the ground and rarely miss it. The splitter is missed most. Only a four-seam fastball is thrown up high on purpose.
+- **Each pitcher has three to six of them, for good.** They follow from the player's id alone, so nothing new is stored, no team changes and no save needs an upgrade. A person who pitches is told which ones there are, and another kind is refused.
+- **All speeds are those of today's majors:** four-seam 94.6 mph out of an average hand, sinker 93.5, cutter 89.5, splitter 86.8, changeup 86, slider 85.5, curveball 80.3. The old ones were 1 to 2 mph slower.
+- **Hard contact is more spread out.** 35% of balls in play leave at 95 mph or more, where it was 30% (majors about 40%). The hardest ones leave a little flatter than those hit squarely; without that, home runs went to 1.6 a team.
+- **`majors.ts` has eight more numbers**, on pitch speed, exit speed, grounders and the mix of pitches.
+- **Old saves:** 59 games saved by the version before, at every kind of moment, opened and played on to the end.
+- **Test teams get other players for every seed**, because who a pitcher is now decides what he throws.

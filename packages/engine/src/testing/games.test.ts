@@ -240,7 +240,7 @@ describe("a scripted person", () => {
   const answers = (q: Question): unknown => {
     switch (q.kind) {
       case "pitch":
-        return { kind: "slider", target: { x: 0.5, y: -0.5 } };
+        return { kind: q.context.kinds[1], target: { x: 0.5, y: -0.5 } };
       case "swing": {
         const { seen, arrives, balls } = q.context;
         return Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1 && balls < 3

@@ -7,6 +7,7 @@ import type {
   Hand,
   Order,
   PitchFlight,
+  PitchKind,
   Ratings,
   Setup,
   Situation,
@@ -14,7 +15,7 @@ import type {
   TeamNow,
   Umpire,
 } from "../contract";
-import { playerOf } from "../people";
+import { arsenalOf, PITCH_KINDS, playerOf } from "../people";
 import { guessArrival, outsideBy, swingAt, umpireSeesStrike } from "../physics";
 import { diceFor } from "../random";
 import { openSaved, saveGame, startRunning } from "../save";
@@ -143,6 +144,62 @@ describe("pitches", () => {
     expect(height(true)).toBeGreaterThan(height(false) + 0.15);
   });
 
+  it("are thrown and hit as in the majors, each kind in its own way", async () => {
+    const seen: PitchSeen[] = [];
+    for (let seed = 1; seed <= 40; seed++) {
+      await takeTurn();
+      seen.push(...throwAtBats(testSetup(seed), 600));
+    }
+    const of = (kind: PitchKind) => {
+      const these = seen.filter(({ flight }) => flight.kind === kind);
+      const hit = these.flatMap(({ launch }) => launch ?? []);
+      const mph = these.reduce((sum, { flight }) => sum + flight.speed, 0) / these.length / 0.44704;
+      return { mph, whiff: ratesOf(these).whiff, grounders: share(hit, (l) => l.angle < 10) };
+    };
+    const [straight, sinker, cutter, splitter] = [
+      ...[of("fastball"), of("sinker"), of("cutter"), of("splitter")],
+    ] as const;
+    between(straight!.mph, 93.5, 95.5);
+    between(sinker!.mph, 92.5, 94.5);
+    between(cutter!.mph, 88.5, 90.5);
+    between(splitter!.mph, 85.5, 88);
+    // A sinker is beaten into the ground and rarely missed, a splitter is missed most.
+    expect(sinker!.grounders).toBeGreaterThan(straight!.grounders + 0.12);
+    expect(cutter!.grounders).toBeGreaterThan(straight!.grounders + 0.02);
+    expect(sinker!.whiff).toBeLessThan(straight!.whiff - 0.03);
+    expect(splitter!.whiff).toBeGreaterThan(straight!.whiff + 0.1);
+    for (const kind of ["slider", "curveball", "changeup"] as const) {
+      expect(of(kind).whiff).toBeLessThan(splitter!.whiff);
+      expect(of(kind).whiff).toBeGreaterThan(cutter!.whiff);
+    }
+  });
+
+  it("are only the ones that a pitcher knows, for a person too", () => {
+    const { players, startingPitcher: id } = setup.teams[1];
+    const { hard, soft } = arsenalOf(players[id]!);
+    const kinds = [...hard, ...soft].map(({ kind }) => kind);
+    const thrown = new Set(all.map(({ flight }) => flight.kind));
+    expect([...thrown].sort()).toEqual([...kinds].sort());
+
+    const seat = { side: 1, role: "player", id } as const;
+    const { game } = advance(createGame(setup), {
+      orders: [{ do: "takeSeat", seat }],
+      until: "pitch",
+    });
+    expect(game.open).toMatchObject({ kind: "pitch", context: { kinds } });
+    const answer = (kind: PitchKind) => {
+      const value = { kind, target: { x: 0, y: 0 } };
+      return advance(game, {
+        answer: { question: game.open!.id, by: "person", value },
+        until: "now",
+      });
+    };
+    for (const kind of PITCH_KINDS) {
+      const refused = answer(kind).events.some((e) => e.type === "refused");
+      expect(refused).toBe(!kinds.includes(kind));
+    }
+  });
+
   it("are judged by each strategy in its own way", () => {
     const by = (style: Strategy) => ratesOf(throwAtBats(setup, 12_000, { style }));
     const [balanced, contact, power, patient, aggressive] = [
@@ -240,7 +297,7 @@ describe("pitches", () => {
       ...{ speed: 37.5, arrives: 17 / 37.5 },
       ...{ spot: { x: 0, y: 0 }, seen: { x: 0, y: 0 } },
     };
-    const batter = setup.teams[0].players["away-CF"]!.ratings;
+    const batter = setup.teams[0].players["away-CF-5"]!.ratings;
     const guess = (last: "fastball" | "changeup") =>
       guessArrival(
         flight,
@@ -299,7 +356,7 @@ describe("a swing", () => {
     ...{ spot: { x: 0, y: 0 }, seen: { x: 0, y: 0 } },
   };
   const by = {
-    batter: setup.teams[0].players["away-CF"]!.ratings,
+    batter: setup.teams[0].players["away-CF-5"]!.ratings,
     strategy: "balanced",
     strikes: 0,
   } as const;
@@ -323,6 +380,22 @@ describe("a swing", () => {
     expect(across).toEqual([...across].sort((a, b) => b - a));
     expect(across[0]!).toBeGreaterThan(20);
     expect(across[4]!).toBeLessThan(-10);
+  });
+
+  it("sends a fast pitch back harder than a slow one, when it is hit well", () => {
+    const exit = (speed: number, under: number) => {
+      const swing = { swing: true, at: 0.4, aim: { x: 0, y: -under } } as const;
+      const result = swingAt(
+        { ...flight, speed },
+        swing,
+        { ...by, side: "R", protect: false },
+        diceFor(3, 1),
+      );
+      return result.hit === "ball" ? result.launch.speed : 0;
+    };
+    // About a fifth of the difference, as physicists measure it, and less off the end of the bat.
+    between((exit(45, 0) - exit(35, 0)) / 10, 0.15, 0.2);
+    between((exit(45, 0.25) - exit(35, 0.25)) / 10, 0.08, 0.15);
   });
 
   it("misses when it is far too early, too late, too high or too wide", () => {

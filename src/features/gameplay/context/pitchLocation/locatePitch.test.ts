@@ -1,4 +1,4 @@
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 import { getRngState, peekSeed, reinitSeed } from "@shared/utils/rng";
 import { describe, expect, it } from "vitest";
 
@@ -8,7 +8,7 @@ import { createPitchStream } from "./pitchStream";
 import type { PitchLocation } from "./types";
 
 const SAMPLES = 4000;
-const TYPES: PitchType[] = ["fastball", "slider", "curveball", "changeup"];
+const TYPES: OldPitchType[] = ["fastball", "slider", "curveball", "changeup"];
 
 const throwMany = (options: LocatePitchOptions, count = SAMPLES): PitchLocation[] =>
   Array.from({ length: count }, (_, i) => locatePitch(createPitchStream(7, i), options));
@@ -88,7 +88,7 @@ describe("locatePitch", () => {
   });
 
   it("misses high with fastballs and low with everything else", () => {
-    const missHigh = (pitchType: PitchType) =>
+    const missHigh = (pitchType: OldPitchType) =>
       share(throwMany({ outcome: "ball", pitchType }), (p) => p.y > 1);
     expect(missHigh("fastball")).toBeGreaterThan(0.25);
     for (const pitchType of TYPES.slice(1)) expect(missHigh(pitchType)).toBeLessThan(0.12);

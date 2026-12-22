@@ -12,7 +12,15 @@ export interface PlateSpot {
 /** A spot on the field in metres: x toward the first-base side, z negative toward center field. */
 export type GroundSpot = readonly [x: number, z: number];
 
-export type PitchKind = "fastball" | "curveball" | "slider" | "changeup";
+/** "fastball" is the four-seam one. A slider may also be what is now called a sweeper. */
+export type PitchKind =
+  | "fastball"
+  | "sinker"
+  | "cutter"
+  | "slider"
+  | "curveball"
+  | "changeup"
+  | "splitter";
 export type Strategy = "balanced" | "aggressive" | "patient" | "contact" | "power";
 
 export type SwingAnswer =
@@ -65,7 +73,11 @@ export interface AskMap {
   };
   shift: { context: { batter: PlayerId }; answer: "shift" | "normal" };
   // One player, asked once at a moment of the pitch
-  pitch: { context: { batter: PlayerId }; answer: { kind: PitchKind; target: PlateSpot } };
+  pitch: {
+    /** `kinds` is what this pitcher knows how to throw; an answer with another kind is refused. */
+    context: { batter: PlayerId; kinds: PitchKind[] };
+    answer: { kind: PitchKind; target: PlateSpot };
+  };
   swing: {
     /** What a batter can see on the way in, not where the pitch will end up. */
     context: {
