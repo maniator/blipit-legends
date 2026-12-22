@@ -1,5 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { blendArms } from "@feat/broadcast/motion";
+import { blendArms, mixLoose } from "@feat/broadcast/motion";
 import type { BodyPose } from "@feat/broadcast/motion/types";
 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
@@ -42,6 +42,7 @@ export const blendPoses = (a: BodyPose, b: BodyPose, k: number): BodyPose => {
   for (const key of ["kneeL", "kneeR"] as const) out[key] = mixDirection(a[key], b[key], k);
   out.footRotL = mixAngles(a.footRotL, b.footRotL, k);
   out.footRotR = mixAngles(a.footRotR, b.footRotR, k);
+  out.footLoose = mixLoose(a, b, k);
   out.gripL = mix(a.gripL, b.gripL, k);
   out.gripR = mix(a.gripR, b.gripR, k);
   return blendArms({ a, b, body: out }, k);

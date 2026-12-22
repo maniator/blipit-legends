@@ -214,7 +214,7 @@ These MLB rules have no equivalent in Ballgame. The PM Agent must flag them as o
 
 ---
 
-## The new engine (`packages/engine`), not used by the app yet
+## The new engine (`packages/engine`), behind a hidden switch
 
 Everything above describes today's simulator. The replacement plays the rules below already; when the app switches over, this section replaces the matching rows. Paths are under `packages/engine/src`.
 
