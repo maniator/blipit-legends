@@ -240,9 +240,9 @@ describe("slides in whole games", () => {
   it("keep the toe that hooks the bag on the bag until the call", () => {
     const hooks = realistic.filter(({ slide }) => slide === "slide_hook");
     expect(hooks.length).toBeGreaterThan(1);
-    for (const { id, touch, track } of hooks) {
+    for (const { id, touch, track, script } of hooks) {
       const { side } = track.segments.find(({ motion }) => motion === "slide_hook")!.params;
-      for (let t = touch; t < touch + 0.9; t += 0.05) {
+      for (let t = touch; t <= script.revealAt; t += 0.05) {
         const { pose, root, scale } = sampleActor(track, t);
         const toe = toWorld(root, scale, solePoint(pose, side === "L" ? "r" : "l"));
         expect(besideBagBy(toe), `${id} ${(t - touch).toFixed(2)} s on`).toBeLessThan(HALF_BAG);
