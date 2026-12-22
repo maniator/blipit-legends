@@ -18,6 +18,8 @@ export const EXPRESSIONS = [
   "open",
   "chew",
   "wince",
+  "pucker",
+  "puff",
 ] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 type Face = Partial<Record<Expression, number>>;

@@ -18,9 +18,10 @@ import type { CharacterAssets, Level } from "./assets";
 import { createDecals } from "./decals";
 import { EXPRESSIONS, LivingFace } from "./expression";
 import type { Identity } from "./identity";
-import { createKitMaterial, createSkinMaterial } from "./materials";
+import { createKitMaterial } from "./kitMaterial";
 import { createOutfit } from "./outfit";
 import { CharacterRig } from "./rig";
+import { createSkinMaterial } from "./skinMaterial";
 import { HAT_GAP } from "./tuck";
 
 /** Metres at which each level gives way to the next, for a normal (50 degree) lens. */
