@@ -18,6 +18,8 @@ const ANSWER = { play_by_play: 1.65, color: 1.35 };
 /** In half zones: this near the edge it is worth naming, and this near nobody could be sure. */
 const NEAR = 0.3;
 const VERY_NEAR = 0.05;
+/** A plain opinion may come back in a game, but not before this many others. */
+const RESTING = 2;
 
 /** Of the replays on which they don't disagree, how many begin with an invitation to look. */
 const INVITED = 0.4;
@@ -72,9 +74,10 @@ const say = (
   tokens: Tokens,
   maxSeconds: number,
   priority: number,
+  resting = 0,
 ): BoothLine[] => {
   const templates = bank.map(([, template]) => template);
-  const text = deck.draw(templates, tokens, { maxSeconds, strict: true, by: who });
+  const text = deck.draw(templates, tokens, { maxSeconds, strict: true, by: who, resting });
   if (!text) return [];
   deck.tell(toldAs(who, text));
   const mood = CLOSE_PITCH_SENTENCES[who].find((line) => line.text === text)?.mood;
@@ -95,8 +98,8 @@ const doubts = (look: CloseLook, who: Announcer): boolean => {
 export const breakdown = (booth: Booth, { close, available }: BoothRequest): BoothLine[] => {
   if (!close) return [];
   const { deck } = booth;
-  const speak = (who: Announcer, bank: Bank, seconds: number) =>
-    say(booth, who, bank, thoughtTokens(viewOf(close, who)), seconds, PRIORITY.setup);
+  const speak = (who: Announcer, bank: Bank, seconds: number, resting = 0) =>
+    say(booth, who, bank, thoughtTokens(viewOf(close, who)), seconds, PRIORITY.setup, resting);
   const fresh = (who: Announcer, part: "invite" | "thought", seconds: number) =>
     speak(who, unheard(booth, who, part), seconds);
   /** Somebody asks for another look; Walt more often, since it is his broadcast to run. */
@@ -112,7 +115,7 @@ export const breakdown = (booth: Booth, { close, available }: BoothRequest): Boo
   // Opinions are what the replay is for: plain ones may come back later in a game.
   const opinion = (who: Announcer, seconds: number): BoothLine[] => {
     const lines = fresh(who, "thought", seconds);
-    return lines.length ? lines : speak(who, CLOSE_PITCH[who].thought, seconds);
+    return lines.length ? lines : speak(who, CLOSE_PITCH[who].thought, seconds, RESTING);
   };
   const opinions = [close.walt, close.josie];
   if (opinions.includes("strike") && opinions.includes("ball")) {
