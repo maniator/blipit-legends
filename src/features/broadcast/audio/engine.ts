@@ -16,6 +16,7 @@ import { REPERTOIRE } from "./organ/repertoire";
 import { createGate, createSounding } from "./sounding";
 import { createStage } from "./stage";
 import type { AudioChannel, CrowdMusic, StadiumAudio } from "./types";
+import { walkUpSong } from "./walkUps";
 
 /** Everything that needs a live audio clock. `StadiumAudio` adds unlocking, pausing and listeners. */
 export interface Engine extends Omit<
@@ -53,6 +54,12 @@ const BRIGHT = new Set<OrganPiece>(["charge", "run", "homerun", "victory", "stre
 /** Announcements are dropped rather than leaving the organ no room to play. */
 const MIN_MUSIC_AFTER_PA = 5;
 const PA_GAP = 0.35;
+/** The broadcast's own music only opens a break that leaves the organist this much of it. */
+const MIN_MUSIC_AFTER_BREAK = 7;
+/** The organ comes in under the last chord ringing off. */
+const BREAK_OVERLAP = 1.9;
+const BREAK_LEVEL = 0.75;
+const WALK_UP_LEVEL = 0.75;
 /** Seconds between asking for a tune and its first note. */
 const NOTICE = 0.03;
 /** Clap clips begin before their beat, so a tune that may open with a clap needs more. */
@@ -104,6 +111,11 @@ export const createEngine = (options: EngineOptions): Engine => {
     destination: mixer.organInput,
     chunkSeconds,
   });
+  /** The broadcast's own music, which nobody in the park hears. */
+  const broadcast = createSounding(ctx);
+  /** Tunes played so far, so the same one is never played twice alike. */
+  let numbers = 0;
+  let onAir = false;
   let loaded = false;
   let disposed = false;
   const calls = new Map<UmpireCall, number>();
@@ -117,9 +129,27 @@ export const createEngine = (options: EngineOptions): Engine => {
   const fadeOrgan = (seconds: number): void => {
     organ.fade(seconds);
     ceremony.flush(seconds);
+    broadcast.flush(seconds);
     const cutShort = ctx.currentTime < tuneEnds;
     tuneEnds = 0;
     if (cutShort) onMusic?.(null);
+  };
+
+  /** What TV and radio open a break with, when it is long enough for the organist to follow. */
+  const breakTheme = (piece: OrganPiece, seconds: number): AudioBuffer | null => {
+    if (!onAir || piece !== "half_inning" || volumes.music === 0) return null;
+    const theme = clips.get("tv_break");
+    return theme && theme.duration + MIN_MUSIC_AFTER_BREAK <= seconds ? theme : null;
+  };
+
+  const playSong = (buffer: AudioBuffer, when: number): number => {
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    ceremony.start(source, { gain: WALK_UP_LEVEL, destination: mixer.organInput, when });
+    tuneEnds = when + buffer.duration;
+    const startsIn = when - ctx.currentTime;
+    onMusic?.({ startsIn, claps: [], seconds: buffer.duration, sung: false });
+    return tuneEnds - ctx.currentTime;
   };
 
   return {
@@ -157,6 +187,10 @@ export const createEngine = (options: EngineOptions): Engine => {
       stage.setListener(pose);
       dugout.setPresent(pose !== null);
     },
+    setOnAir: (next) => {
+      onAir = next;
+      if (!onAir) broadcast.flush(SKIP_FADE);
+    },
     setExcitement: (level) => {
       crowd.setExcitement(level);
       life.setExcitement(level);
@@ -183,20 +217,39 @@ export const createEngine = (options: EngineOptions): Engine => {
       if (reactions.count() >= MAX_REACTIONS) reactions.flush(REACTION_HANDOVER);
       crowd.react(reaction, intensity, favors);
     },
-    playOrgan: (piece, { maxDuration }) => {
+    playOrgan: (piece, { maxDuration, walkUp = null }) => {
       const notice = REPERTOIRE[piece].some(({ claps }) => claps) ? CLAP_NOTICE : NOTICE;
       const start = ctx.currentTime + notice;
       fadeOrgan(SKIP_FADE);
+      const song =
+        walkUp !== null && volumes.music > 0 ? clips.get(walkUpSong(identity, walkUp)) : null;
+      if (song && notice + song.duration <= maxDuration) return playSong(song, start);
       const spoken = volumes.pa > 0 ? announcements.lengthOf(piece) : 0;
       const announced = spoken > 0 && spoken + PA_GAP + MIN_MUSIC_AFTER_PA <= maxDuration;
-      const wait = announced ? spoken + PA_GAP : 0;
-      if (announced) announcements.announce(piece, start, ceremony);
+      const theme = breakTheme(piece, maxDuration);
+      let opening = { seconds: 0, gap: 0 };
+      if (theme) {
+        opening = { seconds: theme.duration, gap: -BREAK_OVERLAP };
+        const source = ctx.createBufferSource();
+        source.buffer = theme;
+        // Straight to the viewer, not through the park's loudspeakers.
+        const destination = mixer.inputs.music;
+        broadcast.start(source, { gain: BREAK_LEVEL, destination, when: start });
+      } else if (announced) {
+        opening = { seconds: spoken, gap: PA_GAP };
+        announcements.announce(piece, start, ceremony);
+      }
+      const wait = opening.seconds + opening.gap;
       const choice = volumes.music > 0 ? organist.choose(piece, maxDuration - wait - notice) : null;
-      if (!choice) return announced ? spoken : 0;
+      if (!choice) return opening.seconds;
       const { tune, performance } = choice;
       const music = start + wait;
       // A singalong belongs to the crowd; the organ only carries it.
-      organ.play(performance, music, { bright: BRIGHT.has(piece), level: tune.sung ? 0.6 : 1 });
+      organ.play(performance, music, {
+        bright: BRIGHT.has(piece),
+        level: tune.sung ? 0.6 : 1,
+        seed: `${identity}|${game}|${tune.id}|${numbers++}`,
+      });
       if (volumes.crowd > 0) {
         if (tune.sung) crowd.sing(music, performance.body, ceremony);
         crowd.clap(

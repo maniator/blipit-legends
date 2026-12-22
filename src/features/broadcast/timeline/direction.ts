@@ -11,7 +11,12 @@ import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 import type { CrowdReaction, OrganPiece, Pacing } from "./types";
 
-const PA_SECONDS: Partial<Record<Assembly["kind"], number>> = { first_pitch: 8, stretch: 6 };
+/** How long the booth leaves to the stadium announcer, or to the music that opens a break. */
+const BOOTH_WAITS: Partial<Record<Assembly["kind"], number>> = {
+  first_pitch: 8,
+  stretch: 6,
+  new_half: 5,
+};
 const PA_CHANGE_SECONDS = 6;
 /** Back on the pitching shot this long before the pitch, when there is time to be. */
 const BACK_BEFORE = { usual: 3, hurried: 2.3 };
@@ -52,10 +57,9 @@ export const directBuildUp = (
   // The same picture before a steal as before any pitch, or it would give the runner away.
   draft.shot({ t: live, kind: "center_field", subject: null, opens });
 
-  // The booth lets the public-address announcer finish.
-  const announced = live > 16 ? (PA_SECONDS[kind] ?? 0) : 0;
+  const wait = live > 16 ? (BOOTH_WAITS[kind] ?? 0) : 0;
   draft.cue({
-    t: announced || Math.min(0.4, ready / 4),
+    t: wait || Math.min(0.4, ready / 4),
     kind: "booth",
     beat: boothOpening(kind),
   });
