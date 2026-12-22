@@ -13,6 +13,7 @@ import * as after from "./after";
 import { createBanterDirector } from "./banter/director";
 import type { BanterHistory } from "./banter/history";
 import { createHistory } from "./banter/history";
+import * as closePitch from "./closePitch";
 import type { Booth, PitchSpot } from "./context";
 import { PRIORITY } from "./context";
 import { createDeck } from "./deck";
@@ -96,6 +97,10 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
       );
     case "aftermath":
       return after.aftermath(booth, event, request.significance);
+    case "breakdown":
+      return closePitch.breakdown(booth, request);
+    case "verdict":
+      return closePitch.verdict(booth, request);
     case "substitution":
       return isSubstitution(event) ? substitution(booth, event) : [];
     case "decision":

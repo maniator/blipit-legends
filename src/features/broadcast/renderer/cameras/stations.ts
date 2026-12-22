@@ -33,6 +33,7 @@ const FACES: readonly Station[] = [...SIDES, "low_home", "tight_center", "high_h
 /** Cameras that can take each picture, first choice first. Pictures missing here have one place. */
 export const CAMERAS: Partial<Record<ShotKind, readonly Station[]>> = {
   center_field: ["center"],
+  plate_zone: ["tight_center"],
   batter_close: [...SIDES, "tight_center"],
   first_base_side: ["low_first"],
   third_base_side: ["low_third"],

@@ -74,6 +74,8 @@ export interface SceneFrame {
   elapsed?: number;
   until?: number;
   shot?: Omit<Shot, "t">;
+  /** Set for clips that show the strike zone and the way of the pitch. */
+  zone?: boolean;
   /** Seconds of play in each second of the viewer's: 1 unless told otherwise. */
   rate?: number;
 }

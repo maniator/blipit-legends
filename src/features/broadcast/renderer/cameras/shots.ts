@@ -1,6 +1,7 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { dugoutSpot, HOME } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
+import { CONTACT_Z } from "@feat/broadcast/field/strikeZone";
 import type { FigureSize, ShotKind } from "@feat/broadcast/timeline/types";
 
 import type { Station } from "./stations";
@@ -147,6 +148,11 @@ const WITH_UMPIRE = 0.88;
 
 const FRAMES: Record<ShotKind, Frame> = {
   center_field: pitching,
+  plate_zone: ({ upright }) => ({
+    position: STATIONS.tight_center,
+    target: [0, 0.95, CONTACT_Z],
+    span: upright ? [1.5, 2.1] : [3.2, 1.9],
+  }),
   behind_plate: fixed([1.6, 3.6, 13.5], [0, 1.3, -14], [13, 9]),
   behind_pitcher: fixed([1.9, 2.6, -26.5], [0, 1.05, 0], [6.5, 4.6]),
   wide: () => ({ position: [-9, 20, 36.5], target: [1.5, 0, -24], span: [46, 25] }),

@@ -1,7 +1,7 @@
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
-import type { Cue, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
+import type { BoothBeat, Cue, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { appLog } from "@shared/utils/logger";
@@ -17,6 +17,8 @@ export interface DirectorListener {
   onCue?(cue: Cue, script: PlayScript, late: number): void;
   /** A play has been shown to its end. Clips handed back are shown before the next one. */
   onOver?(script: PlayScript): readonly Clip[] | null;
+  /** A clip has reached a moment the announcers talk over. */
+  onTalk?(beat: BoothBeat, script: PlayScript): void;
   /** Stop anything scheduled or sounding: skip, replay, seek, speed change to instant. */
   onFlush?(): void;
 }
@@ -31,6 +33,12 @@ export interface Clip {
   look: "live" | "replay";
   /** One camera for the whole clip, whatever `look` says. */
   shot?: Omit<Shot, "t">;
+  /** Seconds of the viewer's that the last picture stands still. */
+  hold?: number;
+  /** When in the play the announcers speak up. */
+  talk?: readonly { t: number; beat: BoothBeat }[];
+  /** Draw the strike zone and the way of the pitch. */
+  zone?: boolean;
 }
 
 /**
@@ -41,6 +49,8 @@ export type ClipKind = "manual" | "auto" | "highlights";
 
 export interface Replay extends Clip {
   time: number;
+  /** Seconds the last picture has stood so far. */
+  held: number;
 }
 
 /** Which clip of how many is on screen. */
@@ -103,6 +113,8 @@ export interface DirectorFrame {
   replaying: boolean;
   /** The camera to use instead of any other. */
   shot?: Omit<Shot, "t">;
+  /** Draw the strike zone and the way of the pitch. */
+  zone?: boolean;
 }
 
 /**
@@ -172,9 +184,9 @@ export class Director {
   /** What to draw this frame. */
   frame(): DirectorFrame | null {
     if (this.replayState) {
-      const { script, time, from, to, rate, look, shot } = this.replayState;
+      const { script, time, from, to, rate, look, shot, zone } = this.replayState;
       const replaying = look === "replay";
-      return { script, time, elapsed: time - from, until: to, replaying, rate, shot };
+      return { script, time, elapsed: time - from, until: to, replaying, rate, shot, zone };
     }
     const { script, time } = this;
     if (!script) return null;
@@ -210,8 +222,8 @@ export class Director {
   private clipView(): ClipView | null {
     const replay = this.replayState;
     if (!replay) return null;
-    const { script, time, from, to, rate } = replay;
-    const closing = (to - time) / rate < COVER.closing;
+    const { script, time, from, to, rate, hold = 0, held } = replay;
+    const closing = (to - time) / rate + hold - held < COVER.closing;
     const closed = (time - from) / rate < COVER.closed;
     const next: ClipView = {
       kind: this.clipKind,
@@ -484,7 +496,8 @@ export class Director {
   private showClip(index: number): void {
     const clip = this.clips[index];
     this.clipIndex = index;
-    this.replayState = { ...clip, time: clip.from };
+    this.replayState = { ...clip, time: clip.from, held: 0 };
+    this.emitTalk(clip, -Infinity, clip.from);
   }
 
   /** Jumps to another clip. Past the last one, back to live. */
@@ -504,9 +517,19 @@ export class Director {
     const replay = this.replayState!;
     const time = replay.time + Math.min(dt, 0.25) * replay.rate;
     if (this.clipKind === "highlights") this.emitClipCues(replay, time);
+    this.emitTalk(replay, replay.time, Math.min(time, replay.to));
     if (time < replay.to) this.replayState = { ...replay, time };
+    else if (replay.held < (replay.hold ?? 0))
+      this.replayState = { ...replay, time: replay.to, held: replay.held + dt };
     else if (this.clipIndex + 1 < this.clips.length) this.showClip(this.clipIndex + 1);
     else this.endReplay();
+  }
+
+  /** The announcers speak up at moments of the clip after `last`, up to `now`. */
+  private emitTalk({ talk = [], script }: Clip, last: number, now: number): void {
+    for (const { t, beat } of talk)
+      if (t > last && t <= now)
+        attempt(`talking over a ${beat}`, () => this.listener.onTalk?.(beat, script));
   }
 
   private emitClipCues({ script, time: last }: Replay, now: number): void {

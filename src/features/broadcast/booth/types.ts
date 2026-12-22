@@ -1,3 +1,4 @@
+import type { CloseLook } from "@feat/broadcast/closePitch/closeLook";
 import type { BattedDirection, BoothBeat } from "@feat/broadcast/timeline/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 
@@ -30,6 +31,10 @@ export interface BoothRequest {
   significance: number;
   /** Where the play script sends the ball, so words and pictures agree. */
   ball?: BattedDirection;
+  /** What the two made of a close pitch. Only once the umpire's call is public. */
+  close?: CloseLook;
+  /** The close pitch is about to be shown again, and there will be time to discuss it then. */
+  shownAgain?: boolean;
 }
 
 /** Writes commentary from typed facts. Same inputs and history always give the same words. */

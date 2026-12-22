@@ -1,6 +1,6 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
-import { pitchPoint } from "@feat/broadcast/field/strikeZone";
+import { CONTACT_Z, pitchPoint } from "@feat/broadcast/field/strikeZone";
 import { batSweetSpot, getMotionInfo } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
@@ -30,8 +30,6 @@ const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
   changeup: { time: 0.51, bend: [2.4, 0.5, 0] },
 };
 
-/** Depth of the contact plane, just in front of the plate. */
-const CONTACT_Z = -0.5;
 const MITT_Z = 1.15;
 /** Half the thickness of the bat where it meets the ball. */
 const BARREL = 0.031;

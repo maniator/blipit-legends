@@ -1,3 +1,4 @@
+import { breakdownClip } from "@feat/broadcast/closePitch/breakdown";
 import { isSlide } from "@feat/broadcast/timeline/baserunning";
 import { contactOf } from "@feat/broadcast/timeline/contact";
 import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
@@ -126,6 +127,12 @@ const clipsOf = (script: PlayScript): Clip[] => {
   return [swing(script, contact)];
 };
 
+/** A close pitch as it will be shown again, if it will. The announcers prepare for it. */
+export const breakdownFor = (
+  script: PlayScript,
+  { pacing, enabled }: Pick<ReplayOptions, "pacing" | "enabled">,
+): Clip | null => (enabled ? breakdownClip(script, pacing) : null);
+
 /** The clips to show now that a play is over, or null to go straight on. */
 export const replaysFor = (
   script: PlayScript,
@@ -134,6 +141,8 @@ export const replaysFor = (
   const { event, significance } = script;
   const least = WORTH_IT[pacing];
   if (!enabled || deciding || least === undefined) return null;
+  const breakdown = breakdownFor(script, { pacing, enabled });
+  if (breakdown) return [breakdown];
   // The end of the game has its own ceremony.
   if (event.kind !== "steal" && (event.kind !== "pitch" || !event.result)) return null;
   if (event.endsGame) return null;

@@ -20,7 +20,7 @@ import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden"
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
 import { Director } from "@feat/broadcast/director/Director";
-import { replaysFor } from "@feat/broadcast/director/replays";
+import { breakdownFor, replaysFor } from "@feat/broadcast/director/replays";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "@feat/broadcast/highlights/bestPlays";
 import { buildReel } from "@feat/broadcast/highlights/buildReel";
@@ -126,13 +126,14 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       {
         onScript: (script) => {
           laundry.watch(script);
-          soundRef.current.onScript(script);
+          soundRef.current.onScript(script, breakdownFor(script, replayOptions.current));
         },
         onCue: (cue, script, late) => {
           soundRef.current.onCue(cue, script, late);
           if (cue.kind === "crowd")
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
+        onTalk: (beat, script) => soundRef.current.onTalk(beat, script),
         onOver: (script) => replaysFor(script, replayOptions.current),
         onFlush: () => soundRef.current.onFlush(),
       },

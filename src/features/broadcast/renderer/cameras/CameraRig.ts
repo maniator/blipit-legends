@@ -39,7 +39,12 @@ const ONE_CAMERA = 1.5;
  * a breath of zoom. The pitching camera is locked off, so it hardly moves.
  */
 const WANDER = { hand: 0.011, locked: 0.0015, breath: 0.012 };
-const LOCKED: ReadonlySet<ShotKind> = new Set(["center_field", "scoreboard", "skyline"]);
+const LOCKED: ReadonlySet<ShotKind> = new Set([
+  "center_field",
+  "plate_zone",
+  "scoreboard",
+  "skyline",
+]);
 
 const wander = (time: number, seed: number): readonly [x: number, y: number, zoom: number] => [
   Math.sin(time * 0.83 + seed) * 0.6 + Math.sin(time * 1.91 + seed * 2.3) * 0.4,

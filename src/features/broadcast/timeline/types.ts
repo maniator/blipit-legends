@@ -150,6 +150,10 @@ export type BoothBeat =
   | "contact"
   | "result"
   | "aftermath"
+  /** A close pitch is about to be shown again: what did it look like? */
+  | "breakdown"
+  /** The replay has stopped with the ball at the zone: what was it? */
+  | "verdict"
   | "substitution"
   | "decision"
   | "half_break"
@@ -168,6 +172,8 @@ export type Cue = { t: number } & (
 
 export type ShotKind =
   | "center_field"
+  /** Close on the plate from the outfield, for a pitch and the strike zone. */
+  | "plate_zone"
   | "behind_plate"
   | "behind_pitcher"
   | "batter_close"
