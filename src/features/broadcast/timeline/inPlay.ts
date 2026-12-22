@@ -45,6 +45,9 @@ interface PlayContext {
 /** Seconds after contact that the umpires know where the play will be. */
 const MOVES_IN = 0.5;
 
+/** Seconds between ball and runner within which an umpire waits to see both arrive. */
+const CLOSE = 1.1;
+
 /** Speed at the end of the first strides from the plate, m/s. */
 const OUT_OF_BOX = 7;
 
@@ -104,7 +107,8 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     const beaten = Math.max(naturalArrival(move.from, bag, contactAt), arrive + 0.22);
     runTo(ctx, move, { bag, arrive: beaten, finish: bag === 0 ? "through" : "slide" });
     // Umpires let the runner get there before they call it, unless the ball wins by a mile.
-    const calledAt = Math.min(Math.max(beaten + 0.25, arrive + 0.45), arrive + (more ? 0.45 : 1.1));
+    const close = !more && beaten - arrive < CLOSE;
+    const calledAt = close ? Math.max(beaten + 0.25, arrive + 0.75) : arrive + (more ? 0.5 : 0.75);
     callAtBag(draft, bag, { t: calledAt, call: "out", from: contactAt + MOVES_IN, more });
     settledAt = Math.max(settledAt, calledAt);
     headIn(draft, roleOf(move), { t: beaten + 2, team: event.battingTeam });
@@ -196,7 +200,7 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
   called.forEach((runner) => {
     const { bag, arrive } = runner;
     // With a throw coming, umpires wait to see it land before they say anything.
-    const t = Math.max(arrive + 0.5, runner === close ? thrown + 0.25 : 0);
+    const t = Math.max(arrive + 0.5, runner === close ? thrown + 0.5 : 0);
     const more = runner !== decisive;
     callAtBag(draft, bag, { t, call: "safe", from: contactAt + MOVES_IN, more });
     settledAt = Math.max(settledAt, t);
@@ -349,7 +353,7 @@ export const playBall = (
     });
   }
   if (plan.fielder.endsWith("F") && !CAUGHT.has(event.result ?? ""))
-    callFair(draft, plan.angle, contactAt);
+    callFair(draft, { angle: plan.angle, contactAt, landsAt: plan.segments[0].t1 });
   const outs = throwOutRunners(ctx, caughtAt);
   const retired = event.moves.some((m) => m.to === "out" && m.outAt !== undefined);
   const freeAt = retired ? null : quickestRelease(caughtAt, plan.fielded!.motion) + 0.2;

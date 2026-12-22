@@ -125,7 +125,8 @@ export const playFoul = (
   draft.dead(cross + hang, to);
   draft.sound(cross, "bat_foul", crossing, 0.9);
   if (kind === "back") draft.sound(cross + hang, "backstop", to, 0.5);
-  // Both arms go up on every foul. The picture only stays home for one that goes straight back.
+  // Both arms go up on every foul. The picture stays home for one that goes straight back.
+  if (kind === "back") draft.shot({ t: cross + 0.4, kind: "batter_close", subject: "ump_plate" });
   callIt(draft, "ump_plate", { t: cross + 0.75, call: "foul", silent: kind !== "back" });
   draft.revealAt = cross + Math.min(1.2, hang);
   draft.highlight = [Math.max(0, delivery.release - 1), cross + 1.5];

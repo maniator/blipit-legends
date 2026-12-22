@@ -5,7 +5,7 @@ import { key, STAND, standArmL, standArmR } from "./shared";
 
 /**
  * Umpires' signals. Each starts from the crouch they watch a play in, with their hands on their
- * knees, and is held long enough to read from the stands.
+ * knees, and stays readable for most of a second without the arms ever locking.
  */
 
 const rise = (end: number) => ({
@@ -102,106 +102,131 @@ export const umpireStrikeout: ClipBuilder = () => ({
   ],
 });
 
-/** Seconds the arms stay up on a call at a base. */
-const HELD = 0.95;
-
-/** The hammer: up out of the crouch, the right fist cocked beside the ear and knocked down. */
+/** The hammer: the right fist goes up beside the ear, is driven down, and springs back. */
 export const umpireOut: ClipBuilder = () => {
   const call = 0.55;
-  const down = call + HELD;
-  const cocked = joints("r", { raise: 128, forward: 6, external: 95, bend: 58 });
-  const knocked = joints("r", { raise: 88, forward: 38, external: 80, bend: 88 });
+  const end = call + 1.25;
   return {
     ...rise(1.4),
-    duration: down + 0.55,
+    duration: end,
     loop: false,
     markers: { call },
     pelvis: [
       key(0, SLOT.pelvis),
-      [0.4, 0, 0.965, -0.03],
-      [call, 0, 0.925, -0.02],
-      [down, 0, 0.95, -0.02],
-      [down + 0.5, 0, 0.972, 0],
+      [0.4, 0, 0.97, -0.03],
+      [call, 0, 0.9, -0.01],
+      [call + 0.2, 0, 0.935, -0.02],
+      [call + 0.6, 0, 0.95, -0.02],
+      [end - 0.05, 0, 0.972, 0],
     ],
     hips: [
       key(0, SLOT.hips),
-      [0.4, 6, 2, 0],
-      [call, -8, 8, 0],
-      [down, -5, 5, 0],
-      [down + 0.5, 0, 2, 0],
+      [0.4, 8, 0, 0],
+      [call, -10, 11, 0],
+      [call + 0.2, -8, 7, 0],
+      [call + 0.6, -4, 4, 0],
+      [end - 0.05, 0, 2, 0],
     ],
     chest: [
       key(0, SLOT.chest),
-      [0.4, 12, -4, 4],
-      [call, -18, 10, 0],
-      [down, -12, 6, 0],
-      [down + 0.5, 0, 2, 0],
+      [0.4, 16, -6, 5],
+      [call, -22, 14, -2],
+      [call + 0.2, -16, 8, 0],
+      [call + 0.6, -9, 5, 0],
+      [end - 0.05, 0, 2, 0],
     ],
     armL: [
       [0, slotArmL],
-      [0.45, hand("l", [0.1, -0.4, 0.22], { turn: 40 })],
-      [down, hand("l", [0.09, -0.42, 0.18], { turn: 40 })],
-      [down + 0.5, standArmL],
+      [0.4, hand("l", [0.12, -0.38, 0.24], { turn: 40 })],
+      [call, hand("l", [0.1, -0.42, 0.12], { turn: 40 })],
+      [call + 0.6, hand("l", [0.09, -0.43, 0.14], { turn: 40 })],
+      [end - 0.05, standArmL],
     ],
     armR: [
       [0, slotArmR],
-      [0.38, cocked],
-      [call, knocked],
-      [down, knocked],
-      [down + 0.5, standArmR],
+      [0.38, joints("r", { raise: 138, forward: 4, external: 95, bend: 62 })],
+      [call, joints("r", { raise: 70, forward: 50, external: 58, bend: 84 })],
+      [call + 0.16, joints("r", { raise: 88, forward: 42, external: 78, bend: 92 })],
+      [call + 0.5, joints("r", { raise: 82, forward: 42, external: 72, bend: 95 })],
+      [call + 0.8, joints("r", { raise: 58, forward: 40, external: 52, bend: 88 })],
+      [end - 0.05, standArmR],
     ],
     gripL: [
       [0, 0.3],
       [0.4, 0.8],
-      [down + 0.5, 0.4],
+      [end - 0.05, 0.4],
     ],
     gripR: [
       [0, 0.3],
       [0.3, 1],
-      [down + 0.1, 1],
-      [down + 0.5, 0.4],
+      [call + 0.7, 1],
+      [end - 0.05, 0.4],
     ],
   };
 };
 
-/** Arms cross in front and sweep out level with the shoulders. */
+/** Arms cross in front and are flung out level, past the end and back, then come down. */
 export const umpireSafe: ClipBuilder = () => {
   const call = 0.58;
-  const down = call + HELD;
-  const out = { raise: 86, forward: 12, external: 0, bend: 6, turn: 80 };
+  const end = call + 1.35;
+  const spread = (raise: number, forward: number, bend: number) => ({
+    raise,
+    forward,
+    external: 0,
+    bend,
+    turn: 80,
+  });
+  const [flung, back, eased, low] = [
+    spread(86, -6, 4),
+    spread(83, 14, 13),
+    spread(78, 10, 16),
+    spread(50, 16, 24),
+  ];
   return {
     ...rise(1.5),
-    duration: down + 0.6,
+    duration: end,
     loop: false,
     markers: { call },
     pelvis: [
       key(0, SLOT.pelvis),
-      [0.4, 0, 0.87, -0.12],
-      [call, 0, 0.86, -0.12],
-      [down, 0, 0.9, -0.08],
-      [down + 0.5, 0, 0.972, 0],
+      [0.38, 0, 0.88, -0.12],
+      [call, 0, 0.85, -0.12],
+      [call + 0.25, 0, 0.88, -0.1],
+      [call + 0.6, 0, 0.92, -0.06],
+      [end - 0.05, 0, 0.972, 0],
     ],
-    hips: [key(0, SLOT.hips), [0.5, 0, 14, 0], [down, 0, 9, 0], [down + 0.5, 0, 2, 0]],
+    hips: [
+      key(0, SLOT.hips),
+      [0.5, 0, 16, 0],
+      [call + 0.25, 0, 12, 0],
+      [call + 0.6, 0, 8, 0],
+      [end - 0.05, 0, 2, 0],
+    ],
     chest: [
       key(0, SLOT.chest),
-      [0.4, 0, 14, 0],
-      [call, 0, 6, 0],
-      [down, 0, 4, 0],
-      [down + 0.5, 0, 2, 0],
+      [0.38, 0, 18, 0],
+      [call, 0, 2, 0],
+      [call + 0.2, 0, 7, 0],
+      [call + 0.6, 0, 4, 0],
+      [end - 0.05, 0, 2, 0],
     ],
     armL: [
       [0, slotArmL],
       [0.38, hand("l", [-0.3, -0.1, 0.3], { elbow: [0.8, -0.3, 0], turn: 70 })],
-      [call, joints("l", out)],
-      [down, joints("l", out)],
-      [down + 0.55, standArmL],
+      [call, joints("l", flung)],
+      [call + 0.2, joints("l", back)],
+      [call + 0.55, joints("l", eased)],
+      [call + 0.85, joints("l", low)],
+      [end - 0.05, standArmL],
     ],
     armR: [
       [0, slotArmR],
       [0.38, hand("r", [-0.3, -0.16, 0.34], { elbow: [0.8, -0.3, 0], turn: 70 })],
-      [call, joints("r", out)],
-      [down, joints("r", out)],
-      [down + 0.55, standArmR],
+      [call, joints("r", flung)],
+      [call + 0.2, joints("r", back)],
+      [call + 0.55, joints("r", eased)],
+      [call + 0.85, joints("r", low)],
+      [end - 0.05, standArmR],
     ],
     gripL: [[0, 0.15]],
     gripR: [[0, 0.15]],

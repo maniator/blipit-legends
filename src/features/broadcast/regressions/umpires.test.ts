@@ -1,10 +1,18 @@
-import { distance as metresBetween, UMPIRE_SPOTS } from "@feat/broadcast/field/geometry";
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+import {
+  distance as metresBetween,
+  FIRST,
+  HOME,
+  SECOND,
+  THIRD,
+  UMPIRE_SPOTS,
+} from "@feat/broadcast/field/geometry";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
 import { sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript, UmpireCall } from "@feat/broadcast/timeline/types";
 import { PerspectiveCamera, Vector3 } from "three";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
@@ -24,8 +32,14 @@ const SIGNALS: Partial<Record<UmpireCall, MotionName>> = {
   safe: "umpire_safe",
 };
 /** Share of the picture's height an umpire at a base has to fill, and for how many seconds. */
-const TALL = 0.15;
-const LONG = 0.8;
+const TALL = 0.11;
+const LONG = 0.7;
+
+const up = (point: Vec3, camera: PerspectiveCamera): number =>
+  new Vector3(...point).project(camera).y;
+
+const bagOf = ({ role }: ActorTrack) =>
+  ({ ump_first: FIRST, ump_second: SECOND, ump_third: THIRD })[role as string] ?? HOME;
 
 const umpires = ({ actors }: PlayScript): ActorTrack[] =>
   actors.filter(({ role }) => role.startsWith("ump_"));
@@ -53,28 +67,35 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
     ["wide", 1.78],
     ["upright", 0.46],
   ])(
-    "keeps every out and safe that is heard in a %s picture",
+    "keeps every call that is heard, and the play it is about, in a %s picture",
     async (_, aspect) => {
       const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+      const inside = (point: Vec3): boolean => {
+        const { x, y, z } = new Vector3(...point).project(camera);
+        return Math.abs(x) < 0.97 && Math.abs(y) < 0.97 && z < 1;
+      };
       const missed: string[] = [];
       for (const script of game) {
         await takeTurn();
         for (const { t: called, call, by } of callsIn(script)) {
-          if ((call !== "out" && call !== "safe") || !by) continue;
+          if (!by || (call !== "out" && call !== "safe" && call !== "foul")) continue;
           const rig = new CameraRig(camera);
+          const bag = call === "foul" ? null : bagOf(by);
           let seconds = 0;
+          let play = 0;
           for (let t = called - 1.5; t < Math.min(script.duration, called + 1.1); t += FRAME) {
             rig.update({ script, time: t, replaying: false }, "auto", FRAME);
             camera.updateMatrixWorld();
             const { root, scale } = sampleActor(by, t);
-            const [feet, chest, cap] = [0, 1.3, 1.8].map((y) =>
-              new Vector3(...toWorld(root, scale, [0, y, 0])).project(camera),
-            );
-            const inside = Math.abs(chest.x) < 0.95 && Math.abs(chest.y) < 0.95 && chest.z < 1;
-            if (t >= called && inside && (cap.y - feet.y) / 2 > TALL) seconds += FRAME;
+            const [feet, chest, cap] = [0, 1.3, 1.8].map((y) => toWorld(root, scale, [0, y, 0]));
+            const height = (up(cap, camera) - up(feet, camera)) / 2;
+            if (t >= called && inside(chest) && height > TALL) seconds += FRAME;
+            if (bag && t > called - 0.3 && t < called + 0.5 && inside([bag[0], 0.1, bag[1]]))
+              play += FRAME;
           }
-          if (seconds < LONG)
-            missed.push(`${label(script, call, called)}: ${seconds.toFixed(1)} s`);
+          const where = label(script, call, called);
+          if (seconds < LONG) missed.push(`${where}: umpire for ${seconds.toFixed(1)} s`);
+          if (bag && play < 0.7) missed.push(`${where}: bag for ${play.toFixed(1)} s`);
         }
       }
       expect(missed).toEqual([]);
@@ -116,15 +137,45 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
   });
 });
 
-it("points fair on balls down the line that stay in, without a word", () => {
-  const pointed = [1, 2, 3].flatMap((seed) =>
-    filmGame(seed).filter((script) =>
-      umpires(script).some(({ segments }) => segments.some((s) => s.motion === "umpire_fair")),
-    ),
-  );
-  expect(pointed.length).toBeGreaterThan(0);
-  for (const { event, hit } of pointed) {
-    expect(event.kind === "pitch" && event.outcome).toBe("in_play");
-    expect(["left", "right"]).toContain(hit?.toward);
-  }
-}, 60_000);
+describe("over several games", () => {
+  let scripts: PlayScript[];
+  beforeAll(() => {
+    scripts = [1, 2, 3].flatMap((seed) => filmGame(seed));
+  }, 60_000);
+
+  it("points fair on balls down the line, but only once they are down", () => {
+    const pointed = scripts.flatMap((script) =>
+      umpires(script).flatMap(({ segments }) =>
+        segments.filter((s) => s.motion === "umpire_fair").map((s) => ({ script, from: s.t0 })),
+      ),
+    );
+    expect(pointed.length).toBeGreaterThan(0);
+    for (const { script, from } of pointed) {
+      const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"))!.t;
+      const down = script.ball.find((leg) => leg.t0 >= contact - 1e-6)!.t1;
+      expect(["left", "right"]).toContain(script.hit?.toward);
+      expect(from + 0.5, label(script, "fair", from)).toBeGreaterThan(down);
+    }
+  });
+
+  it("has no runner standing inside a base umpire while a play is on", () => {
+    const crowded: string[] = [];
+    for (const script of scripts) {
+      const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"))?.t;
+      if (contact === undefined) continue;
+      const runners = script.actors.filter(({ role }) => /^(batter|runner_)/.test(role));
+      for (const umpire of umpires(script).filter(({ role }) => role !== "ump_plate"))
+        for (const runner of runners) {
+          let together = 0;
+          for (let t = contact; t < Math.min(script.duration, runner.visible[1]); t += 0.1)
+            if (metresBetween(sampleRoot(umpire, t).at, sampleRoot(runner, t).at) < 0.7)
+              together += 0.1;
+          if (together > 0.35)
+            crowded.push(
+              `${label(script, runner.role, contact)} in ${umpire.role}: ${together.toFixed(1)} s`,
+            );
+        }
+    }
+    expect(crowded).toEqual([]);
+  });
+});

@@ -1,5 +1,5 @@
 import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, SECOND, yawToward } from "@feat/broadcast/field/geometry";
+import { DEFENSIVE_POSITIONS, distance, SECOND, yawToward } from "@feat/broadcast/field/geometry";
 import type { MotionName } from "@feat/broadcast/motion/types";
 
 import type { Bag } from "./fielding";
@@ -23,10 +23,10 @@ const AT_BAG: Record<Bag, Umpire> = {
  * throw, out of the runner's way and facing the main cameras.
  */
 const ANGLE: Record<Bag, GroundPoint> = {
-  0: [1.3, -4.8],
+  0: [0.3, -4.9],
   1: [1.6, -4.7],
-  2: [-1.3, -4.8],
-  3: [-2.6, 1.9],
+  2: [-0.3, -4.9],
+  3: [-1.8, 1],
 };
 
 const SIGNAL: Partial<Record<UmpireCall, MotionName>> = {
@@ -39,8 +39,10 @@ const SIGNAL: Partial<Record<UmpireCall, MotionName>> = {
 
 /** Seconds the picture stays with a call, so that the signal can be read. */
 const ON_AIR = 1.2;
-/** Seconds before a call that the picture goes to whoever makes it: a swing takes a while. */
-const TURN = { swing: 0.9, cut: 1.3 };
+/** Seconds before a call that a camera cutting to the bag has to be there, to see the play. */
+const CUT = 1.3;
+/** A throw that lands this long before the call is followed all the way instead. */
+const LANDED = 0.4;
 /** Metres a second an umpire hustles at most, and moves when there is time. */
 const PACE = { most: 5, easy: 3.2 };
 
@@ -73,9 +75,11 @@ export const callAtBag = (
   const actor = draft.get(umpire);
   const [x, z] = bagSpot(bag);
   const spot: GroundPoint = [x + ANGLE[bag][0], z + ANGLE[bag][1]];
-  const start = actor.where(from).at;
+  // Someone who has just signalled a catch or a fair ball finishes that first.
+  const free = Math.max(from, actor.idleFrom);
+  const start = actor.where(free).at;
   const metres = distance(start, spot);
-  const seconds = Math.min(metres / PACE.easy + 0.4, t - 0.9 - from);
+  const seconds = Math.min(metres / PACE.easy + 0.4, t - 0.9 - free);
   // With too little time they set wherever they have got to.
   const share = Math.min(1, (Math.max(0, seconds) * PACE.most) / Math.max(0.1, metres));
   const set: GroundPoint = [
@@ -84,10 +88,10 @@ export const callAtBag = (
   ];
   const yaw = yawToward(set, [x, z]);
   if (seconds > 0.5)
-    actor.go({ t0: from, t1: from + seconds, via: [set], yaw, then: "umpire_ready" });
-  else actor.face(from, yaw);
+    actor.go({ t0: free, t1: free + seconds, via: [set], yaw, then: "umpire_ready" });
+  else actor.face(free, yaw);
   callIt(draft, umpire, { t, call, silent: more });
-  if (!more) draft.call = { by: umpire, t, until: t + ON_AIR };
+  if (!more) draft.call = { by: umpire, bag, t, until: t + ON_AIR };
 };
 
 const CATCHES: Record<DefensivePosition, Umpire> = {
@@ -117,49 +121,55 @@ export const callCatch = (
 };
 
 /** Radians from the middle of the field beyond which a ball is close enough to a line to call. */
-const NEAR_LINE = 0.6;
+const NEAR_LINE = 0.66;
 
-/** A ball down the line that stays in: the umpire there points into the field, without a word. */
-export const callFair = (draft: ScriptDraft, angle: number, contactAt: number): void => {
+/**
+ * A ball down the line that stays in: once it is down, the umpire there points into the field,
+ * without a word.
+ */
+export const callFair = (
+  draft: ScriptDraft,
+  { angle, contactAt, landsAt }: { angle: number; contactAt: number; landsAt: number },
+): void => {
   if (Math.abs(angle) < NEAR_LINE) return;
   const actor = draft.get(angle > 0 ? "ump_first" : "ump_third");
   const turned = actor.face(contactAt + 0.3, SECOND);
-  actor.sync({
-    motion: "umpire_fair",
-    marker: "call",
-    at: Math.max(contactAt + 1.1, turned + 0.4),
-  });
+  const at = Math.max(contactAt + 1.1, landsAt + 0.3, turned + 0.4);
+  actor.sync({ motion: "umpire_fair", marker: "call", at });
 };
 
-/** Cameras on the infield that the picture can be handed to, or simply stay with. */
+/** Cameras on the infield that can show a bag with its umpire behind it. */
 const INFIELD: readonly ShotKind[] = ["infield_action", "infield_high"];
-/** Metres from ball to umpire within which one camera can swing over without whipping round. */
-const NEAR = 9;
-
-/** Where whoever has the ball is, if somebody has. */
-const holderAt = (draft: ScriptDraft, t: number): GroundPoint | null => {
-  const leg = draft.ball.find(({ t0, t1 }) => t >= t0 && t < t1);
-  return leg?.kind === "held" ? draft.get(leg.by).where(t).at : null;
-};
+/** Metres from a bag within which a fielder counts as covering it. */
+const COVERS = 2.5;
 
 /**
- * The picture is on whoever calls the play, and nothing cuts away from the signal. If the ball is
- * at the bag in good time, the camera that followed it there swings over. Otherwise it is a cut,
- * made early enough to see the runner and the throw get there.
+ * Bag, runner and umpire in one picture, and nothing cuts away from the signal. It is aimed at
+ * whoever covers the bag, because the umpire stands just behind them. The camera that followed the
+ * throw stays on; from anywhere else it is a cut, early enough to see the play. Out or safe makes
+ * no difference to any of it.
  */
 export const showCall = (draft: ScriptDraft): void => {
   if (!draft.call) return;
-  const { by, t, until } = draft.call;
+  const { by, bag, t, until } = draft.call;
+  const base = bagSpot(bag);
+  const [cover] = DEFENSIVE_POSITIONS.map((role) => ({
+    role,
+    metres: distance(draft.get(role).where(t).at, base),
+  })).sort((a, b) => a.metres - b.metres);
+  // At the plate the umpire is on the camera's side of it, so the umpire is the nearer aim.
+  const subject = bag !== 3 && cover.metres < COVERS ? cover.role : by;
   const showing = (at: number) =>
-    draft.shots.filter((shot) => shot.t < at).sort((a, b) => b.t - a.t)[0]?.kind;
-  const swing = t - TURN.swing;
-  const now = showing(swing);
-  const ball = holderAt(draft, swing);
-  const beside = ball !== null && distance(ball, draft.get(by).where(swing).at) < NEAR;
-  const stays = beside && INFIELD.includes(now);
-  const on = stays ? swing : t - TURN.cut;
-  const kind = stays ? now : INFIELD.find((other) => other !== showing(on))!;
+    draft.shots.filter((shot) => shot.t < at).sort((a, b) => b.t - a.t)[0];
+  const leg = draft.ball.find(({ t0, t1 }) => t >= t0 && t < t1);
+  const landed = leg?.kind === "held" && leg.by === cover.role ? leg.t0 : Infinity;
+  const now = showing(landed);
+  const follows = now !== undefined && now.subject !== null && INFIELD.includes(now.kind);
+  const stays = bag !== 3 && landed <= t - LANDED && follows;
+  const on = stays ? landed : t - CUT;
   const kept = draft.shots.filter((shot) => shot.t < on || shot.t >= until);
   draft.shots.splice(0, draft.shots.length, ...kept);
-  draft.shot({ t: on, kind, subject: by });
+  if (stays) return;
+  const kind = INFIELD.find((other) => other !== showing(on)?.kind)!;
+  draft.shot({ t: on, kind, subject });
 };
