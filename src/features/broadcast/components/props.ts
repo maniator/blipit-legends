@@ -137,7 +137,7 @@ export interface BroadcastOverlayProps {
   teams: TeamPair;
   /** Latest play whose outcome is public; null before the first. */
   revealed: PlayEvent | null;
-  /** The play whose pitch has been thrown, maybe with its outcome still open. */
+  /** The play whose pitch has got to the plate, maybe with its outcome still open. */
   thrown: PlayEvent | null;
   settings: BroadcastSettings;
   onSettingsChange: (patch: Partial<BroadcastSettings>) => void;

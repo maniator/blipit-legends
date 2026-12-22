@@ -15,7 +15,7 @@ it("every pitch of a game has the engine's own speed and kind, bunts too", () =>
     pitches++;
     // The note about the same pitch, for whoever tries the engine out, says the same.
     const note = game.session().notes.find(({ pitchKey }) => pitchKey === pitch.pitchKey);
-    if (note) expect(pitch.reading).toEqual({ pitch: note.pitch, milesPerHour: note.milesPerHour });
+    expect(pitch.reading).toEqual({ pitch: note!.pitch, milesPerHour: note!.milesPerHour });
     expect(pitch.reading!.milesPerHour).toBeGreaterThan(60);
     expect(pitch.reading!.milesPerHour).toBeLessThan(106);
     if (!pitch.bunt) expect(pitch.reading!.pitch).toBe(pitch.pitchType);

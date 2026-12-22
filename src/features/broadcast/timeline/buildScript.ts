@@ -85,6 +85,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     const t = assembly.ready;
     draft.quiet.push([0, t]);
     draft.revealAt = t;
+    draft.thrownAt = t;
     draft.shot({ t: 0, kind: "wide", subject: null });
     const end = awardFirst(draft, event, { t, hurried: pacing === "fast" });
     directResult(draft, event, pacing);
@@ -94,7 +95,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
 
   draft.quiet.push([0, assembly.ready]);
   const delivery = deliver(draft, event, { assembly, vary });
-  if (event.kind === "pitch") draft.thrownAt = delivery.cross;
+  draft.thrownAt = delivery.cross;
   directBuildUp(draft, event, { assembly, delivery, vary });
   let over = act(draft, event, { delivery, vary, hurried: pacing === "fast", stage, pacing });
   directResult(draft, event, pacing);

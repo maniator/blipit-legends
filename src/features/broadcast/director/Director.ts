@@ -61,8 +61,9 @@ export interface DirectorSnapshot {
   /** Latest play with a public outcome. */
   revealed: PlayEvent | null;
   /**
-   * The play whose pitch was the last to get to the plate, while its batter and pitcher are still
-   * at it. Set before its outcome is public, so tell no more of it than the pitch itself.
+   * The play on screen, once its pitch has got to the plate, until the next play begins. At Fast,
+   * where that comes too soon to read anything, until the same batter's next pitch gets there.
+   * Its outcome may not be public yet, so tell no more of it than the pitch itself.
    */
   thrown: PlayEvent | null;
   /** Nothing left to show: the simulator may continue. */
@@ -109,6 +110,14 @@ export interface DirectorFrame {
   /** The camera to use instead of any other. */
   shot?: Omit<Shot, "t">;
 }
+
+/** Whether `next` belongs to the turn at bat that `last` left open. */
+const sameTurn = (last: PlayEvent | null, next: PlayEvent): boolean => {
+  if (last?.kind !== "pitch" && last?.kind !== "steal") return false;
+  if (next.kind !== "pitch" && next.kind !== "steal") return false;
+  const ended = last.kind === "pitch" && last.result !== null && next.kind !== "steal";
+  return !ended && last.batterId === next.batterId && last.pitcherId === next.pitcherId;
+};
 
 /**
  * The game waits for this picture, so a fault in how one play is shown or sounds must cost no more
@@ -232,19 +241,18 @@ export class Director {
     return clip && keys.every((key) => next[key] === clip[key]) ? clip : next;
   }
 
-  /** What is not acted out counts as thrown once its outcome is public. */
   private thrown({ thrown, revealed, revealedSeq }: DirectorSnapshot): PlayEvent | null {
+    if (this.replayState) {
+      const { script, time } = this.replayState;
+      // The live play goes on behind a replay; its pitch belongs to the picture that comes back.
+      const known = this.clipKind !== "highlights" || time >= (script.thrownAt ?? Infinity);
+      return known ? script.event : null;
+    }
     const { script } = this;
+    // What is not acted out counts as thrown once its outcome is public.
     if (!script || script.event.seq < revealedSeq) return revealed;
-    const { event, thrownAt = Infinity } = script;
-    if (this.time >= thrownAt) return event;
-    const goesOn =
-      thrown?.kind === "pitch" &&
-      thrown.result === null &&
-      (event.kind === "pitch" || event.kind === "steal") &&
-      event.batterId === thrown.batterId &&
-      event.pitcherId === thrown.pitcherId;
-    return goesOn ? thrown : null;
+    if (this.time >= (script.thrownAt ?? Infinity)) return script.event;
+    return this.pacing === "fast" && sameTurn(thrown, script.event) ? thrown : null;
   }
 
   private publish(patch: Partial<DirectorSnapshot> = {}): void {

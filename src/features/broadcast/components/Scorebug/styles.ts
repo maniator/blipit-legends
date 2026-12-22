@@ -226,7 +226,7 @@ export const PitchCount = styled.span`
 `;
 
 /** Speed and kind of the last pitch, one line under the count on every size of screen. */
-export const PitchReading = styled.p`
+export const PitchLine = styled.p`
   margin: 0;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
   border-top: 1px solid ${({ theme }) => theme.colors.borderPanel};

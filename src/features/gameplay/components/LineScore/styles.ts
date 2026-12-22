@@ -159,8 +159,9 @@ export const Dot = styled.span<{ $on: boolean; $type: "ball" | "strike" | "out" 
   box-shadow: ${({ $on, theme }) => ($on ? `inset 0 0 0 1px ${theme.colors.bsoDotInset}` : "none")};
 `;
 
-/** "94 mph Fastball": the pitch that made this count. */
+/** "94 mph Fastball". As wide as the longest one, so that all of them fit beside the count or none. */
 export const LastPitch = styled.span`
+  min-width: 17ch;
   color: ${({ theme }) => theme.colors.accentPrimary};
   white-space: nowrap;
 `;

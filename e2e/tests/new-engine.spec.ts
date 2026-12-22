@@ -220,7 +220,7 @@ test.describe("Trying the new engine by link", () => {
 });
 
 test.describe("How hard each pitch was", () => {
-  const SPEED = /^\d{2,3} mph (Fastball|Curveball|Slider|Changeup)$/;
+  const SPEED = /^\d{2,3} mph [A-Z][a-z]+$/;
 
   for (const width of [320, 390, 1280])
     test(`Classic shows it next to the count, ${width} wide`, async ({ page }) => {

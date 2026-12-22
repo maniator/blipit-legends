@@ -97,8 +97,9 @@ const LineScore: React.FunctionComponent = () => {
     playLog.filter((e) => e.team === team && e.event !== Hit.Walk).length;
   const errors = (team: 0 | 1) => errorLog.filter((e) => e.team === team).length;
   const reading = atBatPitches?.at(-1)?.reading;
-  const lastPitch = reading ? readingText(reading) : null;
-  const countText = `Count: ${balls} ball${balls !== 1 ? "s" : ""}, ${strikes} strike${strikes !== 1 ? "s" : ""}, ${outs} out${outs !== 1 ? "s" : ""}`;
+  const lastPitch = reading && !gameOver ? readingText(reading) : null;
+  const situation = `Count: ${balls} ball${balls !== 1 ? "s" : ""}, ${strikes} strike${strikes !== 1 ? "s" : ""}, ${outs} out${outs !== 1 ? "s" : ""}`;
+  const countText = lastPitch ? `${situation}. Last pitch: ${lastPitch}` : situation;
 
   return (
     <Wrapper data-testid="scoreboard">
@@ -143,7 +144,7 @@ const LineScore: React.FunctionComponent = () => {
         </tbody>
       </Table>
       <BsoRow role="status" aria-live="polite" aria-atomic="true" aria-label={countText}>
-        <SrOnly>{lastPitch ? `${countText}. Last pitch: ${lastPitch}` : countText}</SrOnly>
+        <SrOnly>{countText}</SrOnly>
         <BsoGroup>
           B
           {[0, 1, 2].map((i) => (

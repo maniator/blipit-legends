@@ -103,7 +103,6 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const liveView = (playOnAir && revealed ? thirdOutView(revealed) : null) ?? scorebugView(state);
   const past = highlights ? (highlights.clip.script.event as Highlight) : null;
   const view = highlights && past ? scorebugThen(past, highlights.clip.revealed) : liveView;
-  const lastPitch = highlights?.clip.revealed ? past : highlights ? null : thrown;
 
   // A game restarted from the final card gets its own final card.
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
@@ -230,7 +229,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             view={view}
             teams={teams}
             teamNames={state.teamLabels}
-            pitch={pitchReading(lastPitch)}
+            pitch={pitchReading(thrown)}
           />
           {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
           {highlights && (

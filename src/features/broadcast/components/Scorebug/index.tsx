@@ -21,7 +21,7 @@ import {
   OutLamp,
   Outs,
   PitchCount,
-  PitchReading,
+  PitchLine,
   Player,
   Role,
   Runner,
@@ -36,7 +36,7 @@ type Props = {
   view: ScorebugView;
   teams: TeamPair;
   teamNames: readonly [string, string];
-  /** "94 mph Fastball", from the moment the pitch was thrown. */
+  /** "94 mph Fastball", from the moment it got to the plate. */
   pitch: string | null;
 };
 
@@ -117,11 +117,11 @@ const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames, pitc
           </Player>
         </Matchup>
       )}
-      {pitch && (
-        <PitchReading data-testid="bug-pitch">
+      {pitch && !view.final && (
+        <PitchLine data-testid="bug-pitch">
           <SrOnly>Last pitch: </SrOnly>
           {pitch}
-        </PitchReading>
+        </PitchLine>
       )}
       {!view.final && hasRunners && (
         <Runners $open={showRunners} data-testid="bug-runners">
