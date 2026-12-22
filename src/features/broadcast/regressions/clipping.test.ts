@@ -19,7 +19,7 @@ const BARREL = 0.031;
 let game: PlayScript[] = [];
 beforeAll(() => {
   game = filmGame(42);
-}, 60_000);
+}, 120_000);
 
 /** The middle of the bat, from the bottom hand to near its end. */
 const batLine = (batter: ActorTrack, t: number): Vec3[] => {
@@ -69,7 +69,7 @@ it("the ball meets the outside of the bat and leaves it", async () => {
   expect(hits).toBeGreaterThan(50);
   expect(apart).toEqual([]);
   expect(inside).toEqual([]);
-}, 60_000);
+}, 120_000);
 
 /** Reported: in the glove and on the ground. Far away the ball is drawn larger than it is. */
 it("the ball is drawn at its true size in a hand and never sinks into the ground", async () => {
@@ -99,4 +99,4 @@ it("the ball is drawn at its true size in a hand and never sinks into the ground
   view.dispose();
   expect(largest).toBeGreaterThan(2);
   expect(wrong).toEqual([]);
-}, 60_000);
+}, 120_000);

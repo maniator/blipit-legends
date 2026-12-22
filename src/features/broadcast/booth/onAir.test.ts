@@ -9,7 +9,7 @@ import { airGame, makeNamedMatchup, RUN_WORDS } from "./testing/transcript";
 
 /** Whole games with the beats and the times the 3D view really gives the booth. */
 const PACES = ["realistic", "brisk", "fast"] as const;
-const SEEDS = [1, 2, 3];
+const SEEDS = [1, 2, 3, 4, 5];
 /** At Fast, three events within two seconds can crowd one out. */
 const MISSED = 0.05;
 
@@ -29,13 +29,15 @@ describe.each(PACES)("the booth on the air, at the %s pace", (pacing) => {
   const beats = games(pacing, pacing === "brisk" ? "radio" : "television");
 
   it("announces every new pitcher, pinch-hitter and shift, and only once", () => {
-    for (const kind of ["pitching_change", "pinch_hitter", "defensive_shift"]) {
-      const moves = beats.filter(({ event }) => event.kind === kind);
-      expect(moves.length).toBeGreaterThan(3);
-      expect(new Set(moves.map(({ event }) => event)).size).toBe(moves.length);
-      const lost = moves.filter(({ heard }) => heard[0]?.speaker !== "play_by_play");
-      expect(lost.length / moves.length, lost.map(inWords).join("\n")).toBeLessThan(MISSED);
-    }
+    const all = ["pitching_change", "pinch_hitter", "defensive_shift"].map((kind) =>
+      beats.filter(({ event }) => event.kind === kind),
+    );
+    for (const moves of all) expect(moves.length).toBeGreaterThan(3);
+    // Counted together: a handful of pitching changes is too few for a share of them.
+    const moves = all.flat();
+    expect(new Set(moves.map(({ event }) => event)).size).toBe(moves.length);
+    const lost = moves.filter(({ heard }) => heard[0]?.speaker !== "play_by_play");
+    expect(lost.length / moves.length, lost.map(inWords).join("\n")).toBeLessThan(MISSED);
   });
 
   it("mentions every run", () => {

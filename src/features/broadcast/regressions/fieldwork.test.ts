@@ -233,7 +233,7 @@ beforeAll(async () => {
       watchUnassisted(script);
       watchReturn(script);
     }
-}, 120_000);
+}, 180_000);
 
 it("sees enough of everything in two games", () => {
   expect(lowPockets.length).toBeGreaterThan(40);

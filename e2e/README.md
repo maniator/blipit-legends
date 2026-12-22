@@ -88,6 +88,8 @@ To download the merged report after a CI run: Actions run summary → Artifacts 
 Specs named `broadcast.spec.ts` or `broadcast-*.spec.ts` belong to the `broadcast` project and
 run in their own workflow, `playwright-3d`, because drawing 3D without a graphics card is slow.
 It runs on pull requests that change the app or these specs, and is not a required check.
+`broadcast.spec.ts` draws the full picture and runs on one of GitHub's Macs, which have graphics; on
+a Mac of your own, set `E2E_MAC_GRAPHICS=1` to do the same.
 
 ```bash
 npx playwright test --project=broadcast                            # all of them

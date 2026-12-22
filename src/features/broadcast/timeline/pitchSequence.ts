@@ -124,7 +124,9 @@ export const deliver = (
   takeSign(draft, { set, armed: assembly.armed, vary });
   pitcher.loop("pitch_set", set);
   pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
-  catcher.loop("catcher_crouch", Math.max(0, Math.min(assembly.ready - 0.9, set - 1.8)));
+  // Only once back from a throw to the mound: the way back takes steps.
+  const down = Math.max(0, Math.min(assembly.ready - 0.9, set - 1.8), catcher.arrival);
+  catcher.loop("catcher_crouch", Math.min(down, release - 0.8));
   draft.get("ump_plate").loop("umpire_ready", Math.max(0, assembly.ready - 0.5));
   for (const role of ["1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const)
     draft.get(role).loop("field_ready", Math.max(0, release - vary.range(1, 1.5)));
