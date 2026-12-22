@@ -42,7 +42,8 @@ describe("whole games on the new engine", () => {
         for (const { message } of checkGameInvariants(view)) problems.push(`${seed}: ${message}`);
         if (game.log.length === lines) problems.push(`${seed}: a pitch without a word`);
         const news = game.events().filter((event) => event.seq > last);
-        if (news[0] && news[0].seq !== last + 1) problems.push(`${seed}: an event was lost`);
+        if (news.some((event, n) => event.seq !== last + 1 + n))
+          problems.push(`${seed}: an event was lost`);
         last = news.at(-1)?.seq ?? last;
         events.push(...news);
       }
@@ -85,11 +86,13 @@ describe("whole games on the new engine", () => {
   });
 
   it("40, same: pitching stats match the box score, runs charged to who let them on", () => {
-    for (const game of games)
-      for (const { teamIdx, result } of computePitcherGameStats(
-        game.view().pitcherGameLog,
-        game.view().score,
-      )) {
+    for (const game of games) {
+      const shown = computePitcherGameStats(game.view().pitcherGameLog, game.view().score);
+      for (const side of [0, 1] as const)
+        expect(
+          shown.filter(({ teamIdx }) => teamIdx === side).map(({ result }) => result.pitcherId),
+        ).toEqual(game.session().running.book.teams[side].mound);
+      for (const { teamIdx, result } of shown) {
         const line = game.session().running.book.teams[teamIdx].pitchers[result.pitcherId];
         expect(result).toMatchObject({
           outsPitched: line.outs,
@@ -102,6 +105,7 @@ describe("whole games on the new engine", () => {
           homersAllowed: line.hr,
         });
       }
+    }
   });
 
   it("the runs by inning and the score agree with the box score", () => {
@@ -132,7 +136,7 @@ describe("whole games on the new engine", () => {
 
   it("the same seed plays the same game", () => {
     const again = startNewEngineGame(1, fastTeams());
-    while (!again.view().gameOver) again.pitch();
+    again.playOut();
     expect(again.log).toEqual(games[0].log);
     expect(again.view()).toEqual(games[0].view());
   });

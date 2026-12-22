@@ -1,6 +1,6 @@
 import type { GameAction, State } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
-import type { ManagerChoices } from "@feat/gameplay/context/newEngine";
+import { applyChoices, type ManagerChoices } from "@feat/gameplay/context/newEngine";
 
 import { makeNewEngineTeams, type NewEngineGame, startNewEngineGame } from "./newEngine";
 
@@ -52,7 +52,9 @@ const showsIn = (action: GameAction, before: State, after: State, lines: string[
     case "intentional_walk":
       return lines.some((line) => line.endsWith("manager issues an intentional walk."));
     case "set_one_pitch_modifier":
-      return payload === "normal" || after.onePitchModifier === payload;
+      return payload === "normal"
+        ? after.decisionLog.at(-1) === `${before.pitchKey}:normal`
+        : after.onePitchModifier === payload;
     case "set_pinch_hitter_strategy":
       return after.pinchHitterStrategy === payload;
     case "set_defensive_shift":
@@ -62,10 +64,15 @@ const showsIn = (action: GameAction, before: State, after: State, lines: string[
   }
 };
 
-/** Swaps somebody for somebody else and tells whether that shows. */
-const substitute = (game: NewEngineGame, side: 0 | 1, roll: (sides: number) => number) => {
+/** Swaps somebody for somebody else and tells whether that shows. Null with nobody to bring in. */
+const substitute = (
+  game: NewEngineGame,
+  side: 0 | 1,
+  roll: (sides: number) => number,
+): boolean | null => {
   const { lineupOrder, rosterBench, rosterPitchers, substitutedOut, activePitcherIdx } =
     game.view();
+  const { atBat, baseRunnerIds } = game.view();
   const gone = substitutedOut[side];
   const arms = rosterPitchers[side].filter(
     (id, i) => i !== activePitcherIdx[side] && !gone.includes(id) && !/arm[15]$/.test(id),
@@ -79,13 +86,20 @@ const substitute = (game: NewEngineGame, side: 0 | 1, roll: (sides: number) => n
     return after.activePitcherIdx[side] === pitcherIdx;
   }
   const bench = rosterBench[side].filter((id) => !gone.includes(id));
-  if (bench.length === 0) return true;
-  const [lineupIdx, benchPlayerId] = [roll(9), pick(roll, bench)];
+  if (bench.length === 0) return null;
+  const benchPlayerId = pick(roll, bench);
+  const base = atBat === side ? baseRunnerIds.findIndex((id) => id !== null) : -1;
+  const runnerId = base >= 0 && roll(2) === 0 ? baseRunnerIds[base]! : undefined;
+  const lineupIdx = runnerId ? lineupOrder[side].indexOf(runnerId) : roll(9);
   const out = lineupOrder[side][lineupIdx];
   const after = game.send({
     type: "make_substitution",
-    payload: { teamIdx: side, kind: "batter", lineupIdx, benchPlayerId, strategy: "balanced" },
+    payload: {
+      ...{ teamIdx: side, kind: "batter", lineupIdx, benchPlayerId, strategy: "balanced" },
+      ...(runnerId && { runnerId }),
+    },
   });
+  if (runnerId && after.baseRunnerIds[base] !== benchPlayerId) return false;
   return (
     after.lineupOrder[side][lineupIdx] === benchPlayerId && after.substitutedOut[side].includes(out)
   );
@@ -119,7 +133,28 @@ export const playRestlessly = (seed: number, lost: string[]): number => {
   };
   for (let i = 0; i < 4000 && !game.view().gameOver; i++) {
     const before = game.view();
-    if (roll(40) === 0) check("substitution", substitute(game, choices.managedTeam, roll));
+    if (roll(40) === 0) {
+      const shown = substitute(game, choices.managedTeam, roll);
+      if (shown !== null) check("substitution", shown);
+    }
+    if (roll(60) === 0) {
+      const stealMinOfferPct = 65 + roll(30);
+      choices.decisionValues = {
+        ...choices.decisionValues,
+        stealMinOfferPct,
+        buntEnabled: roll(2) === 0,
+        pinchHitterEnabled: roll(4) > 0,
+      };
+      game.send(applyChoices(choices));
+      const { settings } = game.session().running.game.now.teams[choices.managedTeam];
+      const { buntEnabled, pinchHitterEnabled } = choices.decisionValues;
+      check(
+        "settings",
+        Math.floor(settings.stealAt * 100) === stealMinOfferPct &&
+          settings.bunt === buntEnabled &&
+          settings.pinchHitter === pinchHitterEnabled,
+      );
+    }
     if (roll(60) === 0) {
       const { strategy } = choices;
       choices.strategy = pick(roll, ["balanced", "aggressive", "patient", "contact", "power"]);

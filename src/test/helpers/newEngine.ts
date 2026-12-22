@@ -14,7 +14,7 @@ import { show } from "@feat/gameplay/engineAdapter/view";
 const SPOTS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
 const CONTACT: ModPreset[] = [-10, -5, 0, 5, 10];
 
-/** Nine batters, three on the bench and five pitchers, the first of them a starter only. */
+/** Nine batters, three on the bench and five pitchers, the first and last of them starters. */
 export const makeNewEngineTeams = () => {
   const overrides = (side: string): TeamCustomPlayerOverrides => {
     const hitters = SPOTS.map((position, i): [string, TeamCustomPlayerOverrides[string]] => [
@@ -89,10 +89,20 @@ export const startNewEngineGame = (seed = 1, payload: Record<string, unknown> = 
     payload: { ...makeNewEngineTeams(), newEngineSeed: seed, ...payload },
   });
   const session = () => sim.newGame as Session;
+  const pitch = (choices: Partial<ManagerChoices> = {}) =>
+    send(throwPitch({ ...WATCHING, ...choices }));
   return {
     log,
     send,
-    pitch: (choices: Partial<ManagerChoices> = {}) => send(throwPitch({ ...WATCHING, ...choices })),
+    pitch,
+    /** Lets the computer play the rest of the game. */
+    playOut: (afterPitch: () => void = () => {}): void => {
+      for (let i = 0; i < 2000 && !sim.game.gameOver; i++) {
+        pitch();
+        afterPitch();
+      }
+      if (!sim.game.gameOver) throw new Error("The game never ended");
+    },
     view: () => sim.game,
     events: () => sim.events,
     session,

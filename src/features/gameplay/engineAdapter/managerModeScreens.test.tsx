@@ -169,7 +169,7 @@ describe("Manager Mode's screens on the new engine", () => {
     expect(screen.getByTestId("manager-decision-panel")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1_000));
     expect(screen.queryByTestId("manager-decision-panel")).not.toBeInTheDocument();
-    expect(screens.game().decisionLog.at(-1)).toContain("skip");
+    expect(screens.game().decisionLog.at(-1)).toBe(`${pitchKey}:skip:timeout`);
 
     screens.pitch();
     expect(screens.game().pitchKey).toBeGreaterThan(pitchKey);
@@ -210,6 +210,24 @@ describe("Manager Mode's screens on the new engine", () => {
     ],
     ["defensive_shift", 1, () => {}],
   ];
+  /** What each button leaves in the decision log. */
+  const LOGGED: Record<string, RegExp> = {
+    ...Object.fromEntries(
+      ["skip", "bunt", "take", "swing", "protect", "normal", "ibb"].map((name) => [
+        name,
+        new RegExp(`:${name}$`),
+      ]),
+    ),
+    ...Object.fromEntries(
+      ["contact", "patient", "power", "aggressive", "balanced"].map((style) => [
+        `ph_${style}`,
+        new RegExp(`:pinch:${style}$`),
+      ]),
+    ),
+    steal: /:steal:0:\d+$/,
+    shift_on: /:shift:on$/,
+    shift_off: /:shift:off$/,
+  };
   it.each(KINDS)(
     "19 and 20, same: every notification button answers: %s",
     (kind, managedTeam, situation) => {
@@ -219,7 +237,9 @@ describe("Manager Mode's screens on the new engine", () => {
         pinchHitterEnabled: kind === "pinch_hitter",
         defensiveShiftEnabled: kind === "defensive_shift",
       };
-      for (const { action } of notifications.getNotificationActions({ kind } as DecisionType)) {
+      const buttons = notifications.getNotificationActions({ kind } as DecisionType);
+      expect(buttons.length).toBeGreaterThan(1);
+      for (const { action } of buttons) {
         const screens = startScreens(1, { managedTeam, decisionValues }, situation);
         screens.pitch();
         const { pendingDecision, pitchKey, gameInstanceId, decisionLog } = screens.game();
@@ -238,13 +258,37 @@ describe("Manager Mode's screens on the new engine", () => {
         tapNotification(tap);
         const after = screens.game();
         expect(after.pendingDecision, action).toBeNull();
-        expect(after.decisionLog.length, action).toBeGreaterThan(decisionLog.length);
+        expect(after.decisionLog[decisionLog.length], action).toMatch(LOGGED[action]);
         tapNotification(tap);
         expect(screens.game()).toBe(after);
         cleanup();
       }
     },
   );
+
+  it("a pinch runner keeps the steal on the panel, at a chance of their own", () => {
+    const decisionValues = { ...EVERY_PROMPT, defensiveShiftEnabled: false };
+    const screens = startScreens(1, { decisionValues }, (now) => (now.bases[0] = onBase("A9")));
+    screens.pitch();
+    const { pendingDecision } = screens.game();
+    screens.dispatch({
+      type: "make_substitution",
+      payload: {
+        teamIdx: 0,
+        kind: "batter",
+        lineupIdx: 8,
+        benchPlayerId: "A-bench1",
+        runnerId: "A9",
+      },
+    });
+    const now = screens.game().pendingDecision;
+    if (pendingDecision?.kind !== "steal" || now?.kind !== "steal") throw new Error("not asked");
+    expect(screens.game().baseRunnerIds?.[0]).toBe("A-bench1");
+    expect(screen.getByTestId("manager-decision-panel")).toHaveTextContent(`${now.successPct}%`);
+    fireEvent.click(screen.getByRole("button", { name: /yes, steal/i }));
+    expect(screens.game().pendingDecision).toBeNull();
+    expect(screens.game().decisionLog.at(-1)).toMatch(/:steal:0:\d+$/);
+  });
 
   it("22, same: switching Manager Mode off takes the question away and the computer plays on", () => {
     const screens = startScreens(1);
@@ -266,7 +310,7 @@ describe("Manager Mode's screens on the new engine", () => {
     };
     const empty = colors()[0];
     let seen = 0;
-    while (!screens.game().gameOver) {
+    for (let i = 0; i < 1500 && !screens.game().gameOver; i++) {
       screens.pitch();
       const { baseLayout, baseRunnerIds } = screens.game();
       expect(colors().map((color) => color !== empty)).toEqual(baseLayout.map(Boolean));
@@ -278,8 +322,9 @@ describe("Manager Mode's screens on the new engine", () => {
 
   it("a hitter who left the game keeps a line in the batting stats", () => {
     const screens = startScreens(1, { managerMode: false });
-    while ((screens.game().batterPlateAppearances?.[0]["A1"] ?? 0) < 1 && !screens.game().gameOver)
-      screens.pitch();
+    const turns = () => screens.game().batterPlateAppearances?.[0]["A1"] ?? 0;
+    for (let i = 0; i < 50 && turns() < 1; i++) screens.pitch();
+    expect(turns()).toBe(1);
     const before = within(screen.getByTestId("batter-row-1"))
       .getAllByRole("cell")
       .slice(2)

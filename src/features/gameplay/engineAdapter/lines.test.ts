@@ -11,10 +11,33 @@ const lastLine = (seed: number, change: (now: Situation) => void) => {
     Object.assign(now, { inning: 9, outs: 0, balls: 0, strikes: 0, bases: [null, null, null] });
     change(now);
   });
-  while (!game.view().gameOver) game.pitch();
+  game.playOut();
   const { score, inning, atBat } = game.view();
   return { line: game.log.at(-1), score, inning, atBat };
 };
+
+describe("how an out is told", () => {
+  it("doesn't call a ball in the air that dropped a ground ball", () => {
+    const told = new Map<string, number>();
+    for (let seed = 1; seed <= 12 && told.size < 2; seed++) {
+      const game = startNewEngineGame(seed);
+      let said = 0;
+      game.playOut(() => {
+        const event = game.events().at(-1);
+        const lines = game.log.slice(said);
+        said = game.log.length;
+        if (event?.kind !== "pitch") return;
+        const grounded = event.contact?.endsWith("grounder");
+        for (const start of ["Ground ball to the infield", "The ball drops in"]) {
+          if (!lines.some((line) => line.startsWith(start))) continue;
+          told.set(start, (told.get(start) ?? 0) + 1);
+          expect(grounded, lines.join(" / ")).toBe(start.startsWith("Ground"));
+        }
+      });
+    }
+    expect(told.size).toBe(2);
+  }, 30_000);
+});
 
 describe("how the end of a game is told", () => {
   it("320#10: no walk-off when the home team already led after the top of the ninth", () => {
@@ -31,10 +54,8 @@ describe("how the end of a game is told", () => {
       now.bases[2] = { id: "H9", pitcher: "A-arm1", earned: true };
       now.teams[1].up = 0;
     });
-    expect(line).toBe(
-      score[1] > score[0] ? "Walk-off! Hosts win!" : "That's the ball game! Visitors win!",
-    );
     expect(score[1]).toBeGreaterThan(score[0]);
+    expect(line).toBe("Walk-off! Hosts win!");
   });
 
   it("tells a visitors' win as the end of the ball game", () => {

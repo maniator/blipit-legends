@@ -95,6 +95,19 @@ describe("prompts", () => {
     expect(kind(taken.pitch(VISITORS))).not.toBe("steal");
   });
 
+  it("1, same: an offer that wasn't worth making is made once the threshold is lowered", () => {
+    const game = midGame(stealSpot, true);
+    const { batterIndex } = game.view();
+    expect(
+      kind(game.pitch({ ...VISITORS, decisionValues: settings({ stealMinOfferPct: 99 }) })),
+    ).toBe(null);
+    game.arrange((now) => {
+      now.bases = [runner("A1"), null, null];
+      now.teams[0].up = batterIndex[0];
+    });
+    expect(kind(game.pitch(VISITORS))).toBe("steal");
+  });
+
   it("2, fixed on purpose: the steal chance is the engine's own forecast, as a whole percent", () => {
     const game = midGame(stealSpot, true);
     const shown = game.pitch(VISITORS).pendingDecision;
@@ -144,6 +157,19 @@ describe("prompts", () => {
       const told = game.send({ type: "set_one_pitch_modifier", payload: "take" });
       expect(told).toMatchObject({ onePitchModifier: "take", pendingDecision: null, pitchKey });
       game.pitch(VISITORS);
+      const event = game.events().find((e) => e.kind === "pitch" && e.before.pitchKey === pitchKey);
+      expect(event).toMatchObject({ kind: "pitch", swung: false });
+    }
+  });
+
+  it("4, fixed on purpose: the computer's batters take on 3-0 and never swing", () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const game = midGame((now) => {
+        now.balls = 3;
+        now.pitchNo = seed * 100;
+      });
+      const { pitchKey } = game.view();
+      expect(game.pitch().decisionLog).toContain(`${pitchKey}:take:computer`);
       const event = game.events().find((e) => e.kind === "pitch" && e.before.pitchKey === pitchKey);
       expect(event).toMatchObject({ kind: "pitch", swung: false });
     }
@@ -268,16 +294,24 @@ describe("prompts", () => {
   });
 
   it("11, same: a walk and a steal are never on offer at once", () => {
+    const offered = new Set<string | null>();
     for (const outs of [0, 1, 2])
-      for (const base of [0, 1])
-        for (const choices of [VISITORS, HOSTS]) {
+      for (const base of [0, 1]) {
+        const asked = [VISITORS, HOSTS].map((choices) => {
           const game = midGame((now) => {
             lateAndClose(now);
             now.outs = outs;
             now.bases[base] = runner("A1");
           }, true);
-          expect(kind(game.pitch(choices))).not.toBe("ibb_or_steal");
-        }
+          return kind(game.pitch(choices));
+        });
+        expect(asked).not.toEqual(["steal", "ibb"]);
+        expect(asked[0]).not.toBe("ibb");
+        expect(asked[1]).not.toBe("steal");
+        for (const one of asked) offered.add(one);
+      }
+    // Both do come up, only never together.
+    expect([...offered]).toEqual(expect.arrayContaining(["steal", "ibb"]));
   });
 
   it("12, same: steal comes before pinch hitter, and pinch hitter before bunt", () => {
@@ -309,12 +343,22 @@ describe("prompts", () => {
   });
 
   it("14, same: the pitch after an intentional walk brings no batting prompt", () => {
-    const game = midGame((now) => {
-      walkSpot(now);
-      now.asked = ["met", "afterWalk"];
-      now.strikes = 2;
-    });
+    const walked = () => {
+      const game = midGame(walkSpot);
+      game.pitch(HOSTS);
+      expect(game.send({ type: "intentional_walk" }).baseRunnerIds).toEqual(["A5", "A3", null]);
+      return game;
+    };
+    // A walk needs two outs and the batting prompts fewer, so take one off the board.
+    const game = walked();
+    game.arrange((now) => (now.outs = 1));
     expect(kind(game.pitch(VISITORS))).toBeNull();
+    const without = walked();
+    without.arrange((now) => {
+      now.outs = 1;
+      now.asked = ["met"];
+    });
+    expect(kind(without.pitch(VISITORS))).toBe("pinch_hitter");
   });
 });
 
@@ -378,13 +422,15 @@ describe("settings", () => {
   });
 
   it("24, same: the computer has a steal threshold of its own", () => {
-    const attempts = (aiStealThreshold: number) => {
+    const attempts = (stealMinOfferPct: number, aiStealThreshold: number) => {
       const game = midGame(stealSpot, true);
-      game.pitch({ decisionValues: settings({ stealMinOfferPct: 99, aiStealThreshold }) });
+      game.pitch({ decisionValues: settings({ stealMinOfferPct, aiStealThreshold }) });
       return game.log.filter((line) => line.startsWith("Steal attempt")).length;
     };
-    expect(attempts(65)).toBe(1);
-    expect(attempts(98)).toBe(0);
+    expect(attempts(99, 65)).toBe(1);
+    expect(attempts(99, 98)).toBe(0);
+    // It can't be more careful than what its rival is offered.
+    expect(attempts(65, 98)).toBe(1);
   });
 
   it.each([
@@ -537,6 +583,19 @@ describe("substitutions", () => {
     expect(open?.context).toMatchObject({ runner: "A-bench1" });
   });
 
+  it("a pinch runner sent in while the steal is asked keeps the question, at their own odds", () => {
+    const game = midGame(stealSpot, true);
+    const decisionValues = settings({ stealMinOfferPct: 72 });
+    const first = game.pitch({ ...VISITORS, decisionValues }).pendingDecision;
+    const after = game.send(swap(0, "A-bench1", { runnerId: "A1" }));
+    const second = after.pendingDecision;
+    if (first?.kind !== "steal" || second?.kind !== "steal") throw new Error("not asked");
+    expect(second.successPct).toBeLessThan(first.successPct);
+    expect(after.baseRunnerIds).toEqual(["A-bench1", null, null]);
+    game.send({ type: "steal_attempt", payload: second });
+    expect(game.log).toContain("Steal attempt from 1st...");
+  });
+
   it("a pinch runner for someone who has left the bases changes nothing", () => {
     const game = midGame();
     const before = game.view();
@@ -548,25 +607,21 @@ describe("computer manager", () => {
   it("34, same: it picks a strategy from the situation", () => {
     const styles = new Set<string>();
     const game = startNewEngineGame(8);
-    while (!game.view().gameOver) {
-      game.pitch();
-      styles.add(game.session().running.game.now.teams[0].strategy);
-    }
+    game.playOut(() => styles.add(game.session().running.game.now.teams[0].strategy));
     expect(styles.size).toBeGreaterThan(1);
   });
 
   it("35, fixed on purpose: the same situation always brings the same decision", () => {
     const play = (seed: number) => {
       const game = midGame((now) => {
-        lateAndClose(now);
-        now.outs = 2;
-        now.bases[1] = runner("A3");
-        now.pitchNo = seed;
-      });
-      game.pitch({ decisionValues: settings({ stealEnabled: false }) });
+        stealSpot(now);
+        now.pitchNo = seed * 100;
+      }, true);
+      game.pitch({ decisionValues: settings({ aiStealThreshold: 65 }) });
       return game.view().decisionLog;
     };
     const first = play(1);
+    expect(first.some((entry) => entry.includes(":steal:0:"))).toBe(true);
     for (let seed = 2; seed < 12; seed++) expect(play(seed)).toEqual(first);
   });
 
@@ -597,8 +652,9 @@ describe("computer manager", () => {
           const hitter = game.view().lineupOrder[0][up];
           expect(hitter).not.toBe(batter);
           sent++;
-          while (game.view().batterIndex[0] === up && !game.view().gameOver)
+          for (let i = 0; i < 50 && game.view().batterIndex[0] === up; i++)
             game.pitch({ decisionValues });
+          expect(game.view().batterIndex[0]).not.toBe(up);
           expect(game.log).not.toContain("Batter squares to bunt...");
         }
     expect(sent).toBe(54);
@@ -645,6 +701,13 @@ describe("records", () => {
     const game = midGame(stealSpot, true);
     game.pitch(VISITORS);
     expect(game.send({ type: "skip_decision" }).decisionLog).toEqual(["1:skip"]);
+  });
+
+  it("38, fixed on purpose: a prompt that ran out of time is logged as that", () => {
+    const game = midGame(stealSpot, true);
+    game.pitch(VISITORS);
+    const after = game.send({ type: "skip_decision", payload: { timedOut: true } });
+    expect(after.decisionLog).toEqual(["1:skip:timeout"]);
   });
 
   it("39, same: a computer's steal is told, then explained", () => {
