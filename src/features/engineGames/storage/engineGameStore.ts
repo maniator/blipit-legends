@@ -204,7 +204,8 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
     const record = await read(id);
     if (!record || record.status === "live" || record.format > SAVE_FORMAT) return;
     if (record.status === "final") {
-      const matches = await matchesItsEvents(record);
+      // One that was begun on the old engine has no events from before.
+      const matches = !!record.body.app.carriedFrom || (await matchesItsEvents(record));
       if (!matches) {
         appLog.warn(`[engineGameStore] the events of ${id} don't match its box score; kept.`);
       }

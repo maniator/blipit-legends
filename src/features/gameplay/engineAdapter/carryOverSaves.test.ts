@@ -1,0 +1,316 @@
+import "fake-indexeddb/auto";
+
+import type { State } from "@feat/gameplay/context/index";
+import { throwPitch } from "@feat/gameplay/context/newEngine";
+import {
+  lastSeasonGameId,
+  readSeasonGameProgress,
+  writeSeasonGameProgress,
+} from "@feat/leagues/storage/seasonGameProgress";
+import { forgetLeftGame, keepLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
+import { makeSaveStore, SaveStore } from "@feat/saves/storage/saveStore";
+import { appLog } from "@shared/utils/logger";
+import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { BallgameDb } from "@storage/db";
+import { readStoredDocs } from "@storage/storedDocs";
+import type { GameSaveSetup, SaveRecord } from "@storage/types";
+import { createTestDb } from "@test/helpers/db";
+import { makeNewEngineTeams, WATCHING } from "@test/helpers/newEngine";
+import { simulateGame } from "@test/helpers/simulateGame";
+
+import pinchHitter from "../../../../e2e/fixtures/pending-decision-pinch-hitter.json";
+import inning8 from "../../../../e2e/fixtures/pr-regression-inning8-save.json";
+import noLineups from "../../../../e2e/fixtures/sample-save.json";
+import database from "../../../test/safetyNet/databases/2026-12-22.json";
+import databaseBeforeNumbers from "../../../test/safetyNet/databases/2026-12-22-before-numbers.json";
+import { carryOverAll, newEngine } from ".";
+
+const disk = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@storage/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@storage/db")>()),
+  getDb: async () => disk.db,
+}));
+
+let db: BallgameDb;
+
+const states: State[] = [];
+simulateGame({
+  seed: 3,
+  setup: makeNewEngineTeams(),
+  onStep: ({ after }) => void states.push({ ...after, gameInstanceId: "game_run" }),
+});
+const stateAt = (share: number) => states[Math.floor((states.length - 1) * share)];
+
+const setup: GameSaveSetup = {
+  strategy: "power",
+  managedTeam: 1,
+  managerMode: true,
+  awayTeam: "away",
+  homeTeam: "home",
+};
+const saveOf = (id: string, state: State, change: Partial<SaveRecord> = {}): SaveRecord => ({
+  id,
+  name: "Visitors vs Hosts · Inning 4",
+  seed: "abc",
+  homeTeamId: "home",
+  awayTeamId: "away",
+  createdAt: 10,
+  updatedAt: 20,
+  progressIdx: state.pitchKey,
+  setup,
+  stateSnapshot: { state, rngState: 5 },
+  schemaVersion: 1,
+  ...change,
+});
+const put = async (save: SaveRecord) => {
+  await db.saves.insert(structuredClone(save));
+  await SaveStore.appendEvents(save.id, [{ at: 1, type: "pitch", payload: {} }]);
+};
+const gameOf = async (id: string) => (await readStoredDocs(db.engineGames, [id]))[0];
+const isOldSaveThere = async (id: string) => (await readStoredDocs(db.saves, [id])).length === 1;
+
+/** Opens a stored game as the game page does, and plays it to its end. */
+const playToTheEnd = async (id: string): Promise<State> => {
+  const opened = await newEngine.open({ id }, () => {});
+  if (!opened.ok) throw new Error(opened.why);
+  let { game } = opened;
+  for (let i = 0; i < 2000 && !game.view.gameOver; i++)
+    game = newEngine.act(game, throwPitch(WATCHING)).game;
+  opened.keeper.keep(game, opened.labels);
+  await opened.keeper.settle();
+  return game.view;
+};
+
+const addLeagueGame = async (id: string) => {
+  await db.seasons.insert({
+    id: "s_1",
+    name: "Spring",
+    status: "active",
+    createdAt: 1,
+    preset: "mini",
+    seasonLength: "sprint",
+    masterSeed: "m",
+    leagues: [],
+    currentGameDay: 0,
+    rulesetVersion: 1,
+  });
+  await db.seasonGames.insert({
+    id,
+    seasonId: "s_1",
+    gameDay: 0,
+    homeSeasonTeamId: "st_home",
+    awaySeasonTeamId: "st_away",
+    seriesId: "ser",
+    status: "scheduled",
+    boxscore: null,
+    derivedSeed: "a1",
+    completedAt: null,
+    claimedBy: null,
+  });
+};
+
+beforeEach(async () => {
+  localStorage.clear();
+  forgetLeftGame();
+  vi.spyOn(appLog, "warn").mockImplementation(() => {});
+  db = await createTestDb(getRxStorageMemory());
+  disk.db = db;
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await db.close();
+});
+
+describe("old saves, when the app has been updated", () => {
+  it("become games on the new engine, in the same place on the list", async () => {
+    const state = stateAt(0.4);
+    await put(saveOf("save_1", state));
+    await carryOverAll();
+
+    expect(await isOldSaveThere("save_1")).toBe(false);
+    expect(await db.events.find().exec()).toHaveLength(0);
+    const [listed, ...more] = await SaveStore.listSaves();
+    expect(more).toEqual([]);
+    expect(listed).toMatchObject({
+      id: "game_run",
+      onNewEngine: true,
+      name: `Visitors vs Hosts · Inning ${state.inning}`,
+      createdAt: 10,
+      updatedAt: 20,
+      progressIdx: state.pitchKey,
+      setup,
+      scoreSnapshot: { away: state.score[0], home: state.score[1] },
+    });
+
+    const end = await playToTheEnd("game_run");
+    expect(end.gameOver).toBe(true);
+    expect(end.score[0]).toBeGreaterThanOrEqual(state.score[0]);
+    // Nothing of a settled game is kept twice.
+    expect((await gameOf("game_run"))?.status).toBe("settled");
+    expect(await db.engineEvents.find().exec()).toHaveLength(0);
+  });
+
+  it("two of one game become two games, and only the first to end counts", async () => {
+    await put(saveOf("save_early", stateAt(0.2)));
+    await put(saveOf("save_late", stateAt(0.6)));
+    await carryOverAll();
+    expect((await gameOf("game_run"))?.body.app.carriedFrom).toBe("save_late");
+    expect((await gameOf("save_early"))?.body.app.view).toMatchObject({
+      gameInstanceId: "save_early",
+      countsAs: "game_run",
+      pitchKey: stateAt(0.2).pitchKey,
+    });
+    expect((await gameOf("game_run"))?.body.app.view?.countsAs).toBeUndefined();
+  });
+
+  it("one that is over is only looked at, and isn't counted again", async () => {
+    await put(saveOf("save_over", states.at(-1)!));
+    await carryOverAll();
+    const opened = await newEngine.open({ id: "game_run" }, () => {});
+    expect(opened).toMatchObject({ ok: true, settled: true, game: { view: { gameOver: true } } });
+  });
+
+  it("one that says nothing about its players stays as it is", async () => {
+    await put(noLineups.header as unknown as SaveRecord);
+    await carryOverAll();
+    expect(await isOldSaveThere(noLineups.header.id)).toBe(true);
+    expect(await db.engineGames.find().exec()).toHaveLength(0);
+  });
+
+  it("stay when the new game can't be stored, and move the next time", async () => {
+    vi.spyOn(appLog, "error").mockImplementation(() => {});
+    await put(saveOf("save_1", stateAt(0.4)));
+    const write = vi
+      .spyOn(db.engineGames.storageInstance, "bulkWrite")
+      .mockRejectedValue(new Error("disk full"));
+    await carryOverAll();
+    expect(await isOldSaveThere("save_1")).toBe(true);
+    write.mockRestore();
+    await carryOverAll();
+    expect(await isOldSaveThere("save_1")).toBe(false);
+  });
+
+  it("move once when the app closed before the old one was deleted", async () => {
+    vi.spyOn(appLog, "error").mockImplementation(() => {});
+    await put(saveOf("save_1", stateAt(0.4)));
+    vi.spyOn(SaveStore, "deleteMovedSave").mockRejectedValueOnce(new Error("closed"));
+    await carryOverAll();
+    expect(await isOldSaveThere("save_1")).toBe(true);
+    await carryOverAll();
+    expect(await SaveStore.listSaves()).toHaveLength(1);
+    expect(await isOldSaveThere("save_1")).toBe(false);
+  });
+
+  it("wait while another tab may still be playing them", async () => {
+    await put(saveOf("save_now", stateAt(0.4), { updatedAt: Date.now() }));
+    await carryOverAll();
+    expect(await isOldSaveThere("save_now")).toBe(true);
+  });
+});
+
+describe("one old game that is opened", () => {
+  it("goes on where this tab left it, which can be further than its save", async () => {
+    const save = saveOf("save_1", stateAt(0.4), { updatedAt: Date.now() });
+    const further = stateAt(0.45);
+    await put(save);
+    const { id, seed } = save;
+    keepLeftGame({
+      ...{ id, seed, setup, progressIdx: further.pitchKey },
+      stateSnapshot: { state: further, rngState: 7 },
+    });
+    const moved = await newEngine.carryOver(save);
+    expect(moved).toMatchObject({ id: "game_run", onNewEngine: true });
+    expect(moved?.stateSnapshot?.state.pitchKey).toBe(further.pitchKey);
+    // A reload finds it under its new id, and the old one leads there too.
+    expect(readLeftGame()).toMatchObject({ id: "game_run", engineGame: { stored: true } });
+    expect((await newEngine.carryOver(save))?.id).toBe("game_run");
+  });
+
+  it("can come from an old file, also when the game from it was played on since", async () => {
+    const store = makeSaveStore(async () => db);
+    await db.teams.bulkInsert(
+      ["away", "home"].map((id) => ({
+        ...{ id, schemaVersion: 1, createdAt: "", updatedAt: "", name: id, nameLowercase: id },
+        ...{ rosterSchemaVersion: 1, metadata: {} },
+      })) as never,
+    );
+    await put(saveOf("save_1", stateAt(0.4)));
+    const file = await store.exportRxdbSave("save_1");
+    expect(JSON.parse(file).version).toBe(1);
+    await carryOverAll();
+    await playToTheEnd("game_run");
+
+    const imported = await store.importRxdbSave(file);
+    const again = await newEngine.carryOver(imported);
+    expect(again?.id).toBe("save_1");
+    expect(again?.stateSnapshot?.state).toMatchObject({ gameOver: false, countsAs: "game_run" });
+    // From now on it is exported as the new kind.
+    expect(JSON.parse(await store.exportRxdbSave("save_1")).version).toBe(3);
+  });
+
+  it("is a league game: it is stored for its season and noted there", async () => {
+    await addLeagueGame("sg_1");
+    const state = { ...stateAt(0.5), gameInstanceId: "sg_1" };
+    writeSeasonGameProgress({
+      seed: "abc",
+      setup: { ...setup, seasonGameId: "sg_1" },
+      stateSnapshot: { state, rngState: 5 },
+    });
+    await carryOverAll();
+    expect(await gameOf("sg_1")).toMatchObject({ seasonGameId: "sg_1", status: "live" });
+    const note = readSeasonGameProgress("sg_1");
+    expect(note?.engineGame?.stored).toBe(true);
+    expect(note?.stateSnapshot.state).toMatchObject({ pitchKey: state.pitchKey });
+    expect(lastSeasonGameId()).toBe("sg_1");
+    expect(await SaveStore.listSaves()).toEqual([]);
+  });
+
+  it("is a save made in a league game that is over: it goes on as a copy", async () => {
+    const save = saveOf("save_1", { ...stateAt(0.5), gameInstanceId: "sg_9" });
+    await put(save);
+    await carryOverAll();
+    expect(await isOldSaveThere("save_1")).toBe(true);
+    expect((await newEngine.carryOver(save))?.id).toBe("copy:save_1:sg_9");
+  });
+});
+
+describe("saves from real older versions", () => {
+  const savesIn = (value: unknown): SaveRecord[] => {
+    if (Array.isArray(value)) return value.flatMap(savesIn);
+    if (value === null || typeof value !== "object") return [];
+    const { stateSnapshot } = value as SaveRecord;
+    if (stateSnapshot?.state) return [value as SaveRecord];
+    return Object.values(value).flatMap(savesIn);
+  };
+  const all = [
+    inning8.header,
+    pinchHitter.header,
+    ...savesIn(databaseBeforeNumbers),
+    ...savesIn(database),
+  ] as unknown as SaveRecord[];
+
+  it.each(all.map((save) => ({ save, id: save.id })))(
+    "$id is played to its end",
+    async ({ save }) => {
+      const before = save.stateSnapshot!.state;
+      const { _rev, _meta, _attachments, _deleted, ...record } = save as never as Record<
+        string,
+        unknown
+      >;
+      await put(record as never);
+      const moved = await newEngine.carryOver(save);
+      expect(moved?.stateSnapshot?.state).toMatchObject({
+        ...{ inning: before.inning, atBat: before.atBat, score: before.score },
+        ...{ outs: before.outs, balls: before.balls, strikes: before.strikes },
+        ...{ baseLayout: before.baseLayout, gameOver: before.gameOver },
+      });
+      const end = await playToTheEnd(moved!.id);
+      expect(end.gameOver).toBe(true);
+      expect(end.score[0]).toBeGreaterThanOrEqual(before.score[0]);
+      expect(end.score[1]).toBeGreaterThanOrEqual(before.score[1]);
+    },
+  );
+});

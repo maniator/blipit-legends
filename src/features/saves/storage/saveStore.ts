@@ -138,13 +138,16 @@ function buildStore(getDbFn: GetDb) {
     if (oldest) await removeSave(db, oldest.id);
   };
 
-  const removeSave = async (db: BallgameDb, saveId: string): Promise<void> => {
+  const removeClassicSave = async (db: BallgameDb, saveId: string): Promise<void> => {
     nextIdxMap.delete(saveId);
     appendQueues.delete(saveId);
     // Goes by the disk: another tab may have played on or deleted it, which this one hasn't heard.
     await removeStoredDoc(db.saves, saveId, {});
     const events = await findStoredDocs<EventRecord>(db.events, { saveId });
     await Promise.all(events.map(({ id }) => removeStoredDoc(db.events, id, { payload: {} })));
+  };
+  const removeSave = async (db: BallgameDb, saveId: string): Promise<void> => {
+    await removeClassicSave(db, saveId);
     await removeEngineGame(db, saveId);
   };
 
@@ -320,6 +323,11 @@ function buildStore(getDbFn: GetDb) {
         const db = await getDbFn();
         await removeSave(db, saveId);
       });
+    },
+
+    /** Deletes a save of the old engine that goes on as a game on the new one. */
+    deleteMovedSave(saveId: string): Promise<void> {
+      return inTurn(async () => removeClassicSave(await getDbFn(), saveId));
     },
 
     /** Returns all save headers ordered by most recently updated. */

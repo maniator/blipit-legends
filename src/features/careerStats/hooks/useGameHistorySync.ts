@@ -93,7 +93,7 @@ export const useGameHistorySync = (
 
     // gameInstanceId is always present (set in createFreshGameState via generateGameInstanceId).
     // Fall back to saveId as a safeguard. If both are absent bail out.
-    const gameId = seasonGameIdRef?.current ?? state.gameInstanceId ?? saveId;
+    const gameId = seasonGameIdRef?.current ?? state.countsAs ?? state.gameInstanceId ?? saveId;
     if (!gameId) return;
     const inFlight = inFlightRef.current;
     if (committedRef.current === gameId || inFlight.has(gameId)) return;

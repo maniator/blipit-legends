@@ -22,6 +22,7 @@ import type {
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import { appLog } from "@shared/utils/logger";
 
+import { carryOverGame } from "./carryOverSaves";
 import { ordersFor } from "./choices";
 import { recordChange, recordPlay } from "./history";
 import { beginKeeping, openStored } from "./keeper";
@@ -327,4 +328,5 @@ export const newEngine: NewEngine = {
   act: (game, action) => act(game as Session, action),
   begin: beginKeeping,
   open: openStored,
+  carryOver: carryOverGame,
 };

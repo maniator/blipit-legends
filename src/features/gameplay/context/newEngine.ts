@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { LeftGame } from "@feat/saves/storage/leftGame";
+import type { LeftGame, ResumableGame } from "@feat/saves/storage/leftGame";
 import { appLog } from "@shared/utils/logger";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
@@ -123,6 +123,12 @@ export interface NewEngine {
    * when it was opened, of which only the last picture is left.
    */
   begin: (game: NewGame, labels: GameLabels, onSaving: OnSaving) => GameKeeper | null;
+  /**
+   * Turns a game of the old engine into one of this engine, which goes on from where it stands,
+   * and stores it in the old one's place. Null when the save is too old to say who plays; it stays
+   * as it is then, as it does when this rejects.
+   */
+  carryOver: (game: ResumableGame) => Promise<ResumableGame | null>;
   /** Opens a stored game, or where this tab left it if that is further. Never rejects. */
   open: (
     save: Pick<SaveRecord, "id"> & Partial<LeftGame>,

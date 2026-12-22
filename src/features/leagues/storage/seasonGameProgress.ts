@@ -132,7 +132,7 @@ export const readSeasonGameProgress = (seasonGameId: string): SeasonGameProgress
   }
 };
 
-const keptSeasonGameIds = (): string[] =>
+export const keptSeasonGameIds = (): string[] =>
   Object.keys(localStorage)
     .filter((key) => key.startsWith(KEY_PREFIX))
     .map((key) => key.slice(KEY_PREFIX.length));
@@ -143,6 +143,23 @@ const liveEngineGames = async (db: BallgameDb): Promise<EngineGameRecord[]> =>
     ({ seasonGameId }) => seasonGameId !== "",
   );
 
+const writeNoteOf = ({ id, body }: EngineGameRecord): void => {
+  const { view, setup, seed, name = "", createdAt = 0 } = body.app;
+  if (!view || !setup || seed === undefined) return;
+  writeSeasonGameProgress({
+    seed,
+    setup: { ...setup, seasonGameId: id },
+    stateSnapshot: { state: view, rngState: null },
+    engineGame: { game: body.game, stored: true, name, createdAt },
+  });
+};
+
+/** Noting a game doesn't make it the last one played. */
+const markAsBefore = (last: string | null): void => {
+  if (last === null) markOtherGameStarted();
+  else markLastSeasonGame(last);
+};
+
 /** Notes the league games on the new engine that are kept, where no note is as far as the game. */
 export const noteKeptEngineGames = async (db: BallgameDb): Promise<void> => {
   const open: EngineGameRecord[] = [];
@@ -151,24 +168,24 @@ export const noteKeptEngineGames = async (db: BallgameDb): Promise<void> => {
   }
   const last = lastSeasonGameId();
   let hasNoted = false;
-  for (const { id, body } of open) {
-    const { view, setup, seed, name = "", createdAt = 0 } = body.app;
+  for (const record of open) {
+    const { id, body } = record;
+    const { view, setup, seed } = body.app;
     if (!view || !setup || seed === undefined) continue;
     const noted = readSeasonGameProgress(id);
     // A note without this engine's game is of a save that took the game's place.
     if (noted && (!noted.engineGame || pitchOf(noted) >= view.pitchKey)) continue;
-    writeSeasonGameProgress({
-      seed,
-      setup: { ...setup, seasonGameId: id },
-      stateSnapshot: { state: view, rngState: null },
-      engineGame: { game: body.game, stored: true, name, createdAt },
-    });
+    writeNoteOf(record);
     hasNoted = true;
   }
-  if (!hasNoted) return;
-  // Noting a game doesn't make it the last one played.
-  if (last === null) markOtherGameStarted();
-  else markLastSeasonGame(last);
+  if (hasNoted) markAsBefore(last);
+};
+
+/** Notes one that has just been stored, in the place of the note that is there. */
+export const noteEngineGame = (record: EngineGameRecord): void => {
+  const last = lastSeasonGameId();
+  writeNoteOf(record);
+  markAsBefore(last);
 };
 
 /** Drops kept games that can't go on: they were finished another way, or their season ended. */
