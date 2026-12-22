@@ -37,6 +37,8 @@ const SHIN = boneLength(REST_SKELETON, "calf_l", "foot_l");
 const PUSHING = 48 * DEG;
 /** How far the hips can have turned from a foot that is flat on the ground. */
 const HIPS_AHEAD = 55 * DEG;
+/** Metres before a leg is straight at which the hips begin to come down. */
+const SOFT_KNEES = 0.07;
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 const footAt = (side: Side, { stood, lands, swing, heel }: PushOff): Placed => {
@@ -68,16 +70,21 @@ export const applyPushOff = (pose: BodyPose, work: PushOff): BodyPose => {
   let hips = 0;
   for (const side of SIDES) {
     const foot = feet[side];
-    if (!foot || work.swing[side] > 0) continue;
+    if (!foot) continue;
     const ahead = wrap(pose.pelvisRot[0] - foot.yaw);
-    const over = ahead - clamp(ahead, -HIPS_AHEAD, HIPS_AHEAD);
+    // Once a foot is in the air it gives the hips their way back, not all at once.
+    const holds = 1 - smooth(work.swing[side] * 2);
+    const over = (ahead - clamp(ahead, -HIPS_AHEAD, HIPS_AHEAD)) * holds;
     if (Math.abs(over) > Math.abs(hips)) hips = -over;
   }
   const body = turnTrunk(pose, hips, 0);
   const drop = Math.max(
     ...SIDES.map((side) => {
       const foot = feet[side];
-      return foot ? hipDrop(body, foot, side) : 0;
+      if (!foot) return 0;
+      // The hips begin to sink before the leg is straight, and rise again once the foot is off.
+      const holds = 1 - smooth(work.swing[side] * 1.5);
+      return hipDrop(body, foot, { side, early: SOFT_KNEES }) * holds;
     }),
   );
   const low = Math.min(0.16, drop);
@@ -133,15 +140,18 @@ export const easeLegs = (pose: BodyPose): BodyPose => {
     return off - clamp(off, -FOOT_FROM_HIPS, FOOT_FROM_HIPS);
   };
   const feet = { l: placedFoot(pose, "l"), r: placedFoot(pose, "r") };
-  const free = (side: Side): boolean => feet[side].ball[1] > 0.01 || feet[side].pitch > PIVOTS;
-  const held = SIDES.map((side) => (free(side) ? 0 : beyond(side, pose.pelvisRot[0])));
+  // From flat on the ground to free, by degrees: hips and foot share the twist in between.
+  const free = (side: Side): number =>
+    smooth(Math.max((feet[side].ball[1] - 0.004) / 0.03, feet[side].pitch / PIVOTS - 0.5));
+  const held = SIDES.map((side) => (1 - free(side)) * beyond(side, pose.pelvisRot[0]));
   const hips = Math.abs(held[0]) > Math.abs(held[1]) ? held[0] : held[1];
   const body = hips === 0 ? pose : turnTrunk(pose, hips, 0);
   const over = { l: 0, r: 0 };
-  for (const side of SIDES) if (free(side)) over[side] = beyond(side, body.pelvisRot[0]);
+  for (const side of SIDES)
+    over[side] = beyond(side, body.pelvisRot[0]) * Math.min(1, 3 * free(side));
   const ease = (side: Side): Placed => {
     const foot = { ...feet[side], yaw: feet[side].yaw - over[side] };
-    return free(side) ? withinAnkle(body, side, foot) : foot;
+    return { ...foot, pitch: lerp(foot.pitch, withinAnkle(body, side, foot).pitch, free(side)) };
   };
   const [l, r] = [ease("l"), ease("r")];
   const same = l.pitch === feet.l.pitch && r.pitch === feet.r.pitch;

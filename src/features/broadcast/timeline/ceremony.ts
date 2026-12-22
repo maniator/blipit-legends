@@ -12,7 +12,7 @@ import type { Pacing } from "./types";
 
 type Shown = Exclude<Pacing, "instant">;
 const LENGTH: Record<Shown, { change: number; pinch: number; shift: number }> = {
-  realistic: { change: 24, pinch: 9, shift: 4 },
+  realistic: { change: 24, pinch: 11.4, shift: 4 },
   brisk: { change: 9, pinch: 5, shift: 2.5 },
   fast: { change: 3, pinch: 2, shift: 1.2 },
 };
@@ -67,9 +67,10 @@ export const changePitcher = (
   return seconds;
 };
 
-/** The hitter due up goes back and someone else walks out with a bat. */
 /** Metres a second with a bat in hand and nobody hurrying. */
 const STROLL = 1.7;
+
+/** The hitter due up goes back and someone else walks out with a bat. */
 export const pinchHit = (draft: ScriptDraft, event: SubstitutionEvent, pacing: Shown): number => {
   const seconds = LENGTH[pacing].pinch;
   const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
@@ -78,7 +79,8 @@ export const pinchHit = (draft: ScriptDraft, event: SubstitutionEvent, pacing: S
   const deck: GroundPoint = [from[0] * 0.45, 3];
   // Only as much of the way as a stroll with the bat covers, and time for a swing after it.
   const swing = getMotionInfo("bat_loosen").duration + 0.1;
-  const walk = seconds > swing + 3 ? seconds - swing : seconds * 0.8;
+  const swings = seconds > swing + 3;
+  const walk = swings ? seconds - swing : seconds * 0.8;
   const reach = Math.min(1, ((walk - 0.6) * STROLL) / distance(from, deck));
   const start: GroundPoint = [
     deck[0] + (from[0] - deck[0]) * reach,
@@ -96,7 +98,7 @@ export const pinchHit = (draft: ScriptDraft, event: SubstitutionEvent, pacing: S
     idle: "bat_walk",
   });
   hitter.go({ t0: 0, t1: walk, via: [deck], gait: "bat_walk", then: "bat_rest" });
-  if (seconds - walk >= swing) hitter.play("bat_loosen", walk, "bat_rest");
+  if (swings) hitter.play("bat_loosen", walk, "bat_rest");
   draft.shot({ t: 0, kind: "dugout", subject: "relief" });
   draft.shot({ t: seconds * 0.4, kind: "batter_close", subject: "relief" });
   draft.revealAt = Math.min(1.2, seconds * 0.2);

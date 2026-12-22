@@ -14,6 +14,8 @@ import { stageAfter } from "./stage";
 import type { ActorTrack } from "./types";
 
 const FRAME = 1 / 30;
+/** There are nine fielders to every runner, and their runs are all alike. */
+const FIELDERS_FRAME = 1 / 12;
 const RUNNING = new Set<MotionName>([
   "jog",
   "run",
@@ -36,10 +38,13 @@ const LIMITS: Record<keyof LegBends, readonly [least: number, most: number]> = {
 };
 
 /** Moments at which a leg of someone running is bent further than a leg goes. */
-const brokenLegs = (track: ActorTrack, until: number, shortest: number): string[] => {
+const brokenLegs = (
+  track: ActorTrack,
+  { until, shortest, frame }: { until: number; shortest: number; frame: number },
+): string[] => {
   const broken: string[] = [];
   const end = Math.min(until, track.visible[1]);
-  for (let t = track.visible[0] + FRAME; t < end; t += FRAME) {
+  for (let t = track.visible[0] + frame; t < end; t += frame) {
     const run = track.segments.filter((s) => s.t0 <= t).pop();
     if (!run || !RUNNING.has(run.motion) || run.t1 - run.t0 < shortest) continue;
     const { pose } = sampleActor(track, t);
@@ -109,7 +114,11 @@ const legsOf = async (
     for (const track of script.actors) {
       const runner = runsBases(track);
       if (!runner && pacing !== "realistic") continue;
-      const broken = brokenLegs(track, script.duration, pacing === "realistic" ? 0 : 1);
+      const broken = brokenLegs(track, {
+        until: script.duration,
+        shortest: pacing === "realistic" ? 0 : 1,
+        frame: runner ? FRAME : FIELDERS_FRAME,
+      });
       legs[runner ? "runners" : "others"].push(...broken.map((leg) => `#${event.seq} ${leg}`));
     }
   }
@@ -127,7 +136,7 @@ it.each([
     const { runners, others } = await legsOf(seed, pacing);
     expect(runners).toEqual([]);
     // A fielder who has to turn right round at once may still do it for a frame or two.
-    expect(others.length, others.join("\n")).toBeLessThan(10);
+    expect(others.length, others.join("\n")).toBeLessThan(5);
   },
   120_000,
 );

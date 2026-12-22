@@ -35,11 +35,11 @@ const keyOf = (track: ActorTrack): string => {
   return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
 };
 
-/** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 /** Left-handed hitters hold the knob end in the right hand, whichever hand they throw with. */
-const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
+export const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
   segments[0]?.params.side === "L" ? "r" : "l";
 
+/** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 export class ActorPool {
   private readonly entries = new Map<string, Entry>();
   private readonly frustum = new Frustum();

@@ -44,7 +44,7 @@ export const blendPoses = (a: BodyPose, b: BodyPose, k: number): BodyPose => {
   out.footRotR = mixAngles(a.footRotR, b.footRotR, k);
   out.gripL = mix(a.gripL, b.gripL, k);
   out.gripR = mix(a.gripR, b.gripR, k);
-  return blendArms(a, b, out, k);
+  return blendArms({ a, b, body: out }, k);
 };
 
 /** Turns a pose about the origin and then shifts it over the ground. */
