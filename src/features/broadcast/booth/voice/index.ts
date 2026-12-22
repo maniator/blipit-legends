@@ -15,6 +15,8 @@ export interface VoiceEngineOptions {
   prefer?: "auto" | "device" | "silent";
   /** The booth changed voices by itself, with a sentence the settings panel can show. */
   onKindChange?: (kind: VoiceEngineKind, reason: string) => void;
+  /** Runs `takeOver` at a moment when a change of voice does not cut a play in two. */
+  betweenPlays?: (takeOver: () => void) => void;
 }
 
 const fallback = (): VoiceEngine =>
@@ -26,7 +28,7 @@ const fallback = (): VoiceEngine =>
  * its own voice. Either way there is always somebody talking.
  */
 export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
-  const { output, pack, prefer = "auto", onKindChange } = options;
+  const { output, pack, prefer = "auto", onKindChange, betweenPlays = (go) => go() } = options;
   let studio: VoiceEngine | null = null;
   const backup = prefer === "silent" ? createSilentEngine() : fallback();
   // With no other voice there is nothing to lose by using the studio voices from the start.
@@ -52,11 +54,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
         pack,
         output,
         onUnusable: demote,
-        onProven: () => {
-          if (onStudio) return;
-          onStudio = true;
-          onKindChange?.("neural", "");
-        },
+        onProven: () =>
+          betweenPlays(() => {
+            if (onStudio || !studio) return;
+            onStudio = true;
+            onKindChange?.("neural", "");
+          }),
       });
     }
   }

@@ -7,12 +7,12 @@ import { createPausableTimers, until } from "./pausable";
 
 // Microsoft joins some names to a word, as in "AndrewMultilingual". The codes are Google's.
 const MALE =
-  /\b(guy|davis|tony|david|mark|aaron|alex|fred|tom|evan|nathan|reed|eddy|daniel|rishi|george|ryan|james|andrew|brian|christopher|eric|roger|steffan|william|liam|arthur|gordon|oliver|male)(multilingual)?\b|en-us-x-(iol|iom|tpd)\b/i;
+  /\b(guy|davis|tony|david|mark|aaron|alex|tom|evan|nathan|reed|eddy|daniel|rishi|george|ryan|james|andrew|brian|christopher|eric|roger|steffan|william|liam|arthur|gordon|oliver|male)(multilingual)?\b|en-us-x-(iol|iom|tpd)\b/i;
 const FEMALE =
   /\b(aria|jenny|samantha|zira|ava|allison|susan|nicky|joelle|emma|michelle|ana|hazel|sonia|libby|karen|moira|tessa|kate|serena|martha|catherine|heera|neerja|female)(multilingual)?\b|en-us-x-(tpc|iob|iog|tpf|sfg)\b/i;
-/** Apple's joke voices. */
+/** Apple's joke voices, and the ones that sound like a robot. */
 const NOVELTY =
-  /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+  /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|fred|good news|jester|organ|ralph|superstar|trinoids|whisper|wobble|zarvox)\b/i;
 const POLISHED = /natural|neural|premium|enhanced|siri|google/i;
 
 const RATE: Record<Energy, number> = { calm: 1, engaged: 1.05, excited: 1.14, electric: 1.2 };
@@ -96,7 +96,8 @@ export const createDeviceEngine = (): VoiceEngine => {
       const voice = voices[line.speaker];
       const utterance = new SpeechSynthesisUtterance(line.text);
       utterance.voice = trustVoice ? voice : null;
-      utterance.lang = voice?.lang ?? "en-US";
+      // The browser's own voice may be another language's, but the words are English.
+      utterance.lang = voice && /^en/i.test(voice.lang) ? voice.lang : "en-US";
       utterance.rate = RATE[line.energy];
       utterance.pitch = PITCH[line.energy] * registerFor(line.speaker, voices);
       utterance.volume = volume;

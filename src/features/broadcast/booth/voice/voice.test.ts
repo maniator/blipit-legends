@@ -1,4 +1,4 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
+import type { BoothLine, VoiceEngine } from "@feat/broadcast/booth/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pickDeviceVoices, registerFor } from "./deviceEngine";
@@ -226,17 +226,21 @@ describe("studio voices on trial", () => {
   let worker: FakeWorker;
   const seconds = (length: number) => new Float32Array(SAMPLE_RATE * length);
   const onKindChange = vi.fn();
+  let count = 0;
   /** Makes two-second clips, each taking the next of `madeInMs`. */
-  const trial = async (...madeInMs: number[]) => {
-    const engine = createVoiceEngine({ output: () => null, pack: readyPack, onKindChange });
-    await flushPromises();
-    worker.reply({ type: "ready" });
-    for (const [i, ms] of madeInMs.entries()) {
-      void engine.prepare(line(`Line ${i}.`), never());
+  const feed = async (engine: VoiceEngine, ...madeInMs: number[]) => {
+    for (const ms of madeInMs) {
+      void engine.prepare(line(`Line ${count++}.`), never());
       await vi.advanceTimersByTimeAsync(ms);
       worker.reply({ type: "clip", samples: seconds(2) });
       await flushPromises();
     }
+  };
+  const trial = async (...madeInMs: number[]) => {
+    const engine = createVoiceEngine({ output: () => null, pack: readyPack, onKindChange });
+    await flushPromises();
+    worker.reply({ type: "ready" });
+    await feed(engine, ...madeInMs);
     return engine;
   };
 
@@ -270,12 +274,50 @@ describe("studio voices on trial", () => {
     expect((await trial(...loading)).kind).toBe("device");
     expect(onKindChange).not.toHaveBeenCalled();
     worker = new FakeWorker();
-    const engine = await trial(...loading, 1500, 1500, 1500, 1500);
+    const engine = await trial(...loading, 1300, 1300, 1300, 1300);
     expect(engine.kind).toBe("neural");
   });
 
-  it("tries again next game when the device nearly kept up", async () => {
-    const engine = await trial(...Array<number>(25).fill(1800));
+  it("changes voice between plays when it is told when those are", async () => {
+    let next: () => void = () => undefined;
+    const engine = createVoiceEngine({
+      output: () => null,
+      pack: readyPack,
+      betweenPlays: (takeOver) => (next = takeOver),
+    });
+    await flushPromises();
+    worker.reply({ type: "ready" });
+    await feed(engine, ...Array<number>(5).fill(500));
+    expect(engine.kind).toBe("device");
+    next();
+    expect(engine.kind).toBe("neural");
+  });
+
+  it("does not hold the time behind another app against the device", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const engine = createVoiceEngine({ output: () => null, pack: readyPack });
+    await flushPromises();
+    worker.reply({ type: "ready" });
+    await feed(engine, 500, 500, 500);
+    void engine.prepare(line("Away."), never());
+    for (const away of [true, false]) {
+      hidden.mockReturnValue(away);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    worker.reply({ type: "clip", samples: seconds(2) });
+    await flushPromises();
+    await feed(engine, 500, 500);
+    expect(engine.kind).toBe("neural");
+    hidden.mockRestore();
+  });
+
+  it("tries again next game when the device was only slow at first", async () => {
+    const engine = await trial(...Array<number>(12).fill(6000), ...Array<number>(13).fill(1700));
     expect(engine.kind).toBe("device");
     expect(onKindChange).toHaveBeenCalledExactlyOnceWith("device", expect.stringContaining("slow"));
     worker = new FakeWorker();
@@ -350,7 +392,12 @@ describe("device voices", () => {
   });
 
   it.each([
-    ["an iPhone", ["Samantha/en-US", "Daniel/en-GB", "Karen/en-AU"], "Daniel", "Samantha"],
+    [
+      "an iPhone",
+      ["Fred/en-US", "Samantha/en-US", "Daniel/en-GB", "Karen/en-AU"],
+      "Daniel",
+      "Samantha",
+    ],
     ["British Windows", ["Microsoft Hazel/en-GB", "Microsoft George/en-GB"], "George", "Hazel"],
     [
       "Edge",

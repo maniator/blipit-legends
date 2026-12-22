@@ -30,8 +30,11 @@ const JUDGED_CLIPS = 4;
 /** It gets this many clips to keep up: the first ones are made while the stadium still loads. */
 const TRIAL_CLIPS = 24;
 /** Making a clip may take this share of its length. The game needs the rest of the device. */
-const COMFORTABLE = 0.8;
-export const TOO_SLOW = "This device is too slow for the studio voices.";
+const COMFORTABLE = 0.7;
+export const TOO_SLOW =
+  "This device is too slow for the studio voices. To try again, remove them and download them again.";
+const NOT_TODAY =
+  "This device was too slow for the studio voices this time. They get another chance next game.";
 const SPLIT_OVER = 70;
 const MIN_PART = 24;
 
@@ -84,20 +87,27 @@ export const createNeuralEngine = (options: NeuralOptions): VoiceEngine => {
     clips.reduce((sum, { lasts }) => sum + lasts, 0);
   let warm = false;
   let judged = false;
+  let proven = false;
+  const recent = () => timed.slice(-JUDGED_CLIPS);
   const giveUp = () => {
     judged = true;
-    onUnusable(TOO_SLOW, timed.length >= JUDGED_CLIPS && effort(timed) > 1);
+    // The early clips say how busy the device was, not how fast it is.
+    const hopeless = !proven && timed.length >= TRIAL_CLIPS && effort(recent()) > 1;
+    onUnusable(hopeless ? TOO_SLOW : NOT_TODAY, hopeless);
   };
+  // A page in the background is slowed down by the browser, which says nothing of the device.
+  let shownAt = document.hidden ? Infinity : 0;
+  const onVisibility = () => (shownAt = document.hidden ? Infinity : performance.now());
+  document.addEventListener("visibilitychange", onVisibility);
   const time = (madeInS: number, lastsS: number) => {
-    // A page in the background is slowed down by the browser, which says nothing of the device.
-    if (judged || document.hidden) return;
+    if (judged || performance.now() - madeInS * 1000 < shownAt) return;
     if (!warm) {
       warm = true;
       return;
     }
     timed.push({ made: madeInS / workers, lasts: lastsS });
-    if (timed.length >= JUDGED_CLIPS && effort(timed.slice(-JUDGED_CLIPS)) <= COMFORTABLE) {
-      judged = true;
+    if (timed.length >= JUDGED_CLIPS && effort(recent()) <= COMFORTABLE) {
+      judged = proven = true;
       onProven?.();
     } else if (timed.length >= TRIAL_CLIPS) giveUp();
   };
@@ -143,7 +153,7 @@ export const createNeuralEngine = (options: NeuralOptions): VoiceEngine => {
         misses = 0;
         return complete;
       }
-      if (pool.isReady() && ++misses === MISSES_ALLOWED) {
+      if (pool.isReady() && !document.hidden && ++misses === MISSES_ALLOWED) {
         giveUp();
         return false;
       }
@@ -162,6 +172,7 @@ export const createNeuralEngine = (options: NeuralOptions): VoiceEngine => {
       if (volume === 0) player.stop();
     },
     dispose() {
+      document.removeEventListener("visibilitychange", onVisibility);
       player.stop();
       timers.dispose();
       pool.dispose();
