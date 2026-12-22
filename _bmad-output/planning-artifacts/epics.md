@@ -1045,6 +1045,18 @@ The owner on 2026-12-22: "we should make issue templates for GitHub than can be 
 - **Done when:** GitHub has a form for something broken, one for a play or call that looks wrong, and one for an idea. The home screen and the crash screen lead straight to them in a new tab. The report page keeps the email address, at the end, for players without a GitHub account.
 - **Pull request:** [#413](https://github.com/maniator/blipit-legends/pull/413)
 
+### Story 21.9: Better colors for new teams
+
+The owner on 2026-12-22 asked how a new season's teams get their colors, and agreed to better ones. Until now there were ten pairs, given out at random.
+
+- **Done when:** Teams made for a new season get their colors saved with them, out of about 60 pairs, and no two teams of an 8-team season look alike, teams the player picked included. A name that suggests a color gets it when it's free. Teams made earlier keep the colors they have.
+
+### Story 21.10: A logo for every team
+
+The owner on 2026-12-22: "should it generate some sort of team logo". Out of five styles they chose mascots, with a decorated letter on caps.
+
+- **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot. Uploading a picture is not part of it.
+
 ## Epic 22: Project tools and older open work
 
 Reviews, checks and pull requests from before the 3D work.

@@ -1,4 +1,6 @@
+import { pickClubColors } from "@blipit/league";
 import type { GeneratedLeagueTeam } from "@feat/league/autogen/generateLeagueTeams";
+import { teamColorsOf } from "@shared/utils/teamColors";
 
 import type { BallgameDb } from "@storage/db";
 import { generatePlayerId } from "@storage/generateId";
@@ -65,12 +67,17 @@ async function planTeams(db: BallgameDb, generated: GeneratedLeagueTeam[], chose
     return free;
   });
 
+  const wornColors = existing.filter(({ id }) => chosenIds.includes(id)).map(teamColorsOf);
+  for (const saved of savedCopies) if (saved) wornColors.push(teamColorsOf(saved));
+  const newTeams = generated.filter((_, i) => !savedCopies[i]);
+  const newColors = pickClubColors(newTeams, wornColors);
+
   return generated.map((team, i) => {
     const saved = savedCopies[i];
-    if (saved) return { team, saved, name: saved.name };
+    if (saved) return { team, saved, name: saved.name, colors: teamColorsOf(saved) };
     const name = freeName(team, takenNames);
     takenNames.add(fullName({ city: team.city, name }));
-    return { team, saved, name };
+    return { team, saved, name, colors: newColors[newTeams.indexOf(team)] };
   });
 }
 
@@ -90,6 +97,7 @@ export async function namesOfGeneratedTeams(
  * It never replaces a team: earlier seasons and career stats still refer to the old ones.
  * A team that was already saved from the same recipe is used again, and a different team with
  * the same city and name makes the new one "Rockets 2".
+ * New teams get colors that no other team of the season wears.
  *
  * @param chosenIds Teams that are in the season already.
  * @throws When a team that would be used again is playing in another active season.
@@ -104,7 +112,7 @@ export async function saveGeneratedTeams(
   const plan = await planTeams(db, generated, chosenIds);
 
   const ids: string[] = [];
-  for (const { team, saved, name } of plan) {
+  for (const { team, saved, name, colors } of plan) {
     if (saved) {
       // The app may have been closed before the players were saved.
       const hasPlayers = await db.players.findOne({ selector: { teamId: saved.id } }).exec();
@@ -118,7 +126,7 @@ export async function saveGeneratedTeams(
     }
     const { id, ...input } = team;
     await store.createCustomTeam(
-      { ...input, name, roster: await withFreePlayerIds(db, team.roster) },
+      { ...input, name, colors, roster: await withFreePlayerIds(db, team.roster) },
       { id },
     );
     ids.push(id);
