@@ -377,7 +377,7 @@ development_status:
   14-11-close-pitches-with-the-strike-zone:
     status: in-progress
     priority: P2
-    description: "Story 14.11: Zone, replays and words are built on the new engine's record. Left: the second announcer's recordings, which wait for a new voice"
+    description: "Story 14.11: Zone, replays, words and Walt's recordings are in, on the new engine's record. Left: the second announcer's 42 recordings, which wait for a new voice"
 
   14-12-announcers-who-sound-like-people:
     status: in-progress
