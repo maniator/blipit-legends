@@ -13,6 +13,9 @@ interface EndOptions {
   pacing: Exclude<Pacing, "instant">;
 }
 
+/** Seconds between two people going through the door. */
+const IN_TURN = 0.5;
+
 /** Third out: the defense starts in. The next script carries on from wherever they get to. */
 export const retireSide = (
   draft: ScriptDraft,
@@ -22,13 +25,21 @@ export const retireSide = (
   const seconds = { realistic: 4.5, brisk: 1.5, fast: 0.4 }[pacing];
   const team = (1 - event.battingTeam) as 0 | 1;
   const vary = cosmeticFor(`side:${event.inning}:${team}`);
+  const ball = draft.ball[draft.ball.length - 1];
+  const holder = ball.kind === "held" ? ball.by : null;
+  const arrivals: number[] = [];
   for (const position of DEFENSIVE_POSITIONS) {
     const actor = draft.get(position);
     // Nobody leaves in the middle of a throw.
     const t0 = Math.max(over - 0.6 + vary.range(0, 0.9), actor.idleFrom);
     const via = wayIn(team, position);
     const metres = routeLength([actor.where(t0).at, ...via]);
-    actor.go({ t0, t1: t0 + metres / vary.range(3.2, 4.4), via });
+    let t1 = t0 + metres / vary.range(3.2, 4.4);
+    while (arrivals.some((t) => Math.abs(t - t1) < IN_TURN)) t1 += 0.1;
+    arrivals.push(t1);
+    actor.go({ t0, t1, via });
+    // Down the steps, and not in the way of the next one through the door.
+    if (position !== holder) actor.hide(t1);
   }
   keepApart(draft.actors.values(), { since: over, until: over + seconds });
   draft.shot({ t: over, kind: "wide", subject: null });
