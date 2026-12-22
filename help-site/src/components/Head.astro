@@ -49,7 +49,16 @@ const isVercelBuild = process.env.VERCEL === "1";
 <style is:inline set:html={css}></style>
 <script is:inline define:vars={{ frameName: HELP_FRAME_NAME }}>
   // Before the page is drawn: the game's help window has its own way out.
-  if (window.name === frameName) document.documentElement.dataset.inGame = "";
+  if (window.name === frameName) {
+    document.documentElement.dataset.inGame = "";
+    // Starlight finds the section being read by its place on the screen. In a frame that is
+    // measured from the game's window unless told otherwise, which names the wrong section.
+    window.IntersectionObserver = class extends window.IntersectionObserver {
+      constructor(callback, options) {
+        super(callback, { root: document, ...options });
+      }
+    };
+  }
 
   if (window.location.hostname === "blipit.net") {
     const s = document.createElement("script");

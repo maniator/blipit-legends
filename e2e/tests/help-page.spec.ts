@@ -63,6 +63,8 @@ test("Report a bug goes straight to the report page", async ({ page }) => {
   await page.goto("/help/");
   await page.getByRole("link", { name: "Report a bug" }).click();
   await expect(page.getByTestId("contact-page-issue-link")).toBeVisible();
+  await page.getByTestId("contact-page-back-button").click();
+  await expect(page).toHaveURL(/\/help\/$/);
 });
 
 test.describe("Help during a game", () => {
@@ -74,11 +76,27 @@ test.describe("Help during a game", () => {
       .frameLocator('[data-testid="instructions-frame"]')
       .getByRole("link", { name: "Report a bug" })
       .click();
-    await expect((await opened).getByTestId("contact-page-issue-link")).toBeVisible();
+    const report = await opened;
+    await expect(report.getByTestId("contact-page-issue-link")).toBeVisible();
+    const closed = report.waitForEvent("close");
+    await report.getByTestId("contact-page-back-button").click();
+    await closed;
 
     await expect(page).toHaveURL(/\/game$/);
     await page.getByTestId("instructions-close-button").click();
     await expect(page.getByTestId("pause-play-button")).toHaveAttribute("aria-label", "Pause game");
+  });
+
+  test("no link leads to a second game, which would change this one's settings", async ({
+    page,
+  }) => {
+    await startGameViaPlayBall(page, { seed: "helplinks" });
+    await page.getByTestId("instructions-help-button").click();
+    const main = page.frameLocator('[data-testid="instructions-frame"]').getByRole("main");
+    await main.getByRole("link", { name: "Start here" }).click();
+    await expect(main.getByText("Open New Exhibition Game")).toBeVisible();
+    await expect(main.getByRole("link", { name: "New Exhibition Game" })).toBeHidden();
+    await expect(main.getByRole("link", { name: "Load Saved Game" })).toBeHidden();
   });
 
   test("the game waits while help is open and carries on after", async ({ page }) => {
@@ -129,6 +147,11 @@ test("a waiting decision holds its countdown and opens its own explanation", asy
       .frameLocator('[data-testid="instructions-frame"]')
       .getByRole("heading", { name: "Deploy defensive shift?" }),
   ).toBeInViewport();
+  // On narrow screens a bar names the section being read.
+  const sectionBar = page
+    .frameLocator('[data-testid="instructions-frame"]')
+    .locator(".display-current");
+  if (await sectionBar.isVisible()) await expect(sectionBar).toHaveText("Deploy defensive shift?");
   await expect(panel.getByText("timer paused")).toBeVisible();
   await page.getByTestId("instructions-close-button").click();
   await expect(panel.getByText("timer paused")).toBeHidden();

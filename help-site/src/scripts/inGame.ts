@@ -22,13 +22,20 @@ const handleClick = (event: MouseEvent): void => {
 };
 
 /**
- * An app installed on an iPhone or iPad opens these in Safari, which can't see the app's teams and
- * saves, so there they stay plain text. The bug report works anywhere.
+ * App pages that can open beside a game. Starting or loading a second game would change the
+ * Manager Mode settings and saves of the one being played, so links to those pages become plain
+ * text. An app installed on an iPhone or iPad opens links in Safari, which can't see the app's
+ * teams and stats, so only the bug report is left there.
  */
-const unlinkAppPages = (): void => {
+const isInstalledOnIos = "standalone" in navigator && navigator.standalone === true;
+const PAGES_BESIDE_GAME = isInstalledOnIos
+  ? ["/contact"]
+  : ["/contact", "/teams", "/teams/new", "/stats"];
+
+const unlinkOtherAppPages = (): void => {
   for (const link of document.querySelectorAll<HTMLAnchorElement>("main a[href^='/']")) {
     const { pathname } = new URL(link.href);
-    if (!pathname.startsWith("/help/") && pathname !== "/contact") {
+    if (!pathname.startsWith("/help/") && !PAGES_BESIDE_GAME.includes(pathname)) {
       link.replaceWith(...link.childNodes);
     }
   }
@@ -43,7 +50,7 @@ const handleKeyDown = (event: KeyboardEvent): void => {
 };
 
 if (window.name === HELP_FRAME_NAME) {
-  if ("standalone" in navigator && navigator.standalone === true) unlinkAppPages();
+  unlinkOtherAppPages();
   document.addEventListener("click", handleClick);
   document.addEventListener("keydown", handleKeyDown, { capture: true });
 }
