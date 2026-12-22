@@ -26,6 +26,7 @@ import {
   EditorContainer,
   EditorTitle,
   ErrorMsg,
+  FieldHint,
   GenerateBtn,
   KeptNote,
   SaveBar,
@@ -69,7 +70,8 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
   const [newTeamId] = React.useState(() => kept?.teamId ?? generateTeamId());
   const teamId = team?.id ?? newTeamId;
   const editedId = team?.id;
-  const savedAt = team?.updatedAt;
+  // An import saves its player at once, and with it a new date.
+  const [savedAt, setSavedAt] = React.useState(team?.updatedAt);
 
   // Saving updates the team before this closes, which must not bring the draft back.
   const isSaved = React.useRef(false);
@@ -129,6 +131,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     pitchers: state.pitchers,
     dispatch,
     setPendingPlayerImport,
+    onTeamSaved: setSavedAt,
   });
 
   // Pre-bind per-section handlers; useMemo caches the curried function return values.
@@ -205,7 +208,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     <EditorContainer>
       <EditorTitle>{team ? "Edit Team" : "Create Team"}</EditorTitle>
 
-      {kept && (
+      {kept?.state === state && (
         <KeptNote role="status" data-testid="custom-team-kept-draft">
           <span>We kept the changes you hadn’t saved.</span>
           <GenerateBtn
@@ -295,6 +298,11 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
             {state.error}
             {problemCount > 1 && ` And ${problemCount - 1} more, listed above.`}
           </ErrorMsg>
+        )}
+        {!isEditMode && (
+          <FieldHint data-testid="custom-team-lock-warning">
+            After saving, names, the city and players’ main ratings can’t change.
+          </FieldHint>
         )}
         <ButtonRow>
           <SaveBtn type="button" onClick={handleSave} data-testid="custom-team-save-button">

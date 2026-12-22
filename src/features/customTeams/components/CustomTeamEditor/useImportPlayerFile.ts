@@ -33,6 +33,8 @@ type Options = {
   pitchers: EditorPlayer[];
   dispatch: React.Dispatch<EditorAction>;
   setPendingPlayerImport: React.Dispatch<React.SetStateAction<PendingPlayerImport | null>>;
+  /** Told the team's new date once an import has saved it. */
+  onTeamSaved?: (updatedAt: string) => void;
 };
 
 /**
@@ -55,6 +57,7 @@ export function useImportPlayerFile({
   pitchers,
   dispatch,
   setPendingPlayerImport,
+  onTeamSaved,
 }: Options): (
   section: "lineup" | "bench" | "pitchers",
 ) => (e: React.ChangeEvent<HTMLInputElement>) => void {
@@ -156,6 +159,7 @@ export function useImportPlayerFile({
               // Use finalLocalId (the id the store chose, which may differ from editorPlayer.id
               // if a local id collision was remapped) to keep editor state aligned with the DB.
               const { finalLocalId: id, jerseyNumber: savedNumber } = result;
+              if (result.updatedAt) onTeamSaved?.(result.updatedAt);
               const alignedPlayer =
                 id === importedPlayer.id
                   ? { ...editorPlayer, id, jerseyNumber: withKeptFielding.jerseyNumber }
@@ -274,6 +278,6 @@ export function useImportPlayerFile({
       };
       reader.readAsText(file);
     },
-    [teamId, allTeams, lineup, bench, pitchers, dispatch, setPendingPlayerImport],
+    [teamId, allTeams, lineup, bench, pitchers, dispatch, setPendingPlayerImport, onTeamSaved],
   );
 }

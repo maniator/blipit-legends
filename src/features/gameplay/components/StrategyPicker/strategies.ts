@@ -1,9 +1,9 @@
 import type { Strategy } from "@feat/gameplay/context/index";
 
 /**
- * What each strategy does, and what it costs, next to Balanced. The words follow what whole games
- * measure in `packages/engine` (see "What a strategy is worth" in its docs/decisions.md): change
- * them together.
+ * What each strategy does, and what it costs, next to Balanced. The words say only what whole games
+ * measure in today's engine and in `packages/engine` alike (see "What a strategy is worth" in its
+ * docs/decisions.md): change them together.
  */
 export const STRATEGIES: { value: Strategy; name: string; effect: string }[] = [
   {
@@ -14,21 +14,21 @@ export const STRATEGIES: { value: Strategy; name: string; effect: string }[] = [
   {
     value: "aggressive",
     name: "Aggressive",
-    effect: "Swings and runs more. More hits and home runs, but far fewer walks.",
+    effect: "Swings and runs more. More home runs, but far fewer walks.",
   },
   {
     value: "patient",
     name: "Patient",
-    effect: "Swings and runs less. Far more walks, but fewer hits and more strikeouts.",
+    effect: "Waits for a good pitch. Far more walks, but hardly any steals.",
   },
   {
     value: "contact",
     name: "Contact",
-    effect: "Misses less. Fewer strikeouts and more hits, but fewer walks.",
+    effect: "Misses less. Fewer strikeouts and more hits, but a little less power.",
   },
   {
     value: "power",
     name: "Power",
-    effect: "Swings hard, runs a little less. More home runs, but more strikeouts.",
+    effect: "Swings hard, runs less. The most home runs, but many more strikeouts.",
   },
 ];

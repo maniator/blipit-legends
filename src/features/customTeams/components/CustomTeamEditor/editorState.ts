@@ -104,6 +104,8 @@ export interface EditorState {
   typed?: Partial<Record<TeamField, true>>;
   /** The roster that the last generated one replaced, so that it can be put back. */
   replacedRoster?: Pick<EditorState, "lineup" | "bench" | "pitchers">;
+  /** Set while the roster is a random one that nobody has touched: no loss when it goes. */
+  isRandomRoster?: boolean;
   error: string;
   /** Everything that stops the team from being saved, when there is more than one thing. */
   problems?: string[];
@@ -168,11 +170,13 @@ const withSuggestedAbbreviation = (state: EditorState): EditorState => {
   if (state.typed?.abbreviation) return state;
   const name = state.name.trim();
   const letters = (text: string) => text.normalize("NFD").replace(/[^a-z0-9 ]/gi, "");
+  const [cityLetters, nameLetters] = [letters(state.city).trim(), letters(name).trim()];
+  // Names in other alphabets have no letters that fit, so the user types a short name.
   const abbreviation = !name
     ? ""
-    : state.city.trim()
-      ? makeAbbreviation(letters(state.city), letters(name))
-      : letters(name).replace(/ /g, "").slice(0, 3).toUpperCase();
+    : cityLetters && nameLetters
+      ? makeAbbreviation(cityLetters, nameLetters)
+      : (nameLetters || cityLetters).replace(/ /g, "").slice(0, 3).toUpperCase();
   return { ...state, abbreviation };
 };
 
@@ -186,14 +190,30 @@ const setField = (state: EditorState, field: TeamField, value: string): EditorSt
 const BENCH_SIZE = 4;
 const PITCHING_STAFF_SIZE = 5;
 
+const openPositions = (lineup: EditorBatterPlayer[]) =>
+  DEFAULT_LINEUP_POSITIONS.filter(
+    (position) => !lineup.some((player) => player.position === position),
+  );
+
+/** Hitters who have no position yet take the open ones, in the order of the lineup. */
+const withPositions = (lineup: EditorBatterPlayer[]): EditorBatterPlayer[] => {
+  const open = openPositions(lineup);
+  return lineup.map((player) =>
+    player.position ? player : { ...player, position: open.shift() ?? "" },
+  );
+};
+
 /** What a team still needs before it is as complete as a generated one. */
 export const openSpots = ({ lineup, bench, pitchers }: EditorState) => ({
-  lineup: DEFAULT_LINEUP_POSITIONS.filter(
-    (position) => !lineup.some((player) => player.position === position),
+  lineup: openPositions(withPositions(lineup)).slice(
+    0,
+    Math.max(0, DEFAULT_LINEUP_POSITIONS.length - lineup.length),
   ),
   bench: Math.max(0, BENCH_SIZE - bench.length),
   pitchers: Math.max(0, PITCHING_STAFF_SIZE - pitchers.length),
 });
+
+const rosterOf = ({ lineup, bench, pitchers }: EditorState) => ({ lineup, bench, pitchers });
 
 const fillRoster = (state: EditorState, draft: CustomTeamDraft): EditorState => {
   const nameOf = ({ name }: { name: string }) => name.trim().toLowerCase();
@@ -219,7 +239,8 @@ const fillRoster = (state: EditorState, draft: CustomTeamDraft): EditorState => 
   };
   return {
     ...state,
-    lineup: [...state.lineup, ...added.lineup],
+    replacedRoster: rosterOf(state),
+    lineup: [...withPositions(state.lineup), ...added.lineup],
     bench: [...state.bench, ...added.bench],
     pitchers: [...state.pitchers, ...added.pitchers],
     playerAdded: true,
@@ -228,7 +249,12 @@ const fillRoster = (state: EditorState, draft: CustomTeamDraft): EditorState => 
 };
 
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
-  const next = reduceEditor(state, action);
+  const reduced = reduceEditor(state, action);
+  const touched =
+    action.type !== "APPLY_DRAFT" &&
+    reduced.isRandomRoster &&
+    (["lineup", "bench", "pitchers"] as const).some((list) => reduced[list] !== state[list]);
+  const next = touched ? { ...reduced, isRandomRoster: undefined } : reduced;
   // Any change makes the list of problems out of date, except for the action that sets it.
   if (action.type === "SET_ERROR" || next.error || !next.problems) return next;
   return { ...next, problems: undefined };
@@ -243,8 +269,14 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
     case "RESET":
       return action.state;
     case "UNDO_DRAFT":
+      // The two rosters change places, so that work done since isn't lost either.
       return state.replacedRoster
-        ? { ...state, ...state.replacedRoster, replacedRoster: undefined, error: "" }
+        ? {
+            ...state,
+            ...state.replacedRoster,
+            replacedRoster: state.isRandomRoster ? undefined : rosterOf(state),
+            error: "",
+          }
         : state;
     case "UPDATE_PLAYER": {
       // Use EditorPlayer[] cast so the spread works uniformly across all sections.
@@ -333,9 +365,13 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return {
         // The draft's own short name only fits the draft's own names.
         ...(typed.name || typed.city ? withSuggestedAbbreviation(named) : named),
-        replacedRoster: hadPlayers
-          ? { lineup: state.lineup, bench: state.bench, pitchers: state.pitchers }
-          : undefined,
+        // One random team after another must not push out the roster the user made.
+        replacedRoster: state.isRandomRoster
+          ? state.replacedRoster
+          : hadPlayers
+            ? rosterOf(state)
+            : undefined,
+        isRandomRoster: true,
         lineup: lineup.map(draftBatterToEditor).map(numbered),
         bench: bench.map(draftBatterToEditor).map(numbered),
         pitchers: pitchers.map(draftPitcherToEditor).map(numbered),
@@ -470,13 +506,16 @@ export function listEditorProblems(state: EditorState): string[] {
   const problems: string[] = [];
   if (!state.name.trim()) problems.push("Team name is required.");
   const abbrev = state.abbreviation.trim();
-  if (!abbrev) problems.push("Team abbreviation is required (2–3 characters).");
+  if (!abbrev) problems.push("Short name is required (2–3 characters).");
   else if (abbrev.length < 2 || abbrev.length > 3)
-    problems.push("Team abbreviation must be 2–3 characters.");
+    problems.push("Short name must be 2–3 characters.");
   if (lineup.length === 0) problems.push("At least 1 lineup player is required.");
 
   const unnamed = everyone.filter(isUnnamed).length;
-  if (unnamed > 0) problems.push(`All players must have a name. ${unnamed} still need one.`);
+  if (unnamed > 0)
+    problems.push(
+      `All players must have a name. ${unnamed} still ${unnamed === 1 ? "needs" : "need"} one.`,
+    );
 
   // Enforce unique player names within the team (case-insensitive across all slots).
   const allPlayersForDup = everyone.filter((p) => p.name.trim());

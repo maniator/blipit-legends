@@ -18,6 +18,9 @@ import {
   SheetHeader,
 } from "./styles";
 
+/** How long a press meant for the sheet can still land after it has gone. */
+const LATE_PRESS_MS = 600;
+
 type Props = {
   strategy: Strategy;
   onChange: (strategy: Strategy) => void;
@@ -61,8 +64,20 @@ const StrategyPicker: React.FunctionComponent<Props> = ({
     setOpen(false);
   }, []);
 
-  React.useEffect(() => {
-    if (decisionWaiting && asSheet) close();
+  // A layout effect, so that focus is back on the button before the decision remembers where it was.
+  React.useLayoutEffect(() => {
+    if (!decisionWaiting || !asSheet || !sheetRef.current) return;
+    close();
+    // The decision's buttons appear where the sheet was. A press already on its way to the sheet
+    // must not answer it.
+    const swallow = (e: MouseEvent) => {
+      if (e.detail === 0 || pickerRef.current?.contains(e.target as Node)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    document.addEventListener("click", swallow, true);
+    const stop = () => document.removeEventListener("click", swallow, true);
+    setTimeout(stop, LATE_PRESS_MS);
   }, [decisionWaiting, asSheet, close]);
 
   // A tap beside the sheet puts it away.

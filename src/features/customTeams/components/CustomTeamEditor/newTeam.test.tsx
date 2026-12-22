@@ -59,6 +59,51 @@ describe("starting a team", () => {
     expect(listEditorProblems(state)).toEqual([]);
   });
 
+  it("gives hitters without a position an open one, never fills past nine, and can be undone", () => {
+    const add = (state: ReturnType<typeof initEditorState>, name: string) =>
+      editorReducer(state, {
+        type: "ADD_PLAYER",
+        section: "lineup",
+        player: { ...makeBlankBatter(), name, position: "" },
+      });
+    const mine = add(typeName("Pickles"), "My Star");
+    const filled = editorReducer(mine, { type: "FILL_ROSTER", draft });
+    expect(filled.lineup).toHaveLength(9);
+    expect(listEditorProblems(filled)).toEqual([]);
+    expect(editorReducer(filled, { type: "UNDO_DRAFT" }).lineup).toEqual(mine.lineup);
+    const nine = "ABCDEFGHI".split("").reduce(add, typeName("Pickles"));
+    expect(editorReducer(nine, { type: "FILL_ROSTER", draft }).lineup).toHaveLength(9);
+  });
+
+  it("keeps the user's own roster through several random teams, and edits made to one", () => {
+    const mine = editorReducer(initEditorState(), {
+      type: "ADD_PLAYER",
+      section: "lineup",
+      player: { ...makeBlankBatter(), name: "My Star" },
+    });
+    let state = editorReducer(mine, { type: "APPLY_DRAFT", draft });
+    state = editorReducer(state, { type: "APPLY_DRAFT", draft: generateDefaultCustomTeamDraft(8) });
+    expect(editorReducer(state, { type: "UNDO_DRAFT" }).lineup).toEqual(mine.lineup);
+    const edited = editorReducer(state, {
+      type: "UPDATE_PLAYER",
+      section: "lineup",
+      index: 0,
+      player: { name: "Renamed" },
+    });
+    const back = editorReducer(edited, { type: "UNDO_DRAFT" });
+    expect(back.lineup).toEqual(mine.lineup);
+    expect(editorReducer(back, { type: "UNDO_DRAFT" }).lineup).toEqual(edited.lineup);
+  });
+
+  it("suggests nothing made up for a name in another alphabet", () => {
+    const state = editorReducer(typeName("Тигры"), {
+      type: "SET_FIELD",
+      field: "city",
+      value: "Omaha",
+    });
+    expect(state.abbreviation).toBe("OMA");
+  });
+
   it("suggests a short name until the user types one", () => {
     const suggested = typeName("Eagles");
     expect(suggested.abbreviation).toBe("EAG");
@@ -106,11 +151,16 @@ describe("the form of a new team", () => {
     const problems = within(summary).getAllByRole("listitem");
     expect(problems.map((item) => item.textContent)).toEqual([
       expect.stringMatching(/team name/i),
-      expect.stringMatching(/abbreviation/i),
+      expect.stringMatching(/short name/i),
       expect.stringMatching(/must have a name/i),
       expect.stringMatching(/missing position/i),
     ]);
     expect(createTeam).not.toHaveBeenCalled();
+  });
+
+  it("says before saving what can't change afterwards", () => {
+    open();
+    expect(screen.getByTestId("custom-team-lock-warning")).toHaveTextContent(/names.*can’t change/);
   });
 
   it("brings back unsaved work after the page went away, and can start over", () => {

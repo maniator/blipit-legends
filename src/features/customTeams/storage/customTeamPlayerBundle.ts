@@ -32,6 +32,8 @@ export type ImportPlayerResult =
       finalLocalId: string;
       /** The number they wear now: their own, or a new one when a teammate had it already. */
       jerseyNumber?: number;
+      /** When the team was saved with them. */
+      updatedAt?: string;
     }
   | {
       /**
