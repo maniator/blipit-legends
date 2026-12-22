@@ -17,8 +17,24 @@ const REPLAY_ANGLES: ShotKind[] = ["behind_plate", "infield_action", "infield_hi
 /** Seconds a camera that stays on air takes to come back to the next pitch. */
 const RETURN = 1.6;
 
+/** Picture heights a camera on air may swing to its next subject. Any farther, and it is a cut. */
+const SHORT_SWING = 1.5;
+
 /** Metres a camera can shift between two pictures and still be the same camera. */
 const ONE_CAMERA = 1.5;
+
+/**
+ * Nobody holds a long lens perfectly still. A slow wander, as a share of the picture's height, and
+ * a breath of zoom. The pitching camera is locked off, so it hardly moves.
+ */
+const WANDER = { hand: 0.011, locked: 0.0015, breath: 0.012 };
+const LOCKED: ReadonlySet<ShotKind> = new Set(["center_field", "scoreboard", "skyline"]);
+
+const wander = (time: number, seed: number): readonly [x: number, y: number, zoom: number] => [
+  Math.sin(time * 0.83 + seed) * 0.6 + Math.sin(time * 1.91 + seed * 2.3) * 0.4,
+  Math.sin(time * 0.67 + seed * 1.7) * 0.6 + Math.sin(time * 2.13 + seed) * 0.4,
+  Math.sin(time * 0.41 + seed * 0.6),
+];
 
 const shotAt = ({ script, time }: View): Shot => {
   let current: Shot = script.shots[0] ?? { t: 0, kind: "center_field", subject: null };
@@ -75,7 +91,8 @@ export class CameraRig {
     if (kind !== this.kind || moved === null || moved > ONE_CAMERA) this.returning = 0;
     else if (handover) {
       this.drift = this.aim.map((v, i) => v - wanted[i]);
-      this.returning = 1;
+      const picture = 2 * Math.tan((Math.max(this.aim[3], wanted[3]) * Math.PI) / 360) * this.metres;
+      this.returning = Math.hypot(...this.drift.slice(0, 3)) < SHORT_SWING * picture ? 1 : 0;
     }
     this.kind = kind;
     this.place = position;
@@ -83,9 +100,20 @@ export class CameraRig {
     const left = this.returning * this.returning * (3 - 2 * this.returning);
     this.aim = wanted.map((v, i) => v + this.drift[i] * left);
 
-    const [x, y, z, fov] = this.aim;
+    const [x, y, z] = this.aim;
+    const loose = LOCKED.has(kind) ? WANDER.locked : WANDER.hand;
+    const [aside, up, zoom] = wander(time, script.event.seq + kind.length);
+    const fov = this.aim[3] * (1 + zoom * WANDER.breath * (loose / WANDER.hand));
+    const [dx, dz] = [x - position[0], z - position[2]];
+    const ground = Math.max(1e-3, Math.hypot(dx, dz));
+    // Picture heights, turned into metres where the camera is looking.
+    const metres = 2 * Math.tan((fov * Math.PI) / 360) * Math.hypot(ground, y - position[1]);
     this.camera.position.set(...(position as [number, number, number]));
-    this.camera.lookAt(x, y, z);
+    this.camera.lookAt(
+      x - (dz / ground) * aside * loose * metres,
+      y + up * loose * metres,
+      z + (dx / ground) * aside * loose * metres,
+    );
     if (this.camera.fov !== fov) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

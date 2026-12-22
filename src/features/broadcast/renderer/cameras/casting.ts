@@ -1,0 +1,145 @@
+import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import { dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
+import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
+import type { PlayScript, Shot } from "@feat/broadcast/timeline/types";
+
+import type { Station } from "./stations";
+import { CAMERAS, STATIONS } from "./stations";
+
+/**
+ * Chooses which of the park's cameras takes a picture, the way a director looks along the row of
+ * monitors: whoever sees the face, with nobody standing in the way, and not the camera that is
+ * on the air already.
+ */
+
+const LOOKS = 7;
+/** Somebody this far to the side of the line of sight still hides the subject, metres. */
+const IN_THE_WAY = 0.62;
+/** Half a dugout or a group of fans, which more people can stand in front of. */
+const GROUP = 2.2;
+const HEAD = 2;
+/** Turned farther than this from the camera, a face starts to disappear, radians. */
+const THREE_QUARTER = 0.95;
+
+const COST = { blocked: 6, turned: 1, order: 0.12, again: 0.7, askew: 5, sameSide: 0.5 };
+
+const angleBetween = (a: number, b: number): number =>
+  Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+interface Look {
+  at: GroundPoint;
+  yaw: number | null;
+  /** Everyone else who is on the field at that moment. */
+  others: GroundPoint[];
+}
+
+const looksAt = (script: PlayScript, shot: Shot, until: number): Look[] => {
+  const end = Math.min(until, script.duration, shot.t + 12);
+  const subject = script.actors.find(({ role }) => role === shot.subject);
+  const seats = shot.kind === "dugout" || shot.kind === "crowd";
+  const place = shot.focus ?? (seats ? dugoutSpot(script.event.battingTeam) : null);
+  const looks: Look[] = [];
+  for (let i = 0; i < LOOKS; i++) {
+    const t = shot.t + (Math.max(0, end - shot.t) * (i + 0.5)) / LOOKS;
+    const bodies = script.actors
+      .filter(({ visible }) => t >= visible[0] && t <= visible[1])
+      .map((track) => {
+        const { root, scale, pose } = sampleActor(track, t);
+        const [x, , z] = toWorld(root, scale, pose.pelvis);
+        return { track, at: [x, z] as const, yaw: root.yaw };
+      });
+    const mine = bodies.find(({ track }) => track === subject);
+    const ball = shot.subject === "ball" ? sampleBall(script, t) : null;
+    const at = mine?.at ?? (ball ? ([ball[0], ball[2]] as const) : place);
+    if (!at) continue;
+    const others = bodies
+      .filter(({ track }) => track !== subject && !track.role.startsWith("bench_"))
+      .map((body) => body.at);
+    looks.push({ at, yaw: mine ? mine.yaw : null, others });
+  }
+  return looks;
+};
+
+/** Share of `looks` in which somebody hides the subject from a camera. */
+export const blockedShare = (
+  station: Station,
+  looks: readonly Pick<Look, "at" | "others">[],
+  margin = IN_THE_WAY,
+): number => {
+  if (!looks.length) return 0;
+  const [cx, height, cz] = STATIONS[station];
+  const hidden = looks.filter(({ at, others }) => {
+    const metres = Math.hypot(at[0] - cx, at[1] - cz);
+    const [dx, dz] = [(at[0] - cx) / metres, (at[1] - cz) / metres];
+    return others.some(([x, z]) => {
+      const along = (x - cx) * dx + (z - cz) * dz;
+      if (along < 0.5 || along > metres - 0.25) return false;
+      const aside = Math.abs((x - cx) * dz - (z - cz) * dx);
+      const line = height + ((1.3 - height) * along) / metres;
+      return line < HEAD && (aside * metres) / along < margin;
+    });
+  });
+  return hidden.length / looks.length;
+};
+
+const costOf = (
+  station: Station,
+  shot: Shot,
+  { looks, order, previous }: { looks: Look[]; order: number; previous: Station | null },
+): number => {
+  const [cx, , cz] = STATIONS[station];
+  const place = shot.kind === "crowd" || shot.kind === "dugout";
+  let cost = order * COST.order + (station === previous ? COST.again : 0);
+  // A player passing in front of the stands only adds depth.
+  if (shot.kind !== "crowd")
+    cost += COST.blocked * blockedShare(station, looks, place ? GROUP : IN_THE_WAY);
+  for (const { at, yaw } of looks) {
+    const share = 1 / looks.length;
+    if (yaw !== null)
+      cost +=
+        COST.turned *
+        share *
+        Math.max(0, angleBetween(yaw, yawToward(at, [cx, cz])) - THREE_QUARTER);
+    if (place) {
+      // Stands and dugouts face the infield: look into them, not along them.
+      const away = Math.hypot(at[0] - cx, at[1] - cz) * Math.hypot(at[0], at[1] + 20);
+      const into = ((at[0] - cx) * at[0] + (at[1] - cz) * (at[1] + 20)) / away;
+      cost += COST.askew * share * Math.max(0, 0.6 - into);
+    }
+    // From across the field, a fielder coming in and throwing faces the camera.
+    if (station.startsWith("high_") && at[0] * cx > 0) cost += COST.sameSide * share;
+  }
+  return cost;
+};
+
+/** The camera for one picture on its own. */
+export const castShot = (
+  script: PlayScript,
+  shot: Shot,
+  { until, previous = null }: { until: number; previous?: Station | null },
+): Station | undefined => {
+  const cameras = CAMERAS[shot.kind];
+  if (!cameras || cameras.length === 1) return cameras?.[0];
+  const looks = looksAt(script, shot, until);
+  const costs = cameras.map((station, order) => costOf(station, shot, { looks, order, previous }));
+  return cameras[costs.indexOf(Math.min(...costs))];
+};
+
+const plans = new WeakMap<PlayScript, (Station | undefined)[]>();
+
+/** The cameras of a whole script, one for each of its shots. */
+export const castScript = (script: PlayScript): readonly (Station | undefined)[] => {
+  let plan = plans.get(script);
+  if (!plan) {
+    plan = [];
+    let previous: Station | null = null;
+    for (const [i, shot] of script.shots.entries()) {
+      const until = script.shots[i + 1]?.t ?? script.duration;
+      const station = castShot(script, shot, { until, previous });
+      plan.push(station);
+      previous = station ?? null;
+    }
+    plans.set(script, plan);
+  }
+  return plan;
+};

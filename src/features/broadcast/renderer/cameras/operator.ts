@@ -2,8 +2,10 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot } from "@feat/broadcast/timeline/types";
 
+import { castScript, castShot } from "./casting";
 import type { Framing, ShotContext } from "./shots";
 import { frameShot } from "./shots";
+import type { Station } from "./stations";
 
 /**
  * How a person works a camera. They see a play coming, so they ease into a move before it starts
@@ -20,6 +22,8 @@ const EVERY = 0.1;
 const SETTLES = 1.2;
 /** Picture heights a second the view may slide by before the lens opens up. */
 const COMFORTABLE = 2;
+/** A slow push from head to toe up to the waist: seconds before it starts, and that it takes. */
+const PUSH = { wait: 0.7, takes: 2.6 };
 /** A camera with less time than this left after contact holds its picture and lets the cut come. */
 const WORTH_FOLLOWING = 1;
 
@@ -54,7 +58,17 @@ const ballAt = (script: PlayScript, time: number): Vec3 | null => {
   return sampleBall(script, time);
 };
 
-const contextAt = ({ script, shot, until, upright }: Assignment, time: number): ShotContext => {
+/** How much of a closing move is still to come, 1 to 0. */
+const openingAt = ({ opens, t }: Shot, time: number): number => {
+  if (!opens) return 0;
+  const k = Math.min(1, Math.max(0, (time - t - PUSH.wait) / PUSH.takes));
+  return 1 - k * k * (3 - 2 * k);
+};
+
+const contextAt = (
+  { script, shot, until, upright }: Assignment,
+  { time, station }: { time: number; station: Station | undefined },
+): ShotContext => {
   const ball = ballAt(script, time);
   const contact = contactTime(script);
   const actor = script.actors.find((a) => a.role === shot.subject);
@@ -64,14 +78,16 @@ const contextAt = ({ script, shot, until, upright }: Assignment, time: number): 
   return {
     subject: shot.subject === "ball" ? ball : body ? [body[0], 0.9, body[2]] : null,
     person: Boolean(body),
-    // From the front, because behind a catcher there is always an umpire.
-    subjectYaw:
-      shot.subject === "C" ? Math.PI : actor ? sampleActor(actor, shot.t + SETTLES).root.yaw : 0,
+    hips: body?.[1],
+    subjectYaw: actor ? sampleActor(actor, shot.t + SETTLES).root.yaw : 0,
     ball,
     ballLive: time > contact + 0.15 && until > contact + WORTH_FOLLOWING,
     focus: shot.focus ?? null,
     battingTeam: script.event.battingTeam,
     upright,
+    station,
+    size: shot.size,
+    opening: openingAt(shot, time),
   };
 };
 
@@ -79,12 +95,22 @@ const contextAt = ({ script, shot, until, upright }: Assignment, time: number): 
 export class Operator {
   private readonly framings = new Map<number, Framing>();
 
-  constructor(private readonly assignment: Assignment) {}
+  private readonly station: Station | undefined;
+
+  constructor(private readonly assignment: Assignment) {
+    const { script, shot, until, fresh } = assignment;
+    const planned = fresh ? script.shots.indexOf(shot) : -1;
+    this.station =
+      planned >= 0 ? castScript(script)[planned] : castShot(script, shot, { until });
+  }
 
   private framing(sample: number): Framing {
     let framing = this.framings.get(sample);
     if (!framing) {
-      const context = contextAt(this.assignment, sample * EVERY);
+      const context = contextAt(this.assignment, {
+        time: sample * EVERY,
+        station: this.station,
+      });
       framing = frameShot(this.assignment.shot.kind, context);
       this.framings.set(sample, framing);
     }
