@@ -5,6 +5,7 @@ import type { AudioChannel, CrowdMusic, StadiumAudio } from "@feat/broadcast/aud
 import { walkingUp } from "@feat/broadcast/audio/walkUps";
 import type { BoothConductor } from "@feat/broadcast/booth";
 import {
+  canReadLineups,
   createBoothConductor,
   createCommentaryWriter,
   createVoiceEngine,
@@ -14,6 +15,7 @@ import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/bo
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import { effectiveVolume, isInPark } from "@feat/broadcast/components/settings";
 import { type Clip, RATE } from "@feat/broadcast/director/Director";
+import { RUNDOWN } from "@feat/broadcast/timeline/pregame";
 import type { BoothBeat, Cue, PlayScript } from "@feat/broadcast/timeline/types";
 import { checkStudioVoices, studioVoicePack } from "@feat/broadcast/voices/studioVoices";
 import type { SwitchingEngine } from "@feat/broadcast/voices/switchingEngine";
@@ -35,6 +37,10 @@ export interface BroadcastSound {
   /** The announcers speak up during a clip. */
   onTalk: (beat: BoothBeat, script: PlayScript) => void;
   onCue: (cue: Cue, script: PlayScript, late: number) => void;
+  /** Whether the batting orders of this game will be heard. */
+  readsLineups: (state: State) => boolean;
+  /** Writes again what is still to be said after `time`. */
+  onRevised: (script: PlayScript, time: number) => void;
   onFlush: () => void;
   /** Resolves when the booth can speak, or after a while if it cannot. Never rejects. */
   whenReady: () => Promise<void>;
@@ -65,6 +71,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   /** A new voice that has finished loading, for the next play to start with. */
   const nextVoice = React.useRef<(() => void) | null>(null);
   const started = React.useRef(false);
+  const recordingsRef = React.useRef<ReturnType<typeof gameRecordings> | null>(null);
   const [caption, setCaption] = React.useState<BoothLine | null>(null);
   const [voice, setVoice] = React.useState<VoiceEngineKind>("silent");
   const [voiceReason, setVoiceReason] = React.useState<string | null>(null);
@@ -94,6 +101,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
 
     const voices = studioVoicePack();
     const recordings = gameRecordings();
+    recordingsRef.current = recordings;
     let live = true;
     started.current = false;
     const createVoice = () => {
@@ -202,6 +210,25 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     boothRef.current?.cue(script.event.seq, beat);
   }, []);
 
+  const onRevised = React.useCallback((script: PlayScript, time: number) => {
+    const { commentary, pacing } = latest.current.settings;
+    const cues = script.cues.filter(({ t }) => t > time);
+    const requests = boothRequests({ ...script, cues }, { style: commentary, rate: RATE[pacing] });
+    boothRef.current?.plan(requests);
+  }, []);
+
+  const readsLineups = React.useCallback((game: State) => {
+    const { settings: now } = latest.current;
+    if (effectiveVolume(now, "booth") === 0) return false;
+    const { away, home, clear } = RUNDOWN.realistic;
+    const seconds = Math.min(home! - away!, clear - home!);
+    return canReadLineups(game, {
+      style: now.commentary,
+      seconds,
+      recordings: recordingsRef.current ?? undefined,
+    });
+  }, []);
+
   const onCue = React.useCallback((cue: Cue, script: PlayScript, late: number) => {
     const audio = audioRef.current;
     if (!audio || cue.kind === "reveal" || late > STALE[cue.kind]) return;
@@ -246,5 +273,17 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   }, []);
 
   const audio = React.useCallback(() => audioRef.current, []);
-  return { onScript, onTalk, onCue, onFlush, whenReady, audio, caption, voice, voiceReason };
+  return {
+    onScript,
+    onTalk,
+    onCue,
+    onRevised,
+    readsLineups,
+    onFlush,
+    whenReady,
+    audio,
+    caption,
+    voice,
+    voiceReason,
+  };
 };

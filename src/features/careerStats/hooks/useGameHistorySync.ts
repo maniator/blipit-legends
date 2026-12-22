@@ -93,12 +93,14 @@ export const useGameHistorySync = (
 
     // gameInstanceId is always present (set in createFreshGameState via generateGameInstanceId).
     // Fall back to saveId as a safeguard. If both are absent bail out.
-    const gameId = seasonGameIdRef?.current ?? state.gameInstanceId ?? saveId;
+    const gameId = seasonGameIdRef?.current ?? state.countsAs ?? state.gameInstanceId ?? saveId;
     if (!gameId) return;
+    // Two games on the new engine can count as one, and each of them has to be settled.
+    const ownId = state.gameInstanceId ?? gameId;
     const inFlight = inFlightRef.current;
-    if (committedRef.current === gameId || inFlight.has(gameId)) return;
+    if (committedRef.current === ownId || inFlight.has(ownId)) return;
 
-    inFlight.add(gameId);
+    inFlight.add(ownId);
     setIsCommitting(true);
 
     const gameMeta = {
@@ -112,7 +114,10 @@ export const useGameHistorySync = (
       awayScore: state.score[0],
       innings: countInnings(state),
       ...(isNewEngineGame && { schemaVersion: NEW_ENGINE_HISTORY_VERSION }),
-      ...(saveId ? { committedBySaveId: saveId } : {}),
+      // Two games can count as one, when they go on from two saves of it.
+      ...(isNewEngineGame && !seasonGameIdRef?.current
+        ? { committedBySaveId: state.gameInstanceId }
+        : saveId && { committedBySaveId: saveId }),
     };
 
     const isLeagueGame = Boolean(seasonGameIdRef?.current);
@@ -124,17 +129,18 @@ export const useGameHistorySync = (
       return commit(gameId, gameMeta, statRows, pitcherRows);
     };
     const keeper = isNewEngineGame ? currentKeeperRef.current?.() : null;
-    const counted = keeper?.id === gameId ? countAndSettle(keeper, count) : count();
+    const isKept = keeper && keeper.id === (state.countsAs ? state.gameInstanceId : gameId);
+    const counted = isKept ? countAndSettle(keeper, count) : count();
     counted
       .then(() => {
         const { gameOver: isOver, gameInstanceId: idNow } = gameStateRef.current;
-        if (isOver && idNow === state.gameInstanceId) committedRef.current = gameId;
-        inFlight.delete(gameId);
+        if (isOver && idNow === state.gameInstanceId) committedRef.current = ownId;
+        inFlight.delete(ownId);
         setIsCommitting(inFlight.size > 0);
       })
       .catch((err) => {
         appLog.error("useGameHistorySync: failed to commit completed game", err);
-        inFlight.delete(gameId);
+        inFlight.delete(ownId);
         setIsCommitting(inFlight.size > 0);
         // Increment retry nonce so this effect re-fires automatically.
         // Capped at 3 to prevent an infinite loop on persistent DB errors.
