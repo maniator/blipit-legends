@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -180,7 +181,8 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             }}
             data-testid="hub-view-champion"
           >
-            View champion: {lastSeason.name}
+            {lastSeason.status === "complete" ? "View champion" : "View last season"}:{" "}
+            {lastSeason.name}
           </SecondaryLink>
         </SectionActions>
       </PageContainer>
@@ -231,6 +233,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
               >
                 View teams
               </SecondaryLink>
+              <AbandonSeasonButton season={activeSeason} />
             </SectionActions>
 
             {historicalSeasons.length > 0 && (
