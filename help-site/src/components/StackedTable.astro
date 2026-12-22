@@ -1,0 +1,25 @@
+---
+// A Markdown table with long text. On a phone each row becomes a block, with the column's name
+// in front of each cell. The roles keep it a table for screen readers there.
+const html = await Astro.slots.render("default");
+const columns = [...html.matchAll(/<th\b[^>]*>(.*?)<\/th>/gs)].map(([, name]) =>
+  name.replace(/<[^>]+>/g, "").replaceAll('"', "&quot;"),
+);
+if (html.split("<table").length !== 2 || columns.length === 0) {
+  throw new Error("StackedTable takes one table with a heading row.");
+}
+let cell = 0;
+const labelled = html
+  .replace(/<table\b/, '<table role="table"')
+  .replace(/<(thead|tbody)\b/g, '<$1 role="rowgroup"')
+  .replace(/<tr\b/g, '<tr role="row"')
+  .replace(/<th\b/g, '<th role="columnheader" scope="col"')
+  .replace(/<td\b/g, () => {
+    const column = cell++ % columns.length;
+    return column === 0
+      ? '<td role="rowheader"'
+      : `<td role="cell" data-label="${columns[column]}"`;
+  });
+---
+
+<div class="stacked-table" set:html={labelled} />

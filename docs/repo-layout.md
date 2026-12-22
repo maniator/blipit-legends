@@ -19,6 +19,7 @@
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
+├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # PWA manifest: name "Ballgame", icons, theme_color #000000
 │   ├── og-image.png                # OG / Twitter card image (stable URL: /og-image.png)
@@ -96,15 +97,11 @@
     │   │   ├── components/CustomTeamMatchup/
     │   │   │   └── index.tsx       # Custom team matchup selector (home/away + managed-team tabs)
     │   │   └── styles.ts           # Shared styled components for exhibition (CustomTeamMatchup tab styles)
-    │   ├── help/                   # /help route + in-game modal
-    │   │   ├── pages/HelpPage/
-    │   │   │   ├── index.tsx           # Standalone How to Play page at /help
-    │   │   │   └── styles.ts           # Styled components for help page
-    │   │   ├── components/HelpContent/
-    │   │   │   ├── index.tsx           # All help sections JSX (reused by HelpPage + InstructionsModal)
-    │   │   │   └── styles.ts           # Section + list styled components for help content
+    │   ├── help/                   # In-game help window (the help itself is in help-site/)
+    │   │   ├── helpAddress.ts          # Addresses and the close message shared with help-site/
+    │   │   ├── pages/HelpFallbackPage/ # /help addresses that are not a help page
     │   │   └── components/InstructionsModal/
-    │   │       ├── index.tsx           # Full-screen scrollable <dialog>; collapsible <details> sections; ✕ close button
+    │   │       ├── index.tsx           # "?" button and the window that frames /help/
     │   │       └── styles.ts           # Styled components for modal; HelpButton re-exported from GameControls/styles
     │   ├── saves/                  # /saves route + save persistence
     │   │   ├── pages/SavesPage/

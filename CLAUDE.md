@@ -14,6 +14,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 yarn dev                    # dev server at localhost:5173
 yarn build                  # production build to dist/
 yarn dev:deploy             # build + vite preview
+yarn dev:help               # help site (help-site/) dev server
+yarn build:help             # build the help into public/help/ (yarn build does this too)
 
 yarn test                   # run all unit tests once (Vitest)
 yarn test src/path/file.test.ts   # run a single unit test file
@@ -62,7 +64,7 @@ Routes are defined in `src/router.tsx` using `createBrowserRouter`. `AppShell` i
 | `/game`                                      | `GamePage` — mounts on entry, unmounts on navigate-away |
 | `/saves`                                     | `SavesPage`                                             |
 | `/teams`, `/teams/new`, `/teams/:id/edit`    | `ManageTeamsScreen`                                     |
-| `/help`                                      | `HelpPage`                                              |
+| `/help/…`                                    | Static Starlight site in `help-site/` (not React)       |
 | `/stats/:teamId`, `/stats/players/:playerId` | Career stats pages                                      |
 
 `InstructionsModal`, `SavesModal`, and `DecisionPanel` are lazy-loaded via `React.lazy()` in `GameControls/index.tsx`.
