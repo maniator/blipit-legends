@@ -4,6 +4,7 @@
  */
 import "fake-indexeddb/auto";
 
+import { teamsV1CollectionConfig } from "@feat/customTeams/storage/schemaV1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type DbModule = typeof import("./db");
@@ -11,6 +12,7 @@ type Doc = Record<string, unknown>;
 type Strategy = (doc: Doc) => Doc;
 
 const TEAM_COUNT = 60;
+const TEAMS_VERSION = teamsV1CollectionConfig.schema.version;
 const TEAMS_SCHEMA = "@feat/customTeams/storage/schemaV1";
 
 const failsOnOneTeam: Strategy = (doc) => {
@@ -149,7 +151,7 @@ describe("a database upgrade that fails", () => {
 
     expect(listener).toHaveBeenCalledTimes(1);
     expect(app.getDbUpgradeError()).toMatchObject({ code: "DM4" });
-    expect(await rawTeamCounts()).toMatchObject({ 2: TEAM_COUNT });
+    expect(await rawTeamCounts()).toMatchObject({ [TEAMS_VERSION]: TEAM_COUNT });
   });
 
   it("brings everything back once a version with a working upgrade is opened", async () => {
@@ -211,8 +213,10 @@ describe("a database upgrade that fails", () => {
     const upgraded = await loadApp({ teams: [works] });
     await expectEverythingBack(upgraded);
     const internal = (await upgraded.getDb()).internalStore;
-    const old = (await internal.findDocumentsById(["collection|teams-2"], true))[0];
-    const status = (await internal.findDocumentsById(["rx-migration-status|teams-v-3"], false))[0];
+    const old = (await internal.findDocumentsById([`collection|teams-${TEAMS_VERSION}`], true))[0];
+    const status = (
+      await internal.findDocumentsById([`rx-migration-status|teams-v-${TEAMS_VERSION + 1}`], false)
+    )[0];
     await internal.bulkWrite(
       [
         { previous: old, document: { ...old, _deleted: false } },
@@ -263,7 +267,7 @@ describe("a database upgrade that fails", () => {
       const broken = await loadApp({ teams: [failsOnOneTeam] });
       await expect(broken.getDb()).rejects.toMatchObject({ code: "DM4" });
       await closeApp(broken);
-      expect(await rawTeamCounts()).toMatchObject({ 2: TEAM_COUNT });
+      expect(await rawTeamCounts()).toMatchObject({ [TEAMS_VERSION]: TEAM_COUNT });
       await expectEverythingBack(await loadApp({ teams: [works] }));
     } finally {
       Object.getPrototypeOf(indexedDB).databases = databases;

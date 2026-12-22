@@ -1,4 +1,4 @@
-import type { Camera, Object3D, Scene, WebGLRenderer } from "three";
+import type { Camera, Object3D, Scene, WebGLRenderer, WebGLRenderTarget } from "three";
 import { Material, Texture } from "three";
 
 /** Longest stretch of work before the page gets a turn to respond. */
@@ -16,15 +16,28 @@ const texturesOf = (root: Object3D): Set<Texture> => {
   return found;
 };
 
+interface WarmUpOptions {
+  scene: Scene;
+  camera: Camera;
+  /** What the scene is drawn into during play; null for straight to the screen. */
+  into: WebGLRenderTarget | null;
+  signal: AbortSignal;
+}
+
 /**
  * Builds shaders and uploads textures while the loading bar is still up, in slices, so the
  * first picture does not freeze the page.
  */
 export const warmUp = async (
   renderer: WebGLRenderer,
-  { scene, camera, signal }: { scene: Scene; camera: Camera; signal: AbortSignal },
+  { scene, camera, into, signal }: WarmUpOptions,
 ): Promise<void> => {
-  await renderer.compileAsync(scene, camera);
+  // Shaders differ between the screen and an offscreen picture, so build the ones play will use.
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(into);
+  const compiled = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(before);
+  await compiled;
   let since = performance.now();
   for (const texture of texturesOf(scene)) {
     signal.throwIfAborted();
