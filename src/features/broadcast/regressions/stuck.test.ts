@@ -1,5 +1,5 @@
 import { useBroadcastLoop } from "@feat/broadcast/hooks/useBroadcastScene";
-import { ActorPool } from "@feat/broadcast/renderer/scene/ActorPool";
+import { ActorPool, SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
 import type { Character, CharacterLibrary, TeamLook } from "@feat/broadcast/renderer/types";
 import { renderHook } from "@testing-library/react";
 import { Group, PerspectiveCamera } from "three";
@@ -66,7 +66,12 @@ it("moves on when the cast is never complete", () => {
     frame: () => ({ script, time, replaying: false }),
     snapshot: () => ({ paused: false }),
   };
-  const scene = { prepare: () => true, measure: () => {}, render: () => {} };
+  const scene = {
+    settingUp: SETTING_UP,
+    prepare: () => true,
+    measure: () => {},
+    render: () => {},
+  };
   const { unmount } = renderHook(() =>
     useBroadcastLoop({ director, status: { phase: "ready", scene }, camera: "auto" } as never),
   );
