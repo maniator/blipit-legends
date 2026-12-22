@@ -106,7 +106,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
 
   // Infield clay: a sandy mix, dragged smooth before the game and drying from the edges.
-  vec3 clay = mix(vec3(0.158, 0.066, 0.031), vec3(0.262, 0.122, 0.062), near.g);
+  vec3 clay = mix(vec3(0.128, 0.064, 0.034), vec3(0.212, 0.118, 0.067), near.g);
   clay *= 0.93 + 0.14 * mid.g;
   clay *= mix(vec3(0.82, 0.79, 0.77), vec3(1.0), smoothstep(0.30, 0.62, mid.b * 0.35 + wide.b * 0.65));
   // Fine grooves left by the drag mat, swept around the mound, with grit scattered over them.
