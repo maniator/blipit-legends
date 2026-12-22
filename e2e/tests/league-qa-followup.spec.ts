@@ -93,6 +93,23 @@ test.describe("League QA — managing a generated team", () => {
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 30_000 });
   });
 
+  test("is not played for you by another tab", { tag: "@league" }, async ({ page }) => {
+    await createAutogenSeason(page);
+    const otherTab = await page.context().newPage();
+    await otherTab.goto(page.url());
+    await expect(otherTab.getByTestId("simulate-day-button")).toBeVisible({ timeout: 15_000 });
+
+    await page.getByTestId("pick-team-select").selectOption({ index: 1 });
+    await page.getByTestId("pick-team-button").click();
+    await expect(page.getByTestId("managed-team")).toBeVisible();
+
+    await otherTab.getByTestId("simulate-day-button").click();
+    await expect(otherTab.getByRole("alert")).toContainText("changed in another tab");
+    await otherTab.reload();
+    await expect(otherTab.getByTestId("managed-team")).toBeVisible({ timeout: 15_000 });
+    await expect(otherTab.getByText("Day 1 / 14")).toBeVisible();
+  });
+
   test("can be chosen after a day of watching", { tag: "@league" }, async ({ page }) => {
     await createAutogenSeason(page);
     await page.getByTestId("simulate-day-button").click();

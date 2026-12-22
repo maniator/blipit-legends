@@ -58,7 +58,8 @@ const ManagedTeamPicker: React.FunctionComponent<Props> = ({ state, dispatch, ow
   const options: Array<{ key: string; name: string; managedTeam: ManagedTeam }> = [
     ...ownIds.map((teamId) => ({
       key: teamId,
-      name: ownNames.get(teamId) ?? teamId,
+      // The teams are still loading right after a reload.
+      name: ownNames.get(teamId) ?? "…",
       managedTeam: { kind: "own", teamId } as const,
     })),
     ...generatedNames.map((name, index) => ({

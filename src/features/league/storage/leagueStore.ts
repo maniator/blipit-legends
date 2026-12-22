@@ -373,10 +373,13 @@ function buildStore(getDbFn: GetDb) {
       if (!season || team?.seasonId !== seasonId) {
         throw new Error(`Team ${seasonTeamId} is not in season ${seasonId}`);
       }
-      const isSaved = await patchStored(
-        season,
-        { userCustomTeamId: team.customTeamId },
-        ({ status, userCustomTeamId }) => status === "active" && !userCustomTeamId,
+      // Not while games are being simulated, which could include one of this team's.
+      const isSaved = await withSeasonLock(() =>
+        patchStored(
+          season,
+          { userCustomTeamId: team.customTeamId },
+          ({ status, userCustomTeamId }) => status === "active" && !userCustomTeamId,
+        ),
       );
       if (!isSaved) {
         throw new Error("This season is over or has a managed team. Reload the page to go on.");

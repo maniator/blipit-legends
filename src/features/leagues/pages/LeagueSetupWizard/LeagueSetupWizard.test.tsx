@@ -149,6 +149,7 @@ describe("LeagueSetupWizard, the team to manage", () => {
     await act(async () => fireEvent.click(screen.getByTestId("create-season-button")));
     await screen.findByTestId("season", {}, { timeout: 10_000 });
     const [season] = await db.seasons.find().exec();
+    expect(season.leagues[0].dhEnabled).toBe(true);
     const managed = season.userCustomTeamId;
     return managed ? db.teams.findOne(managed).exec() : null;
   };

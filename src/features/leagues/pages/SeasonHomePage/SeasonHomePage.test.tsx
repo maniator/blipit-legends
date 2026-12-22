@@ -123,6 +123,22 @@ describe("SeasonHomePage", () => {
       expect(manageTeam).toHaveBeenCalledExactlyOnceWith("s_1", "mine");
     });
 
+    it("can't be picked while games are simulated", async () => {
+      let finish = () => {};
+      vi.mocked(simulateNextDay).mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => resolve({ gamesSimulated: 4, seasonComplete: false });
+        }),
+      );
+      openSeason(null);
+      fireEvent.change(screen.getByTestId("pick-team-select"), { target: { value: "mine" } });
+      await click("simulate-day-button");
+      expect(screen.getByTestId("pick-team-select")).toBeDisabled();
+      expect(screen.getByTestId("pick-team-button")).toBeDisabled();
+      await act(async () => finish());
+      expect(screen.getByTestId("pick-team-button")).toBeEnabled();
+    });
+
     it("says why it could not be picked, and can be tried again", async () => {
       vi.mocked(manageTeam).mockRejectedValueOnce(new Error("Reload the page"));
       openSeason(null);
