@@ -46,6 +46,13 @@ export const paceOf = (track: ActorTrack, time: number): number => {
   return Math.hypot(to[0] - from[0], to[1] - from[1]) / PACE_SECONDS;
 };
 
+/** The person whose eyes the camera has. */
+export interface OwnBody {
+  track: ActorTrack;
+  /** Leaves out all of them, and not just the head. */
+  unseen: boolean;
+}
+
 /** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 export class ActorPool {
   private readonly entries = new Map<string, Entry>();
@@ -147,8 +154,16 @@ export class ActorPool {
     return missing !== undefined;
   }
 
-  /** `smaller` is how many times smaller than the viewer's this camera's picture is. */
-  update(script: PlayScript, time: number, camera: PerspectiveCamera, smaller = 1): void {
+  /**
+   * `own` is whoever the camera looks out of, whose head or whole body would be in the way.
+   * `smaller` is how many times smaller than the viewer's this camera's picture is.
+   */
+  update(
+    script: PlayScript,
+    time: number,
+    camera: PerspectiveCamera,
+    { own = null, smaller = 1 }: { own?: OwnBody | null; smaller?: number } = {},
+  ): void {
     this.frameNumber++;
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
@@ -168,10 +183,12 @@ export class ActorPool {
       if (time < SETTING_UP && !this.entries.has(keyOf(track))) continue;
       const entry = this.entryFor(track, script);
       entry.usedAt = this.frameNumber;
+      entry.character.setHeadless?.(track === own?.track);
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
       const distance = this.place(entry.character, track, time, camera, smaller);
-      if (distance < FACES_WITHIN)
+      if (distance < FACES_WITHIN && track !== own?.track)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
+      if (own?.unseen && track === own.track) entry.character.object.visible = false;
     }
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;
