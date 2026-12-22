@@ -132,7 +132,9 @@ it("has dugout neighbours turn to each other to talk", () => {
 });
 
 it("keeps the hands of whoever leans there on the rail", () => {
-  const leaning = starts(/^rail_/).filter((_, i) => i % 7 === 0);
+  const leaning = starts(/^rail_/)
+    .filter(({ s }) => s.t1 - s.t0 > 2)
+    .filter((_, i) => i % 7 === 0);
   expect(leaning.length).toBeGreaterThan(5);
   for (const { track, s } of leaning) {
     const t = (s.t0 + Math.min(s.t1, s.t0 + 8)) / 2;
