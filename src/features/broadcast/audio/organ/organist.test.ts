@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
+import { accompany } from "./accompany";
+import { arrange, shortestSeconds } from "./arrange";
 import { createOrganIdentity } from "./identity";
 import { createOrganist } from "./organist";
 import { REPERTOIRE } from "./repertoire";
@@ -53,7 +55,7 @@ describe("organist", () => {
     });
   });
 
-  // Seconds the cues allow while the teams change sides: Brisk at its shortest and usual, then Fast.
+  // Seconds the cues allow while the teams change sides: Brisk when short and as usual, then Fast.
   it.each([3.27, 4.2, 1.97])("fits a varied tune into a %s second change of sides", (seconds) => {
     PARKS.forEach((park) => {
       const organist = organistFor(park);
@@ -69,12 +71,39 @@ describe("organist", () => {
     });
   });
 
-  it("keeps brief tunes out of waits with room for a longer one", () => {
-    for (const piece of ["half_inning", "pregame", "pitching_change"] as const) {
-      const organist = organistFor("Dune Owls");
-      for (let i = 0; i < 30; i++) expect(organist.choose(piece, 17)!.tune.brief).toBeFalsy();
+  it.each<[OrganPiece, number]>([
+    ["half_inning", 1.97],
+    ["half_inning", 2.86],
+    ["half_inning", 5.31],
+    ["pregame", 1.97],
+    ["pregame", 4.86],
+    ["pregame", 5.32],
+    ["pitching_change", 1.97],
+    ["stretch", 1.97],
+    ["stretch", 2.71],
+  ])("has %s music for a wait of %s seconds, however slow or fast the organist", (piece, wait) => {
+    for (const tempo of [0.95, 1, 1.07]) {
+      const house = { ...createOrganIdentity("Mesa Foxes"), tempo };
+      expect(createOrganist("any", house).choose(piece, wait), `tempo ${tempo}`).not.toBeNull();
     }
   });
+
+  it.each(["half_inning", "pregame", "pitching_change", "stretch"] as const)(
+    "leaves a brief %s out as soon as a longer tune fits, and never repeats it to fill time",
+    (piece) => {
+      const house = { ...createOrganIdentity("Mesa Foxes"), tempo: 1 };
+      const long = REPERTOIRE[piece].filter((tune) => !tune.brief);
+      const enough = Math.min(...long.map((tune) => shortestSeconds(tune, 1)));
+      const organist = createOrganist("any", house);
+      for (let i = 0; i < 12; i++) {
+        expect(organist.choose(piece, enough + 0.01)!.tune.brief).toBeFalsy();
+      }
+      for (const tune of REPERTOIRE[piece].filter(({ brief }) => brief)) {
+        const { duration } = arrange(tune, { maxSeconds: 30, tempo: 1, transpose: 0 })!;
+        expect(duration).toBeCloseTo(shortestSeconds(tune, 1), 5);
+      }
+    },
+  );
 
   it("finishes every brief tune on its home chord", () => {
     const brief = Object.values(REPERTOIRE)
@@ -84,7 +113,14 @@ describe("organist", () => {
     brief.forEach((tune) => {
       const last = parseMelody(tune).at(-1)!;
       expect((last.midi - parseChord(tune.key).root) % 12, tune.id).toBe(0);
-      expect(parseChords(tune).at(-1)!.root, tune.id).toBe(parseChord(tune.key).root);
+      const home = parseChords(tune).at(-1)!;
+      expect(home.root, tune.id).toBe(parseChord(tune.key).root);
+      // Heard, not only written: something under the melody sounds that chord.
+      const under = accompany(tune.accompaniment, [home], tune.meter);
+      expect(
+        under.map(({ part }) => part),
+        tune.id,
+      ).toContain("chord");
     });
   });
 
