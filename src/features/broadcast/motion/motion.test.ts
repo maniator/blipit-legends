@@ -419,8 +419,8 @@ describe("swings by where the ball goes", () => {
   });
 
   it("stays within what joints can do, and ends the same way for the run to first", () => {
-    const end = at(swingTo(0, 0), duration).handL;
     for (const style of [0, 1 / 16]) {
+      const end = at(swingTo(0, 0, style), duration).handL;
       for (const [pull, loft] of [
         [1, 1],
         [1, -1],

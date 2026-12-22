@@ -153,7 +153,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       helper.go({ t0: breaks, t1, via: [stop], yaw: yawToward(stop, step), then: "field_ready" });
     } else {
       const inbound = draft.get(cover);
-      const breaks = contactAt + 0.35;
+      const breaks = contactAt + COVERS_AFTER;
       const reachable = breaks + 1.1 + distance(inbound.where(breaks).at, spot) / 5.6;
       const release = Math.max(ready, reachable - throwTime(metres));
       arrive = release + throwTime(metres);
@@ -280,7 +280,7 @@ const advanceSafely = (
     const flightTime = throwTime(distance(from, bagSpot(bag)));
     const late = target ? target.arrive + vary.range(0.18, 0.7) : 0;
     const pin = draft.get(cover);
-    const breaks = contactAt + 0.35;
+    const breaks = contactAt + COVERS_AFTER;
     const covered = breaks + 1.1 + distance(pin.where(breaks).at, bagSpot(bag)) / 5.6;
     const release = Math.max(freeAt, late - flightTime, covered - flightTime);
     const arrive = release + flightTime;

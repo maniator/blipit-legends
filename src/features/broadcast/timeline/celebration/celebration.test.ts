@@ -312,6 +312,28 @@ describe("celebrations", () => {
     }
   });
 
+  it("gives everyone on a home run trot room to pass the infielders", () => {
+    const close: string[] = [];
+    for (const script of only(all, homer)) {
+      if (script.event.kind !== "pitch") continue;
+      const infield = script.actors.filter(({ role }) => /^(1B|2B|SS|3B)$/.test(role));
+      const trotting = script.actors.filter(({ role }) => /^(batter|runner_)/.test(role));
+      for (const runner of trotting)
+        for (let t = script.revealAt - 4; t < script.duration; t += 0.1) {
+          // Past the last bag they are home, among the others.
+          if (!shownAt(runner, t) || distance(at(runner, t), [0, 0]) < 6) continue;
+          for (const fielder of infield) {
+            const metres = distance(at(runner, t), at(fielder, t));
+            if (metres < 1)
+              close.push(
+                `${label(script)} ${runner.role} ${fielder.role} ${t.toFixed(1)} ${metres.toFixed(2)}`,
+              );
+          }
+        }
+    }
+    expect(close).toEqual([]);
+  });
+
   it("leaves nobody standing inside anybody else", () => {
     const inside: string[] = [];
     for (const script of all)

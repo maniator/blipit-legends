@@ -50,6 +50,24 @@ describe("fielders away from the ball", () => {
     }
   });
 
+  it("step back for a home run trot only once the ball is out, or a runner is on them", () => {
+    let moved = 0;
+    for (const script of film("homerun"))
+      for (const { role, segments } of script.actors) {
+        if (!INFIELD.has(role)) continue;
+        for (const { motion, t0 } of segments) {
+          if (motion !== "field_shuffle") continue;
+          moved += 1;
+          const on = script.actors.some(
+            (runner) =>
+              role === "3B" && /^runner_/.test(runner.role) && Math.abs(t0 - script.revealAt) < 3,
+          );
+          if (!on) expect(t0, `#${script.event.seq} ${role}`).toBeGreaterThan(script.revealAt);
+        }
+      }
+    expect(moved).toBeGreaterThan(0);
+  });
+
   it.each(["homerun", "single", "double"])("nobody is left in a crouch after a %s", (result) => {
     for (const script of film(result)) {
       const end = script.duration - 0.1;
