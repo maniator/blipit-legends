@@ -1,26 +1,16 @@
+import { deriveSeasonValues } from "@blipit/league";
 import type {
   SeasonGameRecord,
   SeasonPlayerStateRecord,
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
-import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { patchStored, readStored } from "@feat/league/utils/seasonLock";
 import type { RxDocument } from "rxdb";
 
 import type { BallgameDb } from "@storage/db";
 
-/** How rested one pitcher is once a game is over. */
-export type PitcherRest = Pick<
-  SeasonPlayerStateRecord,
-  "id" | "pitcherDaysRest" | "pitcherAvailability" | "pitcherStartsThisSeason"
->;
-
-/** What `applySeasonGameResult` adds to a boxscore so that the season can catch up from it. */
-interface SettledBoxscore {
-  /** Keyed by seasonTeamId. */
-  pitcherRest?: Record<string, PitcherRest[]>;
-}
+export type { PitcherRest } from "@blipit/league";
 
 /** Patches a document only when something differs, because every write wakes the live pages. */
 async function patchIfChanged<T extends object>(
@@ -49,14 +39,12 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
   ]);
   if (!seasonDoc) return;
 
-  const games = storedGames.sort((a, b) => a.gameDay - b.gameDay);
-  const completed = games.filter((game) => game.status === "completed");
-
-  // ── Team records ──────────────────────────────────────────────────────────
-  const standings = deriveStandings(
-    completed,
+  const { standings, pitcherRest, nextGameDay } = deriveSeasonValues(
+    storedGames,
     teamDocs.map((doc) => doc.id),
   );
+
+  // ── Team records ──────────────────────────────────────────────────────────
   const teamDocById = new Map(teamDocs.map((doc) => [doc.id, doc]));
   for (const { seasonTeamId, wins, losses, ties, runDifferential } of standings) {
     await patchIfChanged<SeasonTeamRecord>(teamDocById.get(seasonTeamId) ?? null, {
@@ -68,22 +56,14 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
   }
 
   // ── Pitcher rest, as the last game of each team left it ───────────────────
-  const rest: PitcherRest[] = teamDocs.flatMap(({ id }) => {
-    const lastGame = completed.findLast(
-      (game) => game.homeSeasonTeamId === id || game.awaySeasonTeamId === id,
-    );
-    return (lastGame?.boxscore as SettledBoxscore | null | undefined)?.pitcherRest?.[id] ?? [];
-  });
-  const stateDocs = await db.seasonPlayerState.findByIds(rest.map(({ id }) => id)).exec();
-  for (const { id, ...values } of rest) {
+  const stateDocs = await db.seasonPlayerState.findByIds(pitcherRest.map(({ id }) => id)).exec();
+  for (const { id, ...values } of pitcherRest) {
     await patchIfChanged<SeasonPlayerStateRecord>(stateDocs.get(id) ?? null, values);
   }
 
   // ── Current day: the first one with a game left ───────────────────────────
-  const nextDay =
-    games.find((game) => game.status !== "completed")?.gameDay ?? (games.at(-1)?.gameDay ?? -1) + 1;
-  if (nextDay > seasonDoc.currentGameDay) {
-    await patchStored(seasonDoc, { currentGameDay: nextDay });
+  if (nextGameDay > seasonDoc.currentGameDay) {
+    await patchStored(seasonDoc, { currentGameDay: nextGameDay });
   }
 
   // ── Champion, if that was the last game ───────────────────────────────────

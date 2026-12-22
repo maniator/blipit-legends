@@ -1,10 +1,10 @@
 /**
  * Unit tests for computePitcherFatigueUpdates.
  */
-import type { SeasonPlayerStateRecord } from "@feat/league/storage/types";
 import { describe, expect, it } from "vitest";
 
-import { computePitcherFatigueUpdates } from "./updatePitcherFatigue";
+import { computePitcherFatigueUpdates } from "./pitcherFatigue";
+import type { SeasonPlayerStateRecord } from "./types";
 
 const makePlayerState = (overrides: Partial<SeasonPlayerStateRecord>): SeasonPlayerStateRecord => ({
   id: `sps_${overrides.playerId ?? "default"}`,
