@@ -33,6 +33,9 @@ const drops: Seen[] = [];
 const strides: Seen[] = [];
 /** Seconds someone who just stopped running stands with one foot in the air. */
 const frozen: Seen[] = [];
+/** Highest heel on the ground, degrees, and biggest change of one in a frame, as a run ends. */
+const tiptoes: Seen[] = [];
+const flicks: Seen[] = [];
 /** Fastest anybody still runs a moment before throwing the ball back to the pitcher, m/s. */
 const stops: Seen[] = [];
 
@@ -177,6 +180,25 @@ const watchStop = (script: PlayScript, track: ActorTrack, t1: number): void => {
   frozen.push({ where: label(script, track.role, t1), value: longest });
 };
 
+const watchHeels = (script: PlayScript, track: ActorTrack, t1: number): void => {
+  const where = label(script, track.role, t1);
+  for (const side of FEET) {
+    let [highest, quickest] = [0, 0];
+    let last: number | undefined;
+    for (let t = t1; t < t1 + 0.8; t += FRAME) {
+      const { pose } = sampleActor(track, t);
+      const heel = ((side === "l" ? pose.footRotL : pose.footRotR)[1] * 180) / Math.PI;
+      if (solePoint(pose, side)[1] < 0.012) {
+        highest = Math.max(highest, heel);
+        if (last !== undefined) quickest = Math.max(quickest, Math.abs(heel - last));
+      }
+      last = heel;
+    }
+    tiptoes.push({ where, value: highest });
+    flicks.push({ where, value: quickest });
+  }
+};
+
 const watch = (script: PlayScript, track: ActorTrack): void =>
   track.segments.forEach((seg, i) => {
     const { motion, t0, t1 } = seg;
@@ -209,6 +231,8 @@ const watch = (script: PlayScript, track: ActorTrack): void =>
     const next = track.segments[i + 1];
     if (/^(jog|run)$/.test(motion) && /^(stand|field_ready)$/.test(next?.motion ?? ""))
       watchStop(script, track, t1);
+    if (/^(jog|run|field_catch_run)$/.test(motion) && next?.motion === "stand")
+      if (next.t1 - next.t0 > 0.8) watchHeels(script, track, t1);
   });
 
 beforeAll(async () => {
@@ -309,6 +333,12 @@ it("nobody stops running with a foot in the air", () => {
   expect(frozen.filter(({ value }) => value > 0.28)).toEqual([]);
   const moments = frozen.filter(({ value }) => value > 0.2);
   expect(moments.length / frozen.length).toBeLessThan(0.01);
+});
+
+it("the heel of a foot that lands as a run ends comes down with the weight", () => {
+  expect(tiptoes.length).toBeGreaterThan(400);
+  expect(tiptoes.filter(({ value }) => value > 90)).toEqual([]);
+  expect(flicks.filter(({ value }) => value > 20)).toEqual([]);
 });
 
 it("nobody stops dead to throw the ball back to the pitcher", () => {
