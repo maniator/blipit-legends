@@ -66,6 +66,8 @@ const HIP_SHARE = 0.76;
 const STEP_LENGTH = 1.1;
 /** Soles higher than this are in the air. */
 const AIRBORNE = 0.012;
+/** Seconds a foot that is in the air as someone comes to a stop takes to its first spot. */
+const LANDS_WITHIN = 0.26;
 /** A foot closer to its new spot than this simply settles there. */
 const NEAR = 0.05;
 /** Seconds a pair of steps needs for a full shift of weight; quicker ones hardly shift it. */
@@ -217,7 +219,10 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   const local = clamp(progress, 0, 1) * pairs;
   const done = Math.min(pairs - 1, Math.floor(local));
   const { opened, closing, closed } = rhythmOf(work);
-  const [up, down] = first ? [0, opened] : [closing, closed];
+  const airborne = first && done === 0 && a.ball[1] > AIRBORNE;
+  const soon = (LANDS_WITHIN * pairs) / (work.seconds ?? Infinity);
+  const lands = airborne && soon > 0 ? Math.min(opened, soon) : opened;
+  const [up, down] = first ? [0, lands] : [closing, closed];
   const swing = clamp((local - done - up) / (down - up), 0, 1);
   const uneven = unevenness(work);
   const [from, to] = [
