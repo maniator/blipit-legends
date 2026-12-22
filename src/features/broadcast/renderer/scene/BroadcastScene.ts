@@ -28,7 +28,7 @@ import { loadFilm } from "../finish/filmCurve";
 import { type Focus, focusFor } from "../finish/focus";
 import { PictureFinish } from "../finish/PictureFinish";
 import { LiveFeed } from "../seat/LiveFeed";
-import { SeatView } from "../seat/SeatView";
+import { OWN_BODY, SeatView } from "../seat/SeatView";
 import { ActorPool, SETTING_UP } from "./ActorPool";
 import { BallView } from "./BallView";
 import { comingDown, outOfSight } from "./comingDown";
@@ -85,11 +85,16 @@ const PIXEL_RATIO: Record<QualityLevel, { min: number; max: number }> = {
 /** Ultra draws finer than an ordinary monitor shows, which steadies thin lines and faces. */
 const ULTRA_FINER_THAN_SCREEN = 1.5;
 
+/** Metres from a camera at which the picture begins. */
+const NEAR = 0.3;
+/** Share of the way to whatever a television camera films that has nothing in it. */
+const CLEAR_AHEAD = 0.05;
+
 /** As many as people ever warm up with at once: pitcher, infield and outfield. */
 const SPARE_BALLS = 3;
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
-  readonly camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
+  readonly camera = new PerspectiveCamera(30, 16 / 9, NEAR, 900);
   private readonly scene = new Scene();
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
@@ -327,6 +332,8 @@ export class BroadcastScene {
           .filter(({ visible }) => frame.time >= visible[0] && frame.time <= visible[1])
           .map((track) => sampleRoot(track, frame.time).at),
       );
+      const filmed = Math.max(NEAR, this.rig.metres * CLEAR_AHEAD);
+      this.setNear(seated ? OWN_BODY : this.free ? NEAR : filmed);
       this.camera.updateMatrixWorld();
       if (seated)
         this.feed?.update({
@@ -352,6 +359,16 @@ export class BroadcastScene {
     const own = this.free !== null || seated;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     if (frame) this.portraits.watch(frame, this.camera);
+  }
+
+  /**
+   * Television cameras stand far away and nothing is right in front of them. Said to the graphics
+   * card, that tells hair from the helmet a few millimetres above it.
+   */
+  private setNear(near: number): void {
+    if (Math.abs(near / this.camera.near - 1) < 0.02) return;
+    this.camera.near = near;
+    this.camera.updateProjectionMatrix();
   }
 
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */

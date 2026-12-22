@@ -8,7 +8,13 @@ import type {
 } from "@feat/broadcast/renderer/types";
 import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import { faceFor } from "@feat/broadcast/timeline/moods";
-import { sampleActor, sampleBall, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
+import {
+  bottomHand,
+  sampleActor,
+  sampleBall,
+  sampleRoot,
+  toWorld,
+} from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
@@ -34,10 +40,6 @@ const keyOf = (track: ActorTrack): string => {
   const { head, glove } = track.equipment;
   return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
 };
-
-/** Left-handed hitters hold the knob end in the right hand, whichever hand they throw with. */
-export const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
-  segments[0]?.params.side === "L" ? "r" : "l";
 
 /** Metres a second over the ground, measured across a moment so that it changes smoothly. */
 const PACE_SECONDS = 0.2;

@@ -43,6 +43,7 @@ const limbAxis = (driver: string): Vector3 => {
 
 const IDENTITY = new Quaternion();
 const twist = new Quaternion();
+const holding = new Quaternion();
 
 /** The part of `q` that turns about `axis`. */
 export const twistAbout = (q: Quaternion, axis: Vector3, out: Quaternion): Quaternion => {
@@ -57,13 +58,52 @@ interface Helper {
   mode: string;
   share: number;
   axis: Vector3;
-  /** Where a finger joint ends up around a bat handle. */
-  closed: Quaternion | null;
+  finger: FingerJoint | null;
+}
+
+/** How one finger joint is turned when the hand hangs loose, makes a fist or holds a bat. */
+interface FingerJoint {
+  side: "l" | "r";
+  loose: Quaternion;
+  fist: Quaternion;
+  /** Around a handle, for each of the angles in `LEANS`. */
+  held: readonly Quaternion[];
+}
+
+/** Which way a handle runs through a hand, and how surely the hand is on it. */
+export interface Hold {
+  /** Degrees that the thumb's side of the handle lies toward the fingertips, from square. */
+  lean: number;
+  /** 0 is a hand that has nothing to do with the bat, 1 one that is closed around it. */
+  share: number;
 }
 
 const DEGREES = Math.PI / 180;
-/** How far the pose turns the knuckles and the thumb when a hand is closed on a handle. */
+/** How far the pose turns the knuckles and the thumb when a hand is closed. */
 const FULL_GRIP: Record<string, number> = { fingers: 80 * DEGREES, thumb: 30 * DEGREES };
+/** The grip at which a hand hangs loose. */
+const LOOSE = 0.45;
+const LEANS: readonly number[] = rig.leans;
+
+const quaternion = (values: readonly number[]): Quaternion => new Quaternion().fromArray(values);
+
+const fingerJoint = (helper: (typeof rig.helpers)[number]): FingerJoint | null =>
+  "held" in helper
+    ? {
+        side: helper.name.endsWith("_l") ? "l" : "r",
+        loose: quaternion(helper.loose!),
+        fist: quaternion(helper.fist!),
+        held: helper.held!.map(quaternion),
+      }
+    : null;
+
+/** A finger joint around a handle that leans this much. */
+const around = (held: readonly Quaternion[], lean: number, out: Quaternion): Quaternion => {
+  const next = LEANS.findIndex((at) => at >= lean);
+  if (next <= 0) return out.copy(held[next === 0 ? 0 : held.length - 1]);
+  const share = (lean - LEANS[next - 1]) / (LEANS[next] - LEANS[next - 1]);
+  return out.slerpQuaternions(held[next - 1], held[next], share);
+};
 
 /** One character's bones: the pose contract's, plus helpers for full joints and single fingers. */
 export class CharacterRig {
@@ -99,8 +139,9 @@ export class CharacterRig {
       mode: h.mode,
       share: h.share,
       axis: limbAxis(h.driver),
-      closed: "closed" in h ? new Quaternion().fromArray(h.closed as number[]) : null,
+      finger: fingerJoint(h),
     }));
+    for (const h of rig.helpers) if ("scale" in h) this.bone(h.name).scale.setScalar(h.scale!);
   }
 
   bone(name: string): Bone {
@@ -114,12 +155,14 @@ export class CharacterRig {
     for (const name of BONES) {
       this.bone(name).quaternion.fromArray(pose.rotations[name] as Quat as unknown as number[]);
     }
-    for (const { bone, driver, mode, share, axis, closed } of this.helpers) {
+    for (const { bone, driver, mode, share, axis, finger } of this.helpers) {
       const q = driver.quaternion;
-      if (closed) {
+      if (finger) {
         const angle = 2 * Math.acos(Math.min(1, Math.abs(q.w)));
         const grip = Math.min(1, angle / FULL_GRIP[driver.name.slice(0, -2)]);
-        bone.quaternion.identity().slerp(closed, grip);
+        if (grip < LOOSE) bone.quaternion.identity().slerp(finger.loose, grip / LOOSE);
+        else
+          bone.quaternion.slerpQuaternions(finger.loose, finger.fist, (grip - LOOSE) / (1 - LOOSE));
       } else if (mode === "swing") {
         // Leave the limb's own roll out, or hips and shoulders wring like a towel.
         twistAbout(q, axis, twist).invert();
@@ -131,6 +174,15 @@ export class CharacterRig {
       } else {
         bone.quaternion.identity().slerp(q, share);
       }
+    }
+  }
+
+  /** Closes a hand around a handle. Call after `apply`, which leaves the fingers as if empty. */
+  hold(side: "l" | "r", { lean, share }: Hold): void {
+    if (share <= 0) return;
+    for (const { bone, finger } of this.helpers) {
+      if (finger?.side === side)
+        bone.quaternion.slerp(around(finger.held, lean, holding), Math.min(1, share));
     }
   }
 

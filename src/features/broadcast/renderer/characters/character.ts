@@ -1,9 +1,11 @@
+import { REST_HANDS } from "@feat/broadcast/motion/skeleton";
 import skeletonRest from "@feat/broadcast/motion/skeletonRest.json";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
 import type { Character, CharacterSpec, QualityLevel } from "@feat/broadcast/renderer/types";
 import {
   type BufferGeometry,
   Group,
+  MathUtils,
   Matrix4,
   Mesh,
   type MeshStandardMaterial,
@@ -68,6 +70,10 @@ const gripOffset = (side: "l" | "r"): Vector3 => {
   return new Vector3(grip[0] - wrist[0], grip[1] - wrist[1], grip[2] - wrist[2]);
 };
 const GRIPS = { l: gripOffset("l"), r: gripOffset("r") };
+/** Metres between a handle and the middle of a hand that has it, and of one that has let go. */
+const ON_HANDLE = [0.012, 0.045] as const;
+/** The part of the bat that a hand can hold, in metres from the bottom hand. */
+const HANDLE = [-0.1, 0.3] as const;
 
 export const chooseLevel = (
   metres: number,
@@ -154,18 +160,19 @@ export const createCharacter = (
   const handTurn = new Quaternion();
 
   /** Rotation and position of a bone in the actor's frame, from the bone chain alone. */
-  const trace = (from: typeof hands.l, position: Vector3, rotation: Quaternion) => {
+  const trace = (from: typeof hands.l, position: Vector3, rotation: Quaternion): Quaternion => {
     rotation.identity();
     position.set(0, 0, 0);
     for (let bone = from; ; bone = bone.parent as typeof bone) {
       position.applyQuaternion(bone.quaternion).add(bone.position);
       rotation.premultiply(bone.quaternion);
-      if (bone === rig.root) break;
+      if (bone === rig.root) return rotation;
     }
   };
   const locate = (side: "l" | "r", rotation: Quaternion) => trace(hands[side], at[side], rotation);
 
   const grip = new Vector3();
+  const middle = new Vector3();
   const asked = new Vector3();
   const aside = new EasedOffset();
   const outward = new Vector3();
@@ -188,6 +195,22 @@ export const createCharacter = (
       ...legs[name],
     }));
     clearOfLeg(along, grip, posed, outward);
+  };
+
+  /** Closes a hand on the handle that runs through `grip` along `along`, if it is there. */
+  const closeHand = (side: "l" | "r", rotation: Quaternion) => {
+    middle.copy(GRIPS[side]).applyQuaternion(rotation).add(at[side]).sub(grip);
+    const up = middle.dot(along);
+    if (up < HANDLE[0] || up > HANDLE[1]) return;
+    const apart = middle.addScaledVector(along, -up).length();
+    const [on, off] = ON_HANDLE;
+    const share = 1 - Math.min(1, Math.max(0, (apart - on) / (off - on)));
+    const { direction } = REST_HANDS[side];
+    const reach = middle
+      .set(...direction)
+      .applyQuaternion(rotation)
+      .dot(along);
+    rig.hold(side, { lean: MathUtils.radToDeg(Math.asin(MathUtils.clamp(reach, -1, 1))), share });
   };
 
   const living = new LivingFace(spec.id);
@@ -251,12 +274,13 @@ export const createCharacter = (
       locate(bottom, handTurn);
       asked.copy(along);
       // Only a bat that points down can meet a leg, and at a run the leg swings past it.
-      if (along.y < 0 && (carry?.pace ?? 0) < STROLL[1]) {
-        grip.copy(GRIPS[bottom]).applyQuaternion(handTurn).add(at[bottom]);
-        keepClear(bottom);
-      }
+      grip.copy(GRIPS[bottom]).applyQuaternion(handTurn).add(at[bottom]);
+      if (along.y < 0 && (carry?.pace ?? 0) < STROLL[1]) keepClear(bottom);
       aside.ease(along.sub(asked), carry);
       along.add(asked).normalize();
+      closeHand(bottom, handTurn);
+      const other = bottom === "l" ? "r" : "l";
+      closeHand(other, locate(other, turn));
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },

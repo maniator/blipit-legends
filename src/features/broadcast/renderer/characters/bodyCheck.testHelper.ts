@@ -4,7 +4,7 @@ import type { BodyPose } from "@feat/broadcast/motion/types";
 import type { Physique } from "@feat/broadcast/timeline/physique";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { Matrix4, Texture, TextureLoader, Vector3 } from "three";
+import { Matrix4, Quaternion, Texture, TextureLoader, Vector3 } from "three";
 import { vi } from "vitest";
 
 import type { PartGeometry, PartSet } from "./assets";
@@ -69,6 +69,22 @@ export interface Inside {
   at?: number[];
 }
 
+export interface BatInside {
+  what: "head" | "trunk" | "leg" | "forearm";
+  /** Metres, and how far up the bat from the bottom hand. */
+  depth: number;
+  up: number;
+}
+/** Metres from the bottom hand's grip, and how thick a bat is there. */
+const BAT_SHAPE = [
+  [-0.07, 0.024], [-0.04, 0.013], [0.1, 0.012], [0.18, 0.013], [0.26, 0.015], [0.34, 0.019],
+  [0.42, 0.024], [0.5, 0.029], [0.58, 0.032], [0.66, 0.033], [0.74, 0.032],
+] as const; // prettier-ignore
+/** A helmet, seen from the head joint, and the middle of a forearm in a sleeve. */
+const SKULL = new Vector3(0, 0.12, 0.02);
+const SKULL_RADIUS = 0.12;
+const FOREARM_RADIUS = 0.04;
+
 export interface Worn {
   glove: "none" | "field" | "mitt";
   throws: "L" | "R";
@@ -122,8 +138,8 @@ export class BodyCheck {
     return new Vector3().setFromMatrixPosition(this.rig.bone(name).matrixWorld);
   }
 
-  /** The deepest point of each hand, glove and forearm that is inside the trunk or a leg. */
-  look(pose: BodyPose, physique: Physique, { glove, throws }: Worn): Inside[] {
+  /** Puts the bones where the pose has them, and gives the triangles of the trunk and the legs. */
+  private body(pose: BodyPose, physique: Physique): Float64Array {
     this.rig.apply(solvePose(pose, REST_SKELETON));
     this.rig.root.updateMatrixWorld(true);
     RIG_BONES.forEach((name, i) =>
@@ -141,7 +157,62 @@ export class BodyCheck {
         triangles.push(corners.map((i) => points[i]));
       }
     }
-    const soup = Float64Array.from(triangles.flatMap((t) => t.flatMap((v) => v.toArray())));
+    return Float64Array.from(triangles.flatMap((t) => t.flatMap((v) => v.toArray())));
+  }
+
+  /**
+   * How deep a bat is inside its owner's clothes, head and forearms. `from` and `along` give the
+   * middle of the bottom hand's grip and the way the bat is really drawn, in the body's own frame.
+   */
+  bat(
+    pose: BodyPose,
+    physique: Physique,
+    { from, along }: { from: Vector3; along: Vector3 },
+  ): BatInside[] {
+    const soup = this.body(pose, physique);
+    const joints = CORE.map((names) => names.map((name) => this.jointAt(name)));
+    const head = this.jointAt("head").add(
+      SKULL.clone().applyQuaternion(this.rig.bone("head").getWorldQuaternion(new Quaternion())),
+    );
+    const found: BatInside[] = [];
+    const add = (what: BatInside["what"], depth: number, up: number) => {
+      const known = found.find((f) => f.what === what);
+      if (depth > (known?.depth ?? 0)) {
+        if (known) Object.assign(known, { depth, up });
+        else found.push({ what, depth, up });
+      }
+    };
+    const aside = new Vector3(0.3, 0.5, 0.8).cross(along).normalize();
+    for (const [up, radius] of BAT_SHAPE) {
+      const middle = from.clone().addScaledVector(along, up);
+      add("head", SKULL_RADIUS + radius - middle.distanceTo(head), up);
+      // Closer to the hands than this the forearm belongs beside the bat.
+      if (up > 0.2)
+        for (const side of ["l", "r"])
+          add(
+            "forearm",
+            FOREARM_RADIUS +
+              radius -
+              toEdge(middle, this.jointAt(`lowerarm_${side}`), this.jointAt(`hand_${side}`)),
+            up,
+          );
+      if (!joints.some(([a, b]) => toEdge(middle, a, b) < THICKEST)) continue;
+      for (let i = 0; i < 6; i++) {
+        const point = aside
+          .clone()
+          .applyAxisAngle(along, (i * Math.PI) / 3)
+          .multiplyScalar(radius)
+          .add(middle);
+        const depth = depthInside(point, soup);
+        if (depth > 0) add(point.y > this.jointAt("pelvis").y ? "trunk" : "leg", depth, up);
+      }
+    }
+    return found;
+  }
+
+  /** The deepest point of each hand, glove and forearm that is inside the trunk or a leg. */
+  look(pose: BodyPose, physique: Physique, { glove, throws }: Worn): Inside[] {
+    const soup = this.body(pose, physique);
     const joints = CORE.map((names) => names.map((name) => this.jointAt(name)));
     const near = (point: Vector3) =>
       joints.some(([from, to]) => toEdge(point, from, to) < THICKEST);

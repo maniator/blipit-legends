@@ -1,12 +1,11 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
-import { handPoint, sampleActor } from "@feat/broadcast/timeline/sampling";
+import { bottomHand, handPoint, sampleActor } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { Scene } from "three";
 import { LatheGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3 } from "three";
 
 import { movesByItself } from "../finish/moving";
-import { bottomHand } from "./ActorPool";
 
 /** Radius along a 33.5 inch bat, from the knob up, in metres. */
 const PROFILE: readonly (readonly [radius: number, along: number])[] = [

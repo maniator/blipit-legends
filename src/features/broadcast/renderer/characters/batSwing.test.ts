@@ -1,7 +1,7 @@
 import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
-import { bottomHand, paceOf } from "@feat/broadcast/renderer/scene/ActorPool";
+import { paceOf } from "@feat/broadcast/renderer/scene/ActorPool";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { sampleActor } from "@feat/broadcast/timeline/sampling";
+import { bottomHand, sampleActor } from "@feat/broadcast/timeline/sampling";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { ActorTrack } from "@feat/broadcast/timeline/types";

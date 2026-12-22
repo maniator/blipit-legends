@@ -1,7 +1,8 @@
-"""Finger joints, and how each one bends to close a hand around a bat handle.
+"""Finger joints, and how each one bends to hold a bat, to hang loose and to make a fist.
 
-The hands come from Rocketbox. `solve` finds joint angles that lay every finger segment against a
-cylinder where the motion library holds the bat, within the range real fingers have.
+The hands come from Rocketbox. `holds` lays the skin of every finger against a bat handle where the
+motion library holds it, once for each of several angles between the handle and the hand, because
+that angle changes all the way through a swing.
 """
 
 import numpy as np
@@ -9,9 +10,19 @@ import numpy as np
 FINGERS = ("thumb", "index", "middle", "ring", "pinky")
 HANDLE = 0.0128  # radius of a taped handle, metres
 DEGREE = np.pi / 180
-# Half thickness of the flesh at the middle of each segment.
-FLESH = {"index": (0.0095, 0.0080, 0.0072), "middle": (0.0095, 0.0080, 0.0072), "ring": (0.0095, 0.0080, 0.0072), "pinky": (0.0085, 0.0070, 0.0062)}
-RELAXED = np.array([62, 78, 48]) * DEGREE
+# How far the thumb's side of the handle lies toward the fingertips, in degrees from square.
+LEANS = (-20, 0, 12, 30)
+# The avatars have slim office fingers. In a batting glove, clenched, they are fuller than that.
+SCALE = {"thumb": 1.08, "index": 1.15, "middle": 1.15, "ring": 1.15, "pinky": 1.15}
+# Between the middles of two fingers that lie against each other around a handle.
+APART = 0.0195
+ORDER = {"index": 1.5, "middle": 0.5, "ring": -0.5, "pinky": -1.45}
+# Bends in degrees: knuckle, middle joint, last joint.
+EASY = {"index": (25, 65, 34), "middle": (30, 75, 38), "ring": (30, 78, 38), "pinky": (25, 75, 38)}
+LOOSE = {"index": (24, 34, 20), "middle": (28, 36, 22), "ring": (28, 38, 22), "pinky": (28, 36, 24)}
+FIST = {"index": (68, 88, 48), "middle": (68, 90, 48), "ring": (66, 88, 46), "pinky": (62, 84, 44)}
+# Sideways, in degrees toward the thumb: the avatars stand with their fingers spread.
+GATHER = {"index": -10, "middle": -4, "ring": 2, "pinky": 8}
 
 
 def frame(x, y):
@@ -28,100 +39,153 @@ def spin(axis, angle):
 
 
 def quaternion(r):
-    from mathutils import Matrix
+    from scipy.spatial.transform import Rotation
 
-    q = Matrix(r.tolist()).to_quaternion()
-    return [q.x, q.y, q.z, q.w]
-
-
-def chain(points, turns):
-    """Joints and tip of a finger after bending joint k by turns[k]."""
-    r, at, out = np.eye(3), points[0], [points[0]]
-    for k in range(3):
-        r = r @ turns[k]
-        at = at + r @ (points[k + 1] - points[k])
-        out.append(at)
-    return np.array(out)
+    return Rotation.from_matrix(r).as_quat(canonical=True).tolist()
 
 
-def solve(fingers, centre, handle):
-    """Turns per joint. x runs to the knuckles, y to the thumb and z out of the palm."""
-    from scipy.optimize import least_squares
-
-    handle = handle / np.linalg.norm(handle)
-    gap = lambda p: np.linalg.norm((p - centre) - np.outer((p - centre) @ handle, handle), axis=1) - HANDLE  # noqa: E731
-    out = {}
-    for name in FINGERS[1:]:
-        points = fingers[name]
-        d = points[1] - points[0]
-        axis = np.cross(d, [0, 0, 1.0])
-        flesh = np.array(FLESH[name])
-
-        def turns(x, axis=axis):
-            return [spin([0, 0, 1], x[3]) @ spin(axis, x[0]), spin(axis, x[1]), spin(axis, x[2])]
-
-        def miss(x, points=points, flesh=flesh):
-            p = chain(points, turns(x))
-            middle = np.array([p[0] * 0.45 + p[1] * 0.55, (p[1] + p[2]) / 2, p[2] * 0.45 + p[3] * 0.55])
-            return np.r_[(gap(middle) - flesh) * 1000, 2.2 * (x[:3] - RELAXED), 6 * x[3]]
-
-        x = least_squares(miss, [*RELAXED, 0], bounds=([0, 0, 0, -0.12], [92 * DEGREE, 108 * DEGREE, 72 * DEGREE, 0.12])).x
-        out[name] = turns(x)
-        print(f"{name:7}", (x[:3] / DEGREE).round(), "gap mm", (gap(chain(points, out[name])[1:]) * 1000).round(1))
-
-    points = fingers["thumb"]
-    fold = np.cross(points[1] - points[0], points[2] - points[1])
-
-    def thumb(x):
-        return [spin([1, 0, 0], x[0]) @ spin([0, 1, 0], x[1]) @ spin([0, 0, 1], x[2]), spin(fold, x[3]), spin(fold, x[4])]
-
-    def miss(x):
-        p = chain(points, thumb(x))
-        d = p[3] - centre
-        out_from = d - handle * (d @ handle)
-        want = np.array([0.15, 0, 1.0]) / np.hypot(0.15, 1)  # over the top, meeting the fingertips
-        middle = np.array([(p[1] + p[2]) / 2, (p[2] + p[3]) / 2, p[3]])
-        return np.r_[
-            (gap(middle) - [0.0125, 0.0105, 0.0100]) * 900, (d @ handle - 0.036) * 250,
-            (out_from / np.linalg.norm(out_from) - want) * 4, 0.8 * x[:3], 0.5 * (x[3] - 10 * DEGREE), 0.5 * (x[4] - 25 * DEGREE),
-        ]  # fmt: skip
-
-    limits = ([-1.1, -1.1, -1.1, -10 * DEGREE, -5 * DEGREE], [1.1, 1.1, 1.1, 60 * DEGREE, 75 * DEGREE])
-    best = min((least_squares(miss, [0, 0.3 * s, 0, 0.2, 0.4], bounds=limits) for s in (1, -1)), key=lambda r: r.cost)
-    out["thumb"] = thumb(best.x)
-    print("thumb  ", (best.x / DEGREE).round(), "gap mm", (gap(chain(points, out["thumb"])[1:]) * 1000).round(1))
-    return out
-
-
-def finger_bones(path, joints, hands):
-    """[(name, parent, position, driver, closed quaternion)] for both hands of an avatar."""
+def finger_bones(path, joints):
+    """[(name, parent, position, driver)] for both hands of an avatar."""
     from rocketbox import load
 
     raw = load(path)
     at = lambda bone: raw["heads"][raw["bones"].index(f"Bip01 L {bone}")]  # noqa: E731
     knuckles = np.mean([at(f"Finger{k}") for k in (1, 2, 3, 4)], 0)
     own = frame(knuckles - at("Hand"), at("Finger0") - at("Hand"))
-    local = lambda p: (p - at("Hand")) @ own  # noqa: E731
-    fingers = {}
-    for k, name in enumerate(FINGERS):
-        points = [local(at(f"Finger{k}{j}")) for j in ("", "1", "2")]
-        weight = raw["w"][:, raw["bones"].index(f"Bip01 L Finger{k}2")]
-        axis = points[2] - points[1]
-        axis = axis / np.linalg.norm(axis)
-        reach = ((local(raw["v"][weight > 0.6]) - points[2]) @ axis).max()
-        fingers[name] = [*points, points[2] + axis * reach * 0.93]
-    wrist, hand = joints["hand_l"], hands["hand_l"]
+    wrist = joints["hand_l"]
     ours = frame(joints["fingers_l"] - wrist, joints["thumb_l"] - wrist)
-    # Bats rarely cross square to the hand; most of the swing leans a little toward the heel.
-    handle = np.cross(hand["palm"], hand["direction"]) @ ours + [-0.10, 0, 0]
-    closed = solve(fingers, (np.array(hand["grip"]) - wrist) @ ours, handle)
     out = []
     for s, flip in (("l", 1), ("r", -1)):
-        for name in FINGERS:
-            for k in range(3):
-                q = quaternion(ours @ closed[name][k] @ ours.T)
-                position = (wrist + ours @ fingers[name][k]) * [flip, 1, 1]
+        for i, name in enumerate(FINGERS):
+            for k, joint in enumerate(("", "1", "2")):
+                position = (wrist + ours @ ((at(f"Finger{i}{joint}") - at("Hand")) @ own)) * [flip, 1, 1]
                 parent = f"hand_{s}" if k == 0 else f"{name}_{k}_{s}"
                 driver = f"{'thumb' if name == 'thumb' else 'fingers'}_{s}"
-                out.append((f"{name}_{k + 1}_{s}", parent, position, driver, [q[0], q[1] * flip, q[2] * flip, q[3]]))
+                out.append((f"{name}_{k + 1}_{s}", parent, position, driver))
+    return out
+
+
+class Hand:
+    """The left hand: x runs to the knuckles, y to the thumb and z out of the palm."""
+
+    def __init__(self, part, names, positions, joints, rest):
+        direction, palm = np.array(rest["direction"]), np.array(rest["palm"])
+        self.wrist = joints["hand_l"]
+        thumbward = np.cross(palm, direction)
+        self.axes = frame(direction, thumbward * np.sign(thumbward @ (joints["thumb_l"] - self.wrist)))
+        # A mirrored frame would turn every joint backward.
+        assert self.axes[:, 2] @ palm > 0.99
+        self.grip = self.local(np.array(rest["grip"]))
+        self.points, self.flesh = {}, {}
+        v = self.local(part.v)
+        for name in FINGERS:
+            at = [self.local(np.array(positions[f"{name}_{k}_l"])) for k in (1, 2, 3)]
+            weight = [part.w[:, names.index(f"{name}_{k}_l")] for k in (1, 2, 3)]
+            self.flesh[name] = [v[weight[k] > 0.7] - at[k] for k in range(3)]
+            ahead = (at[2] - at[1]) / np.linalg.norm(at[2] - at[1])
+            self.points[name] = [*at, at[2] + ahead * (self.flesh[name][2] @ ahead).max()]
+
+    def local(self, p):
+        return (p - self.wrist) @ self.axes
+
+    def turns(self, name, x):
+        """Rotation of each joint in turn, from its bends."""
+        p = self.points[name]
+        if name == "thumb":
+            fold = np.cross(p[1] - p[0], p[2] - p[1])
+            return [spin([1, 0, 0], x[0]) @ spin([0, 1, 0], x[1]) @ spin([0, 0, 1], x[2]), spin(fold, x[3]), spin(fold, x[4])]
+        axis = np.cross(p[1] - p[0], [0, 0, 1.0])
+        return [spin([0, 0, 1], x[3]) @ spin(axis, x[0]), spin(axis, x[1]), spin(axis, x[2])]
+
+    def bend(self, name, x):
+        """The joints and tip, and the skin of each segment, after bending."""
+        p, r, at = self.points[name], np.eye(3) * SCALE[name], self.points[name][0]
+        joints, skin = [at], []
+        for k, turn in enumerate(self.turns(name, x)):
+            r = r @ turn
+            skin.append(self.flesh[name][k] @ r.T + at)
+            at = at + r @ (p[k + 1] - p[k])
+            joints.append(at)
+        return np.array(joints), skin
+
+    def world(self, turns):
+        return [quaternion(self.axes @ r @ self.axes.T) for r in turns]
+
+
+def bends(x):
+    return np.array([*x[:3], x[3] if len(x) > 3 else 0]) * DEGREE
+
+
+def hold(hand, lean, before):
+    """Bends that close the hand around a handle, close to those for another lean where possible."""
+    from scipy.optimize import least_squares
+
+    along = np.array([np.sin(lean * DEGREE), np.cos(lean * DEGREE), 0])
+    off = lambda p: (p - hand.grip) - np.outer((p - hand.grip) @ along, along)  # noqa: E731
+    gap = lambda p: np.sort(np.linalg.norm(off(p), axis=1) - HANDLE)[:4].mean()  # noqa: E731
+    middle = (hand.points["middle"][0] + hand.points["ring"][0]) / 2
+    out = {}
+    for name in FINGERS[1:]:
+        row = (middle - hand.grip) @ along + APART * ORDER[name]
+        easy = np.array(EASY[name]) * DEGREE
+
+        def miss(x, name=name, row=row, easy=easy):
+            joints, skin = hand.bend(name, x)
+            gaps = np.array([gap(s) for s in skin])
+            firm = np.where(gaps < 0, 5000, [350, 700, 700])
+            aside = ((joints[1:] - hand.grip) @ along - row) * 60
+            near = 7 * (x - before[name]) if before else [0]
+            return np.r_[gaps * firm, 2 * (x[:3] - easy), 5 * (x[2] - 0.5 * x[1]), 4 * x[3], aside, near]
+
+        limits = ([0, 0, 0, -0.35], [80 * DEGREE, 105 * DEGREE, 62 * DEGREE, 0.35])
+        starts = [bends(s) for s in ((5, 30, 20), (15, 60, 35), (25, 50, 30), (40, 60, 40), (5, 90, 40))]
+        out[name] = min((least_squares(miss, s, bounds=limits) for s in starts), key=lambda r: r.cost).x
+        print(f"{lean:4} {name:7}", (out[name] / DEGREE).round(), "gap mm", [round(float(gap(s)) * 1000, 1) for s in hand.bend(name, out[name])[1]])
+
+    fingers = [hand.bend(name, out[name])[0] for name in FINGERS[1:4]]
+
+    def miss_thumb(x):
+        joints, skin = hand.bend("thumb", x)
+        overlap = []
+        steps = np.linspace(0, 1, 5)[:, None]
+        for k in (1, 2):
+            own = joints[k] + (joints[k + 1] - joints[k]) * steps
+            for finger in fingers:
+                for a, b in zip(finger[:-1], finger[1:]):
+                    space = np.linalg.norm((a + (b - a) * steps)[:, None] - own[None], axis=2).min()
+                    overlap.append(min(0, space - 0.0185) * 2500)
+        gaps = np.array([gap(s) for s in skin[1:]])
+        tip = off(joints[3:])[0]
+        over = tip / np.linalg.norm(tip) - [0.35, 0, 0.94]  # over the top, toward the fingertips
+        near = 6 * (x - before["thumb"]) if before else [0]
+        return np.r_[
+            gaps * np.where(gaps < 0, 3000, [350, 150]), overlap, over * 4, ((joints[3] - hand.grip) @ along - 0.030) * 150,
+            1.5 * x[:3], x[3] - 0.35, x[4] - 0.5, near,
+        ]  # fmt: skip
+
+    limits = ([-1.2] * 3 + [-0.15, -0.1], [1.2] * 3 + [1.0, 1.3])
+    starts = ([0, 0.3, 0, 0.3, 0.5], [0, -0.3, 0, 0.3, 0.5], [0.3, 0, 0.3, 0.3, 0.5], [-0.3, 0, -0.3, 0.3, 0.5], [0, -0.6, 0, 0.3, 0.5])
+    out["thumb"] = min((least_squares(miss_thumb, s, bounds=limits) for s in starts), key=lambda r: r.cost).x
+    print(f"{lean:4} thumb  ", (out["thumb"] / DEGREE).round())
+    return out
+
+
+def holds(hand):
+    """For every finger bone: how it is turned when loose, in a fist, and on a handle at each of `LEANS`."""
+    square = hold(hand, 0, None)
+    held = [square if lean == 0 else hold(hand, lean, square) for lean in LEANS]
+    span = [np.concatenate(hand.bend(n, held[LEANS.index(12)][n])[1])[:, 1] for n in FINGERS[1:]]
+    print("fist, little finger to index, mm", round(min(s.min() for s in span) * 1000), round(max(s.max() for s in span) * 1000))
+    thumb = square["thumb"]
+    shapes = {name: (bends((*LOOSE[name], GATHER[name])), bends((*FIST[name], GATHER[name]))) for name in FINGERS[1:]}
+    shapes["thumb"] = (thumb * 0.35, thumb)
+    out = {}
+    for name in FINGERS:
+        poses = [*shapes[name], *(h[name] for h in held)]
+        turned = [hand.world(hand.turns(name, x)) for x in poses]
+        for s, flip in (("l", 1), ("r", -1)):
+            for k in range(3):
+                quats = [[round(c, 4) for c in (q[0], q[1] * flip, q[2] * flip, q[3])] for q in (t[k] for t in turned)]
+                scale = {"scale": SCALE[name]} if k == 0 else {}
+                out[f"{name}_{k + 1}_{s}"] = {**scale, "loose": quats[0], "fist": quats[1], "held": quats[2:]}
     return out

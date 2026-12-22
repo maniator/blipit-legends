@@ -2,6 +2,7 @@ import REST from "@feat/broadcast/motion/skeletonRest.json";
 import { BufferAttribute, BufferGeometry, Color } from "three";
 
 import type { PartGeometry, PartSet } from "./assets";
+import { withCuff } from "./battingGlove";
 import { DECAL_TILES } from "./decals";
 import { isOnHead, LARGER, settleHead } from "./head";
 import type { Outfit, Paint, Piece } from "./outfit";
@@ -84,7 +85,9 @@ export const assemble = (
 ): BufferGeometry => {
   const chosen = pieces.flatMap((piece) => {
     const part = parts.get(piece.part);
-    return part ? [{ piece, part }] : [];
+    if (!part) return [];
+    const cuffed = piece.part === "hand" && outfit.paints.hand?.covers;
+    return [{ piece, part: cuffed ? withCuff(part) : part }];
   });
   const vertices = chosen.reduce((n, c) => n + c.part.count, 0);
   const corners = chosen.reduce((n, c) => n + c.part.index.length, 0);
