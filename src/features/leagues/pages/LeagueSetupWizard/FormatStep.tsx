@@ -2,6 +2,8 @@ import * as React from "react";
 
 import { SEASON_FORMATS } from "@blipit/league";
 import {
+  type PlayoffChoice,
+  PLAYOFFS,
   seasonFormatOf,
   type WizardAction,
   type WizardState,
@@ -54,7 +56,9 @@ const FormatStep: React.FunctionComponent<Props> = ({ state, dispatch }) => {
           </RadioRow>
           {chosen.hasDivisions && (
             <FieldHint>
-              Two leagues of two divisions, drawn at random. Rivals in a division meet more often.
+              Two leagues of two divisions, kept in later seasons. Rivals in a division meet more
+              often, and four teams of each league reach the playoffs. You can change the random
+              draw in a later step.
             </FieldHint>
           )}
         </div>
@@ -77,6 +81,27 @@ const FormatStep: React.FunctionComponent<Props> = ({ state, dispatch }) => {
           </RadioRow>
           <FieldHint aria-live="polite">{gamesInAll} games in all.</FieldHint>
         </div>
+        {!chosen.hasDivisions && (
+          <div role="radiogroup" aria-labelledby="playoffs-label" aria-describedby="playoffs-hint">
+            <FieldLabel as="div" id="playoffs-label">
+              Playoffs
+            </FieldLabel>
+            <RadioRow>
+              {(Object.keys(PLAYOFFS) as PlayoffChoice[]).map((playoffFormat) => (
+                <RadioOption key={playoffFormat}>
+                  <input
+                    type="radio"
+                    name="playoffs"
+                    checked={state.playoffFormat === playoffFormat}
+                    onChange={() => dispatch({ type: "SET_PLAYOFF_FORMAT", playoffFormat })}
+                  />
+                  {PLAYOFFS[playoffFormat].label}
+                </RadioOption>
+              ))}
+            </RadioRow>
+            <FieldHint id="playoffs-hint">{PLAYOFFS[state.playoffFormat].hint}</FieldHint>
+          </div>
+        )}
       </FieldGroup>
     </StepContainer>
   );

@@ -203,6 +203,8 @@ export const SummaryKey = styled.dt`
 export const SummaryValue = styled.dd`
   color: ${({ theme }) => theme.colors.textBody};
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 `;
 
 export const RangeInput = styled.input`

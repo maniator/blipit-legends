@@ -2,12 +2,11 @@ import { advance, type Game, type Phase } from "@blipit/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { PitchNote } from "@feat/gameplay/context/newEngine";
 
-import type { Play } from "./play";
+import { milesPerHour, type Play } from "./play";
 import { nameOf } from "./teams";
 
 export type NextSwing = Extract<Phase, { at: "plate" }>["swing"];
 
-const MILES_PER_HOUR = 2.23694;
 /** From a pause between two pitches to the plate takes fewer steps than this. */
 const MOST_STEPS = 8;
 
@@ -44,13 +43,13 @@ export const pitchNote = (
     pitchKey: before.pitchKey,
     batter: nameOf(before, over.batting, over.batter),
     pitch: flight.kind,
-    milesPerHour: Math.round(flight.speed * MILES_PER_HOUR),
+    milesPerHour: milesPerHour(flight.speed),
     seen: flight.seen,
     crossed: flight.spot,
     swing: swingOf(swing, flight.arrives),
     result: call ?? "inPlay",
     offTheBat: launch && {
-      milesPerHour: Math.round(launch.speed * MILES_PER_HOUR),
+      milesPerHour: milesPerHour(launch.speed),
       degreesUp: Math.round(launch.angle),
     },
   };

@@ -1,4 +1,4 @@
-import { fnv1a } from "@storage/hash";
+import { fnv1a } from "@blipit/league";
 
 /** Repeatable variety for scenery and spectators. Never touches the game PRNG. */
 

@@ -1,5 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
-import type { Physique } from "@feat/broadcast/timeline/physique";
+import type { Physique } from "@feat/broadcast/motion/physique";
 
 import OUTLINE from "./bodyOutline.json";
 import { boneOffset, REST_SKELETON, SIDES } from "./skeleton";
@@ -18,8 +18,15 @@ interface Part {
   /** One over the squared length of `along`. */
   inverse: number;
   long: number;
+  /** Where along the axis it stops. */
+  end: number;
 }
 const { ROWS, SECTORS, ABOVE, BELOW } = OUTLINE;
+/**
+ * The chest was measured up to the collar. Somebody who bends over the plate brings an elbow a
+ * little past it, to the shoulders, which are about as thick there.
+ */
+const SHOULDERS = 1.3;
 const PARTS = Object.fromEntries(
   Object.entries(OUTLINE.parts).map(([name, { bone, start, end }]) => {
     const along = sub(end as unknown as Vec3, start as unknown as Vec3);
@@ -32,6 +39,7 @@ const PARTS = Object.fromEntries(
         along,
         inverse: 1 / square,
         long: Math.sqrt(square),
+        end: name === "chest" ? SHOULDERS : BELOW,
       },
     ];
   }),
@@ -97,7 +105,7 @@ export const isNear = (
   const px = point[0] - start[0];
   const py = point[1] - start[1];
   const pz = point[2] - start[2];
-  const t = clamp((px * axis[0] + py * axis[1] + pz * axis[2]) * part.inverse, ABOVE, BELOW);
+  const t = clamp((px * axis[0] + py * axis[1] + pz * axis[2]) * part.inverse, ABOVE, part.end);
   const dx = px - axis[0] * t;
   const dy = py - axis[1] * t;
   const dz = pz - axis[2] * t;
@@ -116,7 +124,7 @@ export const isInside = (placed: Placed, point: Vec3, thick: number, from: Vec3)
   const py = point[1] - start[1];
   const pz = point[2] - start[2];
   const t = (px * runs[0] + py * runs[1] + pz * runs[2]) * part.inverse;
-  if (t <= ABOVE || t >= BELOW) return false;
+  if (t <= ABOVE || t >= part.end) return false;
   const fromAxis = px * px + py * py + pz * pz - (t * t) / part.inverse;
   if (fromAxis > (widest + max(thick, 0)) ** 2) return false;
   let [x, y, z] = rotate(back, sub(point, at));
@@ -129,7 +137,7 @@ export const isInside = (placed: Placed, point: Vec3, thick: number, from: Vec3)
   const dy = y - along[1] * t;
   const dz = z - along[2] * t;
   const away = sqrt(dx * dx + dy * dy + dz * dz);
-  const row = ((t - ABOVE) / (BELOW - ABOVE)) * (ROWS - 1);
+  const row = ((min(t, BELOW) - ABOVE) / (BELOW - ABOVE)) * (ROWS - 1);
   const turned = ((atan2(dz, dx) / TURN + 1) % 1) * SECTORS;
   const r = min(ROWS - 2, floor(row));
   const s = floor(turned);
@@ -147,7 +155,7 @@ export const isInside = (placed: Placed, point: Vec3, thick: number, from: Vec3)
     out = normalize(addScaled(out, normalize(guide, out), 2 * middle), out);
   }
   out = rotate(turn, out);
-  found.depth = depth * ramp(min(t - ABOVE, BELOW - t) * part.long, 0, END);
+  found.depth = depth * ramp(min(t - ABOVE, part.end - t) * part.long, 0, END);
   [found.x, found.y, found.z] = out;
   return true;
 };

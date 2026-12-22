@@ -93,6 +93,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | The same in a continued game, before anybody has spoken | `recorded/recorded`, `e2e/tests/broadcast-watch`     |
 | Second score cut off in the phone's player              | `lockScreen/lockScreenText`                          |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
+| Nobody in the bullpen; new pitcher out of nowhere       | `regressions/bullpen`                                |
 | Announcers stop inside a word ("Price is aboa-")        | `booth/recorded/endings`                             |
 | View through somebody's eyes shakes or whirls round     | `renderer/eyes/eyes`                                 |
 | Players walk through or stand inside each other         | `timeline/keepApart`                                 |

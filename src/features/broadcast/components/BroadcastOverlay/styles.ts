@@ -47,6 +47,11 @@ export const Frame = styled.div<{ $busy: boolean }>`
     padding-top: max(${({ theme }) => theme.spacing.s6}, env(safe-area-inset-top));
     padding-bottom: max(${({ theme }) => theme.spacing.s6}, env(safe-area-inset-bottom));
   }
+  ${cq.phone} {
+    [data-testid="bug-pitch"] {
+      ${({ $busy }) => $busy && "display: none;"}
+    }
+  }
   ${cq.narrow} {
     grid-template:
       "bug" auto

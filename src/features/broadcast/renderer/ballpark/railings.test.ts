@@ -1,3 +1,4 @@
+import { PEN, penPoint } from "@feat/broadcast/field/bullpen";
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { CanvasTexture } from "three";
 import {
@@ -200,8 +201,8 @@ describe("railings", () => {
     );
     expect(seats.length).toBeGreaterThan(10);
     const hidden = seats.flatMap((seat) =>
-      BULLPEN.lanes
-        .map((lane) => offsetPoint(middle, lane))
+      PEN.lanes
+        .map((out) => penPoint(0, { along: PEN.rubber, out }))
         .filter(([x, z]) => !sees(eyeAt(seat), [x, 1, z])),
     );
     expect(hidden).toEqual([]);

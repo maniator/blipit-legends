@@ -10,10 +10,10 @@ import {
   planIdle,
   turnSeconds,
 } from "@feat/broadcast/motion";
+import type { Physique } from "@feat/broadcast/motion/physique";
 import type { MotionMarker, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
 import { personOf, styleOf } from "./cosmetic";
-import type { Physique } from "./physique";
 import { offsetBy, travel } from "./route";
 import type { ActorFrame, HandKind } from "./sampling";
 import { bodyAt, handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";

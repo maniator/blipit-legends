@@ -1,4 +1,4 @@
-import { fnv1a } from "@storage/hash";
+import { fnv1a } from "@blipit/league";
 
 /**
  * Deterministic variety for presentation only. Seeded from stable text, never from the game

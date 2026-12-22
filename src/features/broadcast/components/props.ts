@@ -4,6 +4,7 @@ import type { EyesAttention } from "@feat/broadcast/renderer/eyes/EyesView";
 import type { EyesChoice } from "@feat/broadcast/renderer/eyes/roles";
 import type { Attention } from "@feat/broadcast/renderer/seat/gaze";
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
+import type { PregameMoment } from "@feat/broadcast/timeline/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import type ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
 import type { PlayEvent } from "@feat/gameplay/context/index";
@@ -20,6 +21,8 @@ export interface PlaybackControls {
   onSkip: (() => void) | null;
   /** Show the last play again. Null when there is nothing to replay. */
   onReplay: (() => void) | null;
+  /** The introductions before the first pitch, while they are on. */
+  pregame: PregameMoment | null;
   /** The latest result is known but its play has not finished. */
   unfolding: boolean;
 }
@@ -137,6 +140,8 @@ export interface BroadcastOverlayProps {
   teams: TeamPair;
   /** Latest play whose outcome is public; null before the first. */
   revealed: PlayEvent | null;
+  /** The play whose pitch has got to the plate, maybe with its outcome still open. */
+  thrown: PlayEvent | null;
   settings: BroadcastSettings;
   onSettingsChange: (patch: Partial<BroadcastSettings>) => void;
   playback: PlaybackControls;

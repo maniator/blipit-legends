@@ -13,6 +13,8 @@ type Props = {
   tooFast: boolean;
   reducedMotion: boolean;
   game: readonly [string, string];
+  /** The cards of the introductions are up, in the corner under the words. */
+  pregame: boolean;
 };
 
 const SIGN = { live: "On the air", paused: "Paused", over: "Final" };
@@ -25,6 +27,7 @@ const RadioScreen: React.FunctionComponent<Props> = ({
   tooFast,
   reducedMotion,
   game,
+  pregame,
 }) => {
   // The last line stays up through a pause in the talk, so it can be read to the end.
   const [last, setLast] = React.useState(caption);
@@ -32,12 +35,12 @@ const RadioScreen: React.FunctionComponent<Props> = ({
   const line = caption ?? (tooFast ? null : last);
   const onAir = state === "live";
   return (
-    <Set data-testid="radio-screen">
+    <Set data-testid="radio-screen" $introducing={pregame}>
       <OnAir $lit={onAir}>{SIGN[state]}</OnAir>
-      <Matchup>
+      <Matchup data-spare="">
         {game[0]} at {game[1]}
       </Matchup>
-      <Bars aria-hidden="true" $moving={onAir && caption !== null && !reducedMotion}>
+      <Bars data-spare="" aria-hidden="true" $moving={onAir && caption !== null && !reducedMotion}>
         {BARS.map((height, i) => (
           <i key={i} style={{ height: `${height * 100}%`, animationDelay: `${-i * 0.17}s` }} />
         ))}

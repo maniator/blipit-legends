@@ -7,6 +7,7 @@
 import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
 import { groundHeight } from "@feat/broadcast/field/ground";
 import { getMotionInfo, REST_SKELETON, solvePose } from "@feat/broadcast/motion";
+import type { Physique } from "@feat/broadcast/motion/physique";
 import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
 import { createBallpark } from "@feat/broadcast/renderer/ballpark";
 import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
@@ -14,7 +15,6 @@ import { loadFilm } from "@feat/broadcast/renderer/finish/filmCurve";
 import { focusFor } from "@feat/broadcast/renderer/finish/focus";
 import { PictureFinish } from "@feat/broadcast/renderer/finish/PictureFinish";
 import type { Ballpark, CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
-import type { Physique } from "@feat/broadcast/timeline/physique";
 import { handPoint, sampleActor } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack } from "@feat/broadcast/timeline/types";
 import {
