@@ -3,7 +3,7 @@ import * as React from "react";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
 import { useGameContext } from "@feat/gameplay/context/index";
-import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
+import { type GameKeeper, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { countInnings } from "@feat/gameplay/sim/summarizeGame";
 import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
 import { appLog } from "@shared/utils/logger";
@@ -36,6 +36,8 @@ export const useGameHistorySync = (
   wasAlreadyFinalOnLoad: boolean,
   /** Set while a league season game is played. */
   seasonGameIdRef?: React.MutableRefObject<string | undefined>,
+  /** Stores a result of the new engine before it is counted, and marks it as counted after. */
+  newGame?: { storeResult: () => Promise<void>; settle: GameKeeper["settle"] },
 ): { isCommitting: boolean } => {
   const gameContext = useGameContext();
   const { gameOver } = gameContext;
@@ -53,13 +55,14 @@ export const useGameHistorySync = (
   // True while a commit is in-flight (used to show "Saving…" UI).
   const [isCommitting, setIsCommitting] = React.useState(false);
 
+  const newGameRef = React.useRef(newGame);
+  newGameRef.current = newGame;
+
   const gameStateRef = React.useRef(gameContext);
   gameStateRef.current = gameContext;
 
   React.useEffect(() => {
     if (!gameOver) return;
-    // Its numbers can't be stored yet: records keep to one engine until they know both.
-    if (isNewEngineGame) return;
     // Skip if: already committed, in-flight, or the game was already FINAL when loaded.
     if (committedRef.current || inFlightRef.current || alreadyFinalRef.current) return;
 
@@ -91,7 +94,16 @@ export const useGameHistorySync = (
     const commit = seasonGameIdRef?.current
       ? commitSeasonGameStats
       : GameHistoryStore.commitCompletedGame;
-    commit(gameId, gameMeta, statRows, pitcherRows)
+    const count = () => commit(gameId, gameMeta, statRows, pitcherRows);
+    // If the app closes in between, the stored result is counted when the game is opened again.
+    const keeper = isNewEngineGame ? newGameRef.current : undefined;
+    const counted = keeper
+      ? keeper
+          .storeResult()
+          .then(count)
+          .then(() => keeper.settle())
+      : count();
+    counted
       .then(() => {
         committedRef.current = true;
         inFlightRef.current = false;

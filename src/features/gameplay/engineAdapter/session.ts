@@ -2,6 +2,7 @@ import {
   type Advance,
   advance,
   type Answer,
+  type ClosedHalf,
   createGame,
   type EventOf,
   type Game,
@@ -23,6 +24,7 @@ import { appLog } from "@shared/utils/logger";
 
 import { ordersFor } from "./choices";
 import { recordChange, recordPlay } from "./history";
+import { beginKeeping, openStored } from "./keeper";
 import {
   changeLine,
   computerLine,
@@ -40,6 +42,8 @@ import { show } from "./view";
 
 export interface Session extends NewGame {
   readonly running: Running;
+  /** Half innings that ended since the game was started or opened, for the keeper to store. */
+  readonly closed: readonly ClosedHalf[];
 }
 
 /**
@@ -51,6 +55,9 @@ const withDecision = (view: State, { open }: Game, shown: State["pendingDecision
   const same = asked && shown && JSON.stringify(asked) === JSON.stringify(shown);
   return { ...view, pendingDecision: same ? shown : asked };
 };
+
+/** These happen on the next pitch, which follows as soon as the answer is stored. */
+const PLAYS_ON = ["go", "bunt", "walk"];
 
 type Decided = EventOf<"decided">;
 
@@ -103,10 +110,14 @@ class Teller {
   /** Sent up by an answer that is in the decision log already. */
   private sent: string | null = null;
   private told = false;
+  private closed: readonly ClosedHalf[];
+  private answered: boolean;
 
   constructor(private readonly from: Session) {
     this.running = from.running;
     this.view = from.view;
+    this.closed = from.closed;
+    this.answered = from.answered ?? false;
   }
 
   get game(): Game {
@@ -116,12 +127,14 @@ class Teller {
   /** What was moved so far. Nothing at all when nothing was. */
   finish(): NewGameStep {
     if (!this.told) return { game: this.from, lines: [], events: [] };
-    const game: Session = { running: this.running, view: this.view };
+    const { running, view, closed, answered } = this;
+    const game: Session = { running, view, closed, ...(answered && { answered }) };
     return { game, lines: this.lines, events: this.events };
   }
 
   /** Until the next pitch is over or a manager has to decide something. */
   playOn(): void {
+    this.answered = false;
     if (this.game.open) return;
     if (this.game.phase.at === "between") this.tell(advance(this.game, { until: "phase" }));
     if (this.game.open || this.game.phase.at === "final") return;
@@ -131,7 +144,13 @@ class Teller {
   answer(answer: Answer): void {
     const result = advance(this.game, { answer, until: "now" });
     if (!accepted(result)) return;
+    this.answered = "value" in answer && PLAYS_ON.includes(answer.value as string);
     this.tell(result);
+  }
+
+  /** Throws the pitch that the last answer asked for, unless it was thrown already. */
+  goOn(): void {
+    if (this.answered) this.playOn();
   }
 
   /** Gives orders. If the engine can't take one, nothing changes. */
@@ -166,6 +185,7 @@ class Teller {
     }
     const before = this.view;
     this.running = keepUp(this.running, result);
+    this.closed = [...this.closed, ...this.running.closed];
     if (!over) {
       this.view = withDecision(show(before, this.running), this.game, shown);
       return;
@@ -265,35 +285,35 @@ const substitute = (teller: Teller, { view }: Session, change: Substitution): vo
   teller.order([{ do: "substitute", side, out, in: benchPlayerId }]);
 };
 
-/** These happen on the next pitch, which is thrown at once, as it is today. */
-const PLAYS_ON = ["go", "bunt", "walk"];
-
 const act = (session: Session, action: GameAction): NewGameStep => {
+  // One that was over when it was opened has nothing left to play.
+  if (session.view.gameOver) return { game: session, lines: [], events: [] };
   const teller = new Teller(session);
   const { open, phase } = teller.game;
   if (phase.at === "final") return teller.finish();
   if (action.type === "new_engine_pitch" || action.type === "new_engine_choices") {
     teller.order(ordersFor(teller.game, action.payload as ManagerChoices));
     if (action.type === "new_engine_pitch") teller.playOn();
+  } else if (action.type === "new_engine_go_on") {
+    teller.goOn();
   } else if (action.type === "make_substitution") {
     substitute(teller, session, action.payload as Substitution);
   } else if (open) {
     const reply = replyTo(open, action);
     if (reply === "skip" || reply === "timeout") teller.answer({ question: open.id, by: reply });
-    else if (reply) {
-      teller.answer({ question: open.id, by: "person", value: reply.value });
-      if (PLAYS_ON.includes(reply.value as string)) teller.playOn();
-    }
+    else if (reply) teller.answer({ question: open.id, by: "person", value: reply.value });
   }
   return teller.finish();
 };
 
 const start = (state: State, seed: number): Session => {
   const running = startRunning(createGame(setupFrom(state, seed)));
-  return { running, view: show(state, running) };
+  return { running, view: show(state, running), closed: [] };
 };
 
 export const newEngine: NewEngine = {
   start,
   act: (game, action) => act(game as Session, action),
+  begin: beginKeeping,
+  open: openStored,
 };

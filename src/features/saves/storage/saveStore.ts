@@ -1,4 +1,12 @@
 import { withNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
+import {
+  ENGINE_EXPORT_VERSION,
+  exportEngineGame,
+  listEngineSaves,
+  readEngineGameFile,
+  removeEngineGame,
+  storeEngineGameFile,
+} from "@feat/engineGames/storage/engineSaves";
 
 import { type BallgameDb, getDb } from "@storage/db";
 import { generateSaveId } from "@storage/generateId";
@@ -15,7 +23,7 @@ import type {
 } from "@storage/types";
 
 import { canonicalJSON } from "./canonicalJSON";
-import { saveToReplace } from "./saveLimit";
+import { lastPlayedFirst, saveToReplace } from "./saveLimit";
 import { forgetStartedGame } from "./startedGame";
 import type { V2BundleCollections } from "./types";
 
@@ -113,6 +121,22 @@ function buildStore(getDbFn: GetDb) {
     return result;
   };
 
+  /** Deletes the save played longest ago when there is no room for another, on either engine. */
+  const makeRoom = async (db: BallgameDb): Promise<void> => {
+    const classic = (await db.saves.find().exec()).map(({ id, updatedAt }) => ({ id, updatedAt }));
+    const oldest = saveToReplace([...classic, ...(await listEngineSaves(db))]);
+    if (oldest) await removeSave(db, oldest.id);
+  };
+
+  const removeSave = async (db: BallgameDb, saveId: string): Promise<void> => {
+    nextIdxMap.delete(saveId);
+    appendQueues.delete(saveId);
+    await (await db.saves.findOne(saveId).exec())?.remove();
+    const eventDocs = await db.events.find({ selector: { saveId } }).exec();
+    await Promise.all(eventDocs.map((d) => d.remove()));
+    await removeEngineGame(db, saveId);
+  };
+
   const writeNewSave = async (
     setup: GameSetup,
     id: string,
@@ -125,14 +149,7 @@ function buildStore(getDbFn: GetDb) {
 
     // Enforce max-saves rule: evict the oldest save before inserting a new one.
     // The UI warns about this beforehand (SaveLimitNotice, useSavesModal).
-    const oldest = saveToReplace(await db.saves.find().exec());
-    if (oldest) {
-      nextIdxMap.delete(oldest.id);
-      appendQueues.delete(oldest.id);
-      await oldest.remove();
-      const staleEvents = await db.events.find({ selector: { saveId: oldest.id } }).exec();
-      await Promise.all(staleEvents.map((d) => d.remove()));
-    }
+    await makeRoom(db);
     const doc: SaveRecord = {
       id,
       name: meta?.name ?? `${setup.homeTeamId} vs ${setup.awayTeamId}`,
@@ -167,6 +184,14 @@ function buildStore(getDbFn: GetDb) {
      */
     createSave(setup: GameSetup, meta?: NewSaveMeta): Promise<string> {
       return inTurn(() => writeNewSave(setup, meta?.id ?? generateSaveId(), meta));
+    },
+
+    /** Runs `store`, which stores a game on the new engine, once there is room for one more save. */
+    storeEngineGame<T>(store: () => Promise<T>): Promise<T> {
+      return inTurn(async () => {
+        await makeRoom(await getDbFn());
+        return store();
+      });
     },
 
     /**
@@ -270,10 +295,7 @@ function buildStore(getDbFn: GetDb) {
       appendQueues.delete(saveId);
       return inTurn(async () => {
         const db = await getDbFn();
-        const headerDoc = await db.saves.findOne(saveId).exec();
-        if (headerDoc) await headerDoc.remove();
-        const eventDocs = await db.events.find({ selector: { saveId } }).exec();
-        await Promise.all(eventDocs.map((d) => d.remove()));
+        await removeSave(db, saveId);
       });
     },
 
@@ -281,7 +303,8 @@ function buildStore(getDbFn: GetDb) {
     async listSaves(): Promise<SaveRecord[]> {
       const db = await getDbFn();
       const docs = await db.saves.find({ sort: [{ updatedAt: "desc" }] }).exec();
-      return docs.map((d) => d.toJSON() as unknown as SaveRecord);
+      const classic = docs.map((d) => d.toJSON() as unknown as SaveRecord);
+      return lastPlayedFirst([...classic, ...(await listEngineSaves(db))]);
     },
 
     /**
@@ -291,6 +314,8 @@ function buildStore(getDbFn: GetDb) {
      */
     async exportRxdbSave(saveId: string): Promise<string> {
       const db = await getDbFn();
+      const engineGame = await exportEngineGame(db, saveId);
+      if (engineGame !== null) return engineGame;
       const headerDoc = await db.saves.findOne(saveId).exec();
       if (!headerDoc) throw new Error(`Save not found: ${saveId}`);
       const header = headerDoc.toJSON() as unknown as SaveRecord;
@@ -327,6 +352,17 @@ function buildStore(getDbFn: GetDb) {
         throw new Error(
           "This save was created with a newer version of the app. Update first to import.",
         );
+      if (version === ENGINE_EXPORT_VERSION) {
+        const file = readEngineGameFile(bundle);
+        return inTurn(async () => {
+          const db = await getDbFn();
+          // One with the same id makes room by itself.
+          await removeEngineGame(db, file.game.id);
+          await makeRoom(db);
+          await storeEngineGameFile(db, file);
+          return file.save;
+        });
+      }
       if (version !== RXDB_EXPORT_VERSION) throw new Error(`Unsupported save version: ${version}`);
       const { header, events, sig } = bundle as unknown as Extract<
         RxdbExportedSave,

@@ -17,6 +17,7 @@ import { act, fireEvent, render, renderHook, screen } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SaveRecord } from "@storage/types";
+import { makeIdleEngine, makeIdleKeeper } from "@test/helpers/newEngine";
 import { makeContextValue, makeState } from "@test/testHelpers";
 
 import Game from ".";
@@ -723,10 +724,8 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     const createSave = vi.fn().mockResolvedValue("save_1");
     vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [], createSave });
     localStorage.setItem(NEW_ENGINE_KEY, "1");
-    const newEngine: NewEngine = {
-      start: vi.fn((state) => ({ view: { ...state } })),
-      act: (game) => ({ game, lines: [], events: [] }),
-    };
+    const begin = vi.fn<NewEngine["begin"]>(() => makeIdleKeeper());
+    const newEngine = makeIdleEngine({ start: vi.fn((state) => ({ view: { ...state } })), begin });
     const { container } = render(
       <GameProviderWrapper newEngine={newEngine}>
         <GameInner pendingGameSetup={{ ...pendingSetup, seasonGameId: start.seasonGameId }} />
@@ -738,7 +737,8 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     // getSeed is mocked at the top of this file.
     if (start.onNew) expect(newEngine.start).toHaveBeenCalledWith(expect.anything(), 12345);
     else expect(newEngine.start).not.toHaveBeenCalled();
-    // Its games can't be saved yet.
+    // The new engine's games are stored on their own.
+    expect(begin).toHaveBeenCalledTimes(start.onNew ? 1 : 0);
     expect(createSave).toHaveBeenCalledTimes(start.onNew ? 0 : 1);
   });
 
@@ -746,12 +746,11 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     { why: "could not be loaded", newEngine: null },
     {
       why: "can't play these teams",
-      newEngine: {
+      newEngine: makeIdleEngine({
         start: () => {
           throw new Error("no catcher");
         },
-        act: vi.fn(),
-      },
+      }),
     },
   ])("saves the game once when the new engine $why and today's plays", async ({ newEngine }) => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");

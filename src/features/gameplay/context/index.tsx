@@ -5,7 +5,7 @@ import { createFreshGameState } from "./initialState";
 import type { LogAction } from "./logReducer";
 import { logReducer } from "./logReducer";
 import type { NewEngine } from "./newEngine";
-import { NewEngineGameContext, withNewEngine } from "./newEngine";
+import { NewEngineContext, NewEngineGameContext, withNewEngine } from "./newEngine";
 import type { PlayEvent } from "./playEvents";
 import { withPlayEvents } from "./playEvents";
 import reducer from "./reducer";
@@ -115,9 +115,11 @@ export const GameProviderWrapper: React.FunctionComponent<{
     <AuthoritativeGameContext.Provider value={value}>
       <GameContext.Provider value={value}>
         <PlayEventsContext.Provider value={events}>
-          <NewEngineGameContext.Provider value={newGame !== null}>
-            {children}
-          </NewEngineGameContext.Provider>
+          <NewEngineContext.Provider value={newEngine}>
+            <NewEngineGameContext.Provider value={newGame}>
+              {children}
+            </NewEngineGameContext.Provider>
+          </NewEngineContext.Provider>
         </PlayEventsContext.Provider>
       </GameContext.Provider>
     </AuthoritativeGameContext.Provider>

@@ -1,3 +1,5 @@
+import type { SavedGame } from "@blipit/engine";
+
 import type { SaveRecord } from "@storage/types";
 
 /**
@@ -8,7 +10,14 @@ import type { SaveRecord } from "@storage/types";
  */
 export type LeftGame = Required<
   Pick<SaveRecord, "id" | "seed" | "progressIdx" | "setup" | "stateSnapshot">
->;
+> & {
+  /** Only for a game on the new engine: what its engine needs to play on. */
+  engineGame?: {
+    game: SavedGame;
+    /** Whether the database has had the game. If it is gone from there now, it was deleted. */
+    stored: boolean;
+  };
+};
 
 const LEFT_KEY = "gameLeft";
 

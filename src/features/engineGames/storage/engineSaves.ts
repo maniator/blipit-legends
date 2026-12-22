@@ -1,0 +1,127 @@
+/**
+ * Games on the new engine as the lists of saved games show them, next to those of today's engine.
+ *
+ * Part of the app's first download, so nothing here may load the engine.
+ */
+import type { BallgameDb } from "@storage/db";
+import { fnv1a } from "@storage/hash";
+import {
+  findStoredDocs,
+  readStoredDocs,
+  removeStoredDoc,
+  writeStoredDoc,
+} from "@storage/storedDocs";
+import type { SaveRecord } from "@storage/types";
+
+import type { EngineEventsRecord, EngineGameRecord } from "./types";
+
+/** A saved game, or null for a league game: those belong to their season. */
+export const engineGameAsSave = (record: EngineGameRecord): SaveRecord | null => {
+  const { name, seed, createdAt, setup, view } = record.body.app ?? {};
+  if (record.seasonGameId !== "" || !setup || !view || seed === undefined) return null;
+  return {
+    id: record.id,
+    name: `${name ?? ""} · Inning ${view.inning}`,
+    seed,
+    homeTeamId: setup.homeTeam,
+    awayTeamId: setup.awayTeam,
+    createdAt: createdAt ?? record.updated,
+    updatedAt: record.updated,
+    progressIdx: view.pitchKey,
+    setup,
+    scoreSnapshot: { away: view.score[0], home: view.score[1] },
+    inningSnapshot: { inning: view.inning, atBat: view.atBat },
+    stateSnapshot: { state: view, rngState: null },
+    schemaVersion: 1,
+    onNewEngine: true,
+  };
+};
+
+const isSave = (save: SaveRecord | null): save is SaveRecord => save !== null;
+
+export const engineGamesAsSaves = (records: EngineGameRecord[]): SaveRecord[] =>
+  records.map(engineGameAsSave).filter(isSave);
+
+export const listEngineSaves = async (db: BallgameDb): Promise<SaveRecord[]> =>
+  engineGamesAsSaves(await findStoredDocs(db.engineGames, { seasonGameId: "" }));
+
+/** Whether any game on the new engine is stored. */
+export const hasEngineGames = async (db: BallgameDb): Promise<boolean> =>
+  (await db.engineGames.findOne().exec()) !== null;
+
+/** Deletes a game and its events, if it is there. */
+export const removeEngineGame = async (db: BallgameDb, id: string): Promise<void> => {
+  const removeHalves = async () => {
+    for (const half of await findStoredDocs(db.engineEvents, { gameId: id }))
+      await removeStoredDoc(db.engineEvents, half.id, { events: [] });
+  };
+  await removeHalves();
+  const emptied = { body: {} } as Partial<EngineGameRecord>;
+  await removeStoredDoc(db.engineGames, id, emptied);
+  // A save may have added one just before the game went.
+  await removeHalves();
+};
+
+const EXPORT_KEY = "ballgame:engine-game:v3";
+export const ENGINE_EXPORT_VERSION = 3;
+
+const signatureOf = (header: unknown, events: unknown): string =>
+  fnv1a(EXPORT_KEY + JSON.stringify({ header, events }));
+
+/** The game as a file, or null when no game on the new engine has this id. */
+export const exportEngineGame = async (db: BallgameDb, id: string): Promise<string | null> => {
+  const [record] = await readStoredDocs(db.engineGames, [id]);
+  if (!record) return null;
+  const { seasonGameId, status, updated, format, body } = record;
+  const header: EngineGameRecord = { id, seasonGameId, status, updated, format, body };
+  const events = (await findStoredDocs(db.engineEvents, { gameId: id })).map(
+    ({ id: halfId, gameId, inning, batting, events: happened }): EngineEventsRecord => ({
+      id: halfId,
+      gameId,
+      inning,
+      batting,
+      events: happened,
+    }),
+  );
+  const sig = signatureOf(header, events);
+  return JSON.stringify({ version: ENGINE_EXPORT_VERSION, header, events, sig }, null, 2);
+};
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+export interface EngineGameFile {
+  game: EngineGameRecord;
+  events: EngineEventsRecord[];
+  save: SaveRecord;
+}
+
+/** Checks a file made by `exportEngineGame`. Throws what is wrong with it. */
+export const readEngineGameFile = (bundle: Record<string, unknown>): EngineGameFile => {
+  const { sig } = bundle;
+  const game = bundle["header"] as EngineGameRecord;
+  const events = bundle["events"] as EngineEventsRecord[];
+  if (sig !== signatureOf(game, events))
+    throw new Error("Save signature mismatch — file may be corrupted or from a different app");
+  const isWhole =
+    isObject(game) &&
+    typeof game.id === "string" &&
+    ["live", "final", "settled"].includes(game.status) &&
+    isObject(game.body) &&
+    isObject(game.body.game) &&
+    Array.isArray(events) &&
+    events.every((half) => isObject(half) && half.gameId === game.id && Array.isArray(half.events));
+  const save = isWhole ? engineGameAsSave(game) : null;
+  if (!save) throw new Error("Invalid save data");
+  return { game, events, save };
+};
+
+/** Stores a game from a file, in the place of one with the same id. */
+export const storeEngineGameFile = async (
+  db: BallgameDb,
+  { game, events }: EngineGameFile,
+): Promise<void> => {
+  await removeEngineGame(db, game.id);
+  for (const half of events) await writeStoredDoc(db.engineEvents, half.id, () => half);
+  await writeStoredDoc(db.engineGames, game.id, () => ({ ...game, updated: Date.now() }));
+};

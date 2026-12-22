@@ -1,0 +1,116 @@
+import "fake-indexeddb/auto";
+
+import type { NewGame } from "@feat/gameplay/context/newEngine";
+import type { Session } from "@feat/gameplay/engineAdapter/session";
+import { makeSaveStore } from "@feat/saves/storage/saveStore";
+import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { BallgameDb } from "@storage/db";
+import { createTestDb } from "@test/helpers/db";
+import { startNewEngineGame } from "@test/helpers/newEngine";
+
+import { makeEngineGameStore } from "./engineGameStore";
+import type { EngineGameApp } from "./types";
+
+let db: BallgameDb;
+let store: ReturnType<typeof makeSaveStore>;
+let games: ReturnType<typeof makeEngineGameStore>;
+
+beforeEach(async () => {
+  db = await createTestDb(getRxStorageMemory());
+  store = makeSaveStore(async () => db);
+  games = makeEngineGameStore(async () => db);
+});
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await db.close();
+});
+
+const appFor = ({ view }: NewGame, name: string): EngineGameApp => ({
+  name,
+  seed: "a1",
+  createdAt: 1,
+  setup: {
+    strategy: "balanced",
+    managedTeam: null,
+    managerMode: false,
+    homeTeam: "home",
+    awayTeam: "away",
+  },
+  view,
+});
+
+/** Stores a game on the new engine, half an inning or more into it. */
+const storeNew = async (id: string, seasonGameId?: string) => {
+  const game = startNewEngineGame(1, { gameInstanceId: id });
+  const begun = game.session();
+  await store.storeEngineGame(() =>
+    games.create({ running: begun.running, app: appFor(begun, id), seasonGameId }),
+  );
+  while (game.session().closed.length < 1) game.pitch();
+  const now: Session = game.session();
+  await games.keep({ ...now.running, closed: [...now.closed] }, appFor(now, id));
+  return now;
+};
+
+const storeClassic = (id: string) =>
+  store.createSave(
+    { homeTeamId: "h", awayTeamId: "a", seed: "1", setup: appFor({} as NewGame, id).setup },
+    { id },
+  );
+const ids = async () => (await store.listSaves()).map(({ id }) => id);
+
+describe("saves of games on the new engine", () => {
+  it("are listed with those of today's engine, last played first, without league games", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
+    await storeNew("game_1");
+    vi.setSystemTime(2_000);
+    await storeClassic("save_1");
+    vi.setSystemTime(3_000);
+    await storeNew("sg_1", "sg_1");
+    await storeNew("game_2");
+    expect(await ids()).toEqual(["game_2", "save_1", "game_1"]);
+  });
+
+  it("share the limit of three with those of today's engine", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
+    await storeNew("game_1");
+    for (const [i, id] of ["save_1", "save_2"].entries()) {
+      vi.setSystemTime(2_000 + i);
+      await storeClassic(id);
+    }
+    vi.setSystemTime(3_000);
+    await storeClassic("save_3");
+    expect(await ids()).toEqual(["save_3", "save_2", "save_1"]);
+    expect(await db.engineEvents.find().exec()).toEqual([]);
+    vi.setSystemTime(4_000);
+    await storeNew("game_2");
+    expect(await ids()).toEqual(["game_2", "save_3", "save_2"]);
+  });
+
+  it("go through a file and back, history included, without needing the teams", async () => {
+    const { running } = await storeNew("game_1");
+    const halves = await games.readHalves("game_1");
+    expect(halves).not.toEqual([]);
+    const file = await store.exportRxdbSave("game_1");
+    await store.deleteSave("game_1");
+    expect(await ids()).toEqual([]);
+
+    expect(await store.importRxdbSave(file)).toMatchObject({ id: "game_1", onNewEngine: true });
+    const opened = await games.open("game_1");
+    expect(opened.ok && opened.running.book).toEqual(running.book);
+    expect(await games.readHalves("game_1")).toMatchObject(halves.map(({ id }) => ({ id })));
+  });
+
+  it("changes nothing when the file is damaged", async () => {
+    await storeNew("game_1");
+    const file = await store.exportRxdbSave("game_1");
+    await store.deleteSave("game_1");
+    await expect(store.importRxdbSave(file.replace('"inning": 1', '"inning": 2'))).rejects.toThrow(
+      /signature/,
+    );
+    expect(await ids()).toEqual([]);
+  });
+});

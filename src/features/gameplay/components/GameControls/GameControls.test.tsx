@@ -337,7 +337,7 @@ describe("GameControls", () => {
 
     it("hands a loaded save to the page instead of replacing the league game", async () => {
       onLoaded.mockClear();
-      const onLoadSave = vi.fn();
+      const onLoadSave = vi.fn(() => true);
       renderLeagueGame(<GameControls gameStarted onLoadSave={onLoadSave} />);
       fireEvent.click(await screen.findByText("Load test save"));
       expect(openSave).toHaveBeenCalledWith({ id: "save_1" }, expect.any(Function));

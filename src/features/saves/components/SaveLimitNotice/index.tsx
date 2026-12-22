@@ -1,10 +1,13 @@
 import * as React from "react";
 
 import { resolveCustomIdsInString } from "@feat/customTeams/adapters/customTeamAdapter";
+import { engineGamesAsSaves } from "@feat/engineGames/storage/engineSaves";
+import type { EngineGameRecord } from "@feat/engineGames/storage/types";
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { MAX_SAVES, saveToReplace } from "@feat/saves/storage/saveLimit";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
+import { combineLatest } from "rxjs";
 
 import { getDb } from "@storage/db";
 import { formatSaveDate } from "@storage/saveIO";
@@ -31,11 +34,17 @@ const SaveLimitNotice: React.FunctionComponent<Props> = ({ onOpenSaves }) => {
     getDb()
       .then((db) => {
         if (cancelled) return;
-        subscription = db.saves
-          .find()
-          .$.subscribe((docs) =>
-            setOldest(saveToReplace(docs.map((d) => d.toJSON() as unknown as SaveRecord))),
-          );
+        subscription = combineLatest([db.saves.find().$, db.engineGames.find().$]).subscribe(
+          ([saves, engineGames]) =>
+            setOldest(
+              saveToReplace([
+                ...saves.map((d) => d.toJSON() as unknown as SaveRecord),
+                ...engineGamesAsSaves(
+                  engineGames.map((d) => d.toJSON() as unknown as EngineGameRecord),
+                ),
+              ]),
+            ),
+        );
       })
       .catch((err: unknown) => appLog.warn("[SaveLimitNotice] could not read saves:", err));
     return () => {

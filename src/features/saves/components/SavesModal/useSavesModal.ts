@@ -11,7 +11,7 @@ import {
   getDefaultDecisionValues,
   type ManagerDecisionValues,
 } from "@feat/gameplay/context/managerDecisionValues";
-import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
+import { SaveNewGameContext, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -89,6 +89,7 @@ export const useSavesModal = ({
     ...gameStateRest
   } = useAuthoritativeGameContext();
   const isNewEngineGame = useIsNewEngineGame();
+  const saveNewGame = React.useContext(SaveNewGameContext);
   // Reactive saves list — auto-updates when any save is mutated in RxDB.
   const { saves, createSave, updateProgress, deleteSave, exportRxdbSave, importRxdbSave } =
     useSaveStore();
@@ -103,9 +104,25 @@ export const useSavesModal = ({
   const open = () => ref.current?.showModal();
   const close = () => ref.current?.close();
 
+  /** False when saving would delete another game and the player doesn't want that. */
+  const mayAddSave = (): boolean => {
+    const replaced = saveToReplace(saves);
+    return (
+      !replaced ||
+      window.confirm(
+        `Only ${MAX_SAVES} saves are kept. Saving this game deletes your oldest save, "${resolveSaveName(replaced.name)}". Continue?`,
+      )
+    );
+  };
+
   const handleSave = () => {
     if (isNewEngineGame) {
-      log("Games on the new engine can't be saved yet.");
+      // It has one save, which is kept up to date. This stores it now, or again if it was deleted.
+      if (!saves.some(({ id }) => id === gameStateRest.gameInstanceId) && !mayAddSave()) return;
+      void saveNewGame().then((id) => {
+        if (id !== null) onSaveIdChange(id);
+        log(id !== null ? "Game saved!" : "Failed to save game");
+      });
       return;
     }
     const teamLabel = (id: string) => resolveTeamLabel(id, customTeams);
@@ -138,15 +155,7 @@ export const useSavesModal = ({
           log(`Failed to save game: ${err instanceof Error ? err.message : String(err)}`);
         });
     } else {
-      const replaced = saveToReplace(saves);
-      if (
-        replaced &&
-        !window.confirm(
-          `Only ${MAX_SAVES} saves are kept. Saving this game deletes your oldest save, "${resolveSaveName(replaced.name)}". Continue?`,
-        )
-      ) {
-        return;
-      }
+      if (!mayAddSave()) return;
       // Create a new explicit snapshot save.
       createSave(
         {

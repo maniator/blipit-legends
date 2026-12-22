@@ -35,7 +35,8 @@ const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"))
 type Props = {
   onNewGame?: () => void;
   gameStarted?: boolean;
-  onLoadSave?: (slot: SaveRecord) => void;
+  /** Puts the save on screen, now or in a moment. Tells whether that worked. */
+  onLoadSave?: (slot: SaveRecord) => boolean | Promise<boolean>;
   /** Leaves the game. When provided, a back button is shown. */
   onBackToHome?: () => void;
   /** When true, shows a disabled "Saving…" button instead of "New Game". */
@@ -99,8 +100,9 @@ const GameControls: React.FunctionComponent<Props> = ({
   const { leadsTo, openSave } = useGamePlace();
   const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
     const loadHere = () => {
-      onLoadSave?.(slot);
-      onLoaded();
+      const isLoaded = onLoadSave?.(slot);
+      if (typeof isLoaded === "object") void isLoaded.then((worked) => worked && onLoaded());
+      else if (isLoaded) onLoaded();
     };
     if (openSave) openSave(slot, loadHere);
     else loadHere();

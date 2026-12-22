@@ -2,8 +2,14 @@ import type { GameAction, State } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import type { LogAction } from "@feat/gameplay/context/logReducer";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
-import type { ManagerChoices, TwoEngineState } from "@feat/gameplay/context/newEngine";
-import { throwPitch, withNewEngine } from "@feat/gameplay/context/newEngine";
+import type {
+  GameKeeper,
+  ManagerChoices,
+  NewEngine,
+  NewGame,
+  TwoEngineState,
+} from "@feat/gameplay/context/newEngine";
+import { goOn, throwPitch, withNewEngine } from "@feat/gameplay/context/newEngine";
 import type { ModPreset, TeamCustomPlayerOverrides } from "@feat/gameplay/context/playerTypes";
 import { withPlayEvents } from "@feat/gameplay/context/playEvents";
 import reducer from "@feat/gameplay/context/reducer";
@@ -63,6 +69,29 @@ export const WATCHING: ManagerChoices = {
   decisionValues: DEFAULT_MANAGER_DECISION_VALUES,
 };
 
+/** A new engine whose games stand still and are never stored. */
+export const makeIdleEngine = (change: Partial<NewEngine> = {}): NewEngine => ({
+  start: (state) => ({ view: { ...state } }),
+  act: (game) => ({ game, lines: [], events: [] }),
+  begin: ({ view }) => makeIdleKeeper(view.gameInstanceId),
+  open: async () => ({ ok: false, why: "missing" }),
+  ...change,
+});
+
+export const makeIdleKeeper = (id = "game"): GameKeeper => ({
+  id,
+  keep: () => {},
+  flush: async () => true,
+  isGone: () => false,
+  position: () => null,
+  stop: async () => {},
+  drop: async () => {},
+  settle: async () => {},
+});
+
+/** For screens that only ask whether the new engine plays. */
+export const someNewGame: NewGame = { view: createFreshGameState(["A", "B"]) };
+
 type EngineGame = Session["running"]["game"];
 
 /** A game on the new engine, behind the same reducer that the screens use. */
@@ -82,6 +111,8 @@ export const startNewEngineGame = (seed = 1, payload: Record<string, unknown> = 
   };
   const send = (action: GameAction): State => {
     sim = reduce(sim, action);
+    // On screen this follows once the answer is stored.
+    if (sim.newGame?.answered) sim = reduce(sim, goOn());
     return sim.game;
   };
   send({
@@ -112,7 +143,7 @@ export const startNewEngineGame = (seed = 1, payload: Record<string, unknown> = 
       const game = structuredClone(running.game);
       change(game.now);
       const moved = { ...running, game };
-      const newGame: Session = { running: moved, view: show(sim.game, moved) };
+      const newGame: Session = { ...session(), running: moved, view: show(sim.game, moved) };
       sim = { ...sim, newGame, game: newGame.view };
       return sim.game;
     },

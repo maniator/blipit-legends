@@ -1,5 +1,8 @@
 import * as React from "react";
 
+import { engineGamesAsSaves } from "@feat/engineGames/storage/engineSaves";
+import type { EngineGameRecord } from "@feat/engineGames/storage/types";
+import { lastPlayedFirst } from "@feat/saves/storage/saveLimit";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { useLiveRxQuery } from "rxdb/plugins/react";
 
@@ -17,6 +20,7 @@ export interface SaveStoreHook {
 }
 
 const SAVES_QUERY = { selector: {}, sort: [{ updatedAt: "desc" as const }] };
+const ENGINE_GAMES_QUERY = { selector: { seasonGameId: "" } };
 
 /**
  * React hook for accessing RxDB saves.
@@ -34,9 +38,18 @@ export const useSaveStore = (): SaveStoreHook => {
     query: SAVES_QUERY,
   });
 
+  const { results: engineGames } = useLiveRxQuery<EngineGameRecord>({
+    collection: "engineGames",
+    query: ENGINE_GAMES_QUERY,
+  });
+
   const saves = React.useMemo(
-    () => results.map((d) => d.toJSON() as unknown as SaveRecord),
-    [results],
+    () =>
+      lastPlayedFirst([
+        ...results.map((d) => d.toJSON() as unknown as SaveRecord),
+        ...engineGamesAsSaves(engineGames.map((d) => d.toJSON() as unknown as EngineGameRecord)),
+      ]),
+    [results, engineGames],
   );
 
   const createSave = React.useCallback(

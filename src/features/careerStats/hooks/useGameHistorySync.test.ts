@@ -4,6 +4,7 @@ import { Hit } from "@shared/constants/hitTypes";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { someNewGame } from "@test/helpers/newEngine";
 import { makeContextValue } from "@test/testHelpers";
 
 // Mocks must use inline vi.fn() — no top-level variables before vi.mock().
@@ -71,14 +72,22 @@ describe("useGameHistorySync", () => {
       expect(GameHistoryStore.commitCompletedGame).not.toHaveBeenCalled();
     });
 
-    it("does NOT commit a game on the new engine", async () => {
+    it("counts a game on the new engine between storing its result and settling it", async () => {
       vi.mocked(useGameContext).mockReturnValue(makeContextValue({ gameOver: true }));
-      renderHook(() => useGameHistorySync(makeRef<string | null>("save_1"), false), {
-        wrapper: ({ children }: { children: React.ReactNode }) =>
-          React.createElement(NewEngineGameContext.Provider, { value: true }, children),
+      const order: string[] = [];
+      vi.mocked(GameHistoryStore.commitCompletedGame).mockImplementationOnce(async () => {
+        order.push("count");
       });
-      await act(async () => {});
-      expect(GameHistoryStore.commitCompletedGame).not.toHaveBeenCalled();
+      const newGame = {
+        storeResult: async () => void order.push("store"),
+        settle: async () => void order.push("settle"),
+      };
+      const saveId = makeRef<string | null>("game_1");
+      renderHook(() => useGameHistorySync(saveId, false, undefined, newGame), {
+        wrapper: ({ children }: { children: React.ReactNode }) =>
+          React.createElement(NewEngineGameContext.Provider, { value: someNewGame }, children),
+      });
+      await waitFor(() => expect(order).toEqual(["store", "count", "settle"]));
     });
 
     it("commits once when gameOver is true", async () => {
