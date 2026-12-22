@@ -49,6 +49,18 @@ it("goes on past a play that cannot be shown", () => {
   expect(log).toHaveBeenCalled();
 });
 
+it("offers no replay of the play before one that cannot be shown", () => {
+  vi.spyOn(appLog, "error").mockImplementation(() => {});
+  const [first, second] = events.filter(({ kind }) => kind === "pitch");
+  broken.add(second.seq);
+  const director = new Director("fast");
+  director.enqueue([first]);
+  while (!director.snapshot().settled) director.advance(0.25);
+  expect(director.snapshot().canReplay).toBe(true);
+  director.enqueue([second]);
+  expect(director.snapshot()).toMatchObject({ canReplay: false, revealedSeq: second.seq });
+});
+
 it("settles several waiting plays when none of them can be shown", () => {
   vi.spyOn(appLog, "error").mockImplementation(() => {});
   events.forEach(({ seq }) => broken.add(seq));
