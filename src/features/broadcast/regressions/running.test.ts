@@ -1,9 +1,19 @@
 import { FIRST } from "@feat/broadcast/field/geometry";
+import { getMotionInfo } from "@feat/broadcast/motion";
+import { solePoint } from "@feat/broadcast/motion/reach";
 import { sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it } from "vitest";
 
-import { ending, filmGame, filmUntil, isShown, jointsOf, label } from "./games.testHelper";
+import {
+  distance,
+  ending,
+  filmGame,
+  filmUntil,
+  isShown,
+  jointsOf,
+  label,
+} from "./games.testHelper";
 
 let game: PlayScript[] = [];
 beforeAll(() => {
@@ -118,4 +128,32 @@ it("lifts the knees no higher than people do when they start to run", () => {
   expect(highest.jogs.length).toBeGreaterThan(60);
   expect(over("sprints", 78)).toEqual([]);
   expect(over("jogs", 67)).toEqual([]);
+}, 300_000);
+
+/** Found by measuring against the recording: feet skidded half a metre as a start became a run. */
+it("goes from the first steps into the run without skidding", () => {
+  const skids: number[] = [];
+  for (const script of game)
+    for (const track of script.actors)
+      track.segments.forEach(({ motion, params }, i) => {
+        const next = track.segments[i + 1];
+        if (next?.motion !== "run" || !getMotionInfo(motion, params).runsOn) return;
+        if (!isShown(track, next.t0 - 0.2) || !isShown(track, next.t0 + 0.4)) return;
+        let most = 0;
+        for (const side of ["l", "r"] as const) {
+          let skid = 0;
+          let last: readonly [number, number] | null = null;
+          for (let t = next.t0 - 0.2; t < next.t0 + 0.4; t += 1 / 60) {
+            const { pose, root, scale } = sampleActor(track, t);
+            const [x, y, z] = toWorld(root, scale, solePoint(pose, side));
+            const down = y < 0.03;
+            skid = down && last ? skid + distance(last, [x, z]) : 0;
+            last = down ? [x, z] : null;
+            most = Math.max(most, skid);
+          }
+        }
+        skids.push(most);
+      });
+  expect(skids.length).toBeGreaterThan(20);
+  expect(Math.max(...skids)).toBeLessThan(0.35);
 }, 300_000);

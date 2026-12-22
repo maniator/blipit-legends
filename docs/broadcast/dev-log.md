@@ -2,6 +2,14 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — A run that looks like a sprint
+
+- Compared with the raw recording, joint by joint, and by two reviewers who had not seen the notes. The recorded cycle did not close, so shoulders and trunk jolted on every left step; `scripts/broadcast/motion/recorded/running.py` now spreads the difference over the stride.
+- Starts are low (44 degrees of lean) with short, quick steps, and a start goes on as the run itself (`runsOn`), so no foot skids where one takes over from the other. Runners pull up more gently.
+- The arms swing harder at speed, and never straighten: the elbow keeps at least 45 degrees.
+- The "second elbow" as the bat drops was the forearm: the bat pointed straight behind the hitter, which wrung the hand right round (up to 180 degrees). The bat now trails and falls beside him, and `regressions/arms` measures the forearm of every hitter in a game.
+- Not compared with pictures of ballplayers yet. Known leftovers: the last steps of a steal speed up too much, the turn at first is flat, and a runner on first can brush a first baseman who sets off across his lane.
+
 ## 2026-12-22 — Dives, catches at the wall, tag-ups and late throws
 
 - Fielders dive, jump at the wall and catch where and when `battedBallOf` says they did, and only then. Outfielders brace against the wall or go up it; nobody runs through it after a catch.

@@ -102,6 +102,16 @@ const leansAside = (hips: readonly number[], chest: readonly number[]): number =
 const PUMP = { swing: 0.35, up: 0.16 };
 /** Columns of a wrist, from the shoulder: up, and forward. */
 const [UP, AHEAD] = [1, 2];
+/** Metres from the shoulder from which a hand is held in, and how much farther it may still get. */
+const BENT = { from: 0.4, by: 0.08 };
+/** An elbow opens as the hand comes past the hip, but nobody runs with a straight arm. */
+const keepBent = (row: number[], from: number): void => {
+  const reach = Math.hypot(row[from], row[from + UP], row[from + AHEAD]) / 1000;
+  const over = reach - BENT.from;
+  if (over <= 0) return;
+  const k = (BENT.from + BENT.by * (1 - Math.exp(-over / BENT.by))) / reach;
+  for (const c of [0, UP, AHEAD]) row[from + c] *= k;
+};
 /** Swings an arm as hard as somebody does who sprints: far back, and up to the chin in front. */
 const pumped = (row: number[], mean: number[], { from, arms }: { from: number; arms: number }) => {
   const out = [...row];
@@ -109,6 +119,7 @@ const pumped = (row: number[], mean: number[], { from, arms }: { from: number; a
   for (const c of [from + UP, from + AHEAD]) out[c] = mean[c] + (row[c] - mean[c]) * swing;
   const ahead = Math.max(0, row[from + AHEAD] - mean[from + AHEAD]) / 1000;
   out[from + UP] += 1000 * PUMP.up * arms * Math.min(1, ahead / 0.25);
+  keepBent(out, from);
   return out;
 };
 

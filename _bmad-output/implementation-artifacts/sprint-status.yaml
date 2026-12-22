@@ -247,6 +247,16 @@ development_status:
     status: done
     description: "Story 12.21: PR 427"
 
+  12-22-a-run-that-looks-like-a-sprint:
+    status: in-progress
+    priority: P1
+    description: "Story 12.22: Built, second elbow fixed; tests and reviews next"
+
+  12-23-catchers-who-give-signs:
+    status: in-progress
+    priority: P1
+    description: "Story 12.23: Being built"
+
   epic-12-retrospective:
     status: optional
     description: "Epic 12 retrospective"

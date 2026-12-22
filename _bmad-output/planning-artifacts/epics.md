@@ -220,6 +220,18 @@ The owner asked on 2026-12-22 for the BlipIt mark on every player, the way real 
 - **Done when:** Every player, coach and base runner wears it on the right sleeve, at the back of the cap and at the back of the batting helmet, clear on light and dark team colors, by day and at night. The front of caps and helmets and the left sleeve stay free for the team's own logo (21.10). It is our own drawing, and the extra download is written in the pull request.
 - **Pull request:** [#427](https://github.com/maniator/blipit-legends/pull/427)
 
+### Story 12.22: A run that looks like a sprint
+
+The owner on 2026-12-22 about the run: "Much better than before, but still doesn't look like running 100%", and "When the batter throws the bat and then runs, somehow his arm gains a second elbow".
+
+- **Done when:** Starts are low and quick, arms pump without straightening, no step jolts or skids, and the forearm is never wrung as the bat drops. Tests over whole games measure each. The owner has seen a clip beside the recorded runner. Left: compare with footage of real ballplayers, the surge at the end of a steal, and the turn at first.
+
+### Story 12.23: Catchers who give signs
+
+The owner on 2026-12-22: "the catcher is giving no hand signals".
+
+- **Done when:** The catcher gives finger signs from the crouch that match the pitch that comes. The pitcher nods, or now and then shakes one off. With a runner on second there is a longer sequence. The game is not slowed down, and faster speeds may skip it. The owner has seen a clip.
+
 ## Epic 13: A ballpark and picture that pass for television
 
 The park, light, sound and cameras feel like a real broadcast.
