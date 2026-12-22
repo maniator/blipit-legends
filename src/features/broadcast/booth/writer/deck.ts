@@ -31,6 +31,12 @@ export interface Repertoire {
   has(text: string): boolean;
 }
 
+/** Names are recorded as surnames, so on those broadcasts that is what everybody goes by. */
+const surnamesOnly = ({ batter, batterFull, pitcher, pitcherFull }: Tokens): Tokens => ({
+  batterFull: batterFull && batter,
+  pitcherFull: pitcherFull && pitcher,
+});
+
 export const createDeck = (seed: string, recorded?: Repertoire): Deck => {
   const lastUsed = new Map<string, number>();
   const told = new Set<string>();
@@ -42,7 +48,11 @@ export const createDeck = (seed: string, recorded?: Repertoire): Deck => {
       clock++;
       const limited = recorded?.active() ?? false;
       // Calls that name nobody are for the recordings, which cannot know every player.
-      const facts = { ...tokens, ifRecorded: limited ? "" : undefined };
+      const facts = {
+        ...tokens,
+        ...(limited ? surnamesOnly(tokens) : {}),
+        ifRecorded: limited ? "" : undefined,
+      };
       const options = bank
         .filter((template) => canFill(template, facts))
         .map((template) => {

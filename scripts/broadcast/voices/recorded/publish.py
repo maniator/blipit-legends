@@ -1,0 +1,37 @@
+"""Puts the best clip of every line in the game.
+
+usage: publish.py report.json clips_dir public/broadcast/booth style
+
+Reads the report cut.py wrote. Of several good clips of one line, the one closest to the
+announcer's usual pitch wins, so that he sounds like one man from call to call.
+"""
+import collections, json, os, re, shutil, statistics, sys
+
+
+def key_of(text):
+    """The same rule as `keyOf` in booth/recorded/library.ts."""
+    return re.sub(r"[^a-z0-9']+", " ", text.lower().replace("’", "'")).strip()
+
+
+def main():
+    report, clips, out, style = json.load(open(sys.argv[1])), *sys.argv[2:5]
+    good = [r for r in report if "bad" not in r]
+    usual = {(s, loud): statistics.median([r["pitch"][0] for r in good if r["speaker"] == s and
+             r["text"].endswith("!") == loud and r["pitch"][0]] or [150])
+             for s in ("play_by_play", "color") for loud in (True, False)}
+    takes = collections.defaultdict(list)
+    for r in good:
+        if r["text"].rstrip()[-1] in ".!?…\"”": takes[r["speaker"], key_of(r["text"])].append(r)
+    manifest = {"style": style, "clips": {"play_by_play": {}, "color": {}}}
+    shutil.rmtree(out, ignore_errors=True); os.makedirs(out); size = seconds = 0
+    for (speaker, key), rows in sorted(takes.items()):
+        # A clip whose pitch could not be measured is mostly whispered or breathy.
+        best = min(rows, key=lambda r: abs(r["pitch"][0] - usual[speaker, r["text"].endswith("!")]))
+        manifest["clips"][speaker][key] = best["file"]
+        shutil.copy(f"{clips}/{best['file']}.mp3", out); size += best["bytes"]; seconds += best["seconds"]
+    json.dump(manifest, open(f"{out}/manifest.json", "w"), indent=0, sort_keys=True)
+    print(f"{len(takes)} lines, {size / 1e6:.2f} MB, {seconds / 60:.1f} minutes, usual pitch {usual}")
+
+
+if __name__ == "__main__":
+    main()
