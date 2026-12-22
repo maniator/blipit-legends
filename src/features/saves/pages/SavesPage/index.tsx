@@ -5,6 +5,7 @@ import SaveSlotList from "@feat/saves/components/SaveSlotList";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
 import { useNavigate, useOutletContext } from "react-router";
 
@@ -137,14 +138,13 @@ const SavesPage: React.FunctionComponent = () => {
             data-testid="import-save-file-input"
           />
         </div>
-        <div>
-          <ImportSectionTitle>Paste save JSON</ImportSectionTitle>
+        <Fold label="Paste a save as text instead" data-testid="paste-save-fold">
           <PasteTextarea
             value={pasteJson}
             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPasteJson(e.target.value)}
             placeholder='{"version":1,"header":{…},"events":[…],"sig":"…"}'
             data-testid="paste-save-textarea"
-            aria-label="Paste save JSON"
+            aria-label="Save as text"
           />
           <PasteActions>
             <ActionBtn
@@ -166,7 +166,7 @@ const SavesPage: React.FunctionComponent = () => {
               </ActionBtn>
             )}
           </PasteActions>
-        </div>
+        </Fold>
       </ImportSection>
 
       {importError && <ErrorMessage data-testid="import-error">{importError}</ErrorMessage>}

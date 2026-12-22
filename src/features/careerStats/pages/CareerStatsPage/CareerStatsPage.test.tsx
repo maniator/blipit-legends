@@ -148,6 +148,9 @@ describe("CareerStatsPage", () => {
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
+    vi.mocked(GameHistoryStore.getTeamCareerPitchingStats).mockResolvedValue([
+      { playerId: "p1", nameAtGameTime: "Ace", gamesPlayed: 1 } as never,
+    ]);
     renderPage();
     await waitFor(() => {
       expect(screen.getByTestId("career-stats-batting-tab")).toBeInTheDocument();
@@ -226,6 +229,8 @@ describe("CareerStatsPage", () => {
     await waitFor(() => {
       expect(screen.getByTestId("career-stats-empty-no-games")).toBeInTheDocument();
     });
+    await userEvent.click(screen.getByRole("button", { name: "Play a game" }));
+    expect(mockNavigate).toHaveBeenCalledWith("/exhibition/new");
   });
 
   it("renders batting rows when data is available", async () => {
@@ -930,7 +935,7 @@ describe("CareerStatsPage", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/stats/team1/players/plyr_k");
   });
 
-  it("renders TeamSummarySection even when gamesPlayed is 0", async () => {
+  it("says there are no games instead of a summary full of zeros", async () => {
     vi.mocked(useCustomTeams).mockReturnValue({
       teams: [makeTeamDoc("team1", "Cubs", { city: "Chicago", abbreviation: "CHC" })],
       loading: false,
@@ -939,7 +944,6 @@ describe("CareerStatsPage", () => {
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
-    // Explicitly set gamesPlayed: 0 — section should still render (shows GP=0).
     vi.mocked(GameHistoryStore.getTeamCareerSummary).mockResolvedValue({
       gamesPlayed: 0,
       wins: 0,
@@ -965,11 +969,8 @@ describe("CareerStatsPage", () => {
       strikeoutsLeader: null,
     });
     renderPage();
-    await waitFor(() => {
-      // Section renders whenever teamSummary is non-null, regardless of gamesPlayed.
-      expect(screen.getByTestId("team-summary-section")).toBeInTheDocument();
-    });
-    expect(screen.getByTestId("summary-gp")).toHaveTextContent("0");
+    expect(await screen.findByTestId("career-stats-empty-no-games")).toBeInTheDocument();
+    expect(screen.queryByTestId("team-summary-section")).not.toBeInTheDocument();
   });
 
   it("keyboard Enter on batting column header triggers sort", async () => {

@@ -8,6 +8,7 @@ import { useCareerStatsData } from "@feat/careerStats/hooks/useCareerStatsData";
 import { useCareerStatsSorting } from "@feat/careerStats/hooks/useCareerStatsSorting";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import NoGamesYet from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
@@ -75,6 +76,9 @@ const CareerStatsPage: React.FunctionComponent = () => {
     [navigate, selectedTeamId],
   );
 
+  // Zeros in every box would tell a new player nothing.
+  const isBeforeFirstGame = isEmpty && !hasCompletedGames && !teamSummary?.gamesPlayed;
+
   return (
     <CareerContainer data-testid="career-stats-page">
       <PageHeader>
@@ -119,41 +123,47 @@ const CareerStatsPage: React.FunctionComponent = () => {
             )}
           </TeamSelectorRow>
 
-          <CareerStatsSummaryPanel
-            avgLeader={avgLeader}
-            dataLoading={dataLoading}
-            eraLeader={eraLeader}
-            hrLeader={hrLeader}
-            onOpenPlayer={openPlayerCareer}
-            rbiLeader={rbiLeader}
-            savesLeader={savesLeader}
-            strikeoutsLeader={strikeoutsLeader}
-            teamSummary={teamSummary}
-          />
+          {isBeforeFirstGame ? (
+            <NoGamesYet
+              title="No finished games yet"
+              body="Records, leaders and player stats appear here once this team finishes a game."
+              actionLabel="Play a game"
+              onAction={() => navigate("/exhibition/new")}
+              data-testid="career-stats-empty-no-games"
+            />
+          ) : (
+            <>
+              <CareerStatsSummaryPanel
+                avgLeader={avgLeader}
+                dataLoading={dataLoading}
+                eraLeader={eraLeader}
+                hrLeader={hrLeader}
+                onOpenPlayer={openPlayerCareer}
+                rbiLeader={rbiLeader}
+                savesLeader={savesLeader}
+                strikeoutsLeader={strikeoutsLeader}
+                teamSummary={teamSummary}
+              />
 
-          <TabBar>
-            <TabBtn
-              type="button"
-              $active={activeTab === "batting"}
-              onClick={() => setActiveTab("batting")}
-              data-testid="career-stats-batting-tab"
-            >
-              Batting
-            </TabBtn>
-            <TabBtn
-              type="button"
-              $active={activeTab === "pitching"}
-              onClick={() => setActiveTab("pitching")}
-              data-testid="career-stats-pitching-tab"
-            >
-              Pitching
-            </TabBtn>
-          </TabBar>
-
-          {isEmpty && !hasCompletedGames && (
-            <EmptyState data-testid="career-stats-empty-no-games">
-              No completed games yet for this team.
-            </EmptyState>
+              <TabBar>
+                <TabBtn
+                  type="button"
+                  $active={activeTab === "batting"}
+                  onClick={() => setActiveTab("batting")}
+                  data-testid="career-stats-batting-tab"
+                >
+                  Batting
+                </TabBtn>
+                <TabBtn
+                  type="button"
+                  $active={activeTab === "pitching"}
+                  onClick={() => setActiveTab("pitching")}
+                  data-testid="career-stats-pitching-tab"
+                >
+                  Pitching
+                </TabBtn>
+              </TabBar>
+            </>
           )}
 
           {isEmpty && hasCompletedGames && (

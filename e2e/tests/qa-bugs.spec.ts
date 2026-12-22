@@ -167,6 +167,7 @@ test.describe(
 
       // Paste JSON that is structurally valid but missing formatVersion.
       const badJson = JSON.stringify({ type: "customTeams", payload: { teams: [] } });
+      await page.getByTestId("import-teams-paste-fold").locator("summary").click();
       await page.getByTestId("import-teams-paste-textarea").fill(badJson);
       await page.getByTestId("import-teams-paste-button").click();
 
@@ -185,6 +186,7 @@ test.describe(
       await page.goto("/teams");
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
 
+      await page.getByTestId("import-teams-paste-fold").locator("summary").click();
       await page.getByTestId("import-teams-paste-textarea").fill("this is not json at all");
       await page.getByTestId("import-teams-paste-button").click();
 
