@@ -5,8 +5,8 @@ import { patchStored, readStored } from "@feat/league/utils/seasonLock";
 import type { BallgameDb } from "@storage/db";
 
 /**
- * Marks an active season complete and records its champion once every game has
- * been played, however the last one was played (simulated, managed or watched).
+ * Marks an active season complete and records its champion once every game,
+ * its final included, has been played, however the last one was played (simulated, managed or watched).
  *
  * Safe to call at any time: it writes nothing while games are pending or when the
  * season is no longer active.
@@ -16,9 +16,8 @@ import type { BallgameDb } from "@storage/db";
 export async function completeSeasonIfFinished(db: BallgameDb, seasonId: string): Promise<boolean> {
   // From the disk: a champion must not be picked without the games another tab played.
   const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId });
-  if (!isSeasonOver(games)) return false;
-
   const seasonDoc = await db.seasons.findOne(seasonId).exec();
+  if (!isSeasonOver(games, seasonDoc ?? {})) return false;
   if (!seasonDoc) return true;
 
   const teamDocs = await db.seasonTeams.find({ selector: { seasonId } }).exec();
@@ -30,7 +29,7 @@ export async function completeSeasonIfFinished(db: BallgameDb, seasonId: string)
       championTeamId: pickChampion(
         games,
         teamDocs.map((d) => d.id),
-        seasonDoc.rulesetVersion,
+        seasonDoc,
       ),
     },
     ({ status }) => status === "active",

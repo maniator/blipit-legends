@@ -1,4 +1,13 @@
 export {
+  FINAL_FORMAT,
+  type FinalSeries,
+  finalSeriesOf,
+  gamesToAddToFinal,
+  playoffFormatFor,
+  type SeasonRules,
+} from "./final";
+export { finalGameNumber, isFinalGame } from "./finalGames";
+export {
   generateSchedule,
   type GenerateScheduleInput,
   type GenerateScheduleResult,

@@ -9,6 +9,7 @@
  * Caller is responsible for loading the completed games from RxDB and passing
  * them here. This function is intentionally a pure transform.
  */
+import { isFinalGame } from "./finalGames";
 import { finalScoreOf } from "./finalScore";
 import { rankTiedTeams } from "./tieBreaks";
 import type { SeasonGameRecord, TeamStandingRow } from "./types";
@@ -17,7 +18,7 @@ import type { SeasonGameRecord, TeamStandingRow } from "./types";
  * Derives sorted standings from a list of completed season games.
  *
  * @param completedGames - Only rows with status === 'completed' contribute.
- *   Games with null/undefined boxscore are skipped.
+ *   Games with null/undefined boxscore are skipped, and so are the games of the final.
  * @param seasonTeamIds - All season team IDs in the league. Teams with no games
  *   appear at the bottom with 0–0 records.
  * @param rulesetVersion - The one the season started with: older seasons break ties their own way.
@@ -27,6 +28,7 @@ export function deriveStandings(
   seasonTeamIds: string[],
   rulesetVersion: number,
 ): TeamStandingRow[] {
+  const regularGames = completedGames.filter((game) => !isFinalGame(game));
   const rows = new Map<string, TeamStandingRow>();
 
   // Initialize all teams with zeroed records.
@@ -34,7 +36,7 @@ export function deriveStandings(
     rows.set(id, { seasonTeamId: id, wins: 0, losses: 0, ties: 0, winPct: 0, runDifferential: 0 });
   }
 
-  for (const game of completedGames) {
+  for (const game of regularGames) {
     const score = finalScoreOf(game);
     if (!score) continue;
     const { homeScore, awayScore } = score;
@@ -71,7 +73,7 @@ export function deriveStandings(
   return winPcts.flatMap((winPct) =>
     rankTiedTeams(
       result.filter((row) => row.winPct === winPct),
-      completedGames,
+      regularGames,
       rulesetVersion,
     ),
   );

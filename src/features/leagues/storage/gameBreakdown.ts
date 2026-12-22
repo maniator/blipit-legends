@@ -8,6 +8,7 @@
  * - Older skipped games: only a score, which was drawn at random.
  * Nothing is filled in: what was not saved comes back as null or an empty list.
  */
+import { finalGameNumber } from "@blipit/league";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { findPitchersOfRecord, type PitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
@@ -42,6 +43,8 @@ export type MissingPart =
 
 export interface GameBreakdown {
   gameDay: number;
+  /** Which game of the final this is, or null for a game of the regular season. */
+  finalGame: number | null;
   innings: number | null;
   /** Runs in each inning. A pair, like every pair here, is [away, home]. */
   lineScore: [number[], number[]] | null;
@@ -166,6 +169,7 @@ export async function loadGameBreakdown(
 
   return {
     gameDay: game.gameDay,
+    finalGame: finalGameNumber(game),
     innings:
       isForfeit || wasNeverPlayed ? null : (saved.innings ?? (run ? inningsOfOlderRun(run) : null)),
     lineScore,

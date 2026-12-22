@@ -11,6 +11,7 @@
 import {
   CURRENT_RULESET_VERSION,
   nextInLine,
+  playoffFormatFor,
   type SeasonLine,
   SPRINT_SCHEDULE,
 } from "@blipit/league";
@@ -356,6 +357,7 @@ function buildStore(getDbFn: GetDb) {
       currentGameDay: 0,
       rulesetVersion: CURRENT_RULESET_VERSION,
       userCustomTeamId: userCustomTeamId ?? null,
+      playoffFormat: playoffFormatFor(leagues),
       ...(line && { featureFlags: { line } }),
     };
     await db.seasons.upsert(seasonDoc);

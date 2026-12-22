@@ -1,7 +1,14 @@
-import { deriveSeasonValues } from "@blipit/league";
+import {
+  deriveSeasonValues,
+  FINAL_FORMAT,
+  gamesToAddToFinal,
+  isSeasonOver,
+  pickChampion,
+} from "@blipit/league";
 import type {
   SeasonGameRecord,
   SeasonPlayerStateRecord,
+  SeasonRecord,
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
@@ -25,7 +32,7 @@ async function patchIfChanged<T extends object>(
 
 /**
  * Brings everything a season keeps besides its games up to date with the finished games:
- * team records, pitcher rest, the current day and the champion.
+ * team records, pitcher rest, the games of the final, the current day and the champion.
  *
  * Every write is a final value ("9 wins") and not a step ("one more win"). It can therefore run
  * again at any time, and it finishes the job when the app was closed right after a game ended.
@@ -39,8 +46,15 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
   ]);
   if (!seasonDoc) return;
 
+  // ── The final, once the regular season is over ────────────────────────────
+  const addedGames =
+    seasonDoc.status === "active"
+      ? gamesToAddToFinal({ season: seasonDoc, games: storedGames, teams: teamDocs })
+      : [];
+  if (addedGames.length > 0) await db.seasonGames.bulkInsert(addedGames);
+
   const { standings, pitcherRest, nextGameDay } = deriveSeasonValues(
-    storedGames,
+    [...storedGames, ...addedGames],
     teamDocs.map((doc) => doc.id),
     seasonDoc.rulesetVersion,
   );
@@ -71,8 +85,29 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
   await completeSeasonIfFinished(db, seasonId);
 }
 
+/**
+ * An older version of the app, still open in another tab, knows no final: it ends the season after
+ * the regular games, or counts the final's games as regular ones. This puts that right.
+ */
+async function repairLastFinal(db: BallgameDb): Promise<void> {
+  const seasons = await readStored<SeasonRecord>(db.seasons, {});
+  const last = seasons.sort((a, b) => b.createdAt - a.createdAt).at(0);
+  if (last?.status !== "complete" || last.playoffFormat !== FINAL_FORMAT) return;
+  const doc = await db.seasons.findOne(last.id).exec();
+  if (!doc) return;
+
+  const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId: last.id });
+  const championTeamId = pickChampion(games, [], last);
+  if (!isSeasonOver(games, last)) {
+    await patchStored(doc, { status: "active", completedAt: null, championTeamId: null });
+  } else if (last.championTeamId !== championTeamId) {
+    await patchStored(doc, { championTeamId });
+  }
+}
+
 /** Finishes what a closed app left undone in the seasons that are being played. */
 export async function settleActiveSeasons(db: BallgameDb): Promise<void> {
+  await repairLastFinal(db);
   const seasons = await db.seasons.find({ selector: { status: "active" } }).exec();
   for (const season of seasons) await settleSeason(db, season.id);
 }

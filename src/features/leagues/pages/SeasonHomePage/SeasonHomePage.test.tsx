@@ -26,6 +26,7 @@ vi.mock("@feat/league/storage/leagueStore", () => ({
   simulateGame: vi.fn(),
   simulateNextDay: vi.fn(),
 }));
+vi.mock("@feat/leagues/hooks/useFinalSeries", () => ({ useFinalSeries: () => null }));
 vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({ keptLeagueGame: vi.fn() }));
 vi.mock("@feat/leagues/utils/leftGames", () => ({ mayReplayLeftGames: vi.fn() }));
 

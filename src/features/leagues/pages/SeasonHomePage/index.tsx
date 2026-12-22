@@ -4,11 +4,13 @@ import type { TieBreak } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
+import FinalCard from "@feat/leagues/components/FinalCard";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useFinalSeries } from "@feat/leagues/hooks/useFinalSeries";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
-import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
+import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
@@ -44,7 +46,7 @@ import {
   TieNote,
 } from "./styles";
 
-const WON_TITLE_BY: Record<TieBreak, string> = {
+const WON_BY: Record<TieBreak, string> = {
   "head-to-head": "on the games between the level teams",
   "run-differential": "on run differential",
   "coin-flip": "on a coin flip",
@@ -58,6 +60,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const { seasonId } = useParams<{ seasonId: string }>();
   const { season, seasonTeams, loading } = useSeasonContext();
+  const finalSeries = useFinalSeries(seasonId ?? "");
 
   const [simulating, setSimulating] = React.useState(false);
   const [simError, setSimError] = React.useState<string | null>(null);
@@ -216,9 +219,15 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     season.status === "complete" && season.championTeamId
       ? (teamNameById[season.championTeamId] ?? null)
       : null;
-  const titleTieBreak = standings[0]?.wonTieBy;
-  const totalGameDays = getTotalGameDays(season.preset, season.seasonLength);
-  const displayDay = Math.min(season.currentGameDay + 1, totalGameDays);
+  // A tie matters most where it decides the title, or the last place in the final.
+  const [leader, runnerUp] = standings;
+  let tieStory: string | null = null;
+  if (finalSeries && runnerUp?.wonTieBy) {
+    tieStory = `${teamNameById[runnerUp.seasonTeamId] ?? "Second place"} reached the final ${WON_BY[runnerUp.wonTieBy]}.`;
+  } else if (!finalSeries && championName && leader?.wonTieBy) {
+    tieStory = `${championName} won the title ${WON_BY[leader.wonTieBy]}.`;
+  }
+  const { day, totalDays, isInFinal } = seasonProgressOf(season);
 
   return (
     <PageContainer data-testid="season-home">
@@ -237,15 +246,15 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       )}
 
       <SeasonMeta>
-        <GameDayRow>
-          Day {displayDay} / {totalGameDays}
-        </GameDayRow>
+        <GameDayRow>{isInFinal ? "The final" : `Day ${day} / ${totalDays}`}</GameDayRow>
         <SeasonProgress
-          value={displayDay}
-          max={totalGameDays}
-          aria-label={`Season progress: day ${displayDay} of ${totalGameDays}`}
+          value={day}
+          max={totalDays}
+          aria-label={`Season progress: day ${day} of ${totalDays}`}
         />
       </SeasonMeta>
+
+      {finalSeries && <FinalCard season={season} seasonTeams={seasonTeams} series={finalSeries} />}
 
       {standings.length > 0 ? (
         <>
@@ -301,11 +310,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           </StandingsTable>
           {isTieShown && (
             <TieNote>
-              {titleTieBreak && championName && (
-                <>
-                  {championName} won the title {WON_TITLE_BY[titleTieBreak]}.{" "}
-                </>
-              )}
+              {tieStory && `${tieStory} `}
               Teams level on PCT are ordered by their games against each other, then by run
               differential (RD), then by a coin flip. Three or more level teams are compared as a
               group.
@@ -319,7 +324,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         />
       )}
 
-      {season.status === "active" && (
+      {season.status === "active" && !finalSeries && (
         <SimulateSection>
           <SimulateButton
             type="button"

@@ -56,7 +56,7 @@ type BreakdownProps = {
 };
 
 const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenPlayer }) => {
-  const { teams, lineScore, innings, gameDay, missing, pitchersOfRecord } = breakdown;
+  const { teams, lineScore, innings, gameDay, finalGame, missing, pitchersOfRecord } = breakdown;
   const [away, home] = teams;
   const extraInnings = innings !== null && innings !== REGULATION_INNINGS ? ` (${innings})` : "";
   const results = pitchersWithResults(breakdown);
@@ -66,7 +66,8 @@ const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenP
         {away.names.full} @ {home.names.full}
       </PageTitle>
       <GameMeta>
-        Day {gameDay + 1} · Final{extraInnings}
+        {finalGame === null ? `Day ${gameDay + 1}` : `League final, game ${finalGame}`} · Final
+        {extraInnings}
       </GameMeta>
       {lineScore ? (
         <BoxLineScore teams={teams} lineScore={lineScore} />

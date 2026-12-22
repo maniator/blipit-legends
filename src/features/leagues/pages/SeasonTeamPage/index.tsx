@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { finalGameNumber, isFinalGame } from "@blipit/league";
 import { getPitcherFatigueConstants } from "@feat/league/ruleset/pitcherFatigueConstants";
 import type {
   SeasonGameRecord,
@@ -132,7 +133,8 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
   let losses = 0;
   let ties = 0;
 
-  for (const g of completedGames) {
+  // The record is the one in the standings, which the final doesn't change.
+  for (const g of completedGames.filter((game) => !isFinalGame(game))) {
     const bs = g.boxscore as Record<string, unknown> | null | undefined;
     const homeScore = bs && typeof bs.homeScore === "number" ? bs.homeScore : null;
     const awayScore = bs && typeof bs.awayScore === "number" ? bs.awayScore : null;
@@ -280,7 +282,9 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
 
               return (
                 <ResultsTr key={g.id}>
-                  <ResultsTd>{g.gameDay + 1}</ResultsTd>
+                  <ResultsTd>
+                    {isFinalGame(g) ? `Final ${finalGameNumber(g)}` : g.gameDay + 1}
+                  </ResultsTd>
                   <ResultsTd>{oppAbbr}</ResultsTd>
                   <ResultsTd>{scoreDisplay}</ResultsTd>
                   <ResultsTd>

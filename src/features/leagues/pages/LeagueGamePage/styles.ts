@@ -48,3 +48,45 @@ export const NoticeButton = styled.button<{ $primary: boolean }>`
     outline-offset: 2px;
   }
 `;
+
+export const StarterList = styled.fieldset`
+  border: 1px solid ${({ theme }) => theme.colors.borderForm};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  margin: 0 0 ${({ theme }) => theme.spacing.xl};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.lg};
+  max-width: 480px;
+
+  legend {
+    color: ${({ theme }) => theme.colors.textPrimary};
+    font-weight: 600;
+    padding: 0 ${({ theme }) => theme.spacing.sm};
+  }
+`;
+
+export const StarterOption = styled.label<{ $isDisabled: boolean }>`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.md};
+  min-height: 44px;
+  color: ${({ theme, $isDisabled }) =>
+    $isDisabled ? theme.colors.textHint : theme.colors.textPrimary};
+  cursor: ${({ $isDisabled }) => ($isDisabled ? "not-allowed" : "pointer")};
+
+  input {
+    accent-color: ${({ theme }) => theme.colors.accentPrimary};
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+`;
+
+export const StarterName = styled.span`
+  font-weight: 600;
+`;
+
+export const StarterRest = styled.span`
+  margin-left: auto;
+  text-align: right;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textHint};
+`;

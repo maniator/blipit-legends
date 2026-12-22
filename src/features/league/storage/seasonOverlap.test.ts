@@ -4,6 +4,7 @@
  */
 import "fake-indexeddb/auto";
 
+import { FINAL_FORMAT } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { teamsV1CollectionConfig } from "@feat/customTeams/storage/schemaV1";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
@@ -502,34 +503,56 @@ describe("a tab that is behind another one", () => {
     expect(Object.keys(lineup[0]).filter((key) => key.startsWith("_"))).toEqual([]);
   }, 30_000);
 
-  it("crowns the right team when each tab plays one of the last two games", async () => {
-    const source = await memoryDb();
-    const { id } = await startSeason();
-    const games = await source.seasonGames.find({ sort: [{ gameDay: "asc" }] }).exec();
-    const [first, second] = games.slice(-2).sort((a, b) => b.id.localeCompare(a.id));
-    for (const game of games.slice(0, -2)) {
-      await game.patch({ status: "completed", boxscore: { homeScore: 1, awayScore: 1 } });
-    }
-    const { front, behind, schemas } = await openInTwoTabs(source);
-    // What starting a game reads.
-    await behind.seasonGames.find({ selector: { seasonId: id } }).exec();
+  it.each([
+    { playoffFormat: null, does: "crowns the right team" },
+    { playoffFormat: FINAL_FORMAT, does: "puts the right team in the final" },
+  ])(
+    "$does when each tab plays one of the last two games",
+    async ({ playoffFormat }) => {
+      const source = await memoryDb();
+      const { id } = await startSeason();
+      await source.seasons.findOne(id).patch({ playoffFormat });
+      const games = await source.seasonGames.find({ sort: [{ gameDay: "asc" }] }).exec();
+      const [first, second] = games.slice(-2).sort((a, b) => b.id.localeCompare(a.id));
+      for (const game of games.slice(0, -2)) {
+        await game.patch({ status: "completed", boxscore: { homeScore: 1, awayScore: 1 } });
+      }
+      const { front, behind, schemas } = await openInTwoTabs(source);
+      // What starting a game reads.
+      await behind.seasonGames.find({ selector: { seasonId: id } }).exec();
 
-    await applySeasonGameResult(front, first.id, makeGameSummary({ homeScore: 9, awayScore: 0 }));
-    await applySeasonGameResult(behind, second.id, makeGameSummary({ homeScore: 1, awayScore: 0 }));
+      await applySeasonGameResult(front, first.id, makeGameSummary({ homeScore: 9, awayScore: 0 }));
+      await applySeasonGameResult(
+        behind,
+        second.id,
+        makeGameSummary({ homeScore: 1, awayScore: 0 }),
+      );
 
-    await closeAll();
-    const reloaded = await openTab(schemas);
-    expect(await reloaded.seasons.findOne(id).exec()).toMatchObject({
-      status: "complete",
-      championTeamId: first.homeSeasonTeamId,
-    });
-  }, 30_000);
+      await closeAll();
+      const reloaded = await openTab(schemas);
+      const season = await reloaded.seasons.findOne(id).exec();
+      if (playoffFormat === null) {
+        expect(season).toMatchObject({
+          status: "complete",
+          championTeamId: first.homeSeasonTeamId,
+        });
+        return;
+      }
+      expect(season?.status).toBe("active");
+      const final = await reloaded.seasonGames.find({ selector: { status: "scheduled" } }).exec();
+      expect(final.map((game) => game.id).sort()).toEqual([`${id}:final:1`, `${id}:final:2`]);
+      const opener = final.find((game) => game.id === `${id}:final:1`);
+      expect(opener?.homeSeasonTeamId).toBe(first.homeSeasonTeamId);
+    },
+    30_000,
+  );
 });
 
 describe("a season that is abandoned at the moment it finishes", () => {
   it("stays abandoned and gets no champion", async () => {
     const db = await memoryDb();
     const { id } = await startSeason();
+    await db.seasons.findOne(id).patch({ playoffFormat: null });
     for (const game of await db.seasonGames.find().exec()) {
       await game.patch({ status: "completed", boxscore: { homeScore: 1, awayScore: 0 } });
     }

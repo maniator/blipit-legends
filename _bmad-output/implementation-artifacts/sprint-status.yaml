@@ -684,9 +684,9 @@ development_status:
     description: "Story 19.2: The safety net is in (PR 356). Final check, after 18.10 and 19.9 to 19.15"
 
   19-3-the-final:
-    status: backlog
+    status: review
     priority: P1
-    description: "Story 19.3: Next, after the ties of 19.15. Doesn't wait for the new engine"
+    description: "Story 19.3: Built, for new seasons with one league. Merges after the ties of 19.15"
 
   19-4-bigger-leagues-and-full-playoffs:
     status: in-progress

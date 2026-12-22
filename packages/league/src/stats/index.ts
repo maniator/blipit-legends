@@ -5,6 +5,7 @@ export {
   totalBattingByPlayer,
   totalPitchingByPlayer,
 } from "./careers";
+export { type FinalMvp, finalMvp } from "./finalMvp";
 export {
   battingLeaders,
   MIN_AB_FOR_AVG_LEADER,

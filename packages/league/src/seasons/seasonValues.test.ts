@@ -64,14 +64,16 @@ describe("deriveSeasonValues", () => {
   });
 });
 
-describe("the end of a season", () => {
+describe("the end of a season without a final", () => {
+  const older = { rulesetVersion: 1 };
+
   it("is over only once every game has been played", () => {
-    expect(isSeasonOver([game(0, ["a", "b"], won), game(1, ["b", "a"])])).toBe(false);
-    expect(isSeasonOver([game(0, ["a", "b"], won), game(1, ["b", "a"], won)])).toBe(true);
+    expect(isSeasonOver([game(0, ["a", "b"], won), game(1, ["b", "a"])], older)).toBe(false);
+    expect(isSeasonOver([game(0, ["a", "b"], won), game(1, ["b", "a"], won)], older)).toBe(true);
   });
 
   it("makes the standings leader the champion", () => {
-    expect(pickChampion([game(0, ["b", "a"], won)], ["a", "b"], 1)).toBe("b");
-    expect(pickChampion([], [], 1)).toBeNull();
+    expect(pickChampion([game(0, ["b", "a"], won)], ["a", "b"], older)).toBe("b");
+    expect(pickChampion([], [], older)).toBeNull();
   });
 });
