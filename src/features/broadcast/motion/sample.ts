@@ -6,7 +6,7 @@ import { batCarry } from "./clips/batting";
 import { RUN_CATCH } from "./clips/fieldAir";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
-import { type Footfall, gaitFrame, planFootfalls, type Touch, WALK } from "./gait";
+import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
@@ -174,11 +174,8 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
 export const planMotionSteps = (
   name: MotionName,
   distanceAt: (t: number) => number,
-  t0: number,
-  t1: number,
-  touches: readonly Touch[] = [],
-): Footfall[] =>
-  isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, { t0, t1, touches }) : [];
+  journey: Journey,
+): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, journey) : []);
 
 /** The way ahead as someone who does everything the other way round sees it. */
 const mirrorWay = ({ way, turning }: MotionParams): Pick<MotionParams, "way" | "turning"> => ({
