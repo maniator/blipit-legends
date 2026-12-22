@@ -10,7 +10,9 @@ const drawingIn = async (logo: Locator) =>
   (await logo.getAttribute("src"))?.replace(/mascot-clip-\d+/g, "mascot-clip");
 
 test.describe("Team colors", () => {
-  test("picked colors and mascot are saved and survive a reload", async ({ page }) => {
+  test("picked colors, mascot and plain uniforms are saved and survive a reload", async ({
+    page,
+  }) => {
     await resetAppState(page);
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
@@ -27,6 +29,7 @@ test.describe("Team colors", () => {
     const preview = page.getByTestId("team-logo-section").getByTestId("team-logo").first();
     const purpleFox = await drawingIn(preview.locator("img"));
     expect(purpleFox).toContain("svg");
+    await page.getByLabel("Wear the logo on caps and jerseys in 3D").uncheck();
     await page.getByTestId("custom-team-save-button").click();
 
     const row = page.getByTestId("custom-team-list-item").filter({ hasText: "Color Testers" });
@@ -42,6 +45,7 @@ test.describe("Team colors", () => {
     await expect(
       page.getByTestId("mascot-picker").getByRole("radio", { name: "Fox", exact: true }),
     ).toBeChecked();
+    await expect(page.getByTestId("logo-on-uniforms")).not.toBeChecked();
 
     // Every swatch stays inside the screen, on phones too.
     const { overflow } = await page

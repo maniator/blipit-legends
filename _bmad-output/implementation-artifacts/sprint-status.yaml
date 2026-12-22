@@ -931,9 +931,9 @@ development_status:
     description: "Story 21.9: PR 428"
 
   21-10-a-logo-for-every-team:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 21.10: Mascots show everywhere in the app. Left: 3D caps and jerseys"
+    description: "Story 21.10: PR 464 in the app. 3D caps and jerseys in review"
 
   epic-21-retrospective:
     status: optional

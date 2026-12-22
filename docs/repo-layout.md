@@ -107,7 +107,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
     │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
-    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt only
+    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts for 3D
     │   │   ├── components/TeamLogo/  # The one component that shows a logo
     │   │   └── hooks/              # useLogoArt, useSavedTeams
     │   ├── contact/pages/ContactPage/  # /contact route

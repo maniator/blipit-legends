@@ -12,6 +12,14 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Pants get 200 more triangles nearby (150 for the high ones) and more where knees and hips bend. Shirts get 30% more in the far model, or the league's mark lost its shape there. All files together shrink by about 34 KB.
 - `renderer/characters/gear.test.ts` measures the knot, the tab and the heels, and fails on the old files. Real phones not tried.
 
+## 2026-12-22 — Team logos on uniforms
+
+- Players and coaches wear their team's mascot on the left sleeve, 8.8 cm wide, and its letter on the front of caps and batting helmets. Catcher's helmets have none, because the mask is in front. The league's mark keeps its places.
+- `teamMarks.ts` in `packages/scene3d` puts both into one texture per team, 256 to 1024 pixels wide by picture quality, in the colors worn on the field. The app hands it the drawings (`teamLogos/drawUniformLogos.ts`), and no file is downloaded for a team. They load with the first player, and caps show the plain letter until they are ready. Teams that aren't saved any more keep the plain letter, and umpires wear only the league's mark.
+- A team can take its logo off in the editor. Its caps then have the plain letter and its left sleeves are bare.
+- They are placed and measured the same way as the league's mark, so `leagueMark.test.ts` covers both: left-handers and helmets for the other ear never show them reversed.
+- The fox's tail on an F now curls behind the letter. In front of its foot it read as an E.
+
 ## 2026-12-22 — A left-handed reliever's glove
 
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.

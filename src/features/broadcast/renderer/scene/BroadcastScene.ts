@@ -37,6 +37,7 @@ import type { CrowdMusic } from "@feat/broadcast/audio/types";
 import { GraphicsLost } from "@feat/broadcast/downloadProblem";
 import { gateOpen } from "@feat/broadcast/timeline/bullpen";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
+import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import { ActorPool, SETTING_UP } from "./ActorPool";
@@ -198,6 +199,7 @@ export class BroadcastScene {
               rosters,
               baseUrl,
               signal,
+              drawLogos: drawUniformLogos,
               onProgress: (f) => onProgress?.(f * 0.6),
             })
             // Missing character data should not cost the viewer the game.
