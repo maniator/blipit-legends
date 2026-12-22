@@ -1,0 +1,42 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+import type {
+  CrowdReaction,
+  OrganPiece,
+  SoundId,
+  UmpireCall,
+} from "@feat/broadcast/timeline/types";
+
+export type AudioChannel = "booth" | "crowd" | "effects" | "music" | "pa";
+
+/** Shared by Classic and 3D. Every method is safe to call before audio is unlocked. */
+export interface StadiumAudio {
+  /** Resume the AudioContext from a user gesture. */
+  unlock(): Promise<void>;
+  /** 0–1. A channel at 0 schedules nothing. */
+  setVolume(channel: AudioChannel, volume: number): void;
+  /** Freeze or resume everything, including tails, with a short fade. */
+  setPaused(paused: boolean): void;
+  /** Stop scheduled and sounding one-shots: skip, replay seek, view change. */
+  flush(): void;
+  /** Listener follows the camera in 3D; null = plain stereo for Classic. */
+  setListener(pose: { position: Vec3; forward: Vec3 } | null): void;
+  /** Baseline crowd energy 0–1 from the game situation. */
+  setExcitement(level: number): void;
+  playSound(sound: SoundId, at: Vec3 | null, gain: number): void;
+  playUmpire(call: UmpireCall): void;
+  playCrowd(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
+  /** Resolves to seconds the piece will last; it fades out by `maxDuration`. */
+  playOrgan(piece: OrganPiece, options: { maxDuration: number }): number;
+  /** Fade whatever the organ is playing, e.g. as the pitcher comes set. */
+  fadeOrgan(seconds: number): void;
+  /** Node for synthesized speech; ducks crowd and music while it is sounding. */
+  boothInput(): AudioNode | null;
+  dispose(): void;
+}
+
+export type CreateStadiumAudio = (options: {
+  /** Home ballpark identity: picks organ registration, keys and repertoire order. */
+  identity: string;
+  /** Stable text for this matchup, so one park's organist varies the program between games. */
+  game?: string;
+}) => StadiumAudio;

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { flushSync } from "react-dom";
 
 import { DecisionType } from "@feat/gameplay/context/index";
 import { isSpeechPending } from "@feat/gameplay/utils/announce";
@@ -115,7 +116,10 @@ export const useAutoPlayScheduler = ({
         // Reset extraWait so the next speech-wait window starts fresh for the new pitch.
         extraWait = 0;
         try {
-          handlePitchRef.current();
+          // Render the result before anything else can run. On a slow device the next timer could
+          // otherwise fire before React had shown this scheduler that it should be paused, or
+          // given it the new count, and a second pitch would be thrown from the old state.
+          flushSync(() => handlePitchRef.current());
         } catch (err) {
           // An exception in the pitch handler must not silently kill the autoplay
           // chain. Log it with context and continue scheduling so the game can

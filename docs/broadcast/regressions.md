@@ -1,0 +1,47 @@
+# Reported picture and movement bugs, and what keeps them away
+
+Every picture and movement bug that Naftali or a review reported has a test that measures it. The tests in
+`src/features/broadcast/regressions/` film complete simulated games and measure positions, speeds
+and timing. Every one was run on the version that had the bug, and failed there.
+
+| Reported                                         | Test                                                 |
+| ------------------------------------------------ | ---------------------------------------------------- |
+| Pitcher throws toward second                     | `regressions/pitching`, `timeline/facing`            |
+| Ball goes through the glove                      | `regressions/glove`                                  |
+| Pitch thrown while the last runner is leaving    | `timeline/fieldReady`                                |
+| Batter's bat disappears and comes back           | `timeline/equipment`                                 |
+| Everyone stands in a semi T-pose                 | `regressions/waiting`                                |
+| Stiff between plays                              | `regressions/waiting`                                |
+| Hopping run                                      | `regressions/running`, `motion/motion`               |
+| Pitcher turns without moving their feet          | `timeline/footing`                                   |
+| Runners stop dead at first                       | `regressions/running`                                |
+| Walked batter is not shown walking               | `timeline/walk`, `regressions/reported`              |
+| Game stops for good between innings              | `regressions/stuck`, `e2e/tests/broadcast-games`     |
+| Nobody in the picture on long hits               | `regressions/reported`                               |
+| Zippy cameras, lens snapping back after a foul   | `regressions/cameras`, `renderer/cameras/cameraWork` |
+| Next batter runs in and spins round              | `regressions/arrivals`                               |
+| Legs jump when leaving the box                   | `regressions/arrivals`                               |
+| Home run replay shows the sky or an empty field  | `regressions/cameras`                                |
+| Empty dugouts                                    | `regressions/cameras`, `regressions/reported`        |
+| Scoreboard cut off on an upright phone           | `regressions/cameras`                                |
+| Pixelated picture                                | `regressions/picture`                                |
+| Blank frame when the picture changes size        | `regressions/picture`                                |
+| Free view leaves the park, no way back           | `renderer/cameras/FreeCamera`                        |
+| Hats float, helmets clip                         | `renderer/characters/headgear`                       |
+| Fans' hands come off, people in the aisles split | `renderer/ballpark/crowd/joined`                     |
+| Page cannot scroll, controls cut off on phones   | `e2e/tests/broadcast.spec.ts`                        |
+
+## Only a person can judge
+
+A test can say that something moves, joins up and stays in the picture. It cannot say that it looks
+right. Look at these on a real screen after every change to people or movement:
+
+- whether faces and skin look like real people, and whether the faces show emotion
+- whether the players' movement still feels robotic
+- how fingers sit around the bat
+- whether clapping looks natural
+
+## Adding one
+
+Write the test before the fix, and see it fail. Film a whole game with `filmGame`: several of these
+bugs showed in fewer than one play in a hundred.
