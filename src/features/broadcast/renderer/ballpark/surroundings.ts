@@ -205,6 +205,8 @@ const city = (design: ParkDesign, a: Atmosphere, facades: Texture, count: number
   geometry.setAttribute("kind", new BufferAttribute(new Float32Array(kinds), 1));
   geometry.setIndex(index);
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+  // At night a building is its windows; the floodlights do not reach the walls.
+  if (a.floodlights > 0.8) material.color.setScalar(0.3);
   material.defines = { ...material.defines, USE_UV: "" };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.lit = { value: a.floodlights };
@@ -281,9 +283,16 @@ const crown = (seed: number): BufferGeometry => {
   return geometry;
 };
 
-const trees = (design: ParkDesign, detail: Texture, count: number): InstancedMesh => {
+const trees = (
+  design: ParkDesign,
+  detail: Texture,
+  count: number,
+  night: boolean,
+): InstancedMesh => {
   const geometry = crown(design.seed);
   const material = new MeshStandardMaterial({ roughness: 1 });
+  // The floodlights point at the field and hardly reach what stands behind them.
+  if (night) material.color.setScalar(0.13);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detail };
     shader.vertexShader = shader.vertexShader
@@ -344,13 +353,14 @@ export const createSurroundings = (
   amount: number,
 ): Surroundings => {
   batterEye(builders.painted, builders.masonry);
+  const night = a.floodlights > 0.8;
   const banks = towers(builders.metal, design);
   const lamps = lampBanks(banks, builders.metal, a.floodlights);
   const skyline = city(design, a, photos.facades, Math.round(130 * amount));
-  const wood = trees(design, detail, Math.round(230 * amount));
+  const wood = trees(design, detail, Math.round(230 * amount), night);
   const land = new Mesh(
     new PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
-    new MeshStandardMaterial({ color: "#3f4636", roughness: 1 }),
+    new MeshStandardMaterial({ color: night ? "#0a0b0a" : "#3f4636", roughness: 1 }),
   );
   const group = new Group();
   group.add(land, skyline, wood, lamps);

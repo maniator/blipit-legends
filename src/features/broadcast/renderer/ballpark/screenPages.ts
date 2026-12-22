@@ -1,7 +1,7 @@
 import { drawShow } from "@feat/broadcast/bigscreen";
 
 import type { ScoreboardFeed, TeamLook } from "../types";
-import { type Page, SHOW_SECONDS, type Shout } from "./screenShow";
+import { type Page, type Shout, SHOW_SECONDS } from "./screenShow";
 
 /** Paints the big screen's pages and the line score under it. All sizes are in a fixed layout. */
 

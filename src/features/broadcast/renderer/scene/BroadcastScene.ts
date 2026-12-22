@@ -25,6 +25,7 @@ import { FreeCamera } from "../cameras/FreeCamera";
 import { focusFor, PictureFinish } from "../finish/PictureFinish";
 import { ActorPool } from "./ActorPool";
 import { BallView } from "./BallView";
+import { comingDown } from "./comingDown";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
 import { PortraitCamera } from "./PortraitCamera";
@@ -240,7 +241,9 @@ export class BroadcastScene {
       const held = frame.script.ball.some(
         (s) => s.kind === "held" && s.t0 <= frame.time && frame.time < s.t1,
       );
-      this.ball.update(sampleBall(frame.script, frame.time), held, this.camera);
+      const ball = sampleBall(frame.script, frame.time);
+      this.ball.update(ball, held, this.camera);
+      this.park.watchBall(ball, comingDown(frame.script, frame.time));
     }
     this.park.update(this.clock, dt, this.camera);
     this.renderer.info.reset();

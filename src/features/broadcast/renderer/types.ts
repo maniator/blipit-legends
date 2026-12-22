@@ -1,4 +1,5 @@
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
@@ -112,6 +113,8 @@ export interface Ballpark {
    */
   keepTime(music: CrowdMusic | null): void;
   setScoreboard(feed: ScoreboardFeed): void;
+  /** Where the ball is, for fans to watch, and where it comes down if that is `soon`. */
+  watchBall(at: Vec3 | null, soon: { at: Vec3; seconds: number } | null): void;
   /** A picture for a batter's card on the big screen. It is shown only while they are up. */
   setPortrait(playerId: string, picture: CanvasImageSource): void;
   /** Shows this on the big screen instead of its own pages. Null gives the screen back. */

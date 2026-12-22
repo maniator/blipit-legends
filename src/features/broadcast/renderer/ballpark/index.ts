@@ -86,7 +86,8 @@ const assemble = (
   buildBowl(builders, design);
   buildDugouts(teams, builders, design);
   const fences = own(createFences(design, sheet, builders.painted, builders.metal));
-  const crowd = own(createCrowd({ library, quality, teams, identity }));
+  const inStands = atmosphere.floodlights > 0.8 ? 0.62 : 1;
+  const crowd = own(createCrowd({ library, quality, teams, identity, light: inStands }));
   const board = own(
     createScoreboard({
       design,
@@ -111,7 +112,7 @@ const assemble = (
     return mesh;
   });
   const windows = new Mesh(own(builders.glow.build()), glow);
-  const seats = own(createSeats(design, quality));
+  const seats = own(createSeats(design, quality, inStands));
 
   root.add(sky, lighting.group, ground.group, fences.group, board.group, around.group);
   root.add(...structures, windows, seats.group, crowd.group);
@@ -134,6 +135,10 @@ const assemble = (
     react: crowd.react,
     keepTime: crowd.keepTime,
     setScoreboard: board.show,
+    watchBall: (at, soon) => {
+      crowd.setFocus(at);
+      if (soon) crowd.expect(soon.at, soon.seconds);
+    },
     setPortrait: board.setPortrait,
     setLivePicture: board.setLivePicture,
     keepClear: crowd.keepClear,

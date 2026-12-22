@@ -162,10 +162,8 @@ describe("createCrowd", () => {
     const crowd = open("medium");
     crowd.update(5, nearStands);
     const full = crowd.shown.reduce((a, b) => a + b);
-    // Seats a few metres from this camera, well inside the picture.
-    const seat = buildSeats().find(
-      ({ x, y, z }) => Math.hypot(x - 5.5, y - 2.5, z - 20.5) < 1 && y > 1.5,
-    )!;
+    const far = ({ x, z }: { x: number; z: number }) => Math.hypot(x - 5.5, z - 22);
+    const seat = buildSeats().reduce((best, next) => (far(next) < far(best) ? next : best));
     crowd.keepClear([seat.x, seat.y, seat.z]);
     crowd.update(5, nearStands);
     const without = full - crowd.shown.reduce((a, b) => a + b);

@@ -233,6 +233,28 @@ const seatsInRow = (section: Section, row: Row, seats: Seat[]): void => {
   }
 };
 
+/** Height of a seated fan's outstretched hands above their row. */
+const HANDS = 1.5;
+let everySeat: Seat[] | null = null;
+
+/** The hands of whoever sits nearest to a spot, or null where there are no seats within reach. */
+export const handsNear = (
+  x: number,
+  z: number,
+  within = 2.5,
+): readonly [number, number, number] | null => {
+  everySeat ??= buildSeats();
+  let best: Seat | null = null;
+  let closest = within;
+  for (const seat of everySeat) {
+    const metres = Math.hypot(seat.x - x, seat.z - z);
+    if (metres >= closest) continue;
+    closest = metres;
+    best = seat;
+  }
+  return best && [best.x, best.y + HANDS, best.z];
+};
+
 /** Every seat, grouped by section and then row. */
 export const buildSeats = (): Seat[] => {
   const seats: Seat[] = [];

@@ -6,6 +6,7 @@ import { headIn, settleOnBag } from "./baserunning";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
+import { intoTheSeats } from "./intoTheSeats";
 import type { Delivery } from "./pitchSequence";
 import { callIt, receivePitch, swingAt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
@@ -117,7 +118,7 @@ export const playFoul = (
   const hang = { back: 1.1, stands: vary.range(2.6, 3.8), chopper: 1.6 }[kind];
   const to = {
     back: [vary.range(-6, 6), vary.range(5, 9), 17] as const,
-    stands: [late * vary.range(38, 52), vary.range(5, 10), vary.range(-24, -4)] as const,
+    stands: intoTheSeats([late * vary.range(38, 52), vary.range(5, 10), vary.range(-24, -4)]),
     chopper: [late * vary.range(14, 24), 0.04, vary.range(-10, 2)] as const,
   }[kind];
   draft.fly(flight(cross, cross + hang, crossing, to));

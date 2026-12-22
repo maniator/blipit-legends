@@ -75,7 +75,8 @@ export const createProgramme = (): Programme => {
     standing = { page: { kind }, since: now };
     const half = feed.inning * 2 + feed.half;
     const page: Page = { kind: "show", seed: `${feed.away}:${feed.home}:${half}` };
-    show = kind === "break" && half % SHOW_EVERY === 0 ? { page, since: now + SCORE_SECONDS } : null;
+    show =
+      kind === "break" && half % SHOW_EVERY === 0 ? { page, since: now + SCORE_SECONDS } : null;
   };
 
   return {

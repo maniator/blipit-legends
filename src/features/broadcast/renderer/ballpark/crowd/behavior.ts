@@ -22,12 +22,14 @@ export interface Music {
 
 export interface Reaction {
   /** `rally` is clapping along with the organ. */
-  kind: CrowdReaction | "rally";
+  kind: CrowdReaction | "rally" | "scramble";
   at: number;
   intensity: number;
   favors: 0 | 1 | null;
   /** What a `stretch` or `rally` keeps time with. */
   music?: Music;
+  /** What this one person does, worked out beforehand: `clip` runs for `seconds` after `lag`. */
+  part?: { clip: Clip; lag: number; seconds: number };
 }
 
 type Mind = Pick<Person, "supports" | "energy" | "party" | "friend">;
@@ -44,6 +46,7 @@ const LENGTH: Record<Reaction["kind"], number> = {
   boo: 5.5,
   stretch: SONG_SECONDS,
   rally: 0,
+  scramble: 0,
 };
 /** The song, with room for the announcement before it. */
 export const LONGEST_REACTION = SONG_SECONDS + 25;
@@ -57,7 +60,7 @@ const SETTLE = RISE * 2;
 const TEMPO = 5;
 
 interface Spell {
-  name: ClipName;
+  name: ClipName | "scramble";
   clip: Clip;
   /** When the news broke, or the music began; the person joins in a little later. */
   news: number;
@@ -101,7 +104,7 @@ const idle = (m: Mind, seed: number, time: number): Moment => {
 const nearer = (m: Moment): string => (m.mix > 0.5 ? m.to : m.from);
 const isUp = (pose: string): boolean => !pose.startsWith("sit");
 /** Shouts that show on the face. */
-const LOUD = new Set<ClipName>([
+const LOUD = new Set<Spell["name"]>([
   "jump",
   "armsUp",
   "pump",
@@ -207,6 +210,8 @@ export const respond = (m: Mind, r: Reaction, dice: number, style: number): Clip
     case "rally":
       if (hurt || dice > 0.25 + 0.6 * m.energy) return null;
       return some({ rallyClap: 45, rallyClapLow: 33, rallyStand: 14 }, style);
+    case "scramble":
+      return null;
     case "stretch": {
       if (dice > 0.93) return null;
       if (m.friend !== 0 && style < 0.24) return m.friend > 0 ? "armLeft" : "armRight";
@@ -219,6 +224,11 @@ export const respond = (m: Mind, r: Reaction, dice: number, style: number): Clip
 };
 
 const reactionSpell = (m: Mind, seed: number, r: Reaction): Spell | null => {
+  if (r.part) {
+    const { clip, lag, seconds } = r.part;
+    const start = r.at + lag;
+    return { name: "scramble", clip, news: r.at, start, end: start + seconds };
+  }
   const stamp = Math.round(r.at * 10);
   // Friends mostly make up their minds together, but not in step with one another.
   const dice = pick(m.party, stamp, 8) * 0.55 + pick(seed, stamp, 9) * 0.45;
@@ -239,7 +249,7 @@ const reactionSpell = (m: Mind, seed: number, r: Reaction): Spell | null => {
 };
 
 /** Clappers, who should have their hands up just before their first clap. */
-const ON_THE_BEAT = new Set<ClipName>(["songClap", "songClapLow", "rallyClap", "rallyClapLow", "rallyStand"]); // prettier-ignore
+const ON_THE_BEAT = new Set<Spell["name"]>(["songClap", "songClapLow", "rallyClap", "rallyClapLow", "rallyStand"]); // prettier-ignore
 
 /** Fits a spell to the music: people get ready while it is announced, and stop when it does. */
 const withMusic = (spell: Spell, music: Music, seed: number): Spell | null => {

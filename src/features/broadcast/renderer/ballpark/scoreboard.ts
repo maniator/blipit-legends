@@ -122,7 +122,7 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
   let heard = "";
   let now = 0;
   let portrait: { id: string; picture: CanvasImageSource } | null = null;
-  let live = false;
+  let live: Texture | null = null;
   let drawn: Page | null = null;
   let drawnAt = -Infinity;
   let stale = true;
@@ -165,13 +165,15 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
       stale = true;
     },
     setLivePicture: (texture) => {
-      live = texture !== null;
-      picture.map = texture ?? screen.texture;
+      live = texture;
     },
     update: (time, still, camera) => {
       now = time;
       ribbon.update(time, still);
-      if (live) return;
+      // A shout, a call for noise or the show between innings takes the screen back for a while.
+      const onAir = live && !isLively(programme.at(now).page) ? live : screen.texture;
+      picture.map = onAir;
+      if (onAir === live) return;
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       // Nobody is looking most of the time, and painting it costs a phone real work.
       if (frustum.setFromProjectionMatrix(clip).intersectsSphere(bounds)) paint(still);

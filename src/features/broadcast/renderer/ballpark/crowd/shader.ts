@@ -5,6 +5,8 @@ import type { CrowdLibrary } from "./library";
 
 /** One shader for every spectator: poses, body variety, clothing and accessories. */
 
+/** Steps per metre that someone may move along their row. */
+export const SHIFT_STEPS = 500;
 const VERTEX_DECLARATIONS = /* glsl */ `
 attribute vec4 rest;
 attribute vec4 skin;
@@ -115,7 +117,10 @@ vec3 stood = local * worn.z;
 // Lean the stride along the stairs: feet follow the slope, everything above the hips stays level.
 stood.y += gaze.w * stood.z * (1.0 - smoothstep(0.1, 0.85, stood.y));
 #else
-stood.y += gaze.w;
+// The whole part is how far they have moved along the row; the fraction is a hop.
+float moved = floor(gaze.w + 0.25);
+stood.x += moved / ${SHIFT_STEPS}.0;
+stood.y += gaze.w - moved;
 #endif
 vec3 crowdPosition = shown ? turnBody * stood + seat.xyz : seat.xyz;
 
@@ -242,10 +247,13 @@ export interface CrowdMaterialOptions {
   level: number;
   rich: boolean;
   walking?: boolean;
+  /** Share of the park's light that reaches the stands. */
+  light: number;
 }
 
 export const createCrowdMaterial = (o: CrowdMaterialOptions): Material => {
   const material = o.rich ? new MeshStandardMaterial() : new MeshLambertMaterial();
+  material.color.setScalar(o.light);
   const { library, body, level } = o;
   const defines: Record<string, string> = {
     UNITS: library.header.unitsPerMetre.toFixed(1),
@@ -281,7 +289,10 @@ export const createCrowdMaterial = (o: CrowdMaterialOptions): Material => {
       .replace("#include <begin_vertex>", "vec3 transformed = crowdPosition;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAGMENT_DECLARATIONS}`)
-      .replace("#include <map_fragment>", "float gloss;\ndiffuseColor.rgb = spectatorColor(gloss);")
+      .replace(
+        "#include <map_fragment>",
+        "float gloss;\ndiffuseColor.rgb *= spectatorColor(gloss);",
+      )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = gloss;");
   };
   return material;

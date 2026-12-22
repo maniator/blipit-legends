@@ -2,6 +2,7 @@
  * Renders the ballpark by itself, one requested frame at a time. Driven by `shoot.mjs`.
  */
 import { createBallpark } from "@feat/broadcast/renderer/ballpark";
+import { handsNear } from "@feat/broadcast/renderer/ballpark/stands";
 import type {
   Ballpark,
   QualityLevel,
@@ -85,6 +86,12 @@ const api = {
     });
     park.setScoreboard(feed);
     return performance.now() - start;
+  },
+  /** Drops a ball into the seats nearest to a spot, so many seconds from now. */
+  drop(x: number, z: number, seconds: number): readonly [number, number, number] | null {
+    const at = handsNear(x, z, 6);
+    if (at) park?.watchBall(at, { at, seconds });
+    return at;
   },
   /** Changes the score or count, as `ScoreboardFeed` or part of it. */
   score(change: Partial<ScoreboardFeed>): void {

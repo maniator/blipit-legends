@@ -34,6 +34,8 @@ const park: Ballpark = {
   update: () => {},
   react: () => {},
   setScoreboard: () => {},
+  watchBall: () => {},
+  setPortrait: () => {},
   setReducedMotion: () => {},
   dispose: () => {},
 } as unknown as Ballpark;

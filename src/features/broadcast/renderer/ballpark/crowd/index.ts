@@ -1,4 +1,5 @@
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
 import { type Camera, Color, type Group, Matrix4, Vector2, Vector3 } from "three";
 
@@ -13,6 +14,8 @@ import { createLetters } from "./letters";
 import type { CrowdLibrary } from "./library";
 import { Pattern, type Person, seatCrowd } from "./people";
 import { createPeopleTexture } from "./peopleTexture";
+import { type Chaser, planScramble } from "./scramble";
+import { SHIFT_STEPS } from "./shader";
 import { createWalkers, stepOf } from "./walkers";
 
 export interface Crowd {
@@ -26,6 +29,8 @@ export interface Crowd {
   keepTime(music: CrowdMusic | null): void;
   /** Where to look. Null returns eyes to the batter and pitcher. */
   setFocus(point: readonly [number, number, number] | null): void;
+  /** A ball will come down here this many seconds from now. Whoever sits there goes for it. */
+  expect(spot: Vec3, seconds: number): void;
   /** Leaves out whoever sits at this spot and just in front of it. Null brings them back. */
   keepClear(seat: readonly [number, number, number] | null): void;
   setReducedMotion(reduced: boolean): void;
@@ -39,6 +44,8 @@ interface CrowdOptions {
   quality: QualityLevel;
   teams: readonly [TeamLook, TeamLook];
   identity: string;
+  /** Share of the park's light that reaches the stands; floodlights point at the field. */
+  light?: number;
 }
 
 /** How many of the closest people get the most detailed body. */
@@ -65,6 +72,8 @@ const BODY = 1.5;
 /** Share of the picture's height the camera may turn before the crowd is chosen again. */
 const TURNED = 0.12;
 const HEAD_HEIGHT = 1.15;
+/** Seconds after which nobody is still up for a ball that came their way. */
+const FORGOTTEN = 14;
 
 /** Six bits each, in the fraction of a number; the shader takes them apart again. */
 const packMouth = (open = 0, round = 0.5): number =>
@@ -72,18 +81,33 @@ const packMouth = (open = 0, round = 0.5): number =>
 
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v));
 
+/** Metres around a viewer in the stands, and radians beside the infield, kept free of heads. */
+const CLEAR = 3;
+const SPARE = (12 * Math.PI) / 180;
+const SECOND_BASE = -38.8;
+
 /** Whether someone in this seat would be in the lap, or in the way, of a viewer at `spot`. */
 const blocks = (seat: Seat, [x, y, z]: readonly [number, number, number]): boolean => {
   const dx = seat.x - x;
   const dz = seat.z - z;
-  if (Math.abs(seat.y - y) > 2.5) return false;
-  const forward = dx * Math.sin(seat.yaw) + dz * Math.cos(seat.yaw);
-  const aside = Math.abs(dx * Math.cos(seat.yaw) - dz * Math.sin(seat.yaw));
-  // Two rows ahead, a little wider than the seat itself; people beside the viewer stay.
-  return forward > -0.4 && forward < 2.1 && aside < (forward < 0.4 ? 0.3 : 0.62);
+  const metres = Math.hypot(dx, dz);
+  if (metres > CLEAR || Math.abs(seat.y - y) > 2.5) return false;
+  if (metres < 0.3) return true;
+  // Between the plate and second base, with a little to spare. Neighbours at the sides stay.
+  const plate = Math.atan2(-x, -z);
+  const turn = (angle: number): number => Math.atan2(Math.sin(angle - plate), Math.cos(angle - plate)); // prettier-ignore
+  const second = turn(Math.atan2(-x, SECOND_BASE - z));
+  const own = turn(Math.atan2(dx, dz));
+  return own > Math.min(0, second) - SPARE && own < Math.max(0, second) + SPARE;
 };
 
-export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions): Crowd => {
+export const createCrowd = ({
+  library,
+  quality,
+  teams,
+  identity,
+  light = 1,
+}: CrowdOptions): Crowd => {
   const seed = seedOf(`crowd:${identity}`);
   const people = seatCrowd(buildSeats(), seed, quality, teams);
   const seeds = people.map((_, i) => Math.floor(pick(seed, i, 91) * 4294967296));
@@ -104,7 +128,7 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
   const batches = createBatches();
   const rich = quality !== "low";
   const letters = createLetters(teams);
-  const base = { library, people: texture, letters, rich };
+  const base = { library, people: texture, letters, rich, light };
   const seated: (Batch | null)[][] = bodies.map((count, body) =>
     Array.from({ length: LEVELS }, (_, level) => {
       if (!count) return null;
@@ -125,6 +149,9 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
   const eye = new Vector3();
   const ahead = new Vector3();
   const focus = INFIELD.clone();
+  /** Where eyes are going; they take a moment to get there. */
+  const goal = INFIELD.clone();
+  let chase: { spot: Vec3; lands: number; plan: Map<number, Chaser> } | null = null;
   const shown = [0, 0, 0, 0];
   let reactions: Reaction[] = [];
   let music: Music | null = null;
@@ -150,7 +177,7 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
     const age = time - doneAt[i]!;
     // A different share of the crowd comes due each time, which spreads the work over frames.
     const due = age < 0 || age > STALE || age >= (0.6 + 0.4 * person.energy) / RATES[level]!;
-    if (changed || (due && age !== 0)) {
+    if (changed || ((due || chase?.plan.has(i)) && age !== 0)) {
       think(i, person, time);
       doneAt[i] = time;
     }
@@ -160,7 +187,9 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
 
   const think = (i: number, person: Person, time: number): void => {
     const own = seeds[i]!;
-    const m = behave(person, own, time, reactions, still);
+    const chaser = still ? undefined : chase?.plan.get(i);
+    const news = chaser ? [...reactions, chaser.reaction] : reactions;
+    const m = behave(person, own, time, news, still);
     const o = i * FLOATS;
     doing[o] = i;
     doing[o + 1] = library.pose(m.from);
@@ -182,7 +211,7 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
     // The whole part is what they hold; the fraction packs how open and how round the mouth is.
     const held = person.finger && m.prop === "none" ? PROP_PART.finger : PROP_PART[m.prop];
     doing[o + 6] = held + (still ? 0 : packMouth(m.voice, m.round));
-    doing[o + 7] = m.lift;
+    doing[o + 7] = m.lift + (chaser ? Math.round(chaser.shift(time) * SHIFT_STEPS) : 0);
   };
 
   /** Distance within which people are the closest few, however the camera is placed. */
@@ -277,7 +306,11 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
     group: batches.group,
     shown,
     update: (time, camera) => {
+      const passed = time - now;
       now = time;
+      if (passed > 0 && passed < STALE) focus.lerp(goal, 1 - Math.exp(-passed * 7));
+      else focus.copy(goal);
+      if (chase && Math.abs(time - chase.lands) > FORGOTTEN) chase = null;
       if (reactions.length) {
         // Seeking backward forgets reactions that have not happened yet.
         reactions = reactions.filter((r) => r.at <= time + 1e-3 && time - r.at < LONGEST_REACTION);
@@ -328,8 +361,13 @@ export const createCrowd = ({ library, quality, teams, identity }: CrowdOptions)
         note({ kind: "rally", at: now, intensity: 1, favors: 1, music });
     },
     setFocus: (point) => {
-      if (point) focus.set(...point);
-      else focus.copy(INFIELD);
+      if (point) goal.set(...point);
+      else goal.copy(INFIELD);
+    },
+    expect: (spot, seconds) => {
+      const lands = now + seconds;
+      const same = chase && Math.abs(chase.lands - lands) < 0.25 && spot.every((v, k) => v === chase!.spot[k]); // prettier-ignore
+      if (!same) chase = { spot, lands, plan: planScramble(people, spot, lands, now, seed) };
     },
     keepClear: (seat) => {
       away = new Set(seat ? people.flatMap((p, i) => (blocks(p.seat, seat) ? [i] : [])) : []);
