@@ -5,7 +5,16 @@ import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
 import { throwTime } from "./ballistics";
-import { besideBag, bluff, headIn, naturalArrival, runBases, settleOnBag } from "./baserunning";
+import type { Finish } from "./baserunning";
+import {
+  besideBag,
+  bluff,
+  headIn,
+  naturalArrival,
+  runBases,
+  SCORED,
+  settleOnBag,
+} from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
 import { celebrateHomeRun } from "./celebration";
@@ -119,11 +128,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
 const runTo = (
   ctx: PlayContext,
   move: RunnerMove,
-  {
-    bag,
-    arrive,
-    finish,
-  }: { bag: Bag; arrive: number; finish: "through" | "slide" | "stop" | "round" },
+  { bag, arrive, finish }: { bag: Bag; arrive: number; finish: Finish },
 ): void => {
   const batter = move.from === "batter";
   runBases(ctx.draft, roleOf(move), {
@@ -140,10 +145,10 @@ const runTo = (
 const finishFor = (
   { bag }: { bag: Bag },
   { close, plan }: { close: boolean; plan: BattedPlan },
-): "through" | "slide" | "stop" | "round" => {
+): Finish => {
   if (bag === 0) return plan.fielder.endsWith("F") ? "round" : "through";
   if (close) return "slide";
-  return bag === 3 ? "stop" : "round";
+  return bag === 3 ? "score" : "round";
 };
 
 /** When the run that ends the game in the home half comes in, or null if none does. */
@@ -237,7 +242,7 @@ const advanceSafely = (
     )
       callIt(draft, umpireAt(runner.bag), runner.arrive + 0.5, "safe");
     settledAt = Math.max(settledAt, runner.arrive + 0.15);
-    if (runner.bag === 3) headIn(draft, role, { t: runner.arrive + 1.6, team, jog: true });
+    if (runner.bag === 3) headIn(draft, role, { t: runner.arrive + SCORED, team, jog: true });
     else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
   }
   return { settledAt, wonAt };

@@ -5,9 +5,11 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 ## 2026-12-22 — Celebrations
 
 - Home runs: teammates come out and line up in front of the dugout; four runs get a party at the plate first. Walk-offs: the whole team piles on. Wins in the field: pitcher and catcher shake hands, then two files pass with a slap for everybody. The losing side hangs its heads and walks in.
-- All of it is recorded human movement (73.6 KB); the hand-keyed cheer, high five and sulk are gone.
+- All of it is recorded human movement (67 KB); the hand-keyed cheer, high five and sulk are gone.
 - Everyone leaves and enters the dugout through the gaps in its rail, and people on the move walk round each other.
 - `scripts/broadcast/motion/play/shoot.mjs --sound` films a planned play with its stadium sound.
+- After the owner's first look: everyone who scores treads on the plate in stride instead of stopping short and turning; high fives on the move use the recorded arm, elbow and hand (`motion/borrowArm.ts`); routes round corners that sit close together no longer go back for one frame.
+- Reviewed with the BMAD code review (three reviewers) and a game review; findings and what was left are in PR 323.
 - Tested over whole games in `timeline/celebration/celebration.test.ts`. Real phones not tried.
 
 ## 2026-12-21 — Review findings and lighter ballpark

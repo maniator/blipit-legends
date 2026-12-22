@@ -25,16 +25,31 @@ export const naturalArrival = (from: Bag | "batter", to: Bag, t: number): number
   return t + (from === "batter" ? TO_FIRST : FROM_LEAD) + (legs - 1) * PER_BASE;
 };
 
+export type Finish = "through" | "slide" | "stop" | "round" | "score";
+
 interface Run {
   from: Bag | "batter";
   to: Bag;
   start: number;
   arrive: number;
   /** How the runner reaches the last bag. */
-  finish: "through" | "slide" | "stop" | "round";
+  finish: Finish;
   /** Speed carried in from a break, m/s. */
   speed?: number;
 }
+
+/** Nobody who scores stops on the plate: on between the catcher and the umpire, slowing down. */
+const PAST_HOME: [GroundPoint, GroundPoint] = [
+  [1.9, 0.7],
+  [4.6, 1],
+];
+/** Back from there to the dugout on the other side, behind the umpire. */
+const BEHIND_UMPIRE: GroundPoint[] = [
+  [4.4, 3.6],
+  [0.4, 4.9],
+];
+/** Seconds after touching the plate that someone who scored turns for the dugout. */
+export const SCORED = 1.6;
 
 /** Runs the bases, touching each one, and arrives exactly on time. */
 export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void => {
@@ -54,6 +69,12 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
     actor.go({ t0: start, t1: arrive, via, from: speed, carry: true });
     const past: GroundPoint = [bag[0] + Math.sin(heading) * 6.5, bag[1] + Math.cos(heading) * 6.5];
     actor.go({ t0: arrive, t1: arrive + 1.7, via: [past], from: 7.4 });
+    return;
+  }
+  if (finish === "score") {
+    const [beside, onward] = PAST_HOME;
+    actor.go({ t0: start, t1: arrive, via, from: speed, carry: true, onward: beside });
+    actor.go({ t0: arrive, t1: arrive + 1.7, via: [beside, onward], from: 6.4 });
     return;
   }
   if (finish === "round") {
@@ -143,8 +164,12 @@ export const headIn = (
 ): number => {
   const actor = draft.get(role);
   const dugout = dugoutSpot(team);
-  const t1 = t + distance(actor.where(t).at, dugout) / (jog ? 3.6 : 2);
-  actor.go({ t0: t, t1, via: [dugout] });
+  const { at } = actor.where(t);
+  const round = at[0] > 1.5 && at[0] < 6 && at[1] > 0 && at[1] < 2 && dugout[0] < 0;
+  const via = round ? [...BEHIND_UMPIRE, dugout] : [dugout];
+  const metres = via.reduce((sum, to, i) => sum + distance(i ? via[i - 1] : at, to), 0);
+  const t1 = t + metres / (jog ? 3.6 : 2);
+  actor.go({ t0: t, t1, via, from: jog ? actor.speedAt(t - 0.02) : 0 });
   actor.hide(t1);
   return t1;
 };

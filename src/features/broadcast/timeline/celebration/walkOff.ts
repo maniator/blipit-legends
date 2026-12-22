@@ -171,6 +171,9 @@ export const chaseHero = (
   const chased = event.kind === "steal" && typeof scorer === "number" ? scorer + 1 : null;
   const hero = chased ? draft.get(`runner_${chased as 1 | 2 | 3}`) : batter;
 
+  const scores = event.kind === "pitch" && typeof scorer === "number" && event.result !== "walk";
+  const winner = scores ? (`runner_${(scorer + 1) as 1 | 2 | 3}` as const) : null;
+
   // Nobody turns off before the base he has to touch for the run to count.
   const first = hero === batter ? touches(hero, FIRST, start) : null;
   const turns = Math.max(start + 2.4, (first ?? 0) + 0.2);
@@ -197,10 +200,13 @@ export const chaseHero = (
   // Everybody runs straight to a place round him and starts jumping when he gets there.
   const leaving = new Map<ActorDraft, number>();
   mates.forEach((mate, i) => leaving.set(mate, start + i * 0.2 + vary.range(0, 0.4)));
+  // The man who won it has an arm in the air as he runs on over the plate.
+  if (winner) draft.get(winner).reach("throwing", start + 0.5, null, 0.8, "high_five");
   others.forEach((actor) => {
     actor.track.visible = [actor.track.visible[0], 1e6];
-    const scored = touches(actor, HOME_PLATE, start);
-    leaving.set(actor, Math.max(start + 0.6, scored ?? Math.min(actor.arrival, start + 2)));
+    const won = actor.track.role === winner;
+    const scored = won ? start + 1 : touches(actor, HOME_PLATE, start);
+    leaving.set(actor, Math.max(start + 1, scored ?? Math.min(actor.arrival, start + 2)));
   });
   const people = [...mates, ...others];
   const places = takePlaces(
@@ -225,14 +231,14 @@ export const chaseHero = (
   roar(draft, joined, team);
 
   // The run that wins it is the picture, not the hitter somewhere behind it.
-  const scores = event.kind === "pitch" && typeof scorer === "number" && event.result !== "walk";
-  const winner = scores ? (`runner_${(scorer + 1) as 1 | 2 | 3}` as const) : null;
   if (winner)
     recut(draft, draft.revealAt - 2.4, [
       { t: draft.revealAt - 2.4, kind: "runner", subject: winner },
     ]);
-  recut(draft, start + 0.8, [
-    { t: start + 0.8, kind: "gathering", subject: null, focus: [side * 14, 1] },
+  // Long enough on him to see it, then the dugout.
+  const flood = start + (winner ? 1.7 : 0.8);
+  recut(draft, flood, [
+    { t: flood, kind: "gathering", subject: null, focus: [side * 14, 1] },
     ...(turns > start + 5
       ? [{ t: start + 4.2, kind: "runner", subject: hero.track.role } as const]
       : []),

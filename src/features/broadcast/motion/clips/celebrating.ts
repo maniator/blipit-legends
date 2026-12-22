@@ -10,7 +10,7 @@ const nth = (style: number): number => Math.round(style * 16);
 /** Fists pumped, arms thrown up, or bouncing with both arms going: everyone has their own way. */
 export const celebrate: ClipBuilder = ({ style }) => {
   // The first cheer only holds its arms up: that one is for `hop`.
-  const { touch: _touch, ...take } = celebratingTake("cheer", 1 + (nth(style) % 3));
+  const { touch: _touch, ...take } = celebratingTake("cheer", 1 + (nth(style) % 2));
   return { ...take, loop: true, markers: {}, gripL: [[0, 0.9]], gripR: [[0, 0.95]] };
 };
 
