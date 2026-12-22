@@ -5,6 +5,7 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 
 import { followEngineLink } from "@feat/gameplay/engineAdapter/switch";
+import StudioIntro from "@shared/components/StudioIntro";
 import { theme } from "@shared/theme";
 import { initSeed } from "@shared/utils/rng";
 import { Analytics } from "@vercel/analytics/react";
