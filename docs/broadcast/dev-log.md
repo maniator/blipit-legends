@@ -2,6 +2,14 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — Highlights after the game
+
+- **Watch highlights** on the final card, and **Highlights** under More, play five to eight of the game's best plays with the inning, score, scorebug and big screen as they stood.
+- `highlights/bestPlays.ts` chooses: the biggest by `significanceOf`, always the play that put the winner ahead for good and the last one, at most two each of strikeouts, steals and walks, and no error, walk or grounder that brought nobody home. Plays are remembered in both views, so switching to 3D late loses nothing. A finished game loaded from a save has none.
+- `highlights/buildReel.ts` turns them into clips for `Director.playClips`. They use the broadcast's own cameras at life speed, with the sounds of the field and the crowd and no announcers. The wipe is the one automatic replays use.
+- Nothing is recorded or stored: each play is acted out again from its event.
+- Tested over whole games on several seeds, and in the browser with a full managed game and its highlights on five screen sizes. Real phones not tried.
+
 ## 2026-12-22 — Swings that match measured hitters
 
 - The swing was compared with twelve adult hitters measured by Escamilla and others ("A comparison of age level on baseball hitting kinematics", Journal of Applied Biomechanics, 2009). Ours had a soft front leg, a back leg that hardly drove, bent arms at contact, a slow bat and a stop at the end.

@@ -665,6 +665,7 @@ describe("highlights", () => {
     const { update } = setup(final, { highlights: controls() });
     expect(shownScore()).toEqual(homer.before.score);
     expect(screen.getByTestId("highlight-caption")).toHaveTextContent(`of the ${homer.inning}`);
+    expect(screen.getByTestId("highlights-tag")).toBeInTheDocument();
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
     update(final, { highlights: controls({ revealed: true }) });
     expect(shownScore()).toEqual(homer.after.score);

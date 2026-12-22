@@ -204,6 +204,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
           {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
+          {highlights && <ReplayTag data-testid="highlights-tag">Highlights</ReplayTag>}
         </BugSlot>
         <LowerSlot
           $covered={deciding || panel !== null}
