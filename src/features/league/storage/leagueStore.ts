@@ -25,11 +25,14 @@ import type {
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
+import { missingTeamsReason } from "@feat/league/utils/missingTeams";
 import {
   assertSeasonUpToDate,
   isSeasonActive,
+  patchStored,
   withSeasonLock,
 } from "@feat/league/utils/seasonLock";
+import { QUICK_START_SEASON_NAME, seasonNameOr } from "@feat/league/utils/seasonName";
 import { settleSeason } from "@feat/league/utils/settleSeason";
 import { nanoid } from "nanoid";
 
@@ -78,6 +81,8 @@ export interface CreateSeasonInput {
 export interface QuickStartInput {
   masterSeed: string;
   dhEnabled: boolean;
+  /** What the player called the season. Left out or empty, it gets a standard name. */
+  seasonName?: string;
   /** Optional explicit seed for autogen team generation. Defaults to fnv1a(masterSeed+":autogen:qs"). */
   autogenSeed?: string;
   autogenOptions: {
@@ -183,6 +188,13 @@ function buildStore(getDbFn: GetDb) {
       const { name, masterSeed, preset, seasonLength, leagues, userCustomTeamId } = input;
       const { gamesPerTeam, seriesLength } = resolveScheduleParams(preset, seasonLength);
 
+      const allCustomTeamIds = leagues.flatMap((l) => l.teamIds);
+      const storedTeams = await db.teams.findByIds([...new Set(allCustomTeamIds)]).exec();
+      const problem = missingTeamsReason(
+        allCustomTeamIds.map((id) => ({ exists: storedTeams.has(id) })),
+      );
+      if (problem) throw new Error(problem);
+
       const seasonId = generateSeasonId();
       const now = Date.now();
 
@@ -207,7 +219,7 @@ function buildStore(getDbFn: GetDb) {
 
         for (const customTeamId of league.teamIds) {
           // Build a roster snapshot from the stored team doc.
-          const teamDoc = await db.teams.findOne(customTeamId).exec();
+          const teamDoc = storedTeams.get(customTeamId);
           const rosterSnapshot: Record<string, unknown> = {};
           if (teamDoc) {
             const hydratedTeam = await populateRoster(
@@ -266,7 +278,6 @@ function buildStore(getDbFn: GetDb) {
       }
 
       // ── 3. Update customTeams.activeLeagueIds (sanctioned) ──────────────
-      const allCustomTeamIds = leagues.flatMap((l) => l.teamIds);
       for (const customTeamId of allCustomTeamIds) {
         await appendActiveLeagueId(db, customTeamId, seasonId);
       }
@@ -329,7 +340,7 @@ function buildStore(getDbFn: GetDb) {
      * containing all generated teams.
      */
     async quickStart(input: QuickStartInput): Promise<SeasonRecord> {
-      const { masterSeed, dhEnabled, autogenOptions, autogenSeed } = input;
+      const { masterSeed, dhEnabled, autogenOptions, autogenSeed, seasonName } = input;
       const db = await getDbFn();
 
       // Use the caller-supplied autogenSeed when provided; otherwise derive a
@@ -356,10 +367,9 @@ function buildStore(getDbFn: GetDb) {
 
       // Create a single league spanning all generated teams.
       const leagueId = fnv1a(`${masterSeed}:league:0`);
-      const seasonName = `Quick Start Season`;
 
       return store.createSeason({
-        name: seasonName,
+        name: seasonNameOr(seasonName, QUICK_START_SEASON_NAME),
         masterSeed,
         preset: "mini",
         seasonLength: "sprint",
@@ -372,6 +382,16 @@ function buildStore(getDbFn: GetDb) {
           },
         ],
       });
+    },
+
+    /** Changes a season's name, also after it has ended. An empty name is refused. */
+    async renameSeason(seasonId: string, newName: string): Promise<void> {
+      const name = newName.trim();
+      if (!name) throw new Error("A season needs a name.");
+      const db = await getDbFn();
+      const doc = await db.seasons.findOne(seasonId).exec();
+      if (!doc) throw new Error(`Season not found: ${seasonId}`);
+      await patchStored(doc, { name });
     },
 
     /**
@@ -610,6 +630,7 @@ export const {
   quickStart,
   advanceSeason,
   recordResult,
+  renameSeason,
   simulateGame,
   simulateNextDay,
   getActiveSeason,

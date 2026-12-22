@@ -175,6 +175,20 @@ describe("sessionStorage round-trip", () => {
     expect(loaded!.masterSeed).toBe(state.masterSeed);
   });
 
+  it("keeps the season's name, also an empty one", () => {
+    const named = wizardReducer(makeInitialState(), { type: "SET_SEASON_NAME", name: "Spring" });
+    saveWizardState(named);
+    expect(loadWizardState()?.seasonName).toBe("Spring");
+    saveWizardState(wizardReducer(named, { type: "SET_SEASON_NAME", name: "" }));
+    expect(loadWizardState()?.seasonName).toBe("");
+  });
+
+  it("gives a setup from before seasons had names an empty one", () => {
+    const { seasonName: _, ...older } = makeInitialState();
+    sessionStorage.setItem("league_wizard_v1", JSON.stringify(older));
+    expect(loadWizardState()?.seasonName).toBe("");
+  });
+
   it("returns null for missing key", () => {
     clearWizardState();
     expect(loadWizardState()).toBeNull();

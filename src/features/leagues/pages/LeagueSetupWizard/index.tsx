@@ -4,6 +4,12 @@ import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAd
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
 import { createSeason, quickStart } from "@feat/league/storage/leagueStore";
+import {
+  DEFAULT_SEASON_NAME,
+  QUICK_START_SEASON_NAME,
+  SEASON_NAME_MAX_LENGTH,
+  seasonNameOr,
+} from "@feat/league/utils/seasonName";
 import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import { useActiveSeason } from "@feat/leagues/hooks/useActiveSeason";
 import ModalShell from "@shared/components/ModalShell";
@@ -373,6 +379,22 @@ function Step6({
 
       <FieldGroup>
         <div>
+          <FieldLabel htmlFor="season-name">Season name (optional)</FieldLabel>
+          <SeedRow>
+            <SeedInput
+              id="season-name"
+              type="text"
+              value={state.seasonName}
+              maxLength={SEASON_NAME_MAX_LENGTH}
+              placeholder={
+                state.teamMode === "allAutogen" ? QUICK_START_SEASON_NAME : DEFAULT_SEASON_NAME
+              }
+              onChange={(e) => dispatch({ type: "SET_SEASON_NAME", name: e.target.value })}
+              data-testid="season-name-field"
+            />
+          </SeedRow>
+        </div>
+        <div>
           <FieldLabel>Which team will you manage?</FieldLabel>
           {state.teamMode === "allAutogen" ? (
             <RadioRow>
@@ -495,6 +517,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
       if (state.teamMode === "allAutogen") {
         season = await quickStart({
           masterSeed: state.masterSeed,
+          seasonName: state.seasonName,
           autogenSeed: state.autogenSeed,
           dhEnabled: state.leagues[0]?.dhEnabled ?? true,
           autogenOptions: {
@@ -537,7 +560,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
         }
 
         season = await createSeason({
-          name: "New Season",
+          name: seasonNameOr(state.seasonName, DEFAULT_SEASON_NAME),
           masterSeed: state.masterSeed,
           preset: "mini",
           seasonLength: "sprint",
