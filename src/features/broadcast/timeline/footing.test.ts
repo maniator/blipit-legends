@@ -3,6 +3,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
 import { sampleActor } from "./sampling";
@@ -47,18 +48,17 @@ const spinsOf = (track: ActorTrack, until: number): string[] => {
 
 it.each(["realistic", "brisk", "fast"] as const)(
   "nobody turns on a planted foot in a game, %s",
-  (pacing) => {
+  async (pacing) => {
     let stage: Stage | null = null;
-    const spins = playGame(42)
-      .events.slice(0, 24)
-      .flatMap((event: PlayEvent) => {
-        const script = buildPlayScript(event, { stage, pacing });
-        stage = stageAfter(script);
-        return script.actors
-          .flatMap((track) => spinsOf(track, script.duration))
-          .map((spin) => `#${event.seq} ${spin}`);
-      });
+    const spins: string[] = [];
+    for (const event of playGame(42).events.slice(0, 24) as PlayEvent[]) {
+      await takeTurn();
+      const script = buildPlayScript(event, { stage, pacing });
+      stage = stageAfter(script);
+      for (const track of script.actors)
+        spins.push(...spinsOf(track, script.duration).map((spin) => `#${event.seq} ${spin}`));
+    }
     expect(spins.slice(0, 15)).toEqual([]);
   },
-  60_000,
+  120_000,
 );

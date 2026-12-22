@@ -76,7 +76,9 @@ export class ActorPool {
     const key = keyOf(track);
     let entry = this.entries.get(key);
     if (!entry) {
-      entry = { character: this.library.create(this.specFor(track, script)), usedAt: 0 };
+      // New people count as just used: otherwise the first to go would be whoever was built last.
+      const character = this.library.create(this.specFor(track, script));
+      entry = { character, usedAt: this.frameNumber };
       entry.character.object.name = `actor:${key}`;
       this.root.add(entry.character.object);
       this.entries.set(key, entry);
@@ -140,7 +142,7 @@ export class ActorPool {
     }
     for (const { character, usedAt } of this.entries.values())
       if (usedAt !== this.frameNumber) character.object.visible = false;
-    if (this.entries.size > KEEP) this.evict();
+    if (this.entries.size > KEEP) this.evict(script);
   }
 
   /** Returns how far away the person appears to be; infinitely far when out of the picture. */
@@ -172,10 +174,13 @@ export class ActorPool {
     return distance;
   }
 
-  private evict(): void {
-    const old = [...this.entries].sort((a, b) => a[1].usedAt - b[1].usedAt);
+  /** Lets the longest unused go, but never anyone in this play: the clock waits for its cast. */
+  private evict(script: PlayScript): void {
+    const cast = new Set(script.actors.map(keyOf));
+    const old = [...this.entries]
+      .filter(([key]) => !cast.has(key))
+      .sort((a, b) => a[1].usedAt - b[1].usedAt);
     for (const [key, entry] of old.slice(0, this.entries.size - KEEP)) {
-      if (entry.usedAt === this.frameNumber) return;
       this.root.remove(entry.character.object);
       entry.character.dispose();
       this.entries.delete(key);
