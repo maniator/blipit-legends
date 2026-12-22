@@ -109,6 +109,48 @@ describe("a game of the old engine goes on where it stands", () => {
     },
   );
 
+  const everyLive = GAMES.flatMap(({ states }) =>
+    states.filter(({ gameOver, pitchKey }) => !gameOver && pitchKey > 0),
+  );
+
+  it("still knows who started, and lets no reliever stay in like a starter", () => {
+    const relieved = everyLive.filter(({ pitcherGameLog }) => pitcherGameLog[1].length > 1);
+    expect(relieved.length).toBeGreaterThan(20);
+    for (const old of relieved.filter((_, i) => i % 40 === 0)) {
+      const { running, view } = reopen(carryOver(old, "game", SEED)!);
+      const { setup, now } = running.game;
+      const [starter, ...others] = old.pitcherGameLog[1].map(({ pitcherId }) => pitcherId);
+      expect(setup.teams[1].startingPitcher).toBe(starter);
+      expect(now.teams[1].fielders.P).toBe(others.at(-1));
+      expect(now.teams[1].bullpen).not.toContain(others.at(-1));
+      expect(now.teams[1].used).toContain(starter);
+      expect(view.activePitcherIdx).toEqual(old.activePitcherIdx);
+    }
+  });
+
+  it("goes on in extra innings with the runner on second, before the first pitch", () => {
+    const { baseLayout: _, ...ninth } = everyLive.find(
+      ({ inning, outs, balls, strikes }) => inning === 5 && outs + balls + strikes === 0,
+    )!;
+    const old: State = {
+      ...ninth,
+      inning: 10,
+      atBat: 0,
+      score: [2, 2],
+      inningRuns: [
+        [2, 0, 0, 0, 0, 0, 0, 0, 0],
+        [2, 0, 0, 0, 0, 0, 0, 0, 0],
+      ],
+      baseLayout: [0, 1, 0],
+      baseRunnerIds: [null, "A3", null],
+    };
+    const { running } = reopen(carryOver(old, "game", SEED)!);
+    expect(running.game.now.asked).toContain("half:fresh");
+    expect(running.book.now.fresh).toBe(true);
+    expect(running.game.now.bases[1]?.id).toBe("A3");
+    expect(playOut(reopen(carryOver(old, "game", SEED)!)).view.gameOver).toBe(true);
+  });
+
   it("knows who would win and lose", () => {
     for (const { states } of GAMES) {
       const last = states.at(-1)!;
@@ -122,7 +164,9 @@ describe("a game of the old engine goes on where it stands", () => {
       const official = findPitchersOfRecord({ lineScore, pitchers: [away, home] });
       const { game } = carryOver(last, "game", SEED)!;
       expect(game.snapshot).toBeNull();
-      if (official) expect(game.book.now.toLose).toBe(official.loserId);
+      if (!official) continue;
+      const { toWin, toLose } = game.book.now;
+      expect({ toWin, toLose }).toEqual({ toWin: official.winnerId, toLose: official.loserId });
     }
   });
 });

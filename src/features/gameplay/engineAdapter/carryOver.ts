@@ -12,11 +12,13 @@ import {
   type SavedGame,
   saveGame,
   type Situation,
+  type TeamSheet,
 } from "@blipit/engine";
 import type { PitcherLogEntry, StrikeoutEntry } from "@feat/gameplay/context/gameLogTypes";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { backfillRestoredState } from "@feat/gameplay/context/initialState";
 import { createPitcherLogEntry, pushPitcherLogEntry } from "@feat/gameplay/context/pitcherLog";
+import { canCarryOver } from "@feat/gameplay/utils/canCarryOver";
 import { Hit } from "@shared/constants/hitTypes";
 
 import { withNineSpots } from "./lineups";
@@ -39,15 +41,18 @@ const isAtBat = ({ isSacFly, noAtBat }: StrikeoutEntry): boolean => !isSacFly &&
 /** A state of any age, with all that the new engine needs, or null when it has no teams to go on with. */
 const prepare = (old: State, id: string): State | null => {
   const state = { ...backfillRestoredState(old), gameInstanceId: id, pendingDecision: null };
+  if (!canCarryOver(state)) return null;
   // Nobody comes back into a game, so they can't fill an open spot either.
   const benches = both((side) =>
     state.rosterBench[side].filter((player) => !state.substitutedOut[side].includes(player)),
   );
   const whole = withNineSpots({ ...state, rosterBench: benches });
-  const canGoOn = SIDES.every(
-    (side) => whole.lineupOrder[side].length === 9 && activePitcher(whole, side) !== undefined,
-  );
-  if (!canGoOn) return null;
+  // The same batter is up, also when somebody was listed twice.
+  const batterIndex = both((side) => {
+    const up = state.batterIndex[side];
+    const slot = whole.lineupOrder[side].indexOf(state.lineupOrder[side][up]);
+    return slot < 0 ? up % 9 : slot;
+  });
   // Older saves have no list of pitchers, or one that misses who is in now.
   const pitcherGameLog = SIDES.reduce((log, side) => {
     const pitcher = activePitcher(whole, side)!;
@@ -55,8 +60,24 @@ const prepare = (old: State, id: string): State | null => {
       ? log
       : pushPitcherLogEntry(log, side, createPitcherLogEntry(side, pitcher, whole));
   }, whole.pitcherGameLog);
-  return { ...whole, pitcherGameLog };
+  return { ...whole, batterIndex, pitcherGameLog };
 };
+
+/**
+ * The state with whoever started the game on the mound, because the computer leaves a starter in
+ * for longer. A pitcher who also bats stays the starter: only then may he do both.
+ */
+const withStarters = (state: State): State => ({
+  ...state,
+  activePitcherIdx: both((side) => {
+    const now = state.activePitcherIdx[side];
+    const starter = state.pitcherGameLog[side][0].pitcherId;
+    const hitters = [...state.lineupOrder[side], ...state.rosterBench[side]];
+    const first = state.rosterPitchers[side].indexOf(starter);
+    const isKnown = first >= 0 && !hitters.includes(starter);
+    return isKnown && !hitters.includes(activePitcher(state, side)!) ? first : now;
+  }),
+});
 
 /**
  * Who is on base. Older saves only know that somebody is: then it is whoever batted last and
@@ -80,9 +101,11 @@ const basesOf = (state: State): Situation["bases"] => {
   }) as Situation["bases"];
 };
 
-/** No pitch yet in this half inning. */
+/** No pitch yet in this half inning. Extra innings begin with a runner on second. */
 const isFreshHalf = ({ outs, balls, strikes, baseLayout, inningRuns, inning, atBat }: State) =>
-  outs + balls + strikes === 0 && !baseLayout.some(Boolean) && !inningRuns[atBat][inning - 1];
+  outs + balls + strikes === 0 &&
+  baseLayout.every((taken, base) => !taken || (base === 1 && inning > 9)) &&
+  !inningRuns[atBat][inning - 1];
 
 const situationOf = (state: State, fresh: Game): Situation => {
   const { inning, atBat, balls, strikes, outs, score, pitchKey } = state;
@@ -107,14 +130,16 @@ const situationOf = (state: State, fresh: Game): Situation => {
     missedOuts: state.missedOuts ?? 0,
     teams: both((side) => {
       const team = fresh.now.teams[side];
+      const pitcher = activePitcher(state, side)!;
       const used = state.pitcherGameLog[side]
         .map(({ pitcherId }) => pitcherId)
-        .filter((id) => id !== team.fielders.P);
+        .filter((id) => id !== pitcher && !state.lineupOrder[side].includes(id));
       const gone = new Set([...state.substitutedOut[side], ...used]);
       return {
         ...team,
         up: state.batterIndex[side] % 9,
-        bullpen: team.bullpen.filter((id) => !gone.has(id)),
+        fielders: { ...team.fielders, P: pitcher },
+        bullpen: team.bullpen.filter((id) => id !== pitcher && !gone.has(id)),
         used: [...gone],
         pitches: state.pitcherPitchCount[side],
         battersFaced: state.pitcherBattersFaced[side],
@@ -258,7 +283,9 @@ const slotsOf = (state: State, side: Side): string[][] => {
 const bookOf = (state: State, now: Situation, empty: Book): Book => {
   const { inning, atBat, score, inningRuns } = state;
   const lines = both((side) => {
-    const batted = side <= atBat ? inning : inning - 1;
+    // A finished game can stand at the start of an inning that nobody played.
+    const isUnplayed = state.gameOver && isFreshHalf(state);
+    const batted = side <= atBat && !isUnplayed ? inning : inning - 1;
     return Array.from({ length: batted }, (_, i) => inningRuns[side][i] ?? 0);
   });
   const onBase = now.bases.flatMap((runner) => (runner ? [runner.id] : []));
@@ -294,6 +321,13 @@ const bookOf = (state: State, now: Situation, empty: Book): Book => {
   };
 };
 
+/** Whoever pitches now is in the bullpen's list, also a starter who came in as a reliever. */
+const withPitcher = (
+  { startingPitcher, bullpen }: TeamSheet,
+  pitcher: string,
+): readonly string[] =>
+  pitcher === startingPitcher || bullpen.includes(pitcher) ? bullpen : [...bullpen, pitcher];
+
 /**
  * @param id The game's own id, which its result is counted under.
  * @returns Null when the save is too old to go on: it says nothing about who plays.
@@ -303,12 +337,13 @@ export const carryOver = (old: State, id: string, seed: number): CarriedGame | n
   if (!state) return null;
   const { substitutedOut } = state;
   // The sheet says who is there. Those who left still need their names and ratings.
-  const setup = setupFrom(state, seed);
+  const setup = setupFrom(withStarters(state), seed);
   const everyone = setupFrom({ ...state, rosterBench: substitutedOut }, seed);
   const game = createGame({
     ...setup,
     teams: both((side) => ({
       ...setup.teams[side],
+      bullpen: withPitcher(setup.teams[side], activePitcher(state, side)!),
       players: { ...everyone.teams[side].players, ...setup.teams[side].players },
     })),
   });

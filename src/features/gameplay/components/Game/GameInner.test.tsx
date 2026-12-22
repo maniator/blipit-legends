@@ -291,14 +291,14 @@ describe("GameInner — auto-save resume", () => {
     ) => {
       const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
       vi.mocked(useSaveStore).mockReturnValue({ ...vi.mocked(useSaveStore)(), saves });
-      await act(async () => {
+      return act(async () =>
         render(
           <GameProviderWrapper newEngine={makeIdleEngine({ open, ...more })}>
             <PitchShown />
             <GameInner />
           </GameProviderWrapper>,
-        );
-      });
+        ),
+      );
     };
     const onNew: SaveRecord = { ...slot, id: "game_new", onNewEngine: true };
 
@@ -329,6 +329,16 @@ describe("GameInner — auto-save resume", () => {
         await resume([slot], open, { carryOver });
         expect(await screen.findByText(shownBefore)).toBeInTheDocument();
         expect(rngModule.restoreRng).toHaveBeenCalled();
+      });
+
+      it("opens nothing when the page was left while it moved", async () => {
+        let moved = (_: SaveRecord) => {};
+        const carryOver = () => new Promise<SaveRecord>((resolve) => (moved = resolve));
+        const opened = vi.fn(open);
+        const { unmount } = await resume([slot], opened, { carryOver });
+        unmount();
+        await act(async () => moved(onNew));
+        expect(opened).not.toHaveBeenCalled();
       });
 
       it("leaves it alone while the new engine is off", async () => {

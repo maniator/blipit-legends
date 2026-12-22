@@ -33,7 +33,8 @@ const listOf = (...ids: string[][]): string => [...new Set(ids.flat())].sort().j
 
 /** Career numbers from earlier games for everyone on both rosters, read once per game. */
 export const useCareerBook = (state: State): CareerBook => {
-  const { gameInstanceId: gameId, lineupOrder, rosterBench, rosterPitchers } = state;
+  const { lineupOrder, rosterBench, rosterPitchers } = state;
+  const gameId = state.countsAs ?? state.gameInstanceId;
   // Everybody who has played or still may, so a substitution changes nothing here. Pitchers who
   // have left are listed with the hitters who have, and are not hitters.
   const hitters = [...lineupOrder, ...rosterBench, ...state.substitutedOut].map((ids) =>

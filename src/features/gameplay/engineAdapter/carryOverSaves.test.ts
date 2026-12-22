@@ -5,10 +5,12 @@ import { throwPitch } from "@feat/gameplay/context/newEngine";
 import {
   lastSeasonGameId,
   readSeasonGameProgress,
+  type SeasonGameProgress,
   writeSeasonGameProgress,
 } from "@feat/leagues/storage/seasonGameProgress";
 import { forgetLeftGame, keepLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { makeSaveStore, SaveStore } from "@feat/saves/storage/saveStore";
+import { onSavesMoved } from "@feat/saves/utils/savesMoved";
 import { appLog } from "@shared/utils/logger";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -170,6 +172,7 @@ describe("old saves, when the app has been updated", () => {
   it("one that is over is only looked at, and isn't counted again", async () => {
     await put(saveOf("save_over", states.at(-1)!));
     await carryOverAll();
+    expect((await SaveStore.listSaves())[0].name).toBe("Visitors vs Hosts · Final");
     const opened = await newEngine.open({ id: "game_run" }, () => {});
     expect(opened).toMatchObject({ ok: true, settled: true, game: { view: { gameOver: true } } });
   });
@@ -203,6 +206,58 @@ describe("old saves, when the app has been updated", () => {
     await carryOverAll();
     expect(await SaveStore.listSaves()).toHaveLength(1);
     expect(await isOldSaveThere("save_1")).toBe(false);
+  });
+
+  it("are found again when the old one couldn't be deleted, also once the game was played on", async () => {
+    vi.spyOn(appLog, "error").mockImplementation(() => {});
+    const save = saveOf("save_1", stateAt(0.4));
+    await put(save);
+    vi.spyOn(SaveStore, "deleteMovedSave").mockRejectedValueOnce(new Error("closed"));
+    expect((await newEngine.carryOver(save))?.id).toBe("game_run");
+    await playToTheEnd("game_run");
+    await carryOverAll();
+    expect(await SaveStore.listSaves()).toHaveLength(1);
+    expect(await isOldSaveThere("save_1")).toBe(false);
+  });
+
+  it("move with what an older app saved in the meantime", async () => {
+    const further = stateAt(0.5);
+    await put(saveOf("save_1", stateAt(0.4)));
+    const deleteOld = SaveStore.deleteMovedSave;
+    vi.spyOn(SaveStore, "deleteMovedSave").mockImplementationOnce(async (save) => {
+      await SaveStore.updateProgress("save_1", further.pitchKey, {
+        stateSnapshot: { state: further, rngState: 1 },
+      });
+      return deleteOld(save);
+    });
+    await carryOverAll();
+    expect(await SaveStore.listSaves()).toMatchObject([
+      { id: "game_run", progressIdx: further.pitchKey },
+    ]);
+    expect(await isOldSaveThere("save_1")).toBe(false);
+  });
+
+  it("stay deleted when the player deletes one while it moves", async () => {
+    await put(saveOf("save_1", stateAt(0.4)));
+    const deleteOld = SaveStore.deleteMovedSave;
+    vi.spyOn(SaveStore, "deleteMovedSave").mockImplementationOnce(async (save) => {
+      await SaveStore.deleteSave("save_1");
+      return deleteOld(save);
+    });
+    await carryOverAll();
+    expect(await SaveStore.listSaves()).toEqual([]);
+  });
+
+  it("can still be exported and deleted from a list that shows the old ones", async () => {
+    await put(saveOf("save_1", stateAt(0.4)));
+    const told = vi.fn();
+    const stop = onSavesMoved(told);
+    await carryOverAll();
+    stop();
+    expect(told).toHaveBeenCalledOnce();
+    expect(JSON.parse(await SaveStore.exportRxdbSave("save_1")).header.id).toBe("game_run");
+    await SaveStore.deleteSave("save_1");
+    expect(await SaveStore.listSaves()).toEqual([]);
   });
 
   it("wait while another tab may still be playing them", async () => {
@@ -267,6 +322,58 @@ describe("one old game that is opened", () => {
     expect(note?.stateSnapshot.state).toMatchObject({ pitchKey: state.pitchKey });
     expect(lastSeasonGameId()).toBe("sg_1");
     expect(await SaveStore.listSaves()).toEqual([]);
+  });
+
+  describe("is a league game that was moved before", () => {
+    const noteOf = (state: State, chosen?: true): SeasonGameProgress => ({
+      ...{ seed: "abc", setup: { ...setup, seasonGameId: "sg_1" }, chosen },
+      stateSnapshot: { state: { ...state, gameInstanceId: "sg_1" }, rngState: 5 },
+    });
+    const pitchStored = async () => (await gameOf("sg_1"))?.body.app.view?.pitchKey;
+    beforeEach(async () => {
+      await addLeagueGame("sg_1");
+      writeSeasonGameProgress(noteOf(stateAt(0.5)));
+      await carryOverAll();
+    });
+
+    it("and doesn't go back to an older note", async () => {
+      writeSeasonGameProgress(noteOf(stateAt(0.3)));
+      await carryOverAll();
+      expect(await pitchStored()).toBe(stateAt(0.5).pitchKey);
+      expect(readSeasonGameProgress("sg_1")).toMatchObject({
+        engineGame: { stored: true },
+        stateSnapshot: { state: { pitchKey: stateAt(0.5).pitchKey } },
+      });
+    });
+
+    it("but does go back when the player chose an older save", async () => {
+      const chosen = noteOf(stateAt(0.3), true);
+      writeSeasonGameProgress(chosen);
+      expect((await newEngine.carryOver({ ...chosen, id: "" }))?.id).toBe("sg_1");
+      expect(await pitchStored()).toBe(stateAt(0.3).pitchKey);
+      // Once is enough: from here on it is a game like any other.
+      expect(readSeasonGameProgress("sg_1")?.chosen).toBeUndefined();
+    });
+
+    it("and stays as it is when the chosen save can't be stored", async () => {
+      const chosen = noteOf(stateAt(0.3), true);
+      writeSeasonGameProgress(chosen);
+      vi.spyOn(db.engineGames.storageInstance, "bulkWrite").mockRejectedValue(new Error("full"));
+      await expect(newEngine.carryOver({ ...chosen, id: "" })).rejects.toThrow();
+      vi.restoreAllMocks();
+      expect(await pitchStored()).toBe(stateAt(0.5).pitchKey);
+    });
+
+    it("and has no old note left when there is no room for the new one", async () => {
+      localStorage.setItem("seasonGameInProgress:sg_1", JSON.stringify(noteOf(stateAt(0.3))));
+      vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+        throw new Error("full");
+      });
+      await carryOverAll();
+      vi.restoreAllMocks();
+      expect(localStorage.getItem("seasonGameInProgress:sg_1") === null).toBe(true);
+      expect(await pitchStored()).toBe(stateAt(0.5).pitchKey);
+    });
   });
 
   it("is a save made in a league game that is over: it goes on as a copy", async () => {

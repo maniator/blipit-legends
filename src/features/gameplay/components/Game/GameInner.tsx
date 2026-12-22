@@ -126,7 +126,7 @@ const resolveInstanceId = ({ id, setup }: Pick<ResumableGame, "id" | "setup">, s
 };
 
 /** Stores right away that a save goes on as a copy, so that a reload finds it as one. */
-const keepAsLeagueCopy = (save: SaveRecord) => {
+const keepAsLeagueCopy = (save: ResumableGame) => {
   const snapshot = save.stateSnapshot;
   if (!snapshot || leagueGameIdOfSave(save) === null) return;
   const state = { ...snapshot.state, gameInstanceId: resolveInstanceId(save, snapshot.state) };
@@ -300,7 +300,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   const gameBeingSavedRef = React.useRef<{ leftAt?: GameProgress } | null>(null);
   const newEngine = React.useContext(NewEngineContext);
   const newGameKeeper = useNewGameKeeper(management);
-  const { open: openNewGame, leave: leaveNewGame } = newGameKeeper;
+  const { open: openNewGame, leave: leaveNewGame, current: currentKeeper } = newGameKeeper;
   /** Call it while that game is still on screen. */
   const setAsideGameBeingSaved = React.useCallback(() => {
     forgetStartedGame();
@@ -431,6 +431,22 @@ const GameInner: React.FunctionComponent<Props> = ({
     isLeagueGame: boolean;
   } | null>(null);
 
+  /** Counts the games that were put on screen, because moving an old one takes a moment. */
+  const shownRef = React.useRef(0);
+  const isMountedRef = React.useRef(false);
+  React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+  /** Whether it is a game of the old engine that goes on on the new one. */
+  const isMoved = React.useCallback(
+    (save: ResumableGame) =>
+      !save.onNewEngine && !save.engineGame && newEngine !== null && isNewEngineOn(),
+    [newEngine],
+  );
+
   /**
    * Puts a saved game on screen, with the settings it was saved with. A game on the new engine has
    * to be read first, so that one follows a moment later.
@@ -439,6 +455,7 @@ const GameInner: React.FunctionComponent<Props> = ({
    */
   const showSave = React.useCallback(
     (save: ResumableGame): boolean | Promise<boolean> => {
+      const turn = ++shownRef.current;
       const show = (game: ResumableGame, setup: GameSaveSetup, gameOver: boolean) => {
         setStrategy(setup.strategy);
         setManagerModeAllowed(setup.seasonGameId == null || setup.managedTeam !== null);
@@ -515,19 +532,29 @@ const GameInner: React.FunctionComponent<Props> = ({
         show(save, save.setup, snap.state.gameOver === true);
         return true;
       };
-      if (!newEngine || !isNewEngineOn()) return openOnOldEngine();
-      return newEngine
+      if (!isMoved(save)) return openOnOldEngine();
+      return newEngine!
         .carryOver(save)
         .catch((err: unknown) => {
           appLog.error("GameInner: could not move the game to the new engine", err);
           return null;
         })
-        .then((moved) => (moved ? openOnNewEngine(moved) : openOnOldEngine()));
+        .then((moved) => {
+          // Another game was opened meanwhile, or the page was left.
+          if (turn !== shownRef.current || !isMountedRef.current) return false;
+          if (moved) return openOnNewEngine(moved);
+          if (gameBeingSavedRef.current || currentKeeper()) leaveGameBeingSaved();
+          if (!save.setup.seasonGameId) keepAsLeagueCopy(save);
+          return openOnOldEngine();
+        });
     },
     [
       dispatch,
       actionBufferRef,
       newEngine,
+      isMoved,
+      currentKeeper,
+      leaveGameBeingSaved,
       openNewGame,
       setAsideGameBeingSaved,
       leftGame,
@@ -580,6 +607,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       umpires,
     } = start;
     const onNewEngine = isNewEngineOn();
+    shownRef.current++;
     leaveGameBeingSaved();
     markOtherGameStarted();
     setNotOpened(null);
@@ -761,13 +789,13 @@ const GameInner: React.FunctionComponent<Props> = ({
     }
     leaveGameBeingSaved();
     markOtherGameStarted();
-    keepAsLeagueCopy(pendingLoadSave);
+    if (!isMoved(pendingLoadSave)) keepAsLeagueCopy(pendingLoadSave);
     void showSave(pendingLoadSave);
     onConsumePendingLoad?.();
     return () => {
       prevPendingLoad.current = null;
     };
-  }, [pendingLoadSave, showSave, onConsumePendingLoad, leaveGameBeingSaved]);
+  }, [pendingLoadSave, showSave, isMoved, onConsumePendingLoad, leaveGameBeingSaved]);
 
   // ── Modal-triggered save load ─────────────────────────────────────────────
   // Directly restores game state when the user loads a save from within the
@@ -781,7 +809,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
       // Prevent the auto-resume effect from re-running while we restore.
       restoredRef.current = true;
-      if (slot.onNewEngine) {
+      if (slot.onNewEngine || isMoved(slot)) {
         // Until it is open, the game on screen goes on and stays saved.
         return Promise.resolve(showSave(slot)).then((isShown) => {
           if (isShown) markOtherGameStarted();
@@ -793,7 +821,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       keepAsLeagueCopy(slot);
       return showSave(slot);
     },
-    [showSave, leaveGameBeingSaved],
+    [showSave, isMoved, leaveGameBeingSaved],
   );
 
   const noGame = nothingToContinue && !gameActive;
