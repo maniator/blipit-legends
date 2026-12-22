@@ -27,6 +27,14 @@ describe("UpdateBanner", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
+  it("keeps its symbols out of what a screen reader says", () => {
+    render(<UpdateBanner onDismiss={onDismiss} onReload={onReload} />);
+    for (const symbol of screen.getByRole("alert").querySelectorAll("[aria-hidden]")) {
+      symbol.remove();
+    }
+    expect(screen.getByRole("alert").textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
   it("calls onReload when the Reload button is clicked", () => {
     render(<UpdateBanner onDismiss={onDismiss} onReload={onReload} />);
     fireEvent.click(screen.getByRole("button", { name: /reload app/i }));
