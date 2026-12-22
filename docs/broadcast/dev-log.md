@@ -7,6 +7,15 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.
 - He now comes in with the arm the game gives him, and a body is only used again for the same glove hand. Held there by `regressions/gloveHand.test.ts`, which plays complete games and looks at everybody with a glove. No new downloads.
 
+## 2026-12-22 — A catcher's mitt, shin guards, and pants without a knot
+
+- The mitt looked like a biscuit. `scripts/broadcast/characters/mitt.py` now sculpts one at 1 mm: padding that folds at the heel, a pocket, a laced web between thumb and fingers, seams, and finger stalls on the back. It goes through the same steps as the scanned glove, so the detail ends up in the shared texture. Our own work, after no maker's model.
+- Shin guards have three plates over the knee and channels down the shin.
+- Clothes showed through a slit along the edges of the shin guards, chest protector and straps. `build.py` moves protection further off the clothes at a distance, and moved the plate outward but its folded rim upward. Both now move together.
+- The cloth between the legs was crumpled by the cloth solver, on everybody. It is smoothed before it is simplified. Pants keep more corners where they bend, since `hips.ts` spreads the bend along them.
+- `renderer/characters/gear.test.ts` measures the edges and the crumpling; both fail on the old files.
+- The files got 12 KB smaller in all. Real phones not tried.
+
 ## 2026-12-22 — Fielders call for the ball
 
 - Approved by the owner as a sample. "I got it!" and "Mine!" under a high fly, "You take it!" from a teammate close by, "One!" from the catcher on a slow ball with nobody on, and "He's going!" when a runner breaks. None at Fast, where they would run into the next play.

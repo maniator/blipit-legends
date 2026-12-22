@@ -93,6 +93,8 @@ export interface EditorState {
   nickname: string;
   /** Undefined until the user picks colors; the team then wears its automatic ones. */
   colors?: TeamColors;
+  /** Undefined while the name decides the logo. */
+  mascot?: string;
   lineup: EditorBatterPlayer[];
   bench: EditorBatterPlayer[];
   pitchers: EditorPitcherPlayer[];
@@ -131,6 +133,7 @@ export type EditorAction =
     }
   | { type: "APPLY_DRAFT"; draft: CustomTeamDraft }
   | { type: "SET_COLORS"; colors: TeamColors }
+  | { type: "SET_MASCOT"; mascot: string | undefined }
   | { type: "SET_ERROR"; error: string };
 
 /** Generated pitchers are stored with the generic position "P", so their role says which they are. */
@@ -241,6 +244,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     }
     case "SET_COLORS":
       return { ...state, colors: action.colors, error: "" };
+    case "SET_MASCOT":
+      return { ...state, mascot: action.mascot, error: "" };
     case "SET_ERROR":
       return { ...state, error: action.error };
     default:
@@ -334,6 +339,7 @@ export const initEditorState = (team?: TeamWithRoster): EditorState => ({
   city: team?.city ?? "",
   nickname: team?.nickname ?? "",
   colors: team?.colors,
+  mascot: team?.logo?.mascot,
   lineup: (team?.roster.lineup ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   bench: (team?.roster.bench ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   pitchers: (team?.roster.pitchers ?? []).map(docPlayerToEditor) as EditorPitcherPlayer[],
@@ -446,6 +452,7 @@ export function editorStateToCreateInput(state: EditorState): CreateCustomTeamIn
     city: state.city.trim() || undefined,
     nickname: state.nickname.trim() || undefined,
     ...(state.colors && { colors: state.colors }),
+    ...(state.mascot && { logo: { mascot: state.mascot } }),
     roster: {
       lineup: state.lineup.map(editorToTeamPlayer),
       bench: state.bench.map(editorToTeamPlayer),
