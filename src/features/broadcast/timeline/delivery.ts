@@ -1,6 +1,5 @@
-import { getMotionInfo } from "@feat/broadcast/motion";
-
-import type { ActorTrack } from "./types";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 
 export interface Delivery {
   /** The pitcher comes set. */

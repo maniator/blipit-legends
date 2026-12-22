@@ -1,6 +1,6 @@
-import type { DefensivePosition } from "@feat/broadcast/field/geometry";
-import type { EyesChoice, EyesRole } from "@feat/broadcast/renderer/eyes/roles";
-import { DEFAULT_EYES, ROLE_NAMES } from "@feat/broadcast/renderer/eyes/roles";
+import type { DefensivePosition } from "@blipit/scene3d/field/geometry";
+import type { EyesChoice, EyesRole } from "@blipit/scene3d/renderer/eyes/roles";
+import { DEFAULT_EYES, ROLE_NAMES } from "@blipit/scene3d/renderer/eyes/roles";
 import { defenseOf } from "@feat/broadcast/timeline/cast";
 import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";

@@ -4,19 +4,19 @@
  * Driven by `shoot.mjs`, which can run this page on an older version of `src` too, so it only
  * uses the few functions it needs.
  */
-import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
-import { groundHeight } from "@feat/broadcast/field/ground";
-import { getMotionInfo, REST_SKELETON, solvePose } from "@feat/broadcast/motion";
-import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
-import { createBallpark } from "@feat/broadcast/renderer/ballpark";
-import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
-import { loadFilm } from "@feat/broadcast/renderer/finish/filmCurve";
-import { focusFor } from "@feat/broadcast/renderer/finish/focus";
-import { PictureFinish } from "@feat/broadcast/renderer/finish/PictureFinish";
-import type { Ballpark, CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
-import type { Physique } from "@feat/broadcast/timeline/physique";
-import { handPoint, sampleActor } from "@feat/broadcast/timeline/sampling";
-import type { ActorTrack } from "@feat/broadcast/timeline/types";
+import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { getMotionInfo, REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
+import type { Physique } from "@blipit/scene3d/motion/physique";
+import type { MotionName, MotionParams } from "@blipit/scene3d/motion/types";
+import { createBallpark } from "@blipit/scene3d/renderer/ballpark";
+import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
+import { loadFilm } from "@blipit/scene3d/renderer/finish/filmCurve";
+import { focusFor } from "@blipit/scene3d/renderer/finish/focus";
+import { PictureFinish } from "@blipit/scene3d/renderer/finish/PictureFinish";
+import type { Ballpark, CharacterLibrary, CharacterSpec } from "@blipit/scene3d/renderer/types";
+import { handPoint, sampleActor } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import {
   Mesh,
   MeshStandardMaterial,

@@ -1,6 +1,6 @@
-import { inningCell } from "@feat/broadcast/renderer/ballpark/screenPages";
-import { createProgramme } from "@feat/broadcast/renderer/ballpark/screenShow";
-import type { TeamLook } from "@feat/broadcast/renderer/types";
+import { inningCell } from "@blipit/scene3d/renderer/ballpark/screenPages";
+import { createProgramme } from "@blipit/scene3d/renderer/ballpark/screenShow";
+import type { TeamLook } from "@blipit/scene3d/renderer/types";
 import { describe, expect, it } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";

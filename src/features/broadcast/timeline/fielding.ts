@@ -1,16 +1,16 @@
-import type { DefensivePosition, GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
   BASES,
   DEFENSIVE_POSITIONS,
   distance,
   HOME,
   yawToward,
-} from "@feat/broadcast/field/geometry";
-import { getMotionInfo, slideSeconds } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
+} from "@blipit/scene3d/field/geometry";
+import { getMotionInfo, slideSeconds } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { turnBy } from "@blipit/scene3d/timeline/sampling";
 
 import type { BattedPlan } from "./battedBall";
-import { turnBy } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** 0–2 = first–third, 3 = home. */
