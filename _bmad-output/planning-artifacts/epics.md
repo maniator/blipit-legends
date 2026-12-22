@@ -948,7 +948,7 @@ The owner on 2026-12-22, about the schedule: "shouldn't every game have a watch 
 
 - **Done when:** Every unfinished game of the current day has a Simulate button next to Watch, also the managed team's game. It plays only that game and shows its score in the same row. A game that was left partway is played again only after a question. The last game of a day opens the next day, and the last game of the season crowns the champion. Later days stay closed, because each game decides who is rested for the next.
 
-### Story 19.27: Skipping games is quick
+### Story 19.28: Skipping games is quick
 
 The owner on 2026-12-22 asked for longer seasons now, which are too slow to skip as things were: on a 4-core server a 16-team, 60-game season took two minutes, a day at a time. Nearly all of that is saving and reading, not playing.
 

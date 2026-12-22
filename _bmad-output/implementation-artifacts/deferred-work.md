@@ -73,7 +73,7 @@ From the game review of [#400](https://github.com/maniator/blipit-legends/pull/4
 
 ## Leagues in two tabs
 
-From the code review of story 19.27, older than that change. Not confirmed:
+From the code review of story 19.28, older than that change. Not confirmed:
 
 - In a browser without Web Locks, a tab can write older standings over those another tab has just stored. The next game of those teams, or opening the season again, puts it right, but a season that has just ended keeps them. `settleSeason` could compare with the stored team records instead of the ones the tab knows.
 

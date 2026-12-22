@@ -782,10 +782,10 @@ development_status:
     priority: P1
     description: "Story 19.22"
 
-  19-27-skipping-games-is-quick:
+  19-28-skipping-games-is-quick:
     status: in-progress
     priority: P1
-    description: "Story 19.27"
+    description: "Story 19.28"
 
   epic-19-retrospective:
     status: optional
