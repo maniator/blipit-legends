@@ -20,7 +20,7 @@ import MorePanel from "../MorePanel";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
 import ReplayBar from "../ReplayBar";
 import Scorebug from "../Scorebug";
-import { scorebugView, thirdOutView } from "../scorebugView";
+import { pitchReading, scorebugView, thirdOutView } from "../scorebugView";
 import SeatBar from "../SeatBar";
 import SeatCall from "../SeatCall";
 import SeatPicker from "../SeatPicker";
@@ -56,6 +56,7 @@ const NO_EXTRAS: readonly MoreItem[] = [];
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   teams,
   revealed,
+  thrown,
   settings,
   onSettingsChange,
   playback,
@@ -231,7 +232,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       {hasLogo && <StationLogo cornerFree={controlsIdle || replaying} />}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
-          <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
+          <Scorebug
+            view={view}
+            teams={teams}
+            teamNames={state.teamLabels}
+            pitch={pitchReading(thrown)}
+          />
           {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
           {highlights && (
             <ReplayTag data-testid="highlights-tag">

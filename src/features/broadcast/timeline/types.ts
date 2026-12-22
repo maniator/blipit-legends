@@ -233,6 +233,8 @@ export interface PlayScript {
   duration: number;
   /** First moment the outcome may be known. */
   revealAt: number;
+  /** When the pitch gets to the plate, or would have on an intentional walk. Missing without one. */
+  thrownAt?: number;
   /** 0 routine … 1 unforgettable. Drives replay, cinematics and booth energy. */
   significance: number;
   /** Portion worth replaying. */

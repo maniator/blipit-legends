@@ -426,6 +426,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           <BroadcastOverlay
             teams={looks}
             revealed={show.revealed}
+            thrown={show.thrown}
             settings={settings}
             onSettingsChange={setSettings}
             playback={{

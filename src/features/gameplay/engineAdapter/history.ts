@@ -10,7 +10,7 @@ import { createPitcherLogEntry, pushPitcherLogEntry } from "@feat/gameplay/conte
 import type { PitchRecord, RecordedPitchOutcome } from "@feat/gameplay/context/pitchLocation";
 import { Hit } from "@shared/constants/hitTypes";
 
-import { battedIn, mistakeOf, type Play, positionOf, wasInAir } from "./play";
+import { battedIn, milesPerHour, mistakeOf, type Play, positionOf, wasInAir } from "./play";
 import { nameOf, type Side } from "./teams";
 
 const REACHED: Partial<Record<BatterResult, Hit>> = {
@@ -69,6 +69,9 @@ export const pitchRecord = (view: State, play: Play): PitchRecord => {
     balls: view.balls,
     strikes: view.strikes,
     location,
+    ...(pitch && {
+      reading: { pitch: pitch.flight.kind, milesPerHour: milesPerHour(pitch.flight.speed) },
+    }),
   };
 };
 

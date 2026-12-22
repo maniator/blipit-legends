@@ -1,6 +1,7 @@
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 
 import type { EffectiveBatterSide } from "../handednessMatchup";
+import type { PitchReading } from "./reading";
 
 /**
  * Where a pitch crossed the plate, in strike-zone units rather than inches so it fits
@@ -43,4 +44,6 @@ export interface PitchRecord {
   balls: number;
   strikes: number;
   location: PitchLocation;
+  /** Only from the new engine: today's engine throws no pitch at any speed, so never make one up. */
+  reading?: PitchReading;
 }

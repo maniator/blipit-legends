@@ -674,6 +674,11 @@ development_status:
     status: done
     description: "Story 18.22: PR 452"
 
+  18-23-how-hard-each-pitch-was:
+    status: review
+    priority: P1
+    description: "Story 18.23: In 3D, Classic and Manager Mode, on the new engine only"
+
   epic-18-retrospective:
     status: optional
     description: "Epic 18 retrospective"

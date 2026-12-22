@@ -1,3 +1,4 @@
+import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { Cue, Pacing, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -82,6 +83,70 @@ describe("Director", () => {
     expect(director.snapshot()).toMatchObject({ revealed: null, settled: false });
     director.advance(0.5);
     expect(director.snapshot().revealed).toBe(events[0]);
+  });
+
+  it("tells of a pitch once it is at the plate, and until the next play begins", () => {
+    const director = new Director("realistic");
+    const hit = events.find((e) => e.kind === "pitch" && e.outcome === "in_play")!;
+    const next = events.find((e) => e.seq > hit.seq)!;
+    director.enqueue([hit, next]);
+    const { script } = director.frame()!;
+    while (director.frame()!.time < script.thrownAt! - 0.05) {
+      expect(director.snapshot().thrown).toBeNull();
+      director.advance(0.05);
+    }
+    director.advance(0.1);
+    // The ball is still in the air: what becomes of it is nobody's business yet.
+    expect(director.snapshot()).toMatchObject({ thrown: hit, revealed: null });
+    while (director.frame()!.script === script) {
+      expect(director.snapshot().thrown).toBe(hit);
+      director.advance(0.25);
+    }
+    expect(director.snapshot()).toMatchObject({ thrown: null, revealed: hit });
+  });
+
+  it("shows the pitch of a replay, though the next play has begun behind it", () => {
+    const director = new Director("realistic");
+    const [first, second] = events.filter((e) => e.kind === "pitch");
+    director.enqueue([first]);
+    director.skip();
+    director.startReplay();
+    director.enqueue([second]);
+    director.advance(0.1);
+    expect(director.snapshot().thrown).toBe(first);
+    director.endReplay();
+    expect(director.snapshot().thrown).toBeNull();
+  });
+
+  it("tells of a pitch in the highlights once it is at the plate again", () => {
+    const director = new Director("realistic");
+    const hit = events.find((e) => e.kind === "pitch" && e.outcome === "in_play")!;
+    const script = buildPlayScript(hit, { stage: null, pacing: "realistic" });
+    const [from, to] = [script.thrownAt! - 1, script.duration];
+    director.playClips([{ script, from, to, rate: 1, look: "live" }], "highlights");
+    for (let i = 0; i < 9; i++) director.advance(0.1);
+    expect(director.snapshot().thrown).toBeNull();
+    director.advance(0.2);
+    expect(director.snapshot().thrown).toBe(hit);
+  });
+
+  it("leaves the last pitch up at Fast until the same batter gets the next one", () => {
+    const director = new Director("fast");
+    const pitches = events.filter((e) => e.kind === "pitch");
+    const first = pitches.findIndex(
+      (e, i) => e.result === null && pitches[i + 1].seq === e.seq + 1,
+    );
+    director.enqueue([pitches[first], pitches[first + 1]]);
+    while (director.frame()!.script.event !== pitches[first + 1]) director.advance(0.25);
+    expect(director.snapshot().thrown).toBe(pitches[first]);
+    while (director.frame()!.time < director.frame()!.script.thrownAt!) director.advance(0.05);
+    expect(director.snapshot().thrown).toBe(pitches[first + 1]);
+  });
+
+  it("counts a pitch that is not acted out as thrown", () => {
+    const director = new Director("instant");
+    director.enqueue(events.slice(0, 3));
+    expect(director.snapshot().thrown).toBe(events[2]);
   });
 
   it("holds time while paused and does not advance the live play during a replay", () => {
