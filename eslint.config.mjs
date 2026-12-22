@@ -299,6 +299,37 @@ export default tseslint.config(
     },
   },
 
+  // The 3D package: players, ballpark, cameras and movements. It draws what it is told to, and
+  // knows nothing of the app, the state of a game or its random numbers.
+  {
+    files: ["packages/scene3d/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?!\\.|three($|/)|@blipit/league$)|\\.\\./src/",
+              message: "The 3D package imports only its own files, three and @blipit/league.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "Math",
+          property: "random",
+          message: "Use cosmeticFor() from timeline/cosmetic.",
+        },
+      ],
+    },
+  },
+  {
+    files: ["packages/scene3d/src/**/*.{test,testHelper}.ts"],
+    rules: { "no-restricted-imports": "off", "no-restricted-properties": "off" },
+  },
+
   // Prettier (must be last – disables all conflicting formatting rules)
   prettierRecommended,
 );
