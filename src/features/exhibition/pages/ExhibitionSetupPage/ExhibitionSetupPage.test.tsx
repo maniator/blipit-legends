@@ -11,6 +11,12 @@ vi.mock("@shared/utils/rng", () => ({
   generateFreshSeed: vi.fn(() => 0xdeadbeef),
 }));
 
+vi.mock("@feat/saves/components/SaveLimitNotice", () => ({
+  default: ({ onOpenSaves }: { onOpenSaves: () => void }) => (
+    <button onClick={onOpenSaves}>save limit notice</button>
+  ),
+}));
+
 vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: vi.fn(() => ({
     teams: [],
@@ -71,6 +77,12 @@ describe("ExhibitionSetupPage", () => {
   it("renders the Play Ball button", () => {
     renderPage();
     expect(screen.getByTestId("play-ball-button")).toBeInTheDocument();
+  });
+
+  it("shows the save limit notice, which opens the saves page", async () => {
+    renderPage();
+    await userEvent.click(screen.getByText("save limit notice"));
+    expect(mockNavigate).toHaveBeenCalledWith("/saves");
   });
 
   it("renders the back-to-home button", () => {

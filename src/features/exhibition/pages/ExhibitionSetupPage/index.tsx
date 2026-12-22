@@ -9,6 +9,7 @@ import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import VoicePackSection from "@feat/broadcast/components/VoicePackSection";
 import { broadcastSupport } from "@feat/broadcast/support";
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
+import SaveLimitNotice from "@feat/saves/components/SaveLimitNotice";
 import { useNavigate, useOutletContext } from "react-router";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -170,6 +171,8 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
           />
           <SeedHint>Leave blank for a random game.</SeedHint>
         </FieldGroup>
+
+        <SaveLimitNotice onOpenSaves={() => navigate("/saves")} />
 
         <PlayBallButton type="submit" disabled={isSameTeam} data-testid="play-ball-button">
           Play Ball!

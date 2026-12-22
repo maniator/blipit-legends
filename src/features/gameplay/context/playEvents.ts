@@ -98,12 +98,21 @@ export interface StealEvent extends PlayEventBase {
   endsGame: boolean;
 }
 
-export interface SubstitutionEvent extends PlayEventBase {
-  kind: "pitching_change" | "pinch_hitter";
+interface Replacement extends PlayEventBase {
   team: 0 | 1;
   inId: string;
   outId: string;
 }
+
+/** Someone off the bench takes over for a player who is on base. */
+export interface PinchRunnerEvent extends Replacement {
+  kind: "pinch_runner";
+  base: BaseIndex;
+}
+
+export type SubstitutionEvent =
+  | (Replacement & { kind: "pitching_change" | "pinch_hitter" })
+  | PinchRunnerEvent;
 
 export interface ShiftEvent extends PlayEventBase {
   kind: "defensive_shift";
@@ -117,6 +126,11 @@ export interface SessionEvent extends PlayEventBase {
 }
 
 export type PlayEvent = PitchEvent | StealEvent | SubstitutionEvent | ShiftEvent | SessionEvent;
+
+export const isSubstitution = (event: PlayEvent): event is SubstitutionEvent =>
+  event.kind === "pitching_change" ||
+  event.kind === "pinch_hitter" ||
+  event.kind === "pinch_runner";
 
 const SESSION_ACTIONS = new Set(["reset", "setTeams", "restore_game", "nextInning"]);
 const PITCH_ACTIONS = new Set([
@@ -405,6 +419,8 @@ const deriveSteal = (base: PlayEventBase, action: GameAction): StealEvent => {
   };
 };
 
+const NOT_ON_BASE = -1;
+
 const deriveSubstitution = (base: PlayEventBase, action: GameAction): SubstitutionEvent | null => {
   const { before, after } = base;
   const {
@@ -426,13 +442,17 @@ const deriveSubstitution = (base: PlayEventBase, action: GameAction): Substituti
     };
   }
   if (lineupIdx === undefined) return null;
-  return {
+  const change = {
     ...base,
-    kind: "pinch_hitter",
     team,
     outId: before.lineupOrder[team][lineupIdx],
     inId: after.lineupOrder[team][lineupIdx],
   };
+  const from =
+    team === before.atBat ? (before.baseRunnerIds ?? []).indexOf(change.outId) : NOT_ON_BASE;
+  return from !== NOT_ON_BASE && before.baseLayout[from]
+    ? { ...change, kind: "pinch_runner", base: from as BaseIndex }
+    : { ...change, kind: "pinch_hitter" };
 };
 
 /**

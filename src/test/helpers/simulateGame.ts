@@ -7,6 +7,7 @@ import {
   makeAiStrategyDecision,
   makeAiTacticalDecision,
 } from "@feat/gameplay/context/aiManager";
+import { detectFieldingDecision } from "@feat/gameplay/context/fieldingDecision";
 import type { GameAction, State } from "@feat/gameplay/context/gameStateTypes";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import type { LogAction } from "@feat/gameplay/context/logReducer";
@@ -92,7 +93,8 @@ export const simulateGame = ({
     if (state.suppressNextDecision) {
       dispatch({ type: "clear_suppress_decision" });
     } else {
-      const decision = detectDecision(state, battingStrategy, true);
+      const decision =
+        detectFieldingDecision(state) ?? detectDecision(state, battingStrategy, true);
       if (decision) {
         const choice = makeAiTacticalDecision(state, decision);
         if (choice.kind === "tactical") {

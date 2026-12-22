@@ -82,6 +82,9 @@ export const nextHalfInning = (state: State, log: (msg: string) => void): State 
 };
 
 export const checkWalkoff = (state: State, log: (msg: string) => void): State => {
+  // When the third out of the top of the 9th ends the game, the half has already flipped to a
+  // leading home team, which looks like a walk-off but isn't one.
+  if (state.gameOver) return state;
   if (state.inning >= 9 && state.atBat === 1) {
     const [away, home] = state.score;
     if (home > away) {

@@ -2,6 +2,8 @@ import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
+import type { Physique } from "./physique";
+
 /**
  * A play script is the single timeline that every presentation system reads: actors, ball,
  * cameras, sound, booth and scorebug. It is built once, purely, from a typed play event, and
@@ -53,6 +55,8 @@ export interface ActorSegment {
   /** Motion-local time at `t0`. */
   offset: number;
   params: MotionParams;
+  /** Where the eyes stay on the way, for someone running after a ball. */
+  watch?: readonly [x: number, z: number];
 }
 
 /** Pulls a hand to a world-space point around `t`, so catches and tags truly touch. */
@@ -71,6 +75,8 @@ export interface ActorTrack {
   role: ActorRole;
   team: 0 | 1 | null;
   playerId: string | null;
+  /** Size and build, the same for a player all game. */
+  physique: Physique;
   throws: "L" | "R";
   path: PathKey[];
   segments: ActorSegment[];

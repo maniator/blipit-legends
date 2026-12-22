@@ -67,6 +67,19 @@ describe("handleSimAction — hit", () => {
     expect(next?.baseLayout).toEqual([0, 0, 0]);
   });
 
+  it("does not call a walk-off when the last out of the top of the 9th ends the game", () => {
+    mockRandom(0);
+    const { logs, log } = makeLogs();
+    const next = handleSimAction(
+      makeState({ inning: 9, atBat: 0, outs: 2, score: [2, 3] }),
+      { type: "hit", payload: { battedBallType: "pop_up" } },
+      { log },
+    );
+    expect(next?.gameOver).toBe(true);
+    expect(logs).toContainEqual(expect.stringContaining("No need to play the bottom"));
+    expect(logs).not.toContainEqual(expect.stringContaining("Walk-off"));
+  });
+
   it("walkoff hit in bottom 9th ends game", () => {
     const { log } = makeLogs();
     const state = makeState({ atBat: 1, inning: 9, score: [2, 2], baseLayout: [0, 0, 1] });

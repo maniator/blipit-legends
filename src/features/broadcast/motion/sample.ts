@@ -9,7 +9,7 @@ import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips
 import { finishFrame, type Frame } from "./frame";
 import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
-import { applyReach, ballPoint, palmPoint, solePoint } from "./reach";
+import { applyReach, ballPoint, leanInto, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
 import { CLIPS, GAITS, isLocomotion, type LocomotionName } from "./registry";
 import { BAT } from "./skeleton";
@@ -29,6 +29,8 @@ const STYLE_STEPS = 16;
 interface ReadyClip extends CompiledClip<AuthoredClip> {
   /** Contact point at the marker with no target. */
   contact?: Vec3;
+  /** For the latest ball swung at: how far the hips go out to it and how much the back bends. */
+  lean?: { key: string; hips: Vec3; bend: number };
 }
 /** The way to first base differs by hand; everything else is mirrored after it is sampled. */
 export const ONE_SIDED: ReadonlySet<MotionName> = new Set<MotionName>([
@@ -36,6 +38,9 @@ export const ONE_SIDED: ReadonlySet<MotionName> = new Set<MotionName>([
   "bat_bunt_run",
 ]);
 const cache = new Map<string, ReadyClip>();
+/** Hardly two slides are alike, so only the latest are kept. */
+const SLIDES_KEPT = 32;
+const slideCache = new Map<string, ReadyClip>();
 
 /** Halves, so every swing in a game comes from a small set too. */
 const stepAim = (aim: MotionParams["aim"]): MotionParams["aim"] => {
@@ -43,21 +48,57 @@ const stepAim = (aim: MotionParams["aim"]): MotionParams["aim"] => {
   return aim && { pull: step(aim.pull), loft: step(aim.loft) };
 };
 
+/** Any slide to the next 5 cm or hundredth, in the authored frame. */
+const stepSlide = ({ slide, side }: MotionParams): MotionParams["slide"] => {
+  if (!slide) return undefined;
+  const mirror = side === "L" ? -1 : 1;
+  const step = (v: number, by: number): number => Math.round(v / by) * by + 0;
+  return {
+    x: step(slide.x * mirror, 0.05),
+    z: step(slide.z, 0.05),
+    yaw: step(slide.yaw * mirror, 0.02),
+    // Never longer than asked for: whatever follows is already timed.
+    seconds: Math.floor(slide.seconds / 0.04 + 1e-6) * 0.04,
+  };
+};
+
+const TURN_STEP = Math.PI / 12;
+/** To the next 15 degrees, in the authored frame; whoever plans one turns the body by the rest. */
+const stepTurn = ({ turn = 0, side }: MotionParams): number =>
+  Math.round(((side === "L" ? -1 : 1) * turn) / TURN_STEP) * TURN_STEP + 0;
+
+const heightOf = ([, y]: Vec3): ClipContext["level"] =>
+  y < 0.5 ? "shins" : y < 0.68 ? "knees" : "chest";
+
 type ClipName = Exclude<MotionName, LocomotionName>;
 const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip => {
-  const style = Math.round(clamp(params.style ?? 0.5, 0, 1) * STYLE_STEPS) / STYLE_STEPS;
+  const slides = name === "field_shuffle";
+  const wanted = slides ? 0.5 : clamp(params.style ?? 0.5, 0, 1);
+  const style = Math.round(wanted * STYLE_STEPS) / STYLE_STEPS;
   const far = target !== undefined && target[0] < 0;
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
+  const slide = slides ? stepSlide(params) : undefined;
+  const way = slide && Object.values(slide).map((v) => v.toFixed(2));
+  const turn = name === "field_pivot" ? stepTurn(params) : undefined;
+  const level = name === "catcher_receive" && target ? heightOf(target) : undefined;
+  const running = params.running && name === "field_backhand";
+  const clear = params.clear && name === "catcher_throw";
   const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
   const side = ONE_SIDED.has(name) ? params.side : "R";
-  const id = `${height}|${name}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}`;
-  let ready = cache.get(id);
+  const id = `${name}|${running}|${clear}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${way}|${turn}|${level}|${height}`;
+  const kept = slides ? slideCache : cache;
+  let ready = kept.get(id);
   if (!ready) {
     const context: ClipContext = {
       style,
       side,
       target: far ? [-1, 0, 0] : undefined,
       aim,
+      slide,
+      running,
+      clear,
+      turn,
+      level,
       height,
     };
     ready = compileClip(CLIPS[name](context));
@@ -66,7 +107,8 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
       const pose = finishFrame(sampleClip(ready, markers[reach.marker] ?? 0));
       ready.contact = contactPoint(pose, reach.with);
     }
-    cache.set(id, ready);
+    kept.set(id, ready);
+    if (slides && kept.size > SLIDES_KEPT) kept.delete([...kept.keys()][0]);
   }
   return ready;
 };
@@ -110,6 +152,36 @@ const aimBat = (frame: Frame, delta: Vec3, w: number): Frame => {
   };
 };
 
+/** Seconds before and after contact over which the body goes out to a pitch and comes back. */
+const LEAN = [0.42, 0.4] as const;
+/** Farthest the hips go out, metres; beyond it a batter falls over, so a bat chasing a pitch misses. */
+const OFF_BALANCE = 0.2;
+
+/**
+ * The hand by the knob carries the bat, and is the first to run out of arm on outside pitches.
+ * What the body has to add at contact is spread over the whole swing, or it would lurch.
+ */
+const leaning = (ready: ReadyClip, frame: Frame, { t, delta }: { t: number; delta: Vec3 }) => {
+  const { contact = 0 } = ready.clip.markers;
+  const share = window(t, contact, ...LEAN);
+  if (share <= 0) return frame;
+  const key = delta.join();
+  if (ready.lean?.key !== key) {
+    const pose = finishFrame(aimBat(sampleClip(ready, contact), delta, 1));
+    const { pelvis, chestRot } = leanInto(pose, "l", { both: true });
+    const [x, y, z] = sub(pelvis, pose.pelvis);
+    const k = Math.min(1, OFF_BALANCE / Math.max(1e-6, Math.hypot(x, z)));
+    ready.lean = { key, hips: [x * k, y * k, z * k], bend: chestRot[1] - pose.chestRot[1] };
+  }
+  const { hips, bend } = ready.lean;
+  const [yaw, pitch, roll] = frame.chestRot;
+  return {
+    ...frame,
+    pelvis: addScaled(frame.pelvis, hips, share),
+    chestRot: [yaw, pitch + bend * share, roll],
+  } satisfies Frame;
+};
+
 const sampleAuthored = (name: ClipName, time: number, params: MotionParams, target?: Vec3) => {
   const ready = clipFor(name, params, target);
   const t = localTime(ready.clip, time);
@@ -118,7 +190,8 @@ const sampleAuthored = (name: ClipName, time: number, params: MotionParams, targ
   if (!reach || !target || !ready.contact) return finishFrame(frame);
   const w = window(t, markers[reach.marker] ?? 0, reach.before, reach.after);
   const delta = sub(target, ready.contact);
-  if (reach.with === "bat") return finishFrame(aimBat(frame, delta, w));
+  if (reach.with === "bat")
+    return finishFrame(aimBat(leaning(ready, frame, { t, delta }), delta, w));
   if (reach.with === "glove" || reach.with === "throwing") {
     const pose = finishFrame(frame);
     return applyReach(
@@ -143,6 +216,17 @@ const sampleAuthored = (name: ClipName, time: number, params: MotionParams, targ
 
 const mixRow = (a: number[], b: number[], w: number): number[] => a.map((v, i) => lerp(v, b[i], w));
 
+/** Eyes on the ball while the legs go another way: the head turns, the shoulders help a little. */
+const watching = (frame: Frame, [x, y, z]: Vec3): Frame => {
+  const aside = clamp(Math.atan2(x, z), -1.35, 1.35);
+  const [yaw, pitch, roll] = frame.chestRot;
+  return {
+    ...frame,
+    look: [12 * Math.sin(aside), y, 12 * Math.cos(aside)],
+    chestRot: [yaw + aside * 0.25, pitch, roll],
+  };
+};
+
 const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams, target?: Vec3) => {
   const gait = GAITS[name];
   const speed = params.speed ?? gait.speed;
@@ -165,7 +249,7 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     const armR = unpackArm(mixRow(packArm(frame.armR), packArm(GREETING.arm), GREETING.held));
     return finishFrame({ ...frame, armR, gripR: 0.05 });
   }
-  if (name !== "field_catch_run") return finishFrame(frame);
+  if (name !== "field_catch_run") return finishFrame(target ? watching(frame, target) : frame);
   const up = window(t, RUN_CATCH.catch, 0.34, 0.36);
   const armL = unpackArm(mixRow(packArm(frame.armL), packArm(RUN_CATCH.armL), up));
   const look: Vec3 = target ?? RUN_CATCH.look;
@@ -219,9 +303,12 @@ export const getMotionInfo: GetMotionInfo = (name, params): MotionInfo => {
     const strides = GAITS[name] === WALK ? RECORDED_STRIDES : 1;
     return { duration: (strides * stride) / speed, loop: true, markers: {} };
   }
-  const { duration, loop, markers } = clipFor(name, { side: "R", style: params?.style }).clip;
+  const { duration, loop, markers } = clipFor(name, { ...params, side: params?.side ?? "R" }).clip;
   return { duration, loop, markers: { ...markers } };
 };
+
+/** Reaching with these moves the whole body; a glove or a throwing arm reaches by itself. */
+const CARRIES = new Set<ContactKind>(["footL", "footR", "handL"]);
 
 /** How far a motion has carried the actor when it ends; the next motion starts from there. */
 export const getMotionExit = (name: MotionName, params: MotionParams): MotionExit => {
@@ -230,7 +317,7 @@ export const getMotionExit = (name: MotionName, params: MotionParams): MotionExi
   const { clip, contact } = clipFor(name, params, target);
   const exit = clip.exit ?? { x: 0, z: 0, yaw: 0 };
   let { x, z } = exit;
-  if (target && contact && (clip.reach?.with === "footR" || clip.reach?.with === "handL")) {
+  if (target && contact && clip.reach && CARRIES.has(clip.reach.with)) {
     const delta = sub(target, contact);
     const limit = Math.min(1, 0.6 / Math.max(1e-6, length(delta)));
     x += delta[0] * limit;

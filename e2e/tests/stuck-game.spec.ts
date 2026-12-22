@@ -7,8 +7,12 @@ import {
   startGameViaPlayBall,
 } from "../utils/helpers";
 
+/** Full names. Phones show short ones, which change once the teams have been read. */
 const teamNames = (page: Page) =>
-  page.getByTestId("scoreboard").locator("tbody tr td:first-child").allInnerTexts();
+  page
+    .getByTestId("scoreboard")
+    .locator("tbody tr td:first-child")
+    .evaluateAll((cells) => cells.map((cell) => cell.getAttribute("title")));
 
 /** The pitch the kept season game is at, after asking the page to keep it now. */
 const pitchesKept = (page: Page) =>
