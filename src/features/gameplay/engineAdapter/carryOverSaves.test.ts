@@ -25,6 +25,7 @@ import inning8 from "../../../../e2e/fixtures/pr-regression-inning8-save.json";
 import noLineups from "../../../../e2e/fixtures/sample-save.json";
 import database from "../../../test/safetyNet/databases/2026-12-22.json";
 import databaseBeforeNumbers from "../../../test/safetyNet/databases/2026-12-22-before-numbers.json";
+import newestDatabase from "../../../test/safetyNet/databases/2026-12-22b.json";
 import { carryOverAll, newEngine } from ".";
 
 const disk = vi.hoisted(() => ({ db: null as unknown }));
@@ -290,6 +291,7 @@ describe("saves from real older versions", () => {
     pinchHitter.header,
     ...savesIn(databaseBeforeNumbers),
     ...savesIn(database),
+    ...savesIn(newestDatabase),
   ] as unknown as SaveRecord[];
 
   it.each(all.map((save) => ({ save, id: save.id })))(
