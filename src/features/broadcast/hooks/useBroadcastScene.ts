@@ -16,8 +16,6 @@ export type SceneStatus =
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
   | { phase: "failed"; reason: string };
 
-/** `fetch` rejects with a TypeError when nothing answered; anything else is about this device. */
-
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
 export const autoQuality = (): QualityLevel => {
   const cores = navigator.hardwareConcurrency || 4;
@@ -55,8 +53,11 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     host.replaceWith(surface);
     const restore = () => surface.replaceWith(host);
     setStatus({ phase: "loading", progress: 0 });
+    let failed = false;
     const fail = (error: unknown) => {
-      if (abort.signal.aborted) return;
+      // Losing the graphics while loading also ends the loading.
+      if (abort.signal.aborted || failed) return;
+      failed = true;
       appLog.error("[broadcast] 3D view unavailable:", error);
       visitFailed(failureReason(error));
       setStatus({ phase: "failed", reason: whyFailed(error) });

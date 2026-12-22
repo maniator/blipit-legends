@@ -319,12 +319,13 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
     expect((await playOn(page, 1)).lines[0]).toMatch(/steal/i);
   });
 
-  test("an alert sent while away can answer the decision", async ({ page, context }) => {
-    await context.grantPermissions(["notifications"]);
+  test("an alert sent while away can answer the decision", async ({ page }) => {
     await openIn(page, "broadcast");
     await page.addInitScript(() => {
       const sent: unknown[] = [];
       Object.assign(window, { sentAlerts: sent });
+      // Headless Chromium answers "denied" whatever the test grants.
+      Object.defineProperty(Notification, "permission", { get: () => "granted" });
       ServiceWorkerRegistration.prototype.showNotification = (_title, options) => {
         sent.push({ data: options?.data, body: options?.body });
         return Promise.resolve();

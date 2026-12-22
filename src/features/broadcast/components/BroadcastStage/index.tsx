@@ -22,6 +22,7 @@ import {
   useBroadcastScene,
 } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
+import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
@@ -117,20 +118,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
 
-  // The simulator may only continue once there is a picture to show it in.
-  const attach = gate?.attach;
   const ready = status.phase === "ready";
-  const { whenReady } = sound;
-  React.useEffect(() => {
-    if (!attach || !ready) return;
-    let live = true;
-    // The park is on screen meanwhile; the first pitch waits so the welcome is not cut off.
-    void whenReady().then(() => live && attach(director));
-    return () => {
-      live = false;
-      attach(null);
-    };
-  }, [attach, director, ready, whenReady]);
+  const park = JSON.stringify([identity, looks]);
+  useHeldBack({ gate, source: director, park, ready, whenReady: sound.whenReady });
 
   // From now on 3D should work without a connection too. The game's own loading comes first.
   React.useEffect(() => {
