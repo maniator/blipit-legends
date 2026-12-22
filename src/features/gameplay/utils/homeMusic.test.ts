@@ -208,6 +208,24 @@ describe("from one page to the next", () => {
     expect(findThemePlace()?.seconds).toBe(20);
   });
 
+  it("leaves no place from a page that never made a sound", () => {
+    use(makeContext("suspended"));
+    startHomeScreenMusic(THEME_URL);
+    leavePage();
+    expect(findThemePlace()).toBeNull();
+  });
+
+  it("says when the browser first lets it play", () => {
+    use(makeContext("suspended"));
+    const onFirstSound = vi.fn();
+    startHomeScreenMusic(THEME_URL, onFirstSound);
+    expect(onFirstSound).not.toHaveBeenCalled();
+    ctx.state = "running";
+    ctx.onstatechange?.();
+    ctx.onstatechange?.();
+    expect(onFirstSound).toHaveBeenCalledOnce();
+  });
+
   it("starts over after a while away", async () => {
     leaveThemePlace({ url: THEME_URL, seconds: 20 });
     vi.setSystemTime(Date.now() + THEME_PLACE_KEPT_MS);
@@ -219,9 +237,12 @@ describe("from one page to the next", () => {
   it("catches up when the browser brings back a page it had kept", async () => {
     startHomeScreenMusic(THEME_URL);
     await settle();
-    leaveThemePlace({ url: THEME_URL, seconds: 40 });
+    const old = ctx;
     use(makeContext());
     window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(old.close).toHaveBeenCalled();
+    // Chrome tells the page being left only now.
+    leaveThemePlace({ url: THEME_URL, seconds: 40 });
     await settle();
     expect(ctx.source.start).toHaveBeenLastCalledWith(0, 40);
   });

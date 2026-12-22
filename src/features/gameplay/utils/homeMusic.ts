@@ -29,11 +29,20 @@ let _homeLoopId: ReturnType<typeof setTimeout> | null = null;
 let _themeUrl = "";
 let _themeSeconds: () => number = () => 0;
 
-const leavePlace = (): void => leaveThemePlace({ url: _themeUrl, seconds: _themeSeconds() });
+let _onFirstSound: () => void = () => {};
+
+/** Not from a page that stayed silent, such as `/help`, which only passes a visitor on to the help. */
+const leavePlace = (): void => {
+  if (_homeCtx?.state !== "running" && !findThemePlace()) return;
+  leaveThemePlace({ url: _themeUrl, seconds: _themeSeconds() });
+};
 
 /** A page kept by the browser comes back as it was left, but the theme has moved on since. */
 const carryOnAfterReturn = (event: PageTransitionEvent): void => {
-  if (event.persisted) startHomeScreenMusic(_themeUrl);
+  if (!event.persisted) return;
+  // At once: a fade-out would be heard on top of the new start.
+  _homeCtx?.close().catch(() => {});
+  startHomeScreenMusic(_themeUrl, _onFirstSound);
 };
 
 /** Browsers hold sound back until one of these. */
@@ -52,15 +61,20 @@ const runWhileVisible = (): void => {
 /**
  * Start looping home-screen music: the recorded theme, or its simple built-in version when the
  * recording can't be loaded in time. Carries on from where the page before this one left it.
- * Volume is controlled by alert volume via master gain.
+ * Volume is controlled by alert volume via master gain. `onFirstSound` runs once the browser lets
+ * it play, which can take a tap.
  */
-export const startHomeScreenMusic = (themeUrl: string): void => {
+export const startHomeScreenMusic = (
+  themeUrl: string,
+  onFirstSound: () => void = () => {},
+): void => {
   stopHomeScreenMusic();
   if (_alertVolume === 0) return;
-  const from = findThemePlace()?.seconds ?? 0;
+  const placeAtStart = findThemePlace()?.seconds ?? 0;
   _themeUrl = themeUrl;
+  _onFirstSound = onFirstSound;
   // Until it plays, the place to carry on from stays the same.
-  _themeSeconds = () => from;
+  _themeSeconds = () => placeAtStart;
   try {
     const Ctx: typeof AudioContext =
       window.AudioContext ??
@@ -112,6 +126,8 @@ export const startHomeScreenMusic = (themeUrl: string): void => {
       // Muted, or gone to a game, while it was loading.
       if (_homeCtx !== ctx) return;
       if (theme) {
+        // On the way back, the page being left notes its place only after this one is shown.
+        const from = findThemePlace()?.seconds || placeAtStart;
         fadeIn(from > 0 ? HOME_THEME_CARRY_ON_FADE_SEC : HOME_THEME_FADE_IN_SEC);
         _themeSeconds = playHomeTheme(ctx, out, theme, from);
       } else {
@@ -129,6 +145,7 @@ export const startHomeScreenMusic = (themeUrl: string): void => {
         return;
       }
       started = true;
+      onFirstSound();
       startPlaying().catch(() => {
         // Playing failed (e.g. context closed mid-start) — silently ignore.
       });

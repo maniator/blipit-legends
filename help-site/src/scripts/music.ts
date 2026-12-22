@@ -13,37 +13,64 @@ import { HELP_FRAME_NAME } from "@feat/help/helpAddress";
 /** The app's music volume (`useVolumeControls`), so muting here mutes there too. */
 const VOLUME_KEY = "alertVolume";
 
-const readVolume = (): number => {
+const readVolume = (key: string, storage: () => Storage): number => {
   try {
-    const volume: unknown = JSON.parse(localStorage.getItem(VOLUME_KEY) ?? "1");
+    const volume: unknown = JSON.parse(storage().getItem(key) ?? "1");
     return typeof volume === "number" && volume >= 0 && volume <= 1 ? volume : 1;
   } catch {
     return 1;
   }
 };
 
+/** Every help link loads a new page, so the level to go back to is kept outside it. */
+const BEFORE_MUTE_KEY = "musicVolumeBeforeMute";
+
 const addMusic = (themeUrl: string): void => {
   let volume = 0;
-  let volumeBeforeMute = 1;
+  let volumeBeforeMute = readVolume(BEFORE_MUTE_KEY, () => sessionStorage) || 1;
+  /** Browsers can hold sound back until a tap. The button then offers to play, not to mute. */
+  let isHeard = false;
+  let wasSilentWhenPressed = false;
   const button = document.createElement("button");
   button.type = "button";
   button.className = "music-button";
+
+  const label = (): void => {
+    button.textContent = isHeard ? "🎵" : "🔇";
+    button.title = isHeard ? "Mute music" : volume > 0 ? "Play music" : "Unmute music";
+    button.setAttribute("aria-label", button.title);
+  };
 
   const apply = (next: number): void => {
     const wasPlaying = volume > 0;
     volume = next;
     if (volume > 0) volumeBeforeMute = volume;
     setAlertVolume(volume);
-    if (volume === 0) stopHomeScreenMusic();
-    else if (!wasPlaying) startHomeScreenMusic(themeUrl);
-    button.textContent = volume > 0 ? "🎵" : "🔇";
-    button.title = volume > 0 ? "Mute music" : "Unmute music";
-    button.setAttribute("aria-label", button.title);
+    if (volume === 0) {
+      isHeard = false;
+      stopHomeScreenMusic();
+    } else if (!wasPlaying) {
+      startHomeScreenMusic(themeUrl, () => {
+        isHeard = true;
+        label();
+      });
+    }
+    label();
   };
 
+  // The press itself lets the sound start, sometimes before the click arrives.
+  const notePress = (): void => {
+    wasSilentWhenPressed = !isHeard;
+  };
+  button.addEventListener("pointerdown", notePress);
+  button.addEventListener("keydown", notePress);
   button.addEventListener("click", () => {
+    const wasSilent = wasSilentWhenPressed || !isHeard;
+    wasSilentWhenPressed = false;
+    if (volume > 0 && wasSilent) return;
     const next = volume > 0 ? 0 : volumeBeforeMute;
     try {
+      if (next === 0) sessionStorage.setItem(BEFORE_MUTE_KEY, JSON.stringify(volume));
       localStorage.setItem(VOLUME_KEY, JSON.stringify(next));
     } catch {
       // Storage is blocked: the choice lasts for this page.
@@ -52,13 +79,13 @@ const addMusic = (themeUrl: string): void => {
   });
   // Changed in another tab, or in the app before the browser brought this page back.
   window.addEventListener("storage", (event) => {
-    if (event.key === VOLUME_KEY) apply(readVolume());
+    if (event.key === VOLUME_KEY) apply(readVolume(VOLUME_KEY, () => localStorage));
   });
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) apply(readVolume());
+    if (event.persisted) apply(readVolume(VOLUME_KEY, () => localStorage));
   });
 
-  apply(readVolume());
+  apply(readVolume(VOLUME_KEY, () => localStorage));
   document.body.append(button);
   document.documentElement.dataset.music = "";
 };
