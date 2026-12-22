@@ -8,9 +8,9 @@ name: Update Visual Snapshots
 # generated outside this container — font and rendering differences will cause
 # spurious failures.
 #
-# AUTO-TRIGGER: Fires when a pull request into master is opened, gets a push, or is
-# changed to point at master. A branch without one, or whose pull request has a merge
-# conflict, starts nothing; use the manual trigger there.
+# AUTO-TRIGGER: Fires when a pull request into master is opened, reopened or gets a
+# push. A branch without one, or whose pull request has a merge conflict, starts nothing;
+# use the manual trigger there.
 #
 # MANUAL TRIGGER: Actions → "Update Visual Snapshots" → Run workflow → branch
 #
@@ -22,8 +22,7 @@ name: Update Visual Snapshots
 on:
   workflow_dispatch:
   pull_request:
-    # "edited" covers a pull request that now points at master; see playwright-e2e.yml.
-    types: [opened, synchronize, reopened, edited]
+    # No "edited"; see playwright-e2e.yml.
     branches:
       - master
 
@@ -32,7 +31,7 @@ on:
 # Named after the branch, like the push runs of branches that still have the older version
 # of this file, so the two replace each other.
 concurrency:
-  group: update-visual-snapshots-${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && github.run_id || github.head_ref && format('refs/heads/{0}', github.head_ref) || github.ref }}
+  group: update-visual-snapshots-${{ github.head_ref && format('refs/heads/{0}', github.head_ref) || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,8 +39,7 @@ jobs:
     name: Update snapshots (${{ matrix.browser }})
     # A fork's branch cannot be pushed to from here.
     if: >-
-      ${{ (github.event.action != 'edited' || github.event.changes.base.ref.from)
-      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     # Same container as playwright-e2e.yml — ensures baselines match CI rendering.
     container:
