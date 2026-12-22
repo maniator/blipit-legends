@@ -68,6 +68,8 @@ const BUSY: ReadonlySet<MotionName> = new Set<MotionName>([
   "pitch_windup",
   "pitch_stretch",
   "slide_feet",
+  "slide_popup",
+  "slide_hook",
   "slide_head",
   "field_dive",
   "runner_break",

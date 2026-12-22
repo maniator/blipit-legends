@@ -4,7 +4,7 @@ import { getMotionInfo } from "@feat/broadcast/motion";
 import type { StealEvent } from "@feat/gameplay/context/playEvents";
 
 import { throwTime } from "./ballistics";
-import { headIn, runBases, settleOnBag } from "./baserunning";
+import { headIn, isSlide, runBases, settleOnBag, slidesWith, slideVariety } from "./baserunning";
 import { callAtBag, showCall } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
@@ -59,7 +59,15 @@ export const playSteal = (
     yaw: yawToward(spot, [0, 0]),
     then: "field_ready",
   });
-  runBases(draft, role, { from, to: bag, start: off, arrive, finish: "slide", speed: 7 });
+  runBases(draft, role, {
+    from,
+    to: bag,
+    start: off,
+    arrive,
+    finish: "slide",
+    speed: 7,
+    slide: { against: "steal", vary: slideVariety(event, from) },
+  });
   draft.throwTo({
     from: "C",
     to: cover,
@@ -69,8 +77,10 @@ export const playSteal = (
   });
   const tagAt = Math.max(ballAt + 0.16, event.success ? arrive + 0.2 : arrive);
   fielder.sync({ motion: "field_tag", marker: "touch", at: tagAt });
+  // The tag goes on whatever the runner reaches for the bag with, just before it.
+  const slide = runner.track.segments.map(({ motion }) => motion).find(isSlide)!;
   const shin = runner.frame(tagAt);
-  const foot = shin.pose.footR;
+  const foot = shin.pose[slidesWith(slide, runner.side)];
   const c = Math.cos(shin.root.yaw);
   const s = Math.sin(shin.root.yaw);
   fielder.reach(

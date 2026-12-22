@@ -84,6 +84,8 @@ export type MotionName =
   | "runner_lead"
   | "runner_break"
   | "slide_feet"
+  | "slide_popup"
+  | "slide_hook"
   | "slide_head"
   // Locomotion (gait phase follows distance travelled, so planted feet stay planted)
   | "walk"

@@ -124,7 +124,13 @@ const segmentIndex = (segments: ActorSegment[], t: number): number => {
 const RUNS = new Set<MotionName>(["jog", "run", "field_catch_run"]);
 /** Starts that end in the stride a run begins with, and what can take over from a run's last one. */
 const INTO_RUN = new Set<MotionName>([...RUNS, "bat_drop_run", "bat_bunt_run", "runner_break"]);
-const FROM_RUN = new Set<MotionName>([...RUNS, "slide_feet", "slide_head"]);
+const FROM_RUN = new Set<MotionName>([
+  ...RUNS,
+  "slide_feet",
+  "slide_popup",
+  "slide_hook",
+  "slide_head",
+]);
 /** Slower than this, metres a second, someone has all but stopped and steps off anew. */
 const UNDER_WAY = 2;
 

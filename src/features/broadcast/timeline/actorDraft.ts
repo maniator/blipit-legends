@@ -76,7 +76,8 @@ const gaitFor = (speed: number): MotionName =>
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
   readonly track: ActorTrack;
-  private readonly side: "L" | "R";
+  /** Which way round their movements are played: a left-hander's are mirrored. */
+  readonly side: "L" | "R";
   /** The displacement-carrying motion most recently planned. */
   private carrying: { t0: number; end: number; turns: number } | null = null;
 
