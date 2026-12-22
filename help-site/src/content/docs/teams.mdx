@@ -1,0 +1,81 @@
+---
+title: "Teams and players"
+description: "Build a team, spend stat points and share it."
+---
+
+import StackedTable from "../../components/StackedTable.astro";
+import { HITTER_BAT_BUDGET, HITTER_STAT_CAP, PITCHER_STAT_CAP } from "@feat/customTeams/statBudget";
+
+Make your own teams in [Manage Teams](/teams). A team ready to play has nine hitters, one for each position, and at least one pitcher.
+
+## Create a team
+
+1. Open [Create New Team](/teams/new).
+2. Press **✨ Generate Random** for a full roster to start from. This replaces anything already in the form.
+3. Set the name, a 2 or 3 letter abbreviation and, if you like, a city.
+4. Rename players, set their stats and put the lineup in batting order.
+5. Press **Save Team**.
+
+- The lineup needs exactly one each of C, 1B, 2B, 3B, SS, LF, CF, RF and DH.
+- Add a relief pitcher too, or you will have nobody to bring in during a game.
+
+## What you can't change later
+
+:::caution[Watch out]
+Once a team is saved, its name, abbreviation and city are fixed. So are its players' names and main stats. Check them before you press Save Team.
+:::
+
+- You can still change batting order, positions, batting and throwing hands, Stamina and Fielding.
+- You can add and remove players at any time.
+- While a team is in an active [season](/help/leagues/), changes to its roster can't be saved.
+
+## What each stat does
+
+Each stat runs from 0 to 100. A hitter's Contact, Power, Speed and half of Fielding can add up to {HITTER_STAT_CAP}. A pitcher's Velocity, Control and Movement can add up to {PITCHER_STAT_CAP}.
+
+<StackedTable>
+
+| Stat     | For      | Higher means                                                                                    |
+| -------- | -------- | ----------------------------------------------------------------------------------------------- |
+| Contact  | Hitters  | Puts the ball in play more, and strikes out less.                                               |
+| Power    | Hitters  | More home runs and extra-base hits.                                                             |
+| Speed    | Hitters  | Steals more bases, takes extra bases, beats double plays.                                       |
+| Velocity | Pitchers | Harder to hit well.                                                                             |
+| Control  | Pitchers | More strikes, fewer walks.                                                                      |
+| Movement | Pitchers | Weaker contact and easier outs.                                                                 |
+| Fielding | Everyone | Covers more ground and makes fewer errors. Free for pitchers.                                   |
+| Stamina  | Everyone | Stays sharp longer in a game. It doesn't use up points, and it is full again for the next game. |
+
+</StackedTable>
+
+## Fielding and the limit
+
+- Every 2 points of Fielding use 1 point, so an average glove (60) leaves {HITTER_BAT_BUDGET} for the other three.
+- Fielding matters most at shortstop, third and second, and not at all for a DH.
+- Some players start with a glove good enough to put them over the limit. That is allowed.
+
+:::caution[Watch out]
+If you lower a glove like that and save, you can't raise it back over the limit.
+:::
+
+:::tip
+A new player starts over the limit. Lower something before you save.
+:::
+
+## Starters and relievers
+
+- **SP** can start a game. **RP** can come in during one. **SP/RP** can do both, and is what a new pitcher gets if you don't pick a role.
+- You need a starter to manage a team. Without one, **Play Ball!** shows an error. Use **+ Add Pitcher** to add one.
+
+## Share, copy or delete a team
+
+- **Export** saves one team to a file. **↓ Export All Teams** saves them all.
+- **↑ Import from File** or **↑ Import from Text** brings them back, on this device or another.
+- A team you already have is skipped. If only some of its players match yours, you are asked first.
+- Deleting a team can't be undone. Export it first if you might want it back.
+
+## Read next
+
+- [Stats explained](/help/stats/)
+- [League Mode](/help/leagues/)
+- [Saves and backups](/help/saves/)

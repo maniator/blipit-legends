@@ -192,7 +192,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
           aria-valuemin={0}
           aria-valuemax={DECISION_TIMEOUT_SEC}
           aria-valuenow={secondsLeft}
-          aria-valuetext={`${secondsLeft} seconds remaining`}
+          aria-valuetext={`${secondsLeft} seconds remaining${countdownPaused ? ", paused" : ""}`}
         >
           <CountdownFill $pct={pct} />
         </CountdownTrack>

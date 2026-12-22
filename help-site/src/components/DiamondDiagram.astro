@@ -1,0 +1,69 @@
+---
+// The infield with the running order. The caption says the same in words.
+---
+
+<figure class="diagram">
+  <svg viewBox="0 0 320 236" aria-hidden="true">
+    <path class="grass" d="M160 214 L40 94 A170 170 0 0 1 280 94 Z" />
+    <path class="dirt" d="M160 214 L76 130 L160 46 L244 130 Z" />
+    <path class="grass" d="M160 184 L106 130 L160 76 L214 130 Z" />
+    <circle class="dirt" cx="160" cy="130" r="13" />
+    <path
+      class="path"
+      d="M172 190 L220 142 M232 118 L172 58 M148 58 L88 118 M88 142 L148 202"
+    />
+    <path class="arrow" d="M224 138 L222 150 L212 140 Z" />
+    <path class="arrow" d="M168 54 L180 56 L170 66 Z" />
+    <path class="arrow" d="M84 122 L86 110 L96 120 Z" />
+    <path class="arrow" d="M152 206 L140 204 L150 194 Z" />
+    <rect class="base" x="153" y="39" width="14" height="14" transform="rotate(45 160 46)" />
+    <rect class="base" x="69" y="123" width="14" height="14" transform="rotate(45 76 130)" />
+    <rect
+      class="base"
+      x="237"
+      y="123"
+      width="14"
+      height="14"
+      transform="rotate(45 244 130)"
+    />
+    <path class="base" d="M151 206 H169 V214 L160 223 L151 214 Z" />
+    <text x="256" y="134">1st</text>
+    <text x="160" y="32" text-anchor="middle">2nd</text>
+    <text x="64" y="134" text-anchor="end">3rd</text>
+    <text x="180" y="224">Home</text>
+    <text x="160" y="112" text-anchor="middle">Pitcher</text>
+  </svg>
+  <figcaption>Runners go from home to first, second and third, then back home.</figcaption>
+</figure>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 340px;
+    margin: 0 auto;
+  }
+  .grass {
+    fill: var(--help-grass);
+  }
+  .dirt {
+    fill: var(--help-dirt);
+  }
+  .base,
+  text {
+    fill: var(--sl-color-white);
+  }
+  .path {
+    fill: none;
+    stroke: var(--help-strike);
+    stroke-width: 2.5;
+    stroke-dasharray: 6 5;
+  }
+  .arrow {
+    fill: var(--help-strike);
+  }
+  text {
+    font-size: 13px;
+    font-weight: 600;
+  }
+</style>

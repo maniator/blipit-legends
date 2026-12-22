@@ -15,7 +15,7 @@ The app uses **React Router v7** (`react-router` package — not `react-router-d
 | `/teams/new`      | `ManageTeamsScreen` (create view) | URL-routed editor; browser-back returns to list                                              |
 | `/teams/:id/edit` | `ManageTeamsScreen` (edit view)   | Loader redirects to `/teams` if team ID missing; shows loading/not-found states on deep-link |
 | `/saves`          | `SavesPage`                       | Standalone saves list; navigates to `/game` only after a save is loaded                      |
-| `/help`           | `HelpPage`                        | How to Play; browser back returns to previous page                                           |
+| `/help/…`         | static pages from `help-site/`    | How to Play. Not part of the app: see [The help site](#the-help-site)                        |
 
 **AppShellOutletContext** — all navigation callbacks and session state passed through outlet context to child routes:
 
@@ -112,3 +112,14 @@ Rules for changing it:
 
 - **`appLog`** — singleton for the main-app context. Import this directly; do not call `createLogger("app")` again.
 - **SW logger** — `sw.ts` creates its own: `const log = createLogger(\`SW ${version.slice(0, 8)}\`)`where`version`is derived from`self.\_\_WB_MANIFEST` content hashes.
+
+## The help site
+
+`/help/` is a separate [Starlight](https://starlight.astro.build) site in `help-site/`: plain HTML pages written in Markdown (`help-site/src/content/docs/`), with a side menu and a built-in search.
+
+- **Build:** `yarn build` runs `yarn build:help` first, which writes `public/help/` (not in Git) and checks every link between the pages and into the app. Vite then copies it into `dist/`.
+- **Writing:** `yarn dev:help` shows edits as you save. To see the help inside the app with `yarn dev`, run `yarn build:help` first. Where practical, numbers that the game decides are imported from its code, as in `saves.mdx`.
+- **Look:** the colors come from `src/shared/theme.ts`, through `help-site/src/components/Head.astro`.
+- **In a game:** the `?` button (`InstructionsModal`) frames the same pages, because leaving `/game` would unmount the game. It opens on the question being asked, if there is one (`helpAddress.ts`). The game and the countdown wait meanwhile. `help-site/src/scripts/inGame.ts` keeps help links inside the frame, opens `/contact`, `/credits`, `/teams` and `/stats` in a new tab so the game stays, turns links that could start a second game into plain text, and passes Escape on.
+- **Offline:** the app's service worker saves the pages and their search index with everything else.
+- **Other addresses:** the app only sees `/help/x` without its final slash, which `HelpFallbackPage` passes on, and pages that don't exist.
