@@ -318,6 +318,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   └── utils/
     │       ├── analytics.ts        # sendEvent: fixed codes to PostHog (public/visits.js), live site only
     │       ├── reportPages.ts      # Reports each page that opens, by its route
+    │       ├── pageTitles.ts       # Names the browser tab after the page that is open; see docs/seo.md
     │       ├── logger.ts           # Shared colored console logger; exports createLogger(tag) + appLog singleton
     │       ├── mediaQueries.ts     # Breakpoints + mq helpers: mq.mobile, mq.desktop, mq.tablet, mq.notMobile
     │       ├── rng.ts              # Seeded PRNG (mulberry32): initSeed, reinitSeed, random, getSeed, getRngState, restoreRng, restoreSeed, generateFreshSeed

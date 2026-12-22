@@ -27,8 +27,8 @@ test("robots.txt leads to every page meant to be found, each with its own title"
   const found = await Promise.all(
     pages.map(async (url) => {
       const html = await read(url);
-      expect(html, url).toMatch(new RegExp(`<link rel="canonical" href="${url}" ?/>`));
-      expect(html, url).toContain(`content="${LIVE}/share.png"`);
+      expect(html, url).toContain(`<link rel="canonical" href="${url}"`);
+      expect(html, url).toContain(`property="og:image" content="${LIVE}/share.png"`);
       return {
         title: /<title>([^<]+)/.exec(html)?.[1],
         description: /name="description"\s+content="([^"]+)"/.exec(html)?.[1],
@@ -38,6 +38,7 @@ test("robots.txt leads to every page meant to be found, each with its own title"
   for (const part of ["title", "description"] as const) {
     const texts = found.map((page) => page[part]);
     expect(texts).not.toContain(undefined);
+    if (part === "description") expect(texts.filter((text) => text!.length > 160)).toEqual([]);
     expect(new Set(texts).size, `two pages share a ${part}`).toBe(pages.length);
   }
 });
