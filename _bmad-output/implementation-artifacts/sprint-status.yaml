@@ -297,7 +297,7 @@ development_status:
   13-15-railings-wherever-a-fan-could-fall:
     status: review
     priority: P1
-    description: "Story 13.15: Every open edge in the stands; PR #PRNUM"
+    description: "Story 13.15: Every open edge in the stands; PR 415"
 
   epic-13-retrospective:
     status: optional
