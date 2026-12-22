@@ -3,7 +3,7 @@ import * as React from "react";
 import Icon from "../Icon";
 import type { FloatingControls, FullscreenControls } from "../props";
 import { IconButton } from "../shared.styles";
-import { Actions, Label, WideLabel } from "./styles";
+import { Actions, Label } from "./styles";
 
 type Props = {
   /** Null during a replay, which leaves room for little else. */
@@ -31,7 +31,7 @@ const ViewActions: React.FunctionComponent<Props> = ({
       title="Freeze this moment and take a photo"
     >
       <Icon name="camera" />
-      <WideLabel>Photo</WideLabel>
+      <Label>Photo</Label>
     </IconButton>
     {floating && (
       <IconButton

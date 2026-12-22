@@ -66,8 +66,9 @@ export const BugSlot = styled.div`
   min-width: 0;
 `;
 
+/** Cards run along the bottom of the picture, in the controls' place while those are away. */
 export const LowerSlot = styled.div<{ $covered: boolean; $clear: boolean }>`
-  grid-area: lower;
+  grid-area: ${({ $clear }) => ($clear ? "lower / lower / transport / lower" : "lower")};
   display: flex;
   align-items: flex-end;
   min-width: 0;
@@ -75,10 +76,6 @@ export const LowerSlot = styled.div<{ $covered: boolean; $clear: boolean }>`
 
   ${cq.narrow} {
     visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
-    /* The pitcher stands at the bottom of an upright picture, so cards go to the top, below
-       the view buttons while those are showing. */
-    align-items: flex-start;
-    padding-top: ${({ $clear }) => ($clear ? 0 : "52px")};
   }
 `;
 
@@ -93,7 +90,7 @@ export const FinalSlot = styled.div`
   ${cq.short} {
     grid-area: bug / bug / lower / side;
     justify-content: flex-end;
-    padding-left: 368px;
+    padding-left: 192px;
   }
   ${cq.narrow} {
     grid-area: lower;
@@ -125,7 +122,10 @@ export const SideSlot = styled.div<{ $tall: boolean }>`
   }
 `;
 
-/** On small stages a waiting decision takes the whole slot; the panel returns afterwards. */
+/**
+ * On small stages a new decision takes the whole slot, and the panel returns afterwards. Opening
+ * the panel while the decision waits puts it in front instead.
+ */
 export const Panel = styled.section<{ $yields: boolean }>`
   ${panelSurface}
   pointer-events: auto;
@@ -135,10 +135,7 @@ export const Panel = styled.section<{ $yields: boolean }>`
   padding: 0 ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.md};
   border-radius: ${({ theme }) => theme.radii.xl};
 
-  ${cq.narrow} {
-    display: ${({ $yields }) => ($yields ? "none" : "block")};
-  }
-  ${cq.short} {
+  ${cq.phone} {
     display: ${({ $yields }) => ($yields ? "none" : "block")};
   }
 `;
@@ -203,11 +200,5 @@ export const TransportSlot = styled.div<{
   }
   ${cq.tiny} {
     display: ${({ $deciding }) => ($deciding ? "none" : "flex")};
-  }
-  /* Hides only the buttons under the scorebug, where a waiting decision needs the room. */
-  ${cq.cramped} {
-    > [data-testid="broadcast-view-actions"] {
-      visibility: ${({ $deciding, $covered }) => ($deciding || $covered ? "hidden" : "visible")};
-    }
   }
 `;

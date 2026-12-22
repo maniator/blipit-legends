@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { SrOnly } from "../shared.styles";
-import { Choice, LongLabel, Reason, Switch } from "./styles";
+import { Beta, Choice, LongLabel, Reason, Switch } from "./styles";
 
 export type GameView = "classic" | "broadcast";
 
@@ -43,7 +43,12 @@ export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
               onChange={() => onViewChange(value)}
             />
             {label}
-            {value === "broadcast" && <LongLabel>&nbsp;Broadcast</LongLabel>}
+            {value === "broadcast" && (
+              <>
+                <LongLabel>&nbsp;Broadcast</LongLabel>
+                <Beta>&nbsp;(Beta)</Beta>
+              </>
+            )}
           </Choice>
         ))}
       </Switch>
