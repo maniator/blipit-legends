@@ -227,8 +227,7 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     const clear = 0.03 * rise(t, r + 0.2, r + 0.3) * (1 - rise(t, land - 0.12, land - 0.02));
     // The throw pulls the chest down over the front leg, and the back foot flies up.
     const bow = after * rise(t, r - 0.02, r + 0.24) * (1 - rise(t, r + 0.4, end - 0.06));
-    const kicked =
-      after * BACK_KICK * rise(t, r + 0.06, r + 0.26) * (1 - rise(t, r + 0.27, land));
+    const kicked = after * BACK_KICK * rise(t, r + 0.06, r + 0.26) * (1 - rise(t, r + 0.27, land));
     // It is dragged off the rubber by the hips, and its knee bends as it goes up.
     const dragged =
       0.06 * rise(t, plant - 0.04, r - 0.06) * (1 - rise(t, r + 0.1, r + 0.4)) + 0.3 * kicked;
