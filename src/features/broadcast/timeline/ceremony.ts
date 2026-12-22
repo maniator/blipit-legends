@@ -1,5 +1,5 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
+import { distance, dugoutSpot, FIELDER_SPOTS, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type {
   PinchRunnerEvent,
@@ -28,9 +28,17 @@ const LENGTH: Record<Shown, { change: number; pinch: number; shift: number }> = 
   fast: { change: 3, pinch: 2, shift: 1.2 },
 };
 
+/** Played in the field in the half that just ended, and is on the way off. */
+const wasFielding = (stage: Stage | null, playerId: string | null): boolean =>
+  stage?.players.some((p) => p.playerId === playerId && p.role in FIELDER_SPOTS) ?? false;
+
 /** Puts people where the last script left them, or at their posts if there was none. */
 export const holdStage = (draft: ScriptDraft, event: PlayEvent, stage: Stage | null): void => {
-  const cast = castFor(event.before);
+  // A new pitcher takes a while to come in, so between halves the next hitters go for their bats.
+  const cast = castFor(event.before).filter(
+    ({ team, playerId }) =>
+      event.kind !== "pitching_change" || team === event.team || !wasFielding(stage, playerId),
+  );
   const matched = stage && matchStage(cast, stage);
   const origins = matched?.origins;
   for (const member of cast) {
@@ -57,6 +65,8 @@ const JOG_IN = 5.2;
 const SETS_OFF: Record<Shown, number> = { realistic: 2, brisk: 0.5, fast: 0.2 };
 /** Nobody in the stands sees a cut, so at Brisk the run is shown until this close to the mound. */
 const CUT_SHORT = 25;
+/** Metres from the mound within which a pitcher is still seen to leave it. */
+const ON_MOUND = 6;
 
 /**
  * The old pitcher walks off, and the reliever leaves the bullpen by its gate and jogs in: from the
@@ -87,7 +97,9 @@ export const changePitcher = (
     pacing === "realistic" ? there + 3 : pacing === "brisk" ? Math.max(usual, shown) : usual;
   // Sides may not have changed over yet: only show the walk if the team is in the field.
   const old = draft.actors.get("P");
-  if (old && old.track.playerId === event.outId)
+  const onMound =
+    old?.track.playerId === event.outId && distance(old.where(0).at, mound) < ON_MOUND;
+  if (old?.track.playerId === event.outId)
     headIn(draft, "P", { t: Math.min(usual, seconds) * 0.15, team });
   const { at, yaw, idle } = from;
   const side = pitchingHand(event.after, team, playerId);
@@ -112,11 +124,18 @@ export const changePitcher = (
   });
   draft.cue({ t: 0.3, kind: "organ", piece: "pitching_change", maxDuration: seconds - 1 });
   // Out of the bullpen first, then the run in.
-  const calls = Math.min(t0 - 0.2, seconds * 0.3);
-  const runs = seconds * 0.38;
-  if (pacing !== "fast") draft.shot({ t: 0, kind: "mound_visit", subject: "P" });
-  draft.shot(penShot(team, pacing === "fast" ? 0 : Math.max(1.6, calls), "relief"));
+  const calls = Math.max(1.6, Math.min(t0 - 0.2, seconds * 0.3));
+  const runs = Math.min(through + 0.2, seconds * 0.6);
+  // Between innings the old pitcher is in the dugout already, and the mound is empty.
+  const visit = onMound && pacing !== "fast";
+  if (visit) draft.shot({ t: 0, kind: "mound_visit", subject: "P" });
+  draft.shot(penShot(team, visit ? calls : 0, "relief"));
   if (pacing !== "fast") draft.shot({ t: runs, kind: "runner", subject: "relief" });
+  if (pacing === "realistic") {
+    // It is a long way in: the whole field, and then the mound as they get there.
+    draft.shot({ t: (runs + there) / 2 - 2, kind: "wide", subject: null });
+    draft.shot({ t: there - 2.6, kind: "mound_visit", subject: "relief" });
+  }
   draft.revealAt = Math.min(1.5, seconds * 0.2);
   return seconds;
 };

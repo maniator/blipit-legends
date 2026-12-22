@@ -118,6 +118,20 @@ describe("the bullpens from the stands", () => {
     }
   });
 
+  it("have nobody else waiting near the mound meanwhile", () => {
+    for (const reel of reels) {
+      const { change } = changeIn(reel);
+      const others = change.actors.filter(
+        ({ role, visible }) => !/^(P|relief|ump_.*)$/.test(role) && visible[1] > change.duration,
+      );
+      for (const track of others)
+        expect(
+          distance(sampleRoot(track, change.duration).at, [0, -18]),
+          `#${change.event.seq} ${track.role}`,
+        ).toBeGreaterThan(8);
+    }
+  });
+
   it("have the new pitcher at the mound by the end", () => {
     for (const reel of reels) {
       const { change } = changeIn(reel);
