@@ -8,9 +8,18 @@
  * something did not load; a different look is for a person to judge. Both versions are drawn on the
  * same machine, because two machines never draw quite the same picture.
  */
+import { publicFiles } from "@blipit/scene3d/publicFiles";
 import { chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,18 +58,26 @@ const oneLine = (text) => {
 
 /** Draws every picture with the 3D code found in `folder`. */
 const shootAll = async (browser, folder, label) => {
+  const scene = path.join(folder, "packages/scene3d");
+  // Older versions had the same folders inside the app.
+  const moved = existsSync(path.join(scene, "src/motion"));
   const server = await createServer({
     configFile: false,
     root: here,
     // Without this a missing file is answered with the page itself.
     appType: "mpa",
     publicDir: path.join(folder, "public"),
+    plugins: moved ? [publicFiles(path.join(scene, "public"))] : [],
     logLevel: "error",
     cacheDir: path.join(repo, `node_modules/.vite-booth-${label}`),
     resolve: {
       alias: {
         // node_modules links to the current packages, so an older version needs its own.
         "@blipit/league": path.join(folder, "packages/league/src"),
+        "@blipit/scene3d": path.join(
+          folder,
+          moved ? "packages/scene3d/src" : "src/features/broadcast",
+        ),
         "@storage": path.join(folder, "src/storage"),
         "@feat": path.join(folder, "src/features"),
         "@shared": path.join(folder, "src/shared"),

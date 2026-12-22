@@ -1,3 +1,4 @@
+import { sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
 
@@ -5,7 +6,6 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
-import { sampleActor, sampleBall } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 

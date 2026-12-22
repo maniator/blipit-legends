@@ -2,8 +2,10 @@
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
     "test": {
+      "dependsOn": ["^typecheck"],
       "inputs": [
         "src/**",
+        "public/**",
         "package.json",
         "tsconfig.json",
         "vitest.config.ts",
@@ -14,6 +16,7 @@
       "outputs": ["coverage/**"]
     },
     "typecheck": {
+      "dependsOn": ["^typecheck"],
       "inputs": ["src/**", "package.json", "tsconfig.json"],
       "outputs": []
     }

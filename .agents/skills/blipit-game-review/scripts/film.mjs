@@ -10,7 +10,7 @@
  * the graphics on top (use play.mjs for those), and say nothing about speed or sound. The ballpark's
  * scoreboard shows the latest inning found, not the inning of the play, so don't judge it here.
  */
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -66,6 +66,9 @@ const SHAPES = { wide: [640, 360, 4], upright: [360, 450, 6] };
 if (!(opts.shape in SHAPES)) stopFor(`Unknown --shape ${opts.shape}`, USAGE);
 const [width, height, columns] = SHAPES[opts.shape];
 const MAX_FRAMES = 72;
+/** In versions from before packages/scene3d, the app has this file itself. */
+const moved = path.resolve("packages/scene3d/src/timeline/sampling.ts");
+const sampling = existsSync(moved) ? `/@fs/${moved}` : "/features/broadcast/timeline/sampling.ts";
 /** More than this on one sheet and the frames are too small to judge. */
 const FRAMES_PER_SHEET = 24;
 const wanted = opts.plays === "list" ? [] : opts.plays.split(",").map((name) => name.trim());
@@ -218,6 +221,7 @@ for (const play of chosen) {
       height,
       columns: Math.min(columns, count),
       close: opts.close ?? null,
+      sampling,
       // Later sheets go on where the last one ended.
       settle: first === 0,
     });
@@ -239,7 +243,18 @@ if (!sheets && opts.plays !== "list") {
 }
 
 /** Runs in the page. Draws the frames of one play side by side and returns a JPEG. */
-async function filmSheet({ index, from, step, frames, width, height, columns, close, settle }) {
+async function filmSheet({
+  index,
+  from,
+  step,
+  frames,
+  width,
+  height,
+  columns,
+  close,
+  sampling,
+  settle,
+}) {
   const { scene, draw, prepare, resize, plays } = window.film;
   const { renderer, camera, rig } = scene;
   const script = plays[index];
@@ -250,7 +265,7 @@ async function filmSheet({ index, from, step, frames, width, height, columns, cl
 
   const directed = rig.update;
   if (close) {
-    const { sampleRoot } = await import("/features/broadcast/timeline/sampling.ts");
+    const { sampleRoot } = await import(sampling);
     const person = script.actors.find((actor) => actor.role === close);
     if (!person) return null;
     rig.update = ({ time }) => {

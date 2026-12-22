@@ -1,4 +1,12 @@
-import { BASES, distance, dugoutSpot } from "@feat/broadcast/field/geometry";
+import { BASES, distance, dugoutSpot } from "@blipit/scene3d/field/geometry";
+import {
+  bodyAt,
+  sampleActor,
+  sampleBall,
+  sampleRoot,
+  toWorld,
+} from "@blipit/scene3d/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -6,10 +14,8 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
-import { bodyAt, sampleActor, sampleBall, sampleRoot, toWorld } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { PlayScript } from "./types";
 
 /** Set to sample every play instead of a third of them. */
 const STRESS = Boolean(process.env.BROADCAST_STRESS);
