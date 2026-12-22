@@ -1,6 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { enter3D, loadDecision, SOFTWARE_3D, stage, startGameIn3D } from "../utils/helpers";
+import {
+  enter3D,
+  introButton,
+  loadDecision,
+  skipIntroductions,
+  SOFTWARE_3D,
+  stage,
+  startGameIn3D,
+} from "../utils/helpers";
 
 /** Ways to follow a game: television, a seat in the stands, and radio without a picture. */
 test.use({ launchOptions: SOFTWARE_3D });
@@ -83,6 +91,27 @@ for (const { watching, goesOn } of [
         await page.waitForTimeout(15_000);
         expect(await situation()).toBe(left);
       }
+    },
+  );
+
+for (const watching of ["tv", "radio"])
+  test(
+    `one tap skips the introductions and not the first pitch (${watching})`,
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await enter3D(page, { watching, muted: { booth: true } });
+      await startGameIn3D(page);
+      await expect(introButton(page)).toBeInViewport({ ratio: 1 });
+      await skipIntroductions(page);
+      const pitch = page.getByRole("button", { name: "Skip to the end of this play" });
+      const count = () => page.getByTestId("broadcast-scorebug").textContent();
+      const before = await count();
+      // The pitcher works up to it as on any other pitch, and nothing is given away meanwhile.
+      await expect(pitch).toBeEnabled({ timeout: 30_000 });
+      await page.waitForTimeout(2000);
+      expect(await count()).toBe(before);
+      await expect.poll(count, { timeout: 60_000 }).not.toBe(before);
+      await expect(introButton(page)).toHaveCount(0);
     },
   );
 

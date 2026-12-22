@@ -359,6 +359,11 @@ development_status:
     priority: P1
     description: "Story 14.13: Main theme is in (PR 395). Organ, break music and walk-up songs are approved and being built"
 
+  14-14-a-pregame-with-starters-lineups-and-warm-ups:
+    status: review
+    priority: P1
+    description: "Story 14.14: Introductions are in. Left: their recordings, team warm-ups and starters in the bullpens"
+
   epic-14-retrospective:
     status: optional
     description: "Epic 14 retrospective"

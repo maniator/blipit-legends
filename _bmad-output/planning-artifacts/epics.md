@@ -378,6 +378,13 @@ The recorded claps and cheers stay as they are. The regular game is 21.5 and 21.
 - **Done when:** The approved music is in the game. TV and radio have the break music, and a stadium seat doesn't. Every piece is original or openly licensed, with its source and license in `docs/broadcast/assets.md`, and works offline.
 - **Pull request:** [#395](https://github.com/maniator/blipit-legends/pull/395)
 
+### Story 14.14: A pregame with starters, lineups and warm-ups
+
+The owner asked on 2026-12-22 for the starting pitchers and lineups to be introduced on television and radio, by the announcers and on the screen, "prior to playing ball", and for "starting pitcher warmups and team warmups". The running order is in, with the cards, the pictures and the announcers' words. To follow in their own pull requests: the recordings of those words, both teams loosening up, and the starters in the bullpens.
+
+- **Done when:** Before the first pitch of a new game, both starters and both batting orders with positions are introduced on the screen and aloud, on television and on radio. The warm-ups are the picture behind it. One tap skips it all and never the first pitch. Manager moves still work during it, and a resumed game never replays it.
+- **Pull request:** PR_LINK
+
 ## Epic 15: 3D that is fast, stable and tested
 
 3D starts quickly, never gets stuck and works on the devices people own.

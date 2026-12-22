@@ -369,6 +369,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             tooFast={settings.pacing === "instant"}
             reducedMotion={reducedMotion}
             game={shown.teamLabels ?? shown.teams}
+            pregame={show.pregame !== null}
           />
         )}
         {status.phase === "ready" && !reducedMotion && <ReplayWipe show={show} home={looks[1]} />}

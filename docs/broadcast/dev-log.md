@@ -44,10 +44,19 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - People lean by the way they travel, never by the way they face.
 - Pinch hitters stroll out of the dugout on their own side of the bat and take a practice swing.
 
+## 2026-12-22 — A pregame before the first pitch
+
+- A new game opens with a pregame: the stadium's welcome, the announcers' welcome, both starting pitchers, both batting orders with positions, and "play ball". About 92 s at Realistic, 33 s at Brisk (cards only, no orders read) and 7 s at Fast (title only). None at Instant.
+- `timeline/pregame.ts` owns the order and timing (`RUNDOWN`). It is a play script like any other, played by the Director before the first event (`introduce`), so cards, cameras and words share one clock. The cards moved from the queue's own timers to the script (`PlayScript.boards`), so they stay up as long as somebody reads them.
+- "Skip intro" ends all of it and nothing else: the first pitch is played in full. A game with a pitch already thrown never gets one. Manager moves show at once and correct the cards and the words that follow.
+- The words are ready and not recorded yet. An order is read whole or not at all, so until then the recorded announcers welcome everybody and leave the rest to the cards.
+- Lineup cards show three hitters at a time on narrow stages, with their positions, in step with the reading. Wide stages show all nine and light up the three being read.
+- To come: both teams loosening up (`timeline/loosenUp.ts`) and the starters in the bullpens.
+
 ## 2026-12-22 — More TV graphics
 
 - Opening title with the starting pitchers, both lineups, the line score at every break, "Due up", and career numbers on a hitter's first trip (and beside a new pitcher on wide screens).
-- They run through the existing queue (`components/graphics/`), in the same corner, 66 px tall at most. The opening shows only before the first pitch. At a break "Due up" stands in for the matchup card.
+- They run through the existing queue (`components/graphics/`), in the same corner, 66 px tall at most. The opening shows only before the first pitch (its timing has since moved to the pregame, above). At a break "Due up" stands in for the matchup card.
 - Boards and career numbers make way for a manager decision and carry on after it. A shift or substitution during the opening or a break is shown first, then the boards it interrupted, with the new player in them. Brisk drops the first hitter's career card from the opening, because the first pitch comes sooner; Fast keeps only the title and the line score.
 - Career numbers come from finished games on this device, without the current one. Averages need the career page's minimums, 20 at-bats or 10 innings.
 - No download added. Nothing animates opacity or transform.
