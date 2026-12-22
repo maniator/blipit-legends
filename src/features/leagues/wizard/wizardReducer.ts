@@ -29,6 +29,8 @@ export type WizardAction =
   | { type: "SET_LEAGUE_COUNT"; count: 1 | 2 }
   | { type: "SET_TEAM_MODE"; mode: WizardState["teamMode"] }
   | { type: "TOGGLE_TEAM_SELECT"; teamId: string }
+  /** Drops chosen teams that are not among these: they have no checkbox to untick. */
+  | { type: "KEEP_TEAMS"; teamIds: string[] }
   | { type: "SET_AUTOGEN_THEME"; theme: WizardState["autogenTheme"] }
   | { type: "SET_AUTOGEN_PARITY"; parity: number }
   | { type: "REROLL_AUTOGEN_SEED" }
@@ -106,6 +108,18 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         selectedTeamIds: already
           ? state.selectedTeamIds.filter((id) => id !== teamId)
           : [...state.selectedTeamIds, teamId],
+      };
+    }
+    case "KEEP_TEAMS": {
+      const selectedTeamIds = state.selectedTeamIds.filter((id) => action.teamIds.includes(id));
+      if (selectedTeamIds.length === state.selectedTeamIds.length) return state;
+      const { userCustomTeamId } = state;
+      const managedTeamIsKept =
+        userCustomTeamId !== null && action.teamIds.includes(userCustomTeamId);
+      return {
+        ...state,
+        selectedTeamIds,
+        userCustomTeamId: managedTeamIsKept ? userCustomTeamId : null,
       };
     }
     case "SET_AUTOGEN_THEME": {

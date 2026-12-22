@@ -18,6 +18,7 @@ import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import type { HeadlessGameOutcome } from "@feat/league/sim/runHeadlessGame";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { computePitcherFatigueUpdates } from "@feat/league/sim/updatePitcherFatigue";
+import { storedTeamIds } from "@feat/league/storage/storedTeams";
 import type {
   SeasonGameRecord,
   SeasonPlayerStateRecord,
@@ -189,11 +190,12 @@ function buildStore(getDbFn: GetDb) {
       const { gamesPerTeam, seriesLength } = resolveScheduleParams(preset, seasonLength);
 
       const allCustomTeamIds = leagues.flatMap((l) => l.teamIds);
-      const storedTeams = await db.teams.findByIds([...new Set(allCustomTeamIds)]).exec();
+      const storedIds = await storedTeamIds(db, allCustomTeamIds);
       const problem = missingTeamsReason(
-        allCustomTeamIds.map((id) => ({ exists: storedTeams.has(id) })),
+        allCustomTeamIds.map((id) => ({ exists: storedIds.has(id) })),
       );
       if (problem) throw new Error(problem);
+      const storedTeams = await db.teams.findByIds([...storedIds]).exec();
 
       const seasonId = generateSeasonId();
       const now = Date.now();

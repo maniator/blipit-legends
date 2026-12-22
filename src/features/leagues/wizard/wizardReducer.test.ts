@@ -183,6 +183,21 @@ describe("sessionStorage round-trip", () => {
     expect(loadWizardState()?.seasonName).toBe("");
   });
 
+  it("drops chosen teams that are gone, and the managed team only when it is one of them", () => {
+    const chosen = {
+      ...makeInitialState(),
+      selectedTeamIds: ["ct_1", "ct_2"],
+      userCustomTeamId: "ct_1",
+    };
+    const keep = (teamIds: string[]) => wizardReducer(chosen, { type: "KEEP_TEAMS", teamIds });
+    expect(keep(["ct_1", "ct_2", "ct_3"])).toBe(chosen);
+    expect(keep(["ct_1"])).toMatchObject({
+      selectedTeamIds: ["ct_1"],
+      userCustomTeamId: "ct_1",
+    });
+    expect(keep(["ct_2"])).toMatchObject({ selectedTeamIds: ["ct_2"], userCustomTeamId: null });
+  });
+
   it("gives a setup from before seasons had names an empty one", () => {
     const { seasonName: _, ...older } = makeInitialState();
     sessionStorage.setItem("league_wizard_v1", JSON.stringify(older));
