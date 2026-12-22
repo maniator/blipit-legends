@@ -287,26 +287,30 @@ export const runUntilGone = (
   const bags = bagsBetween(from, 3);
   let [here, left] = [actor.where(start).at, (gone - start - GETS_GOING) * FLAT_OUT];
   const via: GroundPoint[] = [];
+  let until = gone;
   for (const bag of bags) {
     const to = bagSpot(bag);
     const metres = distance(here, to);
     if (left > metres - NEAR_BAG && bag === 3) return null;
     if (left < metres - NEAR_BAG) {
-      const k = Math.max(via.length ? NEAR_BAG : 0, left) / metres;
+      const k = Math.max(0, left) / metres;
       const stop: GroundPoint = [here[0] + (to[0] - here[0]) * k, here[1] + (to[1] - here[1]) * k];
       const way = [...via, stop];
       actor.go({
         t0: start,
-        t1: gone,
+        t1: until,
         via: around
-          ? goingRound(way, actor.where(start).at, { t0: start, t1: gone, spotAt: around })
+          ? goingRound(way, actor.where(start).at, { t0: start, t1: until, spotAt: around })
           : way,
         carry: true,
         onward: to,
       });
-      return { from: (bag - 1) as Bag, start: gone, speed: actor.speedAt(gone - 0.02) };
+      return { from: (bag - 1) as Bag, start: until, speed: actor.speedAt(until - 0.02) };
     }
-    left -= metres;
+    // Close to the bag they run on past it at the same pace, and only then slow down.
+    const past = Math.max(NEAR_BAG, left - metres);
+    until += (past - (left - metres)) / FLAT_OUT;
+    left = past;
     via.push(to);
     here = to;
   }
@@ -324,8 +328,9 @@ export const runAnyway = (
 ): void => {
   const gone = lands + SEES_CATCH;
   if (gone - start < NO_TIME) return;
-  if (runUntilGone(draft, role, { from, start, gone, around })) {
-    pullUp(draft.get(role), gone);
+  const running = runUntilGone(draft, role, { from, start, gone, around });
+  if (running) {
+    pullUp(draft.get(role), running.start);
     return;
   }
   const arrive = naturalArrival(from, 3, start - SETS_OFF);

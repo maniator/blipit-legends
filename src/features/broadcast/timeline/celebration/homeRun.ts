@@ -15,8 +15,10 @@ import { goIn, sideOf } from "./teammates";
 
 /** When everyone who scores touches the plate. */
 export interface Trot {
-  /** Runners who were on base, in the order they come home. */
-  /** `past`: already over the plate by then, at full speed. */
+  /**
+   * Runners who were on base, in the order they come home. `past`: already over the plate by then,
+   * at full speed.
+   */
   runners: readonly { actor: ActorDraft; home: number; past?: number }[];
   /** When the hitter touches the plate. */
   home: number;
