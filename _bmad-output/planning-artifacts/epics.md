@@ -1022,6 +1022,13 @@ The owner on 2026-12-22, about the schedule: "shouldn't every game have a watch 
 - **Done when:** Every unfinished game of the current day has a Simulate button next to Watch, also the managed team's game. It plays only that game and shows its score in the same row. A game that was left partway is played again only after a question. The last game of a day opens the next day, and the last game of the season crowns the champion. Later days stay closed, because each game decides who is rested for the next.
 - **Pull request:** [#419](https://github.com/maniator/blipit-legends/pull/419)
 
+### Story 19.30: More player names
+
+A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.
+
+- **Done when:** New teams never have the same last name twice, and a league uses every last name once before one comes back. League and single teams share one list, of names that the recorded announcers know. First names go from 68 to 245. Saved teams keep their names.
+- **Then:** 201 more last names, for 300 in all. Each comes in with its recordings, in batches, with the announcers' work (Epic 14).
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.

@@ -809,6 +809,11 @@ development_status:
     status: done
     description: "Story 19.22: PR 419"
 
+  19-30-more-player-names:
+    status: review
+    priority: P1
+    description: "Story 19.30: All generated teams share the 99 recorded last names. 201 more follow with their recordings"
+
   epic-19-retrospective:
     status: optional
     description: "Epic 19 retrospective"

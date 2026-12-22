@@ -1,8 +1,13 @@
 import { fnv1a, seededRandom } from "../base";
 import { buildRoster } from "./checkRoster";
+import { createPlayerNamer } from "./playerNames";
 import type { TeamRoster } from "./types";
 
-export const AUTOGEN_VERSION = 1;
+/**
+ * Goes up when the same seed starts giving different teams. Saved teams keep the version, and the
+ * players, that they were made with. Version 2 was never used.
+ */
+export const AUTOGEN_VERSION = 3;
 
 export type AutogenTheme = "classic" | "scifi" | "whimsical" | "mix";
 export type AutogenParity = "balanced" | "mixed" | "random";
@@ -28,7 +33,7 @@ export interface GenerateLeagueTeamsOptions {
 }
 
 export interface AutogenMarker {
-  version: 1;
+  version: number;
   theme: AutogenTheme;
   parity: AutogenParity;
   baseSeed: string;
@@ -156,57 +161,6 @@ const WHIMSICAL_NICKS = [
   "Scooters",
 ];
 
-const FIRST_NAMES = [
-  "Alex",
-  "Bailey",
-  "Casey",
-  "Devon",
-  "Elliot",
-  "Finley",
-  "Gray",
-  "Harper",
-  "Indy",
-  "Jordan",
-  "Kai",
-  "Logan",
-  "Morgan",
-  "Nico",
-  "Parker",
-  "Quinn",
-  "Riley",
-  "Sawyer",
-  "Taylor",
-  "Vaughn",
-  "Wes",
-  "Yuri",
-  "Zion",
-];
-const LAST_NAMES = [
-  "Archer",
-  "Bennett",
-  "Cruz",
-  "Diaz",
-  "Ellis",
-  "Foster",
-  "Grant",
-  "Hayes",
-  "Irwin",
-  "Jensen",
-  "Knight",
-  "Lopez",
-  "Mason",
-  "Nolan",
-  "Ortiz",
-  "Price",
-  "Reed",
-  "Stone",
-  "Torres",
-  "Usher",
-  "Vega",
-  "West",
-  "Young",
-];
-
 const LINEUP_POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
 const BENCH_POSITIONS = ["C", "IF", "OF"];
 
@@ -273,19 +227,6 @@ function pitcherStats(rng: () => number, strength: number, role: "SP" | "RP") {
   };
 }
 
-function playerName(rng: () => number, used: Set<string>): string {
-  for (let i = 0; i < 100; i++) {
-    const name = `${pick(rng, FIRST_NAMES)} ${pick(rng, LAST_NAMES)}`;
-    if (!used.has(name)) {
-      used.add(name);
-      return name;
-    }
-  }
-  const name = `${pick(rng, FIRST_NAMES)} ${pick(rng, LAST_NAMES)} ${used.size + 1}`;
-  used.add(name);
-  return name;
-}
-
 function handedness(rng: () => number, pitcher: boolean): "R" | "L" | "S" {
   const roll = rng();
   if (pitcher) return roll < 0.3 ? "L" : "R";
@@ -319,6 +260,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
   const playerId =
     options.idFactory?.playerId ??
     ((index?: number) => `p_auto_${fnv1a(`${baseSeed}:player:${index ?? 0}`)}`);
+  const playerNamer = createPlayerNamer(baseSeed);
   let playerIndex = 0;
   const nextPlayerId = () => playerId(playerIndex++);
 
@@ -362,13 +304,13 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
     const name = nickname;
 
     const strength = teamStrength(rng, parity);
-    const usedPlayerNames = new Set<string>();
+    const nextName = playerNamer.startTeam();
     const lineup = Array.from({ length: rosterMinimums.lineup }, (_, i) => {
       const position = LINEUP_POSITIONS[i % LINEUP_POSITIONS.length];
       return {
         id: nextPlayerId(),
         role: "batter" as const,
-        name: playerName(rng, usedPlayerNames),
+        name: nextName(),
         position,
         handedness: handedness(rng, false),
         batting: batterStats(rng, strength, position),
@@ -379,7 +321,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
       return {
         id: nextPlayerId(),
         role: "batter" as const,
-        name: playerName(rng, usedPlayerNames),
+        name: nextName(),
         position,
         handedness: handedness(rng, false),
         isBenchEligible: true,
@@ -390,7 +332,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
       ...Array.from({ length: rosterMinimums.startingPitchers }, () => ({
         id: nextPlayerId(),
         role: "pitcher" as const,
-        name: playerName(rng, usedPlayerNames),
+        name: nextName(),
         position: "P",
         handedness: handedness(rng, true),
         isPitcherEligible: true,
@@ -400,7 +342,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
       ...Array.from({ length: rosterMinimums.reliefPitchers }, () => ({
         id: nextPlayerId(),
         role: "pitcher" as const,
-        name: playerName(rng, usedPlayerNames),
+        name: nextName(),
         position: "P",
         handedness: handedness(rng, true),
         isPitcherEligible: true,
