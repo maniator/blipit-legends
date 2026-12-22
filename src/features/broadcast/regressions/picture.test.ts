@@ -50,6 +50,7 @@ const open = (quality: QualityLevel): Promise<BroadcastScene> =>
       canvas: document.createElement("canvas"),
       quality,
       adaptive: true,
+      shirtNumbers: {},
       timeOfDay: "day",
       looks: [look, look],
       identity: "regression",

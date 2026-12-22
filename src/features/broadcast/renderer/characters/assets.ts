@@ -34,6 +34,7 @@ export interface CharacterTextures {
   arm: Texture;
   armNormal: Texture;
   beards: Texture;
+  leagueMark: Texture;
 }
 
 /** One photographed person: a head at every level, and its textures. */
@@ -141,7 +142,10 @@ const TEXTURES: Record<keyof CharacterTextures, string> = {
   arm: "arm",
   beards: "beards",
   armNormal: "arm-normal",
+  leagueMark: "league-mark",
 };
+/** Those that hold colors; the others hold measurements. */
+const COLORED: ReadonlySet<string> = new Set(["leagueMark"]);
 /** Clothes and hats, and the shoes, gloves and protective gear, come from separate builds. */
 const MODELS = ["people", "equipment"];
 
@@ -228,7 +232,7 @@ export const loadCharacterAssets = async (options: {
   try {
     const [sets, maps] = await Promise.all([
       Promise.all(LEVELS.map(loadParts)),
-      Promise.all(names.map((name) => texture(TEXTURES[name]))),
+      Promise.all(names.map((name) => texture(TEXTURES[name], COLORED.has(name)))),
       Promise.all(first.map((name) => faceNamed(name).catch(missed(name)))),
     ]);
     if (!faces.size) throw new Error("No faces could be loaded");
