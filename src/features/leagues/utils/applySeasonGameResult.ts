@@ -15,8 +15,12 @@
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import type { GameSummary } from "@feat/gameplay/sim/headless";
 import { computePitcherFatigueUpdates } from "@feat/league/sim/updatePitcherFatigue";
-import type { SeasonGameRecord, SeasonPlayerStateRecord } from "@feat/league/storage/types";
-import { isSeasonActive, patchStored, readStored } from "@feat/league/utils/seasonLock";
+import type {
+  SeasonGameRecord,
+  SeasonPlayerStateRecord,
+  SeasonRecord,
+} from "@feat/league/storage/types";
+import { patchStored, readStored } from "@feat/league/utils/seasonLock";
 import type { PitcherRest } from "@feat/league/utils/settleSeason";
 import { settleSeason } from "@feat/league/utils/settleSeason";
 import { appLog } from "@shared/utils/logger";
@@ -57,7 +61,7 @@ async function computePitcherRest(
   );
 }
 
-/** @returns Whether the game counts, which is false when its season was abandoned meanwhile. */
+/** @returns Whether the game counts, which is false when its season is over. */
 export async function applySeasonGameResult(
   db: BallgameDb,
   seasonGameId: string,
@@ -72,9 +76,11 @@ export async function applySeasonGameResult(
     ({ status }) => status === "completed",
   );
   if (isFinal) return true;
-  // It was abandoned while this game was on, here or in another tab.
-  if (!(await isSeasonActive(db, gameDoc.seasonId))) {
-    await GameHistoryStore.removeCompletedGame(seasonGameId);
+  const [season] = await readStored<SeasonRecord>(db.seasons, { id: gameDoc.seasonId });
+  if (season?.status !== "active") {
+    // It was abandoned while this game was on, here or in another tab. Stats stay in a season
+    // that is complete: older versions ended seasons before every game was played.
+    if (season?.status === "abandoned") await GameHistoryStore.removeCompletedGame(seasonGameId);
     return false;
   }
 

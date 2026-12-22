@@ -56,7 +56,10 @@ export async function readStored<T>(
   selector: Record<string, unknown>,
 ): Promise<T[]> {
   const schema = collection.schema.jsonSchema;
-  const query = prepareQuery(schema, normalizeMangoQuery(schema, { selector }));
+  const query = prepareQuery(
+    schema,
+    normalizeMangoQuery(schema, { selector: { ...selector, _deleted: false } }),
+  );
   const { documents } = await collection.storageInstance.query(query);
   return documents as T[];
 }

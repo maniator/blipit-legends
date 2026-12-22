@@ -117,7 +117,7 @@ function buildStore(getDbFn: GetDb) {
     const query = { selector: { gameId } };
     await db.batterGameStats.find(query).remove();
     await db.pitcherGameStats.find(query).remove();
-    // The game itself goes last, so that an interrupted cleanup is noticed and done again.
+    // The game itself goes last: replacing it notices an interrupted cleanup and does it again.
     await db.completedGames.find({ selector: { id: gameId } }).remove();
   }
 

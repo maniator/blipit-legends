@@ -162,6 +162,39 @@ describe("a season that is abandoned while one of its games is watched", () => {
   }, 30_000);
 });
 
+describe("a season that an older version ended with games still unplayed", () => {
+  it("doesn't take away the career stats of a game that is watched there", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    await patchStored((await db.seasons.findOne(id).exec())!, { status: "complete" });
+    await commitSeasonGameStats(gameId, meta(0, 7), [], [pitcher(gameId, "late")]);
+
+    await applySeasonGameResult(db, gameId, makeGameSummary({ awayScore: 7, homeScore: 0 }));
+
+    expect(await db.completedGames.find().exec()).toHaveLength(1);
+    expect(await db.pitcherGameStats.find().exec()).toHaveLength(1);
+  }, 30_000);
+});
+
+describe("a game that another tab finishes at the same moment", () => {
+  it("keeps the first final result", async () => {
+    const db = await memoryDb();
+    await startSeason();
+    const game = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    const storage = db.seasonGames.storageInstance;
+    const write = storage.bulkWrite.bind(storage);
+    vi.spyOn(storage, "bulkWrite").mockImplementationOnce(async (...args) => {
+      await patchStored(game, { status: "completed", boxscore: { homeScore: 9, awayScore: 0 } });
+      return write(...args);
+    });
+
+    await applySeasonGameResult(db, game.id, makeGameSummary({ homeScore: 0, awayScore: 5 }));
+
+    expect(await readScores(db)).toEqual({ [game.id]: [0, 9] });
+  }, 30_000);
+});
+
 describe("a season that is abandoned while one of its games is skipped", () => {
   it("leaves neither a result nor career stats, and the game unplayed", async () => {
     const db = await memoryDb();
@@ -452,5 +485,16 @@ describe("a season from before rosters were locked", () => {
     });
     expect((await store.simulateNextDay(id)).gamesSimulated).toBe(3);
     expect((await db.seasons.findOne(id).exec())!.currentGameDay).toBe(1);
+
+    // A forfeit doesn't count either once the season was abandoned.
+    const selector = {
+      status: "scheduled" as const,
+      $or: [{ homeSeasonTeamId: team.id }, { awaySeasonTeamId: team.id }],
+    };
+    const next = (await db.seasonGames.findOne({ selector }).exec())!;
+    await patchStored((await db.seasons.findOne(id).exec())!, { status: "abandoned" });
+    expect(await runHeadlessGame({ seasonGameId: next.id, claimToken: "t" })).toEqual({
+      status: "season_over",
+    });
   }, 30_000);
 });
