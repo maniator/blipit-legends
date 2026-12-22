@@ -124,6 +124,74 @@ export default tseslint.config(
     },
   },
 
+  // The engine package: rules and players only. It must give the same game on every
+  // browser and with no screen, so it may not touch the app, the clock, the page, chance,
+  // or the math functions whose last digit differs between browsers.
+  {
+    files: ["packages/engine/src/**/*.ts"],
+    languageOptions: { globals: {} },
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?!\\.)",
+              message: "The engine imports nothing from outside its own folder.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        "window",
+        "document",
+        "navigator",
+        "localStorage",
+        "indexedDB",
+        "fetch",
+        "setTimeout",
+        "setInterval",
+        "requestAnimationFrame",
+        "performance",
+        "crypto",
+        "Date",
+      ],
+      "no-restricted-properties": [
+        "error",
+        ...[
+          ["random", "Use draw() from ../random, which is keyed by the seed."],
+          ...["sin", "cos", "tan", "asin", "acos", "atan", "atan2"].map((name) => [name]),
+          ...["exp", "expm1", "log", "log10", "log1p", "log2", "pow", "hypot", "cbrt"].map(
+            (name) => [name],
+          ),
+          ...["sinh", "cosh", "tanh", "asinh", "acosh", "atanh"].map((name) => [name]),
+        ].map(([property, message]) => ({
+          object: "Math",
+          property,
+          message: message ?? "Browsers differ in the last digit. Use ../math.",
+        })),
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "BinaryExpression[operator='**']",
+          message: "Browsers may differ in the last digit of **. Multiply, or use ../math.",
+        },
+      ],
+      "no-console": "error",
+    },
+  },
+  {
+    files: ["packages/engine/**/*.test.ts", "packages/engine/vitest.config.ts"],
+    rules: {
+      "no-restricted-imports": "off",
+      "no-restricted-properties": "off",
+      "no-restricted-globals": "off",
+      "no-restricted-syntax": "off",
+    },
+  },
+
   // Prettier (must be last – disables all conflicting formatting rules)
   prettierRecommended,
 );

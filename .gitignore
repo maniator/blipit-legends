@@ -44,3 +44,6 @@ tmp-*/
 # QA artifact screenshots and throwaway scripts (only README.md and .md notes are tracked)
 e2e/qa-artifacts/screenshots/
 e2e/qa-artifacts/scripts/
+
+# Turborepo cache
+.turbo

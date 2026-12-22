@@ -7,16 +7,21 @@
   "engines": {
     "node": "24.x"
   },
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "build": "vite build",
     "dev": "vite",
     "dev:deploy": "vite build && vite preview",
-    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"playwright.config.ts\" \"**/*.md\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"playwright.config.ts\" \"**/*.md\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\" \"e2e/**/*.ts\" \"playwright.config.ts\" \"**/*.md\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\" \"e2e/**/*.ts\" \"playwright.config.ts\" \"**/*.md\"",
     "check:style-guide": "tsx scripts/check-style-guide-drift.ts",
-    "lint": "eslint src e2e playwright.config.ts && yarn check:style-guide",
-    "lint:fix": "eslint src e2e playwright.config.ts --fix",
-    "check:circular-deps": "madge --circular --extensions ts,tsx --ts-config tsconfig.json src",
+    "lint": "eslint src packages e2e playwright.config.ts && yarn check:style-guide",
+    "lint:fix": "eslint src packages e2e playwright.config.ts --fix",
+    "check:circular-deps": "madge --circular --extensions ts,tsx --ts-config tsconfig.json src packages/engine/src",
+    "packages:check": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck test",
     "prepare": "husky",
     "test": "vitest run --reporter=verbose",
     "test:coverage": "vitest run --coverage",
@@ -77,6 +82,7 @@
     "prettier": "^3",
     "sass": "^1.97.3",
     "tsx": "4.21.0",
+    "turbo": "^2.11.17",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8",
     "vite": "^7.3.2",
