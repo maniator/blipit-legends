@@ -74,7 +74,7 @@ describe("buildPlayScript over complete games", () => {
       expect(reveals[0].t).toBe(script.revealAt);
       expect(script.revealAt).toBeGreaterThan(0);
       expect(script.revealAt).toBeLessThanOrEqual(script.duration);
-      expect(script.duration).toBeLessThan(75);
+      expect(script.duration).toBeLessThan(85);
     }
   });
 

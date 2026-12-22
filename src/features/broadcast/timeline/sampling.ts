@@ -28,6 +28,7 @@ const LOCOMOTION: ReadonlySet<MotionName> = new Set([
   "jog",
   "run",
   "bat_walk",
+  "walk_greet",
   "field_catch_run",
 ]);
 export const isLocomotion = (motion: MotionName): boolean => LOCOMOTION.has(motion);

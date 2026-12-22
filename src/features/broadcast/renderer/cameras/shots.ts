@@ -1,5 +1,5 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { dugoutSpot } from "@feat/broadcast/field/geometry";
+import { dugoutSpot, HOME } from "@feat/broadcast/field/geometry";
 import type { ShotKind } from "@feat/broadcast/timeline/types";
 
 /** Where one camera is, what it points at and how much it must keep in frame. */
@@ -142,6 +142,27 @@ const FRAMES: Record<ShotKind, Frame> = {
       position: [at[0] + Math.sin(a) * 8, 1.75, at[2] + Math.cos(a) * 8],
       target: above(at, 1.56),
       span: [1.15, 0.95],
+    };
+  },
+  // From in front of the dugout, looking back at whoever comes down the line of teammates.
+  greeting: ({ subject, focus }) => {
+    const [x, z] = focus ?? HOME;
+    const side = x < 0 ? -1 : 1;
+    return {
+      position: [x + side * 9, 2, z - 7],
+      target: above(subject ?? [x, 0, z], 1.2),
+      span: [7.2, 3.8],
+    };
+  },
+  // From the infield grass, with the dugout and the stands behind the people.
+  gathering: ({ subject, focus }) => {
+    const [x, z] = focus ?? HOME;
+    const side = x < 0 ? -1 : 1;
+    const on: Vec3 = subject ?? [x, 0, z];
+    return {
+      position: [x - side * 11, 2.2, z - 9],
+      target: above(on, 1.25),
+      span: subject ? [5.6, 3.3] : [8.4, 4.4],
     };
   },
   // Upright screens have height to spare: fill it with stands and field instead of sky.

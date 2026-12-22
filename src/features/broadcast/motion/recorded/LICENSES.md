@@ -1,16 +1,17 @@
 # Recorded movement
 
-`people.json`, `running.json` and `swing.ts` hold recorded human movement, converted by the scripts in
+`people.json`, `running.json`, `celebrating.json` and `swing.ts` hold recorded human movement, converted by the scripts in
 `scripts/broadcast/motion/recorded/`. The recordings keep their own licenses and are not covered by this
 repository's GPL-3.0 license.
 
-## Swinging and running: Carnegie Mellon motion capture
+## Swinging, running, jumping and greeting: Carnegie Mellon motion capture
 
 "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from
 NSF EIA-0196217." Subject 124, trial 7 (swinging); subject 9, trials 4, 7, 9 and 11, subject 35, trials 20, 22
-and 24, and subject 102, trial 10 (running). Free for research and commercial projects; the data may not be resold
+and 24, and subject 102, trial 10 (running); subject 49, trials 2 and 3 (jumping up and down); subjects 20 and 21,
+trial 11 (high fives); subject 18, trial 1 and subject 19, trial 2 (handshakes). Free for research and commercial projects; the data may not be resold
 directly, even in converted form. Changes: hip and chest angles of two swings were measured and re-timed; single
-strides were cut out, averaged and fitted to another skeleton.
+strides were cut out, averaged and fitted to another skeleton; hops and greetings were cut out and fitted to it.
 
 ## Walking: 100STYLE
 
@@ -19,7 +20,7 @@ licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Taken 
 https://huggingface.co/datasets/seu-zuxing/100STYLE-SOMA. Changes: six strides of the "Neutral" forward walk
 were cut out, resampled and fitted to another skeleton.
 
-## Standing, looking, stretching and fidgeting: Microsoft Rocketbox
+## Standing, looking, stretching, fidgeting, cheering, clapping and sulking: Microsoft Rocketbox
 
 https://github.com/microsoft/Microsoft-Rocketbox. Changes: cut, mirrored, resampled and fitted to another skeleton.
 

@@ -82,9 +82,10 @@ export const playTaken = (
   draft.highlight = [Math.max(0, delivery.release - 1.5), calledAt + 1];
   if (result === "strikeout") {
     callIt(draft, "ump_plate", calledAt, "strikeout");
-    const end = batter.play("dejected", calledAt + 0.5);
+    const end = batter.play("dejected", calledAt + 0.5, "stand", 3.2);
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
-    if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
+    if (event.endsHalf || vary.chance(0.25))
+      draft.get("P").play("celebrate", calledAt + 0.6, "stand", 2.4);
     if (hurried) return calledAt + 2;
     // Stay with the hitter for the walk back, then the next one comes up.
     // Head down first; the face shows once they look up and leave.

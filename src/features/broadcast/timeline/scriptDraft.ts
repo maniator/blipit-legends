@@ -43,6 +43,8 @@ export class ScriptDraft {
   readonly shots: Shot[] = [];
   revealAt = 0;
   significance = 0;
+  /** When a home run hitter touches the plate; the greeting starts here. Zero otherwise. */
+  plateAt = 0;
   highlight: readonly [number, number] = [0, 0];
   hit: BattedDirection | null = null;
   /** When nothing is at stake and people may fidget. */

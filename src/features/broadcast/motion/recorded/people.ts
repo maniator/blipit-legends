@@ -12,7 +12,7 @@ import people from "./people.json";
 type Row = readonly number[];
 type Kind = keyof typeof people.clips;
 
-interface Take {
+export interface Take {
   seconds: number;
   rows: Row[];
 }
@@ -135,13 +135,15 @@ export interface TakeKeys {
 }
 
 /** A whole take as a clip's channels, leaving from the neutral pose and returning to it. */
-export const recordedTake = (kind: Kind, nth: number): TakeKeys => {
-  const { seconds, rows } = takeOf(kind, nth);
+export const recordedTake = (kind: Kind, nth: number): TakeKeys => keysOf(takeOf(kind, nth));
+
+/** The same for any rows; without `settle` seconds the take starts and ends as it was recorded. */
+export const keysOf = ({ seconds, rows }: Take, settle = EASE): TakeKeys => {
   const { neutral } = people;
   const last = rows.length - 1;
   const keyed = rows.map((row, i) => {
     const t = (seconds * i) / last;
-    const w = ease(t / EASE) * ease((seconds - t) / EASE);
+    const w = settle > 0 ? ease(t / settle) * ease((seconds - t) / settle) : 1;
     const eased = neutral.map((rest, c) => rest + ((row[c] ?? rest) - rest) * w);
     // Feet are never eased: a planted foot would slide.
     for (let c = FEET; c < neutral.length; c += 1) eased[c] = row[c] ?? neutral[c];

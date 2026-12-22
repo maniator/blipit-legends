@@ -3,6 +3,7 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { packArm, unpackArm } from "./arms";
 import { compileClip, type CompiledClip, localTime, sampleClip } from "./clip";
 import { batCarry } from "./clips/batting";
+import { GREETING } from "./clips/celebrating";
 import { RUN_CATCH } from "./clips/fieldAir";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
@@ -151,6 +152,10 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     const pose = finishFrame({ ...frame, pelvis, armL, gripL: 1 });
     // Held near the balance point with the barrel trailing down and forward.
     return { ...pose, batDir: normalize(batCarry.dir) as Vec3 };
+  }
+  if (name === "walk_greet") {
+    const armR = unpackArm(mixRow(packArm(frame.armR), packArm(GREETING.arm), GREETING.held));
+    return finishFrame({ ...frame, armR, gripR: 0.05 });
   }
   if (name !== "field_catch_run") return finishFrame(frame);
   const up = window(t, RUN_CATCH.catch, 0.34, 0.36);

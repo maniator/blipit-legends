@@ -1,12 +1,14 @@
 import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
-import { DEFENSIVE_POSITIONS, distance, yawToward } from "@feat/broadcast/field/geometry";
+import { DEFENSIVE_POSITIONS, distance } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
+import type { ActorDraft } from "./actorDraft";
 import { throwTime } from "./ballistics";
 import { besideBag, bluff, headIn, naturalArrival, runBases, settleOnBag } from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
+import { celebrateHomeRun } from "./celebration";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import {
@@ -21,7 +23,10 @@ import {
 import type { Delivery } from "./pitchSequence";
 import { callIt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
-import type { ActorRole } from "./types";
+import type { Stage } from "./stage";
+import type { ActorRole, Pacing } from "./types";
+
+type Shown = Exclude<Pacing, "instant">;
 
 const roleOf = (move: RunnerMove): ActorRole =>
   move.from === "batter" ? "batter" : `runner_${(move.from + 1) as 1 | 2 | 3}`;
@@ -42,6 +47,8 @@ interface PlayContext {
   plan: BattedPlan;
   contactAt: number;
   vary: Cosmetic;
+  stage: Stage | null;
+  pacing: Shown;
 }
 
 /** Speed at the end of the first strides from the plate, m/s. */
@@ -222,9 +229,11 @@ const QUICK_TROT = 7;
 
 /** Everybody scores at a trot, in order, and is met at the plate. */
 const roundTheBases = (ctx: PlayContext): number => {
-  const { draft, event, contactAt } = ctx;
+  const { draft, event, contactAt, stage, pacing } = ctx;
   let last = contactAt;
-  event.moves.forEach((move, i) => {
+  let hitterHome = contactAt;
+  const runners: { actor: ActorDraft; home: number }[] = [];
+  event.moves.forEach((move) => {
     const role = roleOf(move);
     const batter = move.from === "batter";
     const legs = batter ? 4 : 3 - (move.from as number);
@@ -240,20 +249,15 @@ const roundTheBases = (ctx: PlayContext): number => {
       speed: batter ? OUT_OF_BOX : undefined,
     });
     last = Math.max(last, arrive);
-    const wait: GroundPoint = [2 + i * 0.9, 1.6 + i * 0.4];
-    if (batter) {
-      const end = actor.play("celebrate", arrive + 0.1);
-      headIn(draft, role, { t: end, team: event.battingTeam, jog: true });
-    } else {
-      actor.go({ t0: arrive + 0.2, t1: arrive + 1.8, via: [wait], yaw: yawToward(wait, [0, 0]) });
-    }
+    if (batter) hitterHome = arrive;
+    else runners.push({ actor, home: arrive });
   });
-  for (const move of event.moves) {
-    if (move.from === "batter") continue;
-    const end = draft.get(roleOf(move)).play("high_five", last + 0.4);
-    headIn(draft, roleOf(move), { t: end, team: event.battingTeam, jog: true });
+  if (pacing === "fast") {
+    for (const move of event.moves)
+      headIn(draft, roleOf(move), { t: last + 1, team: event.battingTeam, jog: true });
+    return last;
   }
-  return last;
+  return celebrateHomeRun(draft, event, { runners, home: hitterHome, stage, pacing });
 };
 
 /** How a swing finishes: -1 for a ball on the ground, 1 for one in the air. */
@@ -269,7 +273,12 @@ const LOFT: Partial<Record<NonNullable<PitchEvent["contact"]>, number>> = {
 export const playBall = (
   draft: ScriptDraft,
   event: PitchEvent,
-  { delivery, vary, hurried }: { delivery: Delivery; vary: Cosmetic; hurried: boolean },
+  {
+    delivery,
+    vary,
+    stage,
+    pacing,
+  }: { delivery: Delivery; vary: Cosmetic; stage: Stage | null; pacing: Shown },
 ): number => {
   const contactAt = delivery.cross;
   const spots = Object.fromEntries(
@@ -289,7 +298,7 @@ export const playBall = (
     loft: LOFT[event.contact ?? "bunt"] ?? 0,
   });
   draft.hit = { toward: directionOf(plan.angle), fielder: plan.fielder };
-  const ctx: PlayContext = { draft, event, plan, contactAt, vary };
+  const ctx: PlayContext = { draft, event, plan, contactAt, vary, stage, pacing };
 
   const weak = event.contact === "weak_grounder" || event.contact === "pop_up";
   const sound = event.contact === "bunt" ? "bat_bunt" : weak ? "bat_weak" : "bat_solid";
@@ -300,7 +309,7 @@ export const playBall = (
     draft.revealAt = plan.clears ?? contactAt + 4;
     draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.5];
     const home = roundTheBases(ctx);
-    return hurried ? Math.min(home, draft.revealAt + QUICK_TROT) : home;
+    return pacing === "fast" ? Math.min(home, draft.revealAt + QUICK_TROT) : home;
   }
 
   const bags = event.moves.flatMap((m): Bag[] =>

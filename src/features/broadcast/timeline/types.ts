@@ -29,6 +29,8 @@ export type ActorRole =
   | `exit_${number}`
   /** Teammates in the dugout, present only while a camera is on them. */
   | `bench_${number}`
+  /** Teammates who come out of the dugout to celebrate. */
+  | `mate_${number}`
   /** Base coaches of the side at bat. */
   | "coach_first"
   | "coach_third"
@@ -175,7 +177,10 @@ export type ShotKind =
   | "face_close"
   | "scoreboard"
   | "skyline"
-  | "mound_visit";
+  | "mound_visit"
+  /** Low, from the infield side of `focus`: people celebrating, or `subject` among them. */
+  | "gathering"
+  | "greeting";
 
 export interface Shot {
   t: number;

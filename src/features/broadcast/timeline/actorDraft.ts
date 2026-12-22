@@ -224,8 +224,9 @@ export class ActorDraft {
     this.loop(first?.motion ?? "stand", until);
   }
 
-  play(motion: MotionName, t: number, then: MotionName = "stand"): number {
-    const end = t + this.lasts(motion);
+  /** Plays a motion once, or its first `longest` seconds. Returns when it ends. */
+  play(motion: MotionName, t: number, then: MotionName = "stand", longest = Infinity): number {
+    const end = t + Math.min(longest, this.lasts(motion));
     this.interrupt(t);
     this.push(motion, t, end, 0);
     this.finish(motion, { t0: t, end }, then);
