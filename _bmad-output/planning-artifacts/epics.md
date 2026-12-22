@@ -1316,7 +1316,7 @@ The owner wanted cookies and recordings, only for players who say yes to a small
 - **Done when:** Players are asked once and can change their answer later. Without a yes, everything stays as in 22.9. Recordings hide what people type and name. The rules for children have been checked, and the owner has approved the question and what a recording shows.
 - **Depends on:** 22.9
 
-### Story 22.11: See the errors players run into
+### Story 22.12: See the errors players run into
 
 The owner on 2026-12-22 wants error reporting in PostHog for all of the studio's projects.
 

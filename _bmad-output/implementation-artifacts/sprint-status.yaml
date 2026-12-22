@@ -980,10 +980,10 @@ development_status:
     priority: P2
     description: "Story 22.10: The owner approved the question and what a recording shows"
 
-  22-11-see-the-errors-players-run-into:
+  22-12-see-the-errors-players-run-into:
     status: review
     priority: P2
-    description: "Story 22.11: Uncaught errors in PostHog, without names"
+    description: "Story 22.12: Uncaught errors in PostHog, without names"
 
   epic-22-retrospective:
     status: optional
