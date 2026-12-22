@@ -824,10 +824,10 @@ development_status:
     priority: P1
     description: "Story 19.27: The rules and the store are in a pull request; the button comes with the finished season page"
 
-  19-30-more-player-names:
+  19-32-more-player-names:
     status: review
     priority: P1
-    description: "Story 19.30: All generated teams share the 99 recorded last names. 201 more follow with their recordings"
+    description: "Story 19.32: PR 462. All generated teams share the 99 recorded last names. 201 more follow with their recordings"
 
   epic-19-retrospective:
     status: optional

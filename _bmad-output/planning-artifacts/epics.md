@@ -1042,7 +1042,7 @@ The owner on 2026-12-22: "there doesn't seem to be a way to play season 2 with t
 
 - **Done when:** A finished season has a "Play season 2" button. It starts a season with the same teams, their rosters as they are now, the same managed team and a new schedule. The seasons of a league know each other, so its page can list past champions. An abandoned season doesn't use up its number, two taps or two tabs start one season, and a deleted team is named instead of leaving a gap.
 
-### Story 19.30: More player names
+### Story 19.32: More player names
 
 A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.
 
