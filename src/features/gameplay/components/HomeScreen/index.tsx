@@ -4,9 +4,10 @@ import InstalledAppOffer from "@feat/broadcast/components/InstalledAppOffer";
 import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
+import { runningVersion } from "@shared/utils/release";
 import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
-import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SecondaryQuietBtn, SectionLabel } from "./styles"; // prettier-ignore
+import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SecondaryQuietBtn, SectionLabel, Version } from "./styles"; // prettier-ignore
 
 type Props = {
   onNewGame: () => void;
@@ -148,6 +149,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
       >
         A Gumlark game
       </AttributionLink>
+      <Version data-testid="home-version">Version {runningVersion()}</Version>
     </Attribution>
     <RecordingQuestion />
   </HomeContainer>

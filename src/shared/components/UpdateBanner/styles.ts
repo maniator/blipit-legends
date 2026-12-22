@@ -16,10 +16,15 @@ export const Banner = styled(FixedBottomBanner)`
   }
 `;
 
-export const Message = styled.p`
+export const Message = styled.div`
   margin: 0;
   flex: 1;
   line-height: 1.4;
+`;
+
+export const News = styled.ul`
+  margin: ${({ theme }) => theme.spacing.xs} 0 0;
+  padding-left: ${({ theme }) => theme.spacing.lg};
 `;
 
 export const Actions = styled.div`

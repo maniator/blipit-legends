@@ -9,6 +9,8 @@ const TESTS = import.meta.glob<string>(
     "../../{packages/*/src,scripts}/**/*.test.ts",
     "../../e2e/**/*.ts",
     "!./docs-only.test.ts",
+    // Its files are made up.
+    "!./release.test.ts",
   ],
   { query: "?raw", import: "default", eager: true },
 );

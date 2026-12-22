@@ -22,6 +22,22 @@ describe("UpdateBanner", () => {
     expect(screen.getByText(/unexpected game behavior/i)).toBeInTheDocument();
   });
 
+  it("says what is new when the release tells", async () => {
+    const notes = ["New bats.", "New hats.", "New gloves.", "A fix."];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ version: "1.2.0", sha: "abc1234", notes })),
+    );
+    render(<UpdateBanner moment="over" onDismiss={onDismiss} onReload={onReload} />);
+    expect(await screen.findByText("BlipIt 1.2.0 is here.")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(
+      notes.slice(0, 3),
+    );
+    expect(screen.getByText(/finished and saved/)).toBeInTheDocument();
+    expect(screen.queryByText(/unexpected game behavior/)).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it("has role=alert for screen-reader accessibility", () => {
     render(<UpdateBanner onDismiss={onDismiss} onReload={onReload} />);
     expect(screen.getByRole("alert")).toBeInTheDocument();

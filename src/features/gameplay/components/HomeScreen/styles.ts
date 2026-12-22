@@ -226,3 +226,9 @@ export const AttributionLink = styled.a`
     border-radius: ${({ theme }) => theme.radii.sm};
   }
 `;
+
+export const Version = styled.span`
+  display: block;
+  color: inherit;
+  margin-top: ${({ theme }) => theme.spacing.xs};
+`;
