@@ -61,7 +61,7 @@ export const GLOVE_POCKET: HandPoint = { along: 0.102, out: 0.058, across: -0.02
 
 /** Bat, measured from the bottom hand's grip center toward the barrel. */
 export const BAT = {
-  topHand: 0.074,
+  topHand: 0.084,
   sweetSpot: 0.62,
   barrelEnd: 0.79,
   knob: -0.07,

@@ -100,4 +100,43 @@ test.describe("Audio initialization", { tag: "@desktop-only" }, () => {
     expect(consoleErrors).toHaveLength(0);
     expect(pageErrors).toHaveLength(0);
   });
+
+  test("the recorded main theme plays, and plays again without a network", async ({
+    page,
+    context,
+  }) => {
+    await page.addInitScript(() => {
+      const playing: number[] = [];
+      (window as Window & { __themeLengths?: number[] }).__themeLengths = playing;
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        playing.push(this.buffer?.duration ?? 0);
+        return start.apply(this, args);
+      };
+    });
+    const expectTheme = async () => {
+      // Browsers that hold music back let it play after the first press.
+      await page.getByTestId("home-screen").click({ position: { x: 5, y: 5 } });
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => (window as Window & { __themeLengths?: number[] }).__themeLengths?.[0] ?? 0,
+            ),
+          { timeout: 15_000 },
+        )
+        .toBeGreaterThan(60);
+    };
+
+    await resetAppState(page);
+    await expectTheme();
+
+    // The second visit goes through the service worker, which keeps the recording.
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expectTheme();
+    await context.setOffline(true);
+    await page.reload();
+    await expectTheme();
+  });
 });

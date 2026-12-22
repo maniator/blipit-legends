@@ -8,7 +8,7 @@ import {
   PITCHER_STAT_CAP,
   pitcherRemaining,
   pitcherStatTotal,
-} from "./statBudget";
+} from "./statCaps";
 
 describe("hitterStatTotal", () => {
   it("adds contact, power, speed and half of fielding", () => {

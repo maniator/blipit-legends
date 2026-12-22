@@ -1,5 +1,7 @@
 # Pre-v2 Backlog
 
+> **Closed 2026-12-22.** This list is history. League work is epic 19 in [epics.md](../_bmad-output/planning-artifacts/epics.md): D-01 is done, and D-02 and D-03 are story 19.10. Block A is story 22.4 and no longer holds anything up.
+
 Tracks all items that must ship before League v2 work begins.
 
 ---
@@ -33,10 +35,6 @@ feature work begins.
 ---
 
 ## Block B — League v1 Deferred Items
-
-> **Status, 2026-12-21:** none of the three is built. They are now story 19.2 in
-> `_bmad-output/planning-artifacts/epics.md`, and wait for the new league requirements to be
-> approved ([#341](https://github.com/maniator/blipit-legends/pull/341)). Block A is story 22.4.
 
 Three items explicitly deferred from League v1. D-01 is fully spec'd with six party-mode
 amendments. D-02 and D-03 are short polish items. All three are pre-v2 prerequisites.
