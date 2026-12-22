@@ -47,6 +47,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
     open,
     close,
     handleSave,
+    saveError,
     handleLoad,
     handleDelete,
     handleExport,
@@ -103,6 +104,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
             {props.currentSaveId ? "Update save" : "Save current game"}
           </SmallButton>
         )}
+        {saveError && <ErrorMsg role="alert">{saveError}</ErrorMsg>}
 
         <SectionHeading>Saved games</SectionHeading>
         {saves.length === 0 ? (

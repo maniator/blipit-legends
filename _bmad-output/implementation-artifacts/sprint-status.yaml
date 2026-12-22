@@ -545,9 +545,9 @@ development_status:
     description: "Story 16.16: PR 439"
 
   16-17-the-home-screen-still-offers-your-game-after-a-reload:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 16.17: PR 437, a draft"
+    description: "Story 16.17: PR 437"
 
   epic-16-retrospective:
     status: optional
@@ -847,7 +847,7 @@ development_status:
   19-32-more-player-names:
     status: review
     priority: P1
-    description: "Story 19.32: All generated teams share the 99 recorded last names. 201 more follow with their recordings"
+    description: "Story 19.32: PR 462. All generated teams share the 99 recorded last names. 201 more follow with their recordings"
 
   epic-19-retrospective:
     status: optional
