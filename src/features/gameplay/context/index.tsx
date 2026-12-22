@@ -4,12 +4,15 @@ import type { ContextValue, GameAction, State } from "./gameStateTypes";
 import { createFreshGameState } from "./initialState";
 import type { LogAction } from "./logReducer";
 import { logReducer } from "./logReducer";
+import type { PlayEvent } from "./playEvents";
+import { withPlayEvents } from "./playEvents";
 import reducer from "./reducer";
 
 export type { DecisionType, OnePitchModifier } from "./decisionTypes";
 export type { PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
 export type { ContextValue, GameAction, State } from "./gameStateTypes";
 export type { LogAction } from "./logReducer";
+export type { PitchLocation, PitchRecord, RecordedPitchOutcome } from "./pitchLocation";
 export type {
   Handedness,
   PinchHitterCandidate,
@@ -18,6 +21,7 @@ export type {
   Strategy,
   TeamCustomPlayerOverrides,
 } from "./playerTypes";
+export type { PlayEvent } from "./playEvents";
 
 export const GameContext = React.createContext<ContextValue | undefined>(undefined);
 
@@ -26,6 +30,23 @@ export const useGameContext = (): ContextValue => {
   if (!ctx) throw new Error("useGameContext must be used within GameProviderWrapper");
   return ctx;
 };
+
+const AuthoritativeGameContext = React.createContext<ContextValue | undefined>(undefined);
+
+/**
+ * What the simulator knows right now, even while a broadcast is still acting it out.
+ * Use it for anything that persists or resumes the game; use `useGameContext` for display.
+ */
+export const useAuthoritativeGameContext = (): ContextValue => {
+  const ctx = React.useContext(AuthoritativeGameContext);
+  const shown = useGameContext();
+  return ctx ?? shown;
+};
+
+const PlayEventsContext = React.createContext<PlayEvent[]>([]);
+
+/** Recent typed simulation events, oldest first. Empty outside a GameProviderWrapper. */
+export const usePlayEvents = (): PlayEvent[] => React.useContext(PlayEventsContext);
 
 const initialState: State = createFreshGameState(["A", "B"]);
 
@@ -64,23 +85,28 @@ export const GameProviderWrapper: React.FunctionComponent<{
     dispatchLogger({ ...action, preprocessor: combined });
   }).current;
 
-  const [state, rawDispatch] = React.useReducer(reducer(injectingDispatch), initialState);
+  const [{ game: state, events }, rawDispatch] = React.useReducer(
+    withPlayEvents(reducer(injectingDispatch)),
+    { game: initialState, events: [], nextSeq: 1 },
+  );
 
   const dispatch: React.Dispatch<GameAction> = React.useCallback((action) => {
     onDispatchRef.current?.(action);
     rawDispatch(action);
   }, []);
 
+  const value: ContextValue = {
+    ...state,
+    dispatch,
+    log: logState.announcements,
+    dispatchLog: injectingDispatch,
+  };
+
   return (
-    <GameContext.Provider
-      value={{
-        ...state,
-        dispatch,
-        log: logState.announcements,
-        dispatchLog: injectingDispatch,
-      }}
-    >
-      {children}
-    </GameContext.Provider>
+    <AuthoritativeGameContext.Provider value={value}>
+      <GameContext.Provider value={value}>
+        <PlayEventsContext.Provider value={events}>{children}</PlayEventsContext.Provider>
+      </GameContext.Provider>
+    </AuthoritativeGameContext.Provider>
   );
 };

@@ -23,6 +23,7 @@ const CareerStatsPage = React.lazy(() => import("@feat/careerStats/pages/CareerS
 const ContactPage = React.lazy(() => import("@feat/contact/pages/ContactPage"));
 const ExhibitionSetupPage = React.lazy(() => import("@feat/exhibition/pages/ExhibitionSetupPage"));
 const GamePage = React.lazy(() => import("@feat/gameplay/pages/GamePage"));
+const CreditsPage = React.lazy(() => import("@feat/help/pages/CreditsPage"));
 const HelpPage = React.lazy(() => import("@feat/help/pages/HelpPage"));
 const LeagueSetupWizard = React.lazy(() => import("@feat/leagues/pages/LeagueSetupWizard"));
 const LeaguesHubPage = React.lazy(() => import("@feat/leagues/pages/LeaguesHubPage"));
@@ -171,6 +172,14 @@ export const router = createBrowserRouter([
             element: (
               <LazyRoute>
                 <HelpPage />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "credits",
+            element: (
+              <LazyRoute>
+                <CreditsPage />
               </LazyRoute>
             ),
           },

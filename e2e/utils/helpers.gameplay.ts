@@ -72,7 +72,11 @@ export async function disableAnimations(page: Page): Promise<void> {
 export async function expectNoRawIdsVisible(page: Page): Promise<void> {
   const RAW_ID_PATTERN = /custom:|ct_[a-z0-9]/i;
 
-  const scoreboardText = await page.getByTestId("scoreboard").textContent();
+  // Classic's scoreboard, or the scorebug that replaces it in 3D Broadcast.
+  const scoreboardText = await page
+    .getByTestId("scoreboard")
+    .or(page.getByTestId("broadcast-scorebug"))
+    .textContent();
   expect(scoreboardText ?? "").not.toMatch(RAW_ID_PATTERN);
 
   const logEl = page.getByTestId("play-by-play-log");

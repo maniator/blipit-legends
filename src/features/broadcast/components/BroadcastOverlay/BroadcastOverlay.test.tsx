@@ -1,0 +1,422 @@
+import * as React from "react";
+
+import type { ContextValue, DecisionType, PlayEvent } from "@feat/gameplay/context/index";
+import { GameContext } from "@feat/gameplay/context/index";
+import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
+import { theme } from "@shared/theme";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { ThemeProvider } from "styled-components";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { makeMatchupState, playGame } from "@test/helpers/broadcast";
+
+import type { BroadcastOverlayProps } from "../props";
+import { DEFAULT_BROADCAST_SETTINGS } from "../settings";
+import BroadcastOverlay from ".";
+
+vi.mock("@shared/hooks/useTeamWithRoster", () => ({ useTeamWithRoster: () => null }));
+vi.mock("@feat/gameplay/utils/announce", () => ({ playDecisionChime: vi.fn() }));
+
+const look = (abbreviation: string, home: boolean) => ({
+  primary: home ? "#e4572e" : "#0b5fa5",
+  secondary: "#ffffff",
+  home,
+  abbreviation,
+});
+
+const manager = (managerMode = true): BroadcastOverlayProps["manager"] => ({
+  controls: {
+    managerMode,
+    strategy: "balanced",
+    managedTeam: 0,
+    teams: ["Harbor Kites", "Mesa Foxes"],
+    notifPermission: "granted",
+    gameStarted: true,
+    onManagerModeChange: vi.fn(),
+    onStrategyChange: vi.fn(),
+    onManagedTeamChange: vi.fn(),
+    onRequestNotifPermission: vi.fn(),
+  },
+  tuning: { values: DEFAULT_MANAGER_DECISION_VALUES, onChange: vi.fn(), onReset: vi.fn() },
+});
+
+const setup = (
+  state: Partial<ContextValue> = {},
+  overrides: Partial<BroadcastOverlayProps> = {},
+) => {
+  const dispatch = vi.fn();
+  const props: BroadcastOverlayProps = {
+    teams: [look("HBK", false), look("MSA", true)],
+    revealed: null,
+    settings: DEFAULT_BROADCAST_SETTINGS,
+    onSettingsChange: vi.fn(),
+    playback: {
+      paused: false,
+      onPausedChange: vi.fn(),
+      onSkip: vi.fn(),
+      onReplay: vi.fn(),
+      unfolding: false,
+    },
+    replay: null,
+    fullscreen: { active: false, onToggle: vi.fn() },
+    floating: null,
+    picture: { autoLevel: "medium", size: () => null, onResetView: vi.fn() },
+    alerts: { volume: 0.5, onVolumeChange: vi.fn(), onToggleMute: vi.fn() },
+    voice: { kind: "device", reason: null },
+    manager: manager(),
+    caption: null,
+    reducedMotion: false,
+    ...overrides,
+  };
+  const ui = (nextState: Partial<ContextValue>, nextProps: Partial<BroadcastOverlayProps>) => (
+    <ThemeProvider theme={theme}>
+      <GameContext.Provider
+        value={{ ...makeMatchupState(), log: [], dispatchLog: vi.fn(), dispatch, ...nextState }}
+      >
+        <BroadcastOverlay {...props} {...nextProps} />
+      </GameContext.Provider>
+    </ThemeProvider>
+  );
+  const view = render(ui(state, {}));
+  return {
+    dispatch,
+    props,
+    update: (nextState: Partial<ContextValue>, nextProps: Partial<BroadcastOverlayProps> = {}) =>
+      view.rerender(ui(nextState, nextProps)),
+  };
+};
+
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const graphicKind = () => screen.queryByTestId("broadcast-graphic")?.dataset.kind ?? null;
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  Object.defineProperty(document, "hidden", { value: false, configurable: true });
+  vi.useRealTimers();
+});
+
+describe("scorebug", () => {
+  it("shows the whole situation and names the runners on request", () => {
+    const { lineupOrder } = makeMatchupState();
+    setup({
+      score: [12, 10],
+      inning: 11,
+      balls: 3,
+      strikes: 2,
+      outs: 2,
+      baseLayout: [1, 1, 1],
+      baseRunnerIds: [lineupOrder[0][0], lineupOrder[0][1], lineupOrder[0][2]],
+      pitcherPitchCount: [0, 104],
+    });
+    expect(screen.getByTestId("bug-score-0")).toHaveTextContent("12");
+    expect(screen.getByTestId("bug-score-1")).toHaveTextContent("10");
+    expect(screen.getByTestId("bug-inning")).toHaveTextContent("11");
+    expect(screen.getByTestId("bug-count")).toHaveTextContent("3-2");
+    expect(screen.getByTestId("bug-outs")).toHaveAttribute("data-outs", "2");
+    expect(screen.getByTestId("bug-pitch-count")).toHaveTextContent("104");
+    for (const base of [1, 2, 3]) {
+      expect(screen.getByTestId(`bug-base-${base}`)).toHaveAttribute("data-occupied", "true");
+    }
+    press("Show runner names");
+    expect(within(screen.getByTestId("bug-runners")).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("stays on screen during replays", () => {
+    const replay = {
+      position: 0.4,
+      onSeek: vi.fn(),
+      rate: 1,
+      onRateChange: vi.fn(),
+      onExit: vi.fn(),
+    };
+    setup({}, { replay });
+    expect(screen.getByTestId("broadcast-scorebug")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Replay position"), { target: { value: "75" } });
+    expect(replay.onSeek).toHaveBeenCalledWith(0.75);
+    fireEvent.change(screen.getByLabelText("Replay speed"), { target: { value: "0.25" } });
+    expect(replay.onRateChange).toHaveBeenCalledWith(0.25);
+    press("Live");
+    expect(replay.onExit).toHaveBeenCalled();
+  });
+});
+
+describe("graphics", () => {
+  const { events } = playGame(2);
+  const ender = events.find(
+    (e) => e.kind === "pitch" && e.endsHalf && !e.endsGame && e.result !== null,
+  ) as PlayEvent;
+
+  it("runs the play, the inning break and the next matchup in order", () => {
+    setup(ender.after, { revealed: ender });
+    expect(graphicKind()).toBe("play");
+    expect(screen.getByTestId("bug-outs")).toHaveAttribute("data-outs", "3");
+    act(() => vi.advanceTimersByTime(7100));
+    expect(graphicKind()).toBe("inning");
+    expect(screen.getByTestId("bug-outs")).toHaveAttribute("data-outs", "0");
+    act(() => vi.advanceTimersByTime(7100));
+    expect(graphicKind()).toBe("matchup");
+    act(() => vi.advanceTimersByTime(6100));
+    expect(graphicKind()).toBeNull();
+  });
+
+  it("does not introduce the next hitter until the last one has reached first", () => {
+    const walk = events.find(
+      (e) => e.kind === "pitch" && e.result === "walk" && !e.endsGame,
+    ) as PlayEvent;
+    const { update, props } = setup(walk.after, { revealed: walk });
+    const walking = { revealed: walk, playback: { ...props.playback, unfolding: true } };
+    update(walk.after, walking);
+    expect(graphicKind()).toBe("play");
+    act(() => vi.advanceTimersByTime(8000));
+    expect(graphicKind()).toBeNull();
+    update(walk.after, { revealed: walk });
+    expect(graphicKind()).toBe("matchup");
+  });
+
+  it("holds the graphic while paused", () => {
+    const { update, props } = setup(ender.after, { revealed: ender });
+    const paused = { revealed: ender, playback: { ...props.playback, paused: true } };
+    act(() => vi.advanceTimersByTime(1000));
+    update(ender.after, paused);
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(graphicKind()).toBe("play");
+    update(ender.after, { revealed: ender });
+    act(() => vi.advanceTimersByTime(6100));
+    expect(graphicKind()).toBe("inning");
+  });
+
+  it("drops filler at fast pacing and everything at instant", () => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, pacing: "instant" as const };
+    const { update } = setup(ender.after, { revealed: ender, settings });
+    expect(graphicKind()).toBeNull();
+    const pitch = events.find((e) => e.kind === "pitch" && e.result === null)!;
+    update(pitch.after, { revealed: pitch, settings: { ...settings, pacing: "fast" } });
+    expect(graphicKind()).toBeNull();
+    update(pitch.after, { revealed: pitch, settings: { ...settings, pacing: "realistic" } });
+    expect(graphicKind()).toBe("pitch");
+  });
+});
+
+describe("manager decisions", () => {
+  const steal = { base: 0, successPct: 74 } as const;
+  const candidates = [
+    { id: "b1", name: "Gus Hale", position: "LF", contactMod: 1, powerMod: 2 },
+  ] as Extract<DecisionType, { kind: "pinch_hitter" }>["candidates"];
+
+  it.each<[DecisionType, string, { type: string; payload?: unknown }]>([
+    [{ kind: "steal", ...steal }, "Yes, steal!", { type: "steal_attempt", payload: steal }],
+    [{ kind: "bunt" }, "Yes, bunt!", { type: "bunt_attempt", payload: { strategy: "balanced" } }],
+    [{ kind: "count30" }, "Swing away", { type: "set_one_pitch_modifier", payload: "swing" }],
+    [{ kind: "count02" }, "Normal swing", { type: "set_one_pitch_modifier", payload: "normal" }],
+    [{ kind: "ibb" }, "Yes, walk them", { type: "intentional_walk" }],
+    [{ kind: "ibb_or_steal", ...steal }, "⏭ Skip", { type: "skip_decision" }],
+    [
+      { kind: "defensive_shift" },
+      "Normal Alignment",
+      { type: "set_defensive_shift", payload: false },
+    ],
+    [
+      { kind: "pinch_hitter", candidates, teamIdx: 0, lineupIdx: 3 },
+      "Send up pinch hitter",
+      {
+        type: "make_substitution",
+        payload: { teamIdx: 0, kind: "batter", lineupIdx: 3, benchPlayerId: "b1" },
+      },
+    ],
+  ])("answers %j inside the broadcast", (pendingDecision, button, action) => {
+    const { dispatch } = setup(
+      { pendingDecision },
+      { fullscreen: { active: true, onToggle: vi.fn() } },
+    );
+    press(button);
+    expect(dispatch).toHaveBeenCalledWith(action);
+  });
+
+  it("times out only while the decision can be seen", () => {
+    const pendingDecision: DecisionType = { kind: "bunt" };
+    const { dispatch, update, props } = setup({ pendingDecision });
+    update({ pendingDecision }, { playback: { ...props.playback, paused: true } });
+    act(() => vi.advanceTimersByTime(30_000));
+    update({ pendingDecision });
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(dispatch).not.toHaveBeenCalled();
+    Object.defineProperty(document, "hidden", { value: false, configurable: true });
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    act(() => vi.advanceTimersByTime(11_000));
+    expect(dispatch).toHaveBeenCalledWith({ type: "skip_decision" });
+  });
+
+  it("moves focus to a new decision and gives it back", () => {
+    const pendingDecision: DecisionType = { kind: "bunt" };
+    const { update } = setup({ pendingDecision: null });
+    const replayButton = screen.getByRole("button", { name: "Replay the last play" });
+    replayButton.focus();
+    update({ pendingDecision });
+    expect(screen.getByRole("group", { name: "Manager decision" })).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("Manager decision needed.");
+    update({ pendingDecision: null });
+    expect(replayButton).toHaveFocus();
+  });
+
+  it("does not take focus from something else on the page", () => {
+    const outside = document.body.appendChild(document.createElement("input"));
+    const { update } = setup({ pendingDecision: null });
+    outside.focus();
+    update({ pendingDecision: { kind: "bunt" } });
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
+  it("substitutes a pitcher from the manager panel", () => {
+    const { dispatch } = setup();
+    press("Manager");
+    press("Substitution");
+    press("Change Pitcher");
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "make_substitution",
+      payload: { teamIdx: 0, kind: "pitcher", pitcherIdx: 1 },
+    });
+  });
+
+  it.each([
+    ["returns to a waiting decision after a change", false],
+    ["leaves the panel open for more changes while paused", true],
+  ])("%s", (_, paused) => {
+    const pendingDecision: DecisionType = { kind: "bunt" };
+    const { props, update } = setup({ pendingDecision });
+    update({ pendingDecision }, { playback: { ...props.playback, paused } });
+    press("Manager");
+    press("Substitution");
+    press("Change Pitcher");
+    const decision = screen.getByRole("group", { name: "Manager decision" });
+    if (paused) expect(decision).not.toHaveFocus();
+    else expect(decision).toHaveFocus();
+  });
+
+  it("offers only AI tuning in spectator games", () => {
+    const { controls: _none, tuning } = manager();
+    setup(
+      { pendingDecision: { kind: "bunt" } },
+      { manager: { controls: null, tuning: { ...tuning, spectatorMode: true } } },
+    );
+    expect(screen.queryByTestId("manager-decision-panel")).toBeNull();
+    press("Simulation");
+    expect(screen.getByTestId("manager-decision-tuning-toggle")).toBeInTheDocument();
+    expect(screen.queryByTestId("manager-mode-toggle")).toBeNull();
+  });
+});
+
+describe("controls", () => {
+  it("runs the transport from buttons and keys", () => {
+    const { props } = setup();
+    press("Pause");
+    fireEvent.keyDown(document.body, { key: "k" });
+    expect(props.playback.onPausedChange).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(document.body, { key: "N" });
+    expect(props.playback.onSkip).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document.body, { key: "r" });
+    expect(props.playback.onReplay).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document.body, { key: "f" });
+    expect(props.fullscreen.onToggle).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document.body, { key: "c" });
+    expect(props.onSettingsChange).toHaveBeenCalledWith({ camera: "center_field" });
+  });
+
+  it("ignores keys with modifiers, in form fields and when turned off", () => {
+    const { props, update } = setup();
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    fireEvent.keyDown(screen.getByLabelText("Camera"), { key: "k" });
+    update({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, shortcuts: false } });
+    fireEvent.keyDown(document.body, { key: "k" });
+    expect(props.playback.onPausedChange).not.toHaveBeenCalled();
+  });
+
+  it("changes sound, picture and commentary, and closes with Escape", () => {
+    const { props } = setup();
+    press("Broadcast settings");
+    const panel = within(screen.getByTestId("broadcast-settings"));
+    fireEvent.change(panel.getByLabelText("Crowd volume"), { target: { value: "35" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ volumes: expect.objectContaining({ crowd: 0.35 }) }),
+    );
+    fireEvent.click(panel.getByRole("button", { name: "Mute commentary" }));
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({
+      muted: { ...DEFAULT_BROADCAST_SETTINGS.muted, booth: true },
+    });
+    fireEvent.change(panel.getByLabelText("Announcers"), { target: { value: "radio" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ commentary: "radio" }),
+    );
+    fireEvent.click(panel.getByLabelText("Captions"));
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({ captions: true });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByTestId("broadcast-settings")).toBeNull();
+  });
+
+  it("turns the announcers off without losing the choice of radio", () => {
+    const settings = { ...DEFAULT_BROADCAST_SETTINGS, commentary: "radio" as const };
+    const { props } = setup({}, { settings });
+    press("Broadcast settings");
+    fireEvent.change(screen.getByLabelText("Announcers"), { target: { value: "off" } });
+    expect(props.onSettingsChange).toHaveBeenLastCalledWith({
+      muted: { ...settings.muted, booth: true },
+    });
+  });
+
+  it("mentions keyboard shortcuts only once there is a keyboard, and says what they do", () => {
+    const touchOnly = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    const media = vi
+      .spyOn(window, "matchMedia")
+      .mockReturnValue(touchOnly as unknown as MediaQueryList);
+    setup();
+    press("Broadcast settings");
+    expect(screen.queryByLabelText("Keyboard shortcuts")).toBeNull();
+    fireEvent.keyDown(document.body, { key: "x" });
+    expect(screen.getByLabelText("Keyboard shortcuts")).toBeChecked();
+    expect(screen.getByText("Change camera")).toBeInTheDocument();
+    media.mockRestore();
+  });
+
+  it("moves focus into an opened panel and back to its button", () => {
+    setup();
+    const opener = screen.getByRole("button", { name: "Broadcast settings" });
+    opener.focus();
+    fireEvent.click(opener);
+    const close = screen.getByRole("button", { name: "Close broadcast settings" });
+    expect(close).toHaveFocus();
+    fireEvent.click(close);
+    expect(opener).toHaveFocus();
+  });
+
+  it("captions the booth when asked", () => {
+    const caption = {
+      speaker: "color" as const,
+      text: "He sat on that one.",
+      energy: "calm" as const,
+      priority: 1,
+    };
+    const { update } = setup({}, { caption });
+    expect(screen.queryByTestId("broadcast-caption")).toBeNull();
+    update({}, { caption, settings: { ...DEFAULT_BROADCAST_SETTINGS, captions: true } });
+    expect(screen.getByTestId("broadcast-caption")).toHaveTextContent("JosieHe sat on that one.");
+  });
+});
+
+describe("final card", () => {
+  const { events, final } = playGame(5);
+
+  it("waits for the last play's graphic, then can be hidden", () => {
+    const onNewGame = vi.fn();
+    setup(final, { revealed: events[events.length - 1], onNewGame });
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+    act(() => vi.advanceTimersByTime(9100));
+    act(() => vi.advanceTimersByTime(9100));
+    expect(screen.getByTestId("broadcast-final")).toHaveTextContent(/win, \d+-\d+/);
+    press("New game");
+    expect(onNewGame).toHaveBeenCalled();
+    press("Hide");
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+  });
+});
