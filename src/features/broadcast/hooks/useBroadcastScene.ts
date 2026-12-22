@@ -1,9 +1,10 @@
 import * as React from "react";
 
+import { visitFailed } from "@feat/broadcast/analytics/visit";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
 import type { Director } from "@feat/broadcast/director/Director";
-import { whyFailed } from "@feat/broadcast/downloadProblem";
+import { failureReason, GraphicsLost, whyFailed } from "@feat/broadcast/downloadProblem";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
 import { appLog } from "@shared/utils/logger";
@@ -64,6 +65,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const fail = (error: unknown) => {
       if (abort.signal.aborted) return;
       appLog.error("[broadcast] 3D view unavailable:", error);
+      visitFailed(failureReason(error));
       setStatus({ phase: "failed", reason: whyFailed(error) });
     };
     const open = async () => {
@@ -82,7 +84,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         signal: abort.signal,
         onProgress: (progress: number) =>
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
-        onContextLost: () => fail(new Error("WebGL context lost")),
+        onContextLost: () => fail(new GraphicsLost("WebGL context lost")),
       };
       return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
     };
@@ -166,7 +168,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     };
     let building = false;
     let waited = 0;
-    const draw = () => {
+    let broken = false;
+    const show = () => {
       const now = performance.now();
       const incomplete = building && (director.frame()?.time ?? 0) < scene.settingUp;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
@@ -181,6 +184,15 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
       latest.current.onFrame?.(scene);
       drawn = performance.now();
+    };
+    const draw = () => {
+      try {
+        show();
+      } catch (error) {
+        if (!broken) visitFailed(failureReason(error));
+        broken = true;
+        throw error;
+      }
     };
     const loop = () => {
       frame = requestAnimationFrame(loop);

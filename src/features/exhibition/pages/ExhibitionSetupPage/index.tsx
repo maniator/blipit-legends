@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { track } from "@feat/broadcast/analytics/events";
 import AnnouncerField from "@feat/broadcast/components/AnnouncerField";
 import OfflineSection from "@feat/broadcast/components/OfflineSection";
 import { announcerChoice, useBroadcastSettings } from "@feat/broadcast/components/settings";
@@ -60,6 +61,11 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
 
   const [view, setView] = useLocalStorage<GameView>("gameView", "classic");
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
+
+  const handleViewChange = (chosen: GameView) => {
+    setView(chosen);
+    track("game_view_chosen", { view: chosen, place: "setup" });
+  };
 
   const [broadcastSettings, setBroadcastSettings] = useBroadcastSettings();
   const onRadio = broadcastSettings.watching === "radio";
@@ -135,7 +141,11 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
 
         <FieldGroup>
           <SectionLabel>How do you want to watch?</SectionLabel>
-          <ViewSwitcher view={view} onViewChange={setView} unavailableReason={broadcastProblem} />
+          <ViewSwitcher
+            view={view}
+            onViewChange={handleViewChange}
+            unavailableReason={broadcastProblem}
+          />
           <SeedHint>You can switch at any time during the game.</SeedHint>
           {inBroadcast && (
             <>

@@ -1,5 +1,8 @@
 import * as React from "react";
 
+import { playName, track } from "@feat/broadcast/analytics/events";
+import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
+import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
 import MatchupStrip from "@feat/broadcast/components/MatchupStrip";
 import type {
@@ -197,6 +200,35 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => {
     if (onRadio && isFloating) toggleFloating();
   }, [onRadio, isFloating, toggleFloating]);
+  const last = events[events.length - 1];
+  const countFrame = useBroadcastAnalytics({
+    settings,
+    status,
+    fullScreen: fullscreen.active,
+    popOut: floating.active,
+    paused,
+    managing: manager.controls?.managerMode === true,
+    gameOver: shown.gameOver,
+    // A finished game loaded from a save was not watched here.
+    finalPlay: shown.gameOver && last && "endsGame" in last && last.endsGame ? last.seq : null,
+  });
+  useStuckReport({
+    show,
+    last,
+    // Spectators have no manager controls, and their game starts by itself.
+    started: manager.controls?.gameStarted ?? true,
+    popOut: floating.active,
+    waitingForSomeone:
+      !ready ||
+      paused ||
+      (live.gameOver && show.settled) ||
+      !!live.pendingDecision ||
+      gate?.held === true,
+  });
+  const reportMoment = (moment: "skip" | "replay") => {
+    const script = director.frame()?.script;
+    if (script) track("broadcast_moment", { moment, play: playName(script.event) });
+  };
 
   // While only the floating window can be seen, draw no more than it shows.
   const { size: floatingSize } = floating;
@@ -242,6 +274,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     camera: settings.camera,
     floating: floating.active,
     onFrame: (scene) => {
+      countFrame();
       if (status.phase === "ready") floating.paint(status.canvas);
       const { position } = scene.camera;
       const forward = scene.camera.getWorldDirection(position.clone());
@@ -303,8 +336,19 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             playback={{
               paused,
               onPausedChange,
-              onSkip: show.canSkip ? () => director.skip() : null,
-              onReplay: show.canReplay && !onRadio ? () => director.startReplay() : null,
+              onSkip: show.canSkip
+                ? () => {
+                    director.skip();
+                    reportMoment("skip");
+                  }
+                : null,
+              onReplay:
+                show.canReplay && !onRadio
+                  ? () => {
+                      director.startReplay();
+                      reportMoment("replay");
+                    }
+                  : null,
               unfolding: show.unfolding,
             }}
             replay={replay}
