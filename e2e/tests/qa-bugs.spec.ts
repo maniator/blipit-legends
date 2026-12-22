@@ -52,10 +52,10 @@ test.describe(
 
       await page.goto("/stats");
       await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
-      // Current behavior: without completed game history, stats view shows a
-      // no-teams guidance message and does not render tab/leader surfaces.
-      await expect(page.getByTestId("career-stats-no-teams")).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByTestId("career-stats-team-select")).not.toBeVisible();
+      // An imported team is listed even before it has played a game.
+      await expect(page.getByTestId("career-stats-team-select")).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId("career-stats-no-teams")).not.toBeVisible();
+      await expect(page.getByTestId("saves-leader-card")).not.toBeVisible();
     });
 
     test("SV leader card shows 'SV — no data' placeholder when team has no save history", async ({
@@ -68,8 +68,8 @@ test.describe(
       await page.goto("/stats");
       await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
 
-      await expect(page.getByTestId("career-stats-no-teams")).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByTestId("career-stats-team-select")).not.toBeVisible();
+      await expect(page.getByText("SV — no data")).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId("saves-leader-card")).not.toBeVisible();
     });
   },
 );
