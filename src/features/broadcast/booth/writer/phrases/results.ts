@@ -175,6 +175,7 @@ export const SCORING = {
     "In come {scorers}.",
     "{runs} runs are in.",
     "That brings home {runs}.",
+    "{ifRecorded}It's good for {runs}.",
   ],
 };
 /** The play and the run in one breath, when the next pitch is close. */

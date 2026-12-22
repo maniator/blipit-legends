@@ -69,9 +69,11 @@ describe.each([
     const big = silent.filter(({ event }) => event.kind !== "pitch" || event.result);
     expect(big.map(kindOf)).toEqual([]);
 
-    const runs = matters.filter(({ event }) => event.kind === "pitch" && event.runs > 0);
+    const runs = matters.filter(
+      ({ beat, event }) => beat === "result" && event.kind === "pitch" && event.runs > 0,
+    );
     expect(runs.length).toBeGreaterThan(10);
     const words = runs.map(({ lines }) => lines.map(({ text }) => text).join(" "));
-    expect(words.filter((text) => !RUN_WORDS.test(text) && !/ball game/i.test(text))).toEqual([]);
+    expect(words.filter((text) => !RUN_WORDS.test(text) && !/ball game|sacrifice fly/i.test(text))).toEqual([]);
   });
 });

@@ -48,6 +48,12 @@ def agrees(text, heard):
     return facts_of(words_of(text)) == facts_of(heard.split())
 
 
+def same_count(text, heard):
+    """"Two-oh" is as good as "two and oh"."""
+    said, wanted = ([w for w in words if w != "and"] for words in (heard.split(), words_of(text)))
+    return said == wanted and len(said) == 2 and set(said) <= {"oh", *DIGITS[1:4]}
+
+
 class Ear:
     def __init__(self, models):
         p = os.path.join(models, "pk")
@@ -200,7 +206,7 @@ def main():
                     clip, row["lowered_from"] = calmer, round(tone[0]); tone = pitch(clip, sr)
             row["pitch"] = [round(p) for p in tone]; row["seconds"] = round(len(clip) / sr, 2)
             row["rate"] = round(len(text) / row["seconds"], 1)
-            if row["match"] < .88: row["bad"] = "words"
+            if row["match"] < .88 and not same_count(text, row["heard"]): row["bad"] = "words"
             elif not agrees(text, row["heard"]): row["bad"] = "facts"
             # No measurable pitch means a whisper or a breath.
             elif high(tone) or not tone[0]: row["bad"] = "pitch"
