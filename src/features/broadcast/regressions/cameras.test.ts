@@ -143,7 +143,11 @@ it.each([
         camera.updateMatrixWorld();
         const name = label(script, `replay camera ${seq}`, contact);
         const tilt = MathUtils.radToDeg(Math.asin(camera.getWorldDirection(new Vector3()).y));
-        if (tilt > camera.fov / 2) problems.add(`${name}: only sky`);
+        const seat = script.ball.find((b) => b.kind === "dead" && b.t0 <= time && b.at[1] > 1);
+        // Close on the fans who got it, there is no horizon in the picture but no sky either.
+        const fans = seat?.kind === "dead" && new Vector3(...seat.at).project(camera);
+        const onFans = fans && Math.hypot(fans.x, fans.y) < 0.7;
+        if (tilt > camera.fov / 2 && !onFans) problems.add(`${name}: only sky`);
         const ball = time > contact && sampleBall(script, time);
         if (ball && Math.abs(new Vector3(...ball).project(camera).x) > 1)
           problems.add(`${name}: ball out of the side`);

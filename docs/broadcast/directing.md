@@ -1,0 +1,72 @@
+# How the 3D broadcast is shot and cut
+
+The picture follows the way real baseball telecasts are directed. This page says what we took from
+where, and which file holds it.
+
+## Sources
+
+- The baseball and softball camera plan Kansas State's crew uses for its ESPN games, five cameras
+  with the duties of each. Read in full. It is under Key Resources on
+  [K-State HD.TV's baseball page](https://www.kstatesports.com/sports/2022/1/13/k-state-hdtv-crew-baseball).
+- ESPN's
+  [school productions manual](https://obo.uni.edu/sites/default/files/rfq/attachment_b_-_espn3_school_productions_broadcast_manual.pdf)
+  lists the same five places. Seen as a search summary.
+- Published interviews with New York Mets directors Bill Webb and John DeMarsico, and the WBSC
+  Host Broadcasting Manual. Seen only as search summaries, because this environment cannot open
+  those sites, so nothing here rests on them alone.
+
+No footage was fetched or traced.
+
+## Where the cameras are
+
+`renderer/cameras/stations.ts` lists them. All stand outside the field of play and use long
+lenses (down to 0.45°), which is what flattens distances and softens the background.
+
+| Camera           | Place                                  | What it is for                                    |
+| ---------------- | -------------------------------------- | ------------------------------------------------- |
+| Center field     | Beyond second, toward left field       | Every pitch                                       |
+| Tight center     | Next to it                             | Faces at the plate                                |
+| High home        | Press level behind the plate           | Every ball in play                                |
+| High first/third | Front of the upper deck                | Outfielders, and the main replay angle            |
+| Low first/third  | Wells at the ends of the dugouts       | Batter, pitcher, runners, dugout across the field |
+| Low home         | In the wall, to one side of the umpire | Pitcher's face                                    |
+
+`casting.ts` picks one for each picture as a director would from a row of monitors: it sees the
+face, nobody stands in the way, and it is not the camera already on the air. `operator.ts` and
+`CameraRig.ts` move it by hand: slow corrections, a little breathing, and a cut instead of a swing
+of more than one and a half picture heights.
+
+## When to cut
+
+`timeline/coverage.ts` and `timeline/direction.ts`.
+
+- Back on center field three seconds before the pitch, whatever comes next. A steal starts on the
+  same picture as any pitch, so the cameras never give it away.
+- A batter's first close-up shows him head to toe and closes in to the waist.
+- With a runner on second, the first pitch to a batter opens wide enough to include him.
+- Between pitches a picture lasts four seconds or more, and leaves pitcher and batter only for a
+  reason: a runner, the dugout, a tense face.
+- On contact, high home follows the ball; then the fielder going after it until he has it; then
+  the runner.
+- The cut to the fielder goes by how long the ball stays up, which everybody can see, and never by
+  how the play ends. A cut that only came on hits would give them away.
+- The camera on a pitch does not move before bat meets ball, not even on a foul.
+- After an out, the fielder who made it.
+- Never two crowd pictures in a row.
+
+## Replays
+
+`director/replays.ts` picks the plays, `director/Director.ts` shows them. Home runs, extra-base
+hits, steals, big outs and some strikeouts come back in slow motion from a camera that was not on
+the air, nor right beside it. Plays at first and third are seen from across the field, because the
+net in front of the near seats would cut through the picture. A band in the home team's colors covers the cut.
+
+They never run while a manager has to decide, at Fast or Instant, in a camera the viewer picked,
+while the page is hidden, or for the end of the game. Any press ends one, and still does what it normally does. "Show replays
+automatically" in the settings turns them off.
+
+## What keeps it this way
+
+`regressions/telecast` measures whole games on upright and wide screens: how long pictures last,
+center field on every pitch, no camera on the grass, no frozen camera. `regressions/blocked`,
+`regressions/cameras`, `renderer/cameras/clearView` and `director/replays` cover the rest.

@@ -16,7 +16,7 @@ import {
   sampleRoot,
   sampleSpareBall,
 } from "@feat/broadcast/timeline/sampling";
-import type { BallSegment, CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
+import type { BallSegment, CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import type { CameraMode } from "../cameras/CameraRig";
@@ -58,6 +58,10 @@ export interface SceneFrame {
   script: PlayScript;
   time: number;
   replaying: boolean;
+  /** Set for clips: how long this one has been on, its last moment, and its own camera if any. */
+  elapsed?: number;
+  until?: number;
+  shot?: Omit<Shot, "t">;
   /** Seconds of play in each second of the viewer's: 1 unless told otherwise. */
   rate?: number;
 }
@@ -121,6 +125,7 @@ export class BroadcastScene {
     this.camera.fov = 48;
     this.camera.updateProjectionMatrix();
     this.calm = options.reducedMotion;
+    this.rig.steady = options.reducedMotion;
     park.setReducedMotion(options.reducedMotion);
   }
 
@@ -255,6 +260,7 @@ export class BroadcastScene {
 
   setReducedMotion(reduced: boolean): void {
     this.calm = reduced;
+    this.rig.steady = reduced;
     this.park.setReducedMotion(reduced);
   }
 

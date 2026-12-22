@@ -16,6 +16,8 @@ export type AnnouncerChoice = CommentaryStyle | "off";
 export interface BroadcastSettings {
   pacing: Pacing;
   camera: CameraChoice;
+  /** Slow-motion replays of big plays without being asked. */
+  replays: boolean;
   quality: QualityChoice;
   timeOfDay: TimeOfDay;
   commentary: CommentaryStyle;
@@ -84,6 +86,7 @@ export const CHANNELS: Option<AudioChannel>[] = [
 export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   pacing: "realistic",
   camera: "auto",
+  replays: true,
   quality: "auto",
   timeOfDay: "day",
   commentary: "television",
@@ -112,6 +115,7 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
   const result: BroadcastSettings = {
     pacing: pick(PACING_OPTIONS, source.pacing, defaults.pacing),
     camera: pick(CAMERA_OPTIONS, source.camera, defaults.camera),
+    replays: flag(source.replays, defaults.replays),
     quality: pick(QUALITY_OPTIONS, source.quality, defaults.quality),
     timeOfDay: pick(TIME_OPTIONS, source.timeOfDay, defaults.timeOfDay),
     commentary: pick(COMMENTARY_OPTIONS, source.commentary, defaults.commentary),
