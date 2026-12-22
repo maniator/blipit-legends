@@ -101,18 +101,27 @@ const SCREENS = {
   desktop: { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false },
 };
 
-const GAMES = [
-  { screen: "phone", pacing: "fast", seed: "phone1", managedTeam: undefined },
+const GAMES: {
+  screen: keyof typeof SCREENS;
+  pacing: string;
+  seed: string;
+  managedTeam?: "0" | "1";
+  watching?: "seat" | "radio";
+}[] = [
+  { screen: "phone", pacing: "fast", seed: "phone1" },
   { screen: "phone", pacing: "instant", seed: "phone2", managedTeam: "0" },
-  { screen: "tablet", pacing: "brisk", seed: "tablet1", managedTeam: undefined },
+  { screen: "tablet", pacing: "brisk", seed: "tablet1" },
   { screen: "tablet", pacing: "fast", seed: "tablet2", managedTeam: "1" },
   // This seed froze for good on a real computer, at the start of the bottom of the 1st.
-  { screen: "desktop", pacing: "realistic", seed: "1ru62ex", managedTeam: undefined },
+  { screen: "desktop", pacing: "realistic", seed: "1ru62ex" },
   { screen: "desktop", pacing: "brisk", seed: "desktop2", managedTeam: "0" },
-] as const;
+  { screen: "phone", pacing: "fast", seed: "seat1", managedTeam: "1", watching: "seat" },
+  { screen: "phone", pacing: "fast", seed: "radio1", managedTeam: "0", watching: "radio" },
+  { screen: "desktop", pacing: "realistic", seed: "radio2", watching: "radio" },
+];
 
-for (const { screen, pacing, seed, managedTeam } of GAMES) {
-  const how = managedTeam ? "managed" : "watched";
+for (const { screen, pacing, seed, managedTeam, watching = "tv" } of GAMES) {
+  const how = `${managedTeam ? "managed" : "watched"}${watching === "tv" ? "" : `, ${watching}`}`;
   test.describe(`Complete 3D game on a ${screen}`, { tag: "@desktop-only" }, () => {
     test.use(SCREENS[screen]);
 
@@ -122,7 +131,7 @@ for (const { screen, pacing, seed, managedTeam } of GAMES) {
       const crashes: string[] = [];
       page.on("pageerror", (error) => crashes.push(error.message));
 
-      await enter3D(page, { pacing });
+      await enter3D(page, { pacing, watching });
       await fastForward(page);
       await page.addInitScript(manager, Boolean(managedTeam));
       await watchGame(page);
