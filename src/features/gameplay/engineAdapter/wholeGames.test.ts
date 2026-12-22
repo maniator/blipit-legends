@@ -1,0 +1,139 @@
+import { problemsIn } from "@blipit/engine/testing";
+import { computePitcherGameStats } from "@feat/careerStats/utils/computePitcherGameStats";
+import { checkGameInvariants } from "@feat/gameplay/context/invariants";
+import type { RunnerMove } from "@feat/gameplay/context/playEvents";
+import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import {
+  makeNewEngineTeams,
+  type NewEngineGame,
+  startNewEngineGame,
+} from "@test/helpers/newEngine";
+
+/*
+ * Whole games on the new engine, read through the state that today's screens use. The engine's own
+ * box score says what that state has to add up to.
+ */
+
+const GAMES = 6;
+
+const fastTeams = () => {
+  const { playerOverrides } = makeNewEngineTeams();
+  for (const team of playerOverrides)
+    Object.values(team).forEach((player, i) => {
+      if (i % 2 === 0) player.speedMod = 20;
+    });
+  return { playerOverrides };
+};
+
+describe("whole games on the new engine", () => {
+  const games: NewEngineGame[] = [];
+  const problems: string[] = [];
+  const events: ReturnType<NewEngineGame["events"]> = [];
+
+  beforeAll(() => {
+    for (let seed = 1; seed <= GAMES; seed++) {
+      const game = startNewEngineGame(seed, fastTeams());
+      let last = 0;
+      for (let i = 0; i < 2000 && !game.view().gameOver; i++) {
+        const lines = game.log.length;
+        const view = game.pitch();
+        for (const { message } of checkGameInvariants(view)) problems.push(`${seed}: ${message}`);
+        if (game.log.length === lines) problems.push(`${seed}: a pitch without a word`);
+        const news = game.events().filter((event) => event.seq > last);
+        if (news[0] && news[0].seq !== last + 1) problems.push(`${seed}: an event was lost`);
+        last = news.at(-1)?.seq ?? last;
+        events.push(...news);
+      }
+      games.push(game);
+    }
+  }, 60_000);
+
+  it("finishes every game with nothing impossible on the way", () => {
+    expect(problems).toEqual([]);
+    for (const game of games) {
+      expect(game.view().gameOver).toBe(true);
+      const { running } = game.session();
+      expect(problemsIn(running.game, running.book)).toEqual([]);
+    }
+  });
+
+  it("40, same: batting stats on the screens match the box score", () => {
+    for (const game of games) {
+      const { playLog, strikeoutLog, outLog } = game.view();
+      for (const side of [0, 1] as const) {
+        const shown = computeBattingStatsFromLogs(side, playLog, strikeoutLog, outLog);
+        const { batters, hits } = game.session().running.book.teams[side];
+        for (const [id, line] of Object.entries(batters)) {
+          if (line.pa === 0) continue;
+          expect(shown[id], id).toMatchObject({
+            atBats: line.ab,
+            hits: line.h,
+            doubles: line.doubles,
+            triples: line.triples,
+            homers: line.hr,
+            walks: line.bb,
+            strikeouts: line.so,
+            rbi: line.rbi,
+            sacFlies: line.sf,
+          });
+        }
+        expect(Object.values(shown).reduce((sum, one) => sum + one.hits, 0)).toBe(hits);
+      }
+    }
+  });
+
+  it("40, same: pitching stats match the box score, runs charged to who let them on", () => {
+    for (const game of games)
+      for (const { teamIdx, result } of computePitcherGameStats(
+        game.view().pitcherGameLog,
+        game.view().score,
+      )) {
+        const line = game.session().running.book.teams[teamIdx].pitchers[result.pitcherId];
+        expect(result).toMatchObject({
+          outsPitched: line.outs,
+          battersFaced: line.bf,
+          pitchesThrown: line.pitches,
+          hitsAllowed: line.h,
+          walksAllowed: line.bb,
+          strikeoutsRecorded: line.so,
+          runsAllowed: line.r,
+          homersAllowed: line.hr,
+        });
+      }
+  });
+
+  it("the runs by inning and the score agree with the box score", () => {
+    for (const game of games) {
+      const { score, inningRuns } = game.view();
+      const { teams } = game.session().running.book;
+      expect(score).toEqual([teams[0].runs, teams[1].runs]);
+      expect(inningRuns).toEqual([teams[0].line, teams[1].line]);
+    }
+  });
+
+  it("every play event tells the same story as the score", () => {
+    for (const event of events) {
+      if (event.kind !== "pitch" && event.kind !== "steal") continue;
+      const { before, after, battingTeam, moves, outs, runs } = event;
+      expect(after.score[battingTeam] - before.score[battingTeam]).toBe(runs);
+      const to = (where: RunnerMove["to"]) => moves.filter((move) => move.to === where);
+      expect(to("home")).toHaveLength(runs);
+      expect(to("out")).toHaveLength(outs);
+      if (event.endsHalf || event.endsGame) continue;
+      for (const base of [0, 1, 2] as const)
+        expect(to(base).map(({ playerId }) => playerId)).toEqual(
+          after.baseRunnerIds[base] ? [after.baseRunnerIds[base]] : [],
+        );
+    }
+    expect(events.some((event) => event.kind === "steal")).toBe(true);
+  });
+
+  it("the same seed plays the same game", () => {
+    const again = startNewEngineGame(1, fastTeams());
+    while (!again.view().gameOver) again.pitch();
+    expect(again.log).toEqual(games[0].log);
+    expect(again.view()).toEqual(games[0].view());
+  });
+});

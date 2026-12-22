@@ -1,0 +1,278 @@
+import {
+  type Advance,
+  advance,
+  type Answer,
+  createGame,
+  type EventOf,
+  type Game,
+  keepUp,
+  type Order,
+  type Running,
+  type Situation,
+  startRunning,
+} from "@blipit/engine";
+import type { GameAction, State } from "@feat/gameplay/context/gameStateTypes";
+import type {
+  ManagerChoices,
+  NewEngine,
+  NewGame,
+  NewGameStep,
+} from "@feat/gameplay/context/newEngine";
+import type { Strategy } from "@feat/gameplay/context/playerTypes";
+
+import { ordersFor } from "./choices";
+import { recordChange, recordPlay } from "./history";
+import {
+  changeLine,
+  computerLine,
+  endLines,
+  halfLines,
+  playLines,
+  shiftLine,
+  styleLine,
+} from "./lines";
+import type { Play } from "./play";
+import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
+import { decisionFor, percent, replyTo } from "./prompts";
+import { setupFrom, type Side } from "./teams";
+import { show } from "./view";
+
+export interface Session extends NewGame {
+  readonly running: Running;
+}
+
+/**
+ * The open question for the screens. One that is asked again word for word keeps its identity, so
+ * that changing another player doesn't start its countdown over.
+ */
+const withDecision = (view: State, { open }: Game, shown: State["pendingDecision"]): State => {
+  const asked = open && decisionFor(view, open);
+  const same = asked && shown && JSON.stringify(asked) === JSON.stringify(shown);
+  return { ...view, pendingDecision: same ? shown : asked };
+};
+
+type Decided = EventOf<"decided">;
+
+/** One entry of the decision log, in the form that today's games keep it. */
+const decisionEntry = ({ kind, by, value, chance }: Decided, now: Situation): string => {
+  if (by === "skip" || by === "timeout") return "skip";
+  switch (kind) {
+    case "shift":
+      return `shift:${value === "shift" ? "on" : "off"}`;
+    case "pinchHitter": {
+      if (value === "stay") return "skip";
+      const { send, style } = value as { send?: string; style?: Strategy };
+      return `pinch:${style ?? send}`;
+    }
+    case "steal": {
+      if (value === "hold") return "skip";
+      const base = now.bases.findIndex((runner) => runner?.id === now.going);
+      return `steal:${base}:${percent(chance ?? 0)}`;
+    }
+    case "bunt":
+      return value === "bunt" ? "bunt" : "skip";
+    case "intentionalWalk":
+      return value === "walk" ? "ibb" : "skip";
+    default:
+      return String(value);
+  }
+};
+
+/** Plays a game on and keeps the screens' state, the play-by-play and the events in step. */
+class Teller {
+  private running: Running;
+  private view: State;
+  private readonly lines: string[] = [];
+  private readonly events: NewGameStep["events"] = [];
+  /** Why the computer did something. Told after what it did. */
+  private reasons: string[] = [];
+  /** Lines about a pinch hitter that follow the one with the names. */
+  private afterChange: string[] = [];
+  private told = false;
+
+  constructor(private readonly from: Session) {
+    this.running = from.running;
+    this.view = from.view;
+  }
+
+  get game(): Game {
+    return this.running.game;
+  }
+
+  /** What was moved so far. Nothing at all when nothing was. */
+  finish(): NewGameStep {
+    if (!this.told) return { game: this.from, lines: [], events: [] };
+    const game: Session = { running: this.running, view: this.view };
+    return { game, lines: this.lines, events: this.events };
+  }
+
+  /** Until the next pitch is over or a manager has to decide something. */
+  playOn(): void {
+    if (this.game.open) return;
+    if (this.game.phase.at === "between") this.tell(advance(this.game, { until: "phase" }));
+    if (this.game.open || this.game.phase.at === "final") return;
+    this.tell(advance(this.game, { until: "pitch" }));
+  }
+
+  answer(answer: Answer): void {
+    this.tell(advance(this.game, { answer, until: "now" }));
+  }
+
+  /** Gives orders. If the engine can't take one, nothing changes. */
+  order(orders: Order[]): void {
+    if (orders.length === 0) return;
+    const wasAsked = this.game.open !== null;
+    const result = advance(this.game, { orders, until: "now" });
+    if (result.events.some((e) => e.type === "refused")) return;
+    // Someone else is up or on base now: whatever was asked is worked out for them at once.
+    const again = wasAsked && !result.game.open ? advance(result.game, { until: "phase" }) : null;
+    this.tell(
+      again?.game.open ? { game: again.game, events: [...result.events, ...again.events] } : result,
+    );
+  }
+
+  private tell(result: Advance): void {
+    this.told = true;
+    const shown = this.view.pendingDecision;
+    const { goingFrom, bunt } = this.signs();
+    const play: Omit<Play, "over"> = { pitch: null, call: null, bunt, goingFrom, misplayed: [] };
+    let over: Play["over"] | null = null;
+    const ending: string[] = [];
+    for (const e of result.events) {
+      if (e.type === "decided") this.decided(e, result.game.now);
+      else if (e.type === "changed") this.changed(e, result.game.now);
+      else if (e.type === "pitch") play.pitch = e;
+      else if (e.type === "call") play.call = e.call;
+      else if (e.type === "misplayed") play.misplayed.push(e);
+      else if (e.type === "playOver") over = e;
+      else if (e.type === "halfStart") ending.push(...halfLines(e, this.view));
+      else if (e.type === "gameEnd") ending.push(...endLines(e, this.view));
+    }
+    const before = this.view;
+    this.running = keepUp(this.running, result);
+    if (!over) {
+      this.view = withDecision(show(before, this.running), this.game, shown);
+      return;
+    }
+    const whole: Play = { ...play, over };
+    this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
+    this.lines.push(...playLines(whole, before), ...ending, ...this.reasons);
+    this.reasons = [];
+    this.events.push(...pitchEvents(whole, before, this.view));
+  }
+
+  /** What the next pitch was ordered to be. The engine forgets it once the play is over. */
+  private signs(): Pick<Play, "goingFrom" | "bunt"> {
+    const { order, going, bases } = this.game.now;
+    const from = going === null ? -1 : bases.findIndex((runner) => runner?.id === going);
+    return { bunt: order === "bunt", goingFrom: from < 0 ? null : (from as 0 | 1) };
+  }
+
+  private decided(e: Decided, now: Situation): void {
+    const { kind, by, value, seat } = e;
+    const { view } = this;
+    const who = by === "computer" ? ":computer" : "";
+    const entry = `${view.pitchKey}:${decisionEntry(e, now)}${who}`;
+    this.view = { ...view, decisionLog: [...view.decisionLog, entry] };
+    if (by === "skip" || by === "timeout") return;
+    const why = by === "computer" ? computerLine(e, view) : null;
+    if (kind === "shift" && value === "shift") {
+      this.lines.push(shiftLine(view, seat.side), ...(why ? [why] : []));
+      const before = this.view;
+      this.view = { ...before, defensiveShift: true };
+      this.events.push(shiftEvent(before, this.view));
+      return;
+    }
+    if (kind === "pinchHitter" && value !== "stay") {
+      const { send, style } = value as { send?: string; style?: Strategy };
+      const line = styleLine(view, seat.side, style ?? now.teams[seat.side].strategy);
+      // The new batter is named first, by the change that comes next.
+      if (send) this.afterChange = [...(style || why ? [line] : []), ...(why ? [why] : [])];
+      else this.lines.push(line);
+      return;
+    }
+    if (why) this.reasons.push(why);
+  }
+
+  private changed(e: EventOf<"changed">, now: Situation): void {
+    const before = this.view;
+    const entry = `${before.pitchKey}:sub:${e.as}:${e.out}:${e.in}`;
+    const by = e.by === "computer" ? ":computer" : "";
+    this.view = {
+      ...recordChange(before, e),
+      decisionLog: [...before.decisionLog, `${entry}${by}`],
+    };
+    this.lines.push(
+      changeLine(e, before, now.teams[e.side].settings.quickHook),
+      ...this.afterChange,
+    );
+    this.afterChange = [];
+    this.events.push(changeEvent(e, before, this.view));
+  }
+}
+
+interface Substitution {
+  teamIdx: Side;
+  kind: "batter" | "pitcher";
+  lineupIdx?: number;
+  benchPlayerId?: string;
+  pitcherIdx?: number;
+  strategy?: Strategy;
+  runnerId?: string;
+}
+
+const substitute = (teller: Teller, { view }: Session, change: Substitution): void => {
+  const { teamIdx: side, kind, lineupIdx = -1, benchPlayerId, pitcherIdx = -1, runnerId } = change;
+  if (kind === "pitcher") {
+    const pitcher = view.rosterPitchers[side][pitcherIdx];
+    if (pitcher) teller.order([{ do: "changePitcher", side, in: pitcher }]);
+    return;
+  }
+  const out = view.lineupOrder[side][lineupIdx];
+  if (!out || !benchPlayerId) return;
+  // Meant for a runner who is no longer there.
+  if (runnerId && (runnerId !== out || view.atBat !== side || !view.baseRunnerIds.includes(out)))
+    return;
+  const { open } = teller.game;
+  if (open?.kind === "pinchHitter" && open.seat.side === side && open.context.batter === out) {
+    if (!open.context.bench.includes(benchPlayerId)) return;
+    // The prompt sends a hitter up for contact; the lineup panel leaves the style alone.
+    const style = "strategy" in change ? {} : { style: "contact" as const };
+    teller.answer({ question: open.id, by: "person", value: { send: benchPlayerId, ...style } });
+    return;
+  }
+  teller.order([{ do: "substitute", side, out, in: benchPlayerId }]);
+};
+
+/** These happen on the next pitch, which is thrown at once, as it is today. */
+const PLAYS_ON = ["go", "bunt", "walk"];
+
+const act = (session: Session, action: GameAction): NewGameStep => {
+  const teller = new Teller(session);
+  const { open, phase } = teller.game;
+  if (phase.at === "final") return teller.finish();
+  if (action.type === "new_engine_pitch" || action.type === "new_engine_choices") {
+    teller.order(ordersFor(teller.game, action.payload as ManagerChoices));
+    if (action.type === "new_engine_pitch") teller.playOn();
+  } else if (action.type === "make_substitution") {
+    substitute(teller, session, action.payload as Substitution);
+  } else if (open) {
+    const reply = replyTo(open, action);
+    if (reply === "skip") teller.answer({ question: open.id, by: "skip" });
+    else if (reply) {
+      teller.answer({ question: open.id, by: "person", value: reply.value });
+      if (PLAYS_ON.includes(reply.value as string)) teller.playOn();
+    }
+  }
+  return teller.finish();
+};
+
+const start = (state: State, seed: number): Session => {
+  const running = startRunning(createGame(setupFrom(state, seed)));
+  return { running, view: show(state, running) };
+};
+
+export const newEngine: NewEngine = {
+  start,
+  act: (game, action) => act(game as Session, action),
+};

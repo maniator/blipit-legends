@@ -26,6 +26,7 @@ import {
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
 import { PresentationProvider } from "@feat/gameplay/context/presentation";
+import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
@@ -390,6 +391,8 @@ const GameInner: React.FunctionComponent<Props> = ({
       seasonGameId,
       umpires,
     } = start;
+    // League games stay on today's engine until the new one can keep their results.
+    const onNewEngine = isNewEngineOn() && seasonGameId === undefined;
     leaveGameBeingSaved();
     markOtherGameStarted();
     // A fresh game is never "already final".
@@ -427,8 +430,11 @@ const GameInner: React.FunctionComponent<Props> = ({
         }),
         umpires: umpires ?? umpiresForSeed(currentSeedStr()),
         gameInstanceId,
+        ...(onNewEngine && { newEngineSeed: getSeed() ?? 0 }),
       },
     });
+    // The new engine's games can't be saved yet, so this one must not write to an older save.
+    if (onNewEngine) rxSaveIdRef.current = null;
 
     // Create a new RxDB save for this session (fire-and-forget).
     // currentSeedStr() returns the seed that was already initialized for this
@@ -436,7 +442,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     // Skip for league season games (pendingGameSetup.disableSave === true) —
     // those are tracked via seasonGames records and must not appear in the
     // general Load Saved Game list. Career stats still commit via gameInstanceId.
-    if (!pendingGameSetup?.disableSave) {
+    if (!pendingGameSetup?.disableSave && !onNewEngine) {
       const setup: GameSaveSetup = {
         strategy,
         managedTeam,

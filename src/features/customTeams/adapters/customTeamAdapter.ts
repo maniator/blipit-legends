@@ -150,6 +150,7 @@ export function customTeamToPlayerOverrides(team: TeamWithRoster): TeamCustomPla
     };
     overrides[player.id] = {
       ...existing,
+      ...(player.pitchingRole ? { pitchingRole: player.pitchingRole } : {}),
       velocityMod: clampMod((pitching.velocity ?? 60) - 60),
       controlMod: clampMod((pitching.control ?? 60) - 60),
       movementMod: clampMod((pitching.movement ?? 60) - 60),

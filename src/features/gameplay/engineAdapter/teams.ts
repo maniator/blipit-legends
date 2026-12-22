@@ -1,0 +1,70 @@
+import type { LineupSpot, Player, Setup, TeamSheet } from "@blipit/engine";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
+import {
+  resolvePitcherHandedness,
+  resolvePlayerHandedness,
+} from "@feat/gameplay/context/handednessMatchup";
+import type { PlayerCustomization } from "@feat/gameplay/context/playerTypes";
+import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
+
+export type Side = 0 | 1;
+export const SIDES = [0, 1] as const;
+
+export const nameOf = (state: State, side: Side, id: string): string =>
+  state.playerOverrides[side][id]?.nickname ?? id.slice(0, 8);
+
+/** Only a pitcher marked as a starter may not come in from the bullpen. */
+const canRelieve = (player: PlayerCustomization | undefined): boolean =>
+  player?.pitchingRole !== "SP";
+
+const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Player => {
+  const hand = state.handednessByTeam[side][id];
+  const mods = state.resolvedMods[side][id] ?? ZERO_MODS;
+  return {
+    id,
+    name: nameOf(state, side, id),
+    bats: resolvePlayerHandedness(hand, id),
+    // The editor has one hand per player. Fielders who bat left mostly throw right.
+    throws: pitches ? resolvePitcherHandedness(hand, id) : "R",
+    ratings: {
+      contact: mods.contactMod,
+      power: mods.powerMod,
+      speed: mods.speedMod,
+      stamina: mods.staminaMod,
+      velocity: mods.velocityMod,
+      control: mods.controlMod,
+      movement: mods.movementMod,
+      fielding: 0,
+    },
+  };
+};
+
+const sheetFrom = (state: State, side: Side): TeamSheet => {
+  const lineup = state.lineupOrder[side];
+  const bench = state.rosterBench[side];
+  const pitchers = state.rosterPitchers[side];
+  const startingPitcher = pitchers[state.activePitcherIdx[side]];
+  const hitters = [...lineup, ...bench].map((id) => playerFrom(state, side, id, false));
+  const arms = pitchers.map((id) => playerFrom(state, side, id, true));
+  return {
+    id: state.teams[side],
+    name: state.teamLabels[side],
+    players: Object.fromEntries([...hitters, ...arms].map((player) => [player.id, player])),
+    lineup: lineup.map((id, i) => ({ id, spot: state.lineupPositions[side][i] as LineupSpot })),
+    startingPitcher,
+    bench,
+    bullpen: pitchers.filter(
+      (id) => id !== startingPitcher && canRelieve(state.playerOverrides[side][id]),
+    ),
+  };
+};
+
+/** What the engine needs to know before the first pitch, from the state that `setTeams` made. */
+export const setupFrom = (state: State, seed: number): Setup => ({
+  gameId: state.gameInstanceId ?? "",
+  seed,
+  teams: [sheetFrom(state, 0), sheetFrom(state, 1)],
+  rules: { innings: 9, extraInningRunner: true },
+  umpires: state.umpires,
+  tracks: false,
+});

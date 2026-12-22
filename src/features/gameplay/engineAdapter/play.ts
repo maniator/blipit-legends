@@ -1,0 +1,42 @@
+import type { Call, EventOf } from "@blipit/engine";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
+import type { BattedBallType } from "@feat/gameplay/context/pitchSimulation";
+import type { BaseIndex, MoveOrigin } from "@feat/gameplay/context/playEvents";
+
+/** Everything the engine reported about one pitch, or about an intentional walk. */
+export interface Play {
+  over: EventOf<"playOver">;
+  /** Null for an intentional walk, which needs no pitch. */
+  pitch: EventOf<"pitch"> | null;
+  call: Call | null;
+  /** The batter was told to bunt, and got the ball in play or fouled it off. */
+  bunt: boolean;
+  /** Base a runner left with the pitch. */
+  goingFrom: 0 | 1 | null;
+  misplayed: EventOf<"misplayed">[];
+}
+
+/** How a batted ball reads to a fan, from how fast and how steeply it left the bat. */
+export const contactOf = ({ over, bunt }: Play): BattedBallType | "bunt" | null => {
+  const { launch, landing } = over;
+  if (!launch) return null;
+  if (bunt) return "bunt";
+  if (launch.angle < 10) return launch.speed >= 40 ? "hard_grounder" : "weak_grounder";
+  if (launch.angle < 25) return "line_drive";
+  if (launch.angle > 50) return "pop_up";
+  return landing && Math.hypot(landing[0], landing[1]) >= 95 ? "deep_fly" : "medium_fly";
+};
+
+/** Did a fielder take the ball out of the air? */
+export const wasCaught = ({ over }: Play): boolean =>
+  over.ruling.outs.some((out) => out.how === "caught" || out.how === "infieldFly");
+
+/** Where someone stood before the play, or null for a player who wasn't in it. */
+export const startOf = (before: State, { over }: Play, id: string): MoveOrigin | null => {
+  if (id === over.batter) return "batter";
+  const base = before.baseRunnerIds.indexOf(id);
+  return base < 0 ? null : (base as BaseIndex);
+};
+
+export const battedIn = ({ over }: Play): number =>
+  over.ruling.runs.filter((run) => run.battedIn).length;

@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { GameAction } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { forgetStartedGame } from "@feat/saves/storage/startedGame";
 import { appLog } from "@shared/utils/logger";
@@ -49,6 +50,7 @@ export const useRxdbGameSync = (
 ): { captureProgress: () => GameProgress } => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver } = gameState;
+  const isNewEngineGame = useIsNewEngineGame();
 
   // Always-current ref of game state — read by effects without re-creating them.
   const gameStateRef = React.useRef(gameState);
@@ -94,6 +96,12 @@ export const useRxdbGameSync = (
     const eventAt = prevPitchKeyRef.current;
     prevPitchKeyRef.current = pitchKey;
 
+    if (isNewEngineGame) {
+      // These games aren't saved yet, and their moves must not end up in another game's save.
+      actionBufferRef.current.length = 0;
+      return;
+    }
+
     const saveId = rxSaveIdRef.current;
 
     // Keep the buffer intact until the save ID is available (createSave may
@@ -123,7 +131,7 @@ export const useRxdbGameSync = (
         appLog.error("useRxdbGameSync: failed to append events", err);
       });
     }
-  }, [pitchKey, rxSaveIdRef, actionBufferRef]);
+  }, [pitchKey, rxSaveIdRef, actionBufferRef, isNewEngineGame]);
 
   // Update progress on half-inning transitions — store a full stateSnapshot
   // so the save can be resumed without replaying all events.

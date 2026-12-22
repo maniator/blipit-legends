@@ -18,6 +18,8 @@ export type PlayerCustomization = {
   movementMod?: ModPreset;
   /** Shared stamina modifier (from batting stamina for non-pitchers; pitching stamina when present). */
   staminaMod?: ModPreset;
+  /** What a pitcher may be used for. Only starters can't come in from the bullpen. */
+  pitchingRole?: "SP" | "RP" | "SP/RP";
 };
 
 export type TeamCustomPlayerOverrides = Record<string, PlayerCustomization>;

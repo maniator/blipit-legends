@@ -3,6 +3,7 @@ import * as React from "react";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { computePitcherGameStats } from "@feat/careerStats/utils/computePitcherGameStats";
 import { useGameContext } from "@feat/gameplay/context/index";
+import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { appLog } from "@shared/utils/logger";
 import { getRngState, getSeed } from "@shared/utils/rng";
 import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
@@ -37,6 +38,7 @@ export const useGameHistorySync = (
 ): { isCommitting: boolean } => {
   const gameContext = useGameContext();
   const { gameOver } = gameContext;
+  const isNewEngineGame = useIsNewEngineGame();
 
   // True after we have successfully committed this game session.
   const committedRef = React.useRef(false);
@@ -55,6 +57,8 @@ export const useGameHistorySync = (
 
   React.useEffect(() => {
     if (!gameOver) return;
+    // Its numbers can't be stored yet: records keep to one engine until they know both.
+    if (isNewEngineGame) return;
     // Skip if: already committed, in-flight, or the game was already FINAL when loaded.
     if (committedRef.current || inFlightRef.current || alreadyFinalRef.current) return;
 
@@ -174,7 +178,7 @@ export const useGameHistorySync = (
         // Capped at 3 to prevent an infinite loop on persistent DB errors.
         setRetryCount((c) => (c < MAX_COMMIT_RETRIES ? c + 1 : c));
       });
-  }, [gameOver, rxSaveIdRef, retryCount]);
+  }, [gameOver, rxSaveIdRef, retryCount, isNewEngineGame]);
 
   // Reset the committed flag when a new save is loaded (rxSaveIdRef changes).
   // This ensures a new game session can be committed even within the same

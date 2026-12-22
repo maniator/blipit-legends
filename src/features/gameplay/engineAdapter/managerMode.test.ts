@@ -1,0 +1,623 @@
+import type { Situation } from "@blipit/engine";
+import type { State } from "@feat/gameplay/context/index";
+import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
+import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
+import { applyChoices, type ManagerChoices } from "@feat/gameplay/context/newEngine";
+import { describe, expect, it } from "vitest";
+
+import {
+  makeNewEngineTeams,
+  type NewEngineGame,
+  startNewEngineGame,
+  WATCHING,
+} from "@test/helpers/newEngine";
+
+/*
+ * The Manager Mode checklist in _bmad-output/planning-artifacts/new-engine/prd.md, on the new
+ * engine. "Same" works as in today's game; "fixed on purpose" is a difference listed there.
+ * Items about the panel, the countdown, sounds and notifications are in
+ * managerModeScreens.test.tsx.
+ */
+
+const runner = (id: string, pitcher = "H-arm1") => ({ id, pitcher, earned: true });
+const settings = (change: Partial<ManagerDecisionValues>): ManagerDecisionValues => ({
+  ...DEFAULT_MANAGER_DECISION_VALUES,
+  ...change,
+});
+
+/** Manages the visitors, who bat first. Everything but the named prompts is off. */
+const VISITORS = { managerMode: true, managedTeam: 0 as const };
+const HOSTS = { managerMode: true, managedTeam: 1 as const };
+const NOTHING = settings({
+  stealEnabled: false,
+  buntEnabled: false,
+  ibbEnabled: false,
+  pinchHitterEnabled: false,
+});
+
+/** Away batting, one pitch thrown long ago, so that only what a test sets up matters. */
+const midGame = (change: (now: Situation) => void = () => {}, fast = false): NewEngineGame => {
+  const teams = makeNewEngineTeams();
+  if (fast) for (const id of ["A1", "A2"]) teams.playerOverrides[0][id].speedMod = 20;
+  const game = startNewEngineGame(5, { playerOverrides: teams.playerOverrides });
+  game.pitch();
+  game.arrange((now) => {
+    Object.assign(now, { inning: 1, batting: 0, outs: 0, balls: 0, strikes: 0, asked: ["met"] });
+    now.bases = [null, null, null];
+    now.teams[0].up = 4;
+    change(now);
+  });
+  return game;
+};
+
+/** Throws pitches while `on` holds, saying no to every prompt but telling `asked` about it. */
+const playWhile = (
+  game: NewEngineGame,
+  choices: Partial<ManagerChoices>,
+  on: (view: State) => boolean,
+  asked: (kind: string) => void = () => {},
+): void => {
+  for (let i = 0; i < 2000 && !game.view().gameOver && on(game.view()); i++) {
+    const { pendingDecision } = game.pitch(choices);
+    if (!pendingDecision) continue;
+    asked(pendingDecision.kind);
+    game.send({ type: "skip_decision" });
+  }
+};
+
+const kind = (view: State) => view.pendingDecision?.kind ?? null;
+const lateAndClose = (now: Situation) => {
+  now.inning = 8;
+  now.score = [2, 3];
+};
+const stealSpot = (now: Situation) => {
+  now.bases[0] = runner("A1");
+};
+const pinchSpot = (now: Situation) => {
+  lateAndClose(now);
+  now.outs = 1;
+  now.bases[1] = runner("A3");
+};
+
+describe("prompts", () => {
+  it("1, same: a steal is offered with the next base open and fewer than two outs", () => {
+    expect(kind(midGame(stealSpot, true).pitch(VISITORS))).toBe("steal");
+    const twoOut = midGame((now) => {
+      stealSpot(now);
+      now.outs = 2;
+    }, true);
+    expect(kind(twoOut.pitch(VISITORS))).toBeNull();
+    const taken = midGame((now) => {
+      stealSpot(now);
+      now.bases[1] = runner("A2");
+      now.bases[2] = runner("A3");
+    }, true);
+    expect(kind(taken.pitch(VISITORS))).not.toBe("steal");
+  });
+
+  it("2, fixed on purpose: the steal chance is the engine's own forecast, as a whole percent", () => {
+    const game = midGame(stealSpot, true);
+    const shown = game.pitch(VISITORS).pendingDecision;
+    const { open } = game.session().running.game;
+    expect(open?.kind).toBe("steal");
+    const chance = open?.kind === "steal" ? open.context.chance : 0;
+    expect(shown).toEqual({ kind: "steal", base: 0, successPct: Math.round(chance * 100) });
+  });
+
+  it.each([
+    { outs: 0, base: 0, offered: true },
+    { outs: 0, base: 1, offered: true },
+    { outs: 1, base: 1, offered: true },
+    { outs: 1, base: 0, offered: false },
+  ])("3, same: bunt with $outs out and a runner on base $base: $offered", (at) => {
+    const game = midGame((now) => {
+      now.inning = 6;
+      now.outs = at.outs;
+      now.bases[at.base] = runner("A3");
+    });
+    const decisionValues = settings({ stealEnabled: false });
+    expect(kind(game.pitch({ ...VISITORS, decisionValues }))).toBe(at.offered ? "bunt" : null);
+  });
+
+  it("3, same: a bunt is played at once", () => {
+    const game = midGame((now) => {
+      now.inning = 6;
+      now.bases[0] = runner("A3");
+    });
+    const decisionValues = settings({ stealEnabled: false });
+    const { pitchKey } = game.pitch({ ...VISITORS, decisionValues });
+    const after = game.send({ type: "bunt_attempt", payload: { strategy: "balanced" } });
+    expect(after.pitchKey).toBe(pitchKey + 1);
+    expect(game.log).toContain("Batter squares to bunt...");
+    expect(after.atBatPitches?.at(-1)?.bunt).toBe(true);
+    expect(after.decisionLog).toContain(`${pitchKey}:bunt`);
+  });
+
+  it("4, fixed on purpose: a batter told to take on 3-0 never swings", () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const game = midGame((now) => {
+        now.balls = 3;
+        now.pitchNo = seed * 100;
+      });
+      expect(kind(game.pitch(VISITORS))).toBe("count30");
+      const { pitchKey } = game.view();
+      const told = game.send({ type: "set_one_pitch_modifier", payload: "take" });
+      expect(told).toMatchObject({ onePitchModifier: "take", pendingDecision: null, pitchKey });
+      game.pitch(VISITORS);
+      const event = game.events().find((e) => e.kind === "pitch" && e.before.pitchKey === pitchKey);
+      expect(event).toMatchObject({ kind: "pitch", swung: false });
+    }
+  });
+
+  it("5, same: a batter can protect the plate on 0-2", () => {
+    const game = midGame((now) => {
+      now.strikes = 2;
+    });
+    expect(kind(game.pitch(VISITORS))).toBe("count02");
+    expect(game.send({ type: "set_one_pitch_modifier", payload: "protect" }).onePitchModifier).toBe(
+      "protect",
+    );
+  });
+
+  const walkSpot = (now: Situation) => {
+    lateAndClose(now);
+    now.outs = 2;
+    now.bases[1] = runner("A3");
+  };
+  it("6, fixed on purpose: the fielding manager is asked about an intentional walk", () => {
+    expect(kind(midGame(walkSpot).pitch(VISITORS))).toBeNull();
+    const game = midGame(walkSpot);
+    expect(kind(game.pitch(HOSTS))).toBe("ibb");
+    const after = game.send({ type: "intentional_walk" });
+    expect(after.baseRunnerIds).toEqual(["A5", "A3", null]);
+    expect(game.log.at(-1)).toBe("Hosts manager issues an intentional walk.");
+    expect(after.playLog.at(-1)).toMatchObject({ playerId: "A5", runs: 0 });
+  });
+
+  it("7, same: a pinch hitter is offered late, with a runner in scoring position", () => {
+    expect(kind(midGame(pinchSpot).pitch(VISITORS))).toBe("pinch_hitter");
+    const early = midGame((now) => {
+      pinchSpot(now);
+      now.inning = 6;
+    });
+    expect(kind(early.pitch(VISITORS))).not.toBe("pinch_hitter");
+    const counted = midGame((now) => {
+      pinchSpot(now);
+      now.balls = 1;
+    });
+    expect(kind(counted.pitch(VISITORS))).not.toBe("pinch_hitter");
+  });
+
+  it("8, same: the pinch-hitter prompt ranks the bench and tells the matchup and tiredness", () => {
+    const game = midGame((now) => {
+      pinchSpot(now);
+      now.teams[0].turns = { A5: 3 };
+    });
+    const asked = game.pitch(VISITORS).pendingDecision;
+    if (asked?.kind !== "pinch_hitter") throw new Error("not asked");
+    const { open } = game.session().running.game;
+    const ranked = open?.kind === "pinchHitter" ? open.context.bench : [];
+    expect(asked.candidates.map(({ id }) => id)).toEqual(ranked);
+    expect(new Set(ranked)).toEqual(new Set(["A-bench1", "A-bench2", "A-bench3"]));
+    expect(asked).toMatchObject({
+      lineupIdx: 4,
+      pitcherHandedness: "R",
+      currentBatterMatchupDeltaPct: -5,
+      currentBatterPlateAppearances: 3,
+    });
+    const lefty = asked.candidates.find(({ id }) => id === "A-bench2");
+    expect(lefty).toMatchObject({ handedness: "L", matchupDeltaPct: 8, name: "A Bench 2" });
+  });
+
+  it("8, same: sending a pinch hitter up answers the prompt", () => {
+    const game = midGame(pinchSpot);
+    const { pitchKey } = game.pitch(VISITORS);
+    game.send({
+      type: "make_substitution",
+      payload: { teamIdx: 0, kind: "batter", lineupIdx: 4, benchPlayerId: "A-bench2" },
+    });
+    const after = game.send({ type: "set_pinch_hitter_strategy", payload: "contact" });
+    expect(after).toMatchObject({ pendingDecision: null, pinchHitterStrategy: "contact" });
+    expect(after.lineupOrder[0][4]).toBe("A-bench2");
+    expect(game.log.slice(-2)).toEqual([
+      "Visitors: A Bench 2 in for A SS.",
+      "Visitors manager: Pinch hitter in — playing contact strategy.",
+    ]);
+    expect(after.decisionLog).toEqual([
+      `${pitchKey}:pinch:contact`,
+      `${pitchKey}:sub:bat:A5:A-bench2`,
+    ]);
+    expect(game.events().at(-1)).toMatchObject({ kind: "pinch_hitter", inId: "A-bench2" });
+  });
+
+  it.each(["contact", "patient", "power", "aggressive", "balanced"])(
+    "9, same: with nobody left on the bench the batter can hit by the %s style",
+    (style) => {
+      const game = midGame((now) => {
+        pinchSpot(now);
+        now.teams[0].bench = [];
+      });
+      expect(game.pitch(VISITORS).pendingDecision).toMatchObject({ candidates: [] });
+      const after = game.send({ type: "set_pinch_hitter_strategy", payload: style });
+      expect(after).toMatchObject({ pendingDecision: null, pinchHitterStrategy: style });
+      expect(game.log.at(-1)).toBe(
+        `Visitors manager: Pinch hitter in — playing ${style} strategy.`,
+      );
+    },
+  );
+
+  it("10, same: the shift is off by default and asked once a half inning at 0-0", () => {
+    expect(kind(midGame().pitch(HOSTS))).toBeNull();
+    const decisionValues = settings({ defensiveShiftEnabled: true });
+    const game = midGame();
+    expect(kind(game.pitch({ ...HOSTS, decisionValues }))).toBe("defensive_shift");
+    const on = game.send({ type: "set_defensive_shift", payload: true });
+    expect(on).toMatchObject({ defensiveShift: true, defensiveShiftOffered: true });
+    expect(game.log.at(-1)).toBe(
+      "Hosts manager: Defensive shift deployed — outfield repositioned.",
+    );
+    const more: string[] = [];
+    playWhile(
+      game,
+      { ...HOSTS, decisionValues },
+      (view) => view.atBat === 0,
+      (one) => more.push(one),
+    );
+    expect(more).not.toContain("defensive_shift");
+    expect(game.view().defensiveShift).toBe(false);
+  });
+
+  it("11, same: a walk and a steal are never on offer at once", () => {
+    for (const outs of [0, 1, 2])
+      for (const base of [0, 1])
+        for (const choices of [VISITORS, HOSTS]) {
+          const game = midGame((now) => {
+            lateAndClose(now);
+            now.outs = outs;
+            now.bases[base] = runner("A1");
+          }, true);
+          expect(kind(game.pitch(choices))).not.toBe("ibb_or_steal");
+        }
+  });
+
+  it("12, same: steal comes before pinch hitter, and pinch hitter before bunt", () => {
+    const everything = () =>
+      midGame((now) => {
+        lateAndClose(now);
+        now.bases[0] = runner("A1");
+        now.bases[2] = runner("A3");
+      }, true);
+    expect(kind(everything().pitch(VISITORS))).toBe("steal");
+    const noSteal = settings({ stealEnabled: false });
+    expect(kind(everything().pitch({ ...VISITORS, decisionValues: noSteal }))).toBe("pinch_hitter");
+    const onlyBunt = settings({ stealEnabled: false, pinchHitterEnabled: false });
+    expect(kind(everything().pitch({ ...VISITORS, decisionValues: onlyBunt }))).toBe("bunt");
+  });
+
+  it("13, same: after one answer the same batter isn't asked again", () => {
+    const game = midGame((now) => {
+      now.inning = 6;
+      now.bases[0] = runner("A1");
+    }, true);
+    expect(kind(game.pitch(VISITORS))).toBe("steal");
+    const { batterIndex } = game.send({ type: "skip_decision" });
+    const more: string[] = [];
+    const sameBatter = (view: State) => view.atBat === 0 && view.batterIndex[0] === batterIndex[0];
+    // The pitch that brings up the next batter may not ask anything yet.
+    playWhile(game, VISITORS, sameBatter, (one) => more.push(one));
+    expect(more).toEqual([]);
+  });
+
+  it("14, same: the pitch after an intentional walk brings no batting prompt", () => {
+    const game = midGame((now) => {
+      walkSpot(now);
+      now.asked = ["met", "afterWalk"];
+      now.strikes = 2;
+    });
+    expect(kind(game.pitch(VISITORS))).toBeNull();
+  });
+});
+
+describe("waiting", () => {
+  it("15, same: nothing moves while a prompt is open", () => {
+    const game = midGame(stealSpot, true);
+    const asked = game.pitch(VISITORS);
+    for (let i = 0; i < 20; i++) expect(game.pitch(VISITORS)).toBe(asked);
+  });
+
+  it("20, same: an answer to a question that isn't open does nothing", () => {
+    const game = midGame(stealSpot, true);
+    const asked = game.pitch(VISITORS);
+    for (const action of [
+      { type: "bunt_attempt" },
+      { type: "intentional_walk" },
+      { type: "set_one_pitch_modifier", payload: "take" },
+      { type: "set_pinch_hitter_strategy", payload: "power" },
+      { type: "set_defensive_shift", payload: true },
+    ])
+      expect(game.send(action)).toBe(asked);
+    const answered = game.send({ type: "skip_decision" });
+    expect(game.send({ type: "steal_attempt", payload: { base: 0, successPct: 80 } })).toBe(
+      answered,
+    );
+  });
+});
+
+describe("settings", () => {
+  it("22, same: Manager Mode and the managed team can change in the middle of a game", () => {
+    const game = midGame(stealSpot, true);
+    expect(kind(game.pitch(VISITORS))).toBe("steal");
+    expect(kind(game.send(applyChoices({ ...WATCHING, managerMode: false })))).toBeNull();
+    expect(game.session().running.game.held).toEqual([]);
+    game.send(applyChoices({ ...WATCHING, ...HOSTS }));
+    expect(game.session().running.game.held).toEqual(["1:manager"]);
+  });
+
+  it.each(["balanced", "aggressive", "patient", "contact", "power"] as const)(
+    "23, same: the %s strategy can be chosen in the middle of a game",
+    (strategy) => {
+      const game = midGame();
+      game.pitch(VISITORS);
+      game.send(applyChoices({ ...WATCHING, ...VISITORS, strategy }));
+      expect(game.session().running.game.now.teams[0].strategy).toBe(strategy);
+    },
+  );
+
+  it("24, same: a steal is offered only above the chosen chance", () => {
+    const shown = midGame(stealSpot, true).pitch(VISITORS).pendingDecision;
+    const pct = shown?.kind === "steal" ? shown.successPct : 0;
+    const offeredAt = (stealMinOfferPct: number) =>
+      kind(
+        midGame(stealSpot, true).pitch({
+          ...VISITORS,
+          decisionValues: settings({ stealMinOfferPct }),
+        }),
+      );
+    expect(offeredAt(pct - 1)).toBe("steal");
+    expect(offeredAt(pct)).toBeNull();
+  });
+
+  it("24, same: the computer has a steal threshold of its own", () => {
+    const attempts = (aiStealThreshold: number) => {
+      const game = midGame(stealSpot, true);
+      game.pitch({ decisionValues: settings({ stealMinOfferPct: 99, aiStealThreshold }) });
+      return game.log.filter((line) => line.startsWith("Steal attempt")).length;
+    };
+    expect(attempts(65)).toBe(1);
+    expect(attempts(98)).toBe(0);
+  });
+
+  it.each([
+    { name: "steal", off: { stealEnabled: false }, spot: stealSpot, who: VISITORS },
+    {
+      name: "pinch_hitter",
+      off: { pinchHitterEnabled: false },
+      spot: pinchSpot,
+      who: VISITORS,
+    },
+    {
+      name: "ibb",
+      off: { ibbEnabled: false },
+      spot: (now: Situation) => {
+        pinchSpot(now);
+        now.outs = 2;
+      },
+      who: HOSTS,
+    },
+    {
+      name: "bunt",
+      off: { buntEnabled: false },
+      spot: (now: Situation) => {
+        now.inning = 6;
+        now.bases[0] = runner("A3");
+      },
+      who: VISITORS,
+    },
+  ])("25, same: $name can be switched off", ({ name, off, spot, who }) => {
+    expect(kind(midGame(spot, name === "steal").pitch(who))).toBe(name);
+    const decisionValues = settings(off);
+    expect(kind(midGame(spot, name === "steal").pitch({ ...who, decisionValues }))).not.toBe(name);
+  });
+
+  it("26, same: the slider says how soon the computer changes pitchers", () => {
+    const changedAt = (aiPitchingChangeAggressiveness: number, pitches: number) => {
+      const game = midGame((now) => {
+        now.inning = 7;
+        now.asked = [];
+        now.teams[1].pitches = pitches;
+        now.teams[1].battersFaced = Math.round(pitches / 4);
+      });
+      game.pitch({ decisionValues: settings({ aiPitchingChangeAggressiveness }) });
+      return game.log.some((line) => line.includes("now pitching"));
+    };
+    expect(changedAt(100, 80)).toBe(true);
+    expect(changedAt(0, 80)).toBe(false);
+    expect(changedAt(0, 130)).toBe(true);
+  });
+});
+
+const swap = (lineupIdx: number, benchPlayerId: string, more = {}) => ({
+  type: "make_substitution",
+  payload: { teamIdx: 0, kind: "batter", lineupIdx, benchPlayerId, strategy: "balanced", ...more },
+});
+
+describe("substitutions", () => {
+  it("29, same: a batter can be replaced in the middle of the count", () => {
+    const game = midGame((now) => {
+      now.balls = 2;
+      now.strikes = 1;
+    });
+    const after = game.send(swap(4, "A-bench1"));
+    expect(after).toMatchObject({ balls: 2, strikes: 1 });
+    expect(after.lineupOrder[0][4]).toBe("A-bench1");
+    expect(game.log.at(-1)).toBe("Visitors: A Bench 1 in for A SS.");
+  });
+
+  it("29, same: several changes can be made between two pitches", () => {
+    const game = midGame();
+    game.send(swap(0, "A-bench1"));
+    game.send(swap(1, "A-bench2"));
+    const after = game.send(swap(2, "A-bench3"));
+    expect(after.lineupOrder[0].slice(0, 3)).toEqual(["A-bench1", "A-bench2", "A-bench3"]);
+    expect(after.pitchKey).toBe(1);
+  });
+
+  it("30, same: nobody who left the game comes back", () => {
+    const game = midGame();
+    const after = game.send(swap(0, "A-bench1"));
+    expect(after.substitutedOut[0]).toEqual(["A1"]);
+    expect(after.rosterBench[0]).toContain("A1");
+    const lines = game.log.length;
+    expect(game.send(swap(1, "A1"))).toBe(after);
+    expect(game.log).toHaveLength(lines);
+  });
+
+  it("31, same: pitchers change at any time, and only relievers come in", () => {
+    const game = midGame();
+    const change = (pitcherIdx: number) =>
+      game.send({
+        type: "make_substitution",
+        payload: { teamIdx: 1, kind: "pitcher", pitcherIdx },
+      });
+    const before = game.view();
+    expect(change(4)).toBe(before);
+    const after = change(2);
+    expect(after.activePitcherIdx).toEqual([0, 2]);
+    expect(after).toMatchObject({ pitcherPitchCount: [0, 0], pitcherBattersFaced: [0, 0] });
+    expect(after.substitutedOut[1]).toEqual(["H-arm1"]);
+    expect(after.pitcherGameLog[1].map((line) => line.pitcherId)).toEqual(["H-arm1", "H-arm3"]);
+    expect(game.log.at(-1)).toBe("Hosts manager: H Arm 3 now pitching.");
+    expect(change(0)).toBe(after);
+  });
+
+  it("32, same: a change elsewhere leaves the open prompt, and its countdown, alone", () => {
+    const game = midGame(stealSpot, true);
+    const { pendingDecision } = game.pitch(VISITORS);
+    const after = game.send(swap(7, "A-bench1"));
+    expect(after.lineupOrder[0][7]).toBe("A-bench1");
+    expect(after.pendingDecision).toBe(pendingDecision);
+  });
+
+  it("32, same: the lineup panel can answer the pinch-hitter prompt, with no style", () => {
+    const game = midGame(pinchSpot);
+    game.pitch(VISITORS);
+    const after = game.send(swap(4, "A-bench1"));
+    expect(after).toMatchObject({ pendingDecision: null, pinchHitterStrategy: null });
+    expect(game.log.at(-1)).toBe("Visitors: A Bench 1 in for A SS.");
+  });
+
+  it("32, same: a used bench player leaves an open pinch-hitter prompt", () => {
+    const game = midGame(pinchSpot);
+    game.pitch(VISITORS);
+    const asked = game.send(swap(8, "A-bench1")).pendingDecision;
+    if (asked?.kind !== "pinch_hitter") throw new Error("not asked");
+    expect(asked.candidates.map(({ id }) => id).sort()).toEqual(["A-bench2", "A-bench3"]);
+  });
+
+  it("33, same: batters faced count up for the marks at 12 and 18", () => {
+    const game = startNewEngineGame(3);
+    playWhile(game, HOSTS, (view) => view.pitcherBattersFaced[1] < 12);
+    expect(game.view().pitcherBattersFaced[1]).toBeGreaterThanOrEqual(12);
+    expect(game.view().pitcherBattersFaced[1]).toBe(
+      Object.values(game.view().batterPlateAppearances[0]).reduce((a, b) => a + b, 0),
+    );
+  });
+
+  it("a pinch runner takes over the base, and the steal is asked again for them", () => {
+    const game = midGame(stealSpot, true);
+    game.pitch(VISITORS);
+    game.send({ type: "skip_decision" });
+    const after = game.send(swap(0, "A-bench1", { runnerId: "A1" }));
+    expect(after.baseRunnerIds).toEqual(["A-bench1", null, null]);
+    expect(game.log.at(-1)).toBe("Visitors: A Bench 1 in to run for A C at 1st.");
+    const decisionValues = settings({ stealMinOfferPct: 1 });
+    const asked = game.pitch({ ...VISITORS, decisionValues });
+    expect(kind(asked)).toBe("steal");
+    const { open } = game.session().running.game;
+    expect(open?.context).toMatchObject({ runner: "A-bench1" });
+  });
+
+  it("a pinch runner for someone who has left the bases changes nothing", () => {
+    const game = midGame();
+    const before = game.view();
+    expect(game.send(swap(0, "A-bench1", { runnerId: "A1" }))).toBe(before);
+  });
+});
+
+describe("computer manager", () => {
+  it("34, same: it picks a strategy from the situation", () => {
+    const styles = new Set<string>();
+    const game = startNewEngineGame(8);
+    while (!game.view().gameOver) {
+      game.pitch();
+      styles.add(game.session().running.game.now.teams[0].strategy);
+    }
+    expect(styles.size).toBeGreaterThan(1);
+  });
+
+  it("35, fixed on purpose: the same situation always brings the same decision", () => {
+    const play = (seed: number) => {
+      const game = midGame((now) => {
+        lateAndClose(now);
+        now.outs = 2;
+        now.bases[1] = runner("A3");
+        now.pitchNo = seed;
+      });
+      game.pitch({ decisionValues: settings({ stealEnabled: false }) });
+      return game.view().decisionLog;
+    };
+    const first = play(1);
+    for (let seed = 2; seed < 12; seed++) expect(play(seed)).toEqual(first);
+  });
+
+  it("36, same: it brings in a reliever and says why", () => {
+    const game = midGame((now) => {
+      now.asked = [];
+      now.teams[1].pitches = 130;
+      now.teams[1].battersFaced = 30;
+    });
+    const after = game.pitch();
+    expect(after.activePitcherIdx[1]).toBeGreaterThan(0);
+    expect(
+      game.log.some((line) =>
+        /^Hosts manager: H Arm [234] now pitching \(pitcher fatigue becoming a concern\)\.$/.test(
+          line,
+        ),
+      ),
+    ).toBe(true);
+    expect(after.decisionLog.some((entry) => entry.endsWith(":computer"))).toBe(true);
+  });
+
+  it("37, same: pitches tire a pitcher and turns at bat tire a hitter", () => {
+    const game = startNewEngineGame(4);
+    for (let i = 0; i < 40; i++) game.pitch({ decisionValues: NOTHING });
+    const { pitcherPitchCount, batterPlateAppearances } = game.view();
+    expect(pitcherPitchCount[0] + pitcherPitchCount[1]).toBe(40);
+    const turns = batterPlateAppearances.flatMap((team) => Object.values(team));
+    expect(Math.max(...turns)).toBeGreaterThan(0);
+  });
+});
+
+describe("records", () => {
+  it("38, fixed on purpose: the log has the computer's moves and unprompted changes too", () => {
+    const game = midGame(stealSpot, true);
+    game.pitch({ decisionValues: settings({ aiStealThreshold: 65 }) });
+    expect(game.view().decisionLog[0]).toMatch(/^1:steal:0:\d+:computer$/);
+    game.send(swap(7, "A-bench1"));
+    expect(game.view().decisionLog.at(-1)).toMatch(/^\d+:sub:bat:A8:A-bench1$/);
+  });
+
+  it("38, same: skipping a prompt is logged", () => {
+    const game = midGame(stealSpot, true);
+    game.pitch(VISITORS);
+    expect(game.send({ type: "skip_decision" }).decisionLog).toEqual(["1:skip"]);
+  });
+
+  it("39, same: a computer's steal is told, then explained", () => {
+    const game = midGame(stealSpot, true);
+    game.pitch({ decisionValues: settings({ aiStealThreshold: 65 }) });
+    const lines = game.log.slice(game.log.indexOf("Steal attempt from 1st..."));
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.at(-1)).toBe("The manager: high-percentage steal opportunity.");
+  });
+});

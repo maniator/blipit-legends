@@ -9,6 +9,12 @@ import {
 import { GameAction, LogAction, State, Strategy } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
+import {
+  applyChoices,
+  type ManagerChoices,
+  throwPitch,
+  useIsNewEngineGame,
+} from "@feat/gameplay/context/newEngine";
 import { resolvePitch } from "@feat/gameplay/context/pitchResolutionPipeline";
 import { detectDecision } from "@feat/gameplay/context/reducer";
 
@@ -41,9 +47,24 @@ export const usePitchDispatch = ({
   /** Runtime manager/AI decision tuning values. Defaults to DEFAULT_MANAGER_DECISION_VALUES. */
   decisionValues?: ManagerDecisionValues;
 }): (() => void) => {
+  const isNewEngineGame = useIsNewEngineGame();
+  const { gameInstanceId } = currentState;
+  // The settings are a new object on every render; only their contents matter.
+  const chosen = JSON.stringify({ managerMode, managedTeam, strategy, decisionValues });
+  const choices = React.useMemo(() => JSON.parse(chosen) as ManagerChoices, [chosen]);
+  // The new engine is told at once, so that a question that no longer applies goes away.
+  React.useEffect(() => {
+    if (isNewEngineGame) dispatch(applyChoices(choices));
+  }, [isNewEngineGame, gameInstanceId, choices, dispatch]);
+
   const handlePitch = React.useCallback(() => {
     if (currentState.gameOver) return;
     if (managerMode && currentState.pendingDecision) return;
+    // Both managers and every player decide inside the new engine.
+    if (isNewEngineGame) {
+      dispatch(throwPitch(choices));
+      return;
+    }
 
     // Defensive shift: offered once per half-inning when the managed team is FIELDING.
     // Respects the defensiveShiftEnabled knob.
@@ -238,6 +259,8 @@ export const usePitchDispatch = ({
     newRunner,
     strategy,
     decisionValues,
+    isNewEngineGame,
+    choices,
   ]);
 
   return handlePitch;
