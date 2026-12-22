@@ -130,6 +130,7 @@ export const STRIKEOUT_SWINGING = [
   "Down goes {batter}, on a nasty {pitch}.",
   "Swings through the {pitch}, and {batter} is gone.",
   "{pitcher} puts {batter} away. {outNumber}.",
+  "{ifRecorded}Swing and a miss! Strike three!",
 ];
 export const STRIKEOUT_LOOKING = [
   "Strike three called!",
@@ -139,6 +140,9 @@ export const STRIKEOUT_LOOKING = [
   "Called strike three, and {batter} can't believe it.",
   "{ifCorner}{pitcher} paints the corner, and {batter} is out on strikes.",
   "Took it for strike three. {outNumber}.",
+  "{ifRecorded}Strike three called! Didn't like it, but that's strike three.",
+  "{ifRecorded}Caught looking!",
+  "{ifRecorded}Took it for strike three.",
 ];
 export const STRIKEOUT_BUNT = ["Strike three, and {batter} is out of there."];
 export const WALK = [
@@ -149,6 +153,8 @@ export const WALK = [
   "A walk to {batter}.",
   "{batter} works the walk.",
   "{ifOutside}Outside, and {batter} has a free pass.",
+  "{ifRecorded}Ball four. That's a walk.",
+  "{ifRecorded}{ifEmpty}Ball four, and there's a runner at first.",
 ];
 export const WALK_FORCES_RUN = [
   "Ball four, and that forces in a run!",
@@ -160,4 +166,5 @@ export const INTENTIONAL_WALK = [
   "Four fingers from the dugout. {batter} is given first base.",
   "{field} {field:have} seen enough of {batter}. That's an intentional walk.",
   "No pitch to hit for {batter}. {field} will take their chances with the next one.",
+  "{ifRecorded}Four fingers from the dugout. That's an intentional walk.",
 ];

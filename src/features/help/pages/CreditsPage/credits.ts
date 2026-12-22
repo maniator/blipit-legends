@@ -106,6 +106,13 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         ...APACHE,
       },
       {
+        what: "Announcers Walt Brannigan and Josie Calder",
+        by: "The announcers' voices are made by AI. Performed with the VibeVoice model, copyright © Microsoft Corporation, in voices invented with Qwen3-TTS by the Qwen team. No real person's voice is copied.",
+        source: "https://huggingface.co/microsoft/VibeVoice-1.5B",
+        license: "MIT License",
+        licenseUrl: "https://huggingface.co/microsoft/VibeVoice-1.5B",
+      },
+      {
         what: "Real applause, cheers, crowds and clapping hands",
         by: "Freesound recordings by eeease, FoolBoyMedia, cognito perceptu, phillyfan972, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion, from the FSD50K collection. Cut and mixed.",
         source: "https://freesound.org",
