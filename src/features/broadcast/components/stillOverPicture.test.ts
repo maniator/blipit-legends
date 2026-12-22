@@ -10,7 +10,11 @@ const FREEZES = [
 
 it("nothing drawn over the 3D picture animates opacity or transform", () => {
   const files = readdirSync(__dirname, { recursive: true, encoding: "utf8" }).filter(
-    (file) => /\.tsx?$/.test(file) && !file.includes(".test."),
+    (file) =>
+      /\.tsx?$/.test(file) &&
+      !file.includes(".test.") &&
+      // Radio has no 3D picture to freeze.
+      !file.startsWith("RadioScreen"),
   );
   expect(files.length).toBeGreaterThan(30);
   const offenders = files.filter((file) => {

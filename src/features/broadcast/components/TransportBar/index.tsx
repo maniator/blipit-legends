@@ -7,7 +7,7 @@ import { CAMERA_OPTIONS, PACING_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
 import { Bar, ManagerLabel, QuickSelects } from "./styles";
 
-export type PanelName = "manager" | "settings";
+export type PanelName = "manager" | "settings" | "seat" | "more";
 
 type Props = {
   playback: PlaybackControls;
@@ -52,15 +52,17 @@ const TransportBar: React.FunctionComponent<Props> = ({
       >
         <Icon name="skip" />
       </IconButton>
-      <IconButton
-        type="button"
-        onClick={onReplay ?? undefined}
-        disabled={!onReplay}
-        aria-label="Replay the last play"
-        title="Replay"
-      >
-        <Icon name="replay" />
-      </IconButton>
+      {settings.watching !== "radio" && (
+        <IconButton
+          type="button"
+          onClick={onReplay ?? undefined}
+          disabled={!onReplay}
+          aria-label="Replay the last play"
+          title="Replay"
+        >
+          <Icon name="replay" />
+        </IconButton>
+      )}
       <QuickSelects>
         <SelectBox
           value={settings.pacing}
@@ -75,17 +77,19 @@ const TransportBar: React.FunctionComponent<Props> = ({
             </option>
           ))}
         </SelectBox>
-        <SelectBox
-          value={settings.camera}
-          onChange={(e) => onSettingsChange({ camera: e.target.value as CameraChoice })}
-          aria-label="Camera"
-        >
-          {CAMERA_OPTIONS.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectBox>
+        {settings.watching === "tv" && (
+          <SelectBox
+            value={settings.camera}
+            onChange={(e) => onSettingsChange({ camera: e.target.value as CameraChoice })}
+            aria-label="Camera"
+          >
+            {CAMERA_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </SelectBox>
+        )}
       </QuickSelects>
       <IconButton
         type="button"
@@ -105,6 +109,15 @@ const TransportBar: React.FunctionComponent<Props> = ({
         title="Settings"
       >
         <Icon name="settings" />
+      </IconButton>
+      <IconButton
+        type="button"
+        onClick={() => onTogglePanel("more")}
+        aria-expanded={openPanel === "more"}
+        aria-label="More"
+        title="More"
+      >
+        <Icon name="more" />
       </IconButton>
     </Bar>
   );

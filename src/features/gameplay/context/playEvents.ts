@@ -4,6 +4,7 @@ import { appLog } from "@shared/utils/logger";
 
 import type { BattedBallRecord } from "./ballInPlay";
 import type { GameAction, State } from "./gameStateTypes";
+import type { PitchLocation } from "./pitchLocation";
 import type { BattedBallType } from "./pitchSimulation";
 import { resolveBatterPlayerId } from "./resolveBatterPlayerId";
 
@@ -68,6 +69,11 @@ export interface PitchEvent extends PlayEventBase {
   batterId: string;
   pitcherId: string | null;
   pitchType: PitchType | null;
+  /**
+   * Where it crossed the plate; null when the simulator recorded none. An intentional walk has a
+   * fixed spot far outside, which was never thrown: do not draw it.
+   */
+  location: PitchLocation | null;
   outcome: PitchOutcome;
   swung: boolean;
   /** How the ball came off the bat; null when it was not put in play. */
@@ -310,6 +316,7 @@ const derivePitch = (base: PlayEventBase, action: GameAction): PitchEvent => {
     batterId,
     pitcherId: activePitcherId(before),
     pitchType: payload.pitchType ?? null,
+    location: after.atBatPitches?.at(-1)?.location ?? null,
     runs,
     endsHalf,
     endsGame: after.gameOver,

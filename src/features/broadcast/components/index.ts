@@ -3,6 +3,7 @@ export type {
   BroadcastOverlayProps,
   FullscreenControls,
   ManagerControls,
+  MoreItem,
   PlaybackControls,
   ReplayControls,
 } from "./props";

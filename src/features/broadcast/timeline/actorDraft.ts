@@ -11,13 +11,15 @@ import {
 } from "@feat/broadcast/motion";
 import type { MotionMarker, MotionName, MotionParams } from "@feat/broadcast/motion/types";
 
-import { heightScaleOf, styleOf } from "./cosmetic";
+import { heightScaleOf, personOf, styleOf } from "./cosmetic";
 import { offsetBy, travel } from "./route";
 import type { ActorFrame, HandKind } from "./sampling";
 import { handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";
-import type { ActorRole, ActorTrack } from "./types";
+import type { ActorRole, ActorTrack, ReachConstraint } from "./types";
 
 export const FOREVER = 1e6;
+/** Everybody shakes with the right hand, whichever one he throws with. */
+const RIGHT_HANDED: ReadonlySet<MotionName> = new Set(["handshake", "walk_greet"]);
 const ORIGIN: Vec3 = [0, 0, 0];
 
 export interface Placement {
@@ -53,11 +55,23 @@ interface Move {
   then?: MotionName;
   from?: number;
   carry?: boolean;
+  /** Where the way came from and where it goes on to, so two moves in a row make one curve. */
+  behind?: GroundPoint;
+  onward?: GroundPoint;
   /** Force a gait instead of choosing one from the speed. */
   gait?: MotionName;
 }
 
-const gaitFor = (speed: number): MotionName => (speed < 2.3 ? "walk" : speed < 5 ? "jog" : "run");
+/** With time to spare, people first turn round, radians, and then set off. */
+const TURN_FIRST = 1.7;
+/** Metres a second and seconds: with faster or shorter than this left, there is no time for that. */
+const HURRY = 5;
+const LEISURE = 1.5;
+
+/** Fastest that is still a walk, metres a second. */
+const WALKING = 2.3;
+const gaitFor = (speed: number): MotionName =>
+  speed < WALKING ? "walk" : speed < 5 ? "jog" : "run";
 
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
@@ -94,6 +108,11 @@ export class ActorDraft {
   where(t: number): Placement {
     const { at, yaw } = sampleRoot(this.fresh(), t);
     return { at, yaw };
+  }
+
+  /** Metres a second. */
+  speedAt(t: number): number {
+    return sampleRoot(this.fresh(), t).speed;
   }
 
   /** When the journey planned so far ends. */
@@ -141,19 +160,23 @@ export class ActorDraft {
     return here;
   }
 
-  private params(target?: Vec3): MotionParams {
-    const params: MotionParams = { side: this.side, style: styleOf(this.track.playerId) };
+  private params(motion: MotionName, target?: Vec3): MotionParams {
+    const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
+    const params: MotionParams = { side, style: styleOf(personOf(this.track)) };
     return target ? { ...params, target } : params;
   }
 
   private push(motion: MotionName, t0: number, t1: number, offset: number, target?: Vec3): void {
     const kept = this.track.segments.filter((s) => s.t0 < t0);
     if (kept.length) kept[kept.length - 1] = { ...kept[kept.length - 1], t1: t0 };
-    this.track.segments = [...kept, { t0, t1, motion, offset, params: this.params(target) }];
+    const params = motion.startsWith("rail_")
+      ? { ...this.params(motion, target), height: this.scale }
+      : this.params(motion, target);
+    this.track.segments = [...kept, { t0, t1, motion, offset, params }];
   }
 
   loop(motion: MotionName, t: number): void {
-    this.push(motion, t, FOREVER, styleOf(this.track.playerId) * 2);
+    this.push(motion, t, FOREVER, styleOf(personOf(this.track)) * 2);
   }
 
   /** A motion with its own displacement hands the path over to where the body ended up. */
@@ -165,7 +188,7 @@ export class ActorDraft {
   ): void {
     if (!isLocomotion(motion)) {
       const here = this.cut(end);
-      const exit = getMotionExit(motion, this.params(target));
+      const exit = getMotionExit(motion, this.params(motion, target));
       this.track.path.push({
         t: end,
         at: offsetBy(here.at, here.yaw, exit.x * this.scale, exit.z * this.scale),
@@ -192,7 +215,7 @@ export class ActorDraft {
 
   /** Plays a motion so that its marker falls exactly at `at`. Returns when it ends. */
   sync({ motion, marker, at, then = "stand", target }: MarkedMotion): number {
-    const info = getMotionInfo(motion, this.params());
+    const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
     const t0 = Math.max(0, at - lead);
     const end = at - lead + info.duration;
@@ -203,7 +226,7 @@ export class ActorDraft {
   }
 
   lasts(motion: MotionName): number {
-    return getMotionInfo(motion, this.params()).duration;
+    return getMotionInfo(motion, this.params(motion)).duration;
   }
 
   /** Small things people do while they wait, from `from` until `until`, then the resting pose. */
@@ -224,8 +247,29 @@ export class ActorDraft {
     this.loop(first?.motion ?? "stand", until);
   }
 
-  play(motion: MotionName, t: number, then: MotionName = "stand"): number {
-    const end = t + this.lasts(motion);
+  /** Plays every recording left for right. */
+  get mirrored(): boolean {
+    return this.side === "L";
+  }
+
+  /** Plays a recording on the spot, chosen by `style`, cut short at `until`. */
+  act(
+    motion: MotionName,
+    t: number,
+    { style, until, then }: { style: number; until: number; then: MotionName },
+  ): void {
+    const { duration } = getMotionInfo(motion, { style });
+    const from = Math.max(0, t);
+    this.push(motion, from, Math.min(until, t + duration), from - t);
+    const { segments } = this.track;
+    const last = segments[segments.length - 1];
+    last.params = { ...last.params, style };
+    if (last.t1 < FOREVER) this.loop(then, last.t1);
+  }
+
+  /** Plays a motion once, or its first `longest` seconds. Returns when it ends. */
+  play(motion: MotionName, t: number, then: MotionName = "stand", longest = Infinity): number {
+    const end = t + Math.min(longest, this.lasts(motion));
     this.interrupt(t);
     this.push(motion, t, end, 0);
     this.finish(motion, { t0: t, end }, then);
@@ -234,7 +278,7 @@ export class ActorDraft {
 
   /** Where to stand, facing `yaw`, so that this motion's marker lands on a world point. */
   spotFor(motion: MotionName, marker: MotionMarker, point: Vec3, yaw: number): GroundPoint {
-    const p = getMotionPoint(motion, marker, this.params()) ?? ORIGIN;
+    const p = getMotionPoint(motion, marker, this.params(motion)) ?? ORIGIN;
     return offsetBy([point[0], point[2]], yaw, -p[0] * this.scale, -p[2] * this.scale);
   }
 
@@ -245,7 +289,7 @@ export class ActorDraft {
     { at, yaw }: Placement,
     target?: Vec3,
   ): Vec3 {
-    const p = getMotionPoint(motion, marker, this.params(target)) ?? ORIGIN;
+    const p = getMotionPoint(motion, marker, this.params(motion, target)) ?? ORIGIN;
     const [x, z] = offsetBy(at, yaw, p[0] * this.scale, p[2] * this.scale);
     return [x, groundHeight(...at) + p[1] * this.scale, z];
   }
@@ -261,20 +305,34 @@ export class ActorDraft {
   }
 
   /** Travels a route and arrives at `t1`. */
-  go({ t0, t1, via, yaw, then = "stand", from, carry, gait }: Move): void {
+  go({ t0, t1, via, yaw, then = "stand", from, carry, behind, onward, gait }: Move): void {
     const here = this.cut(t0);
-    const moved = travel([here.at, ...via], { t0, t1, from, carry });
+    const moved = travel([here.at, ...via], { t0, t1, from, carry, behind, onward });
     if (!moved) {
       if (yaw !== undefined) this.face(t0, yaw);
       this.loop(then, t0);
       return;
     }
     const { keys, topSpeed } = moved;
+    const heading = moved.keys[0].yaw ?? here.yaw;
+    const round = Math.abs(turnBy(0, heading - here.yaw, 1));
+    const left = t1 - t0 - turnSeconds(round);
+    const unhurried = left > LEISURE && (topSpeed * (t1 - t0)) / left < HURRY;
+    if (round > TURN_FIRST && topSpeed > WALKING && unhurried && !from) {
+      const set = this.face(t0, heading);
+      this.loop("stand", t0);
+      this.go({ t0: set, t1, via, yaw, then, carry, behind, onward, gait });
+      return;
+    }
     // Turn into the run over the first steps instead of snapping.
-    const turned = keys.map((k) => ({
-      ...k,
-      yaw: turnBy(here.yaw, k.yaw ?? here.yaw, Math.min(1, (k.t - t0) / 0.45)),
-    }));
+    const turning = 0.45 + 0.3 * Math.max(0, round / (Math.PI / 2) - 1);
+    // Followed all the way round: past half a circle the shortest way would change sides.
+    let toward = here.yaw;
+    const turned = keys.map((k) => {
+      toward = turnBy(toward, k.yaw ?? toward, 1);
+      const share = Math.min(1, (k.t - t0) / turning);
+      return { ...k, yaw: here.yaw + (toward - here.yaw) * share };
+    });
     this.track.path.push(...turned);
     this.push(gait ?? gaitFor(topSpeed), t0, t1, 0);
     this.loop(then, t1);
@@ -294,8 +352,14 @@ export class ActorDraft {
     );
   }
 
-  reach(hand: HandKind, t: number, target: Vec3, ease = 0.3): void {
-    this.track.reaches.push({ t, hand, target, ease });
+  reach(
+    hand: HandKind,
+    t: number,
+    target: Vec3 | null,
+    ease = 0.3,
+    like?: ReachConstraint["like"],
+  ): void {
+    this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
   }
 
   hand(hand: HandKind, t: number): Vec3 {

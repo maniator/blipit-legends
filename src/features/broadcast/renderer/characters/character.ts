@@ -17,6 +17,8 @@ import { assemble, liningOf } from "./assemble";
 import type { CharacterAssets, Level } from "./assets";
 import { createDecals } from "./decals";
 import { EXPRESSIONS, LivingFace } from "./expression";
+import { lipsOf } from "./habits/lips";
+import { MouthProps } from "./habits/MouthProps";
 import { createIdentity } from "./identity";
 import { createKitMaterial, createSkinMaterial } from "./materials";
 import { createOutfit } from "./outfit";
@@ -149,6 +151,7 @@ export const createCharacter = (
   const head = rig.bone("head");
   const toHead = new Matrix4();
   const target = new Vector3();
+  let mouth: MouthProps | null = null;
 
   return {
     object,
@@ -169,9 +172,12 @@ export const createCharacter = (
         gaze = [Math.atan2(target.x, target.z), Math.atan2(target.y, flat)];
       }
       living.update(cue, gaze);
+      if (cue.habit?.act && !mouth)
+        mouth = new MouthProps(spec.id, object, head, lipsOf(face.heads.get("near")!));
+      mouth?.update(cue);
       EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
     },
-    setBat: (direction) => {
+    setBat: (direction, held) => {
       if (!direction) {
         if (bat) bat.visible = false;
         return;
@@ -188,7 +194,8 @@ export const createCharacter = (
       locate("l", turn);
       locate("r", turn);
       // The hand nearer the knob holds the bat; one-handed carries keep whoever had it.
-      if (at.l.distanceTo(at.r) < TWO_HANDED) {
+      if (held) bottom = held;
+      else if (at.l.distanceTo(at.r) < TWO_HANDED) {
         const lead = at.l.dot(along) - at.r.dot(along);
         if (Math.abs(lead) > 0.02) bottom = lead < 0 ? "l" : "r";
       }
@@ -198,7 +205,11 @@ export const createCharacter = (
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },
-    setDistance,
+    setDistance: (metres) => {
+      // Whoever is close enough for a face gets one right after this.
+      mouth?.hide();
+      setDistance(metres);
+    },
     dispose: () => {
       if (disposed) return;
       disposed = true;
@@ -206,6 +217,7 @@ export const createCharacter = (
       for (const meshes of levels.values()) meshes.forEach((m) => m.geometry.dispose());
       levels.clear();
       bat?.geometry.dispose();
+      mouth?.dispose();
       kit.dispose();
       skin.dispose();
       decals?.dispose();

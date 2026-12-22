@@ -155,14 +155,17 @@ export const disposeAssets = ({ textures, faces }: CharacterAssets): void => {
 export const loadCharacterAssets = async (options: {
   quality: QualityLevel;
   baseUrl: string;
+  /** Fetch only these faces, for a picture of a few known people. */
+  faces?: readonly string[];
   onProgress?: (fraction: number) => void;
   signal?: AbortSignal;
 }): Promise<CharacterAssets> => {
   const { quality, baseUrl, onProgress, signal } = options;
   const root = `${baseUrl.replace(/\/$/, "")}/broadcast/characters`;
   const levels = LEVELS_BY_QUALITY[quality];
+  const cast = people.filter(({ face }) => !options.faces || options.faces.includes(face));
   const names = Object.keys(TEXTURES) as (keyof CharacterTextures)[];
-  const total = levels.length * MODELS.length + names.length + people.length * 3;
+  const total = levels.length * MODELS.length + names.length + cast.length * 3;
   let done = 0;
   const track = async <T>(work: Promise<T>): Promise<T> => {
     const result = await work;
@@ -197,7 +200,7 @@ export const loadCharacterAssets = async (options: {
     const [sets, maps, faces] = await Promise.all([
       Promise.all(levels.map(loadParts)),
       Promise.all(names.map((name) => texture(TEXTURES[name]))),
-      Promise.all(people.map(({ face }) => loadFace(face))),
+      Promise.all(cast.map(({ face }) => loadFace(face))),
     ]);
     return {
       levels: new Map(sets),

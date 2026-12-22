@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 
 import {
   type Decision,
@@ -48,6 +48,105 @@ test.describe("Manager Mode", () => {
 
     // Decision panel should close once the action is dispatched.
     await expect(page.getByTestId("manager-decision-panel")).not.toBeVisible({ timeout: 5_000 });
+  });
+
+  test("a waiting decision waits as long as the game is paused", async ({ page }) => {
+    await page.clock.install();
+    await loadFixture(page, "pending-decision.json");
+    const panel = page.getByTestId("manager-decision-panel");
+    await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
+
+    await page.getByTestId("pause-play-button").click();
+    await expect(panel).toContainText("timer paused");
+    const left = await panel.getByRole("progressbar").getAttribute("aria-valuenow");
+    await page.clock.runFor(30_000);
+    await expect(panel.getByRole("progressbar")).toHaveAttribute("aria-valuenow", left!);
+
+    await page.getByTestId("pause-play-button").click();
+    await expect(panel).toContainText("auto-skip");
+    await page.clock.runFor(12_000);
+    await expect(panel).not.toBeVisible();
+  });
+
+  const secondsLeft = (panel: Locator) =>
+    panel.getByRole("progressbar").getAttribute("aria-valuenow");
+
+  const COVERS: [name: string, opener: RegExp][] = [
+    ["Decision Tuning", /Decision Tuning/],
+    ["the help page", /How to play/],
+  ];
+  for (const [name, opener] of COVERS) {
+    test(`a waiting decision is not skipped behind ${name} on a phone`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.clock.install();
+      await loadFixture(page, "pending-decision.json");
+      const panel = page.getByTestId("manager-decision-panel");
+      await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
+
+      await page.getByRole("button", { name: opener }).first().click();
+      await expect(panel).toContainText("timer paused");
+      const left = await secondsLeft(panel);
+      await page.clock.runFor(30_000);
+      expect(await secondsLeft(panel)).toBe(left);
+
+      await page.keyboard.press("Escape");
+      await expect(panel).toContainText("auto-skip");
+      expect(Number(await secondsLeft(panel))).toBeGreaterThanOrEqual(Number(left) - 1);
+    });
+  }
+
+  test("Decision Tuning never hides a running clock when the phone is turned", async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.clock.install();
+    await loadFixture(page, "pending-decision.json");
+    const panel = page.getByTestId("manager-decision-panel");
+    await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
+
+    // Sideways the decision stays in front of the open panel, and can be answered.
+    await page.getByRole("button", { name: /Decision Tuning/ }).click();
+    const skip = panel.getByRole("button", { name: "Skip" });
+    await expect(skip).toBeInViewport({ ratio: 0.99 });
+    await skip.click({ trial: true });
+
+    // Upright the panel covers it.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(panel).toContainText("timer paused");
+  });
+
+  for (const [width, height] of [
+    [1280, 650],
+    [1000, 700],
+  ]) {
+    test(`a decision comes into view under an open panel at ${width}x${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await loadFixture(page, "pending-decision.json");
+      const panel = page.getByTestId("manager-decision-panel");
+      await expect(panel).toBeVisible({ timeout: 10_000 });
+      await page.getByRole("button", { name: /Decision Tuning/ }).click();
+      await page.getByRole("button", { name: /Substitution/ }).click();
+      await panel.getByRole("button", { name: "Skip" }).click();
+      await page.getByRole("main").evaluate((main) => {
+        main.scrollTo(0, 0);
+        window.scrollTo(0, 0);
+      });
+      // The game goes on by itself; the next question must be in plain sight.
+      await expect(panel).toBeVisible({ timeout: 60_000 });
+      await expect(panel).toBeInViewport({ ratio: 0.99 });
+      await expect(panel).toContainText("auto-skip");
+    });
+  }
+
+  test("closing Decision Tuning after turning the phone resumes the game", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await startGameViaPlayBall(page, { seed: "turned" });
+    await page.getByRole("button", { name: /Decision Tuning/ }).click();
+    const pause = page.getByTestId("pause-play-button");
+    await expect(pause).toHaveAttribute("aria-label", "Resume game");
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.keyboard.press("Escape");
+    await expect(pause).toHaveAttribute("aria-label", "Pause game");
   });
 
   test("the pinch hitter list can be read and stays inside its panel", async ({ page }) => {
@@ -129,7 +228,8 @@ test.describe("Manager Mode", () => {
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toBeVisible({ timeout: 10_000 });
       // Stops the ten-second countdown, so that every size sees the same decision.
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+      // The clock runs on until it is told to stop, which takes a slow machine a while.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 
       for (const [width, height] of PHONES) {
         await test.step(`${width}x${height}`, async () => {
@@ -157,7 +257,8 @@ test.describe("Manager Mode", () => {
     await page.clock.install();
     await importDecision(page, TIRED_BATTER);
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    // The clock runs on until it is told to stop, which takes a slow machine a while.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.getByRole("button", { name: /Substitution/ }).click();
     const controls = page.getByTestId("substitution-panel").locator("button, select");
     await expect(controls.first()).toBeVisible();

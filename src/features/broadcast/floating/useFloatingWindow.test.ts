@@ -21,13 +21,14 @@ const page = (width: number, height: number) =>
 /** Read `current` anew after every change, as the page does. */
 const openOn = async (userAgent: string) => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
-  const host = { current: document.createElement("section") };
-  const options = { host, info: {} as FloatingInfo, onPausedChange: vi.fn() };
   const { result } = renderHook(() => useFloatingWindow(options));
   await act(async () => result.current.toggle());
   expect(result.current.active).toBe(true);
   return result;
 };
+
+const host = { current: document.createElement("section") };
+const options = { host, info: {} as FloatingInfo, onPausedChange: vi.fn(), opensItself: true };
 
 /** How much wider than life things look, once the browser has fitted the video to the window. */
 const distortion = (stretched: boolean): number => {
@@ -127,5 +128,72 @@ describe("useFloatingWindow", () => {
     floating.paint(page(1280, 720));
     expect(distortion(false)).toBeCloseTo(1);
     expect(floating.size()).toEqual(frame.FLOATING_SIZE);
+  });
+
+  describe("opening by itself on leaving the page", () => {
+    const handlers = new Map<string, (() => void) | null>();
+    const setActionHandler = vi.fn((action: string, handler: (() => void) | null) => {
+      handlers.set(action, handler);
+    });
+
+    const setHidden = (hidden: boolean) =>
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+
+    beforeEach(() => {
+      handlers.clear();
+      setHidden(true);
+      Object.defineProperty(document, "pictureInPictureEnabled", {
+        configurable: true,
+        value: true,
+      });
+      Object.defineProperty(navigator, "mediaSession", {
+        configurable: true,
+        value: { setActionHandler },
+      });
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, "mediaSession");
+      Reflect.deleteProperty(document, "pictureInPictureEnabled");
+      Reflect.deleteProperty(document, "hidden");
+    });
+
+    it("opens when the browser says the page was left", async () => {
+      const { result } = renderHook(() => useFloatingWindow(options));
+      expect(result.current.active).toBe(false);
+      await act(async () => handlers.get("enterpictureinpicture")!());
+      expect(result.current.active).toBe(true);
+    });
+
+    it("closes again when the viewer is back before it opened", async () => {
+      const { result } = renderHook(() => useFloatingWindow(options));
+      setHidden(false);
+      await act(async () => handlers.get("enterpictureinpicture")!());
+      expect(result.current.active).toBe(false);
+    });
+
+    it("stays shut, without a complaint on screen, when the browser refuses", async () => {
+      HTMLVideoElement.prototype.requestPictureInPicture = async () => {
+        throw new Error("refused");
+      };
+      const { result } = renderHook(() => useFloatingWindow(options));
+      await act(async () => handlers.get("enterpictureinpicture")!());
+      expect(result.current).toMatchObject({ active: false, failed: false });
+    });
+
+    it("does not offer to for radio, or after unmounting", () => {
+      const radio = renderHook(() => useFloatingWindow({ ...options, opensItself: false }));
+      expect(handlers.get("enterpictureinpicture")).toBeUndefined();
+      radio.unmount();
+      const tv = renderHook(() => useFloatingWindow(options));
+      tv.unmount();
+      expect(handlers.get("enterpictureinpicture")).toBeNull();
+    });
+
+    it("works in browsers that do not know the action", () => {
+      setActionHandler.mockImplementationOnce(() => {
+        throw new TypeError("unknown action");
+      });
+      expect(() => renderHook(() => useFloatingWindow(options))).not.toThrow();
+    });
   });
 });

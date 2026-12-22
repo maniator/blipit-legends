@@ -1,6 +1,10 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { dugoutSpot } from "@feat/broadcast/field/geometry";
-import type { ShotKind } from "@feat/broadcast/timeline/types";
+import { dugoutSpot, HOME } from "@feat/broadcast/field/geometry";
+import { groundHeight } from "@feat/broadcast/field/ground";
+import type { FigureSize, ShotKind } from "@feat/broadcast/timeline/types";
+
+import type { Station } from "./stations";
+import { CAMERAS, STATIONS } from "./stations";
 
 /** Where one camera is, what it points at and how much it must keep in frame. */
 export interface Framing {
@@ -18,6 +22,8 @@ export interface ShotContext {
   subjectYaw: number;
   /** The subject is somebody, not the ball. */
   person: boolean;
+  /** Metres the subject's hips are off the ground: less when crouching or sitting. */
+  hips?: number;
   /** Ball in the air or on the ground after contact. */
   ball: Vec3 | null;
   ballLive: boolean;
@@ -26,47 +32,95 @@ export interface ShotContext {
   battingTeam: 0 | 1;
   /** The screen is taller than it is wide. */
   upright: boolean;
+  /** Which of the park's cameras has the shot; its usual one when left out. */
+  station?: Station;
+  size?: FigureSize;
+  /** 1 as a shot that closes in begins, 0 once it has. */
+  opening?: number;
 }
 
 const above = (p: Vec3, y: number): Vec3 => [p[0], y, p[2]];
+const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 const PLATE: Vec3 = [0, 1, 0];
 const MOUND: Vec3 = [0, 1.2, -18.4];
 
-/** Keeps a following shot from pointing below the grass or above the lights. */
-const track = (p: Vec3, floor = 1.2): Vec3 => [p[0], Math.min(26, Math.max(floor, p[1])), p[2]];
+/** Rise over run, above its own height, of the highest thing a following camera shows. */
+const STEEPEST = 0.045;
+/** Hips of someone standing up straight, metres. */
+const STANDING = 0.95;
 
 /**
  * Follows a batted ball the way an operator does: tilting up only part of the way on high ones
  * and opening the lens, so the field and whoever is under the ball stay in the picture.
  */
 const follow = (position: Vec3, ball: Vec3, span: Framing["span"]): Framing => {
-  const height = Math.max(0, ball[1] - 3);
   const metres = Math.hypot(ball[0] - position[0], ball[2] - position[2]);
-  // Never so steep that only sky is left.
-  const highest = position[1] + metres * STEEPEST;
-  const y = Math.max(1.2, Math.min(ball[1], 3 + height * 0.42, highest));
+  const eased = Math.min(ball[1], 3 + Math.max(0, ball[1] - 3) * 0.42);
   // Only as wide as it takes to keep the ball inside the top of the picture.
-  const lift = Math.min(2.4, Math.max(1, (2 * (ball[1] - y) + 3) / span[1]));
-  return { position, target: [ball[0], y, ball[2]], span: [span[0] * lift, span[1] * lift] };
+  const lift = Math.min(2.6, Math.max(1, (2 * (ball[1] - eased) + 3) / span[1]));
+  const tall = span[1] * lift;
+  // Never so steep that sky fills the picture and nobody is left in it.
+  const highest = position[1] + metres * STEEPEST - tall / 2;
+  const y = Math.max(1.2, Math.min(eased, highest));
+  return { position, target: [ball[0], y, ball[2]], span: [span[0] * lift, tall] };
 };
-/** Rise over run of the highest a following camera looks. */
-const STEEPEST = 0.14;
 
-/** From the waist up on upright screens, where a whole body leaves the face tiny. */
-const portrait = (at: Vec3, y: number, upright: boolean): Pick<Framing, "target" | "span"> =>
-  upright
-    ? { target: above(at, 1.42), span: [1.45, 1.4] }
-    : { target: above(at, y), span: [2.6, 2.1] };
+/** Picture height and height of its middle, in metres, for a standing person. */
+const FIGURES: Record<FigureSize, readonly [tall: number, middle: number]> = {
+  full: [2.6, 1.05],
+  waist: [1.4, 1.36],
+  face: [0.86, 1.6],
+};
+/** Upright screens show less to the sides, so everything can come closer. */
+const UPRIGHT_FIGURES: typeof FIGURES = {
+  full: [2.5, 1.05],
+  waist: [1.35, 1.38],
+  face: [1.14, 1.46],
+};
 
-/** A following shot sized for the screen: tighter when upright, tighter still on a person. */
-const chase = (
-  position: Vec3,
-  { subject, person, upright }: ShotContext,
-  [width, height]: Framing["span"],
+/** One person through a long lens, with a little more room on the side they look toward. */
+const figure = (
+  usual: Station,
+  context: ShotContext,
+  { size = "waist", nobody = MOUND }: { size?: FigureSize; nobody?: Vec3 } = {},
 ): Framing => {
-  const k = (upright ? 0.8 : 1) * (person ? 0.75 : 1);
-  return follow(position, subject ?? MOUND, [width * k, height * k]);
+  const { subject, subjectYaw, upright, hips = STANDING, opening = 0 } = context;
+  const position = STATIONS[context.station ?? usual];
+  const at = subject ?? nobody;
+  const sizes = upright ? UPRIGHT_FIGURES : FIGURES;
+  const [tall, middle] = sizes[context.size ?? size];
+  const [wideTall, wideMiddle] = sizes.full;
+  const height = tall * (wideTall / tall) ** opening;
+  // Crouching and sitting bring the head down by more than the hips, relative to the ground.
+  const down = Math.max(0, STANDING - hips) * 1.05;
+  // A pitcher stands ten inches above everybody else.
+  const y = groundHeight(at[0], at[2]) + mix(middle, wideMiddle, opening) - down;
+  // Room to look into, along the picture and never toward the camera.
+  const [dx, dz] = [at[0] - position[0], at[2] - position[2]];
+  const metres = Math.hypot(dx, dz);
+  const [rx, rz] = [-dz / metres, dx / metres];
+  const looks = Math.sin(subjectYaw) * rx + Math.cos(subjectYaw) * rz;
+  const room = looks * Math.min(height, FIGURES.waist[0]) * (upright ? 0.04 : 0.12);
+  return {
+    position,
+    target: [at[0] + rx * room, Math.max(0.5, y), at[2] + rz * room],
+    span: [height * 1.2, height],
+  };
 };
+
+/** Follows a play, sized for the screen: tighter when upright, tighter still on a person. */
+const chase = (
+  usual: Station,
+  { subject, person, upright, station }: ShotContext,
+  [width, height]: Framing["span"],
+  closer = 0.62,
+): Framing => {
+  const k = (upright ? 0.85 : 1) * (person ? closer : 1);
+  return follow(STATIONS[station ?? usual], subject ?? MOUND, [width * k, height * k]);
+};
+
+/** Seats or a dugout from across the field. */
+const across = (usual: Station, station: Station | undefined): Vec3 => STATIONS[station ?? usual];
 
 type Frame = (context: ShotContext) => Framing;
 
@@ -75,73 +129,87 @@ const fixed =
   ({ ball, ballLive }) =>
     ballLive && ball ? follow(position, ball, [18, 11]) : { position, target, span };
 
-const FRAMES: Record<ShotKind, Frame> = {
+/** Mound at the lower left, plate to the right of the middle, nobody's feet cut off. */
+const pitching: Frame = (context) => {
+  const { upright, opening = 0, ball, ballLive } = context;
   // From higher up, mound and plate stack one above the other and fill an upright screen.
-  center_field: (context) =>
-    context.upright
-      ? fixed([-7.5, 15.5, -112], [0.15, 0.9, -6.5], [5.7, 5.4])(context)
-      : fixed([-7.5, 9.5, -114], [0.2, 1.35, -5], [6.2, 5.4])(context),
+  const [x, y, z] = STATIONS.center;
+  const position: Vec3 = upright ? [x, y + 6, z + 2] : [x, y, z];
+  if (ballLive && ball) return follow(position, ball, [18, 11]);
+  const target: Vec3 = upright ? [0.15, 0.9, -6.5] : [0.25, 1.12, -4.6];
+  const span: Framing["span"] = upright ? [5, 5.2] : [5.6, 4.35];
+  const k = 1.75 ** opening;
+  return { position, target, span: [span[0] * k, span[1] * k] };
+};
+
+const FRAMES: Record<ShotKind, Frame> = {
+  center_field: pitching,
   behind_plate: fixed([1.6, 3.6, 13.5], [0, 1.3, -14], [13, 9]),
   behind_pitcher: fixed([1.9, 2.6, -26.5], [0, 1.05, 0], [6.5, 4.6]),
-  wide: () => ({ position: [-15, 13, 16.5], target: [2, 0, -22], span: [46, 26] }),
+  wide: () => ({ position: [-9, 20, 36.5], target: [1.5, 0, -24], span: [46, 25] }),
   overview: () => ({ position: [0, 36, 34], target: [0, 0, -42], span: [96, 60] }),
-  batter_close: ({ subject, subjectYaw, upright }) => {
+  batter_close: (context) => figure("low_first", context, { nobody: PLATE }),
+  pitcher_close: (context) => figure("low_home", context),
+  mound_visit: ({ station }) => ({
+    position: STATIONS[station ?? "low_third"],
+    target: [0, 1.25, -17.8],
+    span: [5.4, 3.4],
+  }),
+  // For a call at a base the umpire has to fit in beside the bag, on a phone too.
+  infield_action: (context) =>
+    chase("high_home", context, [13, 8], context.size === "full" ? 0.88 : undefined),
+  outfield_track: (context) => chase("high_home", context, [15, 9]),
+  runner: (context) => {
+    const { subject, upright, station } = context;
     const at = subject ?? PLATE;
+    const height = upright ? 3 : 3.3;
     return {
-      position: [at[0] + Math.sin(subjectYaw) * 5.5, 1.7, at[2] + Math.cos(subjectYaw) * 5.5 - 5],
-      ...portrait(at, 1.2, upright),
+      position: STATIONS[station ?? "low_first"],
+      target: above(at, 1.1),
+      span: [height * 1.4, height],
     };
   },
-  pitcher_close: ({ subject, upright }) => {
-    const at = subject ?? MOUND;
+  dugout: ({ battingTeam, upright, station, focus }) => {
+    const [x, z] = focus ?? dugoutSpot(battingTeam);
+    const out = Math.sign(x);
     return {
-      position: [at[0] - 4.5, 1.9, at[2] + 9],
-      ...portrait(at, 1.35, upright),
+      position: across(battingTeam ? "low_third" : "low_first", station),
+      target: [x + out * 0.7, upright ? 1.5 : 1.25, z + 0.7],
+      span: [6, 3.2],
     };
   },
-  mound_visit: () => ({ position: [7, 2.3, -9], target: [0, 1.2, -17.8], span: [6, 4] }),
-  infield_action: (context) => chase([0, 9, 15], context, [11.5, 7]),
-  outfield_track: (context) => chase([0, 13, 16.5], context, [13, 8]),
-  runner: ({ subject }) => ({
-    position: [0, 6.5, 14.5],
-    target: track(subject ?? PLATE),
-    span: [6.5, 4],
+  outfield_high: (context) => chase("high_first", context, [15, 9]),
+  // On a person it is the replay of a play at a base, where the tag has to be seen.
+  infield_high: (context) => chase("high_first", context, [13, 8], 0.46),
+  first_base_side: () => ({
+    position: STATIONS.low_first,
+    target: [0, 1.15, 0.5],
+    span: [4.6, 2.9],
   }),
-  dugout: ({ battingTeam, upright }) => {
-    const [x, z] = dugoutSpot(battingTeam);
-    return {
-      position: [x * 0.35, 2.3, z - 9],
-      target: [x, upright ? 2.4 : 1.2, z + 1],
-      span: [8, 4.5],
-    };
-  },
-  outfield_high: (context) => chase([-17, 21, 27], context, [14, 8.5]),
-  infield_high: (context) => chase([15.5, 12, 15], context, [12, 7.5]),
-  first_base_side: () => ({ position: [16.5, 1.9, -6.5], target: [0, 1.15, -0.4], span: [4.6, 3] }),
   third_base_side: () => ({
-    position: [-16.5, 1.9, -6.5],
-    target: [0, 1.15, -0.4],
-    span: [4.6, 3],
+    position: STATIONS.low_third,
+    target: [0, 1.15, 0.5],
+    span: [4.6, 2.9],
   }),
-  pitcher_profile: ({ subject }) => {
-    const at = subject ?? MOUND;
-    return { position: [at[0] + 19, 2.2, at[2] + 9], target: above(at, 1.3), span: [3.4, 2.5] };
-  },
-  player_close: ({ subject, subjectYaw, upright }) => {
-    const at = subject ?? MOUND;
-    const a = subjectYaw + 0.45;
+  pitcher_profile: (context) => figure("low_first", context, { size: "full" }),
+  player_close: (context) => figure("low_home", context),
+  face_close: (context) => figure("low_home", context, { size: "face" }),
+  // People celebrating at a base or in front of a dugout, or one of them, from across the field.
+  gathering: ({ subject, focus, station }) => {
+    const [x, z] = focus ?? HOME;
     return {
-      position: [at[0] + Math.sin(a) * 9, 1.8, at[2] + Math.cos(a) * 9],
-      ...portrait(at, 1.25, upright),
+      position: across(x < 0 ? "low_first" : "low_third", station),
+      target: above(subject ?? [x, 0, z], 1.25),
+      span: subject ? [5.6, 3.3] : [8.4, 4.4],
     };
   },
-  face_close: ({ subject, subjectYaw }) => {
-    const at = subject ?? MOUND;
-    const a = subjectYaw + 0.35;
+  // Whoever comes down a line of teammates.
+  greeting: ({ subject, focus, station }) => {
+    const [x, z] = focus ?? HOME;
     return {
-      position: [at[0] + Math.sin(a) * 8, 1.75, at[2] + Math.cos(a) * 8],
-      target: above(at, 1.56),
-      span: [1.15, 0.95],
+      position: across(x < 0 ? "low_first" : "low_third", station),
+      target: above(subject ?? [x, 0, z], 1.2),
+      span: [7.2, 3.8],
     };
   },
   // Upright screens have height to spare: fill it with stands and field instead of sky.
@@ -152,22 +220,31 @@ const FRAMES: Record<ShotKind, Frame> = {
     whole: true,
   }),
   skyline: () => ({ position: [16, 37, 28], target: [-6, 12, -120], span: [118, 70] }),
-  crowd: ({ battingTeam, focus }) => {
-    if (focus) {
-      const metres = Math.hypot(...focus);
-      const back = Math.max(0.35, 1 - 24 / metres);
-      return {
-        position: [focus[0] * back, 3.4, focus[1] * back],
-        target: [focus[0] * 1.12, 5.2, focus[1] * 1.12],
-        span: [11, 6.4],
-      };
-    }
-    const [x, z]: GroundPoint = dugoutSpot(battingTeam);
-    return { position: [x * 0.2, 3.2, z - 10], target: [x * 1.35, 4.6, z + 8], span: [11, 6] };
+  crowd: ({ battingTeam, focus, station }) => {
+    const [x, z] = focus ?? dugoutSpot(battingTeam);
+    return {
+      position: across("high_home", station),
+      // Above the wall and the dugout roofs, so that people fill the picture.
+      target: [x * 1.12, 5.3, z * 1.12],
+      span: [8.5, 4.8],
+    };
   },
+  // The runner's lead on the right, the pitcher looking over on the left.
+  holding_runner: ({ subject }) => ({
+    position: STATIONS.low_third,
+    target: [((subject ?? MOUND)[0] + 1) / 2, 1.3, ((subject ?? MOUND)[2] - 18) / 2],
+    span: [7.4, 3.6],
+    whole: true,
+  }),
 };
 
 export const frameShot = (kind: ShotKind, context: ShotContext): Framing => FRAMES[kind](context);
+
+/** The usual camera for a picture when nobody has cast it. */
+export const usualStation = (kind: ShotKind): Station | undefined => CAMERAS[kind]?.[0];
+
+/** The longest box lenses show less than half a degree; this is as long as ours go. */
+const LONGEST = 0.45;
 
 /** Vertical field of view that fits a span at a distance, whatever the screen's shape. */
 export const fovFor = (
@@ -179,5 +256,5 @@ export const fovFor = (
   const width = whole ? span[0] : span[0] * Math.min(1, 0.32 + aspect * 0.68);
   const height = Math.max(span[1], width / aspect);
   const fov = (2 * Math.atan(height / 2 / Math.max(1, metres)) * 180) / Math.PI;
-  return Math.min(72, Math.max(2.4, fov));
+  return Math.min(72, Math.max(LONGEST, fov));
 };

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
-import type { BroadcastOverlayProps } from "../props";
+import type { BroadcastOverlayProps, MoreItem } from "../props";
 import { DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastOverlay from ".";
 
@@ -417,7 +417,7 @@ describe("manager decisions", () => {
     press("Change Pitcher");
     expect(dispatch).toHaveBeenCalledWith({
       type: "make_substitution",
-      payload: { teamIdx: 0, kind: "pitcher", pitcherIdx: 1 },
+      payload: { teamIdx: 0, strategy: "balanced", kind: "pitcher", pitcherIdx: 1 },
     });
   });
 
@@ -545,6 +545,70 @@ describe("controls", () => {
   });
 });
 
+describe("extras", () => {
+  const action = (onPress: (() => void) | null): MoreItem => ({
+    kind: "action",
+    id: "photo",
+    icon: "expand",
+    label: "Take a photo",
+    note: "Pauses the game",
+    onPress,
+  });
+
+  it("always offers ways to watch, after everything else", () => {
+    setup({}, { more: [action(vi.fn())] });
+    press("More");
+    const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
+    expect(rows).toEqual([
+      expect.stringContaining("Take a photo"),
+      expect.stringContaining("Watch from"),
+    ]);
+  });
+
+  it("closes the list, then does what was asked", () => {
+    const onPress = vi.fn();
+    setup({}, { more: [action(onPress)] });
+    press("More");
+    press(/Take a photo/);
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId("broadcast-more")).toBeNull();
+  });
+
+  it("keeps one that can't be used now in the list", () => {
+    setup({}, { more: [action(null)] });
+    press("More");
+    expect(screen.getByRole("button", { name: /Take a photo/ })).toBeDisabled();
+  });
+
+  const watchFrom = (value: string) =>
+    fireEvent.change(screen.getByRole("combobox", { name: "Watch from" }), { target: { value } });
+
+  it("stays open while a choice is changed", () => {
+    const onSettingsChange = vi.fn();
+    setup({}, { onSettingsChange });
+    press("More");
+    watchFrom("radio");
+    expect(onSettingsChange).toHaveBeenCalledWith(expect.objectContaining({ watching: "radio" }));
+    expect(screen.getByTestId("broadcast-more")).toBeInTheDocument();
+  });
+
+  it("goes on to the seats when a seat is chosen", () => {
+    setup();
+    press("More");
+    watchFrom("seat");
+    expect(screen.getByTestId("seat-picker")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close seat map" })).toHaveFocus();
+  });
+
+  it("leaves a waiting decision answerable while the list is open", () => {
+    const pendingDecision: DecisionType = { kind: "bunt" };
+    setup({ pendingDecision }, { more: [action(vi.fn())] });
+    press("More");
+    expect(screen.getByTestId("manager-decision-panel")).toBeInTheDocument();
+    expect(screen.getByTestId("broadcast-more")).toBeInTheDocument();
+  });
+});
+
 describe("final card", () => {
   const { events, final } = playGame(5);
 
@@ -558,6 +622,30 @@ describe("final card", () => {
     press("New game");
     expect(onNewGame).toHaveBeenCalled();
     press("Hide");
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+  });
+});
+
+describe("a replay the broadcast shows by itself", () => {
+  it("is labelled, and leaves the controls where they are", () => {
+    const { update } = setup();
+    expect(screen.queryByTestId("replay-tag")).toBeNull();
+    update({}, { autoReplay: true });
+    expect(screen.getByTestId("replay-tag").textContent).toBe("Replay");
+    expect(screen.queryByTestId("replay-bar")).toBeNull();
+    expect(screen.getByTestId("broadcast-transport")).toBeTruthy();
+  });
+
+  it("can be turned off in the settings", () => {
+    const { props } = setup();
+    press(/settings/i);
+    fireEvent.click(screen.getByLabelText("Show replays automatically"));
+    expect(props.onSettingsChange).toHaveBeenCalledWith({ replays: false });
+  });
+
+  it("keeps the final card away until it is over", () => {
+    const { update } = setup({ gameOver: true }, { autoReplay: true });
+    update({ gameOver: true }, { autoReplay: true });
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
   });
 });

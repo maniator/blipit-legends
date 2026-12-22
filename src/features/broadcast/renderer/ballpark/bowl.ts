@@ -46,7 +46,7 @@ const aisleStep = (
     [x, row.y, z],
     [halfWidth, rise / 2, s.tier.tread * 0.25],
     yaw,
-    shade(design.concrete, 0.9),
+    shade(design.concrete, 0.74),
   );
   const edge = aisleAt(s, row.out + s.tier.tread * 0.53);
   parts.painted.box([edge.x, row.y + rise, edge.z], [halfWidth, 0.006, 0.03], yaw, "#d8b23a");

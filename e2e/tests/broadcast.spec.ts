@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { pitchCount } from "../utils/broadcastManager";
 import {
   enter3D,
   fastForward,
@@ -256,7 +257,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await enter3D(page);
       await loadDecision(page);
       const decision = page.getByTestId("manager-decision-panel");
-      await expect(decision).toBeVisible({ timeout: 30_000 });
+      await expect(decision).toBeVisible();
       await page.getByRole("button", { name: "Pause", exact: true }).click();
       const open = page.getByRole("button", { name: "Manager", exact: true });
       for (const [name, width, height] of screens) {
@@ -275,12 +276,27 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     });
   }
 
+  test("ways to watch can be chosen on every screen", async ({ page }) => {
+    await enter3D(page);
+    await startGameIn3D(page);
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    for (const [name, width, height] of SCREENS) {
+      await test.step(name, async () => {
+        await page.setViewportSize({ width, height });
+        await page.getByRole("button", { name: "More", exact: true }).click();
+        const from = page.getByRole("combobox", { name: "Watch from" });
+        await expect(from).toBeInViewport({ ratio: 1 });
+        await from.hover({ trial: true });
+        await page.getByRole("button", { name: "Close more" }).click();
+      });
+    }
+  });
+
   test("the scorebug keeps to a corner and cards to a slim strip on every screen", async ({
     page,
   }) => {
     await enter3D(page);
     await loadDecision(page);
-    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await page.getByRole("button", { name: "Send up pinch hitter" }).click();
     const card = page.getByTestId("broadcast-graphic");
@@ -381,7 +397,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await enter3D(page);
     await loadDecision(page);
     const decision = page.getByTestId("manager-decision-panel");
-    await expect(decision).toBeVisible({ timeout: 30_000 });
+    await expect(decision).toBeVisible();
     await page.getByRole("button", { name: "Manager", exact: true }).click();
     await expect(decision).toBeHidden();
     // Longer than a decision lasts when it can be seen.
@@ -398,7 +414,6 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await enter3D(page);
     await loadDecision(page);
-    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await page.getByRole("button", { name: "Manager", exact: true }).click();
     const panel = page.getByTestId("substitution-panel");
@@ -434,6 +449,9 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await page.getByRole("button", { name: "Manager", exact: true }).click();
       await page.getByRole("button", { name: "Skip", exact: true }).click();
       // The pitch is on its way, and its result is already decided.
+      await expect(
+        page.getByRole("button", { name: "Skip to the end of this play" }),
+      ).toBeEnabled();
       await page.getByRole("button", { name: "Substitution" }).click();
       const panel = page.getByTestId("substitution-panel");
       const send = panel.getByRole("button", { name: "Sub In" });
@@ -477,6 +495,10 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   });
 
   test("the view can be chosen before the game and changed during it", async ({ page }) => {
+    // The one test here that really draws, so a picture that cannot be drawn is noticed.
+    await page.addInitScript(() =>
+      localStorage.setItem("broadcastSettings", JSON.stringify({ quality: "low" })),
+    );
     await startGameViaPlayBall(page);
     await page.getByRole("radio", { name: /3D/ }).check({ force: true });
     await waitForPicture(page);
@@ -490,5 +512,85 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("gameView")))
       .toBe('"broadcast"');
+  });
+
+  for (const during of ["the game", "loading"]) {
+    test(`losing the graphics during ${during} goes on in Classic`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args) {
+          const context = Reflect.apply(get, this, args);
+          // Only the picture's canvas is on the page; the check for WebGL uses a loose one.
+          if (this.isConnected && args[0] === "webgl2") Object.assign(window, { picture: context });
+          return context;
+        } as typeof get;
+      });
+      await enter3D(page);
+      if (during === "the game") await startGameIn3D(page);
+      else await startGameViaPlayBall(page);
+      await page.waitForFunction(() => "picture" in window);
+      await page.evaluate(() => {
+        const { picture } = window as unknown as { picture: WebGL2RenderingContext };
+        picture.getExtension("WEBGL_lose_context")!.loseContext();
+      });
+      await expect(page.getByTestId("scoreboard")).toBeVisible();
+      await expect(page.getByText(/3D Broadcast stopped working/)).toBeVisible();
+      await page.getByRole("radio", { name: /3D/ }).check({ force: true });
+      await waitForPicture(page);
+    });
+  }
+
+  test("the game waits while nobody can see it, and plays on in Picture-in-Picture", async ({
+    page,
+  }) => {
+    // A headless browser cannot open the real window, so this stands in for it.
+    await page.addInitScript(() => {
+      let floating: Element | null = null;
+      const change = (video: HTMLVideoElement, open: boolean) => {
+        floating = open ? video : null;
+        const name = open ? "enterpictureinpicture" : "leavepictureinpicture";
+        video.dispatchEvent(new Event(name, { bubbles: true }));
+      };
+      Object.defineProperties(document, {
+        pictureInPictureEnabled: { get: () => true },
+        pictureInPictureElement: { get: () => floating },
+      });
+      HTMLVideoElement.prototype.requestPictureInPicture = async function () {
+        change(this, true);
+        return Object.assign(new EventTarget(), {
+          width: 640,
+          height: 360,
+        }) as PictureInPictureWindow;
+      };
+      Object.assign(window, { closeWindow: () => change(floating as HTMLVideoElement, false) });
+    });
+    const setHidden = (hidden: boolean) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    const pitches = () => pitchCount(page);
+
+    await enter3D(page);
+    await startGameIn3D(page);
+    await expect.poll(pitches, { timeout: 60_000 }).toBeGreaterThan(0);
+
+    await setHidden(true);
+    await page.waitForTimeout(3000);
+    const left = await pitches();
+    await page.waitForTimeout(12_000);
+    expect(await pitches()).toBe(left);
+
+    await setHidden(false);
+    // By keyboard, since the controls can step aside again before a slow machine clicks.
+    await page.getByTitle(/^Picture-in-Picture/).press("Enter");
+    await setHidden(true);
+    await expect.poll(pitches, { timeout: 60_000 }).toBeGreaterThan(left);
+
+    await page.evaluate(() => (window as unknown as { closeWindow: () => void }).closeWindow());
+    await page.waitForTimeout(3000);
+    const closed = await pitches();
+    await page.waitForTimeout(10_000);
+    expect(await pitches()).toBe(closed);
   });
 });

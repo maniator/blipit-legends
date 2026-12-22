@@ -218,13 +218,21 @@ export const SWING_OF_SCORE = {
     "{bat} go{bat:es} in front, {score}!",
     "And {bat} lead{bat:s} it, {score}!",
     "{ifRecorded}And that gives them the lead!",
+    "{ifRecorded}And that gives them the lead! {score}.",
+    "{ifRecorded}{bat} lead it! {score}.",
   ],
   first: [
     "{bat} {bat:are} on the board first.",
     "{bat} strike{bat:s} first.",
     "{ifRecorded}And we have our first run of the game.",
   ],
-  plain: ["It's {score}.", "{standing}.", "That makes it {score}.", "Now it's {score}."],
+  plain: [
+    "It's {score}.",
+    "{standing}.",
+    "That makes it {score}.",
+    "{ifRecorded}{score}.",
+    "Now it's {score}.",
+  ],
 };
 export const STEAL = {
   go: ["There goes the runner!", "The runner's going!", "Runner on the move!"],

@@ -4,8 +4,17 @@ Every picture and movement bug that Naftali or a review reported has a test that
 `src/features/broadcast/regressions/` film complete simulated games and measure positions, speeds
 and timing. Every one was run on the version that had the bug, and failed there.
 
+They must hold for any game, not only for the ones they usually film, because every change to the
+odds deals each seed another game. `BROADCAST_SEED=1000 yarn test src/features/broadcast` runs them
+on other games. A test that needs a certain kind of play takes games with `playUntil` or
+`filmUntil` until it has seen enough of them.
+
+Some numbers still find rare flaws in the picture, such as a foot twisted for a few frames when
+somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loosen the test.
+
 | Reported                                         | Test                                                 |
 | ------------------------------------------------ | ---------------------------------------------------- |
+| Pitch and mitt not where the game says it went   | `regressions/pitchLocation`                          |
 | Pitcher throws toward second                     | `regressions/pitching`, `timeline/facing`            |
 | Ball goes through the glove                      | `regressions/glove`                                  |
 | Pitch thrown while the last runner is leaving    | `timeline/fieldReady`                                |
@@ -24,14 +33,24 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Home run replay shows the sky or an empty field  | `regressions/cameras`                                |
 | Empty dugouts                                    | `regressions/cameras`, `regressions/reported`        |
 | Scoreboard cut off on an upright phone           | `regressions/cameras`                                |
+| Runs with the knees up at the hands              | `motion/motion`, `timeline/limbs`                    |
+| Leg breaks at a bag                              | `timeline/limbs`                                     |
+| Substitute walks on like a robot                 | `timeline/arms`, `timeline/afterSwing`               |
+| Arms glitch round the body in a swing            | `timeline/arms`, `timeline/poseBlend`                |
+| Choppy movement, arms in odd directions          | `timeline/smoothness`, `timeline/poseBlend`          |
+| Dropped bat changes hands                        | `renderer/scene/LooseBat`                            |
 | Pixelated picture                                | `regressions/picture`                                |
 | Blank frame when the picture changes size        | `regressions/picture`                                |
 | Picture freezes as the loading bar goes away     | `renderer/scene/rehearsal`                           |
 | Free view leaves the park, no way back           | `renderer/cameras/FreeCamera`                        |
 | Hats float, helmets clip                         | `renderer/characters/headgear`                       |
 | Fans' hands come off, people in the aisles split | `renderer/ballpark/crowd/joined`                     |
+| Umpire heard but no signal seen                  | `regressions/umpires`                                |
+| Someone else's back in a close-up                | `regressions/blocked`, `renderer/cameras/clearView`  |
+| Cameras perfectly still, too many cuts           | `regressions/telecast`                               |
 | Page cannot scroll, controls cut off on phones   | `e2e/tests/broadcast.spec.ts`                        |
 | Picture-in-Picture squished on an Android phone  | `floating/useFloatingWindow`                         |
+| Changing quality during a play gives it away     | `hooks/useHeldBack`                                  |
 
 ## Only a person can judge
 

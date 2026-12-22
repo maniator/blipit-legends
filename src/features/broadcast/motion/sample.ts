@@ -3,10 +3,11 @@ import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { packArm, unpackArm } from "./arms";
 import { compileClip, type CompiledClip, localTime, sampleClip } from "./clip";
 import { batCarry } from "./clips/batting";
+import { GREETING } from "./clips/celebrating";
 import { RUN_CATCH } from "./clips/fieldAir";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame } from "./frame";
-import { type Footfall, gaitFrame, planFootfalls, WALK } from "./gait";
+import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
@@ -25,11 +26,15 @@ import { add, addScaled, clamp, length, lerp, normalize, scale, smooth, sub } fr
 
 /** Styles are quantized so a whole roster shares a small set of compiled clips. */
 const STYLE_STEPS = 16;
-interface ReadyClip extends CompiledClip {
-  clip: AuthoredClip;
+interface ReadyClip extends CompiledClip<AuthoredClip> {
   /** Contact point at the marker with no target. */
   contact?: Vec3;
 }
+/** The way to first base differs by hand; everything else is mirrored after it is sampled. */
+export const ONE_SIDED: ReadonlySet<MotionName> = new Set<MotionName>([
+  "bat_drop_run",
+  "bat_bunt_run",
+]);
 const cache = new Map<string, ReadyClip>();
 
 /** Halves, so every swing in a game comes from a small set too. */
@@ -43,16 +48,19 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const style = Math.round(clamp(params.style ?? 0.5, 0, 1) * STYLE_STEPS) / STYLE_STEPS;
   const far = target !== undefined && target[0] < 0;
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
-  const id = `${name}|${style}|${params.side}|${far}|${aim?.pull}|${aim?.loft}`;
+  const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
+  const side = ONE_SIDED.has(name) ? params.side : "R";
+  const id = `${height}|${name}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}`;
   let ready = cache.get(id);
   if (!ready) {
     const context: ClipContext = {
       style,
-      side: params.side,
+      side,
       target: far ? [-1, 0, 0] : undefined,
       aim,
+      height,
     };
-    ready = compileClip(CLIPS[name](context)) as ReadyClip;
+    ready = compileClip(CLIPS[name](context));
     const { reach, markers } = ready.clip;
     if (reach) {
       const pose = finishFrame(sampleClip(ready, markers[reach.marker] ?? 0));
@@ -143,6 +151,8 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     speed,
     style: params.style ?? 0.5,
     footfalls: params.footfalls,
+    turning: params.turning,
+    way: params.way,
   });
   if (name === "bat_walk") {
     const { pelvis } = frame;
@@ -150,6 +160,10 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     const pose = finishFrame({ ...frame, pelvis, armL, gripL: 1 });
     // Held near the balance point with the barrel trailing down and forward.
     return { ...pose, batDir: normalize(batCarry.dir) as Vec3 };
+  }
+  if (name === "walk_greet") {
+    const armR = unpackArm(mixRow(packArm(frame.armR), packArm(GREETING.arm), GREETING.held));
+    return finishFrame({ ...frame, armR, gripR: 0.05 });
   }
   if (name !== "field_catch_run") return finishFrame(frame);
   const up = window(t, RUN_CATCH.catch, 0.34, 0.36);
@@ -167,19 +181,30 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
 /**
  * The steps of a walk, jog or run between two times, for `MotionParams.footfalls`. `distanceAt` is
  * the same running total that is passed as `travelled`. Empty for motions that stay in place.
+ * `touches` are distances at which a foot has to come down, `rise` high, as on a bag.
  */
 export const planMotionSteps = (
   name: MotionName,
   distanceAt: (t: number) => number,
-  t0: number,
-  t1: number,
-): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, t0, t1) : []);
+  journey: Journey,
+): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, journey) : []);
+
+/** The way ahead as someone who does everything the other way round sees it. */
+const mirrorWay = ({ way, turning }: MotionParams): Pick<MotionParams, "way" | "turning"> => ({
+  turning: turning && -turning,
+  way:
+    way &&
+    ((ahead) => {
+      const { x, z, yaw } = way(ahead);
+      return { x: -x, z, yaw: -yaw };
+    }),
+});
 
 export const sampleMotion: SampleMotion = (name, t, params) => {
   const mirrored = params.side === "L";
   const target = params.target && mirrored ? mirrorVec(params.target) : params.target;
   const pose = isLocomotion(name)
-    ? sampleLocomotion(name, t, params, target)
+    ? sampleLocomotion(name, t, mirrored ? { ...params, ...mirrorWay(params) } : params, target)
     : sampleAuthored(name, t, params, target);
   return mirrored ? mirrorPose(pose) : pose;
 };

@@ -159,11 +159,12 @@ The PM Agent must consult this document for every baseball-rule question. Respon
 
 ### Pinch hitter
 
-| Rule area                 | Official MLB                                                       | Ballgame implementation                                                                                                 | Status                              | Source               |
-| ------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | -------------------- |
-| Pinch-hitter substitution | Manager may substitute any bench player for any batter at any time | Only offered in Manager Mode: inning ≥ 7, <2 outs, runner on 2nd or 3rd, 0-0 count; bench player not already subbed out | ⚠️ Delta (constrained availability) | `reducer.ts:91-100`  |
-| Substitution permanence   | Substituted player may not re-enter                                | Subbed player tracked in `substitutedOut`; excluded from future pinch-hitter candidate lists                            | ✅ Matches MLB                      | `reducer.ts:102-103` |
-| Candidate ranking         | Manager's choice                                                   | Candidates sorted by `contactMod * 0.6 + powerMod * 0.4 + matchupDeltaPct` (handedness-aware)                           | ⚠️ Delta (automated ranking)        | `reducer.ts:146-153` |
+| Rule area                 | Official MLB                                                                                  | Ballgame implementation                                                                                                                                                                                                                                                                                                                                        | Status                              | Source                  |
+| ------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------- |
+| Pinch-hitter substitution | Manager may substitute any bench player for any batter at any time                            | Only offered in Manager Mode: inning ≥ 7, <2 outs, runner on 2nd or 3rd, 0-0 count; bench player not already subbed out                                                                                                                                                                                                                                        | ⚠️ Delta (constrained availability) | `reducer.ts:91-100`     |
+| Pinch runner              | Manager may replace any runner at any time; the substitute takes the base and the lineup slot | A lineup substitution for a player on base, through the 🔄 Substitution panel. The substitute takes the base in `baseRunnerIds` and a waiting steal gets their odds. The AI never pinch-runs. Exceptions: a batter who reached on a bunt fielder's choice has no identity on base and cannot be replaced, and a pinch runner who never bats gets no stats line | ⚠️ Delta (human manager only)       | `handlers/decisions.ts` |
+| Substitution permanence   | Substituted player may not re-enter                                                           | Subbed player tracked in `substitutedOut`; excluded from future pinch-hitter candidate lists                                                                                                                                                                                                                                                                   | ✅ Matches MLB                      | `reducer.ts:102-103`    |
+| Candidate ranking         | Manager's choice                                                                              | Candidates sorted by `contactMod * 0.6 + powerMod * 0.4 + matchupDeltaPct` (handedness-aware)                                                                                                                                                                                                                                                                  | ⚠️ Delta (automated ranking)        | `reducer.ts:146-153`    |
 
 ### Defensive shift
 
@@ -210,3 +211,22 @@ These MLB rules have no equivalent in Ballgame. The PM Agent must flag them as o
 | Steal of home               | Rule 5.05(b)       | Not offered; only 1st→2nd and 2nd→3rd steals |
 | Shift ban (2023)            | Rule 5.02(c)       | Shift moves three infielders to one side     |
 | Extra-inning overtime limit | No MLB limit       | No limit in Ballgame either                  |
+
+---
+
+## The new engine (`packages/engine`), not used by the app yet
+
+Everything above describes today's simulator. The replacement plays the rules below already; when the app switches over, this section replaces the matching rows. Paths are under `packages/engine/src`.
+
+| Rule area                                 | New engine                                                                           | Status                | Source                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ | --------------------- | -------------------------------------- |
+| Forces, tags, time plays                  | Decided from where the ball and the runners are                                      | ✅ Matches MLB        | `referee/play.ts`, `referee/ruling.ts` |
+| Tag-ups                                   | A runner who left early must go back, and a run scored before the catch is taken off | ✅ Matches MLB        | `referee/play.ts`                      |
+| Infield fly                               | Called at contact, batter out                                                        | ✅ Matches MLB        | `steps/play.ts`                        |
+| Dropped third strike                      | The batter may run when first is empty or there are two outs                         | ✅ Matches MLB        | `steps/pitch.ts`                       |
+| Wild pitch, passed ball, hit by pitch     | Each is its own event and its own line in the record                                 | ✅ Matches MLB        | `steps/pitch.ts`, `referee/ruling.ts`  |
+| Extra innings                             | Runner on second from the 10th, unearned; can be switched off                        | ✅ Matches MLB        | `steps/advance.ts`                     |
+| Designated hitter                         | On or off, by the team sheet                                                         | ✅ Matches MLB        | `people/index.ts`                      |
+| Rundowns                                  | One simple chase                                                                     | ⚠️ Delta (simplified) | `brains/run.ts`, `brains/field.ts`     |
+| Pitchers coming in                        | Only from the bullpen; a position player can't pitch                                 | ⚠️ Delta              | `steps/orders.ts`                      |
+| Balk, obstruction, interference, pickoffs | Not modeled                                                                          | 🚫 Not implemented    | n/a                                    |

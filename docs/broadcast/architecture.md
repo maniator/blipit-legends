@@ -19,15 +19,17 @@ GameAction → reducer → State ──────────────► s
 
 ## Module map
 
-| Path                                | Role                                                           |
-| ----------------------------------- | -------------------------------------------------------------- |
-| `src/features/broadcast/field`      | Regulation geometry in metres; no rendering                    |
-| `src/features/broadcast/timeline`   | Play scripts, director clock, pacing                           |
-| `src/features/broadcast/motion`     | Goal-space poses, motions and the inverse-kinematics solver    |
-| `src/features/broadcast/renderer`   | three.js scene; lazy-loaded, never fetched by Classic          |
-| `src/features/broadcast/audio`      | Mixer, crowd, effects, organ; shared with Classic              |
-| `src/features/broadcast/booth`      | Two-person commentary writing and speech engines               |
-| `src/features/broadcast/components` | Scorebug, broadcast graphics, Manager Mode dock, view switcher |
+| Path                                   | Role                                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------------------- |
+| `src/features/broadcast/field`         | Regulation geometry in metres; no rendering                                         |
+| `src/features/broadcast/timeline`      | Play scripts, director clock, pacing                                                |
+| `src/features/broadcast/motion`        | Goal-space poses, motions and the inverse-kinematics solver                         |
+| `src/features/broadcast/renderer`      | three.js scene; lazy-loaded, never fetched by Classic                               |
+| `src/features/broadcast/renderer/seat` | Watching from the stands: seats, where a fan looks, live picture for the big screen |
+| `src/features/broadcast/bigscreen`     | Shows for the big screen, drawn as pure functions of time                           |
+| `src/features/broadcast/audio`         | Mixer, crowd, effects, organ; shared with Classic                                   |
+| `src/features/broadcast/booth`         | Two-person commentary writing and speech engines                                    |
+| `src/features/broadcast/components`    | Scorebug, broadcast graphics, Manager Mode dock, view switcher                      |
 
 `field`, `timeline` and `motion` must stay free of three.js and React so they can be tested as plain functions.
 

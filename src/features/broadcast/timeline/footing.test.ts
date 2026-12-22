@@ -18,11 +18,14 @@ const PLANTED = 0.004;
 /** With the heel up this far, a foot may pivot on its ball. */
 const HEEL_UP = 12 * DEG;
 const MOST_PER_FRAME = 4 * DEG;
+/** Runners take a bend at speed on feet that turn with them a little. */
+const ON_A_BEND = 6 * DEG;
+const RUNNING = new Set(["jog", "run"]);
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** A swing turns on both feet, and is judged with the clip itself. */
-const SWINGS = new Set(["bat_swing", "bat_practice"]);
+/** Hitters turn on the balls of both feet as they swing and come back; the clips are judged alone. */
+const SWINGS = new Set(["bat_swing", "bat_recover", "bat_loosen"]);
 
 /** Moments at which someone rotates on a foot that is flat on the ground. */
 const spinsOf = (track: ActorTrack, until: number): string[] => {
@@ -39,7 +42,8 @@ const spinsOf = (track: ActorTrack, until: number): string[] => {
       if (!flat || was === null) continue;
       const degrees = Math.abs(wrap(facing - was));
       const motion = track.segments.filter((s) => s.t0 <= t).pop()?.motion;
-      if (degrees > MOST_PER_FRAME && !SWINGS.has(motion ?? ""))
+      const most = RUNNING.has(motion ?? "") ? ON_A_BEND : MOST_PER_FRAME;
+      if (degrees > most && !SWINGS.has(motion ?? ""))
         spins.push(`${track.role} ${motion} ${side} ${(degrees / DEG).toFixed(0)}° at ${t.toFixed(2)}`); // prettier-ignore
     }
   }
