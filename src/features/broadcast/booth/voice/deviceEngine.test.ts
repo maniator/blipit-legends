@@ -133,7 +133,7 @@ describe("device engine and pausing", () => {
     hidden.mockRestore();
   });
 
-  it("sends the lowered pitch for Walt, in English, also in the browser's own voice", async () => {
+  it("speaks at the natural pitch, in English, also in the browser's own voice", async () => {
     synth.getVoices = () =>
       [
         { name: "Deutsch", lang: "de-DE", default: true },
@@ -149,9 +149,9 @@ describe("device engine and pausing", () => {
     const engine = createDeviceEngine();
     for (const text of ["One.", "Two.", "Three."]) await engine.speak(line(text), never());
     expect(sent).toEqual([
-      { pitch: 0.6, lang: "en_US", chosen: true },
-      { pitch: 0.6, lang: "en_US", chosen: true },
-      { pitch: 0.6, lang: "en-US", chosen: false },
+      { pitch: 1, lang: "en_US", chosen: true },
+      { pitch: 1, lang: "en_US", chosen: true },
+      { pitch: 1, lang: "en-US", chosen: false },
     ]);
     engine.dispose();
   });
