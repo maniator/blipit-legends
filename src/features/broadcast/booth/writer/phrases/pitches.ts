@@ -138,9 +138,7 @@ export const STRIKEOUT_SWINGING = [
   "Swings through the {pitch}, and {batter} is gone.",
   "{pitcher} puts {batter} away. {outNumber}.",
   "{ifRecorded}Swing and a miss! Strike three!",
-  "{ifRecorded}Swing and a miss! {batter} goes down on strikes.",
   "{ifRecorded}Swing and a miss! {batter} strikes out.",
-  "{ifRecorded}Struck out swinging! {batter} is out on strikes.",
 ];
 export const STRIKEOUT_LOOKING = [
   ...STRIKEOUT_BY_NAME,
@@ -153,9 +151,6 @@ export const STRIKEOUT_LOOKING = [
   "Took it for strike three. {outNumber}.",
   "{ifRecorded}Strike three called! Didn't like it, but that's strike three.",
   "{ifRecorded}Caught looking!",
-  "{ifRecorded}Caught looking! {batter} goes down on strikes.",
-  "{ifRecorded}Strike three called! {batter} strikes out.",
-  "{ifRecorded}Strike three called! {batter} is out on strikes.",
   "{ifRecorded}Took it for strike three.",
 ];
 export const STRIKEOUT_BUNT = ["Strike three, and {batter} is out of there."];

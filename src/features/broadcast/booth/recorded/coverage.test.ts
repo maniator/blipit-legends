@@ -97,19 +97,26 @@ it("can call a hit, a strikeout and a man on base by name, for every last name",
 });
 
 it("names the hitter in a good part of the hits, walks and strikeouts", { timeout: 60_000 }, () => {
-  const initial = makeNamedMatchup(4);
-  const { events } = playGame(4, initial);
-  const calls = airGame(events, initial, { library }).filter(
-    ({ beat, event, lines }) =>
-      beat === "result" &&
-      event.kind === "pitch" &&
-      /^(single|walk|strikeout)$/.test(event.result ?? "") &&
-      walts(lines).length > 0,
-  );
-  const named = calls.filter(({ lines }) =>
-    walts(lines).some(({ text }) => LAST_NAMES.some((name) => text.includes(name))),
-  );
-  expect(named.length / calls.length).toBeGreaterThan(0.25);
+  const beats = [4, 5, 6].flatMap((seed) => {
+    const initial = makeNamedMatchup(seed);
+    return airGame(playGame(seed, initial).events, initial, { library });
+  });
+  const share = (results: RegExp) => {
+    const calls = beats.filter(
+      ({ beat, event, lines }) =>
+        beat === "result" &&
+        event.kind === "pitch" &&
+        results.test(event.result ?? "") &&
+        walts(lines).length > 0,
+    );
+    const named = calls.filter(({ lines }) =>
+      walts(lines).some(({ text }) => LAST_NAMES.some((name) => text.includes(name))),
+    );
+    return named.length / calls.length;
+  };
+  // Without the calls by name these are about 0.2 and 0.05.
+  expect(share(/^(single|walk)$/)).toBeGreaterThan(0.28);
+  expect(share(/^strikeout$/)).toBeGreaterThan(0.15);
 });
 
 it(
