@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import Icon from "@shared/components/Icon";
+
 import {
   DetailContainer,
   DetailEmptyState,
@@ -87,7 +89,7 @@ const PlayerDetails: React.FunctionComponent<Props> = ({
       <DetailHeadingRow>
         <span>Player Details</span>
         <DetailToggle onClick={onClear} aria-label="Clear player selection">
-          ✕
+          <Icon name="close" />
         </DetailToggle>
       </DetailHeadingRow>
 

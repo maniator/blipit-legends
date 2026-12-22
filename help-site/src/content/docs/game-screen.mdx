@@ -3,6 +3,7 @@ title: "Reading the game screen"
 description: "What the numbers, dots, bases and logs mean."
 ---
 
+import Icon from "../../components/Icon.astro";
 import ScoreboardDiagram from "../../components/ScoreboardDiagram.astro";
 
 The score is at the top, the field shows who is on base, and the logs tell you what just happened. This is the Classic view. The [3D Broadcast](/help/3d-broadcast/) has its own controls.
@@ -25,21 +26,21 @@ The line below the dots gives the temperature and the wind. Wind can carry a fly
 
 ## The field
 
-An empty base is bright pink. When a runner is on it, it turns dark blue. Home plate is always white.
+An empty base is white. When a runner is on it, it turns bright pink. Home plate is always white.
 
 ## The controls
 
-| Control            | What it does                                                   |
-| ------------------ | -------------------------------------------------------------- |
-| ← Home             | Leaves the game. An exhibition game is saved first.            |
-| 💾 Saves           | Save, load, export or import.                                  |
-| ?                  | Opens this help. The game waits while you read.                |
-| ⏸ / ▶              | Pause and resume.                                              |
-| Speed              | Slow, Normal, Fast or Instant.                                 |
-| 🔊 and 🎵          | Voice volume, and organ and chime volume. Tap an icon to mute. |
-| 👏                 | Crowd volume. Tap 🔇 to turn the crowd on.                     |
-| Manager Mode       | Take charge of a team, or hand it back.                        |
-| ⚙️ Decision Tuning | Choose which decisions come up and how rival managers behave.  |
+| Control                                                  | What it does                                                   |
+| -------------------------------------------------------- | -------------------------------------------------------------- |
+| ← Home                                                   | Leaves the game. An exhibition game is saved first.            |
+| <Icon name="saves" /> Saves                              | Save, load, export or import.                                  |
+| <Icon name="help" /> Help                                | Opens this help. The game waits while you read.                |
+| <Icon name="pause" /> Pause, <Icon name="play" /> Play   | Pause and resume.                                              |
+| Speed                                                    | Slow, Normal, Fast or Instant.                                 |
+| <Icon name="sound" /> Voice, <Icon name="music" /> Music | Voice volume, and organ and chime volume. Tap an icon to mute. |
+| <Icon name="crowd" /> Crowd                              | Crowd volume. It starts off: tap to turn it on.                |
+| Manager Mode                                             | Take charge of a team, or hand it back.                        |
+| <Icon name="settings" /> Decision Tuning                 | Choose which decisions come up and how rival managers behave.  |
 
 ## Batting stats
 

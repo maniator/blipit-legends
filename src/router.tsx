@@ -113,8 +113,9 @@ function GameRoute() {
 }
 
 /**
- * Resets league games left in progress by an interrupted simulation, so the advance
- * button never sees a stuck one. A failure must not take the page down.
+ * Resets league games left in progress by an interrupted simulation, and finishes settling
+ * results that were stored, so the pages that play games never see a stuck game or day.
+ * A failure must not take the page down.
  */
 const resetStaleGamesLoader = async (): Promise<null> => {
   try {
@@ -280,6 +281,7 @@ export const router = createBrowserRouter([
           },
           {
             path: "leagues/:seasonId/schedule",
+            loader: resetStaleGamesLoader,
             element: (
               <React.Suspense fallback={null}>
                 <SeasonSchedulePage />

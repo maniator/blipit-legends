@@ -1,5 +1,13 @@
 import * as React from "react";
 
+import { theme } from "@shared/theme";
+import {
+  buildIssueUrl,
+  buildReportEmailUrl,
+  CONTACT_EMAIL,
+  describeReport,
+} from "@shared/utils/reportLinks";
+
 const GAME_LS_KEYS = [
   "speed",
   "announcementVolume",
@@ -9,10 +17,6 @@ const GAME_LS_KEYS = [
   "strategy",
   "managedTeam",
 ];
-
-function buildContactPath(): string {
-  return `/contact?source=error-boundary&url=${encodeURIComponent(window.location.href)}`;
-}
 
 const clearGameStorage = () => {
   try {
@@ -59,7 +63,7 @@ const BTN_STYLE: React.CSSProperties = {
 };
 
 const LINK_STYLE: React.CSSProperties = {
-  color: "#93c5fd",
+  color: theme.colors.textLink,
 };
 
 export class ErrorBoundary extends React.Component<React.PropsWithChildren, State> {
@@ -68,7 +72,8 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
   static getDerivedStateFromError(err: unknown): State {
     return {
       hasError: true,
-      message: err instanceof Error ? err.message : String(err),
+      // Some code sets a message that is not text.
+      message: String(err instanceof Error ? err.message : err),
       isChunkLoad: isChunkLoadError(err),
     };
   }
@@ -106,81 +111,115 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
     if (!this.state.hasError) return this.props.children;
 
     const { message, isChunkLoad } = this.state;
-    const contactPath = buildContactPath();
+    // Direct links: the contact page is a separate download, which may be what failed.
+    const details = describeReport({ source: "error-boundary", error: message });
+    const issueUrl = buildIssueUrl("bug_report.yml", details);
+    const emailUrl = buildReportEmailUrl(details);
 
     return (
       <div
         style={{
-          color: "#fff",
+          color: theme.colors.textPrimary,
           padding: "40px 24px",
           fontFamily: "Lucida Console, monospace",
-          background: "#000",
+          background: theme.colors.bgVoid,
           minHeight: "100vh",
         }}
       >
-        <h1 style={{ color: "aquamarine" }}>⚾ Something went wrong</h1>
-        <p style={{ color: "#ff8080", fontSize: 13 }}>{message}</p>
+        <h1 style={{ color: theme.colors.accentPrimary }}>Something went wrong</h1>
+        <p style={{ color: theme.colors.textError, fontSize: 13 }}>{message}</p>
         {isChunkLoad ? (
           <>
-            <p style={{ color: "#cce0ff", fontSize: 14, maxWidth: 480 }}>
+            <p style={{ color: theme.colors.textBody, fontSize: 14, maxWidth: 480 }}>
               This usually happens after an update. Reloading should fix it.
             </p>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <button
                 onClick={this.handleReload}
-                style={{ ...BTN_STYLE, background: "#22c55e", color: "#000" }}
+                style={{
+                  ...BTN_STYLE,
+                  background: theme.colors.accentPrimary,
+                  color: theme.colors.btnPrimaryText,
+                }}
               >
-                🔄 Reload app
+                Reload app
               </button>
               <button
                 onClick={this.handleHardReload}
-                style={{ ...BTN_STYLE, background: "#facc15", color: "#000" }}
+                style={{
+                  ...BTN_STYLE,
+                  background: theme.colors.bgInput,
+                  color: theme.colors.textPrimary,
+                }}
               >
-                ⚡ Hard reload (clear cache)
+                Hard reload (clear cache)
               </button>
             </div>
-            <p style={{ color: "#888", fontSize: 12, maxWidth: 480, marginTop: 24 }}>
+            <p
+              style={{ color: theme.colors.textDimmer, fontSize: 12, maxWidth: 480, marginTop: 24 }}
+            >
               Still broken after reloading?
             </p>
-            <p style={{ color: "#cce0ff", fontSize: 13, maxWidth: 480 }}>
-              Please report it via the{" "}
-              <a href={contactPath} style={LINK_STYLE}>
-                contact page
+            <p style={{ color: theme.colors.textBody, fontSize: 13, maxWidth: 480 }}>
+              Please report it{" "}
+              <a href={issueUrl} target="_blank" rel="noopener noreferrer" style={LINK_STYLE}>
+                on GitHub
               </a>{" "}
-              or email naftali@lubin.dev.
+              or email{" "}
+              <a href={emailUrl} style={LINK_STYLE}>
+                {CONTACT_EMAIL}
+              </a>
+              .
             </p>
             <button
               onClick={this.handleReset}
-              style={{ ...BTN_STYLE, background: "#374151", color: "#fff", fontSize: 13 }}
+              style={{
+                ...BTN_STYLE,
+                background: theme.colors.bgDecisionButton,
+                color: theme.colors.textPrimary,
+                fontSize: 13,
+              }}
             >
-              🗑️ Clear all app data &amp; reload
+              Clear all app data &amp; reload
             </button>
           </>
         ) : (
           <>
-            <p style={{ color: "#cce0ff", fontSize: 14, maxWidth: 480 }}>
+            <p style={{ color: theme.colors.textBody, fontSize: 14, maxWidth: 480 }}>
               Your saved data may be corrupted. Try a hard reload first — if the problem persists,
               resetting will clear local app data (including saves) and reload the page.
             </p>
-            <p style={{ color: "#cce0ff", fontSize: 13, maxWidth: 480 }}>
-              If this keeps happening, please report it via the{" "}
-              <a href={contactPath} style={LINK_STYLE}>
-                contact page
+            <p style={{ color: theme.colors.textBody, fontSize: 13, maxWidth: 480 }}>
+              If this keeps happening, please report it{" "}
+              <a href={issueUrl} target="_blank" rel="noopener noreferrer" style={LINK_STYLE}>
+                on GitHub
               </a>{" "}
-              or email naftali@lubin.dev.
+              or email{" "}
+              <a href={emailUrl} style={LINK_STYLE}>
+                {CONTACT_EMAIL}
+              </a>
+              .
             </p>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <button
                 onClick={this.handleHardReload}
-                style={{ ...BTN_STYLE, background: "#facc15", color: "#000" }}
+                style={{
+                  ...BTN_STYLE,
+                  background: theme.colors.bgInput,
+                  color: theme.colors.textPrimary,
+                }}
               >
-                ⚡ Hard reload (clear cache)
+                Hard reload (clear cache)
               </button>
               <button
                 onClick={this.handleReset}
-                style={{ ...BTN_STYLE, background: "#374151", color: "#fff" }}
+                style={{
+                  ...BTN_STYLE,
+                  background: theme.colors.bgDecisionButton,
+                  color: theme.colors.textPrimary,
+                }}
               >
-                🔄 Reset &amp; Reload
+                Reset &amp; Reload
               </button>
             </div>
           </>

@@ -234,16 +234,18 @@ function buildStore(getDbFn: GetDb) {
      * Updates the progress cursor and optional snapshot fields on a save header.
      * Silently no-ops if the save is not found (e.g. deleted between game start and
      * game over) rather than throwing, to avoid spurious console errors in that case.
+     * With `unlessAhead` it also does nothing when the save already holds a later pitch.
      */
     async updateProgress(
       saveId: string,
       progressIdx: number,
       summary?: ProgressSummary,
+      { unlessAhead = false }: { unlessAhead?: boolean } = {},
     ): Promise<void> {
       return inTurn(async () => {
         const db = await getDbFn();
         const doc = await db.saves.findOne(saveId).exec();
-        if (!doc) return;
+        if (!doc || (unlessAhead && doc.progressIdx > progressIdx)) return;
         await doc.patch({
           progressIdx,
           updatedAt: Date.now(),
