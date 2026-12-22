@@ -186,7 +186,9 @@ test.describe("Home Screen", () => {
     await expect(page.getByTestId("home-help-button")).toBeVisible();
     await page.getByTestId("home-help-button").click();
     await expect(page).toHaveURL(/\/help/);
-    await expect(page.getByTestId("help-page")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible({
+      timeout: 10_000,
+    });
     // Home screen should no longer be visible
     await expect(page.getByTestId("home-screen")).not.toBeVisible();
   });
