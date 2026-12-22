@@ -1,6 +1,7 @@
 import {
   buntBrain,
   hookBrain,
+  isBetterBat,
   rankBench,
   stealNeeds,
   strategyBrain,
@@ -118,11 +119,10 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
     },
     ifSilent: "stay",
     computer: (game, { batter, bench }) => {
-      const best = rankBench(
-        [batter, ...bench].map((id) => playerOf(game.setup, batting(game), id)),
-        pitcherNow(game),
-      )[0]!;
-      return best === batter ? "stay" : { send: best };
+      const best = bench[0];
+      if (best === undefined) return "stay";
+      const [on, off] = [best, batter].map((id) => playerOf(game.setup, batting(game), id));
+      return isBetterBat(on!, off!, pitcherNow(game)) ? { send: best } : "stay";
     },
     valid: (value, { bench }) => {
       if (value === "stay") return true;

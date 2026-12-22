@@ -53,6 +53,10 @@ export const batValue = (player: Player, throws: Hand, pitcher: Player): number 
   player.ratings.power * 0.8 +
   (batSide(player, pitcher) === throws ? -2 : 2);
 
+/** Better by enough to act on: the opposite hand is worth it, a point or two of contact isn't. */
+export const isBetterBat = (one: Player, other: Player, pitcher: Player): boolean =>
+  batValue(one, pitcher.throws, pitcher) - batValue(other, pitcher.throws, pitcher) >= 4;
+
 /** Best bat first. */
 export const rankBench = (bench: readonly Player[], pitcher: Player): PlayerId[] =>
   [...bench]
@@ -84,9 +88,7 @@ export const buntBrain = (
 
 /** Put this batter on only when the next one is clearly easier to get out. */
 export const walkBrain = (batter: Player, next: Player, pitcher: Player): "walk" | "pitch" =>
-  batValue(batter, pitcher.throws, pitcher) - batValue(next, pitcher.throws, pitcher) >= 4
-    ? "walk"
-    : "pitch";
+  isBetterBat(batter, next, pitcher) ? "walk" : "pitch";
 
 export const strategyBrain = (now: Situation, side: Side): Strategy => {
   const ahead = lead(now, side);

@@ -29,8 +29,14 @@ describe("whole games", () => {
 
   it("stay near real baseball", () => {
     let [runs, batters, strikeouts, walks, hits, atBats] = [0, 0, 0, 0, 0, 0];
+    let [taken, calledStrikes] = [0, 0];
     for (let seed = 1; seed <= 20; seed++) {
-      const { book } = playGame(testSetup(seed));
+      const { book, closed } = playGame(testSetup(seed));
+      for (const e of closed.flat()) {
+        if (e.type !== "call" || (e.call !== "ball" && e.call !== "calledStrike")) continue;
+        taken++;
+        if (e.call === "calledStrike") calledStrikes++;
+      }
       for (const team of book.teams) {
         runs += team.runs;
         for (const b of Object.values(team.batters)) {
@@ -51,6 +57,7 @@ describe("whole games", () => {
     between(strikeouts / batters, 0.15, 0.28);
     between(walks / batters, 0.05, 0.12);
     between(hits / atBats, 0.21, 0.29);
+    between(calledStrikes / taken, 0.28, 0.4);
   });
 
   it("refuse a team that can't play", () => {

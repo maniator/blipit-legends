@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { Game, GameEvent, Order } from "../contract";
+import { playerOf } from "../people";
 import { advance, createGame } from "../steps";
 import { playGame, testSetup } from "../testing";
+import { isBetterBat } from "./manager";
 
 /** What the computer decides right now: its calls, changes and strategy, but not the pitch. */
 const decisions = (game: Game) => {
@@ -67,5 +69,29 @@ describe("the computer manager", () => {
       for (const kind of ["steal", "bunt", "intentionalWalk", "pinchHitter"])
         expect(made).not.toContain(kind);
     }
+  });
+
+  it("sends a pinch hitter only when it makes the matchup clearly better", () => {
+    let sent = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      let game = createGame(testSetup(seed, { spread: 20 }));
+      while (game.phase.at !== "final") {
+        const next = advance(game, { until: "phase" });
+        for (const e of next.events) {
+          if (e.type !== "changed" || e.as !== "bat") continue;
+          const { now, setup } = next.game;
+          const pitcher = playerOf(
+            setup,
+            e.side === 0 ? 1 : 0,
+            now.teams[e.side ? 0 : 1].fielders.P,
+          );
+          const [on, off] = [e.in, e.out].map((id) => playerOf(setup, e.side, id));
+          expect(isBetterBat(on!, off!, pitcher)).toBe(true);
+          sent++;
+        }
+        game = next.game;
+      }
+    }
+    expect(sent).toBeGreaterThan(10);
   });
 });

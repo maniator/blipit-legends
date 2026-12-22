@@ -74,3 +74,10 @@ In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` 
 - Naftali: "ai manager should be deterministic as possible". The computer manager rolls no dice (FR-37). It sends a runner when the forecast clears its threshold, higher with nobody out or the game apart; bunts from the 7th with nobody out, tied or down one, a runner on and a below-average bat; walks a batter only when the next one is clearly worse; and changes pitchers at a fixed count that trouble lowers.
 - Steal forecasts use one fixed set of spare dice, so the same people in the same places always show the same chance.
 - Pitchers' and batters' own choices keep seeded variety.
+
+## Piece 1 measured, 2026-12-21
+
+- 1,000 full games: all finish, every book adds up, no play hits the time limit (longest 13.5 s of play).
+- Per team per game, before tuning: 4.08 runs, .253 average, .321 on base, .279 on balls in play, 18.4% strikeouts (42% looking), 8.8% walks, 1.40 home runs, 0.44 errors, 1.26 double plays, 0.69 steal tries at 70%, 3.67 pitches per batter, 8.7% of taken pitches called wrong, 36% called strikes. Pieces 2 and 3 tune these.
+- About 0.14 s a game on the test machine, half of it steal forecasts.
+- Sizes: book 18 to 20 KB, saved game 26 to 28 KB, setup 8 KB, events 210 to 250 KB.
