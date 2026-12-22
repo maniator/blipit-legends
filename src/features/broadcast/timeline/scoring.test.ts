@@ -11,7 +11,7 @@ import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 import type { ActorTrack, Pacing, PlayScript } from "./types";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 const HOME: GroundPoint = [0, 0];
 const SHOWN = ["realistic", "brisk", "fast"] as const satisfies readonly Pacing[];

@@ -1,5 +1,6 @@
-import type { SeasonGameRecord } from "@feat/league/storage/types";
+import type { SeasonGameRecord, SeasonRecord } from "@feat/league/storage/types";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
+import { patchStored, readStored } from "@feat/league/utils/seasonLock";
 
 import type { BallgameDb } from "@storage/db";
 
@@ -16,25 +17,26 @@ import type { BallgameDb } from "@storage/db";
  * @returns Whether the season has no games left to play.
  */
 export async function completeSeasonIfFinished(db: BallgameDb, seasonId: string): Promise<boolean> {
-  // Called after every game, so look for one unplayed game before loading them all.
-  const pending = await db.seasonGames
-    .findOne({ selector: { seasonId, status: { $in: ["scheduled", "in_progress"] } } })
-    .exec();
-  if (pending) return false;
+  // From the disk: a champion must not be picked without the games another tab played.
+  const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId });
+  if (games.some(({ status }) => status !== "completed")) return false;
 
   const seasonDoc = await db.seasons.findOne(seasonId).exec();
-  if (seasonDoc?.status !== "active") return true;
+  if (!seasonDoc) return true;
 
-  const gameDocs = await db.seasonGames.find({ selector: { seasonId } }).exec();
   const teamDocs = await db.seasonTeams.find({ selector: { seasonId } }).exec();
   const standings = deriveStandings(
-    gameDocs.map((d) => d.toJSON() as unknown as SeasonGameRecord),
+    games,
     teamDocs.map((d) => d.id),
   );
-  await seasonDoc.patch({
-    status: "complete",
-    completedAt: Date.now(),
-    championTeamId: standings[0]?.seasonTeamId ?? null,
-  });
+  await patchStored<SeasonRecord>(
+    seasonDoc,
+    {
+      status: "complete",
+      completedAt: Date.now(),
+      championTeamId: standings[0]?.seasonTeamId ?? null,
+    },
+    ({ status }) => status === "active",
+  );
   return true;
 }

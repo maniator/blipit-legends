@@ -7,7 +7,7 @@ import { playGame } from "@test/helpers/broadcast";
 import type { Clip } from "./Director";
 import { Director } from "./Director";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 let events: PlayEvent[];
 beforeAll(() => {

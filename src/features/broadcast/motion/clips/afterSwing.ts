@@ -1,8 +1,8 @@
 import { hand } from "../arms";
 import { lerp, smooth } from "../vec";
-import { FINISH, PITCHER } from "./batting";
+import { FINISH, finishOf, PITCHER } from "./batting";
 import { BAT_REST, batWithChest, gesture } from "./neutral";
-import type { AuthoredClip, ClipBuilder } from "./shared";
+import type { ClipBuilder } from "./shared";
 import { sprintStart } from "./sprint";
 
 type Row = readonly number[];
@@ -18,14 +18,14 @@ const mixRows = (a: Row, b: Row, k: number): number[] => a.map((v, i) => lerp(v,
  * The way back from a follow-through. The trunk unwinds and carries arms and bat round in front
  * of it: set to where they end up without it, the arms would go straight through the chest.
  */
-const unwound = (k: number) => {
+const unwound = (k: number, finish: typeof FINISH) => {
   const trunk = {
-    pelvis: mixRows(FINISH.pelvis, BAT_REST.pelvis, k),
-    hips: mixRows(FINISH.hips, BAT_REST.hips, k),
-    chest: mixRows(FINISH.chest, BAT_REST.chest, k),
+    pelvis: mixRows(finish.pelvis, BAT_REST.pelvis, k),
+    hips: mixRows(finish.hips, BAT_REST.hips, k),
+    chest: mixRows(finish.chest, BAT_REST.chest, k),
   };
   const bat = mixRows(
-    batWithChest(FINISH.bat, FINISH, trunk),
+    batWithChest(finish.bat, finish, trunk),
     batWithChest(BAT_REST.bat as Row, BAT_REST, trunk),
     k,
   );
@@ -33,11 +33,12 @@ const unwound = (k: number) => {
 };
 
 /** Everything a recovery adds to a gesture whose follow-through ends at `t0`. */
-export const recovery = (t0: number) => {
+export const recovery = (t0: number, finish = FINISH) => {
   const steps = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9];
   const rows = steps.map((share) => ({
     t: t0 + share * RECOVERY,
-    ...unwound(smooth(share / 0.95)),
+    // Under way at once: nobody holds a miss like a statue.
+    ...unwound(smooth((share + 0.08) / 1.03), finish),
   }));
   const { footL, footR } = BAT_REST;
   return {
@@ -57,31 +58,24 @@ export const recovery = (t0: number) => {
     ],
     armR: [[t0 + 0.5, hand("r", [0.12, -0.36, 0.2], { elbow: [0.6, -0.8, -0.4] })]] as const,
     onBat: [
-      [t0 + 0.1, 1, 1],
+      [t0 + 0.1, ...finish.onBat],
       [t0 + LET_GO, 1, 0],
     ],
     gripR: [
-      [t0 + 0.1, 1],
+      [t0 + 0.1, finish.onBat[1] ? 1 : 0.4],
       [t0 + 0.4, 0.4],
     ],
   };
 };
 
-const FOLLOWED: Pick<AuthoredClip, "armL" | "armR"> = {
-  armL: [[0, hand("l", [0.1, 0, 0.25], { elbow: [0.35, -1, 0.35] })]],
-  armR: [[0, hand("r", [-0.3, 0, 0.3], { elbow: [0.3, -1, 0.2] })]],
-};
-
 /** After a swing that put nothing in play: unwinds and lets the bat down onto the shoulder. */
-export const batRecover: ClipBuilder = () => {
-  const { armR, ...rest } = recovery(0);
+export const batRecover: ClipBuilder = ({ style }) => {
+  const finish = finishOf(style);
+  const { armR, ...rest } = recovery(0, finish);
   return gesture({
     from: {
-      ...FINISH,
+      ...finish,
       look: [14, 2.5, 5],
-      armL: FOLLOWED.armL[0][1],
-      armR: FOLLOWED.armR[0][1],
-      onBat: [1, 1],
     },
     to: BAT_REST,
     duration: RECOVERY,

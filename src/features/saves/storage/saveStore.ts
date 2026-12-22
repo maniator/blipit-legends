@@ -183,6 +183,8 @@ function buildStore(getDbFn: GetDb) {
       const prev = appendQueues.get(saveId) ?? Promise.resolve();
       const thisWrite = prev.then(async () => {
         const db = await getDbFn();
+        // The save was deleted, or pushed out by a newer one, while its game went on.
+        if (!(await db.saves.findOne(saveId).exec())) return;
 
         // Initialise the counter from DB only the very first time (e.g. when
         // loading a save created by a different store instance after import).
@@ -356,12 +358,16 @@ function buildStore(getDbFn: GetDb) {
 
       const { matchupMode: _drop, ...headerRest } = header as unknown as Record<string, unknown>;
       const cleanHeader = { ...headerRest } as unknown as SaveRecord;
-      await db.saves.upsert(cleanHeader);
-      const existingEvents = await db.events.find({ selector: { saveId: cleanHeader.id } }).exec();
-      await Promise.all(existingEvents.map((event) => event.remove()));
-      if (importedEvents.length > 0) {
-        await db.events.bulkInsert(importedEvents);
-      }
+      await inTurn(async () => {
+        await db.saves.upsert(cleanHeader);
+        const existingEvents = await db.events
+          .find({ selector: { saveId: cleanHeader.id } })
+          .exec();
+        await Promise.all(existingEvents.map((event) => event.remove()));
+        if (importedEvents.length > 0) {
+          await db.events.bulkInsert(importedEvents);
+        }
+      });
       const cleanId = (cleanHeader as unknown as Record<string, unknown>).id as string;
       nextIdxMap.delete(cleanId);
       appendQueues.delete(cleanId);
@@ -637,7 +643,8 @@ function buildStore(getDbFn: GetDb) {
 
         // ── 4. saves + events ────────────────────────────────────────────────
         if (Array.isArray(collections.saves) && collections.saves.length > 0) {
-          await db.saves.bulkUpsert(collections.saves as Parameters<typeof db.saves.bulkUpsert>[0]);
+          const saves = collections.saves as Parameters<typeof db.saves.bulkUpsert>[0];
+          await inTurn(() => db.saves.bulkUpsert(saves));
         }
         if (Array.isArray(collections.events) && collections.events.length > 0) {
           await db.events.bulkUpsert(

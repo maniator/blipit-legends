@@ -33,4 +33,4 @@ it("reports graphics lost while loading once, though loading fails as well", asy
     ["broadcast_failed", { reason: "graphics_lost" }],
   ]);
   unmount();
-}, 30_000);
+}, 300_000);

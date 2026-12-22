@@ -3,11 +3,12 @@ import type { MotionName } from "@feat/broadcast/motion/types";
 import { isSlide, slidesWith } from "@feat/broadcast/timeline/baserunning";
 import { handPoint, sampleActor, toLocal, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { distance, filmGame, label } from "./games.testHelper";
+import { distance, filmUntil, label } from "./games.testHelper";
 
 interface Tag {
   where: string;
@@ -72,13 +73,15 @@ const measure = (script: PlayScript): Tag => {
 
 const tags: Tag[] = [];
 beforeAll(async () => {
-  for (const seed of [3, 42])
-    for (const script of filmGame(seed)) {
-      if (script.event.kind !== "steal") continue;
-      await takeTurn();
-      tags.push(measure(script));
-    }
-}, 60_000);
+  const film = async (seed: number, wanted: (event: PlayEvent) => boolean, count: number) => {
+    for (const script of await filmUntil(seed, { wanted, count }))
+      if (script.event.kind === "steal") tags.push(measure(script));
+  };
+  await film(3, ({ kind }) => kind === "steal", 16);
+  for (const success of [true, false])
+    if (!tags.some(({ safe }) => safe === success))
+      await film(42, (event) => event.kind === "steal" && event.success === success, 1);
+}, 300_000);
 
 const those = (wrong: (tag: Tag) => boolean): Tag[] => tags.filter(wrong);
 

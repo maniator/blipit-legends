@@ -86,6 +86,7 @@
     │   └── types.ts                # Central re-export hub — feature-owned types live in their feature's
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
     ├── features/                   # Feature-first domain code (preferred destination for new code)
+    │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
     │   ├── exhibition/             # /exhibition/new route — New Game setup
     │   │   ├── pages/ExhibitionSetupPage/
     │   │   │   ├── index.tsx           # Full-page Exhibition Setup — primary New Game entry point (/exhibition/new)
@@ -152,7 +153,7 @@
     │   │   │   ├── editorState.ts      # EditorState, EditorAction, editorReducer, validateEditorState
     │   │   │   │                       #   TRANSFER_PLAYER: { fromSection, toSection, playerId, toIndex }
     │   │   │   ├── playerConstants.ts  # DEFAULT_LINEUP_POSITIONS, BATTER_POSITION_OPTIONS, PITCHER_POSITION_OPTIONS
-    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (150), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal
+    │   │   │   ├── statBudget.ts       # HITTER_STAT_CAP (180, fielding at half price), PITCHER_STAT_CAP (160), hitterStatTotal, pitcherStatTotal
     │   │   │   └── styles.ts           # Styled components; includes ImportPlayerBtn, PlayerDuplicateBanner
     │   │   ├── adapters/
     │   │   │   └── customTeamAdapter.ts  # customTeamToDisplayName, customTeamToGameId,
@@ -235,7 +236,10 @@
     │       │   ├── advanceRunners.ts   # advanceRunners(type, baseLayout) — pure base-advancement logic
     │       │   ├── gameOver.ts         # checkGameOver, checkWalkoff, nextHalfInning
     │       │   ├── playerOut.ts        # playerOut — handles out count, 3-out half-inning transitions
-    │       │   ├── hitBall.ts          # hitBall — pop-out check, callout log, run scoring
+    │       │   ├── ballInPlay/         # Pure model of a batted ball: launch → flight → pursuit → throws and runners
+    │       │   │                       #   policy.ts holds the players' choices; playInput.ts is the only file that reads State
+    │       │   ├── earnedRuns.ts       # Which runs are unearned
+    │       │   ├── hitBall.ts          # handleBallInPlay + applyPlay (writes a play into State); hitBall for walks and bunts
     │       │   ├── buntAttempt.ts      # buntAttempt — fielder's choice, sacrifice bunt, bunt single, pop-out
     │       │   ├── playerActions.ts    # playerStrike, playerBall, playerWait, stealAttempt
     │       │   ├── reducer.ts          # Reducer factory; exports detectDecision(), re-exports stratMod

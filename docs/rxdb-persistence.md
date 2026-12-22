@@ -71,6 +71,8 @@ Before bumping the `rxdb` version in `package.json`:
 | `games`            | Completed game docs (`GameDoc`). Keyed by `gameInstanceId` (idempotent — multiple saves of the same run share one row). **Current schema version: 0.**                                                                                                                |
 | `playerGameStats`  | Batting stats per player per game (`PlayerGameStatDoc`). Keyed `${gameId}:${teamId}:${playerKey}`. **Current schema version: 0.**                                                                                                                                     |
 | `pitcherGameStats` | Pitching stats per pitcher per game (`PitcherGameStatDoc`). Keyed `${gameId}:${teamId}:${pitcherKey}`. Includes IP, H, BB, K, HR, R, ER, ERA, WHIP, SV, HLD, BS. **Current schema version: 0.**                                                                       |
+| `engineGames`      | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result. **Current schema version: 0.**                                                                                                                                             |
+| `engineEvents`     | The events of one finished half inning of such a game (`EngineEventsRecord`), keyed `${gameId}:${inning}:${batting}`. **Current schema version: 0.**                                                                                                                  |
 
 ### SaveStore API
 
@@ -84,6 +86,18 @@ SaveStore.importRxdbSave(json: string): Promise<string>     // verifies signatur
 ```
 
 Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
+
+### Games on the new engine
+
+`src/features/engineGames/storage/` stores them. No screen uses it yet: the new engine is behind a hidden switch.
+
+- `EngineGameStore` creates, keeps, opens, settles and deletes games. `body.game` is what the engine's `saveGame` returned. **Only `openSaved` may look inside its `snapshot`.** Lists and counts use the record's own fields or `body.game.book`.
+- A change to the layout of `body` needs no schema version here. It raises `SAVE_FORMAT` in the engine, with an upgrade step in `openSaved`. While the engine is behind its switch the number stays 1, so a test game from an older build may open as "damaged". **From the first game that a player can save, every change of meaning needs a new number and an upgrade step.**
+- Games with a higher `format` than this app knows are never written to.
+- `createGameSaver` stores a game while it is played, at most once a second, and tries again by itself after a failed write. Give it `begin` for a new game. Await its `flush` after an answer and before the result shows. Hand it every `keepUp` result: the half innings it closed are in that one only. On leaving, await `stop` and then release the claim.
+- `claimGame` keeps a game to one tab.
+- `storedDocs.ts` (`src/storage/`) reads and writes by what is on the disk instead of what this tab last saw. Don't use RxDB's incremental writes or `upsert`: after one failed write that collection's later ones wait forever.
+- RxDB keeps deleted documents on the disk with everything in them, and the app doesn't run its cleanup. That is why `removeStoredDoc` empties the big fields.
 
 ### CustomTeamStore API
 
@@ -144,5 +158,7 @@ useRxdbGameSync (runs when pitchKey changes, lives in GameInner.tsx)
 half-inning / gameOver
   └─→ SaveStore.updateProgress(saveId, pitchKey, { stateSnapshot: { state, rngState } })
 ```
+
+**Writes to saves take turns** (`inTurn` in `saveStore.ts`), and what plays or settles season games writes through `patchStored` (`seasonLock.ts`). Don't use RxDB's incremental writes (`incrementalPatch`, `incrementalRemove`): after one failed write, that collection's incremental queue never runs again.
 
 **Until the first save is written**, a started game is kept in `sessionStorage` under `gameBeingSaved` (`startedGame.ts`): its save id, `gameInstanceId`, setup and seed. A reload in that moment starts the same game again, with the same save and the same career stats id. `updateProgress` clears it with the first `stateSnapshot`; the end of the game, New Game and loading another save clear it too. A game that is left while its save is still being made is saved as it stood when it was left.

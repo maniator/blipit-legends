@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  HITTER_STAT_CAP,
-  hitterStatTotal,
-  PITCHER_STAT_CAP,
-  pitcherStatTotal,
-} from "../statBudget";
+import { HITTER_BAT_BUDGET, PITCHER_STAT_CAP, pitcherStatTotal } from "../statBudget";
 import { generateDefaultCustomTeamDraft, makeAbbreviation } from "./generateDefaultTeam";
 
 describe("generateDefaultCustomTeamDraft", () => {
@@ -78,20 +73,20 @@ describe("generateDefaultCustomTeamDraft", () => {
     }
   });
 
-  it("generated hitter stat total equals HITTER_STAT_CAP exactly", () => {
+  it("generated hitter stat total equals HITTER_BAT_BUDGET exactly", () => {
     const draft = generateDefaultCustomTeamDraft("cap-check-hitters");
     const allBatters = [...draft.roster.lineup, ...draft.roster.bench];
     for (const p of allBatters) {
-      const total = hitterStatTotal(p.batting.contact, p.batting.power, p.batting.speed);
-      expect(total).toBe(HITTER_STAT_CAP);
+      const total = p.batting.contact + p.batting.power + p.batting.speed;
+      expect(total).toBe(HITTER_BAT_BUDGET);
     }
   });
 
-  it("generated pitcher batting stat total equals HITTER_STAT_CAP exactly", () => {
+  it("generated pitcher batting stat total equals HITTER_BAT_BUDGET exactly", () => {
     const draft = generateDefaultCustomTeamDraft("cap-check-pitcher-batting");
     for (const p of draft.roster.pitchers) {
-      const total = hitterStatTotal(p.batting.contact, p.batting.power, p.batting.speed);
-      expect(total).toBe(HITTER_STAT_CAP);
+      const total = p.batting.contact + p.batting.power + p.batting.speed;
+      expect(total).toBe(HITTER_BAT_BUDGET);
     }
   });
 
@@ -109,7 +104,7 @@ describe("generateDefaultCustomTeamDraft", () => {
   });
 
   it("hitter stat allocations vary across seeds (budget distribution is randomized)", () => {
-    // Earlier tests assert totals equal HITTER_STAT_CAP exactly. Here we verify
+    // Earlier tests assert totals equal HITTER_BAT_BUDGET exactly. Here we verify
     // that the contact/power/speed split actually varies between players and seeds —
     // confirming the Dirichlet-inspired scheme produces diverse allocations.
     const seeds = Array.from({ length: 30 }, (_, i) => i + 1);

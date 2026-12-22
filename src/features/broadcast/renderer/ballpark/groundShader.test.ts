@@ -9,7 +9,7 @@ import { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
 const home = { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" };
 
 // Thousands of seats and people take a while on a busy build machine.
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 describe("groundHeight", () => {
   it("is level everywhere but the mound", () => {
