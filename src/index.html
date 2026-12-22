@@ -3,7 +3,6 @@
   <head>
     <meta charset="utf-8" />
     <title>BlipIt Baseball Legends</title>
-    <!-- Global site tag (gtag.js) - Google Analytics -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
     <!-- Primary SEO -->
@@ -61,20 +60,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
     <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
 
-    <script>
-      if (window.location.hostname === "blipit.net") {
-        const s = document.createElement("script");
-        s.async = true;
-        s.src = "https://www.googletagmanager.com/gtag/js?id=G-EBR970J2BS";
-        document.head.appendChild(s);
-        window.dataLayer = window.dataLayer || [];
-        function gtag() {
-          dataLayer.push(arguments);
-        }
-        gtag("js", new Date());
-        gtag("config", "G-EBR970J2BS");
-      }
-    </script>
+    <!-- How the game is used, on the live site only: docs/analytics.md -->
+    <script defer src="/visits.js"></script>
   </head>
   <body>
     <div id="game"></div>

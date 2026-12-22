@@ -19,6 +19,9 @@ describe("documents-only pull requests", () => {
     ["docs/architecture.md"],
     ["docs/broadcast/regressions.md"],
     ["e2e/README.md"],
+    ["packages/engine/README.md"],
+    ["packages/league/docs/seasons.md"],
+    ["help-site/README.md"],
     ["_bmad-output/implementation-artifacts/sprint-status.yaml"],
     [".agents/skills/bmad-code-review/SKILL.md"],
     [".github/docs/qa-2026-03-10/home.png"],
@@ -30,6 +33,9 @@ describe("documents-only pull requests", () => {
     ["src/index.tsx"],
     ["src/features/broadcast/motion/recorded/LICENSES.md"],
     ["help-site/src/content/docs/saves.mdx"],
+    ["help-site/src/content/docs/README.md"],
+    ["packages/engine/src/README.md"],
+    ["packages/engine/package.json"],
     ["docs/broadcast/assets.md"],
     ["package.json"],
     [".github/workflows/ci.yml"],
@@ -47,7 +53,7 @@ describe("documents-only pull requests", () => {
 
   it("runs everything for a document that a test names", () => {
     const PATHS =
-      /["'`](?:\.{1,2}\/)*((?:docs|_bmad|_bmad-output|\.agents|\.claude|\.github)\/[^"'`\s]+|[\w-]+\.md)["'`]/g;
+      /["'`](?:\.{1,2}\/)*((?:docs|_bmad|_bmad-output|\.agents|\.claude|\.github)\/[^"'`\s]+|(?:packages\/[\w-]+|help-site)\/(?:README\.md|docs\/[^"'`\s]+)|[\w-]+\.md)["'`]/g;
     const named = Object.entries(TESTS).flatMap(([test, source]) =>
       [...source.matchAll(PATHS)].map(([, file]) => `${file} in ${test}`),
     );

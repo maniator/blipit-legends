@@ -37,6 +37,8 @@ export interface BoothRequest {
 /** Writes commentary from typed facts. Same inputs and history always give the same words. */
 export interface CommentaryWriter {
   write(request: BoothRequest): BoothLine[];
+  /** These words have come on the air. What was only written, nobody has heard. */
+  aired?(beat: BoothBeat): void;
   /** New game or restored save. */
   reset(state: State): void;
 }

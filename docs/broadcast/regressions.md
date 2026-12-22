@@ -83,10 +83,8 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | The same in a continued game, before anybody has spoken | `recorded/recorded`, `e2e/tests/broadcast-watch`                 |
 | Second score cut off in the phone's player              | `lockScreen/lockScreenText`                                      |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                              |
+| Nobody in the bullpen; new pitcher out of nowhere       | `regressions/bullpen`                                            |
 | Announcers stop inside a word ("Price is aboa-")        | `booth/recorded/endings`                                         |
-| Walt stops in the middle of "Lined to right field"      | `booth/recorded/endings`                                         |
-| "Here comes the runner!" after the slide                | `booth/writer/writer`, `booth/conductor`, `timeline/buildScript` |
-| A diving catch is called like a routine out             | `timeline/greatPlay`                                             |
 | View through somebody's eyes shakes or whirls round     | `renderer/eyes/eyes`                                             |
 | Players walk through or stand inside each other         | `timeline/keepApart`                                             |
 | Big screen makes watching from a seat choppy            | `renderer/seat/LiveFeed`, `ballpark/crowd/crowd`                 |
@@ -97,6 +95,10 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | The same face three times near a seat                   | `renderer/ballpark/crowd/neighbours`                             |
 | Eyes in a seat zoom like a telescope                    | `renderer/seat/SeatView`                                         |
 | A dropped bat after a walk is followed as a hit         | `renderer/seat/SeatView`                                         |
+| Walt stops in the middle of "Lined to right field"      | `booth/recorded/endings`                                         |
+| "Here comes the runner!" after the slide                | `booth/writer/writer`, `booth/conductor`, `timeline/buildScript` |
+| A diving catch is called like a routine out             | `timeline/greatPlay`                                             |
+| A runner tags up and Walt only calls the catch          | `booth/writer/advances`                                          |
 
 ## Only a person can judge
 

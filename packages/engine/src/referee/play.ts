@@ -23,6 +23,7 @@ import {
   HOME,
   insidePark,
   isOnBag,
+  isSurelyIn,
   LEG,
   loosePath,
   LUNGE_LASTS,
@@ -138,6 +139,7 @@ const moveFielder = (play: LivePlay, f: FielderNow) => {
   // Off the ground, nobody stops or turns.
   if (f.lunge && intent?.do !== "dive") drift(f);
   else moveToward(f, to);
+  if (isSurelyIn(f.x, f.z)) return;
   [f.x, f.z] = insidePark([f.x, f.z]);
 };
 
@@ -392,12 +394,13 @@ export const tickPlay = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFa
   for (const f of play.fielders) {
     lunge(play, f, facts);
     moveFielder(play, f);
+    if (held?.by !== f.id || play.tick < f.busyUntil) continue;
     const intent = play.intents[f.id];
+    if (intent?.do !== "throw") continue;
     // No two throws leave the hand after quite the same time.
-    const some = held?.by === f.id ? dice.normal("release", f.spot, play.throws) : 0;
-    const wait = releaseTime(f.spot, play.throws > 0) * (1 + clamp(some, -2, 2) * 0.1) * TICKS;
-    const ready = held?.by === f.id && play.tick - held.since >= wait && play.tick >= f.busyUntil;
-    if (ready && intent?.do === "throw") throwBall(play, f, intent.to, hands, dice, facts);
+    const some = clamp(dice.normal("release", f.spot, play.throws), -2, 2);
+    const wait = releaseTime(f.spot, play.throws > 0) * (1 + some * 0.1) * TICKS;
+    if (play.tick - held.since >= wait) throwBall(play, f, intent.to, hands, dice, facts);
   }
   const runners = running(play);
   runners.forEach((r, i) => moveRunner(play, r, runners[i - 1], runners[i + 1], facts));

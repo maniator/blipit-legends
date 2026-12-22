@@ -291,11 +291,21 @@
             "loc_b7",
             "loc_b8"
           ]
+        ],
+        "handednessByTeam": [
+          {
+            "vis_b2": "R",
+            "vis_ph1": "L",
+            "vis_ph2": "R"
+          },
+          {
+            "loc_p0": "R"
+          }
         ]
       },
       "rngState": 987654321
     }
   },
   "events": [],
-  "sig": "b32f7736"
+  "sig": "de9c0736"
 }

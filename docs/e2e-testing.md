@@ -28,6 +28,8 @@ Two more exist only when asked for with an environment variable: `screenshots` (
 
 The `new-engine` project turns on the hidden switch for the new game engine (`_newEngine` in localStorage) and plays the same specs on it. Its list of specs, and the tests left out because a game has only one save there and a league game none, are in `playwright.config.ts`. `startGameViaPlayBall` checks that the engine that was asked for plays the game. Screenshot comparisons are left out, because the same seed is another game there.
 
+Every test starts as if the Gumlark studio's intro had been shown, or it would cover the first page: `introSeenAt` in `e2e/utils/studioIntro.ts` fills in `storageState`. A project or test with a `storageState` of its own must use it too. Only `studio-intro.spec.ts` plays the intro.
+
 The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
 
 ### Static project routing tags (avoid runtime `test.skip`)
@@ -175,7 +177,7 @@ Pull requests start these workflows only while they point at `master`. A pull re
 
 A draft runs only `lint` and `ci` (unit tests and build). The browser tests, the 3D tests, the photo booth and the snapshot updates start when it leaves draft, and stop when it goes back to draft. While they are skipped, the required browser tests don't report, so the pull request can't merge on a run that tested nothing. That relies on the test groups being a matrix: GitHub counts a skipped job with a fixed name as passed. So don't add this rule to `lint`, `ci` or any other required job with a fixed name.
 
-A pull request that changes only documents runs `lint`, which checks their formatting. The `ci` and `playwright-e2e` jobs still start and pass, because GitHub blocks a merge while a required check hasn't reported, but they skip the tests and the build. `scripts/docs-only.mjs` decides, over the whole pull request. Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, nor does `docs/broadcast/assets.md`, which a unit test reads. `master` always runs everything.
+A pull request that changes only documents runs `lint`, which checks their formatting. The `ci` and `playwright-e2e` jobs still start and pass, because GitHub blocks a merge while a required check hasn't reported, but they skip the tests and the build. `scripts/docs-only.mjs` decides, over the whole pull request. Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, except for a README and a `docs/` folder at the top of a package or of `help-site/`. Nor does `docs/broadcast/assets.md`, which a unit test reads. `master` always runs everything.
 
 ---
 

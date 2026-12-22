@@ -6,7 +6,7 @@ Phase-gated deployment plan for the Ballgame Project Manager Agent.
 
 ## Overview
 
-The PM Agent is a **GitHub Copilot custom agent** for `maniator/blipit-legends`. It provides repo-aware project planning, baseball rules adjudication, and guided implementation planning. This playbook defines how to roll it out safely, verify quality at each gate, and maintain it over time.
+The PM Agent is a **GitHub Copilot custom agent** for `gumlark/blipit-legends`. It provides repo-aware project planning, baseball rules adjudication, and guided implementation planning. This playbook defines how to roll it out safely, verify quality at each gate, and maintain it over time.
 
 ---
 

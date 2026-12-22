@@ -76,19 +76,21 @@ export const BannerRecord = styled.span`
   font-weight: 600;
 `;
 
-/** Not a link, so it looks like none. */
-export const EmptyBanner = styled.div`
+export const EmptyBanner = styled.span`
   ${cloth}
   justify-content: center;
   padding-top: 0;
-  border: 2px dashed ${({ theme }) => theme.colors.borderForm};
+  border: 2px dashed ${({ theme }) => theme.colors.accentPrimary};
   border-radius: ${({ theme }) => theme.radii.sm};
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.colors.accentPrimary};
+  --icon-accent: currentColor;
+  text-align: center;
   font-size: ${({ theme }) => theme.fontSizes.body};
   font-weight: 700;
 `;
 
 export const BannerSeason = styled.p`
+  display: block;
   margin: 0;
   text-align: center;
   font-size: ${({ theme }) => theme.fontSizes.base};
@@ -97,7 +99,45 @@ export const BannerSeason = styled.p`
 `;
 
 export const BannerDate = styled.p`
+  display: block;
   margin: ${({ theme }) => theme.spacing.xxs} 0 0;
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme }) => theme.colors.textMuted};
+`;
+
+/** The whole spot, words below it included, so that it is as easy to hit as a banner. */
+export const NextBannerButton = styled.button`
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+
+  ${mq.canHover} {
+    &:hover:not(:disabled) ${EmptyBanner} {
+      background: ${({ theme }) => theme.colors.bgFormAlpha15};
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+    border-radius: ${({ theme }) => theme.radii.sm};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+
+  &:disabled ${EmptyBanner} {
+    opacity: 0.5;
+  }
+`;
+
+export const ProblemRow = styled.li`
+  grid-column: 1 / -1;
+  grid-row: 1;
 `;

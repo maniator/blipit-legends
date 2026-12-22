@@ -21,6 +21,7 @@ import {
   guessArrival,
   hitsBatter,
   isStrike,
+  isSurelyIn,
   swingAt,
   throwPitch,
   umpireSeesStrike,
@@ -30,6 +31,7 @@ import {
   canRunOnStrikeThree,
   countAfter,
   errorsIn,
+  type Hands,
   onlyCount,
   type PlayFact,
   ruleOnPlay,
@@ -279,12 +281,20 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
   dead(onlyCount(now, after.balls, after.strikes));
 };
 
+/** Nobody's hands change during a play, so they are worked out once. */
+const known = new WeakMap<At<"live">["play"], Hands>();
+const handsIn = (game: Game, play: At<"live">["play"]): Hands => {
+  const hands = known.get(play) ?? handsOf(game);
+  known.set(play, hands);
+  return hands;
+};
+
 /** One tick of a live ball, and the ruling once it is over. */
 export const tickLive = (work: Work, phase: At<"live">): void => {
   const { game } = work;
   const { play, decided } = phase;
   const facts: PlayFact[] = [];
-  const over = stepPlay(play, handsOf(game), dice(game), facts, isRunnerHeld(game));
+  const over = stepPlay(play, handsIn(game, play), dice(game), facts, isRunnerHeld(game));
   for (const fact of facts) emit(work, fact);
   if (!over) return;
   const { now, setup } = game;
@@ -323,8 +333,11 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
 };
 
 /** Would it have gone over the fence if nobody had caught it? */
-const isRobbed = ({ caught, launch }: At<"live">["play"], { weather }: Setup): boolean =>
-  caught && launch !== null && battedPath(launch, 0, weather).leaves?.how === "fence";
+const isRobbed = ({ caught, launch, landing }: At<"live">["play"], { weather }: Setup): boolean =>
+  caught &&
+  launch !== null &&
+  !isSurelyIn(...landing!) &&
+  battedPath(launch, 0, weather).leaves?.how === "fence";
 
 /** A pitch that got away counts only when someone moved up on it, a stolen base aside. */
 const gotSomewhere = (play: At<"live">["play"], stealing: PlayerId | undefined): boolean =>
