@@ -7,11 +7,16 @@ import type {
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { seasonShirtNumbers } from "@feat/leagues/utils/seasonShirtNumbers";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+import ShirtNumber from "@shared/components/ShirtNumber";
 import StatusPill from "@shared/components/StatusPill";
+import { NO_SHIRT_NUMBERS } from "@shared/utils/teamShirtNumbers";
 import { useNavigate, useParams } from "react-router";
 import { useLiveRxQuery } from "rxdb/plugins/react";
+
+import type { PlayerRecord } from "@storage/types";
 
 import { PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
 
@@ -83,6 +88,21 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     }
     return map;
   }, [seasonTeams]);
+
+  const playersQuery = React.useMemo(
+    () => ({ selector: { teamId: teamRecord?.customTeamId ?? "" } }),
+    [teamRecord?.customTeamId],
+  );
+  const { results: savedPlayers } = useLiveRxQuery<PlayerRecord>({
+    collection: "players",
+    query: playersQuery,
+  });
+  const numbers = React.useMemo(
+    () => (teamRecord ? seasonShirtNumbers(teamRecord, savedPlayers) : NO_SHIRT_NUMBERS),
+    [teamRecord, savedPlayers],
+  );
+  const numberOf = ({ id }: Record<string, unknown>): number | undefined =>
+    typeof id === "string" ? numbers.get(id) : undefined;
 
   if (loading || gamesLoading || playerStatesLoading) {
     return (
@@ -186,7 +206,10 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
               const position = typeof player.position === "string" ? player.position : "";
               return (
                 <PitcherRow key={`lineup-${i}`}>
-                  <PitcherName>{playerName}</PitcherName>
+                  <PitcherName>
+                    <ShirtNumber value={numberOf(player)} />
+                    {playerName}
+                  </PitcherName>
                   <PitcherRole>{position}</PitcherRole>
                 </PitcherRow>
               );
@@ -204,7 +227,10 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
               const position = typeof player.position === "string" ? player.position : "";
               return (
                 <PitcherRow key={`bench-${i}`}>
-                  <PitcherName>{playerName}</PitcherName>
+                  <PitcherName>
+                    <ShirtNumber value={numberOf(player)} />
+                    {playerName}
+                  </PitcherName>
                   <PitcherRole>{position}</PitcherRole>
                 </PitcherRow>
               );
@@ -233,7 +259,10 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
               const pillTooltip = `${daysRest} day${daysRest === 1 ? "" : "s"} rest · availability ${Math.round(availability * 100)}%`;
               return (
                 <PitcherRow key={playerId || pitcherName}>
-                  <PitcherName>{pitcherName}</PitcherName>
+                  <PitcherName>
+                    <ShirtNumber value={numberOf(pitcher)} />
+                    {pitcherName}
+                  </PitcherName>
                   <PitcherRole>{role}</PitcherRole>
                   <StatusPill variant={pillVariant} title={pillTooltip} />
                 </PitcherRow>

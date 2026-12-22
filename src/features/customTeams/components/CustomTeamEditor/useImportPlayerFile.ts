@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { isShirtNumber } from "@blipit/league";
 import {
   buildPlayerSig,
   parseExportedCustomPlayer,
@@ -151,10 +152,11 @@ export function useImportPlayerFile({
               // Store persisted the player; mirror to editor state for immediate UI update.
               // Use finalLocalId (the id the store chose, which may differ from editorPlayer.id
               // if a local id collision was remapped) to keep editor state aligned with the DB.
+              const { finalLocalId: id, jerseyNumber } = result;
               const alignedPlayer =
-                result.finalLocalId === importedPlayer.id
-                  ? { ...editorPlayer, id: result.finalLocalId }
-                  : { ...withKeptFielding, id: result.finalLocalId };
+                id === importedPlayer.id
+                  ? { ...editorPlayer, id, jerseyNumber }
+                  : { ...withKeptFielding, id, jerseyNumber };
               dispatch({ type: "ADD_PLAYER", section, player: alignedPlayer });
             } else {
               // Create mode: manual cross-team check using stable player id.
@@ -170,7 +172,13 @@ export function useImportPlayerFile({
                 });
                 return;
               }
-              dispatch({ type: "ADD_PLAYER", section, player: withKeptFielding });
+              // Without their number when it is taken: saving the team picks another.
+              const { jerseyNumber } = importedPlayer;
+              const isFree =
+                isShirtNumber(jerseyNumber) &&
+                ![...lineup, ...bench, ...pitchers].some((p) => p.jerseyNumber === jerseyNumber);
+              const player = isFree ? { ...withKeptFielding, jerseyNumber } : withKeptFielding;
+              dispatch({ type: "ADD_PLAYER", section, player });
             }
           };
 

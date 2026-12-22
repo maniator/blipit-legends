@@ -1,3 +1,4 @@
+import { isShirtNumber, shirtNumbers } from "@blipit/league";
 import type {
   CustomTeamDraft,
   GeneratedPlayer,
@@ -34,6 +35,8 @@ export interface EditorBatterPlayer {
   /** Position code (e.g. "C", "1B", "SS"). Empty string while unset. */
   position: string;
   handedness: "R" | "L" | "S";
+  /** On their shirt, 0 to 99. Absent while none is chosen; saving the team then picks one. */
+  jerseyNumber?: number;
   contact: number;
   power: number;
   speed: number;
@@ -53,6 +56,8 @@ export interface EditorPitcherPlayer {
   /** Position code (e.g. "SP", "RP"). Empty string while unset. */
   position: string;
   handedness: "R" | "L" | "S";
+  /** On their shirt, 0 to 99. Absent while none is chosen; saving the team then picks one. */
+  jerseyNumber?: number;
   velocity: number;
   control: number;
   movement: number;
@@ -203,18 +208,25 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
           action.index + 1,
         ),
       };
-    case "APPLY_DRAFT":
+    case "APPLY_DRAFT": {
+      const { lineup, bench = [], pitchers } = action.draft.roster;
+      const numbers = shirtNumbers(action.draft.name, [...lineup, ...bench, ...pitchers]);
+      const numbered = <T extends EditorPlayer>(player: T): T => ({
+        ...player,
+        jerseyNumber: numbers.get(player.id),
+      });
       return {
         ...state,
         name: action.draft.name,
         abbreviation: action.draft.abbreviation ?? "",
         city: action.draft.city,
         nickname: action.draft.nickname,
-        lineup: action.draft.roster.lineup.map(draftBatterToEditor),
-        bench: (action.draft.roster.bench ?? []).map(draftBatterToEditor),
-        pitchers: action.draft.roster.pitchers.map(draftPitcherToEditor),
+        lineup: lineup.map(draftBatterToEditor).map(numbered),
+        bench: bench.map(draftBatterToEditor).map(numbered),
+        pitchers: pitchers.map(draftPitcherToEditor).map(numbered),
         error: "",
       };
+    }
     case "SET_COLORS":
       return { ...state, colors: action.colors, error: "" };
     case "SET_ERROR":
@@ -223,6 +235,10 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return state;
   }
 }
+
+/** A saved number that nobody can wear counts as none. */
+const savedNumber = ({ jerseyNumber }: TeamPlayer): { jerseyNumber?: number } =>
+  isShirtNumber(jerseyNumber) ? { jerseyNumber } : {};
 
 const draftBatterToEditor = (p: GeneratedPlayer): EditorBatterPlayer => ({
   id: p.id,
@@ -263,6 +279,7 @@ const docBatterToEditor = (p: TeamBatterPlayer): EditorBatterPlayer => ({
   role: "batter",
   position: p.position ?? "",
   handedness: p.handedness ?? "R",
+  ...savedNumber(p),
   contact: p.batting.contact,
   power: p.batting.power,
   speed: p.batting.speed,
@@ -286,6 +303,7 @@ const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
     role: "pitcher",
     position: pitcherPosition(p.position ?? "", p.pitchingRole),
     handedness: p.handedness ?? "R",
+    ...savedNumber(p),
     velocity: pitching.velocity,
     control: pitching.control,
     movement: pitching.movement,
@@ -309,6 +327,17 @@ export const initEditorState = (team?: TeamWithRoster): EditorState => ({
   pitchers: (team?.roster.pitchers ?? []).map(docPlayerToEditor) as EditorPitcherPlayer[],
   error: "",
 });
+
+/** The teammate who already wears this player's number, if there is one. */
+export const numberSharedWith = (
+  { lineup, bench, pitchers }: Pick<EditorState, "lineup" | "bench" | "pitchers">,
+  { id, jerseyNumber }: EditorPlayer,
+): EditorPlayer | undefined =>
+  jerseyNumber === undefined
+    ? undefined
+    : [...lineup, ...bench, ...pitchers].find(
+        (other) => other.id !== id && other.jerseyNumber === jerseyNumber,
+      );
 
 /** Validates the state and returns an error string or empty string if valid. */
 export function validateEditorState(state: EditorState): string {
@@ -338,6 +367,13 @@ export function validateEditorState(state: EditorState): string {
   if (dupOriginals.size > 0) {
     const display = [...dupOriginals].map((n) => `"${n}"`).join(", ");
     return `Duplicate player name(s) within this team: ${display}. Each player must have a unique name.`;
+  }
+
+  for (const player of allPlayersForDup) {
+    const other = numberSharedWith(state, player);
+    if (other) {
+      return `${player.name.trim()} and ${other.name.trim()} both wear number ${player.jerseyNumber}. Give one of them another number.`;
+    }
   }
 
   // Check starting lineup for duplicate or missing required positions.
@@ -432,6 +468,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
       role: "pitcher",
       position: normalizedPosition,
       handedness: p.handedness,
+      jerseyNumber: p.jerseyNumber,
       pitching: {
         velocity: p.velocity,
         control: p.control,
@@ -449,6 +486,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
     role: "batter",
     position: trimmedPosition || "DH",
     handedness: p.handedness,
+    jerseyNumber: p.jerseyNumber,
     batting: {
       contact: p.contact,
       power: p.power,

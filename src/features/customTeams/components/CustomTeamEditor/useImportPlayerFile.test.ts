@@ -261,6 +261,22 @@ describe("useImportPlayerFile — create mode (no teamId)", () => {
     expect(CustomTeamStore.importPlayer).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["keeps a free shirt number", 24, 24],
+    ["leaves out a number that a teammate wears, so that saving picks another", 7, undefined],
+  ])("%s", async (_, jerseyNumber, shown) => {
+    const playerJson = makePlayerJson({ name: "Fresh Player", jerseyNumber });
+    _fileContent = playerJson;
+    const teammate = { id: "p_1", name: "Bo", role: "pitcher", jerseyNumber: 7 } as EditorPlayer;
+    const { result, dispatch } = renderImportHook({ pitchers: [teammate] });
+    act(() => {
+      result.current("bench")(makeChangeEvent(playerJson));
+    });
+    await waitFor(() => expect(dispatch).toHaveBeenCalled());
+    const { player } = dispatch.mock.calls[0][0] as { player: EditorPlayer };
+    expect(player.jerseyNumber).toBe(shown);
+  });
+
   it("shows soft fingerprint warning when fingerprint matches", async () => {
     // A player that has the same stats as an existing player.
     const playerWithoutGid: TeamPlayer = {

@@ -8,6 +8,7 @@ import { useCareerStatsData } from "@feat/careerStats/hooks/useCareerStatsData";
 import { useCareerStatsSorting } from "@feat/careerStats/hooks/useCareerStatsSorting";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
+import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 import { useNavigate } from "react-router";
 
 import {
@@ -57,6 +58,11 @@ const CareerStatsPage: React.FunctionComponent = () => {
     sortedBattingRows,
     sortedPitchingRows,
   } = useCareerStatsSorting(battingRows, pitchingRows);
+
+  const shirtNumbers = React.useMemo(
+    () => (selectedCustomTeam ? teamShirtNumbers(selectedCustomTeam) : NO_SHIRT_NUMBERS),
+    [selectedCustomTeam],
+  );
 
   const openPlayerCareer = React.useCallback(
     (playerId: string) => {
@@ -159,6 +165,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
               onHeaderClick={handleBattingThClick}
               onHeaderKeyDown={handleBattingThKeyDown}
               onPlayerSelect={openPlayerCareer}
+              shirtNumbers={shirtNumbers}
             />
           )}
 
@@ -169,6 +176,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
               onHeaderClick={handlePitchingThClick}
               onHeaderKeyDown={handlePitchingThKeyDown}
               onPlayerSelect={openPlayerCareer}
+              shirtNumbers={shirtNumbers}
             />
           )}
         </>

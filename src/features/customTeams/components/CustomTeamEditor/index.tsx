@@ -13,6 +13,7 @@ import {
   type EditorState,
   editorStateToCreateInput,
   initEditorState,
+  numberSharedWith,
   validateEditorState,
 } from "./editorState";
 import { BenchFormSection, LineupFormSection, PitchersSection } from "./RosterSections";
@@ -59,6 +60,18 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
         ...(team?.roster.pitchers.map((p) => p.id) ?? []),
       ]),
     [team],
+  );
+
+  const { lineup, bench, pitchers } = state;
+  const sharedNumbers = React.useMemo(
+    () =>
+      new Map(
+        [...lineup, ...bench, ...pitchers].flatMap((player) => {
+          const other = numberSharedWith({ lineup, bench, pitchers }, player);
+          return other ? [[player.id, other.name.trim()] as const] : [];
+        }),
+      ),
+    [lineup, bench, pitchers],
   );
 
   const lineupFileRef = React.useRef<HTMLInputElement>(null);
@@ -169,6 +182,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
           <LineupFormSection
             lineup={state.lineup}
             existingPlayerIds={existingPlayerIds}
+            sharedNumbers={sharedNumbers}
             pendingPlayerImport={pendingPlayerImport}
             dispatch={dispatch}
             setPendingPlayerImport={setPendingPlayerImport}
@@ -179,6 +193,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
           <BenchFormSection
             bench={state.bench}
             existingPlayerIds={existingPlayerIds}
+            sharedNumbers={sharedNumbers}
             pendingPlayerImport={pendingPlayerImport}
             dispatch={dispatch}
             setPendingPlayerImport={setPendingPlayerImport}
@@ -191,6 +206,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
       <PitchersSection
         pitchers={state.pitchers}
         existingPlayerIds={existingPlayerIds}
+        sharedNumbers={sharedNumbers}
         pendingPlayerImport={pendingPlayerImport}
         dispatch={dispatch}
         setPendingPlayerImport={setPendingPlayerImport}
