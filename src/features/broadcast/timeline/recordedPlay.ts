@@ -180,6 +180,8 @@ export const recordedCatch = (
 export const TO_FIRST = 4.75;
 /** Slowest that a ball still rolls to somebody, metres a second on the whole way. */
 const DRIBBLES = 5;
+/** Metres in front of the rubber that a delivery leaves a pitcher. */
+const OFF_MOUND = 2;
 /** How deep in front of the feet a grounder is picked up, metres. */
 const LOW = 0.16;
 
@@ -194,7 +196,9 @@ export const recordedGrounder = (
   { late, fumbles }: { late: number | null; fumbles: number },
 ): Secured | null => {
   if (!fieldedAt) return null;
-  const wanted = recordedSpot(fieldedAt);
+  const seen = recordedSpot(fieldedAt);
+  // A pitcher has come down off the mound by then, and doesn't back up for a ball.
+  const wanted = position === "P" ? within(HOME, seen, distance(spot, HOME) - OFF_MOUND) : seen;
   const motion = "field_ground";
   const depth = Math.max(3, distance(wanted, HOME));
   const released = quickestRelease(0, motion);

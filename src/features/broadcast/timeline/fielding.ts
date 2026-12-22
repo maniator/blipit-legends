@@ -94,6 +94,14 @@ const LOW = new Set<MotionName>(["field_ground", "field_backhand"]);
 const ASIDE = 0.6;
 /** Metres people cover in side steps; for more they turn and run. */
 const SLIDES = 2.4;
+/** Seconds they can take off those steps when the ball is on them. */
+const QUICKER = 0.35;
+/** Catches that people make standing still if there is time to get there first. */
+const CAUGHT_STANDING = new Set<MotionName>(["field_catch_high"]);
+/** Seconds before the catch by which they are there, at the earliest. */
+const WAITS_UNDER = 2.4;
+/** Metres a second on the way there. */
+const HURRIES = 5.4;
 
 /** Fielder breaks on contact, gets there on time and secures the ball with the right motion. */
 export const pursue = (
@@ -117,24 +125,27 @@ export const pursue = (
     actor.go({ t0, t1: t, via: [spot], carry: true, gait: "run" });
     actor.coast(t, PULLS_UP);
   } else {
-    const t1 = Math.max(t0 + 0.1, t - lead);
+    const latest = Math.max(t0 + 0.1, t - lead);
     // On a bullet there is no time for a step: the reach alone has to do it.
     const wanted = distance(from, spot);
     const k = Math.min(
       1,
-      Math.max(0, (t1 - t0 - 0.2) * (LOW.has(motion) ? 6.4 : SPRINT)) / Math.max(0.01, wanted),
+      Math.max(0, (latest - t0 - 0.2) * (LOW.has(motion) ? 6.4 : SPRINT)) / Math.max(0.01, wanted),
     );
     const reachable: GroundPoint = [
       from[0] + (spot[0] - from[0]) * k,
       from[1] + (spot[1] - from[1]) * k,
     ];
     const metres = distance(from, reachable);
+    // People run to where a high ball comes down and wait there; they don't drift under it.
+    const under = Math.max(t - WAITS_UNDER, t0 + 0.6 + metres / HURRIES);
+    const t1 = CAUGHT_STANDING.has(motion) ? Math.min(latest, under) : latest;
     const aside = Math.abs(turnBy(0, yawToward(from, reachable) - yaw, 1));
     const sideways = LOW.has(motion) && aside > ASIDE && aside < Math.PI - ASIDE;
     const seconds = slideSeconds(metres);
     // A pitcher is still coming out of the delivery, with no stance to side-step from.
     const settled = actor.track.role !== "P";
-    if (settled && sideways && metres > 0.15 && metres < SLIDES && seconds < t1 - t0 + 0.12) {
+    if (settled && sideways && metres > 0.15 && metres < SLIDES && seconds < t1 - t0 + QUICKER) {
       actor.shuffle({ t0, t1: Math.min(t1, t0 + seconds), to: reachable, yaw });
     } else {
       running = sideways && metres > 0.5 && motion === "field_backhand";
