@@ -324,6 +324,11 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
         const from = page.getByRole("combobox", { name: "Watch from" });
         await expect(from).toBeInViewport({ ratio: 1 });
         await from.hover({ trial: true });
+        // Nothing to look back on yet, but there to be found.
+        const highlights = page.getByRole("button", { name: /^Highlights/ });
+        await highlights.scrollIntoViewIfNeeded();
+        await expect(highlights).toBeInViewport({ ratio: 1 });
+        await expect(highlights).toBeDisabled();
         await page.getByRole("button", { name: "Close more" }).click();
       });
     }

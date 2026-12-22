@@ -47,7 +47,19 @@ it("covers the cut to a replay and the cut back, and nothing in between", () => 
   expect(band()).toBeNull();
 });
 
-it("stays away from replays and highlights somebody asked for", () => {
+it("covers every cut from one highlight to the next", () => {
+  const { rerender } = render(ui(false, clip({ kind: "highlights", count: 6, cover: "closed" })));
+  expect(band()).not.toBeNull();
+  rerender(ui(false, clip({ kind: "highlights", count: 6 })));
+  fireEvent.animationEnd(band()!);
+  expect(band()).toBeNull();
+  rerender(ui(false, clip({ kind: "highlights", count: 6, cover: "closing" })));
+  expect(band()).not.toBeNull();
+  rerender(ui(false, clip({ kind: "highlights", count: 6, index: 1, cover: "closed" })));
+  expect(band()).not.toBeNull();
+});
+
+it("stays away from replays somebody asked for", () => {
   render(ui(false, clip({ kind: "manual", cover: "closed" })));
   expect(band()).toBeNull();
 });
