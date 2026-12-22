@@ -973,7 +973,7 @@ LG-19 and LG-20. Today's season import, which no screen uses yet, loses the link
 
 ### Story 19.15: New-season rules
 
-LG-5 and LG-10 to LG-14: starters rotate, relievers rest, home games are even, ties are settled, and with the designated hitter off the pitcher bats. The new version of the team generator also brings more city and team names and fixes "Twirllers"; today's list can't change, because seeds depend on it. The setup no longer asks about the designated hitter, because the answer did nothing (19.26). Bring it back here as one small checkbox, on by default, not as a page of its own.
+LG-5 and LG-10 to LG-14: starters rotate, relievers rest, home games are even, ties are settled, and with the designated hitter off the pitcher bats. The new version of the team generator also brings more city and team names and fixes "Twirllers"; today's list can't change, because seeds depend on it. Seasons of 16 teams have those names already (generator version 2, 19.29), so seasons of eight get them here, in version 3. The setup no longer asks about the designated hitter, because the answer did nothing (19.26). Bring it back here as one small checkbox, on by default, not as a page of its own.
 
 - **In parts:** even home games (rules version 2); ties by the games between the teams (rules version 3); starters and rest; designated hitter; the new team generator
 - **Depends on:** 18.9 and 18.12 for rest and pitchers who bat, because rest is tuned on real pitch counts. Even home games and ties can start: they come first, before 19.3
@@ -1062,6 +1062,12 @@ The owner on 2026-12-22 asked for longer seasons now, which are too slow to skip
 The owner on 2026-12-22: "when will we have full seasons with playoffs etc?", then "Build all of it now". Part of 19.4, taken forward.
 
 - **Done when:** A new season can have 14, 28 or 42 games for each team. With 28 and 42, every team hosts exactly half and meets every other team equally often. All pages count the days of the season's own length, and the schedule has a link to the current day.
+
+### Story 19.29: Sixteen teams in two leagues
+
+The owner on 2026-12-22: "when will we have full seasons with playoffs etc?", then "Build all of it now". Part of 19.4, taken forward. Playoffs in both leagues follow there.
+
+- **Done when:** A new season can have 16 teams with 60 games each, 30 of them at home, in two leagues of two divisions of four. A team plays 12 games against each division rival and 6 against each team of the other division. The season page has a table for each division, and the next season keeps the divisions. Generated teams never share a city, nickname or abbreviation within a season, and seasons of eight teams come out as before.
 
 ## Epic 20: Extra 3D features
 

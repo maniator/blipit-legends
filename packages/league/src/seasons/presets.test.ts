@@ -7,14 +7,17 @@ import { CURRENT_RULESET_VERSION } from "./rulesetVersion";
 describe("season formats", () => {
   it.each(SEASON_FORMATS)(
     "gives $teams teams $gamesPerTeam games each, one on every day",
-    ({ preset, seasonLength, teams, gamesPerTeam, seriesLength }) => {
-      const teamIds = Array.from({ length: teams }, (_, i) => `ct_${i}`);
+    ({ preset, seasonLength, teams, gamesPerTeam, seriesLength, hasDivisions }) => {
+      // Each of the two leagues of a season with divisions has a schedule of its own.
+      const teamsPerSchedule = hasDivisions ? teams / 2 : teams;
+      const teamIds = Array.from({ length: teamsPerSchedule }, (_, i) => `ct_${i}`);
       let made = 0;
       const { games } = generateSchedule({
         masterSeed: "formats",
         rulesetVersion: CURRENT_RULESET_VERSION,
         seasonId: "s_1",
         teamIds,
+        divisions: hasDivisions && [teamIds.slice(0, 4), teamIds.slice(4)],
         gamesPerTeam,
         seriesLength,
         seasonTeamIdByCustomTeamId: Object.fromEntries(teamIds.map((id) => [id, id])),
@@ -43,6 +46,27 @@ describe("season formats", () => {
   it("offers eight teams 14, 28 or 42 games", () => {
     const games = SEASON_FORMATS.filter(({ teams }) => teams === 8).map((f) => f.gamesPerTeam);
     expect(games).toEqual([14, 28, 42]);
+  });
+
+  it("offers sixteen teams 60 games", () => {
+    expect(findSeasonFormat("standard", "standard")).toMatchObject({ teams: 16, gamesPerTeam: 60 });
+  });
+
+  it("refuses divisions that don't fit the season", () => {
+    const schedule = (divisions: string[][], gamesPerTeam = 60) =>
+      generateSchedule({
+        masterSeed: "s",
+        rulesetVersion: CURRENT_RULESET_VERSION,
+        seasonId: "s_1",
+        teamIds: [..."abcdefgh"],
+        divisions,
+        gamesPerTeam,
+        seriesLength: 3,
+        seasonTeamIdByCustomTeamId: Object.fromEntries([..."abcdefgh"].map((id) => [id, id])),
+        newGameId: () => "sg",
+      });
+    expect(() => schedule([[..."abcd"], [..."efgx"]])).toThrow("every team of the league once");
+    expect(() => schedule([[..."abcd"], [..."efgh"]], 57)).toThrow("gamesPerTeam=57");
   });
 
   it("doesn't know a combination that can't be started, and counts 14 days for it", () => {

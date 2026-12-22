@@ -80,6 +80,8 @@ afterEach(async () => {
   await db.close();
 });
 
+const options = () => within(screen.getByTestId("managed-team-options")).getAllByRole("radio");
+
 describe("LeagueSetupWizard, when a chosen team is gone", () => {
   it("drops a team that was deleted before the setup was opened again", async () => {
     openWizard(2);
@@ -144,7 +146,6 @@ describe("LeagueSetupWizard, team parity", () => {
 });
 
 describe("LeagueSetupWizard, the team to manage", () => {
-  const options = () => within(screen.getByTestId("managed-team-options")).getAllByRole("radio");
   const labels = () => options().map((radio) => radio.closest("label")!.textContent);
   const createSeason = async () => {
     await act(async () => fireEvent.click(screen.getByTestId("create-season-button")));
@@ -226,6 +227,43 @@ describe("LeagueSetupWizard, the season's length", () => {
       seasonLength: "marathon",
     });
     expect(await db.seasonGames.find().exec()).toHaveLength(168);
+  });
+
+  it("creates a season of 16 teams in two leagues", async () => {
+    openWizard(1, { teamMode: "allAutogen", selectedTeamIds: [], managedTeam: null });
+    fireEvent.click(await screen.findByRole("radio", { name: "16 teams" }));
+    expect(screen.getByRole("radio", { name: "60 games" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "42 games" })).toBeNull();
+    expect(screen.getByText("480 games in all.")).toBeVisible();
+
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByTestId("wizard-next-button"));
+    expect(screen.getByText("16 teams, 60 games each")).toBeVisible();
+    expect(screen.getByText("2, with 2 divisions each")).toBeVisible();
+    expect(options()).toHaveLength(17);
+    const label = options()[11].closest("label")!.textContent;
+    fireEvent.click(options()[11]);
+    fireEvent.click(screen.getByTestId("create-season-button"));
+    expect(await screen.findByTestId("season", {}, { timeout: 20_000 })).toBeInTheDocument();
+
+    const season = (await db.seasons.findOne().exec())!.toJSON();
+    const managed = (await db.teams.findOne(season.userCustomTeamId!).exec())!;
+    expect(`${managed.city} ${managed.name}`).toBe(label);
+    expect(await db.seasonGames.find().exec()).toHaveLength(480);
+  }, 30_000);
+
+  it("goes back to eight teams, and asks again who to manage", async () => {
+    openWizard(1, {
+      preset: "standard",
+      seasonLength: "standard",
+      teamMode: "allAutogen",
+      selectedTeamIds: [],
+      managedTeam: { kind: "generated", index: 12 },
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: "8 teams" }));
+    expect(screen.getByRole("radio", { name: "14 games" })).toBeChecked();
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByTestId("wizard-next-button"));
+    expect(options()).toHaveLength(9);
+    expect(screen.getByTestId("create-season-button")).toBeDisabled();
   });
 
   it("keeps the length with the player's own teams", async () => {

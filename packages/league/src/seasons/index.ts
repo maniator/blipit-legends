@@ -1,4 +1,11 @@
 export {
+  deriveDivisionStandings,
+  divisionsOf,
+  type DivisionStandings,
+  drawDivisions,
+  type SeasonDivision,
+} from "./divisions";
+export {
   FINAL_FORMAT,
   type FinalSeries,
   finalSeriesOf,

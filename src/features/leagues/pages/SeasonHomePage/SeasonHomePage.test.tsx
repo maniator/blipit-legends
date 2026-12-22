@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { HEAD_TO_HEAD_RULESET } from "@blipit/league";
+import { drawDivisions, HEAD_TO_HEAD_RULESET } from "@blipit/league";
 import {
   advanceSeason,
   manageTeam,
@@ -10,7 +10,7 @@ import {
 } from "@feat/league/storage/leagueStore";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -191,14 +191,66 @@ describe("SeasonHomePage", () => {
     });
   });
 
+  it("has one table for a season without divisions", () => {
+    openSeason(null);
+    expect(screen.getAllByRole("table")).toEqual([
+      screen.getByRole("table", { name: "Standings" }),
+    ]);
+    expect(screen.queryByText(/Division|League$/)).toBeNull();
+  });
+
+  it("shows a table for each division under the name of its league", () => {
+    const ids = Array.from({ length: 16 }, (_, i) => `ct_${i}`);
+    seasonTeams = ids.map((id) => ({ id, customTeamId: id, rosterSnapshot: { name: `T${id}` } }));
+    const { leagues, divisions } = drawDivisions(ids, { masterSeed: "s", dhEnabled: true });
+    openSeason(null, 1, { leagues, featureFlags: { divisions } });
+
+    expect(screen.getByRole("heading", { name: "East League" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "West League" })).toBeVisible();
+    const table = screen.getByRole("table", { name: "West League, North Division standings" });
+    const names = within(table)
+      .getAllByTitle("View team")
+      .map((row) => row.firstElementChild!.textContent);
+    expect(names.sort()).toEqual(divisions[2].teamIds.map((id) => `T${id}`).sort());
+    expect(screen.getAllByRole("table")).toHaveLength(4);
+
+    const button = screen.getByTestId("simulate-day-button");
+    const isBeforeTables = button.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(isBeforeTables).toBeTruthy();
+  });
+
+  it("explains a tie for the title between teams of two divisions", () => {
+    const ids = Array.from({ length: 16 }, (_, i) => `ct_${i}`);
+    seasonTeams = ids.map((id) => ({ id, customTeamId: id, rosterSnapshot: { name: `T${id}` } }));
+    const { leagues, divisions } = drawDivisions(ids, { masterSeed: "s", dhEnabled: true });
+    games = divisions.map(({ teamIds: [home, away] }, i) => ({
+      id: `g${i}`,
+      status: "completed",
+      homeSeasonTeamId: home,
+      awaySeasonTeamId: away,
+      boxscore: { homeScore: 9 - i, awayScore: 1 },
+    }));
+    const [champion] = divisions[0].teamIds;
+    openSeason(null, HEAD_TO_HEAD_RULESET, {
+      status: "complete",
+      championTeamId: champion,
+      leagues,
+      featureFlags: { divisions },
+    });
+    expect(
+      screen.getByText(new RegExp(`T${champion} won the title on run differential\\.`)),
+    ).toBeVisible();
+  });
+
   describe("the managed team", () => {
     const pick = async (value: string) => {
       fireEvent.change(screen.getByTestId("pick-team-select"), { target: { value } });
       await click("pick-team-button");
     };
 
-    it("is named", () => {
+    it("is named, and marked in the standings", () => {
       openSeason("ct_mine");
+      expect(screen.getByTitle("View team")).toHaveTextContent("Mine Your team");
       expect(screen.getByTestId("managed-team")).toHaveTextContent("Your team: Mine");
       expect(screen.queryByTestId("pick-team-form")).toBeNull();
     });

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { FINAL_FORMAT, type TieBreak } from "@blipit/league";
+import { deriveDivisionStandings, FINAL_FORMAT, type TieBreak } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
@@ -25,6 +25,7 @@ import type { LeagueGameLocationState } from "@storage/types";
 import ManagedTeam from "./ManagedTeam";
 import SeasonName from "./SeasonName";
 import SkipAhead from "./SkipAhead";
+import Standings from "./Standings";
 import {
   AdvanceReadyMsg,
   ChampionBanner,
@@ -41,13 +42,7 @@ import {
   SimulateError,
   SimulateSection,
   StandingsHeading,
-  StandingsRow,
-  StandingsTable,
-  StandingsTd,
-  StandingsTeamName,
-  StandingsTh,
   TieNote,
-  YourTeam,
 } from "./styles";
 
 const WON_BY: Record<TieBreak, string> = {
@@ -202,6 +197,11 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     [completedGames, seasonTeamIds, rulesetVersion],
   );
 
+  const divisionStandings = React.useMemo(
+    () => (season ? deriveDivisionStandings(season, seasonTeams, completedGames) : []),
+    [season, seasonTeams, completedGames],
+  );
+
   // Build a lookup map: seasonTeamId → customTeamId → team name from rosterSnapshot
   const teamNameById = React.useMemo(() => {
     const map: Record<string, string> = {};
@@ -240,8 +240,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     );
   }
 
-  // Only seasons that count the games between tied teams say what settled a tie.
-  const isTieShown = standings.some(({ wonTieBy, winPct }) => wonTieBy !== undefined && winPct > 0);
   const championName =
     season.status === "complete" && season.championTeamId
       ? (teamNameById[season.championTeamId] ?? null)
@@ -255,6 +253,47 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     tieStory = `${championName} won the title ${WON_BY[leader.wonTieBy]}.`;
   }
   const { day, totalDays, isInFinal } = seasonProgressOf(season);
+
+  const hasDivisions = divisionStandings.length > 0;
+  const tables = hasDivisions
+    ? divisionStandings.map(({ division, leagueName, rows }) => ({
+        id: division.id,
+        league: leagueName,
+        title: division.name,
+        rows,
+      }))
+    : [{ id: "all", rows: standings }];
+  // Only seasons that count the games between tied teams say what settled a tie.
+  const isTieShown =
+    tieStory !== null ||
+    tables.some(({ rows }) =>
+      rows.some(({ wonTieBy, winPct }) => wonTieBy !== undefined && winPct > 0),
+    );
+  const standingsTables =
+    standings.length > 0 ? (
+      <>
+        {finalSeries && <StandingsHeading>Regular season</StandingsHeading>}
+        <Standings
+          tables={tables}
+          seasonId={season.id}
+          teamNameById={teamNameById}
+          managedTeamId={userSeasonTeamId}
+        />
+        {isTieShown && (
+          <TieNote>
+            {tieStory && `${tieStory} `}
+            Teams level on PCT are ordered by their games against each other, then by run
+            differential (RD), then by a coin flip. Three or more level teams are compared as a
+            group.
+          </TieNote>
+        )}
+      </>
+    ) : (
+      <EmptyState
+        title="No games played yet"
+        body="Standings will appear as games are completed."
+      />
+    );
 
   return (
     <PageContainer data-testid="season-home">
@@ -297,75 +336,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         />
       )}
 
-      {standings.length > 0 ? (
-        <>
-          {finalSeries && <StandingsHeading>Regular season</StandingsHeading>}
-          <StandingsTable aria-label="Standings">
-            <thead>
-              <tr>
-                <StandingsTh scope="col">Team</StandingsTh>
-                <StandingsTh scope="col" aria-label="Wins">
-                  W
-                </StandingsTh>
-                <StandingsTh scope="col" aria-label="Losses">
-                  L
-                </StandingsTh>
-                <StandingsTh scope="col" aria-label="Win percentage">
-                  PCT
-                </StandingsTh>
-                <StandingsTh scope="col" aria-label="Run differential">
-                  RD
-                </StandingsTh>
-              </tr>
-            </thead>
-            <tbody>
-              {standings.map((row, i) => {
-                const teamPath = `/leagues/${seasonId}/teams/${row.seasonTeamId}`;
-                return (
-                  <StandingsRow
-                    key={row.seasonTeamId}
-                    $rank={i}
-                    onClick={() => navigate(teamPath)}
-                    onKeyDown={(e: React.KeyboardEvent) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        navigate(teamPath);
-                      }
-                    }}
-                    tabIndex={0}
-                    title="View team"
-                  >
-                    <StandingsTd>
-                      <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
-                      {row.seasonTeamId === userSeasonTeamId && <YourTeam> Your team</YourTeam>}
-                    </StandingsTd>
-                    <StandingsTd>{row.wins}</StandingsTd>
-                    <StandingsTd>{row.losses}</StandingsTd>
-                    <StandingsTd>{row.winPct.toFixed(3).replace(/^0/, "")}</StandingsTd>
-                    <StandingsTd>
-                      {row.runDifferential >= 0 ? "+" : ""}
-                      {row.runDifferential}
-                    </StandingsTd>
-                  </StandingsRow>
-                );
-              })}
-            </tbody>
-          </StandingsTable>
-          {isTieShown && (
-            <TieNote>
-              {tieStory && `${tieStory} `}
-              Teams level on PCT are ordered by their games against each other, then by run
-              differential (RD), then by a coin flip. Three or more level teams are compared as a
-              group.
-            </TieNote>
-          )}
-        </>
-      ) : (
-        <EmptyState
-          title="No games played yet"
-          body="Standings will appear as games are completed."
-        />
-      )}
+      {!hasDivisions && standingsTables}
 
       {season.status === "active" && !finalSeries && (
         <SimulateSection>
@@ -443,6 +414,9 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           {simError !== null && <SimulateError>{simError}</SimulateError>}
         </SimulateSection>
       )}
+
+      {/* Four tables would push the button of every day off the screen. */}
+      {hasDivisions && standingsTables}
 
       <NavCardGrid>
         <NavCard>
