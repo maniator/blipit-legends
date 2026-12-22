@@ -12,6 +12,7 @@ import {
   PITCHER_POSITION_OPTIONS,
 } from "./playerConstants";
 import PlayerStatFields from "./PlayerStatFields";
+import { isOverCap, playerSummary } from "./playerSummary";
 import {
   FieldLabel,
   MetaGroup,
@@ -24,6 +25,8 @@ import {
   RemoveBtn,
   SelectInput,
   SmallIconBtn,
+  StatsSummary,
+  StatsToggleRow,
   TextInput,
 } from "./styles";
 
@@ -61,6 +64,13 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
     opacity: isDragging ? 0.5 : 1,
   };
 
+  // A new player still needs everything set. The others show one line until asked.
+  const [statsOpen, setStatsOpen] = React.useState(() => player.name.trim() === "");
+  // Stats that stop the team from being saved must not be hidden.
+  const mustShowStats = !isExistingPlayer && isOverCap(player);
+  const showStats = statsOpen || mustShowStats;
+  const statsId = `stats-${player.id}`;
+
   const numberErrorId = `number-error-${player.id}`;
   const positionOptions = isPitcher ? PITCHER_POSITION_OPTIONS : BATTER_POSITION_OPTIONS;
 
@@ -77,7 +87,7 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
             fontSize: "16px",
             flexShrink: 0,
             lineHeight: 1,
-            padding: "0 4px",
+            padding: "10px 8px",
             touchAction: "none",
           }}
         >
@@ -114,7 +124,11 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
             ↓ Export
           </SmallIconBtn>
         )}
-        <RemoveBtn type="button" onClick={onRemove} aria-label="Remove player">
+        <RemoveBtn
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remove player ${player.name.trim()}`.trim()}
+        >
           <Icon name="close" />
         </RemoveBtn>
       </PlayerHeader>
@@ -179,7 +193,30 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
           {numberSharedWith || "A teammate"} also wears number {player.jerseyNumber}.
         </NumberError>
       )}
-      <PlayerStatFields player={player} isExistingPlayer={isExistingPlayer} onChange={onChange} />
+      <StatsToggleRow>
+        <StatsSummary>{showStats ? "" : playerSummary(player)}</StatsSummary>
+        {!mustShowStats && (
+          <SmallIconBtn
+            type="button"
+            aria-expanded={showStats}
+            aria-controls={statsId}
+            aria-label={`${showStats ? "Close" : "Edit"} stats of ${player.name.trim() || "new player"}`}
+            onClick={() => setStatsOpen(!showStats)}
+            data-testid="custom-team-player-stats-toggle"
+          >
+            {showStats ? "Close stats" : "Edit stats"}
+          </SmallIconBtn>
+        )}
+      </StatsToggleRow>
+      <div id={statsId}>
+        {showStats && (
+          <PlayerStatFields
+            player={player}
+            isExistingPlayer={isExistingPlayer}
+            onChange={onChange}
+          />
+        )}
+      </div>
     </PlayerCard>
   );
 };

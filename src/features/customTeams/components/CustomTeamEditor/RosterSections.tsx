@@ -15,6 +15,7 @@ import {
   PlayerDuplicateActions,
   PlayerDuplicateBanner,
   SectionHeading,
+  SectionHint,
   SmallIconBtn,
 } from "./styles";
 import { BENCH_DROPPABLE_ID, LINEUP_DROPPABLE_ID } from "./useEditorDragHandlers";
@@ -28,9 +29,10 @@ export const makeBlankBatter = (): EditorPlayer => ({
   role: "batter",
   position: "",
   handedness: "R",
-  contact: 60,
-  power: 60,
-  speed: 60,
+  // Even, and within the stat cap whatever their glove.
+  contact: 50,
+  power: 50,
+  speed: 50,
 });
 
 export const makeBlankPitcher = (): EditorPlayer => ({
@@ -39,9 +41,9 @@ export const makeBlankPitcher = (): EditorPlayer => ({
   role: "pitcher",
   position: "",
   handedness: "R",
-  velocity: 60,
-  control: 60,
-  movement: 60,
+  velocity: 50,
+  control: 50,
+  movement: 50,
 });
 
 // ── Shared duplicate-warning banner ───────────────────────────────────────────
@@ -129,7 +131,11 @@ export const LineupFormSection: React.FunctionComponent<LineupFormSectionProps> 
   const { setNodeRef } = useDroppable({ id: LINEUP_DROPPABLE_ID });
   return (
     <FormSection ref={setNodeRef} data-testid="custom-team-lineup-section">
-      <SectionHeading>Lineup (drag to reorder; drag to/from Bench)</SectionHeading>
+      <SectionHeading>Lineup</SectionHeading>
+      <SectionHint>
+        The nine who start, in batting order: one for each position. Drag ⠿ to change the order, or
+        to move someone to the bench.
+      </SectionHint>
       {pendingPlayerImport?.section === "lineup" && (
         <DuplicateBanner
           section="lineup"
@@ -206,7 +212,8 @@ export const BenchFormSection: React.FunctionComponent<BenchFormSectionProps> = 
   const { setNodeRef } = useDroppable({ id: BENCH_DROPPABLE_ID });
   return (
     <FormSection ref={setNodeRef} data-testid="custom-team-bench-section">
-      <SectionHeading>Bench (drag to reorder; drag to/from Lineup)</SectionHeading>
+      <SectionHeading>Bench</SectionHeading>
+      <SectionHint>Hitters you can send in during a game. Optional.</SectionHint>
       {pendingPlayerImport?.section === "bench" && (
         <DuplicateBanner
           section="bench"
@@ -285,7 +292,11 @@ export const PitchersSection: React.FunctionComponent<PitchersSectionProps> = ({
   handlePitchersDragEnd,
 }) => (
   <FormSection data-testid="custom-team-pitchers-section">
-    <SectionHeading>Pitchers (drag to reorder)</SectionHeading>
+    <SectionHeading>Pitchers</SectionHeading>
+    <SectionHint>
+      You need a starting pitcher to manage this team in a game, and a relief pitcher to bring in
+      when they tire.
+    </SectionHint>
     {pendingPlayerImport?.section === "pitchers" && (
       <DuplicateBanner
         section="pitchers"

@@ -263,6 +263,8 @@ export const theme = {
     countdownLabel: "52px",
     /** Bottom-safe-area offset used in page/home containers to clear the nav bar. */
     bottomBar: "80px",
+    /** Height of the volume bar at the bottom of every page outside a game. */
+    volumeBar: "44px",
     /** Minimum height for the import/export paste textarea. */
     pasteTextarea: "80px",
     /** Home-screen logo width: desktop, short desktop windows, phones. */

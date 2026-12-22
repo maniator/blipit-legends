@@ -151,7 +151,7 @@ describe("team colors in the editor", () => {
 
   it("saves the roster after a player was added and removed again", async () => {
     show(team);
-    const removeButtons = () => screen.getAllByRole("button", { name: "Remove player" });
+    const removeButtons = () => screen.getAllByRole("button", { name: /^remove player/i });
     const count = removeButtons().length;
     fireEvent.click(screen.getByTestId("custom-team-add-pitcher-button"));
     fireEvent.click(removeButtons().at(-1)!);
