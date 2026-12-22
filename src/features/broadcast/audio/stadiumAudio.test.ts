@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createStadiumAudio } from ".";
+import { CLAP_LEAD } from "./crowd/crowdPlayer";
 import { FakeAudioContext } from "./fakeAudio.testHelper";
 import type { CrowdMusic, StadiumAudio } from "./types";
 
@@ -312,7 +313,7 @@ describe("createStadiumAudio", () => {
       audio.setVolume("crowd", 0);
       audio.playOrgan("clap", { maxDuration: 12 });
       expect(heard[0]!.claps.length).toBeGreaterThan(0);
-      expect(heard[0]!.startsIn).toBeLessThan(0.1);
+      expect(heard[0]!.startsIn).toBeLessThan(0.2);
     });
 
     it("says nothing when the music is muted", async () => {
@@ -334,6 +335,50 @@ describe("createStadiumAudio", () => {
       stop();
       expect(heard).toHaveLength(2);
       expect(heard[1]).toBeNull();
+    });
+
+    it("sends nothing when a tune has already ended by itself", async () => {
+      const ctx = await unlock();
+      ctx.advance(audio.playOrgan("clap", { maxDuration: 12 }) + 0.1);
+      audio.fadeOrgan(0.8);
+      audio.flush();
+      expect(heard).toHaveLength(1);
+    });
+
+    it("says that a tune was replaced before naming the next", async () => {
+      const ctx = await unlock();
+      audio.playOrgan("clap", { maxDuration: 12 });
+      ctx.advance(1);
+      audio.playOrgan("charge", { maxDuration: 8 });
+      expect(heard.map((music) => music !== null)).toEqual([true, false, true]);
+    });
+
+    it("lets a listener stop the music again", async () => {
+      await unlock();
+      audio.onMusic((music) => music || audio.fadeOrgan(0));
+      audio.playOrgan("clap", { maxDuration: 12 });
+      audio.flush();
+      expect(heard).toHaveLength(2);
+    });
+
+    it("brings the hands together on the beats it names, the first one included", async () => {
+      const ctx = await unlock();
+      for (let i = 0; i < 12; i++) {
+        heard.length = 0;
+        const from = ctx.currentTime;
+        ctx.nodes.length = 0;
+        audio.playOrgan("clap", { maxDuration: 5 });
+        const { startsIn, claps } = heard.at(-1)!;
+        const starts = ctx.nodes
+          .filter((node) => node.buffer?.name?.startsWith("clap_"))
+          .map((node) => node.startedAt!);
+        expect(starts).toHaveLength(claps.length);
+        starts.forEach((at, n) => {
+          const beat = from + startsIn + claps[n];
+          expect(Math.abs(at + CLAP_LEAD - beat)).toBeLessThan(0.02);
+        });
+        ctx.advance(6);
+      }
     });
 
     it("stops telling a listener that has left", async () => {

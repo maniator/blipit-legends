@@ -27,6 +27,7 @@ if (!tools || !cache)
 const out = path.resolve(here, "../../../public/broadcast/audio");
 mkdirSync(out, { recursive: true });
 const wanted = (name) => name.startsWith(only);
+const real = loadRecordings(cache);
 if (!only) readdirSync(out).forEach((file) => rmSync(path.join(out, file)));
 
 /** Shouts to scatter, and the longest one that still reads as that sound, in seconds. */
@@ -47,7 +48,7 @@ for (const [kind, lines] of Object.entries(CROWD_LINES)) {
   }
 }
 
-for (const [name, render] of Object.entries(crowdClips({ voices, real: loadRecordings(cache) }))) {
+for (const [name, render] of Object.entries(crowdClips({ voices, real }))) {
   if (wanted(name)) encode(path.join(out, `${name}.mp3`), render(), "80k");
 }
 const solo = { vendor: VENDOR_CLIP, fan: FAN_CLIP };

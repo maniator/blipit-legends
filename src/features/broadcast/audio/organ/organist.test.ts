@@ -43,6 +43,15 @@ describe("organist", () => {
     });
   });
 
+  it.each(["clap", "tension"] as const)("fits a varied %s between two pitches", (piece) => {
+    PARKS.forEach((park) => {
+      const organist = organistFor(park);
+      const heard = Array.from({ length: 8 }, () => organist.choose(piece, 4.6)?.tune.id);
+      expect(heard).not.toContain(undefined);
+      expect(new Set(heard).size).toBeGreaterThan(3);
+    });
+  });
+
   it("stays silent rather than playing a scrap", () => {
     expect(organistFor("Mesa Foxes").choose("half_inning", 1)).toBeNull();
   });

@@ -29,7 +29,7 @@ for i in 0 1 2; do node prewarm.mjs /tmp/audio-tools /tmp/audio-cache $i 3 & don
 node build.mjs /tmp/audio-tools /tmp/audio-cache
 ```
 
-`ffmpeg` with `libmp3lame` must be on the path. Speaking every line takes about 15 minutes on four processor cores; after that a build takes about 40 seconds. Pass a name prefix as a third argument to rebuild only some clips, for example `roar`.
+`ffmpeg` with `libmp3lame` must be on the path. Speaking every line takes about 15 minutes on four processor cores; after that a build takes about 40 seconds. Pass a name prefix as a third argument to rebuild only some clips, for example `roar`. Do that for crowd clips: the announcer, umpire and vendor clips in the repository are the approved ones, and a full rebuild on another machine would replace them.
 
 The designed voices are sampled, so another machine or batch size gives different readings. To hear alternatives, run `node designed.mjs <cache> 3` before `voices.py`, listen, and set `take` on the line in `cast.mjs`. Spell words normally: stretched spellings ("Steeerike") come out sounding like another language.
 

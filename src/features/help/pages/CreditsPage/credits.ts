@@ -107,7 +107,7 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
       },
       {
         what: "Real applause, cheers, crowds and clapping hands",
-        by: "Freesound recordings by eeease, FoolBoyMedia, cognito perceptu, phillyfan972, djnicke, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion, from the FSD50K collection. Cut and mixed.",
+        by: "Freesound recordings by eeease, FoolBoyMedia, cognito perceptu, phillyfan972, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion, from the FSD50K collection. Cut and mixed.",
         source: "https://freesound.org",
         ...CC0,
       },
