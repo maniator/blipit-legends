@@ -12,17 +12,26 @@ import type {
   ThrowTo,
   Why,
 } from "../contract";
-import { releaseTime } from "../people";
+import { clamp, hypot } from "../math";
+import { releaseTime, turnTime } from "../people";
 import {
   BAG_AT,
   ballAt,
   distance,
+  drift,
+  fromRest,
   HOME,
+  insidePark,
   isOnBag,
   LEG,
   loosePath,
+  LUNGE_LASTS,
+  moveToward,
+  nextPace,
+  REACH,
   thrownPath,
   TICKS,
+  TURN,
 } from "../physics";
 import type { Dice } from "../random";
 import { caughtFly, forcedTo, outsNow, running } from "./live";
@@ -49,18 +58,19 @@ export type PlayFact =
 export interface Hands {
   drop: Record<PlayerId, number>;
   wild: Record<PlayerId, number>;
+  /** How often a hard chance gets away: 1 for an average fielder, never when absent. */
+  hard: Record<PlayerId, number>;
 }
 
 /** Longest a play may last. Nothing should ever get here; it keeps a game from hanging. */
 export const LONGEST = 30 * TICKS;
-const STEP = 1 / TICKS;
-const GLOVE = 1.05;
 
 const outsIn = (play: LivePlay) => play.outsBefore + play.outs.length;
 
 const touch = (play: LivePlay, runner: RunnerNow, bag: Bag, facts: PlayFact[]) => {
   runner.touched = bag;
   runner.along = bag * LEG;
+  runner.pace *= TURN.keeps;
   play.reached.push({ id: runner.id, bag, tick: play.tick });
   facts.push({ type: "touched", runner: runner.id, bag, tick: play.tick });
   if (bag === 4) {
@@ -69,11 +79,8 @@ const touch = (play: LivePlay, runner: RunnerNow, bag: Bag, facts: PlayFact[]) =
   }
 };
 
-/** Seconds a dive and a leap last, the reach they add, and the time to get up again. */
-const LUNGE = {
-  dive: { lasts: 0.35, reach: 1.7, top: 1.3, after: 1.1 },
-  leap: { lasts: 0.5, reach: GLOVE, top: 3.3, after: 0.3 },
-};
+/** Seconds on the ground after a dive or a leap: with the ball, and without it. */
+const GETS_UP = { dive: { held: 1.1, missed: 1.7 }, leap: { held: 0.3, missed: 0.5 } };
 
 /** Starts a dive or a leap, and ends one that came up empty. */
 const lunge = (play: LivePlay, f: FielderNow, facts: PlayFact[]) => {
@@ -81,11 +88,11 @@ const lunge = (play: LivePlay, f: FielderNow, facts: PlayFact[]) => {
   if (f.lunge) {
     if (play.tick < f.lunge.until) return;
     const { how } = f.lunge;
-    land(play, f);
+    land(play, f, "missed");
     facts.push({ type: "missed", by: f.id, how, tick: play.tick });
   } else if (intent?.do === "dive" || intent?.do === "leap") {
     if (play.tick < f.busyUntil || play.ball.mode === "held") return;
-    f.lunge = { how: intent.do, until: play.tick + LUNGE[intent.do].lasts * TICKS };
+    f.lunge = { how: intent.do, until: play.tick + Math.round(LUNGE_LASTS[intent.do] * TICKS) };
   }
 };
 
@@ -99,37 +106,38 @@ const endLunge = (play: LivePlay, f: FielderNow) => {
 };
 
 /** Back to the ground, and up again. */
-const land = (play: LivePlay, f: FielderNow) => {
+const land = (play: LivePlay, f: FielderNow, how: "held" | "missed") => {
   if (!f.lunge) return;
-  f.busyUntil = play.tick + Math.round(LUNGE[f.lunge.how].after * TICKS);
+  f.busyUntil = play.tick + Math.round(GETS_UP[f.lunge.how][how] * TICKS);
+  [f.vx, f.vz] = [0, 0];
   endLunge(play, f);
 };
 
-/** How hard it was to get to this ball. Picking one up off the ground is ordinary work. */
+/** How hard it was to get to this ball: ordinary effort leaves a moment to spare. */
 const effortOf = (play: LivePlay, f: FielderNow, inAir: boolean): Effort => {
   if (f.lunge) return f.lunge.how;
-  const flatOut = f.speed * ((play.tick - f.busyUntil) / TICKS);
-  return inAir && f.ran > 5 && f.ran > 0.9 * flatOut ? "running" : "routine";
+  const flatOut = fromRest((play.tick - f.busyUntil) / TICKS, f.speed);
+  // Everyone hurries to a ball on the ground; only a long way there makes it hard.
+  return f.ran > (inAir ? 3 : 5.5) && f.ran > 0.9 * flatOut ? "running" : "routine";
 };
 
 const moveFielder = (play: LivePlay, f: FielderNow) => {
-  const intent = play.intents[f.id];
-  if (!intent || play.tick < f.busyUntil) return;
-  const to =
-    intent.do === "go" || intent.do === "dive"
-      ? intent.to
-      : intent.do === "cover"
-        ? BAG_AT[intent.bag]
-        : null;
-  if (!to) return;
-  const far = distance([f.x, f.z], to);
-  const step = f.speed * STEP;
-  f.ran += Math.min(far, step);
-  if (far <= step) [f.x, f.z] = to;
-  else {
-    f.x += ((to[0] - f.x) / far) * step;
-    f.z += ((to[1] - f.z) / far) * step;
+  if (play.tick < f.busyUntil && !f.lunge) {
+    if (f.vx !== 0 || f.vz !== 0) moveToward(f, null);
+    return;
   }
+  const intent = play.intents[f.id];
+  const to =
+    intent?.do === "go" || intent?.do === "dive"
+      ? intent.to
+      : intent?.do === "cover"
+        ? BAG_AT[intent.bag as Bag]
+        : null;
+  if (!to && f.vx === 0 && f.vz === 0) return;
+  // Off the ground, nobody stops or turns.
+  if (f.lunge && intent?.do !== "dive") drift(f);
+  else moveToward(f, to);
+  [f.x, f.z] = insidePark([f.x, f.z]);
 };
 
 const moveRunner = (
@@ -144,22 +152,34 @@ const moveRunner = (
   const intent = r.mustReturn
     ? "retreat"
     : ((play.intents[r.id] as RunIntent | undefined)?.do ?? "hold");
-  const step = r.speed * STEP;
-  if (intent === "advance") {
-    let to = r.along + step;
+  // Standing on a bag, there is nothing to slow down from.
+  const rests = intent !== "advance" && isOnBag(r.along) && !r.mustReturn;
+  r.pace = rests ? 0 : nextPace(r, intent === "advance" ? 1 : intent === "retreat" ? -1 : 0);
+  let to = r.along + r.pace / TICKS;
+  if (r.pace > 0) {
     // Nobody may pass the runner in front.
     if (ahead) to = Math.max(r.along, Math.min(to, ahead.along - 0.5));
     const next = (r.touched + 1) as Bag;
-    if (to >= next * LEG) touch(play, r, next, facts);
-    else r.along = to;
-  } else if (intent === "retreat") {
+    if (to < next * LEG) {
+      // Held up behind someone, there is no running start to keep.
+      r.pace = Math.min(r.pace, (to - r.along) * TICKS);
+      r.along = to;
+    }
+    // Someone who has to go back can't get anywhere by coming to a stop.
+    else if (r.mustReturn) r.pace = 0;
+    else touch(play, r, next, facts);
+    return;
+  }
+  if (r.pace < 0) {
     const bag = r.mustReturn ? r.from : r.touched;
     // Nor may anyone go back to a bag, or past a runner, that is behind them.
     const free = behind ? Math.max(bag * LEG, behind.along + 0.5) : bag * LEG;
-    r.along = Math.min(r.along, Math.max(free, r.along - step));
+    if (to < free) r.pace = 0;
+    r.along = Math.min(r.along, Math.max(free, to));
     if (r.along === bag * LEG) {
       r.touched = bag;
       r.mustReturn = false;
+      r.pace = 0;
     }
   }
 };
@@ -189,7 +209,13 @@ const throwBall = (
   const at = targetOf(play, to);
   play.ball = {
     mode: "thrown",
-    path: thrownPath([f.x, f.z], at, f.arm, wild ? side * 3.2 : 0, play.tick),
+    path: thrownPath(
+      [f.x, f.z],
+      at,
+      f.arm * (1 + clamp(dice.normal("arm", play.throws), -2, 2) * 0.04),
+      wild ? side * 3.2 : 0,
+      play.tick,
+    ),
     to,
     wild,
   };
@@ -210,10 +236,17 @@ const mistake = (
   facts.push({ type: "misplayed", by, how, effort, tick: play.tick });
 };
 
-const gather = (play: LivePlay, f: FielderNow, inAir: boolean, facts: PlayFact[]) => {
+const gather = (play: LivePlay, f: FielderNow, inAir: boolean, dice: Dice, facts: PlayFact[]) => {
+  const thrown = play.ball.mode === "thrown";
   const effort =
     play.ball.mode === "batted" ? effortOf(play, f, inAir) : (f.lunge?.how ?? "routine");
-  land(play, f);
+  if (f.lunge) land(play, f, "held");
+  else if (!thrown) {
+    // Chasing a ball down means stopping and turning before a throw.
+    const some = 1 + clamp(dice.normal("turn", f.spot), -1.8, 2) * 0.5;
+    const settled = inAir && hypot(f.vx, f.vz) < 2;
+    f.busyUntil = play.tick + Math.round(turnTime(f.spot, f.ran, settled) * some * TICKS);
+  }
   play.ball = { mode: "held", by: f.id, since: play.tick };
   play.handled.push(f.id);
   play.firstUp ??= f.id;
@@ -240,6 +273,24 @@ const putOut = (
   play.handled = play.handled.slice(-1);
 };
 
+/** Will the ball be nearer to a fielder at full stretch a moment from now? */
+const comesNearer = (play: LivePlay, f: FielderNow, path: BallPath, far: number): boolean => {
+  if (!f.lunge || play.tick + 1 >= f.lunge.until) return false;
+  const next = ballAt(path, play.tick + 1);
+  if (next.height > REACH[f.lunge.how].top || next.landed !== ballAt(path, play.tick).landed)
+    return false;
+  return distance([f.x + f.vx / TICKS, f.z + f.vz / TICKS], [next.x, next.z]) < far;
+};
+
+/** Chance that an average fielder doesn't come up with a ball at the end of a dive or a leap. */
+const hardness = (how: "dive" | "leap", far: number, height: number, inAir: boolean): number => {
+  const { standing, dive, leap } = REACH;
+  if (how === "leap")
+    return 0.3 + 0.5 * clamp((height - standing.top) / (leap.top - standing.top), 0, 1);
+  const part = clamp((far - standing.reach) / (dive.reach - standing.reach), 0, 1);
+  return inAir ? 0.25 + 0.5 * part : 0.3 + 0.45 * part;
+};
+
 const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) => {
   const { ball, tick } = play;
   if (ball.mode === "held") return;
@@ -257,6 +308,7 @@ const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) =
   }
   const gone = tick - ball.path.startTick;
   if (gone < 6) return;
+  const batted = ball.mode === "batted";
   let near: FielderNow | null = null;
   let least = Infinity;
   // Nobody cuts off a throw on its way to a bag.
@@ -267,24 +319,39 @@ const moveBall = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFact[]) =
   if (there)
     for (const f of play.fielders) {
       const far = distance([f.x, f.z], [at.x, at.z]);
-      const reach = Math.max(
-        f.lunge ? LUNGE[f.lunge.how].reach : GLOVE,
-        ball.mode === "thrown" ? 1.5 : 0,
-      );
-      const top = f.lunge ? LUNGE[f.lunge.how].top : 2.6;
-      if (tick >= f.busyUntil && at.height <= top && far < reach && far < least) {
-        least = far;
-        near = f;
-      }
+      const limits = f.lunge
+        ? REACH[f.lunge.how]
+        : f.spot === "P" && batted
+          ? REACH.pitcher
+          : REACH.standing;
+      const reach = Math.max(limits.reach, ball.mode === "thrown" ? 1.5 : 0);
+      // Under a glove held out flat, or over one held up.
+      if (tick < f.busyUntil || at.height > limits.top || far >= reach || far >= least) continue;
+      // At full stretch, the glove waits for the ball to come as near as it will.
+      if (f.lunge && far > REACH.standing.reach && comesNearer(play, f, ball.path, far)) continue;
+      least = far;
+      near = f;
     }
   if (near) {
-    const inAir = ball.mode === "batted" && !at.landed;
-    const dropped =
-      ball.mode === "batted" &&
-      dice.chance("glove", near.spot, play.errors.length) <
-        (hands.drop[near.id] ?? 0) * (inAir ? 0.5 : 1);
-    if (!dropped) return gather(play, near, inAir, facts);
-    mistake(play, near.id, "drop", inAir, effortOf(play, near, inAir), facts);
+    const inAir = batted && !at.landed;
+    const effort = effortOf(play, near, inAir);
+    const { lunge: leaving } = near;
+    if (batted && leaving) {
+      const gets = dice.chance("lunge", near.spot, leaving.until);
+      if (gets < (hands.hard[near.id] ?? 0) * hardness(leaving.how, least, at.height, inAir)) {
+        // Off the end of the glove, and on its way.
+        land(play, near, "missed");
+        facts.push({ type: "missed", by: near.id, how: leaving.how, tick });
+        return;
+      }
+    }
+    const slips =
+      inAir && effort === "running"
+        ? 0.07 * (hands.hard[near.id] ?? 0)
+        : (hands.drop[near.id] ?? 0) * (inAir ? 0.25 : 1);
+    if (!batted || dice.chance("glove", near.spot, play.errors.length) >= slips)
+      return gather(play, near, inAir, dice, facts);
+    mistake(play, near.id, "drop", inAir, effort, facts);
     endLunge(play, near);
     near.busyUntil = tick + 40;
     const angle = dice.chance("bobble", play.errors.length) * 6.283;
@@ -314,9 +381,11 @@ export const tickPlay = (play: LivePlay, hands: Hands, dice: Dice, facts: PlayFa
     lunge(play, f, facts);
     moveFielder(play, f);
     const intent = play.intents[f.id];
-    const wait = releaseTime(f.spot) * TICKS;
-    if (held?.by === f.id && intent?.do === "throw" && play.tick - held.since >= wait)
-      throwBall(play, f, intent.to, hands, dice, facts);
+    // No two throws leave the hand after quite the same time.
+    const some = held?.by === f.id ? dice.normal("release", f.spot, play.throws) : 0;
+    const wait = releaseTime(f.spot, play.throws > 0) * (1 + clamp(some, -2, 2) * 0.1) * TICKS;
+    const ready = held?.by === f.id && play.tick - held.since >= wait && play.tick >= f.busyUntil;
+    if (ready && intent?.do === "throw") throwBall(play, f, intent.to, hands, dice, facts);
   }
   const runners = running(play);
   runners.forEach((r, i) => moveRunner(play, r, runners[i - 1], runners[i + 1], facts));
@@ -360,6 +429,7 @@ export const isPlayOver = (play: LivePlay, facts: PlayFact[]): boolean => {
     r.mustReturn = false;
     while (r.touched <= last) touch(play, r, (r.touched + 1) as Bag, facts);
     r.along = r.touched * LEG;
+    r.pace = 0;
     last = r.touched;
   }
   facts.push({ type: "stopped", tick: play.tick });
