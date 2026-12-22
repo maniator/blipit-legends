@@ -11,7 +11,7 @@ import {
 } from "three";
 
 import { movesByItself } from "../../finish/moving";
-import { trait } from "../identity";
+import { trait } from "../traits";
 import { bubbleSize } from "./mouth";
 
 /** The gum bubble, and what gets spat out. Built the first time someone needs it. */

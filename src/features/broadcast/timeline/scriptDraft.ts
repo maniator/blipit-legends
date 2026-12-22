@@ -1,12 +1,14 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { yawToward } from "@feat/broadcast/field/geometry";
 import type { MotionName } from "@feat/broadcast/motion/types";
+import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { flight } from "./ballistics";
+import { physiqueOf } from "./physique";
 import type { HandKind } from "./sampling";
 import { turnBy } from "./sampling";
 import type {
@@ -84,8 +86,10 @@ export class ScriptDraft {
   /** When nothing is at stake and people may fidget. */
   readonly quiet: Span[] = [];
 
+  constructor(private readonly state: State) {}
+
   add(options: ActorOptions): ActorDraft {
-    const actor = new ActorDraft(options);
+    const actor = new ActorDraft(options, physiqueOf(this.state, options));
     this.actors.set(options.role, actor);
     return actor;
   }

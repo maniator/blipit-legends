@@ -21,7 +21,6 @@ import type { Side } from "@feat/broadcast/motion/skeleton";
 import type { BodyPose, MotionName } from "@feat/broadcast/motion/types";
 
 import { flightPosition } from "./ballistics";
-import { heightScaleOf } from "./cosmetic";
 import { blendPoses, movePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
 
@@ -188,7 +187,7 @@ const BAGS: readonly GroundPoint[] = [
 /** The bags a runner goes over, where a foot has to come down. */
 const touchesOf = (track: ActorTrack, seg: ActorSegment, until: number): Touch[] => {
   if (track.role !== "batter" && !track.role.startsWith("runner")) return [];
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const table = travelTable(track);
   const touches = BAGS.flatMap((bag): Touch[] => {
     let miss = NEAR_BAG;
@@ -350,7 +349,7 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
   if (!isLocomotion(seg.motion))
     return sampleMotion(seg.motion, seg.offset + (t - seg.t0), seg.params);
   // Poses are for the reference height, so distances are measured in the same units.
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
     ...seg.params,
     ...watched(seg, root),
@@ -574,7 +573,7 @@ const pushOff = (
   { from, before, next }: { from: Root; before: BodyPose; next: number },
 ): Change["off"] => {
   if (!RUNS.has(seg.motion)) return undefined;
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const falls = footfallsOf(track, seg, scale);
   const stands = standsOn(track, seg);
   const start = falls.findIndex((fall) => fall.at >= from.travelled / scale - 1e-3);
@@ -611,7 +610,7 @@ const pushOff = (
 };
 
 const planChange = (track: ActorTrack, start: Start, next: number): Change => {
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const t0 = start.t;
   const from = sampleRoot(track, t0);
   const earlier = t0 - 1e-4;
@@ -690,7 +689,7 @@ const withBatOf = (track: ActorTrack, t: number) =>
 /** The body with its feet as the motions, and the changes between them, have it. */
 const steppingAt = (track: ActorTrack, t: number): BodyPose => {
   const root = sampleRoot(track, t);
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const equip = withBatOf(track, t);
   const { segments } = track;
   const now = changeAt(track, t);
@@ -793,7 +792,7 @@ const pullsOn = (track: ActorTrack, hand: HandKind, t: number): { target: Vec3; 
 
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const { throws } = track;
   let pose = onSlope(bodyAt(track, t), root, scale);
   for (const hand of ["glove", "throwing"] as const) {

@@ -4,7 +4,7 @@ import { legBends, momentOf } from "@feat/broadcast/motion/testProbe";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import {
@@ -78,7 +78,7 @@ describe("which slide", () => {
 
 describe("a slide in a run", () => {
   const slideAt = (side: "L" | "R", roll: number) => {
-    const draft = new ScriptDraft();
+    const draft = new ScriptDraft(makeMatchupState());
     const batter = draft.add({
       role: "batter",
       team: 0,

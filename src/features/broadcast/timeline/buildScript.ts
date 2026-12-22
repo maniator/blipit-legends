@@ -53,7 +53,7 @@ const keyOf = (event: PlayEvent): string => {
 export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const { stage, pacing, fromStands = false } = options;
   const bench = (over: number) => ({ stage, throughout: fromStands ? over : null });
-  const draft = new ScriptDraft();
+  const draft = new ScriptDraft(event.before);
   draft.significance = significanceOf(event);
 
   if (event.kind !== "pitch" && event.kind !== "steal") {
