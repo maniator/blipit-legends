@@ -21,7 +21,8 @@ vi.mock("@storage/db", () => ({ getDb: vi.fn() }));
 
 // Mock GameHistoryStore so runHeadlessGame's stats commit does not
 // attempt to open the completedGames collection (not present in makeTestDb).
-vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
+vi.mock("@feat/careerStats/storage/gameHistoryStore", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@feat/careerStats/storage/gameHistoryStore")>()),
   GameHistoryStore: {
     replaceCompletedGame: vi.fn().mockResolvedValue(undefined),
   },

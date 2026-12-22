@@ -317,9 +317,7 @@ describe("prompts", () => {
       expect(game.pitch(VISITORS).pendingDecision).toMatchObject({ candidates: [] });
       const after = game.send({ type: "set_pinch_hitter_strategy", payload: style });
       expect(after).toMatchObject({ pendingDecision: null, pinchHitterStrategy: style });
-      expect(game.log.at(-1)).toBe(
-        `Visitors manager: Pinch hitter in — playing ${style} strategy.`,
-      );
+      expect(game.log.at(-1)).toBe(`Visitors manager: A SS hits with the ${style} strategy.`);
     },
   );
 

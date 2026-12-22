@@ -29,9 +29,9 @@ import {
   shiftLine,
   styleLine,
 } from "./lines";
+import { withNineSpots } from "./lineups";
 import type { Play } from "./play";
 import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
-import { withNineSpots } from "./lineups";
 import { decisionFor, percent, replyTo } from "./prompts";
 import type { Session } from "./sessionType";
 import { setupFrom, type Side } from "./teams";
@@ -217,7 +217,7 @@ class Teller {
     }
     if (kind === "pinchHitter" && value !== "stay") {
       const { send, style } = value as { send?: string; style?: Strategy };
-      const line = styleLine(view, seat.side, style ?? now.teams[seat.side].strategy);
+      const line = styleLine(view, seat.side, style ?? now.teams[seat.side].strategy, !!send);
       // The new batter is named first, by the change that comes next.
       this.sent = send ?? null;
       if (send) this.afterChange = [...(style || why ? [line] : []), ...(why ? [why] : [])];

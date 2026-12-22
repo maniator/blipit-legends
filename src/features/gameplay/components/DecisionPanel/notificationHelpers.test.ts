@@ -169,7 +169,7 @@ describe("getNotificationBody – new decision types", () => {
   it("returns pinch_hitter message", () => {
     expect(
       getNotificationBody({ kind: "pinch_hitter", candidates: [], teamIdx: 0, lineupIdx: 0 }),
-    ).toBe("Pinch hitter opportunity");
+    ).toBe("Nobody is left on the bench. Pick a batting style.");
   });
 
   it("returns defensive_shift message", () => {

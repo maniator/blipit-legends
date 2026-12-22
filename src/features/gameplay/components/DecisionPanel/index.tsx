@@ -158,16 +158,14 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
+    let left = DECISION_TIMEOUT_SEC;
     const id = setInterval(() => {
       if (countdownPausedRef.current) return;
-      setSecondsLeft((s) => {
-        if (s <= 1) {
-          // The new engine's log tells an answer that never came from a skip.
-          dispatch({ type: "skip_decision", ...(isNewEngineGame && { payload: TIMED_OUT }) });
-          return DECISION_TIMEOUT_SEC;
-        }
-        return s - 1;
-      });
+      left = left <= 1 ? DECISION_TIMEOUT_SEC : left - 1;
+      setSecondsLeft(left);
+      // The new engine's log tells an answer that never came from a skip.
+      if (left === DECISION_TIMEOUT_SEC)
+        dispatch({ type: "skip_decision", ...(isNewEngineGame && { payload: TIMED_OUT }) });
     }, 1000);
     return () => {
       clearInterval(id);

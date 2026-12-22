@@ -282,8 +282,13 @@ export const changeLine = (change: EventOf<"changed">, view: State, quickHook: n
   return `${team}: ${on} in to run for ${off} at ${base}${suffix}.`;
 };
 
-export const styleLine = (view: State, side: Side, style: Strategy): string =>
-  `${view.teamLabels[side]} manager: Pinch hitter in — playing ${style} strategy.`;
+/** `sent` tells a new batter from the one who was up already, told only how to hit. */
+export const styleLine = (view: State, side: Side, style: Strategy, sent: boolean): string => {
+  const batter = nameOf(view, side, view.lineupOrder[side][view.batterIndex[side]]);
+  return sent
+    ? `${view.teamLabels[side]} manager: Pinch hitter in — playing ${style} strategy.`
+    : `${view.teamLabels[side]} manager: ${batter} hits with the ${style} strategy.`;
+};
 
 export const shiftLine = (view: State, side: Side): string =>
   `${view.teamLabels[side]} manager: Defensive shift deployed — outfield repositioned.`;

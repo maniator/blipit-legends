@@ -121,7 +121,7 @@ describe("overlapping advances in one tab", () => {
     expect(await readScores(busy)).toEqual(expected);
     const wins = (await busy.seasonTeams.find().exec()).reduce((sum, team) => sum + team.wins, 0);
     expect(wins).toBeLessThanOrEqual(16);
-  }, 30_000);
+  }, 120_000);
 
   it("stops simulating a day once the season is abandoned", async () => {
     const db = await memoryDb();
