@@ -10,6 +10,7 @@ import { createTestDb } from "@test/helpers/db";
 import { makeState } from "@test/testHelpers";
 
 import { canonicalJSON } from "./canonicalJSON";
+import { keepStartedGame, readStartedGame, type StartedGame } from "./startedGame";
 
 /**
  * Module-private signing key used by `exportRxdbSave` / `importRxdbSave`.
@@ -86,6 +87,55 @@ afterEach(async () => {
 });
 
 describe("SaveStore.createSave", () => {
+  it("keeps the save a game already has when the game is started again", async () => {
+    const id = await store.createSave(makeSetup(), { id: "save_again" });
+    expect(id).toBe("save_again");
+    await expect(store.createSave(makeSetup(), { id })).resolves.toBe(id);
+    expect(await store.listSaves()).toHaveLength(1);
+  });
+
+  it.each([
+    ["one save when the player leaves and returns while it is made", ["save_x", "save_x"]],
+    ["each its own save when another game is started while it is made", ["save_x", "save_y"]],
+  ])("with the list full, gives two starts %s", async (_name, [first, second]) => {
+    for (const id of ["save_a", "save_b", "save_c"]) {
+      await store.createSave(makeSetup(), { id });
+      await store.appendEvents(id, [{ type: "hit", at: 0, payload: {} }]);
+    }
+    const create = (id: string) => store.createSave(makeSetup(), { id });
+    await expect(Promise.all([create(first), create(second)])).resolves.toEqual([first, second]);
+    const ids = (await store.listSaves()).map((save) => save.id);
+    expect(ids).toHaveLength(3);
+    expect(ids).toEqual(expect.arrayContaining([first, second]));
+  });
+
+  it("goes on saving after one write failed", async () => {
+    for (const id of ["save_a", "save_b", "save_c"]) await store.createSave(makeSetup(), { id });
+    vi.spyOn(db.saves.storageInstance, "bulkWrite").mockRejectedValueOnce(new Error("aborted"));
+    await expect(store.updateProgress("save_c", 1)).rejects.toThrow("aborted");
+    await store.updateProgress("save_c", 2);
+    expect((await store.listSaves()).find((s) => s.id === "save_c")?.progressIdx).toBe(2);
+    await expect(store.createSave(makeSetup(), { id: "save_d" })).resolves.toBe("save_d");
+  });
+
+  it("keeps the last of two progress writes that overlap", async () => {
+    const id = await store.createSave(makeSetup());
+    await Promise.all([store.updateProgress(id, 1), store.updateProgress(id, 2)]);
+    expect((await store.listSaves())[0].progressIdx).toBe(2);
+  });
+
+  it("stops keeping the started game with its first snapshot, whichever write that is", async () => {
+    const id = await store.createSave(makeSetup());
+    const setup = { seed: "a", playerOverrides: {} } as StartedGame["setup"];
+    keepStartedGame({ saveId: id, gameInstanceId: "game_1", setup });
+    await store.updateProgress(id, 1, { scoreSnapshot: { away: 0, home: 0 } });
+    expect(readStartedGame()?.saveId).toBe(id);
+    await store.updateProgress(id, 200, {
+      stateSnapshot: { state: {} as never, rngState: 1 },
+    });
+    expect(readStartedGame()).toBeNull();
+  });
+
   it("returns a string saveId", async () => {
     const id = await store.createSave(makeSetup());
     expect(typeof id).toBe("string");

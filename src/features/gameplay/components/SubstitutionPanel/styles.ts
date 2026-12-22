@@ -70,12 +70,17 @@ export const SectionTitle = styled.h5`
   padding-bottom: ${({ theme }) => theme.spacing.xs};
 `;
 
-export const Row = styled.div`
+export const Row = styled.div<{ $stacks?: boolean }>`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.s6};
   flex-wrap: wrap;
   margin-bottom: ${({ theme }) => theme.spacing.xs};
+
+  /* One menu per line, so that long choices such as a runner's speed are not cut off. */
+  select {
+    ${({ $stacks }) => $stacks && "flex-basis: 100%;"}
+  }
 `;
 
 export const SelectField = styled.select`

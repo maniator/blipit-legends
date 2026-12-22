@@ -18,6 +18,7 @@ const pitch = (seq: number, rest: Partial<PitchEvent>): PlayEvent => ({
   batterId: "b1",
   pitcherId: "p1",
   pitchType: null,
+  location: null,
   outcome: "in_play",
   swung: true,
   contact: null,
