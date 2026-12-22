@@ -90,7 +90,8 @@ const shuffle = (vary: Cosmetic, looks: Look[], count: number): Look[] => {
 /** Two looks at the crowd right after each other are one too many: something else goes between. */
 const apart = (looks: Look[]): Look[] => {
   const i = looks.findIndex(({ kind }, n) => kind === "crowd" && looks[n + 1]?.kind === "crowd");
-  if (i < 0 || looks.length < 3) return looks;
+  if (i < 0) return looks;
+  if (looks.length < 3) return [looks[0], look("dugout")];
   const [from, to] = i + 2 < looks.length ? [i + 2, i + 1] : [i - 1, i];
   return looks.map((one, n) => (n === from ? looks[to] : n === to ? looks[from] : one));
 };

@@ -454,8 +454,10 @@ export const playBall = (
       from: OUT_OF_BOX,
       via: [[origin[0] + (toFirst[0] - origin[0]) * k, origin[1] + (toFirst[1] - origin[1]) * k]],
     });
-    // The last out of a game takes a moment to sink in.
-    const sinks = event.endsGame && pacing !== "fast";
+    // The last out of a game takes a moment to sink in, unless a fly ball just won it.
+    const { score } = event.after;
+    const lost = event.endsGame && score[event.battingTeam] < score[1 - event.battingTeam];
+    const sinks = lost && pacing !== "fast";
     const goes = sinks ? batter.play("dejected", stop + 0.4, "stand", 2.6) : stop + 0.4;
     headIn(draft, "batter", { t: goes, team: event.battingTeam });
     const { at } = plan.fielded!;
