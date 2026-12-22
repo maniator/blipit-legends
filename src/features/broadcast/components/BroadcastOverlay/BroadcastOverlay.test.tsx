@@ -741,3 +741,31 @@ describe("a replay the broadcast shows by itself", () => {
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
   });
 });
+
+describe("the station's logo", () => {
+  const logo = () => screen.queryByTestId("station-logo");
+  const watching = (where: "tv" | "seat" | "radio") => ({
+    settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: where },
+  });
+
+  it("is on television only", () => {
+    const { update } = setup({}, watching("tv"));
+    expect(logo()).toBeInTheDocument();
+    update({}, watching("seat"));
+    expect(logo()).toBeNull();
+    update({}, watching("radio"));
+    expect(logo()).toBeNull();
+    update({}, { ...watching("tv"), picture: null });
+    expect(logo()).toBeNull();
+  });
+
+  it("leaves the corner to an open panel and to a manager decision", () => {
+    const { update } = setup();
+    press(/settings/i);
+    expect(logo()).toBeNull();
+    press(/close broadcast settings/i);
+    expect(logo()).toBeInTheDocument();
+    update({ pendingDecision: { kind: "bunt" } as DecisionType });
+    expect(logo()).toBeNull();
+  });
+});

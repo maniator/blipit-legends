@@ -403,7 +403,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             game={shown.teamLabels ?? shown.teams}
           />
         )}
-        {status.phase === "ready" && !reducedMotion && <ReplayWipe show={show} home={looks[1]} />}
+        {status.phase === "ready" && !reducedMotion && <ReplayWipe show={show} />}
         {ready && (
           <BroadcastOverlay
             teams={looks}

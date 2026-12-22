@@ -24,6 +24,7 @@ import SeatPicker from "../SeatPicker";
 import { nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
+import StationLogo from "../StationLogo";
 import type { PanelName } from "../TransportBar";
 import TransportBar from "../TransportBar";
 import { useDocumentHidden } from "../useDocumentHidden";
@@ -211,6 +212,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
+      {settings.watching === "tv" && picture && !deciding && panel === null && !showFinal && (
+        <StationLogo controlsIdle={controlsIdle} />
+      )}
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />

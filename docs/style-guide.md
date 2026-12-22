@@ -54,6 +54,17 @@ Use tokens by semantic role, not by hex.
 | `theme.colors.bgGame`    | `#0a1628` | Line score and game panels |
 | `theme.colors.bgDeep`    | `#0a0a1a` | Deep background sections   |
 
+### Logo
+
+Only for the logo and what carries it, such as the band around a 3D replay.
+
+| Token                       | Value     |
+| --------------------------- | --------- |
+| `theme.colors.brandCream`   | `#fcebc8` |
+| `theme.colors.brandMustard` | `#f6a62a` |
+| `theme.colors.brandTomato`  | `#e8512b` |
+| `theme.colors.brandTeal`    | `#12605e` |
+
 ### Borders
 
 | Token                       | Value     |
