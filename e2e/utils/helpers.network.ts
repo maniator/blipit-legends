@@ -1,5 +1,6 @@
 import { test as base } from "@playwright/test";
-import { type AddressInfo, connect, createServer, type Socket } from "net";
+import { lookup } from "dns";
+import { type AddressInfo, connect, createServer, type LookupFunction, type Socket } from "net";
 
 export interface Cable {
   /** Where the site answers for this test. */
@@ -8,12 +9,19 @@ export interface Cable {
   plugIn: () => Promise<void>;
 }
 
+/**
+ * By default a connection skips IPv6 addresses on a machine whose only IPv6 address is its own
+ * `::1`. CI is one, and there `::1` is where the site listens.
+ */
+const anyAddress: LookupFunction = (host, options, found) =>
+  lookup(host, { ...options, hints: 0 }, found);
+
 /** Relays the site through a port of its own, byte for byte, which can stop answering. */
 const layCable = async (site: string): Promise<Cable & { remove: () => Promise<void> }> => {
   const { hostname, port: sitePort } = new URL(site);
   const sockets = new Set<Socket>();
   const server = createServer((browser) => {
-    const relay = connect(Number(sitePort || 80), hostname);
+    const relay = connect({ port: Number(sitePort || 80), host: hostname, lookup: anyAddress });
     for (const [from, to] of [
       [browser, relay],
       [relay, browser],

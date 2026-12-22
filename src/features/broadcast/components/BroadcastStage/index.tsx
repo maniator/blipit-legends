@@ -10,12 +10,16 @@ import type {
   ManagerControls,
   ReplayControls,
 } from "@feat/broadcast/components/props";
+import ReplayWipe from "@feat/broadcast/components/ReplayWipe";
 import { scorebugView } from "@feat/broadcast/components/scorebugView";
-import { useBroadcastSettings } from "@feat/broadcast/components/settings";
+import { playsAsRadio, useBroadcastSettings } from "@feat/broadcast/components/settings";
 import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
+import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
 import { Director } from "@feat/broadcast/director/Director";
+import { replaysFor } from "@feat/broadcast/director/replays";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
+import { useAutoReplay } from "@feat/broadcast/hooks/useAutoReplay";
 import {
   autoQuality,
   useBroadcastLoop,
@@ -44,6 +48,8 @@ export interface BroadcastStageProps {
   alerts: AlertControls;
   paused: boolean;
   onPausedChange: (paused: boolean) => void;
+  /** Whether the game should go on while its page is hidden, as radio does. */
+  onPlaysUnseenChange: (playsUnseen: boolean) => void;
   onNewGame?: () => void;
   isCommitting: boolean;
   /** 3D cannot run here; the host goes back to Classic and says why. */
@@ -61,6 +67,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   alerts,
   paused,
   onPausedChange,
+  onPlaysUnseenChange,
   onNewGame,
   isCommitting,
   onUnavailable,
@@ -91,6 +98,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
+  const deciding = live.pendingDecision !== null;
+  const replayOptions = React.useRef({ pacing: settings.pacing, enabled: false, deciding });
   const [director] = React.useState(() => {
     const seq = events[events.length - 1]?.seq ?? 0;
     const created = new Director(
@@ -102,6 +111,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           if (cue.kind === "crowd")
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
+        onOver: (script) => replaysFor(script, replayOptions.current),
         onFlush: () => soundRef.current.onFlush(),
       },
       seq,
@@ -150,9 +160,18 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
+
   React.useEffect(() => {
     if (status.phase === "failed") onUnavailable(status.reason);
   }, [status, onUnavailable]);
+
+  const asRadio = playsAsRadio(settings, sound.voice);
+  const silentAfterGame = shown.gameOver && !show.unfolding && !sound.caption;
+  const playsUnseen = usePlaysUnseen(asRadio, silentAfterGame);
+  React.useEffect(() => {
+    onPlaysUnseenChange(playsUnseen);
+    return () => onPlaysUnseenChange(false);
+  }, [playsUnseen, onPlaysUnseenChange]);
 
   const managing = manager.controls?.managerMode === true && !shown.gameOver;
   const floating = useFloatingWindow({
@@ -165,6 +184,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       replaying: show.replaying,
     },
     onPausedChange,
+    opensItself: !asRadio && !shown.gameOver,
   });
 
   const last = events[events.length - 1];
@@ -197,9 +217,25 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     if (script) track("broadcast_moment", { moment, play: playName(script.event) });
   };
 
+  const hidden = useDocumentHidden();
+  const unseen = hidden && !floating.active;
+  replayOptions.current = {
+    pacing: settings.pacing,
+    // Someone who picked their own camera keeps it, and a page nobody sees must not wait for one.
+    enabled: settings.replays && settings.camera === "auto" && !unseen,
+    deciding,
+  };
+  const { autoReplay, skip } = useAutoReplay({
+    director,
+    show,
+    stage: stageRef,
+    wanted: replayOptions.current.enabled && !deciding,
+    onSkip: () => reportMoment("skip"),
+  });
+
   // While only the floating window can be seen, draw no more than it shows.
   const { size: floatingSize } = floating;
-  const onlyFloating = useDocumentHidden() && floating.active;
+  const onlyFloating = hidden && floating.active;
   React.useEffect(() => {
     const element = stageRef.current;
     if (!element || status.phase !== "ready") return;
@@ -234,6 +270,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     status,
     camera: settings.camera,
     floating: floating.active,
+    playsUnseen,
     onFrame: (scene) => {
       countFrame();
       if (status.phase === "ready") floating.paint(status.canvas);
@@ -252,15 +289,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     },
   });
 
-  const replay: ReplayControls | null = show.replaying
-    ? {
-        position: clip?.position ?? 0,
-        rate: clip?.rate ?? 0.5,
-        onSeek: (position) => director.seekReplay(position),
-        onRateChange: (rate) => director.setReplayRate(rate),
-        onExit: () => director.endReplay(),
-      }
-    : null;
+  const replay: ReplayControls | null =
+    show.replaying && !autoReplay
+      ? {
+          position: clip?.position ?? 0,
+          rate: clip?.rate ?? 0.5,
+          onSeek: (position) => director.seekReplay(position),
+          onRateChange: (rate) => director.setReplayRate(rate),
+          onExit: () => director.endReplay(),
+        }
+      : null;
 
   return (
     <>
@@ -278,6 +316,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             <progress max={1} value={status.progress || undefined} />
           </Loading>
         )}
+        {status.phase === "ready" && !reducedMotion && <ReplayWipe show={show} home={looks[1]} />}
         {status.phase === "ready" && (
           <BroadcastOverlay
             teams={looks}
@@ -287,12 +326,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             playback={{
               paused,
               onPausedChange,
-              onSkip: show.canSkip
-                ? () => {
-                    director.skip();
-                    reportMoment("skip");
-                  }
-                : null,
+              onSkip: show.canSkip || autoReplay ? skip : null,
               onReplay: show.canReplay
                 ? () => {
                     director.startReplay();
@@ -302,6 +336,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               unfolding: show.unfolding,
             }}
             replay={replay}
+            autoReplay={autoReplay}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={
               floating.supported

@@ -61,8 +61,24 @@ export interface Clip extends MotionInfo {
 }
 
 type TrackName = WaveChannel | "armL" | "armR" | "gripL" | "gripR" | "onBat";
-export interface CompiledClip {
-  clip: Clip;
+const KEYED = [
+  "pelvis",
+  "hips",
+  "chest",
+  "look",
+  "armL",
+  "armR",
+  "footL",
+  "footR",
+  "gripL",
+  "gripR",
+  "bat",
+  "onBat",
+] as const;
+type Keyed = (typeof KEYED)[number];
+export interface CompiledClip<C extends Clip = Clip> {
+  /** Without its keys, which the tracks hold in far less memory. */
+  clip: Omit<C, Keyed>;
   tracks: Partial<Record<TrackName, Track>>;
 }
 
@@ -79,7 +95,7 @@ const torsoAt = (tracks: CompiledClip["tracks"], t: number) => {
   );
 };
 
-export const compileClip = (clip: Clip): CompiledClip => {
+export const compileClip = <C extends Clip>(clip: C): CompiledClip<C> => {
   const tracks: CompiledClip["tracks"] = {
     pelvis: buildTrack(clip.pelvis),
     hips: buildTrack(clip.hips),
@@ -104,7 +120,9 @@ export const compileClip = (clip: Clip): CompiledClip => {
     );
   tracks.armL = armTrack("l", clip.armL);
   tracks.armR = armTrack("r", clip.armR);
-  return { clip, tracks };
+  const rest: Omit<C, Keyed> & Partial<Pick<C, Keyed>> = { ...clip };
+  for (const name of KEYED) delete rest[name];
+  return { clip: rest, tracks };
 };
 
 const foot = (v: readonly number[]): FootGoal => ({

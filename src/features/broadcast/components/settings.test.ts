@@ -2,10 +2,13 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  type BroadcastSettings,
   CAMERA_OPTIONS,
+  chooseAnnouncers,
   DEFAULT_BROADCAST_SETTINGS,
   effectiveVolume,
   nextCamera,
+  playsAsRadio,
   sanitizeBroadcastSettings,
   useBroadcastSettings,
 } from "./settings";
@@ -46,5 +49,16 @@ describe("broadcast settings", () => {
     const { result } = renderHook(() => useBroadcastSettings());
     expect(result.current[0].pacing).toBe("fast");
     expect(localStorage.getItem("speed")).toBe("150");
+  });
+
+  it("goes on unseen only for radio with a voice that may speak in the background", () => {
+    const radio: BroadcastSettings = { ...DEFAULT_BROADCAST_SETTINGS, commentary: "radio" };
+    expect(playsAsRadio(radio, "neural")).toBe(true);
+    expect(playsAsRadio(radio, "device")).toBe(false);
+    expect(playsAsRadio(radio, "silent")).toBe(false);
+    expect(playsAsRadio({ ...radio, pacing: "instant" }, "neural")).toBe(false);
+    expect(playsAsRadio(DEFAULT_BROADCAST_SETTINGS, "neural")).toBe(false);
+    const off = { ...radio, ...chooseAnnouncers(radio, "off") };
+    expect(playsAsRadio(off, "neural")).toBe(false);
   });
 });

@@ -85,6 +85,14 @@ const makeFanfareNote = (
   osc.stop(start + dur + 0.02);
 };
 
+let tune: AudioContext | null = null;
+
+/** Cuts off the fanfare or the seventh-inning tune. */
+export const stopTune = (): void => {
+  void tune?.close().catch(() => {});
+  tune = null;
+};
+
 /** Triumphant rising fanfare played when the game ends. Respects alert volume. */
 export const playVictoryFanfare = (): void => {
   if (_alertVolume === 0) return;
@@ -93,7 +101,9 @@ export const playVictoryFanfare = (): void => {
       window.AudioContext ??
       (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
+    stopTune();
     const ctx = new Ctx();
+    tune = ctx;
     const t = ctx.currentTime;
     const n = (f: number, s: number, d: number) => makeFanfareNote(ctx, "square", f, t + s, d);
 
@@ -116,7 +126,9 @@ export const play7thInningStretch = (): void => {
       window.AudioContext ??
       (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
+    stopTune();
     const ctx = new Ctx();
+    tune = ctx;
     const t = ctx.currentTime;
     const n = (f: number, s: number, d: number) => makeFanfareNote(ctx, "sine", f, t + s, d, 0.22);
 

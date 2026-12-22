@@ -33,6 +33,7 @@ import {
   LowerSlot,
   Panel,
   PanelHeader,
+  ReplayTag,
   SideSlot,
   Stage,
   TransportSlot,
@@ -48,6 +49,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   onSettingsChange,
   playback,
   replay,
+  autoReplay = false,
   fullscreen,
   floating,
   picture,
@@ -75,7 +77,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     careers: useCareerBook(state),
     revealed,
     pacing: settings.pacing,
-    held: playback.paused || replaying,
+    held: playback.paused || replaying || autoReplay,
     unfolding: playback.unfolding,
     deciding,
   });
@@ -85,7 +87,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   // A game restarted from the final card gets its own final card.
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
-  const showFinal = state.gameOver && !graphic && !replaying && hiddenFinal !== gameKey;
+  const showFinal =
+    state.gameOver && !graphic && !replaying && !autoReplay && hiddenFinal !== gameKey;
 
   const hasKeyboard = useHasKeyboard();
   const closeRef = React.useRef<HTMLButtonElement>(null);
@@ -144,12 +147,13 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
+          {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
         </BugSlot>
         <LowerSlot
           $covered={deciding || panel !== null}
           $clear={controlsIdle && !settings.captions}
         >
-          {graphic && !replaying && (
+          {graphic && !replaying && !autoReplay && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
         </LowerSlot>

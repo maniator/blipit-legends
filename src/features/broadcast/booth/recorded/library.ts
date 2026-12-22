@@ -12,6 +12,8 @@ export interface RecordedManifest {
   styles: CommentaryStyle[];
   /** Speaker to the words, as `keyOf` writes them, to the file's name without its extension. */
   clips: Record<Announcer, Record<string, string>>;
+  /** Files with the names of players, teams and cities. A game needs only a few of them. */
+  names?: string[];
 }
 
 export interface ClipLibrary {
@@ -21,6 +23,8 @@ export interface ClipLibrary {
   find(speaker: Announcer, text: string): string[] | null;
   /** Every file there is, and the list of them. */
   all(): string[];
+  /** Whether this file names a player, a team or a city. */
+  isName(url: string): boolean;
   readonly list: string;
   /** Fetches the list the first time. Resolves once known whether there are recordings. */
   ready(): Promise<void>;
@@ -57,6 +61,7 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
   /** Null while the network answers. */
   let saved: ReadonlySet<string> | null = null;
   const missing = new Set<string>();
+  let names: ReadonlySet<string> = new Set();
   const address = (name: string) => `${baseUrl}${name}.mp3`;
 
   const list = `${baseUrl}manifest.json`;
@@ -75,7 +80,10 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
       .then((response) => response.json())
       // Not part of this build, or offline before it was ever fetched.
       .catch(() => null);
-    if (isManifest(value)) manifest = value;
+    if (isManifest(value)) {
+      manifest = value;
+      names = new Set(value.names?.map(address));
+    }
     // Ask again next time, in case it was only the network.
     else loading = null;
     if (manifest && !navigator.onLine) await offerSavedOnly();
@@ -107,6 +115,7 @@ export const createClipLibrary = (baseUrl: string): ClipLibrary => {
         Object.values(manifest?.clips ?? {}).flatMap((c) => Object.values(c).map(address)),
       ),
     ],
+    isName: (url) => names.has(url),
     list,
     ready: () => (loading ??= load()),
     async lost(url, answered) {

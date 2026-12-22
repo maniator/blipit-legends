@@ -18,9 +18,20 @@ export const LINE_AT_BREAK = [
   "At the {point} of the {inning}, {standing}.",
   "That's the {point} of the {inning}. {standing}.",
   "{point} of the {inning}, {standing}.",
-  "{ifRecorded}And that's the {point} of the {inning}.",
+  "{ifRecorded}And that's the {point} of the {inning}. {leaders} lead it. {score}.",
+  "{ifRecorded}{leaders} lead it. {score}.",
 ];
+/** For scores nobody has recorded, and for ties. The first bank that fits is used. */
+export const LEADER_AT_BREAK = [
+  "{ifRecorded}And that's the {point} of the {inning}. {leaders} lead it.",
+  "{ifRecorded}{leaders} lead it.",
+];
+export const POINT_AT_BREAK = ["{ifRecorded}And that's the {point} of the {inning}."];
 export const DUE_UP = [
+  "{ifRecorded}{ifPlural}{next} are coming to bat. Here's {firstUp}.",
+  "{ifRecorded}{ifPlural}{next} are coming to bat. {firstUp} is next.",
+  "{ifRecorded}{ifPlural}{next} are coming to bat. Here comes {firstUp}.",
+  "{ifRecorded}{ifPlural}{next} are coming to bat.",
   "{ifRecorded}Here's {firstUp}.",
   "{ifRecorded}{firstUp} is next.",
   "{ifRecorded}Here comes {firstUp}.",
@@ -111,8 +122,10 @@ export const FINAL = [
   "The final score: {winnerBare} {hi}, {loserBare} {lo}.",
   "Your final from the ballpark: {winnerBare} {hi}, {loserBare} {lo}.",
   "{ifRecorded}Your final score: {hi} to {lo}.",
-  "{ifRecorded}And that is your final from the ballpark.",
+  "{ifRecorded}And that is your final from the ballpark. {hi} to {lo}.",
 ];
+/** For scores nobody has recorded. */
+export const FINAL_PLAIN = ["{ifRecorded}And that is your final from the ballpark."];
 export const FINAL_EXTRA = [
   "It took {innings} innings, but {winner} win{winner:s} it, {hi} to {lo}.",
 ];
