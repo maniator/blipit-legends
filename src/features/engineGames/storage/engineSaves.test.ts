@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { SAVE_FORMAT } from "@blipit/engine";
 import type { NewGame } from "@feat/gameplay/context/newEngine";
-import type { Session } from "@feat/gameplay/engineAdapter/session";
+import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { makeSaveStore } from "@feat/saves/storage/saveStore";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

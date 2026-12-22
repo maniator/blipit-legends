@@ -1,6 +1,7 @@
 import type { TeamRecord } from "@feat/customTeams/storage/types";
-import type { State, Strategy } from "@feat/gameplay/context/index";
+import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
+import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import type {
   SeasonGameRecord,
   SeasonPlayerStateRecord,

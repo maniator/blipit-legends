@@ -14,7 +14,7 @@ import type {
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { appLog } from "@shared/utils/logger";
 
-import type { Session } from "./session";
+import type { Session } from "./sessionType";
 
 /** Settles once the games that this tab has left are stored and can be claimed again. */
 let lettingGo: Promise<unknown> = Promise.resolve();

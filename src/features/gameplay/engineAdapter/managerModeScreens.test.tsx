@@ -12,7 +12,7 @@ import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerD
 import type { NewEngine } from "@feat/gameplay/context/newEngine";
 import { goOn, throwPitch, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { newEngine } from "@feat/gameplay/engineAdapter";
-import type { Session } from "@feat/gameplay/engineAdapter/session";
+import type { Session } from "@feat/gameplay/engineAdapter/sessionType";
 import { show } from "@feat/gameplay/engineAdapter/view";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { playDecisionChime } from "@feat/gameplay/utils/announce";
