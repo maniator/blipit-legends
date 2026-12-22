@@ -21,6 +21,9 @@ import GameInner from "./GameInner";
 HTMLDialogElement.prototype.showModal = vi.fn();
 HTMLDialogElement.prototype.close = vi.fn();
 
+// A started game is kept there until it is saved.
+beforeEach(() => sessionStorage.clear());
+
 vi.mock("@feat/leagues/hooks/useSeasonGameSync", () => ({ useSeasonGameSync: vi.fn() }));
 
 vi.mock("@feat/gameplay/utils/announce", () => ({
@@ -667,6 +670,39 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     // restoreRng/restoreSeed are only called by the auto-resume (restore_game) path — must NOT fire
     expect(rngModule.restoreRng).not.toHaveBeenCalled();
     expect(rngModule.restoreSeed).not.toHaveBeenCalled();
+  });
+
+  it("starts the game again after a reload that came before its first save", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const createSave = vi.fn(() => new Promise<string>(() => {}));
+    vi.mocked(useSaveStore).mockReturnValue({
+      saves: [],
+      createSave,
+      appendEvents: vi.fn(),
+      updateProgress: vi.fn(),
+      deleteSave: vi.fn(),
+      exportRxdbSave: vi.fn(),
+      importRxdbSave: vi.fn(),
+    });
+    vi.mocked(rngModule.reinitSeed).mockClear();
+    const renderGame = (setup?: typeof pendingSetup) =>
+      act(async () =>
+        render(
+          <GameProviderWrapper>
+            <GameInner pendingGameSetup={setup} />
+          </GameProviderWrapper>,
+        ),
+      );
+    const { unmount } = await renderGame(pendingSetup);
+    unmount();
+
+    createSave.mockResolvedValue("save_new");
+    await renderGame();
+
+    expect(rngModule.reinitSeed).toHaveBeenCalledWith("9ix");
+    expect(createSave).toHaveBeenCalledTimes(2);
+    // The same save, so that the list doesn't show the game twice.
+    expect(createSave.mock.calls[1]).toEqual(createSave.mock.calls[0]);
   });
 });
 

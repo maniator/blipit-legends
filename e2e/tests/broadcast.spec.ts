@@ -432,6 +432,9 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await page.getByRole("button", { name: "Manager", exact: true }).click();
       await page.getByRole("button", { name: "Skip", exact: true }).click();
       // The pitch is on its way, and its result is already decided.
+      await expect(
+        page.getByRole("button", { name: "Skip to the end of this play" }),
+      ).toBeEnabled();
       await page.getByRole("button", { name: "Substitution" }).click();
       const panel = page.getByTestId("substitution-panel");
       const send = panel.getByRole("button", { name: "Sub In" });

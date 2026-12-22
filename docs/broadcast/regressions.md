@@ -11,6 +11,7 @@ on other games: any number will do. A test that needs a certain kind of play tak
 
 | Reported                                         | Test                                                 |
 | ------------------------------------------------ | ---------------------------------------------------- |
+| Pitch and mitt not where the game says it went   | `regressions/pitchLocation`                          |
 | Pitcher throws toward second                     | `regressions/pitching`, `timeline/facing`            |
 | Ball goes through the glove                      | `regressions/glove`                                  |
 | Pitch thrown while the last runner is leaving    | `timeline/fieldReady`                                |

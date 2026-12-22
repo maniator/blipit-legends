@@ -395,10 +395,12 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     page,
     context,
   }) => {
-    const { panel } = await studioGame(page, context, { effort: 1.5 });
+    test.setTimeout(300_000);
+    // Slower than speech even with several workers. It gets a couple of dozen clips to prove itself.
+    const { panel } = await studioGame(page, context, { effort: 6 });
     await pressIn(panel, /^Download \(/);
     const tooSlow = "This device is too slow for the studio voices.";
-    await expect(panel).toContainText(tooSlow, { timeout: 90_000 });
+    await expect(panel).toContainText(tooSlow, { timeout: 200_000 });
     const said = await hearMore(page, 2, "device");
     expect(said.every((line) => line.by === "device")).toBe(true);
     await goToNewGame(page);

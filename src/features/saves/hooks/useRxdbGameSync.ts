@@ -3,6 +3,7 @@ import * as React from "react";
 import type { GameAction } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import { forgetStartedGame } from "@feat/saves/storage/startedGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
 
@@ -40,7 +41,7 @@ export const useRxdbGameSync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
   actionBufferRef: React.MutableRefObject<GameAction[]>,
   { wasAlreadyFinalOnLoad = false }: UseRxdbGameSyncOptions = {},
-): { saveProgress: (saveId: string) => void } => {
+): { saveProgress: (saveId: string) => Promise<void> } => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver } = gameState;
 
@@ -62,14 +63,12 @@ export const useRxdbGameSync = (
     rngStateRef.current = getRngState();
   });
 
-  const saveProgress = React.useCallback((saveId: string) => {
+  const saveProgress = React.useCallback(async (saveId: string) => {
     const state = gameStateRef.current;
-    SaveStore.updateProgress(saveId, state.pitchKey, {
+    await SaveStore.updateProgress(saveId, state.pitchKey, {
       scoreSnapshot: { away: state.score[0], home: state.score[1] },
       inningSnapshot: { inning: state.inning, atBat: state.atBat },
       stateSnapshot: { state, rngState: rngStateRef.current },
-    }).catch((err) => {
-      appLog.error("useRxdbGameSync: failed to save progress", err);
     });
   }, []);
 
@@ -156,6 +155,8 @@ export const useRxdbGameSync = (
   // Update progress when the game ends.
   React.useEffect(() => {
     if (!gameOver) return;
+    // Its stats count now, so it must not start again, even if it could never be saved.
+    forgetStartedGame();
     // Skip if the save was already in FINAL state when loaded — re-marking it
     // is redundant and triggers a console error from updateProgress.
     if (wasAlreadyFinalOnLoadRef.current) return;
