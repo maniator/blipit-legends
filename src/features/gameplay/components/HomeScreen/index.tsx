@@ -131,7 +131,8 @@ const HomeScreen: React.FunctionComponent<Props> = ({
 
     <Attribution>
       Created by <AttributionLink href="https://naftali.dev">naftali.dev</AttributionLink>
-      <br />
+    </Attribution>
+    <Attribution>
       More games:{" "}
       <AttributionLink
         href="https://verticopolis.com/"
