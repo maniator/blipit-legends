@@ -1,6 +1,11 @@
 import * as React from "react";
 
-import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
+import {
+  advanceSeason,
+  playAhead,
+  simulateGame,
+  simulateNextDay,
+} from "@feat/league/storage/leagueStore";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -96,5 +101,21 @@ describe("SeasonHomePage", () => {
     expect(screen.getByTestId("next-game-ready-msg")).toHaveTextContent("waits in inning 5");
     expect(screen.getByTestId(button)).toHaveTextContent("Continue");
     expect(screen.getAllByText(/Continue/)).toHaveLength(1);
+  });
+
+  it("keeps the next game on offer when the player would rather finish it than play ahead", async () => {
+    vi.stubGlobal("confirm", () => true);
+    openSeason("ct_mine");
+    await click("simulate-day-button");
+    vi.mocked(mayReplayLeftGames).mockResolvedValue(false);
+    await click("play-to-end-button");
+    expect(playAhead).not.toHaveBeenCalled();
+    expect(screen.getByTestId("play-next-game-button")).toBeEnabled();
+
+    vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
+    vi.mocked(playAhead).mockResolvedValue({ gamesSimulated: 4 });
+    await click("play-to-end-button");
+    expect(screen.queryByTestId("play-next-game-button")).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });

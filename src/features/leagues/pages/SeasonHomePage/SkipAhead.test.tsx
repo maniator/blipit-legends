@@ -8,7 +8,9 @@ import SkipAhead from "./SkipAhead";
 vi.mock("@feat/league/storage/leagueStore", () => ({ playAhead: vi.fn() }));
 vi.mock("@feat/leagues/utils/leftGames", () => ({ mayReplayLeftGames: vi.fn() }));
 
-const onPlaying = vi.fn();
+const onBusy = vi.fn();
+const onStart = vi.fn();
+const ask = vi.fn();
 let run: PlayAheadInput;
 let finish: (result: { gamesSimulated: number }) => void;
 let fail: (error: Error) => void;
@@ -20,7 +22,8 @@ const open = (props: Partial<React.ComponentProps<typeof SkipAhead>> = {}) =>
       managesTeam={false}
       daysLeft={14}
       disabled={false}
-      onPlaying={onPlaying}
+      onBusy={onBusy}
+      onStart={onStart}
       {...props}
     />,
   );
@@ -30,6 +33,8 @@ const report = (played: number, total: number) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubGlobal("confirm", ask);
+  ask.mockReturnValue(true);
   vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
   vi.mocked(playAhead).mockImplementation((input) => {
     run = input;
@@ -54,16 +59,20 @@ describe("SkipAhead", () => {
     await act(async () => {});
     expect(playAhead).toHaveBeenCalledOnce();
     expect(run).toMatchObject({ seasonId: "s_1", days: 7 });
-    expect(onPlaying).toHaveBeenLastCalledWith(true);
+    expect(ask).not.toHaveBeenCalled();
+    // It can be waiting for its turn, and be stopped then too.
+    expect(screen.getByText("Starting…")).toHaveFocus();
+    expect(screen.getByTestId("skip-ahead-stop-button")).toBeEnabled();
+    expect(onBusy).toHaveBeenLastCalledWith(true);
 
     await report(3, 28);
     expect(screen.getByRole("progressbar", { name: "Played 3 of 28 games" })).toHaveValue(3);
     expect(screen.queryByTestId("play-to-end-button")).not.toBeInTheDocument();
-    expect(screen.getByTestId("skip-ahead-stop-button")).toHaveFocus();
 
     await act(async () => finish({ gamesSimulated: 28 }));
     expect(screen.getByRole("status")).toHaveTextContent("Played 28 games.");
-    expect(onPlaying).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole("status")).toHaveFocus();
+    expect(onBusy).toHaveBeenLastCalledWith(false);
   });
 
   it("stops when asked", async () => {
@@ -73,7 +82,7 @@ describe("SkipAhead", () => {
     await report(0, 56);
     await click("skip-ahead-stop-button");
     expect(run.signal?.aborted).toBe(true);
-    expect(screen.getByTestId("skip-ahead-stop-button")).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Stopping after this game…");
 
     await act(async () => finish({ gamesSimulated: 1 }));
     expect(screen.getByRole("status")).toHaveTextContent("Stopped after 1 game.");
@@ -88,8 +97,7 @@ describe("SkipAhead", () => {
   });
 
   it("asks before it plays the games of a managed team", async () => {
-    const ask = vi.fn(() => false);
-    vi.stubGlobal("confirm", ask);
+    ask.mockReturnValue(false);
     open({ managesTeam: true });
     await click("play-week-button");
     expect(playAhead).not.toHaveBeenCalled();
@@ -99,13 +107,32 @@ describe("SkipAhead", () => {
     expect(playAhead).toHaveBeenCalledOnce();
   });
 
+  it("asks before it ends a season, also without a managed team", async () => {
+    ask.mockReturnValue(false);
+    open();
+    await click("play-to-end-button");
+    expect(ask).toHaveBeenCalledOnce();
+    expect(playAhead).not.toHaveBeenCalled();
+    expect(onBusy).not.toHaveBeenCalled();
+  });
+
+  it("drops its result once something else is simulated", async () => {
+    const props = { seasonId: "s_1", managesTeam: false, daysLeft: 14, onBusy, onStart };
+    const { rerender } = render(<SkipAhead {...props} disabled={false} />);
+    await click("play-week-button");
+    await act(async () => finish({ gamesSimulated: 28 }));
+    rerender(<SkipAhead {...props} disabled />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
   it("plays nothing when the player would rather finish a game", async () => {
     vi.mocked(mayReplayLeftGames).mockResolvedValue(false);
     open();
     await click("play-week-button");
     expect(playAhead).not.toHaveBeenCalled();
-    expect(onPlaying).toHaveBeenLastCalledWith(false);
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(onBusy).toHaveBeenLastCalledWith(false);
+    expect(onStart).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("says what went wrong, and can be tried again", async () => {

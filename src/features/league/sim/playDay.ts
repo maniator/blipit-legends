@@ -1,6 +1,7 @@
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { isSeasonActive } from "@feat/league/utils/seasonLock";
 import { settleSeason } from "@feat/league/utils/settleSeason";
+import { appLog } from "@shared/utils/logger";
 import { nanoid } from "nanoid";
 
 import type { BallgameDb } from "@storage/db";
@@ -27,7 +28,7 @@ export interface PlayDayResult {
  *
  * The season is settled once, after the last game, and not after each one: no team plays twice
  * on a day, so none of these games needs what another one changes. It is settled also when
- * the day is cut short, and if the app closes first, opening the season does it.
+ * the day is cut short. If the app closes first, opening the season does it.
  */
 export async function playDay(
   db: BallgameDb,
@@ -41,7 +42,6 @@ export async function playDay(
 
   const claimToken = nanoid(12);
   let gamesSimulated = 0;
-  let seasonComplete = false;
   try {
     for (const seasonGameId of ids) {
       // The season can be abandoned from another page while this is still running.
@@ -51,8 +51,12 @@ export async function playDay(
       gamesSimulated++;
       onGamePlayed?.();
     }
-  } finally {
-    seasonComplete = await settleSeason(db, seasonId);
+  } catch (err) {
+    // The games before this one count. If that fails too, the first problem is the one to tell.
+    await settleSeason(db, seasonId).catch((settleErr: unknown) =>
+      appLog.warn("[playDay] could not settle the season:", settleErr),
+    );
+    throw err;
   }
-  return { gamesSimulated, seasonComplete };
+  return { gamesSimulated, seasonComplete: await settleSeason(db, seasonId) };
 }

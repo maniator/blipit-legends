@@ -96,10 +96,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     }
   }, [seasonId, userSeasonTeamId]);
 
-  const handleSkippingAhead = React.useCallback((playing: boolean) => {
-    setSkippingAhead(playing);
-    if (!playing) return;
-    // The game that was next is played along with the others.
+  // The game that was next is played along with the others.
+  const handleSkipAheadStart = React.useCallback(() => {
     setSimError(null);
     setNextGameReady(false);
     setNextGameId(null);
@@ -146,6 +144,17 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       setLaunchingGame(false);
     }
   }, [launchingGame, nextGameId, seasonId, userSeasonTeamId]);
+
+  // The banner is above the buttons, so on a small screen the end of the season would go unseen.
+  const championRef = React.useRef<HTMLDivElement>(null);
+  const status = season?.status;
+  const earlierStatusRef = React.useRef(status);
+  React.useEffect(() => {
+    if (earlierStatusRef.current === "active" && status === "complete") {
+      championRef.current?.focus();
+    }
+    earlierStatusRef.current = status;
+  }, [status]);
 
   const gamesQuery = React.useMemo(
     () => ({
@@ -230,7 +239,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       <SeasonName season={season} />
 
       {championName !== null && (
-        <ChampionBanner role="status" aria-label="Season champion">
+        <ChampionBanner ref={championRef} tabIndex={-1} role="status" aria-label="Season champion">
           <Icon name="trophy" /> Champion: {championName}
         </ChampionBanner>
       )}
@@ -373,7 +382,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             managesTeam={userSeasonTeamId !== null}
             daysLeft={totalGameDays - season.currentGameDay}
             disabled={simulating || launchingGame}
-            onPlaying={handleSkippingAhead}
+            onBusy={setSkippingAhead}
+            onStart={handleSkipAheadStart}
           />
           {simError !== null && <SimulateError>{simError}</SimulateError>}
         </SimulateSection>

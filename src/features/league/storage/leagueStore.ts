@@ -152,6 +152,9 @@ function buildStore(getDbFn: GetDb) {
       const db = await getDbFn();
       await assertSeasonUpToDate(db, seasonId);
       await resetStaleInProgressGames(db);
+      // An earlier try may have stored games and then failed to settle them. The next ones would
+      // be played with the pitcher rest of the day before.
+      if (await isSeasonActive(db, seasonId)) await settleSeason(db, seasonId);
       return play(db);
     });
 
@@ -563,14 +566,10 @@ function buildStore(getDbFn: GetDb) {
         if (!(await isSeasonActive(db, seasonId))) return "done";
         const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId });
         const left = games.filter(({ status }) => status !== "completed");
-        if (left.length === 0) {
-          await settleSeason(db, seasonId);
-          return "done";
-        }
         const gameDay = Math.min(...left.map((game) => game.gameDay));
         lastDay ??= gameDay + days - 1;
         const end = lastDay;
-        if (gameDay > end) return "done";
+        if (left.length === 0 || gameDay > end) return "done";
 
         const total = played + left.filter((game) => game.gameDay <= end).length;
         onProgress?.({ played, total });

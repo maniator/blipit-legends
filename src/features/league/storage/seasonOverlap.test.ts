@@ -221,6 +221,35 @@ describe("playing ahead", () => {
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
   }, 30_000);
 
+  it.each([
+    ["to the end", (seasonId: string) => store.playAhead({ seasonId })],
+    [
+      "one day at a time",
+      async (seasonId: string) => {
+        for (let day = 0; day < 14; day++) await store.simulateNextDay(seasonId);
+      },
+    ],
+  ])(
+    "has the same results when saving fails after a day and it is tried again %s",
+    async (_, playOn) => {
+      const { id, startAgain } = await startTwice();
+      const calm = await startAgain();
+      await store.playAhead({ seasonId: id });
+      const expected = await readSeason(calm);
+
+      const db = await startAgain();
+      vi.spyOn(db.seasonPlayerState.storageInstance, "bulkWrite").mockRejectedValueOnce(
+        new Error("disk full"),
+      );
+      await expect(store.playAhead({ seasonId: id })).rejects.toThrow("disk full");
+      expect(Object.keys(await readScores(db))).toHaveLength(4);
+
+      await playOn(id);
+      expect(await readSeason(db)).toBe(expected);
+    },
+    60_000,
+  );
+
   it("gives up when no game can be played", async () => {
     const db = await memoryDb();
     const { id } = await startSeason();

@@ -17,8 +17,17 @@ import {
 
 const DAYS_IN_WEEK = 7;
 
-const OWN_GAMES_QUESTION =
-  "This also plays your team's games, without you managing them. They can't be played again. Continue?";
+/** What to ask first, or null for a week without a team of the player's own. */
+const questionFor = (days: number | undefined, managesTeam: boolean): string | null => {
+  if (days !== undefined) {
+    return managesTeam
+      ? "This also plays your team's games this week, without you managing them. Continue?"
+      : null;
+  }
+  return managesTeam
+    ? "This plays all the games that are left, also your team's, without you managing them. Continue?"
+    : "This plays all the games that are left. Continue?";
+};
 
 const countGames = (count: number): string => `${count} ${count === 1 ? "game" : "games"}`;
 
@@ -29,8 +38,10 @@ interface Props {
   daysLeft: number;
   /** Something else is being simulated. */
   disabled: boolean;
-  /** Told when playing starts and ends. */
-  onPlaying: (playing: boolean) => void;
+  /** Told when nothing else may be simulated, and when it may again. */
+  onBusy: (busy: boolean) => void;
+  /** Told once the player has answered every question and games are played. */
+  onStart: () => void;
 }
 
 /** Plays a week or the rest of the season in one go, and shows how far it is. */
@@ -39,53 +50,66 @@ const SkipAhead: React.FunctionComponent<Props> = ({
   managesTeam,
   daysLeft,
   disabled,
-  onPlaying,
+  onBusy,
+  onStart,
 }) => {
+  const [isPlaying, setIsPlaying] = React.useState(false);
   const [progress, setProgress] = React.useState<PlayAheadProgress | null>(null);
   const [stopping, setStopping] = React.useState(false);
-  const [message, setMessage] = React.useState<string | null>(null);
+  const [result, setResult] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const runRef = React.useRef<AbortController | null>(null);
-  const stopRef = React.useRef<HTMLButtonElement>(null);
-  const isPlaying = progress !== null;
+  const progressRef = React.useRef<HTMLParagraphElement>(null);
+  const statusRef = React.useRef<HTMLParagraphElement>(null);
 
   // Nobody could stop it from another page, so leaving this one does.
   React.useEffect(() => () => runRef.current?.abort(), []);
 
-  // The button that had the focus is gone.
+  // The button that had the focus is gone. Not to Stop, where holding Enter would end the run.
   React.useEffect(() => {
-    if (isPlaying) stopRef.current?.focus();
+    if (isPlaying) progressRef.current?.focus();
   }, [isPlaying]);
+  React.useEffect(() => {
+    if (result !== null) statusRef.current?.focus();
+  }, [result]);
+
+  // The result is old news once something else is simulated.
+  React.useEffect(() => {
+    if (disabled) setResult(null);
+  }, [disabled]);
 
   const play = async (days?: number) => {
     if (runRef.current) return;
-    if (managesTeam && !window.confirm(OWN_GAMES_QUESTION)) return;
+    const question = questionFor(days, managesTeam);
+    if (question !== null && !window.confirm(question)) return;
     // Before anything is awaited, so that a second click can't start another run.
     const run = new AbortController();
     runRef.current = run;
-    onPlaying(true);
-    setMessage(null);
+    onBusy(true);
+    setResult(null);
     setError(null);
     try {
       // Every team's games are played, so no team is the player's here.
       if (!(await mayReplayLeftGames({ seasonId, userSeasonTeamId: null }))) return;
+      onStart();
+      setIsPlaying(true);
       const { gamesSimulated } = await playAhead({
         seasonId,
         days,
         signal: run.signal,
         onProgress: setProgress,
       });
-      setMessage(
-        `${run.signal.aborted ? "Stopped after" : "Played"} ${countGames(gamesSimulated)}.`,
-      );
+      const verb = run.signal.aborted ? "Stopped after" : "Played";
+      setResult(`${verb} ${countGames(gamesSimulated)}.`);
     } catch (err: unknown) {
       appLog.error("[SkipAhead] could not play on:", err);
       setError(err instanceof Error ? err.message : "Unable to simulate games. Please try again.");
     } finally {
       runRef.current = null;
+      setIsPlaying(false);
       setProgress(null);
       setStopping(false);
-      onPlaying(false);
+      onBusy(false);
     }
   };
 
@@ -94,56 +118,59 @@ const SkipAhead: React.FunctionComponent<Props> = ({
     setStopping(true);
   };
 
-  if (progress) {
-    const { played, total } = progress;
-    return (
-      <SkipAheadSection data-testid="skip-ahead-progress">
-        <SkipAheadMsg>
-          Played {played} of {countGames(total)}
-        </SkipAheadMsg>
-        <SeasonProgress
-          value={played}
-          max={total}
-          aria-label={`Played ${played} of ${countGames(total)}`}
-        />
-        <GameActionRow>
-          <GameActionBtn
-            ref={stopRef}
-            type="button"
-            onClick={stop}
-            disabled={stopping}
-            data-testid="skip-ahead-stop-button"
-          >
-            {stopping ? "Stopping…" : "Stop"}
-          </GameActionBtn>
-        </GameActionRow>
-      </SkipAheadSection>
-    );
-  }
+  const progressText = progress
+    ? `Played ${progress.played} of ${countGames(progress.total)}`
+    : "Starting…";
 
   return (
     <SkipAheadSection>
-      <GameActionRow>
-        {daysLeft > DAYS_IN_WEEK && (
+      {isPlaying ? (
+        <div data-testid="skip-ahead-progress">
+          <SkipAheadMsg ref={progressRef} tabIndex={-1}>
+            {progressText}
+          </SkipAheadMsg>
+          <SeasonProgress
+            value={progress?.played ?? 0}
+            max={progress?.total ?? 1}
+            aria-label={progressText}
+          />
+          <GameActionRow>
+            <GameActionBtn
+              type="button"
+              onClick={stop}
+              aria-disabled={stopping}
+              data-testid="skip-ahead-stop-button"
+            >
+              Stop
+            </GameActionBtn>
+          </GameActionRow>
+        </div>
+      ) : (
+        <GameActionRow>
+          {daysLeft > DAYS_IN_WEEK && (
+            <GameActionBtn
+              type="button"
+              onClick={() => void play(DAYS_IN_WEEK)}
+              disabled={disabled}
+              data-testid="play-week-button"
+            >
+              <Icon name="skip" /> Play a week
+            </GameActionBtn>
+          )}
           <GameActionBtn
             type="button"
-            onClick={() => void play(DAYS_IN_WEEK)}
+            onClick={() => void play()}
             disabled={disabled}
-            data-testid="play-week-button"
+            data-testid="play-to-end-button"
           >
-            <Icon name="skip" /> Play a week
+            <Icon name="skip" /> Play to the end
           </GameActionBtn>
-        )}
-        <GameActionBtn
-          type="button"
-          onClick={() => void play()}
-          disabled={disabled}
-          data-testid="play-to-end-button"
-        >
-          <Icon name="skip" /> Play to the end
-        </GameActionBtn>
-      </GameActionRow>
-      {message !== null && <SkipAheadMsg role="status">{message}</SkipAheadMsg>}
+        </GameActionRow>
+      )}
+      {/* Always there, because screen readers miss a message that arrives with its element. */}
+      <SkipAheadMsg ref={statusRef} tabIndex={-1} role="status">
+        {stopping ? "Stopping after this game…" : result}
+      </SkipAheadMsg>
       {error !== null && <SimulateError>{error}</SimulateError>}
     </SkipAheadSection>
   );

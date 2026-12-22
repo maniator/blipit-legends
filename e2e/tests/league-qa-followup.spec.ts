@@ -117,6 +117,7 @@ test.describe("League QA — playing ahead", () => {
     async ({ page }) => {
       test.setTimeout(180_000);
       await createAutogenSeason(page);
+      page.on("dialog", (dialog) => void dialog.accept());
 
       await page.getByTestId("play-to-end-button").click();
       const progress = page.getByTestId("skip-ahead-progress");
