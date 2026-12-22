@@ -391,7 +391,7 @@ development_status:
     description: "Story 14.13: PRs 395 and 408"
 
   14-14-a-pregame-with-starters-lineups-and-warm-ups:
-    status: review
+    status: in-progress
     priority: P1
     description: "Story 14.14: Introductions are in. Left: their recordings, team warm-ups and starters in the bullpens"
 
