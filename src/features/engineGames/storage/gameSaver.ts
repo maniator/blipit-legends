@@ -26,10 +26,14 @@ export interface GameSaver {
    * so that closing the app can't be used to try a decision again. Never rejects, and never takes
    * long: a full device or a stuck database doesn't stop a game.
    *
-   * @returns Whether the latest state is stored.
+   * @returns Whether the latest state is stored. Some events may still have to be tried again.
    */
   flush: () => Promise<boolean>;
-  /** Stores what is left, for the last time. */
+  /**
+   * Stores what is left, for the last time.
+   *
+   * @returns Whether everything is stored, the events of every half inning included.
+   */
   stop: () => Promise<boolean>;
 }
 
@@ -40,6 +44,8 @@ export const createGameSaver = ({ store, begin, onProblem }: GameSaverOptions): 
   let closed: ClosedHalf[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
   let lastWrite = -Infinity;
+  /** How far the stored game has got. */
+  let storedUpTo = -1;
   let writing: Promise<void> = Promise.resolve();
   let isRetry = false;
   let failing = false;
@@ -89,14 +95,16 @@ export const createGameSaver = ({ store, begin, onProblem }: GameSaverOptions): 
       const result = await store.keep(running);
       if (!result.stored) {
         appLog.warn(`[gameSaver] the game was not stored: ${result.why}`);
-        reportProblem();
+        // Only half innings were left, and the game itself is safe.
+        if (running.book.next !== storedUpTo) reportProblem();
         return;
       }
       failing = false;
+      storedUpTo = running.book.next;
       if (result.unstored.length > 0) tryAgain(result.unstored);
     } catch (err) {
       appLog.warn("[gameSaver] could not store the game:", err);
-      reportProblem();
+      if (running.book.next !== storedUpTo) reportProblem();
       tryAgain(running.closed);
     }
   };
@@ -114,11 +122,17 @@ export const createGameSaver = ({ store, begin, onProblem }: GameSaverOptions): 
     if (stuck) return false;
     let giveUp: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<false>((resolve) => {
-      giveUp = setTimeout(() => {
-        stuck = true;
-        reportProblem();
-        resolve(false);
-      }, MAX_WAIT_MS);
+      const wait = () => {
+        const due = Date.now() + MAX_WAIT_MS;
+        giveUp = setTimeout(() => {
+          // A phone froze the page meanwhile, so the write has hardly had any time.
+          if (Date.now() - due > MAX_WAIT_MS) return wait();
+          stuck = true;
+          reportProblem();
+          resolve(false);
+        }, MAX_WAIT_MS);
+      };
+      wait();
     });
     const isStored = await Promise.race([writing.then(() => !failing), tooLong]);
     clearTimeout(giveUp);
@@ -136,9 +150,12 @@ export const createGameSaver = ({ store, begin, onProblem }: GameSaverOptions): 
       timer ??= setTimeout(startWrite, Math.min(SAVE_EVERY_MS, Math.max(0, wait)));
     },
     flush,
-    stop: () => {
+    stop: async () => {
       stopped = true;
-      return flush();
+      const isStored = await flush();
+      if (!isStored || !latest) return isStored;
+      // Some half innings were refused.
+      return (await flush()) && !latest;
     },
   };
 };

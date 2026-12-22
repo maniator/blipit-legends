@@ -15,7 +15,7 @@ const halfInnings = (count: number): Running[] => {
   return states;
 };
 
-const [one, two, three] = halfInnings(3);
+const [one, two, three, four] = halfInnings(4);
 
 const keep = vi.fn<(running: Running) => Promise<KeepResult>>();
 const create = vi.fn<() => Promise<boolean>>();
@@ -92,7 +92,7 @@ describe("createGameSaver", () => {
     ]);
 
     keep.mockRejectedValueOnce(new Error("full"));
-    saver.keep(three);
+    saver.keep(four);
     await saver.flush();
     expect(onProblem).toHaveBeenCalledTimes(2);
   });
@@ -128,6 +128,27 @@ describe("createGameSaver", () => {
     await saver.flush();
     expect(stored()[1]).toEqual([two.book.next, 2]);
     expect(onProblem).not.toHaveBeenCalled();
+  });
+
+  it("hands them in by itself when nothing else happens, without calling it a problem", async () => {
+    keep.mockResolvedValueOnce({ stored: true, unstored: one.closed });
+    keep.mockRejectedValueOnce(new Error("busy"));
+    keep.mockResolvedValueOnce({ stored: false, why: "over" });
+    const saver = createGameSaver({ store, onProblem });
+    saver.keep(one);
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 4);
+    expect(stored()).toEqual(Array(3).fill([one.book.next, 1]));
+    expect(onProblem).not.toHaveBeenCalled();
+  });
+
+  it("stores a new state within a second, also while waiting to try again", async () => {
+    keep.mockRejectedValueOnce(new Error("busy"));
+    const saver = createGameSaver({ store, onProblem });
+    saver.keep(one);
+    await vi.advanceTimersByTimeAsync(0);
+    saver.keep(two);
+    await vi.advanceTimersByTimeAsync(SAVE_EVERY_MS);
+    expect(stored()[1]).toEqual([two.book.next, 2]);
   });
 
   it("begins a new game, again if the first try fails", async () => {
@@ -197,6 +218,43 @@ describe("createGameSaver", () => {
     expect(onProblem).toHaveBeenCalledTimes(1);
   });
 
+  it("goes on as before once the database answers after all", async () => {
+    let answer = () => {};
+    keep.mockReturnValueOnce(new Promise((resolve) => (answer = () => resolve(KEPT))));
+    const saver = createGameSaver({ store, onProblem });
+    saver.keep(one);
+    const flushed = saver.flush();
+    await vi.advanceTimersByTimeAsync(MAX_WAIT_MS);
+    await flushed;
+    saver.keep(two);
+    answer();
+    await vi.advanceTimersByTimeAsync(SAVE_EVERY_MS);
+    saver.keep(three);
+    expect(await saver.flush()).toBe(true);
+    expect(stored().at(-1)).toEqual([three.book.next, 1]);
+  });
+
+  it("doesn't call a write that ended in time a problem afterwards", async () => {
+    const saver = createGameSaver({ store, onProblem });
+    saver.keep(one);
+    await saver.flush();
+    await vi.advanceTimersByTimeAsync(MAX_WAIT_MS * 3);
+    expect(onProblem).not.toHaveBeenCalled();
+  });
+
+  it("gives the write its time again after the page was frozen", async () => {
+    let answer = () => {};
+    keep.mockReturnValueOnce(new Promise((resolve) => (answer = () => resolve(KEPT))));
+    const saver = createGameSaver({ store, onProblem });
+    saver.keep(one);
+    const flushed = saver.flush();
+    vi.setSystemTime(Date.now() + 3_600_000);
+    await vi.advanceTimersByTimeAsync(MAX_WAIT_MS);
+    answer();
+    expect(await flushed).toBe(true);
+    expect(onProblem).not.toHaveBeenCalled();
+  });
+
   it("goes on storing when the clock is set back", async () => {
     const saver = createGameSaver({ store, onProblem });
     saver.keep(one);
@@ -219,5 +277,20 @@ describe("createGameSaver", () => {
       [one.book.next, 1],
       [two.book.next, 1],
     ]);
+  });
+
+  it("tries refused half innings once more when it stops, and says when they stay behind", async () => {
+    const refusing: KeepResult = { stored: true, unstored: two.closed };
+    keep.mockResolvedValueOnce(refusing);
+    const first = createGameSaver({ store, onProblem });
+    first.keep(two);
+    expect(await first.stop()).toBe(true);
+    expect(keep).toHaveBeenCalledTimes(2);
+
+    keep.mockResolvedValue(refusing);
+    const second = createGameSaver({ store, onProblem });
+    second.keep(two);
+    expect(await second.stop()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

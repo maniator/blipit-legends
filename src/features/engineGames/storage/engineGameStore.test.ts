@@ -11,6 +11,7 @@ import type { BallgameDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
 
 import { type EngineGameStoreApi, type KeepResult, makeEngineGameStore } from "./engineGameStore";
+import { createGameSaver } from "./gameSaver";
 import { engineEventsCollectionConfig, engineGamesCollectionConfig } from "./schema";
 import type { EngineGameRecord } from "./types";
 
@@ -142,7 +143,7 @@ describe("a game on the new engine", () => {
     await change("test-1", { body: { game: {}, app: {} } } as unknown as Partial<EngineGameRecord>);
     await store.remove("test-1");
     expect(await store.open("test-1")).toEqual({ ok: false, why: "missing" });
-    expect(await store.readHalves("test-1")).toEqual([]);
+    expect(await db.engineEvents.find().exec()).toEqual([]);
   });
 
   it("that is over in a newer app isn't settled here", async () => {
@@ -164,7 +165,23 @@ describe("a game on the new engine", () => {
     });
 
     expect(await store.keep(states.at(-1)!)).toEqual(refused("missing"));
-    expect(await store.readHalves("test-1")).toEqual([]);
+    expect(await db.engineEvents.find().exec()).toEqual([]);
+  });
+
+  it("leaves no events when it is saved in the middle of being deleted", async () => {
+    await store.create({ running: start() });
+    let running = start();
+    while (running.closed.length === 0) running = pitch(running);
+    const { storageInstance } = db.engineGames;
+    const write = storageInstance.bulkWrite.bind(storageInstance);
+    vi.spyOn(storageInstance, "bulkWrite").mockImplementationOnce(async (...args) => {
+      await store.keep(running);
+      return write(...args);
+    });
+
+    await store.remove("test-1");
+    expect(await store.open("test-1")).toEqual({ ok: false, why: "missing" });
+    expect(await db.engineEvents.find().exec()).toEqual([]);
   });
 });
 
@@ -238,7 +255,9 @@ describe("the events of a game", () => {
       new Error("closed"),
     );
     await expect(store.keep(running)).rejects.toThrow("closed");
-    expect(await store.readHalves("test-1")).toHaveLength(1);
+    expect(await db.engineEvents.find().exec()).toHaveLength(1);
+    // The saved game hasn't got that far, so its history doesn't give away what comes next.
+    expect(await store.readHalves("test-1")).toEqual([]);
   });
 
   it("come back to be tried again when they can't be stored, also those of the last one", async () => {
@@ -262,6 +281,31 @@ describe("the events of a game", () => {
     const running = await playOn(store, start(), ({ book }) => book.innings >= 2);
     expect((await reopen(store, "test-1")).book).toEqual(running.book);
   });
+});
+
+describe("the end of a game whose last events are refused once", () => {
+  it("still settles with all of them", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onProblem = vi.fn();
+    const saver = createGameSaver({ store, begin: {}, onProblem });
+    let running = start();
+    saver.keep(running);
+    while (running.game.phase.at !== "final") {
+      running = keepUp(running, advance(running.game, { until: "half" }));
+      if (running.game.phase.at === "final") {
+        const { storageInstance } = db.engineEvents;
+        vi.spyOn(storageInstance, "bulkWrite").mockRejectedValueOnce(new Error("busy"));
+      }
+      saver.keep(running);
+      await saver.flush();
+    }
+
+    expect(await saver.stop()).toBe(true);
+    await store.settle("test-1");
+    expect((await store.read("test-1"))?.body.eventsKept).toBeUndefined();
+    expect(await db.engineEvents.find().exec()).toEqual([]);
+    expect(onProblem).not.toHaveBeenCalled();
+  }, 30_000);
 });
 
 describe("a device that is full", () => {

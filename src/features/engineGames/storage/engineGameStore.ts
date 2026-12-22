@@ -73,15 +73,25 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
   const read = async (id: string): Promise<EngineGameRecord | undefined> =>
     (await readStoredDocs((await getDbFn()).engineGames, [id]))[0];
 
-  /** The stored half innings of a game, in the order they were played. */
-  const readHalves = async (gameId: string): Promise<EngineEventsRecord[]> =>
-    (await findStoredDocs((await getDbFn()).engineEvents, { gameId })).sort(
-      (a, b) => a.inning - b.inning || a.batting - b.batting,
-    );
+  const findHalves = async (gameId: string): Promise<EngineEventsRecord[]> =>
+    findStoredDocs((await getDbFn()).engineEvents, { gameId });
+
+  /**
+   * The half innings of a game that ended before the point where it was saved, in the order they
+   * were played. Later ones can be on the disk too, when the app closed before the game itself was
+   * stored. They are played again, and may go differently.
+   */
+  const readHalves = async (gameId: string): Promise<EngineEventsRecord[]> => {
+    const { book, current } = (await read(gameId))?.body.game ?? {};
+    const savedUpTo = current?.[0]?.n ?? book?.next ?? 0;
+    return (await findHalves(gameId))
+      .filter(({ events }) => events[0]!.n < savedUpTo)
+      .sort((a, b) => a.inning - b.inning || a.batting - b.batting);
+  };
 
   const removeHalves = async (gameId: string): Promise<void> => {
     const { engineEvents } = await getDbFn();
-    for (const { id } of await readHalves(gameId)) {
+    for (const { id } of await findHalves(gameId)) {
       await removeStoredDoc(engineEvents, id, { events: [] });
     }
   };
@@ -178,6 +188,8 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
    * Marks a final game as settled, once everything that follows from it is stored. The events are
    * then deleted, because the box score says the same in a tenth of the space. They stay when it
    * doesn't. Safe to call again, which finishes what was cut short.
+   *
+   * Stop the game's saver first: it may still hold half innings that could not be stored.
    */
   const settle = async (id: string): Promise<void> => {
     const { engineGames } = await getDbFn();
@@ -203,6 +215,8 @@ export const makeEngineGameStore = (getDbFn: () => Promise<BallgameDb>) => {
     await removeHalves(id);
     const emptied = { body: {} } as Partial<EngineGameRecord>;
     await removeStoredDoc((await getDbFn()).engineGames, id, emptied);
+    // A save may have added one just before the game went.
+    await removeHalves(id);
   };
 
   return { create, keep, open, read, readHalves, settle, remove };
