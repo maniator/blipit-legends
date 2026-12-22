@@ -29,6 +29,18 @@ const withStorage = <T,>(action: (storage: Storage) => T): T | undefined => {
   }
 };
 
+/** Whether there is a game to go on with, or null when that could not be found out. */
+const lookForGameToResume = async (): Promise<boolean | null> => {
+  try {
+    // Loaded on its own, because the app's first download has no use for it.
+    const { hasGameToResume } = await import("@feat/gameplay/utils/gameToResume");
+    return await hasGameToResume();
+  } catch (err) {
+    appLog.warn("AppShell: could not look for a game to resume:", err);
+    return null;
+  }
+};
+
 const AppShell: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -37,7 +49,7 @@ const AppShell: React.FunctionComponent = () => {
   const [hasActiveSession, setHasActiveSession] = React.useState(
     () => withStorage((storage) => storage.getItem(RESUME_KEY)) === "1",
   );
-  // Good for one return only: a later reload may find that game deleted.
+  // Shows the button at once on the way back. The lookup below then decides.
   React.useEffect(() => {
     withStorage((storage) => storage.removeItem(RESUME_KEY));
   }, []);
@@ -55,19 +67,21 @@ const AppShell: React.FunctionComponent = () => {
   React.useEffect(() => {
     if (!RESUME_PATHS.includes(location.pathname) || hasPlayedRef.current) return;
     let cancelled = false;
-    // Loaded on its own, because the app's first download has no use for it.
-    import("@feat/gameplay/utils/gameToResume")
-      .then(({ hasGameToResume }) => hasGameToResume())
-      .then((found) => {
-        if (!cancelled && !hasPlayedRef.current) setHasActiveSession(found);
-      })
-      .catch((err: unknown) => {
-        appLog.warn("AppShell: could not look for a game to resume:", err);
-      });
+    void lookForGameToResume().then((found) => {
+      if (found !== null && !cancelled && !hasPlayedRef.current) setHasActiveSession(found);
+    });
     return () => {
       cancelled = true;
     };
   }, [location.pathname]);
+
+  /** The deleted save may have been the game to go back to. */
+  const handleSaveDeleted = React.useCallback(() => {
+    void lookForGameToResume().then((found) => {
+      // Only takes the button away: a game that has just ended may still have an unfinished save.
+      if (found === false) setHasActiveSession(false);
+    });
+  }, []);
 
   const handleGameSessionStarted = React.useCallback(() => {
     hasPlayedRef.current = true;
@@ -162,6 +176,7 @@ const AppShell: React.FunctionComponent = () => {
     () => ({
       onStartGame: handleStartFromExhibition,
       onLoadSave: handleLoadSave,
+      onSaveDeleted: handleSaveDeleted,
       onGameSessionStarted: handleGameSessionStarted,
       onNewGame: handleNewGame,
       onLoadSaves: handleLoadSaves,
@@ -178,6 +193,7 @@ const AppShell: React.FunctionComponent = () => {
     [
       handleStartFromExhibition,
       handleLoadSave,
+      handleSaveDeleted,
       handleGameSessionStarted,
       handleNewGame,
       handleLoadSaves,

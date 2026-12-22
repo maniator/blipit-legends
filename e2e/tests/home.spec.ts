@@ -207,6 +207,7 @@ test.describe("Home Screen", () => {
       await deletes.first().click();
       await expect(deletes).toHaveCount(left - 1);
     }
+    await expect(page.getByTestId("saves-page-back-to-game-button")).toHaveCount(0);
     await page.reload();
     await page.goto("/");
     await expect(page.getByTestId("home-new-game-button")).toBeVisible({ timeout: 15_000 });

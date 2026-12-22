@@ -105,7 +105,8 @@ A finished game has a box score at `/leagues/:seasonId/games/:seasonGameId` (`Se
 - `onStartGame(setup: ExhibitionGameSetup)` — navigates to `/game` with `pendingGameSetup` in `location.state`
 - `onLoadSave(slot: SaveDoc)` — navigates to `/game` with `pendingLoadSave` in `location.state`
 - `onGameSessionStarted()` — called by `GamePage` once a session is active (gates "Resume Current Game" button)
-- `hasActiveSession` — `true` once a real game session has started or been loaded
+- `onSaveDeleted()` — called by `SavesPage`; takes "Resume Current Game" away when the deleted save was the game to go on with
+- `hasActiveSession` — `true` while there is a game to go back to: one that was started or loaded on this page, or, after a reload, the one `/game` would continue (`hasGameToResume` in `features/gameplay/utils/gameToResume.ts`)
 
 ---
 
