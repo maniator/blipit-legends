@@ -6,6 +6,13 @@ import type { EyesChoice, EyesRole } from "./roles";
 
 /** Whose eyes the viewer looks through, and where that person is. No rendering. */
 
+/** The person whose eyes the camera has. */
+export interface OwnBody {
+  track: ActorTrack;
+  /** Leaves out all of them, and not just the head. */
+  unseen: boolean;
+}
+
 const LEAD_RUNNER_FIRST: readonly ActorRole[] = ["runner_3", "runner_2", "runner_1"];
 
 const isThere = ({ visible }: ActorTrack, time: number): boolean =>
