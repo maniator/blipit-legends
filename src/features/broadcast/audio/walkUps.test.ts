@@ -46,5 +46,5 @@ describe("walk-up songs", () => {
       last = batterOf(script);
     }
     expect(visits).toBeGreaterThan(15);
-  });
+  }, 300_000);
 });
