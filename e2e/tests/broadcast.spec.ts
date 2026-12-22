@@ -429,6 +429,50 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expectSlimCards(page, ["inning", "due"]);
   });
 
+  test("the final score stays readable after extra innings", async ({ page }) => {
+    await enter3D(page);
+    for (const inning of [9, 18]) {
+      await loadDecision(page, undefined, {
+        editState: (state) => {
+          const innings = Array.from({ length: inning }, () => 1);
+          Object.assign(state, { pendingDecision: null, gameOver: true, atBat: 1, inning });
+          Object.assign(state, { inningRuns: [innings, innings], score: [12, 13] });
+        },
+      });
+      const final = page.getByTestId("bug-final");
+      await expect(final).toHaveText(inning === 9 ? "FINAL" : `FINAL/${inning}`);
+      for (const [name, width, height] of SCREENS) {
+        await test.step(`${inning} innings, ${name}`, async () => {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(300);
+          const problems = await final.evaluate((element) => {
+            const bug = element.closest('[data-testid="broadcast-scorebug"]')!;
+            const textBox = (node: Element): DOMRect => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return range.getBoundingClientRect();
+            };
+            const [box, label] = [bug.getBoundingClientRect(), textBox(element)];
+            const found: string[] = [];
+            if (label.right > box.right - 4) found.push("FINAL reaches the edge");
+            if (Math.abs(label.top + label.bottom - box.top - box.bottom) > 4)
+              found.push("FINAL is not centered between the teams");
+            for (const team of [0, 1]) {
+              const score = bug.querySelector(`[data-testid="bug-score-${team}"]`)!;
+              const gap = label.left - textBox(score).right;
+              if (gap < 8) found.push(`score ${team} is ${gap} px from FINAL`);
+              const abbreviation = score.previousElementSibling!;
+              if (abbreviation.scrollWidth > abbreviation.clientWidth)
+                found.push(`team ${team} is cut short`);
+            }
+            return found;
+          });
+          expect(problems).toEqual([]);
+        });
+      }
+    }
+  });
+
   test("a decision behind the manager panel is not timed", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await enter3D(page);
