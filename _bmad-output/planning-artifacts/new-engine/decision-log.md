@@ -126,7 +126,7 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 
 - The screens don't change to fit the new engine. An adapter, `src/features/gameplay/engineAdapter/`, shows the engine's game in the shape that today's screens read, and writes the play-by-play in today's words. The app plugs it in through `context/newEngine.ts`, and it is downloaded only where it is switched on.
 - It stays hidden: `_newEngine` set to `1` in the browser's local storage turns it on for exhibition games. League games stay on today's engine until piece 5 can keep their results.
-- Its games aren't saved and don't count in career stats until piece 5. A save made by today's engine opens on today's engine, whatever the switch says.
+- Its games were not saved and did not count in career stats until piece 5. A save made by today's engine opens on today's engine, whatever the switch says.
 - Three additions to the engine's interface, agreed with "Replace the game engine": a game can be moved on to `"now"`, so that several changes fit between two pitches; the last choice of a player is kept as `Game.chosen`; and a pinch hitter can be sent up with a style.
 - Any text works as a seed. Text that isn't a seed the app made itself is hashed in full, so review-1 and review-2 are different games.
 - Words that today's engine has no use for, such as errors, wild pitches, hit batters and runners thrown out, are new lines in the play-by-play.

@@ -12,7 +12,11 @@ import { getSeed } from "@shared/utils/rng";
 import type { SaveRecord } from "@storage/types";
 
 /** What it takes to continue a game: a save, or a season game with an empty id. */
-export type ResumableGame = Pick<SaveRecord, "id" | "seed" | "setup" | "stateSnapshot">;
+export type ResumableGame = Pick<
+  SaveRecord,
+  "id" | "seed" | "setup" | "stateSnapshot" | "onNewEngine"
+> &
+  Partial<Pick<LeftGame, "engineGame"> & Pick<SaveRecord, "name">>;
 
 /** A save of a league game needs a look at its season first, so it opens only when it is picked. */
 export const canResume = (save: SaveRecord): boolean =>
@@ -48,6 +52,8 @@ export const hasGameToResume = async (): Promise<boolean> => {
     const game = readSeasonGameProgress(seasonGameId);
     return game !== null && (await isSeasonGameOpen(seasonGameId));
   }
-  const game = findMatchedSave(await SaveStore.listSaves(), left);
+  // A game on the new engine goes on without a save, unless it had one that was deleted.
+  const needsNoSave = left?.engineGame?.stored === false;
+  const game = needsNoSave ? left : findMatchedSave(await SaveStore.listSaves(), left);
   return game?.stateSnapshot != null && !game.stateSnapshot.state.gameOver;
 };

@@ -2,6 +2,7 @@ import type { ClosedHalf, Running } from "@blipit/engine";
 import { appLog } from "@shared/utils/logger";
 
 import type { EngineGameStoreApi, NewEngineGame } from "./engineGameStore";
+import type { EngineGameBody } from "./types";
 
 /** At fast speeds a game is stored at most this often. */
 export const SAVE_EVERY_MS = 1_000;
@@ -16,11 +17,13 @@ interface GameSaverOptions {
   begin?: Omit<NewEngineGame, "running">;
   /** Told once when the game can't be stored, and not again until it could be. */
   onProblem: () => void;
+  /** Told when it could be stored again after a problem. */
+  onRecovered?: () => void;
 }
 
 export interface GameSaver {
   /** Call it with everything `keepUp` returns: the half innings it closed are there only once. */
-  keep: (running: Running) => void;
+  keep: (running: Running, app?: EngineGameBody["app"]) => void;
   /**
    * Stores the latest state right away. Wait for it after an answer and before its result shows,
    * so that closing the app can't be used to try a decision again. Never rejects, and never takes
@@ -35,12 +38,20 @@ export interface GameSaver {
    * @returns Whether everything is stored, the events of every half inning included.
    */
   stop: () => Promise<boolean>;
+  /** Stops without storing what is left. Resolves once nothing is being written any more. */
+  drop: () => Promise<void>;
 }
 
 /** Stores a game while it is played: soon after each change, one write at a time. */
-export const createGameSaver = ({ store, begin, onProblem }: GameSaverOptions): GameSaver => {
+export const createGameSaver = ({
+  store,
+  begin,
+  onProblem,
+  onRecovered,
+}: GameSaverOptions): GameSaver => {
   let isNew = begin !== undefined;
   let latest: Running | null = null;
+  let latestApp: EngineGameBody["app"] | undefined;
   let closed: ClosedHalf[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
   let lastWrite = -Infinity;
@@ -72,6 +83,7 @@ export const createGameSaver = ({ store, begin, onProblem }: GameSaverOptions): 
   const write = async () => {
     if (!latest) return;
     const running = { ...latest, closed };
+    const app = latestApp;
     latest = null;
     closed = [];
     lastWrite = Date.now();
@@ -85,20 +97,21 @@ export const createGameSaver = ({ store, begin, onProblem }: GameSaverOptions): 
     };
     try {
       if (isNew) {
-        if (!(await store.create({ ...begin, running }))) {
+        if (!(await store.create({ ...begin, ...(app && { app }), running }))) {
           appLog.warn("[gameSaver] there is a game with this id already, which is left alone");
           reportProblem();
           return;
         }
         isNew = false;
       }
-      const result = await store.keep(running);
+      const result = await store.keep(running, app);
       if (!result.stored) {
         appLog.warn(`[gameSaver] the game was not stored: ${result.why}`);
         // Only half innings were left, and the game itself is safe.
         if (running.book.next !== storedUpTo) reportProblem();
         return;
       }
+      if (failing) onRecovered?.();
       failing = false;
       storedUpTo = running.book.next;
       if (result.unstored.length > 0) tryAgain(result.unstored);
@@ -140,9 +153,10 @@ export const createGameSaver = ({ store, begin, onProblem }: GameSaverOptions): 
   };
 
   return {
-    keep: (running) => {
+    keep: (running, app) => {
       if (stopped) return;
       latest = running;
+      latestApp = app;
       closed = [...closed, ...running.closed];
       if (isRetry) cancelTimer();
       const wait = lastWrite + SAVE_EVERY_MS - Date.now();
@@ -156,6 +170,13 @@ export const createGameSaver = ({ store, begin, onProblem }: GameSaverOptions): 
       if (!isStored || !latest) return isStored;
       // Some half innings were refused.
       return (await flush()) && !latest;
+    },
+    drop: () => {
+      stopped = true;
+      latest = null;
+      closed = [];
+      cancelTimer();
+      return writing;
     },
   };
 };
