@@ -4,6 +4,7 @@ import type { PlayScript, Shot } from "@feat/broadcast/timeline/types";
 
 import type { Framing, ShotContext } from "./shots";
 import { frameShot } from "./shots";
+import { clearSide, walkRound } from "./sightline";
 
 /**
  * How a person works a camera. They see a play coming, so they ease into a move before it starts
@@ -78,14 +79,19 @@ const contextAt = ({ script, shot, until, upright }: Assignment, time: number): 
 /** The framings one camera has worked out for its present assignment, by sample number. */
 export class Operator {
   private readonly framings = new Map<number, Framing>();
+  /** Radians round the subject from the usual spot. */
+  private readonly side: number;
 
-  constructor(private readonly assignment: Assignment) {}
+  constructor(private readonly assignment: Assignment) {
+    const { shot } = assignment;
+    this.side = clearSide(assignment, (t) => frameShot(shot.kind, contextAt(assignment, t)));
+  }
 
   private framing(sample: number): Framing {
     let framing = this.framings.get(sample);
     if (!framing) {
       const context = contextAt(this.assignment, sample * EVERY);
-      framing = frameShot(this.assignment.shot.kind, context);
+      framing = walkRound(frameShot(this.assignment.shot.kind, context), this.side);
       this.framings.set(sample, framing);
     }
     return framing;
