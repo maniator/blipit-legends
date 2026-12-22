@@ -35,6 +35,15 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - The leg now swings the way the recorded runner's does: the heel comes up behind and the foot passes low. Thighs peak at 63 to 71° in a sprint start and at about 59°, at most 63°, out of a stand.
 - `regressions/running.test.ts` measures the knee lift of every such start in a whole game. It fails on the old running.
 
+## 2026-12-22 — Voices from the field stay on the field
+
+- Reported by the owner on the live TV broadcast: "two hands, two hands" at random, over and over, and an "I got it" that sounded far too close.
+- The first was the home bench: six lines in one 19-second recording that looped for the whole game. Each line now plays by itself, from the same recording, when the play calls for it (`timeline/benchCalls.ts`): "Good eye!" after a ball, "Two hands!" under a high fly, "Watch the runner!" with one on first.
+- No player, bench, fan or vendor line comes back within four minutes (`audio/rest.ts`). Fans and vendors are heard about every 20 seconds instead of every 6, because there are 12 of them. Whistles and scattered clapping rest for 40 seconds.
+- On TV and radio, every shout now sounds as if picked up from behind home plate, wherever the camera is. In a test scene, the center fielder's went from 22 to 36 dB below full scale, with the crowd at 30. From a seat, or through a player's eyes, distance works as before.
+- What the bench says before a pitch depends only on what everybody can see by then; the review found that it could rule out some results. Tested by swapping the result.
+- Umpires' calls are unchanged.
+
 ## 2026-12-22 — A left-handed reliever's glove
 
 - A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.

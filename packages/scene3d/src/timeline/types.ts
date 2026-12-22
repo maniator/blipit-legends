@@ -169,10 +169,14 @@ export type BoothBeat =
   | "stretch"
   | "final";
 
+/** What the home bench shouts: "Good eye!", "Let's go, right here!", "Two hands!" and so on. */
+export type BenchLine = "eye" | "go" | "battle" | "runner" | "stay" | "hands";
+
 export type Cue = { t: number } & (
   | { kind: "sound"; sound: SoundId; at: Vec3; gain: number }
   | { kind: "umpire"; call: UmpireCall }
   | { kind: "player"; call: PlayerCall; by: ActorRole; at: Vec3 }
+  | { kind: "bench"; line: BenchLine }
   | { kind: "crowd"; reaction: CrowdReaction; intensity: number; favors: 0 | 1 | null }
   | { kind: "organ"; piece: OrganPiece; maxDuration: number }
   | { kind: "booth"; beat: BoothBeat }
