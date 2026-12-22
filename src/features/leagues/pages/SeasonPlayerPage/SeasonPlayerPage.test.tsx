@@ -12,6 +12,7 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
+import type { PlayerRecord } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
 
 import SeasonPlayerPage from "./index";
@@ -146,6 +147,8 @@ const addStats = (gameId: string, hits: number, strikeouts: number) => {
   );
 };
 
+const PAGE_BEFORE = "/leagues/s_1/games/sg_1";
+
 const open = (path: string, state: SeasonPlayerLocationState = null) => {
   const router = createMemoryRouter(
     [
@@ -156,7 +159,7 @@ const open = (path: string, state: SeasonPlayerLocationState = null) => {
       },
       { path: "*", element: <p>Elsewhere</p> },
     ],
-    { initialEntries: [{ pathname: path, state }] },
+    { initialEntries: [PAGE_BEFORE, { pathname: path, state }], initialIndex: 1 },
   );
   render(<RouterProvider router={router} />);
   return router;
@@ -192,12 +195,26 @@ describe("SeasonPlayerPage", () => {
     const router = open(seasonTeamPath(SEASON, TEAM));
     fireEvent.click(await screen.findByRole("link", { name: new RegExp(name) }));
 
-    expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: new RegExp(name) })).toBeInTheDocument();
     expect(screen.getByText(position)).toBeInTheDocument();
     expect(await screen.findByText("No stats yet this season.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Back to Gumbo Nibblers" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(seasonTeamPath(SEASON, TEAM)));
+  });
+
+  it("shows the number the player wears now, on the team page and on their own", async () => {
+    await db.players.insert({
+      teamId: "ct_us",
+      section: "lineup",
+      orderIndex: 0,
+      jerseyNumber: 7,
+      ...player("p_zion", "Zion Ellis", "batter", { position: "C" }),
+      schemaVersion: 1,
+    } as PlayerRecord);
+    open(seasonTeamPath(SEASON, TEAM));
+    fireEvent.click(await screen.findByRole("link", { name: "7 Zion Ellis C" }));
+    expect(await screen.findByRole("heading", { name: "7 Zion Ellis" })).toBeInTheDocument();
   });
 
   it("counts this season first and the whole career one tap away", async () => {
@@ -252,18 +269,19 @@ describe("SeasonPlayerPage", () => {
   });
 
   it("goes through the team without adding steps to Back", async () => {
-    const back = { to: "/leagues/s_1/games/sg_1", label: "Box score" };
-    const router = open(zion, { back });
+    const router = open(zion, { openedFrom: "Box score" });
     expect(await screen.findByRole("button", { name: "Previous player" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Next player" }));
     fireEvent.click(await screen.findByRole("button", { name: "Next player" }));
 
-    expect(await screen.findByRole("heading", { name: "Indy West" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Indy West/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next player" })).toBeDisabled();
     expect(router.state.historyAction).toBe("REPLACE");
 
     fireEvent.click(screen.getByRole("button", { name: "Back to Box score" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(back.to));
+    await waitFor(() => expect(router.state.location.pathname).toBe(PAGE_BEFORE));
+    // Not a new visit, which would open at the top.
+    expect(router.state.historyAction).toBe("POP");
   });
 
   it("says so when the player isn't on the team", async () => {

@@ -175,6 +175,16 @@ export const clearOfLeg = (
 export const STROLL = [1.2, 2] as const;
 const EASE = 8;
 
+/**
+ * Seconds since the last picture, for something that eases into place. Each play starts its own
+ * clock, and nothing may jump when the next one begins; a step back in a replay starts afresh.
+ */
+export const sinceLast = (at: number | null, { time, opens }: BatCarry): number => {
+  if (at === null) return Infinity;
+  if (time >= at) return time - at;
+  return opens ? 1 / 30 : Infinity;
+};
+
 /** A correction that comes and goes gently, as the hand and legs may move fast. */
 export class EasedOffset {
   private readonly value = new Vector3();
@@ -189,8 +199,7 @@ export class EasedOffset {
     if (!carry) return;
     const { time, pace } = carry;
     target.multiplyScalar(1 - ramp(pace, ...STROLL));
-    // Each play starts its own clock, and the bat must not jump when the next one begins.
-    const passed = this.at === null ? Infinity : time < this.at ? 1 / 30 : time - this.at;
+    const passed = sinceLast(this.at, carry);
     this.at = time;
     const share = passed > 0.5 ? 1 : 1 - Math.exp(-passed * EASE);
     target.copy(this.value.lerp(target, share));

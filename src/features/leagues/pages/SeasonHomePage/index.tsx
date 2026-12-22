@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { TieBreak } from "@blipit/league";
+import { FINAL_FORMAT, type TieBreak } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
@@ -22,7 +22,9 @@ import { useLiveRxQuery } from "rxdb/plugins/react";
 
 import type { LeagueGameLocationState } from "@storage/types";
 
+import ManagedTeam from "./ManagedTeam";
 import SeasonName from "./SeasonName";
+import SkipAhead from "./SkipAhead";
 import {
   AdvanceReadyMsg,
   ChampionBanner,
@@ -70,6 +72,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   const [nextGameId, setNextGameId] = React.useState<string | null>(null);
   const [hasAdvanced, setHasAdvanced] = React.useState(false);
   const [launchingGame, setLaunchingGame] = React.useState(false);
+  const [skippingAhead, setSkippingAhead] = React.useState(false);
 
   // Find the user's season team if one is configured.
   const userSeasonTeamId = React.useMemo(() => {
@@ -108,6 +111,14 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       setSimulating(false);
     }
   }, [seasonId, userSeasonTeamId]);
+
+  // The game that was next is played along with the others.
+  const handleSkipAheadStart = React.useCallback(() => {
+    setHasAdvanced(true);
+    setSimError(null);
+    setNextGameReady(false);
+    setNextGameId(null);
+  }, []);
 
   const nextGameKept = nextGameId === null ? null : keptLeagueGame(nextGameId);
 
@@ -151,6 +162,17 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       setLaunchingGame(false);
     }
   }, [launchingGame, nextGameId, seasonId, userSeasonTeamId]);
+
+  // The banner is above the buttons, so on a small screen the end of the season would go unseen.
+  const championRef = React.useRef<HTMLDivElement>(null);
+  const status = season?.status;
+  const earlierStatusRef = React.useRef(status);
+  React.useEffect(() => {
+    if (earlierStatusRef.current === "active" && status === "complete") {
+      championRef.current?.focus();
+    }
+    earlierStatusRef.current = status;
+  }, [status]);
 
   const gamesQuery = React.useMemo(
     () => ({
@@ -244,8 +266,15 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
       <SeasonName season={season} />
 
+      <ManagedTeam
+        season={season}
+        seasonTeams={seasonTeams}
+        userSeasonTeamId={userSeasonTeamId}
+        disabled={simulating || launchingGame}
+      />
+
       {championName !== null && (
-        <ChampionBanner role="status" aria-label="Season champion">
+        <ChampionBanner ref={championRef} tabIndex={-1} role="status" aria-label="Season champion">
           <Icon name="trophy" /> Champion: {championName}
         </ChampionBanner>
       )}
@@ -343,7 +372,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           <SimulateButton
             type="button"
             onClick={handleSimulateDay}
-            disabled={simulating || launchingGame}
+            disabled={simulating || launchingGame || skippingAhead}
             data-testid="simulate-day-button"
           >
             {!simulating && <Icon name="play" />}{" "}
@@ -361,7 +390,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   type="button"
                   $variant="primary"
                   onClick={() => handlePlayNextGame("manage")}
-                  disabled={launchingGame || simulating}
+                  disabled={launchingGame || simulating || skippingAhead}
                   aria-label={`${nextGameKept?.choice === "manage" ? "Continue" : "Play"} next game in Manager Mode`}
                   data-testid="play-next-game-button"
                 >
@@ -374,7 +403,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   type="button"
                   $variant="secondary"
                   onClick={() => handlePlayNextGame("watch")}
-                  disabled={launchingGame || simulating}
+                  disabled={launchingGame || simulating || skippingAhead}
                   aria-label={
                     nextGameKept?.choice === "watch"
                       ? "Continue watching next game"
@@ -391,7 +420,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   onClick={() => {
                     void handleAutoSimNextGame();
                   }}
-                  disabled={launchingGame || simulating}
+                  disabled={launchingGame || simulating || skippingAhead}
                   aria-busy={launchingGame}
                   aria-label={launchingGame ? "Auto-simulating game…" : "Auto-simulate next game"}
                   data-testid="auto-sim-next-game-button"
@@ -402,6 +431,15 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
               </GameActionRow>
             </>
           )}
+          <SkipAhead
+            seasonId={season.id}
+            managesTeam={userSeasonTeamId !== null}
+            endsInFinal={season.playoffFormat === FINAL_FORMAT}
+            daysLeft={totalDays - season.currentGameDay}
+            disabled={simulating || launchingGame}
+            onBusy={setSkippingAhead}
+            onStart={handleSkipAheadStart}
+          />
           {simError !== null && <SimulateError>{simError}</SimulateError>}
         </SimulateSection>
       )}

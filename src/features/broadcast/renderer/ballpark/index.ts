@@ -3,7 +3,7 @@ import { Group, type Material, Mesh, OrthographicCamera } from "three";
 import type { Ballpark, CreateBallpark, QualityLevel } from "../types";
 import { buildBowl } from "./bowl";
 import { createCrowd } from "./crowd";
-import { type CrowdLibrary, loadCrowd } from "./crowd/library";
+import { type CrowdLibrary, loadCrowd, loadNeighbours } from "./crowd/library";
 import { designFor } from "./design";
 import { createDetailTexture } from "./detailTexture";
 import { buildDugouts } from "./dugouts";
@@ -87,7 +87,10 @@ const assemble = (
   buildDugouts(teams, builders, design);
   const fences = own(createFences(design, sheet, builders.painted, builders.metal));
   const inStands = atmosphere.floodlights > 0.8 ? 0.62 : 1;
-  const crowd = own(createCrowd({ library, quality, teams, identity, light: inStands }));
+  const neighbours = () => loadNeighbours(options.baseUrl, anisotropy);
+  const crowd = own(
+    createCrowd({ library, quality, teams, identity, neighbours, light: inStands }),
+  );
   const board = own(
     createScoreboard({
       design,

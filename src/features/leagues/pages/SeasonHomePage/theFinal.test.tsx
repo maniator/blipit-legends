@@ -244,6 +244,14 @@ describe("the final of a season", () => {
     expect(next.nextGameId).toBe(FINAL[0]);
   });
 
+  it("is where playing to the end stops, for every season", async () => {
+    await startSeason("Foxes");
+    await store.playAhead({ seasonId: SEASON });
+    expect(await readSeason()).toMatchObject({ status: "active", currentGameDay: LAST_DAY + 1 });
+    expect(await statusOf(FINAL[0])).toBe("scheduled");
+    expect(await store.playAhead({ seasonId: SEASON })).toEqual({ gamesSimulated: 0 });
+  });
+
   it("starts the pitcher the player chose, unless that one is tired", async () => {
     await startSeason("Foxes");
     await playRegularSeason();

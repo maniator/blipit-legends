@@ -23,3 +23,26 @@ CAST = [
     dict(name="male-child-01", print=(0.43, 0.53, 0.575, 0.70), cap=True),
     dict(name="female-child-01", print=(0.555, 0.70, 0.625, 0.75)),
 ]
+
+# People for the seats round a viewer in the stands, so that nobody there is seen twice. They come
+# in a file of their own, `neighbours.bin`, which only someone who takes a seat downloads.
+# Nobody in a skirt: a stiff one splits in two over the knees of someone who sits down.
+NEIGHBOURS = [
+    dict(name="female-adult-03"),
+    dict(name="female-adult-04"),
+    dict(name="female-adult-07"),
+    dict(name="female-adult-09"),
+    dict(name="sports-female-02"),
+    dict(name="business-female-02"),
+    dict(name="business-female-04"),
+    dict(name="female-party-01"),
+    dict(name="male-adult-02"),
+    dict(name="male-adult-03"),
+    dict(name="male-adult-05"),
+    dict(name="male-adult-07"),
+    dict(name="male-adult-09"),
+    dict(name="male-adult-10"),
+    dict(name="male-adult-13", cap=True),
+    dict(name="male-adult-20"),
+    dict(name="male-child-02", cap=True),
+]

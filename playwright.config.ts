@@ -45,6 +45,11 @@ const NEEDS_SAVES = [
   /a save made in the first moments of a game/,
   /a game reloaded before its first/,
   /expands save-slot action button/,
+  // There is no game to come back to without a save.
+  /even when an active game already exists/,
+  /Resume Current Game (returns|is still there|button appears)/,
+  /does not break Resume on return/,
+  /won't affect the current game when navigating from an active game/,
 ];
 
 export default defineConfig({

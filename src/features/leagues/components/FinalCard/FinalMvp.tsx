@@ -39,9 +39,7 @@ const FinalMvp: React.FunctionComponent<Props> = ({ gameIds, winner }) => {
   if (!mvp) return null;
 
   const { seasonId, id: seasonTeamId } = winner;
-  const state: SeasonPlayerLocationState = {
-    back: { to: `/leagues/${seasonId}`, label: "Season" },
-  };
+  const state: SeasonPlayerLocationState = { openedFrom: "The final" };
   return (
     <MvpLine data-testid="final-mvp">
       Most valuable player:{" "}
