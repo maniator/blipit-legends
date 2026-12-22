@@ -116,7 +116,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   sceneRef.current = status.phase === "ready" ? status.scene : null;
 
   const ready = status.phase === "ready";
-  useHeldBack({ gate, source: director, ready, whenReady: sound.whenReady });
+  const park = JSON.stringify([identity, looks]);
+  useHeldBack({ gate, source: director, park, ready, whenReady: sound.whenReady });
 
   // From now on 3D should work without a connection too. The game's own loading comes first.
   React.useEffect(() => {

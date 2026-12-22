@@ -12,10 +12,11 @@ const source: PresentationSource = {
 const open = async (whenReady = () => Promise.resolve()) => {
   const attach = vi.fn();
   const gate = { attach } as unknown as PresentationGate;
-  const view = renderHook(({ ready }) => useHeldBack({ gate, source, ready, whenReady }), {
-    initialProps: { ready: false },
+  const view = renderHook((props) => useHeldBack({ gate, source, whenReady, ...props }), {
+    initialProps: { ready: false, park: "Oaks" },
   });
-  const setReady = (ready: boolean) => act(async () => view.rerender({ ready }));
+  const setReady = (ready: boolean, park = "Oaks") =>
+    act(async () => view.rerender({ ready, park }));
   return { attach, setReady, unmount: view.unmount };
 };
 
@@ -33,6 +34,20 @@ describe("holding the page back to what has been shown", () => {
     await setReady(false);
     await setReady(true);
     expect(attach.mock.calls).toEqual([[source]]);
+  });
+
+  it("starts over, welcome included, for another game in another park", async () => {
+    const whenReady = vi.fn(() => Promise.resolve());
+    const { attach, setReady } = await open(whenReady);
+    await setReady(true);
+    // The old park is still on screen for a moment.
+    await setReady(true, "Elms");
+    expect(attach.mock.calls).toEqual([[source], [null]]);
+    await setReady(false, "Elms");
+    expect(whenReady).toHaveBeenCalledTimes(1);
+    await setReady(true, "Elms");
+    expect(whenReady).toHaveBeenCalledTimes(2);
+    expect(attach.mock.calls).toEqual([[source], [null], [source]]);
   });
 
   it("lets go when the 3D view goes away", async () => {
