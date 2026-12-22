@@ -67,23 +67,24 @@ The rules between games, which the app uses today: making and checking teams and
 
 The app uses **React Router v7** (`react-router` package — not `react-router-dom`) with the data router API (`createBrowserRouter` + `RouterProvider`) defined in `src/router.tsx`. `AppShell` is a **pure layout component** that renders only `<Outlet context={outletContext} />` — it does NOT mount the game persistently. `Game` lives at the `/game` route as a real route element (`GamePage`) that mounts on entry and unmounts on navigation away. League games have their own route, described below.
 
-| Route                        | Component                         | Notes                                                                                        |
-| ---------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------- |
-| `/`                          | `HomeScreen`                      | New Game, Load Saved Game, Manage Teams, Help buttons                                        |
-| `/exhibition/new`            | `ExhibitionSetupPage`             | Primary new-game entry point; defaults to Custom Teams tab                                   |
-| `/game`                      | `GamePage`                        | Mounts on entry, unmounts on navigate-away; state persisted to RxDB on unmount               |
-| `/game/league/:seasonGameId` | `LeagueGamePage`                  | One league game; see [League games](#league-games)                                           |
-| `/teams`                     | `ManageTeamsScreen`               | Custom team list                                                                             |
-| `/teams/new`                 | `ManageTeamsScreen` (create view) | URL-routed editor; browser-back returns to list                                              |
-| `/teams/:id/edit`            | `ManageTeamsScreen` (edit view)   | Loader redirects to `/teams` if team ID missing; shows loading/not-found states on deep-link |
-| `/saves`                     | `SavesPage`                       | Standalone saves list; navigates to `/game` only after a save is loaded                      |
-| `/leagues`                   | `LeaguesHubPage`                  | Active and past seasons                                                                      |
-| `/leagues/new`               | `LeagueSetupWizard`               | Creates a season                                                                             |
-| `/leagues/:seasonId`         | `SeasonHomePage`                  | Standings and advancing the season; `/schedule` and `/teams/:seasonTeamId` below it          |
+| Route                                                      | Component                         | Notes                                                                                                              |
+| ---------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `/`                                                        | `HomeScreen`                      | New Game, Load Saved Game, Manage Teams, Help buttons                                                              |
+| `/exhibition/new`                                          | `ExhibitionSetupPage`             | Primary new-game entry point; defaults to Custom Teams tab                                                         |
+| `/game`                                                    | `GamePage`                        | Mounts on entry, unmounts on navigate-away; state persisted to RxDB on unmount                                     |
+| `/game/league/:seasonGameId`                               | `LeagueGamePage`                  | One league game; see [League games](#league-games)                                                                 |
+| `/teams`                                                   | `ManageTeamsScreen`               | Custom team list                                                                                                   |
+| `/teams/new`                                               | `ManageTeamsScreen` (create view) | URL-routed editor; browser-back returns to list                                                                    |
+| `/teams/:id/edit`                                          | `ManageTeamsScreen` (edit view)   | Loader redirects to `/teams` if team ID missing; shows loading/not-found states on deep-link                       |
+| `/saves`                                                   | `SavesPage`                       | Standalone saves list; navigates to `/game` only after a save is loaded                                            |
+| `/leagues`                                                 | `LeaguesHubPage`                  | Active and past seasons                                                                                            |
+| `/leagues/new`                                             | `LeagueSetupWizard`               | Creates a season                                                                                                   |
+| `/leagues/:seasonId`                                       | `SeasonHomePage`                  | Standings and advancing the season; `/schedule` and `/teams/:seasonTeamId` below it                                |
 | `/leagues/:seasonId/teams/:seasonTeamId/players/:playerId` | `SeasonPlayerPage`                | A league player's stats, this season first. Link with `seasonPlayerPath` (`features/leagues/utils/leaguePaths.ts`) |
-| `/stats`, `/stats/:teamId`   | `CareerStatsPage`                 | Career stats; one player at `/stats/players/:playerId` or `/stats/:teamId/players/:playerId` |
-| `/credits`, `/contact`       | `CreditsPage`, `ContactPage`      | Credits for work by others; bug reports and messages                                         |
-| `/help/…`                    | static pages from `help-site/`    | How to Play. Not part of the app: see [The help site](#the-help-site)                        |
+| `/stats`, `/stats/:teamId`                                 | `CareerStatsPage`                 | Career stats; one player at `/stats/players/:playerId` or `/stats/:teamId/players/:playerId`                       |
+| `/credits`, `/contact`                                     | `CreditsPage`, `ContactPage`      | Credits for work by others; bug reports and messages                                                               |
+| `/help/…`                                                  | static pages from `help-site/`    | How to Play. Not part of the app: see [The help site](#the-help-site)                                              |
+
 ### League games
 
 `LeagueGamePage` gives each league game an address. The address only says which game: `loadLeagueGame` (`features/leagues/utils/leagueGame.ts`) reads from the season whether it can be played.
