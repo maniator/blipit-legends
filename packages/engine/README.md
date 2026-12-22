@@ -2,7 +2,7 @@
 
 One baseball game, pitch by pitch. Every player decides and moves, and the result follows from that. It never rolls "single" and then makes up a play to match.
 
-> **Status:** this engine is replacing the one in `src/features/gameplay/context/`. Where the app uses it today is described in the [architecture page](../../docs/architecture.md#the-new-engine-behind-a-hidden-switch). What is left to build is in the [requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
+> **Status:** this engine plays every new game. Where the app uses it is described in the [architecture page](../../docs/architecture.md#the-engine-plugged-in). What is left to build is in the [requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
 
 - [How a pitch works](docs/pitch.md)
 - [How a play works](docs/play.md)
