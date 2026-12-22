@@ -2,6 +2,13 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — The league's mark on every uniform
+
+- Players, coaches and umpires wear the BlipIt mark: a patch just under 8 cm wide on the right sleeve, a 3 cm one at the back of the cap, and a 4 cm sticker at the back of batting and catcher's helmets. The left sleeve and the fronts stay free for club logos.
+- It is projected onto the bind pose (`renderer/characters/leagueMark.ts`), so a helmet reflected for the other ear never shows it reversed. The patch keeps its size on strong arms, where the sleeve is stretched to fit.
+- One picture of 13 KB serves everybody. No extra draw calls; the cloth shader now reads 10 textures including the bones, of the 16 that phones allow.
+- `leagueMark.test.ts` measures place, size, direction and what lies underneath, for twelve kinds of people at all three levels of detail. Not tried on real phones.
+
 ## 2026-12-22 — Swings that match measured hitters
 
 - The swing was compared with twelve adult hitters measured by Escamilla and others ("A comparison of age level on baseball hitting kinematics", Journal of Applied Biomechanics, 2009). Ours had a soft front leg, a back leg that hardly drove, bent arms at contact, a slow bat and a stop at the end.
