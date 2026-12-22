@@ -36,10 +36,14 @@ export interface Repertoire {
 }
 
 /** Names are recorded as surnames, so on those broadcasts that is what everybody goes by. */
-const surnamesOnly = ({ batter, batterFull, pitcher, pitcherFull }: Tokens): Tokens => ({
-  batterFull: batterFull && batter,
-  pitcherFull: pitcherFull && pitcher,
-});
+const surnamesOnly = (tokens: Tokens): Tokens => {
+  const batter = tokens.batterLast ?? tokens.batter;
+  const pitcher = tokens.pitcherLast ?? tokens.pitcher;
+  return {
+    ...(batter && { batter, batterFull: batter }),
+    ...(pitcher && { pitcher, pitcherFull: pitcher }),
+  };
+};
 
 export const createDeck = (seed: string, recorded?: Repertoire): Deck => {
   const lastUsed = new Map<string, number>();

@@ -33,7 +33,8 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 2. **Add a migration strategy** for the new version in the `migrationStrategies` object passed to `addCollections`. The strategy must be a pure function that accepts an old document and returns a valid new document — it must **never throw**.
 3. **Write defensive strategies** — always handle missing or `undefined` fields with a fallback value (`?? default`). Never assume the old document is complete.
 4. **Test the upgrade path** — add a unit test that creates a real DB at the old schema version, inserts a legacy document, closes the DB, reopens it with the new code, and asserts all fields survive migration intact. See `src/storage/db.test.ts` `schema migration: v0 → v1` for the pattern.
-5. **Never change a schema's `properties` or `required` at the same version** — doing so changes the schema hash and causes RxDB to throw DB6 for every existing user. If the change is purely descriptive (adding `title`/`description` annotations) and `additionalProperties: true` is set, it is still a hash change.
+5. **Record the database as it is today**, before the change, so the new version is tested against it from then on: its steps are at the top of `e2e/tests/record-database.spec.ts`, which also writes the recording's test. The tests in `src/test/safetyNet/` open each recording and check that each row, team, save, standing and career stat reads the same. Never replace an old recording.
+6. **Never change a schema's `properties` or `required` at the same version** — doing so changes the schema hash and causes RxDB to throw DB6 for every existing user. If the change is purely descriptive (adding `title`/`description` annotations) and `additionalProperties: true` is set, it is still a hash change.
 
 ```ts
 // ✅ Correct: bump version + safe identity strategy
@@ -74,7 +75,7 @@ Before bumping the `rxdb` version in `package.json`:
 ### SaveStore API
 
 ```ts
-SaveStore.createSave(setup: GameSaveSetup, meta?: { name?: string }): Promise<string>
+SaveStore.createSave(setup: GameSaveSetup, meta?: { name?: string; id?: string }): Promise<string>
 SaveStore.appendEvents(saveId: string, events: GameEvent[]): Promise<void>
 SaveStore.updateProgress(saveId: string, progressIdx: number, summary?: ProgressSummary): Promise<void>
 SaveStore.deleteSave(saveId: string): Promise<void>
@@ -143,3 +144,5 @@ useRxdbGameSync (runs when pitchKey changes, lives in GameInner.tsx)
 half-inning / gameOver
   └─→ SaveStore.updateProgress(saveId, pitchKey, { stateSnapshot: { state, rngState } })
 ```
+
+**Until the first save is written**, a started game is kept in `sessionStorage` under `gameBeingSaved` (`startedGame.ts`): its save id, `gameInstanceId`, setup and seed. A reload in that moment starts the same game again, with the same save and the same career stats id. `updateProgress` clears it with the first `stateSnapshot`; the end of the game, New Game and loading another save clear it too. A game that is left while its save is still being made is saved as it stood when it was left.

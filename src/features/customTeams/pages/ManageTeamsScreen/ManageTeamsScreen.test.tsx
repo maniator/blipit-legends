@@ -60,6 +60,7 @@ vi.mock("../../hooks/useImportCustomTeams", () => ({
 
 import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import { downloadJson } from "@storage/saveIO";
@@ -394,5 +395,28 @@ describe("ManageTeamsScreen — Import/Export section", () => {
     renderAt("/teams");
     fireEvent.click(screen.getByTestId("teams-duplicate-cancel-button"));
     expect(cancelDuplicateImport).toHaveBeenCalled();
+  });
+});
+
+describe("ManageTeamsScreen — deleting", () => {
+  it("says why a team of the active season is not deleted", async () => {
+    vi.stubGlobal("confirm", () => true);
+    vi.mocked(useCustomTeams).mockReturnValue({
+      teams: [
+        {
+          id: "ct_1",
+          name: "Rockets",
+          roster: { schemaVersion: 1, lineup: [], bench: [], pitchers: [] },
+        } as unknown as TeamWithRoster,
+      ],
+      loading: false,
+      deleteTeam: vi.fn().mockRejectedValue(new CustomTeamLockedError("ct_1")),
+      refresh: vi.fn(),
+      createTeam: vi.fn(),
+      updateTeam: vi.fn(),
+    });
+    renderAt("/teams");
+    fireEvent.click(screen.getByTestId("custom-team-delete-button"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/playing in your active season/);
   });
 });
