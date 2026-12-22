@@ -113,7 +113,7 @@ describe("LeagueSetupWizard, team parity", () => {
     const slider = await screen.findByRole("slider", { name: "Team parity" });
     expect(slider).toHaveAttribute("aria-valuetext", "Balanced");
     fireEvent.change(slider, { target: { value: "40" } });
-    expect(screen.getByText("Team parity (Mixed)")).toBeVisible();
+    expect(screen.getByText("Team parity (Uneven)")).toBeVisible();
     fireEvent.change(slider, { target: { value: "0" } });
     expect(screen.getByText("Team parity (Lopsided)")).toBeVisible();
     fireEvent.change(slider, { target: { value: "100" } });

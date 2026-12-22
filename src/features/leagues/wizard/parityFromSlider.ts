@@ -14,6 +14,6 @@ export function parityFromSlider(value: number): AutogenParity {
 /** What each choice is called on screen. */
 export const PARITY_LABELS: Record<AutogenParity, string> = {
   random: "Lopsided",
-  mixed: "Mixed",
+  mixed: "Uneven",
   balanced: "Balanced",
 };
