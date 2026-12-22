@@ -17,7 +17,7 @@ A code review asks whether the code is right. A game review asks whether the gam
 - **Every finding has evidence:** a screenshot, a film sheet, a log line or a measurement, and how to get there again (seed, screen, inning or play number).
 - **Say what you did not judge.** Without a graphics card you cannot judge frame rate. You cannot hear. Emulated phones are not phones. A guess written as a check is worse than a gap.
 - **Report, don't fix.** Findings go to the author. Presentation never changes game rules, results or seeds.
-- One reviewer does all of this. Start subagents or party mode only when the person asks for them.
+- One reviewer does all of this and takes each point of view in turn. Start subagents or party mode only when the person asks for them.
 
 ## 1. Choose the size
 
@@ -32,6 +32,8 @@ Read the pull request's title, description and list of changed files, nothing mo
 | **Full**  | A 3D merge to master, or a change across several parts           | Everything under Game and 3D, day and night, plus one complete managed game in 3D.                                             |
 
 Take the smallest size that covers what changed. State it in the report.
+
+Then pick two or three people from [references/reviewers.md](references/reviewers.md), such as a TV director, an umpire or a first-time player, and read what they check. They decide what to film and play. A Small change needs one or two.
 
 ## 2. Run the build
 
@@ -79,6 +81,8 @@ Work through the lists that fit the size:
 - **3D and Full:** [references/broadcast.md](references/broadcast.md): people, ball, cameras, park, sound, overlay.
 - **Always, last:** [references/owner-complaints.md](references/owner-complaints.md): what the owner has already rejected. A complaint that comes back is at least **High**.
 
+Then go through the lists of the people you picked, one at a time.
+
 If `gds-agent-game-designer` is installed, borrow its questions for new features: what should the player feel here, and is the decision interesting? `gds-code-review` is the same review as `bmad-code-review` with game wording, so running both adds nothing.
 
 Now read the diff. Look for what playing cannot show: rare plays the change touches, states you did not reach, and claims in the description that you did not see happen. Go back and play those.
@@ -107,6 +111,7 @@ Verdict, one of:
 
 **Verdict:** Fix first (1 High)
 **Played:** commit abc1234, size Game. One managed game to the end on a phone, one watched on desktop, seed review-1.
+**Reviewers:** Hollis (sim player), Odette (blind fan)
 
 1. **High, new. The pinch hitter list is unreadable.** White text on white. Phone, 9th inning, `12-decision.png`. Expected the names; saw an empty box.
 
