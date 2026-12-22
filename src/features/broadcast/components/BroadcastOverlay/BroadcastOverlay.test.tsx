@@ -417,7 +417,7 @@ describe("manager decisions", () => {
     press("Change Pitcher");
     expect(dispatch).toHaveBeenCalledWith({
       type: "make_substitution",
-      payload: { teamIdx: 0, kind: "pitcher", pitcherIdx: 1 },
+      payload: { teamIdx: 0, strategy: "balanced", kind: "pitcher", pitcherIdx: 1 },
     });
   });
 
