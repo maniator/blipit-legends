@@ -26,6 +26,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Double play thrown with the back to first               | `regressions/fieldwork`                              |
 | Catcher pops up to throw; hips jump into a tag          | `regressions/fieldwork`                              |
 | Runs end frozen with a foot in the air                  | `regressions/fieldwork`                              |
+| Heel folds under the foot as a run ends                 | `regressions/fieldwork`                              |
 | Outfielders brake before a running catch                | `regressions/fieldwork`                              |
 | Front foot flicks across in a double-play turn          | `regressions/fieldwork`, `regressions/pivots`        |
 | Drawn bat short of an outside pitch                     | `regressions/clipping`                               |

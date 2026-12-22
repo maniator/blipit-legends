@@ -219,7 +219,8 @@ export const sendOff = (
   if (isInDugout(player)) return;
   const [outside, inside] = wayIn(player.team, player.role);
   const t0 = Math.min(0.1 * (index % 4), gone / 4);
-  const near = distance(player.at, inside) <= distance(outside, inside);
+  const near =
+    distance(player.at, inside) <= distance(outside, inside) || behindRail(player.at, player.team);
   const [at, ...via] = lastPart(
     [player.at, ...around(player.at, outside, others), ...(near ? [] : [outside]), inside],
     (gone - t0) * HUSTLE,
@@ -295,6 +296,7 @@ const ROUND_PLATE = 11;
 /** The jog in from the outfield to the on-deck circle, on the near side of the plate. */
 export const jogIn = (from: GroundPoint, deck: GroundPoint): GroundPoint[] => {
   const metres = distance(from, deck);
+  if (metres < 0.01) return [deck];
   const [dx, dz] = [(deck[0] - from[0]) / metres, (deck[1] - from[1]) / metres];
   // How far along the straight way the plate is, and how close that way comes to it.
   const along = -(from[0] * dx + from[1] * dz);

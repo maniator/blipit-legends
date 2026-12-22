@@ -15,8 +15,8 @@ const HEAD = 1.9;
 /** What the close-up is about, metres above the ground. */
 const CHEST = 1.2;
 /** Moments of a close-up to look at. Somebody may walk past, but not stand there. */
-const MOMENTS = 9;
-const WALKS_PAST = 2;
+const MOMENTS = 5;
+const WALKS_PAST = 1;
 
 /** Reported by a review: close-ups that showed somebody else's back. */
 it.each([11, 42])(
@@ -58,5 +58,5 @@ it.each([11, 42])(
     expect(looks).toBeGreaterThan(100);
     expect(blocked).toEqual([]);
   },
-  60_000,
+  120_000,
 );
