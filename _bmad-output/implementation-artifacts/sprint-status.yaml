@@ -840,9 +840,9 @@ development_status:
     description: "Story 19.29"
 
   19-33-set-up-the-divisions-yourself:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 19.33: After 19.29. Swap teams, name leagues and divisions, or draw again, in the setup of a 16-team season"
+    description: "Story 19.33: PR #473. Swap teams, name leagues and divisions, or draw again, in the setup of a 16-team season"
 
   19-30-longer-seasons-for-eight-teams:
     status: in-progress

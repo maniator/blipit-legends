@@ -1077,6 +1077,7 @@ The owner on 2026-12-22: "shouldn't we allow for users to set up divisions thems
 - **Done when:** The setup of a 16-team season has a step in which you can swap teams between divisions, rename the two leagues and four divisions, or draw again. The random draw is the starting point, so you can also leave it alone. Every division keeps four teams, two leagues or two divisions of the same league can't share a name, and the schedule is made from the divisions you chose. Once the season is created they are fixed. The next season keeps teams and names. It works by touch and by keyboard.
 - **Not in this story:** changing divisions between seasons.
 - **Depends on:** 19.29
+- **Pull request:** [#473](https://github.com/maniator/blipit-legends/pull/473)
 
 ### Story 19.32: More player names
 
