@@ -33,11 +33,11 @@ export const CONTACT: Record<BattedBallType | "bunt", string[]> = {
   ],
   line_drive: [
     "Line drive!",
-    "Lined {toward}!",
+    "That's lined {toward}!",
     "Hit on a line!",
-    "A liner {toward}!",
+    "A line drive {toward}!",
     "Stung!",
-    "Ripped {toward}!",
+    "That one's ripped {toward}!",
     "Squared up!",
   ],
   medium_fly: [
@@ -52,7 +52,7 @@ export const CONTACT: Record<BattedBallType | "bunt", string[]> = {
     "Hit in the air, and hit well!",
     "Swung on and driven {toward}!",
     "Hit high, hit deep!",
-    "Driven {toward}!",
+    "That one's driven {toward}!",
     "That one's got a ride!",
     "A deep drive {toward}!",
     "Hit a long way {toward}!",
