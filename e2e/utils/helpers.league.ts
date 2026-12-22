@@ -27,9 +27,12 @@ export async function advanceWizardStep(page: Page): Promise<void> {
 
 /**
  * Navigates to /leagues, starts an all-autogen season via the wizard, and
- * lands on the season home page.
+ * lands on the season home page. Nobody is managed unless `manage` is set.
  */
-export async function createAutogenSeason(page: Page): Promise<void> {
+export async function createAutogenSeason(
+  page: Page,
+  { manage = false }: { manage?: boolean } = {},
+): Promise<void> {
   await resetAppState(page);
   await page.goto("/leagues");
   await expect(page.getByTestId("leagues-hub")).toBeVisible({ timeout: 15_000 });
@@ -40,13 +43,14 @@ export async function createAutogenSeason(page: Page): Promise<void> {
   // Wait for the DB-backed wizard to finish loading and show the Next button.
   await expect(page.getByTestId("wizard-next-button")).toBeVisible({ timeout: 15_000 });
 
-  // Steps 1–4: advance through each step.
-  // STEP_ORDER = [1, 2, 3, 5, 6] — step 4 was removed; 4 Next clicks reach Review.
-  for (let step = 1; step <= 4; step++) {
+  // Format, Teams and Seed come before Review.
+  for (let step = 1; step <= 3; step++) {
     await advanceWizardStep(page);
   }
 
-  // Step 6 (review): click Create Season.
+  // Review: choose who to manage, then create the season.
+  const options = page.getByTestId("managed-team-options").getByRole("radio");
+  await (manage ? options.first() : options.last()).check();
   await expect(page.getByTestId("create-season-button")).toBeEnabled({ timeout: 10_000 });
   await page.getByTestId("create-season-button").click();
 
@@ -86,20 +90,13 @@ export async function createMixedManagedSeason(
   await expect(firstCheckbox).toBeVisible({ timeout: 5_000 });
   await firstCheckbox.check();
 
-  // Steps 2–4: advance through remaining steps.
-  // STEP_ORDER = [1, 2, 3, 5, 6] — after the manual step 1→2 advance above,
-  // 3 more Next clicks are needed: 2→3, 3→5, 5→6 (Review).
-  for (let step = 2; step <= 4; step++) {
+  // Seed and Review are left.
+  for (let step = 2; step <= 3; step++) {
     await advanceWizardStep(page);
   }
 
-  // Step 6 (review): select managed team before creating.
-  const managedSelect = page.getByTestId("managed-team-select");
-  await expect(managedSelect).toBeVisible({ timeout: 10_000 });
-  const firstOption = managedSelect.locator("option").nth(1);
-  const managedTeamValue = await firstOption.getAttribute("value");
-  if (!managedTeamValue) throw new Error("Expected at least one managed-team option in mixed mode");
-  await managedSelect.selectOption(managedTeamValue);
+  // Review: the imported team comes first in the list of teams to manage.
+  await page.getByTestId("managed-team-options").getByRole("radio").first().check();
   if (name) await page.getByTestId("season-name-field").fill(name);
 
   await expect(page.getByTestId("create-season-button")).toBeEnabled({ timeout: 10_000 });

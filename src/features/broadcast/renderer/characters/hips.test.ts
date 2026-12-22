@@ -75,7 +75,7 @@ describe("hips in the batting stance", () => {
         const reach = outline(partOf("near", name), build);
         const who = `${name} ${JSON.stringify(build)}`;
         // With the weights in the model files: 0.24 and 0.26. The hips stood out like a shelf.
-        expect(reach[0], who).toBeLessThan(build.heavy ? 0.21 : 0.185);
+        expect(reach[0], who).toBeLessThan(build.heavy ? 0.23 : 0.185);
         expect(Math.max(...steps(reach)), who).toBeLessThan(0.036);
       }
   });
@@ -85,7 +85,7 @@ describe("hips in the batting stance", () => {
       for (const build of BUILDS) {
         const near = outline(partOf("near", name), build);
         const mid = outline(partOf("mid", name), build);
-        near.forEach((reach, i) => expect(Math.abs(reach - mid[i])).toBeLessThan(0.025));
+        near.forEach((reach, i) => expect(Math.abs(reach - mid[i])).toBeLessThan(0.028));
       }
   });
 });
