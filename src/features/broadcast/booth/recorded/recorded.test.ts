@@ -33,7 +33,9 @@ const manifest = (): RecordedManifest => {
   const clips: RecordedManifest["clips"] = { play_by_play: {}, color: {} };
   CALLS.forEach((text, i) => (clips.play_by_play[keyOf(text)] = `w${i}`));
   banter.forEach(({ speaker, text }, i) => (clips[speaker][keyOf(text)] = `b${i}`));
-  return { styles: ["television"], clips };
+  clips.play_by_play["here's nash"] = "nash";
+  clips.play_by_play["here's ortiz"] = "ortiz";
+  return { styles: ["television"], clips, names: ["nash", "ortiz"] };
 };
 
 /** Just enough of Cache Storage. */
@@ -187,7 +189,7 @@ describe("a broadcast spoken from recordings", () => {
     expect(saved.size).toBe(1);
     await vi.advanceTimersByTimeAsync(120_000);
     const everything = [...recordings.all(), recordings.list]
-      .filter((url) => url !== lost)
+      .filter((url) => url !== lost && !recordings.isName(url))
       .map(absolute);
     expect([...saved.keys()].sort()).toEqual(everything.sort());
 
@@ -195,6 +197,23 @@ describe("a broadcast spoken from recordings", () => {
     const later = await open();
     expect(later.covers("television")).toBe(true);
     expect(says(later, "Just misses. One and two.")).toBe(true);
+    engine.dispose();
+  });
+
+  it("saves the names that were said, and no others", async () => {
+    vi.useFakeTimers();
+    const recordings = forOneGame(await open());
+    const engine = createVoiceEngine({ output: speaker().output, recordings });
+    const say = (text: string) =>
+      engine.speak(said(text, recordings.find("play_by_play", text)), never());
+    for (let i = 0; i < 12; i++) await say("Foul ball.");
+    await vi.advanceTimersByTimeAsync(120_000);
+    const common = recordings.all().length - 2;
+    expect(saved.size).toBe(common + 1);
+    await say("Here's Nash.");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(saved.has(absolute(`${HERE}nash.mp3`))).toBe(true);
+    expect(saved.has(absolute(`${HERE}ortiz.mp3`))).toBe(false);
     engine.dispose();
   });
 
@@ -256,7 +275,7 @@ describe("a broadcast spoken from recordings", () => {
     engine.setVolume(1);
     await engine.speak(line, never());
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(saved.size).toBe(recordings.all().length + 1);
+    expect(saved.size).toBe(recordings.all().length - 2 + 1);
     engine.dispose();
   });
 

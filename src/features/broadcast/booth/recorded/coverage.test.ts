@@ -33,9 +33,11 @@ it("ships every file on the list, and nothing else, within the size agreed for i
   expect(listed.filter((name) => !existsSync(FOLDER + name))).toEqual([]);
   const files = readdirSync(FOLDER);
   expect(files.filter((name) => name.endsWith(".mp3") && !listed.includes(name))).toEqual([]);
-  expect(files.reduce((sum, name) => sum + statSync(FOLDER + name).size, 0)).toBeLessThan(
-    MOST_BYTES,
-  );
+  const bytes = (names: string[]) =>
+    names.reduce((sum, name) => sum + statSync(FOLDER + name).size, 0);
+  // What every device saves, and everything a game can ask for.
+  expect(bytes(listed.filter((name) => !library.isName(`/${name}`)))).toBeLessThan(MOST_BYTES);
+  expect(bytes(files)).toBeLessThan(MOST_BYTES * 2);
 });
 
 it("knows the last names that the game gives its players", () => {

@@ -47,6 +47,8 @@ export const createRecordedVoice = (
 ): RecordedVoice => {
   const player = createClipPlayer();
   const files = new Map<string, Promise<ArrayBuffer | null>>();
+  /** Names said in this game, to be there for the next one between these teams. */
+  const names = new Set<string>();
   let heard = 0;
   let gone = false;
   let talking = false;
@@ -94,7 +96,9 @@ export const createRecordedVoice = (
   const keepTheRest = async () => {
     if (saved || saving || ++heard < LINES_BEFORE_SAVING) return;
     saving = true;
-    saved = await saveClips({ urls: library.all(), list: library.list }, quiet).catch(() => false);
+    const known = library.all();
+    const urls = known.filter((url) => !library.isName(url) || names.has(url));
+    saved = await saveClips({ urls, list: library.list, known }, quiet).catch(() => false);
     saving = false;
   };
 
@@ -127,6 +131,11 @@ export const createRecordedVoice = (
         talking = false;
       }
       if (signal.aborted) return false;
+      for (const url of line.clips ?? []) {
+        if (!library.isName(url) || names.has(url)) continue;
+        names.add(url);
+        saved = false;
+      }
       void keepTheRest();
       return true;
     },
