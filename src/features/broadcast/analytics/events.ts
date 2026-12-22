@@ -5,7 +5,7 @@ import type { Pacing } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { sendEvent } from "@shared/utils/analytics";
 
-export type FailureReason = "offline" | "download" | "graphics_lost" | "crash";
+export type FailureReason = "download" | "graphics_lost" | "crash";
 export type DownloadStep = "started" | "finished" | "failed" | "stopped";
 
 /** What the viewer can choose, by the names used in the reports. */
@@ -45,12 +45,14 @@ export type BroadcastEvents = {
   /** How smoothly it ran since the previous report, measured only while it could be seen. */
   broadcast_performance: {
     quality: QualityLevel;
+    /** Time the picture was on screen and running, the pop-out window included. */
     watch_seconds: number;
-    fps: number;
+    /** This and the next two are missing when there was only a pop-out window to look at. */
+    fps?: number;
     /** Share of frames that took longer than 1/25 second. */
-    slow_percent: number;
+    slow_percent?: number;
     /** Times the picture stood still for 0.2 seconds or more. */
-    freezes: number;
+    freezes?: number;
     /** Pixels drawn per page pixel, times 100. Automatic quality lowers it on slow devices. */
     sharpness: number;
   };
@@ -62,7 +64,7 @@ export type BroadcastEvents = {
   broadcast_download: { item: "voices" | "offline_3d"; step: DownloadStep };
   /** A game was watched to its end in 3D. */
   broadcast_game_finished: Record<never, never>;
-  /** 3D was left. Not sent when the browser closes the page first. */
+  /** 3D was left, or given up on while loading. Not sent when the browser closes the page first. */
   broadcast_closed: { visit_seconds: number; finished: "yes" | "no" };
 };
 

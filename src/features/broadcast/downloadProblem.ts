@@ -3,13 +3,14 @@ import type { FailureReason } from "./analytics/events";
 /** Thrown when the browser takes the graphics card away, usually to save memory. */
 export class GraphicsLost extends Error {}
 
+/** How Chrome, Firefox and Safari word it, and our own loaders, which end with the HTTP status. */
+const NOT_DOWNLOADED =
+  /^(failed to fetch|networkerror|error loading|load failed|importing a module)|\([45]\d\d\)$/i;
+
 /** The same failure as a short code, for the usage reports. */
 export const failureReason = (error: unknown): FailureReason => {
-  if (!navigator.onLine) return "offline";
   if (error instanceof GraphicsLost) return "graphics_lost";
-  return error instanceof TypeError && /fetch|import|load|network/i.test(error.message)
-    ? "download"
-    : "crash";
+  return error instanceof Error && NOT_DOWNLOADED.test(error.message) ? "download" : "crash";
 };
 
 /** Words for a viewer whose 3D view did not start. */

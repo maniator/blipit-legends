@@ -18,11 +18,15 @@ vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 const reports = (name: string) =>
   vi.mocked(sendEvent).mock.calls.filter(([sent]) => sent === name).map(([, params]) => params); // prettier-ignore
 
+/** Ends the visit, as leaving the page does. */
+let leave: () => void = () => {};
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(sendEvent).mockClear();
 });
 afterEach(() => {
+  leave();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -35,20 +39,30 @@ interface Props {
   settings?: Partial<BroadcastSettings>;
   status?: SceneStatus;
   fullScreen?: boolean;
+  popOut?: boolean;
+  paused?: boolean;
   gameOver?: boolean;
 }
 const watch = (initialProps: Props) => {
-  openVisit();
+  leave = openVisit();
   return visit(initialProps);
 };
 const visit = (initialProps: Props) =>
   renderHook(
-    ({ settings, status = LOADING, fullScreen = false, gameOver = false }: Props) =>
+    ({
+      settings,
+      status = LOADING,
+      fullScreen = false,
+      popOut = false,
+      paused = false,
+      gameOver = false,
+    }: Props) =>
       useBroadcastAnalytics({
         settings: { ...DEFAULT_BROADCAST_SETTINGS, ...settings },
         status,
         fullScreen,
-        popOut: false,
+        popOut,
+        paused,
         gameOver,
       }),
     { initialProps },
@@ -83,18 +97,19 @@ describe("a visit to 3D", () => {
 
   it("does not call a failed or abandoned start ready", () => {
     const view = watch({});
-    visitFailed("offline");
+    visitFailed("download");
     view.rerender({ status: { phase: "failed", reason: "words" } });
     view.unmount();
+    leave();
     expect(reports("broadcast_ready")).toEqual([]);
     expect(reports("broadcast_performance")).toEqual([]);
     expect(reports("broadcast_opened")).toHaveLength(1);
-    expect(reports("broadcast_failed")).toEqual([{ reason: "offline" }]);
+    expect(reports("broadcast_failed")).toEqual([{ reason: "download" }]);
     expect(reports("broadcast_closed")).toHaveLength(1);
   });
 
   it("counts one visit when the page is built twice in a row", () => {
-    const leave = openVisit();
+    leave = openVisit();
     visit({}).unmount();
     leave();
     vi.advanceTimersByTime(100);
@@ -112,6 +127,7 @@ describe("a visit to 3D", () => {
       { quality: "high", sharpness: 150, watch_seconds: 300, fps: 50, slow_percent: 0, freezes: 0 },
     ]);
     view.unmount();
+    leave();
     expect(reports("broadcast_performance")[1]).toMatchObject({ watch_seconds: 30 });
     expect(reports("broadcast_closed")).toEqual([{ visit_seconds: 330, finished: "no" }]);
   });
@@ -141,15 +157,50 @@ describe("a visit to 3D", () => {
     expect(reports("broadcast_performance")).toMatchObject([{ watch_seconds: 20 }]);
   });
 
+  it("closes a visit that was given up on before the 3D code arrived", () => {
+    leave = openVisit();
+    vi.advanceTimersByTime(5000);
+    leave();
+    leave();
+    expect(reports("broadcast_closed")).toEqual([{ visit_seconds: 5, finished: "no" }]);
+  });
+
+  it("counts time in the pop-out window without judging its frames", () => {
+    const status = ready();
+    const view = watch({ status, popOut: true });
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    for (let i = 0; i < 100; i++) {
+      vi.advanceTimersByTime(250);
+      view.result.current();
+    }
+    view.unmount();
+    const [report] = reports("broadcast_performance");
+    expect(report).toEqual({ quality: "high", sharpness: 150, watch_seconds: 25 });
+  });
+
+  it("does not count a paused or finished game as watching", () => {
+    const status = ready();
+    const view = watch({ status });
+    play(view.result.current, 20);
+    view.rerender({ status, paused: true });
+    play(view.result.current, 60);
+    view.rerender({ status, gameOver: true });
+    play(view.result.current, 60);
+    view.unmount();
+    expect(reports("broadcast_performance")).toMatchObject([{ watch_seconds: 20, freezes: 0 }]);
+  });
+
   it("knows a game that ended here from one that was already over", () => {
     const over = watch({ status: ready(), gameOver: true });
     vi.advanceTimersByTime(2000);
     over.unmount();
+    leave();
     expect(reports("broadcast_game_finished")).toHaveLength(0);
     const view = watch({ status: ready() });
     vi.advanceTimersByTime(2000);
     view.rerender({ status: ready(), gameOver: true });
     view.unmount();
+    leave();
     expect(reports("broadcast_game_finished")).toHaveLength(1);
     expect(reports("broadcast_closed").map((p) => p?.finished)).toEqual(["no", "yes"]);
   });
@@ -186,6 +237,16 @@ describe("a stuck game", () => {
     expect(reports("broadcast_stuck")).toEqual([]);
     vi.advanceTimersByTime(300_000);
     expect(reports("broadcast_stuck")).toEqual([{ waiting_for: "game", stage: "between_innings" }]);
+  });
+
+  it("is not reported again after a pause", () => {
+    const last = pitch(true);
+    const view = stuck(last);
+    vi.advanceTimersByTime(40_000);
+    view.rerender({ show: show(true), last, waitingForSomeone: true });
+    view.rerender({ show: show(true), last, waitingForSomeone: false });
+    vi.advanceTimersByTime(40_000);
+    expect(reports("broadcast_stuck")).toHaveLength(1);
   });
 
   it("gives a play still being shown much longer", () => {
@@ -225,9 +286,9 @@ it("tells download steps apart", () => {
 it("tells failures apart", () => {
   expect(failureReason(new GraphicsLost())).toBe("graphics_lost");
   expect(failureReason(new TypeError("Failed to fetch"))).toBe("download");
-  expect(failureReason(new TypeError("x is undefined"))).toBe("crash");
-  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-  expect(failureReason(new TypeError("Failed to fetch"))).toBe("offline");
+  expect(failureReason(new TypeError("Load failed"))).toBe("download");
+  expect(failureReason(new Error("Crowd file unavailable (404)"))).toBe("download");
+  expect(failureReason(new TypeError("x.load is not a function"))).toBe("crash");
 });
 
 it("names a play by its result", () => {

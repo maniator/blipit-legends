@@ -14,7 +14,7 @@ const smooth = (seconds: number): number[] => Array<number>(seconds * 50).fill(2
 it("measures the frame rate, then starts again", () => {
   const meter = filmed(smooth(10));
   expect(meter.take()).toEqual({ watch_seconds: 10, fps: 50, slow_percent: 0, freezes: 0 });
-  expect(meter.take()).toEqual({ watch_seconds: 0, fps: 0, slow_percent: 0, freezes: 0 });
+  expect(meter.take()).toEqual({ watch_seconds: 0 });
 });
 
 it("counts slow frames and freezes", () => {

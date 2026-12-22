@@ -7,7 +7,7 @@ import type { SceneStatus } from "@feat/broadcast/hooks/useBroadcastScene";
 import type { ViewerChoices } from "./events";
 import { track } from "./events";
 import { FrameMeter } from "./FrameMeter";
-import { visitClosed, visitReady } from "./visit";
+import { visitFinished, visitReady } from "./visit";
 
 /** Often enough to survive a phone closing the page, rare enough to stay out of the way. */
 const REPORT_SECONDS = 300;
@@ -21,6 +21,8 @@ interface Options {
   status: SceneStatus;
   fullScreen: boolean;
   popOut: boolean;
+  paused: boolean;
+  /** The end of this game has been shown. */
   gameOver: boolean;
 }
 
@@ -29,7 +31,7 @@ const oneDecimal = (value: number): number => Math.round(value * 10) / 10;
 
 /** Watches 3D Broadcast for the reports. Returns what the drawing loop calls for each frame. */
 export const useBroadcastAnalytics = (options: Options): (() => void) => {
-  const { settings, status, fullScreen, popOut, gameOver } = options;
+  const { settings, status, fullScreen, popOut, paused, gameOver } = options;
   const { camera, pacing: pace, quality: picture, timeOfDay: time_of_day, captions } = settings;
   const announcers = announcerChoice(settings);
   const choices = React.useMemo<ViewerChoices>(
@@ -45,8 +47,8 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
     }),
     [camera, pace, picture, time_of_day, announcers, captions, fullScreen, popOut],
   );
-  const latest = React.useRef({ status, choices, gameOver });
-  latest.current = { status, choices, gameOver };
+  const latest = React.useRef({ status, choices, popOut, idle: paused || gameOver });
+  latest.current = { status, choices, popOut, idle: paused || gameOver };
 
   const [meter] = React.useState(() => new FrameMeter());
   const scene = status.phase === "ready" ? status.scene : null;
@@ -115,20 +117,16 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
 
   // Opening a game that was already over is not finishing one.
   const overBefore = React.useRef(gameOver);
-  const finished = React.useRef(false);
   React.useEffect(() => {
-    if (gameOver && !overBefore.current) {
-      finished.current = true;
-      track("broadcast_game_finished");
-    }
+    if (gameOver && !overBefore.current) visitFinished();
     overBefore.current = gameOver;
   }, [gameOver]);
 
-  React.useEffect(() => () => visitClosed(finished.current), []);
-
   return React.useCallback(() => {
-    if (document.hidden) return;
-    meter.frame(performance.now());
+    const { popOut, idle } = latest.current;
+    if (idle || (document.hidden && !popOut)) return meter.interrupt();
+    if (popOut) meter.glance(performance.now());
+    else meter.frame(performance.now());
     if (meter.seconds >= REPORT_SECONDS) report();
   }, [meter, report]);
 };

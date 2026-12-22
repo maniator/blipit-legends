@@ -7,6 +7,7 @@ const COUNTS_AFTER_MS = 1000;
 let openedAt = 0;
 let timer: number | undefined;
 let counted = false;
+let finished = false;
 
 /** Something worth reporting happened, so this is a visit however short it was. */
 const count = (): void => {
@@ -15,14 +16,24 @@ const count = (): void => {
   counted = true;
 };
 
+const close = (): void => {
+  window.clearTimeout(timer);
+  if (!counted) return;
+  counted = false;
+  track("broadcast_closed", {
+    visit_seconds: Math.round((performance.now() - openedAt) / 1000),
+    finished: finished ? "yes" : "no",
+  });
+};
+
 /** 3D was asked for; its code is about to download. Returns what to call when it is left. */
 export const openVisit = (): (() => void) => {
-  window.clearTimeout(timer);
+  close();
   openedAt = performance.now();
   counted = false;
+  finished = false;
   timer = window.setTimeout(count, COUNTS_AFTER_MS);
-  const mine = timer;
-  return () => window.clearTimeout(mine);
+  return close;
 };
 
 /** The picture appeared. Returns the seconds since 3D was asked for. */
@@ -36,10 +47,9 @@ export const visitFailed = (reason: FailureReason): void => {
   track("broadcast_failed", { reason });
 };
 
-export const visitClosed = (finished: boolean): void => {
-  if (!counted) return;
-  track("broadcast_closed", {
-    visit_seconds: Math.round((performance.now() - openedAt) / 1000),
-    finished: finished ? "yes" : "no",
-  });
+/** The game was watched to its end. */
+export const visitFinished = (): void => {
+  count();
+  finished = true;
+  track("broadcast_game_finished");
 };

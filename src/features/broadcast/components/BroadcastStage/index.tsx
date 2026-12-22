@@ -172,18 +172,25 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     onPausedChange,
   });
 
+  const last = events[events.length - 1];
   const countFrame = useBroadcastAnalytics({
     settings,
     status,
     fullScreen: fullscreen.active,
     popOut: floating.active,
-    gameOver: shown.gameOver,
+    paused,
+    // A finished game loaded from a save was not watched here.
+    gameOver: shown.gameOver && !!last && "endsGame" in last && last.endsGame,
   });
   useStuckReport({
     show,
-    last: events[events.length - 1],
+    last,
     waitingForSomeone:
-      !ready || paused || live.gameOver || !!live.pendingDecision || gate?.held === true,
+      !ready ||
+      paused ||
+      (live.gameOver && show.settled) ||
+      !!live.pendingDecision ||
+      gate?.held === true,
   });
   const reportMoment = (moment: "skip" | "replay") => {
     const script = director.frame()?.script;
@@ -288,8 +295,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               onPausedChange,
               onSkip: show.canSkip
                 ? () => {
-                    reportMoment("skip");
                     director.skip();
+                    reportMoment("skip");
                   }
                 : null,
               onReplay: show.canReplay

@@ -23,11 +23,12 @@ export const useStuckReport = ({ show, last, waitingForSomeone }: Options): void
   const { settled, revealedSeq, replaying } = show;
   const latest = React.useRef(last);
   latest.current = last;
+  const reported = React.useRef(-1);
   const seq = last?.seq;
   // Before the first play there may be no game yet, only an empty park.
   const watching = !waitingForSomeone && !replaying && !!last && last.kind !== "session";
   React.useEffect(() => {
-    if (!watching) return;
+    if (!watching || reported.current === seq) return;
     let seconds = 0;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
@@ -35,6 +36,7 @@ export const useStuckReport = ({ show, last, waitingForSomeone }: Options): void
       if (seconds < (settled ? GAME_LIMIT : PICTURE_LIMIT)) return;
       window.clearInterval(timer);
       const event = latest.current;
+      reported.current = seq ?? -1;
       const over = !!event && "endsHalf" in event && event.endsHalf;
       track("broadcast_stuck", {
         waiting_for: settled ? "game" : "picture",

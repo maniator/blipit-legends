@@ -10,22 +10,22 @@ What the game tells Google Analytics about 3D Broadcast, so that fixes start wit
 
 ## Events
 
-| Event                     | When                                                        | Details                                                                                     |
-| ------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `game_view_chosen`        | Someone switches between Classic and 3D                     | `view`, `place` (setup or game)                                                             |
-| `broadcast_opened`        | 3D starts loading                                           |                                                                                             |
-| `broadcast_ready`         | The picture appears                                         | `load_seconds`, `load`, `quality`, `camera`, `pace`, `picture`, `time_of_day`, `announcers` |
-| `broadcast_failed`        | 3D did not start or stopped                                 | `reason`: offline, download, graphics_lost, crash                                           |
-| `broadcast_unsupported`   | The device cannot show 3D                                   |                                                                                             |
-| `broadcast_performance`   | Every five minutes, and when 3D is left or hidden           | `watch_seconds`, `fps`, `slow_percent`, `freezes`, `sharpness`, `quality`                   |
-| `broadcast_stuck`         | Nothing happens though nobody paused and no decision waits  | `waiting_for` (game or picture), `stage` (between_innings or mid_inning)                    |
-| `broadcast_choice`        | A setting changes, full screen and pop out included         | `setting`, `value`                                                                          |
-| `broadcast_moment`        | A play is skipped or replayed                               | `moment`, `play` (homerun, strikeout, …)                                                    |
-| `broadcast_download`      | Announcer voices or the offline copy start, finish or fail  | `item`, `step`                                                                              |
-| `broadcast_game_finished` | A game reaches its end in 3D                                |                                                                                             |
-| `broadcast_closed`        | 3D is left; not sent when the browser closes the page first | `visit_seconds`, `finished`                                                                 |
+| Event                     | When                                                                       | Details                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `game_view_chosen`        | Someone switches between Classic and 3D                                    | `view`, `place` (setup or game)                                                             |
+| `broadcast_opened`        | 3D starts loading                                                          |                                                                                             |
+| `broadcast_ready`         | The picture appears                                                        | `load_seconds`, `load`, `quality`, `camera`, `pace`, `picture`, `time_of_day`, `announcers` |
+| `broadcast_failed`        | 3D did not start or stopped                                                | `reason`: download, graphics_lost, crash                                                    |
+| `broadcast_unsupported`   | The device cannot show 3D                                                  |                                                                                             |
+| `broadcast_performance`   | Every five minutes, and when 3D is left or hidden                          | `watch_seconds`, `fps`, `slow_percent`, `freezes`, `sharpness`, `quality`                   |
+| `broadcast_stuck`         | Nothing happens though nobody paused and no decision waits                 | `waiting_for` (game or picture), `stage` (between_innings or mid_inning)                    |
+| `broadcast_choice`        | A setting changes, full screen and pop out included                        | `setting`, `value`                                                                          |
+| `broadcast_moment`        | A play is skipped or replayed                                              | `moment`, `play` (homerun, strikeout, …)                                                    |
+| `broadcast_download`      | Announcer voices or the offline copy start, finish or fail                 | `item`, `step`                                                                              |
+| `broadcast_game_finished` | A game reaches its end in 3D                                               |                                                                                             |
+| `broadcast_closed`        | 3D is left or given up on; not sent when the browser closes the page first | `visit_seconds`, `finished`                                                                 |
 
-Add up `watch_seconds` for time spent: it survives a closed page, `visit_seconds` does not.
+Add up `watch_seconds` for time spent: it survives a closed page, `visit_seconds` does not. It leaves out time spent paused, after the final out or out of sight, and includes the pop-out window, for which there is no frame rate.
 
 ## Adding an event
 
