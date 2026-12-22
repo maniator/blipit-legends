@@ -48,7 +48,7 @@ These files are the ground truth for simulator behavior. The agent must cite lin
 | `src/features/gameplay/context/decisionTypes.ts`         | Exhaustive union of all manager-mode decision types                                                             |
 | `src/features/gameplay/context/pitchSimulation/index.ts` | Batted-ball type resolution, fatigue factor (`computeFatigueFactor`)                                            |
 | `src/shared/utils/rng.ts`                                | Module-global PRNG (`random`, `reinitSeed`, `restoreRng`) — ground truth for replay determinism                 |
-| `src/features/help/components/HelpContent/index.tsx`     | In-app rules text — the game's own user-facing rulebook                                                         |
+| `help-site/src/content/docs/`                            | In-app rules text — the game's own user-facing rulebook                                                         |
 
 ### A3. Agent and rollout docs
 
