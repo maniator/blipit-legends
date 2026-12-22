@@ -13,6 +13,9 @@ import { createOrganIdentity } from "./organ/identity";
 import { createOrganist } from "./organ/organist";
 import { createOrganPlayer } from "./organ/player";
 import { REPERTOIRE } from "./organ/repertoire";
+import type { PlayerVoice } from "./players";
+import { takesOf, voiceOf } from "./players";
+import type { Sounding } from "./sounding";
 import { createGate, createSounding } from "./sounding";
 import { createStage } from "./stage";
 import type { AudioChannel, CrowdMusic, StadiumAudio } from "./types";
@@ -71,6 +74,7 @@ const SAME_REACTION_GAP = 0.6;
 const MAX_REACTIONS = 4;
 const REACTION_HANDOVER = 0.5;
 const VOICE_HANDOVER = 0.06;
+const PLAYER_LEVEL = 0.6;
 
 export const createEngine = (options: EngineOptions): Engine => {
   const { ctx, identity, game = "", fetcher, chunkSeconds, onMusic } = options;
@@ -118,9 +122,16 @@ export const createEngine = (options: EngineOptions): Engine => {
   let onAir = true;
   let loaded = false;
   let disposed = false;
-  const calls = new Map<UmpireCall, number>();
+  const calls = new Map<UmpireCall | ClipName, number>();
   /** One umpire has one voice, so a new call replaces the last. */
   const umpire = createSounding(ctx);
+  /** So does every player. */
+  const players: Record<PlayerVoice, Sounding> = {
+    outfield: createSounding(ctx),
+    infield: createSounding(ctx),
+    short: createSounding(ctx),
+    catcher: createSounding(ctx),
+  };
   const repeats = createGate(() => ctx.currentTime);
 
   /** When the tune the stands were told of ends by itself. */
@@ -179,6 +190,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       effects.flush(SKIP_FADE);
       murmurs.flush(SKIP_FADE * 3);
       umpire.flush(SKIP_FADE);
+      Object.values(players).forEach((player) => player.flush(SKIP_FADE));
       crowd.calm();
       reactions.flush(SKIP_FADE * 3);
       fadeOrgan(SKIP_FADE);
@@ -213,6 +225,25 @@ export const createEngine = (options: EngineOptions): Engine => {
       umpire.flush(VOICE_HANDOVER);
       const { node, seconds } = stage.place([x, 1.6, z]);
       umpire.start(source, { gain: 0.6, destination: node, when: ctx.currentTime + seconds });
+    },
+    playPlayer: (call, by, at) => {
+      const voice = voiceOf(by);
+      const takes = takesOf(call, by);
+      if (!voice || !takes.length || volumes.effects === 0) return;
+      // Counted by the first take, which only this voice and call have.
+      const count = calls.get(takes[0]) ?? 0;
+      calls.set(takes[0], count + 1);
+      const buffer = clips.get(takes[count % takes.length]);
+      if (!buffer) return;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      players[voice].flush(VOICE_HANDOVER);
+      const { node, seconds } = stage.place(at);
+      players[voice].start(source, {
+        gain: PLAYER_LEVEL,
+        destination: node,
+        when: ctx.currentTime + seconds,
+      });
     },
     playCrowd: (reaction, intensity, favors) => {
       if (volumes.crowd === 0 || !repeats.pass(`crowd|${reaction}`, SAME_REACTION_GAP)) return;

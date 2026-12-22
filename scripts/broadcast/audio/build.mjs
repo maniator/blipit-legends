@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CROWD_LINES, PA_SESSION, UMPIRE_SESSIONS } from "./cast.mjs";
+import { CROWD_LINES, PA_SESSION, PLAYER_SESSIONS, UMPIRE_SESSIONS } from "./cast.mjs";
 import { crowdClips, dugoutClip, FAN_CLIP, inTheStands, singalong, VENDOR_CLIP } from "./crowd.mjs";
 import { loadLine } from "./designed.mjs";
 import {
@@ -79,8 +79,11 @@ const single = (wave, { pitch, shout, wet, loudness }) => {
   });
   return [left];
 };
-const sessionClips = (prefix, { clips, line }, options) => {
-  const pieces = cutInto(loadLine(cache, line), VOICE_RATE, clips.length);
+const cutAt = (wave, cuts) =>
+  [0, ...cuts].map((from, i) => wave.slice(from * VOICE_RATE, (cuts[i] ?? Infinity) * VOICE_RATE));
+const sessionClips = (prefix, { clips, line, cuts }, options) => {
+  const wave = loadLine(cache, line);
+  const pieces = cuts ? cutAt(wave, cuts) : cutInto(wave, VOICE_RATE, clips.length);
   clips.forEach((clip, i) => {
     const name = `${prefix}_${clip}`;
     if (wanted(name)) encode(path.join(out, `${name}.mp3`), single(pieces[i], options), "48k");
@@ -88,6 +91,9 @@ const sessionClips = (prefix, { clips, line }, options) => {
 };
 const UMPIRE_AIR = { pitch: 0.95, shout: 0.15, wet: 0.22, loudness: -16 };
 for (const session of UMPIRE_SESSIONS) sessionClips("ump", session, UMPIRE_AIR);
+const PLAYER_AIR = { pitch: 1, shout: 0.15, wet: 0.12, loudness: -16 };
+for (const [who, session] of Object.entries(PLAYER_SESSIONS))
+  sessionClips(`call_${who}`, session, PLAYER_AIR);
 // The app adds the loudspeakers, so this one is dry.
 sessionClips("pa", PA_SESSION, { pitch: 1, shout: 0, wet: 0, loudness: -16 });
 const total = readdirSync(out).reduce((sum, file) => sum + statSync(path.join(out, file)).size, 0);

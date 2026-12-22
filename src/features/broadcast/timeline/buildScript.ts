@@ -8,6 +8,7 @@ import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ce
 import { postCoaches } from "./coaches";
 import { cosmeticFor } from "./cosmetic";
 import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
+import { withFieldCalls } from "./fieldCalls";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import type { Delivery } from "./pitchSequence";
@@ -120,7 +121,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   const duration = over + (settled ? 0.2 : 0);
   fillBench(draft, event, bench(duration));
   draft.quiet.push([relaxed, duration]);
-  return draft.finish(event, duration);
+  return withFieldCalls(draft.finish(event, duration));
 };
 
 const act = (
