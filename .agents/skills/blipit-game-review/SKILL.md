@@ -38,7 +38,7 @@ Take the smallest size that covers what changed. State it in the report.
 Check out the pull request's latest commit in its own worktree, so editing or other work does not reload the page, and note the commit.
 
 ```bash
-yarn install --immutable
+yarn install --immutable                 # don't link another checkout's node_modules: two dev servers then share one cache
 yarn vite --port 5199 --host 127.0.0.1   # film.mjs needs this dev server
 ```
 
@@ -55,7 +55,7 @@ node $S/play.mjs --url http://127.0.0.1:5199 --screen desktop --out /tmp/review/
 node $S/play.mjs --url http://127.0.0.1:5199 --view 3d --screen phone --manage --innings 1 --out /tmp/review/3d-phone
 ```
 
-`scripts/film.mjs` films chosen 3D plays as contact sheets. Green times mean the result is already known. `plays.txt` lists every play with its camera shots.
+`scripts/film.mjs` films chosen 3D plays as contact sheets. Green times mean the result is already known. `plays.txt` lists every play with its camera shots. Film the whole play first, then the part that matters again with `--from`, `--to` and more `--fps`; most faults show only the second time. Drawing takes one to three seconds a frame without a graphics card.
 
 ```bash
 node $S/film.mjs --plays homerun,double,steal --each 3 --out /tmp/review/film
@@ -64,7 +64,9 @@ node $S/film.mjs --plays 59 --from 18 --to 20 --fps 15 --close batter --out /tmp
 
 At most two 3D runs at a time on a machine without a graphics card. Both scripts take `--help`, and use `CHROMIUM_PATH` when it is set. If 3D is not in the checkout yet, `--view 3d` never becomes ready.
 
-**Then open the pictures.** "No problems measured" only covers what a script can measure. Look at every screenshot and film sheet at full size, and use the changed feature by hand: open it, cancel it, do it twice, do it while a decision waits, reload halfway.
+**Then open the pictures.** "No problems measured" only covers what a script can measure. Look at every screenshot and film sheet at full size.
+
+**Then use what changed.** `play.mjs` only starts an exhibition game and answers its decisions. Saves, leagues, the team editor and anything else need a short Playwright script of your own; borrow the setup from `play.mjs`. Open it, cancel it, do it twice, do it while a decision waits, reload halfway.
 
 ## 4. Judge
 

@@ -7,7 +7,8 @@
  *   node .agents/skills/blipit-game-review/scripts/film.mjs --plays homerun,steal,strikeout
  *
  * Frames are drawn by stepping the broadcast's own clock. They show what the cameras show, without
- * the graphics on top (use play.mjs for those), and say nothing about speed or sound.
+ * the graphics on top (use play.mjs for those), and say nothing about speed or sound. The ballpark's
+ * scoreboard shows the latest inning found, not the inning of the play, so don't judge it here.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -22,7 +23,7 @@ const USAGE = `Options:
   --each     how many of each result (default 1)
   --shape    wide | upright (default wide)
   --close    follow one person up close: batter, P, C, SS, runner_1 ...
-  --from --to  seconds within the play (default: all of it)
+  --from --to  seconds within the play (default: all of it); --from result starts just before the result
   --fps      frames per second of play (default 2; use 10 or more to judge feet and hands)
   --time     day | sunset | night (default day)
   --quality  low | medium | high | ultra (default medium)
@@ -54,7 +55,9 @@ if (opts.help) {
 }
 const SHAPES = { wide: [640, 360, 4], upright: [360, 450, 6] };
 const [width, height, columns] = SHAPES[opts.shape] ?? SHAPES.wide;
-const MAX_FRAMES = 60;
+const MAX_FRAMES = 72;
+/** More than this on one sheet and the frames are too small to judge. */
+const FRAMES_PER_SHEET = 24;
 const wanted = opts.plays.split(",").map((name) => name.trim());
 
 const { chromium } = createRequire("/")("playwright");
@@ -152,26 +155,33 @@ for (const name of isResult)
     console.log(`No ${name} in this game; try a new --seed`);
 
 for (const play of chosen) {
-  const from = Number(opts.from);
+  const from = opts.from === "result" ? Math.max(0, play.revealAt - 1) : Number(opts.from);
   const to = Math.min(Number(opts.to ?? play.duration), play.duration);
-  const frames = Math.min(MAX_FRAMES, Math.max(1, Math.round((to - from) * Number(opts.fps)) + 1));
+  const asked = Math.max(1, Math.round((to - from) * Number(opts.fps)) + 1);
+  const frames = Math.min(MAX_FRAMES, asked);
   const step = frames > 1 ? (to - from) / (frames - 1) : 0;
-  const sheet = await page.evaluate(filmSheet, {
-    index: play.index,
-    from,
-    step,
-    frames,
-    width,
-    height,
-    columns: Math.min(columns, frames),
-    close: opts.close ?? null,
-  });
-  const file = path.join(
-    opts.out,
-    `${String(play.index).padStart(3, "0")}-${play.name}${opts.close ? `-${opts.close}` : ""}.jpg`,
-  );
-  writeFileSync(file, Buffer.from(sheet.split(",")[1], "base64"));
-  console.log(`${file}: ${frames} frames, ${step.toFixed(2)} s apart`);
+  if (asked > frames)
+    console.log(
+      `Play ${play.index}: ${asked} frames asked, ${frames} drawn; use a shorter --from --to`,
+    );
+  const name = `${String(play.index).padStart(3, "0")}-${play.name}${opts.close ? `-${opts.close}` : ""}`;
+  for (let first = 0; first < frames; first += FRAMES_PER_SHEET) {
+    const count = Math.min(FRAMES_PER_SHEET, frames - first);
+    const sheet = await page.evaluate(filmSheet, {
+      index: play.index,
+      from: from + first * step,
+      step,
+      frames: count,
+      width,
+      height,
+      columns: Math.min(columns, count),
+      close: opts.close ?? null,
+    });
+    const part = frames > FRAMES_PER_SHEET ? `-${first / FRAMES_PER_SHEET + 1}` : "";
+    const file = path.join(opts.out, `${name}${part}.jpg`);
+    writeFileSync(file, Buffer.from(sheet.split(",")[1], "base64"));
+    console.log(`${file}: ${count} frames, ${step.toFixed(2)} s apart`);
+  }
 }
 await browser.close();
 
