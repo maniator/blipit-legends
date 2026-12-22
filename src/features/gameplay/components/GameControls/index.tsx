@@ -17,6 +17,8 @@ import {
   AutoPlayGroup,
   Button,
   Controls,
+  DecisionArea,
+  DecisionSheet,
   HelpButton,
   PausePlayButton,
   SpeedLabel,
@@ -294,7 +296,11 @@ const GameControls: React.FunctionComponent<Props> = ({
       )}
       {!inBroadcast && gameStarted && managerMode && (
         <React.Suspense fallback={null}>
-          <DecisionPanel strategy={strategy} countdownPaused={paused} />
+          <DecisionArea>
+            <DecisionSheet>
+              <DecisionPanel strategy={strategy} countdownPaused={paused} />
+            </DecisionSheet>
+          </DecisionArea>
         </React.Suspense>
       )}
     </>
