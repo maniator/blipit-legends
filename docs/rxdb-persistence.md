@@ -49,6 +49,17 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 
 `restartUnfinishedUpgrades` (`src/storage/unfinishedUpgrades.ts`) runs before `addCollections` and makes RxDB start a failed or interrupted upgrade over, whether the fix ships at the same version or a later one. Don't remove it: RxDB would otherwise repeat the old failure forever, or skip the batch that failed and then delete the only complete copy. It empties an unfinished copy only if the version it was copied from still has every record in it, so a corrected strategy runs on all records. Tabs open the database one at a time (`navigator.locks`), so two of them don't upgrade the same data at once. Browsers without that API (Safari before 15.4) have no such protection.
 
+### When the device is full
+
+`src/storage/deviceSpace.ts` notes every write that fails for lack of space, by wrapping the storage in `db.ts`, and is told by `keepInCache` about downloads. Nothing changes for the code that writes: the error is still thrown. The app side is `src/features/space/`: a banner below the pages, a note above a game (a tag on the picture in full screen), the "Free up space" window and the `storage_full` event. A kind of data counts as saved again after the next write to the same collection that works.
+
+- A full disk is not always a `QuotaExceededError`. `isOutOfSpace` knows the other wordings.
+- On a full disk Chrome refuses `caches.delete(name)`. Use `removeCache`, which deletes the files first.
+- Reading still works, but deleting a save does not: that is a write too.
+- There is no warning beforehand. `navigator.storage.estimate()` does not say how much space is left; Chrome answers what is used plus 10 GB.
+- On a disk with nothing left at all, Chrome 159 erased all databases and caches of the site within 2 to 20 seconds, `navigator.storage.persist()` or not. With 2 MB left it erased nothing in a minute. No page can stop that, which is why the window says not to wait.
+- To try it for real, start Chromium with its profile on a small `tmpfs` and fill that up. The quota override in DevTools does not reach IndexedDB there. `e2e/tests/device-full.spec.ts` makes the writes fail instead.
+
 ### Upgrade checklist
 
 Before bumping the `rxdb` version in `package.json`:

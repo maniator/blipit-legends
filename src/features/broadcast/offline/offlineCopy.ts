@@ -1,5 +1,7 @@
 import { downloadStep, track } from "@feat/broadcast/analytics/events";
 
+import { keepInCache, NoSpaceError } from "@storage/deviceSpace";
+
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
 import { isPage } from "./isPage";
 
@@ -24,7 +26,7 @@ export type OfflineState =
   | { status: "available"; bytes: number }
   | { status: "saving"; loaded: number; bytes: number }
   | { status: "saved"; bytes: number }
-  | { status: "failed"; bytes: number };
+  | { status: "failed"; bytes: number; noSpace?: boolean };
 
 export const LIST = "broadcast/offline.json";
 const AT_ONCE = 4;
@@ -115,7 +117,7 @@ const save = async (): Promise<void> => {
         const response = await fetch(url(file.path), { cache: "no-cache" });
         if (!response.ok) throw new Error(`${file.path}: ${response.status}`);
         if (isPage(response)) throw new Error(`${file.path}: not on the server`);
-        await cache.put(url(file.path), response);
+        await keepInCache(cache, url(file.path), response, "offline_3d");
       }
       loaded += file.bytes;
       if (stopped) return;
@@ -125,7 +127,8 @@ const save = async (): Promise<void> => {
   try {
     await Promise.all(Array.from({ length: AT_ONCE }, work));
     const media = await caches.open(MEDIA_CACHE);
-    await media.put(url(LIST), new Response(JSON.stringify(current)));
+    const list = new Response(JSON.stringify(current));
+    await keepInCache(media, url(LIST), list, "offline_3d");
     // The page may still be running the version before this one, so its files stay one round longer.
     const keep = new Set(
       [LIST, ...wanted.map((f) => f.path), ...saved.map((f) => f.path)].map(url),
@@ -136,10 +139,10 @@ const save = async (): Promise<void> => {
       await Promise.all(stale.map((request) => cache.delete(request)));
     }
     set({ status: "saved", bytes });
-  } catch {
+  } catch (error) {
     stopped = true;
     queue.length = 0;
-    set({ status: "failed", bytes });
+    set({ status: "failed", bytes, noSpace: error instanceof NoSpaceError });
   }
 };
 

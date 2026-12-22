@@ -62,6 +62,9 @@ import {
   type StartedGame,
 } from "@feat/saves/storage/startedGame";
 import { SaveIsGone } from "@feat/saves/utils/savesMoved";
+import { setFreeSpaceOpen } from "@feat/space/freeSpace";
+import { unsavedText } from "@feat/space/unsavedText";
+import { useUnsaved } from "@feat/space/useUnsaved";
 import Icon from "@shared/components/Icon";
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -591,6 +594,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     save?.(isNewEngineGame);
     // One start at a time: the key changes together with the game.
   }, [gameKey, isNewEngineGame]);
+  const unsaved = useUnsaved();
   useWarnBeforeLeaving(newGameKeeper.notSaved !== null && !gameOver);
 
   const handleStart = (
@@ -834,6 +838,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   );
 
   const noGame = nothingToContinue && !gameActive;
+  const gameUnsaved = unsaved.includes("game");
 
   return (
     <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
@@ -856,7 +861,22 @@ const GameInner: React.FunctionComponent<Props> = ({
             NOT_OPENED[notOpened.why].text}
         </GameNote>
       )}
-      {isNewEngineGame && newGameKeeper.notSaved === "failed" && (
+      {unsaved.length > 0 && (
+        <GameNote
+          variant="warn"
+          title={gameUnsaved ? "This game isn't being saved" : "This device is out of space"}
+          action={
+            <ActionBtn type="button" onClick={() => setFreeSpaceOpen(true)}>
+              Free up space
+            </ActionBtn>
+          }
+        >
+          {gameUnsaved
+            ? "This device is out of space. You can play on, and BlipIt keeps trying to save. If you leave before it can, you may lose this game."
+            : unsavedText(unsaved)}
+        </GameNote>
+      )}
+      {isNewEngineGame && newGameKeeper.notSaved === "failed" && !gameUnsaved && (
         <GameNote variant="warn" title="This game isn't being saved">
           You can play on. This device may be out of space. What was saved before is still there.
         </GameNote>

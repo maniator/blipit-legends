@@ -243,13 +243,15 @@ export const nextCamera = (camera: CameraChoice): CameraChoice => {
   return CAMERA_OPTIONS[(index + 1) % CAMERA_OPTIONS.length].value;
 };
 
+export const BROADCAST_SETTINGS_KEY = "broadcastSettings";
+
 /** Persisted preferences plus a patch-style setter. */
 export const useBroadcastSettings = (): [
   BroadcastSettings,
   (patch: Partial<BroadcastSettings>) => void,
 ] => {
   const [stored, setStored] = useLocalStorage<BroadcastSettings>(
-    "broadcastSettings",
+    BROADCAST_SETTINGS_KEY,
     DEFAULT_BROADCAST_SETTINGS,
   );
   const settings = React.useMemo(() => sanitizeBroadcastSettings(stored), [stored]);

@@ -53,6 +53,8 @@ import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { currentSeedStr } from "@shared/utils/saves";
 import { useMediaQuery } from "usehooks-ts";
 
+import { getUnsaved } from "@storage/deviceSpace";
+
 import { scoreboardFeed } from "./boardStats";
 import { excitementOf } from "./excitement";
 import { Loading, StageFrame } from "./styles";
@@ -192,7 +194,11 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   // From now on 3D should work without a connection too. The game's own loading comes first.
   React.useEffect(() => {
     if (!ready || onRadio || saverMode()) return;
-    const timer = window.setTimeout(() => void saveOffline(), SAVE_DELAY_MS);
+    const save = () => {
+      // The game itself needs what little space there is.
+      if (getUnsaved().length === 0) void saveOffline();
+    };
+    const timer = window.setTimeout(save, SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [ready, onRadio]);
 

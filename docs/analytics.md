@@ -11,11 +11,13 @@ What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytic
 
 Every event also carries the page, the kind of device (phone, tablet, desktop), browser, system, the site the visitor came from (never the page on it) and plain `utm_source`, `utm_medium` and `utm_campaign` tags. Vercel Analytics, which counts page visits only, does report the country. PostHog gets no location: `$geoip_disable` is on, and the PostHog project must be set to drop IP addresses.
 
-| Event           | When                                                                     | Details                                                  |
-| --------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `$pageview`     | A page of the game or the help opens                                     |                                                          |
-| `game_started`  | A new exhibition or league game begins. Continuing a save is not a start | `manager` (`on`, `off`), `view` (`classic`, `broadcast`) |
-| `game_finished` | The last out of a game played here, including one continued from a save  | `manager` (`on`, `off`), `view` (`classic`, `broadcast`) |
+| Event           | When                                                                     | Details                                                                                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$pageview`     | A page of the game or the help opens                                     |                                                                                                                                                                                                                                        |
+| `game_started`  | A new exhibition or league game begins. Continuing a save is not a start | `manager` (`on`, `off`), `view` (`classic`, `broadcast`)                                                                                                                                                                               |
+| `game_finished` | The last out of a game played here, including one continued from a save  | `manager` (`on`, `off`), `view` (`classic`, `broadcast`)                                                                                                                                                                               |
+| `storage_full`  | The device has no space for something. Once per kind and page load       | `what` (`game`, `team`, `season`, `stats`, `voices`, `offline_3d`, `announcers`, or `open` when the database could not even be opened), `used_mb` (what BlipIt itself takes up, rounded to 10; missing where the browser does not say) |
+| `storage_freed` | A player removes a download in the "Free up space" window                | `item` (`voices`, `offline_3d`, `announcers`)                                                                                                                                                                                          |
 
 League games simulated without being opened are not counted.
 
@@ -26,6 +28,7 @@ League games simulated without being opened are not counted.
 - `manager` and `view` are the settings at that moment, and people can switch both during a game. Do not split the finish rate by them.
 - A game replayed from an older save counts as finished again. Offline play and blocked trackers are missing.
 - Without a yes to recording, PostHog calls every page load a new person, and each help page read outside a game is one. Do not read its "unique users" as people, nor use its new, returning or retention numbers.
+- `storage_full` misses devices that were also offline, and files that the service worker keeps in the background. How much space a device has left is not in it: browsers do not tell.
 - `/stats` counts twice when it moves on to a team's stats. What is reported while a page closes, such as `broadcast_closed`, can carry the next page.
 
 ## Errors
@@ -33,6 +36,7 @@ League games simulated without being opened are not counted.
 `src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, those behind the "something went wrong" page, and those the game logs with `appLog.error` before it goes on. They are sent like the events above: live site only, no cookies, nothing for a browser that asks not to be tracked.
 
 - An error is sent as its type, the place in our code and a short fixed text: the beginning of a message that browsers write themselves, or an error code. Anything else can hold a name or a whole save, so it is left out; the place in the code tells those errors apart.
+- A write that fails because the device is full is not sent as an error, because `storage_full` counts it.
 - Errors from browser extensions are not sent. Errors inside workers and on the help pages are not covered yet. A page load sends each error once, and ten at most.
 - PostHog reads the source maps from the live site, so no upload key is needed. They are public, like the code. After a new release the maps of the old one are gone, so an error first seen from an old copy of the game stays unreadable.
 - The first 100,000 errors a month are free, shared by all of the studio's projects.
