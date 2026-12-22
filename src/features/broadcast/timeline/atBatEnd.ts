@@ -7,6 +7,7 @@ import { callIt } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
+import { intoTheSeats } from "./intoTheSeats";
 import type { Delivery } from "./pitchSequence";
 import { receivePitch, swingAt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
@@ -58,7 +59,7 @@ const unwind = (
   { swung, vary }: { swung: boolean; vary: Cosmetic },
 ): number => {
   const batter = draft.get("batter");
-  if (swung) return batter.play("bat_leave", Math.max(t, batter.idleFrom + 0.5), "bat_rest");
+  if (swung) return batter.play("bat_leave", Math.max(t, batter.idleFrom + 0.15), "bat_rest");
   return vary.chance(0.5)
     ? batter.play("bat_step_out", t, "bat_rest")
     : batter.play("bat_relax", t, "bat_stance");
@@ -73,17 +74,25 @@ export const playTaken = (
   const { outcome, result } = event;
   const batter = draft.get("batter");
   receivePitch(draft, delivery);
-  if (outcome === "swinging_strike")
-    swingAt(draft, delivery, { miss: vary.pick([-1, 1]) * vary.range(0.1, 0.2) });
-  else
+  if (outcome === "swinging_strike") {
+    const miss = vary.pick([-1, 1]) * vary.range(0.1, 0.2);
+    batter.play("bat_recover", swingAt(draft, delivery, { miss }));
+  } else
     batter.sync({ motion: "bat_take", marker: "contact", at: delivery.cross, then: "bat_stance" });
 
   const calledAt = delivery.caught + (outcome === "swinging_strike" ? 0.35 : 0.5);
   draft.revealAt = calledAt;
+  const swung = outcome === "swinging_strike";
   draft.highlight = [Math.max(0, delivery.release - 1.5), calledAt + 1];
   if (result === "strikeout") {
     callIt(draft, "ump_plate", { t: calledAt, call: "strikeout" });
-    const end = batter.play("dejected", calledAt + 0.5);
+    // First the swing has to come round, or the hitter to step out of the box.
+    const from = swung
+      ? Math.max(calledAt + 0.5, batter.idleFrom)
+      : hurried
+        ? calledAt + 0.5
+        : batter.play("bat_step_out", calledAt + 0.3, "bat_rest");
+    const end = batter.play("dejected", from);
     headIn(draft, "batter", { t: end - 0.6, team: event.battingTeam });
     if (event.endsHalf || vary.chance(0.25)) draft.get("P").play("celebrate", calledAt + 0.6);
     if (hurried) return calledAt + 2;
@@ -100,7 +109,6 @@ export const playTaken = (
   callIt(draft, "ump_plate", { t: calledAt, call: outcome === "ball" ? "ball" : "strike" });
   const over = calledAt + 0.8;
   if (hurried) return over;
-  const swung = outcome === "swinging_strike";
   // The ball goes back to the pitcher meanwhile.
   return Math.max(over, unwind(draft, calledAt + 0.1, { swung, vary }) - 1.3);
 };
@@ -112,13 +120,14 @@ export const playFoul = (
   { delivery, vary, hurried }: { delivery: Delivery; vary: Cosmetic; hurried: boolean },
 ): number => {
   const { cross, crossing } = delivery;
-  swingAt(draft, delivery);
-  const late = batterSpot("R")[0] * draft.get("batter").where(cross).at[0] > 0 ? 1 : -1;
+  const batter = draft.get("batter");
+  batter.play("bat_recover", swingAt(draft, delivery));
+  const late = batterSpot("R")[0] * batter.where(cross).at[0] > 0 ? 1 : -1;
   const kind = vary.pick(["back", "back", "stands", "chopper"] as const);
   const hang = { back: 1.1, stands: vary.range(2.6, 3.8), chopper: 1.6 }[kind];
   const to = {
     back: [vary.range(-6, 6), vary.range(5, 9), 17] as const,
-    stands: [late * vary.range(38, 52), vary.range(5, 10), vary.range(-24, -4)] as const,
+    stands: intoTheSeats([late * vary.range(38, 52), vary.range(5, 10), vary.range(-24, -4)]),
     chopper: [late * vary.range(14, 24), 0.04, vary.range(-10, 2)] as const,
   }[kind];
   draft.fly(flight(cross, cross + hang, crossing, to));
@@ -130,10 +139,12 @@ export const playFoul = (
   callIt(draft, "ump_plate", { t: cross + 0.75, call: "foul", silent: kind !== "back" });
   draft.revealAt = cross + Math.min(1.2, hang);
   draft.highlight = [Math.max(0, delivery.release - 1), cross + 1.5];
-  // The umpire hands out a fresh ball.
-  draft.hold(cross + hang + 0.6, "C", "throwing");
   // Nobody follows the camera back from the seats: cut home to whoever is getting ready again.
-  const back = cross + hang + (kind === "back" ? 0.9 : 0.5);
+  // Unless the fans are worth watching: now and then see who comes up with it.
+  const linger = kind === "stands" && !hurried && vary.chance(0.5) ? 3 : 0.5;
+  const back = cross + hang + (kind === "back" ? 0.9 : linger);
+  // The umpire hands out a fresh ball, but not while the camera is still on the old one.
+  draft.hold(kind === "back" ? cross + hang + 0.6 : back + 0.1, "C", "throwing");
   draft.shot({
     t: back,
     ...vary.pick([

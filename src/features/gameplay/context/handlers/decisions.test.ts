@@ -8,11 +8,15 @@
  * - log messages are emitted for actions that require them
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { makeLogs, makeState } from "@test/testHelpers";
 
 import type { DecisionType } from "../decisionTypes";
+import type { State } from "../gameStateTypes";
+import { backfillRestoredState } from "../initialState";
+import { ZERO_MODS } from "../resolvePlayerMods";
+import { stealAttempt } from "../stealAttempt";
 import { handleDecisionsAction } from "./decisions";
 
 // ---------------------------------------------------------------------------
@@ -661,5 +665,93 @@ describe("handleDecisionsAction — make_substitution (batter) preserves balls/s
       { log },
     );
     expect(next?.pendingDecision).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pinch runner: replacing a player who is on base
+// ---------------------------------------------------------------------------
+
+describe("handleDecisionsAction — pinch runner", () => {
+  const onFirst = (overrides: Partial<State> = {}) =>
+    makeState({
+      atBat: 0,
+      batterIndex: [1, 0],
+      lineupOrder: [["slow", "b2", "b3"], ["slow_home"]],
+      rosterBench: [["fast"], ["home_bench"]],
+      playerOverrides: [{ slow: { nickname: "Slow" }, fast: { nickname: "Fast" } }, {}],
+      resolvedMods: [
+        { slow: { ...ZERO_MODS, speedMod: -20 }, fast: { ...ZERO_MODS, speedMod: 20 } },
+        {},
+      ],
+      baseLayout: [1, 0, 0],
+      baseRunnerIds: ["slow", null, null],
+      balls: 2,
+      strikes: 1,
+      ...overrides,
+    });
+  const runFor = (state: State, payload: object = {}, log = vi.fn()) =>
+    handleDecisionsAction(
+      state,
+      {
+        type: "make_substitution",
+        payload: { teamIdx: 0, kind: "batter", lineupIdx: 0, benchPlayerId: "fast", ...payload },
+      },
+      { log },
+    )!;
+
+  it("takes over the base and the lineup slot, and leaves the plate appearance alone", () => {
+    const log = vi.fn();
+    const before = onFirst();
+    const next = runFor(before, {}, log);
+    expect(next.baseRunnerIds).toEqual(["fast", null, null]);
+    expect(next.lineupOrder[0]).toEqual(["fast", "b2", "b3"]);
+    expect(next).toMatchObject({ baseLayout: [1, 0, 0], balls: 2, strikes: 1, outs: before.outs });
+    expect(next.batterIndex).toEqual([1, 0]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("Fast in to run for Slow at 1st."));
+    // The state passed in is never changed.
+    expect(before.baseRunnerIds).toEqual(["slow", null, null]);
+  });
+
+  it("does not let the replaced runner come back", () => {
+    const next = runFor(onFirst());
+    expect(next.substitutedOut[0]).toEqual(["slow"]);
+    expect(runFor(next, { benchPlayerId: "slow" })).toBe(next);
+  });
+
+  it("spends nobody when the runner has already left the bases", () => {
+    const gone = onFirst({ baseLayout: [0, 0, 0], baseRunnerIds: [null, null, null] });
+    expect(runFor(gone, { runnerId: "slow" })).toBe(gone);
+    expect(runFor(onFirst(), { runnerId: "slow" }).baseRunnerIds[0]).toBe("fast");
+  });
+
+  it("gives a waiting steal the new runner's odds", () => {
+    const pendingDecision = { kind: "steal", base: 0, successPct: 63 } as const;
+    const next = runFor(onFirst({ pendingDecision }), { strategy: "balanced" });
+    expect(next.pendingDecision).toEqual({ kind: "steal", base: 0, successPct: 77 });
+  });
+
+  it("drops a waiting steal whose odds it cannot work out, but not another runner's", () => {
+    const pendingDecision = { kind: "steal", base: 0, successPct: 63 } as const;
+    expect(runFor(onFirst({ pendingDecision })).pendingDecision).toBeNull();
+    const fromSecond = { kind: "steal", base: 1, successPct: 70 } as const;
+    const loaded = onFirst({
+      baseLayout: [1, 1, 0],
+      baseRunnerIds: ["slow", "b3", null],
+      pendingDecision: fromSecond,
+    });
+    expect(runFor(loaded, { strategy: "balanced" }).pendingDecision).toBe(fromSecond);
+  });
+
+  it("moves nobody on base when the replaced player is not there, or the other team bats", () => {
+    expect(runFor(onFirst(), { lineupIdx: 1 }).baseRunnerIds).toEqual(["slow", null, null]);
+    const homeBats = onFirst({ atBat: 1, baseRunnerIds: ["slow_home", null, null] });
+    expect(runFor(homeBats).baseRunnerIds).toEqual(["slow_home", null, null]);
+  });
+
+  it("is the one who steals, and survives a save", () => {
+    const saved = JSON.parse(JSON.stringify(runFor(onFirst()))) as State;
+    const stolen = stealAttempt(backfillRestoredState(saved), vi.fn(), 101, 0);
+    expect(stolen.baseRunnerIds).toEqual([null, "fast", null]);
   });
 });

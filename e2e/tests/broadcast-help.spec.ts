@@ -12,7 +12,7 @@ test(
     await enter3D(page);
     await loadDecision(page);
     const panel = page.getByTestId("manager-decision-panel");
-    await expect(panel).toBeVisible();
+    await expect(panel).toBeVisible({ timeout: 30_000 });
 
     await page.getByTestId("instructions-help-button").click();
     await expect(

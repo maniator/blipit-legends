@@ -14,7 +14,7 @@ export function customTeamToGameId(team: TeamWithRoster): string {
 /**
  * Returns the display name for a custom team (city + name, or just name).
  */
-export function customTeamToDisplayName(team: TeamWithRoster): string {
+export function customTeamToDisplayName(team: Pick<TeamWithRoster, "city" | "name">): string {
   if (team.city) return `${team.city} ${team.name}`;
   return team.name;
 }

@@ -13,9 +13,13 @@ context and does not rediscover these through QA.
 
 ## D-01 — Duplicate autogen team names on seed reuse
 
+> **Done** in `src/features/customTeams/storage/generatedTeams.ts`, without an index: teams are
+> matched in memory by recipe, city and name. A matching team that plays in another active season
+> stops with a message. Teams are never replaced.
+
 ### Status
 
-Deferred to v2 (P1). Not a v1 blocker — no crash, no data loss, no save corruption.
+Done (P1). Was not a v1 blocker — no crash, no data loss, no save corruption.
 
 > **Party-mode amendment (2026-05-11, Round 2):** Winston issued REQUEST_CHANGES on the original spec.
 > Three amendments required before Amelia picks up implementation — see sections below.

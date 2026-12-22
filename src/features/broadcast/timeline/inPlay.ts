@@ -52,10 +52,10 @@ const CLOSE = 1.1;
 const OUT_OF_BOX = 7;
 
 /** Drops the bat and gets out of the box. */
-const leaveBox = ({ draft, contactAt }: PlayContext): number => {
+const leaveBox = ({ draft, event, contactAt }: PlayContext): number => {
   const batter = draft.get("batter");
   const t = contactAt + 0.35;
-  const end = batter.play("bat_drop_run", t, "run");
+  const end = batter.play(event.contact === "bunt" ? "bat_bunt_run" : "bat_drop_run", t, "run");
   batter.track.equipment.batUntil = t + 0.3;
   draft.sound(t + 0.75, "bat_drop", [0.8, 0, 0.3], 0.35);
   return end;

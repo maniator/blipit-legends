@@ -100,9 +100,10 @@ export const arrange = (tune: Tune, options: ArrangeOptions): Performance | null
   let body = beats;
   if (beats <= room) {
     const again = beats - (tune.pickup ?? 0);
-    const choruses = REPEATABLE.has(tune.piece)
-      ? Math.min(MAX_CHORUSES, 1 + Math.floor((room - beats) / again))
-      : 1;
+    const choruses =
+      REPEATABLE.has(tune.piece) && !tune.brief
+        ? Math.min(MAX_CHORUSES, 1 + Math.floor((room - beats) / again))
+        : 1;
     for (let i = 0; i < choruses; i++) {
       const lift = tune.piece === "tension" ? i : Math.min(i, 2) * 2;
       notes.push(

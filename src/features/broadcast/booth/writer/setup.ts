@@ -98,7 +98,8 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
       (appearances === 0 ? deck.draw(OPEN.INTRODUCE, tokens, budget) : null) ??
       deck.draw(OPEN.RETURNING, tokens, budget) ??
       deck.draw(OPEN.WALKED_EARLIER, tokens, budget) ??
-      deck.draw(OPEN.RETURNING_PLAIN, tokens, budget);
+      deck.draw(OPEN.RETURNING_PLAIN, tokens, budget) ??
+      deck.draw(OPEN.INTRODUCE_BY_POSITION, tokens, budget);
     const scene = view.runnersOn > 0 ? OPEN.TRAFFIC : radio ? OPEN.EMPTY : null;
     const setting = scene && deck.draw(scene, tokens);
     const said = [intro, setting].filter(Boolean).join(" ");

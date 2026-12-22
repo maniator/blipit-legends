@@ -89,10 +89,12 @@ export const viewTokens = (view: BoothView): Tokens => {
     ...teamTokens("home", view.teams[1]),
     batter: batter.short,
     batterFull: batter.full,
+    batterLast: batter.last,
     // Only worth saying next to a real name; "the catcher, the catcher" is not.
     position: batter.named ? position : undefined,
     pitcher: pitcher?.short,
     pitcherFull: pitcher?.full,
+    pitcherLast: pitcher?.last,
     count: countWords(state.balls, state.strikes),
     countDash: `${state.balls ? spell(state.balls) : "oh"}-${state.strikes ? spell(state.strikes) : "oh"}`,
     outs: outsPhrase(state.outs),

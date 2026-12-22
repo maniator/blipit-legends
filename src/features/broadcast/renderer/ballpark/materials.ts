@@ -38,9 +38,25 @@ export const createSurface = (
           // Photographed pits and trowel marks; the picture is relative to its average.
           vec3 marks = texture2D(concretePhoto, vUv * 0.37).rgb * 4.0;
           diffuseColor.rgb *= mix(vec3(1.0), marks, wear) * (1.0 + wear * (stain - 0.5) * 0.9);
+          // Red masonry is laid brick: running courses with pale mortar, no two quite alike.
+          if (vColor.r > max(vColor.b * 1.6, vColor.g * 1.3)) {
+            vec2 course = vUv / vec2(0.23, 0.076);
+            course.x += 0.5 * mod(floor(course.y), 2.0);
+            vec2 blur = fwidth(vUv / vec2(0.23, 0.076));
+            vec2 edge = 0.5 - abs(fract(course) - 0.5);
+            float joint = 1.0 - min(smoothstep(0.02, 0.05 + blur.x, edge.x), smoothstep(0.06, 0.14 + blur.y, edge.y));
+            float fired = fract(sin(dot(floor(course), vec2(12.9898, 78.233))) * 43758.5453);
+            // From far off the courses melt into one tone instead of shimmering.
+            float seen = 1.0 - smoothstep(0.35, 0.9, max(blur.x, blur.y));
+            vec3 laid = diffuseColor.rgb * (0.68 + 0.6 * fired);
+            laid = mix(laid, vec3(0.32, 0.29, 0.25), joint * 0.7);
+            diffuseColor.rgb = mix(diffuseColor.rgb * 0.95 + 0.012, laid, seen);
+          }
         #else
           float speckle = texture2D(detailMap, vUv * 0.45).a;
           diffuseColor.rgb *= 1.0 + wear * ((speckle - 0.5) * 0.55 + (stain - 0.5) * 0.9);
+          // Rain and shoes leave the foot of everything dirtier.
+          diffuseColor.rgb *= 0.78 + 0.22 * smoothstep(0.0, 0.45, vUv.y + (stain - 0.5) * 0.3);
         #endif`,
       );
   };
@@ -49,7 +65,7 @@ export const createSurface = (
 
 export const createSurfaces = (detail: Texture, concrete: Texture) => ({
   masonry: createSurface(detail, { roughness: 0.92, wear: 0.75 }, concrete),
-  painted: createSurface(detail, { roughness: 0.62, wear: 0.22 }),
+  painted: createSurface(detail, { roughness: 0.62, wear: 0.42 }),
   metal: createSurface(detail, { roughness: 0.45, metalness: 0.35, wear: 0.2, side: DoubleSide }),
 });
 
