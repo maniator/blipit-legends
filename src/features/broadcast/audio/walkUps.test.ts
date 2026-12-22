@@ -1,5 +1,5 @@
 import { filmGame } from "@feat/broadcast/regressions/games.testHelper";
-import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { describe, expect, it } from "vitest";
 
 import { walkingUp, walkUpSong } from "./walkUps";

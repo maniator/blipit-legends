@@ -1,0 +1,60 @@
+# `@blipit/scene3d`
+
+Everything that draws a ballgame in 3D: the player models, their skeleton and movements, the ballpark and its crowd, the cameras and the big screen. The app uses it for 3D Broadcast and for the uniform preview in the team editor.
+
+It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `src/features/broadcast/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.
+
+## What is in it
+
+| Folder                    | What it is                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `src/field`               | The size and shape of the field, in metres                                                                   |
+| `src/motion`              | The skeleton, every movement, recorded people in `recorded/`, and the solver that turns goals into joints    |
+| `src/timeline`            | What a `PlayScript` is, and where everybody is at any moment of one (`sampling.ts`)                          |
+| `src/renderer/characters` | Players, umpires and coaches: bodies, faces, uniforms and gear                                               |
+| `src/renderer/ballpark`   | Field, stands, crowd, sky, light and scoreboard                                                              |
+| `src/renderer/cameras`    | Television cameras. `seat/` is a fan's view and `eyes/` a player's                                           |
+| `src/renderer/finish`     | What a camera does to a picture: blur, exposure, color                                                       |
+| `src/renderer/scene`      | The ball, close-ups for the big screen, and getting everything ready                                         |
+| `src/bigscreen`           | The shows on the big screen                                                                                  |
+| `public/broadcast`        | Models and pictures, served at `/broadcast/…`                                                                |
+| `scripts`                 | What the models, pictures and recorded movements are built with. `characters/` and `ballpark/*` have READMEs |
+
+The class that runs a whole game on screen, `BroadcastScene`, is still in the app (`src/features/broadcast/renderer/scene/`), with the files that read names, numbers, rosters and tiredness from the game.
+
+## What it must not do
+
+ESLint checks the first two (`eslint.config.mjs`).
+
+- **Import nothing from the app.** Only its own files, `three` and `@blipit/league`.
+- **Never call `Math.random()`,** and never use the game's random numbers. `cosmeticFor(text)` in `src/timeline/cosmetic.ts` gives the same variety for the same text.
+- **Never decide what happens,** or show a result before the script's `revealAt`.
+- **Keep three.js out of `field`, `motion` and `timeline`,** so that they can be tested as plain functions.
+- **Never be loaded by a Classic game.** Import `renderer/` with `import()` or for its types only. The build puts it in `assets/broadcast/`, which is downloaded when 3D is first opened and kept for offline use.
+
+## How to use it
+
+Import a file by its path in `src`, or a folder that `exports` in `package.json` names:
+
+```ts
+import { REST_SKELETON, sampleMotion, solvePose } from "@blipit/scene3d/motion";
+
+const pose = sampleMotion("bat_stance", 0, { side: "R", style: 0.5 });
+const joints = solvePose(pose, REST_SKELETON);
+```
+
+`@blipit/scene3d/publicFiles` is a Vite plugin that serves `public/` in development and copies it into a build.
+
+## Where the models come from
+
+Every model, picture and recorded movement is listed with its source and license in [assets.md](../../docs/broadcast/assets.md) and on the game's Credits page. License files are beside what they cover: `public/broadcast/characters/LICENSE-rocketbox.txt`, `public/broadcast/ballpark/LICENSE.txt` and `src/motion/recorded/LICENSES.md`. Record a new one there before you commit it.
+
+## Tests
+
+```bash
+cd packages/scene3d
+yarn typecheck
+yarn test
+```
+
+Tests that need whole games stay in the app, because the engine is there: `src/features/broadcast/regressions/` and beside the timeline. Run both after a change. They also cover much of the drawing code, so coverage here is lower than what is really tested. `scripts/broadcast/booth/shoot.mjs` draws pictures before and after a change.

@@ -1,3 +1,4 @@
+import "./watchErrors";
 import "@fontsource-variable/inter";
 import "./index.scss";
 
@@ -7,6 +8,8 @@ import { createRoot } from "react-dom/client";
 import { countFinishedGames } from "@feat/careerStats/utils/countFinishedGames";
 import { followEngineLink } from "@feat/gameplay/engineAdapter/switch";
 import { moveOldGames } from "@feat/gameplay/utils/moveOldGames";
+import { startRecordingIfAllowed } from "@feat/recording/recording";
+import StudioIntro from "@shared/components/StudioIntro";
 import { theme } from "@shared/theme";
 import { appLog } from "@shared/utils/logger";
 import { reportPages } from "@shared/utils/reportPages";
@@ -22,6 +25,7 @@ import { router } from "./router";
 followEngineLink();
 initSeed();
 reportPages(router);
+startRecordingIfAllowed();
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */
 const UPDATE_DELAY_MS = 15_000;
@@ -45,6 +49,7 @@ window.setTimeout(() => {
 
 createRoot(document.getElementById("game")!).render(
   <ThemeProvider theme={theme}>
+    <StudioIntro />
     <RouterProvider router={router} />
     {__IS_VERCEL_BUILD__ && <Analytics />}
   </ThemeProvider>,

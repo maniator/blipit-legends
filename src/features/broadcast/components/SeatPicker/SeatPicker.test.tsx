@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { DEFAULT_SEAT, FAVORITE_SEATS } from "@feat/broadcast/renderer/seat/seats";
+import { DEFAULT_SEAT, FAVORITE_SEATS } from "@blipit/scene3d/renderer/seat/seats";
 import { theme } from "@shared/theme";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";

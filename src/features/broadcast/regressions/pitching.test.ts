@@ -1,8 +1,8 @@
-import { groundHeight } from "@feat/broadcast/field/ground";
-import { getMotionInfo } from "@feat/broadcast/motion";
-import { solePoint } from "@feat/broadcast/motion/reach";
-import { handPoint, sampleActor, toWorld } from "@feat/broadcast/timeline/sampling";
-import type { BallSegment } from "@feat/broadcast/timeline/types";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { getMotionInfo } from "@blipit/scene3d/motion";
+import { solePoint } from "@blipit/scene3d/motion/reach";
+import { handPoint, sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import { expect, it } from "vitest";
 
 import { degreesBetween, filmGame, label } from "./games.testHelper";
