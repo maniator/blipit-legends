@@ -451,12 +451,16 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     page,
     context,
   }) => {
-    const { panel } = await studioGame(page, context);
+    const { panel } = await studioGame(page, context, { secondsPerCharacter: 0.06 });
     await pressIn(panel, /^Download \(/);
-    await hearMore(page, 1, "studio");
-    await pressControl(page, "Pause");
-    await expectSilence(page);
-    await pressControl(page, "Resume");
+    // More than once, as a pause may happen to land at the very end of a clip.
+    for (let pause = 0; pause < 3; pause++) {
+      await hearMore(page, 1, "studio");
+      await pressControl(page, "Pause");
+      await expect.poll(() => lineOnAir(page), { timeout: 700, intervals: [100] }).toBeNull();
+      await expectSilence(page, 2000);
+      await pressControl(page, "Resume");
+    }
     await hearMore(page, 2, "studio");
     await leaveForAnotherApp(page);
     // Like a radio, unlike the device's voice, which browsers cut off there.

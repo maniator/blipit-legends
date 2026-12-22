@@ -149,6 +149,8 @@ export interface StudioOptions {
   starts?: "normally" | "never" | "crashes";
   /** The voice model stops for good after making this many clips. */
   clipsBeforeCrash?: number;
+  /** How long a clip plays. Real speech is about 0.06; the default hurries. */
+  secondsPerCharacter?: number;
 }
 
 const SPEECH_RATE = 24_000;
@@ -158,6 +160,7 @@ const runtime = ({
   effort = 0.05,
   starts = "normally",
   clipsBeforeCrash = 1e6,
+  secondsPerCharacter = 0.015,
 }: StudioOptions): string => `
 let clips = 0;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -175,7 +178,7 @@ export const InferenceSession = {
           setTimeout(() => { throw new Error("out of memory"); });
           await new Promise(() => {});
         }
-        const seconds = Math.max(0.4, input_ids.data.length * 0.015);
+        const seconds = Math.max(0.4, input_ids.data.length * ${secondsPerCharacter});
         await wait(seconds * ${effort} * 1000);
         const data = new Float32Array(Math.round(seconds * ${SPEECH_RATE}));
         for (let i = 0; i < data.length; i++) data[i] = 0.2 * Math.sin(i / 20);
