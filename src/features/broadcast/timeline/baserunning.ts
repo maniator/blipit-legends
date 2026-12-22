@@ -2,6 +2,7 @@ import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
+import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
 import type { Cosmetic } from "./cosmetic";
@@ -83,6 +84,10 @@ export const chooseSlide = (
   return hooks && roll < 0.8 ? "slide_hook" : "slide_feet";
 };
 
+/** The same for one runner on one play, whatever the speed of the picture and the outcome. */
+export const slideVariety = (event: PitchEvent | StealEvent, from: Bag | "batter"): Cosmetic =>
+  cosmeticFor(`slide:${event.before.gameInstanceId ?? ""}:${event.seq}:${from}`);
+
 /** What a slide puts on the bag, which is also where a tag goes. Left-handers slide mirrored. */
 export const slidesWith = (slide: Slide, side: "L" | "R") => {
   const left = side === "R";
@@ -90,10 +95,14 @@ export const slidesWith = (slide: Slide, side: "L" | "R") => {
   return left === (slide === "slide_hook") ? "footL" : "footR";
 };
 
-/** Where a slide meets a bag. Third lies wholly inside the line, so its near edge is farther in. */
+/**
+ * Where a slide meets a bag. Third lies wholly inside the line, so its near edge is farther in, and
+ * home is the plate itself, which lies in front of its point.
+ */
 const slideEdge = (to: Bag): GroundPoint => {
   const [x, z] = outerEdge(to);
-  return to === 2 ? [x + 0.24, z] : [x, z];
+  if (to === 2) return [x + 0.24, z];
+  return to === 3 ? [-0.08, -0.14] : [x, z];
 };
 
 /** Runs the bases, touching each one, and arrives exactly on time. */
@@ -237,5 +246,10 @@ export const settleOnBag = (draft: ScriptDraft, role: ActorRole, base: Bag, t: n
   const actor = draft.get(role);
   const spot = besideBag(base);
   const metres = distance(actor.where(t).at, spot);
-  actor.go({ t0: t, t1: t + metres / 1.9 + 0.3, via: [spot], yaw: yawToward(spot, [0, -14]) });
+  actor.go({
+    t0: t,
+    t1: t + Math.max(1, metres / 1.9 + 0.3),
+    via: [spot],
+    yaw: yawToward(spot, [0, -14]),
+  });
 };

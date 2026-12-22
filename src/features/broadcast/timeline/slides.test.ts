@@ -1,5 +1,5 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { getMotionInfo } from "@feat/broadcast/motion";
+import { getMotionExit, getMotionInfo } from "@feat/broadcast/motion";
 import { legBends, momentOf } from "@feat/broadcast/motion/testProbe";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -7,12 +7,20 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { chooseSlide, isSlide, slidesAgainst, slidesWith } from "./baserunning";
+import {
+  chooseSlide,
+  isSlide,
+  runBases,
+  slidesAgainst,
+  slidesWith,
+  slideVariety,
+} from "./baserunning";
 import { buildPlayScript } from "./buildScript";
 import { cosmeticFor } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
 import { sampleActor, toWorld } from "./sampling";
+import { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 import type { ActorTrack, PlayScript } from "./types";
@@ -68,6 +76,50 @@ describe("which slide", () => {
   });
 });
 
+describe("a slide in a run", () => {
+  const slideAt = (side: "L" | "R", roll: number) => {
+    const draft = new ScriptDraft();
+    const batter = draft.add({
+      role: "batter",
+      team: 0,
+      playerId: "p",
+      at: [0, 0],
+      yaw: 0,
+      idle: "stand",
+      side,
+      equipment: { glove: "none", head: "helmet" },
+    });
+    const vary = { ...cosmeticFor("x"), next: () => roll };
+    const slide = { against: "throw", vary } as const;
+    runBases(draft, "batter", {
+      from: "batter",
+      to: 1,
+      start: 1,
+      arrive: 9.5,
+      finish: "slide",
+      slide,
+    });
+    return batter.track.segments.find(({ motion }) => isSlide(motion))!;
+  };
+
+  it("touches the bag exactly when the runner is due", () => {
+    for (const roll of [0.1, 0.5, 0.7, 0.9]) {
+      const { motion, t0, offset } = slideAt("R", roll);
+      expect(t0 - offset + getMotionInfo(motion).markers.touch!).toBeCloseTo(9.5, 6);
+    }
+  });
+
+  it("is never a hook for someone who does everything the other way round", () => {
+    expect(slideAt("R", 0.7).motion).toBe("slide_hook");
+    expect(slideAt("L", 0.7).motion).toBe("slide_feet");
+  });
+});
+
+it("a catch out of the way moves the arm, not the catcher", () => {
+  const usual = getMotionExit("catcher_receive", { side: "R" });
+  expect(getMotionExit("catcher_receive", { side: "R", target: [0.8, 0.4, 0.9] })).toEqual(usual);
+});
+
 describe("what a runner is up against", () => {
   it("is a force only with every base behind them taken", () => {
     expect(slidesAgainst({ from: 0, to: 1 }, [1, 0, 0])).toBe("force");
@@ -119,7 +171,7 @@ const limbAt = ({ track, slide }: Seen, t: number): [number, number, number] => 
 const DRAWN: readonly GroundPoint[] = [
   bagSpot(1),
   [bagSpot(2)[0] + 0.323, bagSpot(2)[1]],
-  bagSpot(3),
+  [0, -0.2],
 ];
 const offBagBy = ([x, , z]: readonly number[]): number =>
   Math.min(...DRAWN.map((bag) => near([x, z], bag)));
@@ -160,15 +212,33 @@ describe("slides in whole games", () => {
     }
   });
 
-  it("say nothing about the call", () => {
-    for (const { event, slide, track } of realistic) {
-      if (event.kind !== "pitch") continue;
+  it("follow from what is known as the ball is hit, not from the call", () => {
+    for (const { id, event, slide, track } of realistic) {
+      if (event.kind !== "pitch" && event.kind !== "steal") continue;
       const from = track.role === "batter" ? "batter" : ((Number(track.role.at(-1)) - 1) as Bag);
       const { to, outAt } = event.moves.find((move) => move.from === from)!;
-      const bag = (to === "out" ? outAt : to === "home" ? 3 : to) as Bag;
-      const caught = /fly|line_out|pop_out/.test(event.result ?? "");
-      const against = caught ? "throw" : slidesAgainst({ from, to: bag }, event.before.baseLayout);
-      expect(picked(bag, against)).toContain(slide);
+      const caught = event.kind === "pitch" && /fly|line_out|pop_out/.test(event.result ?? "");
+      const bag =
+        event.kind === "steal"
+          ? (((from as Bag) + 1) as Bag)
+          : ((to === "out" ? outAt : to === "home" ? 3 : to) as Bag);
+      const against =
+        event.kind === "steal"
+          ? "steal"
+          : caught
+            ? "throw"
+            : slidesAgainst({ from, to: bag }, event.before.baseLayout);
+      const hooks = track.segments.find(({ motion }) => motion === slide)!.params.side === "R";
+      expect(slide, id).toBe(chooseSlide({ to: bag, against, hooks }, slideVariety(event, from)));
+    }
+  });
+
+  it("are over before the runner does anything else", () => {
+    for (const { id, slide, touch, track, script } of realistic) {
+      const { t1 } = track.segments.find(({ motion }) => motion === slide)!;
+      const { duration, markers } = getMotionInfo(slide);
+      const end = Math.min(script.duration, touch - markers.touch! + duration);
+      expect(t1, id).toBeGreaterThan(end - 0.05);
     }
   });
 
@@ -185,12 +255,12 @@ describe("slides in whole games", () => {
       let same = 0;
       for (const seen of quick) {
         const slow = realistic.slice(0, first).find(({ id }) => id === seen.id);
-        if (slow && seen.event.kind !== "steal") {
+        if (slow) {
           same += 1;
           expect(seen.slide, seen.id).toBe(slow.slide);
         }
       }
-      expect(same).toBeGreaterThan(2);
+      expect(same).toBeGreaterThan(5);
     }
   }, 60_000);
 });

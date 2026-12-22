@@ -211,6 +211,9 @@ export const getMotionInfo: GetMotionInfo = (name, params): MotionInfo => {
   return { duration, loop, markers: { ...markers } };
 };
 
+/** Reaching with these moves the whole body; a glove or a throwing arm reaches by itself. */
+const CARRIES = new Set<ContactKind>(["footL", "footR", "handL"]);
+
 /** How far a motion has carried the actor when it ends; the next motion starts from there. */
 export const getMotionExit = (name: MotionName, params: MotionParams): MotionExit => {
   if (isLocomotion(name)) return { x: 0, z: 0, yaw: 0 };
@@ -218,7 +221,7 @@ export const getMotionExit = (name: MotionName, params: MotionParams): MotionExi
   const { clip, contact } = clipFor(name, params, target);
   const exit = clip.exit ?? { x: 0, z: 0, yaw: 0 };
   let { x, z } = exit;
-  if (target && contact && clip.reach && clip.reach.with !== "bat") {
+  if (target && contact && clip.reach && CARRIES.has(clip.reach.with)) {
     const delta = sub(target, contact);
     const limit = Math.min(1, 0.6 / Math.max(1e-6, length(delta)));
     x += delta[0] * limit;

@@ -13,11 +13,11 @@ import {
   runBases,
   settleOnBag,
   slidesAgainst,
+  slideVariety,
 } from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
 import type { Cosmetic } from "./cosmetic";
-import { cosmeticFor } from "./cosmetic";
 import type { Bag } from "./fielding";
 import {
   bagSpot,
@@ -129,7 +129,7 @@ const slideFor = ({ event }: PlayContext, { from }: RunnerMove, to: Bag): Run["s
   against: CAUGHT.has(event.result ?? "")
     ? "throw"
     : slidesAgainst({ from, to }, event.before.baseLayout),
-  vary: cosmeticFor(`slide:${event.before.gameInstanceId ?? ""}:${event.seq}:${from}`),
+  vary: slideVariety(event, from),
 });
 
 const runTo = (

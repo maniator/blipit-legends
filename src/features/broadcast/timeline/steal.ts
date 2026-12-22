@@ -4,7 +4,7 @@ import { getMotionInfo } from "@feat/broadcast/motion";
 import type { StealEvent } from "@feat/gameplay/context/playEvents";
 
 import { throwTime } from "./ballistics";
-import { headIn, isSlide, runBases, settleOnBag, slidesWith } from "./baserunning";
+import { headIn, isSlide, runBases, settleOnBag, slidesWith, slideVariety } from "./baserunning";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf } from "./fielding";
@@ -65,7 +65,7 @@ export const playSteal = (
     arrive,
     finish: "slide",
     speed: 7,
-    slide: { against: "steal", vary },
+    slide: { against: "steal", vary: slideVariety(event, from) },
   });
   draft.throwTo({
     from: "C",
