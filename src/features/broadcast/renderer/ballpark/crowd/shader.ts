@@ -90,6 +90,20 @@ if (skin.z < 254.0) bone = bone * (skin.z / 255.0) + posed(skin.y) * (1.0 - skin
 #endif
 vec3 local = vec4(p, 1.0) * bone;
 vec3 localNormal = vec4(n, 0.0) * bone;
+// Nobody is built or sits quite like the photographed model: some are broader, and everyone leans
+// and turns a little their own way from the hips up.
+vec4 own = fract(worn.y * vec4(17.3, 29.9, 41.7, 53.1)) - 0.5;
+float above = clamp((local.y - 0.5) * 1.6, 0.0, 1.2);
+local.xz *= 1.08 + 0.22 * own.x * abs(own.x) * 2.0 * (1.0 - head) + 0.05 * (1.0 - head);
+#ifndef WALKING
+float twist = own.y * 0.55 * min(above, 1.0), ct = cos(twist), st = sin(twist);
+mat2 round_ = mat2(ct, -st, st, ct);
+local.xz = round_ * local.xz;
+localNormal.xz = round_ * localNormal.xz;
+local.x += own.z * 0.16 * above;
+local.z += own.w * 0.20 * above;
+local.y -= 0.05 * abs(own.w) * above;
+#endif
 #ifdef WALKING
 seat = spot;
 #endif
@@ -106,7 +120,12 @@ stood.y += gaze.w;
 vec3 crowdPosition = shown ? turnBody * stood + seat.xyz : seat.xyz;
 
 vRest = vec4(rest.xyz / UNITS, level);
-vMark = vec4(along, capped ? 1.0 : 0.0, part, smoothstep(-0.1, 0.75, local.y));
+// Neighbours, knees and the row in front keep the light off everything below the shoulders.
+float open_ = smoothstep(0.15, 1.15, local.y) * (1.0 - 0.3 * smoothstep(0.12, 0.3, abs(local.x)) * (1.0 - smoothstep(1.0, 1.25, local.y)));
+#ifdef WALKING
+open_ = 0.6 + 0.4 * open_;
+#endif
+vMark = vec4(along, capped ? 1.0 : 0.0, part, open_);
 vShirt = unpackColor(tone.x);
 vTrim = unpackColor(tone.y);
 vPlace = uv;
@@ -185,8 +204,12 @@ vec3 spectatorColor(out float gloss) {
       float light = (dot(c, vec3(0.3, 0.6, 0.1)) + 0.025) / (cloth + 0.025);
       if (kind < 6.5) c = mix(c, shirtColor(kind) * clamp(light, 0.3, 1.7), photo.a);
       c *= 0.86 + 0.28 * fract(vWear.y * 7.31) * step(vRest.w, 0.5);
+      // Washed and faded, some more than others.
+      c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.08 + 0.3 * fract(vWear.y * 11.7));
     } else if (part == 16.0) {
       gloss = 0.55;
+      // Under the jaw and round the neck.
+      c *= 0.55 + 0.45 * smoothstep(0.0, 0.3, vRest.w);
       // The brim shades the forehead and eyes.
       c *= 1.0 - 0.45 * vMark.y * step(0.0, vRest.z) * smoothstep(0.0, 0.35, vRest.w);
 #ifdef FAR_CAP
@@ -197,7 +220,7 @@ vec3 spectatorColor(out float gloss) {
     else if (photo.a < 0.45) discard;
 #endif
     // Cloth and skin reflect less of the light than their photographs suggest.
-    return c * 0.78 * (0.5 + 0.5 * vMark.w);
+    return c * 0.6 * (0.18 + 0.82 * vMark.w);
   }
   if (part == 7.0) { c = vShirt; if (vRest.z > 0.05 && length(vec2(vRest.x, (vMark.x - 0.34) * 0.11)) < 0.02) c = mix(c, vTrim, 0.85);
   } else if (part == 8.0) c = vShirt * (gl_FrontFacing ? 0.72 : 0.3);
@@ -207,7 +230,7 @@ vec3 spectatorColor(out float gloss) {
   else if (part == 12.0) c = vec3(0.55, 0.27, 0.1);
   else if (part == 13.0) c = mix(vec3(0.7, 0.55, 0.08), vShirt, 0.5);
   else c = vec3(0.6, 0.42, 0.05);
-  return c * 0.62 * (0.4 + 0.6 * vMark.w);
+  return c * 0.5 * (0.25 + 0.75 * vMark.w);
 }
 `;
 

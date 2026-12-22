@@ -196,8 +196,7 @@ export const respond = (m: Mind, r: Reaction, dice: number, style: number): Clip
               standClapLow: 8,
               standFolded: 8,
               standHips: 6,
-              forward: 26,
-              clapHigh: 8,
+              forward: 34,
             },
             style,
           )
