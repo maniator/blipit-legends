@@ -53,7 +53,7 @@ const LOOKS_ALIKE = 0.125;
 /** Main colors this light can't be told from a white home jersey, so the road jersey goes gray. */
 const PALE_LUMINANCE = 0.3;
 
-const HOME_WHITE = "#dddcd6";
+const HOME_WHITE = "#e9e8e4";
 const ROAD_GRAY = "#9ea2a7";
 const LETTER_WHITE = "#f5f5f2";
 const LETTER_BLACK = "#17181b";
@@ -134,15 +134,21 @@ export const matchupColors = (
   return [{ primary, secondary: away.primary }, home];
 };
 
-const readableOn = (background: string, ...candidates: string[]): string => {
-  const from = luminance(background);
-  const contrast = (color: string) => {
-    const to = luminance(color);
-    return (Math.max(from, to) + 0.05) / (Math.min(from, to) + 0.05);
-  };
-  return (
-    candidates.find((color) => contrast(color) > 2.2) ?? (from > 0.35 ? LETTER_BLACK : LETTER_WHITE)
-  );
+const contrast = (a: string, b: string): number => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+
+const readableOn = (background: string, color: string): string => {
+  if (contrast(background, color) > 2.2) return color;
+  return luminance(background) > 0.35 ? LETTER_BLACK : LETTER_WHITE;
+};
+
+/** The main color where it reads well, or else the clearer of the two. Same rule as in 3D games. */
+const letterColor = (jersey: string, { primary, secondary }: TeamColors): string => {
+  if (contrast(jersey, primary) >= 3) return primary;
+  const clearer = contrast(jersey, primary) > contrast(jersey, secondary) ? primary : secondary;
+  return readableOn(jersey, clearer);
 };
 
 export interface UniformColors {
@@ -154,17 +160,15 @@ export interface UniformColors {
 }
 
 /** White at home; the main color over gray pants on the road, or all gray if that color is pale. */
-export const uniformColors = (
-  { primary, secondary }: TeamColors,
-  site: "home" | "road",
-): UniformColors => {
+export const uniformColors = (colors: TeamColors, site: "home" | "road"): UniformColors => {
+  const { primary, secondary } = colors;
   const roadJersey = luminance(primary) < PALE_LUMINANCE ? primary : ROAD_GRAY;
   const jersey = site === "home" ? HOME_WHITE : roadJersey;
   return {
     cap: primary,
-    capLetter: readableOn(primary, secondary, LETTER_WHITE),
+    capLetter: readableOn(primary, secondary),
     jersey,
-    lettering: readableOn(jersey, primary, secondary, LETTER_WHITE),
+    lettering: letterColor(jersey, colors),
     pants: site === "home" ? HOME_WHITE : ROAD_GRAY,
   };
 };

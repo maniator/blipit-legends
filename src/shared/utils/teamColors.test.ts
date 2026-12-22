@@ -120,6 +120,11 @@ describe("uniformColors", () => {
     expect(road.jersey).toBe(road.pants);
   });
 
+  it("takes the clearer accent for letters when the main color is weak on the jersey", () => {
+    const home = uniformColors({ primary: "#f28c28", secondary: "#1d1d1f" }, "home");
+    expect(home.lettering).toBe("#1d1d1f");
+  });
+
   it("falls back to black or white letters when neither team color can be read", () => {
     expect(uniformColors({ primary: "#1d1d1f", secondary: "#0b2a5b" }, "road").lettering).toBe(
       "#f5f5f2",
