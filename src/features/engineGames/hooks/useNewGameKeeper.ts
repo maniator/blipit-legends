@@ -153,7 +153,11 @@ export const useNewGameKeeper = (
           if (opened.ok) void opened.keeper.drop();
           return null;
         }
-        if (!opened.ok) return opened;
+        if (!opened.ok) {
+          // The game on screen was this one, and nothing stores it any more.
+          if (gameRef.current && !keeperRef.current) setIsSaved(false);
+          return opened;
+        }
         leave();
         keeperRef.current = opened.keeper;
         const { setup: _setup, ...name } = opened.labels;

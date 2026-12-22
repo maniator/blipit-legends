@@ -53,11 +53,6 @@ File names are relative to `src/features/broadcast/`.
 
 Only crashes, lost data and wrong scores are still fixed in today's engine. Everything else goes on the list "Fixes that must carry over" in the [new engine PRD](../planning-artifacts/new-engine/prd.md), which is the only copy.
 
-Still to be added to that list, once [#374](https://github.com/maniator/blipit-legends/pull/374), which changes the same table, is merged. The first who edits the PRD after that moves them and deletes them here:
-
-- Every league game you leave is kept, and a save of one goes on in its season (story 16.14). The PRD has only the first half, under "Brought over from pull request 270".
-- A reload, also for a new version of the app, comes back to the same pitch, with an open decision still open (story 16.15).
-
 Idea, not decided: allow another manager decision in the same at-bat after a successful steal.
 
 ## Usage reports

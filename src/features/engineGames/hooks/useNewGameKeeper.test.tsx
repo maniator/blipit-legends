@@ -96,7 +96,14 @@ describe("useNewGameKeeper", () => {
     await page.start();
     await waitFor(async () =>
       expect(await SaveStore.listSaves()).toMatchObject([
-        { ...NAME, name: "Visitors vs Hosts · Inning 1", id: ID, onNewEngine: true, homeTeamId: "home", setup: MANAGEMENT },
+        {
+          ...NAME,
+          name: "Visitors vs Hosts · Inning 1",
+          id: ID,
+          onNewEngine: true,
+          homeTeamId: "home",
+          setup: MANAGEMENT,
+        },
       ]),
     );
   });

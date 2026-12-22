@@ -485,7 +485,7 @@ development_status:
   16-15-a-reload-brings-you-back-to-the-same-pitch:
     status: in-progress
     priority: P1
-    description: "Story 16.15: Loses progress today. Started, no pull request yet"
+    description: "Story 16.15: PR 417"
 
   epic-16-retrospective:
     status: optional

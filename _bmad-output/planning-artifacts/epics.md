@@ -555,6 +555,7 @@ The owner on 2026-12-22: the notice for a new version asked them to reload in th
 
 - **Done when:** After that reload, and any other, the game is on the pitch where it was, in Classic and 3D, exhibition and league, with an open manager decision still open. Each has a test.
 - **Also to try:** letting the notice wait for a break or the end of the game.
+- **Pull request:** [#417](https://github.com/maniator/blipit-legends/pull/417)
 
 ## Epic 17: Truer calls, hits and umpires
 

@@ -2,7 +2,7 @@ import * as React from "react";
 
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
-import type { NewEngine } from "@feat/gameplay/context/newEngine";
+import type { NewEngine, OpenedGame } from "@feat/gameplay/context/newEngine";
 import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
@@ -267,6 +267,65 @@ describe("GameInner — auto-save resume", () => {
     it("does not bring back a game whose save was deleted", async () => {
       await continueWith([at("save_other", 12)], { id: "save_gone" });
       expect(screen.getByText("pitch 12")).toBeInTheDocument();
+    });
+  });
+
+  describe("with a game on the new engine", () => {
+    afterEach(() => forgetLeftGame());
+
+    const PitchShown = () => <output>pitch {useGameContext().pitchKey}</output>;
+    const slot = makeAutoSaveSlot() as SaveRecord;
+    const gameAt = (id: string, pitchKey: number): OpenedGame => ({
+      ok: true,
+      game: { view: { ...makeState({ pitchKey }), gameInstanceId: id } },
+      keeper: makeIdleKeeper(id),
+      labels: { name: "A vs B", seed: SEED_STR, createdAt: 1, setup: slot.setup },
+      settled: false,
+    });
+    const resume = async (saves: SaveRecord[], open: NewEngine["open"]) => {
+      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+      vi.mocked(useSaveStore).mockReturnValue({ ...vi.mocked(useSaveStore)(), saves });
+      await act(async () => {
+        render(
+          <GameProviderWrapper newEngine={makeIdleEngine({ open })}>
+            <PitchShown />
+            <GameInner />
+          </GameProviderWrapper>,
+        );
+      });
+    };
+    const onNew: SaveRecord = { ...slot, id: "game_new", onNewEngine: true };
+
+    it("goes on with it", async () => {
+      await resume([onNew], async ({ id }) => gameAt(id, 33));
+      expect(await screen.findByText("pitch 33")).toBeInTheDocument();
+      expect(rngModule.restoreRng).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["elsewhere", "This game is open in another tab"],
+      ["newer", "This game was saved by a newer version of the app"],
+      ["damaged", "This game can't be opened"],
+    ] as const)("says why it can't be opened (%s)", async (why, title) => {
+      await resume([onNew], async () => ({ ok: false, why }));
+      expect(await screen.findByText(title)).toBeInTheDocument();
+    });
+
+    it("opens the next save when the game this tab played was deleted", async () => {
+      keepLeftGame({
+        id: "game_gone",
+        seed: slot.seed,
+        setup: slot.setup,
+        progressIdx: 57,
+        stateSnapshot: { state: slot.stateSnapshot!.state, rngState: null },
+        engineGame: { game: {}, stored: true } as LeftGame["engineGame"],
+      });
+      const open = vi.fn<NewEngine["open"]>(async ({ id }) =>
+        id === "game_gone" ? { ok: false, why: "missing" } : gameAt(id, 12),
+      );
+      await resume([onNew], open);
+      expect(await screen.findByText("pitch 12")).toBeInTheDocument();
+      expect(open.mock.calls.map(([{ id }]) => id)).toEqual(["game_gone", "game_new"]);
     });
   });
 

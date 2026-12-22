@@ -7,7 +7,12 @@
  */
 import { expect, type Page, test } from "@playwright/test";
 
-import { captureGameSignature, startGameViaPlayBall, waitForLogLines } from "../utils/helpers";
+import {
+  captureGameSignature,
+  openSavesModal,
+  startGameViaPlayBall,
+  waitForLogLines,
+} from "../utils/helpers";
 
 const panelOf = (page: Page) => page.getByTestId("manager-decision-panel");
 const logOf = (page: Page) => page.getByTestId("play-by-play-log");
@@ -185,5 +190,34 @@ test.describe("Manager Mode on the new engine", () => {
     };
     const first = await opening("review-1");
     expect(await opening(first.seed)).toEqual(first);
+  });
+});
+
+test.describe("Saved games on the new engine", () => {
+  test("a game has one save, which stays deleted until the player saves again", async ({
+    page,
+  }) => {
+    await startGameViaPlayBall(page, { seed: "one-save" });
+    await waitForLogLines(page, 5);
+    await openSavesModal(page);
+    const saves = page.getByTestId("saves-modal").getByTestId("load-save-button");
+    await expect(saves).toHaveCount(1);
+    await page.getByTestId("save-game-button").click();
+    await expect(saves).toHaveCount(1);
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await page
+      .getByTestId("saves-modal")
+      .getByRole("button", { name: /delete save/i })
+      .click();
+    await expect(saves).toHaveCount(0);
+    // The game plays on behind the window, and must not bring its save back.
+    const lines = page.locator("[data-log-index]");
+    const played = await lines.count();
+    await expect.poll(() => lines.count(), { timeout: 15_000 }).toBeGreaterThan(played + 3);
+    await expect(saves).toHaveCount(0);
+
+    await page.getByTestId("save-game-button").click();
+    await expect(saves).toHaveCount(1);
   });
 });
