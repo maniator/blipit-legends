@@ -22,9 +22,9 @@ const after = (from: PerspectiveCamera, to: PerspectiveCamera, dt = FRAME): numb
 
 describe("Swing", () => {
   it("streaks the park while a camera pans, by the time the shutter is open", () => {
-    expect(after(cameraAt(0), cameraAt(0.01))).toBeCloseTo(0.5);
+    expect(after(cameraAt(0), cameraAt(0.01))).toBeCloseTo(1 / 3);
     // On a slow device the camera covers more ground per picture; the streak stays as long.
-    expect(after(cameraAt(0), cameraAt(0.02), 2 * FRAME)).toBeCloseTo(0.25);
+    expect(after(cameraAt(0), cameraAt(0.02), 2 * FRAME)).toBeCloseTo(1 / 6);
   });
 
   it("never streaks across a cut", () => {

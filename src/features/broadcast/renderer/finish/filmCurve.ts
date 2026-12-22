@@ -8,7 +8,7 @@ import { CustomToneMapping, ShaderChunk } from "three";
  */
 const KNEE = 0.55;
 /** Pulls light and shade apart around the tone of sunlit grass, as a camera's contrast does. */
-const CONTRAST = 1.25;
+const CONTRAST = 1.38;
 const PIVOT = 0.18;
 /** Multiplies light before the power, so that the pivot stays where it is. */
 const GAIN = PIVOT ** (1 - CONTRAST);

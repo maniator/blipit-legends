@@ -181,7 +181,9 @@ void main() {
 
   vec2 slide = plain.a > 0.99 ? slideAt(vUv, z) : vec2(0.0);
   float streak = length(slide / vec2(texel.x / texel.y, 1.0));
-  float smear = max(smoothstep(0.0006, 0.0016, soft), smoothstep(0.0012, 0.0030, streak));
+  // Slightly soft people stay as they are: smearing would dissolve them into a streaking park.
+  float least = mix(0.0022, 0.0006, plain.a);
+  float smear = max(smoothstep(least, least + 0.001, soft), smoothstep(0.0012, 0.0030, streak));
   if (smear > 0.0) {
     // Four looks between the pixels of the half-size blur leave no trace of its pattern.
     vec4 sum = vec4(0.0);
@@ -205,10 +207,10 @@ void main() {
   color *= 1.0 - dot(q, q) * 0.2;
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
-  // A broadcast grade: a little more color, warm lights, cool shadows.
+  // A broadcast grade: a little less color than the eye sees, cool shadows.
   vec3 c = gl_FragColor.rgb;
   float y = dot(c, LUMA);
-  c = mix(vec3(y), c, 1.05);
+  c = mix(vec3(y), c, 0.95);
   c *= mix(vec3(0.98, 0.997, 1.025), vec3(1.0), smoothstep(0.02, 0.35, y));
   gl_FragColor.rgb = clamp(c, 0.0, 1.0);
   #include <colorspace_fragment>

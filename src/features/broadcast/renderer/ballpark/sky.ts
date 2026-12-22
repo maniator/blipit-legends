@@ -46,9 +46,9 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#6c7a52",
     skyLight: "#b9d3f0",
     skyFill: 0.16,
-    environment: 0.78,
+    environment: 0.74,
     fogColor: "#b4cbdf",
-    fogDensity: 0.0014,
+    fogDensity: 0.0009,
     floodlights: 0,
   },
   sunset: {
@@ -63,9 +63,9 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     ground: "#57553f",
     skyLight: "#b4c4e4",
     skyFill: 0.55,
-    environment: 1.35,
+    environment: 1.2,
     fogColor: "#b9a6a4",
-    fogDensity: 0.0014,
+    fogDensity: 0.0008,
     floodlights: 0.55,
   },
   night: {
@@ -82,7 +82,7 @@ export const ATMOSPHERES: Record<TimeOfDay, Atmosphere> = {
     skyFill: 0.8,
     environment: 0.8,
     fogColor: "#141b2c",
-    fogDensity: 0.002,
+    fogDensity: 0.0014,
     floodlights: 1,
   },
 };

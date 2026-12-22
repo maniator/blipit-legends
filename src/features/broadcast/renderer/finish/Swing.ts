@@ -1,8 +1,8 @@
 import type { PerspectiveCamera } from "three";
 import { Matrix4, Vector3 } from "three";
 
-/** Seconds the shutter stays open: half of one television field. */
-const SHUTTER = 1 / 120;
+/** Seconds the shutter stays open: a third of one television field, usual for sport. */
+const SHUTTER = 1 / 180;
 /** Between two pictures of one camera; anything beyond is a cut to another one. */
 const CUT = { metres: 1.5, cosine: Math.cos((7 * Math.PI) / 180), zoom: 1.25 };
 
