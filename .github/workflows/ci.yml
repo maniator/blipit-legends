@@ -36,19 +36,28 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The job still runs and passes, because a required check that never reports blocks the merge.
+      - name: Check for a documents-only pull request
+        id: changes
+        run: node scripts/docs-only.mjs
+
       - name: Use Node.js
+        if: steps.changes.outputs.docs-only != 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
+        if: steps.changes.outputs.docs-only != 'true'
         run: corepack enable
 
       - name: Install dependencies
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn install
 
       # A part covers too little to judge by itself: `build` holds the total to the limits.
       - name: Test
+        if: steps.changes.outputs.docs-only != 'true'
         run: >-
           yarn vitest run --coverage --shard=${{ matrix.part }}/6
           --reporter=default --reporter=github-actions --reporter=blob
@@ -57,6 +66,7 @@ jobs:
           --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
 
       - name: Keep this part's report
+        if: steps.changes.outputs.docs-only != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: unit-report-${{ matrix.part }}
@@ -75,18 +85,27 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The job still runs and passes, because a required check that never reports blocks the merge.
+      - name: Check for a documents-only pull request
+        id: changes
+        run: node scripts/docs-only.mjs
+
       - name: Use Node.js
+        if: steps.changes.outputs.docs-only != 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
+        if: steps.changes.outputs.docs-only != 'true'
         run: corepack enable
 
       - name: Install dependencies
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn install
 
       - name: Typecheck and test packages
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn packages:check
 
   build:
@@ -111,24 +130,35 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The job still runs and passes, because a required check that never reports blocks the merge.
+      - name: Check for a documents-only pull request
+        id: changes
+        run: node scripts/docs-only.mjs
+
       - name: Use Node.js
+        if: steps.changes.outputs.docs-only != 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
+        if: steps.changes.outputs.docs-only != 'true'
         run: corepack enable
 
       - name: Install dependencies
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn install
 
       - name: Typecheck source files
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn typecheck
 
       - name: Typecheck E2E tests
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn typecheck:e2e
 
       - name: Collect the parts
+        if: steps.changes.outputs.docs-only != 'true'
         uses: actions/download-artifact@v4
         with:
           pattern: unit-report-*
@@ -136,10 +166,11 @@ jobs:
           merge-multiple: true
 
       - name: Coverage of all parts together
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn vitest run --merge-reports=${{ github.workspace }}/unit-report --coverage --reporter=dot
 
       - name: Upload coverage report
-        if: always()
+        if: always() && steps.changes.outputs.docs-only != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
@@ -147,4 +178,5 @@ jobs:
           retention-days: 30
 
       - name: Build
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn build

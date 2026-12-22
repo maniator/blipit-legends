@@ -43,6 +43,8 @@ export const PageHeader = styled.div`
 
 /** Consistent back-navigation button used across all route-level screens. */
 export const BackBtn = styled.button`
+  overflow-wrap: anywhere;
+  text-align: left;
   background: transparent;
   color: ${({ theme }) => theme.colors.textHint};
   border: none;

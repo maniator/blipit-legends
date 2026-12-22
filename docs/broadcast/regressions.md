@@ -36,6 +36,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Tag on a steal reaches behind the back                  | `regressions/tags`                                   |
 | Pitcher lands above the dirt of the mound               | `timeline/smoothness`, `regressions/pitching`        |
 | Catcher's sign hand in the thigh, signs cut off         | `regressions/ownBody`, `regressions/pitching`        |
+| Hand closed on a ball that is not in it                 | `regressions/grip`                                   |
 | Ball goes through the glove                             | `regressions/glove`                                  |
 | Ball clips in the glove, off the bat and on the ground  | `regressions/clipping`                               |
 | Pitch thrown while the last runner is leaving           | `timeline/fieldReady`                                |
@@ -70,6 +71,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Someone else's back in a close-up                       | `regressions/blocked`, `renderer/cameras/clearView`  |
 | Cameras perfectly still, too many cuts                  | `regressions/telecast`                               |
 | Page cannot scroll, controls cut off on phones          | `e2e/tests/broadcast.spec.ts`                        |
+| "FINAL/10" touches the score on phones                  | `e2e/tests/broadcast.spec.ts`                        |
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                         |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
 

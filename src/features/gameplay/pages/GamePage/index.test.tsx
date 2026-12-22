@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Provide a controllable useBlocker mock so individual tests can override it.
 const mockUseBlocker = vi.fn(
@@ -48,8 +48,11 @@ vi.mock("@feat/gameplay/components/Game", () => ({
 }));
 
 import type { AppShellOutletContext } from "@feat/gameplay/components/AppShell";
+import { lastLeagueGameId } from "@feat/leagues/storage/keptLeagueGame";
 
 import GamePage from "./index";
+
+vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({ lastLeagueGameId: vi.fn(() => null) }));
 
 const mockCtx: AppShellOutletContext = {
   onStartGame: vi.fn(),
@@ -74,6 +77,7 @@ function renderGamePage(initialPath = "/game", state: unknown = null, ctx = mock
       <Routes>
         <Route element={<Outlet context={ctx} />}>
           <Route path="/game" element={<GamePage />} />
+          <Route path="/game/league/sg_1" element={<div data-testid="league-game-page" />} />
           <Route path="/exhibition/new" element={<div data-testid="new-game-page" />} />
         </Route>
       </Routes>
@@ -82,6 +86,21 @@ function renderGamePage(initialPath = "/game", state: unknown = null, ctx = mock
 }
 
 describe("GamePage", () => {
+  describe("when a league game was played last", () => {
+    beforeEach(() => vi.mocked(lastLeagueGameId).mockReturnValue("sg_1"));
+    afterEach(() => vi.mocked(lastLeagueGameId).mockReturnValue(null));
+
+    it("hands over to that game's own page", () => {
+      renderGamePage();
+      expect(screen.getByTestId("league-game-page")).toBeInTheDocument();
+    });
+
+    it("still opens the game or save it was given", () => {
+      renderGamePage("/game", { pendingGameSetup: null, pendingLoadSave: { id: "save_1" } });
+      expect(screen.getByTestId("game-mock")).toBeInTheDocument();
+    });
+  });
+
   it("renders the Game component", () => {
     renderGamePage();
     expect(screen.getByTestId("game-mock")).toBeInTheDocument();
