@@ -47,11 +47,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   let arriving = false;
   /** The recordings are here and will be used, though nobody has said anything yet. */
   let expected = false;
+  const kindNow = () => (onRecordings || expected ? "recorded" : current().kind);
   const switchKind = (next: boolean) => {
     const before = onRecordings || expected;
     expected = false;
     onRecordings = next;
-    if (next !== before) onKindChange?.(next ? "recorded" : current().kind, "");
+    if (next !== before) onKindChange?.(kindNow(), "");
   };
   // A game that is continued may be silent for a long time. The page has to know before then
   // whether its announcers can go on behind another app.
@@ -67,7 +68,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     studio = null;
     onStudio = false;
     if (hopeless) rememberSlowDevice();
-    onKindChange?.(backup.kind, reason);
+    onKindChange?.(kindNow(), reason);
     old.dispose();
   };
 
@@ -78,7 +79,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     opened = true;
     if (prefer !== "auto" || pack?.getState().status !== "ready") return;
     if (isSlowDevice()) {
-      queueMicrotask(() => onKindChange?.(backup.kind, TOO_SLOW));
+      queueMicrotask(() => onKindChange?.(kindNow(), TOO_SLOW));
     } else {
       onStudio = backup.kind === "silent";
       studio = createNeuralEngine({
@@ -89,7 +90,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
           betweenPlays(() => {
             if (onStudio || !studio) return;
             onStudio = true;
-            onKindChange?.("neural", "");
+            onKindChange?.(kindNow(), "");
           }),
       });
     }
@@ -98,12 +99,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
 
   return {
     get kind() {
-      return onRecordings || expected ? "recorded" : current().kind;
+      return kindNow();
     },
     async whenReady(signal: AbortSignal) {
       // With the announcers off there is nothing to fetch for.
       if (!muted) await recordings?.ready();
-      if (recordings?.covers()) return;
+      if (recordings?.covers()) return expectRecordings();
       await current().whenReady(signal);
     },
     prepare(line: BoothLine, signal: AbortSignal) {

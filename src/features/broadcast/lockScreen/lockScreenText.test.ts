@@ -31,6 +31,8 @@ describe("lockScreenText", () => {
     ["Lakewood Legends", "Riverside Rockets", "Legends 4, Rockets 3"],
     ["Arizona Diamondbacks", "Riverside Rockets", "ARI 4, RIV 3"],
     ["Mesa Foxes", "Harbor Foxes", "MES 4, HAR 3"],
+    ["Dallas Scorpions", "Dallas Stallions", "Scorpions 4, Stallions 3"],
+    ["Mesa Foxes", "Mesquite Foxes", "Mesa Foxes 4, Mesquite Foxes 3"],
   ])("keeps both scores in sight (%s, %s)", (away, home, expected) => {
     const names: [string, string] = [away, home];
     const worn = teamLooks({ teams: ["a", "b"], teamLabels: names });

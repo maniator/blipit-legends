@@ -22,7 +22,10 @@ const scoreLine = (
   const [visitors, hosts] = labels.map((label) => spokenTeam(label).bare);
   const named = `${visitors} ${away}, ${hosts} ${home}`;
   if (visitors !== hosts && named.length <= TITLE_FITS) return named;
-  return `${looks[0].abbreviation} ${away}, ${looks[1].abbreviation} ${home}`;
+  const [first, second] = looks.map(({ abbreviation }) => abbreviation);
+  if (first !== second) return `${first} ${away}, ${second} ${home}`;
+  // Two teams from one city: a title that may be cut off beats one that names the same team twice.
+  return visitors !== hosts ? named : `${labels[0]} ${away}, ${labels[1]} ${home}`;
 };
 
 /** The game in the two lines a lock screen has for a song and its artist. */
