@@ -59,7 +59,8 @@ it.each(["auto", "behind_pitcher"] as const)(
   "closes in on the fans who get a foul ball, when it stays to look (%s)",
   (chosen) => {
     let looked = 0;
-    for (const seed of [42, 11, 7]) {
+    // As many games as it takes to see enough of them.
+    for (let seed = 42; seed < 72 && looked <= 5; seed++) {
       let stage: Stage | null = null;
       for (const event of playGame(seed).events) {
         const script = buildPlayScript(event, { stage, pacing: "realistic" });

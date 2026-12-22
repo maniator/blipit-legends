@@ -6,6 +6,7 @@ import type { PlayEvent, ShiftEvent, SubstitutionEvent } from "@feat/gameplay/co
 import { headIn } from "./baserunning";
 import { battingSide } from "./cast";
 import { lastPart, wayOut } from "./dugoutWay";
+import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
 import { castFor, fieldSpot } from "./stage";
@@ -72,16 +73,25 @@ export const changePitcher = (
 const STROLL = 1.7;
 
 /** The hitter due up goes back and someone else walks out with a bat. */
-export const pinchHit = (draft: ScriptDraft, event: SubstitutionEvent, pacing: Shown): number => {
-  const seconds = LENGTH[pacing].pinch;
+export const pinchHit = (
+  draft: ScriptDraft,
+  event: SubstitutionEvent,
+  { stage, pacing }: { stage: Stage | null; pacing: Shown },
+): number => {
   const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
   if (leaving) headIn(draft, leaving.track.role, { t: 0.3, team: event.team });
   const deck: GroundPoint = [dugoutSpot(event.team)[0] * 0.45, 3];
-  // Only as much of the way as a stroll with the bat covers, and time for a swing after it.
+  // Up from their seat, if the last picture showed them in it.
+  const seat = stage?.players.find((p) => p.team === event.team && p.playerId === event.inId)?.at;
+  const way = [...(seat ? [seat] : []), ...wayOut(event.team, "relief"), deck];
   const swing = getMotionInfo("bat_loosen").duration + 0.1;
+  const all = routeLength(way) / STROLL + 0.7 + swing;
+  // Only as much of the way as a stroll with the bat covers, and time for a swing after it.
+  const usual = LENGTH[pacing].pinch;
+  const seconds = seat && pacing === "realistic" ? Math.max(usual, all) : usual;
   const swings = seconds > swing + 3;
   const walk = swings ? seconds - swing : seconds * 0.8;
-  const [start, ...via] = lastPart([...wayOut(event.team, "relief"), deck], (walk - 0.6) * STROLL);
+  const [start, ...via] = lastPart(way, (walk - 0.6) * STROLL);
   const hitter = draft.add({
     role: "relief",
     team: event.team,
