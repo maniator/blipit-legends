@@ -14,8 +14,8 @@ export const CROUCH = {
   hips: [0, 26, 0],
   chest: [0, 20, 0],
   look: [0, 1.2, 18],
-  footL: [0.42, 0, 0.1, 34, 9, 0],
-  footR: [-0.42, 0, 0.02, -36, 9, 0],
+  footL: [0.42, 0, 0.1, 34, 9, 5],
+  footR: [-0.42, 0, 0.02, -36, 9, 9],
 };
 /** Pocket open to the pitcher, fingers up, elbow bent and clear of the knee. */
 export const mittOut = pin("l", [0.06, 0.62, 0.52], {

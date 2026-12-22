@@ -116,6 +116,6 @@ it("hard throws come over the top with a whole arm, tosses do not", () => {
 it("the catcher sits wide with level thighs and the mitt out in front", () => {
   expect(crouches.length).toBeGreaterThan(200);
   expect(crouches.filter(({ hips, knees }) => hips > knees - 0.03)).toEqual([]);
-  expect(crouches.filter(({ apart }) => apart < 0.5)).toEqual([]);
+  expect(crouches.filter(({ apart }) => apart < 0.6)).toEqual([]);
   expect(crouches.filter(({ glove }) => glove < 0.4)).toEqual([]);
 });
