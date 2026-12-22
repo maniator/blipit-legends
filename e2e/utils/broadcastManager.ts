@@ -2,15 +2,18 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "fs";
 import path from "path";
 
+import { ASKED_WHEN, type Question } from "./decisionMoments";
 import { computeSaveSignature, importTeamsFixture, resetAppState, skipDrawing } from "./helpers";
 
 /** Starting points and gestures shared by the Manager Mode in 3D tests. */
 
 export type View = "classic" | "broadcast";
-export type SavedState = Record<string, unknown> & { pendingDecision: unknown };
 export interface Scenario {
+  /** What the manager is asked first. */
+  question?: Question;
   /** Who the viewer manages: 0 is the visitors, who are batting. */
   managedTeam?: 0 | 1;
+  decisionValues?: Record<string, unknown>;
   managerMode?: boolean;
   /** Replaces parts of the saved game. */
   state?: Record<string, unknown>;
@@ -75,11 +78,17 @@ export const loadScenario = async (page: Page, scenario: Scenario = {}): Promise
   const file = path.resolve(__dirname, "../fixtures/pending-decision-pinch-hitter.json");
   const save = JSON.parse(readFileSync(file, "utf8"));
   const { setup, stateSnapshot } = save.header;
-  Object.assign(stateSnapshot.state, BASE, scenario.state);
+  const moment = ASKED_WHEN[scenario.question ?? "pinch hitter"];
+  Object.assign(stateSnapshot.state, BASE, moment.state, scenario.state);
   stateSnapshot.state.playerOverrides = stateSnapshot.state.playerOverrides.map(
     (known: object, team: number) => ({ ...known, ...EXTRA_PLAYERS[team] }),
   );
-  setup.managedTeam = scenario.managedTeam ?? 0;
+  setup.managedTeam = scenario.managedTeam ?? moment.managedTeam ?? 0;
+  setup.decisionValues = {
+    ...setup.decisionValues,
+    ...moment.decisionValues,
+    ...scenario.decisionValues,
+  };
   setup.managerMode = scenario.managerMode ?? true;
   await resetAppState(page);
   await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");

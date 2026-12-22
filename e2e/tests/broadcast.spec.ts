@@ -142,7 +142,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
 
   test("a steal decision fits every screen", async ({ page }) => {
     await enter3D(page);
-    await loadDecision(page, { kind: "steal", base: 1, successPct: 74 });
+    await loadDecision(page, "steal");
     await expectGoodLayouts(page);
   });
 
@@ -171,7 +171,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
   }) => {
     await enter3D(page, { camera: "free" });
     // The score box grows when the bases are pressed to see who is on.
-    await loadDecision(page, { kind: "steal", base: 1, successPct: 74 });
+    await loadDecision(page, "steal");
     await page.keyboard.press("k");
     await page.getByTestId("manager-decision-panel").getByRole("button", { name: "Skip" }).click();
     await page.getByTestId("broadcast-scorebug").getByRole("button").click();
@@ -399,12 +399,12 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       " ",
     );
     await loadDecision(page, undefined, {
+      isAsked: false,
       editState: (state) => {
         const named = (ids: string[]) =>
           Object.fromEntries(ids.map((id, i) => [id, { nickname: `Leo ${surnames[i]}` }]));
         const [away, home] = state.lineupOrder as string[][];
         Object.assign(state, {
-          pendingDecision: null,
           inning: 1,
           atBat: 0,
           outs: 0,
@@ -425,9 +425,10 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await fastForward(page);
     await pauseOn(page, ["inning", "due"]);
     await loadDecision(page, undefined, {
+      isAsked: false,
       editState: (state) => {
         const innings = Array.from({ length: 11 }, () => 1);
-        Object.assign(state, { pendingDecision: null, inning: 12, outs: 2, strikes: 2 });
+        Object.assign(state, { inning: 12, outs: 2, strikes: 2 });
         Object.assign(state, { inningRuns: [innings, innings], score: [11, 11] });
       },
     });
@@ -438,9 +439,10 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await enter3D(page);
     for (const inning of [9, 18]) {
       await loadDecision(page, undefined, {
+        isAsked: false,
         editState: (state) => {
           const innings = Array.from({ length: inning }, () => 1);
-          Object.assign(state, { pendingDecision: null, gameOver: true, atBat: 1, inning });
+          Object.assign(state, { gameOver: true, atBat: 1, inning });
           Object.assign(state, { inningRuns: [innings, innings], score: [12, 13] });
         },
       });

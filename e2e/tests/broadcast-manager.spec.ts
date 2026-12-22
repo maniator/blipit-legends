@@ -33,12 +33,11 @@ const SCREENS = {
   desktop: { viewport: { width: 1280, height: 800 } },
 };
 
-const SHIFT = { managedTeam: 1, state: { pendingDecision: { kind: "defensive_shift" } } } as const;
-const BUNT = { state: { outs: 0, pendingDecision: { kind: "bunt" } } };
+const SHIFT = { question: "shift" } as const;
+const BUNT = { question: "bunt" } as const;
 /** Nobody on base and an early inning, so no decision interrupts. */
 const QUIET = {
   state: {
-    pendingDecision: null,
     inning: 3,
     inningRuns: [
       [0, 2],
@@ -47,7 +46,6 @@ const QUIET = {
     baseLayout: [0, 0, 0],
     baseRunnerIds: [null, null, null],
     outs: 0,
-    defensiveShiftOffered: true,
   },
 };
 

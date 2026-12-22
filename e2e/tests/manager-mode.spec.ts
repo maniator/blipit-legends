@@ -1,12 +1,12 @@
 import { expect, type Locator, test } from "@playwright/test";
 
+import type { Question } from "../utils/decisionMoments";
 import {
-  type Decision,
   importDecision,
+  type LoadDecisionOptions,
   loadFixture,
   resetAppState,
   startGameViaPlayBall,
-  waitForLogLines,
 } from "../utils/helpers";
 
 test.describe("Manager Mode", () => {
@@ -194,38 +194,27 @@ test.describe("Manager Mode", () => {
   ] as const;
 
   /** The tallest panel there is: long names, and a tired batter. */
-  const TIRED_BATTER = {
-    kind: "pinch_hitter",
-    teamIdx: 0,
-    lineupIdx: 2,
-    pitcherHandedness: "R",
-    currentBatterMatchupDeltaPct: -4,
-    currentBatterPlateAppearances: 4,
-    currentBatterFatigueContactPenalty: 2,
-    currentBatterFatiguePowerPenalty: 2,
-    candidates: ["vis_ph1", "vis_ph2"].map((id, i) => ({
-      id,
-      name: `Maximiliano Featherstonehaugh-Villanueva ${i + 1}`,
-      position: "LF",
-      contactMod: 10,
-      powerMod: 0,
-      matchupDeltaPct: 6,
-    })),
+  const TIRED_BATTER: LoadDecisionOptions = {
+    editState: (state) => {
+      const [away] = state.playerOverrides as Record<string, { nickname: string }>[];
+      for (const id of ["vis_ph1", "vis_ph2"])
+        away[id].nickname = `Maximiliano Featherstonehaugh-Villanueva ${id.at(-1)}`;
+      state.batterPlateAppearances = [{ vis_b2: 4 }, {}];
+    },
   };
 
-  // The away team is at bat, and a walk is for the manager in the field to decide.
-  const DECISIONS: [string, Decision, 0 | 1][] = [
-    ["pinch hitter for a tired batter", TIRED_BATTER, 0],
-    ["intentional walk or steal", { kind: "ibb_or_steal", base: 1, successPct: 81 }, 1],
+  const DECISIONS: [string, Question, LoadDecisionOptions?][] = [
+    ["pinch hitter for a tired batter", "pinch hitter", TIRED_BATTER],
+    ["intentional walk", "intentional walk"],
   ];
 
-  for (const [name, decision, managedTeam] of DECISIONS) {
+  for (const [name, question, options] of DECISIONS) {
     test(`everything is in reach on phones: ${name}`, async ({ page }, testInfo) => {
       // It sets its own sizes, so one Chromium and one WebKit project are enough.
       test.skip(!["desktop", "iphone-15"].includes(testInfo.project.name));
       await page.setViewportSize({ width: 390, height: 664 });
       await page.clock.install();
-      await importDecision(page, decision, { managedTeam });
+      await importDecision(page, question, options);
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toBeVisible({ timeout: 10_000 });
       // Stops the ten-second countdown, so that every size sees the same decision.
@@ -256,7 +245,7 @@ test.describe("Manager Mode", () => {
   test("a substitution can be made on a small phone while a decision waits", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
     await page.clock.install();
-    await importDecision(page, TIRED_BATTER);
+    await importDecision(page, "pinch hitter", TIRED_BATTER);
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
     // The clock runs on until it is told to stop, which takes a slow machine a while.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
@@ -269,10 +258,9 @@ test.describe("Manager Mode", () => {
     }
   });
 
-  test("pinch hitter decision shows handedness matchup context", async ({ page }, testInfo) => {
-    // Today's engine shows the numbers of the save, the new one works them out from the players.
-    const onNewEngine = testInfo.project.name === "new-engine";
-    const [current, lefty, righty] = onNewEngine ? ["-5%", "+8%", "-5%"] : ["-4%", "+6%", "-2%"];
+  test("pinch hitter decision shows handedness matchup context", async ({ page }) => {
+    // Worked out from the players, not taken from the save.
+    const [current, lefty, righty] = ["-5%", "+8%", "-5%"];
     await loadFixture(
       page,
       "pending-decision-pinch-hitter-handedness.json",

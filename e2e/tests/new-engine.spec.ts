@@ -288,6 +288,8 @@ test.describe("League games on the new engine", () => {
 });
 
 test.describe("Games that were started on the old engine", () => {
+  // A service worker would hand out the file that a test takes away.
+  test.use({ serviceWorkers: "block" });
   type Kept = {
     engineGame?: { stored: boolean };
     stateSnapshot: { state: { inning: number; score: [number, number]; pitchKey: number } };
@@ -303,8 +305,10 @@ test.describe("Games that were started on the old engine", () => {
           "null",
       )
     `);
-  const useNewEngine = (page: Page, on: boolean) =>
-    page.evaluate((value) => localStorage.setItem("_newEngine", value), on ? "1" : "0");
+  const ENGINE = /engineAdapter-.*\.js/;
+  /** Without the new engine's file the earlier one plays, as it did before the update. */
+  const loseNewEngine = (page: Page) => page.route(ENGINE, (route) => route.abort());
+  const getNewEngine = (page: Page) => page.unroute(ENGINE);
 
   const oldSavesLeft = (page: Page) =>
     page.evaluate(async () => {
@@ -350,7 +354,7 @@ test.describe("Games that were started on the old engine", () => {
   });
 
   test("a save moves by itself when the app was updated", async ({ page }) => {
-    await useNewEngine(page, false);
+    await loseNewEngine(page);
     await importTeamsFixture(page, "pr-regression-teams.json");
     await startGameViaPlayBall(page, { seed: "before-import" });
     await importSaveFromFixture(page, "pr-regression-inning8-save.json");
@@ -358,7 +362,7 @@ test.describe("Games that were started on the old engine", () => {
     expect((await gameNow(page))?.engineGame).toBeUndefined();
     expect(await oldSavesLeft(page)).toBeGreaterThan(0);
 
-    await useNewEngine(page, true);
+    await getNewEngine(page);
     // A save that was used just now stays, because another tab may still be playing it.
     await page.clock.setSystemTime(Date.now() + 60 * 60 * 1000);
     await page.goto("/saves");
@@ -372,7 +376,7 @@ test.describe("Games that were started on the old engine", () => {
   });
 
   test("a league game goes on from the pitch where it was left", async ({ page }) => {
-    await useNewEngine(page, false);
+    await loseNewEngine(page);
     await createMixedManagedSeason(page, { name: "Harbor Summer" });
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
@@ -380,7 +384,7 @@ test.describe("Games that were started on the old engine", () => {
     const left = (await gameNow(page))!;
     expect(left.engineGame).toBeUndefined();
 
-    await useNewEngine(page, true);
+    await getNewEngine(page);
     await page.reload();
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => !!(await gameNow(page))?.engineGame).toBe(true);
