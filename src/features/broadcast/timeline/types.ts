@@ -222,6 +222,8 @@ export interface Shot {
   size?: FigureSize;
   /** Starts wider than `size` and closes in gently. On the pitching shot, starts on the infield. */
   opens?: boolean;
+  /** Metres from the middle of the plate that a replayed pitch crosses it, toward first base. */
+  pitchX?: number;
 }
 
 export interface BattedDirection {

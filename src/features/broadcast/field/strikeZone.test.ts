@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BALL_RADIUS } from "./geometry";
-import { pitchPoint } from "./strikeZone";
+import { pitchPoint, zoneBox } from "./strikeZone";
 
 describe("pitchPoint", () => {
   it("puts the middle of the zone over the plate, between the knees and the chest", () => {
@@ -23,6 +23,16 @@ describe("pitchPoint", () => {
       pitchPoint({ x: 1, y: 1 }, scale, 0)[1] - pitchPoint({ x: 1, y: -1 }, scale, 0)[1];
     expect(height(1.05)).toBeGreaterThan(height(0.95));
     expect(pitchPoint({ x: 1, y: 0 }, 1.05, 0)[0]).toBe(pitchPoint({ x: 1, y: 0 }, 0.95, 0)[0]);
+  });
+
+  it("draws a box as wide as the plate and taller than wide, by the hitter's height", () => {
+    for (const metres of [1.75, 1.83, 1.93]) {
+      const { left, right, top, bottom } = zoneBox(metres / 1.83);
+      expect(right - left).toBeCloseTo(17 * 0.0254, 3);
+      expect(top).toBeCloseTo(0.535 * metres, 3);
+      expect(bottom).toBeCloseTo(0.27 * metres, 3);
+      expect(top - bottom).toBeGreaterThan((right - left) * 1.07);
+    }
   });
 
   it("never puts a pitch under the ground", () => {

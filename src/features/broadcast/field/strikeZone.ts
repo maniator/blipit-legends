@@ -4,7 +4,10 @@ import { BALL_RADIUS, type Vec3 } from "./geometry";
 
 /** Height of an athlete whose scale is 1, metres. */
 const REFERENCE_HEIGHT = 1.83;
-/** Where the zone starts and ends, as shares of the batter's height, as the big leagues measure it. */
+/**
+ * Where the zone starts and ends, as shares of the batter's height: the big leagues' own numbers
+ * since 2026. For a hitter of six feet that is 17 inches wide and 19 inches tall.
+ */
 const ZONE_BOTTOM = 0.27;
 const ZONE_TOP = 0.535;
 /** The plate is 17 inches wide, and a ball that only touches the edge of it is a strike. */
@@ -21,7 +24,8 @@ const LOWEST = BALL_RADIUS * 2;
 export const pitchPoint = ({ x, y }: PitchLocation, heightScale: number, z: number): Vec3 => {
   const height = REFERENCE_HEIGHT * heightScale;
   const middle = ((ZONE_TOP + ZONE_BOTTOM) / 2) * height;
-  const half = ((ZONE_TOP - ZONE_BOTTOM) / 2) * height;
+  // Touching the top or the bottom is enough as well.
+  const half = ((ZONE_TOP - ZONE_BOTTOM) / 2) * height + BALL_RADIUS;
   return [x * HALF_WIDTH, Math.max(LOWEST, middle + y * half), z];
 };
 

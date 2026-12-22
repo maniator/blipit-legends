@@ -30,6 +30,8 @@ export interface ShotContext {
   ballLive: boolean;
   /** Ground point the shot is about when it follows nobody. */
   focus: GroundPoint | null;
+  /** Where a replayed pitch crosses the plate, metres toward first base from its middle. */
+  pitchX?: number;
   battingTeam: 0 | 1;
   /** The screen is taller than it is wide. */
   upright: boolean;
@@ -146,16 +148,29 @@ const pitching: Frame = (context) => {
 /** How close a play at a base is seen while its umpire makes the call. */
 const WITH_UMPIRE = 0.88;
 
+/** Metres of air beside the ball at the edge of the picture. */
+const BESIDE_BALL = 0.14;
+
+/**
+ * Zone, hitter and ball close up, tall enough for pitches in the dirt and over the head. A phone
+ * is too narrow for the zone in the middle and the hitter beside it, so they share the picture,
+ * which gets wider for a pitch far off the other side.
+ */
+const plateZone: Frame = ({ upright, focus, pitchX = 0 }) => {
+  const position = STATIONS.low_center;
+  if (!upright) return { position, target: [0, 0.88, CONTACT_Z], span: [2.8, 1.7] };
+  const [width, height] = [1.6, 2.1];
+  const hitter = focus?.[0] ?? 0;
+  const middle = hitter * 0.32;
+  const away = -Math.sign(hitter);
+  const more = Math.max(0, pitchX * away + BESIDE_BALL - (middle * away + width / 2));
+  const target: Vec3 = [middle + (away * more) / 2, 0.75, CONTACT_Z];
+  return { position, target, span: [width + more, height], whole: true };
+};
+
 const FRAMES: Record<ShotKind, Frame> = {
   center_field: pitching,
-  // Tall enough for pitches in the dirt and over the head. A phone is too narrow for the zone in
-  // the middle and the hitter beside it, so they share the picture.
-  plate_zone: ({ upright, focus }) => ({
-    position: STATIONS.tight_center,
-    target: upright ? [(focus?.[0] ?? 0) * 0.32, 0.75, CONTACT_Z] : [0, 0.88, CONTACT_Z],
-    span: upright ? [1.6, 2.1] : [2.8, 1.7],
-    whole: upright,
-  }),
+  plate_zone: plateZone,
   behind_plate: fixed([1.6, 3.6, 13.5], [0, 1.3, -14], [13, 9]),
   behind_pitcher: fixed([1.9, 2.6, -26.5], [0, 1.05, 0], [6.5, 4.6]),
   wide: () => ({ position: [-9, 20, 36.5], target: [1.5, 0, -24], span: [46, 25] }),

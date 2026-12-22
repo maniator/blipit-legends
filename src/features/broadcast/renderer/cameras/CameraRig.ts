@@ -1,3 +1,4 @@
+import { thrownPitch } from "@feat/broadcast/closePitch/thrownPitch";
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import { sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript, Shot, ShotKind } from "@feat/broadcast/timeline/types";
@@ -25,9 +26,11 @@ const clipShot = ({ script, shot, time, elapsed = time }: View): Shot | null => 
   if (!shot) return null;
   // Rounded, or the start would creep with every frame and look like a new shot.
   const t = Math.round((time - elapsed) * 1000) / 1000;
-  const batter = shot.kind === "plate_zone" && script.actors.find(({ role }) => role === "batter");
-  // Which side of the plate the hitter is on decides where the zone goes in the picture.
-  return batter ? { ...shot, t, focus: sampleRoot(batter, t).at } : { ...shot, t };
+  const pitch = shot.kind === "plate_zone" && thrownPitch(script);
+  const batter = script.actors.find(({ role }) => role === "batter");
+  if (!pitch || !batter) return { ...shot, t };
+  // The hitter's side of the plate, and how far off it the pitch was, decide the framing.
+  return { ...shot, t, focus: sampleRoot(batter, t).at, pitchX: pitch.at(pitch.cross)[0] };
 };
 
 const REPLAY_ANGLES: ShotKind[] = ["behind_plate", "infield_action", "infield_high"];
