@@ -28,6 +28,7 @@ import {
 } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
+import { usePitchingPlans } from "@feat/broadcast/hooks/usePitchingPlans";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { Laundry } from "@feat/broadcast/renderer/scene/dirt";
@@ -186,6 +187,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
   React.useEffect(() => director.setFromStands(watching === "seat"), [director, watching]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
+  const plans = usePitchingPlans(live.teams, manager.tuning.values.aiPitchingChangeAggressiveness);
+  React.useEffect(() => director.setPlans(plans), [director, plans]);
 
   React.useEffect(() => {
     if (status.phase === "failed") onUnavailable(status.reason);

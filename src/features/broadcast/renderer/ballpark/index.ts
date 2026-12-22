@@ -140,6 +140,7 @@ const assemble = (
     },
     setPortrait: board.setPortrait,
     setLivePicture: board.setLivePicture,
+    openGate: fences.openGate,
     keepClear: crowd.keepClear,
     setReducedMotion: (reduced) => {
       still = reduced;

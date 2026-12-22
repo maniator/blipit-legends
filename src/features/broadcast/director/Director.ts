@@ -1,4 +1,5 @@
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
+import type { PitchingPlans } from "@feat/broadcast/timeline/bullpen";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
 import type { Cue, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
@@ -138,6 +139,7 @@ export class Director {
   private replayPaused = false;
   private pacing: Pacing;
   private fromStands = false;
+  private plans: PitchingPlans | undefined;
   private subscribers = new Set<() => void>();
   private current: DirectorSnapshot;
 
@@ -280,7 +282,12 @@ export class Director {
   standBy(event: PlayEvent): void {
     const pacing = this.pacing === "instant" ? "realistic" : this.pacing;
     this.script = attempt("setting the field", () =>
-      buildPlayScript(event, { stage: null, pacing, fromStands: this.fromStands }),
+      buildPlayScript(event, {
+        stage: null,
+        pacing,
+        fromStands: this.fromStands,
+        plans: this.plans,
+      }),
     );
     this.time = this.script?.duration ?? 0;
     this.nextCue = this.script?.cues.length ?? 0;
@@ -310,13 +317,14 @@ export class Director {
   private startNext(): void {
     const event = this.queue.shift();
     if (!event || this.pacing === "instant") return;
-    const { script: last, time, pacing, fromStands } = this;
+    const { script: last, time, pacing, fromStands, plans } = this;
     const script = attempt("building a play", () => {
       const joining = !last || last.event.kind === "session";
       return buildPlayScript(event, {
         stage: joining ? this.stage : stageAfter(last, time),
         pacing,
         fromStands,
+        plans,
       });
     });
     if (!script) {
@@ -445,6 +453,11 @@ export class Director {
   /** Counts from the next play on: the one being shown is already cast. */
   setFromStands(fromStands: boolean): void {
     this.fromStands = fromStands;
+  }
+
+  /** From the next play on, the bullpens get ready the way these managers would have them. */
+  setPlans(plans: PitchingPlans): void {
+    this.plans = plans;
   }
 
   setPacing(pacing: Pacing): void {
