@@ -524,6 +524,43 @@ describe("season names", () => {
   });
 });
 
+describe("managing a team in a generated season", () => {
+  const start = (managedTeamIndex?: number) =>
+    store.quickStart({
+      masterSeed: "managed",
+      dhEnabled: true,
+      autogenOptions: { count: MINI_TEAM_COUNT, theme: "classic", parity: "balanced" },
+      managedTeamIndex,
+    });
+  const managedTeam = async (id: string) =>
+    (await db.seasons.findOne(id).exec())!.userCustomTeamId ?? null;
+
+  it("starts with the chosen generated team", async () => {
+    const chosen = await start(3);
+    expect(chosen.userCustomTeamId).toBe(chosen.leagues[0].teamIds[3]);
+  });
+
+  it("can begin in a running season, once", async () => {
+    const { id } = await start();
+    expect(await managedTeam(id)).toBeNull();
+    const [first, second] = await store.getSeasonTeams(id);
+
+    await store.manageTeam(id, first.id);
+    expect(await managedTeam(id)).toBe(first.customTeamId);
+    await expect(store.manageTeam(id, second.id)).rejects.toThrow("has a managed team");
+    expect(await managedTeam(id)).toBe(first.customTeamId);
+  });
+
+  it("is refused in a season that is over and for a team that is not in it", async () => {
+    const { id } = await start();
+    const [team] = await store.getSeasonTeams(id);
+    await expect(store.manageTeam(id, "st_other")).rejects.toThrow("not in season");
+    await (await db.seasons.findOne(id).exec())!.patch({ status: "abandoned" });
+    await expect(store.manageTeam(id, team.id)).rejects.toThrow("is over");
+    expect(await managedTeam(id)).toBeNull();
+  });
+});
+
 describe("a season with a team that is gone", () => {
   it("does not start, and leaves nothing behind", async () => {
     await insertTeam(db, "ct_here", "Here");

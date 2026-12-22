@@ -67,18 +67,46 @@ test.describe("League QA — mixed-mode wizard validation", () => {
       }
       await page.locator('input[type="checkbox"]').first().check();
 
-      // Advance through steps 2→4 (STEP_ORDER=[1,2,3,5,6]: after the step-1→2
-      // advance above, 3 more Next clicks land on Review: 2→3, 3→5, 5→6).
-      for (let step = 2; step <= 4; step++) {
+      // Seed and Review are left.
+      for (let step = 2; step <= 3; step++) {
         await advanceWizardStep(page);
       }
 
-      // Step 6 (review): managed-team select must be visible, Create must be disabled.
-      await expect(page.getByTestId("managed-team-select")).toBeVisible({ timeout: 10_000 });
+      // Step 6 (review): managed-team list must be visible, Create must be disabled.
+      await expect(page.getByTestId("managed-team-options")).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId("create-season-button")).toBeDisabled();
-      await expect(page.getByText("Please select which team you will manage.")).toBeVisible();
+      await expect(page.getByText("Choose the team you will manage, or just watch.")).toBeVisible();
     },
   );
+});
+
+// ---------------------------------------------------------------------------
+// Managing a team when every team is generated
+// ---------------------------------------------------------------------------
+
+test.describe("League QA — managing a generated team", () => {
+  test("can be chosen in the setup", { tag: "@league" }, async ({ page }) => {
+    await createAutogenSeason(page, { manage: true });
+    await expect(page.getByTestId("managed-team")).toContainText("Your team:");
+    await page.getByTestId("simulate-day-button").click();
+    await page.getByTestId("play-next-game-button").click();
+    await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("can be chosen after a day of watching", { tag: "@league" }, async ({ page }) => {
+    await createAutogenSeason(page);
+    await page.getByTestId("simulate-day-button").click();
+    await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 60_000 });
+
+    await page.getByTestId("pick-team-select").selectOption({ index: 1 });
+    await page.getByTestId("pick-team-button").click();
+    await expect(page.getByTestId("managed-team")).toBeFocused();
+    await page.getByTestId("simulate-day-button").click();
+    await expect(page.getByTestId("play-next-game-button")).toBeVisible({ timeout: 60_000 });
+
+    await page.reload();
+    await expect(page.getByTestId("managed-team")).toBeVisible({ timeout: 15_000 });
+  });
 });
 
 // ---------------------------------------------------------------------------

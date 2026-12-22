@@ -75,19 +75,33 @@ export const SeedInput = styled.input`
   }
 `;
 
-export const FieldSelect = styled.select`
-  width: 100%;
-  background: ${({ theme }) => theme.colors.bgInput};
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  color: ${({ theme }) => theme.colors.textPrimary};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.s10};
-  font-family: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.md};
+export const TeamFieldset = styled.fieldset`
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+`;
 
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 1px;
+export const TeamLegend = styled.legend`
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  color: ${({ theme }) => theme.colors.textHint};
+  padding: 0;
+  margin-bottom: ${({ theme }) => theme.spacing.xs};
+`;
+
+export const TeamGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  column-gap: ${({ theme }) => theme.spacing.md};
+`;
+
+export const TeamOption = styled(RadioOption)`
+  min-height: 40px;
+  min-width: 0;
+
+  & span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 `;
 

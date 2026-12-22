@@ -44,6 +44,47 @@ async function withFreePlayerIds(
 }
 
 /**
+ * Works out what saving the generated teams will do, without saving anything.
+ *
+ * @throws When a team that would be used again is playing in another active season.
+ */
+async function planTeams(db: BallgameDb, generated: GeneratedLeagueTeam[], chosenIds: string[]) {
+  const store = makeCustomTeamStore(() => Promise.resolve(db));
+  const existing = await store.listCustomTeams({ includeArchived: true, withRoster: false });
+  const takenNames = new Set(existing.map(fullName));
+  const lockedIds = await getLockedTeamIds(db);
+
+  const savedCopies = generated.map((team) => {
+    const copies = existing.filter((t) => !chosenIds.includes(t.id) && isSavedCopy(t, team));
+    const free = copies.find(({ id }) => !lockedIds.has(id));
+    if (!free && copies.length > 0) {
+      throw new Error(
+        `The ${copies[0].city} ${copies[0].name} are playing in another season. Finish or abandon it first, or pick another seed.`,
+      );
+    }
+    return free;
+  });
+
+  return generated.map((team, i) => {
+    const saved = savedCopies[i];
+    if (saved) return { team, saved, name: saved.name };
+    const name = freeName(team, takenNames);
+    takenNames.add(fullName({ city: team.city, name }));
+    return { team, saved, name };
+  });
+}
+
+/** The names, with the city, that `saveGeneratedTeams` will give these teams. */
+export async function namesOfGeneratedTeams(
+  db: BallgameDb,
+  generated: GeneratedLeagueTeam[],
+  chosenIds: string[] = [],
+): Promise<string[]> {
+  const plan = await planTeams(db, generated, chosenIds);
+  return plan.map(({ team, name }) => `${team.city} ${name}`);
+}
+
+/**
  * Saves the teams generated for a new season and returns their ids, in order.
  *
  * It never replaces a team: earlier seasons and career stats still refer to the old ones.
@@ -59,25 +100,11 @@ export async function saveGeneratedTeams(
   chosenIds: string[] = [],
 ): Promise<string[]> {
   const store = makeCustomTeamStore(() => Promise.resolve(db));
-  const existing = await store.listCustomTeams({ includeArchived: true, withRoster: false });
-  const takenNames = new Set(existing.map(fullName));
-  const lockedIds = await getLockedTeamIds(db);
-
-  // Look at all teams before saving any, so that an error leaves nothing behind.
-  const savedCopies = generated.map((team) => {
-    const copies = existing.filter((t) => !chosenIds.includes(t.id) && isSavedCopy(t, team));
-    const free = copies.find(({ id }) => !lockedIds.has(id));
-    if (!free && copies.length > 0) {
-      throw new Error(
-        `The ${copies[0].city} ${copies[0].name} are playing in another season. Finish or abandon it first, or pick another seed.`,
-      );
-    }
-    return free;
-  });
+  // Planned for all teams before saving any, so that an error leaves nothing behind.
+  const plan = await planTeams(db, generated, chosenIds);
 
   const ids: string[] = [];
-  for (const [i, team] of generated.entries()) {
-    const saved = savedCopies[i];
+  for (const { team, saved, name } of plan) {
     if (saved) {
       // The app may have been closed before the players were saved.
       const hasPlayers = await db.players.findOne({ selector: { teamId: saved.id } }).exec();
@@ -89,8 +116,6 @@ export async function saveGeneratedTeams(
       ids.push(saved.id);
       continue;
     }
-    const name = freeName(team, takenNames);
-    takenNames.add(fullName({ city: team.city, name }));
     const { id, ...input } = team;
     await store.createCustomTeam(
       { ...input, name, roster: await withFreePlayerIds(db, team.roster) },
