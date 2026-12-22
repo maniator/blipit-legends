@@ -49,7 +49,11 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
       : undefined,
     firstUp: due[0]?.last,
   };
-  const score = pbp(deck.draw(BREAK.LINE_AT_BREAK, tokens), "engaged", PRIORITY.score);
+  const where =
+    deck.draw(BREAK.LINE_AT_BREAK, tokens) ??
+    deck.draw(BREAK.LEADER_AT_BREAK, tokens) ??
+    deck.draw(BREAK.POINT_AT_BREAK, tokens);
+  const score = pbp(where, "engaged", PRIORITY.score);
   const half: Moment[] = [
     ...(runs > 0 ? ["break_runs" as const] : quiet ? ["break_quiet" as const] : []),
   ];

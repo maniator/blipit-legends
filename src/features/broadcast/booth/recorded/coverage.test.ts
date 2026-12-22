@@ -48,6 +48,34 @@ it("knows the last names that the game gives its players", () => {
   expect(unknown).toEqual([]);
 });
 
+it(
+  "tells who leads at the breaks, also when the score is not recorded",
+  { timeout: 60_000 },
+  () => {
+    const breaks = [3, 4, 5, 6].flatMap((seed) => {
+      const initial = makeNamedMatchup(seed);
+      const { events } = playGame(seed, initial);
+      return airGame(events, initial, { style: "television", pacing: "realistic", library }).filter(
+        ({ beat, lines }) => beat === "half_break" && walts(lines).length > 0,
+      );
+    });
+    expect(breaks.length).toBeGreaterThan(30);
+    const texts = breaks.map(({ lines }) => lines.map(({ text }) => text).join(" "));
+    expect(texts.filter((text) => /coming to bat|is next|Here/.test(text)).length).toBeGreaterThan(
+      10,
+    );
+
+    const nameless = breaks.filter(({ event, lines }) => {
+      const [away, home] = event.before.score;
+      return (
+        away !== home &&
+        lines.some(({ text }) => /And that's the (middle|end) of the \w+\.$/.test(text))
+      );
+    });
+    expect(nameless.map(({ event }) => event.before.score)).toEqual([]);
+  },
+);
+
 describe.each([
   ["television", "realistic"],
   ["television", "fast"],

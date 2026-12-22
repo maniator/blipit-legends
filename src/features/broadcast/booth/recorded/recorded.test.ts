@@ -217,6 +217,22 @@ describe("a broadcast spoken from recordings", () => {
     engine.dispose();
   });
 
+  it("does not forget a name that was said while it was saving", async () => {
+    vi.useFakeTimers();
+    const recordings = forOneGame(await open());
+    const engine = createVoiceEngine({ output: speaker().output, recordings });
+    const say = (text: string) =>
+      engine.speak(said(text, recordings.find("play_by_play", text)), never());
+    for (let i = 0; i < 12; i++) await say("Foul ball.");
+    await vi.advanceTimersByTimeAsync(500);
+    await say("Here's Nash.");
+    await vi.advanceTimersByTimeAsync(120_000);
+    await say("Foul ball.");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(saved.has(absolute(`${HERE}nash.mp3`))).toBe(true);
+    engine.dispose();
+  });
+
   it("skips a line that cannot be fetched and offers only what the device has", async () => {
     const recordings = forOneGame(await open());
     recordings

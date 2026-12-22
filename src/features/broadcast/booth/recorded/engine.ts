@@ -96,9 +96,12 @@ export const createRecordedVoice = (
   const keepTheRest = async () => {
     if (saved || saving || ++heard < LINES_BEFORE_SAVING) return;
     saving = true;
+    const wanted = names.size;
     const known = library.all();
     const urls = known.filter((url) => !library.isName(url) || names.has(url));
-    saved = await saveClips({ urls, list: library.list, known }, quiet).catch(() => false);
+    const done = await saveClips({ urls, list: library.list, known }, quiet).catch(() => false);
+    // A name said in the meantime is for the next round.
+    saved = done && names.size === wanted;
     saving = false;
   };
 
