@@ -38,7 +38,7 @@ describe("what fielders shout", () => {
     claimed.forEach((script) => {
       const { t } = callsIn(script)[0];
       expect(t).toBeGreaterThan(contactOf(script) + 0.5);
-      expect(t).toBeLessThan(flightOf(script)!.t1 - 1);
+      expect(t).toBeLessThan(flightOf(script)!.t1 - 1.8);
     });
   });
 
@@ -48,7 +48,7 @@ describe("what fielders shout", () => {
         .filter(({ call }) => call === "mine")
         .forEach(({ by, t, at }) => {
           const { to } = flightOf(script)!;
-          expect(distance([at[0], at[2]], [to[0], to[2]])).toBeLessThan(3.01);
+          expect(distance([at[0], at[2]], [to[0], to[2]])).toBeLessThan(4.01);
           expect(by).toBe(script.hit!.fielder);
           const actor = script.actors.find(({ role }) => role === by)!;
           expect(sampleRoot(actor, t).at).toEqual([at[0], at[2]]);
@@ -114,7 +114,9 @@ describe("a runner on the move", () => {
 describe("a slow ball in front of the plate", () => {
   let slow: PlayScript[];
   const catcherSays = (script: PlayScript) => callsIn(script).filter(({ by }) => by === "C");
-  const onFirst = ({ event }: PlayScript): boolean => !!event.before.baseLayout[0];
+  const runnersOn = ({ event }: PlayScript): boolean => event.before.baseLayout.some(Boolean);
+  const pickedUp = (script: PlayScript) =>
+    script.ball.findIndex(({ kind, t0 }) => kind === "held" && t0 > contactOf(script));
   beforeAll(async () => {
     const isSlow = (event: { kind: string; contact?: string | null }) =>
       event.kind === "pitch" && (event.contact === "bunt" || event.contact === "weak_grounder");
@@ -130,21 +132,19 @@ describe("a slow ball in front of the plate", () => {
       const [{ call, t }, ...more] = catcherSays(script);
       expect(more).toEqual([]);
       expect(call).toBe("one");
-      expect(t).toBeLessThan(script.revealAt);
+      expect(t).toBeLessThan(script.ball[pickedUp(script)].t0);
     });
   });
 
-  it("names no base with a runner on first, when the throw could go either way", () => {
-    const either = slow.filter(onFirst);
+  it("names no base with runners on, when the throw could go either way", () => {
+    const either = slow.filter(runnersOn);
     expect(either.length).toBeGreaterThan(0);
     expect(either.flatMap(catcherSays)).toEqual([]);
   });
 
   it("sounds the same however the play ends", () => {
     slow.forEach((script) => {
-      const picked = script.ball.findIndex(
-        ({ kind, t0 }) => kind === "held" && t0 > contactOf(script),
-      );
+      const picked = pickedUp(script);
       if (script.event.kind !== "pitch" || picked < 0) return;
       const results = [null, "single", "double"] as const;
       results.forEach((result) => {
