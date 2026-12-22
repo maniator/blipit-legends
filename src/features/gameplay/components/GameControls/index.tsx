@@ -277,7 +277,7 @@ const GameControls: React.FunctionComponent<Props> = ({
       )}
       {!inBroadcast && gameStarted && managerMode && (
         <React.Suspense fallback={null}>
-          <DecisionPanel strategy={strategy} />
+          <DecisionPanel strategy={strategy} countdownPaused={paused} />
         </React.Suspense>
       )}
     </>

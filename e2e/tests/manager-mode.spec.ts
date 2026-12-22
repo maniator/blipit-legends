@@ -48,6 +48,39 @@ test.describe("Manager Mode", () => {
     await expect(page.getByTestId("manager-decision-panel")).not.toBeVisible({ timeout: 5_000 });
   });
 
+  test("a waiting decision waits as long as the game is paused", async ({ page }) => {
+    await page.clock.install();
+    await loadFixture(page, "pending-decision.json");
+    const panel = page.getByTestId("manager-decision-panel");
+    await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
+
+    await page.getByTestId("pause-play-button").click();
+    await expect(panel).toContainText("timer paused");
+    const left = await panel.getByRole("progressbar").getAttribute("aria-valuenow");
+    await page.clock.runFor(30_000);
+    await expect(panel.getByRole("progressbar")).toHaveAttribute("aria-valuenow", left!);
+
+    await page.getByTestId("pause-play-button").click();
+    await expect(panel).toContainText("auto-skip");
+    await page.clock.runFor(12_000);
+    await expect(panel).not.toBeVisible();
+  });
+
+  test("a waiting decision waits while Decision Tuning covers it on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.install();
+    await loadFixture(page, "pending-decision.json");
+    const panel = page.getByTestId("manager-decision-panel");
+    await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
+
+    await page.getByRole("button", { name: /Decision Tuning/ }).click();
+    await expect(panel).toContainText("timer paused");
+    await page.clock.runFor(30_000);
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toContainText("auto-skip");
+  });
+
   test("pinch hitter decision shows handedness matchup context", async ({ page }) => {
     await loadFixture(
       page,
