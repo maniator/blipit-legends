@@ -108,7 +108,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({
   );
   const lossStory =
     lostBefore?.winner && lostBefore.loser
-      ? ` and lost ${lostBefore.wins[lostBefore.loser]}–${lostBefore.wins[lostBefore.winner]} to ${nameOf(lostBefore.winner)} in ${roundInText(lostBefore.round, "the")}`
+      ? ` and lost ${lostBefore.wins[lostBefore.loser]}–${lostBefore.wins[lostBefore.winner]} to ${nameOf(lostBefore.winner)} in ${roundInText(season, lostBefore.round, "the")}`
       : "";
   const managedStory =
     managed?.record.id === record.id

@@ -203,7 +203,13 @@ describe("LeagueGamePage", () => {
   it("a semifinal leads back to the playoffs", async () => {
     vi.mocked(loadLeagueGame).mockResolvedValue({
       ...openGame,
-      playoff: { round: "semi1", number: 2, bestOf: 3, story: "Tied 1–1." },
+      playoff: {
+        round: "semi1",
+        name: "Semifinal, game 2",
+        number: 2,
+        bestOf: 3,
+        story: "Tied 1–1.",
+      },
       playersSide: null,
     });
     openPage(null, "s_1:semi1:2");
@@ -225,7 +231,13 @@ describe("LeagueGamePage", () => {
     beforeEach(() => {
       vi.mocked(loadLeagueGame).mockResolvedValue({
         ...openGame,
-        playoff: { round: "final", number: 2, bestOf: 3, story: "Owls lead 1–0." },
+        playoff: {
+          round: "final",
+          name: "The final, game 2",
+          number: 2,
+          bestOf: 3,
+          story: "Owls lead 1–0.",
+        },
         playersSide: 1,
       });
       vi.mocked(loadStarterChoices).mockResolvedValue([
@@ -266,7 +278,7 @@ describe("LeagueGamePage", () => {
     it("doesn't ask when the player's team isn't in it", async () => {
       vi.mocked(loadLeagueGame).mockResolvedValue({
         ...openGame,
-        playoff: { round: "final", number: 1, bestOf: 3, story: "" },
+        playoff: { round: "final", name: "The final, game 1", number: 1, bestOf: 3, story: "" },
         playersSide: null,
       });
       openPage({ choice: "watch" });

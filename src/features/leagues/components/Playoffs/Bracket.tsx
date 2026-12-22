@@ -2,7 +2,12 @@ import * as React from "react";
 
 import type { PlayoffRound, PlayoffSeries } from "@blipit/league";
 import TeamName from "@feat/leagues/components/TeamName";
-import { ROUND_NAMES } from "@feat/leagues/utils/playoffNames";
+import {
+  leagueNameOf,
+  roundNames,
+  type SeasonLeagues,
+  withThe,
+} from "@feat/leagues/utils/playoffNames";
 import type { SeasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 
 import {
@@ -18,6 +23,7 @@ import {
 } from "./styles";
 
 type Props = {
+  season: SeasonLeagues;
   series: PlayoffSeries[];
   /** Whether each league has playoffs of its own before the final. */
   hasLeagues: boolean;
@@ -26,19 +32,21 @@ type Props = {
 };
 
 interface Tree {
-  name: string | null;
+  /** Its place among the season's leagues, or null when the season has only one. */
+  league: 0 | 1 | null;
   semifinals: [PlayoffRound, PlayoffRound];
   final: PlayoffRound;
 }
 
-const ONE_LEAGUE: Tree[] = [{ name: null, semifinals: ["semi1", "semi2"], final: "final" }];
+const ONE_LEAGUE: Tree[] = [{ league: null, semifinals: ["semi1", "semi2"], final: "final" }];
 const TWO_LEAGUES: Tree[] = [
-  { name: "East League", semifinals: ["east-semi1", "east-semi2"], final: "east-final" },
-  { name: "West League", semifinals: ["west-semi1", "west-semi2"], final: "west-final" },
+  { league: 0, semifinals: ["east-semi1", "east-semi2"], final: "east-final" },
+  { league: 1, semifinals: ["west-semi1", "west-semi2"], final: "west-final" },
 ];
 
 type BoxProps = Pick<Props, "namesOf" | "isPlayers"> & {
   round: PlayoffRound;
+  title: string;
   one: PlayoffSeries | undefined;
   /** One level under the heading before it. */
   titleAs: "h3" | "h4";
@@ -50,6 +58,7 @@ type BoxProps = Pick<Props, "namesOf" | "isPlayers"> & {
 const Box: React.FunctionComponent<BoxProps> = ({
   round,
   one,
+  title,
   titleAs,
   slots,
   placeOf,
@@ -62,7 +71,7 @@ const Box: React.FunctionComponent<BoxProps> = ({
       slots;
   return (
     <BracketBox $column={round.includes("semi") ? 1 : 2}>
-      <BracketTitle as={titleAs}>{ROUND_NAMES[round].title}</BracketTitle>
+      <BracketTitle as={titleAs}>{title}</BracketTitle>
       <BracketTeams>
         {teams.map(({ id, from }) =>
           id === null ? (
@@ -96,14 +105,17 @@ const Box: React.FunctionComponent<BoxProps> = ({
 };
 
 /** Who meets whom, and how many games each team has won. */
-const Bracket: React.FunctionComponent<Props> = ({ series, hasLeagues, ...rest }) => {
+const Bracket: React.FunctionComponent<Props> = ({ season, series, hasLeagues, ...rest }) => {
+  // Under the name of its league, a series doesn't need to repeat it.
+  const leagueName = (league: Tree["league"]) => league !== null && leagueNameOf(season, league);
   const seriesOf = new Map(series.map((one) => [one.round, one]));
   const winnerOf = (round: PlayoffRound) => seriesOf.get(round)?.winner ?? null;
   const trees = hasLeagues ? TWO_LEAGUES : ONE_LEAGUE;
 
   return (
     <div data-testid="playoff-bracket">
-      {trees.map(({ name, semifinals, final }) => {
+      {trees.map(({ league, semifinals, final }) => {
+        const name = leagueName(league);
         const [first, second] = semifinals.map((round) => seriesOf.get(round));
         const seeds = [first?.higherSeed, second?.higherSeed, second?.lowerSeed, first?.lowerSeed];
         const placeOf = (id: string) => seeds.indexOf(id) + 1;
@@ -115,6 +127,7 @@ const Bracket: React.FunctionComponent<Props> = ({ series, hasLeagues, ...rest }
                 <Box
                   key={round}
                   round={round}
+                  title={`Semifinal ${round.slice(-1)}`}
                   one={seriesOf.get(round)}
                   titleAs={name ? "h4" : "h3"}
                   slots={[]}
@@ -124,6 +137,7 @@ const Bracket: React.FunctionComponent<Props> = ({ series, hasLeagues, ...rest }
               ))}
               <Box
                 round={final}
+                title={name ? "League final" : "The final"}
                 one={seriesOf.get(final)}
                 titleAs={name ? "h4" : "h3"}
                 slots={semifinals.map((round, i) => ({
@@ -142,11 +156,12 @@ const Bracket: React.FunctionComponent<Props> = ({ series, hasLeagues, ...rest }
           <BracketLeague>For the title</BracketLeague>
           <Box
             round="final"
+            title={roundNames(season, "final").title}
             one={seriesOf.get("final")}
             titleAs="h4"
-            slots={trees.map(({ name, final }) => ({
+            slots={trees.map(({ league, final }) => ({
               id: winnerOf(final),
-              from: `Winner of the ${name}`,
+              from: `Winner of ${withThe(leagueName(league) || "")}`,
             }))}
             {...rest}
           />

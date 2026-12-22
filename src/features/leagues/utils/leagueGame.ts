@@ -12,12 +12,15 @@ import type { ExhibitionGameSetup, SeasonRecord } from "@storage/types";
 
 import { buildSeasonGameSetup } from "./buildSeasonGameSetup";
 import { loadSeasonTeamRoster } from "./loadSeasonTeamRoster";
+import { playoffGameName } from "./playoffNames";
 import { seasonTeamName } from "./seasonTeam";
 import { seriesStanding } from "./seriesStanding";
 import { seasonPitching, type StarterChoice, starterChoices } from "./starterChoices";
 
 /** Where in the playoffs a game is. */
 export interface PlayoffPlace extends PlayoffGame {
+  /** Such as "The final, game 2". */
+  name: string;
   bestOf: PlayoffSeries["bestOf"];
   /** How its series stands. */
   story: string;
@@ -77,8 +80,15 @@ const playoffPlaceOf = async (
   const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId: game.seasonId });
   const series = playoffSeriesOf(games, season).find(({ round }) => round === playoffGame.round);
   if (!series) return null;
-  const story = seriesStanding(series, (id) => seasonTeamName(id === home.id ? home : away));
-  return { ...playoffGame, bestOf: series.bestOf, story };
+  const story = seriesStanding(season, series, (id) =>
+    seasonTeamName(id === home.id ? home : away),
+  );
+  return {
+    ...playoffGame,
+    name: playoffGameName(season, playoffGame),
+    bestOf: series.bestOf,
+    story,
+  };
 };
 
 export const loadLeagueGame = async (db: BallgameDb, seasonGameId: string): Promise<LeagueGame> => {

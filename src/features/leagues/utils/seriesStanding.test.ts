@@ -11,6 +11,7 @@ const standing = (
   const needed = (bestOf + 1) / 2;
   const winner = owls === needed ? "Owls" : foxes === needed ? "Foxes" : null;
   return seriesStanding(
+    { leagues: [{ name: "East League" }, { name: "The Big Show" }] },
     {
       round,
       bestOf,
@@ -46,6 +47,7 @@ describe("seriesStanding", () => {
       [0, 1],
       "Foxes lead 1–0 and can reach the East League final in the next game.",
     ],
+    ["west-semi2", 3, [1, 1], "Tied 1–1. The next game decides who reaches the Big Show final."],
     ["west-final", 5, [3, 0], "Owls won it 3–0 and reached the final."],
   ] as const)("%s, best of %i, at %j", (round, bestOf, [owls, foxes], expected) => {
     expect(standing(round, bestOf, [owls, foxes])).toMatch(expected);

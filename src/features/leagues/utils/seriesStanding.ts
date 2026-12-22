@@ -1,6 +1,6 @@
 import type { PlayoffSeries } from "@blipit/league";
 
-import { ROUND_NAMES } from "./playoffNames";
+import { roundNames, type SeasonLeagues } from "./playoffNames";
 
 /** How many wins it takes, and which games the higher team hosts. */
 const OPENING: Record<PlayoffSeries["bestOf"], [string, string]> = {
@@ -11,10 +11,11 @@ const OPENING: Record<PlayoffSeries["bestOf"], [string, string]> = {
 
 /** One sentence or two on how a series stands, for the season page and before a game. */
 export const seriesStanding = (
+  season: SeasonLeagues,
   { round, bestOf, higherSeed, lowerSeed, wins, winner, loser }: PlayoffSeries,
   nameOf: (seasonTeamId: string) => string,
 ): string => {
-  const { next } = ROUND_NAMES[round];
+  const { next } = roundNames(season, round);
   if (winner && loser) {
     const score = `${wins[winner]}–${wins[loser]}`;
     return next

@@ -165,22 +165,28 @@ it("explains the places before the first result, when nobody is marked", async (
 it("plays both leagues, and stops at the player's own games", async () => {
   await startSeason(eastNorth[0]);
   await winGame(LAST_GAME, divisions[3].teamIds[2]);
+  // Players can name their leagues.
+  await (await db.seasons.findOne(SEASON).exec())!.patch({
+    leagues: [leagues[0], { ...leagues[1], name: "The Big Show" }],
+  });
   openPage();
 
   const bracket = within(await screen.findByTestId("playoff-bracket"));
   expect(bracket.getAllByRole("heading").map(({ textContent }) => textContent)).toEqual([
     "East League",
-    "East semifinal 1",
-    "East semifinal 2",
-    "East League final",
-    "West League",
-    "West semifinal 1",
-    "West semifinal 2",
-    "West League final",
+    "Semifinal 1",
+    "Semifinal 2",
+    "League final",
+    "The Big Show",
+    "Semifinal 1",
+    "Semifinal 2",
+    "League final",
     "For the title",
     "The final",
   ]);
-  expect(bracket.getByText("Winner of the West League")).toBeInTheDocument();
+  expect(bracket.getByText("Winner of the Big Show")).toBeInTheDocument();
+
+  expect(screen.getByRole("heading", { name: "The Big Show semifinal 1" })).toBeInTheDocument();
 
   // The player's own series comes first.
   const own = screen.getByTestId("east-semi1-card");

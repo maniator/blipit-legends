@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { useTellNoGame } from "@feat/gameplay/hooks/useTellGameMoment";
 import type { LeagueGame } from "@feat/leagues/utils/leagueGame";
-import { isTheFinal, playoffGameName } from "@feat/leagues/utils/playoffNames";
+import { isTheFinal } from "@feat/leagues/utils/playoffNames";
 import type { StarterChoice } from "@feat/leagues/utils/starterChoices";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -40,7 +40,7 @@ const describe = (game: LeagueGame | null): { title: string; text: string } => {
     };
   }
   const { awayName, homeName, playoff } = game;
-  const inPlayoffs = playoff && `${playoffGameName(playoff)}. ${playoff.story}`;
+  const inPlayoffs = playoff && `${playoff.name}. ${playoff.story}`;
   switch (game.status) {
     case "finished":
       return {

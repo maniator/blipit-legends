@@ -15,7 +15,7 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
-import { isTheFinal, ROUND_NAMES, roundInText } from "@feat/leagues/utils/playoffNames";
+import { isTheFinal, roundInText, roundNames } from "@feat/leagues/utils/playoffNames";
 import type { SeasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { seriesStanding } from "@feat/leagues/utils/seriesStanding";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
@@ -66,6 +66,7 @@ type Props = {
 const resultId = (gameId: string) => `result-${gameId}`;
 
 type NextGameProps = {
+  season: SeasonRecord;
   game: SeasonGameRecord;
   away: SeasonTeamNames;
   home: SeasonTeamNames;
@@ -76,6 +77,7 @@ type NextGameProps = {
 };
 
 const NextGame: React.FunctionComponent<NextGameProps> = ({
+  season,
   game,
   away,
   home,
@@ -90,7 +92,7 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
   const isDisabled = isSimulating || isBusy;
   const { round, number } = playoffGameOf(game) ?? { round: "final", number: 1 };
   // Every series has the same buttons. A label has to begin with the words on its button.
-  const about = `: ${ROUND_NAMES[round].title}, game ${number}, ${away.full} at ${home.full}`;
+  const about = `: ${roundNames(season, round).title}, game ${number}, ${away.full} at ${home.full}`;
 
   const manageText =
     kept?.choice === "manage" ? "Continue in Manager Mode" : "Play in Manager Mode";
@@ -105,7 +107,7 @@ const NextGame: React.FunctionComponent<NextGameProps> = ({
   const maySimulate = () =>
     isPlayers && !kept
       ? window.confirm(
-          `Simulate game ${number} of ${roundInText(round, "your")}? You won't manage your team, and it can't be played again.`,
+          `Simulate game ${number} of ${roundInText(season, round, "your")}? You won't manage your team, and it can't be played again.`,
         )
       : mayReplayLeftGame(game.id);
 
@@ -209,9 +211,9 @@ const SeriesCard: React.FunctionComponent<Props> = ({
   return (
     <Card aria-labelledby={titleId} data-testid={`${series.round}-card`}>
       <CardTitle id={titleId} ref={titleRef} tabIndex={-1}>
-        {ROUND_NAMES[series.round].title}
+        {roundNames(season, series.round).title}
       </CardTitle>
-      <Standing role="status">{seriesStanding(series, (id) => namesOf(id).full)}</Standing>
+      <Standing role="status">{seriesStanding(season, series, (id) => namesOf(id).full)}</Standing>
       {news && <Standing>{news}</Standing>}
       <Games>
         {series.games.map((game) => {
@@ -248,6 +250,7 @@ const SeriesCard: React.FunctionComponent<Props> = ({
               )}
               {game === nextGame && !isWaiting && (
                 <NextGame
+                  season={season}
                   game={game}
                   away={away}
                   home={home}

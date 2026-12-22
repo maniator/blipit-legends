@@ -11,6 +11,7 @@
 import { type PlayoffGame, playoffGameOf } from "@blipit/league";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { findPitchersOfRecord, type PitchersOfRecord } from "@feat/leagues/utils/pitchersOfRecord";
+import { playoffGameName } from "@feat/leagues/utils/playoffNames";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 
 import type { BallgameDb } from "@storage/db";
@@ -50,7 +51,7 @@ export type MissingPart =
 export interface GameBreakdown {
   gameDay: number;
   /** Null for a game of the regular season. */
-  playoffGame: PlayoffGame | null;
+  playoffGame: (PlayoffGame & { name: string }) | null;
   innings: number | null;
   /** Runs in each inning. A pair, like every pair here, is [away, home]. */
   lineScore: [number[], number[]] | null;
@@ -131,6 +132,9 @@ export async function loadGameBreakdown(
   const home = teamDocs.get(game.homeSeasonTeamId)?.toJSON() as SeasonTeamRecord | undefined;
   if (!away || !home) return null;
 
+  const season = (await db.seasons.findOne(game.seasonId).exec())?.toJSON();
+  const playoffGame = playoffGameOf(game);
+
   const run = await findCompletedGame(db, game, [away, home], saved);
   const runId = run?.id ?? game.id;
   const rowsOfRun = { selector: { gameId: runId } };
@@ -182,7 +186,10 @@ export async function loadGameBreakdown(
 
   return {
     gameDay: game.gameDay,
-    playoffGame: playoffGameOf(game),
+    playoffGame: playoffGame && {
+      ...playoffGame,
+      name: playoffGameName({ leagues: season?.leagues ?? [] }, playoffGame),
+    },
     innings:
       isForfeit || wasNeverPlayed ? null : (saved.innings ?? (run ? inningsOfOlderRun(run) : null)),
     lineScore,

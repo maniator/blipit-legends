@@ -14,7 +14,7 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { mayReplayLeftGame } from "@feat/leagues/utils/leftGames";
-import { playoffGameName } from "@feat/leagues/utils/playoffNames";
+import { playoffGameName, type SeasonLeagues } from "@feat/leagues/utils/playoffNames";
 import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
@@ -49,10 +49,10 @@ const UNKNOWN_AWAY: SeasonTeamNames = { full: "Away", short: "AWAY" };
 const UNKNOWN_HOME: SeasonTeamNames = { full: "Home", short: "HOME" };
 
 /** What the games of a day are, whose semifinals are at the same game. */
-const headingOf = ([game, ...others]: SeasonGameRecord[]): string => {
+const headingOf = (season: SeasonLeagues, [game, ...others]: SeasonGameRecord[]): string => {
   const playoffGame = playoffGameOf(game);
   if (!playoffGame) return `Day ${game.gameDay + 1}`;
-  if (others.length === 0) return playoffGameName(playoffGame);
+  if (others.length === 0) return playoffGameName(season, playoffGame);
   const { round, number } = playoffGame;
   return `${round.includes("semi") ? "Semifinals" : "League finals"}, game ${number}`;
 };
@@ -221,7 +221,7 @@ const SeasonSchedulePageInner: React.FunctionComponent = () => {
           {byDay.map(([day, dayGames]) => (
             <DaySection key={day}>
               <DayHeader id={dayId(day)} tabIndex={-1}>
-                {headingOf(dayGames)}
+                {headingOf(season, dayGames)}
               </DayHeader>
               {dayGames.map((game) => {
                 const away = teamNamesById.get(game.awaySeasonTeamId) ?? UNKNOWN_AWAY;

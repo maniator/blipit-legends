@@ -209,7 +209,9 @@ const SeasonRecap: React.FunctionComponent<Props> = ({
                     </GameScore>
                     <GameNote>
                       {gameNote(best)} ·{" "}
-                      {playoffGame ? playoffGameName(playoffGame) : `Day ${game.gameDay + 1}`}
+                      {playoffGame
+                        ? playoffGameName(season, playoffGame)
+                        : `Day ${game.gameDay + 1}`}
                     </GameNote>
                   </GameLink>
                 </li>

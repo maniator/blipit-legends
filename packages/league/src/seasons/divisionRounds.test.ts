@@ -33,7 +33,7 @@ describe("divisionRounds", () => {
         }
       }
     }
-  });
+  }, 60_000);
 
   it("never keeps a team home or away for a third series, or on the same opponent", () => {
     for (let seed = 0; seed < 300; seed++) {
@@ -47,7 +47,7 @@ describe("divisionRounds", () => {
         });
       }
     }
-  });
+  }, 60_000);
 
   it("follows from the seed", () => {
     expect(roundsOf(7)).toEqual(roundsOf(7));

@@ -7,8 +7,8 @@ import { finalScoreOf } from "@feat/leagues/storage/gameBreakdown";
 import {
   isTheFinal,
   playoffsWord,
-  ROUND_NAMES,
   roundInText,
+  roundNames,
   seriesInText,
 } from "@feat/leagues/utils/playoffNames";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
@@ -37,6 +37,7 @@ const isIn = ({ higherSeed, lowerSeed }: PlayoffSeries, teamId: string): boolean
 
 /** What the player should know when their team has no game to play, or null. */
 const newsOf = (
+  season: SeasonRecord,
   series: PlayoffSeries[],
   { teamId, name, playoffsName }: { teamId: string; name: string; playoffsName: string },
 ): string | null => {
@@ -45,13 +46,13 @@ const newsOf = (
   if (!last) return `Your ${name} missed the ${playoffsName}. ${theRest}`;
   if (isTheFinal(last.round) || last.winner === null) return null;
   if (last.loser === teamId)
-    return `Your ${name} lost ${roundInText(last.round, "their")}. ${theRest}`;
+    return `Your ${name} lost ${roundInText(season, last.round, "their")}. ${theRest}`;
   const open = series.filter(({ winner }) => winner === null);
   const [others, whose] =
     open.length === 1
-      ? [`${seriesInText(open[0].round)} is over`, "its"]
+      ? [`${seriesInText(season, open[0].round)} is over`, "its"]
       : ["the other series are over", "their"];
-  return `Your ${name} are in ${ROUND_NAMES[last.round].next}. It starts once ${others}: watch or simulate ${whose} games.`;
+  return `Your ${name} are in ${roundNames(season, last.round).next}. It starts once ${others}: watch or simulate ${whose} games.`;
 };
 
 /** Says that a round is over, until the next one has a result. Its series are folded away by then. */
@@ -87,7 +88,7 @@ const Playoffs: React.FunctionComponent<Props> = ({
   const hasLeagues = season.playoffFormat === TWO_LEAGUE_FORMAT;
   const news =
     season.status === "active" && playersTeam
-      ? newsOf(series, {
+      ? newsOf(season, series, {
           teamId: playersTeam.id,
           name: namesOf(playersTeam.id).full,
           playoffsName: playoffsWord(season),
@@ -183,6 +184,7 @@ const Playoffs: React.FunctionComponent<Props> = ({
             <Standing role="status">{[stageNews, news].filter(Boolean).join(" ")}</Standing>
           )}
           <Bracket
+            season={season}
             series={series}
             hasLeagues={hasLeagues}
             namesOf={namesOf}

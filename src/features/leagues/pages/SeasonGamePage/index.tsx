@@ -14,7 +14,7 @@ import type {
 } from "@feat/leagues/storage/gameBreakdown";
 import type { GameBreakdownLocationState } from "@feat/leagues/utils/gameBreakdownPath";
 import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
-import { isTheFinal, playoffGameName } from "@feat/leagues/utils/playoffNames";
+import { isTheFinal } from "@feat/leagues/utils/playoffNames";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -70,7 +70,7 @@ const Breakdown: React.FunctionComponent<BreakdownProps> = ({ breakdown, onOpenP
         {away.names.full} @ {home.names.full}
       </PageTitle>
       <GameMeta>
-        {playoffGame ? playoffGameName(playoffGame) : `Day ${gameDay + 1}`} · Final
+        {playoffGame ? playoffGame.name : `Day ${gameDay + 1}`} · Final
         {extraInnings}
       </GameMeta>
       {lineScore ? (
