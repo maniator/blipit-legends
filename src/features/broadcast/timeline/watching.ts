@@ -3,6 +3,7 @@ import { BASES, DEFENSIVE_POSITIONS, distance } from "@feat/broadcast/field/geom
 import type { MotionName } from "@feat/broadcast/motion/types";
 
 import type { ActorDraft } from "./actorDraft";
+import { spotAt } from "./keepApart";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** What fielders do with a play that is somebody else's: follow it, then let go of it. */
@@ -77,5 +78,49 @@ export const standDown = (draft: ScriptDraft, t: number): void => {
     const actor = draft.actors.get(position);
     const at = t + stagger(i);
     if (actor && TENSE.has(lastOf(actor).motion) && lastOf(actor).t0 < at) actor.loop("stand", at);
+  });
+};
+
+const INFIELD = ["1B", "2B", "SS", "3B"] as const;
+const MIDDLE_OF_INFIELD: GroundPoint = [0, -19.4];
+/** Metres an infielder leaves a runner on a home run trot. */
+const TROTTERS_ROOM = 1.4;
+/** How fast they step back, m/s, and how long before the runner gets there they are done. */
+const STEPS_BACK = 1.1;
+const DONE_BEFORE = 0.4;
+
+/**
+ * Once a ball is out, infielders in the way of the trot step back from it, still facing the ball.
+ * Doing it any sooner would give the home run away, unless a runner is nearly there.
+ */
+export const makeRoom = (
+  draft: ScriptDraft,
+  { since, until }: { since: number; until: number },
+): void => {
+  const trot: { t: number; at: GroundPoint }[] = [];
+  for (const { track } of draft.actors.values())
+    if (/^(batter|runner_)/.test(track.role))
+      for (let t = since - 3; t < until; t += 0.1) trot.push({ t, at: spotAt(track.path, t) });
+  trot.sort((a, b) => a.t - b.t);
+  INFIELD.forEach((position, i) => {
+    const actor = draft.get(position);
+    const from = actor.where(since).at;
+    const first = trot.find(({ at }) => distance(at, from) < TROTTERS_ROOM);
+    if (!first) return;
+    const [dx, dz] = [from[0] - MIDDLE_OF_INFIELD[0], from[1] - MIDDLE_OF_INFIELD[1]];
+    const out = Math.hypot(dx, dz) || 1;
+    const spot = (back: number): GroundPoint => [
+      from[0] + (dx / out) * back,
+      from[1] + (dz / out) * back,
+    ];
+    let back = 0.6;
+    while (back < 5 && trot.some(({ at }) => distance(at, spot(back)) < TROTTERS_ROOM)) back += 0.2;
+    const seconds = back / STEPS_BACK;
+    const t0 = Math.min(since + 0.3 + stagger(i), first.t - DONE_BEFORE - seconds);
+    const { yaw } = actor.where(t0);
+    actor.shuffle({ t0, t1: t0 + seconds, to: spot(back), yaw });
+    // Someone who had to go early still has a ball to watch.
+    if (t0 + seconds < since) actor.loop("field_watch", t0 + seconds);
+    actor.loop("stand", Math.max(since, t0 + seconds));
   });
 };

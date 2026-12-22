@@ -10,6 +10,7 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - After a miss the body starts to unwind as the bat comes to rest. It used to hold the finish for about half a second.
 - A hitter who takes the pitch strides the same way as one who swings, to within 3 cm, so the stride doesn't give the decision away.
 - The hands sit closer together on the handle.
+- Found by tests over whole games on the way: a pitcher who covered first started again from the rubber and twisted, and a hitter on a home run trotted through the edge of the first baseman. The pitcher now sets off once, and infielders step back for a trot.
 - The practice swing beside the box no longer lengthens breaks between innings: 29.0 s to 26.9 s on average over a simulated game. It shows only when there is time for it.
 - The paper's numbers are used as limits in a test; none of its text, pictures or data files are included. No download added.
 
