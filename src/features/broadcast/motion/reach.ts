@@ -13,7 +13,7 @@ import {
   REST_SKELETON,
   type Side,
 } from "./skeleton";
-import { solveJoint, solveTorso } from "./solver";
+import { footTurn, solveJoint, solveTorso } from "./solver";
 import type { BodyPose } from "./types";
 import {
   add,
@@ -70,9 +70,8 @@ export const palmPoint = (pose: BodyPose, side: Side): Vec3 =>
 /** Under the ball of a foot. */
 export const solePoint = (pose: BodyPose, side: Side): Vec3 => {
   const ankle = side === "l" ? pose.footL : pose.footR;
-  const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
   const offset = boneOffset(REST_SKELETON, `ball_${side}`);
-  const ball = add(ankle, rotate(fromYawPitchRoll([yaw, pitch, 0]), [0, offset[1], FOOT_LENGTH]));
+  const ball = add(ankle, rotate(footTurn(pose, side, REST_SKELETON), [0, offset[1], FOOT_LENGTH]));
   return [ball[0], ball[1] - BALL_HEIGHT, ball[2]];
 };
 
