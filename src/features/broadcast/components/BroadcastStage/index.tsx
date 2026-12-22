@@ -22,7 +22,7 @@ import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
 import { Director } from "@feat/broadcast/director/Director";
 import { replaysFor } from "@feat/broadcast/director/replays";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
-import type { Highlight } from "@feat/broadcast/highlights/bestPlays";
+import type { BestPlays, Highlight } from "@feat/broadcast/highlights/bestPlays";
 import { buildReel } from "@feat/broadcast/highlights/buildReel";
 import { scorebugThen } from "@feat/broadcast/highlights/describe";
 import { useAutoReplay } from "@feat/broadcast/hooks/useAutoReplay";
@@ -62,7 +62,7 @@ export interface BroadcastStageProps {
   onNewGame?: () => void;
   isCommitting: boolean;
   /** Best plays so far, including any not shown yet; only for use once the game is over. */
-  bestPlays: readonly Highlight[];
+  bestPlays: BestPlays;
   /** 3D cannot run here; the host goes back to Classic and says why. */
   onUnavailable: (reason: string) => void;
   /** Why only radio works on this device, in words for the viewer. Null when 3D does too. */
@@ -304,7 +304,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     sound.audio()?.setExcitement(excitementOf(onScreen));
     if (status.phase !== "ready") return;
     const { scene } = status;
-    const about = { game: currentSeedStr(), pacing: settings.pacing };
+    // Each highlight is a moment of its own, not the next thing that happened.
+    const moment = reel?.script.event.seq;
+    const about = { game: currentSeedStr(), pacing: settings.pacing, moment };
     const wantsNoise = scene.setScoreboard(scoreboardFeed(onScreen, looks, about));
     // Nobody needs help in a game that is over.
     if (!wantsNoise || onScreen !== shown) return;
@@ -341,15 +343,17 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   const highlights: HighlightControls | null = reel && {
     clip: reel,
+    partial: bestPlays.partial,
     onNext: () => director.skipClip(1),
     onPrevious: () => director.skipClip(-1),
     onExit: () => director.endReplay(),
   };
-  const canWatchHighlights = shown.gameOver && !show.unfolding && !onRadio && bestPlays.length > 0;
+  const allOver = shown.gameOver && !show.unfolding;
+  const canWatchHighlights = allOver && !onRadio && bestPlays.plays.length > 0;
   const playHighlights = () => {
     // A game skipped to its end while paused would leave the stadium silent.
     onPausedChange(false);
-    director.playClips(buildReel(bestPlays), "highlights");
+    director.playClips(buildReel(bestPlays.plays, watching === "seat"), "highlights");
   };
   const watchHighlights = canWatchHighlights ? playHighlights : null;
   const replay: ReplayControls | null =
@@ -412,7 +416,14 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             replay={replay}
             highlights={highlights}
             onWatchHighlights={watchHighlights}
-            more={[highlightsRow({ gameOver: shown.gameOver, onRadio, onWatch: watchHighlights })]}
+            more={[
+              highlightsRow({
+                gameOver: allOver,
+                onRadio,
+                partial: bestPlays.partial,
+                onWatch: watchHighlights,
+              }),
+            ]}
             autoReplay={autoReplay}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={

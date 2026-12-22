@@ -34,6 +34,8 @@ export interface ReplayControls {
 /** Set while the best plays of a finished game are on screen. */
 export interface HighlightControls {
   clip: ClipView;
+  /** Plays from before the game was opened from a save are missing. */
+  partial: boolean;
   onNext: () => void;
   onPrevious: () => void;
   onExit: () => void;

@@ -43,18 +43,14 @@ export const HighlightsBar: React.FunctionComponent<{ highlights: HighlightContr
   );
 };
 
-/** What is being shown, and the score when it happened. */
+/** Whose turn it is and when, then what came of it. The scorebug has the score. */
 export const HighlightCaption: React.FunctionComponent<{
   text: HighlightText;
-  /** "HBK 2, MSA 3" */
-  score: string;
-}> = ({ text, score }) => (
+}> = ({ text }) => (
   <Strip role="status" data-testid="highlight-caption">
     <Words>
-      <Situation>
-        {text.inning}, {score}
-      </Situation>
-      <strong>{text.title}</strong> {text.detail}
+      <Situation>{text.inning}</Situation>
+      {text.title && <strong>{text.title}</strong>} {text.detail}
     </Words>
   </Strip>
 );

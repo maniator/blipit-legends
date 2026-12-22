@@ -59,6 +59,13 @@ Idea, not decided: allow another manager decision in the same at-bat after a suc
 
 - Decided: the privacy note doesn't ask for consent to analytics cookies. Look at this again before advertising in Europe; see the risks in [#314](https://github.com/maniator/blipit-legends/pull/314).
 
+## Highlights after a 3D game
+
+From the game review of [#400](https://github.com/maniator/blipit-legends/pull/400):
+
+- Highlights can't be paused.
+- Sound and full screen can't be reached while highlights run, except by leaving them.
+
 ## Ideas not picked yet
 
 Nobody has approved these:

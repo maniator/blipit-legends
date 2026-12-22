@@ -644,6 +644,7 @@ describe("highlights", () => {
   });
   const controls = (patch: Partial<ClipView> = {}) => ({
     clip: clip(patch),
+    partial: false,
     onNext: vi.fn(),
     onPrevious: vi.fn(),
     onExit: vi.fn(),
@@ -664,14 +665,42 @@ describe("highlights", () => {
   it("show the score and inning as they stood, then as the play left them", () => {
     const { update } = setup(final, { highlights: controls() });
     expect(shownScore()).toEqual(homer.before.score);
-    expect(screen.getByTestId("highlight-caption")).toHaveTextContent(`of the ${homer.inning}`);
+    const caption = screen.getByTestId("highlight-caption");
+    expect(caption).toHaveTextContent(`of the ${homer.inning}`);
+    // The pitch has not been thrown yet.
+    expect(caption).toHaveTextContent(/batting$/);
+    expect(caption.querySelector("strong")).toBeNull();
     expect(screen.getByTestId("highlights-tag")).toBeInTheDocument();
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
     update(final, { highlights: controls({ revealed: true }) });
     expect(shownScore()).toEqual(homer.after.score);
+    expect(caption.querySelector("strong")).not.toBeNull();
     update(final, { highlights: null });
     expect(shownScore()).toEqual(final.score);
     expect(screen.getByTestId("broadcast-final")).toBeInTheDocument();
+  });
+
+  it("say when plays from before a reload are missing", () => {
+    setup(final, { highlights: { ...controls(), partial: true } });
+    expect(screen.getByTestId("highlights-tag")).toHaveTextContent("since you came back");
+  });
+
+  it("hand the keyboard back to the final card", () => {
+    const onWatchHighlights = vi.fn();
+    const { update } = setup(final, { highlights: controls(), onWatchHighlights });
+    update(final, { highlights: null, onWatchHighlights });
+    expect(screen.getByRole("button", { name: "Watch highlights" })).toHaveFocus();
+  });
+
+  it("ignore keys pressed in a dialog in front of them", () => {
+    const highlights = controls();
+    setup(final, { highlights });
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    document.body.append(dialog);
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    dialog.remove();
+    expect(highlights.onExit).not.toHaveBeenCalled();
   });
 
   it("can be stepped through and left by button or key", () => {

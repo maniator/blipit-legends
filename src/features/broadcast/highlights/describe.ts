@@ -8,8 +8,9 @@ import type { Highlight } from "./bestPlays";
 export interface HighlightText {
   /** "Bottom of the 5th" */
   inning: string;
-  title: string;
-  /** Who did it. */
+  /** What happened. Null until the picture has shown it. */
+  title: string | null;
+  /** Who is up, then who did it. */
   detail: string;
 }
 
@@ -45,10 +46,10 @@ const detailOf = (play: Highlight): string => {
   return `${batter}, ${play.runs} ${play.runs === 1 ? "run scores" : "runs score"}`;
 };
 
-export const describeHighlight = (play: Highlight): HighlightText => ({
+export const describeHighlight = (play: Highlight, revealed: boolean): HighlightText => ({
   inning: `${play.battingTeam === 0 ? "Top" : "Bottom"} of the ${ordinal(play.inning)}`,
-  title: titleOf(play),
-  detail: detailOf(play),
+  title: revealed ? titleOf(play) : null,
+  detail: revealed ? detailOf(play) : `${nameOf(play, play.battingTeam, play.batterId)} batting`,
 });
 
 /** The scorebug as it stood: before the play, then after its outcome was known. */

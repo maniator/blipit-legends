@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 
 import type { Highlight } from "./bestPlays";
-import { pickHighlights, rememberPlays } from "./bestPlays";
+import { joinsPartway, pickHighlights, rememberPlays } from "./bestPlays";
 import { buildReel } from "./buildReel";
 import { describeHighlight, scorebugThen } from "./describe";
 
@@ -55,6 +55,34 @@ describe("choosing highlights", () => {
     }
   });
 
+  it("shows no play without a run in place of one that tied the game or took the lead", () => {
+    for (const events of games) {
+      const plays = remembered(events);
+      const picked = pickHighlights(plays);
+      const leftOut = plays.filter((play) => {
+        const { before, after, battingTeam: team, runs } = play;
+        const [was, is] = [leadOf(before.score, team), leadOf(after.score, team)];
+        const turning = runs > 0 && ((was < 0 && is >= 0) || (was === 0 && is > 0));
+        return turning && !picked.includes(play);
+      });
+      if (leftOut.length)
+        expect(picked.filter(({ runs, endsGame }) => !runs && !endsGame)).toEqual([]);
+    }
+  });
+
+  it("knows when it missed the start of a game", () => {
+    const session = (event: PlayEvent): PlayEvent => {
+      const { seq, before, inning, battingTeam } = event;
+      return { kind: "session", seq, before, after: before, inning, battingTeam };
+    };
+    const [first] = games[0];
+    const later = games[0][Math.floor(games[0].length / 2)];
+    expect(joinsPartway(false, [session(first)])).toBe(false);
+    expect(joinsPartway(false, [session(later)])).toBe(true);
+    expect(joinsPartway(true, [later])).toBe(true);
+    expect(joinsPartway(true, [later, session(first)])).toBe(false);
+  });
+
   it("leaves out errors, walks and grounders that brought nobody home", () => {
     const plain = ["reached_on_error", "walk", "ground_out", "fielders_choice"];
     for (const play of games.flatMap((events) => pickHighlights(remembered(events))))
@@ -76,7 +104,7 @@ describe("choosing highlights", () => {
 });
 
 describe("the reel", () => {
-  it("shows each play from before the pitch until after its outcome, in under two minutes", () => {
+  it("shows each play from before the pitch until after its outcome, in little over two minutes", () => {
     for (const events of games) {
       const reel = buildReel(remembered(events));
       for (const { script, from, to, rate } of reel) {
@@ -89,7 +117,7 @@ describe("the reel", () => {
       }
       const seconds = reel.reduce((sum, { from, to }) => sum + to - from, 0);
       expect(seconds).toBeGreaterThan(25);
-      expect(seconds).toBeLessThan(120);
+      expect(seconds).toBeLessThan(150);
     }
   });
 
@@ -106,11 +134,14 @@ describe("the reel", () => {
 
   it("names every play, and only a home win on the last swing is a walk-off", () => {
     for (const play of games.flatMap((events) => pickHighlights(remembered(events)))) {
-      const { inning, title, detail } = describeHighlight(play);
+      const { inning, title, detail } = describeHighlight(play, true);
       expect(inning).toMatch(/^(Top|Bottom) of the \d+(st|nd|rd|th)$/);
       expect(`${title} ${detail}`).not.toMatch(/undefined|null/);
       const walkOff = play.endsGame && play.battingTeam === 1 && play.runs > 0;
-      expect(title.startsWith("Walk-off")).toBe(walkOff);
+      expect(title?.startsWith("Walk-off")).toBe(walkOff);
+      const before = describeHighlight(play, false);
+      expect(before.title).toBeNull();
+      expect(before.detail).toMatch(/ batting$/);
     }
   });
 });

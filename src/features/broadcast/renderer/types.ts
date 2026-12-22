@@ -143,6 +143,8 @@ export interface ScoreboardFeed {
   outs: number;
   /** Stable text for this one game, so two games of the same teams get different shows. */
   game?: string;
+  /** Set while an old play is shown. Another moment is not what happened next. */
+  moment?: number;
   /** How fast the viewer has it played, which decides how long a break lasts. */
   pacing?: Pacing;
   /** Missing until a game is on. */
