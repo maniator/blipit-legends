@@ -7,5 +7,8 @@
  * created with; new seasons start at CURRENT_RULESET_VERSION.
  */
 
+/** From this version on, every team hosts as many series as it visits, give or take one. */
+export const EVEN_HOME_GAMES_RULESET = 2;
+
 /** The ruleset version that will be used for all newly created seasons. */
-export const CURRENT_RULESET_VERSION = 1;
+export const CURRENT_RULESET_VERSION = 2;

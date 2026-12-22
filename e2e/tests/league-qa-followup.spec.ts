@@ -152,6 +152,41 @@ test.describe("League QA — managed auto-sim CTA", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Playing many days in one go
+// ---------------------------------------------------------------------------
+
+test.describe("League QA — playing ahead", () => {
+  test(
+    "a season can be stopped partway and then played to its champion",
+    { tag: "@league" },
+    async ({ page }) => {
+      test.setTimeout(180_000);
+      await createAutogenSeason(page);
+      page.on("dialog", (dialog) => void dialog.accept());
+
+      await page.getByTestId("play-to-end-button").click();
+      const progress = page.getByTestId("skip-ahead-progress");
+      await expect(progress).toContainText(/Played [1-9]\d* of 56 games/, { timeout: 30_000 });
+      await page.getByTestId("skip-ahead-stop-button").click();
+
+      const message = page.getByText(/^Stopped after \d+ games?\.$/);
+      await expect(message).toBeVisible({ timeout: 15_000 });
+      const played = Number((await message.textContent())?.match(/\d+/)?.[0]);
+      expect(played).toBeLessThan(56);
+
+      // What was played is still there after a reload.
+      await page.reload();
+      await page.getByTestId("play-to-end-button").click();
+      await expect(progress).toContainText(`of ${56 - played} games`, { timeout: 30_000 });
+
+      await expect(page.getByLabel("Season champion")).toBeVisible({ timeout: 120_000 });
+      await expect(page.getByText("Day 14 / 14")).toBeVisible();
+      await expect(progress).toBeHidden();
+    },
+  );
+});
+
+// ---------------------------------------------------------------------------
 // Abandoning the active season from the leagues page
 // ---------------------------------------------------------------------------
 

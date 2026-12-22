@@ -38,7 +38,7 @@ import {
  */
 const SavesPage: React.FunctionComponent = () => {
   const navigate = useNavigate();
-  const { onLoadSave, hasActiveSession, onResumeCurrent } =
+  const { onLoadSave, onSaveDeleted, hasActiveSession, onResumeCurrent } =
     useOutletContext<AppShellOutletContext>();
   const [saves, setSaves] = React.useState<SaveRecord[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -78,7 +78,10 @@ const SavesPage: React.FunctionComponent = () => {
   const { handleDelete, handleExport } = useSaveSlotActions({
     deleteSave: (id) => SaveStore.deleteSave(id),
     exportSave: (id) => SaveStore.exportRxdbSave(id),
-    onDeleted: (id) => setSaves((prev) => prev.filter((s) => s.id !== id)),
+    onDeleted: (id) => {
+      setSaves((prev) => prev.filter((s) => s.id !== id));
+      onSaveDeleted();
+    },
   });
 
   return (

@@ -352,6 +352,28 @@ describe("errors that are not a failed upgrade", () => {
   });
 });
 
+describe("saving shirt numbers", () => {
+  const FILL = "@feat/customTeams/storage/fillShirtNumbers";
+  afterEach(() => vi.doUnmock(FILL));
+
+  it("doesn't touch a database that could not be upgraded", async () => {
+    const fillShirtNumbers = vi.fn();
+    vi.doMock(FILL, () => ({ fillShirtNumbers }));
+    const app = await loadApp({ teams: [failsOnOneTeam] });
+    await expect(app.getDb()).rejects.toBeTruthy();
+    expect(fillShirtNumbers).not.toHaveBeenCalled();
+  });
+
+  it("still opens when they can't be saved", async () => {
+    vi.doMock(FILL, () => ({
+      fillShirtNumbers: vi.fn().mockRejectedValue(new Error("disk full")),
+    }));
+    const app = await loadApp();
+    await expectEverythingBack(app);
+    expect(app.getDbUpgradeError()).toBeNull();
+  });
+});
+
 describe("erasing everything", () => {
   it("leaves nothing behind and lets the app start afresh", async () => {
     const { deleteRawDatabases, listRawDatabases, readRawBackup } = await import("./rawIndexedDb");

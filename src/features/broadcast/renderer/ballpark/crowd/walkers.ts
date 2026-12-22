@@ -94,7 +94,7 @@ export const stepOf = (w: Walker, time: number): Step => {
   const aisle = aisleAt(section, out);
   const heading = aisle.yaw + (upward ? Math.PI : 0);
   const prefix = w.vendor ? "vend" : "walk";
-  const still = w.vendor ? "vend_stand" : "stand";
+  const still = w.vendor ? "vend_stand" : "stand_stairs";
   const pause = into - lasts(leg);
 
   // Every row is one full stride, so whole rows always find a foot planted under the hips.

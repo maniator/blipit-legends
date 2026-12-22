@@ -86,6 +86,8 @@ export interface ActorTrack {
   equipment: {
     glove: "none" | "field" | "mitt";
     head: "cap" | "helmet" | "mask";
+    /** Which ear a batting helmet covers: the one toward the pitcher. */
+    earFlap?: "l" | "r";
     /** Bat is in hand until this time; undefined = never holds one. */
     batUntil?: number;
   };
