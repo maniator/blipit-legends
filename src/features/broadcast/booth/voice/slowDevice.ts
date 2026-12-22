@@ -1,5 +1,6 @@
 /** Remembers that this device could not keep up, so every game does not begin by finding out. */
-const KEY = "broadcastStudioVoicesTooSlow";
+// The first key was also set on devices that were only slow while the stadium loaded.
+const KEY = "broadcastStudioVoicesTooSlow2";
 
 export const rememberSlowDevice = (): void => {
   try {
