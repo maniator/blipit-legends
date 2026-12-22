@@ -1,4 +1,5 @@
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
 const BY_RESULT: Record<string, number> = {
   homerun: 0.72,
@@ -13,8 +14,7 @@ const BY_RESULT: Record<string, number> = {
 
 /** How big a moment this is: 0 routine … 1 unforgettable. */
 export const significanceOf = (event: PlayEvent): number => {
-  if (event.kind !== "pitch" && event.kind !== "steal")
-    return event.kind === "pitching_change" || event.kind === "pinch_hitter" ? 0.2 : 0;
+  if (event.kind !== "pitch" && event.kind !== "steal") return isSubstitution(event) ? 0.2 : 0;
   if (event.endsGame) return 1;
   const { before, after, battingTeam: team } = event;
   const margin = Math.abs(before.score[0] - before.score[1]);

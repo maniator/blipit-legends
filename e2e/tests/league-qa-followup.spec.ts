@@ -105,3 +105,27 @@ test.describe("League QA — managed auto-sim CTA", () => {
     },
   );
 });
+
+// ---------------------------------------------------------------------------
+// Abandoning the active season from the leagues page
+// ---------------------------------------------------------------------------
+
+test.describe("League QA — abandon season", () => {
+  test.beforeEach(async ({ page }) => {
+    await resetAppState(page);
+  });
+
+  test("the leagues page can abandon the active season", { tag: "@league" }, async ({ page }) => {
+    await createMixedManagedSeason(page);
+    await page.goto("/leagues");
+
+    await page.getByTestId("abandon-season-button").click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.getByTestId("confirm-abandon-season").click();
+
+    await expect(page.getByTestId("hub-start-new-season")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("hub-view-champion")).toContainText("View last season");
+    await page.getByTestId("hub-start-new-season").click();
+    await expect(page.getByRole("button", { name: /next →/i })).toBeVisible({ timeout: 15_000 });
+  });
+});

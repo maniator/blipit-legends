@@ -15,6 +15,7 @@ import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { useImportSave } from "@feat/saves/hooks/useImportSave";
 import { useSaveSlotActions } from "@feat/saves/hooks/useSaveSlotActions";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
+import { MAX_SAVES, saveToReplace } from "@feat/saves/storage/saveLimit";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { getRngState } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
@@ -133,6 +134,15 @@ export const useSavesModal = ({
           log(`Failed to save game: ${err instanceof Error ? err.message : String(err)}`);
         });
     } else {
+      const replaced = saveToReplace(saves);
+      if (
+        replaced &&
+        !window.confirm(
+          `Only ${MAX_SAVES} saves are kept. Saving this game deletes your oldest save, "${resolveSaveName(replaced.name)}". Continue?`,
+        )
+      ) {
+        return;
+      }
       // Create a new explicit snapshot save.
       createSave(
         {

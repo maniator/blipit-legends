@@ -30,6 +30,29 @@ it("shows teammates in the dugout a pinch hitter comes out of", async () => {
   }
 }, 60_000);
 
+/** Found in review: he got up out of a teammate who had already taken his seat. */
+it("lets a pinch hitter get up and out without going through anybody", async () => {
+  const scripts = await filmUntil(42, { wanted: ({ kind }) => kind === "pinch_hitter", count: 24 });
+  const problems = new Set<string>();
+  let seated = 0;
+  for (const [i, script] of scripts.entries()) {
+    const { event } = script;
+    if (event.kind !== "pinch_hitter") continue;
+    const sat = scripts[i - 1]?.actors.some(
+      ({ role, playerId }) => role.startsWith("bench_") && playerId === event.inId,
+    );
+    if (sat) seated++;
+    const hitter = script.actors.find(({ playerId }) => playerId === event.inId)!;
+    const others = script.actors.filter((track) => track !== hitter);
+    for (let t = 0; t < script.duration; t += 0.1)
+      for (const other of others)
+        if (isShown(other, t) && distance(sampleRoot(other, t).at, sampleRoot(hitter, t).at) < 0.45)
+          problems.add(label(script, other.role, t));
+  }
+  expect(seated).toBeGreaterThan(2);
+  expect([...problems]).toEqual([]);
+}, 120_000);
+
 /** Reported: a walked batter was never shown walking, and at Fast stopped 20 metres short. */
 it.each(["realistic", "brisk", "fast"] as const)(
   "walks end at first base, %s",

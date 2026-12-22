@@ -4,6 +4,8 @@ import { sendEvent } from "@shared/utils/analytics";
 import { renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { makeState } from "@test/testHelpers";
+
 import { useBroadcastScene } from "./useBroadcastScene";
 
 vi.mock("@feat/broadcast/offline/fetchCode", () => ({ fetchCode: async () => {} }));
@@ -21,6 +23,7 @@ it("reports graphics lost while loading once, though loading fails as well", asy
     settings: { quality: "low", timeOfDay: "day" },
     looks: [],
     identity: "park",
+    state: () => makeState(),
   } as unknown as Parameters<typeof useBroadcastScene>[0];
   const { result, unmount } = renderHook(() => useBroadcastScene(options));
   // All of the 3D code is imported for real, which a busy machine takes a while over.

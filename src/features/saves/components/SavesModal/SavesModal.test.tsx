@@ -163,6 +163,27 @@ describe("SavesModal", () => {
     expect(onSaveIdChange).toHaveBeenCalledWith("save_1");
   });
 
+  it("asks before a new save deletes the oldest one, and keeps it when declined", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const createSave = vi.fn().mockResolvedValue("save_4");
+    const saves = [3, 2, 1].map((n) =>
+      makeSaveDoc({ ...slotBase, id: `save_${n}`, name: `Game ${n}`, updatedAt: n }),
+    );
+    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ createSave, saves }));
+    renderModal({ gameStarted: true });
+    await openPanel();
+    const saveButton = screen.getByRole("button", { name: /save current game/i });
+
+    confirmMock.mockReturnValue(false);
+    await act(async () => void fireEvent.click(saveButton));
+    expect(confirmMock).toHaveBeenCalledWith(expect.stringContaining('"Game 1"'));
+    expect(createSave).not.toHaveBeenCalled();
+
+    confirmMock.mockReturnValue(true);
+    await act(async () => void fireEvent.click(saveButton));
+    expect(createSave).toHaveBeenCalledTimes(1);
+  });
+
   it("shows saved slot name after opening", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     vi.mocked(useSaveStore).mockReturnValue(

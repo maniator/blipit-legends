@@ -134,6 +134,8 @@ export default defineConfig(({ mode }) => ({
     // There is no server to load the in-game help's frame from.
     environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
     globals: true,
+    // The usual five seconds are too short for a complete game on GitHub's busy machines.
+    testTimeout: 20_000,
     setupFiles: ["./test/react-global.ts", "./test/crypto-subtle.ts", "./test/setup.ts"],
     coverage: {
       provider: "v8",

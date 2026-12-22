@@ -1038,6 +1038,25 @@ describe("GameInner — modal save load (onLoadSave / handleModalLoad)", () => {
     expect(onGameSessionStarted).toHaveBeenCalled();
   });
 
+  it("stops tracking the league game being watched when another save is loaded", async () => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const store = vi.mocked(useSaveStore)();
+    vi.mocked(useSaveStore).mockReturnValue({ ...store, saves: [makeModalSaveSlot()] });
+    vi.mocked(useSeasonGameSync).mockClear();
+    render(
+      <GameContext.Provider value={makeContextValue()}>
+        <GameInner />
+      </GameContext.Provider>,
+    );
+    const [seasonGameId] = vi.mocked(useSeasonGameSync).mock.calls[0];
+    seasonGameId.current = "sg_watched";
+
+    fireEvent.click(await screen.findByRole("button", { name: /open saves panel/i }));
+    fireEvent.click(await screen.findByTestId("load-save-button"));
+
+    await vi.waitFor(() => expect(seasonGameId.current).toBeUndefined());
+  });
+
   it("calls reinitSeed and dispatches restore_game when a legacy save (rngState: null) is loaded from the modal", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const slot = makeModalSaveSlot(); // seed: "modalseed", rngState: null

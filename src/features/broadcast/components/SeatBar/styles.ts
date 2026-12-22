@@ -1,7 +1,7 @@
 import styled from "styled-components";
 
 import { cq } from "../containerQueries";
-import { Bar as CornerBar } from "../FreeViewBar/styles";
+import { CornerBar } from "../FreeViewBar/styles";
 
 export const Bar = styled(CornerBar)<{ $hidden: boolean }>`
   flex-wrap: wrap;

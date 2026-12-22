@@ -67,7 +67,8 @@ export class FreeCamera {
   };
 
   private handleKey = (event: KeyboardEvent): void => {
-    if (event.key !== "Home" && event.key.toLowerCase() !== "r") return;
+    // Not a letter: those belong to the whole broadcast, R to replays.
+    if (event.key !== "Home") return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     this.reset();

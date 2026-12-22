@@ -35,6 +35,7 @@ const SaveSlotList: React.FunctionComponent<Props> = ({
             <SaveInfo>
               <SaveName title={displayName}>{displayName}</SaveName>
               <SaveDate data-testid="slot-date">{formatSaveDate(s.updatedAt)}</SaveDate>
+              <SaveDate data-testid="slot-seed">Seed: {s.seed}</SaveDate>
             </SaveInfo>
             <SaveActions>
               <ActionBtn

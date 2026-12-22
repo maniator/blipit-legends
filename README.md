@@ -102,7 +102,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **Manager Mode** — pick a team and a strategy (Balanced / Aggressive / Patient / Contact / Power) and make real decisions at key moments:
   - Steal attempt
   - Sacrifice bunt
-  - Intentional walk (7th inning+, close game, 2 outs)
+  - Intentional walk while your team is in the field (7th inning+, close game, 2 outs)
   - Pinch-hitter (7th inning+, runner on 2nd or 3rd, &lt; 2 outs)
   - Defensive shift
   - Count-based swing/take choices
