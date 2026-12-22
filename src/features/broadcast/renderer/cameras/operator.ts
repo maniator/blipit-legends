@@ -94,6 +94,8 @@ const contextAt = (
 /** The framings one camera has worked out for its present assignment, by sample number. */
 export class Operator {
   private readonly framings = new Map<number, Framing>();
+  /** Radians round the subject from the usual spot. */
+  private readonly side: number;
 
   private readonly station: Station | undefined;
 

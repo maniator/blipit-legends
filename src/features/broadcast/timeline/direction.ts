@@ -102,6 +102,9 @@ const boothOpening = (kind: Assembly["kind"]) => {
 /** Seconds after contact to look at the outfielder, and before a home run lands to look away. */
 const CHASE = { after: 1.7, leaves: 1.1 };
 
+/** Seconds after contact that a hitter going for three rounds first, and how long to stay. */
+const RUNNING = { from: 4.3, seconds: 2.4 };
+
 /** Follow the ball once it is hit. */
 export const directContact = (
   draft: ScriptDraft,
