@@ -94,7 +94,8 @@ export const batStance: ClipBuilder = ({ style }) => {
   };
 };
 
-const FINISH = {
+/** Where a follow-through ends. */
+export const FINISH = {
   pelvis: [0.12, 0.92, -0.03],
   hips: [108, 6, -4],
   chest: [44, -14, 0],
@@ -219,42 +220,6 @@ export const swing = (
 
 export const batSwing: ClipBuilder = ({ style, aim }) =>
   swing(style, { c: 0.62, launch: 0.17, end: 1.2, aim });
-/** On-deck swing: the same path at a loosening-up tempo. */
-export const batPractice: ClipBuilder = ({ style }) => {
-  const clip = swing(style, { c: 0.95, launch: 0.34, end: 1.85 });
-  const s = stance(style);
-  const back = (keys: Keys, row: readonly number[], home = 2.7): Keys => [
-    ...keys.filter((k) => k[0] < 1.85),
-    [1.85, ...keys[keys.length - 1].slice(1)],
-    key(home, row),
-  ];
-  return {
-    ...clip,
-    duration: 2.9,
-    reach: undefined,
-    markers: {},
-    pelvis: back(clip.pelvis, s.pelvis),
-    hips: back(clip.hips, s.hips, 2.5),
-    chest: back(clip.chest, s.chest, 2.5),
-    armL: [...clip.armL, [1.85, clip.armL[clip.armL.length - 1][1]], [2.7, batArmL]],
-    armR: [...clip.armR, [1.85, clip.armR[clip.armR.length - 1][1]], [2.7, batArmR]],
-    look: back(clip.look, PITCHER),
-    footL: [
-      ...clip.footL,
-      [2.05, ...FINISH.footL],
-      [2.28, 0.48, 0.06, 0.08, 30, 12],
-      key(2.5, s.footL),
-    ],
-    footR: back(clip.footR, s.footR),
-    bat: [
-      ...(clip.bat as Keys),
-      [2.16, 0.22, 1.16, 0.18, 0.0, 0.8, -0.6],
-      [2.42, -0.04, 1.16, 0.42, -0.05, 0.92, -0.3],
-      key(2.7, s.bat),
-    ],
-  };
-};
-
 /** Load and stride, recognize the pitch, hold up and watch it into the mitt. */
 export const batTake: ClipBuilder = ({ style }) => {
   const s = stance(style);
