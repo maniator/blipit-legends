@@ -226,6 +226,49 @@ test.describe("Home Screen", () => {
     // Home screen should no longer be visible
     await expect(page.getByTestId("home-screen")).not.toBeVisible();
   });
+
+  // ── Studio link ────────────────────────────────────────────────────────────
+
+  for (const [width, height] of [
+    [320, 568],
+    [393, 659],
+    [430, 739],
+    [667, 375],
+    [915, 412],
+  ]) {
+    test(`the studio link has room for a finger, clear of its neighbors, at ${width}x${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const link = page.getByTestId("home-studio-link");
+      await expect(link).toBeVisible({ timeout: 15_000 });
+
+      const measured = await link.evaluate((studioLink) => {
+        const edge = (testId: string) =>
+          document.querySelector(`[data-testid="${testId}"]`)!.getBoundingClientRect();
+        const home = document.querySelector('[data-testid="home-screen"]')!;
+        home.scrollTo(0, home.scrollHeight);
+        window.scrollTo(0, document.documentElement.scrollHeight);
+
+        const text = studioLink.getBoundingClientRect();
+        const center = text.left + text.width / 2;
+        const isLinkAt = (y: number) => document.elementFromPoint(center, y) === studioLink;
+        let top = text.top + text.height / 2;
+        let bottom = top;
+        while (isLinkAt(top - 1)) top -= 1;
+        while (isLinkAt(bottom + 1)) bottom += 1;
+        return {
+          tall: bottom - top,
+          spaceAbove: top - edge("home-report-link").bottom,
+          spaceBelow: edge("app-volume-bar").top - bottom,
+        };
+      });
+      // Measured in whole pixels, so up to one is lost at each end.
+      expect(measured.tall).toBeGreaterThanOrEqual(42);
+      expect(measured.spaceAbove).toBeGreaterThanOrEqual(0);
+      expect(measured.spaceBelow).toBeGreaterThan(0);
+    });
+  }
 });
 
 test.describe("Home page League teaser", () => {
