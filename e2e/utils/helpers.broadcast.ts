@@ -96,7 +96,10 @@ export const importDecision = async (
   });
 };
 
-/** `importDecision` in 3D: returns once the picture and the decision are on screen. Needs `enter3D` first. */
+/**
+ * `importDecision` in 3D: also waits for the picture, and returns once the decision is on screen.
+ * Needs `enter3D` first.
+ */
 export const loadDecision = async (
   page: Page,
   decision?: Decision,
