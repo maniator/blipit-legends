@@ -1,6 +1,7 @@
 import type { Hand, PitchFlight, PitchPlan, PlateSpot, Ratings, SeenPitch } from "../contract";
 import { clamp, keep } from "../math";
 import type { Dice } from "../random";
+import { outsideBy } from "./umpire";
 
 const TYPICAL_SPEED = { fastball: 42, curveball: 35, slider: 37.5, changeup: 37.5 };
 /** Seconds from the first move to the release. */
@@ -63,6 +64,12 @@ export const throwPitch = (
   };
 };
 
+/** Where the ball seems to be going once it is nearly there, too late for anything but holding up. */
+export const lateLook = ({ spot }: PitchFlight, batter: Ratings, dice: Dice): PlateSpot => {
+  const blur = 0.2 * (1 - batter.contact * 0.009);
+  return { x: spot.x + dice.normal("lateX") * blur, y: spot.y + dice.normal("lateY") * blur };
+};
+
 /** How far the last pitch pulls a batter's timing toward its own speed. */
 const LEAN = 0.08;
 /** Seconds a batter's timing is off, for a pitch of ordinary speed. */
@@ -97,3 +104,7 @@ export const hitsBatter = (spot: PlateSpot, side: Hand): boolean =>
 /** Chance that the catcher doesn't hold on to it. */
 export const getsAway = (spot: PlateSpot, catcher: Ratings): number =>
   (spot.y < -1.7 ? 0.12 : 0.0025) * (1 - catcher.fielding * 0.02);
+
+/** Chance that a tip stays in the catcher's glove. */
+export const holdsTip = (spot: PlateSpot, catcher: Ratings): number =>
+  (outsideBy(spot) > 0.5 ? 0.45 : 0.75) * (1 + catcher.fielding * 0.004);

@@ -30,6 +30,8 @@ const OUTCOMES: Record<NonNullable<Play["call"]>, RecordedPitchOutcome> = {
   hitBatter: "ball",
   calledStrike: "called_strike",
   swingingStrike: "swinging_strike",
+  // Counted among the misses, as Baseball Savant does.
+  foulTip: "swinging_strike",
   foul: "foul",
   inPlay: "in_play",
 };

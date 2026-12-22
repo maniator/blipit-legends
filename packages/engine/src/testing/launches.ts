@@ -74,8 +74,9 @@ export const hitBall = (setup: Setup, launch: Launch, moment: Moment = {}) => {
     ...{ start: "contact", launch, flight: 0.42, going: null, batterRuns: true, bunt },
     ...{ away: null, outs: [] },
   });
+  const pitch = { flight, call: "inPlay", correct: true, check: null, foul: null };
   const phase = {
-    ...{ at: "live", play, decided: null, pitch: { flight, call: "inPlay", correct: true } },
+    ...{ at: "live", play, decided: null, pitch },
     count: play.foul ? { balls: 0, strikes: 1 } : null,
   } as Game["phase"];
   const { events, game: after } = advance({ ...game, phase }, { until: "pitch" });

@@ -1,4 +1,4 @@
-import type { Call, EventOf } from "@blipit/engine";
+import type { Call, CheckedSwing, EventOf, Foul } from "@blipit/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { BattedBallType } from "@feat/gameplay/context/pitchSimulation";
 import type { BaseIndex, MoveOrigin } from "@feat/gameplay/context/playEvents";
@@ -9,6 +9,10 @@ export interface Play {
   /** Null for an intentional walk, which needs no pitch. */
   pitch: EventOf<"pitch"> | null;
   call: Call | null;
+  /** Set when the batter tried to hold up. */
+  check: CheckedSwing | null;
+  /** Set for a foul, a foul tip, and an out on a ball caught in foul ground. */
+  foul: Foul | null;
   /** The batter was told to bunt and squared, whether or not they went for this pitch. */
   squared: boolean;
   /** They went for it, instead of pulling the bat back. */

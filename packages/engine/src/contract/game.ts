@@ -137,7 +137,10 @@ export interface Launch {
   speed: number;
   /** Degrees above the ground; negative is into it. */
   angle: number;
-  /** Degrees from center field; 45 is the first-base line, -45 the third-base line. */
+  /**
+   * Degrees from center field; 45 is the first-base line, -45 the third-base line. Beyond 90 a
+   * ball goes backwards, and 180 is straight back to the screen.
+   */
   spray: number;
 }
 
@@ -294,7 +297,36 @@ export interface Ruling {
   count: { balls: number; strikes: number };
 }
 
-export type Call = "ball" | "calledStrike" | "swingingStrike" | "foul" | "inPlay" | "hitBatter";
+export type Call =
+  | "ball"
+  | "calledStrike"
+  | "swingingStrike"
+  | "foul"
+  /** Off the bat straight into the catcher's glove, and held: a strike like any miss, and live. */
+  | "foulTip"
+  | "inPlay"
+  | "hitBatter";
+
+/** A swing the batter tried to hold up, and what the umpires made of it. */
+export interface CheckedSwing {
+  /** How far the bat came, from 0 to 1. Past a half it is a swing. */
+  reach: number;
+  /** Seconds after the release at which the bat stopped. */
+  stops: number;
+  /** What was ruled. */
+  went: boolean;
+  /** Who ruled it. The plate umpire asks down the line when it is close. */
+  by: "plate" | "first" | "third";
+}
+
+export interface Foul {
+  /**
+   * `tip` into the glove, `back` to the screen, `line` low up the first- or third-base side,
+   * `stands` in the air to that side, `pop` high up, `foot` straight down at the plate.
+   */
+  kind: "tip" | "back" | "line" | "stands" | "pop" | "foot";
+  launch: Launch;
+}
 
 /** What is worth keeping of a live play once it is over. */
 export interface PlaySummary {
@@ -316,6 +348,9 @@ export interface CalledPitch {
   flight: PitchFlight;
   call: Call;
   correct: boolean;
+  check: CheckedSwing | null;
+  /** Set for a foul, a foul tip, and an out on a ball caught in foul ground. */
+  foul: Foul | null;
 }
 
 /**

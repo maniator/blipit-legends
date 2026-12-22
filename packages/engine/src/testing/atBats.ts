@@ -1,4 +1,15 @@
-import type { Call, Game, GameEvent, Launch, PitchFlight, Setup, Situation } from "../contract";
+import type {
+  Call,
+  CheckedSwing,
+  Foul,
+  Game,
+  GameEvent,
+  Launch,
+  PitchFlight,
+  Setup,
+  Situation,
+} from "../contract";
+import { foulKind } from "../physics";
 import { advance, createGame } from "../steps";
 
 /** One pitch as it was thrown and what came of it. */
@@ -9,6 +20,8 @@ export interface PitchSeen {
   balls: number;
   strikes: number;
   launch: Launch | null;
+  check: CheckedSwing | null;
+  foul: Foul | null;
   /** Number of the at-bat, to tell where one ends. */
   atBat: number;
 }
@@ -46,9 +59,9 @@ export const throwAtBats = (
       for (const e of next.events) {
         if (e.type === "pitch") flight = e.flight;
         if (e.type === "call" && flight) {
-          const { call, correct, count } = e;
+          const { call, correct, count, check, foul } = e;
           const launch = next.events.find(isContact)?.launch ?? null;
-          seen.push({ flight, call, correct, ...count, launch, atBat });
+          seen.push({ flight, call, correct, ...count, launch, check, foul, atBat });
         }
       }
       const launch = next.events.find(isContact)?.launch;
@@ -56,7 +69,9 @@ export const throwAtBats = (
         // Whether somebody catches it is the fielders' part: here it is just a foul.
         const { balls, strikes, thrown } = game.now;
         const { kind, spot } = flight;
-        seen.push({ flight, call: "foul", correct: true, balls, strikes, launch: null, atBat });
+        const foul = { kind: foulKind(launch), launch };
+        const what = { flight, call: "foul", correct: true, check: null, foul } as const;
+        seen.push({ ...what, balls, strikes, launch: null, atBat });
         const after = [...thrown, { kind, spot, call: "foul" as const }];
         const now = { ...game.now, strikes: Math.min(2, strikes + 1), thrown: after };
         game = { ...game, now, phase: { at: "between" }, waiting: [] };
@@ -81,7 +96,8 @@ export const ratesOf = (pitches: readonly PitchSeen[]) => {
     Math.abs(spot.x) <= 1 && Math.abs(spot.y) <= 1;
   const took = ({ call }: PitchSeen) =>
     call === "ball" || call === "calledStrike" || call === "hitBatter";
-  const missed = ({ call }: PitchSeen) => call === "swingingStrike";
+  // Baseball Savant counts a foul tip among the misses.
+  const missed = ({ call }: PitchSeen) => call === "swingingStrike" || call === "foulTip";
   const looking = (p: PitchSeen) => p.call === "calledStrike" && p.strikes === 2;
   const atBats = new Set(pitches.map((p) => p.atBat)).size;
   const zone = count(inside);
@@ -121,6 +137,22 @@ export const ratesOf = (pitches: readonly PitchSeen[]) => {
     walks: share(
       count((p) => p.call === "ball" && p.balls === 3),
       atBats,
+    ),
+    checks: share(
+      count((p) => p.check !== null),
+      pitches.length,
+    ),
+    went: share(
+      count((p) => p.check?.went === true),
+      count((p) => p.check !== null),
+    ),
+    foulTips: share(
+      count((p) => p.call === "foulTip"),
+      pitches.length,
+    ),
+    fouls: share(
+      count((p) => p.call === "foul"),
+      pitches.length,
     ),
     hitBatters: share(
       count((p) => p.call === "hitBatter"),

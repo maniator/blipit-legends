@@ -106,6 +106,56 @@ describe("how an out is told", () => {
   }, 30_000);
 });
 
+describe("how a pitch is told", () => {
+  it("tells checked swings, foul tips and the kinds of fouls apart", () => {
+    const wanted = [
+      /checks his swing — ball/,
+      /tries to hold up, but he went — strike/,
+      /checks his swing, and the (first|third)-base umpire says he held up — /,
+      /checks his swing, and the (first|third)-base umpire says he went — strike/,
+      /foul tip into the glove — strike [12]\./,
+      /foul tip into the glove — strike three! He's out!/,
+      /foul ball straight back — /,
+      /foul ball down the (first|third)-base side — /,
+      /foul ball into the stands on the (first|third)-base side — /,
+      /foul ball, popped up out of reach — /,
+      /foul ball into the dirt at the plate — /,
+      /^(Popped up foul|Foul fly) — /,
+    ];
+    let missing = wanted;
+    for (let seed = 1; seed <= 40 && missing.length > 0; seed++) {
+      const game = startNewEngineGame(seed);
+      game.playOut();
+      missing = missing.filter((words) => !game.log.some((line) => words.test(line)));
+    }
+    expect(missing).toEqual([]);
+  }, 60_000);
+
+  it("counts a foul tip as a miss, and a swing held up as a pitch let go", () => {
+    let [tips, held] = [0, 0];
+    for (let seed = 1; seed <= 12 && (tips === 0 || held === 0); seed++) {
+      const game = startNewEngineGame(seed);
+      let said = 0;
+      game.playOut(() => {
+        const event = game.events().at(-1);
+        const lines = game.log.slice(said);
+        said = game.log.length;
+        if (event?.kind !== "pitch") return;
+        if (lines.some((line) => line.includes("foul tip"))) {
+          tips++;
+          expect(event).toMatchObject({ outcome: "swinging_strike", swung: true });
+        }
+        if (lines.some((line) => /(checks his swing|held up) — ball/.test(line))) {
+          held++;
+          expect(event).toMatchObject({ outcome: "ball", swung: false });
+        }
+      });
+    }
+    expect(tips).toBeGreaterThan(0);
+    expect(held).toBeGreaterThan(0);
+  }, 30_000);
+});
+
 describe("how the end of a game is told", () => {
   it("320#10: no walk-off when the home team already led after the top of the ninth", () => {
     const { line, score } = lastLine(1, (now) => {

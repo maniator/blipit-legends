@@ -1,7 +1,9 @@
-import { batterBrain, pitcherBrain } from "../brains";
+import { batterBrain, holdsUp, pitcherBrain } from "../brains";
 import type {
   Call,
   CalledPitch,
+  CheckedSwing,
+  Foul,
   Game,
   Phase,
   PitchFlight,
@@ -14,11 +16,16 @@ import { batSide, pitcherShape, playerOf } from "../people";
 import {
   battedPath,
   buntAt,
+  foulKind,
   freshness,
   getsAway,
   guessArrival,
   hitsBatter,
+  holdsTip,
+  holdUp,
   isStrike,
+  lateLook,
+  ruleOnCheck,
   swingAt,
   throwPitch,
   umpireSeesStrike,
@@ -155,6 +162,9 @@ export const chooseSwing = (work: Work, { flight }: At<"flight">): void => {
     const ratings = batterRatings(game);
     const timing = guessArrival(flight, ratings, now.thrown, d);
     swing = batterBrain(context, strategy, timing, d.chance("eager"), ratings.contact);
+    const late = lateLook(flight, ratings, d);
+    if (swing.swing === true && holdsUp(context, strategy, late, d.chance("regret")))
+      swing = { ...swing, swing: "check" };
   }
   go(work, { at: "plate", flight, swing, bunt: swing.swing === "bunt" });
 };
@@ -185,15 +195,25 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
   const pitcher = pitcherNow(game);
   const side = batSide(batter, pitcher);
   const { balls, strikes } = now;
-  let pitch: CalledPitch = { flight, call: "ball", correct: true };
+  const catcher = now.teams[fielding(game)].fielders.C;
+  const glove = playerOf(game.setup, fielding(game), catcher).ratings;
+  let check: CheckedSwing | null = null;
+  let foul: Foul | null = null;
+  let pitch: CalledPitch = { flight, call: "ball", correct: true, check, foul };
   const say = (call: Call, correct = true) => {
-    pitch = { flight, call, correct };
-    emit(work, { type: "call", call, count: { balls, strikes }, correct });
+    pitch = { flight, call, correct, check, foul };
+    emit(work, { type: "call", call, count: { balls, strikes }, correct, check, foul });
   };
+  emit(work, { type: "swing", batter: batter.id, answer: swing });
   const dead = (ruling: Ruling) => go(work, { at: "dead", ruling, play: null, pitch });
 
   let call: Exclude<Call, "inPlay" | "hitBatter">;
-  if (swing.swing === false) {
+  const ratings = batterRatings(game);
+  if (swing.swing === "check") {
+    const held = holdUp(swing, ratings, d);
+    check = { ...held, ...ruleOnCheck(held.reach, side, game.setup.umpires, d) };
+  }
+  if (swing.swing === false || check?.went === false) {
     if (hitsBatter(flight.spot, side)) {
       say("hitBatter");
       return dead(awardFirst(now, batter.id, pitcher.id, "hitByPitch"));
@@ -203,7 +223,6 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
     say(call, strike === isStrike(flight.spot));
   } else {
     const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const ratings = batterRatings(game);
     const result =
       swing.swing === "bunt"
         ? buntAt(flight, ratings, d)
@@ -213,11 +232,13 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
             { batter: ratings, side, strategy, strikes, protect: now.order === "protect" },
             d,
           );
+    // Off the bat it is a swing, whatever anyone thought of it.
+    if (check && result.hit !== "miss") check = { ...check, went: true, by: "plate" };
     if (result.hit === "ball") {
       const { launch } = result;
       // In foul ground it is a foul or an out, and nobody knows which until it comes down.
-      const foul = battedPath(launch, 0, game.setup.weather).leaves?.how === "foul";
-      if (foul) pitch = { flight, call: "inPlay", correct: true };
+      const isFoul = battedPath(launch, 0, game.setup.weather).leaves?.how === "foul";
+      if (isFoul) pitch = { ...pitch, call: "inPlay", check };
       else say("inPlay");
       emit(work, { type: "contact", batter: batter.id, launch });
       return live(
@@ -225,23 +246,29 @@ export const atThePlate = (work: Work, { flight, swing, bunt }: At<"plate">): vo
         { start: "contact", launch, batterRuns: true, bunt, away: null, outs: [] },
         flight,
         {
-          count: foul ? { balls, strikes: Math.min(2, strikes + 1) } : null,
+          count: isFoul ? { balls, strikes: Math.min(2, strikes + 1) } : null,
           decided: null,
           pitch,
         },
       );
     }
-    call = result.hit === "foul" ? "foul" : "swingingStrike";
+    call = "swingingStrike";
+    if (result.hit === "foul") {
+      call = "foul";
+      foul = { kind: foulKind(result.launch), launch: result.launch };
+    } else if (result.hit === "tip") {
+      const held = d.chance("tip") < holdsTip(flight.spot, glove);
+      call = held ? "foulTip" : "foul";
+      foul = { kind: held ? "tip" : "back", launch: result.launch };
+    }
     say(call);
   }
 
   const after = countAfter(now, call, bunt);
   if (after.ends === "walk") return dead(awardFirst(now, batter.id, pitcher.id, "walk"));
-  const catcher = now.teams[fielding(game)].fielders.C;
   const onBase = now.bases.some(Boolean);
   const away =
-    call !== "foul" &&
-    d.chance("away") < getsAway(flight.spot, playerOf(game.setup, fielding(game), catcher).ratings);
+    call !== "foul" && call !== "foulTip" && d.chance("away") < getsAway(flight.spot, glove);
   const going = now.going !== null && call !== "foul";
   const count = after.ends ? null : { balls: after.balls, strikes: after.strikes };
   const start = away ? "loose" : "steal";
@@ -288,10 +315,13 @@ export const tickLive = (work: Work, phase: At<"live">): void => {
   if (play.foul) {
     // Now it is known whether it was only a strike.
     const call = play.over === "foul" ? "foul" : "inPlay";
-    pitch = { ...pitch, call };
+    const launch = play.launch!;
+    pitch = { ...pitch, call, foul: { kind: foulKind(launch), launch } };
     if (call === "inPlay") count = null;
     const { balls, strikes } = now;
-    emit(work, { type: "call", call, count: { balls, strikes }, correct: true });
+    // A game saved in the middle of this play by an older version has no check.
+    const { check = null, foul } = pitch;
+    emit(work, { type: "call", call, count: { balls, strikes }, correct: true, check, foul });
   }
   // A bunt that goes foul is a third strike like any other.
   const buntedOut = play.over === "foul" && countAfter(now, "foul", play.bunt).ends === "strikeout";

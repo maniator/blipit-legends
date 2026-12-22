@@ -1,5 +1,6 @@
 import type {
   AskMap,
+  Call,
   Hand,
   PitchKind,
   PitchPlan,
@@ -65,6 +66,8 @@ const WASTES: ByCount = [
   [0, 0, 0],
 ];
 
+const MISSES: readonly Call[] = ["swingingStrike", "foulTip"];
+
 const chooseKind = ({ throws, bats, ratings, thrown, ...count }: PitcherView, mood: number) => {
   const last = thrown[thrown.length - 1];
   const others = OTHERS[throws === bats ? "same" : "opposite"];
@@ -77,7 +80,7 @@ const chooseKind = ({ throws, bats, ratings, thrown, ...count }: PitcherView, mo
   ];
   // What just fooled him is worth another look. Otherwise, show him something else.
   for (const weight of weights)
-    if (weight[0] === last?.kind) weight[1] *= last.call === "swingingStrike" ? 1.3 : 0.75;
+    if (weight[0] === last?.kind) weight[1] *= MISSES.includes(last.call) ? 1.3 : 0.75;
   let left = mood * weights.reduce((sum, [, weight]) => sum + weight, 0);
   for (const [kind, weight] of weights) {
     left -= weight;
@@ -135,10 +138,10 @@ const GOES: ByCount = [
 ];
 /** How far from the middle a pitch is as likely as not to be left alone. */
 const LIMIT: ByCount = [
-  [1.13, 1.27, 1.39],
-  [1.11, 1.27, 1.41],
-  [1.09, 1.27, 1.44],
-  [0.8, 1.18, 1.44],
+  [1.15, 1.29, 1.42],
+  [1.13, 1.29, 1.44],
+  [1.11, 1.29, 1.47],
+  [0.8, 1.2, 1.47],
 ];
 const TEMPER: Record<Strategy, { goes: number; limit: number }> = {
   balanced: { goes: 1, limit: 0 },
@@ -174,4 +177,22 @@ export const batterBrain = (
   const chance = Math.min(goes, 1) / (1 + exp((far - limit) / FALLS));
   if (mood >= chance) return { swing: false };
   return { swing: true, at: timing, aim: { x: seen.x, y: seen.y } };
+};
+
+/** How far past the limit a pitch has to look before a batter thinks better of a swing. */
+const REGRET = 0.4;
+
+/**
+ * Whether a batter who has started tries to hold up, now that the ball is nearly there and `late`
+ * is where it seems to be going. `mood` runs from 0 up to 1.
+ */
+export const holdsUp = (
+  sees: AskMap["swing"]["context"],
+  strategy: Strategy,
+  late: PlateSpot,
+  mood: number,
+): boolean => {
+  const far = Math.max(Math.abs(late.x), Math.abs(late.y));
+  const limit = at(LIMIT, sees) + TEMPER[strategy].limit + REGRET;
+  return mood < 0.66 / (1 + exp((limit - far) / 0.08));
 };

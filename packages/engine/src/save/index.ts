@@ -13,7 +13,7 @@ import type {
   TeamNow,
 } from "../contract";
 import { sheetProblem } from "../people";
-import { isUmpire } from "../physics";
+import { isCrew } from "../physics";
 import { ENGINE_VERSION } from "../steps";
 
 /** Layout of a saved game. Goes up when a field changes meaning; old layouts are then upgraded. */
@@ -142,7 +142,9 @@ const isFlight = ({ kind, speed, arrives, spot, seen }: PitchFlight): boolean =>
 const isSwing = (swing: SwingAnswer): boolean =>
   swing.swing === false ||
   swing.swing === "bunt" ||
-  (swing.swing === true && Number.isFinite(swing.at) && isSpot(swing.aim));
+  ((swing.swing === true || swing.swing === "check") &&
+    Number.isFinite(swing.at) &&
+    isSpot(swing.aim));
 
 const isWholePhase = (phase: Phase): boolean => {
   switch (phase.at) {
@@ -200,7 +202,7 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
     isCount(now.strikes, 2) &&
     now.thrown.every((pitch) => KINDS.includes(pitch.kind) && isSpot(pitch.spot)) &&
     (now.style === null || STYLES.includes(now.style)) &&
-    (!setup.umpires || isUmpire(setup.umpires.plate)) &&
+    (!setup.umpires || isCrew(setup.umpires)) &&
     now.score.every(Number.isFinite) &&
     isWholePhase(phase) &&
     (chosen === null || isObject(chosen)) &&

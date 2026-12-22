@@ -1,7 +1,9 @@
 import type {
   BatterResult,
   Call,
+  CheckedSwing,
   Effort,
+  Foul,
   Game,
   Launch,
   OutMade,
@@ -19,6 +21,7 @@ import type {
   Question,
   Seat,
   Strategy,
+  SwingAnswer,
   ThrowTo,
   Why,
 } from "./seats";
@@ -74,6 +77,8 @@ export type EventBody =
   | { type: "strategy"; side: Side; value: Strategy }
   | { type: "seat"; seat: Seat; holder: "person" | "computer" }
   | { type: "pitch"; pitcher: PlayerId; batter: PlayerId; flight: PitchFlight }
+  /** What the batter did with it, for every pitch, right before the call or the contact. */
+  | { type: "swing"; batter: PlayerId; answer: SwingAnswer }
   | {
       type: "call";
       call: Call;
@@ -81,6 +86,9 @@ export type EventBody =
       count: { balls: number; strikes: number };
       /** False when the umpire missed a taken pitch. */
       correct: boolean;
+      check: CheckedSwing | null;
+      /** Set for a foul, a foul tip, and an out on a ball caught in foul ground. */
+      foul: Foul | null;
     }
   | { type: "contact"; batter: PlayerId; launch: Launch }
   | { type: "going"; runner: PlayerId; to: Bag }

@@ -19,6 +19,8 @@ export type SwingAnswer =
   | { swing: false }
   /** `at` is seconds after release; `aim` is where the barrel goes. */
   | { swing: true; at: number; aim: PlateSpot }
+  /** Started the same way, and tries to hold up. */
+  | { swing: "check"; at: number; aim: PlateSpot }
   | { swing: "bunt" };
 
 export type PitchOrder = "take" | "swing" | "protect" | "bunt" | null;

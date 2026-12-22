@@ -1,4 +1,4 @@
-import type { EventOf, OutMade } from "@blipit/engine";
+import type { CheckedSwing, EventOf, Foul, OutMade } from "@blipit/engine";
 import { pitchName } from "@feat/gameplay/constants/pitchTypes";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import {
@@ -35,26 +35,63 @@ const POSITIONS: Record<string, string> = {
 const runsLine = (runs: number): string[] =>
   runs === 0 ? [] : [runs === 1 ? "One run scores!" : `${runs} runs score!`];
 
-const countLine = ({ call, over, pitch, bunt }: Play, before: State): string | null => {
+/** What a batter who tried to hold up is said to have done, and who said so. */
+const checkWords = ({ went, by }: CheckedSwing): string => {
+  if (by === "plate") return went ? "tries to hold up, but he went" : "checks his swing";
+  const ruled = went ? "he went" : "he held up";
+  return `checks his swing, and the ${by}-base umpire says ${ruled}`;
+};
+
+const foulWords = ({ kind, launch }: Foul): string => {
+  const side = launch.spray < 0 ? "third" : "first";
+  switch (kind) {
+    case "line":
+      return `foul ball down the ${side}-base side`;
+    case "stands":
+      return `foul ball into the stands on the ${side}-base side`;
+    case "pop":
+      return "foul ball, popped up out of reach";
+    case "foot":
+      return "foul ball into the dirt at the plate";
+    default:
+      return "foul ball straight back";
+  }
+};
+
+const countLine = (
+  { call, check, foul, over, pitch, bunt }: Play,
+  before: State,
+): string | null => {
   if (!pitch) return null;
   const say = (text: string) => `${pitchName(pitch.flight.kind)} — ${text}`;
   const strike = before.strikes + 1;
+  const balls = before.balls + 1;
+  const held = check ? `${checkWords(check)} — ` : "";
   const struckOut = over.ruling.batter === "strikeout";
   const safeAnyway = struckOut && !over.ruling.outs.some((out) => out.id === over.batter);
   switch (call) {
     case "ball":
-      return say(before.balls === 3 ? "ball four — take your base!" : `ball ${before.balls + 1}.`);
+      return say(held + (before.balls === 3 ? "ball four — take your base!" : `ball ${balls}.`));
     case "hitBatter":
       return say("hits the batter. Take your base!");
     case "calledStrike":
     case "swingingStrike": {
-      const how = call === "calledStrike" ? "called strike" : "swing and a miss — strike";
+      const swing = check ? `${held}strike` : "swing and a miss — strike";
+      const how = call === "calledStrike" ? `${held}called strike` : swing;
       if (safeAnyway) return say(`${how} three, but the ball gets away! The batter is safe.`);
       return say(struckOut ? `${how} three! He's out!` : `${how} ${strike}.`);
     }
-    case "foul":
+    case "foulTip":
+      return say(
+        `foul tip into the glove — strike ${struckOut ? "three! He's out!" : `${strike}.`}`,
+      );
+    case "foul": {
+      const where = foul && !bunt ? foulWords(foul) : "foul ball";
       if (struckOut && bunt) return say("bunted foul — strike three! He's out!");
-      return say(strike > 2 ? "foul ball — count stays." : `foul ball — strike ${strike}.`);
+      // A foul that somebody got a glove on and dropped wasn't out of reach.
+      const what = over.errors.length > 0 ? "foul ball" : where;
+      return say(strike > 2 ? `${what} — count stays.` : `${what} — strike ${strike}.`);
+    }
     default:
       return null;
   }
@@ -125,6 +162,12 @@ const caughtLines = (play: Play, before: State): string[] => {
   const contact = contactOf(play);
   const lines: string[] = [];
   if (contact === "bunt") lines.push("Bunt popped up — out!");
+  else if (play.foul)
+    lines.push(
+      contact === "pop_up"
+        ? "Popped up foul — caught for the out!"
+        : "Foul fly — chased down for the out!",
+    );
   else lines.push(FLY_OUTS[contact as keyof typeof FLY_OUTS] ?? FLY_OUTS.line_drive);
   const from = (id: string | undefined) => (id ? startOf(before, play, id) : null);
   const sacrifice = ruling.batter === "sacrificeFly" && ruling.runs.some((r) => from(r.id) === 2);
