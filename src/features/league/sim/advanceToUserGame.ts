@@ -16,7 +16,7 @@
  * The user's own game is NOT simulated headlessly — it is returned as `nextGameId`
  * for the caller to handle (either watch mode or quick-sim).
  */
-import { isFinalGame } from "@blipit/league";
+import { isPlayoffGame } from "@blipit/league";
 import { isSeasonActive } from "@feat/league/utils/seasonLock";
 import { appLog } from "@shared/utils/logger";
 import { nanoid } from "nanoid";
@@ -75,7 +75,7 @@ export async function advanceToUserGame(
     const isUsers = (g: { homeSeasonTeamId: string; awaySeasonTeamId: string }) =>
       g.homeSeasonTeamId === userSeasonTeamId || g.awaySeasonTeamId === userSeasonTeamId;
     // Nobody skips the final by accident: a game of other teams is simulated only when asked for.
-    const pending = allPending.filter((g) => isUsers(g) || !isFinalGame(g));
+    const pending = allPending.filter((g) => isUsers(g) || !isPlayoffGame(g));
 
     if (pending.length === 0) {
       // Season is complete, or only the final of other teams is left.

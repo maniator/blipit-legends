@@ -7,6 +7,7 @@
  *
  * `plays.json` is an array of `PlayScript`. `--close` is role, degrees from the way they face,
  * metres, lens height, target height and field of view; without it the broadcast's cameras film.
+ * `--eye x,y,z,x,y,z,fov` films from one spot toward another instead, as somebody in the stands sees it.
  * `--sound file.webm` also records the stadium at normal speed; `--fps 0` records only that.
  * Runs on software rendering when no GPU is present, so it is slow and says nothing about speed.
  */
@@ -27,6 +28,7 @@ const { values } = parseArgs({
     to: text("1"),
     fps: text("2"),
     close: { type: "string" },
+    eye: { type: "string" },
     size: text("960x540"),
     quality: text("medium"),
     sound: { type: "string" },
@@ -37,16 +39,19 @@ const script = plays.find(({ event }) => event.seq === Number(values.play));
 if (!script) throw new Error(`No play ${values.play}`);
 const [width, height] = values.size.split("x").map(Number);
 const [role, angle, metres, lens, aim, fov] = values.close?.split(",") ?? [];
-const close = role
-  ? {
-      role,
-      angle: Number(angle),
-      metres: Number(metres),
-      height: Number(lens),
-      aim: Number(aim),
-      fov: Number(fov),
-    }
-  : null;
+const eye = values.eye?.split(",").map(Number);
+const close = eye
+  ? { eye: eye.slice(0, 3), target: eye.slice(3, 6), fov: eye[6] }
+  : role
+    ? {
+        role,
+        angle: Number(angle),
+        metres: Number(metres),
+        height: Number(lens),
+        aim: Number(aim),
+        fov: Number(fov),
+      }
+    : null;
 
 mkdirSync(values.out, { recursive: true });
 const here = path.dirname(fileURLToPath(import.meta.url));

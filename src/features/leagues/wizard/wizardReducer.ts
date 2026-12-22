@@ -1,6 +1,10 @@
 import {
   autogenVersionFor,
+  type DivisionSetup,
+  drawDivisionOrder,
+  FINAL_FORMAT,
   findSeasonFormat,
+  FOUR_TEAM_FORMAT,
   SEASON_FORMATS,
   type SeasonFormat,
 } from "@blipit/league";
@@ -20,11 +24,27 @@ export type ManagedTeam =
   | { kind: "generated"; index: number }
   | { kind: "nobody" };
 
+export type PlayoffChoice = typeof FINAL_FORMAT | typeof FOUR_TEAM_FORMAT;
+
+/** The answers to "How is the title decided?". */
+export const PLAYOFFS: Record<PlayoffChoice, { label: string; hint: string }> = {
+  [FINAL_FORMAT]: {
+    label: "The final",
+    hint: "First and second place play a best of three for the title.",
+  },
+  [FOUR_TEAM_FORMAT]: {
+    label: "Four-team playoffs",
+    hint: "The top four play two semifinals, best of three. The winners play a best of five for the title.",
+  },
+};
+
 export interface WizardState {
   _v: 1;
-  step: 1 | 2 | 5 | 6;
+  /** 1 format, 2 teams, 5 seed, 3 divisions (only for a format that has them), 6 review. */
+  step: 1 | 2 | 3 | 5 | 6;
   preset: SeasonFormat["preset"];
   seasonLength: SeasonFormat["seasonLength"];
+  playoffFormat: PlayoffChoice;
   /** Empty when the player leaves the name to us. */
   seasonName: string;
   leagueCount: 1 | 2;
@@ -37,11 +57,14 @@ export interface WizardState {
   masterSeed: string;
   /** Null until the player has chosen. Just watching is a choice too. */
   managedTeam: ManagedTeam | null;
+  /** Teams are counted as in the season: the player's own, then the generated ones. */
+  divisionSetup: DivisionSetup;
 }
 
 export type WizardAction =
   | ({ type: "SET_FORMAT" } & Pick<SeasonFormat, "preset" | "seasonLength">)
   | { type: "SET_LEAGUE_COUNT"; count: 1 | 2 }
+  | { type: "SET_PLAYOFF_FORMAT"; playoffFormat: PlayoffChoice }
   | { type: "SET_TEAM_MODE"; mode: WizardState["teamMode"] }
   | { type: "TOGGLE_TEAM_SELECT"; teamId: string }
   /** Drops chosen teams that are not among these: they have no checkbox to untick. */
@@ -57,9 +80,14 @@ export type WizardAction =
   | { type: "PREV_STEP" }
   | { type: "SET_MANAGED_TEAM"; managedTeam: ManagedTeam }
   | { type: "SET_SEASON_NAME"; name: string }
+  /** Two teams, by their place in the season, trade divisions. */
+  | { type: "SWAP_TEAMS"; places: [number, number] }
+  | { type: "REDRAW_DIVISIONS" }
+  /** `id` is that of a league or a division. */
+  | { type: "SET_DIVISION_NAME"; id: string; name: string }
   | { type: "RESET" };
 
-const STEP_ORDER: Array<WizardState["step"]> = [1, 2, 5, 6];
+const STEP_ORDER: Array<WizardState["step"]> = [1, 2, 5, 3, 6];
 
 const DEFAULT_LEAGUES: WizardLeague[] = [{ id: "league_0", name: "League" }];
 
@@ -69,6 +97,7 @@ export function makeInitialState(): WizardState {
     step: 1,
     preset: "mini",
     seasonLength: "sprint",
+    playoffFormat: FINAL_FORMAT,
     seasonName: "",
     leagueCount: 1,
     leagues: DEFAULT_LEAGUES,
@@ -79,6 +108,7 @@ export function makeInitialState(): WizardState {
     autogenSeed: generateSeed(),
     masterSeed: generateSeed(),
     managedTeam: null,
+    divisionSetup: { order: null, names: {} },
   };
 }
 
@@ -94,16 +124,20 @@ export function generatedTeamCount(state: WizardState): number {
   return Math.max(0, teams - selectedTeamIds.length);
 }
 
-function nextStep(current: WizardState["step"]): WizardState["step"] {
-  const idx = STEP_ORDER.indexOf(current);
-  if (idx < STEP_ORDER.length - 1) return STEP_ORDER[idx + 1];
-  return current;
-}
+/** The player's own teams in the season, which come before the generated ones. */
+export const ownTeamIds = ({ teamMode, selectedTeamIds }: WizardState): string[] =>
+  teamMode === "allAutogen" ? [] : selectedTeamIds;
 
-function prevStep(current: WizardState["step"]): WizardState["step"] {
-  const idx = STEP_ORDER.indexOf(current);
-  if (idx > 0) return STEP_ORDER[idx - 1];
-  return current;
+/** Which team is where, as `DivisionSetup.order` has it: the player's choice or the draw. */
+const divisionOrderOf = (state: WizardState): number[] =>
+  state.divisionSetup.order ?? drawDivisionOrder(seasonFormatOf(state).teams, state.masterSeed);
+
+const stepsOf = (state: WizardState): Array<WizardState["step"]> =>
+  seasonFormatOf(state).hasDivisions ? STEP_ORDER : STEP_ORDER.filter((step) => step !== 3);
+
+function stepBeside(state: WizardState, offset: 1 | -1): WizardState["step"] {
+  const steps = stepsOf(state);
+  return steps[steps.indexOf(state.step) + offset] ?? state.step;
 }
 
 function buildLeagues(count: 1 | 2, existing: WizardLeague[]): WizardLeague[] {
@@ -122,6 +156,9 @@ function applyAction(state: WizardState, action: WizardAction): WizardState {
         leagueCount: action.count,
         leagues: buildLeagues(action.count, state.leagues),
       };
+    }
+    case "SET_PLAYOFF_FORMAT": {
+      return { ...state, playoffFormat: action.playoffFormat };
     }
     case "SET_FORMAT": {
       return { ...state, preset: action.preset, seasonLength: action.seasonLength };
@@ -166,16 +203,31 @@ function applyAction(state: WizardState, action: WizardAction): WizardState {
       return { ...state, step: action.step };
     }
     case "NEXT_STEP": {
-      return { ...state, step: nextStep(state.step) };
+      return { ...state, step: stepBeside(state, 1) };
     }
     case "PREV_STEP": {
-      return { ...state, step: prevStep(state.step) };
+      return { ...state, step: stepBeside(state, -1) };
     }
     case "SET_MANAGED_TEAM": {
       return { ...state, managedTeam: action.managedTeam };
     }
     case "SET_SEASON_NAME": {
       return { ...state, seasonName: action.name };
+    }
+    case "SWAP_TEAMS": {
+      const [a, b] = action.places;
+      const order = divisionOrderOf(state).map((place) =>
+        place === a ? b : place === b ? a : place,
+      );
+      return { ...state, divisionSetup: { ...state.divisionSetup, order } };
+    }
+    case "REDRAW_DIVISIONS": {
+      const order = drawDivisionOrder(seasonFormatOf(state).teams, generateSeed());
+      return { ...state, divisionSetup: { ...state.divisionSetup, order } };
+    }
+    case "SET_DIVISION_NAME": {
+      const names = { ...state.divisionSetup.names, [action.id]: action.name };
+      return { ...state, divisionSetup: { ...state.divisionSetup, names } };
     }
     case "RESET": {
       return makeInitialState();
@@ -207,10 +259,21 @@ function hasManagedTeam(state: WizardState, before: WizardState): boolean {
   }
 }
 
-/** The player chooses again when the managed team is no longer in the season. */
+const hasSameTeams = (a: WizardState, b: WizardState): boolean =>
+  ownTeamIds(a).join() === ownTeamIds(b).join() &&
+  generatedTeamCount(a) === generatedTeamCount(b) &&
+  (generatedTeamCount(a) === 0 || generatesSameTeams(a, b));
+
+/**
+ * The player chooses again when the managed team is no longer in the season. Divisions made for
+ * other teams are dropped too, but their names stay.
+ */
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
   const next = applyAction(state, action);
-  return hasManagedTeam(next, state) ? next : { ...next, managedTeam: null };
+  const managedTeam = hasManagedTeam(next, state) ? next.managedTeam : null;
+  const order = hasSameTeams(next, state) ? next.divisionSetup.order : null;
+  if (managedTeam === next.managedTeam && order === next.divisionSetup.order) return next;
+  return { ...next, managedTeam, divisionSetup: { ...next.divisionSetup, order } };
 }
 
 const SESSION_KEY = "league_wizard_v1";
@@ -222,9 +285,15 @@ export function loadWizardState(): WizardState | null {
     const parsed = JSON.parse(raw) as unknown;
     if (typeof parsed !== "object" || parsed === null) return null;
     if ((parsed as { _v?: unknown })._v !== 1) return null;
-    // A setup begun in an older version may lack a name or be at step 3, which is gone.
-    const state = { seasonName: "", managedTeam: null, ...parsed } as WizardState;
-    return (state.step as number) === 3 ? { ...state, step: 5 } : state;
+    // A setup begun in an older version may lack a field, or be at a step it no longer has.
+    const state = {
+      seasonName: "",
+      managedTeam: null,
+      playoffFormat: FINAL_FORMAT,
+      divisionSetup: { order: null, names: {} },
+      ...parsed,
+    } as WizardState;
+    return stepsOf(state).includes(state.step) ? state : { ...state, step: 5 };
   } catch {
     return null;
   }

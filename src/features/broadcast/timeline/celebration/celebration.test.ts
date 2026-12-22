@@ -383,7 +383,10 @@ describe("celebrations", () => {
     for (const script of [...wins, ...walkOffs]) {
       const { event } = script;
       const winner = event.after.score[0] > event.after.score[1] ? 0 : 1;
-      const losing = team(script, (1 - winner) as 0 | 1).filter((a) => a.role !== "on_deck");
+      // The bullpen stays where it is.
+      const losing = team(script, (1 - winner) as 0 | 1).filter(
+        ({ role }) => role !== "on_deck" && !role.startsWith("pen_"),
+      );
       expect(losing.some((a) => a.segments.some((s) => s.motion === "dejected"))).toBe(true);
       expect(
         losing

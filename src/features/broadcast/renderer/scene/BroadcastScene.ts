@@ -11,6 +11,7 @@ import type {
   TeamRoster,
   TimeOfDay,
 } from "@feat/broadcast/renderer/types";
+import { gateOpen } from "@feat/broadcast/timeline/bullpen";
 import {
   gameBallShows,
   sampleBall,
@@ -94,8 +95,8 @@ const ULTRA_FINER_THAN_SCREEN = 1.5;
 /** The big screen's picture has about a quarter of the lines, so its players need less detail. */
 const FEED_IS_SMALLER = 4;
 
-/** As many as people ever warm up with at once: pitcher, infield and outfield. */
-const SPARE_BALLS = 3;
+/** As many as people ever warm up with at once: pitcher, infield, outfield and four in the bullpens. */
+const SPARE_BALLS = 7;
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
   readonly camera = new PerspectiveCamera(30, 16 / 9, NEAR, 900);
@@ -375,6 +376,7 @@ export class BroadcastScene {
         });
       this.pose(frame, this.camera);
       const { script, time, rate = 1 } = frame;
+      for (const team of [0, 1] as const) this.park.openGate(team, gateOpen(script, team, time));
       // The scoreboard follows the ball in play, never one that is only thrown to get loose.
       const soon = comingDown(script, time);
       this.park.watchBall(

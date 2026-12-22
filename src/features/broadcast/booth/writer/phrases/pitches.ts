@@ -170,6 +170,17 @@ export const WALK_FORCES_RUN = [
   "{pitcher} has walked in a run!",
   "Bases loaded walk! {scorer} comes in to score.",
 ];
+export const HIT_BATTER = [
+  "That one got {batter}. Take your base.",
+  "{batter} is hit by the pitch, and heads to first.",
+  "Hit by the pitch. {batter} is aboard.",
+  "{pitcher} plunks {batter} with the {pitch}.",
+  "{ifInside}Way inside, and it catches {batter}.",
+];
+export const HIT_BATTER_FORCES_RUN = [
+  "Hit by the pitch, and that forces in a run!",
+  "{pitcher} hits {batter} with the bases loaded! {scorer} comes in to score.",
+];
 export const INTENTIONAL_WALK = [
   "They'll put {batter} on intentionally.",
   "Four fingers from the dugout. {batter} is given first base.",

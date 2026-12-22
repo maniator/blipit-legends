@@ -16,7 +16,7 @@ simplifier.lib.meshopt_simplifyWithAttributes.restype = _z
 # Near-level triangle budgets; paired parts are counted once.
 NEAR = {
     "head": 2600, "eyes": 100, "arm": 420, "hand": 700, "wrist": 90, "hair_short": 420, "hair_full": 480,
-    "jersey": 1950, "pants": 1550, "pants_high": 1450, "belt": 300, "sock": 260, "shoe": 900,
+    "jersey": 1950, "pants": 1500, "pants_high": 1400, "belt": 300, "sock": 260, "shoe": 900,
     "cap": 560, "helmet": 660, "catcher_helmet": 360, "mask": 1000, "glove": 1520, "mitt": 1700,
     "chest_protector": 800, "shin_guard": 620, "bat": 320,
 }  # fmt: skip
@@ -31,26 +31,17 @@ STANDOFF = {
 }
 
 
-# Hats sit on top of a player's outline, where a coarse one looks crumpled, and the sleeves carry the league's mark.
-FAR_MORE = {"jersey": 1.3, "cap": 3.4, "helmet": 3.8, "catcher_helmet": 4.5}
+# Hats sit on top of a player's outline, where a coarse one looks crumpled.
+FAR_HATS = {"cap": 3.4, "helmet": 3.8, "catcher_helmet": 4.5}
 
 
 def budget(part, level):
     extra = 1 if level == "near" else FIRMER.get(part.name, 1)
     if level == "far":
-        extra = FAR_MORE.get(part.name, extra)
+        extra = FAR_HATS.get(part.name, extra)
     return max(int(NEAR[part.name] * LEVELS[level] * extra), 24)
 
 JOINTS = ("elbow", "knee", "hip", "shoulder")
-
-
-def widest(part):
-    """The widest point of the hips on each side stays, or they come out narrower than the cloth hangs."""
-    keep = np.zeros(len(part.v), np.uint8)
-    if part.name.startswith("pants"):
-        hips = np.flatnonzero((part.v[:, 1] >= 0.86) & (part.v[:, 1] < 1.0))
-        keep[hips[[part.v[hips, 0].argmin(), part.v[hips, 0].argmax()]]] = 1
-    return keep
 
 
 def simplify(part, target, weights, names):
@@ -63,13 +54,11 @@ def simplify(part, target, weights, names):
     bends = [names.index(f"{j}_{s}") for j in JOINTS for s in "lr"]
     # Texture coordinates count too, or straight cuts across curved seams sample the empty gutter.
     attributes = np.concatenate([part.n, weights[:, bends], part.uv * 2], 1).astype(np.float32)
-    # Pants bend most, and hips.ts spreads the bend along the edges left here: too few make a shelf of the hip.
-    folds, bend = (0.5, 0.4) if part.name.startswith("pants") else (0.35, 0.25)
-    importance = np.array([folds] * 3 + [bend] * len(bends) + [1.0] * 2, np.float32)
+    importance = np.array([0.35] * 3 + [0.25] * len(bends) + [1.0] * 2, np.float32)
     out = np.zeros(len(f), np.uint32)
     count = mo.simplify_with_attributes(
         out, f, part.v.astype(np.float32), np.ascontiguousarray(attributes), importance,
-        vertex_lock=widest(part), target_index_count=target * 3, target_error=1.0, options=0,
+        target_index_count=target * 3, target_error=1.0, options=0,
     )  # fmt: skip
     if count == 0:  # nothing left at this budget; the caller's coarser look is a small remnant
         return simplify(part, target * 2, weights, names)

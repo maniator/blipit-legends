@@ -2,6 +2,7 @@ import {
   type Advance,
   advance,
   type Answer,
+  battedPath,
   type ClosedHalf,
   createGame,
   type EventOf,
@@ -22,6 +23,7 @@ import type {
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import { appLog } from "@shared/utils/logger";
 
+import { carryOverGame } from "./carryOverSaves";
 import { ordersFor } from "./choices";
 import { recordChange, recordPlay } from "./history";
 import { beginKeeping, openStored } from "./keeper";
@@ -34,6 +36,7 @@ import {
   shiftLine,
   styleLine,
 } from "./lines";
+import { withNineSpots } from "./lineups";
 import { type NextSwing, nextSwing, pitchNote } from "./pitchNotes";
 import type { Play } from "./play";
 import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
@@ -177,13 +180,17 @@ class Teller {
     this.told = true;
     const shown = this.view.pendingDecision;
     const signs = this.signs();
-    const play: Omit<Play, "over" | "bunt"> = { pitch: null, call: null, ...signs, misplayed: [] };
+    const play: Omit<Play, "over" | "bunt" | "path"> = {
+      ...{ pitch: null, call: null, swing: null, misplayed: [] },
+      ...signs,
+    };
     let over: Play["over"] | null = null;
     const ending: string[] = [];
     for (const e of result.events) {
       if (e.type === "decided") this.decided(e, result.game.now);
       else if (e.type === "changed") this.changed(e, result.game.now);
       else if (e.type === "pitch") play.pitch = e;
+      else if (e.type === "swing") play.swing = e;
       else if (e.type === "call") play.call = e.call;
       else if (e.type === "misplayed") play.misplayed.push(e);
       else if (e.type === "playOver") over = e;
@@ -198,7 +205,8 @@ class Teller {
       return;
     }
     const pulledBack = ["ball", "calledStrike", "hitBatter"].includes(play.call ?? "");
-    const whole: Play = { ...play, bunt: play.squared && !pulledBack, over };
+    const path = over.launch && battedPath(over.launch, 0, this.game.setup.weather);
+    const whole: Play = { ...play, bunt: play.squared && !pulledBack, over, path };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     this.lines.push(...playLines(whole, before), ...this.reasons, ...ending);
     this.reasons = [];
@@ -317,7 +325,8 @@ const act = (session: Session, action: GameAction): NewGameStep => {
   return teller.finish();
 };
 
-const start = (state: State, seed: number): Session => {
+const start = (teams: State, seed: number): Session => {
+  const state = withNineSpots(teams);
   const running = startRunning(createGame(setupFrom(state, seed)));
   return { running, view: show(state, running), closed: [], notes: [] };
 };
@@ -327,4 +336,5 @@ export const newEngine: NewEngine = {
   act: (game, action) => act(game as Session, action),
   begin: beginKeeping,
   open: openStored,
+  carryOver: carryOverGame,
 };

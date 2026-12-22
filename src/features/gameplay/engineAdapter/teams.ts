@@ -19,8 +19,17 @@ export const nameOf = (state: State, side: Side, id: string): string =>
 const canRelieve = (player: PlayerCustomization | undefined): boolean =>
   player?.pitchingRole !== "SP";
 
-/** What the editor's numbers call average. */
-const AVERAGE_STAT = 60;
+/** The number that today's game measures its presets from. */
+const PRESET_ZERO = 60;
+
+/**
+ * What the teams that the app makes and ships average. The engine is tuned on average teams, so
+ * these are the numbers that bring real scores.
+ */
+const AVERAGE: Record<keyof PlayerStats, number> = {
+  ...{ contact: 50, power: 50, speed: 45, stamina: 60 },
+  ...{ velocity: 53, control: 53, movement: 53 },
+};
 
 /** From points above average on the editor's 0-100 to the scale that the engine is tuned on. */
 const toEngine = (above: number): number => above / 3;
@@ -29,10 +38,10 @@ const playerFrom = (state: State, side: Side, id: string, pitches: boolean): Pla
   const hand = state.handednessByTeam[side][id];
   const player = state.playerOverrides[side][id];
   const mods = state.resolvedMods[side][id] ?? ZERO_MODS;
-  // Teams without the numbers themselves only have the presets, which are rounded points above average.
+  // Teams without the numbers themselves only have the presets, which are rounded.
   const rating = (name: keyof PlayerStats): number => {
-    const stat = player?.stats?.[name];
-    return toEngine(stat === undefined ? mods[`${name}Mod`] : stat - AVERAGE_STAT);
+    const stat = player?.stats?.[name] ?? PRESET_ZERO + mods[`${name}Mod`];
+    return toEngine(stat - AVERAGE[name]);
   };
   return {
     id,
@@ -67,8 +76,12 @@ const sheetFrom = (state: State, side: Side): TeamSheet => {
     lineup: lineup.map((id, i) => ({ id, spot: state.lineupPositions[side][i] as LineupSpot })),
     startingPitcher,
     bench,
-    bullpen: pitchers.filter(
-      (id) => id !== startingPitcher && canRelieve(state.playerOverrides[side][id]),
+    bullpen: [...new Set(pitchers)].filter(
+      (id) =>
+        id !== startingPitcher &&
+        !lineup.includes(id) &&
+        !bench.includes(id) &&
+        canRelieve(state.playerOverrides[side][id]),
     ),
   };
 };
@@ -93,5 +106,6 @@ export const setupFrom = (state: State, seed: number): Setup => ({
   rules: { innings: 9, extraInningRunner: true },
   umpires: state.umpires,
   ...(state.weather && { weather: weatherFrom(state.weather) }),
-  tracks: false,
+  // For the 3D picture. Saves leave them out.
+  tracks: true,
 });

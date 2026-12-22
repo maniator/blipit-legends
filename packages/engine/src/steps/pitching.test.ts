@@ -372,6 +372,35 @@ describe("a swing", () => {
   });
 });
 
+describe("what the batter did", () => {
+  it("is told once for every pitch, before anybody knows what came of it", () => {
+    let game = createGame(setup);
+    let swings = 0;
+    for (let pitches = 0; pitches < 200; pitches++) {
+      const { events, game: next } = advance(game, { until: "pitch" });
+      game = next;
+      const pitch = events.findIndex((e) => e.type === "pitch");
+      if (pitch < 0) continue;
+      const told = events.filter((e) => e.type === "swing");
+      expect(told).toHaveLength(1);
+      const { batter, answer } = told[0]!;
+      expect(events[pitch]).toMatchObject({ batter });
+      const swing = events.findIndex((e) => e.type === "swing");
+      const known = events.findIndex((e) => e.type === "call" || e.type === "contact");
+      expect(swing).toBeGreaterThan(pitch);
+      expect(known).toBeGreaterThan(swing);
+      const call = events.find((e) => e.type === "call")?.call;
+      if (call === "ball" || call === "calledStrike" || call === "hitBatter")
+        expect(answer).toEqual({ swing: false });
+      else expect(answer.swing).not.toBe(false);
+      if (answer.swing !== true) continue;
+      swings++;
+      expect(String(answer.at).length).toBeLessThan(8);
+    }
+    expect(swings).toBeGreaterThan(50);
+  });
+});
+
 describe("the pitches a batter has seen", () => {
   /** A game with a batter still up after at least two pitches. */
   const midCount = (): Game => {
@@ -508,7 +537,7 @@ describe("the computer's runner", () => {
         null,
       ];
       const now = structuredClone({ ...ready.now, outs: 1, bases, balls, strikes });
-      const chance = stealChance({ ...ready, now }, runner.id, 96);
+      const chance = stealChance({ ...ready, now }, runner.id);
       const computerStealAt = chance - toSpare - stealNeeds(now, 0, facts);
       Object.assign(now.teams[batting].settings, { stealAt: 1, computerStealAt });
       const game: Game = { ...ready, now, phase: { at: "between" } };

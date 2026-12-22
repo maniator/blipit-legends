@@ -17,8 +17,7 @@ const tally = async (games: number) => {
   for (let seed = 1; seed <= games; seed++) {
     await takeTurn();
     const setup = testSetup(seed, { spread: 8 });
-    const { closed, game } = playGame(setup);
-    add("runs", game.now.score[0] + game.now.score[1]);
+    const { closed } = playGame(setup);
     for (const e of closed.flatMap((half) => half.events)) {
       if (e.type === "stopped") add("stopped");
       if (
@@ -27,13 +26,9 @@ const tally = async (games: number) => {
       )
         add("dives");
       if (e.type !== "playOver") continue;
-      if (e.steal) add(e.steal.safe ? "stolen" : "caught");
       const { batter, outs } = e.ruling;
-      add("errors", e.errors.length);
-      if (outs.length === 2 && batter !== "strikeout") add("double plays");
       if (outs.length === 3) add("triple plays");
       if (!batter || !e.launch) continue;
-      add("in play");
       if (Math.abs(e.launch.spray) < 45) {
         add("fair");
         add("angle off center", Math.abs(e.launch.spray));
@@ -54,25 +49,18 @@ const tally = async (games: number) => {
   return count;
 };
 
+// Runs, hits, steals and the like are in `majors.test.ts`.
 describe("whole games between average teams", () => {
   let count: Record<string, number> = {};
-  let inPlay = 0;
   const teams = GAMES * 2;
   beforeAll(
     async () => {
       count = await tally(GAMES);
-      inPlay = count["in play"]!;
     },
     600_000 + GAMES * 3000,
   );
 
   it.each([
-    ["single", 5.0, 5.9],
-    ["double", 1.4, 1.9],
-    ["triple", 0.08, 0.22],
-    ["homeRun", 1.05, 1.25],
-    ["errors", 0.42, 0.6],
-    ["double plays", 0.65, 0.85],
     ["error", 0.2, 0.36],
     ["infield hits", 0.5, 1.05],
     ["dives", 0.8, 1.8],
@@ -81,21 +69,6 @@ describe("whole games between average teams", () => {
     const rate = (count[what] ?? 0) / teams;
     expect(rate).toBeGreaterThan(low - luck);
     expect(rate).toBeLessThan(high + luck);
-  });
-
-  it("bring in 4.2 to 4.8 runs", () => {
-    const luck = GAMES >= 1000 ? 0 : 2.5 * Math.sqrt(9.5 / teams);
-    const runs = count.runs! / teams;
-    expect(runs).toBeGreaterThan(4.2 - luck);
-    expect(runs).toBeLessThan(4.8 + luck);
-  });
-
-  it("fall in for a hit .282 to .300 of the time", () => {
-    const hits = ["single", "double", "triple"].reduce((sum, hit) => sum + (count[hit] ?? 0), 0);
-    const luck = GAMES >= 1000 ? 0 : 0.02;
-    const average = hits / (inPlay - count.homeRun!);
-    expect(average).toBeGreaterThan(0.282 - luck);
-    expect(average).toBeLessThan(0.3 + luck);
   });
 
   it("send more balls up the middle than down the lines", () => {
@@ -113,16 +86,6 @@ describe("whole games between average teams", () => {
     expect(share("in the air pulled", "in the air")).toBeLessThan(0.4);
   });
 
-  it("have 0.7 to 1.05 steals tried by each team in a game, 74% to 80% of them safe", () => {
-    const { stolen = 0, caught = 0 } = count;
-    const tried = stolen + caught;
-    const luck = GAMES >= 1000 ? 0 : 2.5;
-    expect(tried / teams).toBeGreaterThan(0.7 - luck * Math.sqrt(0.9 / teams));
-    expect(tried / teams).toBeLessThan(1.05 + luck * Math.sqrt(0.9 / teams));
-    expect(stolen / tried).toBeGreaterThan(0.74 - luck * Math.sqrt(0.18 / tried));
-    expect(stolen / tried).toBeLessThan(0.8 + luck * Math.sqrt(0.18 / tried));
-  });
-
   it("never leave a play that doesn't end, and hardly ever make a triple play", () => {
     expect(count.stopped ?? 0).toBe(0);
     expect(count["triple plays"] ?? 0).toBeLessThanOrEqual(2 + GAMES / 150);
@@ -130,20 +93,21 @@ describe("whole games between average teams", () => {
 });
 
 describe("a team's gloves", () => {
-  /** The same average teams, but one of them fields better or worse. */
+  /** The same average teams, but one of them fields better or worse: first one, then the other. */
   const wins = async (fielding: number, games: number): Promise<number> => {
     let won = 0;
     for (let seed = 1; seed <= games; seed++) {
       await takeTurn();
       const setup = structuredClone(testSetup(seed, { spread: 5 })) as Setup;
-      const side = (seed % 2) as 0 | 1;
-      for (const team of [0, 1] as const)
-        for (const { ratings } of Object.values(setup.teams[team].players))
-          Object.assign(ratings, { fielding: team === side ? fielding : 0 });
-      const { score } = playGame(setup).game.now;
-      if (score[side] > score[side === 0 ? 1 : 0]) won++;
+      for (const side of [0, 1] as const) {
+        for (const team of [0, 1] as const)
+          for (const { ratings } of Object.values(setup.teams[team].players))
+            Object.assign(ratings, { fielding: team === side ? fielding : 0 });
+        const { score } = playGame(setup).game.now;
+        if (score[side] > score[side === 0 ? 1 : 0]) won++;
+      }
     }
-    return won / games;
+    return won / games / 2;
   };
 
   // A rating of 100 in the editor is 13.3 here, 60 is 0 and 0 is -20. It takes many games to see.
@@ -155,6 +119,6 @@ describe("a team's gloves", () => {
     async (fielding, share) => {
       expect(Math.abs((await wins(fielding, GAMES)) - share)).toBeLessThan(0.03);
     },
-    GAMES * 3000,
+    GAMES * 6000,
   );
 });

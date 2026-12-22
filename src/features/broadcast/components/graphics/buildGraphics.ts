@@ -11,13 +11,14 @@ import {
   pitchingLine,
   playerName,
 } from "../gameFacts";
+import { pitchReading } from "../scorebugView";
 import type { AtBatHistory } from "./atBatHistory";
 import { lastResult } from "./atBatHistory";
 import { dueUpGraphic, inningGraphic } from "./breakGraphics";
 import type { CareerBook } from "./careerBook";
 import { NO_CAREERS } from "./careerBook";
 import type { BroadcastGraphic, GraphicPerson } from "./graphic";
-import { homeRunTitle, OUTCOME_TEXT, PITCH_NAMES, RESULT_TEXT } from "./playText";
+import { homeRunTitle, OUTCOME_TEXT, PITCH_NAMES, resultText } from "./playText";
 
 const BASE_NAMES = ["first", "second", "third"] as const;
 
@@ -47,7 +48,8 @@ const pitchGraphic = (event: PitchEvent): BroadcastGraphic => ({
   kind: "pitch",
   team: null,
   title: event.outcome === "in_play" ? "In play" : OUTCOME_TEXT[event.outcome],
-  detail: event.pitchType ? PITCH_NAMES[event.pitchType] : null,
+  // A measured pitch is named in the score box, with its speed.
+  detail: event.pitchType && !pitchReading(event) ? PITCH_NAMES[event.pitchType] : null,
   people: [],
   hold: 2.5,
   weight: 0,
@@ -69,7 +71,7 @@ const playGraphic = (event: PitchEvent): BroadcastGraphic => {
     id: `${event.seq}-play`,
     kind: homer ? "homerun" : "play",
     team: result === "strikeout" || result === "double_play" ? defense : event.battingTeam,
-    title: homer ? homeRunTitle(event.runs) : RESULT_TEXT[result],
+    title: homer ? homeRunTitle(event.runs) : resultText(event),
     detail,
     people,
     hold: homer ? 9 : event.runs > 0 ? 7 : 4.5,

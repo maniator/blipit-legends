@@ -26,17 +26,19 @@ import { type BallgameDb, getDb } from "@storage/db";
 import type { TeamRecord } from "@storage/types";
 
 import { PARITY_LABELS, parityFromSlider } from "../../wizard/parityFromSlider";
-import { managedTeamId, seasonTeamsRecipe } from "../../wizard/seasonTeams";
+import { managedTeamId, plannedDivisions, seasonTeamsRecipe } from "../../wizard/seasonTeams";
 import { validateAllSteps, validateWizardStep } from "../../wizard/validateWizardState";
 import type { WizardState } from "../../wizard/wizardReducer";
 import {
   clearWizardState,
   loadWizardState,
   makeInitialState,
+  PLAYOFFS,
   saveWizardState,
   seasonFormatOf,
   wizardReducer,
 } from "../../wizard/wizardReducer";
+import DivisionsStep from "./DivisionsStep";
 import FormatStep from "./FormatStep";
 import ManagedTeamPicker from "./ManagedTeamPicker";
 import {
@@ -229,6 +231,24 @@ function Step5({ state, dispatch, errors }: Step5Props): React.ReactElement {
   );
 }
 
+/** "East League: North Division, South Division", a line for each league. */
+function DivisionNames({ state }: { state: WizardState }): React.ReactElement {
+  const { leagues, divisions } = plannedDivisions(state);
+  return (
+    <>
+      {leagues.map(({ id, name }) => (
+        <div key={id}>
+          {name}:{" "}
+          {divisions
+            .filter(({ leagueId }) => leagueId === id)
+            .map((division) => division.name)
+            .join(", ")}
+        </div>
+      ))}
+    </>
+  );
+}
+
 interface Step6Props {
   state: WizardState;
   dispatch: React.Dispatch<Parameters<typeof wizardReducer>[1]>;
@@ -259,9 +279,15 @@ function Step6({
       <SummaryTable>
         <SummaryKey>Format</SummaryKey>
         <SummaryValue>{seasonFormatText(state)}</SummaryValue>
+        <SummaryKey>Playoffs</SummaryKey>
+        <SummaryValue>
+          {seasonFormatOf(state).hasDivisions
+            ? "Four teams of each league"
+            : PLAYOFFS[state.playoffFormat].label}
+        </SummaryValue>
         <SummaryKey>Leagues</SummaryKey>
         <SummaryValue>
-          {seasonFormatOf(state).hasDivisions ? "2, with 2 divisions each" : state.leagueCount}
+          {seasonFormatOf(state).hasDivisions ? <DivisionNames state={state} /> : state.leagueCount}
         </SummaryValue>
         <SummaryKey>Teams</SummaryKey>
         <SummaryValue>{teamModeLabel}</SummaryValue>
@@ -328,6 +354,7 @@ const STEP_LABELS: Record<number, string> = {
   1: "Format",
   2: "Teams",
   5: "Seed",
+  3: "Divisions",
   6: "Review",
 };
 
@@ -403,12 +430,14 @@ function LeagueSetupWizardInner(): React.ReactElement {
           seasonName: state.seasonName,
           autogenSeed: state.autogenSeed,
           dhEnabled: true,
+          playoffFormat: state.playoffFormat,
           format: { preset: state.preset, seasonLength: state.seasonLength },
           autogenOptions: {
             count: seasonFormatOf(state).teams,
             theme: state.autogenTheme,
             parity: parityFromSlider(state.autogenParity),
           },
+          divisionSetup: state.divisionSetup,
           managedTeamIndex:
             state.managedTeam?.kind === "generated" ? state.managedTeam.index : null,
         });
@@ -443,7 +472,9 @@ function LeagueSetupWizardInner(): React.ReactElement {
             teamIds: allTeamIds,
             dhEnabled: true,
           })),
+          divisionSetup: state.divisionSetup,
           userCustomTeamId: managedTeamId(state, allTeamIds),
+          playoffFormat: state.playoffFormat,
         });
       }
       clearWizardState();
@@ -528,6 +559,15 @@ function LeagueSetupWizardInner(): React.ReactElement {
         );
       case 5:
         return <Step5 state={state} dispatch={dispatch} errors={currentStepErrors} />;
+      case 3:
+        return (
+          <DivisionsStep
+            state={state}
+            dispatch={dispatch}
+            ownTeams={customTeams}
+            errors={currentStepErrors}
+          />
+        );
       case 6:
         return (
           <Step6

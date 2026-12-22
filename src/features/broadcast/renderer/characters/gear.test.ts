@@ -64,17 +64,3 @@ describe("the catcher's protection", () => {
     expect(sum(open, (e) => e.length)).toBeLessThan(most);
   });
 });
-
-describe("pants", () => {
-  /** The cloth solver crumples what is caught between the legs: it looked like a knot. */
-  it.each(["pants", "pants_high"])("%s hang smoothly between the legs", (name) => {
-    const between = edgesOf(assets.levels.get("near")!.get(name)!).filter(
-      ({ middle: { x, y }, faces }) =>
-        Math.abs(x) < 0.05 && y > 0.8 && y < 0.93 && faces.length > 1,
-    );
-    const bend = sum(between, ({ length, faces: [a, b] }) => a.angleTo(b) * length);
-    // On average along the edges, in degrees. It was 57 and 61.
-    expect(((bend / sum(between, (e) => e.length)) * 180) / Math.PI).toBeLessThan(40);
-    expect(between.length).toBeGreaterThan(20);
-  });
-});

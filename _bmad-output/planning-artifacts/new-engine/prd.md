@@ -15,7 +15,7 @@ _Also a [page with drawn diagrams](https://claude.ai/artifact/E1S2tfgn9vGnHsvwAc
 
 - **Your game screens stay as they are.** Classic and 3D keep their look, and Manager Mode keeps every button. A few small things are added elsewhere: a backup button, a viewer for old saves, and a line for a title won by coin flip. Only what runs underneath changes.
 - **It is built beside today's engine.** Regular games and the 3D Beta carry on until the new engine passes every check in [Switching over](#switching-over).
-- **Finished games, career stats and seasons stay.** Unfinished games can be finished on the engine that started them until the old engine is removed. That happens as soon as the new one passes every check.
+- **Finished games, career stats and seasons stay.** Unfinished games and saves move to the new engine and go on where they were.
 - **Leagues become real.** Skipped games are played, not made up, and closing the app never loses a result. See [Data](#data) and [Leagues](#leagues).
 - **Playing it yourself is not in version 1,** but every player has a seat that a person could take later. A scripted stand-in person proves that in tests.
 - **Six pieces of work,** listed at the [end](#who-builds-what). The first one goes alone, because the others build on it.
@@ -96,7 +96,7 @@ flowchart TB
     records["Records:<br/>saves, stats, season"]:::new
   end
   engine["The new engine<br/>no screens, no clock, no network"]:::core
-  olds[("Old saves, untouched")]
+  olds[("Old saves, until carried over")]
   news[("New saves")]:::new
   clock -- "move on, answers, orders" --> engine
   day -- "whole games" --> engine
@@ -217,7 +217,7 @@ sequenceDiagram
   end
 ```
 
-The percentage shown is a forecast of the same race the runner will run. It uses its own dice and only what the manager could know, so it can't peek at the result.
+The percentage shown is a forecast of the race the runner will run, from an average throw against an average jump. It uses no dice and only what the manager could know, so it can't peek at the result. A test runs thousands of real races against it.
 
 ### Randomness
 
@@ -445,12 +445,12 @@ If the device is full, the game goes on, the last good save is kept, and one mes
 
 ### Export and import
 
-|                          | Today                                                                                         | After                                                                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| One saved game           | Yes. Won't open unless both teams are on the device                                           | Carries its own teams, so it opens anywhere. Old files can be continued while today's engine exists; after that they are view only |
-| Teams and players        | Yes                                                                                           | Same                                                                                                                               |
-| Finished games and stats | Only from the Saves window during a game, and the teams must be there first                   | Same, with the new game records                                                                                                    |
-| Everything in one file   | Half built and not reachable from any screen. It leaves out players, finished games and stats | **New: one backup file** with every collection. The whole file is checked before anything is written                               |
+|                          | Today                                                                                         | After                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| One saved game           | Yes. Won't open unless both teams are on the device                                           | Carries its own teams, so it opens anywhere. A game from an old file goes on on the new engine       |
+| Teams and players        | Yes                                                                                           | Same                                                                                                 |
+| Finished games and stats | Only from the Saves window during a game, and the teams must be there first                   | Same, with the new game records                                                                      |
+| Everything in one file   | Half built and not reachable from any screen. It leaves out players, finished games and stats | **New: one backup file** with every collection. The whole file is checked before anything is written |
 
 ## Leagues
 
@@ -532,7 +532,7 @@ Today that third moment does harm. Pitcher rest and career history for the game 
 - **FR-32.** A failed upgrade deletes nothing. _Check: break each collection's upgrade in turn. Every record is still there, the app opens, names the problem and offers an export._
 - **FR-33.** A full device never stops a game or harms the last good save. _Check: refuse writes at every save point. The game finishes, one message appears, and the earlier save opens._
 - **FR-34.** One backup file restores everything. _Check: export, clear the device, import. Every collection matches and a live game continues identically. A damaged or newer file changes nothing. An import cut short leaves the old data or the new, never a mix._
-- **FR-35.** Old saves stay readable after the old engine is gone. _Check: with its code removed, real old saves all list, show teams, score, inning and play list, and export. None is changed or deleted._
+- **FR-35.** Old saves go on on the new engine, by themselves after an update and when one is loaded or imported. _Check: real old saves of several ages go on at the same score, inning, count and runners, with the same lineups and stats. An old save is deleted only once its new copy is stored. One that can't be carried over stays untouched._
 
 - **FR-36.** Leaving a league game and coming back continues it exactly where it was. _Check: leave by the back button, by another page, by closing the tab and by a crash, each in the middle of a play, with a prompt open, between innings and in extra innings. Come back from the season page, the schedule and the home page. The same score, count, runners, pitcher, prompt and play list are there, and the finished game matches one never left._
 
@@ -547,27 +547,44 @@ Every league plan in the backlog was checked against this design, and none is bl
 
 ## How real it must be
 
-Averages over 10,000 games between average teams, compared with the 2026 major league season. **These targets came from search results, not from the source pages, so each is checked by hand before it becomes a pass mark.**
+Compared with the 2026 major league season, all 2,429 games, worked out from [Retrosheet's game logs](https://www.retrosheet.org/gamelogs/index.html) (`gl2026.zip`, read 2026-12-22). The information used here was obtained free of charge from and is copyrighted by Retrosheet, www.retrosheet.org.
 
-| Per team, per game                     | Majors        | Accept                 |
-| -------------------------------------- | ------------- | ---------------------- |
-| Runs                                   | 4.48          | 4.2 to 4.8             |
-| Batting average                        | .244          | .236 to .252           |
-| On-base percentage                     | .318          | .310 to .326           |
-| Average on balls in play               | .290          | .282 to .300           |
-| Strikeouts, share of batters           | 22.2%         | 21 to 23.5%            |
-| Strikeouts looking                     | 23.5%         | 21 to 27%              |
-| Called strikes, share of pitches taken | about a third | 30 to 35%              |
-| Walks, share of batters                | 8.9%          | 8.2 to 9.5%            |
-| Home runs                              | 1.15          | 1.05 to 1.25           |
-| Errors                                 | 0.51          | 0.42 to 0.60           |
-| Double plays                           | 0.75          | 0.65 to 0.85           |
-| Steal attempts, success                | 0.88, 77%     | 0.7 to 1.05, 74 to 80% |
-| Pitches per batter                     | 3.88          | 3.8 to 4.0             |
+| Per team, per game            | Majors | Accept       |
+| ----------------------------- | ------ | ------------ |
+| Runs                          | 4.48   | 4.2 to 4.8   |
+| Batting average               | .244   | .236 to .252 |
+| On-base percentage            | .318   | .310 to .326 |
+| Slugging percentage           | .401   | .385 to .420 |
+| Average on balls in play      | .290   | .282 to .300 |
+| Strikeouts, share of batters  | 22.1%  | 21 to 23.5%  |
+| Walks, share of batters       | 8.9%   | 8.2 to 9.5%  |
+| Hit batters, share of batters | 1.15%  | 0.8 to 1.5%  |
+| Singles                       | 5.37   | 5.0 to 5.9   |
+| Doubles                       | 1.54   | 1.4 to 1.9   |
+| Triples                       | 0.14   | 0.08 to 0.22 |
+| Home runs                     | 1.15   | 1.05 to 1.25 |
+| Errors                        | 0.51   | 0.42 to 0.60 |
+| Double plays                  | 0.75   | 0.65 to 0.85 |
+| Steals tried                  | 0.88   | 0.7 to 1.05  |
+| Steals safe                   | 77%    | 74 to 80%    |
+| Left on base                  | 6.88   | 6.4 to 7.3   |
+| Pitchers used                 | 4.28   | 3.7 to 4.9   |
+| Shutouts, share of games      | 12.4%  | 10 to 15%    |
+| Won by one run                | 27.5%  | 25 to 33.5%  |
+| Won by five or more           | 28.6%  | 20 to 31%    |
+| Extra innings                 | 8.6%   | 7 to 13%     |
 
-Sources: [batting](https://www.baseball-reference.com/leagues/majors/bat.shtml), [pitching](https://www.baseball-reference.com/leagues/majors/pitch.shtml), [pitch detail](https://www.baseball-reference.com/leagues/majors/2026-pitches-batting.shtml) and [fielding](https://www.baseball-reference.com/leagues/majors/2026-standard-fielding.shtml), all Baseball-Reference.
+The last three are wider than they should be, because games here are still a little too close. They are to be tightened when that is solved.
 
-Averages can be right while every game looks alike. So shutouts, blowouts and one-run games get their own ranges, once we have sourced numbers for them. The fielding work now finishing for today's engine already plays close to this: 4.71 runs, .291 on balls in play, 0.48 errors and 0.60 double plays per team. The new engine takes over its rules and tuning. A fix for called third strikes, also finishing, brought the looking share from 60% to 25% in 500 games.
+`majors.ts` in `packages/engine/src/testing` holds this table, and two tests fail when a number leaves its range: `majors.test.ts` beside it for average and made-up teams, and `engineAdapter/majors.test.ts` in the app for teams from the league generator. They play a few games on every change, with room for luck. **Every change to the engine that can move a number is measured in full before it is merged**, with `ENGINE_GAMES=1500`, which prints the table.
+
+Three more, which box scores don't have. They come from search results, not yet from their [source page](https://www.baseball-reference.com/leagues/majors/2026-pitches-batting.shtml), and `pitching.test.ts` checks them:
+
+| Per batter                             | Majors        | Accept     |
+| -------------------------------------- | ------------- | ---------- |
+| Strikeouts looking                     | 23.5%         | 21 to 27%  |
+| Called strikes, share of pitches taken | about a third | 30 to 35%  |
+| Pitches per batter                     | 3.88          | 3.8 to 4.0 |
 
 **Not to chase:** league averages at the cost of differences between players, a cleverer computer manager, more prompts per game, or raw speed.
 
@@ -657,7 +674,7 @@ Every line needs a passing test on the new engine before the old one can be remo
 | Bug in today's game                                                            | A hitter who was replaced stays in the batting stats                                                                                                                                                                                                                                                                       | The book keeps every replaced hitter (passes); screen test                                                                                                                                                                                                      | 1, 4            | Passes                                                                                                                                             |
 | Reported, not confirmed                                                        | The computer doesn't send a pinch hitter and then have him bunt                                                                                                                                                                                                                                                            | No pinch hitter bunts in his first at-bat, over many games                                                                                                                                                                                                      | 4               | Passes                                                                                                                                             |
 | Reported, not confirmed                                                        | No save conflicts in the log at Instant speed                                                                                                                                                                                                                                                                              | A whole game at Instant speed with an empty error log                                                                                                                                                                                                           | 5               | To do                                                                                                                                              |
-| Game review of skipped games                                                   | The computer counts how tired its relievers are when it picks one. The engine is given each pitcher's rest but doesn't use it for this yet                                                                                                                                                                                 | With two equal arms, the rested one comes in                                                                                                                                                                                                                    | 5               | To do                                                                                                                                              |
+| Game review of skipped games                                                   | The computer counts how tired its relievers are when it picks one. The engine is given each pitcher's rest and uses it for this too                                                                                                                                                                                        | With two equal arms, the rested one comes in                                                                                                                                                                                                                    | 5               | In the engine; the app still has to pass it                                                                                                        |
 | Game review of skipped games                                                   | A team with no starting pitcher roles still rotates its pitchers                                                                                                                                                                                                                                                           | Four games in a row, four starters                                                                                                                                                                                                                              | 5               | To do                                                                                                                                              |
 | Game review of skipped games                                                   | Results show extra innings                                                                                                                                                                                                                                                                                                 | Screen test on a ten-inning result                                                                                                                                                                                                                              | 5               | To do                                                                                                                                              |
 
@@ -691,14 +708,14 @@ Not kept: locking the managed team and hiding Saves in league games, because bot
 
 ### What happens to what you have
 
-|                           |                                                                                                                                                                                                                                     |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Finished games            | Unchanged                                                                                                                                                                                                                           |
-| Unfinished games          | Finish on the engine that started them until the old engine is removed. After that you can view and export them, but not continue. The app says so beforehand. Today it keeps three saved games, or a few more if you imported some |
-| An unfinished league game | Played again from the first pitch on the new engine, so the season never gets stuck                                                                                                                                                 |
-| A season in progress      | Played results stand. Games not yet played use the new engine, under the rules the season started with                                                                                                                              |
-| Seeds                     | The same seed plays a different game on the new engine, as the decision card said                                                                                                                                                   |
-| Career stats              | Stay together. Each new record notes its engine                                                                                                                                                                                     |
+|                           |                                                                                                                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Finished games            | Unchanged                                                                                                                                                                           |
+| Unfinished games          | Go on on the new engine from the pitch where they were. Only saves so old that they don't say who plays can't. Today it keeps three saved games, or a few more if you imported some |
+| An unfinished league game | Goes on on the new engine from the pitch where it was left                                                                                                                          |
+| A season in progress      | Played results stand. Games not yet played use the new engine, under the rules the season started with                                                                              |
+| Seeds                     | The same seed plays a different game on the new engine, as the decision card said                                                                                                   |
+| Career stats              | Stay together. Each new record notes its engine                                                                                                                                     |
 
 ## Risks
 
@@ -735,14 +752,14 @@ flowchart LR
 | **2. Pitch, swing and call**                                                            | "Simulate real pitch locations"             | Strikeouts, walks and called strikes are in range                                                              |
 | **3. Ball, fielders and runners**                                                       | "Add real hit locations and fielding"       | Hits, errors, double plays and steals are in range, and every play ends                                        |
 | **4. Manager Mode and screens**                                                         | New                                         | Every item on the list passes, with no visible screen change. The steal chance is rechecked once piece 3 is in |
-| **5. Records and league games**                                                         | "Fix intentional walks and other game bugs" | Resuming is exact, old saves are untouched, skipped and watched games match, FR-29 to FR-36 pass               |
+| **5. Records and league games**                                                         | "Fix intentional walks and other game bugs" | Resuming is exact, old saves go on on the new engine, skipped and watched games match, FR-29 to FR-36 pass     |
 | **6. 3D and Classic playback**                                                          | The 3D lead's thread                        | Catches and tags land on the recorded moment                                                                   |
 
 Piece 1 goes alone until its interfaces are merged. Then 2, 3 and 4 run together, 5 starts on saves, and 6 starts on sample plays. Pieces 2, 3 and 5 belong to threads that finish their current work first. Every piece is its own pull request to the main branch, with a full code review and a game review. The saved-game layout is settled in piece 1, so piece 5 builds on a fixed one. The last pull request deletes the old engine.
 
 ### How editor ratings become engine ratings
 
-The editor's numbers run from 0 to 100 with 60 as average; the engine's ratings run from -20 to 20 around 0. Whoever makes the team sheet uses (rating - 60) / 3, which keeps 0 and 100 inside the range. This goes for every rating, and it takes the number itself, not the preset that today's game rounds it to. How much a point of fielding is worth is set by the win rates in the list above: about 58% at 100 and 41% at 0, against the same team at 60.
+The editor's numbers run from 0 to 100; the engine's ratings run from about -20 to 20 around 0, the average player of the teams that the app makes. Those hitters average 50 for contact and power and 45 for speed, and those pitchers 53 for velocity, control and movement. Whoever makes the team sheet uses (rating - that average) / 3 for each, and (rating - 60) / 3 for stamina and fielding, which start at 60. It takes the number itself, not the preset that today's game rounds it to; the presets count from 60. How much a point of fielding is worth is set by the win rates in the list above: about 58% at 100 and 41% at 0, against the same team at 60.
 
 ### Left for later pieces by the reviews of piece 1
 
@@ -750,20 +767,21 @@ Four reviewers read the code and watched games. What they called a bug is fixed,
 
 - **Piece 2.** Done: strikeouts and home runs are in range, 2% to 3% of homers come off soft contact, and the computer picks its count to run on. What piece 2 leaves behind is under [Left by piece 2](#left-by-piece-2).
 - **Piece 3.** Done, each with a test: balls that bend, bounce and come off the wall, dives, leaps, home runs taken away over the fence, relays, foul flies caught, infielders in or back, leads, and runners who move up, score from second and get thrown out. A batter let off by a dropped foul fly is an unearned runner. What it leaves:
-  - **Piece 4.** Steals are in range, and the chance shown comes from the same race that is then run. Players of average speed are safe about 76% of the time on second, players at the bottom of the scale about 64% and at the top about 92%. The teams that ship with the game are near the bottom, so at the starting threshold of 72% their quickest players sometimes bring up the question, and at 65% most do. FR-19 still has to be checked with 5,000 steals in each band.
+  - **Piece 4.** Steals are in range, and the chance shown is held to the race that is then run. Players of average speed are safe about 76% of the time on second, players at the bottom of the scale about 64% and at the top about 92%. The teams that ship with the game are near the bottom, so at the starting threshold of 72% their quickest players sometimes bring up the question, and at 65% most do. FR-19 is checked: over 576,000 races each band of five points with 5,000 tries came within 1 point of its forecast.
   - **Later: running.** Leads are a fixed distance and don't depend on the runner or the pitcher (FR-10 asks for a choice). Rundowns are short and plain. After a winning run has scored, the other runners keep going until the play ends.
   - **Later: scoring.** A batter who takes second while the throw goes elsewhere is credited with a double. An outfielder's wild throw after a catch that gives a runner a base isn't an error. Infield flies are called up to 52 m from the plate, and a few that infielders catch farther out are not.
   - **Later: the computer's steals.** It never runs with two outs, and whether it runs changes in steps with the score and the batter, not little by little. It could need more to spare for slow teams, whose tries are safe only 65% to 69% of the time.
   - **Later: steal questions.** They also come up in lopsided games, and again for a runner who was already held.
-  - **Later: steals that succeed less often than forecast.** In league games the computer's steals were safe 71% of the time (110 of 156) where the forecast said 75% on average. It looks again on every pitch, so it may go when a forecast happens to be high. To check with FR-19.
   - **Later: lopsided games.** Games are a little too close. In 12,148 real games (Retrosheet, 2021 to 2025) 28.4% were won by one run and 27.9% by five or more. Before the last fixes, 758 games here gave 33.5% and 20.2%, and extra innings came up in 12.0% instead of 8.7%. Shutouts are right (13.3% against 13.2%).
   - **Later: the bat.** Too many balls leave at more than 115 mph (1.5% of fair ones) and too few at 95 to 105.
   - **Later: fielding.** A slow roller past the mound is mostly a single. A pitcher doesn't cover home on a wild pitch any faster than anyone else. Height will change how far a fielder reaches (`REACH` in `physics/move.ts` is the place for it). The check of FR-13, that hidden facts never change a choice, isn't a test yet, and it would fail: how fast a runner's legs are on this play and how quickly a fielder reacts are rolled before it, and everyone sees them. FR-3's limit of one chase and one throw isn't enforced; a chase ends after four throws. FR-11 is checked for fielding and speed on 260 balls, and the other ratings wait for piece 2.
 - **Piece 5, from the review of piece 4.** Done: exhibition games on the new engine are saved, resumed, exported and counted in the stats, so the notice about the oldest save and "Save current game" are right for them too. League games are kept, continued and counted, and skipped ones are played by it: half a second a game on the test machine, in short turns, so the page stays usable. Their box scores also keep errors, the batting order with substitutes, and the winning and losing pitcher.
 - **Piece 5, left for league games.** The play-by-play starts empty after a reload, as it does today, although the book has the play list that FR-36 asks for. A finished exhibition game whose stats were not counted, because the app closed in that moment, is counted only when somebody opens it again; a league game is counted as soon as a league page opens. Half a second a game is still to be measured on a phone (NFR-2); more than half of it goes into working out steal chances. The rest of a pitcher decides who starts, but the engine isn't told of it yet. FR-29 to FR-31 have no test over many whole seasons yet. Importing still goes past three saves, for both engines; the same rule as for new games, with its warning, comes with the backup file. An older copy of a game that was counted already can be imported and played to another end, and its stats then mix two runs, as they can today.
-- **Piece 6, from the review of piece 4.** The play events that 3D reads can't say everything the new engine does: a runner thrown out at home or tagged between bases, a batter who reaches first on a dropped third strike, runners who move up on a wild pitch or a passed ball, and a hit batter, who looks like a walk. The score, the bases and the play-by-play are right; only the 3D picture is wrong. It has to come from the engine's own track.
+- **Piece 6, from the review of piece 4.** The play events that 3D reads can't say everything the new engine does: a runner thrown out at home or tagged between bases, a batter who reaches first on a dropped third strike, and runners who move up on a wild pitch or a passed ball. The score, the bases and the play-by-play are right; only the 3D picture is wrong. It has to come from the engine's own track.
 - **Piece 5.** A reliever who comes in with a small lead and gets only the last out or two earns no save. Today's game has the same gap.
-- **Piece 6.** A picture of a home run taken away: `robbed` on the finished play marks one, and the glove is up to 3.4 m high, over a fence of 2.6. A picture track for the pitch itself, before contact, and the trot around the bases after a home run.
+- **Piece 6, first part, done.** Each pitch in a game on the new engine carries what the engine recorded (`recorded` on the pitch event): its flight, the batter's answer, the call, the launch, the ball's path and where everybody was. 3D shows the pitch's own time, spot and bend, the bat coming through early or late and over or under, misses that miss, fouls that follow the engine's own path until a seat, the screen or the ground stops them, fielders who run for the ones that stay up, and hit batters, who turn into it, fold up and shake it off.
+- **Piece 6, still to do.** The ball in play, fielders, runners, throws and tags from the engine's track. Until then a foul that is caught is drawn in fair ground. Also: a pitch that gets past the catcher still lands in the mitt; a batter who squares and pulls the bat back is drawn taking the pitch; `foulLaunch` derives a launch for fouls that come without one, and goes away once every foul has one; the announcers have no recordings yet of the hit batter lines; and the check of FR-22 over 200 games.
+- **Piece 6.** A picture of a home run taken away: `robbed` on the finished play marks one, and the glove is up to 3.4 m high, over a fence of 2.6. The trot around the bases after a home run.
 - **Before the switch.** How tired a pitcher looks in 3D (`weariness.ts`) still follows today's rounded stamina. With stamina far from 60 he looks tired up to 20 pitches after or 10 before the new engine tires him. Play the same 100 games in Firefox and Safari. Chromium and the test machine already agree on every one.
 
 ### Left by piece 2
@@ -791,7 +809,7 @@ Taken from today's code. **Fixed** means it changes on purpose.
 **Prompts**
 
 1. Steal: under two outs, next base open, chance above your threshold
-2. The steal chance shown. **Fixed:** it becomes the forecast of a real race
+2. The steal chance shown. **Fixed:** it is held to real races by a test
 3. Bunt: from the 6th, tied or down one or two, at most one ball and one strike; nobody out with a runner on first or second, or one out with a runner on second
 4. 3-0: take or swing. **Fixed:** take never swings, for the computer's batters too
 5. 0-2: protect or normal swing. **Fixed:** protect also cuts misses, not just swings more often

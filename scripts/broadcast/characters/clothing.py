@@ -39,10 +39,6 @@ def jersey(athlete, work):
 def pants(athlete, work, name):
     v, f, w, m = garment(work, name)
     v, f, w, m = clip(v, f, BELT - 0.008 - v[:, 1], w, m)
-    # The solver crumples what is caught between the legs. Tailored cloth hangs in a few soft folds there.
-    knot = ramp(-np.abs(v[:, 0]), -0.085, -0.035) * ramp(v[:, 1], 0.74, 0.80) * ramp(-v[:, 1], -0.945, -0.88)
-    for _ in range(60):
-        v = v + knot[:, None] * (smooth(v, f, 1) - v)
     # The thighs leave room between them, or a bigger wearer's would grow through each other.
     apart = (np.abs(v[:, 0]) ** 4 + (0.020 * ramp(-v[:, 1], -0.87, -0.81)) ** 4) ** 0.25
     v[:, 0] = np.where(v[:, 0] < 0, -apart, apart)

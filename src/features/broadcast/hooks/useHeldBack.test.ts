@@ -12,22 +12,28 @@ const source: PresentationSource = {
 const open = async (whenReady = () => Promise.resolve()) => {
   const attach = vi.fn();
   const release = vi.fn();
+  let openedFirst = false;
   const hold = vi.fn(() => release);
+  const onOpen = vi.fn(() => {
+    openedFirst = attach.mock.lastCall?.[0] !== source;
+  });
   const gate = { attach, hold } as unknown as PresentationGate;
-  const view = renderHook((props) => useHeldBack({ gate, source, whenReady, ...props }), {
+  const view = renderHook((props) => useHeldBack({ gate, source, whenReady, onOpen, ...props }), {
     initialProps: { ready: false, park: "Oaks" },
   });
   const setReady = (ready: boolean, park = "Oaks") =>
     act(async () => view.rerender({ ready, park }));
-  return { attach, hold, release, setReady, unmount: view.unmount };
+  return { attach, hold, release, setReady, unmount: view.unmount, openedFirst: () => openedFirst };
 };
 
 describe("holding the page back to what has been shown", () => {
   it("lets the game start only once there is a picture", async () => {
-    const { attach, setReady } = await open();
+    const { attach, setReady, openedFirst } = await open();
     expect(attach).not.toHaveBeenCalled();
     await setReady(true);
     expect(attach.mock.calls).toEqual([[source]]);
+    // Or the first pitch would be thrown before the teams are introduced.
+    expect(openedFirst()).toBe(true);
   });
 
   it("does not let go while the picture is rebuilt for another quality", async () => {

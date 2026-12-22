@@ -53,6 +53,9 @@ export interface SpokenBeat {
 
 const TIME: Record<BoothBeat, number> = {
   welcome: 14,
+  starters: 10,
+  lineup_away: 28,
+  lineup_home: 28,
   matchup: 9,
   between_pitches: 7,
   windup: 2.2,

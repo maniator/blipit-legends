@@ -1,3 +1,4 @@
+import type { TeamColors } from "@blipit/league";
 import { REST_SKELETON, sampleMotion, solvePose } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import {
@@ -15,8 +16,6 @@ import {
   Scene,
   WebGLRenderer,
 } from "three";
-
-import type { TeamColors } from "@storage/types";
 
 import { loadCharacterLibrary } from "./characters";
 import { createIdentity } from "./characters/identity";

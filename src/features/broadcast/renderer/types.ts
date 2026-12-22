@@ -1,9 +1,8 @@
-import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import type { TeamRecord } from "@blipit/league";
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import type { Physique } from "@feat/broadcast/motion/physique";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
-import type { Physique } from "@feat/broadcast/timeline/physique";
 import type { CrowdReaction, Pacing } from "@feat/broadcast/timeline/types";
-import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
@@ -19,7 +18,7 @@ export interface TeamLook {
   /** Short text for the cap and chest. */
   abbreviation: string;
   /** What the logo is drawn from. */
-  logo?: TeamWithLogo;
+  logo?: Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo">;
 }
 
 export interface CharacterSpec {
@@ -41,7 +40,7 @@ export interface CharacterSpec {
   catcherGear: boolean;
 }
 
-export type Mood = "calm" | "focused" | "happy" | "annoyed" | "tired" | "shouting";
+export type Mood = "calm" | "focused" | "happy" | "annoyed" | "tired" | "shouting" | "hurt";
 
 /** Infield clay on a uniform; each from 0, none, to 1, caked. */
 export interface Dirt {
@@ -160,6 +159,18 @@ export type LoadCharacterLibrary = (options: {
   signal?: AbortSignal;
 }) => Promise<CharacterLibrary>;
 
+/** What the stands need to clap and sing along. Its clock stops while the broadcast is paused. */
+export interface CrowdMusic {
+  /** Seconds from now until the music starts, after any announcement. */
+  startsIn: number;
+  /** When hands come together, in seconds from the start of the music. */
+  claps: readonly number[];
+  /** How long the music lasts. */
+  seconds: number;
+  /** The crowd sings this one. */
+  sung: boolean;
+}
+
 export interface ScoreboardFeed {
   away: string;
   home: string;
@@ -206,6 +217,8 @@ export interface Ballpark {
    * they sing with the organ and not with the announcement. Without it they keep their own time.
    */
   keepTime(music: CrowdMusic | null): void;
+  /** Swings the gate of a team's bullpen: 0 is shut, 1 is wide open. */
+  openGate(team: 0 | 1, share: number): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**

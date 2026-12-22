@@ -1,5 +1,5 @@
+import type { Physique } from "@feat/broadcast/motion/physique";
 import type { CharacterSpec } from "@feat/broadcast/renderer/types";
-import type { Physique } from "@feat/broadcast/timeline/physique";
 import { Color } from "three";
 
 import { Casting, type Look } from "./casting";

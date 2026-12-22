@@ -1,7 +1,7 @@
+import type { Physique } from "@feat/broadcast/motion/physique";
 import rest from "@feat/broadcast/motion/skeletonRest.json";
 import { BONES, type SolvedPose } from "@feat/broadcast/motion/types";
 import type { CharacterLibrary, CharacterSpec } from "@feat/broadcast/renderer/types";
-import type { Physique } from "@feat/broadcast/timeline/physique";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
