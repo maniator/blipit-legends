@@ -101,7 +101,8 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
       await deleteRawDatabases();
       // Starting over includes the two teams that every new player gets.
       localStorage.removeItem(DEMO_SEED_DONE_KEY);
-      reload();
+      // The page that was open may be about something that no longer exists.
+      window.location.assign("/");
     } catch (err: unknown) {
       appLog.error("[DataUpgradeFailed] could not erase the data:", err);
       setNotice("erase-failed");

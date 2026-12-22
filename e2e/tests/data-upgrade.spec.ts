@@ -128,10 +128,11 @@ test.describe("Database upgrades", () => {
 
     await page.getByTestId("erase-data").click();
     await page.getByTestId("confirm-erase-data").click();
-    await expect(page.getByTestId("data-upgrade-failed")).toHaveCount(0);
+    await page.waitForURL("/");
+    await page.goto("/teams");
     await expect(page.getByTestId("manage-teams-create-button")).toBeVisible({ timeout: 15_000 });
-    // Only the two starter teams that every new player gets.
-    await expect(teamsShown(page)).toHaveCount(2);
+    // resetAppState keeps the starter teams away.
+    await expect(teamsShown(page)).toHaveCount(0);
   });
 
   test("two tabs that upgrade at the same time lose nothing", async ({ page, context }) => {

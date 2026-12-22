@@ -15,6 +15,7 @@ vi.mock("@storage/rawIndexedDb", () => ({
 vi.mock("@storage/saveIO", () => ({ downloadJson: vi.fn() }));
 
 const reload = vi.fn();
+const assign = vi.fn();
 const onUpdate = vi.fn();
 const getRegistration = vi.fn();
 
@@ -26,7 +27,7 @@ beforeEach(() => {
     configurable: true,
     value: { getRegistration },
   });
-  vi.stubGlobal("location", { ...window.location, reload });
+  vi.stubGlobal("location", { ...window.location, reload, assign });
   render(<DataUpgradeFailed error={{ code: "DM4" }} onUpdate={onUpdate} />);
 });
 
@@ -91,17 +92,17 @@ describe("DataUpgradeFailed", () => {
     expect(deleteRawDatabases).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("confirm-erase-data"));
 
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/"));
     expect(deleteRawDatabases).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem("ballgame:demoSeedDone")).toBeNull();
   });
 
-  it("does not reload when erasing fails", async () => {
+  it("stays on the page when erasing fails", async () => {
     vi.mocked(deleteRawDatabases).mockRejectedValueOnce(new Error("blocked"));
     fireEvent.click(screen.getByTestId("erase-data"));
     fireEvent.click(screen.getByTestId("confirm-erase-data"));
 
     expect(await screen.findByText(/Close other tabs/)).toBeInTheDocument();
-    expect(reload).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
   });
 });
