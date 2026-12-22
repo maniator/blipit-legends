@@ -1,8 +1,14 @@
 import * as React from "react";
 
-import { type FinalSeries, type TeamStandingRow, type TitleRace, titleRace } from "@blipit/league";
+import {
+  type PlayoffSeries,
+  type TeamStandingRow,
+  type TitleRace,
+  titleRace,
+} from "@blipit/league";
 import UniformDrawing from "@feat/customTeams/components/UniformDrawing";
 import type { SeasonRecord } from "@feat/league/storage/types";
+import { isTheFinal, roundInText } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import Icon from "@shared/components/Icon";
@@ -29,7 +35,7 @@ type Props = {
   champion: RecapTeam;
   teams: RecapTeam[];
   standings: TeamStandingRow[];
-  finalSeries: FinalSeries | null;
+  series: PlayoffSeries[];
   /** Whether it takes the place of the button that ended the season. */
   takesFocus: boolean;
 };
@@ -69,7 +75,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({
   champion,
   teams,
   standings,
-  finalSeries,
+  series,
   takesFocus,
 }) => {
   const [withConfetti] = React.useState(() => !celebrated.has(season.id));
@@ -78,6 +84,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({
   }, [season.id]);
 
   const { record, colors, logo } = champion;
+  const finalSeries = series.at(-1) ?? null;
   const names = seasonTeamNames(record);
   const nameOf = (id: string) => {
     const team = teams.find((each) => each.record.id === id);
@@ -97,11 +104,18 @@ const ChampionCard: React.FunctionComponent<Props> = ({
   const managedPlace = standings.findIndex(
     ({ seasonTeamId }) => seasonTeamId === managed?.record.id,
   );
+  const lostBefore = series.find(
+    ({ round, loser }) => !isTheFinal(round) && loser === managed?.record.id,
+  );
+  const lossStory =
+    lostBefore?.winner && lostBefore.loser
+      ? ` and lost ${lostBefore.wins[lostBefore.loser]}–${lostBefore.wins[lostBefore.winner]} to ${nameOf(lostBefore.winner)} in ${roundInText(season, lostBefore.round, "the")}`
+      : "";
   const managedStory =
     managed?.record.id === record.id
       ? "You managed them all the way."
       : managed && managedPlace >= 0 && managed.record.id !== beaten
-        ? `Your team, ${nameOf(managed.record.id)}, came ${ordinal(managedPlace + 1)}${finalSeries ? " in the regular season" : ""} at ${formatRecord(standings[managedPlace])}.`
+        ? `Your team, ${nameOf(managed.record.id)}, came ${ordinal(managedPlace + 1)}${finalSeries ? " in the regular season" : ""} at ${formatRecord(standings[managedPlace])}${lossStory}.`
         : null;
 
   return (

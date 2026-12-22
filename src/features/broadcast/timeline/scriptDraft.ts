@@ -1,6 +1,18 @@
-import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { yawToward } from "@feat/broadcast/field/geometry";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import { yawToward } from "@blipit/scene3d/field/geometry";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { flight } from "@blipit/scene3d/timeline/ballistics";
+import type { HandKind } from "@blipit/scene3d/timeline/sampling";
+import { turnBy } from "@blipit/scene3d/timeline/sampling";
+import type {
+  ActorRole,
+  BallSegment,
+  BattedDirection,
+  Cue,
+  Shot,
+  SoundId,
+} from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
@@ -8,19 +20,7 @@ import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { handleBall } from "./ballInHand";
-import { flight } from "./ballistics";
 import { physiqueOf } from "./physique";
-import type { HandKind } from "./sampling";
-import { turnBy } from "./sampling";
-import type {
-  ActorRole,
-  BallSegment,
-  BattedDirection,
-  Cue,
-  PlayScript,
-  Shot,
-  SoundId,
-} from "./types";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
@@ -76,6 +76,7 @@ export class ScriptDraft {
   readonly cues: Cue[] = [];
   readonly shots: Shot[] = [];
   revealAt = 0;
+  thrownAt: number | undefined;
   significance = 0;
   /** When a home run hitter touches the plate; the greeting starts here. Zero otherwise. */
   plateAt = 0;
@@ -231,6 +232,7 @@ export class ScriptDraft {
       event,
       duration,
       revealAt: this.revealAt,
+      thrownAt: this.thrownAt,
       significance: this.significance,
       highlight: this.highlight,
       actors,

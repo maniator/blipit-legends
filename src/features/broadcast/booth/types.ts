@@ -1,4 +1,4 @@
-import type { BattedDirection, BoothBeat } from "@feat/broadcast/timeline/types";
+import type { BattedDirection, BoothBeat } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 
 export type Announcer = "play_by_play" | "color";
@@ -35,6 +35,8 @@ export interface BoothRequest {
 /** Writes commentary from typed facts. Same inputs and history always give the same words. */
 export interface CommentaryWriter {
   write(request: BoothRequest): BoothLine[];
+  /** These words have come on the air. What was only written, nobody has heard. */
+  aired?(beat: BoothBeat): void;
   /** New game or restored save. */
   reset(state: State): void;
 }

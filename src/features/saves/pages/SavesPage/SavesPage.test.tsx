@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,6 +36,7 @@ vi.stubGlobal("confirm", confirmMock);
 afterAll(() => vi.unstubAllGlobals());
 
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import { tellSavesMoved } from "@feat/saves/utils/savesMoved";
 
 import { downloadJson } from "@storage/saveIO";
 import { makeSaveDoc } from "@test/helpers/saves";
@@ -99,6 +100,19 @@ describe("SavesPage", () => {
     renderSavesPage();
     await waitFor(() => expect(screen.getByTestId("saves-page-empty")).toBeInTheDocument());
     expect(screen.getByText(/no saves yet/i)).toBeInTheDocument();
+  });
+
+  it("shows the saves under their new ids when they moved to the new engine meanwhile", async () => {
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([makeSaveDoc({ ...pageDefaults })]);
+    renderSavesPage();
+    await screen.findByText("Team A vs Team B");
+    vi.mocked(SaveStore.listSaves).mockResolvedValue([
+      makeSaveDoc({ ...pageDefaults, id: "game_new", name: "Moved" }),
+    ]);
+    act(tellSavesMoved);
+    await screen.findByText("Moved");
+    await userEvent.click(screen.getByRole("button", { name: /delete/i }));
+    expect(SaveStore.deleteSave).toHaveBeenCalledWith("game_new");
   });
 
   it("shows saves list when saves exist", async () => {

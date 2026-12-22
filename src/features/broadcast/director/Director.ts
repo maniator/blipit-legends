@@ -1,7 +1,11 @@
+import type { Cue, Pacing, PregameMoment, Shot } from "@blipit/scene3d/timeline/types";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
+import type { PitchingPlans } from "@feat/broadcast/timeline/bullpen";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
+import { buildPregame, isUntouched } from "@feat/broadcast/timeline/pregame";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
-import type { Cue, Pacing, PlayScript, Shot } from "@feat/broadcast/timeline/types";
+import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { appLog } from "@shared/utils/logger";
@@ -17,6 +21,12 @@ export interface DirectorListener {
   onCue?(cue: Cue, script: PlayScript, late: number): void;
   /** A play has been shown to its end. Clips handed back are shown before the next one. */
   onOver?(script: PlayScript): readonly Clip[] | null;
+  /** Something changed during the introductions: what is still to be said has to be written again. */
+  onRevised?(script: PlayScript, time: number): void;
+  /** Whether this game may have introductions. Without an answer, any game may. */
+  mayIntroduce?(state: State): boolean;
+  /** Whether someone will be heard reading this game's batting orders. */
+  readsLineups?(state: State): boolean;
   /** Stop anything scheduled or sounding: skip, replay, seek, speed change to instant. */
   onFlush?(): void;
 }
@@ -60,6 +70,12 @@ export interface DirectorSnapshot {
   revealedSeq: number;
   /** Latest play with a public outcome. */
   revealed: PlayEvent | null;
+  /**
+   * The play on screen, once its pitch has got to the plate, until the next play begins. At Fast,
+   * where that comes too soon to read anything, until the same batter's next pitch gets there.
+   * Its outcome may not be public yet, so tell no more of it than the pitch itself.
+   */
+  thrown: PlayEvent | null;
   /** Nothing left to show: the simulator may continue. */
   settled: boolean;
   /** The latest public outcome is still being played out: runners on their way, a trot. */
@@ -68,6 +84,8 @@ export interface DirectorSnapshot {
   replaying: boolean;
   /** The picture is about to cut away to a replay the broadcast chose to show. */
   replayComing: boolean;
+  /** Set during the introductions before the first pitch, with what they have on the screen. */
+  pregame: PregameMoment | null;
   /** Set while clips are on screen. The same object until something in it changes. */
   clip: ClipView | null;
   canReplay: boolean;
@@ -88,6 +106,9 @@ const isManagerMove = (event: PlayEvent): boolean =>
 export const REPLAY_COMES_IN = 0.4;
 /** Seconds a clip starts and ends behind the cover. */
 export const COVER = { closed: 0.15, closing: 0.35 } as const;
+/** Real seconds in which a second press of Skip still means the introductions, not the first pitch. */
+const ONE_PRESS = 0.8;
+const BEFORE_THE_FIRST: PregameMoment = { t: 0, board: null };
 const HIGHLIGHT_SOUNDS: ReadonlySet<Cue["kind"]> = new Set(["sound", "umpire", "player", "crowd"]);
 
 export interface DirectorFrame {
@@ -104,6 +125,14 @@ export interface DirectorFrame {
   /** The camera to use instead of any other. */
   shot?: Omit<Shot, "t">;
 }
+
+/** Whether `next` belongs to the turn at bat that `last` left open. */
+const sameTurn = (last: PlayEvent | null, next: PlayEvent): boolean => {
+  if (last?.kind !== "pitch" && last?.kind !== "steal") return false;
+  if (next.kind !== "pitch" && next.kind !== "steal") return false;
+  const ended = last.kind === "pitch" && last.result !== null && next.kind !== "steal";
+  return !ended && last.batterId === next.batterId && last.pitcherId === next.pitcherId;
+};
 
 /**
  * The game waits for this picture, so a fault in how one play is shown or sounds must cost no more
@@ -138,6 +167,9 @@ export class Director {
   private replayPaused = false;
   private pacing: Pacing;
   private fromStands = false;
+  private plans: PitchingPlans | undefined;
+  /** Real seconds since the introductions were skipped. */
+  private sinceIntro = Infinity;
   private subscribers = new Set<() => void>();
   private current: DirectorSnapshot;
 
@@ -150,11 +182,13 @@ export class Director {
     this.current = {
       revealedSeq,
       revealed: null,
+      thrown: null,
       settled: true,
       unfolding: false,
       paused: false,
       replaying: false,
       replayComing: false,
+      pregame: null,
       clip: null,
       canReplay: false,
       canSkip: false,
@@ -189,6 +223,16 @@ export class Director {
     return this.script !== null && this.time < this.script.duration;
   }
 
+  /** The broadcast is still introducing the teams. */
+  private get introducing(): boolean {
+    return this.playing && this.script!.boards !== undefined;
+  }
+
+  private moment(): PregameMoment | null {
+    if (!this.introducing) return null;
+    return this.script!.boards!.filter(({ t }) => t <= this.time).pop() ?? BEFORE_THE_FIRST;
+  }
+
   /** Everything not fully shown yet, in order. */
   private waiting(): PlayEvent[] {
     return this.playing ? [this.script!.event, ...this.queue] : this.queue;
@@ -196,14 +240,21 @@ export class Director {
 
   /**
    * A paused game acts nothing out, yet a manager may make several changes in a row. Each counts
-   * as soon as it is made; it is still shown and announced when play resumes.
+   * as soon as it is made; it is still shown and announced when play resumes. The same goes for
+   * the introductions, which go on with the new player in them. One who comes in before being
+   * introduced simply is in the lineup, so nothing about that is acted out later.
    */
   private revealManagerMoves(): void {
-    if (!this.paused) return;
+    if (!this.paused && !this.introducing) return;
     for (const event of this.waiting()) {
       if (event.seq <= this.current.revealedSeq) continue;
       if (!isManagerMove(event)) return;
       this.publish({ revealed: event, revealedSeq: event.seq });
+      if (!this.introducing) continue;
+      if (this.queue[0] === event && this.isStillToCome(event)) {
+        this.queue.shift();
+        this.recast(event.after);
+      } else this.reviseIntroductions(event.after);
     }
   }
 
@@ -226,6 +277,20 @@ export class Director {
     return clip && keys.every((key) => next[key] === clip[key]) ? clip : next;
   }
 
+  private thrown({ thrown, revealed, revealedSeq }: DirectorSnapshot): PlayEvent | null {
+    if (this.replayState) {
+      const { script, time } = this.replayState;
+      // The live play goes on behind a replay; its pitch belongs to the picture that comes back.
+      const known = this.clipKind !== "highlights" || time >= (script.thrownAt ?? Infinity);
+      return known ? script.event : null;
+    }
+    const { script } = this;
+    // What is not acted out counts as thrown once its outcome is public.
+    if (!script || script.event.seq < revealedSeq) return revealed;
+    if (this.time >= (script.thrownAt ?? Infinity)) return script.event;
+    return this.pacing === "fast" && sameTurn(thrown, script.event) ? thrown : null;
+  }
+
   private publish(patch: Partial<DirectorSnapshot> = {}): void {
     const next: DirectorSnapshot = {
       ...this.current,
@@ -233,7 +298,8 @@ export class Director {
       settled: this.waiting().every(
         (event) => this.paused && event.seq <= (patch.revealedSeq ?? this.current.revealedSeq),
       ),
-      unfolding: this.playing && this.shownReveal,
+      unfolding: this.playing && this.shownReveal && !this.introducing,
+      pregame: this.moment(),
       paused: this.paused,
       replaying: this.replayState !== null,
       replayComing: this.coming !== null,
@@ -241,6 +307,7 @@ export class Director {
       canReplay: this.lastPlay !== null && (this.script !== this.lastPlay || this.shownReveal),
       canSkip: this.playing,
     };
+    next.thrown = this.thrown(next);
     const keys = Object.keys(next) as (keyof DirectorSnapshot)[];
     if (keys.every((key) => next[key] === this.current[key])) return;
     this.current = next;
@@ -271,6 +338,8 @@ export class Director {
     this.clearClips();
     this.lastPlay = null;
     this.publish({ revealed: null, revealedSeq: event.seq });
+    // The event comes from the game before. This one starts where the event leaves off.
+    this.introduce({ ...event, before: event.after });
   }
 
   /**
@@ -280,12 +349,93 @@ export class Director {
   standBy(event: PlayEvent): void {
     const pacing = this.pacing === "instant" ? "realistic" : this.pacing;
     this.script = attempt("setting the field", () =>
-      buildPlayScript(event, { stage: null, pacing, fromStands: this.fromStands }),
+      buildPlayScript(event, {
+        stage: null,
+        pacing,
+        fromStands: this.fromStands,
+        plans: this.plans,
+      }),
     );
     this.time = this.script?.duration ?? 0;
     this.nextCue = this.script?.cues.length ?? 0;
     this.shownReveal = true;
     this.stage = null;
+  }
+
+  /**
+   * Introduces the pitchers and the batting orders while both sides warm up. Only for a game in
+   * which nothing has happened yet, and never over a decision that is waiting for the manager.
+   * The simulator waits until it is over or skipped, and the first pitch is a play of its own.
+   */
+  introduce(event: PlayEvent): void {
+    const { before } = event;
+    const waiting = this.introducing ? this.queue : this.waiting();
+    if (!isUntouched(before) || before.pendingDecision || !waiting.every(isManagerMove)) return;
+    if (this.listener.mayIntroduce?.(before) === false) return;
+    const script = this.pregameOf(event);
+    if (!script) return;
+    if (this.playing) attempt("stopping the sound", () => this.listener.onFlush?.());
+    // Moves made while the voices were loading are in the lineup by now.
+    const move = waiting.at(-1);
+    this.queue = [];
+    if (move) this.makePublic(move);
+    this.script = script;
+    this.time = 0;
+    this.nextCue = 0;
+    this.shownReveal = true;
+    attempt("preparing the introductions", () => this.listener.onScript?.(script));
+    this.publish();
+  }
+
+  private pregameOf(event: PlayEvent): PlayScript | null {
+    const { pacing, fromStands, listener } = this;
+    if (pacing === "instant") return null;
+    return attempt("introducing the teams", () => {
+      const read = listener.readsLineups?.(event.before);
+      return buildPregame(event, { pacing, fromStands, read });
+    });
+  }
+
+  /** Whether the part of the introductions that names this player has not begun. */
+  private isStillToCome(event: PlayEvent): boolean {
+    if (!isSubstitution(event)) return false;
+    const isTheirs = ({ board }: PregameMoment) =>
+      event.kind === "pitching_change"
+        ? board?.kind === "title"
+        : board?.kind === "lineup" && board.team === event.team;
+    const part = this.script!.boards!.find(isTheirs);
+    // The starters are on the screen before anybody talks about them.
+    const began = event.kind === "pitching_change" ? this.beatAt("starters") : null;
+    const from = began ?? part?.t;
+    return from !== undefined && this.time < from;
+  }
+
+  private beatAt(beat: string): number | null {
+    return this.script!.cues.find((cue) => cue.kind === "booth" && cue.beat === beat)?.t ?? null;
+  }
+
+  /** Goes on with the introductions from here, with another cast, pace or place to watch from. */
+  private recast(state: State): void {
+    if (!this.introducing) return;
+    const { time } = this;
+    const script = this.pregameOf({ ...this.script!.event, before: state, after: state });
+    if (!script) return;
+    if (time >= script.boards!.at(-1)!.t) {
+      this.skipCurrent();
+      return;
+    }
+    this.script = script;
+    const next = script.cues.findIndex(({ t }) => t > time);
+    this.nextCue = next < 0 ? script.cues.length : next;
+    attempt("revising the introductions", () => this.listener.onRevised?.(script, time));
+  }
+
+  private reviseIntroductions(state: State): void {
+    if (!this.introducing) return;
+    const { script, time } = this;
+    const event: PlayEvent = { ...script!.event, before: state, after: state };
+    const revised = { ...script!, event };
+    attempt("revising the introductions", () => this.listener.onRevised?.(revised, time));
   }
 
   /** Makes an outcome public without showing how it happened. */
@@ -310,13 +460,14 @@ export class Director {
   private startNext(): void {
     const event = this.queue.shift();
     if (!event || this.pacing === "instant") return;
-    const { script: last, time, pacing, fromStands } = this;
+    const { script: last, time, pacing, fromStands, plans } = this;
     const script = attempt("building a play", () => {
-      const joining = !last || last.event.kind === "session";
+      const joining = !last || (last.event.kind === "session" && !last.boards);
       return buildPlayScript(event, {
         stage: joining ? this.stage : stageAfter(last, time),
         pacing,
         fromStands,
+        plans,
       });
     });
     if (!script) {
@@ -336,6 +487,7 @@ export class Director {
   /** Moves presentation time on by `dt` real seconds. */
   advance(dt: number): void {
     if (dt <= 0) return;
+    this.sinceIntro += dt;
     if (this.replayState) {
       if (!this.replayPaused) this.advanceReplay(dt);
       this.publish();
@@ -427,6 +579,8 @@ export class Director {
   /** Ends the current play at once; its outcome becomes public. A replay of its own goes first. */
   skip(): void {
     if (this.dropAutoReplay()) return;
+    if (this.sinceIntro < ONE_PRESS) return;
+    if (this.introducing) this.sinceIntro = 0;
     this.coming = null;
     if (this.replayState) this.endReplay();
     if (this.playing) this.skipCurrent();
@@ -442,15 +596,32 @@ export class Director {
     this.publish();
   }
 
-  /** Counts from the next play on: the one being shown is already cast. */
+  /** Counts from the next play on: the one being shown is already cast. The introductions last. */
   setFromStands(fromStands: boolean): void {
+    if (fromStands === this.fromStands) return;
     this.fromStands = fromStands;
+    this.recastAsIs();
+  }
+
+  private recastAsIs(): void {
+    if (!this.introducing) return;
+    this.recast(this.script!.event.before);
+    this.publish();
+  }
+
+  /** From the next play on, the bullpens get ready the way these managers would have them. */
+  setPlans(plans: PitchingPlans): void {
+    this.plans = plans;
   }
 
   setPacing(pacing: Pacing): void {
     if (pacing === this.pacing) return;
     this.pacing = pacing;
-    if (pacing === "fast") this.dropAutoReplay();
+    if (pacing === "fast") {
+      this.dropAutoReplay();
+      if (this.introducing) this.skipCurrent();
+    }
+    if (pacing === "brisk" || pacing === "realistic") this.recastAsIs();
     if (pacing === "instant") {
       this.coming = null;
       this.endReplay();

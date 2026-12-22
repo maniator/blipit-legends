@@ -1,7 +1,7 @@
-import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
-import { groundHeight } from "@feat/broadcast/field/ground";
-import type { IdleKind } from "@feat/broadcast/motion";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import type { IdleKind } from "@blipit/scene3d/motion";
 import {
   ballPoint,
   getMotionExit,
@@ -9,15 +9,27 @@ import {
   getMotionPoint,
   planIdle,
   turnSeconds,
-} from "@feat/broadcast/motion";
-import type { MotionMarker, MotionName, MotionParams } from "@feat/broadcast/motion/types";
+} from "@blipit/scene3d/motion";
+import type { Physique } from "@blipit/scene3d/motion/physique";
+import type { MotionMarker, MotionName, MotionParams } from "@blipit/scene3d/motion/types";
+import { personOf, styleOf } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorFrame, HandKind } from "@blipit/scene3d/timeline/sampling";
+import {
+  bodyAt,
+  handPoint,
+  isLocomotion,
+  sampleActor,
+  sampleRoot,
+  turnBy,
+} from "@blipit/scene3d/timeline/sampling";
+import type {
+  ActorRole,
+  ActorSegment,
+  ActorTrack,
+  ReachConstraint,
+} from "@blipit/scene3d/timeline/types";
 
-import { personOf, styleOf } from "./cosmetic";
-import type { Physique } from "./physique";
 import { offsetBy, travel } from "./route";
-import type { ActorFrame, HandKind } from "./sampling";
-import { bodyAt, handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";
-import type { ActorRole, ActorSegment, ActorTrack, ReachConstraint } from "./types";
 
 export const FOREVER = 1e6;
 /** Everybody shakes with the right hand, whichever one he throws with. */

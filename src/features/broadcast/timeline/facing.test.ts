@@ -1,3 +1,5 @@
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
 
@@ -5,10 +7,8 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
-import { sampleRoot } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
-import type { PlayScript } from "./types";
 
 vi.setConfig({ testTimeout: 300_000 });
 

@@ -1,12 +1,13 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { BASES } from "@feat/broadcast/field/geometry";
-import { solePoint } from "@feat/broadcast/motion/reach";
-import { REST_SKELETON } from "@feat/broadcast/motion/skeleton";
-import { solveTorso } from "@feat/broadcast/motion/solver";
-import { rotate } from "@feat/broadcast/motion/vec";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { BASES } from "@blipit/scene3d/field/geometry";
+import { solePoint } from "@blipit/scene3d/motion/reach";
+import { REST_SKELETON } from "@blipit/scene3d/motion/skeleton";
+import { solveTorso } from "@blipit/scene3d/motion/solver";
+import { rotate } from "@blipit/scene3d/motion/vec";
+import { handPoint, sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorSegment, ActorTrack } from "@blipit/scene3d/timeline/types";
 import { bagSpot } from "@feat/broadcast/timeline/fielding";
-import { handPoint, sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
-import type { ActorSegment, ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";

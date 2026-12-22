@@ -1,10 +1,10 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
-import type { Pacing } from "../types";
 import { chaseHero } from "./chase";
 import { makeRoom } from "./elbowRoom";
 import type { Trot } from "./homeRun";

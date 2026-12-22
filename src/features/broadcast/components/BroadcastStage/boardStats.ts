@@ -1,3 +1,4 @@
+import type { ScoreboardFeed, TeamLook } from "@blipit/scene3d/renderer/types";
 import {
   battingLine,
   battingStat,
@@ -8,7 +9,6 @@ import {
   pitcherEntry,
   playerName,
 } from "@feat/broadcast/components/gameFacts";
-import type { ScoreboardFeed, TeamLook } from "@feat/broadcast/renderer/types";
 import type { State } from "@feat/gameplay/context/index";
 import { Hit } from "@shared/constants/hitTypes";
 

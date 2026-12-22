@@ -9,15 +9,15 @@ import {
   sampleMotion,
   solvePose,
   turnSeconds,
-} from "@feat/broadcast/motion";
-import type { MotionName, MotionParams } from "@feat/broadcast/motion/types";
-import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
+} from "@blipit/scene3d/motion";
+import type { MotionName, MotionParams } from "@blipit/scene3d/motion/types";
+import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
 import type {
   Character,
   CharacterLibrary,
   CharacterSpec,
   FaceCue,
-} from "@feat/broadcast/renderer/types";
+} from "@blipit/scene3d/renderer/types";
 import { travel } from "@feat/broadcast/timeline/route";
 import {
   ACESFilmicToneMapping,

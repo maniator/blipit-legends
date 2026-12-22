@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { Pacing } from "@feat/broadcast/timeline/types";
+import type { Pacing, PregameMoment } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { usePlayEvents } from "@feat/gameplay/context/index";
 
@@ -8,6 +8,7 @@ import type { AtBatHistory } from "./atBatHistory";
 import { EMPTY_HISTORY, extendHistory } from "./atBatHistory";
 import type { CareerBook } from "./careerBook";
 import type { BroadcastGraphic } from "./graphic";
+import { pregameGraphic } from "./openingGraphics";
 import type { Program } from "./program";
 import { nextProgram, programGraphics } from "./program";
 
@@ -29,6 +30,10 @@ interface Options {
   held: boolean;
   /** The revealed play is still going on, so the next hitter is not introduced yet. */
   unfolding: boolean;
+  /** The introductions before the first pitch, while they are on. They bring their own graphics. */
+  pregame: PregameMoment | null;
+  /** A play is on. Before the first one there is nothing to show yet. */
+  underway: boolean;
   /** A manager decision is waiting. Boards and career numbers carry on after it. */
   deciding: boolean;
 }
@@ -44,6 +49,8 @@ export const useGraphicQueue = ({
   pacing,
   held,
   unfolding,
+  pregame,
+  underway,
   deciding,
 }: Options): BroadcastGraphic | null => {
   const events = usePlayEvents();
@@ -78,7 +85,13 @@ export const useGraphicQueue = ({
   const next = queue.find((graphic) => !finished.includes(graphic.id)) ?? null;
   const introduces = next?.kind === "matchup" || next?.kind === "career";
   const yields = next?.board !== undefined || next?.kind === "career";
-  const current = (unfolding && introduces) || (deciding && yields) ? null : next;
+  const waits =
+    (unfolding && introduces) ||
+    (deciding && yields) ||
+    (!revealed && !underway) ||
+    // During the introductions only a manager's own move is worth a graphic of its own.
+    (pregame !== null && next?.kind !== "roster");
+  const current = waits ? null : next;
   const currentId = current?.id ?? null;
   const holdMs = (current?.hold ?? 0) * scale * 1000;
 
@@ -104,5 +117,6 @@ export const useGraphicQueue = ({
     };
   }, [currentId, held, holdMs, seq]);
 
-  return current;
+  const board = pregame?.board;
+  return current ?? (board ? pregameGraphic(state, { board, careers }) : null);
 };

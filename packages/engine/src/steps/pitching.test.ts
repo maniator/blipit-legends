@@ -537,7 +537,7 @@ describe("the computer's runner", () => {
         null,
       ];
       const now = structuredClone({ ...ready.now, outs: 1, bases, balls, strikes });
-      const chance = stealChance({ ...ready, now }, runner.id, 96);
+      const chance = stealChance({ ...ready, now }, runner.id);
       const computerStealAt = chance - toSpare - stealNeeds(now, 0, facts);
       Object.assign(now.teams[batting].settings, { stealAt: 1, computerStealAt });
       const game: Game = { ...ready, now, phase: { at: "between" } };

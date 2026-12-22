@@ -125,10 +125,27 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - People lean by the way they travel, never by the way they face.
 - Pinch hitters stroll out of the dugout on their own side of the bat and take a practice swing.
 
+## 2026-12-22 — Pitch speeds
+
+- In games on the new engine the score box has a line with the last pitch, "94 mph Fastball", on every size of screen. The lower-left card then leaves the name out.
+- It appears when the ball gets to the plate (`thrownAt` in the play script, `thrown` in the Director's snapshot), before the outcome, and says nothing about it. It stays until the next play begins, which clears a left-handed batter's bat on small phones and makes the same speed twice in a row look like two pitches. At Fast it stays until the same batter's next pitch gets there, or it would be gone in under a second. A replay shows the speed of the pitch in it. On phones it makes way for a manager decision or an open panel, and at the final it goes.
+
+## 2026-12-22 — A pregame before the first pitch
+
+- A new game opens with a pregame: the stadium's welcome, the announcers' welcome, both starting pitchers, both batting orders with positions, and "play ball". 92 s at Realistic with the orders read out, 52 s when nobody can be heard reading them (not recorded yet, or the announcers muted), 24 s from a stadium seat, about 34 s at Brisk (cards only) and 4 s at Fast (title only). None at Instant.
+- `timeline/pregame.ts` owns the order and timing (`RUNDOWN`). It is a play script like any other, played by the Director before the first event (`introduce`), so cards, cameras and words share one clock. The cards moved from the queue's own timers to the script (`PlayScript.boards`).
+- "Skip intro" ends all of it and nothing else: the first pitch is played in full, and a quick second press is ignored. A game with a pitch already thrown never gets one, and neither does a game this device has already introduced (the last 30) (`director/introduced.ts`).
+- Substitutions and pitching changes can be made during it, without pausing. A player who comes in before his introduction is simply part of it. One who comes in later is still shown and announced before the first pitch.
+- A quicker pace or a seat in the stands shortens it at once.
+- The words are ready and not recorded yet. An order is read whole or not at all; `canReadLineups` decides beforehand, so the long version starts by itself once the recordings are in.
+- Lineup cards go three hitters at a time, at the speed an order is usually read. Wide stages show all nine and light up those three; every other stage shows the three, so there is room for positions.
+- Reviewed with the BMAD code review and an independent game review. From them came substitutions during it, the guard against a double tap, the shorter versions, positions on every screen and more varied replies from Josie. Left for later: lineups on the stadium's big screen, and a score box that waits for the first hitter.
+- To come: both teams loosening up (`timeline/loosenUp.ts`) and the starters in the bullpens.
+
 ## 2026-12-22 — More TV graphics
 
 - Opening title with the starting pitchers, both lineups, the line score at every break, "Due up", and career numbers on a hitter's first trip (and beside a new pitcher on wide screens).
-- They run through the existing queue (`components/graphics/`), in the same corner, 66 px tall at most. The opening shows only before the first pitch. At a break "Due up" stands in for the matchup card.
+- They run through the existing queue (`components/graphics/`), in the same corner, 66 px tall at most. The opening shows only before the first pitch (its timing has since moved to the pregame, above). At a break "Due up" stands in for the matchup card.
 - Boards and career numbers make way for a manager decision and carry on after it. A shift or substitution during the opening or a break is shown first, then the boards it interrupted, with the new player in them. Brisk drops the first hitter's career card from the opening, because the first pitch comes sooner; Fast keeps only the title and the line score.
 - Career numbers come from finished games on this device, without the current one. Averages need the career page's minimums, 20 at-bats or 10 innings.
 - No download added. Nothing animates opacity or transform.

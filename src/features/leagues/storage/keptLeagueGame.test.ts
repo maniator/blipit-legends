@@ -1,3 +1,4 @@
+import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
 import { type LeagueGame, loadLeagueGame } from "@feat/leagues/utils/leagueGame";
 import { keepLeftGame, type LeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { keepStartedGame, readStartedGame } from "@feat/saves/storage/startedGame";
@@ -20,6 +21,7 @@ import {
 
 vi.mock("@storage/db", () => ({ getDb: vi.fn().mockResolvedValue({}) }));
 vi.mock("@feat/leagues/utils/leagueGame", () => ({ loadLeagueGame: vi.fn() }));
+vi.mock("@feat/leagues/utils/finishNewEngineGame", () => ({ countFinishedLeagueGames: vi.fn() }));
 
 const leaveLeagueGame = () =>
   writeSeasonGameProgress({
@@ -118,6 +120,15 @@ describe("continuing a league game from a save", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.mocked(loadLeagueGame).mockReset();
+  });
+
+  it("counts a game that is over first, so that it isn't taken back", async () => {
+    leaveLeagueGame();
+    found({ status: "open", playersSide: 0 });
+    vi.mocked(countFinishedLeagueGames).mockImplementationOnce(async () => {
+      found({ status: "finished" } as never);
+    });
+    expect(await open(leagueSave)).toEqual({ status: "not_playable" });
   });
 
   it("takes the league game back to the save", async () => {

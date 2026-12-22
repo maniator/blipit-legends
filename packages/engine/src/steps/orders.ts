@@ -235,8 +235,8 @@ const applyBetween = (work: Work, order: Order): RefusalReason | null => {
 };
 
 /**
- * A steal the manager is thinking about stays open when someone is replaced, at the chance that
- * the runner now on that base has, even one that wouldn't have been asked about. True if it did.
+ * A steal the manager is thinking about stays open when someone is replaced or the strategy changes, at
+ * the chance that the runner now on that base has, even one that wouldn't have been asked about. True if it did.
  */
 const askAboutStealAgain = (work: Work): boolean => {
   const { game } = work;
@@ -244,7 +244,7 @@ const askAboutStealAgain = (work: Work): boolean => {
   if (open?.kind !== "steal") return false;
   const runner = game.now.bases[open.context.to - 2]?.id;
   if (runner === undefined) return false;
-  const context = { ...open.context, runner, chance: stealChance(game, runner, 256) };
+  const context = { ...open.context, runner, chance: stealChance(game, runner) };
   game.open = { ...open, id: `q${game.nextEvent}`, context };
   unmark(game, markOf("steal"));
   game.now.asked.push(markOf("steal"));
@@ -289,12 +289,16 @@ export const applyWaiting = (work: Work): void => {
         continue;
       }
     }
+    const before = game.now.teams[batting(game)].strategy;
     const reason = applyBetween(work, order);
     // With other people or other settings a steal may be worth asking about after all.
     if (!reason) unmark(game, NO_STEAL);
     // A prompt about someone who has just left makes no sense; it is worked out again.
     if (!reason && (order.do === "substitute" || order.do === "changePitcher"))
       if (!askAboutStealAgain(work)) withdraw(game);
+    // Another strategy is another lead, and so another chance.
+    if (order.do === "strategy" && game.now.teams[batting(game)].strategy !== before)
+      askAboutStealAgain(work);
     emit(work, reason ? { type: "refused", reason, order } : { type: "ordered", order });
   }
 };

@@ -1,7 +1,7 @@
-import type { MotionName } from "@feat/broadcast/motion/types";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
-import { cosmeticFor } from "./cosmetic";
 import type { PlunkedPart } from "./plunk";
 
 /** How a hitter takes it when a pitch gets them. */

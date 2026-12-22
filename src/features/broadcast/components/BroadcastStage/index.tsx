@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { DEFAULT_SEAT } from "@blipit/scene3d/renderer/seat/seats";
 import { playName, track } from "@feat/broadcast/analytics/events";
 import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
 import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
@@ -21,6 +22,7 @@ import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden"
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
 import { Director } from "@feat/broadcast/director/Director";
+import { rememberIntroduced, wasIntroduced } from "@feat/broadcast/director/introduced";
 import { replaysFor } from "@feat/broadcast/director/replays";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "@feat/broadcast/highlights/bestPlays";
@@ -34,6 +36,7 @@ import {
 } from "@feat/broadcast/hooks/useBroadcastScene";
 import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { useHeldBack } from "@feat/broadcast/hooks/useHeldBack";
+import { usePitchingPlans } from "@feat/broadcast/hooks/usePitchingPlans";
 import { useStandIn } from "@feat/broadcast/hooks/useStandIn";
 import { lockScreenText } from "@feat/broadcast/lockScreen/lockScreenText";
 import { useLockScreen } from "@feat/broadcast/lockScreen/useLockScreen";
@@ -41,7 +44,6 @@ import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { Laundry } from "@feat/broadcast/renderer/scene/dirt";
 import { type SavedLooks, teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
-import { DEFAULT_SEAT } from "@feat/broadcast/renderer/seat/seats";
 import {
   useAuthoritativeGameContext,
   useGameContext,
@@ -118,6 +120,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
+  // Spectators have no manager controls, and their game starts by itself.
+  const startedRef = React.useRef(true);
+  startedRef.current = manager.controls?.gameStarted ?? true;
   const [laundry] = React.useState(() => new Laundry());
   const deciding = live.pendingDecision !== null;
   const replayOptions = React.useRef({ pacing: settings.pacing, enabled: false, deciding });
@@ -135,6 +140,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           if (cue.kind === "crowd")
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
+        onRevised: (script, time) => soundRef.current.onRevised(script, time),
+        mayIntroduce: (state) => startedRef.current && !wasIntroduced(state),
+        readsLineups: (state) => soundRef.current.readsLineups(state),
         onOver: (script) => replaysFor(script, replayOptions.current),
         onFlush: () => soundRef.current.onFlush(),
       },
@@ -146,6 +154,12 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     return created;
   });
   const show = React.useSyncExternalStore(director.subscribe, director.snapshot);
+  const introducing = show.pregame !== null;
+  const wasIntroducing = React.useRef(false);
+  React.useEffect(() => {
+    if (wasIntroducing.current && !introducing) rememberIntroduced(liveRef.current);
+    wasIntroducing.current = introducing;
+  }, [introducing]);
 
   const looks = teamLooks(live, savedLooks);
   const status = useBroadcastScene({
@@ -166,7 +180,14 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const onRadio = status.phase === "sound";
   const ready = status.phase === "ready" || onRadio;
   const park = JSON.stringify([identity, looks]);
-  useHeldBack({ gate, source: director, park, ready, whenReady: sound.whenReady });
+  const introduce = React.useCallback(() => {
+    const { current: state } = liveRef;
+    const { inning, atBat: battingTeam } = state;
+    const seq = director.snapshot().revealedSeq;
+    director.introduce({ kind: "session", seq, before: state, after: state, inning, battingTeam });
+  }, [director]);
+  const { whenReady } = sound;
+  useHeldBack({ gate, source: director, park, ready, whenReady, onOpen: introduce });
 
   // From now on 3D should work without a connection too. The game's own loading comes first.
   React.useEffect(() => {
@@ -210,6 +231,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
   React.useEffect(() => director.setFromStands(isInPark(watching)), [director, watching]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
+  const plans = usePitchingPlans(live.teams, manager.tuning.values.aiPitchingChangeAggressiveness);
+  React.useEffect(() => director.setPlans(plans), [director, plans]);
 
   React.useEffect(() => {
     if (status.phase === "failed") onUnavailable(status.reason);
@@ -275,8 +298,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   useStuckReport({
     show,
     last,
-    // Spectators have no manager controls, and their game starts by itself.
-    started: manager.controls?.gameStarted ?? true,
+    started: startedRef.current,
     popOut: floating.active,
     waitingForSomeone:
       !ready ||
@@ -415,6 +437,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             tooFast={settings.pacing === "instant"}
             reducedMotion={reducedMotion}
             game={shown.teamLabels ?? shown.teams}
+            pregame={introducing}
           />
         )}
         {status.phase === "ready" && !reducedMotion && <ReplayWipe show={show} />}
@@ -423,6 +446,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           <BroadcastOverlay
             teams={looks}
             revealed={show.revealed}
+            thrown={show.thrown}
             settings={settings}
             onSettingsChange={setSettings}
             playback={{
@@ -436,6 +460,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
                       reportMoment("replay");
                     }
                   : null,
+              pregame: show.pregame,
               unfolding: show.unfolding,
             }}
             replay={replay}

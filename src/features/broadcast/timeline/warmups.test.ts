@@ -1,13 +1,21 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { distance } from "@feat/broadcast/field/geometry";
-import { turnSeconds } from "@feat/broadcast/motion";
-import type { Pacing, PlayScript } from "@feat/broadcast/timeline/types";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { distance } from "@blipit/scene3d/field/geometry";
+import { turnSeconds } from "@blipit/scene3d/motion";
+import {
+  bodyAt,
+  sampleActor,
+  sampleRoot,
+  sampleSpareBall,
+  toWorld,
+  turnBy,
+} from "@blipit/scene3d/timeline/sampling";
+import type { Pacing } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it, vi } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { filmGame } from "../regressions/games.testHelper";
-import { bodyAt, sampleActor, sampleRoot, sampleSpareBall, toWorld, turnBy } from "./sampling";
 import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
 
@@ -29,6 +37,9 @@ vi.mock("./warmups", async (original) => {
 
 /** The last four each had a ball going through somebody once. */
 const SEEDS = [42, 777, 3, 34, 144, 233];
+/** Balls on the field: bullpens have their own, and go on throwing while the game does. */
+const onField = (script: PlayScript): PlayScript["spareBalls"] =>
+  script.spareBalls.filter(([first]) => first.kind !== "held" || !first.by.startsWith("pen_"));
 const film = (pacing: Exclude<Pacing, "instant">): PlayScript[] =>
   SEEDS.flatMap((seed) => filmGame(seed, pacing));
 
@@ -56,17 +67,17 @@ it("gets pitcher, infield and outfield loose in nearly every break", () => {
   const share = (test: (script: PlayScript) => boolean) =>
     breaks.filter(test).length / breaks.length;
   const starts = (role: string) => (script: PlayScript) =>
-    script.spareBalls.some(([first]) => first.kind === "held" && first.by === role);
+    onField(script).some(([first]) => first.kind === "held" && first.by === role);
   expect(breaks.length).toBeGreaterThan(45);
   expect(share(starts("P"))).toBeGreaterThan(0.9);
   expect(share(starts("1B"))).toBeGreaterThan(0.8);
   expect(share((s) => starts("LF")(s) || starts("RF")(s))).toBeGreaterThan(0.6);
-  expect(share((s) => s.spareBalls.length <= 3)).toBe(1);
+  expect(share((s) => onField(s).length <= 3)).toBe(1);
 });
 
 it("clears every ball away before the pitcher starts the first delivery", () => {
   for (const script of breaks)
-    for (const ball of script.spareBalls) {
+    for (const ball of onField(script)) {
       const end = ball[ball.length - 1].t1;
       expect(end, label(script, "ball", end)).toBeLessThan(releaseOf(script) + 0.6);
     }
@@ -301,5 +312,5 @@ it("adds nothing to a game, and leaves the faster speeds alone", async () => {
     );
     expect(Math.abs(extra.reduce((sum, seconds) => sum + seconds, 0))).toBeLessThan(2);
   }
-  for (const script of filmGame(42, "fast")) expect(script.spareBalls).toEqual([]);
+  for (const script of filmGame(42, "fast")) expect(onField(script)).toEqual([]);
 });

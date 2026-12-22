@@ -1,8 +1,8 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { isLocomotion } from "@blipit/scene3d/timeline/sampling";
+import type { ActorRole, ActorSegment, PathKey } from "@blipit/scene3d/timeline/types";
 
 import type { ActorDraft } from "./actorDraft";
-import { isLocomotion } from "./sampling";
-import type { ActorRole, ActorSegment, PathKey } from "./types";
 
 /** Closer than this, two people walk through each other; metres from middle to middle. */
 const TOUCHING = 0.95;

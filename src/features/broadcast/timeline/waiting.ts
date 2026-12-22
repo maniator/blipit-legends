@@ -1,9 +1,8 @@
-import type { IdleKind } from "@feat/broadcast/motion";
-import { planIdle } from "@feat/broadcast/motion";
-import type { MotionName } from "@feat/broadcast/motion/types";
-
-import { personOf } from "./cosmetic";
-import type { ActorRole, ActorSegment, ActorTrack, Shot } from "./types";
+import type { IdleKind } from "@blipit/scene3d/motion";
+import { planIdle } from "@blipit/scene3d/motion";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { personOf } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorRole, ActorSegment, ActorTrack, Shot } from "@blipit/scene3d/timeline/types";
 
 /** Turns standing around into what ballplayers do while they stand around. */
 
@@ -18,7 +17,7 @@ const kindFor = (role: ActorRole): IdleKind => {
   if (role === "ump_plate") return "umpire_plate";
   if (role.startsWith("ump_")) return "umpire_base";
   if (role.startsWith("coach_")) return "coach";
-  if (role.startsWith("bench_")) return "dugout";
+  if (role.startsWith("bench_") || role.startsWith("pen_")) return "dugout";
   if (["C", "1B", "2B", "3B", "SS"].includes(role)) return "infielder";
   return "runner";
 };

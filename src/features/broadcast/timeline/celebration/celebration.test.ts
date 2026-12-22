@@ -1,6 +1,9 @@
-import { distance, dugoutDoor, dugoutSpot, FIRST } from "@feat/broadcast/field/geometry";
-import { getMotionInfo, REST_SKELETON, solvePose } from "@feat/broadcast/motion";
-import { jointPositions } from "@feat/broadcast/motion/solver";
+import { distance, dugoutDoor, dugoutSpot, FIRST } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo, REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
+import { jointPositions } from "@blipit/scene3d/motion/solver";
+import { handPoint, sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack, Pacing } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -9,10 +12,8 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { isSlide } from "../baserunning";
 import { buildPlayScript } from "../buildScript";
-import { handPoint, sampleActor, sampleBall, sampleRoot } from "../sampling";
 import type { Stage } from "../stage";
 import { stageAfter } from "../stage";
-import type { ActorTrack, Pacing, PlayScript } from "../types";
 
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 400_000 });
 
@@ -383,7 +384,10 @@ describe("celebrations", () => {
     for (const script of [...wins, ...walkOffs]) {
       const { event } = script;
       const winner = event.after.score[0] > event.after.score[1] ? 0 : 1;
-      const losing = team(script, (1 - winner) as 0 | 1).filter((a) => a.role !== "on_deck");
+      // The bullpen stays where it is.
+      const losing = team(script, (1 - winner) as 0 | 1).filter(
+        ({ role }) => role !== "on_deck" && !role.startsWith("pen_"),
+      );
       expect(losing.some((a) => a.segments.some((s) => s.motion === "dejected"))).toBe(true);
       expect(
         losing

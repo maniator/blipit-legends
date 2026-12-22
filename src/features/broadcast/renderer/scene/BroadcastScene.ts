@@ -1,5 +1,20 @@
-import type { CrowdMusic } from "@feat/broadcast/audio/types";
-import { GraphicsLost } from "@feat/broadcast/downloadProblem";
+import type { Seat } from "@blipit/scene3d/renderer/ballpark/stands";
+import type { CameraMode } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { FreeCamera } from "@blipit/scene3d/renderer/cameras/FreeCamera";
+import { EyesView } from "@blipit/scene3d/renderer/eyes/EyesView";
+import { loadFilm } from "@blipit/scene3d/renderer/finish/filmCurve";
+import { type Focus, focusFor } from "@blipit/scene3d/renderer/finish/focus";
+import { PictureFinish } from "@blipit/scene3d/renderer/finish/PictureFinish";
+import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
+import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
+import { FrameGovernor } from "@blipit/scene3d/renderer/scene/FrameGovernor";
+import { NEAR, nearPlaneOf } from "@blipit/scene3d/renderer/scene/nearPlane";
+import { PortraitCamera } from "@blipit/scene3d/renderer/scene/PortraitCamera";
+import { createSketchLibrary } from "@blipit/scene3d/renderer/scene/sketchCharacters";
+import { warmUp } from "@blipit/scene3d/renderer/scene/warmUp";
+import { LiveFeed } from "@blipit/scene3d/renderer/seat/LiveFeed";
+import { SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
 import type {
   Ballpark,
   CharacterLibrary,
@@ -10,37 +25,24 @@ import type {
   TeamLook,
   TeamRoster,
   TimeOfDay,
-} from "@feat/broadcast/renderer/types";
+} from "@blipit/scene3d/renderer/types";
 import {
   gameBallShows,
   sampleBall,
   sampleRoot,
   sampleSpareBall,
-} from "@feat/broadcast/timeline/sampling";
-import type { CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
+} from "@blipit/scene3d/timeline/sampling";
+import type { CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
+import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import { GraphicsLost } from "@feat/broadcast/downloadProblem";
+import { gateOpen } from "@feat/broadcast/timeline/bullpen";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
-import type { Seat } from "../ballpark/stands";
-import type { CameraMode } from "../cameras/CameraRig";
-import { CameraRig } from "../cameras/CameraRig";
-import { FreeCamera } from "../cameras/FreeCamera";
-import { EyesView } from "../eyes/EyesView";
-import { loadFilm } from "../finish/filmCurve";
-import { type Focus, focusFor } from "../finish/focus";
-import { PictureFinish } from "../finish/PictureFinish";
-import { LiveFeed } from "../seat/LiveFeed";
-import { SeatView } from "../seat/SeatView";
 import { ActorPool, SETTING_UP } from "./ActorPool";
-import { BallView } from "./BallView";
-import { comingDown, outOfSight } from "./comingDown";
 import type { Laundry } from "./dirt";
-import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
-import { NEAR, nearPlaneOf } from "./nearPlane";
-import { PortraitCamera } from "./PortraitCamera";
 import { type SavedNumbers, Shirts } from "./shirts";
-import { createSketchLibrary } from "./sketchCharacters";
-import { warmUp } from "./warmUp";
 
 export interface SceneParts {
   loadCharacterLibrary: LoadCharacterLibrary | null;
@@ -93,8 +95,8 @@ const ULTRA_FINER_THAN_SCREEN = 1.5;
 /** The big screen's picture has about a quarter of the lines, so its players need less detail. */
 const FEED_IS_SMALLER = 4;
 
-/** As many as people ever warm up with at once: pitcher, infield and outfield. */
-const SPARE_BALLS = 3;
+/** As many as people ever warm up with at once: pitcher, infield, outfield and four in the bullpens. */
+const SPARE_BALLS = 7;
 /** Owns the WebGL context and everything in it. React never touches three.js objects. */
 export class BroadcastScene {
   readonly camera = new PerspectiveCamera(30, 16 / 9, NEAR, 900);
@@ -373,6 +375,7 @@ export class BroadcastScene {
         });
       this.pose(frame, this.camera);
       const { script, time, rate = 1 } = frame;
+      for (const team of [0, 1] as const) this.park.openGate(team, gateOpen(script, team, time));
       // The scoreboard follows the ball in play, never one that is only thrown to get loose.
       const soon = comingDown(script, time);
       this.park.watchBall(

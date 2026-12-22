@@ -1,4 +1,4 @@
-import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
+import type { DefensivePosition, GroundPoint } from "@blipit/scene3d/field/geometry";
 import {
   BASES,
   batterSpot,
@@ -10,14 +10,15 @@ import {
   HOME,
   onDeckSpot,
   yawToward,
-} from "@feat/broadcast/field/geometry";
+} from "@blipit/scene3d/field/geometry";
+import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorRole, ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorOptions } from "./actorDraft";
 import { battingSide, defenseOf, helmetOf, pitchingHand, throwingHand } from "./cast";
-import { sampleActor, sampleRoot, toWorld } from "./sampling";
-import type { ActorRole, ActorTrack, PlayScript } from "./types";
 
 /** Who was where when the previous script ended, so the next one starts from there. */
 export interface StagePlayer {
@@ -29,6 +30,8 @@ export interface StagePlayer {
   throws: "L" | "R";
   hasBat: boolean;
   equipment: ActorTrack["equipment"];
+  /** Has a ball to warm up with. */
+  hasBall?: boolean;
 }
 
 export interface Stage {
@@ -41,15 +44,31 @@ export interface Stage {
   strikeout?: boolean;
 }
 
+/** In the dugout or the bullpen, and still there in the next play. */
+const STAYS_PUT = /^(bench|pen)_/;
+
 /** Farther than this from the root, metres, a body is not just leaning. */
 const CARRIED = 0.8;
 
 export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
+  // Whoever has a ball at that moment, or is about to catch it.
+  const holders = new Set(
+    script.spareBalls.map((ball) => {
+      const next = ball.find(({ kind, t1 }) => kind === "held" && t1 > t);
+      return next?.kind === "held" ? next.by : null;
+    }),
+  );
   const players = script.actors.flatMap((track): StagePlayer[] => {
     // Coaches keep to their boxes, so nobody has to bring them back.
     if (track.team === null || track.visible[1] <= t || track.role.startsWith("coach_")) return [];
-    const { root, pose, scale, hasBat } = sampleActor(track, t);
     const { role, team, playerId, throws, equipment } = track;
+    const hasBall = holders.has(role);
+    // Nobody in the dugout or the bullpen slides or swings, so their spot is enough.
+    if (STAYS_PUT.test(role)) {
+      const { at, yaw } = sampleRoot(track, t);
+      return [{ role, team, playerId, throws, equipment, at, yaw, hasBat: false, hasBall }];
+    }
+    const { root, pose, scale, hasBat } = sampleActor(track, t);
     const { yaw } = root;
     // A slide carries the body away from its root, and a quick script can end in the middle of one.
     const [x, , z] = toWorld(root, scale, pose.pelvis);
@@ -215,8 +234,8 @@ export const matchStage = (
       .sort((a, b) => distance(a.at, member.at) - distance(b.at, member.at));
     take(member.role, near[0]);
   }
-  // Whoever sits in the dugout stays there.
-  return { origins, leaving: [...free].filter(({ role }) => !role.startsWith("bench_")) };
+  // Whoever sits in the dugout or waits in the bullpen stays there.
+  return { origins, leaving: [...free].filter(({ role }) => !STAYS_PUT.test(role)) };
 };
 
 export const nearDugout = (player: StagePlayer): boolean =>
