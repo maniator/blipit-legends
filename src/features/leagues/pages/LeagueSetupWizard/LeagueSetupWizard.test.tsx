@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 
+import { FOUR_TEAM_FORMAT } from "@blipit/league";
 import {
   makeInitialState,
   saveWizardState,
@@ -143,6 +144,27 @@ describe("LeagueSetupWizard, team parity", () => {
       );
     },
   );
+});
+
+describe("LeagueSetupWizard, the playoffs", () => {
+  it.each(["allAutogen", "mixed"] as const)("can be four teams with %s", async (teamMode) => {
+    const setup = {
+      teamMode,
+      selectedTeamIds: ["ct_here"],
+      managedTeam: { kind: "nobody" },
+    } as const;
+    openWizard(1, { ...setup, selectedTeamIds: [...setup.selectedTeamIds] });
+    expect(await screen.findByRole("radio", { name: "The final" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Four-team playoffs" }));
+    expect(screen.getByText(/^The top four play two semifinals/)).toBeInTheDocument();
+    for (let step = 0; step < 3; step++) fireEvent.click(screen.getByTestId("wizard-next-button"));
+    expect(screen.getByText("Four-team playoffs")).toBeInTheDocument();
+
+    await act(async () => fireEvent.click(screen.getByTestId("create-season-button")));
+    await screen.findByTestId("season", {}, { timeout: 10_000 });
+    const [season] = await db.seasons.find().exec();
+    expect(season.playoffFormat).toBe(FOUR_TEAM_FORMAT);
+  });
 });
 
 describe("LeagueSetupWizard, the team to manage", () => {

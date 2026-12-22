@@ -30,18 +30,27 @@ All tied teams are compared together. When a step leaves only some of them, thos
 
 ## Divisions
 
-`drawDivisions` splits the teams into two leagues of two divisions, by the seed. The divisions are kept in the season's `featureFlags`, where `divisionsOf` finds them. Each league has a schedule of its own. `deriveDivisionStandings` makes one table for each division: every game counts for the record, but ties are settled only among the teams of the division.
+`drawDivisions` splits the teams into two leagues of two divisions, by the seed. The divisions are kept in the season's `featureFlags`, where `divisionsOf` finds them. Each league has a schedule of its own. `deriveDivisionStandings` makes one table for each division: every game counts for the record, but ties are settled only among the teams of the division. In the playoffs of a league, the division winners come first.
 
-## The final
+## Playoffs
 
-A new season of one league with at least four teams ends in a best of three between first and second place (`final.ts`). `playoffFormatFor` decides that when the season is made. Seasons without one go to the best record.
+`playoffFormatFor` decides when a season is made how it ends, and stores it as `playoffFormat`. Seasons without one go to the best record. The formats are lists of series in `playoffs.ts`:
 
-- `gamesToAddToFinal` adds the first two games once the regular season is over, and a third if they didn't settle it. First place hosts games 1 and 3.
-- They are ordinary season games with IDs of their own (`<season>:final:<number>`), so everything that plays or shows a league game works for them. `isFinalGame` tells them apart.
+| Format      | Who plays                                               | Best of |
+| ----------- | ------------------------------------------------------- | ------- |
+| Final       | First and second place, one league of 4 teams or more   | 3       |
+| Four teams  | First v fourth, second v third, one league of 8 or more | 3, 5    |
+| Two leagues | The same inside each league, then the two champions     | 3, 5, 7 |
+
+- `playoffPlaces` puts the teams of each league in order. With divisions, their winners come first, even if another team won more games.
+- `playoffGamesToAdd` adds the games that are certain to be played, and another one whenever they didn't settle a series. A round starts only when every series of the round before is over. Nobody is reseeded.
+- The higher place hosts games 1 and 3 of three, 1, 2 and 5 of five, and 1, 2, 6 and 7 of seven. Between the champions of two leagues, that is the better record.
+- They are ordinary season games with IDs of their own (`<season>:<round>:<number>`), so everything that plays or shows a league game works for them. `isPlayoffGame` tells them apart.
 - They never count in the standings.
-- `finalMvp` (in `src/stats`) picks the most valuable player from the winning team.
+- Pitchers of a team that finishes a series early rest on its days off.
+- `finalMvp` (in `src/stats`) picks the most valuable player of the final from the winning team.
 
-`isSeasonOver` and `pickChampion` work for both kinds of season.
+`isSeasonOver` and `pickChampion` work for every kind of season.
 
 ## Pitchers' rest
 

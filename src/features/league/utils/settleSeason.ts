@@ -1,9 +1,10 @@
 import {
   deriveSeasonValues,
-  FINAL_FORMAT,
-  gamesToAddToFinal,
+  hasPlayoffs,
   isSeasonOver,
   pickChampion,
+  playoffGamesToAdd,
+  restAfterDaysOff,
 } from "@blipit/league";
 import type {
   SeasonGameRecord,
@@ -56,13 +57,17 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<bo
   // ── The final, once the regular season is over ────────────────────────────
   const addedGames =
     seasonDoc.status === "active"
-      ? gamesToAddToFinal({ season: seasonDoc, games: storedGames, teams: teamDocs })
+      ? playoffGamesToAdd({
+          season: seasonDoc.toJSON() as SeasonRecord,
+          games: storedGames,
+          teams: teamDocs,
+        })
       : [];
   if (addedGames.length > 0) await db.seasonGames.bulkInsert(addedGames);
 
   const games = [...storedGames, ...addedGames];
 
-  const { standings, pitcherRest, nextGameDay } = deriveSeasonValues(
+  const { standings, pitcherRest, daysOff, nextGameDay } = deriveSeasonValues(
     games,
     teamDocs.map((doc) => doc.id),
     seasonDoc.rulesetVersion,
@@ -81,9 +86,23 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<bo
     })),
   );
 
-  // ── Pitcher rest, as the last game of each team left it ───────────────────
+  // ── Pitcher rest: as the last game of each team left it, and the days off since ──
   const stateDocs = await db.seasonPlayerState.findByIds(pitcherRest.map(({ id }) => id)).exec();
-  await patchChanged<SeasonPlayerStateRecord>(db.seasonPlayerState, stateDocs, pitcherRest);
+  const teamById = new Map(teamDocs.map((doc) => [doc.id, doc]));
+  await patchChanged<SeasonPlayerStateRecord>(
+    db.seasonPlayerState,
+    stateDocs,
+    pitcherRest.map((rest) => {
+      const { playerId, seasonTeamId = "" } = stateDocs.get(rest.id) ?? {};
+      const team = teamById.get(seasonTeamId);
+      if (!playerId || !team) return rest;
+      return restAfterDaysOff(rest, daysOff[seasonTeamId], {
+        playerId,
+        rosterSnapshot: team.rosterSnapshot,
+        rulesetVersion: seasonDoc.rulesetVersion,
+      });
+    }),
+  );
 
   // ── Current day: the first one with a game left ───────────────────────────
   if (nextGameDay > seasonDoc.currentGameDay) {
@@ -101,7 +120,7 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<bo
 async function repairLastFinal(db: BallgameDb): Promise<void> {
   const seasons = await readStored<SeasonRecord>(db.seasons, {});
   const last = seasons.sort((a, b) => b.createdAt - a.createdAt).at(0);
-  if (last?.status !== "complete" || last.playoffFormat !== FINAL_FORMAT) return;
+  if (last?.status !== "complete" || !hasPlayoffs(last)) return;
   // Only one season is played at a time.
   if (seasons.some(({ status }) => status === "active")) return;
   const doc = await db.seasons.findOne(last.id).exec();

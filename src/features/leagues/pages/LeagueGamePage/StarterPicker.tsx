@@ -7,21 +7,24 @@ import { StarterList, StarterName, StarterOption, StarterRest, StarterStats } fr
 
 type Props = {
   starters: StarterChoice[];
-  /** Which game of the final this is. */
+  /** Which game of its series this is. */
   game: number;
+  /** The longest the series can get. */
+  bestOf: number;
   chosenId: string | null;
   onChange: (id: string) => void;
 };
 
-const LAST_GAME = 3;
-
-const restOf = ({ isRested, isNext, daysSincePitching, readyIn }: StarterChoice, game: number) => {
+const restOf = (
+  { isRested, isNext, daysSincePitching, readyIn }: StarterChoice,
+  { game, bestOf }: Pick<Props, "game" | "bestOf">,
+) => {
   if (isRested) return isNext ? "Rested. Next in turn" : "Rested";
   const pitched = daysSincePitching === 1 ? "yesterday" : `${daysSincePitching} days ago`;
   const readyFor = game + readyIn;
   return [
     `Pitched ${pitched}`,
-    readyFor <= LAST_GAME && `ready for game ${readyFor}`,
+    readyFor <= bestOf ? `ready for game ${readyFor}` : "not ready in this series",
     isNext && "next in turn",
   ]
     .filter(Boolean)
@@ -35,7 +38,13 @@ const statsOf = ({ season }: StarterChoice): string => {
 };
 
 /** Who starts for the player's team. A tired pitcher is listed, but only starts when all are. */
-const StarterPicker: React.FunctionComponent<Props> = ({ starters, game, chosenId, onChange }) => (
+const StarterPicker: React.FunctionComponent<Props> = ({
+  starters,
+  game,
+  bestOf,
+  chosenId,
+  onChange,
+}) => (
   <StarterList data-testid="starter-picker">
     <legend>Your starting pitcher</legend>
     {starters.map((starter) => {
@@ -53,7 +62,7 @@ const StarterPicker: React.FunctionComponent<Props> = ({ starters, game, chosenI
             {starter.name}
             <StarterStats>{statsOf(starter)}</StarterStats>
           </StarterName>
-          <StarterRest>{restOf(starter, game)}</StarterRest>
+          <StarterRest>{restOf(starter, { game, bestOf })}</StarterRest>
         </StarterOption>
       );
     })}

@@ -1,4 +1,4 @@
-import { isFinalGame } from "@blipit/league";
+import { isPlayoffGame } from "@blipit/league";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { readStored } from "@feat/league/utils/seasonLock";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
@@ -17,18 +17,28 @@ interface Simulation {
   userSeasonTeamId: string | null;
   /** The exception: a game of the player's team that is simulated first. */
   ownGameId?: string;
+  /** Whether the playoffs of the other teams are played too. */
+  withPlayoffs?: boolean;
 }
 
-/** The games that `simulateGame`, `advanceSeason` and `simulateNextDay` are about to play. */
+/** The games that the simulate buttons are about to play. */
 const gamesToSimulate = (
   games: SeasonGameRecord[],
-  { userSeasonTeamId, ownGameId }: Simulation,
+  { userSeasonTeamId, ownGameId, withPlayoffs = false }: Simulation,
 ): SeasonGameRecord[] => {
   const isUsers = ({ homeSeasonTeamId, awaySeasonTeamId }: SeasonGameRecord) =>
     [homeSeasonTeamId, awaySeasonTeamId].includes(userSeasonTeamId ?? "");
   const pending = games
-    .filter((game) => game.status !== "completed" && (isUsers(game) || !isFinalGame(game)))
+    .filter(
+      (game) =>
+        game.status !== "completed" && (withPlayoffs || isUsers(game) || !isPlayoffGame(game)),
+    )
     .sort((a, b) => a.gameDay - b.gameDay || (a.id < b.id ? -1 : 1));
+  if (withPlayoffs) {
+    // Every game of the others up to the day of the team's next one, whatever its id.
+    const ownDay = pending.find(isUsers)?.gameDay ?? Infinity;
+    return pending.filter((game) => !isUsers(game) && game.gameDay <= ownDay);
+  }
   const next = pending.findIndex((game) => game.id !== ownGameId && isUsers(game));
   return pending.filter(({ id }, i) => id === ownGameId || next === -1 || i < next);
 };

@@ -54,6 +54,17 @@ describe("mayReplayLeftGames", () => {
     expect(await mayReplayLeftGames({ seasonId: "s_1", userSeasonTeamId: null })).toBe(true);
   });
 
+  it("asks about every playoff game of the day of the player's next one, but not later", async () => {
+    vi.mocked(readStored).mockResolvedValue([
+      game("s_1:east-semi1:1", "mine"),
+      game("s_1:west-semi1:1", "a"),
+      { ...game("s_1:west-semi1:2", "a"), gameDay: 1 },
+    ]);
+    left("s_1:east-semi1:1", "s_1:west-semi1:1", "s_1:west-semi1:2");
+    expect(await mayReplayLeftGames({ ...mine, withPlayoffs: true })).toBe(false);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("You left a league game"));
+  });
+
   it("includes the player's own game when that is simulated, and what follows it", async () => {
     left("sg_mine", "sg_later", "sg_z");
     await mayReplayLeftGames({ ...mine, ownGameId: "sg_mine" });

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { finalGameNumber, isFinalGame } from "@blipit/league";
+import { isPlayoffGame, playoffGameOf } from "@blipit/league";
 import { getPitcherFatigueConstants } from "@feat/league/ruleset/pitcherFatigueConstants";
 import type {
   SeasonGameRecord,
@@ -19,6 +19,7 @@ import {
   gameBreakdownPath,
 } from "@feat/leagues/utils/gameBreakdownPath";
 import { type SeasonPlayerLocationState, seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
+import { playoffGameName, roundNames } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
@@ -185,7 +186,7 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
   let ties = 0;
 
   // The record is the one in the standings, which the final doesn't change.
-  for (const g of completedGames.filter((game) => !isFinalGame(game))) {
+  for (const g of completedGames.filter((game) => !isPlayoffGame(game))) {
     const bs = g.boxscore as Record<string, unknown> | null | undefined;
     const homeScore = bs && typeof bs.homeScore === "number" ? bs.homeScore : null;
     const awayScore = bs && typeof bs.awayScore === "number" ? bs.awayScore : null;
@@ -354,9 +355,13 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
                 else if (myScore < oppScore) result = "L";
               }
 
-              const finalGame = finalGameNumber(g);
-              const day = finalGame === null ? g.gameDay + 1 : `Final ${finalGame}`;
-              const dayLabel = finalGame === null ? `Day ${day}` : `The final, game ${finalGame}`;
+              const playoffGame = playoffGameOf(g);
+              const dayLabel = playoffGame
+                ? playoffGameName(season, playoffGame)
+                : `Day ${g.gameDay + 1}`;
+              const day = playoffGame
+                ? `${roundNames(season, playoffGame.round).short} ${playoffGame.number}`
+                : g.gameDay + 1;
               const score = finalScore ? `${myScore}–${oppScore}` : "—";
               const state: GameBreakdownLocationState = { openedFrom: teamName };
 

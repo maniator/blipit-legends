@@ -14,7 +14,7 @@ import {
   divisionsOf,
   drawDivisions,
   findSeasonFormat,
-  isFinalGame,
+  isPlayoffGame,
   nextInLine,
   playoffFormatFor,
   type SeasonDivision,
@@ -81,6 +81,8 @@ export interface CreateSeasonInput {
   userCustomTeamId?: string | null;
   /** Which season of its league this is. Left out for the first one. */
   line?: SeasonLine;
+  /** The playoffs the player wants. Left out, or in a season too small for them, it's the final. */
+  playoffFormat?: string | null;
 }
 
 export interface QuickStartInput {
@@ -99,6 +101,8 @@ export interface QuickStartInput {
   };
   /** Which of the generated teams the player manages, counted from 0. Null means just watching. */
   managedTeamIndex?: number | null;
+  /** See `CreateSeasonInput`. */
+  playoffFormat?: string | null;
 }
 
 export interface AdvanceSeasonInput {
@@ -134,9 +138,21 @@ export interface PlayAheadInput {
   seasonId: string;
   /** How many game days to play. Left out, the season is played to the end. */
   days?: number;
+  /** Whether to play the playoffs too, up to the title. */
+  withPlayoffs?: boolean;
   /** Aborting it stops after the game that is being played. */
   signal?: AbortSignal;
   onProgress?: (progress: PlayAheadProgress) => void;
+}
+
+export interface SimulatePlayoffsInput {
+  seasonId: string;
+  /** The team whose games are left alone. Left out, every game is played. */
+  seasonTeamId?: string;
+  /** Whether it stops once the games of the next day are over. */
+  oneDay?: boolean;
+  /** Aborting it stops after the game that is being played. */
+  signal?: AbortSignal;
 }
 
 // ---------------------------------------------------------------------------
@@ -234,7 +250,7 @@ function buildStore(getDbFn: GetDb) {
    * The caller holds the season lock and has checked that no other season is active.
    */
   async function writeSeason(db: BallgameDb, input: CreateSeasonInput): Promise<SeasonRecord> {
-    const { name, masterSeed, preset, seasonLength, userCustomTeamId, line } = input;
+    const { name, masterSeed, preset, seasonLength, userCustomTeamId, line, playoffFormat } = input;
     const format = findSeasonFormat(preset, seasonLength);
     if (!format) throw new Error(`Unsupported season: ${preset}/${seasonLength}`);
     const { gamesPerTeam, seriesLength } = format;
@@ -384,7 +400,7 @@ function buildStore(getDbFn: GetDb) {
       currentGameDay: 0,
       rulesetVersion: CURRENT_RULESET_VERSION,
       userCustomTeamId: userCustomTeamId ?? null,
-      playoffFormat: playoffFormatFor(leagues),
+      playoffFormat: playoffFormatFor(leagues, playoffFormat),
       ...((line || divisions) && {
         featureFlags: { ...(line && { line }), ...(divisions && { divisions }) },
       }),
@@ -448,14 +464,15 @@ function buildStore(getDbFn: GetDb) {
             },
           ],
           userCustomTeamId: managedTeamIndex == null ? null : teamIds[managedTeamIndex],
+          playoffFormat: input.playoffFormat,
         });
       });
     },
 
     /**
      * Starts the next season of a league: the same teams with their rosters as they are now, the
-     * same managed team, divisions, length and designated hitter rule, and a new schedule. It gets
-     * the newest ruleset.
+     * same managed team, divisions, length, playoffs and designated hitter rule, and a new schedule.
+     * It gets the newest ruleset.
      *
      * @param seasonId Any season of the league.
      */
@@ -482,6 +499,7 @@ function buildStore(getDbFn: GetDb) {
           ...(divisions.length > 0 && { divisions }),
           userCustomTeamId: after.userCustomTeamId,
           line,
+          playoffFormat: after.playoffFormat,
         });
       });
     },
@@ -665,6 +683,13 @@ function buildStore(getDbFn: GetDb) {
           return { gamesSimulated: 0, seasonComplete: season.status === "complete" };
         }
 
+        // Another tab may just have played the last regular day.
+        const today = await readStored<SeasonGameRecord>(db.seasonGames, {
+          seasonId,
+          gameDay: season.currentGameDay,
+        });
+        if (today.some(isPlayoffGame)) return { gamesSimulated: 0, seasonComplete: false };
+
         return playDay(db, { seasonId, gameDay: season.currentGameDay });
       });
     },
@@ -676,7 +701,7 @@ function buildStore(getDbFn: GetDb) {
      * Every game counts as soon as it is played, so stopping it, or closing the app, loses none.
      */
     async playAhead(input: PlayAheadInput): Promise<{ gamesSimulated: number }> {
-      const { seasonId, days = Infinity, signal, onProgress } = input;
+      const { seasonId, days = Infinity, withPlayoffs = false, signal, onProgress } = input;
       let played = 0;
       let lastDay: number | null = null;
 
@@ -684,7 +709,9 @@ function buildStore(getDbFn: GetDb) {
         if (!(await isSeasonActive(db, seasonId))) return "done";
         const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId });
         // Nobody skips the final by accident: it is played from the season page, game by game.
-        const left = games.filter((game) => game.status !== "completed" && !isFinalGame(game));
+        const left = games.filter(
+          (game) => game.status !== "completed" && (withPlayoffs || !isPlayoffGame(game)),
+        );
         const gameDay = Math.min(...left.map((game) => game.gameDay));
         lastDay ??= gameDay + days - 1;
         const end = lastDay;
@@ -696,7 +723,10 @@ function buildStore(getDbFn: GetDb) {
           seasonId,
           gameDay,
           signal,
-          onGamePlayed: () => onProgress?.({ played: ++played, total }),
+          onGamePlayed: () => {
+            played++;
+            onProgress?.({ played, total });
+          },
         });
         if (seasonComplete || signal?.aborted) return "done";
         if (gamesSimulated === 0 && (await isSeasonActive(db, seasonId))) {
@@ -711,6 +741,37 @@ function buildStore(getDbFn: GetDb) {
         goOn = next === "more" && !signal?.aborted;
       }
       return { gamesSimulated: played };
+    },
+
+    /**
+     * Plays the playoff games of the other teams, day by day, until only a game of this team is
+     * left on a day, or for one day. Stops at the first game that can't be played.
+     */
+    async simulatePlayoffs(input: SimulatePlayoffsInput): Promise<void> {
+      const { seasonId, seasonTeamId, oneDay = false, signal } = input;
+      let lastDay = Infinity;
+      const nextOther = async (): Promise<SeasonGameRecord | undefined> => {
+        const left = (
+          await readStored<SeasonGameRecord>((await getDbFn()).seasonGames, { seasonId })
+        ).filter((game) => isPlayoffGame(game) && game.status !== "completed");
+        const today = Math.min(...left.map(({ gameDay }) => gameDay));
+        if (today > lastDay) return undefined;
+        if (oneDay) lastDay = today;
+        return left.find(
+          ({ gameDay, homeSeasonTeamId, awaySeasonTeamId }) =>
+            gameDay === today &&
+            homeSeasonTeamId !== seasonTeamId &&
+            awaySeasonTeamId !== seasonTeamId,
+        );
+      };
+      while (!signal?.aborted) {
+        const game = await nextOther();
+        if (!game) return;
+        const { status } = await store.simulateGame(seasonId, game.id);
+        if (status !== "completed" && status !== "already_complete") {
+          throw new Error("The next game could not be played. Please try again.");
+        }
+      }
     },
 
     /** Returns all season team records for a given season. */
@@ -763,6 +824,7 @@ export const {
   renameSeason,
   simulateGame,
   simulateNextDay,
+  simulatePlayoffs,
   getActiveSeason,
   getSeasonTeams,
   manageTeam,
