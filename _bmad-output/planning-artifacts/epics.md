@@ -7,7 +7,7 @@ This is the backlog: every epic, with what each story is and when it is done. Cu
 - Bigger work has its own requirements. Stories link to them instead of repeating them. Where there are none, "Done when" is a short summary, and the pull request has the details.
 - Paused and later work stays here, and its line in the status file starts with PAUSED or LATER.
 - Every unfinished story has a priority in the status file: P1 is now, P2 is next, P3 is later.
-- New gameplay goes only into the new engine (epic 18). In today's engine, only crashes, lost data and wrong scores are still fixed.
+- New gameplay goes only into the new engine (epic 18). In today's engine, only crashes, lost data and wrong scores are still fixed. League rules (epic 19) are a module of their own and are built beside both, by the owner's word of 2026-12-22.
 - A story number is never used twice. New stories get the next free number in their epic, so numbers don't show the order of work. 23.10 is now part of 19.12.
 
 ## Accessibility sprints (epics 1 to 10)
@@ -317,6 +317,12 @@ The owner on 2026-12-22: "watching the big screen from a seat makes everything c
 
 - **Done when:** The pull request gives the drawing cost of a frame before and after. The big screen may update less often, but your own view never waits for it. The owner confirms on their phone that it is smooth, because it can't be measured in the cloud.
 - **Pull request:** [#407](https://github.com/maniator/blipit-legends/pull/407)
+
+### Story 13.14: See the game through a player's or umpire's eyes
+
+The owner on 2026-12-22: "any way to have per player view and a per umpire view?" A third way to be inside the park, beside the seat: the picture from the head of anybody on the field.
+
+- **Done when:** The viewer picks a position, a base runner, an umpire or one player by name under "Watch from". The view follows the play without giving away what comes next, never shows the inside of a head or cap, and stays steady enough to watch (measured in `renderer/eyes/eyes.test.ts`), with a still picture for people who asked for less motion. A player who is replaced hands over to the new one, and somebody on the bench is seen from the dugout. Every manager decision works. The owner confirms on their phone that it is smooth and comfortable, because neither can be measured in the cloud.
 
 ### Story 13.15: Railings wherever a fan could fall
 
@@ -855,7 +861,7 @@ A link that turns the new engine on for one phone, and one that turns it off, so
 
 ## Epic 19: Teams, saves, leagues and stats
 
-Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) are finished before players can choose the new engine (18.17). Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
+Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) are finished before players can choose the new engine (18.17). Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
 
 ### Story 19.1: Review the league requirements
 
@@ -873,15 +879,17 @@ The final check of release 1. Its safety net, recorded results of today's league
 
 Release 2 of the PRD: LG-22 to LG-25, and the playoff part of LG-7.
 
-- **Depends on:** 18.17 and 19.2, because it is new gameplay, and 19.16, to compare before and after
+The owner on 2026-12-22: "Build all of it now", in parallel with the new engine, because leagues are a module of their own. So it starts from `master` and goes live with today's engine, for new seasons only. League code never knows which engine played a game. Until tired pitchers pitch worse (18.11), only rested starters can be chosen.
+
+- **Depends on:** the tie-breaks and the ruleset version of 19.15, which come before it
 - **Done when:** 200 seasons each end with one champion who won exactly two games of the final. Playoff games stay out of the standings, and older seasons keep their champion. You can choose your starter and see their rest, a final game can be left and resumed, and a finished season's page shows champion, standings and leaders.
 
 ### Story 19.4: Bigger leagues and full playoffs
 
-Release 3 of the PRD. Its numbered requirements come first. It needs two database upgrades.
+Release 3 of the PRD. Its numbered requirements come first. It needs two database upgrades. Started on 2026-12-22, in small parts, each with its requirement in the PRD first: 28 and 42 games for eight teams, a four-team playoff with the bracket page, 16 teams in two leagues of two divisions, then playoffs in both leagues.
 
-- **Depends on:** 19.3
-- **Done when:** Every team plays exactly 60 games, 30 at home. Every bracket finishes, ties included. Leaders appear in under a second on a mid-range phone (LG-N4).
+- **Depends on:** nothing for more games and 16 teams; 19.3 for the playoffs; 19.13 (backup) before a database upgrade
+- **Done when:** Every team plays exactly the games of its season (28, 42 or 60), half of them at home. Every bracket finishes, ties included. Leaders appear in under a second on a mid-range phone (LG-N4).
 
 ### Story 19.5: Your roster matters
 
@@ -957,10 +965,10 @@ LG-19 and LG-20. Today's season import, which no screen uses yet, loses the link
 
 ### Story 19.15: New-season rules
 
-LG-5 and LG-10 to LG-14: starters rotate, relievers rest, home games are even, ties are settled, and with the designated hitter off the pitcher bats. The new version of the team generator also brings more city and team names and fixes "Twirllers"; today's list can't change, because seeds depend on it.
+LG-5 and LG-10 to LG-14: starters rotate, relievers rest, home games are even, ties are settled, and with the designated hitter off the pitcher bats. The new version of the team generator also brings more city and team names and fixes "Twirllers"; today's list can't change, because seeds depend on it. The setup no longer asks about the designated hitter, because the answer did nothing (19.26). Bring it back here as one small checkbox, on by default, not as a page of its own.
 
 - **In parts:** starters and rest; schedule, ties and designated hitter; the new team generator
-- **Depends on:** 18.9 and 18.12, because rest is tuned on real pitch counts
+- **Depends on:** 18.9 and 18.12 for rest and pitchers who bat, because rest is tuned on real pitch counts. Even home games and ties can start: they come first, before 19.3
 - **Done when:** 1,000 seasons never run out of pitchers, every team has 6 or 8 home games, and two and three-team ties each have a test. In a new season with the designated hitter off, pitchers bat in watched and skipped games. A season saved halfway finishes with its old rules.
 
 ### Story 19.16: Season health in usage reports
@@ -973,13 +981,13 @@ The PRD measures "no season ends stuck" and how many started seasons get finishe
 
 The owner on 2026-12-22: "From clicking on a team in a league, why cant I click player to see stats?" The team page only printed the names.
 
-- **Done when:** Every name on a league team's page opens that player, with this season's stats first and the career one tap away. Back returns to the page the reader came from. It also works for a player without games and for a deleted team.
+- **Done when:** Every name on a league team's page opens that player, with this season's stats first and the career one tap away. Back returns to the page the reader came from. It also works for a player without games and for a deleted team. With a mouse the rows stay close together ("their seems to be a large amount of spacing btw lines"); on a touch screen they are tall enough for a thumb.
 
 ### Story 19.18: A page for every finished league game
 
 The owner on 2026-12-22: "how do I see a game breakdown from the league history page?" and "on wider screen shouldn't I see the full team names?" A finished score in the schedule opened nothing, and a phone held sideways still showed three-letter names.
 
-- **Done when:** Every finished game in the schedule opens its own page, with runs by inning, batting and pitching for both teams, and the winning and losing pitcher. For older skipped games, where only the score was saved, the page says so. Player names open the page of 19.17. The schedule shows full team names wherever they fit.
+- **Done when:** Every finished game in the schedule opens its own page, with runs by inning, batting and pitching for both teams, and the winning and losing pitcher. For older skipped games, where only the score was saved, the page says so. Player names open the page of 19.17. The schedule shows full team names wherever they fit. The results on a team's page open the same pages, with full names too ("why cant I click to see the individual game stats?").
 - **Left for the new engine:** errors, the order in which substitutes came in, and saves, which today's records don't have (18.9 and 18.10)
 
 ### Story 19.19: Team salaries and a payroll limit
@@ -1021,6 +1029,18 @@ The owner on 2026-12-22, about the schedule: "shouldn't every game have a watch 
 
 - **Done when:** Every unfinished game of the current day has a Simulate button next to Watch, also the managed team's game. It plays only that game and shows its score in the same row. A game that was left partway is played again only after a question. The last game of a day opens the next day, and the last game of the season crowns the champion. Later days stay closed, because each game decides who is rested for the next.
 - **Pull request:** [#419](https://github.com/maniator/blipit-legends/pull/419)
+
+### Story 19.26: Manage a team in a generated season
+
+The owner on 2026-12-22: "why when I created a complete autogenerated season could I not manage a team?" The setup said they could pick later, and no screen offered it. About the designated hitter page: "shouldn't we remove this page from the wizard?" Nothing in the game read that choice.
+
+- **Done when:** The last step of the setup lists every team of the season, the generated ones by the names they will get, and asks which to manage, or nobody. A running season without a managed team can pick one on its page, once, and keeps it after a reload. The designated hitter page is gone, and every season is saved with the designated hitter on.
+
+### Story 19.27: Play the next season of a league
+
+The owner on 2026-12-22: "there doesn't seem to be a way to play season 2 with the same league currently?" The start of 19.7, without new rules or a database upgrade.
+
+- **Done when:** A finished season has a "Play season 2" button. It starts a season with the same teams, their rosters as they are now, the same managed team and a new schedule. The seasons of a league know each other, so its page can list past champions. An abandoned season doesn't use up its number, two taps or two tabs start one season, and a deleted team is named instead of leaving a gap.
 
 ### Story 19.30: More player names
 
@@ -1136,6 +1156,18 @@ The owner on 2026-12-22: "we should make issue templates for GitHub than can be 
 
 - **Done when:** GitHub has a form for something broken, one for a play or call that looks wrong, and one for an idea. The home screen and the crash screen lead straight to them in a new tab. The report page keeps the email address, at the end, for players without a GitHub account.
 - **Pull request:** [#413](https://github.com/maniator/blipit-legends/pull/413)
+
+### Story 21.9: Better colors for new teams
+
+The owner on 2026-12-22 asked how a new season's teams get their colors, and agreed to better ones. Until now there were ten pairs, given out at random.
+
+- **Done when:** Teams made for a new season get their colors saved with them, out of about 60 pairs, and no two teams of an 8-team season look alike, teams the player picked included. A name that suggests a color gets it when it's free. Teams made earlier keep the colors they have.
+
+### Story 21.10: A logo for every team
+
+The owner on 2026-12-22: "should it generate some sort of team logo". Out of five styles they chose mascots, with a decorated letter on caps.
+
+- **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot. Uploading a picture is not part of it.
 
 ## Epic 22: Project tools and older open work
 

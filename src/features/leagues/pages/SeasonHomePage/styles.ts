@@ -39,6 +39,43 @@ export const StatusChip = styled.span<{ $status: "active" | "complete" | "abando
         : theme.colors.textHint};
 `;
 
+export const ManagedTeamLine = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textBody};
+  margin: 0 0 ${({ theme }) => theme.spacing.md};
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
+`;
+
+export const ManagedTeamForm = styled.form`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin-bottom: ${({ theme }) => theme.spacing.xl};
+
+  & select {
+    flex: 1;
+    min-width: 160px;
+    max-width: 320px;
+    min-height: 44px;
+  }
+
+  & button {
+    min-height: 44px;
+  }
+`;
+
+export const ManagedTeamHint = styled.p`
+  flex-basis: 100%;
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textHint};
+  margin: 0;
+`;
+
 export const SeasonMeta = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;

@@ -1,5 +1,6 @@
 /** Starting a season must not cost the user a team, a player or their career stats. */
 import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
+import { colorsLookAlike } from "@shared/utils/teamColors";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -153,6 +154,36 @@ describe("saveGeneratedTeams", () => {
       /are playing in another season/,
     );
     expect(await readTeams()).toHaveLength(1);
+  });
+});
+
+describe("colors of generated teams", () => {
+  const colorsOf = async (ids: string[]) => {
+    const teams = await store.listCustomTeams({ includeArchived: true });
+    return ids.map((id) => teams.find((team) => team.id === id)!.colors);
+  };
+
+  it("saves different ones for each team, away from those of teams the user picked", async () => {
+    const orange = { primary: "#e35205", secondary: "#1d1d1f" };
+    const mine = await store.createCustomTeam({
+      name: "Mine",
+      roster: { lineup: [makePlayer()], bench: [], pitchers: [] },
+      colors: orange,
+    });
+    const ids = await saveGeneratedTeams(db, generate("colors", { count: 7 }), [mine]);
+    const worn = (await colorsOf([mine, ...ids])).map((colors) => colors!.primary);
+    const alike = worn.flatMap((a, i) => worn.slice(i + 1).filter((b) => colorsLookAlike(a, b)));
+    expect(worn).toHaveLength(8);
+    expect(alike).toEqual([]);
+  });
+
+  it("leaves a team that is used again as it was", async () => {
+    const ids = await saveGeneratedTeams(db, generate("again"));
+    const before = await colorsOf(ids);
+    const picked = { primary: "#e45c96", secondary: "#0b2a5b" };
+    await store.updateCustomTeam(ids[0], { colors: picked });
+    expect(await saveGeneratedTeams(db, generate("again"))).toEqual(ids);
+    expect(await colorsOf(ids)).toEqual([picked, before[1]]);
   });
 });
 

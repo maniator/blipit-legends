@@ -55,7 +55,9 @@ const pitcher = (
 
 const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => ({
   names: { full: `${key} Club`, short: key },
+  seasonTeamId: `st_${key}`,
   customTeamId: `ct_${key}`,
+  playersWithSeasonPage: new Set(["h1"]),
   runs: 0,
   hits: 0,
   batters: [],
@@ -157,10 +159,22 @@ describe("SeasonGamePage", () => {
     expect(screen.getByText("Name a1 2", { selector: "p" })).toHaveTextContent("2B: Name a1 2");
   });
 
-  it("opens a player's stats from their name", () => {
+  it("opens a player's season stats from their name", () => {
     open(playedGame);
     fireEvent.click(screen.getByRole("button", { name: "Name h1" }));
-    expect(screen.getByRole("status")).toHaveTextContent("/stats/ct_HOM/players/h1");
+    expect(screen.getByRole("status")).toHaveTextContent("/leagues/s_1/teams/st_HOM/players/h1");
+  });
+
+  it("opens the career of a player whose season page leaves this game out", () => {
+    open(playedGame);
+    fireEvent.click(screen.getByRole("button", { name: "Name h2" }));
+    expect(screen.getByRole("status")).toHaveTextContent("/stats/ct_HOM/players/h2");
+  });
+
+  it("ignores the second tap of a double tap on a name", () => {
+    open(playedGame);
+    fireEvent.click(screen.getByRole("button", { name: "Name h1" }), { detail: 2 });
+    expect(screen.getByRole("status")).toHaveTextContent("/leagues/s_1/games/sg_1");
   });
 
   it("says how many innings an extra-inning game took", () => {
@@ -198,15 +212,15 @@ describe("SeasonGamePage", () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
-  it("goes back to the schedule it was opened from", () => {
-    open(playedGame, { fromSchedule: true });
-    fireEvent.click(screen.getByRole("button", { name: "Back to schedule" }));
+  it("goes back to the page it was opened from", () => {
+    open(playedGame, { openedFrom: "Boise Owls" });
+    fireEvent.click(screen.getByRole("button", { name: "Back to Boise Owls" }));
     expect(screen.getByRole("status")).toHaveTextContent("/before");
   });
 
   it("goes to the season's schedule when it was opened from a link", () => {
     open(playedGame);
-    fireEvent.click(screen.getByRole("button", { name: "Back to schedule" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to Schedule" }));
     expect(screen.getByRole("status")).toHaveTextContent("/leagues/s_1/schedule");
   });
 });
