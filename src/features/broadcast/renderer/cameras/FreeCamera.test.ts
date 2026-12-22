@@ -72,7 +72,7 @@ describe("FreeCamera", () => {
     free.dispose();
   });
 
-  it("returns behind the plate on a double tap or the R key, not on a single tap", () => {
+  it("returns behind the plate on a double tap or the Home key, not on a tap or the replay key", () => {
     const { canvas, camera, home, stray, free } = setup();
     stray();
     tap(canvas);
@@ -81,6 +81,8 @@ describe("FreeCamera", () => {
     expect(camera.position.distanceTo(home)).toBeLessThan(0.01);
     stray();
     canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "r" }));
+    expect(camera.position.distanceTo(home)).toBeGreaterThan(5);
+    canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "Home" }));
     expect(camera.position.distanceTo(home)).toBeLessThan(0.01);
     free.dispose();
   });

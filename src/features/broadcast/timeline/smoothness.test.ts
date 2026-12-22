@@ -27,16 +27,19 @@ const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]
 const size = (a: Vec3): number => Math.hypot(...a);
 
 const runner = (yaw = 0): ActorDraft =>
-  new ActorDraft({
-    role: "SS",
-    team: 0,
-    playerId: null,
-    side: "R",
-    at: [0, -30],
-    yaw,
-    equipment: { glove: "field", head: "cap" },
-    idle: "stand",
-  });
+  new ActorDraft(
+    {
+      role: "SS",
+      team: 0,
+      playerId: null,
+      side: "R",
+      at: [0, -30],
+      yaw,
+      equipment: { glove: "field", head: "cap" },
+      idle: "stand",
+    },
+    { height: 1, heavy: 0, lean: 0, power: 0 },
+  );
 
 /** How far the chest is out to the left of the hips, metres. */
 const leaning = (track: ActorTrack, t: number): number => {

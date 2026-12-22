@@ -26,6 +26,10 @@ vi.mock("@shared/hooks/useServiceWorkerUpdate", () => ({
   }),
 }));
 
+const resetStaleInProgressGames = vi.hoisted(() => vi.fn());
+vi.mock("@feat/league/sim/resetStaleGames", () => ({ resetStaleInProgressGames }));
+vi.mock("@feat/leagues/pages/SeasonHomePage", () => ({ default: () => <p>Season home</p> }));
+
 const { router } = await import("./router");
 
 function renderWithTheme(ui: React.ReactNode) {
@@ -62,5 +66,15 @@ describe("router", () => {
     await waitFor(() => {
       expect(screen.getByTestId("app-loading-fallback")).toHaveTextContent("Loading page…");
     });
+  });
+
+  it("frees games stuck in progress when a season page is opened directly", async () => {
+    resetStaleInProgressGames.mockRejectedValueOnce(new Error("db down"));
+    const memoryRouter = createMemoryRouter(router.routes, { initialEntries: ["/leagues/s_1"] });
+
+    renderWithTheme(<RouterProvider router={memoryRouter} />);
+
+    expect(await screen.findByText("Season home")).toBeInTheDocument();
+    expect(resetStaleInProgressGames).toHaveBeenCalledOnce();
   });
 });

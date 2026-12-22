@@ -395,6 +395,21 @@ describe("advanceToUserGame — full function", () => {
     expect(vi.mocked(runHeadlessGame)).toHaveBeenCalledTimes(2);
   });
 
+  it("stops when the season is abandoned while it is running", async () => {
+    vi.mocked(getDb).mockResolvedValue(db as unknown as Awaited<ReturnType<typeof getDb>>);
+    vi.mocked(runHeadlessGame).mockReset();
+    vi.mocked(runHeadlessGame).mockImplementation(async () => {
+      await db.seasons.findOne(SEASON_ID).patch({ status: "abandoned" });
+      return { status: "completed", homeScore: 1, awayScore: 0 };
+    });
+    await insertGame("sg_a", 0, OTHER_ST_A, OTHER_ST_B);
+    await insertGame("sg_b", 1, OTHER_ST_A, OTHER_ST_B);
+
+    const result = await advanceToUserGame({ seasonId: SEASON_ID, userSeasonTeamId: USER_ST_ID });
+
+    expect(result).toEqual({ nextGameId: null, gamesSimulated: 1 });
+  });
+
   it("handles missing season", async () => {
     vi.mocked(getDb).mockResolvedValue(db as any);
 

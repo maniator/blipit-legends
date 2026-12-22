@@ -579,52 +579,6 @@ describe("detectDecision", () => {
     const d = detectDecision(makeState({ baseLayout: [1, 0, 0], outs: 2 }), "aggressive", true);
     expect(d?.kind).not.toBe("steal");
   });
-  it("offers IBB: runner on 2nd, 1st open, 2 outs, inning 7+, close game", () => {
-    expect(
-      detectDecision(
-        makeState({ baseLayout: [0, 1, 0], outs: 2, inning: 7, score: [3, 2] }),
-        "balanced",
-        true,
-      )?.kind,
-    ).toBe("ibb");
-  });
-  it("does NOT offer IBB in inning 6", () => {
-    expect(
-      detectDecision(
-        makeState({ baseLayout: [0, 1, 0], outs: 2, inning: 6, score: [3, 2] }),
-        "balanced",
-        true,
-      )?.kind,
-    ).not.toBe("ibb");
-  });
-  it("does NOT offer IBB when score gap > 2", () => {
-    expect(
-      detectDecision(
-        makeState({ baseLayout: [0, 1, 0], outs: 2, inning: 8, score: [7, 2] }),
-        "balanced",
-        true,
-      )?.kind,
-    ).not.toBe("ibb");
-  });
-  it("does NOT offer IBB with 1st occupied", () => {
-    expect(
-      detectDecision(
-        makeState({ baseLayout: [1, 1, 0], outs: 2, inning: 7, score: [3, 2] }),
-        "balanced",
-        true,
-      )?.kind,
-    ).not.toBe("ibb");
-  });
-  it("does NOT offer IBB with ibbEnabled=false in decisionValues", () => {
-    expect(
-      detectDecision(
-        makeState({ baseLayout: [0, 1, 0], outs: 2, inning: 7, score: [3, 2] }),
-        "balanced",
-        true,
-        { ...DEFAULT_MANAGER_DECISION_VALUES, ibbEnabled: false },
-      )?.kind,
-    ).not.toBe("ibb");
-  });
   it("offers steal with lower stealMinOfferPct", () => {
     // balanced pct=70; with threshold 69, 70 > 69 is true → steal offered
     const d = detectDecision(makeState({ baseLayout: [1, 0, 0], outs: 0 }), "balanced", true, {
@@ -754,17 +708,6 @@ describe("detectDecision", () => {
       true,
     );
     expect(d?.kind).toBe("bunt");
-  });
-  it("does NOT offer IBB when defense (home, fielding) is trailing by 2+", () => {
-    // atBat=0 → away batting, home fielding. Score [3,1] → batting team leads
-    // by 2, so defense trails by 2. Issuing a free baserunner while already
-    // trailing by 2+ stacks bad outcomes; no IBB is offered.
-    const d = detectDecision(
-      makeState({ baseLayout: [0, 1, 0], outs: 2, inning: 7, score: [3, 1] }),
-      "balanced",
-      true,
-    );
-    expect(d?.kind).not.toBe("ibb");
   });
   it("offers count30 on 3-0 count", () => {
     expect(detectDecision(makeState({ balls: 3, strikes: 0 }), "balanced", true)?.kind).toBe(
@@ -1031,24 +974,6 @@ describe("detectDecision – additional branches", () => {
     const d = detectDecision(makeState({ baseLayout: [1, 0, 0], outs: 0 }), "patient", true);
     // patient steal mod 0.7 → base_pct 70 * 0.7 = 49 → not > 72 → no steal offered
     expect(d?.kind).not.toBe("steal");
-  });
-
-  it("offers IBB when runner on 3rd (not 2nd)", () => {
-    const d = detectDecision(
-      makeState({ baseLayout: [0, 0, 1], outs: 2, inning: 8, score: [3, 2] }),
-      "balanced",
-      true,
-    );
-    expect(d?.kind).toBe("ibb");
-  });
-
-  it("offers IBB when score is tied (diff = 0, within ≤2 threshold)", () => {
-    const d = detectDecision(
-      makeState({ baseLayout: [0, 1, 0], outs: 2, inning: 9, score: [3, 3] }),
-      "balanced",
-      true,
-    );
-    expect(d?.kind).toBe("ibb");
   });
 
   it("does NOT offer bunt with 0 runners", () => {

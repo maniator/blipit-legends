@@ -14,6 +14,7 @@ import {
   makeAiStrategyDecision,
   makeAiTacticalDecision,
 } from "@feat/gameplay/context/aiManager";
+import { detectFieldingDecision } from "@feat/gameplay/context/fieldingDecision";
 import type { GameAction, LogAction, State } from "@feat/gameplay/context/index";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import {
@@ -90,19 +91,16 @@ function runGame(seed: number): SimStats {
       dispatch({ type: "clear_suppress_decision" });
       // Fall through to pitch resolution.
     } else {
-      const battingDecision = detectDecision(state, aiStrategy, true);
-      if (battingDecision) {
-        const aiAction = makeAiTacticalDecision(state, battingDecision);
+      const decision = detectFieldingDecision(state) ?? detectDecision(state, aiStrategy, true);
+      if (decision) {
+        const aiAction = makeAiTacticalDecision(state, decision);
         if (aiAction.kind === "tactical") {
           dispatch({
             type: aiAction.actionType as GameAction["type"],
             payload: aiAction.payload,
           });
           // After a concrete pinch-hit substitution, lock in the strategy.
-          if (
-            battingDecision.kind === "pinch_hitter" &&
-            aiAction.actionType === "make_substitution"
-          ) {
+          if (decision.kind === "pinch_hitter" && aiAction.actionType === "make_substitution") {
             dispatch({ type: "set_pinch_hitter_strategy", payload: "contact" });
           }
           // Actions that replace the pitch — skip pitch resolution for this tick.
@@ -157,6 +155,7 @@ function runGame(seed: number): SimStats {
     if (swingRoll < swingRate) {
       const outcomeRoll = getRandomInt(100);
       const swingOutcome = resolveSwingOutcome(outcomeRoll, {
+        strategy: effectiveStrategy,
         pitcherVelocityMod: pitcherMods.velocityMod,
         pitcherMovementMod: pitcherMods.movementMod,
         batterContactMod: batterMods.contactMod,

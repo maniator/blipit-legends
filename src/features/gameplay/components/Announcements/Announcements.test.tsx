@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { reinitSeed } from "@shared/utils/rng";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -28,6 +29,13 @@ describe("Announcements", () => {
     fireEvent.click(screen.getByRole("button", { name: /expand play-by-play/i }));
     expect(screen.getByText("Strike one.")).toBeInTheDocument();
     expect(screen.getByText("Ball one.")).toBeInTheDocument();
+  });
+
+  it("shows the seed of the game under the log, even when a loaded save has no log", () => {
+    reinitSeed("abc123");
+    renderWithContext(<Announcements />, makeContextValue({ log: [] }));
+    fireEvent.click(screen.getByRole("button", { name: /expand play-by-play/i }));
+    expect(screen.getByTestId("game-seed")).toHaveTextContent("Game seed: abc123");
   });
 
   it("shows empty state message when expanded and log is empty", () => {
