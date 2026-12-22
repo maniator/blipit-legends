@@ -1,3 +1,5 @@
+import { withNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
+
 import { type BallgameDb, getDb } from "@storage/db";
 import { generateSaveId } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
@@ -8,6 +10,7 @@ import type {
   ProgressSummary,
   RxdbExportedSave,
   SaveRecord,
+  TeamRecord,
   V2BundleHeader,
 } from "@storage/types";
 
@@ -496,7 +499,10 @@ function buildStore(getDbFn: GetDb) {
         // ── 2. customTeams (teams) — written after collision check ──────────
         if (Array.isArray(collections.customTeams) && collections.customTeams.length > 0) {
           await db.teams.bulkUpsert(
-            collections.customTeams as Parameters<typeof db.teams.bulkUpsert>[0],
+            // Bundles can carry teams stored without `nameLowercase`, which hides them from lists.
+            (collections.customTeams as unknown as TeamRecord[]).map((team) =>
+              typeof team.name === "string" ? withNameLowercase(team) : team,
+            ),
           );
         }
 
