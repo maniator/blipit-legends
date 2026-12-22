@@ -627,6 +627,7 @@ describe("substitutions", () => {
     const after = game.send(swap(0, "A-bench1", { runnerId: "A1" }));
     expect(after.baseRunnerIds).toEqual(["A-bench1", null, null]);
     expect(game.log.at(-1)).toBe("Visitors: A Bench 1 in to run for A C at 1st.");
+    expect(game.events().at(-1)).toMatchObject({ kind: "pinch_runner", base: 0, outId: "A1" });
     const decisionValues = settings({ stealMinOfferPct: 1 });
     const asked = game.pitch({ ...VISITORS, decisionValues });
     expect(kind(asked)).toBe("steal");

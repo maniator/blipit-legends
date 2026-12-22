@@ -172,4 +172,15 @@ test.describe("Manager Mode on the new engine", () => {
     };
     expect(await opening("review-1")).not.toEqual(await opening("review-2"));
   });
+
+  test("the seed shown under the play-by-play starts the same game again", async ({ page }) => {
+    const opening = async (seed: string) => {
+      await startGameViaPlayBall(page, { seed });
+      const signature = await captureGameSignature(page);
+      const shown = await page.getByTestId("game-seed").innerText();
+      return { signature, seed: shown.replace("Game seed: ", "") };
+    };
+    const first = await opening("review-1");
+    expect(await opening(first.seed)).toEqual(first);
+  });
 });

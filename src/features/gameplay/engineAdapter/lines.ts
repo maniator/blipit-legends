@@ -133,7 +133,9 @@ const caughtLines = (play: Play, before: State): string[] => {
   const sacrifice = ruling.batter === "sacrificeFly" && ruling.runs.some((r) => from(r.id) === 2);
   if (sacrifice) lines.push("Runner tags up from third — sacrifice fly! One run scores.");
   lines.push(...runsLine(ruling.runs.length - (sacrifice ? 1 : 0)));
-  if (from(ruling.bases[2]?.id) === 1) lines.push("Runner tags up from second to third!");
+  // With two outs the runners go on contact, and the catch ends the half before they get anywhere.
+  const third = before.outs + ruling.outs.length >= 3 ? undefined : ruling.bases[2]?.id;
+  if (from(third) === 1) lines.push("Runner tags up from second to third!");
   const others = ruling.outs.filter((out) => out.id !== play.over.batter);
   return [...lines, ...errorLines(play, before), ...runnersOut(others, play)];
 };

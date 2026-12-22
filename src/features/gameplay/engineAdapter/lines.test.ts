@@ -52,6 +52,29 @@ describe("how an out is told", () => {
     expect(changeLine(event, before, 0.5)).toBe(`Hosts manager: H Arm 2 now pitching (${why}).`);
   });
 
+  it("tells of nobody moving up on a catch that ends the half", () => {
+    let [ends, tagged] = [0, 0];
+    // In the second game a runner tags up with fewer than two outs, and is still told of.
+    for (const seed of [1, 38]) {
+      const game = startNewEngineGame(seed);
+      let said = 0;
+      game.playOut(() => {
+        const event = game.events().at(-1);
+        const lines = game.log.slice(said);
+        said = game.log.length;
+        if (event?.kind !== "pitch" || !/^(fly|pop|line)_out$/.test(event.result ?? "")) return;
+        const tags = lines.some((line) => line.startsWith("Runner tags up from second"));
+        if (!event.endsHalf) return void (tagged += Number(tags));
+        const runners = event.moves.filter(({ from, to }) => from !== "batter" && to !== "out");
+        ends += runners.length;
+        expect(tags).toBe(false);
+        for (const { from, to } of runners) expect(to).toBe(from);
+      });
+    }
+    expect(ends).toBeGreaterThan(0);
+    expect(tagged).toBeGreaterThan(0);
+  }, 30_000);
+
   it("doesn't call a ball in the air that dropped a ground ball", () => {
     const told = new Map<string, number>();
     for (let seed = 1; seed <= 12 && told.size < 2; seed++) {

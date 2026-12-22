@@ -47,6 +47,7 @@ const resultOf = (play: Play): PitchEvent["result"] => {
 /** Where everyone who was on base, and the batter once their turn is over, ended up. */
 const movesIn = (play: Play, before: State): RunnerMove[] => {
   const { ruling, batter } = play.over;
+  const lastCatch = wasCaught(play) && before.outs + ruling.outs.length >= 3;
   const move = (id: string, from: RunnerMove["from"]): RunnerMove => {
     const out = ruling.outs.find((one) => one.id === id);
     if (out) {
@@ -54,7 +55,8 @@ const movesIn = (play: Play, before: State): RunnerMove[] => {
       return { playerId: id, from, to: "out", ...at };
     }
     if (ruling.runs.some((run) => run.id === id)) return { playerId: id, from, to: "home" };
-    const base = ruling.bases.findIndex((runner) => runner?.id === id);
+    // Nobody moves up on a catch that ends the half.
+    const base = lastCatch ? -1 : ruling.bases.findIndex((runner) => runner?.id === id);
     const stays = from === "batter" ? 0 : from;
     return { playerId: id, from, to: (base < 0 ? stays : base) as MoveDestination };
   };
@@ -144,16 +146,24 @@ export const changeEvent = (
   { side, as, in: inId, out: outId }: EventOf<"changed">,
   before: State,
   after: State,
-): UnnumberedPlayEvent => ({
-  kind: as === "pitch" ? "pitching_change" : "pinch_hitter",
-  before,
-  after,
-  inning: before.inning,
-  battingTeam: before.atBat,
-  team: side,
-  inId,
-  outId,
-});
+): UnnumberedPlayEvent => {
+  const change = {
+    before,
+    after,
+    inning: before.inning,
+    battingTeam: before.atBat,
+    team: side,
+    inId,
+    outId,
+  };
+  if (as === "pitch") return { ...change, kind: "pitching_change" };
+  if (as !== "run") return { ...change, kind: "pinch_hitter" };
+  return {
+    ...change,
+    kind: "pinch_runner",
+    base: before.baseRunnerIds.indexOf(outId) as BaseIndex,
+  };
+};
 
 export const shiftEvent = (before: State, after: State): UnnumberedPlayEvent => ({
   kind: "defensive_shift",
