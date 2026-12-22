@@ -143,7 +143,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
               {announcerChoice(broadcastSettings) !== "off" && <VoicePackSection />}
             </>
           )}
-          {in3D && <OfflineSection />}
+          {inBroadcast && !onRadio && <OfflineSection />}
         </FieldGroup>
 
         <FieldGroup>
