@@ -20,6 +20,7 @@ export interface SpokenTeam {
   /** Without the article, for headlines: "Foxes four, Kites two". */
   bare: string;
   takesPluralVerb: boolean;
+  city?: string;
 }
 
 const SUFFIX = /^(jr|sr|ii|iii|iv|v)\.?$/i;
@@ -45,6 +46,9 @@ export const surname = (fullName: string): string => {
   return parts.slice(Math.max(0, start)).join(" ");
 };
 
+/** Nicknames whose shape does not give them away: two words, or a plural without an "s". */
+const IRREGULAR = /\b(red sox|white sox|blue jays|moose|bison|lynx)$/i;
+
 export const spokenTeam = (label: string): SpokenTeam => {
   const name = label.trim() || "the club";
   const city = CITIES.find((c) => name.startsWith(`${c} `));
@@ -52,17 +56,14 @@ export const spokenTeam = (label: string): SpokenTeam => {
   const last = words[words.length - 1];
   const nickname = city
     ? name.slice(city.length + 1)
-    : /[^s]s$/i.test(last)
-      ? words.length > 1
-        ? last
-        : name
-      : null;
+    : (name.match(IRREGULAR)?.[0] ?? (/[^s]s$/i.test(last) ? last : null));
   if (!nickname) return { short: name, full: name, bare: name, takesPluralVerb: false };
   return {
     short: `the ${nickname}`,
     full: words.length > 1 ? `the ${name}` : `the ${nickname}`,
     bare: nickname,
     takesPluralVerb: true,
+    city: city ?? (name.slice(0, -nickname.length).trim() || undefined),
   };
 };
 

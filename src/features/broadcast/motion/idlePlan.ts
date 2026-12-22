@@ -8,13 +8,18 @@ import type { MotionName } from "./types";
 export type IdleKind =
   | "pitcher"
   | "catcher"
+  | "masked"
   | "batter"
   | "infielder"
   | "outfielder"
   | "umpire_plate"
   | "umpire_base"
   | "runner"
-  | "on_deck";
+  | "on_deck"
+  | "coach"
+  | "dugout"
+  | "bench"
+  | "rail";
 
 export interface IdleEntry {
   motion: MotionName;
@@ -40,17 +45,30 @@ const ROUTINES: Record<IdleKind, Routine> = {
     rest: "stand",
     habits: [
       ["pitch_rub", 4],
-      ["pitch_wipe", 2],
       ["pitch_rosin", 2],
-      ["idle_cap", 2],
+      ["habit_cap", 1.5],
+      ["habit_face", 3],
+      ["habit_spit", 1.5],
+      ["idle_cap", 1],
       ["idle_look", 2],
-      ["idle_fidget", 2],
+      ["idle_fidget", 1],
     ],
   },
   catcher: {
     rest: "catcher_crouch",
     habits: [["catcher_signs", 1]],
     break: ["catcher_rise", "catcher_point", "catcher_squat"],
+  },
+  /** The catcher on his feet: nothing that needs a bare face. */
+  masked: {
+    rest: "stand",
+    habits: [
+      ["idle_look", 3],
+      ["field_punch", 2],
+      ["idle_hips", 1.5],
+      ["idle_stretch", 1],
+      ["idle_fidget", 1],
+    ],
   },
   batter: {
     rest: "bat_rest",
@@ -66,8 +84,11 @@ const ROUTINES: Record<IdleKind, Routine> = {
       ["field_smooth", 3],
       ["field_punch", 3],
       ["idle_look", 3],
-      ["idle_cap", 2],
-      ["idle_hips", 2],
+      ["habit_cap", 1.5],
+      ["habit_face", 1.5],
+      ["habit_spit", 2],
+      ["idle_cap", 1],
+      ["idle_hips", 1],
       ["idle_fidget", 2],
       ["field_outs", 1],
       ["idle_stretch", 2],
@@ -78,9 +99,12 @@ const ROUTINES: Record<IdleKind, Routine> = {
     habits: [
       ["idle_look", 3],
       ["idle_stretch", 3],
-      ["idle_hips", 3],
+      ["habit_spit", 2],
+      ["habit_face", 1.5],
+      ["habit_cap", 1.5],
+      ["idle_hips", 1.5],
       ["field_punch", 2],
-      ["idle_cap", 2],
+      ["idle_cap", 1],
       ["idle_fidget", 2],
       ["field_outs", 1],
     ],
@@ -98,6 +122,8 @@ const ROUTINES: Record<IdleKind, Routine> = {
     habits: [
       ["idle_look", 3],
       ["idle_hips", 2],
+      ["habit_face", 1],
+      ["habit_cap", 1],
       ["umpire_count", 1],
       ["idle_stretch", 1],
     ],
@@ -106,12 +132,40 @@ const ROUTINES: Record<IdleKind, Routine> = {
     rest: "stand",
     habits: [
       ["idle_look", 3],
-      ["idle_hips", 3],
+      ["idle_hips", 2],
       ["idle_stretch", 2],
+      ["habit_face", 1.5],
+      ["habit_spit", 1.5],
       ["idle_cap", 1],
       ["idle_fidget", 1],
     ],
   },
+  coach: {
+    rest: "stand",
+    habits: [
+      ["idle_look", 3],
+      ["habit_think", 1.5],
+      ["habit_spit", 0.8],
+      ["habit_face", 1],
+      ["habit_cap", 1],
+      ["idle_hips", 1],
+      ["idle_fidget", 1],
+    ],
+  },
+  dugout: {
+    rest: "stand",
+    habits: [
+      ["idle_look", 2],
+      ["habit_think", 2],
+      ["habit_spit", 2],
+      ["habit_face", 2],
+      ["habit_cap", 1.5],
+      ["idle_stretch", 1],
+      ["idle_fidget", 1],
+    ],
+  },
+  rail: { rest: "rail_lean", habits: [] },
+  bench: { rest: "sit_bench", habits: [["sit_habit", 1]] },
   on_deck: {
     rest: "bat_rest",
     habits: [
@@ -123,7 +177,16 @@ const ROUTINES: Record<IdleKind, Routine> = {
 };
 
 /** These would look like a tic if they came round again. */
-const ONCE: ReadonlySet<MotionName> = new Set(["pitch_rosin", "field_outs", "idle_stretch"]);
+const ONCE: ReadonlySet<MotionName> = new Set([
+  "pitch_rosin",
+  "field_outs",
+  "idle_stretch",
+  "habit_spit",
+  "habit_think",
+]);
+
+/** How many waits leave room for a spit. */
+const SPITS = 0.45;
 
 const weigh = (random: Cosmetic, options: Routine["habits"]): MotionName => {
   const total = options.reduce((sum, [, weight]) => sum + weight, 0);
@@ -134,6 +197,24 @@ const weigh = (random: Cosmetic, options: Routine["habits"]): MotionName => {
   }
   return options[options.length - 1][0];
 };
+
+export interface IdleOptions {
+  /** Whose habits these are: everyone has favourites, and keeps them all game. */
+  who?: string;
+  /** Moments a camera turns to this person; they are not caught resting if a habit fits. */
+  seenAt?: readonly number[];
+  /** 0 fresh … 1 worn out: a tired pitcher wipes his face and gets his breath back. */
+  worn?: number;
+}
+
+/** How much more or less than others someone does each thing. */
+const favourites = (habits: Routine["habits"], who?: string): Routine["habits"] =>
+  who === undefined
+    ? habits
+    : habits.map(
+        ([motion, weight]) =>
+          [motion, weight * cosmeticFor(`habit:${who}:${motion}`).range(0.4, 1.8)] as const,
+      );
 
 /**
  * Fills a wait with small actions. `seed` is stable text such as the player and the pitch, so the
@@ -146,8 +227,14 @@ export const planIdle = (
   seed: string,
   from: number,
   until: number,
+  { who, seenAt = [], worn = 0 }: IdleOptions = {},
 ): IdleEntry[] => {
-  const { rest, habits, break: routine } = ROUTINES[kind];
+  const { rest, habits: common, break: routine } = ROUTINES[kind];
+  const tired: Routine["habits"] = [
+    ["pitch_spent", 22 * worn],
+    ["habit_face", 7 * worn],
+  ];
+  const habits = [...favourites(common, who), ...(worn > 0 ? tired : [])];
   const random = cosmeticFor(`idle:${kind}:${seed}`);
   const entries: IdleEntry[] = [];
   const used = new Set<MotionName>();
@@ -162,9 +249,17 @@ export const planIdle = (
   };
   // Resting loops carry real, recorded movement, so they play to their end. Cutting one short
   // after a moment would bring everyone back to the same pose over and over.
-  if (random.chance(0.5)) {
+  const watched = (seconds: number) => seenAt.some((at) => at >= t && at < t + seconds);
+  // Someone short of breath doesn't stand about first.
+  const breathless = worn > 0 && random.chance(1.4 * worn);
+  // If the camera comes to him later, he gets his breath back then and not before.
+  const spentLater = (style: number) =>
+    breathless && seenAt.some((at) => at > t + lengthOf("pitch_spent", style) && at < until - 3);
+  // Nobody spits every time there is a moment to.
+  const spits = random.chance(SPITS);
+  if (random.chance(0.5) && !breathless) {
     const style = random.next();
-    add(rest, style, lengthOf(rest, style));
+    if (!watched(lengthOf(rest, style))) add(rest, style, lengthOf(rest, style));
   }
   while (t < until) {
     const style = random.next();
@@ -180,14 +275,24 @@ export const planIdle = (
       ([motion]) =>
         (motion !== last || habits.length === 1) &&
         !(ONCE.has(motion) && used.has(motion)) &&
+        (spits || motion !== "habit_spit") &&
+        (motion !== "pitch_spent" || !spentLater(style)) &&
         t + lengthOf(motion, style) < until,
     );
     // Sometimes just wait: a whole turn of the resting loop, which has a life of its own.
-    if (fits.length === 0 || random.chance(0.45)) {
+    const idle =
+      random.chance(0.45) &&
+      !(breathless && entries.length === 0) &&
+      !watched(lengthOf(rest, style));
+    if (fits.length === 0 || idle) {
       add(rest, style, lengthOf(rest, style));
       continue;
     }
-    last = weigh(random, fits);
+    // The camera is on a tired man: this is when a manager should see it.
+    const caught =
+      breathless && !used.has("pitch_spent") && watched(lengthOf("pitch_spent", style));
+    const spent = fits.filter(([motion]) => caught && motion === "pitch_spent");
+    last = weigh(random, spent.length ? spent : fits);
     used.add(last);
     add(last, style, lengthOf(last, style));
   }

@@ -1,4 +1,5 @@
 import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
+import type { Attention } from "@feat/broadcast/renderer/seat/gaze";
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import type ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
@@ -42,6 +43,15 @@ export interface PictureControls {
   size: () => { width: number; height: number } | null;
   /** Puts the free camera back where it starts. */
   onResetView: () => void;
+}
+
+/** Watching from the stands. */
+export interface SeatControls {
+  /** The seat map is open, which on a narrow stage covers the lower half of the picture. */
+  onCover: (covered: boolean) => void;
+  onLook: (at: "play" | "screen") => void;
+  attention: () => Attention;
+  subscribe: (listener: () => void) => () => void;
 }
 
 /** The browser's Picture-in-Picture window. */
@@ -107,14 +117,21 @@ export interface BroadcastOverlayProps {
   playback: PlaybackControls;
   /** Set while a replay is on screen. */
   replay: ReplayControls | null;
+  /** The broadcast is showing a play again by itself; the usual controls stay. */
+  autoReplay?: boolean;
   fullscreen: FullscreenControls;
   /** Null where the browser cannot float the game. */
   floating: FloatingControls | null;
-  picture: PictureControls;
+  /** Null in radio, which has no picture. */
+  picture: PictureControls | null;
+  /** Set while the viewer sits in the stands. */
+  seat?: SeatControls | null;
+  /** Why TV and the seat cannot be chosen on this device. Null when they can. */
+  pictureProblem?: string | null;
   alerts: AlertControls;
   voice: VoiceControls;
   manager: ManagerControls;
-  /** Extras behind the "More" button, in order. Without any, there is no button. */
+  /** Extras behind the "More" button, in order. How to watch always comes last. */
   more?: readonly MoreItem[];
   /** Commentary line being spoken, for captions. */
   caption: BoothLine | null;

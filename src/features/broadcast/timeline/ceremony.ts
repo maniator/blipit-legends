@@ -5,6 +5,8 @@ import type { PlayEvent, ShiftEvent, SubstitutionEvent } from "@feat/gameplay/co
 
 import { headIn } from "./baserunning";
 import { battingSide } from "./cast";
+import { lastPart, wayOut } from "./dugoutWay";
+import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
 import { castFor, fieldSpot } from "./stage";
@@ -71,33 +73,37 @@ export const changePitcher = (
 const STROLL = 1.7;
 
 /** The hitter due up goes back and someone else walks out with a bat. */
-export const pinchHit = (draft: ScriptDraft, event: SubstitutionEvent, pacing: Shown): number => {
-  const seconds = LENGTH[pacing].pinch;
+export const pinchHit = (
+  draft: ScriptDraft,
+  event: SubstitutionEvent,
+  { stage, pacing }: { stage: Stage | null; pacing: Shown },
+): number => {
   const leaving = [...draft.actors.values()].find((a) => a.track.playerId === event.outId);
   if (leaving) headIn(draft, leaving.track.role, { t: 0.3, team: event.team });
-  const from = dugoutSpot(event.team);
-  const deck: GroundPoint = [from[0] * 0.45, 3];
-  // Only as much of the way as a stroll with the bat covers, and time for a swing after it.
+  const deck: GroundPoint = [dugoutSpot(event.team)[0] * 0.45, 3];
+  // Up from their seat, if the last picture showed them in it.
+  const seat = stage?.players.find((p) => p.team === event.team && p.playerId === event.inId)?.at;
+  const way = [...(seat ? [seat] : []), ...wayOut(event.team, "relief"), deck];
   const swing = getMotionInfo("bat_loosen").duration + 0.1;
+  const all = routeLength(way) / STROLL + 0.7 + swing;
+  // Only as much of the way as a stroll with the bat covers, and time for a swing after it.
+  const usual = LENGTH[pacing].pinch;
+  const seconds = seat && pacing === "realistic" ? Math.max(usual, all) : usual;
   const swings = seconds > swing + 3;
   const walk = swings ? seconds - swing : seconds * 0.8;
-  const reach = Math.min(1, ((walk - 0.6) * STROLL) / distance(from, deck));
-  const start: GroundPoint = [
-    deck[0] + (from[0] - deck[0]) * reach,
-    deck[1] + (from[1] - deck[1]) * reach,
-  ];
+  const [start, ...via] = lastPart(way, (walk - 0.6) * STROLL);
   const hitter = draft.add({
     role: "relief",
     team: event.team,
     playerId: event.inId,
     at: start,
-    yaw: yawToward(start, deck),
+    yaw: yawToward(start, via[0]),
     side: battingSide(event.after, event.inId),
     throws: "R",
     equipment: { glove: "none", head: "helmet", batUntil: Infinity },
     idle: "bat_walk",
   });
-  hitter.go({ t0: 0, t1: walk, via: [deck], gait: "bat_walk", then: "bat_rest" });
+  hitter.go({ t0: 0, t1: walk, via, gait: "bat_walk", then: "bat_rest" });
   if (swings) hitter.play("bat_loosen", walk, "bat_rest");
   draft.shot({ t: 0, kind: "dugout", subject: "relief" });
   draft.shot({ t: seconds * 0.4, kind: "batter_close", subject: "relief" });

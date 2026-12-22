@@ -45,8 +45,12 @@ tmp-*/
 e2e/qa-artifacts/screenshots/
 e2e/qa-artifacts/scripts/
 
+# Turborepo cache
+.turbo
+
 # Built by `yarn build:help`
 public/help/
 help-site/.astro/
+
 # Self-hosted neural voice pack, built by scripts/broadcast/voices
 public/broadcast/voices/

@@ -29,11 +29,14 @@ export type ActorRole =
   | `exit_${number}`
   /** Teammates in the dugout, present only while a camera is on them. */
   | `bench_${number}`
+  /** Teammates who come out of the dugout to celebrate. */
+  | `mate_${number}`
   /** Base coaches of the side at bat. */
   | "coach_first"
   | "coach_third"
   | "ump_plate"
   | "ump_first"
+  | "ump_second"
   | "ump_third";
 
 export interface PathKey {
@@ -56,9 +59,12 @@ export interface ActorSegment {
 export interface ReachConstraint {
   t: number;
   hand: "glove" | "throwing";
-  target: Vec3;
+  /** Null for a gesture that touches nothing. */
+  target: Vec3 | null;
   /** Seconds of ease on either side. */
   ease: number;
+  /** A greeting whose arm movement goes with it, for somebody who is walking meanwhile. */
+  like?: "high_five" | "handshake";
 }
 
 export interface ActorTrack {
@@ -175,7 +181,15 @@ export type ShotKind =
   | "face_close"
   | "scoreboard"
   | "skyline"
-  | "mound_visit";
+  | "mound_visit"
+  /** Low, from the infield side of `focus`: people celebrating, or `subject` among them. */
+  | "gathering"
+  | "greeting"
+  /** Pitcher and the runner on first in one picture. */
+  | "holding_runner";
+
+/** How much of a person fills the picture: head to toe, from the waist up, or the face. */
+export type FigureSize = "full" | "waist" | "face";
 
 export interface Shot {
   t: number;
@@ -184,6 +198,10 @@ export interface Shot {
   subject: ActorRole | "ball" | null;
   /** Spot the shot is framed around when nothing is followed. */
   focus?: GroundPoint;
+  /** For pictures of one person; each kind has its usual size. `infield_action` has `full` only. */
+  size?: FigureSize;
+  /** Starts wider than `size` and closes in gently. On the pitching shot, starts on the infield. */
+  opens?: boolean;
 }
 
 export interface BattedDirection {
@@ -203,6 +221,8 @@ export interface PlayScript {
   highlight: readonly [from: number, to: number];
   actors: ActorTrack[];
   ball: BallSegment[];
+  /** Balls people warm up with between innings. Each is in the picture only while it has a segment. */
+  spareBalls: BallSegment[][];
   cues: Cue[];
   shots: Shot[];
   /** Where a batted ball goes; null when nothing was put in play. */

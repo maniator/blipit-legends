@@ -1,3 +1,4 @@
+import { inkOn } from "@feat/broadcast/components/teamInk";
 import {
   type Camera,
   CanvasTexture,
@@ -47,6 +48,17 @@ interface ScoreboardOptions {
   /** Half the resolution, for phones. */
   small: boolean;
 }
+
+/** How much black goes over a team's color, so that the board looks lit and not painted. */
+const SHADE = 0.35;
+
+/** Dark ink where a light team color would swallow the board's usual pale letters, else null. */
+const inkOnShaded = (primary: string): string | null => {
+  const channels = primary.match(/[0-9a-f]{2}/gi) ?? [];
+  const shaded = channels.map((hex) => Math.round(Number.parseInt(hex, 16) * (1 - SHADE)));
+  const ink = inkOn(`#${shaded.map((value) => value.toString(16).padStart(2, "0")).join("")}`);
+  return ink === inkOn("#000000") ? null : ink;
+};
 
 const createPanel = (size: { width: number; height: number }, scale: number) => {
   const canvas = document.createElement("canvas");
@@ -207,9 +219,9 @@ const createRibbon = (design: ParkDesign, home: TeamLook, brightness: number) =>
   if (g) {
     g.fillStyle = home.primary;
     g.fillRect(0, 0, 1024, 32);
-    g.fillStyle = "rgba(0,0,0,0.35)";
+    g.fillStyle = `rgba(0,0,0,${SHADE})`;
     g.fillRect(0, 0, 1024, 32);
-    g.fillStyle = "#fff4d2";
+    g.fillStyle = inkOnShaded(home.primary) ?? "#fff4d2";
     g.font = `800 23px ${FONT}`;
     g.textBaseline = "middle";
     g.textAlign = "center";

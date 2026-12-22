@@ -21,7 +21,7 @@ import {
 } from "three";
 
 import type { ParkDesign } from "./design";
-import { fenceAt, HOME_PLATE_U, offsetPoint, WALL_LENGTH } from "./layout";
+import { BATTERS_EYE, fenceAt, HOME_PLATE_U, offsetPoint, WALL_LENGTH } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { FACADES, type Photos } from "./photos";
 import type { Atmosphere } from "./sky";
@@ -37,8 +37,8 @@ export interface Surroundings {
 }
 
 const batterEye = (painted: MeshBuilder, masonry: MeshBuilder): void => {
-  const from = fenceAt(-0.19);
-  const to = fenceAt(0.19);
+  const from = fenceAt(-BATTERS_EYE.half);
+  const to = fenceAt(BATTERS_EYE.half);
   const path = (out: number, y: number): Point[] => {
     // The centre of the fence is where the wall line starts and ends.
     const left = rowPath(from, WALL_LENGTH, out, 3);
@@ -47,11 +47,12 @@ const batterEye = (painted: MeshBuilder, masonry: MeshBuilder): void => {
   };
   masonry.strip(path(0.34, 0.5), path(8, 2.2), "#3c5a2b");
   // Kept low where the pitching camera looks over it, and tall behind that camera.
-  painted.strip(path(14, 0), path(14, 13), "#2b5a40");
+  const { out, top } = BATTERS_EYE;
+  painted.strip(path(out, 0), path(out, top), "#2b5a40");
   // Boards, so it reads as something built instead of a hole in the picture.
-  for (let y = 2.9; y < 13; y += 0.72)
-    painted.strip(path(13.97, y), path(13.93, y + 0.09), "#1d422e");
-  masonry.strip(path(8, 2.2), path(14, 2.6), "#33502a");
+  for (let y = 2.9; y < top; y += 0.72)
+    painted.strip(path(out - 0.03, y), path(out - 0.07, y + 0.09), "#1d422e");
+  masonry.strip(path(8, 2.2), path(out, 2.6), "#33502a");
 };
 
 const towers = (metal: MeshBuilder, design: ParkDesign): { at: Point; aim: Point }[] => {
@@ -359,7 +360,9 @@ export const createSurroundings = (
   const skyline = city(design, a, photos.facades, Math.round(130 * amount));
   const wood = trees(design, detail, Math.round(230 * amount), night);
   const land = new Mesh(
-    new PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
+    // Farther than any camera sees, in pieces: two enormous triangles are clipped so coarsely that
+    // from some angles they came out in front of the field.
+    new PlaneGeometry(2400, 2400, 24, 24).rotateX(-Math.PI / 2).translate(0, -0.25, 0),
     new MeshStandardMaterial({
       color: night ? "#0a0b0a" : "#3f4636",
       roughness: 1,
