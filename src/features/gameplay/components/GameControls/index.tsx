@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import BetaNote from "@feat/broadcast/components/BetaNote";
 import BroadcastGate from "@feat/broadcast/components/BroadcastGate";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
@@ -260,6 +261,7 @@ const GameControls: React.FunctionComponent<Props> = ({
           </AutoPlayGroup>
         )}
       </Controls>
+      {inBroadcast && <BetaNote />}
       {inBroadcast && (
         <BroadcastGate
           manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
