@@ -8,6 +8,7 @@ import {
   boneOffset,
   FOOT_LENGTH,
   GRIP,
+  LEG_REACH,
   REST_SKELETON,
   type Side,
 } from "./skeleton";
@@ -28,6 +29,7 @@ import {
   cross,
   DEG,
   dot,
+  fromYawPitchRoll,
   mix,
   normalize,
   reject,
@@ -173,6 +175,18 @@ export const ankleOver = ({ ball, yaw, pitch }: FootGoal): Vec3 => {
     ball[1] + BALL_HEIGHT + up,
     ball[2] - Math.cos(yaw) * back,
   ];
+};
+
+/** How far the hips have to come down before a leg can put its foot where it belongs, metres. */
+export const hipDrop = (
+  { pelvis, pelvisRot }: Pick<Frame, "pelvis" | "pelvisRot">,
+  foot: FootGoal,
+  side: Side,
+): number => {
+  const socket = rotate(fromYawPitchRoll(pelvisRot), boneOffset(REST_SKELETON, `thigh_${side}`));
+  const [x, y, z] = sub(add(pelvis, socket), ankleOver(foot));
+  const reach = LEG_REACH * 0.995;
+  return Math.max(0, y - Math.sqrt(Math.max(0, reach * reach - x * x - z * z)));
 };
 
 const kneeDirection = (torso: TorsoFrame, origin: Vec3, foot: FootGoal, side: Side): Vec3 => {
