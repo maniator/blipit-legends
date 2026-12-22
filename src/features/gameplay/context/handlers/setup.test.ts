@@ -7,10 +7,12 @@
  * - setTeams with an object payload updates teams + optional playerOverrides + lineupOrder
  */
 
+import { reinitSeed } from "@shared/utils/rng";
 import { describe, expect, it } from "vitest";
 
 import { makeState } from "@test/testHelpers";
 
+import { weatherForSeed } from "../ballInPlay";
 import { handleSetupAction } from "./setup";
 
 // ---------------------------------------------------------------------------
@@ -318,5 +320,18 @@ describe("handleSetupAction — pitcher log initialization", () => {
     // Away pitcher pitches in the bottom (atBat=1); home pitcher pitches in the top (atBat=0).
     expect(awayEntry?.halfEntered).toBe(1);
     expect(homeEntry?.halfEntered).toBe(0);
+  });
+});
+
+describe("handleSetupAction — weather", () => {
+  it("comes from the game's seed", () => {
+    const seed = reinitSeed("abc123");
+    const next = handleSetupAction(makeState(), { type: "setTeams", payload: ["A", "B"] });
+    const again = handleSetupAction(makeState(), {
+      type: "setTeams",
+      payload: { teams: ["A", "B"] },
+    });
+    expect(next?.weather).toEqual(weatherForSeed(seed));
+    expect(again?.weather).toEqual(next?.weather);
   });
 });

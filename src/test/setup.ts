@@ -16,6 +16,8 @@ import * as React from "react";
 import { theme } from "@shared/theme";
 import { ThemeProvider } from "styled-components";
 
+import { takeTurn } from "./helpers/takeTurn";
+
 // Wrap every @testing-library/react render with ThemeProvider so that
 // styled-components interpolations that reference `theme.*` resolve correctly.
 vi.mock("@testing-library/react", async (importActual) => {
@@ -120,7 +122,5 @@ const mockAudioCtx = {
   })) as unknown as typeof Notification;
 (Notification as unknown as { permission: NotificationPermission }).permission = "granted";
 
-// Whole-game tests are pure computation. Give the worker a turn between tests so it can answer the
-// runner, which otherwise gives up after a minute of silence and fails the run.
-const nextTurn = globalThis.setImmediate;
-afterEach(() => new Promise<void>((resolve) => void nextTurn(resolve)));
+// Whole-game tests are pure computation, so the worker gets a turn after every test.
+afterEach(takeTurn);

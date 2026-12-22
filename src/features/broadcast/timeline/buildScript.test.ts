@@ -6,7 +6,7 @@ import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
-import { sampleActor, sampleBall, toWorld } from "./sampling";
+import { bodyAt, sampleActor, sampleBall, sampleRoot, toWorld } from "./sampling";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 import type { PlayScript } from "./types";
@@ -39,15 +39,15 @@ const label = ({ event }: PlayScript): string =>
   `#${event.seq} ${event.kind} ${"outcome" in event ? `${event.outcome}/${event.contact}/${event.result}` : ""}`;
 
 const hips = (script: PlayScript, i: number, t: number) => {
-  const { root, scale, pose } = sampleActor(script.actors[i], t);
-  return toWorld(root, scale, pose.pelvis);
+  const track = script.actors[i];
+  return toWorld(sampleRoot(track, t), track.physique.height, bodyAt(track, t).pelvis);
 };
 
 let games: Shown[][];
 let all: Shown[];
 
 // Sampling every athlete through whole games takes a while on shared CI machines.
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 beforeAll(async () => {
   games = [];

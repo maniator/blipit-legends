@@ -23,3 +23,14 @@ it.each([5, 9])("a tired pitcher is in every wait of %i seconds", (seconds) => {
   expect(shows(tired)).toBe(60);
   expect(shows(fresh)).toBeLessThan(50);
 });
+
+it.each([12, 18, 25, 32, 45])(
+  "a stretch of %i seconds never shows the crowd twice running",
+  (s) => {
+    for (let i = 0; i < 400; i++) {
+      const vary = cosmeticFor(`stretch ${i}`);
+      const kinds = coverWait(fresh, { occasion: "stretch", seconds: s, vary }).map((l) => l.kind);
+      expect(kinds.join(" ")).not.toContain("crowd crowd");
+    }
+  },
+);

@@ -8,9 +8,9 @@ import { makeState } from "@test/testHelpers";
 afterEach(() => vi.restoreAllMocks());
 
 describe("resolvePitch — strategy and strikeouts", () => {
-  /** A two-strike swing whose roll (18) sits between the contact and balanced whiff limits. */
+  /** A two-strike swing whose roll (22) sits between the contact and balanced whiff limits. */
   const twoStrikeSwing = (effectiveStrategy: Strategy) => {
-    vi.spyOn(rngModule, "random").mockReturnValue(0.18);
+    vi.spyOn(rngModule, "random").mockReturnValue(0.22);
     const dispatch = vi.fn();
     resolvePitch({
       currentState: makeState({ strikes: 2 }),

@@ -128,4 +128,27 @@ test.describe("League QA — abandon season", () => {
     await page.getByTestId("hub-start-new-season").click();
     await expect(page.getByRole("button", { name: /next →/i })).toBeVisible({ timeout: 15_000 });
   });
+
+  test(
+    "a season can be abandoned after it was played on in another tab",
+    {
+      tag: "@league",
+    },
+    async ({ page }) => {
+      await createMixedManagedSeason(page);
+      const otherTab = await page.context().newPage();
+      await otherTab.goto("/leagues");
+      await expect(otherTab.getByTestId("abandon-season-button")).toBeVisible({ timeout: 15_000 });
+      await page.getByTestId("simulate-day-button").click();
+      await page.getByTestId("auto-sim-next-game-button").click();
+      await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 30_000 });
+
+      await otherTab.getByTestId("abandon-season-button").click();
+      await otherTab.getByTestId("confirm-abandon-season").click();
+
+      await expect(otherTab.getByTestId("hub-start-new-season")).toBeVisible({ timeout: 10_000 });
+      await otherTab.reload();
+      await expect(otherTab.getByTestId("hub-start-new-season")).toBeVisible({ timeout: 15_000 });
+    },
+  );
 });

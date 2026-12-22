@@ -17,26 +17,31 @@
  *
  * Call this once on app startup before enabling any season navigation, and await it.
  */
+import { patchStored, readStored } from "@feat/league/utils/seasonLock";
 import { appLog } from "@shared/utils/logger";
 
+import type { BallgameDb } from "@storage/db";
 import { getDb } from "@storage/db";
 
 /**
  * Resets all stale in_progress season games to scheduled.
  * @returns Count of games that were reset.
  */
-export async function resetStaleInProgressGames(): Promise<number> {
-  const db = await getDb();
-  const stale = await db.seasonGames.find({ selector: { status: "in_progress" } }).exec();
+export async function resetStaleInProgressGames(openDb?: BallgameDb): Promise<number> {
+  const db = openDb ?? (await getDb());
+  // From the disk: another tab may have finished a game that this one still sees in progress.
+  const stored = await readStored<{ id: string }>(db.seasonGames, { status: "in_progress" });
+  const stale = [...(await db.seasonGames.findByIds(stored.map(({ id }) => id)).exec()).values()];
 
   if (stale.length === 0) return 0;
 
   await Promise.all(
     stale.map((doc) =>
-      doc.patch({
-        status: "scheduled",
-        claimedBy: null,
-      }),
+      patchStored(
+        doc,
+        { status: "scheduled", claimedBy: null },
+        ({ status }) => status === "in_progress",
+      ),
     ),
   );
 

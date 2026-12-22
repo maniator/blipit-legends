@@ -1,5 +1,6 @@
 import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 
+import { missedOutsAfter } from "./earnedRuns";
 import type { State } from "./gameStateTypes";
 import { playerOut } from "./playerOut";
 
@@ -47,6 +48,7 @@ export const stealAttempt = (
       pendingDecision: null,
       baseLayout: clearedBases,
       baseRunnerIds: clearedRunnerIds,
+      missedOuts: missedOutsAfter(state, [state.baseRunnerIds?.[base] ?? null]),
       pitchKey: (state.pitchKey ?? 0) + 1,
     },
     log,
