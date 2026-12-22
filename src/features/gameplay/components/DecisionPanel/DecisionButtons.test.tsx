@@ -378,7 +378,7 @@ describe("DecisionButtons", () => {
           onDispatch={noop}
         />,
       );
-      expect(screen.getByText(/deploy defensive shift/i)).toBeTruthy();
+      expect(screen.getByText(/shift the infield this half-inning/i)).toBeTruthy();
       expect(screen.getByRole("button", { name: /shift on/i })).toBeTruthy();
       expect(screen.getByRole("button", { name: /normal alignment/i })).toBeTruthy();
       expect(screen.getByRole("button", { name: /skip/i })).toBeTruthy();
