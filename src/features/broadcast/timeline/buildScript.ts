@@ -59,7 +59,7 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
       event.kind === "pitching_change"
         ? changePitcher(draft, event, pacing)
         : event.kind === "pinch_hitter"
-          ? pinchHit(draft, event, pacing)
+          ? pinchHit(draft, event, { stage, pacing })
           : event.kind === "defensive_shift"
             ? shiftDefense(draft, event, pacing)
             : 0.5;

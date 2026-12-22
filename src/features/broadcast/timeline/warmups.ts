@@ -411,7 +411,9 @@ const rollGrounders = (
     free = arrive + CATCH_TO_THROW - 1.2;
   }
   if (!ball || team === null) return moments;
-  const { at } = benchSpot(team, { seat: -3.5, standing: false });
+  // Onto the bench where nobody ever sits, over the rail where nobody ever leans (`PLACES` in
+  // bench.ts). The two dugouts are at different angles from first base.
+  const { at } = benchSpot(team, { seat: team === 1 ? -3.2 : -0.85, standing: false });
   putAway(draft, ball, { by: "1B", to: [at[0], 0.9, at[1]], release: free + TURN });
   settle(draft, "1B", spotOf(posts, "1B"), free + TURN + 0.8);
   return moments;

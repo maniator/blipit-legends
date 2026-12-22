@@ -88,16 +88,23 @@ describe("a pinch hitter", () => {
   );
 });
 
-it("nobody's arms go through their body, whatever they come from or go to", async () => {
-  const inside: string[] = [];
-  // Pairs of plays all through a game: new hitters, pitching changes, the late game. Every way
-  // from one movement to another has its own test in `poseBlend.test.ts`.
-  const events = playGame(42).events.filter((_, i) => i % 16 < 2);
-  await film(events, "realistic", (script, event) => {
-    for (const track of script.actors)
-      inside.push(
-        ...armsInside(track, script.duration, 2 * FRAME).map((arm) => `#${event.seq} ${arm}`),
-      );
-  });
-  expect(inside).toEqual([]);
-}, 120_000);
+const PARTS = 3;
+it.each([0, 1, 2])(
+  "nobody's arms go through their body, wherever they go (part %i)",
+  async (part) => {
+    const inside: string[] = [];
+    // Pairs of plays all through a game: new hitters, pitching changes, the late game. Every way
+    // from one movement to another has its own test in `poseBlend.test.ts`.
+    const events = playGame(42).events.filter(
+      (_, i) => i % 16 < 2 && Math.floor(i / 16) % PARTS === part,
+    );
+    await film(events, "realistic", (script, event) => {
+      for (const track of script.actors)
+        inside.push(
+          ...armsInside(track, script.duration, 2 * FRAME).map((arm) => `#${event.seq} ${arm}`),
+        );
+    });
+    expect(inside).toEqual([]);
+  },
+  120_000,
+);
