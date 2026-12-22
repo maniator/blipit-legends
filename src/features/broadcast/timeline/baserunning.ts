@@ -346,7 +346,7 @@ export const runAnyway = (
 };
 
 /** Where a runner who is staying pulls up: metres past the bag, and outside the line. */
-const TURN = { far: 6.5, wide: 0.3 };
+const TURN = { far: 8, wide: 0.4 };
 
 /**
  * Touches the bag on the run, makes a wide turn toward the next one and pulls up to read the
@@ -372,7 +372,7 @@ const roundBag = (
     t1: arrive + ROUNDING,
     via: [stop],
     behind,
-    from: 6.8,
+    from: actor.speedAt(arrive - 0.02),
     then: "field_ready",
   });
 };

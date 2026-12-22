@@ -453,6 +453,8 @@ export const gaitFrame = (
   // The body leans into a start and into a sprint, and sinks and sits back against a stop.
   const lean =
     clamp(push * 5, -9, 20) + 4 * drive(pace) + (style - 0.5) * 3 - lerp(STOOP.jog, STOOP.run, k);
+  // They come upright from the back more than from the hips, or the leg behind would bend too far.
+  const inHips = lean * (lean > 0 ? 0.6 : 0.2);
   const sink = 0.012 + 0.045 * drive(pace) + 0.012 * clamp(-push, 0, 4);
   // The faster someone runs, the flatter.
   const height =
@@ -464,7 +466,7 @@ export const gaitFrame = (
       height * Math.cos(bank),
       pelvis[2] + lerp(0.045, 0.02, k),
     ] as Vec3,
-    pelvisRot: [hips[0] * DEG, (hips[1] + lean * 0.6) * DEG, hips[2] * DEG - bank] as Vec3,
+    pelvisRot: [hips[0] * DEG, (hips[1] + inHips) * DEG, hips[2] * DEG - bank] as Vec3,
   };
   // Hips come down for a foot that pushes off far behind, and gently: half a step before and after it.
   // Farther down than this would be a collapse.
@@ -493,7 +495,7 @@ export const gaitFrame = (
   return {
     ...trunk,
     pelvis: pelvisAt,
-    chestRot: [chest[0] * DEG, (chest[1] + lean * 0.4) * DEG, chest[2] * DEG + bank * 0.35],
+    chestRot: [chest[0] * DEG, (chest[1] + lean - inHips) * DEG, chest[2] * DEG + bank * 0.35],
     look: [12 * Math.sin(gaze * DEG) + 5 * bank, 1.62, 12],
     armL,
     armR,

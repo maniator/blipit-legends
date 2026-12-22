@@ -143,7 +143,8 @@ export const travel = (
   if (total < 0.05 || span <= 0.02) return null;
 
   const up = ramp ? Math.min(ramp, span) : Math.min(0.9, span * 0.35);
-  const start = Math.min(from, (total / span) * 1.5);
+  // Someone who brakes evenly to a stop starts at twice the pace they average.
+  const start = Math.min(from, (total / span) * 1.9);
   // A gentle stop leaves less time for the rest: not when somebody would have to run too fast.
   const spare = 2 * (span - up / 2 - (total - (start * up) / 2) / FASTEST);
   const gentle = Math.max(QUICKEST_STOP, Math.min(total / span / PULLS_UP, spare));
