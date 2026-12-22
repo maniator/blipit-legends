@@ -19,6 +19,11 @@ export const LogoButtons = styled.div`
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.sm};
   margin-top: ${({ theme }) => theme.spacing.md};
+
+  & > [aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 `;
 
 export const MascotGrid = styled.div`

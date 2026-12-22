@@ -106,6 +106,8 @@ describe("the logo in the team editor", () => {
   it("keeps a mascot it doesn't know, from a newer version", async () => {
     show({ ...team, logo: { mascot: "narwhal" } });
     expect(await screen.findByText(/newer version/)).toBeTruthy();
+    fireEvent.click(screen.getByTestId("mascot-picker-toggle"));
+    expect(screen.getByTestId("mascot-picker").textContent).toMatch(/newer version/);
     await save();
     expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["roster"]);
   });

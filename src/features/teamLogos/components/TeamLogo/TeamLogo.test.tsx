@@ -19,6 +19,14 @@ describe("TeamLogo", () => {
     expect(logo.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("still draws a team whose imported city is not text", async () => {
+    const imported = { ...foxes, city: 7 as unknown as string };
+    render(<TeamLogo team={imported} size={24} />);
+    await waitFor(() =>
+      expect(screen.getByTestId("team-logo").querySelector("img")).not.toBeNull(),
+    );
+  });
+
   it("holds an empty place while the team is looked up", () => {
     render(<TeamLogo team={undefined} size={24} />);
     expect(screen.getByTestId("team-logo").querySelector("img")).toBeNull();

@@ -198,7 +198,7 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 ### Team logos
 
 - Show a team's logo with `TeamLogo` (`src/features/teamLogos`), always beside the team's name. It is hidden from screen readers, because the name says it all.
-- Sizes: 20px in line scores and tabs, 24px in schedules, 28px in standings, 40px beside a select or a table heading, 48px in lists of teams, 88px on a team's own page. Up to 40px it draws a simpler version.
+- Sizes: 20px in line scores and tabs, 24px in schedules and on the 3D scorebug, 26px on the 3D title card, 28px in standings, 32px beside a line of text, 40px beside a select or a table heading, 48px in lists of teams and beside the champion, 56px in the mascot picker, 88px on a team's own page, 128px in the team editor. Up to 40px it draws a simpler version.
 - The art brings its own light outline, so it needs no background or border.
 - A mascot's id is saved with teams, so never rename one. A change to how a mascot is chosen, or to `nameHash`, changes the logos of existing teams.
 

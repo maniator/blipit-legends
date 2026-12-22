@@ -134,7 +134,7 @@ export function describeOldDatabase(name: string): void {
       async () => {
         const db = await getDb();
         for (const [collection, recorded] of recordedRows(recording)) {
-          if (NOT_USED_YET.includes(collection)) continue;
+          if (recorded.length === 0 && NOT_USED_YET.includes(collection)) continue;
           expect(recorded.length, `${collection} was recorded empty`).toBeGreaterThan(0);
           const docs = await db[collection].find().exec();
           const rows = docs.map((doc) => doc.toJSON() as unknown as Row);
