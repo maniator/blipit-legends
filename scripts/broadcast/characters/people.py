@@ -147,6 +147,8 @@ def arm_and_hand(tailor, body):
     for name, field in (("arm", np.minimum(left, 0.003 - past)), ("hand", np.minimum(left, past))):
         cv, cf, cn, cuv, cw = clip(v, f, field, n, uv, w)
         cn /= np.linalg.norm(cn, axis=1, keepdims=True)
+        # The sleeve ends at 0.80: above that the arm sinks, or it shows through when the elbow is far back.
+        cv = cv - cn * 0.016 * ramp(-tailor.along(cv), -0.80, -0.70)[:, None]
         out.append(tailor.part(name, name, "arm", cv, cf, cn, cuv, cw))
     # Fills the cuff of a fielder's glove, where the whole hand would poke through the leather.
     cv, cf, cn, cuv, cw = clip(v, f, np.minimum(left, np.minimum(past, 0.036 - past)), n, uv, w)

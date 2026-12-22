@@ -5,18 +5,7 @@ import OUTLINE from "./bodyOutline.json";
 import { boneOffset, REST_SKELETON, SIDES } from "./skeleton";
 import { solveLimb, solveTorso } from "./solver";
 import type { BodyPose, BoneName, Quat } from "./types";
-import {
-  add,
-  addScaled,
-  clamp,
-  conjugate,
-  dot,
-  lerp,
-  normalize,
-  rotate,
-  smooth,
-  sub,
-} from "./vec";
+import { add, addScaled, clamp, conjugate, dot, lerp, normalize, rotate, smooth, sub } from "./vec";
 
 /** The outside of someone's clothed body where it is now, for `clearBody.ts`. */
 
