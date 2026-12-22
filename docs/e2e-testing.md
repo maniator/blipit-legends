@@ -98,7 +98,7 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 
 All stable test selectors added to the app:
 
-**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`
+**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`, `home-report-link`, `home-studio-link`
 
 **Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`
 
@@ -114,7 +114,7 @@ All stable test selectors added to the app:
 
 **Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo` (every team logo in the app), `custom-team-edit-button`, `custom-team-delete-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`, `export-all-teams-button`, `export-team-button`, `import-teams-file-input`, `import-teams-success`, `import-teams-error`, `teams-duplicate-banner`, `teams-duplicate-confirm-button`, `teams-duplicate-cancel-button`
 
-**Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `custom-team-save-error-hint`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `uniform-home`, `uniform-road`, `uniform-3d-toggle`, `uniform-model`
+**Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `custom-team-save-error-hint`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `uniform-home`, `uniform-road`, `uniform-3d-toggle`, `uniform-model`
 
 **In-game controls (GameControls / SavesModal):** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `import-save-textarea`, `import-save-button`, `back-to-home-button`, `new-game-button` (visible only after FINAL), `game-seed`
 
@@ -177,7 +177,28 @@ Pull requests start these workflows only while they point at `master`. A pull re
 
 A draft runs only `lint` and `ci` (unit tests and build). The browser tests, the 3D tests, the photo booth and the snapshot updates start when it leaves draft, and stop when it goes back to draft. While they are skipped, the required browser tests don't report, so the pull request can't merge on a run that tested nothing. That relies on the test groups being a matrix: GitHub counts a skipped job with a fixed name as passed. So don't add this rule to `lint`, `ci` or any other required job with a fixed name.
 
-A pull request that changes only documents runs `lint`, which checks their formatting. The `ci` and `playwright-e2e` jobs still start and pass, because GitHub blocks a merge while a required check hasn't reported, but they skip the tests and the build. `scripts/docs-only.mjs` decides, over the whole pull request. Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, except for a README and a `docs/` folder at the top of a package or of `help-site/`. Nor does `docs/broadcast/assets.md`, which a unit test reads. `master` always runs everything.
+A pull request runs only the checks that its changes call for. `scripts/what-to-check.mjs` decides, over the whole pull request:
+
+| What changed                                     | Package tests                      | The app's unit tests                             | Browser tests |
+| ------------------------------------------------ | ---------------------------------- | ------------------------------------------------ | ------------- |
+| Code in `packages/*/src`                         | That package and those that use it | Those that import, directly or not, what changed | Yes           |
+| Another file of a package                        | That package and those that use it | All                                              | Yes           |
+| Only a package's `*.testHelper.ts`               | That package and those that use it | Those that import, directly or not, what changed | No            |
+| Only the unit tests of a package                 | That package                       | None                                             | No            |
+| `src/`, `public/`                                | None                               | All                                              | Yes           |
+| Only unit tests in `src/`                        | None                               | All                                              | No            |
+| `e2e/tests/`, `e2e/utils/`, `help-site/`         | None                               | None                                             | Yes           |
+| `.github/ISSUE_TEMPLATE/`                        | None                               | All                                              | No            |
+| Only documents                                   | None                               | None                                             | No            |
+| Anything else, such as `yarn.lock` or a workflow | All                                | All                                              | Yes           |
+
+A pull request that changes several of these gets the checks of each. `lint` always runs all of it, and `build` always builds the app, except for documents. The 3D tests and the photo booth have their own lists, the `paths` in their workflows. `master` always runs everything.
+
+The required `build` and browser jobs still start and pass when there is nothing for them to do, because GitHub blocks a merge while a required check hasn't reported. When only the tests that import a change run, the app's coverage isn't counted, because neither its code nor its tests changed. A package can still move it a little; `master` counts it.
+
+A new package needs nothing here: who uses it is read from each `package.json`. Unit tests in `src/__tests__/what-to-check.test.ts`, which `lint` runs too, guard what the table relies on: the code of a package uses nothing from outside its folder and names the packages it imports, and the app's tests don't read package code, browser tests or the help site as files.
+
+Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, except for a README and a `docs/` folder at the top of a package or of `help-site/`. Nor does `docs/broadcast/assets.md`, which a unit test reads.
 
 ---
 

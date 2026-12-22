@@ -45,6 +45,17 @@ it("counts a question once when it is drawn again or answered in two steps", () 
   expect(sendEvent.mock.calls[0][1]).toEqual({ shown: 1, answered: 1, passed: 0, timed_out: 0 });
 });
 
+it("counts a second question of the same kind at the same pitch", () => {
+  decisions.decisionShown("steal");
+  decisions.decisionEnded("passed");
+  decisions.decisionGone();
+  decisions.decisionShown("steal");
+  decisions.decisionGone(); // Still open, so drawing it again is no new question.
+  decisions.decisionShown("steal");
+  decisions.reportDecisions();
+  expect(sendEvent.mock.calls[0][1]).toMatchObject({ shown: 2, passed: 1 });
+});
+
 it("reports when the page is hidden or closed", () => {
   decisions.decisionShown("a");
   vi.spyOn(document, "hidden", "get").mockReturnValue(true);

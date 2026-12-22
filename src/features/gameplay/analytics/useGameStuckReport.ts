@@ -5,6 +5,7 @@ import { sendEvent } from "@shared/utils/analytics";
 
 /** The slowest pitch, its announcement and a change of sides together take far less. */
 export const STUCK_AFTER_MS = 60_000;
+const CHECK_MS = 5_000;
 
 /**
  * Reports a Classic game that stopped by itself, once per place where it stops. 3D has its own
@@ -18,10 +19,18 @@ export const useGameStuckReport = (playing: boolean, pitchKey: number | undefine
   const reported = React.useRef<number | null | undefined>(null);
   React.useEffect(() => {
     if (!watched || reported.current === pitchKey) return;
-    const timer = window.setTimeout(() => {
+    let waited = 0;
+    let checkedAt = performance.now();
+    const timer = window.setInterval(() => {
+      // A computer that slept, or a page that stood still, wasn't waiting for a pitch.
+      const late = performance.now() - checkedAt > 2 * CHECK_MS;
+      checkedAt = performance.now();
+      waited = late ? 0 : waited + CHECK_MS;
+      if (waited < STUCK_AFTER_MS) return;
+      window.clearInterval(timer);
       reported.current = pitchKey;
       sendEvent("game_stuck");
-    }, STUCK_AFTER_MS);
-    return () => window.clearTimeout(timer);
+    }, CHECK_MS);
+    return () => window.clearInterval(timer);
   }, [watched, pitchKey]);
 };

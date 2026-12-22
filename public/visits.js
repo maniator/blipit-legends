@@ -38,8 +38,9 @@
   const agent = navigator.userAgent;
   const isRobot = navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(agent);
   const isLeftOut = count === "off" || (!isTest && (isRobot || environment === "preview"));
-  // Vercel Analytics asks this before it sends anything, in the game and on the help pages.
-  window.webAnalyticsBeforeSend = (event) => (isLeftOut ? null : event);
+  // Vercel Analytics asks this before it sends anything, in the game and on the help pages. It
+  // can't mark a test, so tests stay out of it.
+  window.webAnalyticsBeforeSend = (event) => (isLeftOut || isTest ? null : event);
   if (isLeftOut) return;
 
   // Google Analytics, used until December 2026, left cookies that would stay for two years.

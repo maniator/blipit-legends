@@ -1,6 +1,10 @@
 import * as React from "react";
 
-import { decisionEnded, decisionShown } from "@feat/gameplay/analytics/managerDecisions";
+import {
+  decisionEnded,
+  decisionGone,
+  decisionShown,
+} from "@feat/gameplay/analytics/managerDecisions";
 import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import { Strategy, useGameContext } from "@feat/gameplay/context/index";
 import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
@@ -148,6 +152,7 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy, countdownPaus
     if (!pendingDecision) {
       setSecondsLeft(DECISION_TIMEOUT_SEC);
       closeManagerNotification();
+      decisionGone();
       return;
     }
     appLog.log("pendingDecision set:", pendingDecision.kind);

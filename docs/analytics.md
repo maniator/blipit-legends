@@ -25,7 +25,7 @@ Every event also carries the release that sent it (`version`, the number in `pac
 | `league_finished`   | The last game of a season has been played                                                    | `teams`, `games`                                                                                                                    |
 | `league_abandoned`  | A season is given up                                                                         | `teams`, `games`, `played_percent`                                                                                                  |
 | `team_saved`        | A custom team is saved, or teams are imported (once per file)                                | `how` (`new`, `edit`, `import`)                                                                                                     |
-| `save_failed`       | The player was told that a save can't be opened, imported or exported                        | `action` (`open`, `import`, `export`), `reason` (`missing`, `newer`, `damaged`, `no_engine`, `missing_team`, `unreadable`, `other`) |
+| `save_failed`       | A save could not be opened, imported or exported                                             | `action` (`open`, `import`, `export`), `reason` (`missing`, `newer`, `damaged`, `no_engine`, `missing_team`, `unreadable`, `other`) |
 
 - `came_from` says whether a page load is an arrival. The first page of a load goes by the site before it, and a page that is loaded again counts as a move inside the site. Pages opened later in the same load are always `game`.
 - `seconds` is the time so far in this page load during which a game was running where the player could see it, in Classic or 3D. Paused, finished and hidden games don't count; a decision that waits for an answer does. The event is sent again each time the page is hidden, so use the highest number of a visit and never add them up. `final` says that the page was closing when this was sent. Many pages, most of all on phones, are hidden first and closed later without another report, so don't count closed pages with it.
@@ -34,10 +34,10 @@ Every event also carries the release that sent it (`version`, the number in `pac
 
 League games simulated without being opened are not counted as games.
 
-- `engine` says which engine plays the game. `continued` says that the game was opened again, from a save or after the page was reloaded.
-- `manager_decisions` counts the questions Manager Mode asked since the last such report, and is sent when a game ends or is left and when the page is hidden. Add the numbers up. A question can be shown in one report and answered in the next.
+- `engine` says which engine plays the game. `continued` says that the game was opened again, from a save or after the page was reloaded. A game reloaded before its first save was stored starts over, which is another start.
+- `manager_decisions` counts the questions Manager Mode asked since the last such report, and is sent when a game ends or is left and when the page is hidden. Add the numbers up. A question can be shown in one report and answered in the next. One that is dropped, because Manager Mode was switched off, has no outcome, and a reload shows it once more.
 - `games` is how many each team plays before any playoffs. A season that ends in another tab is reported there. Seasons finished or given up before this was added have no `league_started`.
-- `save_failed` is about what the player was told. A game that is open in another tab is no failure. `open` includes the game that goes on by itself after a reload.
+- `save_failed` is about what the player tried to do. A game that is open in another tab is no failure. `open` includes the game that goes on by itself after a reload.
 - `game_stuck` is sent once per place where a game stops, only while the page can be seen. 3D has `broadcast_stuck`.
 
 ## Tests and AI visits
@@ -46,7 +46,7 @@ The owner decided on 2026-12-22 that visits by tests and AI don't count. `public
 
 - An automated browser sends nothing on any site, nor does a robot. A preview or a local build sends nothing.
 - `?count=off` on any page sends nothing from that browser tab until it is closed, on every page of that site. An AI or a tester who uses an ordinary browser opens the live and the staging site with it, in every new tab.
-- `?count=test` does the opposite for that tab: it counts even an automated browser or a preview, with the true `environment` and with `is_test: true`. Add `&utm_source=setup_` and a word. Use it only to check the counting itself, in as few visits as that takes. It never overrides a browser that asks not to be tracked. Leave `is_test` out of every chart about players.
+- `?count=test` does the opposite for that tab: it counts even an automated browser or a preview, with the true `environment` and with `is_test: true`. Add `&utm_source=setup_` and a word. Use it only to check the counting itself, in as few visits as that takes. It never overrides a browser that asks not to be tracked. Leave `is_test` out of every chart about players. Vercel Analytics can't mark a test, so it never counts one.
 - Both are kept in `sessionStorage`, so they never switch counting off for the person whose browser it is.
 
 ## Reading the numbers

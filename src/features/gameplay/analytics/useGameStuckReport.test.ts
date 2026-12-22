@@ -47,6 +47,16 @@ it("says nothing while pitches come, or while the game waits for somebody", () =
   expect(sendEvent).not.toHaveBeenCalled();
 });
 
+it("starts over when the computer slept", () => {
+  watch();
+  pass(STUCK_AFTER_MS - 5_000);
+  vi.setSystemTime(Date.now() + 3_600_000);
+  const awake = performance.now();
+  vi.spyOn(performance, "now").mockImplementation(() => awake + 3_600_000);
+  pass(5_000);
+  expect(sendEvent).not.toHaveBeenCalled();
+});
+
 it("says nothing about a game that nobody can see", () => {
   vi.spyOn(document, "hidden", "get").mockReturnValue(true);
   watch();

@@ -121,7 +121,7 @@ describe("drawCapLetter", () => {
 
   // Each path is a part only that drawing has.
   it.each([
-    ["Fresno", "Foxes", "M8 72C4 92"],
+    ["Fresno", "Foxes", "M62 95C30 100"],
     ["Albany", "Wolves", "M4 -26C7 -34"],
     ["Boise", "Bison", "M-29 8C-33 -10"],
     ["Tulsa", "Bulls", "M10 -24C20 -22"],

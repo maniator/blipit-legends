@@ -63,6 +63,7 @@ describe("useImportSave", () => {
     ["Cannot import save: 1 custom team used by this save is not installed", "missing_team"],
     ["This save was created with a newer version of the app. Update first to import.", "newer"],
     ["This save was created with a newer ruleset. Update the app first.", "newer"],
+    ["Unsupported save version: 9", "newer"],
     ["Save signature mismatch — file may be corrupted or from a different app", "damaged"],
     ["Invalid JSON", "damaged"],
     ["Something about the Springfield Isotopes", "other"],

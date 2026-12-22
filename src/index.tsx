@@ -11,6 +11,7 @@ import { startRecordingIfAllowed } from "@feat/recording/recording";
 import StudioIntro from "@shared/components/StudioIntro";
 import { theme } from "@shared/theme";
 import { appLog } from "@shared/utils/logger";
+import { titlePages } from "@shared/utils/pageTitles";
 import { reportPages } from "@shared/utils/reportPages";
 import { initSeed } from "@shared/utils/rng";
 import { Analytics } from "@vercel/analytics/react";
@@ -21,6 +22,7 @@ import { router } from "./router";
 
 followEngineLink();
 initSeed();
+titlePages(router);
 reportPages(router);
 startRecordingIfAllowed();
 

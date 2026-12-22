@@ -1,13 +1,14 @@
 import * as React from "react";
 
 import InstalledAppOffer from "@feat/broadcast/components/InstalledAppOffer";
+import { HELP_HOME } from "@feat/help/helpAddress";
 import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
 import { sendEvent } from "@shared/utils/analytics";
 import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
-import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SecondaryQuietBtn, SectionLabel } from "./styles"; // prettier-ignore
+import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SectionLabel } from "./styles"; // prettier-ignore
 
 type Props = {
   onNewGame: () => void;
@@ -115,9 +116,19 @@ const HomeScreen: React.FunctionComponent<Props> = ({
         <Icon name="teams" /> Manage Teams
       </SecondaryBtn>
       {onHelp && (
-        <SecondaryQuietBtn onClick={onHelp} data-testid="home-help-button">
+        // A link, so that search engines find the help from here.
+        <QuietLinkBtn
+          href={HELP_HOME}
+          onClick={(event) => {
+            // The browser opens a new tab or window by itself.
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onHelp();
+          }}
+          data-testid="home-help-button"
+        >
           <Icon name="help" /> How to Play
-        </SecondaryQuietBtn>
+        </QuietLinkBtn>
       )}
       {onContact && (
         <>

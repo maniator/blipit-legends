@@ -287,7 +287,7 @@ describe("LeagueSetupWizard, the season's length", () => {
     const managed = (await db.teams.findOne(season.userCustomTeamId!).exec())!;
     expect(`${managed.city} ${managed.name}`).toBe(label);
     expect(await db.seasonGames.find().exec()).toHaveLength(480);
-  }, 30_000);
+  });
 
   it("goes back to eight teams, and asks again who to manage", async () => {
     openWizard(1, {
@@ -362,7 +362,7 @@ describe("LeagueSetupWizard, divisions", () => {
     const teams = await db.teams.findByIds(division.teamIds).exec();
     const stored = division.teamIds.map((id) => customTeamToDisplayName(teams.get(id)!));
     expect(stored).toEqual(harbor);
-  }, 30_000);
+  });
 
   it("lets go of a team, and picks another of the same division instead", async () => {
     openDivisions();

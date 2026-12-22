@@ -801,6 +801,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
     if (!pendingLoadSave.stateSnapshot) {
       // No snapshot available — clear the pending state but don't restore.
+      reportSaveFailed("open", "damaged");
       setNothingToContinue(true);
       onConsumePendingLoad?.();
       return;

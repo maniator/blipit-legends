@@ -106,7 +106,7 @@ it.each([
   expect(sent()).toHaveLength(1);
   expect(sent()[0].properties.environment).toBe(environment);
   expect(sent()[0].properties.is_test).toBe(isTest);
-  expect(page.webAnalyticsBeforeSend!({ url })).toEqual({ url });
+  expect(page.webAnalyticsBeforeSend!({ url })).toEqual(isTest ? null : { url });
 });
 
 it("remembers ?count for the tab only, until the other word is used", () => {

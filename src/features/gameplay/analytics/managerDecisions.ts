@@ -30,6 +30,11 @@ export const decisionShown = (question: string): void => {
   counts.shown += 1;
 };
 
+/** No question is on screen, so the next one is new even at the same pitch. */
+export const decisionGone = (): void => {
+  if (!isOpen) current = undefined;
+};
+
 export const decisionEnded = (how: Ending): void => {
   if (!isOpen) return;
   isOpen = false;

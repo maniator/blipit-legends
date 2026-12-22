@@ -1,13 +1,16 @@
-import type { BoothLine, Energy } from "@feat/broadcast/booth/types";
+import type { BoothLine, BoothRequest, Energy } from "@feat/broadcast/booth/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
-import type { BattedBall, Booth, PitchSpot } from "./context";
-import { pbp, PRIORITY } from "./context";
+import * as closePitch from "./closePitch";
+import type { BattedBall, Booth } from "./context";
+import { pbp, PRIORITY, reply } from "./context";
 import { positionWord, spokenPlayer } from "./names";
 import { CONTACT, FLIGHT_RADIO } from "./phrases/contact";
 import * as PITCH from "./phrases/pitches";
 import * as RES from "./phrases/results";
+import type { Whereabouts } from "./pitchSpot";
+import { whereabouts } from "./pitchSpot";
 import type { Tokens } from "./tokens";
 import { countWords, flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
@@ -86,7 +89,12 @@ export const settledState = (event: PitchEvent | StealEvent): State => {
   };
 };
 
-const countCall = (booth: Booth, event: PitchEvent, tokens: Tokens): BoothLine[] => {
+const countCall = (
+  booth: Booth,
+  event: PitchEvent,
+  tokens: Tokens,
+  where: Whereabouts,
+): BoothLine[] => {
   const { deck, style } = booth;
   const { before, after, outcome } = event;
   const radio = style === "radio";
@@ -105,7 +113,7 @@ const countCall = (booth: Booth, event: PitchEvent, tokens: Tokens): BoothLine[]
   const same = before.balls === after.balls && before.strikes === after.strikes;
   const bank = full && !same ? PITCH.FULL_COUNT : radio ? [...plain, ...extra] : plain;
   const text = deck.draw(
-    bank,
+    bank.filter(where.allows),
     {
       ...tokens,
       count: countWords(after.balls, after.strikes),
@@ -193,7 +201,7 @@ const pitchTokens = (
   view: BoothView,
   event: PitchEvent,
   ball?: BattedBall,
-  spot?: PitchSpot,
+  { spot, dirt, corner }: Partial<Whereabouts> = {},
 ): Tokens => {
   const words = event.pitchType ? PITCH.PITCH_WORDS[event.pitchType] : [];
   const scored = event.moves.filter((m) => m.to === "home" && m.from !== "batter");
@@ -213,7 +221,7 @@ const pitchTokens = (
     ...ballTokens(ball),
     fielder,
     pitch: words[Math.floor(booth.deck.roll("pitch") * words.length)],
-    outNumber: OUT_NUMBER[view.state.outs] || undefined,
+    outNumber: (!booth.outsFollow && OUT_NUMBER[view.state.outs]) || undefined,
     runs: spell(event.runs),
     scorer: complete && known.length === 1 ? known[0] : undefined,
     scorers: complete && known.length > 1 ? listOf(known) : undefined,
@@ -228,7 +236,8 @@ const pitchTokens = (
     ifNoRuns: flag(event.runs === 0),
     ifEmpty: flag(!event.before.baseLayout.some(Boolean)),
     ifMiddle: flag(spot === "middle"),
-    ifCorner: flag(spot !== undefined && spot !== "middle"),
+    ifCorner: flag(corner),
+    ifDirt: flag(dirt),
   };
 };
 
@@ -272,12 +281,19 @@ const callEnergy = (event: PitchEvent): Energy => {
 export const pitchResult = (
   booth: Booth,
   event: PitchEvent,
-  ball?: BattedBall,
-  spot?: PitchSpot,
+  request: BoothRequest,
 ): BoothLine[] => {
+  const { ball, close, shownAgain } = request;
   const view = buildView(settledState(event));
-  const tokens = pitchTokens(booth, view, event, ball, spot);
-  if (!event.result) return countCall(booth, event, tokens);
+  const talker = event.result ? null : closePitch.wantsRemark(booth, request);
+  const where = whereabouts(event, close, !!talker || (!!close && !!shownAgain));
+  const tokens = pitchTokens(booth, view, event, ball, where);
+  if (!event.result) {
+    const call = countCall(booth, event, tokens, where);
+    if (!talker) return call;
+    const said = closePitch.remark(booth, talker, request, booth.available - secondsFor(call));
+    return call.length ? [...call, ...reply(said)] : said;
+  }
 
   const { deck, available } = booth;
   const energy = callEnergy(event);
