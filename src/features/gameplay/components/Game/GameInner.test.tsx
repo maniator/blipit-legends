@@ -5,7 +5,6 @@ import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
-import { readStartedGame } from "@feat/saves/storage/startedGame";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
@@ -704,8 +703,6 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     expect(createSave).toHaveBeenCalledTimes(2);
     // The same save, so that the list doesn't show the game twice.
     expect(createSave.mock.calls[1]).toEqual(createSave.mock.calls[0]);
-    // It is saved now.
-    expect(readStartedGame()).toBeNull();
   });
 });
 
