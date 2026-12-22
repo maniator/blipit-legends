@@ -4,12 +4,15 @@ import {
   addRelease,
   type Change,
   compareVersions,
+  decide,
+  type Moment,
   nextVersion,
   type Note,
   problemsWith,
   reachesPlayers,
   readNote,
   releaseLines,
+  withoutRelease,
 } from "../../scripts/release";
 
 const note = (level: Note["level"], ...lines: string[]): Note => ({
@@ -63,10 +66,12 @@ it("keeps every release's lines, the newest first", () => {
   );
   expect(releaseLines(second, "1.1.0")).toBe("- New bats.\n- A fix.");
   expect(releaseLines(second, "1.1")).toBe("");
+  expect(withoutRelease(second, "1.1.1")).toBe(first);
 });
 
 it("tells what players get from documents and tests", () => {
   const reach = ["src/index.tsx", "packages/engine/src/play.ts", "public/visits.js", "vercel.json"];
+  reach.push("scripts/broadcast/voices/recorded/walt.json");
   const dont = [
     "docs/analytics.md",
     "src/sw.test.ts",
@@ -87,6 +92,7 @@ describe("the check of a branch", () => {
     branch: "claude/bats",
     versionBefore: "1.1.0",
     version: "1.1.0",
+    changelog: "## 1.2.0\n\n- Bats.\n",
   };
 
   it("asks for a note only when players get something else", () => {
@@ -104,6 +110,70 @@ describe("the check of a branch", () => {
     expect(problemsWith(release, [note("patch", "Late.")])).toEqual([
       expect.stringContaining(".changes/patch.md"),
     ]);
-    expect(problemsWith({ ...release, version: "1.1.0" }, [])).toHaveLength(1);
+    expect(problemsWith({ ...release, version: "1.1.0" }, [])).not.toEqual([]);
+    expect(problemsWith({ ...release, changelog: "" }, [])).toEqual([
+      expect.stringContaining("no lines for 1.2.0"),
+    ]);
+  });
+
+  it("lets a single fix leave master's notes waiting, but not its own", () => {
+    const fix = { ...change, branch: "release/1.2.0", version: "1.2.0", addedNotes: [] };
+    expect(problemsWith(fix, [], [note("minor", "Not ready.")])).toEqual([]);
+    expect(problemsWith(fix, [], [note("patch", "Bats.")])).toEqual([
+      expect.stringContaining("delete them: .changes/patch.md"),
+    ]);
+  });
+});
+
+describe("what goes live", () => {
+  const merge: Moment = {
+    isPush: true,
+    version: "1.1.0",
+    versionBefore: "1.1.0",
+    released: ["1.0.1", "1.1.0"],
+    taggedAt: "before the push",
+    changelog: "## 1.1.0\n\n- Bats.\n\n## 1.0.1\n\n- The start.\n",
+    waiting: [note("minor", "Not ready.")],
+  };
+  const release: Moment = {
+    ...merge,
+    version: "1.2.0",
+    released: ["1.0.1", "1.1.0"],
+    taggedAt: undefined,
+    changelog: `## 1.2.0\n\n- Hats.\n\n${merge.changelog}`,
+    waiting: [note("none")],
+  };
+  const byHand: Moment = { ...release, isPush: false, versionBefore: undefined };
+
+  it("is a new version, from master or its own branch", () => {
+    expect(decide(merge).isRelease).toBe(false);
+    expect(decide(release).isRelease).toBe(true);
+    expect(decide(byHand).isRelease).toBe(true);
+  });
+
+  it("is the same release when its run is repeated, unless a newer one is out", () => {
+    const again: Moment = { ...release, taggedAt: "this commit", released: ["1.1.0", "1.2.0"] };
+    expect(decide(again).isRelease).toBe(true);
+    expect(() => decide({ ...again, released: ["1.2.0", "1.10.0"] })).toThrow("1.10.0 is out");
+  });
+
+  it("is nothing when the branch of a released fix is merged", () => {
+    const merged: Moment = { ...release, taggedAt: "another commit" };
+    expect(decide({ ...merged, released: ["1.1.0", "1.2.0"] }).isRelease).toBe(false);
+  });
+
+  it("is still the release when a later merge puts it right", () => {
+    expect(decide({ ...release, versionBefore: "1.2.0" }).isRelease).toBe(true);
+  });
+
+  it.each<[string, Moment, string]>([
+    ["work without its note in it", { ...release, waiting: merge.waiting }, "aren't in 1.2.0"],
+    ["no lines for players", { ...release, changelog: merge.changelog }, "no lines for 1.2.0"],
+    ["a number that was used", { ...release, taggedAt: "before the push" }, "never used again"],
+    ["a branch without a new number", { ...byHand, taggedAt: "another commit" }, "out already"],
+    ["a number that is too low", { ...byHand, released: ["1.3.0"] }, "Take a later number"],
+    ["a released fix left out", { ...release, released: ["1.1.0", "1.1.1"] }, "lacks it"],
+  ])("is never %s", (_what, moment, problem) => {
+    expect(() => decide(moment)).toThrow(problem);
   });
 });

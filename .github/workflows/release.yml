@@ -29,6 +29,8 @@ permissions:
 env:
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
+  # So that only the script's own words are shown.
+  NODE_OPTIONS: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
 
 # No concurrency group: GitHub keeps one waiting run per group, so a merge right after a release
 # could replace the release's run. Each run acts on its own commit only.
@@ -43,6 +45,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          # All commits and tags, but only the files that are needed.
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Use Node.js
         uses: actions/setup-node@v4
@@ -51,66 +56,39 @@ jobs:
 
       - name: See whether this is a release
         id: see
+        if: ${{ !inputs.tag }}
         env:
           BEFORE: ${{ github.event.before }}
-          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          version_of() { node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version'; }
-          version="$(version_of < package.json)"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            git fetch --quiet --depth=1 origin "$BEFORE"
-            if [ "$(git show "$BEFORE:package.json" | version_of)" = "$version" ]; then
-              echo "Not a release: blipit.net stays as it is." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-          elif [ -z "$TAG" ] && [[ "$GITHUB_REF_NAME" != release/* ]]; then
+          if [ "$GITHUB_EVENT_NAME" != push ] && [[ "$GITHUB_REF_NAME" != release/* ]]; then
             echo "::error::Run this on a release/ branch, or give the tag of a release."
             exit 1
           fi
-          echo "go=true" >> "$GITHUB_OUTPUT"
+          if ! node scripts/release.ts decide $BEFORE >> "$GITHUB_OUTPUT" 2> "$RUNNER_TEMP/why"; then
+            echo "::error::$(cat "$RUNNER_TEMP/why") blipit.net stays as it is."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/why" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Tag it
-        if: steps.see.outputs.go && !inputs.tag
-        id: tag
+        if: steps.see.outputs.release == 'true'
         env:
           VERSION: ${{ steps.see.outputs.version }}
         run: |
           set -euo pipefail
           node scripts/release.ts notes "$VERSION" > "$RUNNER_TEMP/notes.md"
-          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
-            echo "::error::CHANGELOG.md has no lines for $VERSION. Make the release with yarn release."
-            exit 1
-          fi
-          sha="$(git rev-parse HEAD)"
-          tags="$(git ls-remote --tags origin 'v*')"
-          tagged="$(awk -v ref="refs/tags/v$VERSION" '$2 == ref { print $1 }' <<< "$tags")"
-          if [ -z "$tagged" ]; then
-            newest="$({ grep -oE '[0-9]+\.[0-9]+\.[0-9]+$' <<< "$tags" || true; echo "$VERSION"; } | sort -V | tail -n 1)"
-            if [ "$newest" != "$VERSION" ]; then
-              echo "::error::$newest is already released, so $VERSION can't be."
-              exit 1
-            fi
-            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$sha" > /dev/null
-          elif [ "$tagged" != "$sha" ]; then
-            contains="$(gh api "repos/$GH_REPO/compare/$tagged...$sha" --jq .status)"
-            if [ "$contains" != ahead ]; then
-              echo "::error::v$VERSION is already another commit, $tagged. A number is never used twice."
-              exit 1
-            fi
-            # A fix that was released from its own branch has now been merged.
-            echo "v$VERSION is out already: blipit.net stays as it is." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          if ! git rev-parse --quiet --verify "refs/tags/v$VERSION" > /dev/null; then
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/v$VERSION" \
+              -f sha="$(git rev-parse HEAD)" > /dev/null
           fi
           if ! gh api "repos/$GH_REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then
             gh api "repos/$GH_REPO/releases" -f tag_name="v$VERSION" -f name="$VERSION" \
               -F body=@"$RUNNER_TEMP/notes.md" > /dev/null
           fi
-          echo "go=true" >> "$GITHUB_OUTPUT"
 
       - name: Put it live
-        if: inputs.tag || steps.tag.outputs.go
+        if: inputs.tag || steps.see.outputs.release == 'true'
         id: live
         env:
           GIT: repos/${{ github.repository }}/git
@@ -118,25 +96,27 @@ jobs:
           set -euo pipefail
           source="$(git rev-parse HEAD)"
           live="$(gh api "$GIT/ref/heads/production" --jq .object.sha)"
+          # Without .github: this token may not bring back workflows that master has changed since.
+          tree="$(jq -n --arg base "$(git rev-parse 'HEAD^{tree}')" \
+            '{base_tree: $base, tree: [{path: ".github", mode: "040000", type: "tree", sha: null}]}' |
+            gh api "$GIT/trees" --input - --jq .sha)"
           # Vercel can refuse commits by someone it doesn't know, such as this workflow.
           # scripts/buildStamp.ts reads the commit from the message.
-          commit="$(gh api "$GIT/commits" -f message="Live: ${source:0:7}" \
-            -f tree="$(git rev-parse 'HEAD^{tree}')" \
+          commit="$(gh api "$GIT/commits" -f message="Live: ${source:0:7}" -f tree="$tree" \
             -f "author[name]=$(git log -1 --format=%an)" -f "author[email]=$(git log -1 --format=%ae)" \
-            -f "parents[]=$live" -f "parents[]=$source" --jq .sha)"
+            -f "parents[]=$live" --jq .sha)"
           gh api -X PATCH "$GIT/refs/heads/production" -f sha="$commit" > /dev/null
           echo "sha=${source:0:7}" >> "$GITHUB_OUTPUT"
 
       - name: Wait until blipit.net has it
-        if: inputs.tag || steps.tag.outputs.go
+        if: inputs.tag || steps.see.outputs.release == 'true'
         env:
-          VERSION: ${{ steps.see.outputs.version }}
           SHA: ${{ steps.live.outputs.sha }}
         run: |
           for _ in $(seq 80); do
             now="$(curl -fsS "https://blipit.net/version.json?$RANDOM" || true)"
             if [ "$(jq -r '.sha // empty' <<< "$now" 2> /dev/null)" = "$SHA" ]; then
-              echo "$VERSION ($SHA) is live." >> "$GITHUB_STEP_SUMMARY"
+              echo "$(jq -r .version <<< "$now") ($SHA) is live." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 15

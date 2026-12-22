@@ -116,14 +116,16 @@ The game has one version, `major.minor.patch`, in `package.json`. Everything els
 3. Read the new lines, name the branch `release/<version>`, commit and open the pull request. Nothing else goes into it.
 4. Merge it. The Release workflow tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
 
-Have one release open at a time. If a pull request with a note is merged meanwhile, make the release again.
+Have one release open at a time. If a pull request with a note is merged before it, merge `master` into the release and run `yarn release` again: it adds the new lines to the same release. Once the release is merged, the workflow refuses to put it live while a note is waiting; the way out is the same, on a new `release/` branch.
+
+Don't revert a release pull request, since its number is used. Revert the change that caused the trouble and release that.
 
 **To release a single fix** while `master` holds work that isn't ready:
 
-1. Start a branch `release/<version>` from the tag that is live, bring in the fix and its note, and run `yarn release`.
+1. Start a branch `release/<version>` from the tag that is live, bring in the fix and its note, and run `yarn release`. It takes a number after the newest release, even when an older one was put back.
 2. Open a pull request to `master`, and wait for its checks.
 3. Run the Release workflow on that branch (Actions, Release, "Run workflow"). It goes live without the rest.
-4. Merge the pull request, so that `master` has the fix, the version and the changelog too. The workflow sees the tag and changes nothing.
+4. Merge the pull request, so that `master` has the fix, the version and the changelog too. If the fix was on `master` already, delete its note there in the same pull request, or players read it twice. The workflow sees the tag and changes nothing. The next release is refused until this is merged, because it would take the fix away again.
 
 **To put an older release back**, run the Release workflow with its tag, such as `v1.2.0`. Don't when a release since then changed how saves are stored (a schema `version` in `src/storage`): older code can't open newer saves. Release a fix instead.
 
