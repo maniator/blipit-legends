@@ -28,9 +28,12 @@ import {
   sanitizeManagerDecisionValues,
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
-import { SaveNewGameContext, useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
+import {
+  NewEngineContext,
+  SaveNewGameContext,
+  useIsNewEngineGame,
+} from "@feat/gameplay/context/newEngine";
 import { PresentationProvider } from "@feat/gameplay/context/presentation";
-import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { useTellGameMoment } from "@feat/gameplay/hooks/useTellGameMoment";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
@@ -507,8 +510,9 @@ const GameInner: React.FunctionComponent<Props> = ({
     void showSave(rxAutoSave);
   }, [rxAutoSave, customTeamsLoading, showSave]);
 
-  // Where the new engine is switched on but could not be loaded, or can't play these teams,
-  // today's engine plays. So who saves a game is known once it has started.
+  // The old engine only plays where the new one could not be loaded, or can't play these teams.
+  // So who saves a game is known once it has started.
+  const newEngine = React.useContext(NewEngineContext);
   const isNewEngineGame = useIsNewEngineGame();
   const saveStartedRef = React.useRef<((isNew: boolean) => void) | null>(null);
   React.useEffect(() => {
@@ -535,7 +539,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       seasonGameId,
       umpires,
     } = start;
-    const onNewEngine = isNewEngineOn();
+    const onNewEngine = newEngine !== null;
     leaveGameBeingSaved();
     markOtherGameStarted();
     setNotOpened(null);

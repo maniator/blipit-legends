@@ -1,7 +1,6 @@
 import "fake-indexeddb/auto";
 
 import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
-import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -120,7 +119,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  localStorage.clear();
   await db.close();
 });
 
@@ -152,7 +150,6 @@ describe("loadGameBreakdown", () => {
   }, 60_000);
 
   it("adds up for skipped games on the new engine, with errors and its own winner and loser", async () => {
-    localStorage.setItem(NEW_ENGINE_KEY, "1");
     const ids = ["sgA", "sgB", "sgC", "sgD"];
     for (const id of ids) await addGame(id);
     for (const id of ids) {

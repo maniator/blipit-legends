@@ -1,11 +1,9 @@
 import * as React from "react";
 
 import { resolveCustomIdsInString } from "@feat/customTeams/adapters/customTeamAdapter";
-import { hasEngineGames } from "@feat/engineGames/storage/engineSaves";
 import type { GameAction } from "@feat/gameplay/context/index";
 import { GameProviderWrapper } from "@feat/gameplay/context/index";
 import type { NewEngine } from "@feat/gameplay/context/newEngine";
-import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { cancelAnnouncements } from "@feat/gameplay/utils/announce";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
@@ -53,19 +51,16 @@ const Game: React.FunctionComponent<Props> = ({
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
-  // The new engine is only downloaded where it is switched on, or has saved games. Undefined
-  // until that is known and done.
+  // Undefined until the new engine is loaded, null when that failed.
   const [newEngine, setNewEngine] = React.useState<NewEngine | null | undefined>(undefined);
   React.useEffect(() => {
-    if (!db) return;
-    Promise.resolve(isNewEngineOn() || hasEngineGames(db))
-      .then((isNeeded) => (isNeeded ? import("@feat/gameplay/engineAdapter") : null))
-      .then((loaded) => setNewEngine(loaded?.newEngine ?? null))
+    import("@feat/gameplay/engineAdapter")
+      .then((loaded) => setNewEngine(loaded.newEngine))
       .catch((err: unknown) => {
-        appLog.error("The new engine could not be loaded, so today's engine plays:", err);
+        appLog.error("The new engine could not be loaded, so the old engine plays:", err);
         setNewEngine(null);
       });
-  }, [db]);
+  }, []);
 
   // Cancel any in-flight TTS when the game page unmounts (e.g. user navigates away).
   React.useEffect(() => {

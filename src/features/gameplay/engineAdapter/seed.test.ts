@@ -1,30 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { startNewEngineGame } from "@test/helpers/newEngine";
 
-import { isNewEngineOn, NEW_ENGINE_KEY, readableSeed } from "./switch";
+import { readableSeed } from "./seed";
 
 const seedOf = (text: string) => parseInt(readableSeed(text), 36);
-
-describe("the switch for the new engine", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    localStorage.clear();
-  });
-
-  it("is off unless it was turned on", () => {
-    expect(isNewEngineOn()).toBe(false);
-    localStorage.setItem(NEW_ENGINE_KEY, "1");
-    expect(isNewEngineOn()).toBe(true);
-  });
-
-  it("is off where the browser keeps nothing", () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-    expect(isNewEngineOn()).toBe(false);
-  });
-});
 
 describe("seeds", () => {
   it.each(["9ix", " 9IX ", "1z141z3", "0", ""])("keeps %j, which the app made itself", (seed) => {
@@ -32,7 +12,20 @@ describe("seeds", () => {
   });
 
   it("makes any other text a seed of its own, always the same one", () => {
-    const texts = ["review-1", "review-2", "review 1", "yankees-red-sox", "zzzzzzz", "⚾"];
+    const texts = [
+      "review-1",
+      "review-2",
+      "review 1",
+      "yankees-red-sox",
+      "zzzzzzz",
+      "worldseries2026",
+      "worldseries2027",
+      "a".repeat(300),
+      "b".repeat(300),
+      "-5",
+      "5",
+      "⚾",
+    ];
     const seeds = texts.map(seedOf);
     expect(new Set(seeds).size).toBe(texts.length);
     for (const seed of seeds) {

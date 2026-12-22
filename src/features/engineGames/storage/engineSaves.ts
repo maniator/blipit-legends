@@ -45,10 +45,6 @@ export const engineGamesAsSaves = (records: EngineGameRecord[]): SaveRecord[] =>
 export const listEngineSaves = async (db: BallgameDb): Promise<SaveRecord[]> =>
   engineGamesAsSaves(await findStoredDocs(db.engineGames, { seasonGameId: "" }));
 
-/** Whether any game on the new engine is stored. */
-export const hasEngineGames = async (db: BallgameDb): Promise<boolean> =>
-  (await db.engineGames.findOne().exec()) !== null;
-
 /** Deletes a game and its events, if it is there. */
 export const removeEngineGame = async (db: BallgameDb, id: string): Promise<void> => {
   const removeHalves = async () => {

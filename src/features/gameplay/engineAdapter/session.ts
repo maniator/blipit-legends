@@ -31,6 +31,7 @@ import {
 } from "./lines";
 import type { Play } from "./play";
 import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
+import { withNineSpots } from "./lineups";
 import { decisionFor, percent, replyTo } from "./prompts";
 import type { Session } from "./sessionType";
 import { setupFrom, type Side } from "./teams";
@@ -301,7 +302,8 @@ const act = (session: Session, action: GameAction): NewGameStep => {
   return teller.finish();
 };
 
-const start = (state: State, seed: number): Session => {
+const start = (teams: State, seed: number): Session => {
+  const state = withNineSpots(teams);
   const running = startRunning(createGame(setupFrom(state, seed)));
   return { running, view: show(state, running), closed: [] };
 };

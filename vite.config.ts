@@ -44,7 +44,6 @@ export default defineConfig(({ mode }) => ({
             )
           )
             return "assets/broadcast/[name]-[hash].js";
-          if (has(/\/packages\/engine\/src\//)) return "assets/new-engine/[name]-[hash].js";
           return "assets/[name]-[hash].js";
         },
         manualChunks(id) {
@@ -108,8 +107,6 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
-          // The new engine is behind a hidden switch for now, so players don't download it.
-          "assets/new-engine/**",
           "**/*.worker-*.js",
           "broadcast/**",
           // Pagefind also writes ready-made search boxes, which the help does not use.
