@@ -5,6 +5,7 @@ import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import * as progressModule from "@feat/leagues/storage/seasonGameProgress";
+import { readStartedGame } from "@feat/saves/storage/startedGame";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
@@ -687,15 +688,104 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
         ),
       );
     const { unmount } = await renderGame(pendingSetup);
+    const firstStart = readStartedGame();
     unmount();
 
-    createSave.mockResolvedValue("save_new");
     await renderGame();
+
+    // The same career stats id too, so that the game counts once.
+    expect(firstStart?.gameInstanceId).toBeTruthy();
+    expect(readStartedGame()).toEqual(firstStart);
 
     expect(rngModule.reinitSeed).toHaveBeenCalledWith("9ix");
     expect(createSave).toHaveBeenCalledTimes(2);
     // The same save, so that the list doesn't show the game twice.
     expect(createSave.mock.calls[1]).toEqual(createSave.mock.calls[0]);
+  });
+
+  describe("when another game takes its place before its save is made", () => {
+    const loadedSave = {
+      ...makeAutoSaveSlot(),
+      id: "save_loaded",
+      stateSnapshot: {
+        state: makeState({ inning: 6, teams: ["Mets", "Yankees"] as [string, string] }),
+        rngState: 99,
+      },
+    } as SaveRecord;
+
+    const startUnsavedGame = async () => {
+      let finishSaving = (_id: string) => {};
+      const createSave = vi.fn(() => new Promise<string>((resolve) => (finishSaving = resolve)));
+      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+      vi.mocked(useSaveStore).mockReturnValue({
+        saves: [loadedSave],
+        createSave,
+        appendEvents: vi.fn(),
+        updateProgress: vi.fn(),
+        deleteSave: vi.fn(),
+        exportRxdbSave: vi.fn(),
+        importRxdbSave: vi.fn(),
+      });
+      const { SaveStore } = await import("@feat/saves/storage/saveStore");
+      vi.mocked(SaveStore.updateProgress).mockClear();
+      let endGame = () => {};
+      const EndGame: React.FunctionComponent = () => {
+        const { dispatch, dispatchLog: _dl, log: _l, ...state } = useGameContext();
+        endGame = () => dispatch({ type: "restore_game", payload: { ...state, gameOver: true } });
+        return null;
+      };
+      const game = (props: React.ComponentProps<typeof GameInner>) => (
+        <GameProviderWrapper>
+          <EndGame />
+          <GameInner {...props} />
+        </GameProviderWrapper>
+      );
+      const view = await act(async () => render(game({ pendingGameSetup: pendingSetup })));
+      const started = readStartedGame();
+      expect(started).not.toBeNull();
+      return {
+        started,
+        updateProgress: vi.mocked(SaveStore.updateProgress),
+        show: (props: React.ComponentProps<typeof GameInner>) =>
+          act(async () => view.rerender(game(props))),
+        endGame: () => act(async () => endGame()),
+        finishSaving: () => act(async () => finishSaving("save_new")),
+        unmount: view.unmount,
+      };
+    };
+
+    it("saves each game under its own id when a save is loaded", async () => {
+      const { started, updateProgress, show, finishSaving, unmount } = await startUnsavedGame();
+      await show({ pendingLoadSave: loadedSave });
+      expect(readStartedGame()).toBeNull();
+
+      await finishSaving();
+      const saved = updateProgress.mock.calls.filter(([id]) => id === "save_new");
+      expect(saved).toHaveLength(1);
+      const [, , left] = saved[0];
+      expect(left?.stateSnapshot?.state).toMatchObject({
+        inning: 1,
+        gameInstanceId: started?.gameInstanceId,
+      });
+
+      unmount();
+      const [lastId, , last] = updateProgress.mock.lastCall!;
+      expect(lastId).toBe("save_loaded");
+      expect(last?.stateSnapshot?.state.inning).toBe(6);
+    });
+
+    it("saves the old game, not an empty one, after New Game", async () => {
+      const { started, updateProgress, endGame, finishSaving } = await startUnsavedGame();
+      await endGame();
+      await act(async () => fireEvent.click(screen.getByTestId("new-game-button")));
+
+      await finishSaving();
+      expect(updateProgress.mock.calls[0][2]?.stateSnapshot?.state).toMatchObject({
+        gameOver: true,
+        teams: [pendingSetup.awayTeam, pendingSetup.homeTeam],
+        gameInstanceId: started?.gameInstanceId,
+      });
+    });
   });
 });
 

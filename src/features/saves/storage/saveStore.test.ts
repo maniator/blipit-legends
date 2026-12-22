@@ -95,15 +95,25 @@ describe("SaveStore.createSave", () => {
   });
 
   it("gives both visits one save when the player leaves and returns while it is made", async () => {
+    // With the list full, making room must not push out two saves or fail the second visit.
+    for (const id of ["save_a", "save_b", "save_c"]) await store.createSave(makeSetup(), { id });
     const create = () => store.createSave(makeSetup(), { id: "save_twice" });
     await expect(Promise.all([create(), create()])).resolves.toEqual(["save_twice", "save_twice"]);
-    expect(await store.listSaves()).toHaveLength(1);
+    const ids = (await store.listSaves()).map((save) => save.id);
+    expect(ids).toHaveLength(3);
+    expect(ids).toContain("save_twice");
+  });
+
+  it("keeps the last of two progress writes that overlap", async () => {
+    const id = await store.createSave(makeSetup());
+    await Promise.all([store.updateProgress(id, 1), store.updateProgress(id, 2)]);
+    expect((await store.listSaves())[0].progressIdx).toBe(2);
   });
 
   it("stops keeping the started game with its first snapshot, whichever write that is", async () => {
     const id = await store.createSave(makeSetup());
     const setup = { seed: "a", playerOverrides: {} } as StartedGame["setup"];
-    keepStartedGame({ saveId: id, setup });
+    keepStartedGame({ saveId: id, gameInstanceId: "game_1", setup });
     await store.updateProgress(id, 1, { scoreSnapshot: { away: 0, home: 0 } });
     expect(readStartedGame()?.saveId).toBe(id);
     await store.updateProgress(id, 200, {
