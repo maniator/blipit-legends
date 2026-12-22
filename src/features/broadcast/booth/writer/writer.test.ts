@@ -10,6 +10,8 @@ import type { SpokenBeat } from "../testing/transcript";
 import { asScript, makeNamedMatchup, narrate } from "../testing/transcript";
 import { BANTER } from "./banter/index";
 import { createCommentaryWriter, fitToTime } from "./index";
+import { CONTACT } from "./phrases/contact";
+import * as RES from "./phrases/results";
 import { countWords, scoreWords } from "./tokens";
 import { estimateSeconds, spell } from "./words";
 
@@ -257,5 +259,19 @@ describe("when time is short", () => {
     const long = say("This is a remark that goes on for a good deal longer than there is time.", 2);
     const kept = fitToTime([long, say("Ha!", 4, true), say("So.", 4, true), say("Ball.", 6)], 3);
     expect(kept.map((l) => l.text)).toEqual(["Ball."]);
+  });
+});
+
+describe("calls made once the play is over", () => {
+  it("tells what happened, not what is about to", () => {
+    const soon =
+      /here comes the runner|on the way|is going to|going to be|still rolling|is coming/i;
+    const over = [...Object.values(RES.RESULT).flat(), ...RES.WALK_OFF, ...RES.STEAL.safe];
+    expect(over.filter((words) => soon.test(words))).toEqual([]);
+  });
+
+  it("runs on to the place without a comma, which the recorded voice makes a stop", () => {
+    const banks = [...Object.values(CONTACT), ...Object.values(RES.RESULT)].flat();
+    expect(banks.filter((words) => /, \{toward/.test(words))).toEqual([]);
   });
 });

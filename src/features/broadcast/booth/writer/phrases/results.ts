@@ -1,6 +1,10 @@
 import type { BattedResult } from "@feat/gameplay/context/playEvents";
 
-/** Calls made once the outcome is on the screen. */
+/**
+ * Calls made once the outcome is on the screen: the runners are in, so nothing here may still be
+ * about to happen. Words that point at a place run on without a comma. A comma there made the
+ * recorded voice stop in the middle of the sentence.
+ */
 export const RESULT: Record<BattedResult, string[]> = {
   single: [
     "Base hit!",
@@ -10,9 +14,9 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{ifAir}Drops in for a base hit!",
     "A single for {batter}.",
     "{batter} finds some grass. Base hit.",
-    "Clean single, {toward}.",
-    "Base hit, {toward}!",
-    "{batter} singles, {toward}.",
+    "Clean single {toward}.",
+    "Base hit {toward}!",
+    "{batter} singles {toward}.",
     "{ifAir}{ifRecorded}That one drops for a hit.",
     "{ifRecorded}A single.",
     "{ifRecorded}{batter} is on with a base hit.",
@@ -20,29 +24,28 @@ export const RESULT: Record<BattedResult, string[]> = {
   ],
   double: [
     "{batter} is into second with a double!",
-    "That's going to be extra bases. {batter} pulls in at second.",
+    "Extra bases. {batter} pulls in at second.",
     "A two-base hit for {batter}!",
     "Double for {batter}!",
     "{ifGap}Into the gap, and {batter} has a stand-up double!",
-    "{batter} doubles, {toward}!",
+    "{batter} doubles {toward}!",
     "{ifRecorded}That'll be a double!",
     "{ifRecorded}Extra bases! A stand-up double!",
     "A double!",
   ],
   triple: [
-    "{batter} is on the way to third, and in there with a triple!",
+    "{batter} is in there at third with a triple!",
     "Three bases! {batter} has a triple!",
-    "It's rolling, and {batter} is going to make third! A triple!",
-    "{batter} turns second, slides into third! Triple!",
+    "{batter} makes it all the way to third! A triple!",
+    "{batter} slides into third! A triple!",
     "{ifRecorded}All the way to third! A triple!",
-    "{ifRecorded}It's still rolling, and that's a triple!",
     "It's a triple!",
   ],
   homerun: [
     "And that ball is gone! Home run, {batter}!",
     "It's out of here! {batter} with a home run!",
     "Way back, and over the wall! {batter} has gone deep!",
-    "Gone! {batter} hits it out, {toward}!",
+    "Gone! {batter} hits it out {toward}!",
     "That's over the fence! A home run for {batter}!",
     "Deep, and gone! {batter} has left the yard!",
     "That ball is not coming back! Home run, {batter}!",
@@ -108,12 +111,12 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{ifRecorded}The catch is made. {batter} is retired.",
   ],
   sacrifice_fly: [
-    "Caught, and here comes the runner! {scorer} scores!",
+    "Caught, and {scorer} tags and scores!",
     "Deep enough! {scorer} tags and scores.",
-    "The catch is made, {scorer} is coming home, and it's a sacrifice fly for {batter}.",
+    "The catch is made, {scorer} comes home, and it's a sacrifice fly for {batter}.",
     "It's caught, but it brings in a run. A sacrifice fly.",
-    "{ifRecorded}Caught! And here comes the runner! It's a sacrifice fly.",
-    "{ifRecorded}The catch is made. And here comes the runner! It's a sacrifice fly.",
+    "{ifRecorded}It's caught, but it brings in a run.",
+    "{ifRecorded}The catch is made. It's a sacrifice fly.",
   ],
   pop_out: [
     "And it's caught. {outNumber}.",
@@ -176,10 +179,10 @@ export const WALK_OFF_HOMER = [
   "{ifRecorded}Here comes the winning run! They win it! They win it in the last at-bat!",
 ];
 export const WALK_OFF = [
-  "Here comes the winning run! {home} win{home:s} it! A walk-off for {batter}!",
+  "The winning run is in! {home} win{home:s} it! A walk-off for {batter}!",
   "They're coming out of the dugout! {home} walk{home:s} it off!",
   "That's the ball game! {batter} has won it for {home}!",
-  "{ifRecorded}Here comes the winning run! And that's the ball game!",
+  "{ifRecorded}The winning run is in! And that's the ball game!",
   "{ifRecorded}And that's the ball game! They win it in the last at-bat!",
 ];
 export const FINAL_OUT = [

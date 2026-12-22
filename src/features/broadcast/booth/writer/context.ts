@@ -33,6 +33,12 @@ export const color = (text: string | null, energy: Energy, priority: number): Bo
 export const reply = (lines: BoothLine[]): BoothLine[] =>
   lines.map((line) => ({ ...line, reply: true }));
 
+/** Seen as it is said, or not worth saying: the ball is off the bat, the runner is going. */
+export const AS_IT_HAPPENS_MS = 600;
+
+export const asItHappens = (lines: BoothLine[]): BoothLine[] =>
+  lines.map((line) => ({ ...line, within: AS_IT_HAPPENS_MS }));
+
 /** Mood before the pitch, from what is at stake and never from what is about to happen. */
 export const mood = (leverage: number): Energy =>
   leverage > 0.75 ? "excited" : leverage > 0.45 ? "engaged" : "calm";

@@ -3,7 +3,7 @@ import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { BattedBall, Booth, PitchSpot } from "./context";
-import { pbp, PRIORITY } from "./context";
+import { asItHappens, pbp, PRIORITY } from "./context";
 import { positionWord, spokenPlayer } from "./names";
 import { CONTACT, FLIGHT_RADIO } from "./phrases/contact";
 import * as PITCH from "./phrases/pitches";
@@ -70,7 +70,7 @@ export const contact = (
     booth.style === "radio" && booth.available > 4
       ? booth.deck.draw(FLIGHT_RADIO[kind] ?? [], tokens)
       : null;
-  return pbp(flight ? `${call} ${flight}` : call, energy, PRIORITY.call);
+  return asItHappens(pbp(flight ? `${call} ${flight}` : call, energy, PRIORITY.call));
 };
 
 /** The hitter's view of the game just after the play, before sides change. */
@@ -353,7 +353,13 @@ export const stealResult = (booth: Booth, event: StealEvent): BoothLine[] => {
 
 /** Runner breaks: everyone can see it, nobody knows how it ends. */
 export const runnerGoes = (booth: Booth): BoothLine[] =>
-  pbp(booth.deck.draw(RES.STEAL.go, {}, { maxSeconds: booth.available }), "excited", PRIORITY.call);
+  asItHappens(
+    pbp(
+      booth.deck.draw(RES.STEAL.go, {}, { maxSeconds: booth.available }),
+      "excited",
+      PRIORITY.call,
+    ),
+  );
 
 export const reactionTokens = (booth: Booth, event: PitchEvent): Tokens =>
   pitchTokens(booth, buildView(settledState(event)), event);

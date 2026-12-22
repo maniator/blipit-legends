@@ -85,7 +85,17 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
     finish();
   };
 
+  /** Tells whether a line that began with this cue would now come too late. */
+  const lateness = (lines: BoothLine[], signal: AbortSignal) => {
+    const late = new Set<BoothLine>();
+    for (const line of lines)
+      if (line.within !== undefined)
+        void timers.wait(line.within, signal).then(() => late.add(line));
+    return (line: BoothLine) => late.has(line);
+  };
+
   const perform = async (beat: Planned, after: Promise<void>, turn: AbortController) => {
+    const isLate = lateness(beat.lines, turn.signal);
     await after;
     if (!opened) {
       const voiced = (signal: AbortSignal) =>
@@ -100,6 +110,7 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
       const gap = line.speaker === lastSpeaker ? SAME_SPEAKER_MS : TURN_MS;
       if (lastSpeaker) await timers.wait(gap, turn.signal);
       if (turn.signal.aborted) break;
+      if (isLate(line)) continue;
       const voice = new AbortController();
       const me = { turn, voice, priority: line.priority };
       onAir = me;
@@ -113,12 +124,14 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
   };
 
   /** Make room for a new beat: drop what has not started, and cut in only when it matters. */
-  const yieldFloor = (incoming: number) => {
+  const yieldFloor = (lines: BoothLine[]) => {
     currentTurn?.abort();
     const speaking = onAir;
     if (!speaking) return;
-    if (incoming < PRIORITY.call) return;
     const patience = finishMs(speaking.priority);
+    // What would be late by then is left out, so nobody is cut off for it.
+    const incoming = lines.filter(({ within = Infinity }) => within > patience);
+    if (!incoming.some(({ priority }) => priority >= PRIORITY.call)) return;
     if (patience === 0) speaking.voice.abort();
     else void timers.wait(patience, speaking.voice.signal).then(() => speaking.voice.abort());
   };
@@ -160,7 +173,7 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
       const next = planned[index];
       planned = planned.slice(index + 1);
       if (next.lines.length === 0) return;
-      yieldFloor(Math.max(...next.lines.map((l) => l.priority)));
+      yieldFloor(next.lines);
       const turn = new AbortController();
       currentTurn = turn;
       const mine = generation;
