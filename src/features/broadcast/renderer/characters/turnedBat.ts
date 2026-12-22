@@ -10,7 +10,7 @@ const SIDES = 18;
  * A 33.5 inch wooden bat: metres up from the middle of the bottom hand, and radius. A row that
  * is given twice in one place makes a sharp edge.
  */
-const PROFILE = [
+export const BAT_PROFILE = [
   [-0.075, 0], [-0.075, 0.014], [-0.0742, 0.0195], [-0.072, 0.0232], [-0.0685, 0.0247],
   [-0.0645, 0.0243], [-0.061, 0.0222], [-0.0575, 0.019], [-0.053, 0.0163], [-0.046, 0.0142],
   [-0.036, 0.013], [0.025, 0.0122], [0.085, 0.0122], [0.145, 0.0125], [0.205, 0.0135],
@@ -29,7 +29,7 @@ const turned = new WeakMap<PartGeometry, PartGeometry>();
 export const turnedBat = (bat: PartGeometry): PartGeometry => {
   const known = turned.get(bat);
   if (known) return known;
-  const rows = PROFILE.length;
+  const rows = BAT_PROFILE.length;
   // The last corner of a row lies on the first one, with the other end of the grain.
   const across = SIDES + 1;
   const count = rows * across;
@@ -45,8 +45,11 @@ export const turnedBat = (bat: PartGeometry): PartGeometry => {
     index: new Uint16Array((rows - 1) * SIDES * 6),
     shapes: new Map(),
   };
-  PROFILE.forEach(([up, radius], row) => {
-    const [below, above] = [PROFILE[Math.max(0, row - 1)], PROFILE[Math.min(rows - 1, row + 1)]];
+  BAT_PROFILE.forEach(([up, radius], row) => {
+    const [below, above] = [
+      BAT_PROFILE[Math.max(0, row - 1)],
+      BAT_PROFILE[Math.min(rows - 1, row + 1)],
+    ];
     const [rise, spread] = [above[0] - below[0], above[1] - below[1]];
     const steep = Math.hypot(rise, spread);
     for (let s = 0; s < across; s++) {

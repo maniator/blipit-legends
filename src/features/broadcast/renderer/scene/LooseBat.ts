@@ -5,21 +5,9 @@ import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { Scene } from "three";
 import { LatheGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3 } from "three";
 
+import { BAT_PROFILE } from "../characters/turnedBat";
 import { movesByItself } from "../finish/moving";
 
-/** Radius along a 33.5 inch bat, from the knob up, in metres. */
-const PROFILE: readonly (readonly [radius: number, along: number])[] = [
-  [0, 0],
-  [0.024, 0.002],
-  [0.024, 0.014],
-  [0.0135, 0.03],
-  [0.0125, 0.25],
-  [0.018, 0.42],
-  [0.03, 0.6],
-  [0.033, 0.72],
-  [0.032, 0.835],
-  [0, 0.85],
-];
 const UP = new Vector3(0, 1, 0);
 const FALL = 0.42;
 
@@ -31,9 +19,9 @@ export class LooseBat {
   private readonly aim = new Vector3();
 
   constructor(private readonly scene: Scene) {
-    const outline = PROFILE.map(([r, y]) => new Vector2(r, y));
+    const outline = BAT_PROFILE.map(([up, radius]) => new Vector2(radius, up));
     this.mesh = new Mesh(
-      new LatheGeometry(outline, 14),
+      new LatheGeometry(outline, 18),
       movesByItself(new MeshStandardMaterial({ color: "#b98a52", roughness: 0.42 })),
     );
     this.mesh.castShadow = true;
