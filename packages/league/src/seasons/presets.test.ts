@@ -21,6 +21,12 @@ describe("season formats", () => {
         newGameId: () => `sg_${++made}`,
       });
 
+      for (const id of teamIds) {
+        const atHome = games.filter((game) => game.homeSeasonTeamId === id).length;
+        const mayBeOff = gamesPerTeam === 14 ? 1 : 0;
+        expect(Math.abs(atHome - gamesPerTeam / 2)).toBe(mayBeOff);
+      }
+
       const days = getTotalGameDays(preset, seasonLength);
       const everyDay = Array.from({ length: days }, (_, day) => day);
       for (const id of teamIds) {

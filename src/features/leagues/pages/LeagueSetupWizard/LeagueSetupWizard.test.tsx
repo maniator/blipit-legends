@@ -225,4 +225,11 @@ describe("LeagueSetupWizard, the season's length", () => {
     });
     expect(await db.seasonGames.find().exec()).toHaveLength(168);
   });
+
+  it("keeps the length with the player's own teams", async () => {
+    openWizard(6, { seasonLength: "standard", selectedTeamIds: ["ct_here"] });
+    fireEvent.click(await screen.findByTestId("create-season-button"));
+    expect(await screen.findByTestId("season", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(await db.seasonGames.find().exec()).toHaveLength(112);
+  });
 });
