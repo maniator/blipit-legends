@@ -1,4 +1,5 @@
-import { distance } from "@feat/broadcast/field/geometry";
+import { distance } from "@blipit/scene3d/field/geometry";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
@@ -6,7 +7,6 @@ import { playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { buildPregame, isUntouched, RUNDOWN } from "./pregame";
-import { sampleRoot } from "./sampling";
 import { stageAfter } from "./stage";
 
 const SEEDS = [1, 2, 3, 4];

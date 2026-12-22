@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { DEFAULT_SEAT } from "@blipit/scene3d/renderer/seat/seats";
 import { playName, track } from "@feat/broadcast/analytics/events";
 import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
 import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
@@ -43,7 +44,6 @@ import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { Laundry } from "@feat/broadcast/renderer/scene/dirt";
 import { type SavedLooks, teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
-import { DEFAULT_SEAT } from "@feat/broadcast/renderer/seat/seats";
 import {
   useAuthoritativeGameContext,
   useGameContext,

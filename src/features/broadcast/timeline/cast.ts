@@ -1,13 +1,12 @@
-import type { DefensivePosition } from "@feat/broadcast/field/geometry";
+import type { DefensivePosition } from "@blipit/scene3d/field/geometry";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import {
   resolvePitcherHandedness,
   resolvePlayerHandedness,
 } from "@feat/gameplay/context/handednessMatchup";
 import type { State } from "@feat/gameplay/context/index";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
-
-import { cosmeticFor } from "./cosmetic";
-import type { ActorTrack } from "./types";
 
 const FIELD_ORDER = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const;
 

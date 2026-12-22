@@ -1,10 +1,11 @@
+import type { ActorSegment } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PitchEvent, PlayEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
 import { playGame, playUntil } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
-import type { ActorSegment, PlayScript } from "./types";
 
 const events = [2, 3, 5, 42].flatMap((seed) => playGame(seed).events);
 const pitches = events.filter((e): e is PitchEvent => e.kind === "pitch");

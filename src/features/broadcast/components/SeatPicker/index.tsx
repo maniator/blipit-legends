@@ -1,9 +1,9 @@
 import * as React from "react";
 
-import { BASES } from "@feat/broadcast/field/geometry";
-import { WALL } from "@feat/broadcast/renderer/ballpark/layout";
-import { SECTIONS } from "@feat/broadcast/renderer/ballpark/stands";
-import type { SeatChoice } from "@feat/broadcast/renderer/seat/seats";
+import { BASES } from "@blipit/scene3d/field/geometry";
+import { WALL } from "@blipit/scene3d/renderer/ballpark/layout";
+import { SECTIONS } from "@blipit/scene3d/renderer/ballpark/stands";
+import type { SeatChoice } from "@blipit/scene3d/renderer/seat/seats";
 import {
   DEFAULT_SEAT,
   FAVORITE_SEATS,
@@ -15,7 +15,7 @@ import {
   seesScreen,
   stepsFor,
   wallHidesScreen,
-} from "@feat/broadcast/renderer/seat/seats";
+} from "@blipit/scene3d/renderer/seat/seats";
 
 import { QuietButton, SelectBox, TextButton } from "../shared.styles";
 import {

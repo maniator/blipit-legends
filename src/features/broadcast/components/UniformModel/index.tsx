@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { type UniformScene, type UniformTeam } from "@feat/broadcast/renderer/UniformScene";
+import { type UniformScene, type UniformTeam } from "@blipit/scene3d/renderer/UniformScene";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { appLog } from "@shared/utils/logger";
 
@@ -53,7 +53,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
       created?.resize(surface.clientWidth, surface.clientHeight),
     );
     const open = async () => {
-      const { UniformScene: Uniforms } = await import("@feat/broadcast/renderer/UniformScene");
+      const { UniformScene: Uniforms } = await import("@blipit/scene3d/renderer/UniformScene");
       const opened = await Uniforms.create(
         surface,
         import.meta.env.BASE_URL,

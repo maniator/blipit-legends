@@ -1,11 +1,11 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { distance, yawToward } from "@feat/broadcast/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "../actorDraft";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
-import type { Pacing } from "../types";
 import { crossPlate, walkOn } from "./crossPlate";
 import { dugoutFives, followIn, STROLL, walkIn, wayIn } from "./dugoutFives";
 import { lineSpot, slap } from "./greeting";

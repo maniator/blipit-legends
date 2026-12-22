@@ -1,10 +1,10 @@
-import { UniformScene } from "@feat/broadcast/renderer/UniformScene";
+import { UniformScene } from "@blipit/scene3d/renderer/UniformScene";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import UniformModel from ".";
 
-vi.mock("@feat/broadcast/renderer/UniformScene", () => ({ UniformScene: { create: vi.fn() } }));
+vi.mock("@blipit/scene3d/renderer/UniformScene", () => ({ UniformScene: { create: vi.fn() } }));
 const create = vi.mocked(UniformScene.create);
 const scene = { dress: vi.fn(), turn: vi.fn(), resize: vi.fn(), dispose: vi.fn() };
 const team = {
