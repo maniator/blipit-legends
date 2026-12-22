@@ -31,6 +31,7 @@ import {
   inFrontOf,
   offBag,
   quickestRelease,
+  REACT,
   supportPlay,
 } from "./fielding";
 import type { Delivery } from "./pitchSequence";
@@ -142,7 +143,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       // Whoever came to cover sees it is not needed and leaves them the room.
       const helper = draft.get(cover);
       const breaks = contactAt + COVERS_AFTER;
-      const start = helper.where(breaks).at;
+      const start = helper.setsOffFrom(breaks).at;
       const far = distance(start, spot);
       const k = Math.max(0, 1 - STANDS_BACK / far);
       const stop: GroundPoint = [
@@ -154,7 +155,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     } else {
       const inbound = draft.get(cover);
       const breaks = contactAt + 0.35;
-      const reachable = breaks + 1.1 + distance(inbound.where(breaks).at, spot) / 5.6;
+      const reachable = breaks + 1.1 + distance(inbound.setsOffFrom(breaks).at, spot) / 5.6;
       const release = Math.max(ready, reachable - throwTime(metres));
       arrive = release + throwTime(metres);
       const pinned = arrive - 0.8;
@@ -281,7 +282,7 @@ const advanceSafely = (
     const late = target ? target.arrive + vary.range(0.18, 0.7) : 0;
     const pin = draft.get(cover);
     const breaks = contactAt + 0.35;
-    const covered = breaks + 1.1 + distance(pin.where(breaks).at, bagSpot(bag)) / 5.6;
+    const covered = breaks + 1.1 + distance(pin.setsOffFrom(breaks).at, bagSpot(bag)) / 5.6;
     const release = Math.max(freeAt, late - flightTime, covered - flightTime);
     const arrive = release + flightTime;
     if (cover !== plan.fielder) {
@@ -399,8 +400,9 @@ export const playBall = (
   }: { delivery: Delivery; vary: Cosmetic; stage: Stage | null; pacing: Shown },
 ): number => {
   const contactAt = delivery.cross;
+  // The delivery takes a pitcher well off the rubber, so balls go to where that leaves them.
   const spots = Object.fromEntries(
-    DEFENSIVE_POSITIONS.map((p) => [p, draft.get(p).where(contactAt).at]),
+    DEFENSIVE_POSITIONS.map((p) => [p, draft.get(p).setsOffFrom(contactAt + REACT).at]),
   ) as Record<DefensivePosition, GroundPoint>;
   const throws = Object.fromEntries(
     DEFENSIVE_POSITIONS.map((p) => [p, draft.get(p).track.throws]),
@@ -454,7 +456,10 @@ export const playBall = (
       from: OUT_OF_BOX,
       via: [[origin[0] + (toFirst[0] - origin[0]) * k, origin[1] + (toFirst[1] - origin[1]) * k]],
     });
-    headIn(draft, "batter", { t: stop + 0.4, team: event.battingTeam });
+    // The last out of a game takes a moment to sink in.
+    const sinks = event.endsGame && pacing !== "fast";
+    const goes = sinks ? batter.play("dejected", stop + 0.4, "stand", 2.6) : stop + 0.4;
+    headIn(draft, "batter", { t: goes, team: event.battingTeam });
     const { at } = plan.fielded!;
     callCatch(draft, plan.fielder, {
       t: caughtAt + 0.5,

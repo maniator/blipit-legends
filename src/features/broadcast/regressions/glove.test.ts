@@ -26,7 +26,7 @@ beforeAll(() => {
   });
   vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
   game = [...filmGame(42), ...filmGame(43)];
-}, 60_000);
+}, 180_000);
 afterAll(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

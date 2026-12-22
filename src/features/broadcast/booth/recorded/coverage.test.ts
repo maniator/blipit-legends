@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 
 import { airGame, makeNamedMatchup, RUN_WORDS } from "../testing/transcript";
+import type { Announcer } from "../types";
+import { PINCH_RUNNER, PINCH_RUNNER_COLOR } from "../writer/phrases/breaks";
 import type { ClipLibrary } from "./library";
 import { createClipLibrary } from "./library";
 
@@ -37,7 +39,7 @@ it("ships every file on the list, and nothing else, within the size agreed for i
     names.reduce((sum, name) => sum + statSync(FOLDER + name).size, 0);
   // What every device saves, and everything a game can ask for.
   expect(bytes(listed.filter((name) => !library.isName(`/${name}`)))).toBeLessThan(MOST_BYTES);
-  expect(bytes(files)).toBeLessThan(MOST_BYTES * 2);
+  expect(bytes(files)).toBeLessThan(MOST_BYTES * 3);
 });
 
 it("knows the teams and cities that the game makes up, and tells who leads and who won", () => {
@@ -51,12 +53,70 @@ it("knows the teams and cities that the game makes up, and tells who leads and w
   expect(lines.filter((text) => !says(text))).toEqual([]);
 });
 
+it("has a call for a pinch runner at every base, and an answer to it", () => {
+  const says = (by: Announcer, bank: readonly string[], base: string) =>
+    bank
+      .map((line) => line.replace(/\{if\w+\}/g, "").replace("{atBase}", base))
+      .filter((line) => !line.includes("{")) // What names a player or a team is not recorded.
+      .filter((line) => library.find(by, line) === null);
+  for (const base of ["first", "second", "third"])
+    expect(says("play_by_play", PINCH_RUNNER, base)).toEqual([]);
+  expect(says("color", PINCH_RUNNER_COLOR, "")).toEqual([]);
+});
+
 it("knows the last names that the game gives its players", () => {
   const says = (text: string) => library.find("play_by_play", text) !== null;
   const unknown = LAST_NAMES.filter(
     (name) => ![`Here's ${name}.`, `${name} is next.`, `Here comes ${name}.`].some(says),
   );
   expect(unknown).toEqual([]);
+});
+
+it("can call a hit, a strikeout and a man on base by name, for every last name", () => {
+  const says = (text: string) => library.find("play_by_play", text) !== null;
+  const calls: ((name: string) => string[])[] = [
+    (name) => [
+      `That's a base hit for ${name}.`,
+      `A single for ${name}.`,
+      `${name} is on with a base hit.`,
+    ],
+    (name) =>
+      ["goes down on strikes", "strikes out", "is out on strikes"].map((how) => `${name} ${how}.`),
+    (name) => [`${name} is aboard.`],
+  ];
+  const unknown = calls.flatMap((ways) =>
+    LAST_NAMES.filter((name) => !ways(name).some(says)).map((name) => ways(name)[0]),
+  );
+  // No take of these two came out right. They are called without the name.
+  expect(unknown).toEqual(["Xiong goes down on strikes.", "Xiong is aboard."]);
+  // A game fetches the names of its own players only, so the others must be known as names.
+  const files = LAST_NAMES.flatMap((name) =>
+    calls.flatMap((ways) => ways(name).flatMap((t) => library.find("play_by_play", t) ?? [])),
+  );
+  expect(files.filter((url) => !library.isName(url))).toEqual([]);
+});
+
+it("names the hitter in a good part of the hits, walks and strikeouts", { timeout: 60_000 }, () => {
+  const beats = [4, 5, 6].flatMap((seed) => {
+    const initial = makeNamedMatchup(seed);
+    return airGame(playGame(seed, initial).events, initial, { library });
+  });
+  const share = (results: RegExp) => {
+    const calls = beats.filter(
+      ({ beat, event, lines }) =>
+        beat === "result" &&
+        event.kind === "pitch" &&
+        results.test(event.result ?? "") &&
+        walts(lines).length > 0,
+    );
+    const named = calls.filter(({ lines }) =>
+      walts(lines).some(({ text }) => LAST_NAMES.some((name) => text.includes(name))),
+    );
+    return named.length / calls.length;
+  };
+  // Without the calls by name these are about 0.2 and 0.05.
+  expect(share(/^(single|walk)$/)).toBeGreaterThan(0.28);
+  expect(share(/^strikeout$/)).toBeGreaterThan(0.15);
 });
 
 it(

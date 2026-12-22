@@ -2,6 +2,7 @@ import { FIRST } from "@feat/broadcast/field/geometry";
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
 import { sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
 
@@ -29,6 +30,42 @@ it("shows teammates in the dugout a pinch hitter comes out of", async () => {
     expect(inside.length, label(script, "dugout", t)).toBeGreaterThanOrEqual(5);
   }
 }, 60_000);
+
+/** Found in review: he got up out of a teammate who had already taken his seat. */
+it.each([
+  [42, "realistic", 24],
+  [1, "realistic", 9],
+  [1, "brisk", 9],
+] as const)(
+  "lets a pinch hitter out past everybody, games from %i, %s",
+  async (seed, pacing, count) => {
+    const wanted = ({ kind }: PlayEvent) => kind === "pinch_hitter";
+    const scripts = await filmUntil(seed, { wanted, count }, pacing);
+    const problems = new Set<string>();
+    let seated = 0;
+    for (const [i, script] of scripts.entries()) {
+      const { event } = script;
+      if (event.kind !== "pinch_hitter") continue;
+      const sat = scripts[i - 1]?.actors.some(
+        ({ role, playerId }) => role.startsWith("bench_") && playerId === event.inId,
+      );
+      if (sat) seated++;
+      const hitter = script.actors.find(({ playerId }) => playerId === event.inId)!;
+      const others = script.actors.filter((track) => track !== hitter);
+      for (let t = 0; t < script.duration; t += 0.1)
+        for (const other of others)
+          if (
+            isShown(hitter, t) &&
+            isShown(other, t) &&
+            distance(sampleRoot(other, t).at, sampleRoot(hitter, t).at) < 0.45
+          )
+            problems.add(label(script, other.role, t));
+    }
+    if (count > 20) expect(seated).toBeGreaterThan(2);
+    expect([...problems]).toEqual([]);
+  },
+  120_000,
+);
 
 /** Reported: a walked batter was never shown walking, and at Fast stopped 20 metres short. */
 it.each(["realistic", "brisk", "fast"] as const)(

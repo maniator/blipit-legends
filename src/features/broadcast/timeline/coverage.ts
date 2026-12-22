@@ -87,6 +87,14 @@ const shuffle = (vary: Cosmetic, looks: Look[], count: number): Look[] => {
   return chosen;
 };
 
+/** Two looks at the crowd right after each other are one too many: something else goes between. */
+const apart = (looks: Look[]): Look[] => {
+  const i = looks.findIndex(({ kind }, n) => kind === "crowd" && looks[n + 1]?.kind === "crowd");
+  if (i < 0 || looks.length < 3) return looks;
+  const [from, to] = i + 2 < looks.length ? [i + 2, i + 1] : [i - 1, i];
+  return looks.map((one, n) => (n === from ? looks[to] : n === to ? looks[from] : one));
+};
+
 /**
  * The pictures that fill `seconds` before the pitcher comes set. The pitcher and the batter are
  * the story; everything else is a glance on the way back to them.
@@ -100,7 +108,8 @@ export const coverWait = (
 
   if (occasion === "stretch") {
     const middle = [crowdLook(vary), look("dugout"), crowdLook(vary), look("wide")];
-    const tour = shuffle(vary, [...middle, look("skyline"), look("scoreboard")], room - 2);
+    const others = [...middle, look("skyline"), look("scoreboard")];
+    const tour = apart(shuffle(vary, others, room - 2));
     return [look("overview"), ...tour, look("pitcher_close", "P")].slice(-Math.max(1, room));
   }
   if (occasion === "break") return coverBreak(vary, room);

@@ -291,6 +291,8 @@ export class Director {
   /** Makes an outcome public without showing how it happened. */
   private settleOne(event: PlayEvent): void {
     this.stage = null;
+    // A replay shows the last play, and that is now one nobody has seen.
+    if (event.kind === "pitch" || event.kind === "steal") this.lastPlay = null;
     this.makePublic(event);
   }
 
@@ -321,7 +323,7 @@ export class Director {
       // Whoever comes next takes their places afresh, not where this play would have left them.
       const { seq, after, inning, battingTeam } = event;
       this.standBy({ kind: "session", seq, before: after, after, inning, battingTeam });
-      this.makePublic(event);
+      this.settleOne(event);
       return;
     }
     this.script = script;

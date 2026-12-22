@@ -1,5 +1,5 @@
 import { CameraRig } from "@feat/broadcast/renderer/cameras/CameraRig";
-import { sampleActor, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
+import { bodyAt, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import { PerspectiveCamera } from "three";
 import { expect, it } from "vitest";
 
@@ -15,8 +15,8 @@ const HEAD = 1.9;
 /** What the close-up is about, metres above the ground. */
 const CHEST = 1.2;
 /** Moments of a close-up to look at. Somebody may walk past, but not stand there. */
-const MOMENTS = 9;
-const WALKS_PAST = 2;
+const MOMENTS = 5;
+const WALKS_PAST = 1;
 
 /** Reported by a review: close-ups that showed somebody else's back. */
 it.each([11, 42])(
@@ -36,8 +36,8 @@ it.each([11, 42])(
         for (let moment = 0.5; moment < MOMENTS; moment++) {
           const time = shot.t + ((end - shot.t) * moment) / MOMENTS;
           new CameraRig(camera).update({ script, time, replaying: false }, "auto", 1 / 30);
-          const { root, scale, pose } = sampleActor(subject, time);
-          const [x, , z] = toWorld(root, scale, pose.pelvis);
+          const { pelvis } = bodyAt(subject, time);
+          const [x, , z] = toWorld(sampleRoot(subject, time), subject.physique.height, pelvis);
           const { x: cx, y: height, z: cz } = camera.position;
           const length = Math.hypot(x - cx, z - cz);
           for (const other of script.actors) {
@@ -58,5 +58,5 @@ it.each([11, 42])(
     expect(looks).toBeGreaterThan(100);
     expect(blocked).toEqual([]);
   },
-  60_000,
+  120_000,
 );

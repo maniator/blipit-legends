@@ -24,7 +24,7 @@ import {
   measureLegs,
   STROLL,
 } from "./clearance";
-import { createDecals } from "./decals";
+import { createDecals, decalInks } from "./decals";
 import { EXPRESSIONS, LivingFace } from "./expression";
 import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
@@ -33,6 +33,7 @@ import { createKitMaterial } from "./kitMaterial";
 import { createOutfit } from "./outfit";
 import { CharacterRig } from "./rig";
 import { createSkinMaterial } from "./skinMaterial";
+import { trait } from "./traits";
 import { HAT_GAP } from "./tuck";
 
 /** Metres at which each level gives way to the next, for a normal (50 degree) lens. */
@@ -50,6 +51,8 @@ const DECAL_WIDTH: Record<QualityLevel, number> = {
   high: 1024,
   ultra: 1024,
 };
+/** Metres; above everything that gets dirty. */
+const OFF_THE_GROUND = 3;
 /** Radius around the pelvis that holds the figure in any stretch, with its bat or glove. */
 const REACHABLE = 1.9;
 const UP = new Vector3(0, 1, 0);
@@ -86,8 +89,13 @@ export const createCharacter = (
   const face = assets.faces.get(identity.face);
   if (!face) throw new Error(`Unknown face ${identity.face}`);
   const rig = new CharacterRig();
-  const decals = createDecals(spec, outfit, DECAL_WIDTH[quality]);
-  const kit = createKitMaterial(assets.textures, decals, outfit.paints.belt.base);
+  const decals = createDecals(spec, DECAL_WIDTH[quality]);
+  const lettering = decals && { map: decals, inks: decalInks(outfit) };
+  const dirt = { value: new Vector3() };
+  const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, {
+    amount: dirt,
+    seed: trait(spec.id, "dirt"),
+  });
   const skin = createSkinMaterial({ textures: assets.textures, face, identity, hat: spec.head });
 
   const object = new Group();
@@ -222,6 +230,9 @@ export const createCharacter = (
         // Built from the finest level: it is small, and the eye follows it.
         const parts = assets.levels.get("near") ?? assets.levels.get("mid")!;
         const geometry = assemble(parts, [{ part: "bat" }], outfit, {}, true);
+        // Clay is laid on by height above the ground, which a bat in the hands does not have.
+        const { rest } = geometry.attributes;
+        for (let i = 0; i < rest.count; i++) rest.setY(i, rest.getY(i) + OFF_THE_GROUND);
         bat = new Mesh(geometry, kit);
         bat.castShadow = true;
       }
@@ -248,6 +259,9 @@ export const createCharacter = (
       along.add(asked).normalize();
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
+    },
+    setDirt: ({ worn, hip, chest }) => {
+      dirt.value.set(worn, hip, chest);
     },
     setDistance: (metres) => {
       // Whoever is close enough for a face gets one right after this.

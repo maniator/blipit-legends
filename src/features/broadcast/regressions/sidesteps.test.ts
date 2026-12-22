@@ -38,6 +38,8 @@ const backhands: Backhand[] = [];
 /** The fastest anyone's hips move on the way to a grounder, metres a second. */
 const hipSpeeds: { where: string; speed: number }[] = [];
 
+/** Metres pitchers go back for a ball on the way to throwing the batter out. */
+const retreats: { where: string; back: number }[] = [];
 /** The fastest a foot moves during a side step and just after it, metres a second. */
 const footSpeeds: { where: string; speed: number }[] = [];
 
@@ -67,8 +69,9 @@ const sideStep = (track: ActorTrack, { t0, t1 }: ActorSegment, where: string): S
 };
 
 const chase = (track: ActorTrack, { t0, t1 }: ActorSegment, where: string): Chase => {
-  // Outfielders have time to come round, and to slow down and square up.
-  const [opens, squares] = track.role.endsWith("F") ? [0.46, 0.46] : [0.24, 0.3];
+  // Outfielders have time to come round, at worst all the way for a ball over their head, and to
+  // slow down and square up.
+  const [opens, squares] = track.role.endsWith("F") ? [0.55, 0.46] : [0.24, 0.3];
   let astray = 0;
   for (let t = t0 + opens; t < t1 - squares; t += STEP) {
     const [a, b] = [sampleRoot(track, t), sampleRoot(track, t + STEP)];
@@ -91,6 +94,21 @@ const hipSpeed = (track: ActorTrack, from: number, until: number): number => {
   return fastest;
 };
 
+/** Metres a pitcher goes back toward second base for a ball hit right at them. */
+const retreat = (track: ActorTrack, catches: number): number => {
+  const hipsAt = (t: number): number => {
+    const { root, scale, pose } = sampleActor(track, t);
+    return toWorld(root, scale, pose.pelvis)[2];
+  };
+  const [delivery] = track.segments
+    .filter(({ motion, t0 }) => /^pitch_(windup|stretch)/.test(motion) && t0 < catches)
+    .slice(-1);
+  let back = 0;
+  for (let t = delivery.t1; t < catches; t += STEP)
+    back = Math.max(back, hipsAt(delivery.t1) - hipsAt(t));
+  return back;
+};
+
 const measure = (script: PlayScript, track: ActorTrack): void => {
   for (const { motion, t0, t1 } of track.segments)
     if (motion === "field_shuffle")
@@ -106,8 +124,12 @@ const measure = (script: PlayScript, track: ActorTrack): void => {
     const steps = track.segments.slice(Math.max(0, i - 2), i);
     const slide = steps.find((s) => s.motion === "field_shuffle");
     const run = steps.find((s) => s.motion === "jog" || s.motion === "run");
+    const { event } = script;
+    if (track.role === "P" && event.kind === "pitch" && event.result === "ground_out")
+      retreats.push({ where, back: retreat(track, catches) });
     if (slide) sideSteps.push(sideStep(track, slide, where));
-    if (run) chases.push(chase(track, run, where));
+    // A jog out to the position, long before a warm-up grounder, is not going after one.
+    if (run && t0 - run.t1 < 0.2) chases.push(chase(track, run, where));
     const started = slide ?? run;
     if (started) hipSpeeds.push({ where, speed: hipSpeed(track, started.t0, catches) });
     if (motion === "field_backhand") {
@@ -124,19 +146,22 @@ const measure = (script: PlayScript, track: ActorTrack): void => {
   });
 };
 
+/** Games differ a lot in how many side steps they need. */
+const seenEnough = (): boolean =>
+  retreats.length > 2 && sideSteps.length > 4 && chases.length > 20 && backhands.length > 6;
+
 beforeAll(async () => {
-  // In the game with seed 6 a pitcher takes one short side step straight out of the windup.
-  for (const seed of [42, 7, 6])
+  for (const seed of [42, 7, 6, 8, 9, 10, 11, 12]) {
+    if (seenEnough()) return;
     for (const script of filmGame(seed)) {
       await takeTurn();
       for (const track of script.actors) measure(script, track);
     }
-}, 180_000);
+  }
+}, 600_000);
 
-it("sees enough of each in two games", () => {
-  expect(sideSteps.length).toBeGreaterThan(4);
-  expect(chases.length).toBeGreaterThan(20);
-  expect(backhands.length).toBeGreaterThan(6);
+it("sees enough of each", () => {
+  expect(seenEnough()).toBe(true);
 });
 
 it("side steps never cross the feet or do the splits", () => {
@@ -147,6 +172,11 @@ it("side steps never cross the feet or do the splits", () => {
 
 it("someone running to a grounder faces the way they go, not the plate", () => {
   expect(chases.filter(({ astray }) => astray > 50)).toEqual([]);
+});
+
+it("a pitcher does not back up for a ball hit right at them", () => {
+  expect(retreats.length).toBeGreaterThan(0);
+  expect(retreats.filter(({ back }) => back > 0.3)).toEqual([]);
 });
 
 it("nobody is swept along faster than an infielder runs", () => {

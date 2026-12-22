@@ -16,7 +16,7 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 
 import type { ActorOptions } from "./actorDraft";
 import { battingSide, defenseOf, pitchingHand, throwingHand } from "./cast";
-import { sampleActor, toWorld } from "./sampling";
+import { sampleActor, sampleRoot, toWorld } from "./sampling";
 import type { ActorRole, ActorTrack, PlayScript } from "./types";
 
 /** Who was where when the previous script ended, so the next one starts from there. */
@@ -59,7 +59,7 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
   const umpires = script.actors
     .filter(({ role }) => role.startsWith("ump_"))
     .map((track) => {
-      const { at, yaw } = sampleActor(track, t).root;
+      const { at, yaw } = sampleRoot(track, t);
       return { role: track.role, at, yaw };
     });
   const last = script.ball[script.ball.length - 1];
@@ -222,5 +222,5 @@ export const matchStage = (
 export const nearDugout = (player: StagePlayer): boolean =>
   distance(player.at, dugoutSpot(player.team)) < 2.5 ||
   (["plate", "outfield"] as const).some(
-    (door) => distance(player.at, dugoutDoor(player.team, door).inside) < 1.2,
+    (door) => distance(player.at, dugoutDoor(player.team, door).inside) < 1.35,
   );
