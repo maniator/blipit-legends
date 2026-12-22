@@ -249,6 +249,8 @@ export class Director {
     }
     if (this.paused) return;
     let left = Math.min(dt, MAX_STEP) * RATE[this.pacing];
+    // Nothing to show at all, not even players in their places: go on to what is waiting.
+    while (!this.script && this.queue.length > 0) this.startNext();
     while (this.script) {
       const wasPlaying = this.playing;
       const room = wasPlaying ? this.script.duration - this.time : left;

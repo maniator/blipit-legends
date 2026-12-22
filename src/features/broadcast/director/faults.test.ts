@@ -57,6 +57,15 @@ it("settles several waiting plays when none of them can be shown", () => {
   expect(director.snapshot()).toMatchObject({ settled: true, revealedSeq: events[4].seq });
 });
 
+it("goes on when not even the players in their places can be shown", () => {
+  vi.spyOn(appLog, "error").mockImplementation(() => {});
+  const director = new Director("fast");
+  director.enqueue(events.slice(0, 4));
+  events.slice(1, 3).forEach(({ seq }) => broken.add(seq));
+  for (let step = 0; step < 2_000; step++) director.advance(0.25);
+  expect(director.snapshot()).toMatchObject({ settled: true, revealedSeq: events[3].seq });
+});
+
 it("goes on when the sound or the crowd fails", () => {
   vi.spyOn(appLog, "error").mockImplementation(() => {});
   const fail = () => {
