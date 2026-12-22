@@ -9,7 +9,7 @@ import { postCoaches } from "./coaches";
 import { cosmeticFor } from "./cosmetic";
 import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
 import { retireSide } from "./halfEnd";
-import { playBall } from "./inPlay";
+import { LOFT, playBall } from "./inPlay";
 import type { Delivery } from "./pitchSequence";
 import { deliver, returnToPitcher, swingAt } from "./pitchSequence";
 import { ScriptDraft } from "./scriptDraft";
@@ -132,6 +132,7 @@ const act = (
   if (event.outcome !== "in_play") return playTaken(draft, event, context);
   swingAt(draft, context.delivery, {
     motion: event.contact === "bunt" ? "bat_bunt" : "bat_swing",
+    loft: LOFT[event.contact ?? "bunt"],
   });
   const over = playBall(draft, event, context);
   directContact(draft, event, { contactAt: context.delivery.cross, vary: context.vary });

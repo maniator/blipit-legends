@@ -1,4 +1,4 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
+import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { yawToward } from "@feat/broadcast/field/geometry";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
@@ -8,6 +8,7 @@ import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { flight } from "./ballistics";
 import type { HandKind } from "./sampling";
+import { turnBy } from "./sampling";
 import type {
   ActorRole,
   BallSegment,
@@ -21,6 +22,17 @@ import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
 
+/** Radians: how far round to the next base someone already stands as the ball comes. */
+const HALF_OPEN = 0.7;
+/** A throw on from a base turns by whole steps, so that a few versions of it serve every game. */
+const TURN_STEP = Math.PI / 12;
+export const squaredBetween = (source: number, onward: number): { yaw: number; turn: number } => {
+  const between = turnBy(0, onward - source, 1);
+  const open = Math.sign(between) * Math.min(HALF_OPEN, Math.abs(between));
+  const turn = Math.round((between - open) / TURN_STEP) * TURN_STEP;
+  return { yaw: source + between - turn, turn };
+};
+
 interface Throw {
   from: ActorRole;
   to: ActorRole;
@@ -30,6 +42,12 @@ interface Throw {
   throwMotion?: MotionName | null;
   /** Null when the receiver is already playing the motion that catches it. */
   catchMotion?: MotionName | null;
+  /** The thrower steps clear of somebody standing on the throwing side. */
+  clear?: boolean;
+  /** There is time to stop and turn before the throw begins. */
+  unhurried?: boolean;
+  /** Where the receiver throws it next, in the same motion. */
+  onward?: GroundPoint;
   /** What each of them does afterwards. */
   then?: MotionName;
   /** Another ball than the one the game is played with. */
@@ -41,7 +59,9 @@ interface Throw {
 }
 
 /** Seconds before release that the ball leaves the glove. */
-const TRANSFER = 0.4;
+const TRANSFER = 0.8;
+/** By this long before the release the hands have long parted. */
+const LET_GO = 0.2;
 
 /** Everything one script needs while it is being written. */
 export class ScriptDraft {
@@ -104,6 +124,20 @@ export class ScriptDraft {
     this.gameBall.hold(t0, by, hand);
   }
 
+  /** The ball goes from the glove to the throwing hand while the two are together. */
+  passToHand(
+    by: ActorRole,
+    release: number,
+    { earliest = release - TRANSFER, ball = this.gameBall } = {},
+  ): void {
+    const last = ball.segments[ball.segments.length - 1];
+    const has = last?.kind === "held" && last.by === by;
+    const from = Math.max(0, earliest, has ? last.t0 : 0);
+    if (has && last.hand === "throwing") return ball.hold(from, by, "throwing");
+    const until = Math.max(from, release - LET_GO);
+    ball.hold(this.get(by).handsMeet(from, until), by, "throwing");
+  }
+
   fly(...segments: BallSegment[]): void {
     this.gameBall.fly(...segments);
   }
@@ -120,6 +154,9 @@ export class ScriptDraft {
     arrive,
     throwMotion = "field_throw",
     catchMotion = "field_catch_high",
+    clear,
+    onward,
+    unhurried,
     then = "stand",
     ball = this.gameBall,
     path = (hand, glove) => [flight(release, arrive, hand, glove)],
@@ -127,13 +164,18 @@ export class ScriptDraft {
   }: Throw): Vec3 {
     const thrower = this.get(from);
     const catcher = this.get(to);
-    const target = this.receive({ to, from, arrive, catchMotion, then });
+    const target = this.receive({ to, from, arrive, catchMotion, onward, then });
     if (throwMotion) {
-      const start = Math.max(0, release - 0.6);
-      thrower.face(start, yawToward(thrower.where(start).at, catcher.where(arrive).at), 0.3);
-      thrower.sync({ motion: throwMotion, marker: "release", at: release, then });
+      const start = Math.max(0, release - (unhurried ? 1.3 : 0.6));
+      thrower.halt(start);
+      thrower.face(
+        start,
+        yawToward(thrower.where(start).at, catcher.where(arrive).at),
+        unhurried ? 0.7 : 0.3,
+      );
+      thrower.sync({ motion: throwMotion, marker: "release", at: release, then, clear });
     }
-    ball.hold(Math.max(0, release - TRANSFER), from, "throwing");
+    this.passToHand(from, release, { ball });
     ball.fly(...path(thrower.hand("throwing", release), target));
     ball.hold(arrive, to, "glove");
     this.sound(arrive, "glove_catch", target, gain);
@@ -145,8 +187,10 @@ export class ScriptDraft {
     from,
     arrive,
     catchMotion,
+    onward,
     then,
-  }: Required<Pick<Throw, "to" | "from" | "arrive" | "catchMotion" | "then">>): Vec3 {
+  }: Required<Pick<Throw, "to" | "from" | "arrive" | "catchMotion" | "then">> &
+    Pick<Throw, "onward">): Vec3 {
     const catcher = this.get(to);
     const source = this.get(from).where(arrive).at;
     if (!catchMotion) {
@@ -154,9 +198,11 @@ export class ScriptDraft {
       return point;
     }
     const here = catcher.where(arrive);
-    const yaw = yawToward(here.at, source);
+    const { yaw, turn } = onward
+      ? squaredBetween(yawToward(here.at, source), yawToward(here.at, onward))
+      : { yaw: yawToward(here.at, source), turn: 0 };
     catcher.face(Math.max(0, arrive - 0.75), yaw, 0.25);
-    catcher.sync({ motion: catchMotion, marker: "catch", at: arrive, then });
+    catcher.sync({ motion: catchMotion, marker: "catch", at: arrive, then, turn });
     const point = catcher.markerPoint(catchMotion, "catch", { at: here.at, yaw });
     catcher.reach("glove", arrive, point);
     return point;

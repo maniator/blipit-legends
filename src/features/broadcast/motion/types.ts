@@ -72,11 +72,13 @@ export type MotionName =
   | "field_ready"
   | "field_ground"
   | "field_backhand"
+  | "field_shuffle"
   | "field_dive"
   | "field_catch_high"
   | "field_catch_run"
   | "field_leap"
   | "field_throw"
+  | "field_toss"
   | "field_stretch_first"
   | "field_tag"
   | "field_pivot"
@@ -194,13 +196,24 @@ export interface MotionParams {
   style?: number;
   /** Height relative to the reference athlete, for leaning on a rail that is as high for everyone. */
   height?: number;
-  /** Where the bat meets, or the glove receives, the ball, in the actor's frame. */
+  /**
+   * Where the bat meets, or the glove receives, the ball, in the actor's frame. What a jog or run
+   * keeps its eyes on.
+   */
   target?: Vec3;
   /**
    * Where a swing sends the ball. `pull` runs from -1, the opposite field, to 1, the batter's own
    * side; `loft` from -1, on the ground, to 1, in the air. Changes the turn, barrel and finish.
    */
   aim?: { pull: number; loft: number };
+  /** Follows straight on from a run, so the body arrives with its speed. */
+  running?: boolean;
+  /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */
+  clear?: boolean;
+  /** `field_pivot`: radians to the left from where the ball comes from to where it goes. */
+  turn?: number;
+  /** `field_shuffle`: metres to cover, radians to turn on the way, and how long it may take. */
+  slide?: { x: number; z: number; yaw: number; seconds: number };
 }
 
 export type SampleMotion = (name: MotionName, t: number, params: MotionParams) => BodyPose;
