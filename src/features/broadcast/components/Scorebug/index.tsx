@@ -13,6 +13,7 @@ import {
   Bug,
   Cell,
   Count,
+  FinalCell,
   HalfArrow,
   Inning,
   Matchup,
@@ -65,9 +66,11 @@ const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames }) =>
           ))}
         </Teams>
         {view.final ? (
-          <Cell aria-hidden="true">
-            <Count>{view.inning === 9 ? "FINAL" : `FINAL/${view.inning}`}</Count>
-          </Cell>
+          <FinalCell aria-hidden="true">
+            <Count data-testid="bug-final">
+              {view.inning === 9 ? "FINAL" : `FINAL/${view.inning}`}
+            </Count>
+          </FinalCell>
         ) : (
           <>
             <Cell aria-hidden="true">

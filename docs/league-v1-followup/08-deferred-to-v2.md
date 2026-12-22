@@ -1,5 +1,7 @@
 # 08 — Items Deferred to v2
 
+> **History only.** D-01 is done; don't follow its steps below, which add a database index that isn't needed. D-02 and D-03 are story 19.10 in [epics.md](../../_bmad-output/planning-artifacts/epics.md).
+
 Date: 2026-05-11
 Source: party-mode roundtable (John 📋 + Winston 🏗️ + Amelia 💻 + Paige 📚)
 
