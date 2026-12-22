@@ -10,6 +10,7 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - After a miss the body starts to unwind as the bat comes to rest. It used to hold the finish for about half a second.
 - A hitter who takes the pitch strides the same way as one who swings, to within 3 cm, so the stride doesn't give the decision away.
 - Both wrists stay straight while a hitter waits, loads and starts the swing. The lower one was bent 44° and the upper one 65° in the stance, because every hand on the bat was pulled down and away from its forearm. That pull now only acts when the bat runs nearly along the forearm, where the wrist would otherwise flip.
+- The bat no longer cuts into the helmet or the shirt while a hitter loosens up, twists or resets between pitches. It goes round in front of the face instead.
 - Found by tests over whole games on the way: a pitcher who covered first started again from the rubber and twisted, and a hitter on a home run trotted through the edge of the first baseman. The pitcher now sets off once, and infielders step back for a trot.
 - The practice swing beside the box no longer lengthens breaks between innings: 29.0 s to 26.9 s on average over a simulated game. It shows only when there is time for it.
 - The paper's numbers are used as limits in a test; none of its text, pictures or data files are included. No download added.

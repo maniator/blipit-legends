@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { letsGo } from "./clips/batting";
 import { getMotionInfo } from "./sample";
-import { BAT } from "./skeleton";
+import { BAT, GRIP, handPoint } from "./skeleton";
 import { angleBetween, distance, type Moment, momentOf, play } from "./testProbe";
-import { addScaled, cross, dot, normalize, sub } from "./vec";
+import { addScaled, cross, dot, normalize, rotate, sub } from "./vec";
 
 /**
  * Twelve adult hitters filmed swinging, mean and spread in degrees: Escamilla and others, "A
@@ -81,6 +81,35 @@ describe("hands on the bat", () => {
             expect(angleBetween(a, b) * 120, `${side} ${style} ${moments[i].t}`).toBeLessThan(14);
           }
       }
+  });
+
+  it.each([
+    ["bat_loosen", 0.85],
+    ["bat_relax", Infinity],
+    ["bat_twist", Infinity],
+  ] as const)("carry the bat round the head at an easy pace in %s", (name, until) => {
+    const head = ({ joints, rotations }: Moment): Vec3 =>
+      addScaled(joints.head, rotate(rotations.head, [0, 1, 0]), 0.12);
+    const along = ({ pose }: Moment, up: number): Vec3 =>
+      addScaled(
+        handPoint("l", { wrist: pose.handL, dir: pose.handDirL, palm: pose.palmL }, GRIP),
+        normalize(pose.batDir as Vec3),
+        up,
+      );
+    let nearest = Infinity;
+    let fastest = 0;
+    for (const style of STYLES) {
+      const moments = play(name, { side: "R", style }, 60).filter(({ t }) => t <= until);
+      moments.forEach((moment, i) => {
+        for (let up = 0.1; up <= 0.8; up += 0.1)
+          nearest = Math.min(nearest, distance(along(moment, up), head(moment)));
+        if (i > 0)
+          fastest = Math.max(fastest, distance(along(moment, 0.7), along(moments[i - 1], 0.7)));
+      });
+    }
+    // A helmet's radius and half a barrel, give or take a centimetre.
+    expect(nearest).toBeGreaterThan(0.14);
+    expect(fastest * 60).toBeLessThan(6);
   });
 });
 
