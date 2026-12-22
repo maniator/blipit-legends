@@ -1,4 +1,4 @@
-import type { DefensivePosition, GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
+import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
 import {
   BASES,
   DEFENSIVE_POSITIONS,
@@ -10,6 +10,8 @@ import { getMotionInfo, slideSeconds } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 
 import type { BattedPlan } from "./battedBall";
+import { upAgain } from "./battedBall";
+import { SPRINT } from "./recordedPlay";
 import { turnBy } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
 
@@ -55,8 +57,20 @@ export const REACT = 0.28;
 /** Seconds after contact at which whoever covers a bag sets off for it. */
 export const COVERS_AFTER = REACT + 0.1;
 
-/** Who takes throws at a bag while `busy` is fielding the ball. */
-export const coverFor = (bag: Bag, busy: DefensivePosition): DefensivePosition => {
+/** Who takes throws at a bag while `busy` is fielding the ball, and `down` lies in the grass. */
+export const coverFor = (
+  bag: Bag,
+  busy: DefensivePosition,
+  down?: DefensivePosition,
+): DefensivePosition => {
+  const first = usualCover(bag, busy);
+  if (first !== down) return first;
+  // Whoever comes when both of them are busy: the other middle infielder, or the pitcher.
+  if (bag === 1) return first === "SS" ? "2B" : "SS";
+  return bag === 2 && busy !== "SS" ? "SS" : "P";
+};
+
+const usualCover = (bag: Bag, busy: DefensivePosition): DefensivePosition => {
   if (bag === 0) return busy === "1B" ? "P" : "1B";
   if (bag === 1) return ["SS", "3B", "LF", "P", "C"].includes(busy) ? "2B" : "SS";
   if (bag === 2) return busy === "3B" ? "SS" : "3B";
@@ -68,6 +82,8 @@ const LOW = new Set<MotionName>(["field_ground", "field_backhand"]);
 const ASIDE = 0.6;
 /** Metres people cover in side steps; for more they turn and run. */
 const SLIDES = 2.4;
+/** Dives, which someone goes into at a run. */
+const DIVES = new Set<MotionName>(["field_dive", "field_layout"]);
 /** Seconds an outfielder who took a fly at a run needs to come to a stand. */
 const PULLS_UP = 1;
 
@@ -75,7 +91,7 @@ const PULLS_UP = 1;
 const pursue = (
   draft: ScriptDraft,
   who: DefensivePosition,
-  { t0, t, at, motion }: { t0: number; t: number; at: Vec3; motion: MotionName },
+  { t0, t, at, motion, yaw: facing, target }: { t0: number } & NonNullable<BattedPlan["fielded"]>,
 ): void => {
   const actor = draft.get(who);
   const from = actor.setsOffFrom(t0).at;
@@ -84,9 +100,10 @@ const pursue = (
   const lead = info.markers.catch ?? info.duration / 2;
   const traveling = motion === "field_catch_run";
   // A catcher comes out after a ball in front of the plate with the field ahead of them.
-  const onward = traveling || (who === "C" && LOW.has(motion));
-  const yaw = onward ? yawToward(from, ground) : yawToward(ground, HOME);
-  const spot = actor.spotFor(motion, "catch", at, yaw);
+  const layout = motion === "field_layout";
+  const onward = traveling || layout || (who === "C" && LOW.has(motion));
+  const yaw = facing ?? (onward ? yawToward(from, ground) : yawToward(ground, HOME));
+  const spot = actor.spotFor(motion, "catch", at, yaw, target);
   let running = false;
   if (motion === "field_catch_run") {
     actor.go({ t0, t1: t, via: [spot], carry: true, gait: "run" });
@@ -95,7 +112,11 @@ const pursue = (
     const t1 = Math.max(t0 + 0.1, t - lead);
     // On a bullet there is no time for a step: the reach alone has to do it.
     const wanted = distance(from, spot);
-    const k = Math.min(1, Math.max(0, (t1 - t0 - 0.2) * 6.4) / Math.max(0.01, wanted));
+    const k = Math.min(
+      1,
+      Math.max(0, (t1 - t0 - 0.2) * (layout || facing !== undefined ? SPRINT : 6.4)) /
+        Math.max(0.01, wanted),
+    );
     const reachable: GroundPoint = [
       from[0] + (spot[0] - from[0]) * k,
       from[1] + (spot[1] - from[1]) * k,
@@ -118,17 +139,27 @@ const pursue = (
         turnIn: sideways ? 0.24 : undefined,
         square: running,
         watch: LOW.has(motion) ? HOME : undefined,
-        gait: sideways ? "run" : undefined,
-        carry: running || motion === "field_dive",
+        gait: sideways || layout ? "run" : undefined,
+        carry: running || DIVES.has(motion),
       });
       // Arrive already facing the ball rather than turning after stopping.
       if (!running) actor.settleFacing(t1, yaw, sideways ? 0.3 : undefined);
     }
   }
-  actor.sync({ motion, marker: "catch", at: t, running, then: traveling ? "jog" : undefined });
+  actor.sync({
+    motion,
+    marker: "catch",
+    at: t,
+    running,
+    target,
+    then: traveling ? "jog" : undefined,
+  });
   if (traveling) actor.loop("stand", t + PULLS_UP);
   actor.reach("glove", t, at, 0.25);
 };
+
+/** Metres by which a dive comes up short. */
+const SHORT_BY = 0.9;
 
 /** The ball in play and the players going after it. Returns when someone has it. */
 export const fieldBall = (
@@ -138,27 +169,30 @@ export const fieldBall = (
 ): number | null => {
   draft.fly(...plan.segments);
   const t0 = contactAt + REACT;
+  let goesAt = t0;
   if (plan.beaten) {
-    const { by, t, at } = plan.beaten;
+    const { by, t, at, motion, target } = plan.beaten;
     const actor = draft.get(by);
     const from = actor.setsOffFrom(t0).at;
-    const yaw = yawToward(from, HOME);
-    const lead = getMotionInfo("field_dive").markers.catch ?? 0.5;
-    const spot = actor.spotFor("field_dive", "catch", at, yaw);
+    const yaw = motion === "field_layout" ? yawToward(from, [at[0], at[2]]) : yawToward(from, HOME);
+    const starts = t - (getMotionInfo(motion).markers.catch ?? 0.5);
+    const spot = actor.spotFor(motion, "catch", at, yaw, target);
     // Lays out toward the ball and comes up short: stop well before the line of the ball.
-    const k = 0.72;
+    const metres = distance(from, spot);
+    const k = 1 - Math.min(0.28, SHORT_BY / Math.max(0.01, metres));
     const short: GroundPoint = [
       from[0] + (spot[0] - from[0]) * k,
       from[1] + (spot[1] - from[1]) * k,
     ];
-    if (t - lead > t0) {
-      actor.go({ t0, t1: t - lead, via: [short], carry: true });
-      actor.settleFacing(t - lead, yaw, 0.3);
-      actor.sync({ motion: "field_dive", marker: "catch", at: t });
+    if (starts > t0) {
+      actor.go({ t0, t1: starts, via: [short], carry: true });
+      actor.settleFacing(starts, yaw, 0.3);
+      actor.sync({ motion, marker: "catch", at: t, target });
+      if (by === plan.fielder) goesAt = t + upAgain(motion);
     }
   }
   if (plan.fielded) {
-    pursue(draft, plan.fielder, { t0, ...plan.fielded });
+    pursue(draft, plan.fielder, { t0: goesAt, ...plan.fielded });
     draft.hold(plan.fielded.t, plan.fielder, "glove");
     draft.sound(plan.fielded.t, "glove_catch", plan.fielded.at, 0.75);
     return plan.fielded.t;
@@ -192,7 +226,7 @@ export const supportPlay = (
   const busy = new Set<DefensivePosition>([plan.fielder]);
   if (plan.beaten) busy.add(plan.beaten.by);
   for (const bag of new Set<Bag>([0, 1, 2, ...bags])) {
-    const who = coverFor(bag, plan.fielder);
+    const who = coverFor(bag, plan.fielder, plan.beaten?.by);
     if (busy.has(who)) continue;
     busy.add(who);
     const actor = draft.get(who);
@@ -231,6 +265,15 @@ export const supportPlay = (
   }
 };
 
+/** Whether a catch leaves someone lying on the grass, or still up against the wall in the air. */
+const goesDown = (motion: MotionName): boolean => DIVES.has(motion) || motion === "field_wall_leap";
+
+/** Earliest a fielder with the ball can take a step with it. */
+export const stepsAfter = (caughtAt: number, motion: MotionName): number => {
+  const { duration, markers } = getMotionInfo(motion);
+  return caughtAt + (goesDown(motion) ? (duration - (markers.catch ?? 0)) * 0.9 : 0.45);
+};
+
 /** Earliest a fielder can get rid of the ball after securing it. */
 export const quickestRelease = (caughtAt: number, motion: MotionName): number => {
   const field = getMotionInfo(motion);
@@ -238,6 +281,6 @@ export const quickestRelease = (caughtAt: number, motion: MotionName): number =>
   // Someone lying on the grass has to get up first,
   // and an outfielder who took it at a full run needs a few steps to pull up.
   const pullingUp = motion === "field_catch_run" ? 0.55 : 0;
-  const recover = motion === "field_dive" ? after * 0.9 : Math.min(0.75, after * 0.55) + pullingUp;
+  const recover = goesDown(motion) ? after * 0.9 : Math.min(0.75, after * 0.55) + pullingUp;
   return caughtAt + recover + (getMotionInfo("field_throw").markers.release ?? 0.5) * 0.8;
 };

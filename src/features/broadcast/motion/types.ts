@@ -79,6 +79,9 @@ export type MotionName =
   | "field_catch_high"
   | "field_catch_run"
   | "field_leap"
+  | "field_layout"
+  | "field_wall_catch"
+  | "field_wall_leap"
   | "field_throw"
   | "field_toss"
   | "field_stretch_first"
@@ -87,6 +90,8 @@ export type MotionName =
   // Runner
   | "runner_lead"
   | "runner_break"
+  | "runner_tag"
+  | "runner_tag_break"
   | "slide_feet"
   | "slide_popup"
   | "slide_hook"

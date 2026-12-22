@@ -9,7 +9,7 @@ import type { Occasion } from "./coverage";
 import { coverContact, coverTrot, coverWait } from "./coverage";
 import type { Delivery } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
-import type { CrowdReaction, OrganPiece, Pacing } from "./types";
+import type { ActorRole, CrowdReaction, OrganPiece, Pacing } from "./types";
 
 const PA_SECONDS: Partial<Record<Assembly["kind"], number>> = { first_pitch: 8, stretch: 6 };
 const PA_CHANGE_SECONDS = 6;
@@ -127,6 +127,15 @@ const chaseAt = (contactAt: number, down: number, caught: boolean): number | nul
   return caught ? null : Math.max(t, down + 0.3);
 };
 
+/** Seconds the picture stays on a catch before it goes to the runner who leaves on it. */
+const CATCH_SEEN = 0.3;
+
+/** The runner farthest along who goes on the catch. */
+const leadTagging = (draft: ScriptDraft): ActorRole | null =>
+  (["runner_3", "runner_2", "runner_1"] as const).find((role) =>
+    draft.actors.get(role)?.track.segments.some(({ motion }) => motion === "runner_tag_break"),
+  ) ?? null;
+
 /** Follow the ball once it is hit. */
 export const directContact = (
   draft: ScriptDraft,
@@ -147,6 +156,10 @@ export const directContact = (
     // Over the wall it goes: where does it land?
     if (event.result === "homerun") draft.shot({ t: draft.revealAt, kind: cover, subject: "ball" });
   }
+  // A runner who tags up goes the moment the ball is caught: that is where the play is now.
+  const tagging = leadTagging(draft);
+  if (tagging && gathered !== null)
+    draft.shot({ t: gathered + CATCH_SEEN, kind: "runner", subject: tagging });
   // Extra-base hits end on the runner reaching the bag, not on the outfielder throwing. A triple
   // is about whether he keeps going, so it stays with him from second base on.
   if (event.result === "double" || event.result === "triple") {

@@ -3,6 +3,8 @@ export { borrowArm, reachWithArm } from "./borrowArm";
 export type { ArmShift } from "./clearBody";
 export { armShift, shiftArms, UNMOVED } from "./clearBody";
 export { slideSeconds } from "./clips/fieldShuffle";
+export { WALL_BEHIND } from "./clips/fieldWall";
+export { TAG_BAG } from "./clips/running";
 export type { Footwork } from "./footwork";
 export { applyFootwork, footworkSeconds, needsSteps, turnSeconds } from "./footwork";
 export type { Footfall, Touch } from "./gait";

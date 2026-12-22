@@ -1,6 +1,6 @@
 import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 import { distance, yawToward } from "@feat/broadcast/field/geometry";
-import { getMotionInfo } from "@feat/broadcast/motion";
+import { getMotionInfo, TAG_BAG } from "@feat/broadcast/motion";
 import type { MotionName } from "@feat/broadcast/motion/types";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
@@ -10,7 +10,7 @@ import { cosmeticFor } from "./cosmetic";
 import { wayHome } from "./dugoutWay";
 import type { Bag } from "./fielding";
 import { bagSpot, outerEdge } from "./fielding";
-import { routeLength } from "./route";
+import { offsetBy, routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { ActorRole } from "./types";
 
@@ -30,6 +30,34 @@ export const naturalArrival = (from: Bag | "batter", to: Bag, t: number): number
   if (legs === 0) return t;
   return t + (from === "batter" ? TO_FIRST : FROM_LEAD) + (legs - 1) * PER_BASE;
 };
+
+/** Seconds longer from a standing start on the bag than from a lead. */
+export const FROM_BAG = 0.4;
+/** Seconds after contact by which a runner is back on the bag. */
+const BACK_BY = 1.7;
+
+/**
+ * Back to the bag as a fly goes up, a foot on it and the eyes on the catch, and off at once when
+ * it is made. Returns when the run is under way.
+ */
+export const tagUp = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  { base, contactAt, caughtAt, at }: { base: Bag; contactAt: number; caughtAt: number; at: Vec3 },
+): { start: number; speed: number } => {
+  const actor = draft.get(role);
+  const bag = bagSpot(base);
+  // Side on to the way ahead, which is to the right of someone facing the infield.
+  const yaw = yawToward(bag, bagSpot((base + 1) as Bag)) + Math.PI / 2;
+  const spot = offsetBy(bag, yaw, -TAG_BAG * actor.scale, 0);
+  const back = Math.min(contactAt + BACK_BY, caughtAt - 0.1);
+  actor.go({ t0: contactAt + 0.3, t1: back, via: [spot], yaw });
+  actor.settleFacing(back, yaw, 0.4);
+  actor.loop("runner_tag", back, [at[0], at[2]]);
+  return { start: actor.play("runner_tag_break", caughtAt + LEAVES, "run"), speed: 7.2 };
+};
+/** Seconds after the catch that the push off the bag begins. */
+const LEAVES = 0.06;
 
 export type Finish = "through" | "slide" | "stop" | "round" | "score";
 

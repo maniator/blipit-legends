@@ -7,8 +7,8 @@ import type { ActorDraft } from "./actorDraft";
 import { throwTime } from "./ballistics";
 import type { Finish, Run } from "./baserunning";
 import {
-  besideBag,
   bluff,
+  FROM_BAG,
   headIn,
   naturalArrival,
   runBases,
@@ -16,6 +16,7 @@ import {
   settleOnBag,
   slidesAgainst,
   slideVariety,
+  tagUp,
 } from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
@@ -32,6 +33,7 @@ import {
   offBag,
   quickestRelease,
   REACT,
+  stepsAfter,
   supportPlay,
 } from "./fielding";
 import type { Delivery } from "./pitchSequence";
@@ -124,7 +126,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
   outs.forEach((move, i) => {
     const bag = move.outAt as Bag;
     const more = i < outs.length - 1;
-    const cover = coverFor(bag, plan.fielder);
+    const cover = coverFor(bag, plan.fielder, plan.beaten?.by);
     const from = draft.get(holder).where(ready).at;
     const onward = more ? bagSpot(outs[i + 1].outAt as Bag) : undefined;
     const spot = onward ? pivotSpot(draft.get(cover), { bag, from, onward }) : inFrontOf(bag);
@@ -135,9 +137,10 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     if (unassisted) {
       // Close enough to take it to their own bag unassisted.
       const step = edgeOf(bag);
-      arrive = caughtAt + distance(from, step) / 4.6 + 0.7;
+      const sets = stepsAfter(caughtAt, plan.fielded?.motion ?? "field_ground");
+      arrive = sets + distance(from, step) / 4.6 + 0.25;
       const actor = draft.get(holder);
-      actor.go({ t0: caughtAt + 0.45, t1: arrive, via: [step] });
+      actor.go({ t0: sets, t1: arrive, via: [step] });
       // Off it again, out of the way of whoever comes through.
       actor.go({ t0: arrive + 0.05, t1: arrive + 0.6, via: [spot] });
       // Whoever came to cover sees it is not needed and leaves them the room.
@@ -241,6 +244,9 @@ const winningRun = (
   return scoring.sort((a, b) => a.arrive - b.arrive)[needed - 1] ?? null;
 };
 
+/** Seconds a ball is in the air from which there is time to get back to the bag. */
+const QUICKEST_TAG = 1.2;
+
 /** Safe runners move up; a late throw makes the last one close when the ball is near. */
 const advanceSafely = (
   ctx: PlayContext,
@@ -249,8 +255,8 @@ const advanceSafely = (
 ): Outcome & { wonAt: number | null } => {
   const { draft, event, plan, contactAt, vary } = ctx;
   const { battingTeam: team } = event;
-  const tagUp = CAUGHT.has(event.result ?? "");
-  const start = tagUp ? caughtAt + 0.15 : contactAt;
+  const tags = CAUGHT.has(event.result ?? "") && caughtAt - contactAt > QUICKEST_TAG;
+  const start = tags ? caughtAt + FROM_BAG : contactAt;
   let settledAt = contactAt;
   const safe = event.moves
     .filter((m) => m.to !== "out")
@@ -276,7 +282,7 @@ const advanceSafely = (
     (target || (plan.fielder.endsWith("F") && wonAt === null))
   ) {
     const bag: Bag = target?.bag ?? 1;
-    const cover = coverFor(bag, plan.fielder);
+    const cover = coverFor(bag, plan.fielder, plan.beaten?.by);
     const from = draft.get(plan.fielder).where(freeAt).at;
     const flightTime = throwTime(distance(from, bagSpot(bag)));
     const late = target ? target.arrive + vary.range(0.18, 0.7) : 0;
@@ -317,14 +323,13 @@ const advanceSafely = (
       bluff(draft, role, runner.bag, contactAt);
       continue;
     }
-    if (tagUp) {
-      const actor = draft.get(role);
-      const spot = besideBag(runner.from as Bag);
-      actor.go({ t0: contactAt + 0.3, t1: contactAt + 1.8, via: [spot], yaw: actor.where(0).yaw });
+    if (tags && runner.from !== "batter" && plan.fielded) {
+      const base = runner.from;
+      const off = tagUp(draft, role, { base, contactAt, caughtAt, at: plan.fielded.at });
       runBases(draft, role, {
         from: runner.from,
         to: runner.bag,
-        start,
+        ...off,
         arrive: runner.arrive,
         finish: finishFor(runner, { close: runner === close, plan }),
         slide: slideFor(ctx, runner.move, runner.bag),

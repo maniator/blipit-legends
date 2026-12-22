@@ -20,7 +20,13 @@ const FRAME = 1 / 60;
 const DEG = Math.PI / 180;
 const RUNS = new Set<MotionName>(["jog", "run", "field_catch_run"]);
 /** These bring the body into a run themselves, in the middle of a stride. */
-const UNDER_WAY = new Set<MotionName>([...RUNS, "bat_drop_run", "bat_bunt_run", "runner_break"]);
+const UNDER_WAY = new Set<MotionName>([
+  ...RUNS,
+  "bat_drop_run",
+  "bat_bunt_run",
+  "runner_break",
+  "runner_tag_break",
+]);
 const SIDES = ["l", "r"] as const;
 
 const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
