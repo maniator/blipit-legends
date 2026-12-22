@@ -45,10 +45,10 @@ export const skipDrawing = (page: Page): Promise<void> =>
 /**
  * Opens the app in 3D, with any broadcast settings given. Call it before the first page load.
  * The choice is stored once per tab, so changes made during the test survive a reload. The
- * picture stays blank: see `skipDrawing`.
+ * picture stays blank (see `skipDrawing`), except on GitHub's Macs, which have graphics.
  */
 export const enter3D = async (page: Page, settings: object = {}): Promise<void> => {
-  await skipDrawing(page);
+  if (!process.env.E2E_MAC_GRAPHICS) await skipDrawing(page);
   await page.addInitScript((stored) => {
     if (sessionStorage.getItem("e2e3D")) return;
     sessionStorage.setItem("e2e3D", "1");
