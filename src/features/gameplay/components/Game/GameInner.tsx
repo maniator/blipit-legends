@@ -34,6 +34,7 @@ import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { useTellGameMoment } from "@feat/gameplay/hooks/useTellGameMoment";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
+import { canResume, findMatchedSave, type ResumableGame } from "@feat/gameplay/utils/gameToResume";
 import { useSeasonGameProgress } from "@feat/leagues/hooks/useSeasonGameProgress";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import {
@@ -46,7 +47,7 @@ import { isLeagueCopy, leagueCopyId, leagueGameIdOfSave } from "@feat/leagues/ut
 import { ActionBtn } from "@feat/saves/components/SaveSlotList/styles";
 import { type GameProgress, useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
-import { forgetLeftGame, type LeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
+import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import {
   forgetStartedGame,
@@ -108,28 +109,6 @@ const maybeShowStealClampToast = (
   }
 };
 
-/** A save of a league game needs a look at its season first, so it opens only when it is picked. */
-const canResume = (save: SaveRecord): boolean =>
-  save.stateSnapshot != null && leagueGameIdOfSave(save) === null;
-
-/**
- * Finds the game to continue: the one this tab was playing, else a seed+snapshot match, else any
- * snapshot.
- */
-const findMatchedSave = (saves: SaveRecord[], left: LeftGame | null): ResumableGame | null => {
-  const leftSave = left && saves.find(({ id }) => id === left.id);
-  // The save is only ahead when the game went on somewhere else.
-  if (leftSave) return leftSave.progressIdx > left.progressIdx ? leftSave : left;
-  const currentSeed = getSeed()?.toString(36);
-  let anySnapshot: SaveRecord | null = null;
-  for (const s of saves) {
-    if (!canResume(s)) continue;
-    if (currentSeed != null && s.seed === currentSeed) return s; // best match
-    if (anySnapshot == null) anySnapshot = s; // first snapshot fallback
-  }
-  return anySnapshot;
-};
-
 /**
  * The id under which a restored game's career stats are stored. A save made during a season game
  * is a copy: its stats must not take the place of the season game's own.
@@ -151,10 +130,6 @@ const keepAsLeagueCopy = (save: SaveRecord) => {
     appLog.error("GameInner: could not store that a save is a copy", err);
   });
 };
-
-/** What it takes to continue a game: a save, or a season game with an empty id. */
-type ResumableGame = Pick<SaveRecord, "id" | "seed" | "setup" | "stateSnapshot" | "onNewEngine"> &
-  Partial<Pick<LeftGame, "engineGame">>;
 
 const NOT_OPENED: Record<NotOpened, { title: string; text: string }> = {
   elsewhere: {
