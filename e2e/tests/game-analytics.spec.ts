@@ -22,3 +22,37 @@ test("a new game is reported once, without names", { tag: "@desktop-only" }, asy
   await page.waitForTimeout(3000);
   expect(await started()).toHaveLength(1);
 });
+
+test("the recording question is asked once and leaves the menu usable", async ({ page }) => {
+  await page.addInitScript(() => {
+    const answer = localStorage.getItem("standInAnswer") ?? undefined;
+    const setAnswer = (given: string) => {
+      reporter.answer = given;
+      localStorage.setItem("standInAnswer", given);
+    };
+    const reporter = Object.assign(() => {}, { answer, setAnswer });
+    Object.assign(window, { blipitReport: reporter });
+  });
+  await page.goto("/");
+  const question = page.getByRole("region", { name: /May we record/ });
+  await expect(question).toBeInViewport();
+  await page.getByTestId("home-help-button").click({ trial: true });
+  await question.getByRole("button", { name: "No thanks" }).click();
+  await expect(question).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Screen recording is off/ })).toBeVisible();
+  await expect(question).toBeHidden();
+});
+
+test("the question leaves the whole menu within reach on small screens", async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, { blipitReport: () => {} }));
+  for (const [width, height] of [
+    [360, 640],
+    [640, 360],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.getByRole("region", { name: /May we record/ })).toBeInViewport();
+    await page.getByTestId("home-report-link").click({ trial: true });
+  }
+});
