@@ -8,8 +8,8 @@ const recordDatabase = !!process.env.RECORD_DATABASE;
 // project and their own workflow (playwright-3d.yml), so the other tests don't wait for them.
 const BROADCAST_3D = "**/broadcast{,-*}.spec.ts";
 
-// Every spec that starts a game. A test in them that loads a save plays it on today's engine, so
-// new-engine.spec.ts has twins of those that matter to Manager Mode.
+// Every spec that starts a game. A test in them that loads an old save carries it over, unless the
+// save doesn't say who plays: that one goes on on today's engine.
 const NEW_ENGINE_SPECS = [
   "audio",
   "batting-stats",
