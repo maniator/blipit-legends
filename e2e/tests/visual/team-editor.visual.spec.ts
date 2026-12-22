@@ -19,6 +19,17 @@ const TEAM_EDITOR_SNAPSHOT_OPTIONS = { maxDiffPixelRatio: 0.05 } as const;
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     Date.now = () => 1700000000000;
+    // A new team's automatic colors come from its random id, so the ids must repeat too.
+    let state = 1;
+    crypto.getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+      if (!array) return array;
+      const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+      for (let i = 0; i < bytes.length; i++) {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        bytes[i] = state >>> 24;
+      }
+      return array;
+    };
   });
 });
 

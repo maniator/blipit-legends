@@ -31,20 +31,16 @@ const labelOf = ({ name, voiceURI = "" }: SpeechSynthesisVoice): string => `${na
 const isKnownMale = (voice: SpeechSynthesisVoice): boolean => MALE.test(labelOf(voice));
 
 /**
- * Pitch that brings a woman's voice down to a man's. Phones rarely say which of the two a voice
- * is, and the usual one is a woman's.
+ * What tells the two announcers apart when the device has one voice for both. A voice is never
+ * lowered: a woman's voice brought down to a man's sounds like a robot.
  */
-const LOWERED = 0.6;
-
-/** What makes a voice sound like this announcer, whoever's voice the device lends us. */
 export const registerFor = (
   speaker: Announcer,
   voices: Record<Announcer, SpeechSynthesisVoice | null>,
 ): number => {
   const mine = voices[speaker];
-  if (speaker === "play_by_play") return mine && isKnownMale(mine) ? 1 : LOWERED;
-  // With only a man's voice installed, pitch is what tells the two of them apart.
-  return mine && mine === voices.play_by_play && isKnownMale(mine) ? 1.3 : 1;
+  if (speaker === "play_by_play" || !mine || mine !== voices.play_by_play) return 1;
+  return isKnownMale(mine) ? 1.3 : 1.1;
 };
 
 export const pickDeviceVoices = (
@@ -66,8 +62,10 @@ export const pickDeviceVoices = (
   const men = (from: SpeechSynthesisVoice[]) => from.filter(isKnownMale);
   const lead =
     best(MALE, FEMALE, men(english)) ?? best(MALE, FEMALE, men(anyEnglish)) ?? best(MALE, FEMALE);
-  const partner = best(FEMALE, MALE) ?? english.find((v) => v !== lead) ?? null;
-  return { play_by_play: lead ?? english[0] ?? null, color: partner ?? lead ?? null };
+  const walt = lead ?? english[0] ?? null;
+  const others = english.filter((v) => v !== walt);
+  const partner = best(FEMALE, MALE, others) ?? others[0] ?? null;
+  return { play_by_play: walt, color: partner ?? walt };
 };
 
 export const hasDeviceVoice = (): boolean =>

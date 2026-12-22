@@ -48,7 +48,11 @@ interface Offer {
   lines: BoothLine[];
 }
 
-export const createBanterDirector = (deck: Deck, history: BanterHistory): BanterDirector => {
+export const createBanterDirector = (
+  deck: Deck,
+  history: BanterHistory,
+  sayable: (line: BoothLine) => boolean = () => true,
+): BanterDirector => {
   /** Exchange id to the pitch it aired on. */
   const aired = new Map<string, number>();
   const topics: string[] = [];
@@ -121,7 +125,7 @@ export const createBanterDirector = (deck: Deck, history: BanterHistory): Banter
             }),
           ),
         }))
-        .filter(({ lines }) => secondsFor(lines) <= seconds);
+        .filter(({ lines }) => secondsFor(lines) <= seconds && lines.every(sayable));
       if (options.length === 0) return [];
 
       const best = Math.min(...options.map((o) => rank(o.exchange)));

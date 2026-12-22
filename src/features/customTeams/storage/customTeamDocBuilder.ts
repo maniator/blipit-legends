@@ -1,6 +1,6 @@
 import type { CreateCustomTeamInput, TeamRecord } from "@storage/types";
 
-import { sanitizeAbbreviation } from "./customTeamSanitizers";
+import { requireTeamColors, sanitizeAbbreviation } from "./customTeamSanitizers";
 import { buildTeamFingerprint } from "./customTeamSignatures";
 
 const SCHEMA_VERSION = 1;
@@ -27,6 +27,7 @@ export function buildNewTeamDoc(input: CreateCustomTeamInput, id: string): TeamR
     ...(input.nickname !== undefined && { nickname: input.nickname }),
     ...(input.city !== undefined && { city: input.city }),
     ...(input.slug !== undefined && { slug: input.slug }),
+    ...(input.colors !== undefined && { colors: requireTeamColors(input.colors) }),
     metadata: {
       ...(input.metadata?.notes !== undefined && { notes: input.metadata.notes }),
       ...(input.metadata?.tags !== undefined && { tags: input.metadata.tags }),
