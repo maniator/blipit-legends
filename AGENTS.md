@@ -21,6 +21,14 @@ This repository is `maniator/blipit-legends`. All agent-routing guidance, custom
 | PM knowledge map                                                | [`docs/agent/pm-agent-knowledge-map.md`](docs/agent/pm-agent-knowledge-map.md)        |
 | Copilot surface notes (PR vs CLI vs cloud-agent)                | [`docs/copilot-bmad-review.md`](docs/copilot-bmad-review.md)                          |
 
+## Drafts and GitHub's checks
+
+GitHub runs a limited number of jobs at once, shared by several repositories.
+
+- Keep a pull request in draft until it is ready to merge. A draft runs only lint, the unit tests and the build, so run the affected browser tests and screenshots locally first.
+- When a pull request joins a batch with others, turn it back into a draft. The batch runs every check.
+- Details: `docs/e2e-testing.md`, under "CI".
+
 ---
 
 ## Copilot Surface Notes

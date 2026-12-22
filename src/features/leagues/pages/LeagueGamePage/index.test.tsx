@@ -128,7 +128,9 @@ describe("LeagueGamePage", () => {
 
   it("asks before it starts a game that is opened by its address", async () => {
     openPage();
-    expect(await screen.findByRole("heading", { name: "Owls @ Foxes" })).toHaveFocus();
+    const title = await screen.findByRole("heading", { name: "Owls @ Foxes" });
+    // The focus moves just after the title appears.
+    await waitFor(() => expect(title).toHaveFocus());
     expect(screen.queryByTestId("game")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Manager Mode/ }));
     await screen.findByTestId("game");

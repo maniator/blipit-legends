@@ -446,6 +446,7 @@ describe("levels of detail", () => {
     expect(near).toBeLessThan(14000);
     expect(mid).toBeLessThan(5000);
     expect(far).toBeLessThan(1700);
+    expect(triangles(visible(library, catcher, 1).meshes)).toBeLessThan(17000);
     expect(triangles(visible(library, catcher, 90).meshes)).toBeLessThan(2600);
   });
 });
