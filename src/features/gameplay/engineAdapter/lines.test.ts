@@ -1,7 +1,11 @@
 import type { Situation } from "@blipit/engine";
+import type { State } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
 import { startNewEngineGame } from "@test/helpers/newEngine";
+
+import { changeLine } from "./lines";
+import { contactOf, type Play } from "./play";
 
 /** The last line of a game that is played on from this situation in the ninth. */
 const lastLine = (seed: number, change: (now: Situation) => void) => {
@@ -16,7 +20,38 @@ const lastLine = (seed: number, change: (now: Situation) => void) => {
   return { line: game.log.at(-1), score, inning, atBat };
 };
 
+const metres = (m: number, angle: number) =>
+  contactOf({
+    bunt: false,
+    over: { launch: { angle, speed: 35, spray: 0 }, landing: [0, m] },
+  } as unknown as Play);
+
 describe("how an out is told", () => {
+  it("calls a high ball a pop-up only over the infield", () => {
+    expect(metres(30, 60)).toBe("pop_up");
+    expect(metres(70, 60)).toBe("medium_fly");
+    expect(metres(100, 55)).toBe("deep_fly");
+  });
+
+  it.each([
+    { pitches: 90, inning: 6, arms: 1, why: "pitcher fatigue becoming a concern" },
+    { pitches: 40, inning: 4, arms: 1, why: "looking for a fresh arm" },
+    { pitches: 40, inning: 8, arms: 2, why: "pitcher fatigue becoming a concern" },
+    { pitches: 5, inning: 9, arms: 2, why: "looking fresh arm late in the game" },
+  ])("says why the computer changes pitchers: $why", ({ pitches, inning, arms, why }) => {
+    const view = startNewEngineGame(1).view();
+    const [away, [line]] = view.pitcherGameLog;
+    const before: State = {
+      ...view,
+      inning,
+      pitcherPitchCount: [0, pitches],
+      pitcherGameLog: [away, Array.from({ length: arms }, () => line)],
+    };
+    const change = { side: 1, as: "pitch", by: "computer", out: "H-arm1", in: "H-arm2" } as const;
+    const event = { ...change, type: "changed", stays: false, n: 1, pitchNo: 1 } as const;
+    expect(changeLine(event, before, 0.5)).toBe(`Hosts manager: H Arm 2 now pitching (${why}).`);
+  });
+
   it("doesn't call a ball in the air that dropped a ground ball", () => {
     const told = new Map<string, number>();
     for (let seed = 1; seed <= 12 && told.size < 2; seed++) {
@@ -28,7 +63,7 @@ describe("how an out is told", () => {
         said = game.log.length;
         if (event?.kind !== "pitch") return;
         const grounded = event.contact?.endsWith("grounder");
-        for (const start of ["Ground ball to the infield", "The ball drops in"]) {
+        for (const start of ["Ground ball to the infield", "Nobody catches it"]) {
           if (!lines.some((line) => line.startsWith(start))) continue;
           told.set(start, (told.get(start) ?? 0) + 1);
           expect(grounded, lines.join(" / ")).toBe(start.startsWith("Ground"));

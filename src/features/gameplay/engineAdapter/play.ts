@@ -18,6 +18,9 @@ export interface Play {
   misplayed: EventOf<"misplayed">[];
 }
 
+/** Metres from home plate to where the outfield grass begins. */
+const INFIELD = 46;
+
 /** How a batted ball reads to a fan, from how fast and how steeply it left the bat. */
 export const contactOf = ({ over, bunt }: Play): BattedBallType | "bunt" | null => {
   const { launch, landing } = over;
@@ -25,8 +28,10 @@ export const contactOf = ({ over, bunt }: Play): BattedBallType | "bunt" | null 
   if (bunt) return "bunt";
   if (launch.angle < 10) return launch.speed >= 40 ? "hard_grounder" : "weak_grounder";
   if (launch.angle < 25) return "line_drive";
-  if (launch.angle > 50) return "pop_up";
-  return landing && Math.hypot(landing[0], landing[1]) >= 95 ? "deep_fly" : "medium_fly";
+  const far = landing ? Math.hypot(landing[0], landing[1]) : 0;
+  // However high it goes, a ball that reaches the outfield is a fly ball.
+  if (launch.angle > 50 && far < INFIELD) return "pop_up";
+  return far >= 95 ? "deep_fly" : "medium_fly";
 };
 
 /** Did a fielder take the ball out of the air? */

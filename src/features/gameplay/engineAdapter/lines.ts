@@ -89,7 +89,9 @@ const errorLines = (play: Play, before: State): string[] => {
   const spot = isPitcher ? "P" : before.lineupPositions[fielding][slot];
   const name = POSITIONS[spot] ? `the ${POSITIONS[spot]}` : nameOf(before, fielding, who);
   const Name = `${name[0].toUpperCase()}${name.slice(1)}`;
-  const did = how === "throw" ? "throws it away" : wasInAir(play) ? "drops it" : "can't handle it";
+  const hit = hitOf(play.over.ruling.batter) !== undefined;
+  const dropped = hit ? "bobbles it" : wasInAir(play) ? "drops it" : "can't handle it";
+  const did = how === "throw" ? "throws it away" : dropped;
   const safe = play.over.ruling.batter === "error" ? " The batter is safe." : "";
   return [`${Name} ${did}!`, `Error on ${name}.${safe}`];
 };
@@ -144,7 +146,9 @@ const groundLines = (play: Play, before: State): string[] => {
   const { outs } = ruling;
   const grounded = contactOf(play)?.endsWith("grounder") ?? true;
   // A ball in the air that nobody caught, but that still got someone out.
-  const start = grounded ? "Ground ball to the infield" : "The ball drops in";
+  const start = grounded
+    ? "Ground ball to the infield"
+    : "Nobody catches it, but the throw is in time";
   if (ruling.batter === "error") return [...errors, ...runs, ...runnersOut(outs, play)];
   if (outs.length >= 2)
     return [bunt ? "Bunted into a double play!" : `${start} — double play!`, ...runs, ...errors];
@@ -244,7 +248,8 @@ const edge = (view: State, side: Side, id: string) => {
 };
 
 /** Pitches after which a pitcher counts as tired, from how soon the computer changes pitchers. */
-const tiredAfter = (quickHook: number): number => 125 - 50 * quickHook;
+const tiredAfter = (quickHook: number, starter: boolean): number =>
+  starter ? 105 - 50 * quickHook : 36 - 20 * quickHook;
 
 const changeReason = (
   change: EventOf<"changed">,
@@ -253,10 +258,12 @@ const changeReason = (
 ): string | null => {
   const { side, by, as } = change;
   if (by !== "computer") return null;
-  if (as === "pitch")
-    return view.pitcherPitchCount[side] >= tiredAfter(quickHook)
-      ? "pitcher fatigue becoming a concern"
-      : "looking fresh arm late in the game";
+  if (as === "pitch") {
+    const starter = view.pitcherGameLog[side].length <= 1;
+    if (view.pitcherPitchCount[side] >= tiredAfter(quickHook, starter))
+      return "pitcher fatigue becoming a concern";
+    return view.inning >= 7 ? "looking fresh arm late in the game" : "looking for a fresh arm";
+  }
   if (edge(view, side, change.in).pct > 0) return "pinch hitter — platoon edge";
   return (view.resolvedMods[side][change.in]?.contactMod ?? 0) > 0
     ? "pinch hitter — strong contact bat"
