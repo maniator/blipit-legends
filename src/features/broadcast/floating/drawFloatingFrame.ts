@@ -22,17 +22,20 @@ const { colors, fonts } = theme;
 
 /** Long edge in pixels. The window is small, and every extra pixel costs battery. */
 const LONG_EDGE = 640;
-/** Tallest picture; a full-screen phone held upright would make an unusably thin window. */
-const MIN_ASPECT = 3 / 4;
-const MAX_ASPECT = 16 / 9;
 
-/** Picture size for a stage: the same shape, within what suits a small window. */
-export const floatingSize = (stage: Size): Size => {
-  const aspect = Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, stage.width / stage.height || 1));
-  const even = (value: number) => Math.round(value / 2) * 2;
+/**
+ * Size of the floating video. Always widescreen, whatever the shape of the page: phones do not
+ * reliably give an upright video an upright window, and Chrome on Android stretches to fit.
+ */
+export const FLOATING_SIZE: Readonly<Size> = { width: LONG_EDGE, height: (LONG_EDGE * 9) / 16 };
+
+/** Size to lay the picture out at so that it looks right in a window of this shape. */
+export const layoutFor = (shown: Size): Size => {
+  const aspect = shown.width / shown.height;
+  if (!Number.isFinite(aspect) || aspect <= 0) return FLOATING_SIZE;
   return aspect >= 1
-    ? { width: LONG_EDGE, height: even(LONG_EDGE / aspect) }
-    : { width: even(LONG_EDGE * aspect), height: LONG_EDGE };
+    ? { width: LONG_EDGE, height: LONG_EDGE / aspect }
+    : { width: LONG_EDGE * aspect, height: LONG_EDGE };
 };
 
 /** The part of `source` that fills `target` without stretching: [x, y, width, height]. */
