@@ -57,6 +57,8 @@ export type MotionName =
   | "umpire_strikeout"
   | "umpire_out"
   | "umpire_safe"
+  | "umpire_foul"
+  | "umpire_fair"
   // Batter
   | "bat_stance"
   | "bat_swing"

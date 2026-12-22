@@ -3,12 +3,13 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import { flight } from "./ballistics";
 import { headIn, settleOnBag } from "./baserunning";
+import { callIt } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
 import { intoTheSeats } from "./intoTheSeats";
 import type { Delivery } from "./pitchSequence";
-import { callIt, receivePitch, swingAt } from "./pitchSequence";
+import { receivePitch, swingAt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** Metres a second to first on a walk: an easy jog, or a run when the viewer is in a hurry. */
@@ -84,7 +85,7 @@ export const playTaken = (
   const swung = outcome === "swinging_strike";
   draft.highlight = [Math.max(0, delivery.release - 1.5), calledAt + 1];
   if (result === "strikeout") {
-    callIt(draft, "ump_plate", calledAt, "strikeout");
+    callIt(draft, "ump_plate", { t: calledAt, call: "strikeout" });
     // First the swing has to come round, or the hitter to step out of the box.
     const from = swung
       ? Math.max(calledAt + 0.5, batter.idleFrom)
@@ -102,10 +103,10 @@ export const playTaken = (
     return end + 2.6;
   }
   if (result === "walk") {
-    callIt(draft, "ump_plate", calledAt, "ball");
+    callIt(draft, "ump_plate", { t: calledAt, call: "ball" });
     return awardFirst(draft, event, { t: calledAt + 0.5, hurried });
   }
-  callIt(draft, "ump_plate", calledAt, outcome === "ball" ? "ball" : "strike");
+  callIt(draft, "ump_plate", { t: calledAt, call: outcome === "ball" ? "ball" : "strike" });
   const over = calledAt + 0.8;
   if (hurried) return over;
   // The ball goes back to the pitcher meanwhile.
@@ -133,7 +134,9 @@ export const playFoul = (
   draft.dead(cross + hang, to);
   draft.sound(cross, "bat_foul", crossing, 0.9);
   if (kind === "back") draft.sound(cross + hang, "backstop", to, 0.5);
-  callIt(draft, "ump_plate", cross + 0.75, "foul");
+  // Both arms go up on every foul. The picture stays home for one that goes straight back.
+  if (kind === "back") draft.shot({ t: cross + 0.4, kind: "batter_close", subject: "ump_plate" });
+  callIt(draft, "ump_plate", { t: cross + 0.75, call: "foul", silent: kind !== "back" });
   draft.revealAt = cross + Math.min(1.2, hang);
   draft.highlight = [Math.max(0, delivery.release - 1), cross + 1.5];
   // Nobody follows the camera back from the seats: cut home to whoever is getting ready again.

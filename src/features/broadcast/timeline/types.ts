@@ -34,6 +34,7 @@ export type ActorRole =
   | "coach_third"
   | "ump_plate"
   | "ump_first"
+  | "ump_second"
   | "ump_third";
 
 export interface PathKey {
@@ -189,7 +190,7 @@ export interface Shot {
   subject: ActorRole | "ball" | null;
   /** Spot the shot is framed around when nothing is followed. */
   focus?: GroundPoint;
-  /** For pictures of one person; each kind has its usual size. */
+  /** For pictures of one person; each kind has its usual size. `infield_action` has `full` only. */
   size?: FigureSize;
   /** Starts wider than `size` and closes in gently. On the pitching shot, starts on the infield. */
   opens?: boolean;

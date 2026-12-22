@@ -159,9 +159,16 @@ export const besideBag = (base: Bag): GroundPoint => {
   return [x - 0.3, z + 0.22];
 };
 
+/** Coming back to first from the turn, on the outfield side of whoever is holding the bag. */
+const BACK_TO_FIRST: GroundPoint = [-0.9, -2];
+
 export const settleOnBag = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number): void => {
   const actor = draft.get(role);
   const spot = besideBag(base);
-  const metres = distance(actor.where(t).at, spot);
-  actor.go({ t0: t, t1: t + metres / 1.9 + 0.3, via: [spot], yaw: yawToward(spot, [0, -14]) });
+  const { at } = actor.where(t);
+  const [x, z] = bagSpot(base);
+  const turned = base === 0 && x - at[0] > 1.5;
+  const via: GroundPoint[] = turned ? [[x + BACK_TO_FIRST[0], z + BACK_TO_FIRST[1]], spot] : [spot];
+  const metres = via.reduce((sum, p, i) => sum + distance(i ? via[i - 1] : at, p), 0);
+  actor.go({ t0: t, t1: t + metres / 1.9 + 0.3, via, yaw: yawToward(spot, [0, -14]) });
 };

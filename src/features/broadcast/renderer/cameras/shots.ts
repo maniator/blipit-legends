@@ -155,7 +155,9 @@ const FRAMES: Record<ShotKind, Frame> = {
     target: [0, 1.25, -17.8],
     span: [5.4, 3.4],
   }),
-  infield_action: (context) => chase("high_home", context, [13, 8]),
+  // For a call at a base the umpire has to fit in beside the bag, on a phone too.
+  infield_action: (context) =>
+    chase("high_home", context, [13, 8], context.size === "full" ? 0.88 : undefined),
   outfield_track: (context) => chase("high_home", context, [15, 9]),
   runner: (context) => {
     const { subject, upright, station } = context;

@@ -7,6 +7,7 @@ import { throwTime } from "./ballistics";
 import { besideBag, bluff, headIn, naturalArrival, runBases, settleOnBag } from "./baserunning";
 import type { BattedPlan } from "./battedBall";
 import { directionOf, planBattedBall } from "./battedBall";
+import { callAtBag, callCatch, callFair } from "./calls";
 import type { Cosmetic } from "./cosmetic";
 import type { Bag } from "./fielding";
 import {
@@ -19,15 +20,12 @@ import {
   supportPlay,
 } from "./fielding";
 import type { Delivery } from "./pitchSequence";
-import { callIt } from "./pitchSequence";
 import type { ScriptDraft } from "./scriptDraft";
 import type { ActorRole } from "./types";
 
 const roleOf = (move: RunnerMove): ActorRole =>
   move.from === "batter" ? "batter" : `runner_${(move.from + 1) as 1 | 2 | 3}`;
 const bagOf = (to: RunnerMove["to"]): Bag => (to === "home" ? 3 : (to as Bag));
-const umpireAt = (bag: Bag): "ump_plate" | "ump_first" | "ump_third" =>
-  bag === 3 ? "ump_plate" : bag === 0 ? "ump_first" : "ump_third";
 
 const CAUGHT = new Set(["fly_out", "line_out", "pop_out", "sacrifice_fly"]);
 
@@ -43,6 +41,12 @@ interface PlayContext {
   contactAt: number;
   vary: Cosmetic;
 }
+
+/** Seconds after contact that the umpires know where the play will be. */
+const MOVES_IN = 0.5;
+
+/** Seconds between ball and runner within which an umpire waits to see both arrive. */
+const CLOSE = 1.1;
 
 /** Speed at the end of the first strides from the plate, m/s. */
 const OUT_OF_BOX = 7;
@@ -102,8 +106,17 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     }
     const beaten = Math.max(naturalArrival(move.from, bag, contactAt), arrive + 0.22);
     runTo(ctx, move, { bag, arrive: beaten, finish: bag === 0 ? "through" : "slide" });
-    callIt(draft, umpireAt(bag), arrive + 0.45, "out");
-    settledAt = Math.max(settledAt, arrive + 0.4);
+    // Umpires let the runner get there before they call it, unless the ball wins by a mile.
+    const close = !more && beaten - arrive < CLOSE;
+    const calledAt = close ? Math.max(beaten + 0.25, arrive + 0.75) : arrive + (more ? 0.5 : 0.75);
+    callAtBag(draft, bag, {
+      t: calledAt,
+      call: "out",
+      from: contactAt + MOVES_IN,
+      beaten,
+      more,
+    });
+    settledAt = Math.max(settledAt, calledAt);
     headIn(draft, roleOf(move), { t: beaten + 2, team: event.battingTeam });
   });
   return { settledAt };
@@ -159,6 +172,7 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
     .filter((s) => s.arrive > (freeAt ?? 0) - 1)
     .sort((a, b) => b.bag - a.bag)[0];
   let close: typeof target | undefined;
+  let thrown = 0;
   // An infielder with nobody to throw out just holds the ball.
   if (freeAt !== null && plan.fielded && (target || plan.fielder.endsWith("F"))) {
     const bag: Bag = target?.bag ?? 1;
@@ -177,9 +191,26 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
       if (distance(pin.where(arrive - 0.8).at, post) > 0.4)
         pin.go({ t0: breaks, t1: arrive - 0.8, via: [post] });
       draft.throwTo({ from: plan.fielder, to: cover, release, arrive });
-      if (contested) close = target;
+      if (contested) {
+        close = target;
+        thrown = arrive;
+      }
     }
   }
+  const infieldHit = plan.fielder.length < 3 && !plan.fielder.endsWith("F");
+  const called = moving
+    .filter((s) => s === close || (s.bag === 0 && freeAt !== null && infieldHit))
+    .sort((a, b) => a.arrive - b.arrive);
+  // The picture is on the throw if there is one worth waiting for.
+  const decisive = close ?? called[called.length - 1];
+  called.forEach((runner) => {
+    const { bag, arrive } = runner;
+    // With a throw coming, umpires wait to see it land before they say anything.
+    const t = Math.max(arrive + 0.5, runner === close ? thrown + 0.5 : 0);
+    const more = runner !== decisive;
+    callAtBag(draft, bag, { t, call: "safe", from: contactAt + MOVES_IN, beaten: arrive, more });
+    settledAt = Math.max(settledAt, t);
+  });
   for (const runner of safe) {
     const role = roleOf(runner.move);
     if (runner.stays) {
@@ -201,14 +232,6 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
       const finish = finishFor(runner, { close: runner === close, plan });
       runTo(ctx, runner.move, { bag: runner.bag, arrive: runner.arrive, finish });
     }
-    if (
-      runner === close ||
-      (runner.bag === 0 &&
-        freeAt !== null &&
-        plan.fielder.length < 3 &&
-        !plan.fielder.endsWith("F"))
-    )
-      callIt(draft, umpireAt(runner.bag), runner.arrive + 0.5, "safe");
     settledAt = Math.max(settledAt, runner.arrive + 0.15);
     if (runner.bag === 3) headIn(draft, role, { t: runner.arrive + 1.6, team, jog: true });
     else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
@@ -328,13 +351,20 @@ export const playBall = (
       via: [[origin[0] + (toFirst[0] - origin[0]) * k, origin[1] + (toFirst[1] - origin[1]) * k]],
     });
     headIn(draft, "batter", { t: stop + 0.4, team: event.battingTeam });
-    callIt(draft, plan.fielder.endsWith("F") ? "ump_third" : "ump_first", caughtAt + 0.5, "out");
+    const { at } = plan.fielded!;
+    callCatch(draft, plan.fielder, {
+      t: caughtAt + 0.5,
+      from: contactAt + MOVES_IN,
+      at: [at[0], at[2]],
+    });
   }
+  if (plan.fielder.endsWith("F") && !CAUGHT.has(event.result ?? ""))
+    callFair(draft, { angle: plan.angle, contactAt, landsAt: plan.segments[0].t1 });
   const outs = throwOutRunners(ctx, caughtAt);
   const retired = event.moves.some((m) => m.to === "out" && m.outAt !== undefined);
   const freeAt = retired ? null : quickestRelease(caughtAt, plan.fielded!.motion) + 0.2;
   const safe = advanceSafely(ctx, caughtAt, freeAt);
   draft.revealAt = Math.max(outs.settledAt, safe.settledAt, event.outs > 0 ? caughtAt + 0.15 : 0);
   draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.2];
-  return Math.max(draft.revealAt + 1, caughtAt + 1.2);
+  return Math.max(draft.revealAt + 1, caughtAt + 1.2, draft.call?.until ?? 0);
 };
