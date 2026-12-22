@@ -29,7 +29,8 @@ ALIKE = {"owen won": "oh and one", "owen one": "oh and one", "for shung": "for x
          "comes wynn": "comes nguyen", "right is ": "wright is ", "here's zealus": "here's ellis",
          "it's baseball and ": "it's baseball in ", "in series": "in ceres", "alan is": "allen is",
          "a board": "aboard", "bass hit": "base hit", "cruises aboard": "cruz is aboard",
-         "for cruise": "for cruz", "home run call": "home run cole", "hit for right": "hit for wright", "belle is": "bell is", "alan strikes": "allen strikes"}
+         "for cruise": "for cruz", "home run call": "home run cole", "run cruise": "run cruz", "run win": "run nguyen",
+         "run shiong": "run xiong", "for jiang": "for xiong", "for newin": "for nguyen", "hit for right": "hit for wright", "belle is": "bell is", "alan strikes": "allen strikes"}
 
 
 def words_of(text):
