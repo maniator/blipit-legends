@@ -322,6 +322,10 @@ const HelpContent: React.FunctionComponent = () => (
           <strong>Export save</strong> downloads a JSON file you can back up or share.{" "}
           <strong>Import save</strong> restores it.
         </Li>
+        <Li>
+          The 3 most recently played games are kept. You are warned before a new one replaces the
+          oldest.
+        </Li>
       </List>
     </Section>
 

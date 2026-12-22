@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
+import SaveLimitNotice from "@feat/saves/components/SaveLimitNotice";
 import { useNavigate, useOutletContext } from "react-router";
 
 import type { AppShellOutletContext } from "@storage/types";
@@ -132,6 +133,8 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
           />
           <SeedHint>Leave blank for a random game.</SeedHint>
         </FieldGroup>
+
+        <SaveLimitNotice onOpenSaves={() => navigate("/saves")} />
 
         <PlayBallButton type="submit" disabled={isSameTeam} data-testid="play-ball-button">
           Play Ball!

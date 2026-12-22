@@ -15,12 +15,12 @@ import type {
 } from "@storage/types";
 
 import { canonicalJSON } from "./canonicalJSON";
+import { saveToReplace } from "./saveLimit";
 import type { V2BundleCollections } from "./types";
 
 // DOC_SCHEMA_VERSION is the schemaVersion field on SaveRecord/EventRecord rows —
 // it is independent of the RxDB collection schema version (saves collection is v2).
 const DOC_SCHEMA_VERSION = 1;
-const MAX_SAVES = 3;
 const RXDB_EXPORT_VERSION = 1 as const;
 const RXDB_EXPORT_KEY = "ballgame:rxdb:v1";
 export const RXDB_EXPORT_VERSION_V2 = 2 as const;
@@ -113,9 +113,9 @@ function buildStore(getDbFn: GetDb) {
       const id = generateSaveId();
 
       // Enforce max-saves rule: evict the oldest save before inserting a new one.
-      const allSaves = await db.saves.find({ sort: [{ updatedAt: "asc" }] }).exec();
-      if (allSaves.length >= MAX_SAVES) {
-        const oldest = allSaves[0];
+      // The UI warns about this beforehand (SaveLimitNotice, useSavesModal).
+      const oldest = saveToReplace(await db.saves.find().exec());
+      if (oldest) {
         nextIdxMap.delete(oldest.id);
         appendQueues.delete(oldest.id);
         await oldest.remove();
