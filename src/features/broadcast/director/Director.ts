@@ -322,7 +322,7 @@ export class Director {
       // Whoever comes next takes their places afresh, not where this play would have left them.
       const { seq, after, inning, battingTeam } = event;
       this.standBy({ kind: "session", seq, before: after, after, inning, battingTeam });
-      this.makePublic(event);
+      this.settleOne(event);
       return;
     }
     this.script = script;
