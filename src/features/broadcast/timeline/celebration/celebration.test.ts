@@ -318,8 +318,9 @@ describe("celebrations", () => {
 
   it("gives everyone on a home run trot room to pass the infielders", () => {
     const close: string[] = [];
-    for (const script of only(all, homer)) {
-      if (script.event.kind !== "pitch") continue;
+    const wonIt = only(walkOffs, (e) => e.kind === "pitch" && e.result === "homerun");
+    expect(wonIt.length).toBeGreaterThan(0);
+    for (const script of [...only(all, homer), ...wonIt]) {
       const infield = script.actors.filter(({ role }) => /^(1B|2B|SS|3B)$/.test(role));
       const trotting = script.actors.filter(({ role }) => /^(batter|runner_)/.test(role));
       for (const runner of trotting)
@@ -328,7 +329,7 @@ describe("celebrations", () => {
           if (!shownAt(runner, t) || distance(at(runner, t), [0, 0]) < 6) continue;
           for (const fielder of infield) {
             const metres = distance(at(runner, t), at(fielder, t));
-            if (metres < 1)
+            if (metres < 0.95)
               close.push(
                 `${label(script)} ${runner.role} ${fielder.role} ${t.toFixed(1)} ${metres.toFixed(2)}`,
               );

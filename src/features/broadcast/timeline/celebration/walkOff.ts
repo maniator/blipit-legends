@@ -4,6 +4,7 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ScriptDraft } from "../scriptDraft";
 import type { Shot } from "../types";
+import { makeRoom } from "../watching";
 import { crossPlate, walkOn } from "./crossPlate";
 import type { Trot } from "./homeRun";
 import { sulk } from "./losers";
@@ -44,12 +45,14 @@ export const pileAtPlate = (
     mate.loop(vary.chance(0.3) ? "hop" : "celebrate", arrives + 0.3);
   });
   clearPlate(draft, [-side * 7, 6]);
+  makeRoom(draft, { since: draft.revealAt, until: home });
   sulk(draft, {
     team: (1 - team) as 0 | 1,
     from: draft.revealAt + 1,
     vary,
     party: middle,
     clear: true,
+    trotting: [hero, ...runners.map(({ actor }) => actor)],
   });
 
   const { touch } = crossPlate(hero, home, { side, to: [middle], pace: 4.2 });

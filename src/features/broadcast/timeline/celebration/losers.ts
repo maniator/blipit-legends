@@ -1,6 +1,7 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
 import { distance, dugoutSpot } from "@feat/broadcast/field/geometry";
 
+import type { ActorDraft } from "../actorDraft";
 import { FOREVER } from "../actorDraft";
 import type { Cosmetic } from "../cosmetic";
 import { keepApart } from "../keepApart";
@@ -48,6 +49,7 @@ export const sulk = (
     vary,
     party,
     clear = false,
+    trotting = [],
   }: {
     team: 0 | 1;
     from: number;
@@ -56,6 +58,8 @@ export const sulk = (
     party?: GroundPoint;
     /** The camera needs the infield soon: the pitcher doesn't stand there for long. */
     clear?: boolean;
+    /** Winners still on their way round the bases. */
+    trotting?: readonly ActorDraft[];
   },
 ): void => {
   const sent = new Set<ActorRole>();
@@ -84,8 +88,8 @@ export const sulk = (
     goIn(actor, leaves, metres > 45 || hurries ? 2.2 : 1.5, crowd);
     sent.add(role);
   }
-  // Round the umpires and each other. The winners are planned around this already.
+  // Round the umpires, each other and a trot. Other winners are planned around this already.
   const others = [...draft.actors.values()].filter(({ track }) => track.team !== 1 - team);
   const until = Math.max(from, ...[...sent].map((role) => draft.get(role).arrival));
-  keepApart(others, { since: from, until, movable: (role) => sent.has(role) });
+  keepApart([...others, ...trotting], { since: from, until, movable: (role) => sent.has(role) });
 };
