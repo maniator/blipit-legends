@@ -93,18 +93,18 @@ if (skin.z < 254.0) bone = bone * (skin.z / 255.0) + posed(skin.y) * (1.0 - skin
 vec3 local = vec4(p, 1.0) * bone;
 vec3 localNormal = vec4(n, 0.0) * bone;
 // Nobody is built or sits quite like the photographed model: some are broader, and everyone leans
-// and turns a little their own way from the hips up.
+// and turns a little their own way from the ribs up. Whatever touches the chair or the legs stays
+// where it is, and nobody leans back into their chair.
 vec4 own = fract(worn.y * vec4(17.3, 29.9, 41.7, 53.1)) - 0.5;
-float above = clamp((local.y - 0.5) * 1.6, 0.0, 1.2);
-local.xz *= 1.08 + 0.22 * own.x * abs(own.x) * 2.0 * (1.0 - head) + 0.05 * (1.0 - head);
+float above = clamp((local.y - 0.78) * 2.2, 0.0, 1.2);
+local.x *= 1.0 + (0.03 + 0.1 * own.x) * (1.0 - head);
 #ifndef WALKING
-float twist = own.y * 0.55 * min(above, 1.0), ct = cos(twist), st = sin(twist);
+float twist = own.y * 0.4 * min(above, 1.0), ct = cos(twist), st = sin(twist);
 mat2 round_ = mat2(ct, -st, st, ct);
 local.xz = round_ * local.xz;
 localNormal.xz = round_ * localNormal.xz;
-local.x += own.z * 0.16 * above;
-local.z += own.w * 0.20 * above;
-local.y -= 0.05 * abs(own.w) * above;
+local.x += own.z * 0.1 * above;
+local.z += (own.w + 0.5) * 0.07 * above;
 #endif
 #ifdef WALKING
 seat = spot;
@@ -130,6 +130,9 @@ float open_ = smoothstep(0.15, 1.15, local.y) * (1.0 - 0.3 * smoothstep(0.12, 0.
 #ifdef WALKING
 open_ = 0.6 + 0.4 * open_;
 #endif
+// So does the chin, for the neck, but not where the neck meets the chest: that is another photograph.
+float throat = rest.y / UNITS - neckAt.y;
+if (part == 16.0) open_ *= 1.0 - 0.4 * smoothstep(-0.05, 0.03, throat) * (1.0 - smoothstep(0.04, 0.13, throat));
 vMark = vec4(along, capped ? 1.0 : 0.0, part, open_);
 vShirt = unpackColor(tone.x);
 vTrim = unpackColor(tone.y);
@@ -214,9 +217,9 @@ vec3 spectatorColor(out float gloss) {
       // Washed and faded, some more than others.
       c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.08 + 0.3 * fract(vWear.y * 11.7));
     } else if (part == 16.0) {
-      gloss = 0.55;
-      // Under the jaw and round the neck.
-      c *= 0.55 + 0.45 * smoothstep(0.0, 0.3, vRest.w);
+      // Skin shines a little; the scalp is mostly hair, which must not look like a helmet.
+      gloss = mix(0.6, 1.0, smoothstep(0.0, 0.5, vRest.w));
+      c *= 0.86;
       // The brim shades the forehead and eyes.
       c *= 1.0 - 0.45 * vMark.y * step(0.0, vRest.z) * smoothstep(0.0, 0.35, vRest.w);
 #ifdef FAR_CAP
@@ -294,6 +297,11 @@ export const createCrowdMaterial = (o: CrowdMaterialOptions): Material => {
       .replace(
         "#include <map_fragment>",
         "float gloss;\ndiffuseColor.rgb *= spectatorColor(gloss);",
+      )
+      .replace(
+        "#include <normal_fragment_begin>",
+        // Hair is lit as part of a round head, whichever side of a sheet is seen.
+        "#include <normal_fragment_begin>\n#ifdef STRANDS\nif (vMark.z > 17.5) normal = normalize(vNormal);\n#endif",
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = gloss;");
   };

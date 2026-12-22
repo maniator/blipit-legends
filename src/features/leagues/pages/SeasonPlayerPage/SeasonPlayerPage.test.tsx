@@ -12,6 +12,7 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
+import type { PlayerRecord } from "@storage/types";
 import { createTestDb } from "@test/helpers/db";
 
 import SeasonPlayerPage from "./index";
@@ -194,12 +195,26 @@ describe("SeasonPlayerPage", () => {
     const router = open(seasonTeamPath(SEASON, TEAM));
     fireEvent.click(await screen.findByRole("link", { name: new RegExp(name) }));
 
-    expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: new RegExp(name) })).toBeInTheDocument();
     expect(screen.getByText(position)).toBeInTheDocument();
     expect(await screen.findByText("No stats yet this season.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Back to Gumbo Nibblers" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(seasonTeamPath(SEASON, TEAM)));
+  });
+
+  it("shows the number the player wears now, on the team page and on their own", async () => {
+    await db.players.insert({
+      teamId: "ct_us",
+      section: "lineup",
+      orderIndex: 0,
+      jerseyNumber: 7,
+      ...player("p_zion", "Zion Ellis", "batter", { position: "C" }),
+      schemaVersion: 1,
+    } as PlayerRecord);
+    open(seasonTeamPath(SEASON, TEAM));
+    fireEvent.click(await screen.findByRole("link", { name: "7 Zion Ellis C" }));
+    expect(await screen.findByRole("heading", { name: "7 Zion Ellis" })).toBeInTheDocument();
   });
 
   it("counts this season first and the whole career one tap away", async () => {
@@ -259,7 +274,7 @@ describe("SeasonPlayerPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next player" }));
     fireEvent.click(await screen.findByRole("button", { name: "Next player" }));
 
-    expect(await screen.findByRole("heading", { name: "Indy West" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Indy West/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next player" })).toBeDisabled();
     expect(router.state.historyAction).toBe("REPLACE");
 
