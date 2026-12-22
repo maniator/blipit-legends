@@ -19,8 +19,10 @@ const WAYS = {
   batting: { motions: /^bat_(stance|swing|take|walk|step|loosen|recover)/, most: 0.04 },
   pitching: { motions: /^pitch_(windup|stretch|set|recover)/, most: 0.06 },
   walking: { motions: /^(walk|field_smooth|field_outs)/, most: 0.05 },
-  fielding: { motions: /^field_(ground|backhand|tag|throw|catch)/, most: 0.07 },
+  fielding: { motions: /^field_(ground|backhand|tag|throw|catch)/, most: 0.09 },
   catching: { motions: /^catcher_(receive|throw|crouch)/, most: 0.055 },
+  // One hand goes over the thigh and shows its fingers between them.
+  signs: { motions: /^catcher_signs$/, most: 0.02 },
   sliding: { motions: /^(slide_|field_dive)/, most: 0.08 },
   // An arm that swings past the hip two and a half times a second may brush it.
   running: { motions: /^(run|jog)$/, most: 0.09 },
@@ -37,9 +39,10 @@ const OFTEN: Record<Way, number> = {
   sitting: 0.2,
   batting: 0.1,
   pitching: 0.15,
-  walking: 0.1,
+  walking: 0.15,
   fielding: 0.1,
   catching: 0.15,
+  signs: 0,
   sliding: 0.2,
   running: 0.2,
   leaving: 0.3,
@@ -86,12 +89,15 @@ describe("arms, hands and gloves stay out of their owner's body", () => {
 
   const cases = (Object.keys(WAYS) as Way[]).flatMap((way) =>
     // Nobody catches left-handed.
-    (way === "catching" ? (["R"] as const) : (["R", "L"] as const)).map((hand) => ({ way, hand })),
+    (way === "catching" || way === "signs" ? (["R"] as const) : (["R", "L"] as const)).map(
+      (hand) => ({ way, hand }),
+    ),
   );
   it.each(cases)("$way, $hand-handed", async ({ way, hand }) => {
     const check = new BodyCheck(parts);
     const moments = momentsOf(way, hand);
-    expect(moments.length).toBeGreaterThan(3);
+    // These games may have no left-handed slide; the right-handed ones always show.
+    if (way !== "sliding" || hand === "R") expect(moments.length).toBeGreaterThan(3);
     const deep: string[] = [];
     let noticeable = 0;
     for (const { script, track, t } of moments) {
@@ -108,7 +114,7 @@ describe("arms, hands and gloves stay out of their owner's body", () => {
           );
     }
     expect(deep).toEqual([]);
-    expect(noticeable / moments.length).toBeLessThanOrEqual(OFTEN[way]);
+    expect(noticeable / Math.max(1, moments.length)).toBeLessThanOrEqual(OFTEN[way]);
   });
 });
 

@@ -67,6 +67,7 @@ const nextPitchAction = (state: State, strategy = "balanced" as string): GameAct
   if (swingRoll < swingRate) {
     const outcomeRoll = getRandomInt(100);
     const outcome = resolveSwingOutcome(outcomeRoll, {
+      onePitchMod: state.onePitchModifier,
       strategy: strategy as import("@feat/gameplay/context/index").Strategy,
     });
     if (outcome === "whiff") return { type: "strike", payload: { swung: true, pitchType } };

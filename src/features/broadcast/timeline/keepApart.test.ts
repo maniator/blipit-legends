@@ -1,6 +1,8 @@
 import { DUGOUT, dugoutCentre, offsetPoint } from "@feat/broadcast/renderer/ballpark/layout";
 import { expect, it, vi } from "vitest";
 
+import { takeTurn } from "@test/helpers/takeTurn";
+
 import { filmGame } from "../regressions/games.testHelper";
 import { spotAt } from "./keepApart";
 import type { PlayScript } from "./types";
@@ -74,21 +76,29 @@ it.each([42, 3])("sends nobody through the dugout rail, seed %i", (seed) => {
   expect([...wrong]).toEqual([]);
 });
 
-it.each([42, 7])("walks nobody back to the dugout through the next hitter, seed %i", (seed) => {
-  const wrong: string[] = [];
-  let walks = 0;
-  for (const { actors, event, revealAt, duration } of filmGame(seed).slice(0, -1)) {
-    const deck = actors.find(({ role }) => role === "on_deck");
-    for (const one of actors.filter(({ role }) => /^(batter|runner_)/.test(role))) {
-      if (!deck || one.visible[1] >= duration) continue;
-      walks += 1;
-      for (let t = revealAt; t < one.visible[1]; t += 0.05) {
-        const [p, q] = [spotAt(one.path, t), spotAt(deck.path, t)];
-        const metres = Math.hypot(p[0] - q[0], p[1] - q[1]);
-        if (metres < INSIDE) wrong.push(`#${event.seq} ${one.role} ${t.toFixed(1)}`);
+it.each([42, 7])(
+  "walks nobody back to the dugout through the next hitter, seed %i",
+  async (seed) => {
+    const wrong: string[] = [];
+    let walks = 0;
+    // In some games hardly anybody walks back while the next hitter is on deck.
+    for (let game = seed; walks <= 5 && game < seed + 5; game++) {
+      await takeTurn();
+      for (const { actors, event, revealAt, duration } of filmGame(game).slice(0, -1)) {
+        const deck = actors.find(({ role }) => role === "on_deck");
+        for (const one of actors.filter(({ role }) => /^(batter|runner_)/.test(role))) {
+          if (!deck || one.visible[1] >= duration) continue;
+          walks += 1;
+          for (let t = revealAt; t < one.visible[1]; t += 0.05) {
+            const [p, q] = [spotAt(one.path, t), spotAt(deck.path, t)];
+            const metres = Math.hypot(p[0] - q[0], p[1] - q[1]);
+            if (metres < INSIDE) wrong.push(`#${event.seq} ${one.role} ${t.toFixed(1)}`);
+          }
+        }
       }
     }
-  }
-  expect(walks).toBeGreaterThan(5);
-  expect(wrong).toEqual([]);
-});
+    expect(walks).toBeGreaterThan(5);
+    expect(wrong).toEqual([]);
+  },
+  600_000,
+);

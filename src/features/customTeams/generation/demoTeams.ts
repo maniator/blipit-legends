@@ -9,7 +9,7 @@ export type { DemoPlayerDef, DemoTeamDef } from "./demoTeamTypes";
  * with an empty custom-teams collection.
  *
  * Stat constraints:
- *   Hitters  — contact, power, speed each in [40, 70], sum ≤ 150 (HITTER_STAT_CAP)
+ *   Hitters  — contact, power, speed each in [40, 70], sum ≤ 150 (HITTER_BAT_BUDGET)
  *   Pitchers — velocity, control, movement each in [40, 70], sum ≤ 160 (PITCHER_STAT_CAP)
  *
  * Each team's full roster is defined in its own module to keep file sizes

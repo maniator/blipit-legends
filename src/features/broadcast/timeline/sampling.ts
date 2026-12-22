@@ -793,9 +793,7 @@ const clearances = new WeakMap<ActorTrack, Looks>();
 const askedAt = (track: ActorTrack, asked: Looks, look: number): ArmShift => {
   const known = asked.get(look);
   if (known) return known;
-  const { physique: build, throws, equipment, segments } = track;
-  // Signs are given with the hand between the thighs, where there is no way out of them.
-  if (segments[segmentIndex(segments, look * LOOKS)].motion === "catcher_signs") return UNMOVED;
+  const { physique: build, throws, equipment } = track;
   const pose = bodyAt(track, look * LOOKS);
   return remember(asked, look, armShift(pose, { build, throws, glove: equipment.glove }));
 };

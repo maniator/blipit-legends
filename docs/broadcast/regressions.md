@@ -12,68 +12,69 @@ on other games. A test that needs a certain kind of play takes games with `playU
 Some numbers still find rare flaws in the picture, such as a foot twisted for a few frames when
 somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loosen the test.
 
-| Reported                                                        | Test                                                 |
-| --------------------------------------------------------------- | ---------------------------------------------------- |
-| Pitch and mitt not where the game says it went                  | `regressions/pitchLocation`                          |
-| Pitcher throws toward second                                    | `regressions/pitching`, `timeline/facing`            |
-| Pitches, throws and the crouch look keyed by hand               | `regressions/throwing`                               |
-| Backhand drops to a knee; side steps cross the feet             | `regressions/sidesteps`                              |
-| Ball hangs between glove and hand, or outside the glove         | `regressions/hands`                                  |
-| Catcher's wrist folds back; throws through the batter           | `regressions/hands`                                  |
-| Fielders look away from a grounder as they reach it             | `regressions/hands`                                  |
-| Throw on a steal goes past behind the fielder                   | `regressions/tags`                                   |
-| Catcher holds the mitt upside down on low pitches               | `regressions/fieldwork`                              |
-| Double play thrown with the back to first                       | `regressions/fieldwork`                              |
-| Catcher pops up to throw; hips jump into a tag                  | `regressions/fieldwork`                              |
-| Runs end frozen with a foot in the air                          | `regressions/fieldwork`                              |
-| Heel folds under the foot as a run ends                         | `regressions/fieldwork`                              |
-| Outfielders brake before a running catch                        | `regressions/fieldwork`                              |
-| Front foot flicks across in a double-play turn                  | `regressions/fieldwork`, `regressions/pivots`        |
-| Drawn bat short of an outside pitch                             | `regressions/clipping`                               |
-| Play over with a throw still in the air                         | `regressions/fieldwork`                              |
-| Out at first without a foot on the bag                          | `regressions/fieldwork`                              |
-| Ball back to the pitcher goes through a runner                  | `regressions/fieldwork`                              |
-| Tag on a steal reaches behind the back                          | `regressions/tags`                                   |
-| Pitcher lands above the dirt of the mound                       | `timeline/smoothness`, `regressions/pitching`        |
-| Ball goes through the glove                                     | `regressions/glove`                                  |
-| Ball clips in the glove, off the bat and on the ground          | `regressions/clipping`                               |
-| Pitch thrown while the last runner is leaving                   | `timeline/fieldReady`                                |
-| Batter's bat disappears and comes back                          | `timeline/equipment`                                 |
-| Everyone stands in a semi T-pose                                | `regressions/waiting`                                |
-| Stiff between plays                                             | `regressions/waiting`                                |
-| Hopping run                                                     | `regressions/running`, `motion/motion`               |
-| Pitcher turns without moving their feet                         | `timeline/footing`                                   |
-| Runners stop dead at first                                      | `regressions/running`                                |
-| Walked batter is not shown walking                              | `timeline/walk`, `regressions/reported`              |
-| Game stops for good between innings                             | `regressions/stuck`, `e2e/tests/broadcast-games`     |
-| Nobody in the picture on long hits                              | `regressions/reported`                               |
-| Zippy cameras, lens snapping back after a foul                  | `regressions/cameras`, `renderer/cameras/cameraWork` |
-| Next batter runs in and spins round                             | `regressions/arrivals`                               |
-| Legs jump when leaving the box                                  | `regressions/arrivals`                               |
-| Home run replay shows the sky or an empty field                 | `regressions/cameras`                                |
-| Empty dugouts                                                   | `regressions/cameras`, `regressions/reported`        |
-| Scoreboard cut off on an upright phone                          | `regressions/cameras`                                |
-| Runs with the knees up at the hands                             | `motion/motion`, `timeline/limbs`                    |
-| Leg breaks at a bag                                             | `timeline/limbs`                                     |
-| Substitute walks on like a robot                                | `timeline/arms`, `timeline/afterSwing`               |
-| Arms glitch round the body in a swing                           | `timeline/arms`, `timeline/poseBlend`                |
-| Choppy movement, arms in odd directions                         | `timeline/smoothness`, `timeline/poseBlend`          |
-| Fingers all over the place on the bat, broken-looking free hand | `renderer/characters/hands`                          |
-| Bat goes through hips and legs                                  | `regressions/ownBat`, `motion/closeOnBat`            |
-| Black specks on helmets                                         | `renderer/scene/nearPlane`                           |
-| Dropped bat changes hands                                       | `renderer/scene/LooseBat`                            |
-| Pixelated picture                                               | `regressions/picture`                                |
-| Blank frame when the picture changes size                       | `regressions/picture`                                |
-| Picture freezes as the loading bar goes away                    | `renderer/scene/rehearsal`                           |
-| Free view leaves the park, no way back                          | `renderer/cameras/FreeCamera`                        |
-| Hats float, helmets clip                                        | `renderer/characters/headgear`                       |
-| Fans' hands come off, people in the aisles split                | `renderer/ballpark/crowd/joined`                     |
-| Umpire heard but no signal seen                                 | `regressions/umpires`                                |
-| Someone else's back in a close-up                               | `regressions/blocked`, `renderer/cameras/clearView`  |
-| Cameras perfectly still, too many cuts                          | `regressions/telecast`                               |
-| Page cannot scroll, controls cut off on phones                  | `e2e/tests/broadcast.spec.ts`                        |
-| Picture-in-Picture squished on an Android phone                 | `floating/useFloatingWindow`                         |
-| Changing quality during a play gives it away                    | `hooks/useHeldBack`                                  |
+| Reported                                                | Test                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| Pitch and mitt not where the game says it went          | `regressions/pitchLocation`                          |
+| Pitcher throws toward second                            | `regressions/pitching`, `timeline/facing`            |
+| Pitches, throws and the crouch look keyed by hand       | `regressions/throwing`                               |
+| Backhand drops to a knee; side steps cross the feet     | `regressions/sidesteps`                              |
+| Ball hangs between glove and hand, or outside the glove | `regressions/hands`                                  |
+| Catcher's wrist folds back; throws through the batter   | `regressions/hands`                                  |
+| Fielders look away from a grounder as they reach it     | `regressions/hands`                                  |
+| Throw on a steal goes past behind the fielder           | `regressions/tags`                                   |
+| Catcher holds the mitt upside down on low pitches       | `regressions/fieldwork`                              |
+| Double play thrown with the back to first               | `regressions/fieldwork`                              |
+| Catcher pops up to throw; hips jump into a tag          | `regressions/fieldwork`                              |
+| Runs end frozen with a foot in the air                  | `regressions/fieldwork`                              |
+| Heel folds under the foot as a run ends                 | `regressions/fieldwork`                              |
+| Outfielders brake before a running catch                | `regressions/fieldwork`                              |
+| Front foot flicks across in a double-play turn          | `regressions/fieldwork`, `regressions/pivots`        |
+| Drawn bat short of an outside pitch                     | `regressions/clipping`                               |
+| Play over with a throw still in the air                 | `regressions/fieldwork`                              |
+| Out at first without a foot on the bag                  | `regressions/fieldwork`                              |
+| Ball back to the pitcher goes through a runner          | `regressions/fieldwork`                              |
+| Tag on a steal reaches behind the back                  | `regressions/tags`                                   |
+| Pitcher lands above the dirt of the mound               | `timeline/smoothness`, `regressions/pitching`        |
+| Catcher's sign hand in the thigh, signs cut off         | `regressions/ownBody`, `regressions/pitching`        |
+| Ball goes through the glove                             | `regressions/glove`                                  |
+| Ball clips in the glove, off the bat and on the ground  | `regressions/clipping`                               |
+| Pitch thrown while the last runner is leaving           | `timeline/fieldReady`                                |
+| Batter's bat disappears and comes back                  | `timeline/equipment`                                 |
+| Everyone stands in a semi T-pose                        | `regressions/waiting`                                |
+| Stiff between plays                                     | `regressions/waiting`                                |
+| Hopping run                                             | `regressions/running`, `motion/motion`               |
+| Pitcher turns without moving their feet                 | `timeline/footing`                                   |
+| Runners stop dead at first                              | `regressions/running`                                |
+| Walked batter is not shown walking                      | `timeline/walk`, `regressions/reported`              |
+| Game stops for good between innings                     | `regressions/stuck`, `e2e/tests/broadcast-games`     |
+| Nobody in the picture on long hits                      | `regressions/reported`                               |
+| Zippy cameras, lens snapping back after a foul          | `regressions/cameras`, `renderer/cameras/cameraWork` |
+| Next batter runs in and spins round                     | `regressions/arrivals`                               |
+| Legs jump when leaving the box                          | `regressions/arrivals`                               |
+| Home run replay shows the sky or an empty field         | `regressions/cameras`                                |
+| Empty dugouts                                           | `regressions/cameras`, `regressions/reported`        |
+| Scoreboard cut off on an upright phone                  | `regressions/cameras`                                |
+| Runs with the knees up at the hands                     | `motion/motion`, `timeline/limbs`                    |
+| Leg breaks at a bag                                     | `timeline/limbs`                                     |
+| Substitute walks on like a robot                        | `timeline/arms`, `timeline/afterSwing`               |
+| Arms glitch round the body in a swing                   | `timeline/arms`, `timeline/poseBlend`                |
+| Choppy movement, arms in odd directions                 | `timeline/smoothness`, `timeline/poseBlend`          |
+| Fingers all over the place on the bat                   | `renderer/characters/hands`                          |
+| Bat goes through hips and legs                          | `regressions/ownBat`, `motion/closeOnBat`            |
+| Black specks on helmets                                 | `renderer/scene/nearPlane`                           |
+| Dropped bat changes hands                               | `renderer/scene/LooseBat`                            |
+| Pixelated picture                                       | `regressions/picture`                                |
+| Blank frame when the picture changes size               | `regressions/picture`                                |
+| Picture freezes as the loading bar goes away            | `renderer/scene/rehearsal`                           |
+| Free view leaves the park, no way back                  | `renderer/cameras/FreeCamera`                        |
+| Hats float, helmets clip                                | `renderer/characters/headgear`                       |
+| Fans' hands come off, people in the aisles split        | `renderer/ballpark/crowd/joined`                     |
+| Umpire heard but no signal seen                         | `regressions/umpires`                                |
+| Someone else's back in a close-up                       | `regressions/blocked`, `renderer/cameras/clearView`  |
+| Cameras perfectly still, too many cuts                  | `regressions/telecast`                               |
+| Page cannot scroll, controls cut off on phones          | `e2e/tests/broadcast.spec.ts`                        |
+| Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                         |
+| Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
 
 ## Only a person can judge
 

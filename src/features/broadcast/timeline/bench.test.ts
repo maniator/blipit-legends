@@ -20,7 +20,12 @@ describe("the dugouts", { timeout: 300_000 }, () => {
       const script = buildPlayScript(event, { stage: null, pacing: "realistic", fromStands: true });
       for (const team of [0, 1]) {
         const seated = benches(script).filter((actor) => actor.team === team);
-        expect(seated.length, `#${event.seq} ${event.kind}`).toBeGreaterThan(3);
+        // Those who run out to celebrate sit there until they go.
+        const mates = script.actors.filter(
+          (actor) => actor.team === team && actor.role.startsWith("mate_"),
+        );
+        const company = seated.length + mates.length;
+        expect(company, `#${event.seq} ${event.kind}`).toBeGreaterThan(3);
         for (const { visible } of seated) {
           expect(visible![0]).toBe(0);
           expect(visible![1]).toBeGreaterThan(script.duration);
@@ -48,9 +53,13 @@ describe("the dugouts", { timeout: 300_000 }, () => {
       const batter = event.before.batterIndex.join();
       const same =
         before?.event.before.batterIndex.join() === batter && event.inning === before.event.inning;
-      // Somebody back from the field may still fill an empty place.
+      // Somebody back from the field may still fill an empty place, and after a home run those on
+      // the bench run out from their seats.
+      const mates = script.actors.filter(({ role }) => role.startsWith("mate_"));
+      const out = new Set(mates.map(({ playerId }) => playerId));
       if (sitting && same)
-        for (const [role, id] of sitting) expect(seats(script).get(role)).toBe(id);
+        for (const [role, id] of sitting)
+          if (!out.has(id)) expect(seats(script).get(role)).toBe(id);
       before = script;
       stage = stageAfter(script);
     }

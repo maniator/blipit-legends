@@ -95,8 +95,15 @@ export class ActorDraft {
   readonly track: ActorTrack;
   /** Which way round their movements are played: a left-hander's are mirrored. */
   readonly side: "L" | "R";
-  /** The displacement-carrying motion most recently planned. */
-  private carrying: { t0: number; end: number; turns: number } | null = null;
+  /**
+   * The displacement-carrying motion most recently planned, and until when it plays. That is
+   * before its end once something interrupts it, and an earlier interruption may still follow.
+   */
+  private carrying: { t0: number; end: number; turns: number; until: number } | null = null;
+
+  private isCarried(t: number): boolean {
+    return this.carrying !== null && t > this.carrying.t0 && t < this.carrying.until;
+  }
 
   constructor(options: ActorOptions, physique: Physique) {
     this.side = options.side;
@@ -129,6 +136,23 @@ export class ActorDraft {
     return { at, yaw };
   }
 
+  /** Where a motion with its own displacement has taken the body by `t`, or null outside one. */
+  private carriedTo(t: number): Placement | null {
+    if (!this.carrying || !this.isCarried(t)) return null;
+    const { t0, end, turns } = this.carrying;
+    const { at, yaw } = this.where(t);
+    const { pelvis } = bodyAt(this.fresh(), t);
+    return {
+      at: offsetBy(at, yaw, pelvis[0] * this.scale, pelvis[2] * this.scale),
+      yaw: yaw + (turns * (t - t0)) / (end - t0),
+    };
+  }
+
+  /** Where they set off from when interrupted at `t`, such as a pitcher in the follow-through. */
+  setsOffFrom(t: number): Placement {
+    return this.carriedTo(t) ?? this.where(t);
+  }
+
   /** Metres a second. */
   speedAt(t: number): number {
     return sampleRoot(this.fresh(), t).speed;
@@ -154,23 +178,21 @@ export class ActorDraft {
    * motion that carries its own displacement moves the root under the body first.
    */
   private cut(t: number): Placement {
-    let here = this.where(t);
-    if (this.carrying && t > this.carrying.t0 && t < this.carrying.end) {
-      const { pelvis } = bodyAt(this.fresh(), t);
-      const { t0, end, turns } = this.carrying;
-      const at = offsetBy(here.at, here.yaw, pelvis[0] * this.scale, pelvis[2] * this.scale);
-      here = { at, yaw: here.yaw + (turns * (t - t0)) / (end - t0) };
-      this.track.path = this.track.path.filter((k) => k.t < end);
-      this.carrying = null;
+    const carried = this.carriedTo(t);
+    if (carried && this.carrying) {
+      const { until } = this.carrying;
+      this.track.path = this.track.path.filter((k) => k.t < until);
+      this.carrying = { ...this.carrying, until: t };
       // Two keys at one instant: the path jumps, the body does not.
       this.track.path = [
         ...this.track.path.filter((k) => k.t < t),
         { t, ...this.where(t) },
-        { t, ...here },
+        { t, ...carried },
       ];
       this.loop("stand", t);
-      return here;
+      return carried;
     }
+    const here = this.where(t);
     const kept = this.track.path.filter((k) => k.t < t);
     // Keep a jump that happens exactly now, or the path would slide across it instead.
     const arriving = this.where(t - 1e-6);
@@ -221,13 +243,13 @@ export class ActorDraft {
         yaw: here.yaw + exit.yaw,
       });
       const travels = Math.hypot(exit.x, exit.z) > 0.25 || Math.abs(exit.yaw) > 0.2;
-      this.carrying = travels ? { t0, end, turns: exit.yaw } : null;
+      this.carrying = travels ? { t0, end, turns: exit.yaw, until: end } : null;
     }
     this.loop(then, end);
   }
 
   private interrupt(t: number): void {
-    if (this.carrying && t > this.carrying.t0 && t < this.carrying.end) this.cut(t);
+    if (this.isCarried(t)) this.cut(t);
   }
 
   /** Shapes the swing in progress at `t` once it is known where the ball goes. */
@@ -446,7 +468,7 @@ export class ActorDraft {
       at: offsetBy(here.at, here.yaw, exit.x * this.scale, exit.z * this.scale),
       yaw: here.yaw + exit.yaw,
     });
-    this.carrying = { t0, end, turns: exit.yaw };
+    this.carrying = { t0, end, turns: exit.yaw, until: end };
     this.loop("field_ready", end);
   }
 

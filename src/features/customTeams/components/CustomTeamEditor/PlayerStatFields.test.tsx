@@ -4,6 +4,7 @@ import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
+import { estimatedFielding } from "@shared/utils/fielding";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -50,14 +51,17 @@ describe("PlayerStatFields", () => {
   });
 
   it("shows hitter total and cap in counter when under cap", () => {
-    render(<PlayerStatFields player={makeHitter(30, 30, 30)} onChange={vi.fn()} />);
-    expect(screen.getByText(`Total: 90 / ${HITTER_STAT_CAP}`)).toBeInTheDocument();
+    render(
+      <PlayerStatFields player={{ ...makeHitter(30, 30, 30), fielding: 60 }} onChange={vi.fn()} />,
+    );
+    expect(screen.getByText(`Total: 120 / ${HITTER_STAT_CAP}`)).toBeInTheDocument();
   });
 
   it("shows hitter over-cap warning when over cap", () => {
-    render(<PlayerStatFields player={makeHitter(60, 60, 60)} onChange={vi.fn()} />);
-    // 180 total, 30 over HITTER_STAT_CAP (150)
-    expect(screen.getByText(`⚠ 180 / ${HITTER_STAT_CAP} — 30 over cap`)).toBeInTheDocument();
+    render(
+      <PlayerStatFields player={{ ...makeHitter(60, 60, 60), fielding: 60 }} onChange={vi.fn()} />,
+    );
+    expect(screen.getByText(`⚠ 210 / ${HITTER_STAT_CAP} — 30 over cap`)).toBeInTheDocument();
   });
 
   it("shows pitcher total and cap in counter when under cap", () => {
@@ -80,8 +84,10 @@ describe("PlayerStatFields", () => {
   });
 
   it("shows 0 remaining when hitter is exactly at cap", () => {
-    render(<PlayerStatFields player={makeHitter(50, 50, 50)} onChange={vi.fn()} />);
-    expect(screen.getByText(`Total: 150 / ${HITTER_STAT_CAP}`)).toBeInTheDocument();
+    render(
+      <PlayerStatFields player={{ ...makeHitter(50, 50, 50), fielding: 60 }} onChange={vi.fn()} />,
+    );
+    expect(screen.getByText(`Total: 180 / ${HITTER_STAT_CAP}`)).toBeInTheDocument();
   });
 
   it("shows 0 remaining when pitcher is exactly at cap", () => {
@@ -224,5 +230,69 @@ describe("PlayerStatFields — stamina sliders", () => {
     expect(slider).not.toBeDisabled();
     fireEvent.change(slider, { target: { value: "85" } });
     expect(onChange).toHaveBeenCalledWith({ stamina: 85 });
+  });
+});
+
+describe("PlayerStatFields — fielding", () => {
+  it("shows the estimate until the slider moves, then saves the number", () => {
+    const onChange = vi.fn();
+    const player = makeHitter();
+    render(<PlayerStatFields player={player} onChange={onChange} />);
+    const slider = screen.getByRole("slider", { name: /fielding/i }) as HTMLInputElement;
+    expect(Number(slider.value)).toBe(estimatedFielding(player.id));
+    expect(screen.getByText(/estimated for this player/i)).toBeInTheDocument();
+    fireEvent.change(slider, { target: { value: "75" } });
+    expect(onChange).toHaveBeenCalledWith({ fielding: 75 });
+  });
+
+  it("stays adjustable when core stats are locked, and claims nothing about who set it", () => {
+    const onChange = vi.fn();
+    render(
+      <PlayerStatFields
+        player={{ ...makePitcher(), fielding: 80 }}
+        onChange={onChange}
+        isExistingPlayer
+      />,
+    );
+    expect(screen.getByRole("slider", { name: /fielding/i })).not.toBeDisabled();
+    expect(screen.queryByText(/estimated for this player|set by you/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/not at all for a DH/i)).toBeInTheDocument();
+  });
+
+  it("costs a hitter one point of the cap for every two", () => {
+    render(<PlayerStatFields player={{ ...makeHitter(), fielding: 100 }} onChange={vi.fn()} />);
+    expect(screen.getByText(/total: 140 \/ 180/i)).toBeInTheDocument();
+  });
+
+  it("lets a hitter keep a good glove they came with, and says so", () => {
+    const player = { ...makeHitter(50, 50, 50), fielding: 80, givenFielding: 80 };
+    const { rerender } = render(<PlayerStatFields player={player} onChange={vi.fn()} />);
+    expect(screen.getByText(/total: 190 \/ 180\. that's allowed/i)).toBeInTheDocument();
+
+    rerender(
+      <PlayerStatFields player={{ ...player, fielding: 90 }} isExistingPlayer onChange={vi.fn()} />,
+    );
+    expect(
+      screen.getByText(/195 \/ 180 — 15 over cap\. Fielding can go up to 80\./i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /fielding/i })).toHaveAccessibleDescription(
+      /15 over cap/i,
+    );
+  });
+
+  it("warns before a good glove is lost, and only when it couldn't be put back", () => {
+    const player = { ...makeHitter(50, 50, 50), fielding: 70, givenFielding: 80 };
+    const { rerender } = render(<PlayerStatFields player={player} onChange={vi.fn()} />);
+    expect(screen.getByText(/started with 80\..*can't go back/i)).toBeInTheDocument();
+
+    rerender(<PlayerStatFields player={{ ...player, fielding: 80 }} onChange={vi.fn()} />);
+    expect(screen.queryByText(/can't go back/i)).not.toBeInTheDocument();
+    rerender(<PlayerStatFields player={{ ...player, power: 30 }} onChange={vi.fn()} />);
+    expect(screen.queryByText(/can't go back/i)).not.toBeInTheDocument();
+  });
+
+  it("costs a pitcher nothing", () => {
+    render(<PlayerStatFields player={{ ...makePitcher(), fielding: 100 }} onChange={vi.fn()} />);
+    expect(screen.getByText(/total: 120 \/ 160/i)).toBeInTheDocument();
   });
 });

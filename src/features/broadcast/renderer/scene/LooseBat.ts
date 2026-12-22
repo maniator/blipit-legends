@@ -5,8 +5,10 @@ import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { Scene } from "three";
 import { LatheGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3 } from "three";
 
+import { batColorOf } from "../characters/identity";
 import { BAT_PROFILE } from "../characters/turnedBat";
 import { movesByItself } from "../finish/moving";
+import { personId } from "./rosters";
 
 const UP = new Vector3(0, 1, 0);
 const FALL = 0.42;
@@ -22,7 +24,7 @@ export class LooseBat {
     const outline = BAT_PROFILE.map(([up, radius]) => new Vector2(radius, up));
     this.mesh = new Mesh(
       new LatheGeometry(outline, 18),
-      movesByItself(new MeshStandardMaterial({ color: "#b98a52", roughness: 0.42 })),
+      movesByItself(new MeshStandardMaterial({ roughness: 0.42 })),
     );
     this.mesh.castShadow = true;
     this.mesh.visible = false;
@@ -34,6 +36,9 @@ export class LooseBat {
     const dropped = batter?.equipment.batUntil;
     this.mesh.visible = dropped !== undefined && Number.isFinite(dropped) && time >= dropped;
     if (!batter || dropped === undefined || !this.mesh.visible) return;
+    const own = batter.playerId ?? batter.role;
+    const id = personId(script.event.before, batter.team ?? 0, own);
+    this.mesh.material.color.setHex(batColorOf(id));
     const { pose, root } = sampleActor(batter, dropped - 1e-3);
     // It falls from the hand that has the knob end.
     const holding = (bottomHand(batter) === "l") === (batter.throws === "R") ? "glove" : "throwing";
