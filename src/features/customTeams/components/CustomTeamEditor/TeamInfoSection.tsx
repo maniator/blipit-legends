@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
+import Icon from "@shared/components/Icon";
 
 import type { EditorAction, EditorState } from "./editorState";
 import {
@@ -143,7 +144,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
       </TeamInfoGrid>
       {isEditMode && (
         <IdentityLockHint>
-          🔒 Team identity fields and player names are locked after creation.
+          <Icon name="lock" /> Team identity fields and player names are locked after creation.
         </IdentityLockHint>
       )}
       {!isEditMode && (
@@ -152,7 +153,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
           onClick={handleGenerate}
           data-testid="custom-team-regenerate-defaults-button"
         >
-          ✨ Generate Random
+          <Icon name="random" /> Generate Random
         </GenerateBtn>
       )}
     </FormSection>

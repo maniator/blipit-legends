@@ -21,11 +21,12 @@ $font-sans:
   "Segoe UI Emoji",
   "Segoe UI Symbol";
 // Monospace stack for fixed-width / alignment areas (score counts, debug, etc.)
-$font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+$font-mono:
+  ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
 
 * {
   font-family: $font-sans;
-  color: #FFF;
+  color: #fff;
   box-sizing: border-box;
 }
 
@@ -41,7 +42,7 @@ textarea {
 // are individually opted-in via the $font-mono token in their styled-components.
 
 body {
-  background: #07111e;
+  background: #061917;
   margin: 0;
   padding: 40px 0;
 }

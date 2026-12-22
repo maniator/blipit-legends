@@ -3,6 +3,7 @@ import * as React from "react";
 import type { Strategy } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import SaveSlotList from "@feat/saves/components/SaveSlotList";
+import Icon from "@shared/components/Icon";
 
 import type { SaveRecord } from "@storage/types";
 
@@ -18,6 +19,7 @@ import {
   SavesButton,
   SectionHeading,
   SmallButton,
+  SuccessMsg,
 } from "./styles";
 import { useSavesModal } from "./useSavesModal";
 
@@ -80,7 +82,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
         aria-label="Open saves panel"
         data-testid="saves-button"
       >
-        💾 Saves
+        <Icon name="saves" /> Saves
       </SavesButton>
 
       <Dialog
@@ -92,7 +94,9 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
         }}
         data-testid="saves-modal"
       >
-        <DialogTitle>💾 Saves</DialogTitle>
+        <DialogTitle>
+          <Icon name="saves" /> Saves
+        </DialogTitle>
 
         {props.gameStarted && (
           <SmallButton onClick={handleSave} data-testid="save-game-button">
@@ -122,6 +126,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
         <Row>
           <FileInput
             type="file"
+            aria-label="Import save from file"
             accept=".json,application/json"
             onChange={handleFileImport}
             disabled={importing}
@@ -160,6 +165,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
         <Row>
           <FileInput
             type="file"
+            aria-label="Import game history from file"
             accept=".json,application/json"
             onChange={handleImportHistoryFile}
             data-testid="import-history-file-input"
@@ -169,9 +175,7 @@ const SavesModal: React.FunctionComponent<Props> = (props) => {
           <ErrorMsg data-testid="import-history-error">{historyImportError}</ErrorMsg>
         )}
         {historyImportSuccess && (
-          <ErrorMsg as="p" style={{ color: "#6ab0e0" }} data-testid="import-history-success">
-            {historyImportSuccess}
-          </ErrorMsg>
+          <SuccessMsg data-testid="import-history-success">{historyImportSuccess}</SuccessMsg>
         )}
 
         <CloseButton onClick={handleClose} data-testid="saves-modal-close-button">

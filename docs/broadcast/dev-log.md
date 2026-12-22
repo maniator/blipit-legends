@@ -9,6 +9,13 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - On infield hits the ball itself is late (slow, or off the heel of the glove), and the throw goes at once. It used to be on time, with the throw held back until the runner was safe. An error on the throw now goes over the first baseman's glove.
 - Nobody stands with the ball waiting for a teammate or a runner: they take it to the bag themselves or bring it closer. `timeline/catches.test.ts` watches this over whole games.
 
+## 2026-12-22 — The league's mark on every uniform
+
+- Players, coaches and umpires wear the BlipIt mark: a patch just under 8 cm wide on the right sleeve, a 3 cm one at the back of the cap, and a 4 cm sticker at the back of batting and catcher's helmets. The left sleeve and the fronts stay free for club logos.
+- It is projected onto the bind pose (`renderer/characters/leagueMark.ts`), so a helmet reflected for the other ear never shows it reversed. The patch keeps its size on strong arms, where the sleeve is stretched to fit.
+- One picture of 10 KB serves everybody. No extra draw calls; the cloth shader now reads 10 textures including the bones, of the 16 that phones allow.
+- `leagueMark.test.ts` measures place, size, direction and what lies underneath, for twelve kinds of people at all three levels of detail. Not tried on real phones.
+
 ## 2026-12-22 — Feet that follow the shin
 
 - Reported by the owner about the slides: "look like their feet broke". A pose gave a foot in the air the angle it would have on the ground, so it bent up to 74° in a dive and lay twisted by up to 109° under the runner in the other slides.

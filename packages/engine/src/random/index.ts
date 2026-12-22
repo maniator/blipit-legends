@@ -30,11 +30,12 @@ export const draw = (seed: number, key: DrawKey): number => {
   return finish(h) / 4294967296;
 };
 
+/** Turns two even draws from 0 up to 1 into one from the bell curve with mean 0 and spread 1. */
+export const bell = (u: number, v: number): number => Math.sqrt(-2 * log(1 - u)) * cos(2 * PI * v);
+
 /** A draw from the bell curve with mean 0 and spread 1. */
-export const drawNormal = (seed: number, key: DrawKey): number => {
-  const u = 1 - draw(seed, [...key, "u"]);
-  return Math.sqrt(-2 * log(u)) * cos(2 * PI * draw(seed, [...key, "v"]));
-};
+export const drawNormal = (seed: number, key: DrawKey): number =>
+  bell(draw(seed, [...key, "u"]), draw(seed, [...key, "v"]));
 
 export type Dice = {
   chance: (...key: DrawKey) => number;

@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import Icon from "@shared/components/Icon";
+
 import {
   ModalBody,
   ModalCloseButton,
@@ -58,7 +60,7 @@ const ModalShell: React.FunctionComponent<ModalShellProps> = ({
       <ModalHeader>
         <ModalTitle>{title}</ModalTitle>
         <ModalCloseButton type="button" onClick={onClose} aria-label="Close dialog">
-          ×
+          <Icon name="close" />
         </ModalCloseButton>
       </ModalHeader>
       <ModalBody>{children}</ModalBody>
