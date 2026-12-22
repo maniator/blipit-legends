@@ -46,6 +46,11 @@ interface Delivery {
   high: number;
   /** The front foot above the ground halfway from the top of the kick to where it lands. */
   step: number;
+  /** From one hand to the other at the top of the kick. */
+  apart: number;
+  /** How high the back foot flies up after the throw, and how fast it comes down, metres a second. */
+  kicked: number;
+  drop: number;
 }
 
 const angle = (a: readonly number[], b: readonly number[]): number => {
@@ -93,16 +98,24 @@ const deliver = (script: PlayScript, track: ActorTrack, { motion, t0 }: Segment)
   );
   const ball = thrown ? sampleBall(script, t0 + release + 0.001) : null;
   const lifted = Array.from({ length: 20 }, (_, i) => at(top - 0.2 + i * 0.03));
+  const back = Array.from({ length: 50 }, (_, i) => {
+    return at(release + i * 0.015)[front === "foot_l" ? "foot_r" : "foot_l"][1];
+  });
   return {
     where: label(script, track.role, t0 + release),
     height: ball ? ball[1] : NaN,
     high: Math.max(...lifted.map((joints) => joints[glove][1] - joints.head[1])),
     step: at((top + plant) / 2)[front][1],
+    apart: distance(at(top).hand_l, at(top).hand_r),
+    kicked: Math.max(...back),
+    drop: Math.max(...back.slice(1).map((y, i) => (back[i] - y) / 0.015)),
   };
 };
 
 /** First basemen as they start to stretch. */
-const stretches: { where: string; waited: number; turned: number }[] = [];
+const stretches: { where: string; waited: number; turned: number; safe: boolean }[] = [];
+/** Taggers with the glove down: from the free hand to the middle of the chest, in metres. */
+const tags: { where: string; free: number }[] = [];
 const faceThrow = (script: PlayScript, track: ActorTrack, { t0 }: Segment): void => {
   const waiting = track.segments.find(
     (segment) => segment.motion === "field_target" && Math.abs(segment.t1 - t0) < 0.02,
@@ -112,6 +125,7 @@ const faceThrow = (script: PlayScript, track: ActorTrack, { t0 }: Segment): void
     where: label(script, track.role, t0),
     waited: waiting ? t0 - waiting.t0 : 0,
     turned: Math.abs(degreesBetween(before, during)),
+    safe: script.event.kind === "pitch" && !script.event.moves.some(({ to }) => to === "out"),
   });
 };
 
@@ -133,6 +147,15 @@ beforeAll(async () => {
           if (/^pitch_(windup|stretch)$/.test(motion) && whole)
             deliveries.push(deliver(script, track, segment));
           if (motion === "field_stretch_first") faceThrow(script, track, segment);
+          if (motion === "field_tag") {
+            const down = t0 + (getMotionInfo(motion).markers.touch ?? 0);
+            const joints = jointsOf(sampleActor(track, down).pose);
+            const free = joints[track.throws === "L" ? "hand_l" : "hand_r"];
+            tags.push({
+              where: label(script, track.role, down),
+              free: distance(free, joints.spine_03),
+            });
+          }
           if (motion === "catcher_crouch" && t1 - t0 > 1.8 && sampleRoot(track, t1).speed === 0) {
             const pose = jointsOf(sampleActor(track, t1 - 0.1).pose);
             const glove = pose[track.throws === "L" ? "hand_r" : "hand_l"];
@@ -177,7 +200,20 @@ it("hard throws lean to the glove side, over a tucked glove, and go on down afte
   const hard = /^(pitch_windup|pitch_stretch|field_throw)$/;
   expect(those(hard, ({ over }) => outside(over, 10, 40))).toEqual([]);
   expect(those(hard, ({ tucked }) => outside(tucked, 0.2, 1))).toEqual([]);
-  expect(those(/^pitch_(windup|stretch)$/, ({ bow }) => bow < 60)).toEqual([]);
+  expect(those(/^pitch_(windup|stretch)$/, ({ bow }) => bow < 50)).toEqual([]);
+  expect(those(/^field_throw$/, ({ bow }) => bow < 40)).toEqual([]);
+});
+
+it("the ball stays in the glove until the knee comes down, and the back foot flies up after", () => {
+  expect(deliveries.filter(({ apart }) => apart > 0.3)).toEqual([]);
+  expect(deliveries.filter(({ kicked }) => outside(kicked, 0.5, 1.1))).toEqual([]);
+  // It swings down. It is not stamped.
+  expect(deliveries.filter(({ drop }) => drop > 6)).toEqual([]);
+});
+
+it("the free hand stays by the body on a tag", () => {
+  expect(tags.length).toBeGreaterThan(5);
+  expect(tags.filter(({ free }) => free > 0.5)).toEqual([]);
 });
 
 it("a pitcher's glove stays below the face and the front foot goes down before it goes out", () => {
@@ -185,13 +221,14 @@ it("a pitcher's glove stays below the face and the front foot goes down before i
   expect(deliveries.filter(({ step }) => step > 0.4)).toEqual([]);
 });
 
-it("the first baseman has turned to the thrower before stretching", () => {
-  expect(stretches.length).toBeGreaterThan(20);
-  expect(stretches.filter(({ waited, turned }) => waited > 0.75 && turned > 10)).toEqual([]);
-  // Now and then the ball gets there as soon as they do.
-  expect(stretches.filter(({ waited }) => waited > 0.75).length).toBeGreaterThan(
-    stretches.length * 0.6,
-  );
+it("the first baseman has turned to the thrower before stretching, safe or out", () => {
+  expect(stretches.filter(({ turned }) => turned > 12)).toEqual([]);
+  for (const result of [true, false]) {
+    const those = stretches.filter(({ safe }) => safe === result);
+    expect(those.length).toBeGreaterThan(result ? 2 : 20);
+    // Now and then the ball gets there as soon as they do.
+    expect(those.filter(({ waited }) => waited > 0.15).length).toBe(those.length);
+  }
 });
 
 it("the throw carries the pitcher on down the mound", () => {

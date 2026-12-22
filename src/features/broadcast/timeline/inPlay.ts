@@ -1,6 +1,7 @@
 import type { DefensivePosition, GroundPoint } from "@feat/broadcast/field/geometry";
 import { DEFENSIVE_POSITIONS, distance, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
+import type { MotionName } from "@feat/broadcast/motion/types";
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
@@ -32,6 +33,7 @@ import {
   offBag,
   quickestRelease,
   REACT,
+  secondsToCover,
   supportPlay,
 } from "./fielding";
 import { keepApart } from "./keepApart";
@@ -113,12 +115,25 @@ const pivotSpot = (
   return actor.spotFor("field_pivot", "touch", [x, 0, z], yaw);
 };
 
-/** How fast a fielder runs to cover a bag, metres a second, and seconds to get going and stop. */
-const COVERS = 5.6;
-const SETTLES = 0.5;
-
-/** Seconds in which they come round on the bag to face the throw. */
+/** Seconds in which somebody covering a bag comes round on it to face the throw. */
 const COMES_ROUND = 0.7;
+
+/**
+ * To the bag first, then round to whoever throws, and only then out toward the ball. The same
+ * whether the runner will be out or safe, so the wait gives nothing away.
+ */
+const takeBag = (
+  actor: ActorDraft,
+  { t0, arrive, spot, yaw, then }: { t0: number; arrive: number; spot: GroundPoint; yaw: number; then: MotionName }, // prettier-ignore
+): void => {
+  const pinned = arrive - 0.8;
+  if (distance(actor.where(pinned).at, spot) <= 0.3) return;
+  const t1 = Math.min(pinned, t0 + secondsToCover(distance(actor.setsOffFrom(t0).at, spot)));
+  actor.go({ t0, t1, via: [spot], then });
+  // With the ball nearly there they come round in the last strides instead.
+  if (pinned - t1 < COMES_ROUND / 2) actor.settleFacing(t1, yaw);
+  else actor.face(t1, yaw, COMES_ROUND);
+};
 
 /** Fielders retire runners on the bases, one throw after another. */
 const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
@@ -158,25 +173,19 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
         start[0] + (spot[0] - start[0]) * k,
         start[1] + (spot[1] - start[1]) * k,
       ];
-      const t1 = breaks + k * (far / 5.6 + 0.5);
+      const t1 = breaks + k * secondsToCover(far);
       helper.go({ t0: breaks, t1, via: [stop], yaw: yawToward(stop, step), then: "field_ready" });
     } else {
       const inbound = draft.get(cover);
       const breaks = contactAt + breaksFor(bag, cover);
-      const reachable = breaks + 1.1 + distance(inbound.setsOffFrom(breaks).at, spot) / 5.6;
+      const reachable =
+        breaks + 0.6 + secondsToCover(distance(inbound.setsOffFrom(breaks).at, spot));
       const release = Math.max(ready, reachable - throwTime(metres));
       arrive = release + throwTime(metres);
-      // To the bag first, then round to whoever throws, and only then out toward the ball.
       const toThrow = yawToward(spot, from);
       const yaw = onward ? squaredBetween(toThrow, yawToward(spot, onward)).yaw : toThrow;
-      const pinned = arrive - 0.8;
-      const waiting = bag === 0 && !more ? "field_target" : "field_ready";
-      if (distance(inbound.where(pinned).at, spot) > 0.3) {
-        const metres = distance(inbound.setsOffFrom(breaks).at, spot);
-        const t1 = Math.min(pinned, breaks + SETTLES + metres / COVERS);
-        inbound.go({ t0: breaks, t1, via: [spot], then: waiting });
-        inbound.face(t1, yaw, COMES_ROUND);
-      }
+      const then = bag === 0 && !more ? "field_target" : "field_ready";
+      takeBag(inbound, { t0: breaks, arrive, spot, yaw, then });
       const catchMotion = more
         ? "field_pivot"
         : bag === 0
@@ -301,15 +310,18 @@ const advanceSafely = (
     const late = target ? target.arrive + vary.range(0.18, 0.7) : 0;
     const pin = draft.get(cover);
     const breaks = contactAt + breaksFor(bag, cover);
-    const covered = breaks + 1.1 + distance(pin.setsOffFrom(breaks).at, bagSpot(bag)) / 5.6;
+    const covered =
+      breaks + 0.6 + secondsToCover(distance(pin.setsOffFrom(breaks).at, bagSpot(bag)));
     const release = Math.max(freeAt, late - flightTime, covered - flightTime);
     const arrive = release + flightTime;
     if (cover !== plan.fielder) {
       const contested = target !== undefined && arrive - target.arrive < 0.9;
-      const post = contested ? inFrontOf(bag) : offBag(bag);
-      if (distance(pin.where(arrive - 0.8).at, post) > 0.4)
-        pin.go({ t0: breaks, t1: arrive - 0.8, via: [post] });
-      draft.throwTo({ from: plan.fielder, to: cover, release, arrive });
+      const stretches = bag === 0 && !plan.fielder.endsWith("F");
+      const spot = contested || stretches ? inFrontOf(bag) : offBag(bag);
+      const then = stretches ? "field_target" : "field_ready";
+      takeBag(pin, { t0: breaks, arrive, spot, yaw: yawToward(spot, from), then });
+      const catchMotion = stretches ? "field_stretch_first" : undefined;
+      draft.throwTo({ from: plan.fielder, to: cover, release, arrive, catchMotion });
       if (contested) {
         close = target;
         thrown = arrive;

@@ -102,16 +102,16 @@ const playThrow = (t0: number, r: number, end: number): PlayedKeys => {
   ];
   const shape = (recorded: Moment, t: number): Moment => {
     const lifted = rise(t, before(0.42), before(0.32));
+    const over = rise(t, plant - 0.06 * s, r - 0.01) * (1 - rise(t, r + 0.08, r + 0.4));
     const moment: Moment = {
       ...recorded,
+      ...tipped(recorded, OVER * over),
       pelvis: placed(recorded.pelvis),
       footL: placed(recorded.footL, lerp(1, STEP_HEIGHT, 1 - rise(t, plant, r)) * lifted),
       footR: placed(recorded.footR),
       armL: bentArm(gloveArm(recorded.armL, t, { opens: before(0.35), plant, release: r })),
       armR: throwingWrist(recorded.armR, t - r),
     };
-    const over = rise(t, plant - 0.06 * s, r - 0.01) * (1 - rise(t, r + 0.08, r + 0.4));
-    Object.assign(moment, tipped(moment, OVER * over));
     const joined = 1 - rise(t, t0, before(0.2));
     const [x, , z, yaw, lift] = mixMoment(moment, gathered, {
       footL: 1 - rise(t, before(0.4), before(0.17)),
