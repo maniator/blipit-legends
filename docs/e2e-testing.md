@@ -128,7 +128,7 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 2. `npx playwright test` — runs all projects except `broadcast` headlessly (browser binaries pre-installed in the container)
 3. Uploads `playwright-report/` + `test-results/` as artifacts on failure
 
-`.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. See `e2e/README.md`.
+`.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. `broadcast.spec.ts` draws the full picture and runs on one of GitHub's Macs, which have graphics; the rest run on Linux. See `e2e/README.md`.
 
 `.github/workflows/update-visual-snapshots.yml` — snapshot regeneration workflow (auto-triggers on pull requests into `master`):
 

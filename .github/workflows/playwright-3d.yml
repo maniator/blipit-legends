@@ -54,19 +54,12 @@ jobs:
       fail-fast: false
       matrix:
         # Split by file, since the tests differ too much in length for even shards.
+        # broadcast.spec.ts, which draws the full picture, has its own job below.
         # A new broadcast-*.spec.ts lands in the last group.
         include:
           - name: complete games
             id: games
             files: 'broadcast-games\.spec'
-          - name: picture and controls 1
-            id: picture-1
-            files: '/broadcast\.spec'
-            shard: --shard=1/2
-          - name: picture and controls 2
-            id: picture-2
-            files: '/broadcast\.spec'
-            shard: --shard=2/2
           - name: manager and the rest
             id: rest
             files: '/broadcast-(?!games\.spec)'
@@ -95,7 +88,7 @@ jobs:
       # Two at a time: with four, each page draws so slowly that waits run out.
       # Playwright stops itself before the job's own limit, which would skip the report.
       - name: Run 3D tests
-        run: npx playwright test --project=broadcast --workers=2 --global-timeout=3000000 ${{ matrix.shard }} '${{ matrix.files }}'
+        run: npx playwright test --project=broadcast --workers=2 --global-timeout=3000000 '${{ matrix.files }}'
         env:
           CI: true
 
@@ -108,5 +101,54 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: 3d-report-${{ matrix.id }}
+          path: playwright-report/
+          retention-days: 7
+
+  # These tests draw the full picture, which takes a machine without graphics so long that they
+  # fail. GitHub's Macs have graphics and are free for a public repository, but only a few run
+  # at once, so the other groups stay on Linux.
+  picture:
+    name: 3D (picture and controls)
+    if: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Install Chromium
+        run: npx playwright install chromium
+
+      - name: Build app
+        run: yarn build
+
+      - name: Run 3D tests
+        run: npx playwright test --project=broadcast --workers=2 --global-timeout=1200000 '/broadcast\.spec'
+        env:
+          CI: true
+          E2E_MAC_GRAPHICS: "1"
+
+      - name: Build HTML report
+        if: ${{ !cancelled() }}
+        run: npx playwright merge-reports --reporter html ./blob-report
+
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3d-report-picture
           path: playwright-report/
           retention-days: 7
