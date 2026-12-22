@@ -1056,6 +1056,12 @@ The owner on 2026-12-22 asked for longer seasons now, which are too slow to skip
 - **Done when:** Recording a result reads the season's games once, and every result, standing and stat is the same as before. A player can play a week, or play to the end, and sees how far it is. Stop ends it after the game being played, and what was played stays. Closing the app halfway loses nothing.
 - **Not in this story:** Stored totals per player, which need a database upgrade and so come after the backup (19.13).
 
+### Story 19.30: Longer seasons for eight teams
+
+The owner on 2026-12-22: "when will we have full seasons with playoffs etc?", then "Build all of it now". Part of 19.4, taken forward.
+
+- **Done when:** A new season can have 14, 28 or 42 games for each team. With 28 and 42, every team hosts exactly half and meets every other team equally often. All pages count the days of the season's own length, and the schedule has a link to the current day.
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.

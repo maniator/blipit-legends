@@ -12,7 +12,7 @@ export {
   getPitcherFatigueConstants,
   type PitcherFatigueConstants,
 } from "./pitcherFatigueConstants";
-export { getTotalGameDays, SPRINT_SCHEDULE, SPRINT_TOTAL_GAME_DAYS } from "./presets";
+export { findSeasonFormat, getTotalGameDays, SEASON_FORMATS, type SeasonFormat } from "./presets";
 export { type RotationPolicyInput, type RotationPolicyResult, selectPitchers } from "./rotation";
 export { CURRENT_RULESET_VERSION } from "./rulesetVersion";
 export { deriveScheduledGameSeed } from "./scheduledGameSeed";

@@ -32,7 +32,7 @@ export const FieldLabel = styled.label`
 export const RadioRow = styled.div`
   display: flex;
   flex-direction: row;
-  gap: ${({ theme }) => theme.spacing.md};
+  gap: 0 ${({ theme }) => theme.spacing.md};
   align-items: center;
   flex-wrap: wrap;
 `;
@@ -41,6 +41,7 @@ export const RadioOption = styled.label`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.xs};
+  min-height: 40px;
   cursor: pointer;
   font-size: ${({ theme }) => theme.fontSizes.base};
   color: ${({ theme }) => theme.colors.textBody};
@@ -96,7 +97,6 @@ export const TeamGrid = styled.div`
 `;
 
 export const TeamOption = styled(RadioOption)`
-  min-height: 40px;
   min-width: 0;
 
   & span {

@@ -10,9 +10,9 @@
  */
 import {
   CURRENT_RULESET_VERSION,
+  findSeasonFormat,
   nextInLine,
   type SeasonLine,
-  SPRINT_SCHEDULE,
 } from "@blipit/league";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import type { AutogenParity, AutogenTheme } from "@feat/league/autogen/generateLeagueTeams";
@@ -82,6 +82,8 @@ export interface QuickStartInput {
   seasonName?: string;
   /** Optional explicit seed for autogen team generation. Defaults to fnv1a(masterSeed+":autogen:qs"). */
   autogenSeed?: string;
+  /** Left out, a short season of eight teams. */
+  format?: Pick<SeasonRecord, "preset" | "seasonLength">;
   autogenOptions: {
     count: number;
     theme: AutogenTheme;
@@ -134,23 +136,6 @@ export interface PlayAheadInput {
 // ---------------------------------------------------------------------------
 
 type GetDb = () => Promise<BallgameDb>;
-
-/**
- * Resolves schedule parameters from a preset + seasonLength combination.
- * Throws for unknown combinations so any new preset/length forces an explicit
- * decision here rather than silently generating a bad schedule.
- */
-function resolveScheduleParams(
-  preset: CreateSeasonInput["preset"],
-  seasonLength: CreateSeasonInput["seasonLength"],
-): { gamesPerTeam: number; seriesLength: number } {
-  if (preset === "mini" && seasonLength === "sprint") {
-    return SPRINT_SCHEDULE;
-  }
-  throw new Error(
-    `[leagueStore] Unsupported preset/seasonLength combination: ${preset}/${seasonLength}`,
-  );
-}
 
 async function assertNoActiveSeason(db: BallgameDb): Promise<void> {
   const active = await readStored<SeasonRecord>(db.seasons, { status: "active" });
@@ -242,7 +227,9 @@ function buildStore(getDbFn: GetDb) {
    */
   async function writeSeason(db: BallgameDb, input: CreateSeasonInput): Promise<SeasonRecord> {
     const { name, masterSeed, preset, seasonLength, leagues, userCustomTeamId, line } = input;
-    const { gamesPerTeam, seriesLength } = resolveScheduleParams(preset, seasonLength);
+    const format = findSeasonFormat(preset, seasonLength);
+    if (!format) throw new Error(`Unsupported season: ${preset}/${seasonLength}`);
+    const { gamesPerTeam, seriesLength } = format;
 
     const allCustomTeamIds = leagues.flatMap((l) => l.teamIds);
     const teams = await storedTeams(db, allCustomTeamIds);
@@ -406,6 +393,7 @@ function buildStore(getDbFn: GetDb) {
     async quickStart(input: QuickStartInput): Promise<SeasonRecord> {
       const { masterSeed, dhEnabled, autogenOptions, autogenSeed, seasonName, managedTeamIndex } =
         input;
+      const format = input.format ?? { preset: "mini", seasonLength: "sprint" };
       return withSeasonLock(async () => {
         const db = await getDbFn();
         // Before any team is generated, so that a refused season leaves none behind.
@@ -426,8 +414,7 @@ function buildStore(getDbFn: GetDb) {
         return writeSeason(db, {
           name: seasonNameOr(seasonName, QUICK_START_SEASON_NAME),
           masterSeed,
-          preset: "mini",
-          seasonLength: "sprint",
+          ...format,
           leagues: [
             {
               id: leagueId,
