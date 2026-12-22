@@ -20,8 +20,18 @@ export const Card = styled.div<{ $still: boolean }>`
   overflow: hidden;
   border-radius: ${({ theme }) => theme.radii.lg};
 
-  ${cq.narrow} {
-    max-width: 100%;
+  /* The opening shot is of the park, with nobody in the middle of it yet. */
+  &[data-kind="title"] {
+    max-width: min(60cqw, 520px);
+  }
+  /* Shown before the first pitch only, and nine names need the room. */
+  &[data-kind="lineup"] {
+    max-width: min(52cqw, 520px);
+  }
+  && {
+    ${cq.narrow} {
+      max-width: 100%;
+    }
   }
   /* The page says this below the picture. */
   &[data-kind="matchup"] {
@@ -38,6 +48,7 @@ export const Card = styled.div<{ $still: boolean }>`
 
 export const TeamBand = styled.div<{ $color: string; $ink: string }>`
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
@@ -47,6 +58,14 @@ export const TeamBand = styled.div<{ $color: string; $ink: string }>`
   color: ${({ $ink }) => $ink};
   font-size: ${({ theme }) => theme.fontSizes.lg};
   font-weight: 800;
+`;
+
+/** What a board is about, under the team it belongs to. */
+export const BandNote = styled.span`
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
 `;
 
 export const Body = styled.div`

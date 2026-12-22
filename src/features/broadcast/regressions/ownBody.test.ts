@@ -121,7 +121,9 @@ it("moves the arms aside without a jump", async () => {
           const [a, b] = past[hand];
           const leap = b ? Math.hypot(...now.map((v, k) => v - 2 * b[k] + a[k])) : 0;
           if (leap > JOLT)
-            jolts.push(`#${script.event.seq} ${track.role} ${hand} ${leap.toFixed(3)} at ${t.toFixed(2)}`);
+            jolts.push(
+              `#${script.event.seq} ${track.role} ${hand} ${leap.toFixed(3)} at ${t.toFixed(2)}`,
+            );
           past[hand] = b ? [b, now] : [...past[hand], now];
         }
       }
