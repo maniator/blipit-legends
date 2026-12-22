@@ -39,6 +39,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
     pitchingRows,
     rbiLeader,
     savesLeader,
+    selectTeam,
     selectableTeamIds,
     selectedCustomTeam,
     selectedTeamId,
@@ -88,7 +89,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
               id="career-stats-team-select"
               data-testid="career-stats-team-select"
               value={selectedTeamId}
-              onChange={(event) => navigate(`/stats/${encodeURIComponent(event.target.value)}`)}
+              onChange={(event) => selectTeam(event.target.value)}
             >
               {selectableTeamIds.map((id) => (
                 <option key={id} value={id}>
