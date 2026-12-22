@@ -8,6 +8,7 @@ import { sampleBall } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { Mesh } from "three";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
@@ -80,14 +81,16 @@ it.each([
   ["desktop", 16 / 9],
   ["sideways phone", 844 / 390],
 ])("shows the whole scoreboard on a %s", (_, aspect) => {
-  const board = createScoreboard(
-    designFor("regression", LOOKS[1]),
-    LOOKS,
-    new MeshBuilder(),
-    new MeshBuilder(),
-    1,
-  );
-  const corners = (board.group.children[0] as Mesh).geometry.getAttribute("position");
+  const board = createScoreboard({
+    design: designFor("regression", LOOKS[1]),
+    teams: LOOKS,
+    builders: { painted: new MeshBuilder(), metal: new MeshBuilder() },
+    brightness: 1,
+    small: true,
+  });
+  // The big screen and the line score under it.
+  const [screen, strip] = board.group.children.map((face) => (face as Mesh).geometry);
+  const corners = mergeGeometries([screen, strip]).getAttribute("position");
   const framing = frameShot("scoreboard", {
     subject: null,
     subjectYaw: 0,
@@ -140,7 +143,11 @@ it.each([
         camera.updateMatrixWorld();
         const name = label(script, `replay camera ${seq}`, contact);
         const tilt = MathUtils.radToDeg(Math.asin(camera.getWorldDirection(new Vector3()).y));
-        if (tilt > camera.fov / 2) problems.add(`${name}: only sky`);
+        const seat = script.ball.find((b) => b.kind === "dead" && b.t0 <= time && b.at[1] > 1);
+        // Close on the fans who got it, there is no horizon in the picture but no sky either.
+        const fans = seat?.kind === "dead" && new Vector3(...seat.at).project(camera);
+        const onFans = fans && Math.hypot(fans.x, fans.y) < 0.7;
+        if (tilt > camera.fov / 2 && !onFans) problems.add(`${name}: only sky`);
         const ball = time > contact && sampleBall(script, time);
         if (ball && Math.abs(new Vector3(...ball).project(camera).x) > 1)
           problems.add(`${name}: ball out of the side`);

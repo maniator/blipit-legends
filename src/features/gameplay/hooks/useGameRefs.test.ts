@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { GameAction, State } from "@feat/gameplay/context/index";
+import { ZERO_MODS } from "@feat/gameplay/context/resolvePlayerMods";
 import * as rngModule from "@shared/utils/rng";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +16,7 @@ const useManagedGame = (initial: State) => {
   const [{ reducer }] = React.useState(makeReducer);
   const [state, dispatch] = React.useReducer(reducer, initial);
   const [loadCount, setLoadCount] = React.useState(0);
-  const { skipDecision } = useGameRefs({ ...state, loadCount });
+  const { skipDecision, newRunner } = useGameRefs({ ...state, loadCount });
   const pitch = usePitchDispatch({
     dispatch,
     currentState: state,
@@ -23,6 +24,7 @@ const useManagedGame = (initial: State) => {
     strategy: "balanced",
     managedTeam: 0,
     skipDecision,
+    newRunner,
   });
   const load = (saved: State) => {
     dispatch({ type: "restore_game", payload: saved });
@@ -81,6 +83,37 @@ describe("useGameRefs", () => {
     game.send({ type: "bunt_attempt", payload: { strategy: "balanced" } });
     expect(game.result.current.state.batterIndex).toEqual([1, 0]);
     expect(game.result.current.skipDecision).toBe(false);
+  });
+
+  it("offers a new pinch runner's steal once after the bunt was skipped", () => {
+    const slow = { ...ZERO_MODS, speedMod: -20 };
+    const fast = { ...ZERO_MODS, speedMod: 20 };
+    const game = setup({
+      ...buntState(),
+      lineupOrder: [["b1", "slow", "b3"], []],
+      rosterBench: [["fast"], []],
+      baseLayout: [1, 0, 0],
+      baseRunnerIds: ["slow", null, null],
+      resolvedMods: [{ slow, fast }, {}],
+    });
+    offerAndSkip(game);
+    game.send({
+      type: "make_substitution",
+      payload: {
+        teamIdx: 0,
+        kind: "batter",
+        lineupIdx: 1,
+        benchPlayerId: "fast",
+        runnerId: "slow",
+      },
+    } as GameAction);
+    expect(game.result.current.state.baseRunnerIds[0]).toBe("fast");
+    game.pitch();
+    expect(game.result.current.state.pendingDecision).toMatchObject({ kind: "steal", base: 0 });
+    game.send({ type: "skip_decision" });
+    vi.spyOn(rngModule, "random").mockReturnValue(0.99);
+    game.pitch();
+    expect(game.result.current.state.pendingDecision).toBeNull();
   });
 
   it("offers decisions again when a loaded save restores the same at-bat", () => {

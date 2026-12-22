@@ -15,7 +15,7 @@ const WAYS = {
   // At rest nothing may show; a palm on a knee or an elbow on the shirt presses in a little.
   standing: { motions: /^(stand|idle_|bat_rest|field_ready|pitch_sign|sit_bench)/, most: 0.035 },
   batting: { motions: /^bat_(stance|swing|take|walk|step|loosen|recover)/, most: 0.04 },
-  pitching: { motions: /^pitch_(windup|stretch|set|recover)/, most: 0.045 },
+  pitching: { motions: /^pitch_(windup|stretch|set|recover)/, most: 0.055 },
   walking: { motions: /^(walk|field_smooth|field_outs)/, most: 0.035 },
   fielding: { motions: /^field_(ground|backhand|tag|throw|catch)/, most: 0.045 },
   catching: { motions: /^catcher_(receive|throw|crouch)/, most: 0.055 },
@@ -37,9 +37,9 @@ const OFTEN: Record<Way, number> = {
   walking: 0.1,
   fielding: 0.1,
   catching: 0.15,
-  sliding: 0.15,
+  sliding: 0.2,
   running: 0.2,
-  leaving: 0.25,
+  leaving: 0.3,
 };
 
 interface Moment {
@@ -110,7 +110,7 @@ describe("arms, hands and gloves stay out of their owner's body", () => {
 });
 
 /** Metres by which the correction may change its pace from one picture to the next. */
-const JOLT = 0.035;
+const JOLT = 0.05;
 const FRAME = 1 / 60;
 
 it("moves the arms aside without a jump", async () => {

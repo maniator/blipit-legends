@@ -14,6 +14,7 @@ import type { TeamWithRoster } from "@storage/types";
 import { makeState } from "@test/helpers/gameplay";
 
 import { finishMs } from "../conductor";
+import type { ClipLibrary } from "../recorded/library";
 import type { BanterHistory } from "../writer/banter/history";
 import { createCommentaryWriter } from "../writer/index";
 import { estimateSeconds } from "../writer/words";
@@ -103,10 +104,11 @@ export const narrate = (
     pace?: number;
     withBall?: boolean;
     history?: BanterHistory;
+    library?: ClipLibrary;
   } = {},
 ): SpokenBeat[] => {
-  const { style = "television", pace = 1, withBall = true, history } = options;
-  const writer = createCommentaryWriter(history);
+  const { style = "television", pace = 1, withBall = true, history, library } = options;
+  const writer = createCommentaryWriter(history, library);
   writer.reset(initial);
   const out: SpokenBeat[] = [];
   let lastBatter = "";
@@ -150,9 +152,10 @@ export const airGame = (
   {
     style = "television",
     pacing = "realistic",
-  }: { style?: CommentaryStyle; pacing?: Exclude<Pacing, "instant"> } = {},
+    library,
+  }: { style?: CommentaryStyle; pacing?: Exclude<Pacing, "instant">; library?: ClipLibrary } = {},
 ): AiredBeat[] => {
-  const writer = createCommentaryWriter();
+  const writer = createCommentaryWriter(undefined, library);
   writer.reset(initial);
   let stage: Stage | null = null;
   let clock = 0;

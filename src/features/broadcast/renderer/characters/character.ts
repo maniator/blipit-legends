@@ -26,6 +26,8 @@ import {
 } from "./clearance";
 import { createDecals, decalInks } from "./decals";
 import { EXPRESSIONS, LivingFace } from "./expression";
+import { lipsOf } from "./habits/lips";
+import { MouthProps } from "./habits/MouthProps";
 import type { Identity } from "./identity";
 import { createKitMaterial } from "./kitMaterial";
 import { createOutfit } from "./outfit";
@@ -55,7 +57,7 @@ const OFF_THE_GROUND = 3;
 const REACHABLE = 1.9;
 const UP = new Vector3(0, 1, 0);
 /** Between the eyes, from the head joint. */
-const EYES = new Vector3(0, 1.715, 0.1).sub(new Vector3(...skeletonRest.bones.head.position));
+const EYES = new Vector3(0, 1.7, 0.103).sub(new Vector3(...skeletonRest.bones.head.position));
 
 /** Both hands on the handle are closer together than this. */
 const TWO_HANDED = 0.24;
@@ -192,6 +194,7 @@ export const createCharacter = (
   const head = rig.bone("head");
   const toHead = new Matrix4();
   const target = new Vector3();
+  let mouth: MouthProps | null = null;
 
   return {
     object,
@@ -212,6 +215,9 @@ export const createCharacter = (
         gaze = [Math.atan2(target.x, target.z), Math.atan2(target.y, flat)];
       }
       living.update(cue, gaze);
+      if (cue.habit?.act && !mouth)
+        mouth = new MouthProps(spec.id, object, head, lipsOf(face.heads.get("near")!));
+      mouth?.update(cue);
       EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
     },
     setBat: (direction, held, carry) => {
@@ -257,7 +263,11 @@ export const createCharacter = (
     setDirt: ({ worn, hip, chest }) => {
       dirt.value.set(worn, hip, chest);
     },
-    setDistance,
+    setDistance: (metres) => {
+      // Whoever is close enough for a face gets one right after this.
+      mouth?.hide();
+      setDistance(metres);
+    },
     dispose: () => {
       if (disposed) return;
       disposed = true;
@@ -265,6 +275,7 @@ export const createCharacter = (
       for (const meshes of levels.values()) meshes.forEach((m) => m.geometry.dispose());
       levels.clear();
       bat?.geometry.dispose();
+      mouth?.dispose();
       kit.dispose();
       skin.dispose();
       decals?.dispose();

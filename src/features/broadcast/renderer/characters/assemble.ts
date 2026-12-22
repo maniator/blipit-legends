@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, Color } from "three";
 
 import type { PartGeometry, PartSet } from "./assets";
 import { DECAL_TILES } from "./decals";
-import { isOnHead, settleHead } from "./head";
+import { isOnHead, LARGER, settleHead } from "./head";
 import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
@@ -150,7 +150,10 @@ export const assemble = (
     }
     moves.forEach((move, k) => {
       const offsets = part.shapes.get(live[k]);
-      if (offsets) move.set(offsets, v * 3);
+      if (!offsets) return;
+      // Expressions grow with the face, or eyelids would stop short of closing.
+      const grown = piece.part === "head" ? offsets.map((d) => d * (1 + LARGER)) : offsets;
+      move.set(grown, v * 3);
     });
     v += part.count;
     f += part.index.length;

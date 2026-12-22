@@ -10,7 +10,8 @@ import { useCareerBook } from "../graphics/useCareerBook";
 import { useGraphicQueue } from "../graphics/useGraphicQueue";
 import Icon from "../Icon";
 import { DecisionDock, ManagerPanel } from "../ManagerDock";
-import type { BroadcastOverlayProps } from "../props";
+import MorePanel from "../MorePanel";
+import type { BroadcastOverlayProps, MoreItem } from "../props";
 import ReplayBar from "../ReplayBar";
 import Scorebug from "../Scorebug";
 import { scorebugView, thirdOutView } from "../scorebugView";
@@ -32,10 +33,13 @@ import {
   LowerSlot,
   Panel,
   PanelHeader,
+  ReplayTag,
   SideSlot,
   Stage,
   TransportSlot,
 } from "./styles";
+
+const NO_EXTRAS: readonly MoreItem[] = [];
 
 /** Everything drawn over the 3D view. All essential information is ordinary, readable DOM. */
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
@@ -45,12 +49,14 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   onSettingsChange,
   playback,
   replay,
+  autoReplay = false,
   fullscreen,
   floating,
   picture,
   alerts,
   voice,
   manager,
+  more = NO_EXTRAS,
   caption,
   reducedMotion,
   onNewGame,
@@ -71,7 +77,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     careers: useCareerBook(state),
     revealed,
     pacing: settings.pacing,
-    held: playback.paused || replaying,
+    held: playback.paused || replaying || autoReplay,
     unfolding: playback.unfolding,
     deciding,
   });
@@ -81,7 +87,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   // A game restarted from the final card gets its own final card.
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
-  const showFinal = state.gameOver && !graphic && !replaying && hiddenFinal !== gameKey;
+  const showFinal =
+    state.gameOver && !graphic && !replaying && !autoReplay && hiddenFinal !== gameKey;
 
   const hasKeyboard = useHasKeyboard();
   const closeRef = React.useRef<HTMLButtonElement>(null);
@@ -128,20 +135,25 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     playback.paused || replaying || deciding || panel !== null || state.gameOver,
   );
 
-  const panelTitle =
-    panel === "settings" ? "Broadcast settings" : controls ? "Manager" : "Simulation";
+  const titles: Record<PanelName, string> = {
+    settings: "Broadcast settings",
+    manager: controls ? "Manager" : "Simulation",
+    more: "More",
+  };
+  const panelTitle = panel ? titles[panel] : "";
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
       <Frame $busy={deciding || panel !== null}>
         <BugSlot>
           <Scorebug view={view} teams={teams} teamNames={state.teamLabels} />
+          {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
         </BugSlot>
         <LowerSlot
           $covered={deciding || panel !== null}
           $clear={controlsIdle && !settings.captions}
         >
-          {graphic && !replaying && (
+          {graphic && !replaying && !autoReplay && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
         </LowerSlot>
@@ -176,7 +188,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   <Icon name="close" />
                 </IconButton>
               </PanelHeader>
-              {panel === "settings" ? (
+              {panel === "more" && <MorePanel items={more} onClose={() => setPanel(null)} />}
+              {panel === "settings" && (
                 <SettingsPanel
                   settings={settings}
                   onChange={onSettingsChange}
@@ -185,7 +198,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   voice={voice}
                   hasKeyboard={hasKeyboard}
                 />
-              ) : (
+              )}
+              {panel === "manager" && (
                 <ManagerPanel
                   manager={manager}
                   // The game waits for the decision, unless it is paused for several changes.
@@ -196,7 +210,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           )}
         </SideSlot>
         {settings.captions && caption && !floating?.failed && (
-          <Caption data-testid="broadcast-caption">
+          <Caption $covered={inFront} data-testid="broadcast-caption">
             <strong>{ANNOUNCERS[caption.speaker].first}</strong>
             {caption.text}
           </Caption>
@@ -219,11 +233,19 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               onSettingsChange={onSettingsChange}
               canManage={controls !== null}
               gameOver={state.gameOver}
+              hasMore={more.length > 0}
               openPanel={panel}
               onTogglePanel={togglePanel}
             />
           )}
-          {!replaying && <ViewActions fullscreen={fullscreen} floating={floating} />}
+          {!replaying && (
+            <ViewActions
+              fullscreen={fullscreen}
+              floating={floating}
+              crowded={more.length > 0}
+              panelOpen={deciding || panel !== null}
+            />
+          )}
           {settings.camera === "free" && !deciding && panel === null && (
             <FreeViewBar
               onReset={picture.onResetView}

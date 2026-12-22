@@ -27,6 +27,7 @@ import {
 import { MeshBuilder, type Point } from "./meshBuilder";
 import type { SignSheet } from "./signs";
 import { rowPath } from "./stands";
+import { pick } from "./variety";
 
 const at = (u: number, out: number, y: number): Point => {
   const [x, z] = offsetPoint(u, out);
@@ -61,7 +62,8 @@ const paddedWall = (
       at(r - seam, -0.09, 0),
       at(r - seam, -0.09, height),
       at(l + seam, -0.09, height),
-      color,
+      // Pads get replaced one at a time, so no two are quite the same age.
+      shade(color, 0.92 + 0.16 * pick(Math.round(l * 10), 7)),
     );
     b.quad(
       at(r - seam, -0.09, 0),
@@ -230,7 +232,7 @@ export const createFences = (
   for (const u of stops(from, to, 9))
     metal.beam(at(u, 0.2, 0), at(u, 0.2, NET_HEIGHT), 0.07, "#24292b");
   const rope = span(from, to, 0.2, NET_HEIGHT, 3);
-  rope.slice(1).forEach((p, i) => metal.beam(rope[i]!, p, 0.03, "#24292b"));
+  rope.slice(1).forEach((p, i) => metal.beam(rope[i]!, p, 0.012, "#24292b"));
   for (const [a, b] of pens) {
     const top = span(a, b, 0, FENCE_HEIGHT);
     top.slice(1).forEach((p, i) => metal.beam(top[i]!, p, 0.07, "#e8c22e"));

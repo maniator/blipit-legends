@@ -39,7 +39,7 @@ export const Frame = styled.div<{ $busy: boolean }>`
 
     [data-testid="broadcast-transport"] span,
     [data-testid="broadcast-view-actions"] span {
-      display: ${({ $busy }) => ($busy ? "none" : "inline")};
+      ${({ $busy }) => $busy && "display: none;"}
     }
   }
   ${cq.squat} {
@@ -63,6 +63,19 @@ export const Frame = styled.div<{ $busy: boolean }>`
 export const BugSlot = styled.div`
   grid-area: bug;
   min-width: 0;
+`;
+
+/** Says that this already happened. */
+export const ReplayTag = styled.div`
+  ${panelSurface}
+  width: fit-content;
+  margin-top: ${({ theme }) => theme.spacing.xs};
+  padding: 2px ${({ theme }) => theme.spacing.sm};
+  border-radius: ${({ theme }) => theme.radii.md};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 `;
 
 /** Cards run along the bottom of the picture, in the controls' place while those are away. */
@@ -157,7 +170,7 @@ export const PanelHeader = styled.header`
   }
 `;
 
-export const Caption = styled.p`
+export const Caption = styled.p<{ $covered?: boolean }>`
   ${panelSurface}
   grid-area: caption;
   justify-self: center;
@@ -171,6 +184,10 @@ export const Caption = styled.p`
   strong {
     margin-right: ${({ theme }) => theme.spacing.s6};
     color: ${({ theme }) => theme.colors.textScoreHeader};
+  }
+  /* The open panel lies over this row. */
+  ${cq.narrow} {
+    visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
   }
 `;
 

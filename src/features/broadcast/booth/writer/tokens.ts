@@ -82,6 +82,7 @@ export const viewTokens = (view: BoothView): Tokens => {
   const position = positionWord(positionOf(state, view.batting, batter.id));
   const lead = Math.abs(view.margin);
   const [away, home] = state.score;
+  const leader = view.teams[away > home ? 0 : 1];
   return {
     ...teamTokens("bat", view.teams[view.batting]),
     ...teamTokens("field", view.teams[view.fielding]),
@@ -89,20 +90,25 @@ export const viewTokens = (view: BoothView): Tokens => {
     ...teamTokens("home", view.teams[1]),
     batter: batter.short,
     batterFull: batter.full,
+    batterLast: batter.last,
     // Only worth saying next to a real name; "the catcher, the catcher" is not.
     position: batter.named ? position : undefined,
     pitcher: pitcher?.short,
     pitcherFull: pitcher?.full,
+    pitcherLast: pitcher?.last,
     count: countWords(state.balls, state.strikes),
     countDash: `${state.balls ? spell(state.balls) : "oh"}-${state.strikes ? spell(state.strikes) : "oh"}`,
     outs: outsPhrase(state.outs),
     inning: ordinal(state.inning),
     half: state.atBat === 0 ? "top" : "bottom",
     standing: standing(view),
+    leaders: away !== home && leader.takesPluralVerb ? leader.short : undefined,
+    homeCity: view.teams[1].city,
     score: away === home ? undefined : scoreWords(away, home),
     lead: lead > 0 ? spell(lead) : undefined,
     leadRuns: lead > 0 ? plural(lead, "run") : undefined,
     runners: runnersPhrase(view),
+    loneBase: view.runnersOn === 1 ? BASE_WORDS[state.baseLayout.findIndex(Boolean)] : undefined,
     line: todayLine(view),
     ifWalkedOnly: flag(view.line.atBats === 0 && view.line.walks === 1),
     pitches: view.pitches > 0 ? spell(view.pitches) : undefined,

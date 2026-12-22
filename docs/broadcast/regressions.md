@@ -6,6 +6,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 
 | Reported                                         | Test                                                 |
 | ------------------------------------------------ | ---------------------------------------------------- |
+| Pitch and mitt not where the game says it went   | `regressions/pitchLocation`                          |
 | Pitcher throws toward second                     | `regressions/pitching`, `timeline/facing`            |
 | Ball goes through the glove                      | `regressions/glove`                                  |
 | Pitch thrown while the last runner is leaving    | `timeline/fieldReady`                                |
@@ -36,8 +37,11 @@ and timing. Every one was run on the version that had the bug, and failed there.
 | Free view leaves the park, no way back           | `renderer/cameras/FreeCamera`                        |
 | Hats float, helmets clip                         | `renderer/characters/headgear`                       |
 | Fans' hands come off, people in the aisles split | `renderer/ballpark/crowd/joined`                     |
+| Someone else's back in a close-up                | `regressions/blocked`, `renderer/cameras/clearView`  |
+| Cameras perfectly still, too many cuts           | `regressions/telecast`                               |
 | Page cannot scroll, controls cut off on phones   | `e2e/tests/broadcast.spec.ts`                        |
 | Picture-in-Picture squished on an Android phone  | `floating/useFloatingWindow`                         |
+| Changing quality during a play gives it away     | `hooks/useHeldBack`                                  |
 
 ## Only a person can judge
 

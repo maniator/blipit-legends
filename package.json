@@ -7,18 +7,25 @@
   "engines": {
     "node": "24.x"
   },
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "build": "vite build",
-    "vercel-build": "(yarn voices:build || echo 'Voice pack skipped; the booth will use device voices') && vite build",
+    "build": "yarn build:help && vite build",
+    "build:help": "astro build --root help-site --silent && node scripts/check-help-links.mjs",
+    "vercel-build": "(yarn voices:build || echo 'Voice pack skipped; the booth will use device voices') && yarn build",
     "voices:build": "node scripts/broadcast/voices/build-pack.mjs",
     "dev": "vite",
-    "dev:deploy": "vite build && vite preview",
-    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"playwright.config.ts\" \"**/*.md\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"playwright.config.ts\" \"**/*.md\"",
+    "dev:help": "astro dev --root help-site",
+    "dev:deploy": "yarn build && vite preview",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\" \"e2e/**/*.ts\" \"playwright.config.ts\" \"**/*.md\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\" \"e2e/**/*.ts\" \"playwright.config.ts\" \"**/*.md\"",
     "check:style-guide": "tsx scripts/check-style-guide-drift.ts",
-    "lint": "eslint src e2e playwright.config.ts && yarn check:style-guide",
-    "lint:fix": "eslint src e2e playwright.config.ts --fix",
-    "check:circular-deps": "madge --circular --extensions ts,tsx --ts-config tsconfig.json src",
+    "lint": "eslint src packages e2e playwright.config.ts && yarn check:style-guide",
+    "lint:fix": "eslint src packages e2e playwright.config.ts --fix",
+    "check:circular-deps": "madge --circular --extensions ts,tsx --ts-config tsconfig.json src packages/engine/src",
+    "packages:check": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck test",
     "prepare": "husky",
     "test": "vitest run --reporter=verbose",
     "test:coverage": "vitest run --coverage",
@@ -36,6 +43,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:update-snapshots": "node scripts/ensure-docker-snapshot-update.cjs && playwright test --update-snapshots",
     "typecheck": "tsc --noEmit",
+    "typecheck:help": "astro check --root help-site",
     "typecheck:e2e": "tsc --noEmit -p e2e/tsconfig.json"
   },
   "dependencies": {
@@ -56,6 +64,8 @@
     "usehooks-ts": "^3.1.1"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/starlight": "^0.43.4",
     "@playwright/test": "1.58.2",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "6.6.3",
@@ -66,6 +76,7 @@
     "@types/three": "0.188.0",
     "@vitejs/plugin-react": "^5.1.4",
     "@vitest/coverage-v8": "3.2.4",
+    "astro": "^7.5.3",
     "eslint": "^9",
     "eslint-config-prettier": "^10",
     "eslint-plugin-prettier": "^5",
@@ -83,6 +94,7 @@
     "prettier": "^3",
     "sass": "^1.97.3",
     "tsx": "4.21.0",
+    "turbo": "^2.11.17",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8",
     "vite": "^7.3.2",

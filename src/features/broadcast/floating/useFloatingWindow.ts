@@ -22,6 +22,9 @@ const stretchesVideo = (): boolean =>
   // "Desktop site", the default on some tablets, claims to be plain Linux.
   (/Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 0);
 
+/** Missing from TypeScript's own list of media actions. */
+const OPEN_ON_LEAVING = "enterpictureinpicture" as MediaSessionAction;
+
 interface Session {
   canvas: HTMLCanvasElement;
   context: CanvasRenderingContext2D;
@@ -55,10 +58,17 @@ interface Options {
   host: React.RefObject<HTMLElement | null>;
   info: FloatingInfo;
   onPausedChange: (paused: boolean) => void;
+  /** Lets a browser that can do so open the window when the viewer leaves the page. */
+  opensItself: boolean;
 }
 
 /** Shows the live game in the browser's Picture-in-Picture window. */
-export const useFloatingWindow = ({ host, info, onPausedChange }: Options): FloatingWindow => {
+export const useFloatingWindow = ({
+  host,
+  info,
+  onPausedChange,
+  opensItself,
+}: Options): FloatingWindow => {
   const [supported] = React.useState(canFloat);
   const [active, setActive] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
@@ -123,6 +133,31 @@ export const useFloatingWindow = ({ host, info, onPausedChange }: Options): Floa
   }, [close, open]);
 
   React.useEffect(() => close, [close]);
+
+  // Chrome and Edge on computers call this on leaving the page, if the viewer allows it. They
+  // close the window again on return.
+  React.useEffect(() => {
+    if (!supported || !opensItself) return;
+    const answer = (handler: (() => void) | null) => {
+      try {
+        navigator.mediaSession?.setActionHandler(OPEN_ON_LEAVING, handler);
+      } catch {
+        // Not a browser that does this. The game pauses instead.
+      }
+    };
+    answer(() => {
+      if (session.current) return;
+      open().then(
+        // Back already: the browser has missed its chance to close the window.
+        () => !document.hidden && close(),
+        (error: unknown) => {
+          appLog.warn("[broadcast] floating window did not open by itself:", error);
+          close();
+        },
+      );
+    });
+    return () => answer(null);
+  }, [supported, opensItself, open, close]);
 
   // The play/pause button in the floating window.
   React.useEffect(() => {

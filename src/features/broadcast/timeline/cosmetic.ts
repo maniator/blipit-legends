@@ -32,3 +32,10 @@ export const cosmeticFor = (key: string): Cosmetic => {
 /** Personal style value in 0–1 that never changes for a player. */
 export const styleOf = (playerId: string | null): number =>
   cosmeticFor(`style:${playerId ?? "unknown"}`).next();
+
+/** Tells people apart who have no id, such as the two third-base coaches. */
+export const personOf = (someone: {
+  playerId: string | null;
+  team: 0 | 1 | null;
+  role: string;
+}): string => someone.playerId ?? `${someone.team}:${someone.role}`;

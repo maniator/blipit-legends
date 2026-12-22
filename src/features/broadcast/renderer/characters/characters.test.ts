@@ -22,6 +22,7 @@ import { chooseLevel } from "./character";
 import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
 import { ballplayerOffsets, frameOf, waistOf, waistOffsets } from "./frame";
+import { settleHead } from "./head";
 import { createIdentity } from "./identity";
 import { loadCharacterLibrary } from "./index";
 import { contrasting, createOutfit, letterColor, trimmingOf } from "./outfit";
@@ -442,6 +443,29 @@ describe("character", () => {
       if (sphere) expect(sphere.containsPoint(new Vector3(0, 0.3, 4.4))).toBe(true);
     });
     character.dispose();
+  });
+
+  it.each([
+    ["a cap", player],
+    ["a helmet", { ...player, head: "helmet" as const }],
+    ["a mask", catcher],
+  ])("settles the head and %s together, at every distance", (_, spec) => {
+    for (const metres of [1, 25, 90]) {
+      const { character, meshes } = visible(library, spec, metres);
+      for (const { geometry } of meshes) {
+        const { position, rest: before } = geometry.attributes;
+        let [off, count] = [0, 0];
+        for (let i = 0; i < position.count; i++) {
+          if (before.getY(i) < 1.62) continue;
+          const at = new Float32Array([before.getX(i), before.getY(i), before.getZ(i)]);
+          off += position.getY(i) - settleHead(at)[1];
+          count++;
+        }
+        expect(count).toBeGreaterThan(0);
+        expect(Math.abs(off / count), `${metres} m`).toBeLessThan(0.005);
+      }
+      character.dispose();
+    }
   });
 
   it("moves the face up close, and only there", () => {

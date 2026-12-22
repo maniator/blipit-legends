@@ -169,11 +169,14 @@ const FACING = "float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;";
  */
 const FOLDED = `float faceDirection = gl_FrontFacing || ( vSheet > 0.5 && vSheet < 2.5 && vRest.w < 0.6 && vRest.y < 1.46 ) ? 1.0 : - 1.0;`;
 
-/** Cloth in a fold faces away from the eye, which lit it like the glowing edge of a ball. */
+/**
+ * Cloth in a fold faces away from the eye, which lit it like the glowing edge of a ball. Ordinary
+ * edges keep that glow.
+ */
 const TURNED = /* glsl */ `
 {
   vec3 toEye = normalize( vViewPosition );
-  normal = normalize( normal + toEye * max( 0.0, 0.3 - dot( normal, toEye ) ) * step( 0.5, vSheet ) * step( vSheet, 2.5 ) );
+  normal = normalize( normal + toEye * max( 0.0, ( gl_FrontFacing ? 0.15 : 0.3 ) - dot( normal, toEye ) ) * step( 0.5, vSheet ) * step( vSheet, 2.5 ) );
 }
 #include <clearcoat_normal_fragment_begin>`;
 

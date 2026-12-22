@@ -48,30 +48,6 @@ export const pitchRub: ClipBuilder = ({ style }) => {
   });
 };
 
-/** Sleeve across the brow, then the hand dries on the trouser leg. */
-export const pitchWipe: ClipBuilder = () =>
-  gesture({
-    from: STANDING,
-    duration: 3,
-    chest: [
-      [0.55, 4, 8, 0],
-      [1.25, -4, 7, 0],
-      [2.1, 0, 4, 0],
-    ],
-    look: [
-      [0.5, 0, 0.7, 4],
-      [1.3, 0, 0.8, 5],
-      [2.1, -0.5, 0.6, 5],
-    ],
-    armR: [
-      [0.55, pin("r", [0.0, 1.64, 0.24], { elbow: [0.95, 0.1, 0.4], turn: 50, flex: 10 })],
-      [1.15, pin("r", [0.15, 1.65, 0.2], { elbow: [0.95, 0.1, 0.5], turn: 50, flex: 10 })],
-      [1.65, hand("r", [0.12, -0.42, 0.14], { elbow: [0.7, -0.2, -0.8], turn: 45, flex: 10 })],
-      [1.95, hand("r", [0.1, -0.48, 0.08], { elbow: [0.6, -0.2, -0.9], turn: 45, flex: 10 })],
-      [2.25, hand("r", [0.12, -0.43, 0.13], { elbow: [0.7, -0.2, -0.8], turn: 45, flex: 10 })],
-    ],
-  });
-
 /** Where the rosin bag lies, right of the pitcher's feet. */
 export const ROSIN_SPOT = [-0.3, 0, 0.42] as const;
 
@@ -160,7 +136,7 @@ const signs = (shakes: number, side: number): ReturnType<ClipBuilder> => {
   const go = agreed + 0.75;
   const lean = { pelvis: [0, 0.93, -0.13], hips: [-6, 36, 0], chest: [0, 10, 0] };
   const glove = pin("l", [0.2, 0.68, 0.2], { elbow: [0.9, 0, -0.5], turn: 50, flex: 10 });
-  const hidden = hand("r", [0.05, -0.42, -0.1], { elbow: [0.7, -0.2, 0.45], turn: 60 });
+  const hidden = hand("r", [-0.08, -0.46, -0.05], { elbow: [1, -0.5, 0.3], turn: 100 });
   return gesture({
     from: STANDING,
     to: COME_SET,

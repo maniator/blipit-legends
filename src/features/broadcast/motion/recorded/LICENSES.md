@@ -1,6 +1,6 @@
 # Recorded movement
 
-`people.json`, `running.json` and `swing.ts` hold recorded human movement, converted by the scripts in
+`people.json`, `habits.json`, `running.json` and `swing.ts` hold recorded human movement, converted by the scripts in
 `scripts/broadcast/motion/recorded/`. The recordings keep their own licenses and are not covered by this
 repository's GPL-3.0 license.
 
@@ -20,7 +20,7 @@ licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Taken 
 https://huggingface.co/datasets/seu-zuxing/100STYLE-SOMA. Changes: six strides of the "Neutral" forward walk
 were cut out, resampled and fitted to another skeleton.
 
-## Standing, looking, stretching and fidgeting: Microsoft Rocketbox
+## Standing, fidgeting, habits, talk and sitting: Microsoft Rocketbox
 
 https://github.com/microsoft/Microsoft-Rocketbox. Changes: cut, mirrored, resampled and fitted to another skeleton.
 

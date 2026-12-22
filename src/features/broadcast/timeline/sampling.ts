@@ -22,7 +22,7 @@ import type { Side } from "@feat/broadcast/motion/skeleton";
 import type { BodyPose, MotionName } from "@feat/broadcast/motion/types";
 
 import { flightPosition } from "./ballistics";
-import { blendPoses, movePose } from "./poseBlend";
+import { blendPoses, movePose, raisePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
@@ -676,67 +676,58 @@ export const bodyAt = (track: ActorTrack, t: number): BodyPose => {
 };
 
 /** Seconds between the moments at which the way out of someone's own body is worked out. */
-const LOOKS = 1 / 20;
-interface Looks {
-  asked: Map<number, ArmShift>;
-  kept: Map<number, ArmShift>;
-}
+const LOOKS = 1 / 16;
+type Looks = Map<number, ArmShift>;
 /** Enough for somebody who is seen moving; anything older is worked out again if it is needed. */
-const REMEMBERED = 64;
-const remember = (known: Map<number, ArmShift>, look: number, shift: ArmShift): ArmShift => {
+const REMEMBERED = 48;
+const remember = (known: Looks, look: number, shift: ArmShift): ArmShift => {
   if (known.size >= REMEMBERED) known.clear();
   known.set(look, shift);
   return shift;
 };
 const clearances = new WeakMap<ActorTrack, Looks>();
-const askedAt = (track: ActorTrack, { asked }: Looks, look: number): ArmShift => {
+const askedAt = (track: ActorTrack, asked: Looks, look: number): ArmShift => {
   const known = asked.get(look);
   if (known) return known;
   const { physique: build, throws, equipment } = track;
   const pose = bodyAt(track, look * LOOKS);
   return remember(asked, look, armShift(pose, { build, throws, glove: equipment.glove }));
 };
-/** The largest of three looks in a row counts most, so that a passing arm is out of the way in time. */
-const keptAt = (track: ActorTrack, looks: Looks, look: number): ArmShift => {
-  const known = looks.kept.get(look);
-  if (known) return known;
-  const three = [-1, 0, 1].map((n) => askedAt(track, looks, look + n));
-  if (three.every((each) => each === UNMOVED)) return remember(looks.kept, look, UNMOVED);
-  const kept = new Float64Array(12);
-  for (let goal = 0; goal < 12; goal += 3) {
-    const sizes = three.map((each) => Math.hypot(each[goal], each[goal + 1], each[goal + 2]));
-    const total = sizes[0] + sizes[1] + sizes[2];
-    if (total < 1e-6) continue;
-    for (let i = goal; i < goal + 3; i++)
-      kept[i] = (three[0][i] * sizes[0] + three[1][i] * sizes[1] + three[2][i] * sizes[2]) / total;
-  }
-  return remember(looks.kept, look, kept);
-};
 /**
- * What keeps the arms out of the body, eased between one look and the next by a cubic B-spline. An
+ * What keeps the arms out of the body, eased between one look and the next by a quadratic B-spline. An
  * arm that sweeps through a leg has to choose a side of it, and would jump if asked every moment.
  */
 export const clearanceAt = (track: ActorTrack, t: number): ArmShift => {
   let looks = clearances.get(track);
-  if (!looks) clearances.set(track, (looks = { asked: new Map(), kept: new Map() }));
-  const first = Math.floor(t / LOOKS);
-  const k = t / LOOKS - first;
-  const a = keptAt(track, looks, first - 1);
-  const b = keptAt(track, looks, first);
-  const c = keptAt(track, looks, first + 1);
-  const d = keptAt(track, looks, first + 2);
-  if (a === UNMOVED && b === UNMOVED && c === UNMOVED && d === UNMOVED) return UNMOVED;
-  const [wa, wb] = [(1 - k) ** 3 / 6, (3 * k ** 3 - 6 * k ** 2 + 4) / 6];
-  const [wc, wd] = [(-3 * k ** 3 + 3 * k ** 2 + 3 * k + 1) / 6, k ** 3 / 6];
+  if (!looks) clearances.set(track, (looks = new Map()));
+  const middle = Math.round(t / LOOKS);
+  const k = t / LOOKS - middle;
+  const a = askedAt(track, looks, middle - 1);
+  const b = askedAt(track, looks, middle);
+  const c = askedAt(track, looks, middle + 1);
+  if (a === UNMOVED && b === UNMOVED && c === UNMOVED) return UNMOVED;
+  const [wa, wb, wc] = [(0.5 - k) ** 2 / 2, 0.75 - k * k, (0.5 + k) ** 2 / 2];
   const eased = new Float64Array(12);
-  for (let i = 0; i < 12; i++) eased[i] = a[i] * wa + b[i] * wb + c[i] * wc + d[i] * wd;
+  for (let i = 0; i < 12; i++) eased[i] = a[i] * wa + b[i] * wb + c[i] * wc;
   return eased;
+};
+/** Seconds in which someone who strides off the mound comes down with its slope. */
+const DOWNHILL = 0.6;
+/** How much lower the ground is by now under a motion that carries the body away from its root. */
+const slopeAt = (track: ActorTrack, t: number): number => {
+  const { segments } = track;
+  const { motion, t1 } = segments[segmentIndex(segments, t)];
+  if (isLocomotion(motion) || t < t1 - DOWNHILL || t >= t1) return 0;
+  const [before, after] = [t1 - 1e-4, t1].map((at) => groundHeight(...sampleRoot(track, at).at));
+  return (after - before) * smooth(clamp01(1 - (t1 - t) / DOWNHILL));
 };
 
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
   let pose = shiftArms(bodyAt(track, t), clearanceAt(track, t));
+  const slope = slopeAt(track, t);
+  if (slope !== 0) pose = raisePose(pose, slope / scale);
   for (const reach of track.reaches) {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
@@ -762,8 +753,25 @@ const heldAt = (script: PlayScript, seg: BallSegment, t: number): Vec3 | null =>
   return holder ? handPoint(holder, t, seg.hand) : null;
 };
 
-export const sampleBall = (script: PlayScript, t: number): Vec3 | null => {
-  const { ball } = script;
+/** Where a spare ball is, or null while it is out of the picture. */
+export const sampleSpareBall = (script: PlayScript, n: number, t: number): Vec3 | null => {
+  const ball = script.spareBalls[n];
+  if (!ball?.length || t < ball[0].t0 || t > ball[ball.length - 1].t1) return null;
+  return sampleSegments(script, ball, t);
+};
+
+/** The game ball stays in the pitcher's glove, out of sight, while they warm up with another. */
+export const gameBallShows = ({ spareBalls }: PlayScript, t: number): boolean =>
+  !spareBalls.some((ball) => {
+    const first = ball[0];
+    if (first?.kind !== "held" || first.by !== "P") return false;
+    return t >= first.t0 && t <= ball[ball.length - 1].t1;
+  });
+
+export const sampleBall = (script: PlayScript, t: number): Vec3 | null =>
+  sampleSegments(script, script.ball, t);
+
+const sampleSegments = (script: PlayScript, ball: BallSegment[], t: number): Vec3 | null => {
   let i = 0;
   while (i < ball.length - 1 && ball[i + 1].t0 <= t) i++;
   const seg = ball[i];
