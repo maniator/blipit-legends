@@ -33,7 +33,8 @@ describe("whole games", () => {
 
   it("keep sacrifice bunts out of at-bats, and replaced hitters in the book", async () => {
     let [bunts, replaced] = [0, 0];
-    for (let seed = 1; seed <= 20; seed++) {
+    // Bunts are rare, so play on until there is one.
+    for (let seed = 1; seed <= 20 || (bunts === 0 && seed <= 80); seed++) {
       await takeTurn();
       const { book } = playGame(testSetup(seed));
       for (const { batters, order } of book.teams) {
