@@ -272,11 +272,22 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
 
   test("the opening title and lineups are slim and readable on every screen", async ({ page }) => {
     await enter3D(page);
+    // Each kind is only up for a few seconds, so the page itself pauses the moment it appears.
+    await page.addInitScript(() => {
+      const waiting = ["title", "lineup"];
+      new MutationObserver(() => {
+        const card = document.querySelector<HTMLElement>('[data-testid="broadcast-graphic"]');
+        const pause = document.querySelector<HTMLElement>('[aria-label="Pause"]');
+        if (!pause || card?.dataset.kind !== waiting[0]) return;
+        waiting.shift();
+        pause.click();
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
     await startGameIn3D(page);
     const card = page.getByTestId("broadcast-graphic");
     for (const kind of ["title", "lineup"]) {
       await expect(card).toHaveAttribute("data-kind", kind, { timeout: 60_000 });
-      await page.getByRole("button", { name: "Pause", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
       for (const [name, width, height] of SCREENS) {
         await test.step(`${kind}, ${name}`, async () => {
           await page.setViewportSize({ width, height });
