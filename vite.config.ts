@@ -35,14 +35,18 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         // Kept in their own folder so the service worker can leave them out of the first install.
-        chunkFileNames: ({ moduleIds }) =>
-          moduleIds.some((id) =>
-            /\/node_modules\/three\/|\/features\/broadcast\/(renderer|components\/BroadcastStage)\//.test(
-              id.split(path.sep).join("/"),
-            ),
+        chunkFileNames: ({ moduleIds }) => {
+          const has = (part: RegExp) =>
+            moduleIds.some((id) => part.test(id.split(path.sep).join("/")));
+          if (
+            has(
+              /\/node_modules\/three\/|\/features\/broadcast\/(renderer|components\/BroadcastStage)\//,
+            )
           )
-            ? "assets/broadcast/[name]-[hash].js"
-            : "assets/[name]-[hash].js",
+            return "assets/broadcast/[name]-[hash].js";
+          if (has(/\/packages\/engine\/src\//)) return "assets/new-engine/[name]-[hash].js";
+          return "assets/[name]-[hash].js";
+        },
         manualChunks(id) {
           const normalizedId = id.split(path.sep).join("/");
           if (
@@ -104,6 +108,8 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
+          // The new engine is behind a hidden switch for now, so players don't download it.
+          "assets/new-engine/**",
           "**/*.worker-*.js",
           "broadcast/**",
           // Pagefind also writes ready-made search boxes, which the help does not use.

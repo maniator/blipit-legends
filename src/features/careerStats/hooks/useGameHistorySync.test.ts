@@ -24,6 +24,7 @@ vi.mock("@shared/utils/rng", () => ({
 // Import the hook and mocked modules after vi.mock declarations.
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { useGameContext } from "@feat/gameplay/context/index";
+import { NewEngineGameContext } from "@feat/gameplay/context/newEngine";
 import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
 import { appLog } from "@shared/utils/logger";
 
@@ -67,6 +68,16 @@ describe("useGameHistorySync", () => {
     it("does NOT commit when gameOver is false", () => {
       vi.mocked(useGameContext).mockReturnValue(makeContextValue({ gameOver: false }));
       renderHook(() => useGameHistorySync(makeRef("save_1"), false));
+      expect(GameHistoryStore.commitCompletedGame).not.toHaveBeenCalled();
+    });
+
+    it("does NOT commit a game on the new engine", async () => {
+      vi.mocked(useGameContext).mockReturnValue(makeContextValue({ gameOver: true }));
+      renderHook(() => useGameHistorySync(makeRef<string | null>("save_1"), false), {
+        wrapper: ({ children }: { children: React.ReactNode }) =>
+          React.createElement(NewEngineGameContext.Provider, { value: true }, children),
+      });
+      await act(async () => {});
       expect(GameHistoryStore.commitCompletedGame).not.toHaveBeenCalled();
     });
 

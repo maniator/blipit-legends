@@ -58,6 +58,16 @@ const warnBattingStatsInvariant = (
   }
 };
 
+const StatCells: React.FunctionComponent<{ stats: BatterStat }> = ({ stats }) => (
+  <>
+    <StatsTableTd $highlight={stats.atBats > 0}>{stats.atBats || "–"}</StatsTableTd>
+    <StatsTableTd $highlight={stats.hits > 0}>{stats.hits || "–"}</StatsTableTd>
+    <StatsTableTd $highlight={stats.walks > 0}>{stats.walks || "–"}</StatsTableTd>
+    <StatsTableTd $highlight={stats.strikeouts > 0}>{stats.strikeouts || "–"}</StatsTableTd>
+    <StatsTableTd $highlight={stats.rbi > 0}>{stats.rbi || "–"}</StatsTableTd>
+  </>
+);
+
 const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ activeTeam = 0 }) => {
   const {
     playLog,
@@ -68,6 +78,7 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
     playerOverrides,
     lineupPositions,
     gameInstanceId,
+    slotHistory,
   } = useGameContext();
   const teamDoc = useTeamWithRoster(teams[activeTeam]);
   const [collapsed, setCollapsed] = React.useState(false);
@@ -202,6 +213,12 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
     [stats, lineupIds],
   );
 
+  /** Hitters who left the game keep their line, under whoever has the slot now. */
+  const formerHitters = (slotNum: number): string[] =>
+    statsMode === "game"
+      ? (slotHistory?.[activeTeam][slotNum - 1] ?? []).filter((id) => id !== lineupIds[slotNum - 1])
+      : [];
+
   const selectedStats = selectedSlot != null ? getSlotStats(selectedSlot) : null;
   const selectedName =
     selectedSlot != null ? slotNames[selectedSlot - 1] || `Batter ${selectedSlot}` : "";
@@ -256,26 +273,32 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
               {Array.from({ length: 9 }, (_, i) => i + 1).map((num) => {
                 const s = getSlotStats(num);
                 return (
-                  <StatsTableTr
-                    key={num}
-                    $selected={selectedSlot === num}
-                    onClick={() => handleRowSelect(num)}
-                    onKeyDown={(e: React.KeyboardEvent<HTMLTableRowElement>) =>
-                      handleRowKeyDown(e, num)
-                    }
-                    tabIndex={0}
-                    role="row"
-                    aria-selected={selectedSlot === num}
-                    data-testid={`batter-row-${num}`}
-                  >
-                    <StatsTableTd>{slotNames[num - 1] ?? num}</StatsTableTd>
-                    <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
-                    <StatsTableTd $highlight={s.atBats > 0}>{s.atBats || "–"}</StatsTableTd>
-                    <StatsTableTd $highlight={s.hits > 0}>{s.hits || "–"}</StatsTableTd>
-                    <StatsTableTd $highlight={s.walks > 0}>{s.walks || "–"}</StatsTableTd>
-                    <StatsTableTd $highlight={s.strikeouts > 0}>{s.strikeouts || "–"}</StatsTableTd>
-                    <StatsTableTd $highlight={s.rbi > 0}>{s.rbi || "–"}</StatsTableTd>
-                  </StatsTableTr>
+                  <React.Fragment key={num}>
+                    <StatsTableTr
+                      $selected={selectedSlot === num}
+                      onClick={() => handleRowSelect(num)}
+                      onKeyDown={(e: React.KeyboardEvent<HTMLTableRowElement>) =>
+                        handleRowKeyDown(e, num)
+                      }
+                      tabIndex={0}
+                      role="row"
+                      aria-selected={selectedSlot === num}
+                      data-testid={`batter-row-${num}`}
+                    >
+                      <StatsTableTd>{slotNames[num - 1] ?? num}</StatsTableTd>
+                      <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
+                      <StatCells stats={s} />
+                    </StatsTableTr>
+                    {formerHitters(num).map((id) => (
+                      <StatsTableTr key={id} data-testid={`former-batter-row-${num}`}>
+                        <StatsTableTd>
+                          {playerOverrides[activeTeam][id]?.nickname?.trim() || `Batter ${num}`}
+                        </StatsTableTd>
+                        <StatsTableTd>{slotPositions[num - 1] || "–"}</StatsTableTd>
+                        <StatCells stats={gameStats[id] ?? emptyBatterStat()} />
+                      </StatsTableTr>
+                    ))}
+                  </React.Fragment>
                 );
               })}
             </tbody>
