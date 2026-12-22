@@ -16,13 +16,13 @@ simplifier.lib.meshopt_simplifyWithAttributes.restype = _z
 # Near-level triangle budgets; paired parts are counted once.
 NEAR = {
     "head": 2600, "eyes": 100, "arm": 420, "hand": 700, "wrist": 90, "hair_short": 420, "hair_full": 480,
-    "jersey": 2400, "pants": 2000, "pants_high": 1700, "belt": 300, "sock": 260, "shoe": 520,
-    "cap": 560, "helmet": 660, "catcher_helmet": 360, "mask": 1000, "glove": 1300, "mitt": 1100,
+    "jersey": 2400, "pants": 2000, "pants_high": 1700, "belt": 300, "sock": 260, "shoe": 1500,
+    "cap": 560, "helmet": 660, "catcher_helmet": 360, "mask": 1000, "glove": 2600, "mitt": 1100,
     "chest_protector": 640, "shin_guard": 280, "bat": 320,
 }  # fmt: skip
 LEVELS = {"near": 1.0, "mid": 0.32, "far": 0.085}
 # Hard shells and shoes fall apart sooner than cloth, so they keep more of their budget.
-FIRMER = {"shoe": 1.5, "helmet": 1.6, "catcher_helmet": 2.4, "cap": 1.4, "eyes": 1.5, "mask": 4.0, "chest_protector": 3.0}
+FIRMER = {"shoe": 0.55, "glove": 0.55, "helmet": 1.6, "catcher_helmet": 2.4, "cap": 1.4, "eyes": 1.5, "mask": 4.0, "chest_protector": 3.0}
 # Coarse cloth can bulge through what is worn over it, so that stands further off at a distance.
 STANDOFF = {
     "near": {"chest_protector": 0.006, "shin_guard": 0.005},

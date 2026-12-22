@@ -2,7 +2,7 @@
 
 People, uniforms and hats come from people.py, which also writes the rig description.
 
-Run: python build.py <anny data dir> <work dir>
+Run: python build.py <anny data dir> <work dir> <folder of scans>
 """
 
 import pickle
@@ -12,7 +12,9 @@ from pathlib import Path
 import numpy as np
 import occlusion
 import paint_kit
+import scans
 from athlete import MORPHS, REST, Athlete
+from equipment import Hand
 from glb import Writer
 from lod import LEVELS, STANDOFF, budget, ordered, simplify
 from PIL import Image
@@ -22,7 +24,7 @@ from unwrap import pack
 ROOT = REST.parents[4]
 OUT = ROOT / "public/broadcast/characters"
 KIT = 2048
-# The rest of the atlas was made for clothes that people.py has replaced.
+# The rest were made for clothes that people.py has replaced.
 SHIPPED = ("sock", "shoe", "catcher_helmet", "mask", "glove", "mitt", "chest_protector", "shin_guard", "bat")
 
 
@@ -53,7 +55,9 @@ if __name__ == "__main__":
     bones = helpers(athlete, athlete.vertices)
     contract = list(athlete.joints)
     names = contract + [b[0] for b in bones]
-    kit = [p for p in parts.values() if p.atlas == "kit"]
+    parts["glove"] = scans.glove(sys.argv[3], Hand(athlete), contract, len(MORPHS))
+    parts["shoe"] = scans.cleat(sys.argv[3], parts["shoe"], len(MORPHS))
+    kit = [parts[name] for name in SHIPPED]
     pack(kit, KIT)
     weights = {
         p.name: full_weights(names, np.pad(p.w, ((0, 0), (0, len(bones)))), p.v, athlete) for p in kit

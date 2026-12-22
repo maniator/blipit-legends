@@ -4,6 +4,7 @@ import numpy as np
 from garments import collar, ramp, sleeve
 from meshops import Nearest, edges, hollows
 from part import ZONES
+from scans import SURFACES
 from raster import bleed, blur, gather, noise, rasterize, to_tangent
 
 ROUGHNESS = {
@@ -239,6 +240,15 @@ def paint(athlete, parts, near, size):
         low[~hit] = -1
         at = gather(owner, bary, part.f, part.v)[hit]
         world = gather(owner, bary, part.f, part.n)
+        if part.scan:
+            facing = world[hit] / np.maximum(np.linalg.norm(world[hit], axis=1, keepdims=True), 1e-9)
+            relief, color = part.scan.at(at, facing)
+            world[hit] = relief
+            smooth = gather(low, low_bary, near[part.name], part.n)
+            normal[low >= 0] = to_tangent(world, part.v, smooth, part.uv, near[part.name], low)[low >= 0]
+            mask[hit] = np.stack(SURFACES[part.name](at, color), -1)
+            filled |= hit
+            continue
         sheet = Sheet(athlete, part, at, world[hit], patch[owner[hit]], [g[hit] for g in grains])
         sheet.z = part.z[part.f[owner[hit], 0]]
         PAINTERS.get(part.name, lambda s: None)(sheet)
