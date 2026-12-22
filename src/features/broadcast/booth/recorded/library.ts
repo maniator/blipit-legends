@@ -48,7 +48,10 @@ export const keyOf = (text: string): string =>
     .trim();
 
 export const sentencesOf = (text: string): string[] =>
-  (text.match(/[^.!?…]+[.!?…]*["”]?/g) ?? [text]).map((s) => s.trim()).filter(Boolean);
+  // "St. Louis" is one word to the ear.
+  (text.replace(/\bSt\. /g, "St ").match(/[^.!?…]+[.!?…]*["”]?/g) ?? [text])
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 const isManifest = (value: unknown): value is RecordedManifest => {
   const m = value as RecordedManifest | null;

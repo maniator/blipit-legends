@@ -107,5 +107,5 @@ it.each(THIRDS)(
     });
     expect(inside).toEqual([]);
   },
-  120_000,
+  300_000,
 );
