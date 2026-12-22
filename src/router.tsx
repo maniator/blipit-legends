@@ -32,6 +32,7 @@ const LeagueSetupWizard = React.lazy(() => import("@feat/leagues/pages/LeagueSet
 const LeaguesHubPage = React.lazy(() => import("@feat/leagues/pages/LeaguesHubPage"));
 const PlayerCareerPage = React.lazy(() => import("@feat/careerStats/pages/PlayerCareerPage"));
 const SavesPage = React.lazy(() => import("@feat/saves/pages/SavesPage"));
+const SeasonGamePage = React.lazy(() => import("@feat/leagues/pages/SeasonGamePage"));
 const SeasonHomePage = React.lazy(() => import("@feat/leagues/pages/SeasonHomePage"));
 const SeasonSchedulePage = React.lazy(() => import("@feat/leagues/pages/SeasonSchedulePage"));
 const SeasonTeamPage = React.lazy(() => import("@feat/leagues/pages/SeasonTeamPage"));
@@ -281,6 +282,14 @@ export const router = createBrowserRouter([
               <React.Suspense fallback={null}>
                 <SeasonSchedulePage />
               </React.Suspense>
+            ),
+          },
+          {
+            path: "leagues/:seasonId/games/:seasonGameId",
+            element: (
+              <LazyRoute>
+                <SeasonGamePage />
+              </LazyRoute>
             ),
           },
           {
