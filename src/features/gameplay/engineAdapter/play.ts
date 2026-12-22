@@ -36,7 +36,7 @@ export const contactOf = ({ over, bunt }: Play): BattedBallType | "bunt" | null 
   if (launch.angle < 25) return "line_drive";
   const far = landing ? Math.hypot(landing[0], landing[1]) : 0;
   // However high it goes, a ball that reaches the outfield is a fly ball.
-  if (launch.angle > 50 && far < INFIELD) return "pop_up";
+  if (far < INFIELD) return "pop_up";
   return far >= 95 ? "deep_fly" : "medium_fly";
 };
 

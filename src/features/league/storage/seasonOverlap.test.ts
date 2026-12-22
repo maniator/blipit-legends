@@ -10,6 +10,8 @@ import {
   NEW_ENGINE_HISTORY_VERSION,
 } from "@feat/careerStats/storage/gameHistoryStore";
 import { teamsV1CollectionConfig } from "@feat/customTeams/storage/schemaV1";
+import * as mockedEngine from "@feat/gameplay/engineAdapter";
+import type { HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { patchStored, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
@@ -39,6 +41,14 @@ import type { SeasonTeamRecord } from "./types";
 vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
+}));
+
+// This is about who plays which game when. Whole games of the engine have tests of their own.
+vi.mock("@feat/gameplay/engineAdapter", async (importActual) => ({
+  ...(await importActual<typeof import("@feat/gameplay/engineAdapter")>()),
+  runNewEngineGameSim: vi.fn(async (options: HeadlessGameOptions) =>
+    (await import("../../../test/safetyNet/madeUpGame")).playMadeUpGame(options),
+  ),
 }));
 
 type PitcherRow = NonNullable<Parameters<typeof commitSeasonGameStats>[3]>[number];
@@ -396,6 +406,11 @@ describe("writing to a season", () => {
   it("keeps the stats of a skipped game when one write failed", async () => {
     const db = await memoryDb();
     await startSeason();
+    // Made-up games have no batting lines.
+    const { runNewEngineGameSim } = await vi.importActual<
+      typeof import("@feat/gameplay/engineAdapter")
+    >("@feat/gameplay/engineAdapter");
+    vi.mocked(mockedEngine.runNewEngineGameSim).mockImplementationOnce(runNewEngineGameSim);
     const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
     vi.spyOn(db.batterGameStats.storageInstance, "bulkWrite").mockRejectedValueOnce(
       new Error("disk full"),

@@ -714,10 +714,7 @@ describe("computer manager", () => {
       off: { defensiveShiftEnabled: true },
       spot: () => {},
       logged: "shift:on",
-      told: [
-        "Hosts manager: Defensive shift on. The infield moves to the pull side.",
-        "The manager: defensive shift deployed.",
-      ],
+      told: ["Hosts manager: Defensive shift on. The infield moves to the pull side."],
     },
     {
       name: "protects the plate",

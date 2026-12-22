@@ -199,6 +199,25 @@ const errorLines = (play: Play, before: State): string[] => {
   return [`${capital(name)} ${did}!`, `Error on ${name}.${safe}`];
 };
 
+/** After an error on a hit: who got further than the hit alone was worth. */
+const movedUpLine = (play: Play, before: State, hit: Exclude<Hit, Hit.Walk>): string[] => {
+  const { ruling, batter, errors } = play.over;
+  if (errors.length === 0) return [];
+  const worth = { [Hit.Single]: 1, [Hit.Double]: 2, [Hit.Triple]: 3, [Hit.Homerun]: 4 }[hit];
+  const reached = [
+    ...ruling.bases.flatMap((runner, base) => (runner ? [{ id: runner.id, bag: base + 1 }] : [])),
+    ...ruling.runs.map(({ id }) => ({ id, bag: 4 })),
+  ];
+  const further = reached.filter(({ id, bag }) => {
+    const from = startOf(before, play, id);
+    return from !== null && bag - (from === "batter" ? 0 : from + 1) > worth;
+  });
+  const batterToo = further.some(({ id }) => id === batter);
+  if (batterToo && further.length > 1) return ["Everyone moves up."];
+  if (batterToo) return ["The batter takes another base."];
+  return further.length > 0 ? ["That lets a runner take another base."] : [];
+};
+
 /** Runners put out on the bases, apart from the force that the play's own line already tells. */
 const runnersOut = (outs: OutMade[], play: Play): string[] =>
   outs.map(({ id, how, at }) => {
@@ -218,11 +237,19 @@ const hitLines = (play: Play, before: State, hit: Exclude<Hit, Hit.Walk>): strin
     lines.push(
       extra === 1 ? "Runner on second scores!" : "Runner scores from first on the double!",
     );
-  lines.push(...runsLine(ruling.runs.length - bonus.length));
+  const others = ruling.runs.length - bonus.length;
+  if (bonus.length === 0) lines.push(...runsLine(others));
+  else if (others > 0)
+    lines.push(others === 1 ? "Another run scores too!" : `${others} more runs score!`);
   const third = ruling.bases[2]?.id;
   if (hit === Hit.Single && third && third !== batter && from(third) === 0)
     lines.push("Runner stretches to third!");
-  return [...lines, ...errorLines(play, before), ...runnersOut(ruling.outs, play)];
+  return [
+    ...lines,
+    ...errorLines(play, before),
+    ...movedUpLine(play, before, hit),
+    ...runnersOut(ruling.outs, play),
+  ];
 };
 
 const caughtLines = (play: Play, before: State): string[] => {
@@ -236,7 +263,8 @@ const caughtLines = (play: Play, before: State): string[] => {
   const third = before.outs + ruling.outs.length >= 3 ? undefined : ruling.bases[2]?.id;
   if (from(third) === 1) lines.push("Runner tags up from second to third!");
   const others = ruling.outs.filter((out) => out.id !== play.over.batter);
-  return [...lines, ...errorLines(play, before), ...runnersOut(others, play)];
+  const doublePlay = others.length === 1 ? ["Double play!"] : [];
+  return [...lines, ...errorLines(play, before), ...runnersOut(others, play), ...doublePlay];
 };
 
 const groundLines = (play: Play, before: State): string[] => {
@@ -336,10 +364,8 @@ export const playLines = (play: Play, before: State): string[] => {
     if (count) lines.push(count);
     lines.push(...(play.call === "inPlay" ? battedLines(play, before) : baseLines(play, before)));
   }
-  ruling.outs.forEach((_, i) => {
-    const outs = before.outs + i + 1;
-    if (outs < 3) lines.push(outs === 1 ? "One out." : "Two outs.");
-  });
+  if (ruling.outs.length > 0)
+    lines.push(["One out.", "Two outs.", "Three outs."][before.outs + ruling.outs.length - 1]);
   return lines;
 };
 
@@ -429,8 +455,6 @@ export const computerLine = (
       return said("sacrifice bunt in close late game");
     case "intentionalWalk":
       return said("intentional walk — set up the force out");
-    case "shift":
-      return said("defensive shift deployed");
     case "pinchHitter": {
       const { send } = value as { send: string };
       const { hand, pct } = edge(view, seat.side, send);

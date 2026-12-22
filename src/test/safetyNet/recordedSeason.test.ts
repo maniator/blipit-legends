@@ -5,15 +5,17 @@
  *
  * recordedSeason.txt has one line per saved row. To record it again, see recordedLeagues.test.ts.
  */
+import type { HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
 import path from "path";
 import { afterAll, expect, it, vi } from "vitest";
 
 import { _resetDbSingletonForTests, type DbCollections, getDb } from "@storage/db";
 
-vi.mock("@feat/gameplay/sim/headless", async (importActual) => ({
-  ...(await importActual<typeof import("@feat/gameplay/sim/headless")>()),
-  runHeadlessGameSim: (await import("./madeUpGame")).playMadeUpGame,
+vi.mock("@feat/gameplay/engineAdapter", async (importActual) => ({
+  ...(await importActual<typeof import("@feat/gameplay/engineAdapter")>()),
+  runNewEngineGameSim: async (options: HeadlessGameOptions) =>
+    (await import("./madeUpGame")).playMadeUpGame(options),
 }));
 
 vi.mock("@storage/generateId", async (importActual) => {

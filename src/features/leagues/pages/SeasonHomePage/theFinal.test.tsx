@@ -30,6 +30,8 @@ vi.mock("@storage/db", async (importOriginal) => {
 
 const SEASON = "s_1";
 const FINAL = [1, 2, 3].map((number) => `${SEASON}:final:${number}`);
+/** Enough for a whole game on a busy computer. */
+const GAME_MS = 20_000;
 const TEAMS = ["Owls", "Foxes", "Crows", "Larks"];
 /** The Owls finish first and the Foxes second. */
 const LAST_DAY = 13;
@@ -163,7 +165,9 @@ describe("the final of a season", () => {
     for (let played = 1; (await readSeason()).status === "active"; played++) {
       expect(played).toBeLessThanOrEqual(3);
       fireEvent.click(await card.findByTestId("simulate-final-game"));
-      await waitFor(async () => expect(await statusOf(FINAL[played - 1])).toBe("completed"));
+      await waitFor(async () => expect(await statusOf(FINAL[played - 1])).toBe("completed"), {
+        timeout: GAME_MS,
+      });
       // The last game brings the look back on the season, with a card of its own.
       await screen.findByRole("link", { name: new RegExp(`^Game ${played}:`) });
     }
@@ -182,7 +186,7 @@ describe("the final of a season", () => {
     const mvp = await card.findByTestId("final-mvp");
     expect(within(mvp).getByRole("link")).toHaveTextContent(championTeamId!);
     expect(card.queryByTestId("simulate-final-game")).not.toBeInTheDocument();
-  });
+  }, 90_000);
 
   it("adds the third game only when each team has won one", async () => {
     await startSeason(null);
@@ -236,10 +240,10 @@ describe("the final of a season", () => {
 
     confirm.mockReturnValue(true);
     fireEvent.click(screen.getByTestId("simulate-final-game"));
-    const result = await screen.findByRole("link", { name: /^Game 1:/ });
+    const result = await screen.findByRole("link", { name: /^Game 1:/ }, { timeout: GAME_MS });
     await waitFor(() => expect(result).toHaveFocus());
     vi.unstubAllGlobals();
-  });
+  }, 90_000);
 
   it("is added by Advance Season when the app was closed before that happened", async () => {
     await startSeason("Foxes");

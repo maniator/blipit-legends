@@ -230,14 +230,14 @@ class Teller {
     const entry = `${view.pitchKey}:${decisionEntry(e, now)}${who}`;
     this.view = { ...view, decisionLog: [...view.decisionLog, entry] };
     if (by === "skip" || by === "timeout") return;
-    const why = by === "computer" ? computerLine(e, view) : null;
     if (kind === "shift" && value === "shift") {
-      this.lines.push(shiftLine(view, seat.side), ...(why ? [why] : []));
+      this.lines.push(shiftLine(view, seat.side));
       const before = this.view;
       this.view = { ...before, defensiveShift: true };
       this.events.push(shiftEvent(before, this.view));
       return;
     }
+    const why = by === "computer" ? computerLine(e, view) : null;
     if (kind === "pinchHitter" && value !== "stay") {
       const { send, style } = value as { send?: string; style?: Strategy };
       const line = styleLine(view, seat.side, style ?? now.teams[seat.side].strategy, !!send);

@@ -50,6 +50,7 @@ describe("how an out is told", () => {
     expect(metres(30, 60)).toBe("pop_up");
     expect(metres(70, 60)).toBe("medium_fly");
     expect(metres(100, 55)).toBe("deep_fly");
+    expect(metres(40, 35)).toBe("pop_up");
   });
 
   it.each([
@@ -202,5 +203,51 @@ describe("how the end of a game is told", () => {
       Object.assign(now, { batting: 1, outs: 2, score: [9, 0] });
     });
     expect(line).toBe("That's the ball game! Visitors win!");
+  });
+});
+
+describe("what happens on the bases", () => {
+  const caught = { id: "A1", how: "caught", credit: ["H8"], at: null, tick: 280 };
+  /** A line drive to center by A1, with A2 on first. */
+  const told = (ruling: object, { errors = [] as string[], outs = 0, others = {} } = {}) => {
+    const view = startNewEngineGame(1).view();
+    const before: State = { ...view, outs, baseRunnerIds: ["A2", null, null], ...others };
+    const play = {
+      ...{ pitch: {}, call: "inPlay", goingFrom: null, squared: false, bunt: false },
+      ...{ misplayed: [], missed: [], fielded: [{ by: "H8", effort: "routine" }] },
+      over: {
+        ruling: { outs: [], runs: [], bases: [null, null, null], ...ruling },
+        ...{ batting: 0, batter: "A1", errors, fieldedBy: "CF", pitchNo: 1 },
+        ...{ launch: { angle: 15, speed: 40, spray: 0 }, landing: [0, -70] },
+      },
+    } as unknown as Play;
+    return playLines(play, before);
+  };
+  const on = (...ids: (string | null)[]) => ids.map((id) => id && { id });
+
+  it.each([
+    { bases: on(null, "A1", null), runs: [], says: "The batter takes another base." },
+    { bases: on(null, "A1", null), runs: [{ id: "A2" }], says: "Everyone moves up." },
+    { bases: on("A1", null, "A2"), runs: [], says: "That lets a runner take another base." },
+  ])("says who an error on a single moves up: $says", ({ bases, runs, says }) => {
+    const single = { batter: "single", bases, runs };
+    expect(told(single, { errors: ["H8"] })).toContain(says);
+    expect(told(single).join()).not.toMatch(/another base|moves up/);
+  });
+
+  it("counts the run from first apart from the others on a double", () => {
+    const runs = [{ id: "A3" }, { id: "A2" }];
+    const double = { batter: "double", bases: on(null, "A1", null), runs };
+    const lines = told(double, { others: { baseRunnerIds: ["A2", null, "A3"] } });
+    expect(lines).toContain("Runner scores from first on the double!");
+    expect(lines).toContain("Another run scores too!");
+  });
+
+  it("tells a double play on a catch, and only the last count of outs", () => {
+    const outs = [caught, { ...caught, id: "A2", how: "doubledOff", at: 1 }];
+    const play = { batter: "out", outs };
+    expect(told(play).slice(1)).toEqual(["Runner doubled off!", "Double play!", "Two outs."]);
+    expect(told(play, { outs: 1 }).at(-1)).toBe("Three outs.");
+    expect(told({ batter: "out", outs: [caught] })).not.toContain("Double play!");
   });
 });
