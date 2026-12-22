@@ -228,6 +228,31 @@ describe("buildGraphics", () => {
   });
 });
 
+it("introduces a pinch runner as a runner, and says for whom and where", () => {
+  const { before } = games[0].events[0];
+  const [outId] = before.lineupOrder[0];
+  const [inId] = before.rosterBench[0];
+  const [card, ...rest] = build({
+    kind: "pinch_runner",
+    seq: 7,
+    inning: 1,
+    battingTeam: 0,
+    team: 0,
+    base: 1,
+    inId,
+    outId,
+    before,
+    after: before,
+  });
+  expect(card).toMatchObject({
+    kind: "roster",
+    title: "Pinch runner",
+    detail: `For ${playerName(before, 0, outId)} at second`,
+    people: [{ role: "Now running", name: playerName(before, 0, inId) }],
+  });
+  expect(rest).toEqual([]);
+});
+
 describe("at-bat history", () => {
   const { events } = games[0];
   const history = extendHistory(EMPTY_HISTORY, events);

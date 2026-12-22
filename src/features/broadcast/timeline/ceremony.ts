@@ -1,15 +1,21 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
 import { bullpenSpot, distance, dugoutSpot, yawToward } from "@feat/broadcast/field/geometry";
 import { getMotionInfo } from "@feat/broadcast/motion";
-import type { PlayEvent, ShiftEvent, SubstitutionEvent } from "@feat/gameplay/context/playEvents";
+import type {
+  PinchRunnerEvent,
+  PlayEvent,
+  ShiftEvent,
+  SubstitutionEvent,
+} from "@feat/gameplay/context/playEvents";
 
-import { headIn } from "./baserunning";
+import { sendOff } from "./assemble";
+import { besideBag, headIn } from "./baserunning";
 import { battingSide } from "./cast";
-import { alongBench, lastPart, wayIn, wayOut } from "./dugoutWay";
+import { alongBench, behindRail, lastPart, wayHome, wayIn, wayOut } from "./dugoutWay";
 import { routeLength } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
-import { castFor, fieldSpot } from "./stage";
+import { castFor, fieldSpot, leadOff, matchStage } from "./stage";
 import type { Pacing } from "./types";
 
 type Shown = Exclude<Pacing, "instant">;
@@ -21,10 +27,11 @@ const LENGTH: Record<Shown, { change: number; pinch: number; shift: number }> = 
 
 /** Puts people where the last script left them, or at their posts if there was none. */
 export const holdStage = (draft: ScriptDraft, event: PlayEvent, stage: Stage | null): void => {
-  for (const member of castFor(event.before)) {
-    const was = stage?.players.find(
-      (p) => p.team === member.team && p.playerId !== null && p.playerId === member.playerId,
-    );
+  const cast = castFor(event.before);
+  const matched = stage && matchStage(cast, stage);
+  const origins = matched?.origins;
+  for (const member of cast) {
+    const was = origins?.get(member.role);
     const away = stage && !was;
     draft.add({
       ...member,
@@ -33,6 +40,11 @@ export const holdStage = (draft: ScriptDraft, event: PlayEvent, stage: Stage | n
       idle: "stand",
     });
   }
+  // Whoever was still on the way off keeps walking.
+  const arrivals = new Map<string, number[]>();
+  matched?.leaving.forEach((player, index) =>
+    sendOff(draft, player, { index, gone: Infinity, others: [], arrivals }),
+  );
 };
 
 /** A reliever jogs in from the bullpen as the old pitcher walks off. */
@@ -127,6 +139,85 @@ export const pinchHit = (
   }
   draft.shot({ t: 0, kind: "dugout", subject: "relief" });
   draft.shot({ t: seconds * 0.4, kind: "batter_close", subject: "relief" });
+  draft.revealAt = Math.min(1.2, seconds * 0.2);
+  return seconds;
+};
+
+/** How long the way out may take, metres a second along it, and seconds to look at the change. */
+const JOG_OUT: Record<Shown, { longest: number; speed: number; after: number }> = {
+  realistic: { longest: 10, speed: 4.6, after: 1.4 },
+  brisk: { longest: 4.6, speed: 4.8, after: 0.7 },
+  fast: { longest: 2.6, speed: 4.4, after: 1 },
+};
+/** Metres two people keep between them as one takes the other's place. */
+const ELBOW_ROOM = 1.3;
+
+const between = (from: GroundPoint, to: GroundPoint, share: number): GroundPoint => [
+  from[0] + (to[0] - from[0]) * share,
+  from[1] + (to[1] - from[1]) * share,
+];
+
+/** The point at which to step round someone standing on the way, if anyone is. */
+const stepRound = (from: GroundPoint, to: GroundPoint, standing: GroundPoint): GroundPoint[] => {
+  const metres = distance(from, to);
+  if (metres < ELBOW_ROOM) return [];
+  const [dx, dz] = [(to[0] - from[0]) / metres, (to[1] - from[1]) / metres];
+  const [x, z] = [standing[0] - from[0], standing[1] - from[1]];
+  const aside = x * dz - z * dx;
+  const ahead = x * dx + z * dz;
+  if (ahead < 0 || ahead > metres || Math.abs(aside) >= ELBOW_ROOM) return [];
+  const step = aside > 0 ? -ELBOW_ROOM : ELBOW_ROOM;
+  return [[standing[0] + dz * step, standing[1] - dx * step]];
+};
+
+/** Someone jogs out of the dugout and takes over a base; whoever held it jogs off. */
+export const pinchRun = (
+  draft: ScriptDraft,
+  event: PinchRunnerEvent,
+  { stage, pacing }: { stage: Stage | null; pacing: Shown },
+): number => {
+  const { team, base, inId } = event;
+  const { longest, speed, after } = JOG_OUT[pacing];
+  const old = draft.get(`runner_${(base + 1) as 1 | 2 | 3}`);
+  const held = old.where(0).at;
+  // Whoever still has a foot on the bag keeps it until the new runner is there.
+  const bag = besideBag(base);
+  const spot = distance(held, bag) < ELBOW_ROOM + 0.3 ? between(bag, leadOff(base).at, 0.6) : bag;
+  // Up from their seat, if the last picture showed them in it.
+  const seat = stage?.players.find((p) => p.team === team && p.playerId === inId)?.at;
+  const out = wayHome(spot, team, "relief").reverse();
+  const passing = stepRound(out[out.length - 1], spot, held);
+  const all = [...(seat ? [seat] : []), ...out, ...passing, spot];
+  const way = lastPart(all, longest * speed);
+  const [start, ...via] = way;
+  const arrive = routeLength(way) / speed;
+  const runner = draft.add({
+    role: "relief",
+    team,
+    playerId: inId,
+    at: start,
+    yaw: yawToward(start, via[0]),
+    side: "R",
+    throws: "R",
+    equipment: { glove: "none", head: "helmet" },
+    idle: "stand",
+  });
+  runner.go({ t0: 0, t1: arrive, via, yaw: yawToward(spot, [0, -14]) });
+  if (behindRail(held, team) || distance(held, dugoutSpot(team)) < ELBOW_ROOM) {
+    // Put on second for extra innings straight from the dugout: nobody ever saw them go out.
+    old.hide(0);
+  } else {
+    const home = wayHome(held, team, old.track.role);
+    const off = [...stepRound(held, home[0], spot), ...home];
+    const t1 = arrive + 0.2 + routeLength([held, ...off]) / 3.6;
+    old.face(arrive * 0.4, off[0]);
+    old.go({ t0: arrive + 0.2, t1, via: off });
+    old.hide(t1);
+  }
+  const seen = pacing !== "fast" && way.length === all.length;
+  if (seen) draft.shot({ t: 0, kind: "dugout", subject: "relief" });
+  draft.shot({ t: seen ? arrive * 0.4 : 0, kind: "runner", subject: "relief" });
+  const seconds = arrive + after;
   draft.revealAt = Math.min(1.2, seconds * 0.2);
   return seconds;
 };

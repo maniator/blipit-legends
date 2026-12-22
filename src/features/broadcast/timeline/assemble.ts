@@ -199,7 +199,8 @@ const isInDugout = (player: StagePlayer): boolean =>
 /** Seconds between two people going through the same opening. */
 const IN_TURN = 0.5;
 
-const sendOff = (
+/** Walks someone who has nothing left to do here to their dugout. */
+export const sendOff = (
   draft: ScriptDraft,
   player: StagePlayer,
   {
