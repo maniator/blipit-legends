@@ -190,7 +190,7 @@ _Serves UJ-3._
 - **LG-2.** A team with any history can be hidden but never erased, and a hidden team can be brought back. A team in an active season or a game under way can't be deleted. _Check: try to delete a team in each state. No finished season, stat page or game ever shows a missing team._
 - **LG-3.** Making teams again from the same recipe reuses the earlier ones, so no copy is made and no history is lost. A team is the same one if its recipe and the name it was made with match. One you renamed or edited is yours now: it is left alone, and a new one is made. A different team that would get a taken name gets another name. _Check: two seasons from one seed end with 8 teams, not 16, and both seasons' champions open._
 - **LG-4.** A player can't be on both sides of a game, and a team can't play itself or join a season twice. A season doesn't start with a team that is missing or has too few players. Each is refused with a plain reason.
-- **LG-5.** New generated teams carry five relievers instead of three. _A simple model with three relievers a night leaves a team short on 56% of nights with three, and 1.5% with five._ This is a new generator version, so older teams aren't changed or reused for it.
+- **LG-5.** New generated teams carry five relievers instead of three. _A simple model with three relievers a night leaves a team short on 56% of nights with three, and 1.5% with five._ This is a new generator version, so older teams aren't changed or reused for it. It also brings the extra city and team names from pull request 270 and fixes the "Twirllers" typo. Today's name list stays as it is, because existing seeds depend on it.
 
 ### Stats
 
@@ -402,18 +402,18 @@ The league plans in the backlog are the source for releases 3 to 7. Each of thos
 
 ### Every backlog plan and where it goes
 
-| Plan                                                                                                                          | Where                                                                                                           |
-| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Splitting exhibition and league game pages (Block A, S1 to S3)                                                                | In open pull request 270. It has to be brought up to date with the engine's screen work, so that thread decides |
-| No duplicate generated teams (D-01), league page link (D-02), lock in the team list (D-03)                                    | Release 1: LG-3, LG-26, LG-27                                                                                   |
-| One backup file with leagues in it                                                                                            | Release 1                                                                                                       |
-| Playoffs: four teams per league, best of 3, 5 and 7, the short (1, 3, 5) and long (5, 7, 7) versions, bracket page, reseeding | Release 3. Buck suggests no reseeding with only two rounds; decided then                                        |
-| 16 teams, two leagues, divisions, home team's DH rule between leagues                                                         | Release 3                                                                                                       |
-| Wear, injuries, injured list, injury report, half the injury rate in playoffs                                                 | Release 4                                                                                                       |
-| 23-man rosters, lineup and rotation editing, list of moves                                                                    | Release 4                                                                                                       |
-| Trades you make, trades between computer teams, three levels of how eager they are, a deadline from 50% to 100% or none       | Release 5. 70% is the default                                                                                   |
-| Awards, leaders page, carry-over between seasons, archive, playing out a season, shared seeds, replays                        | Release 6. Leaders come earlier, with the final's season page                                                   |
-| 24 teams, managing every team, minor leagues                                                                                  | Waiting on a condition                                                                                          |
+| Plan                                                                                                                          | Where                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Splitting exhibition and league game pages (Block A, S1 to S3)                                                                | Being built now, from the useful parts of pull request 270, on top of pull request 379 |
+| No duplicate generated teams (D-01), league page link (D-02), lock in the team list (D-03)                                    | Release 1: LG-3, LG-26, LG-27                                                          |
+| One backup file with leagues in it                                                                                            | Release 1                                                                              |
+| Playoffs: four teams per league, best of 3, 5 and 7, the short (1, 3, 5) and long (5, 7, 7) versions, bracket page, reseeding | Release 3. Buck suggests no reseeding with only two rounds; decided then               |
+| 16 teams, two leagues, divisions, home team's DH rule between leagues                                                         | Release 3                                                                              |
+| Wear, injuries, injured list, injury report, half the injury rate in playoffs                                                 | Release 4                                                                              |
+| 23-man rosters, lineup and rotation editing, list of moves                                                                    | Release 4                                                                              |
+| Trades you make, trades between computer teams, three levels of how eager they are, a deadline from 50% to 100% or none       | Release 5. 70% is the default                                                          |
+| Awards, leaders page, carry-over between seasons, archive, playing out a season, shared seeds, replays                        | Release 6. Leaders come earlier, with the final's season page                          |
+| 24 teams, managing every team, minor leagues                                                                                  | Waiting on a condition                                                                 |
 
 ## Not planned
 
