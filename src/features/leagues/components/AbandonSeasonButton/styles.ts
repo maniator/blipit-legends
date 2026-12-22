@@ -9,6 +9,13 @@ export const DangerButton = styled.button`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   cursor: pointer;
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
 
   &:hover {
     background: ${({ theme }) => theme.colors.dangerHoverBg};
@@ -25,6 +32,13 @@ export const CancelButton = styled.button`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   cursor: pointer;
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
 
   &:disabled {
     opacity: 0.45;
@@ -61,4 +75,8 @@ export const AbandonDialogActions = styled.div`
 export const AbandonError = styled.p`
   color: ${({ theme }) => theme.colors.dangerText};
   margin: ${({ theme }) => theme.spacing.md} 0 0;
+`;
+
+export const AbandonTitle = styled.h2`
+  margin: 0 0 ${({ theme }) => theme.spacing.md};
 `;

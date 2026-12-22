@@ -150,6 +150,28 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
     );
   }
 
+  const pastSeasons = historicalSeasons.length > 0 && (
+    <PastSeasonsDetails data-testid="hub-past-seasons">
+      <summary>Past seasons ({historicalSeasons.length})</summary>
+      <SeasonList>
+        {historicalSeasons.map((s) => (
+          <SeasonListItem key={s.id}>
+            <SeasonItemLink
+              href={`/leagues/${s.id}`}
+              onClick={(e: React.MouseEvent) => {
+                e.preventDefault();
+                navigate(`/leagues/${s.id}`);
+              }}
+            >
+              {s.name}
+            </SeasonItemLink>
+            <SeasonItemMeta>{s.status}</SeasonItemMeta>
+          </SeasonListItem>
+        ))}
+      </SeasonList>
+    </PastSeasonsDetails>
+  );
+
   // State 5 — Zero active + N historical
   if (!activeSeason && historicalSeasons.length > 0) {
     const lastSeason = historicalSeasons[0];
@@ -185,6 +207,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             {lastSeason.name}
           </SecondaryLink>
         </SectionActions>
+        {historicalSeasons.length > 1 && pastSeasons}
       </PageContainer>
     );
   }
@@ -236,27 +259,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
               <AbandonSeasonButton season={activeSeason} />
             </SectionActions>
 
-            {historicalSeasons.length > 0 && (
-              <PastSeasonsDetails data-testid="hub-past-seasons">
-                <summary>Past seasons ({historicalSeasons.length})</summary>
-                <SeasonList>
-                  {historicalSeasons.map((s) => (
-                    <SeasonListItem key={s.id}>
-                      <SeasonItemLink
-                        href={`/leagues/${s.id}`}
-                        onClick={(e: React.MouseEvent) => {
-                          e.preventDefault();
-                          navigate(`/leagues/${s.id}`);
-                        }}
-                      >
-                        {s.name}
-                      </SeasonItemLink>
-                      <SeasonItemMeta>{s.status}</SeasonItemMeta>
-                    </SeasonListItem>
-                  ))}
-                </SeasonList>
-              </PastSeasonsDetails>
-            )}
+            {pastSeasons}
           </SectionCard>
         </HubGrid>
       </PageContainer>

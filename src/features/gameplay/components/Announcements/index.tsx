@@ -64,9 +64,7 @@ const Announcements: React.FunctionComponent = () => {
               ))
             )}
           </AnnouncementsArea>
-          {log.length > 0 && (
-            <GameSeed data-testid="game-seed">Game seed: {currentSeedStr()}</GameSeed>
-          )}
+          <GameSeed data-testid="game-seed">Game seed: {currentSeedStr()}</GameSeed>
         </>
       )}
     </>

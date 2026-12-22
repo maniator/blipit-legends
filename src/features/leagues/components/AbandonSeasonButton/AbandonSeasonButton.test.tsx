@@ -65,5 +65,9 @@ describe("AbandonSeasonButton", () => {
     await openDialog();
     await userEvent.click(screen.getByTestId("confirm-abandon-season"));
     expect(await screen.findByRole("alert")).toHaveTextContent(/try again/i);
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByTestId("abandon-season-button"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

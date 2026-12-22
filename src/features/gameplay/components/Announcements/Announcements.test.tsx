@@ -31,9 +31,9 @@ describe("Announcements", () => {
     expect(screen.getByText("Ball one.")).toBeInTheDocument();
   });
 
-  it("shows the seed of the game under the log, for bug reports and replays", () => {
+  it("shows the seed of the game under the log, even when a loaded save has no log", () => {
     reinitSeed("abc123");
-    renderWithContext(<Announcements />, makeContextValue({ log: ["Strike one."] }));
+    renderWithContext(<Announcements />, makeContextValue({ log: [] }));
     fireEvent.click(screen.getByRole("button", { name: /expand play-by-play/i }));
     expect(screen.getByTestId("game-seed")).toHaveTextContent("Game seed: abc123");
   });

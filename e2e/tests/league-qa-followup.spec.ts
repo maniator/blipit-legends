@@ -125,5 +125,7 @@ test.describe("League QA — abandon season", () => {
 
     await expect(page.getByTestId("hub-start-new-season")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("hub-view-champion")).toContainText("View last season");
+    await page.getByTestId("hub-start-new-season").click();
+    await expect(page.getByRole("button", { name: /next →/i })).toBeVisible({ timeout: 15_000 });
   });
 });

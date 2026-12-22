@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import { appLog } from "@shared/utils/logger";
 
@@ -9,6 +10,7 @@ import {
   AbandonDialog,
   AbandonDialogActions,
   AbandonError,
+  AbandonTitle,
   CancelButton,
   DangerButton,
 } from "./styles";
@@ -23,8 +25,16 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
 
   const [failed, setFailed] = React.useState(false);
 
+  const [saving, setSaving] = React.useState(false);
+
+  const open = () => {
+    setFailed(false);
+    dialogRef.current?.showModal();
+  };
+
   const abandon = async () => {
     setFailed(false);
+    setSaving(true);
     try {
       const db = await getDb();
       const seasonDoc = await db.seasons.findOne(season.id).exec();
@@ -36,44 +46,56 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
       appLog.error("[AbandonSeasonButton] could not abandon the season:", err);
       setFailed(true);
       return;
+    } finally {
+      setSaving(false);
     }
     dialogRef.current?.close();
   };
 
   return (
     <>
-      <DangerButton
-        type="button"
-        onClick={() => dialogRef.current?.showModal()}
-        data-testid="abandon-season-button"
-      >
+      <DangerButton type="button" onClick={open} data-testid="abandon-season-button">
         Abandon season
       </DangerButton>
-      <AbandonDialog
-        ref={dialogRef}
-        role="alertdialog"
-        aria-labelledby={titleId}
-        aria-describedby={descriptionId}
-      >
-        <h2 id={titleId} style={{ margin: "0 0 12px" }}>
-          Abandon &apos;{season.name}&apos;?
-        </h2>
-        <p id={descriptionId} style={{ margin: 0 }}>
-          In-flight games are kept for reference but the season won&apos;t continue. This cannot be
-          undone.
-        </p>
-        {failed && (
-          <AbandonError role="alert">Something went wrong. Please try again.</AbandonError>
-        )}
-        <AbandonDialogActions>
-          <CancelButton type="button" onClick={() => dialogRef.current?.close()}>
-            Cancel
-          </CancelButton>
-          <DangerButton type="button" onClick={abandon} data-testid="confirm-abandon-season">
-            Abandon
-          </DangerButton>
-        </AbandonDialogActions>
-      </AbandonDialog>
+      {/* In the body, so a page can put the button inside a live region such as a banner. */}
+      {createPortal(
+        <AbandonDialog
+          ref={dialogRef}
+          onCancel={(e) => {
+            if (saving) e.preventDefault();
+          }}
+          role="alertdialog"
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
+        >
+          <AbandonTitle id={titleId}>Abandon &apos;{season.name}&apos;?</AbandonTitle>
+          <p id={descriptionId} style={{ margin: 0 }}>
+            In-flight games are kept for reference but the season won&apos;t continue. This cannot
+            be undone.
+          </p>
+          {failed && (
+            <AbandonError role="alert">Something went wrong. Please try again.</AbandonError>
+          )}
+          <AbandonDialogActions>
+            <CancelButton
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              disabled={saving}
+            >
+              Cancel
+            </CancelButton>
+            <DangerButton
+              type="button"
+              onClick={abandon}
+              disabled={saving}
+              data-testid="confirm-abandon-season"
+            >
+              Abandon
+            </DangerButton>
+          </AbandonDialogActions>
+        </AbandonDialog>,
+        document.body,
+      )}
     </>
   );
 };

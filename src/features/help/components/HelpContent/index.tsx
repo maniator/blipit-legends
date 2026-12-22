@@ -90,6 +90,10 @@ const HelpContent: React.FunctionComponent = () => (
           <strong>Coming in a future update:</strong> watching individual league games live
           pitch-by-pitch, box score detail pages, playoffs, trades, and injuries.
         </Li>
+        <Li>
+          To stop a season early, tap <strong>Abandon season</strong> on the Leagues page. This
+          cannot be undone.
+        </Li>
       </List>
     </Section>
 
@@ -113,7 +117,8 @@ const HelpContent: React.FunctionComponent = () => (
           error when starting the game — add a starter in <strong>Manage Teams</strong> first.
         </Li>
         <Li>
-          Enter a <strong>Seed</strong> for a repeatable game, or leave blank for random.
+          Enter a <strong>Seed</strong> for a repeatable game, or leave blank for random. During a
+          game the seed is shown under the play-by-play, and each save lists its own.
         </Li>
       </List>
     </Section>
