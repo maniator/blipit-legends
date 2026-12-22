@@ -1,6 +1,7 @@
 ---
 import Default from "@astrojs/starlight/components/Head.astro";
 import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import { HELP_FRAME_NAME } from "@feat/help/helpAddress";
 import { theme } from "@shared/theme";
 import Analytics from "@vercel/analytics/astro";
 
@@ -46,11 +47,11 @@ const isVercelBuild = process.env.VERCEL === "1";
 <link rel="apple-touch-icon" href="/images/blipit-180.png" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <style is:inline set:html={css}></style>
-<script is:inline>
-  // Before the page is drawn: only the game puts the help in a frame.
-  if (window.self !== window.top) document.documentElement.dataset.inGame = "";
+<script is:inline define:vars={{ frameName: HELP_FRAME_NAME }}>
+  // Before the page is drawn: the game's help window has its own way out.
+  if (window.name === frameName) document.documentElement.dataset.inGame = "";
 
-  if (window.location.hostname === "blipit.net" && window.self === window.top) {
+  if (window.location.hostname === "blipit.net") {
     const s = document.createElement("script");
     s.async = true;
     s.src = "https://www.googletagmanager.com/gtag/js?id=G-EBR970J2BS";

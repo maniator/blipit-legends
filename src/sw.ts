@@ -33,8 +33,11 @@ self.addEventListener("message", (event) => {
 // cache-first routing for those entries.
 // ---------------------------------------------------------------------------
 precacheAndRoute(self.__WB_MANIFEST, {
-  // The defaults, plus the timestamp that the help's search adds to its index address.
-  ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^ts$/],
+  // Help addresses may carry a query, such as a share tag or the timestamp its search adds.
+  urlManipulation: ({ url }) =>
+    url.pathname.startsWith("/help/")
+      ? [new URL(url.pathname.replace(/\/$/, "/index.html"), url)]
+      : [],
 });
 
 // Remove outdated Workbox precache entries (e.g., stale revision hashes from

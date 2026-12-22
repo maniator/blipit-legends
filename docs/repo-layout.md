@@ -19,6 +19,7 @@
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
+├── help-site/                      # The help at /help/: a Starlight site in Markdown, built into public/help/
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # PWA manifest: name "Ballgame", icons, theme_color #000000
 │   ├── og-image.png                # OG / Twitter card image (stable URL: /og-image.png)

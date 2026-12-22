@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { Strategy } from "@feat/gameplay/context/index";
-import { DECISION_HELP } from "@feat/help/helpAddress";
+import { decisionHelp } from "@feat/help/helpAddress";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
@@ -179,7 +179,7 @@ const GameControls: React.FunctionComponent<Props> = ({
           }
         >
           <InstructionsModal
-            openAt={pendingDecision && managerMode ? DECISION_HELP : undefined}
+            openAt={pendingDecision && managerMode ? decisionHelp(pendingDecision.kind) : undefined}
             onOpenChange={handleHelpOpenChange}
           />
         </React.Suspense>

@@ -6,7 +6,7 @@ description: "Build a team, spend stat points and share it."
 import StackedTable from "../../components/StackedTable.astro";
 import { HITTER_STAT_CAP, PITCHER_STAT_CAP } from "@feat/customTeams/statBudget";
 
-Make your own teams in Manage Teams. A team ready to play has nine hitters, one for each position, and at least one starting pitcher.
+Make your own teams in Manage Teams. A team ready to play has nine hitters, one for each position, and at least one pitcher.
 
 ## Create a team
 
@@ -48,12 +48,12 @@ Each stat runs from 0 to 100. A hitter's three stats can add up to {HITTER_STAT_
 </StackedTable>
 
 :::tip
-A new player starts at 60 in every stat, which is over the limit. Lower something before you save.
+A new player starts over the limit. Lower something before you save.
 :::
 
 ## Starters and relievers
 
-- **SP** can start a game. **RP** can come in during one. **SP/RP** can do both, and comes only with generated or imported pitchers.
+- **SP** can start a game. **RP** can come in during one. **SP/RP** can do both, and is what a new pitcher gets if you don't pick a role.
 - You need a starter to manage a team. Without one, **Play Ball!** shows an error. Use **+ Add Pitcher** to add one.
 
 ## Share, copy or delete a team

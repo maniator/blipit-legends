@@ -6,7 +6,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-import { startGameViaPlayBall } from "../utils/helpers";
+import { loadFixture, startGameViaPlayBall } from "../utils/helpers";
 
 const TOPIC_COUNT = 12;
 
@@ -89,17 +89,57 @@ test.describe("Help during a game", () => {
   });
 });
 
+test("Resume Current Game is still there after reading the help", async ({ page }) => {
+  await startGameViaPlayBall(page, { seed: "helpresume" });
+  await page.getByTestId("back-to-home-button").click();
+  await page.getByTestId("home-help-button").click();
+  await page.getByRole("link", { name: "← Home" }).click();
+  await page.getByTestId("home-resume-current-game-button").click();
+  await expect(page.getByTestId("scoreboard")).toBeVisible();
+});
+
+test("a waiting decision holds its countdown and opens its own explanation", async ({ page }) => {
+  await loadFixture(page, "pending-decision.json");
+  const panel = page.getByTestId("manager-decision-panel");
+  await expect(panel).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId("instructions-help-button").click();
+  await expect(
+    page
+      .frameLocator('[data-testid="instructions-frame"]')
+      .getByRole("heading", { name: "Deploy defensive shift?" }),
+  ).toBeInViewport();
+  await expect(panel.getByText("timer paused")).toBeVisible();
+  await page.getByTestId("instructions-close-button").click();
+  await expect(panel.getByText("timer paused")).toBeHidden();
+  await panel.getByRole("button", { name: "Normal Alignment" }).click();
+  await expect(panel).toBeHidden();
+});
+
 test.describe("Help on a phone", { tag: "@mobile-only" }, () => {
   test("the page scrolls to its end, and long tables turn into blocks", async ({ page }) => {
     await page.goto("/help/manager-mode/");
-    const question = page.getByRole("rowheader", { name: "Steal attempt?" });
+    const question = page.getByRole("rowheader", { name: "Balanced" });
     const [cell, table] = await Promise.all([
       question.boundingBox(),
-      page.getByRole("table").first().boundingBox(),
+      page.getByRole("table").last().boundingBox(),
     ]);
     expect(cell!.width).toBeGreaterThan(table!.width * 0.9);
 
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByRole("heading", { name: "Read next" })).toBeInViewport();
+  });
+
+  test("Escape closes the topic menu before the help itself", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "helpmenu" });
+    await page.getByTestId("instructions-help-button").click();
+    const help = page.frameLocator('[data-testid="instructions-frame"]');
+    const topic = help
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Glossary" });
+    await help.getByRole("button", { name: "Menu" }).click();
+    await expect(topic).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(topic).toBeHidden();
+    await expect(page.getByTestId("instructions-modal")).toBeVisible();
   });
 });

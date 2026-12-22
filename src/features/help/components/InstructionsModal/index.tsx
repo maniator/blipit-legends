@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { HELP_CLOSE_MESSAGE, HELP_HOME } from "@feat/help/helpAddress";
+import { HELP_CLOSE_MESSAGE, HELP_FRAME_NAME, HELP_HOME } from "@feat/help/helpAddress";
 
 import { CloseXButton, Dialog, DialogHeader, DialogTitle, HelpButton, HelpFrame } from "./styles";
 
@@ -77,6 +77,7 @@ const InstructionsModal: React.FunctionComponent<Props> = ({ openAt, onOpenChang
             key={frame.visit}
             ref={frameRef}
             src={frame.src}
+            name={HELP_FRAME_NAME}
             title="How to Play"
             data-testid="instructions-frame"
           />

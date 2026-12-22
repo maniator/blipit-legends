@@ -101,8 +101,8 @@ test.describe("Visual — Help page", () => {
 
   /** On a phone, three-column tables turn into one block per row. */
   test("help topic screenshot (iphone-15)", { tag: "@iphone-15-only" }, async ({ page }) => {
-    await page.goto("/help/manager-mode/#what-each-question-means");
-    await expect(page.getByRole("heading", { name: "What each question means" })).toBeInViewport({
+    await page.goto("/help/manager-mode/#pick-a-strategy");
+    await expect(page.getByRole("heading", { name: "Pick a strategy" })).toBeInViewport({
       timeout: 10_000,
     });
     await expect(page).toHaveScreenshot("help-topic-mobile.png", {

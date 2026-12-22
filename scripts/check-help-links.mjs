@@ -5,6 +5,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+import { HELP_ADDRESSES } from "../src/features/help/helpAddress.ts";
+
 const root = path.resolve(import.meta.dirname, "../public/help");
 const pages = new Map(
   readdirSync(root, { recursive: true })
@@ -19,13 +21,18 @@ const pages = new Map(
 );
 
 const broken = [];
+const check = (from, href) => {
+  const { origin, pathname, hash } = new URL(href, `https://help.test${from}`);
+  if (origin !== "https://help.test" || !pathname.startsWith("/help")) return;
+  const target = pages.get(pathname);
+  const id = decodeURIComponent(hash.slice(1));
+  if (!target || (id && !target.includes(` id="${id}"`))) broken.push(`${from} -> ${href}`);
+};
+
+for (const href of HELP_ADDRESSES) check("/the-app/", href);
 for (const [address, html] of pages) {
   for (const [, href] of html.matchAll(/<a\b[^>]*?\shref="([^"]+)"/g)) {
-    const { origin, pathname, hash } = new URL(href, `https://help.test${address}`);
-    if (origin !== "https://help.test" || !pathname.startsWith("/help")) continue;
-    const target = pages.get(pathname);
-    const id = decodeURIComponent(hash.slice(1));
-    if (!target || (id && !target.includes(` id="${id}"`))) broken.push(`${address} -> ${href}`);
+    check(address, href);
   }
 }
 

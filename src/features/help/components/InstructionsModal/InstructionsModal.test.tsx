@@ -60,9 +60,11 @@ describe("InstructionsModal", () => {
   });
 
   it("closes when the help page asks, and for nobody else", () => {
+    // Frames load nothing in unit tests, so stand in for the page inside.
+    const source = {} as Window;
+    vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue(source);
     render(<InstructionsModal />);
     openHelp();
-    const source = getFrame().contentWindow;
     fireEvent(window, new MessageEvent("message", { data: HELP_CLOSE_MESSAGE, source: window }));
     fireEvent(window, new MessageEvent("message", { data: "something else", source }));
     expect(HTMLDialogElement.prototype.close).not.toHaveBeenCalled();

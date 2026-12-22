@@ -2,7 +2,7 @@
  * What a help page does differently inside the game's help window (`InstructionsModal`).
  * Leaving the game's page would end the game, so nothing here may navigate the outer window.
  */
-import { HELP_CLOSE_MESSAGE } from "@feat/help/helpAddress";
+import { HELP_CLOSE_MESSAGE, HELP_FRAME_NAME } from "@feat/help/helpAddress";
 
 const isHelpPage = (url: URL): boolean =>
   url.origin === window.location.origin && url.pathname.startsWith("/help/");
@@ -22,12 +22,13 @@ const handleClick = (event: MouseEvent): void => {
 
 const handleKeyDown = (event: KeyboardEvent): void => {
   if (event.key !== "Escape" || event.defaultPrevented) return;
-  // Escape first closes what is open in the help itself: the search or the phone menu.
-  if (document.querySelector("dialog[open], [aria-expanded='true'][aria-controls]")) return;
+  // Escape first closes what is open in the help itself: the search, the phone menu or the
+  // phone's list of sections.
+  if (document.querySelector("dialog[open], :popover-open, #starlight__mobile-toc[open]")) return;
   window.parent.postMessage(HELP_CLOSE_MESSAGE, window.location.origin);
 };
 
-if (window.self !== window.top) {
+if (window.name === HELP_FRAME_NAME) {
   document.addEventListener("click", handleClick);
   document.addEventListener("keydown", handleKeyDown, { capture: true });
 }

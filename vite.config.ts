@@ -106,6 +106,8 @@ export default defineConfig(({ mode }) => ({
     // fully configurable, which prevents the "Cannot redefine property:
     // location" errors that occur in jsdom when using the vmForks pool.
     environment: "happy-dom",
+    // There is no server to load the in-game help's frame from.
+    environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
     globals: true,
     setupFiles: ["./test/react-global.ts", "./test/crypto-subtle.ts", "./test/setup.ts"],
     coverage: {
