@@ -1,0 +1,66 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { Texture, TextureLoader, Vector3 } from "three";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { type CharacterAssets, loadCharacterAssets, type PartGeometry } from "./assets";
+
+const FOLDER = path.resolve("public/broadcast/characters");
+let assets: CharacterAssets;
+beforeAll(async () => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    const bytes = readFileSync(path.join(FOLDER, url.split("/broadcast/characters/")[1]));
+    return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
+  });
+  vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
+  assets = await loadCharacterAssets({ quality: "high", baseUrl: "/", faces: ["male-adult-01"] }); // prettier-ignore
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+interface Edge {
+  length: number;
+  middle: Vector3;
+  /** The way each face beside it looks. */
+  faces: Vector3[];
+}
+
+/** Edges by their place in space, so that both sides of a texture seam count as one. */
+const edgesOf = ({ index, position }: PartGeometry): Edge[] => {
+  const at = (i: number) => new Vector3().fromArray(position, i * 3);
+  const name = (v: Vector3) => v.toArray().map((n) => Math.round(n * 2000)).join(); // prettier-ignore
+  const edges = new Map<string, Edge>();
+  for (let i = 0; i < index.length; i += 3) {
+    const corners = [0, 1, 2].map((k) => at(index[i + k]));
+    const [a, b, c] = corners;
+    const facing = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+    corners.forEach((from, k) => {
+      const to = corners[(k + 1) % 3];
+      const key = [name(from), name(to)].sort().join("|");
+      const middle = from.clone().add(to).multiplyScalar(0.5);
+      const edge = edges.get(key) ?? { length: from.distanceTo(to), middle, faces: [] };
+      edge.faces.push(facing);
+      edges.set(key, edge);
+    });
+  }
+  return [...edges.values()];
+};
+const sum = (edges: Edge[], of: (edge: Edge) => number) => edges.reduce((n, e) => n + of(e), 0);
+
+describe("the catcher's protection", () => {
+  /** The folded rim stood 5 mm clear of the plate it belongs to, and the pants shone through. */
+  it.each([
+    ["shin_guard", "near", 3.4],
+    ["shin_guard", "mid", 3.4],
+    ["shin_guard", "far", 2.5],
+    ["chest_protector", "near", 6],
+    ["chest_protector", "mid", 6],
+    ["chest_protector", "far", 6],
+  ] as const)("%s has no slit along its edge, %s", (name, level, most) => {
+    const open = edgesOf(assets.levels.get(level)!.get(name)!).filter((e) => e.faces.length === 1);
+    // Only the inside of the rim is open, against the clothes. With the slit it was three times as much.
+    expect(sum(open, (e) => e.length)).toBeLessThan(most);
+  });
+});

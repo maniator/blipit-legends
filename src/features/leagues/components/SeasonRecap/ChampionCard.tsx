@@ -4,6 +4,7 @@ import { type FinalSeries, type TeamStandingRow, type TitleRace, titleRace } fro
 import UniformDrawing from "@feat/customTeams/components/UniformDrawing";
 import type { SeasonRecord } from "@feat/league/storage/types";
 import { seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import Icon from "@shared/components/Icon";
 import { textOn } from "@shared/utils/teamColors";
 
@@ -76,7 +77,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({
     celebrated.add(season.id);
   }, [season.id]);
 
-  const { record, colors } = champion;
+  const { record, colors, logo } = champion;
   const names = seasonTeamNames(record);
   const nameOf = (id: string) => {
     const team = teams.find((each) => each.record.id === id);
@@ -118,6 +119,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({
         </Confetti>
       )}
       <Words>
+        <TeamLogo team={logo} size={72} />
         <Eyebrow>
           <Icon name="trophy" /> {season.name} champions
         </Eyebrow>

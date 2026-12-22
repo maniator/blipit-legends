@@ -1,5 +1,10 @@
 export const theme = {
   colors: {
+    // The logo's own colors. For the logo and what carries it, not for buttons or text.
+    brandCream: "#fcebc8",
+    brandMustard: "#f6a62a",
+    brandTomato: "#e8512b",
+    brandTeal: "#12605e",
     // Backgrounds
     bgVoid: "#000000",
     bgSurface: "#08221f",
