@@ -45,6 +45,7 @@ const NEEDS_SAVES = [
   /a save made in the first moments of a game/,
   /a game reloaded before its first/,
   /expands save-slot action button/,
+  /Resume Current Game is still there after a reload/,
 ];
 
 export default defineConfig({
