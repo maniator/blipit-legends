@@ -151,11 +151,16 @@ const FRAMES: Record<ShotKind, Frame> = {
   overview: () => ({ position: [0, 36, 34], target: [0, 0, -42], span: [96, 60] }),
   batter_close: (context) => figure("low_first", context, { nobody: PLATE }),
   pitcher_close: (context) => figure("low_home", context),
-  mound_visit: ({ station }) => ({
-    position: STATIONS[station ?? "low_third"],
-    target: [0, 1.25, -17.8],
-    span: [5.4, 3.4],
-  }),
+  // Toward whoever is just leaving the mound or getting there, and otherwise the mound itself.
+  mound_visit: ({ station, subject }) => {
+    const [dx, dz] = subject ? [subject[0], subject[2] + 17.8] : [0, 0];
+    const near = Math.min(1, Math.max(0, (10 - Math.hypot(dx, dz)) / 5));
+    return {
+      position: STATIONS[station ?? "low_third"],
+      target: [dx * near, 1.25, dz * near - 17.8],
+      span: [5.4, 3.4],
+    };
+  },
   // Down the length of the pen, over the bench: whoever throws, the gate behind them and the park.
   bullpen: ({ focus, subject }) => {
     const team = (focus?.[0] ?? 0) < 0 ? 0 : 1;

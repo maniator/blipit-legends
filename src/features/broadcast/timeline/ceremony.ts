@@ -137,8 +137,10 @@ export const changePitcher = (
   draft.shot(penShot(team, visit ? calls : 0, "relief"));
   if (pacing !== "fast") draft.shot({ t: runs, kind: "runner", subject: "relief" });
   if (pacing === "realistic" && pitching) {
-    // It is a long way in: the whole field, and then the mound as they get there.
-    draft.shot({ t: (runs + there) / 2 - 2, kind: "wide", subject: null });
+    // It is a long way in: the whole field for a moment, and the mound as they get there.
+    const halfway = (runs + there) / 2 - 1.8;
+    draft.shot({ t: halfway, kind: "wide", subject: null });
+    draft.shot({ t: halfway + 3.6, kind: "runner", subject: "relief" });
     draft.shot({ t: there - 2.6, kind: "mound_visit", subject: "relief" });
   }
   draft.revealAt = Math.min(1.5, seconds * 0.2);

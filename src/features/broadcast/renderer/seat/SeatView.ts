@@ -1,5 +1,5 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { sampleBall } from "@feat/broadcast/timeline/sampling";
+import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import type { PerspectiveCamera } from "three";
 
@@ -19,6 +19,18 @@ export const ballToFollow = (script: PlayScript, time: number): Vec3 | null => {
   const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
   if (!contact || time < contact.t + NOTICE || time > script.duration) return null;
   return sampleBall(script, time);
+};
+
+/** Metres above the ground at which people look at somebody. */
+const CHEST = 1.2;
+
+/** A new pitcher, from the bullpen all the way in: everybody in the park turns to see who it is. */
+export const pitcherToFollow = ({ actors, event }: PlayScript, time: number): Vec3 | null => {
+  if (event.kind !== "pitching_change") return null;
+  const track = actors.find(({ role }) => role === "relief");
+  if (!track) return null;
+  const [x, z] = sampleRoot(track, time).at;
+  return [x, CHEST, z];
 };
 
 /** Watching from the stands: nothing exists until somebody takes a seat. */
@@ -97,11 +109,10 @@ export class SeatView {
     const now = performance.now();
     const seconds = dt || Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    this.view?.update(
-      frame && ballToFollow(frame.script, frame.time),
-      seconds,
-      frame?.script.event.kind === "steal",
-    );
+    const follow =
+      frame &&
+      (pitcherToFollow(frame.script, frame.time) ?? ballToFollow(frame.script, frame.time));
+    this.view?.update(follow, seconds, frame?.script.event.kind === "steal");
   }
 
   dispose(): void {
