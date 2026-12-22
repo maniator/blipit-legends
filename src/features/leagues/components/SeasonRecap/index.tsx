@@ -62,12 +62,19 @@ type Props = {
   season: SeasonRecord;
   /** What the Back button of a player or game opened from here says. */
   backLabel: string;
+  /** The last game was played on this very page, so the champion gets the focus. */
+  justFinished?: boolean;
   /** Shown right under the champion. */
   children?: React.ReactNode;
 };
 
 /** A finished season worth looking back at: the champion, the leaders, the standings, the games. */
-const SeasonRecap: React.FunctionComponent<Props> = ({ season, backLabel, children }) => {
+const SeasonRecap: React.FunctionComponent<Props> = ({
+  season,
+  backLabel,
+  justFinished,
+  children,
+}) => {
   const { loading, teams, standings, leaders, bestGames, gamesWithoutStats } = useSeasonRecap(
     season.id,
   );
@@ -90,7 +97,13 @@ const SeasonRecap: React.FunctionComponent<Props> = ({ season, backLabel, childr
   return (
     <div ref={findPage} data-testid="season-recap">
       {champion && (
-        <ChampionCard season={season} champion={champion} teams={teams} standings={standings} />
+        <ChampionCard
+          season={season}
+          champion={champion}
+          teams={teams}
+          standings={standings}
+          takesFocus={justFinished}
+        />
       )}
       {children}
 

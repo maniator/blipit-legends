@@ -28,6 +28,7 @@ type Props = {
   champion: RecapTeam;
   teams: RecapTeam[];
   standings: TeamStandingRow[];
+  takesFocus?: boolean;
 };
 
 const CONFETTI_PIECES = 28;
@@ -55,11 +56,22 @@ const raceStory = (
 };
 
 /** The team that won it all, in its own colors. */
-const ChampionCard: React.FunctionComponent<Props> = ({ season, champion, teams, standings }) => {
+const ChampionCard: React.FunctionComponent<Props> = ({
+  season,
+  champion,
+  teams,
+  standings,
+  takesFocus = false,
+}) => {
   const [withConfetti] = React.useState(() => !celebrated.has(season.id));
   React.useEffect(() => {
     celebrated.add(season.id);
   }, [season.id]);
+
+  const cardRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    if (takesFocus) cardRef.current?.focus();
+  }, [takesFocus]);
 
   const { record, colors } = champion;
   const names = seasonTeamNames(record);
@@ -85,9 +97,11 @@ const ChampionCard: React.FunctionComponent<Props> = ({ season, champion, teams,
 
   return (
     <Card
+      ref={cardRef}
+      tabIndex={-1}
       $colors={colors}
       $ink={textOn(colors.primary)}
-      aria-labelledby={`champion-${season.id}`}
+      aria-labelledby={`champion-of-${season.id} champion-${season.id}`}
       data-testid="champion-card"
     >
       {withConfetti && (
@@ -98,7 +112,7 @@ const ChampionCard: React.FunctionComponent<Props> = ({ season, champion, teams,
         </Confetti>
       )}
       <Words>
-        <Eyebrow>
+        <Eyebrow id={`champion-of-${season.id}`}>
           <Icon name="trophy" /> {season.name} champions
         </Eyebrow>
         <ChampionName id={`champion-${season.id}`}>{names.full}</ChampionName>

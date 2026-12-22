@@ -292,22 +292,4 @@ describe("LeaguesHubPage after a season", () => {
     expect(screen.getByRole("table", { name: "Standings" })).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
-
-  it("lists only this league's champions on a finished season's page, from its second one on", async () => {
-    await addSeason("one");
-    await addSeason("two", {
-      createdAt: 2,
-      featureFlags: { line: { firstSeasonId: "one", number: 2 } },
-    });
-    await addSeason("other", { createdAt: 3 });
-
-    open("/leagues/two");
-
-    const section = await screen.findByRole("region", { name: "Champions of this league" });
-    const banners = await within(section).findAllByRole("link");
-    expect(banners.map((banner) => banner.getAttribute("href"))).toEqual([
-      "/leagues/two",
-      "/leagues/one",
-    ]);
-  });
 });

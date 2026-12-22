@@ -13,7 +13,7 @@ import {
 import { loadFaces } from "./faces";
 import { bytesFrom, inflate, wordsFrom } from "./unpack";
 
-/** Reads `crowd.bin`; `scripts/broadcast/ballpark/fans/build.py` documents the layout. */
+/** Reads `crowd.bin` and `neighbours.bin`; `scripts/broadcast/ballpark/fans/build.py` documents the layout. */
 
 interface LevelHeader {
   vertices: number;
@@ -78,7 +78,7 @@ export const parseCrowd = async (
   }
   const size = view.getUint32(4, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, size))) as Header;
-  if (header.version !== 5) throw new Error(`Unsupported crowd file version ${header.version}`);
+  if (header.version !== 6) throw new Error(`Unsupported crowd file version ${header.version}`);
   const data = await inflate(new Uint8Array(buffer, 8 + size));
 
   const geometryOf = (l: LevelHeader): BufferGeometry => {
@@ -136,13 +136,24 @@ export const parseCrowd = async (
   };
 };
 
-export const loadCrowd = async (baseUrl: string, anisotropy: number): Promise<CrowdLibrary> => {
+const load = async (
+  baseUrl: string,
+  anisotropy: number,
+  { file, prefix }: { file: string; prefix?: string },
+): Promise<CrowdLibrary> => {
   const root = `${baseUrl.replace(/\/$/, "")}/broadcast/ballpark/`;
-  const load = async (): Promise<ArrayBuffer> => {
-    const response = await fetch(`${root}crowd.bin`);
+  const read = async (): Promise<ArrayBuffer> => {
+    const response = await fetch(`${root}${file}`);
     if (!response.ok) throw new Error(`Crowd file unavailable (${response.status})`);
     return response.arrayBuffer();
   };
-  const [buffer, faces] = await Promise.all([load(), loadFaces(root, anisotropy)]);
+  const [buffer, faces] = await Promise.all([read(), loadFaces(root, anisotropy, prefix)]);
   return parseCrowd(buffer, faces);
 };
+
+export const loadCrowd = (baseUrl: string, anisotropy: number): Promise<CrowdLibrary> =>
+  load(baseUrl, anisotropy, { file: "crowd.bin" });
+
+/** The people who only sit near a viewer in the stands, at the nearest level of detail alone. */
+export const loadNeighbours = (baseUrl: string, anisotropy: number): Promise<CrowdLibrary> =>
+  load(baseUrl, anisotropy, { file: "neighbours.bin", prefix: "neighbours-" });

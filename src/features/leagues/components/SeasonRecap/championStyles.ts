@@ -19,6 +19,12 @@ export const Card = styled.section<{ $colors: TeamColors; $ink: string }>`
   background: ${({ $colors }) => $colors.primary};
   color: ${({ $ink }) => $ink};
   forced-color-adjust: none;
+  /* Clear of the fixed bar when it is scrolled into view. */
+  scroll-margin: ${({ theme }) => theme.spacing.xl};
+
+  &:focus {
+    outline: none;
+  }
 
   /* The app makes all text white, which can't be read on a pale team color. */
   * {

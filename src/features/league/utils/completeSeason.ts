@@ -11,11 +11,16 @@ import type { BallgameDb } from "@storage/db";
  * Safe to call at any time: it writes nothing while games are pending or when the
  * season is no longer active.
  *
+ * @param storedGames The season's games, for a caller that has just read them with `readStored`.
  * @returns Whether the season has no games left to play.
  */
-export async function completeSeasonIfFinished(db: BallgameDb, seasonId: string): Promise<boolean> {
+export async function completeSeasonIfFinished(
+  db: BallgameDb,
+  seasonId: string,
+  storedGames?: SeasonGameRecord[],
+): Promise<boolean> {
   // From the disk: a champion must not be picked without the games another tab played.
-  const games = await readStored<SeasonGameRecord>(db.seasonGames, { seasonId });
+  const games = storedGames ?? (await readStored<SeasonGameRecord>(db.seasonGames, { seasonId }));
   if (!isSeasonOver(games)) return false;
 
   const seasonDoc = await db.seasons.findOne(seasonId).exec();
