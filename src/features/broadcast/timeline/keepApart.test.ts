@@ -7,7 +7,7 @@ import type { PlayScript } from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const SEEDS = [42, 7];
+const SEEDS = [42, 7, 3, 8, 11];
 const BREAKS = ["half_break", "stretch", "welcome"];
 /** People closer than this, middle to middle, are inside each other. */
 const INSIDE = 0.6;
@@ -46,7 +46,7 @@ it.each(SEEDS)("lets nobody walk or stand inside anybody else between innings, s
   expect(wrong).toEqual([]);
 });
 
-it("sends nobody through the dugout rail", () => {
+it.each([42, 3])("sends nobody through the dugout rail, seed %i", (seed) => {
   const rails = ([0, 1] as const).map((team) => {
     const middle = dugoutCentre(team);
     const half = DUGOUT.length / 2 - 2.6;
@@ -58,8 +58,7 @@ it("sends nobody through the dugout rail", () => {
     Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
   const wrong = new Set<string>();
   // The last play of the game ends in the handshakes and the walk home, which go their own way.
-  const plays = filmGame(42).filter(({ event }) => event.kind === "pitch");
-  for (const script of plays.slice(0, -1))
+  for (const script of filmGame(seed).slice(0, -1))
     for (const { role, path, visible } of script.actors)
       for (let i = 1; i < path.length; i += 1) {
         const [p, q] = [path[i - 1].at, path[i].at];
@@ -73,4 +72,23 @@ it("sends nobody through the dugout rail", () => {
               wrong.add(`#${script.event.seq} ${role} at ${path[i].t.toFixed(1)}`);
       }
   expect([...wrong]).toEqual([]);
+});
+
+it.each([42, 7])("walks nobody back to the dugout through the next hitter, seed %i", (seed) => {
+  const wrong: string[] = [];
+  let walks = 0;
+  for (const { actors, event, revealAt, duration } of filmGame(seed).slice(0, -1)) {
+    const deck = actors.find(({ role }) => role === "on_deck");
+    for (const one of actors.filter(({ role }) => /^(batter|runner_)/.test(role))) {
+      if (!deck || one.visible[1] >= duration) continue;
+      walks += 1;
+      for (let t = revealAt; t < one.visible[1]; t += 0.05) {
+        const [p, q] = [spotAt(one.path, t), spotAt(deck.path, t)];
+        const metres = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (metres < INSIDE) wrong.push(`#${event.seq} ${one.role} ${t.toFixed(1)}`);
+      }
+    }
+  }
+  expect(walks).toBeGreaterThan(5);
+  expect(wrong).toEqual([]);
 });
