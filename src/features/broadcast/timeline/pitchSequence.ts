@@ -69,11 +69,14 @@ const locate = (
 
 const SIGNING = 3.4;
 
-/** Catcher gets down and gives signs; the pitcher leans in and agrees, or shakes one off. */
+/**
+ * Catcher gets down and gives signs; the pitcher leans in and agrees, or shakes one off. Tells
+ * whether the catcher is taken care of until the pitcher comes set.
+ */
 const takeSign = (
   draft: ScriptDraft,
   { set, armed, vary }: { set: number; armed: number; vary: Cosmetic },
-): void => {
+): boolean => {
   const pitcher = draft.get("P");
   // Nobody takes a sign with their back to the catcher.
   const earliest = Math.max(armed + 0.8, 1.5, pitcher.arrival);
@@ -81,14 +84,15 @@ const takeSign = (
   // Shaking one off takes longer; without the time for it they agree at once.
   const motion =
     vary.chance(0.25) && fits("pitch_sign_shake") ? "pitch_sign_shake" : "pitch_sign_nod";
-  if (!fits(motion)) return;
+  if (!fits(motion)) return false;
   const start = set - pitcher.lasts(motion);
   pitcher.play(motion, start, "pitch_set");
   const catcher = draft.get("C");
   const down = Math.max(0.5, set - SIGNING);
-  if (catcher.idleFrom > down) return;
+  if (catcher.idleFrom > down) return false;
   catcher.loop("catcher_crouch", down);
   catcher.idle("catcher", `signs:${set.toFixed(1)}`, { from: down + 0.2, until: set });
+  return true;
 };
 
 const turnedFrom = (a: number, b: number): number =>
@@ -121,12 +125,13 @@ export const deliver = (
     const latest = role === "P" ? set : release;
     if (turnedFrom(actor.where(t).yaw, yaw) > 0.12) actor.face(t, yaw, Math.max(0.2, latest - t));
   }
-  takeSign(draft, { set, armed: assembly.armed, vary });
+  const signing = takeSign(draft, { set, armed: assembly.armed, vary });
   pitcher.loop("pitch_set", set);
   pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
   // Only once back from a throw to the mound: the way back takes steps.
   const down = Math.max(0, Math.min(assembly.ready - 0.9, set - 1.8), catcher.arrival);
-  catcher.loop("catcher_crouch", Math.min(down, release - 0.8));
+  // Signs are given to the end: cut off, the hand would shoot back through the thigh.
+  if (!signing) catcher.loop("catcher_crouch", Math.min(down, release - 0.8));
   draft.get("ump_plate").loop("umpire_ready", Math.max(0, assembly.ready - 0.5));
   for (const role of ["1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const)
     draft.get(role).loop("field_ready", Math.max(0, release - vary.range(1, 1.5)));
