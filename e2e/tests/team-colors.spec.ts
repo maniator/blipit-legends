@@ -33,4 +33,23 @@ test.describe("Team colors", () => {
       .evaluate((el) => ({ overflow: el.scrollWidth - el.clientWidth }));
     expect(overflow).toBeLessThanOrEqual(0);
   });
+
+  test("explains an unreadable accent and keeps focus on the reset button", async ({ page }) => {
+    await resetAppState(page);
+    await page.getByTestId("home-manage-teams-button").click();
+    await page.getByTestId("manage-teams-create-button").click();
+
+    const section = page.getByTestId("team-colors-section");
+    const accent = page.getByTestId("ct-color-accent");
+    await page.getByTestId("ct-color-main").getByRole("radio", { name: "Crimson" }).check();
+    await accent.getByRole("radio", { name: "Crimson" }).check();
+    await expect(section.getByRole("status")).toContainText("hard to read");
+    await accent.getByRole("radio", { name: "White" }).check();
+    await expect(section.getByRole("status")).toBeEmpty();
+
+    const reset = page.getByTestId("custom-team-colors-reset");
+    await reset.press("Enter");
+    await expect(reset).toHaveAttribute("aria-disabled", "true");
+    await expect(reset).toBeFocused();
+  });
 });
