@@ -56,8 +56,8 @@ it("knows the teams and cities that the game makes up, and tells who leads and w
 it("has a call for a pinch runner at every base, and an answer to it", () => {
   const says = (by: Announcer, bank: readonly string[], base: string) =>
     bank
-      .filter((line) => line.startsWith("{ifRecorded}") || !line.includes("{"))
       .map((line) => line.replace(/\{if\w+\}/g, "").replace("{atBase}", base))
+      .filter((line) => !line.includes("{")) // What names a player or a team is not recorded.
       .filter((line) => library.find(by, line) === null);
   for (const base of ["first", "second", "third"])
     expect(says("play_by_play", PINCH_RUNNER, base)).toEqual([]);

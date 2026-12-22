@@ -105,7 +105,7 @@ export const PINCH_RUNNER_COLOR = [
   "{ifFaster}You don't make that move to stand still. {pitcher} has to keep an eye on that runner now.",
   "{ifRecorded}{ifFaster}You don't make that move to stand still.",
   "Once you come out, you're out. That's a move you only get to make once.",
-  "That's a cold start, Walt. You sit all game, and then you have to be ready to run.",
+  "{ifLate}That's a cold start, Walt. You sit all game, and then you have to be ready to run.",
 ];
 export const SHIFT_ON = [
   "The defense is on the move. {field} {field:are} putting on the shift.",
