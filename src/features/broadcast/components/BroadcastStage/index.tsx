@@ -7,11 +7,13 @@ import type {
   ManagerControls,
   ReplayControls,
 } from "@feat/broadcast/components/props";
+import ReplayWipe from "@feat/broadcast/components/ReplayWipe";
 import { scorebugView } from "@feat/broadcast/components/scorebugView";
 import { useBroadcastSettings } from "@feat/broadcast/components/settings";
 import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
 import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { Director } from "@feat/broadcast/director/Director";
+import { replaysFor } from "@feat/broadcast/director/replays";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
 import {
   autoQuality,
@@ -83,6 +85,14 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const sceneRef = React.useRef<BroadcastScene | null>(null);
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
+  const deciding = live.pendingDecision !== null;
+  const replayOptions = React.useRef({ pacing: settings.pacing, enabled: false, deciding });
+  replayOptions.current = {
+    pacing: settings.pacing,
+    // Someone who picked their own camera keeps it.
+    enabled: settings.replays && settings.camera === "auto",
+    deciding,
+  };
   const [director] = React.useState(() => {
     const seq = events[events.length - 1]?.seq ?? 0;
     const created = new Director(
@@ -94,6 +104,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
           if (cue.kind === "crowd")
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
+        onOver: (script) => replaysFor(script, replayOptions.current),
         onFlush: () => soundRef.current.onFlush(),
       },
       seq,
@@ -152,6 +163,34 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   React.useEffect(() => director.setPacing(settings.pacing), [director, settings.pacing]);
   React.useEffect(() => director.setPaused(paused), [director, paused]);
+
+  // Nothing holds up a manager, and nobody has to sit through a replay they did not ask for.
+  const autoReplay = show.clip?.kind === "auto";
+  const showingAgain = autoReplay || show.replayComing;
+  const wanted = replayOptions.current.enabled && !deciding;
+  React.useEffect(() => {
+    if (!wanted) director.dropAutoReplay();
+  }, [director, wanted, showingAgain]);
+  /** The press now under way took the picture back to live. */
+  const endedReplay = React.useRef(false);
+  React.useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const press = () => {
+      endedReplay.current = director.dropAutoReplay();
+    };
+    stage.addEventListener("pointerdown", press, true);
+    window.addEventListener("keydown", press, true);
+    return () => {
+      stage.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("keydown", press, true);
+    };
+  }, [director]);
+  // "Next play" during a replay means the next play, not the one after it.
+  const skip = () => {
+    if (!endedReplay.current) director.skip();
+    endedReplay.current = false;
+  };
   React.useEffect(() => {
     if (status.phase === "failed") onUnavailable(status.reason);
   }, [status, onUnavailable]);
@@ -229,15 +268,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     },
   });
 
-  const replay: ReplayControls | null = show.replaying
-    ? {
-        position: clip?.position ?? 0,
-        rate: clip?.rate ?? 0.5,
-        onSeek: (position) => director.seekReplay(position),
-        onRateChange: (rate) => director.setReplayRate(rate),
-        onExit: () => director.endReplay(),
-      }
-    : null;
+  const replay: ReplayControls | null =
+    show.replaying && !autoReplay
+      ? {
+          position: clip?.position ?? 0,
+          rate: clip?.rate ?? 0.5,
+          onSeek: (position) => director.seekReplay(position),
+          onRateChange: (rate) => director.setReplayRate(rate),
+          onExit: () => director.endReplay(),
+        }
+      : null;
 
   return (
     <>
@@ -255,6 +295,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             <progress max={1} value={status.progress || undefined} />
           </Loading>
         )}
+        {status.phase === "ready" && !reducedMotion && <ReplayWipe show={show} home={looks[1]} />}
         {status.phase === "ready" && (
           <BroadcastOverlay
             teams={looks}
@@ -264,11 +305,12 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             playback={{
               paused,
               onPausedChange,
-              onSkip: show.canSkip ? () => director.skip() : null,
+              onSkip: show.canSkip || autoReplay ? skip : null,
               onReplay: show.canReplay ? () => director.startReplay() : null,
               unfolding: show.unfolding,
             }}
             replay={replay}
+            autoReplay={autoReplay}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={
               floating.supported

@@ -341,11 +341,16 @@ export class Director {
     this.playClips(clips, "auto");
   }
 
-  /** Back to live at once if the broadcast itself chose this replay. Others stay. */
-  dropAutoReplay(): void {
-    if (this.coming) this.coming = null;
-    else if (this.replayState && this.clipKind === "auto") this.clearClips();
+  /**
+   * Back to live at once if the broadcast itself chose this replay. Others stay. Returns whether
+   * there was one.
+   */
+  dropAutoReplay(): boolean {
+    const showing = this.replayState !== null && this.clipKind === "auto";
+    if (!this.coming && !showing) return false;
+    this.clearClips();
     this.publish();
+    return true;
   }
 
   private emitCues(): void {

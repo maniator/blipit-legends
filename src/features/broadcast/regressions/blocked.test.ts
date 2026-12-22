@@ -10,6 +10,10 @@ import { filmGame, isShown, label } from "./games.testHelper";
 const CLOSE = new Set(["player_close", "face_close", "batter_close", "pitcher_close"]);
 /** Half the width of a body, in metres. */
 const BODY = 0.3;
+/** Height of a cap. A camera high above the wall looks over a player's head. */
+const HEAD = 2;
+/** What the close-up is about, metres above the ground. */
+const CHEST = 1.2;
 
 /** Reported by a review: close-ups that showed somebody else's back. */
 it.each([11, 42])(
@@ -29,14 +33,15 @@ it.each([11, 42])(
         new CameraRig(camera).update({ script, time, replaying: false }, "auto", 1 / 30);
         const { root, scale, pose } = sampleActor(subject, time);
         const [x, , z] = toWorld(root, scale, pose.pelvis);
-        const { x: cx, z: cz } = camera.position;
+        const { x: cx, y: height, z: cz } = camera.position;
         const length = Math.hypot(x - cx, z - cz);
         for (const other of script.actors) {
           if (other === subject || !isShown(other, time)) continue;
           const [ox, oz] = sampleRoot(other, time).at;
           const along = ((ox - cx) * (x - cx) + (oz - cz) * (z - cz)) / length;
           const aside = ((ox - cx) * (z - cz) - (oz - cz) * (x - cx)) / length;
-          if (along > 0 && along < length - 0.2 && Math.abs(aside) < BODY)
+          const line = height + ((CHEST - height) * along) / length;
+          if (along > 0 && along < length - 0.2 && line < HEAD && Math.abs(aside) < BODY)
             blocked.push(`${label(script, `${shot.subject}`, time)}: ${other.role}`);
         }
       });

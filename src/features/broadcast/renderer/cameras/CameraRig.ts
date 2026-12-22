@@ -11,7 +11,16 @@ interface View {
   script: PlayScript;
   time: number;
   replaying: boolean;
+  /** Seconds since this script or clip came on. */
+  elapsed?: number;
+  /** One camera for a whole clip, instead of any other. */
+  shot?: Omit<Shot, "t">;
 }
+
+/** A clip's own camera, set up for the moment the clip starts. */
+const clipShot = ({ shot, time, elapsed = time }: View): Shot | null =>
+  // Rounded, or the start would creep with every frame and look like a new shot.
+  shot ? { ...shot, t: Math.round((time - elapsed) * 1000) / 1000 } : null;
 
 const REPLAY_ANGLES: ShotKind[] = ["behind_plate", "infield_action", "infield_high"];
 /** Seconds a camera that stays on air takes to come back to the next pitch. */
@@ -63,11 +72,12 @@ export class CameraRig {
   update(view: View, mode: CameraMode, dt: number): void {
     if (mode === "free") return;
     const { script, time, replaying } = view;
-    const directed = shotAt(view);
-    const directing = mode === "auto" && !replaying;
+    const own = mode === "auto" ? clipShot(view) : null;
+    const directed = own ?? shotAt(view);
+    const directing = own !== null || (mode === "auto" && !replaying);
     let { kind } = directed;
     if (mode !== "auto") kind = mode;
-    else if (replaying) kind = REPLAY_ANGLES[script.event.seq % REPLAY_ANGLES.length];
+    else if (!directing) kind = REPLAY_ANGLES[script.event.seq % REPLAY_ANGLES.length];
     const shot: Shot = directing ? directed : { ...directed, kind, subject: "ball" };
 
     const upright = this.camera.aspect < 0.85;
@@ -75,7 +85,7 @@ export class CameraRig {
     const assignment = {
       script,
       shot,
-      until: directing ? until : Infinity,
+      until: directing && !own ? until : Infinity,
       upright,
       fresh: directing,
     };
@@ -91,7 +101,8 @@ export class CameraRig {
     if (kind !== this.kind || moved === null || moved > ONE_CAMERA) this.returning = 0;
     else if (handover) {
       this.drift = this.aim.map((v, i) => v - wanted[i]);
-      const picture = 2 * Math.tan((Math.max(this.aim[3], wanted[3]) * Math.PI) / 360) * this.metres;
+      const picture =
+        2 * Math.tan((Math.max(this.aim[3], wanted[3]) * Math.PI) / 360) * this.metres;
       this.returning = Math.hypot(...this.drift.slice(0, 3)) < SHORT_SWING * picture ? 1 : 0;
     }
     this.kind = kind;

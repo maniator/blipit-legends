@@ -405,3 +405,27 @@ describe("final card", () => {
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
   });
 });
+
+describe("a replay the broadcast shows by itself", () => {
+  it("is labelled, and leaves the controls where they are", () => {
+    const { update } = setup();
+    expect(screen.queryByTestId("replay-tag")).toBeNull();
+    update({}, { autoReplay: true });
+    expect(screen.getByTestId("replay-tag").textContent).toBe("Replay");
+    expect(screen.queryByTestId("replay-bar")).toBeNull();
+    expect(screen.getByTestId("broadcast-transport")).toBeTruthy();
+  });
+
+  it("can be turned off in the settings", () => {
+    const { props } = setup();
+    press(/settings/i);
+    fireEvent.click(screen.getByLabelText("Show replays automatically"));
+    expect(props.onSettingsChange).toHaveBeenCalledWith({ replays: false });
+  });
+
+  it("keeps the final card away until it is over", () => {
+    const { update } = setup({ gameOver: true }, { autoReplay: true });
+    update({ gameOver: true }, { autoReplay: true });
+    expect(screen.queryByTestId("broadcast-final")).toBeNull();
+  });
+});

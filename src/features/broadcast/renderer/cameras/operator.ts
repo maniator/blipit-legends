@@ -94,16 +94,12 @@ const contextAt = (
 /** The framings one camera has worked out for its present assignment, by sample number. */
 export class Operator {
   private readonly framings = new Map<number, Framing>();
-  /** Radians round the subject from the usual spot. */
-  private readonly side: number;
-
   private readonly station: Station | undefined;
 
   constructor(private readonly assignment: Assignment) {
     const { script, shot, until, fresh } = assignment;
     const planned = fresh ? script.shots.indexOf(shot) : -1;
-    this.station =
-      planned >= 0 ? castScript(script)[planned] : castShot(script, shot, { until });
+    this.station = planned >= 0 ? castScript(script)[planned] : castShot(script, shot, { until });
   }
 
   private framing(sample: number): Framing {

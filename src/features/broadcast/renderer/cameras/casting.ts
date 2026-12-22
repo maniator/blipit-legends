@@ -13,17 +13,20 @@ import { CAMERAS, STATIONS } from "./stations";
  */
 
 const LOOKS = 7;
-/** Somebody this far to the side of the line of sight still hides the subject, metres. */
-const IN_THE_WAY = 0.62;
-/** Half a dugout or a group of fans, which more people can stand in front of. */
+/** Half of a body in the way, and half of what it must not hide at the subject, metres. */
+const BODY = 0.34;
+const IN_THE_WAY = 0.36;
+/** Half a dugout, which more people can stand in front of. */
 const GROUP = 2.2;
 const HEAD = 2;
 /** Turned farther than this from the camera, a face starts to disappear, radians. */
 const THREE_QUARTER = 0.95;
 /** Seats nearer than this are the camera's own surroundings, metres. */
 const NEXT_DOOR = 25;
+/** From the wells, walls hide the seats beyond these: behind the plate and in the outfield. */
+const FROM_THE_WELLS = { nearest: 15, farthest: -60 };
 
-const COST = { blocked: 6, turned: 1, order: 0.12, again: 0.7, askew: 5, sameSide: 0.5 };
+const COST = { blocked: 9, turned: 1, order: 0.12, again: 0.7, askew: 5, sameSide: 0.5 };
 
 const angleBetween = (a: number, b: number): number =>
   Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -78,7 +81,7 @@ export const blockedShare = (
       if (along < 0.5 || along > metres - 0.25) return false;
       const aside = Math.abs((x - cx) * dz - (z - cz) * dx);
       const line = height + ((1.3 - height) * along) / metres;
-      return line < HEAD && (aside * metres) / along < margin;
+      return line < HEAD && aside < BODY + (margin * along) / metres;
     });
   });
   return hidden.length / looks.length;
@@ -107,7 +110,9 @@ const costOf = (
       const away = Math.hypot(at[0] - cx, at[1] - cz) * Math.hypot(at[0], at[1] + 20);
       const into = ((at[0] - cx) * at[0] + (at[1] - cz) * (at[1] + 20)) / away;
       const near = Math.hypot(at[0] - cx, at[1] - cz) < NEXT_DOOR;
-      cost += COST.askew * share * (near ? 2 : Math.max(0, 0.6 - into));
+      const { nearest, farthest } = FROM_THE_WELLS;
+      const hidden = station.startsWith("low_") && (at[1] > nearest || at[1] < farthest);
+      cost += COST.askew * share * (near || hidden ? 2 : Math.max(0, 0.6 - into));
     }
     // From across the field, a fielder coming in and throwing faces the camera.
     if (station.startsWith("high_") && at[0] * cx > 0) cost += COST.sameSide * share;

@@ -27,7 +27,8 @@ export const STATIONS = {
 export type Station = keyof typeof STATIONS;
 
 const SIDES = ["low_first", "low_third"] as const;
-const FACES: readonly Station[] = [...SIDES, "low_home", "tight_center"];
+/** The one up high is for when somebody stands in the way of all the others. */
+const FACES: readonly Station[] = [...SIDES, "low_home", "tight_center", "high_home"];
 
 /** Cameras that can take each picture, first choice first. Pictures missing here have one place. */
 export const CAMERAS: Partial<Record<ShotKind, readonly Station[]>> = {

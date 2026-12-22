@@ -9,7 +9,7 @@ import type {
   TimeOfDay,
 } from "@feat/broadcast/renderer/types";
 import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
+import type { CrowdReaction, PlayScript, Shot } from "@feat/broadcast/timeline/types";
 import {
   ACESFilmicToneMapping,
   PCFSoftShadowMap,
@@ -53,6 +53,9 @@ export interface SceneFrame {
   script: PlayScript;
   time: number;
   replaying: boolean;
+  /** Set for clips: how long this one has been on, and its own camera if it has one. */
+  elapsed?: number;
+  shot?: Omit<Shot, "t">;
 }
 
 /** Sharpest and softest picture per level, in device pixels per CSS pixel. */

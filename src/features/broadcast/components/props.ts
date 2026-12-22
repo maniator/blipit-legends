@@ -79,6 +79,8 @@ export interface BroadcastOverlayProps {
   playback: PlaybackControls;
   /** Set while a replay is on screen. */
   replay: ReplayControls | null;
+  /** The broadcast is showing a play again by itself; the usual controls stay. */
+  autoReplay?: boolean;
   fullscreen: FullscreenControls;
   /** Null where the browser cannot float the game. */
   floating: FloatingControls | null;

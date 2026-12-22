@@ -3,6 +3,7 @@ import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/p
 
 import type { Assembly } from "./assemble";
 import type { Cosmetic } from "./cosmetic";
+import { cosmeticFor } from "./cosmetic";
 import type { Occasion } from "./coverage";
 import { coverContact, coverTrot, coverWait } from "./coverage";
 import type { Delivery } from "./pitchSequence";
@@ -33,9 +34,11 @@ export const directBuildUp = (
       : kind === "same_batter"
         ? "between_pitches"
         : "break";
-  const looks = coverWait(before, { occasion, seconds: live, vary });
+  // The crew's own choices, so that cutting differently never changes what the players do.
+  const cuts = cosmeticFor(`cuts:${vary.next()}`);
+  const looks = coverWait(before, { occasion, seconds: live, vary: cuts });
   // Nobody cuts to a metronome.
-  const shares = looks.map(() => vary.range(0.75, 1.25));
+  const shares = looks.map(() => cuts.range(0.75, 1.25));
   const whole = shares.reduce((sum, share) => sum + share, 0);
   let t = 0;
   looks.forEach((look, i) => {
@@ -100,7 +103,7 @@ const boothOpening = (kind: Assembly["kind"]) => {
 };
 
 /** Seconds after contact to look at the outfielder, and before a home run lands to look away. */
-const CHASE = { after: 1.7, leaves: 1.1 };
+const CHASE = { after: 2.4, leaves: 1.1 };
 
 /** Follow the ball once it is hit. */
 export const directContact = (

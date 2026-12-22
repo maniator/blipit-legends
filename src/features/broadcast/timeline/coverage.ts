@@ -62,7 +62,7 @@ const lookAway = (state: State, vary: Cosmetic): Look => {
 };
 
 /** Seconds it takes to see two people properly. */
-const TWO_LOOKS = 5.4;
+const TWO_LOOKS = 6.2;
 
 export type Occasion = "break" | "new_batter" | "between_pitches" | "stretch";
 

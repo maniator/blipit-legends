@@ -74,7 +74,7 @@ const FIGURES: Record<FigureSize, readonly [tall: number, middle: number]> = {
 const UPRIGHT_FIGURES: typeof FIGURES = {
   full: [2.5, 1.05],
   waist: [1.35, 1.38],
-  face: [0.9, 1.6],
+  face: [1.05, 1.5],
 };
 
 /** One person through a long lens, with a little more room on the side they look toward. */
@@ -97,7 +97,7 @@ const figure = (
   const metres = Math.hypot(dx, dz);
   const [rx, rz] = [-dz / metres, dx / metres];
   const looks = Math.sin(subjectYaw) * rx + Math.cos(subjectYaw) * rz;
-  const room = looks * height * (upright ? 0.04 : 0.16);
+  const room = looks * height * (upright ? 0.04 : 0.12);
   return {
     position,
     target: [at[0] + rx * room, Math.max(0.5, y), at[2] + rz * room],
