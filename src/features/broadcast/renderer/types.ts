@@ -1,6 +1,7 @@
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
 import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
+import type { Physique } from "@feat/broadcast/timeline/physique";
 import type { CrowdReaction, Pacing } from "@feat/broadcast/timeline/types";
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
@@ -19,9 +20,13 @@ export interface TeamLook {
 }
 
 export interface CharacterSpec {
-  /** Stable identity. Appearance is derived from this and nothing else. */
+  /** Stable identity. Looks come from this, the body below and who the teammates are. */
   id: string;
+  /** Only here while things are made ready; not worth fetching a face for. */
+  passing?: boolean;
   kind: "player" | "umpire" | "coach";
+  /** Size and build; an average athlete when left out. */
+  physique?: Physique;
   look: TeamLook | null;
   jerseyName: string;
   jerseyNumber: string;
@@ -58,6 +63,13 @@ export interface FaceCue {
   time: number;
 }
 
+export interface BatCarry {
+  /** Presentation seconds. */
+  time: number;
+  /** How fast its holder moves over the ground, in metres a second. */
+  pace: number;
+}
+
 export interface Character {
   /** Add to the scene; position and rotation.y are set by the scene runner. */
   object: Object3D;
@@ -66,13 +78,20 @@ export interface Character {
   applyPose(pose: SolvedPose): void;
   /**
    * Show or hide the bat, held in the bottom hand along the pose's bat direction. `hand` is the
-   * bottom hand; without it, the hand nearer the knob.
+   * bottom hand; without it, the hand nearer the knob. `carry` says how it is carried, so that it
+   * hangs beside the leg of someone at rest; without it, that happens at once.
    */
-  setBat(direction: readonly [number, number, number] | null, hand?: "l" | "r"): void;
+  setBat(
+    direction: readonly [number, number, number] | null,
+    hand?: "l" | "r",
+    carry?: BatCarry,
+  ): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** Pick a level of detail for the distance from the camera in metres. */
   setDistance(metres: number): void;
+  /** True once someone built with a borrowed face could be built again with their own. */
+  outdated?(): boolean;
   dispose(): void;
 }
 
@@ -82,7 +101,18 @@ export interface CharacterLibrary {
   dispose(): void;
 }
 
+/** People are named by their stable `CharacterSpec` ids. */
+export interface TeamRoster {
+  everyone: readonly string[];
+  /** Of those, the relievers, who are out of sight until they are called. */
+  bullpen?: readonly string[];
+  /** Needed for the first picture. */
+  playing: readonly string[];
+}
+
 export type LoadCharacterLibrary = (options: {
+  /** Lets teammates get different faces, and only the faces of this game be fetched. */
+  rosters?: readonly TeamRoster[];
   quality: QualityLevel;
   baseUrl: string;
   /** Fetch only these faces, for a picture of a few known people. */

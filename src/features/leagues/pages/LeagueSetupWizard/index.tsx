@@ -4,6 +4,7 @@ import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAd
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
 import { generateLeagueTeams } from "@feat/league/autogen/generateLeagueTeams";
 import { createSeason, quickStart } from "@feat/league/storage/leagueStore";
+import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import { useActiveSeason } from "@feat/leagues/hooks/useActiveSeason";
 import ModalShell from "@shared/components/ModalShell";
 import StatusBanner from "@shared/components/StatusBanner";
@@ -26,11 +27,8 @@ import {
   wizardReducer,
 } from "../../wizard/wizardReducer";
 import {
-  AbandonDialog,
-  AbandonDialogActions,
   ActionButton,
   CheckboxRow,
-  DangerButton,
   DisabledBadge,
   ErrorList,
   ErrorText,
@@ -480,22 +478,10 @@ function LeagueSetupWizardInner(): React.ReactElement {
 
   const [creating, setCreating] = React.useState(false);
   const [createError, setCreateError] = React.useState<string | null>(null);
-  const [showAbandonDialog, setShowAbandonDialog] = React.useState(false);
-  const abandonDialogRef = React.useRef<HTMLDialogElement>(null);
 
   React.useEffect(() => {
     saveWizardState(state);
   }, [state]);
-
-  React.useEffect(() => {
-    const dialog = abandonDialogRef.current;
-    if (!dialog) return;
-    if (showAbandonDialog) {
-      if (!dialog.open) dialog.showModal();
-    } else {
-      if (dialog.open) dialog.close();
-    }
-  }, [showAbandonDialog]);
 
   const handleClose = React.useCallback(() => {
     navigate(-1);
@@ -608,58 +594,20 @@ function LeagueSetupWizardInner(): React.ReactElement {
 
   if (!loading && activeSeason !== null) {
     const continueAction = (
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
         <ActionButton type="button" onClick={() => navigate(`/leagues/${activeSeason.id}`)}>
           Continue current season
         </ActionButton>
-        <DangerButton type="button" onClick={() => setShowAbandonDialog(true)}>
-          Abandon season
-        </DangerButton>
+        <AbandonSeasonButton season={activeSeason} />
       </div>
     );
 
     return (
-      <>
-        <div data-testid="league-setup-wizard" style={{ padding: "24px" }}>
-          <StatusBanner variant="warn" title="Active season in progress" action={continueAction}>
-            You already have an active season. Finish or abandon it before creating a new one.
-          </StatusBanner>
-        </div>
-
-        <AbandonDialog
-          ref={abandonDialogRef}
-          role="alertdialog"
-          aria-labelledby="abandon-title"
-          aria-describedby="abandon-desc"
-        >
-          <h2 id="abandon-title" style={{ margin: "0 0 12px" }}>
-            Abandon &apos;{activeSeason.name}&apos;?
-          </h2>
-          <p id="abandon-desc" style={{ margin: 0 }}>
-            In-flight games are kept for reference but the season won&apos;t continue. This cannot
-            be undone.
-          </p>
-          <AbandonDialogActions>
-            <SecondaryButton type="button" onClick={() => setShowAbandonDialog(false)}>
-              Cancel
-            </SecondaryButton>
-            <DangerButton
-              type="button"
-              onClick={async () => {
-                if (!activeSeason) return;
-                const db = await getDb();
-                const seasonDoc = await db.seasons.findOne(activeSeason.id).exec();
-                if (seasonDoc) {
-                  await seasonDoc.patch({ status: "abandoned", completedAt: Date.now() });
-                }
-                setShowAbandonDialog(false);
-              }}
-            >
-              Abandon
-            </DangerButton>
-          </AbandonDialogActions>
-        </AbandonDialog>
-      </>
+      <div data-testid="league-setup-wizard" style={{ padding: "24px" }}>
+        <StatusBanner variant="warn" title="Active season in progress" action={continueAction}>
+          You already have an active season. Finish or abandon it before creating a new one.
+        </StatusBanner>
+      </div>
     );
   }
 

@@ -9,6 +9,7 @@ import type { BoothBeat, Pacing } from "@feat/broadcast/timeline/types";
 import { customTeamToPlayerOverrides } from "@feat/customTeams/adapters/customTeamAdapter";
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 
 import type { TeamWithRoster } from "@storage/types";
 import { makeState } from "@test/helpers/gameplay";
@@ -64,8 +65,6 @@ const TIME: Record<BoothBeat, number> = {
   stretch: 8,
   final: 25,
 };
-
-const isMove = ({ kind }: PlayEvent) => kind === "pitching_change" || kind === "pinch_hitter";
 
 /** Beats the director raises for one play, in the order they air. */
 export const beatsFor = (event: PlayEvent, newBatter: boolean): BoothBeat[] => {
@@ -124,7 +123,7 @@ export const narrate = (
         beat,
         event,
         presented: revealed ? event.after : event.before,
-        available: (isMove(event) ? TIME.substitution : TIME[beat]) * pace,
+        available: (isSubstitution(event) ? TIME.substitution : TIME[beat]) * pace,
         style,
         significance: significanceOf(event),
         ...(withBall ? { ball: ballFor(event) } : {}),

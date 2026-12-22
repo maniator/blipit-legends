@@ -16,6 +16,18 @@ const BESIDE = 4;
 /** Closer to a bag than this, someone is there to guard it. */
 const AT_BAG = 3;
 
+/** Metres a fielder edges toward the ball, and how much room they leave whoever runs by. */
+const DRIFT = 0.85;
+const RUNNERS_ROOM = 1.2;
+
+/** Whether anybody runs the bases past this spot from now on. */
+const inTheWay = (draft: ScriptDraft, spot: GroundPoint, from: number): boolean =>
+  [...draft.actors.values()].some(
+    ({ track }) =>
+      /^(batter|runner_)/.test(track.role) &&
+      track.path.some(({ t, at }) => t >= from && distance(at, spot) < RUNNERS_ROOM),
+  );
+
 /** Everyone answers a little apart from the others. */
 const stagger = (i: number): number => ((i * 5) % 9) * 0.12;
 
@@ -44,14 +56,18 @@ export const watchPlay = (
     const t = Math.max(contactAt + REACT, actor.arrival, last.t0) + stagger(i) / 2;
     if (!WAITING.has(last.motion) || t > until - 1) return;
     const ball = ballSpot(draft, t);
-    if (!ball || distance(ball, actor.where(t).at) < 0.5) return;
-    const far = distance(ball, actor.where(t).at) > BESIDE;
+    const { at } = actor.where(t);
+    if (!ball || distance(ball, at) < 0.5) return;
+    const away = distance(ball, at);
+    const far = away > BESIDE;
     const turned = far ? actor.face(t, ball) : t;
     actor.loop("field_watch", t);
     // Whoever guards a bag stays at it.
-    const guards = BASES.some((bag) => distance(bag, actor.where(t).at) < AT_BAG);
+    const guards = BASES.some((bag) => distance(bag, at) < AT_BAG);
     const free = last.motion === "field_ready" && !guards && position !== "P" && position !== "C";
-    if (far && free && turned + 2 < until) actor.play("field_drift", turned + 0.4, "field_watch");
+    if (!far || !free || turned + 2 >= until) return;
+    const [x, z] = [0, 1].map((k) => at[k] + ((ball[k] - at[k]) * DRIFT) / away);
+    if (!inTheWay(draft, [x, z], turned)) actor.play("field_drift", turned + 0.4, "field_watch");
   });
 };
 

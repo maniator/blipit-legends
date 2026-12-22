@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import { getTotalGameDays } from "@feat/leagues/utils/seasonPresets";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -149,6 +150,28 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
     );
   }
 
+  const pastSeasons = historicalSeasons.length > 0 && (
+    <PastSeasonsDetails data-testid="hub-past-seasons">
+      <summary>Past seasons ({historicalSeasons.length})</summary>
+      <SeasonList>
+        {historicalSeasons.map((s) => (
+          <SeasonListItem key={s.id}>
+            <SeasonItemLink
+              href={`/leagues/${s.id}`}
+              onClick={(e: React.MouseEvent) => {
+                e.preventDefault();
+                navigate(`/leagues/${s.id}`);
+              }}
+            >
+              {s.name}
+            </SeasonItemLink>
+            <SeasonItemMeta>{s.status}</SeasonItemMeta>
+          </SeasonListItem>
+        ))}
+      </SeasonList>
+    </PastSeasonsDetails>
+  );
+
   // State 5 — Zero active + N historical
   if (!activeSeason && historicalSeasons.length > 0) {
     const lastSeason = historicalSeasons[0];
@@ -180,9 +203,11 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             }}
             data-testid="hub-view-champion"
           >
-            View champion: {lastSeason.name}
+            {lastSeason.status === "complete" ? "View champion" : "View last season"}:{" "}
+            {lastSeason.name}
           </SecondaryLink>
         </SectionActions>
+        {historicalSeasons.length > 1 && pastSeasons}
       </PageContainer>
     );
   }
@@ -231,29 +256,10 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
               >
                 View teams
               </SecondaryLink>
+              <AbandonSeasonButton season={activeSeason} />
             </SectionActions>
 
-            {historicalSeasons.length > 0 && (
-              <PastSeasonsDetails data-testid="hub-past-seasons">
-                <summary>Past seasons ({historicalSeasons.length})</summary>
-                <SeasonList>
-                  {historicalSeasons.map((s) => (
-                    <SeasonListItem key={s.id}>
-                      <SeasonItemLink
-                        href={`/leagues/${s.id}`}
-                        onClick={(e: React.MouseEvent) => {
-                          e.preventDefault();
-                          navigate(`/leagues/${s.id}`);
-                        }}
-                      >
-                        {s.name}
-                      </SeasonItemLink>
-                      <SeasonItemMeta>{s.status}</SeasonItemMeta>
-                    </SeasonListItem>
-                  ))}
-                </SeasonList>
-              </PastSeasonsDetails>
-            )}
+            {pastSeasons}
           </SectionCard>
         </HubGrid>
       </PageContainer>

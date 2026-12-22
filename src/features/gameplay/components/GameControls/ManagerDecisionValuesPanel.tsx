@@ -306,7 +306,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                   <DecisionToggleRow>
                     <label htmlFor="ibb-enabled">
                       Intentional walk (IBB)
-                      <TouchTooltip label="Offer / attempt intentional walk: 1st base open, 2 outs, late inning, close game." />
+                      <TouchTooltip label="Offer / attempt intentional walk while fielding: 1st base open, 2 outs, late inning, close game." />
                     </label>
                     <input
                       id="ibb-enabled"
