@@ -1,5 +1,3 @@
-import type { PitchLocation } from "@feat/gameplay/context/index";
-
 import { BALL_RADIUS, type Vec3 } from "./geometry";
 
 /** Height of an athlete whose scale is 1, metres. */
@@ -21,7 +19,11 @@ const LOWEST = BALL_RADIUS * 2;
  * Where a pitch is in the ballpark, in metres. The zone follows the batter: -1 to 1 is from
  * the knees to the chest of the hitter in the box, however tall they are.
  */
-export const pitchPoint = ({ x, y }: PitchLocation, heightScale: number, z: number): Vec3 => {
+export const pitchPoint = (
+  { x, y }: { x: number; y: number },
+  heightScale: number,
+  z: number,
+): Vec3 => {
   const height = REFERENCE_HEIGHT * heightScale;
   const middle = ((ZONE_TOP + ZONE_BOTTOM) / 2) * height;
   // Touching the top or the bottom is enough as well.
