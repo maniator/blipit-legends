@@ -63,7 +63,8 @@ const DecisionPanel: React.FunctionComponent<Props> = ({ strategy }) => {
         return;
       switch (action) {
         case "steal":
-          dispatch({ type: "steal_attempt", payload });
+          // The runner, and so the odds, may have changed since the notification was sent.
+          dispatch({ type: "steal_attempt", payload: currentPendingDecision });
           break;
         case "bunt":
           dispatch({ type: "bunt_attempt", payload });

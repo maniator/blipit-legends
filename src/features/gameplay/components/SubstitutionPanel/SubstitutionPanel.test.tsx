@@ -180,6 +180,23 @@ describe("SubstitutionPanel", () => {
       kind: "batter",
       lineupIdx: 1,
       benchPlayerId: "b2",
+      runnerId: "p2",
     });
+    // Choosing a runner leaves the choice of hitter alone.
+    expect(screen.getByLabelText("Bench player to bring in")).toHaveValue("b1");
+  });
+
+  it("never moves on to another runner by itself when the chosen one leaves the bases", async () => {
+    const onSubstitute = vi.fn();
+    const props = { ...defaultProps, onSubstitute };
+    const { rerender } = render(<SubstitutionPanel {...props} runnerIds={["p2", null, "p3"]} />);
+    rerender(<SubstitutionPanel {...props} runnerIds={["p2", null, null]} />);
+    const send = screen.getByRole("button", { name: "Send In to Run" });
+    expect(send).toBeDisabled();
+    const runner = screen.getByLabelText("Runner to replace");
+    expect(runner).toHaveDisplayValue("Choose a runner");
+    await userEvent.selectOptions(runner, "p2");
+    await userEvent.click(send);
+    expect(onSubstitute).toHaveBeenCalledWith(expect.objectContaining({ runnerId: "p2" }));
   });
 });

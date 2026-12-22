@@ -120,6 +120,8 @@ export const handleDecisionsAction = (
         reason?: string;
         /** The managed team's strategy, for the steal odds of a pinch runner. */
         strategy?: Strategy;
+        /** Set when the substitute is meant to run: nothing happens once this player is off base. */
+        runnerId?: string;
       };
       const { teamIdx, kind } = p;
       const getPlayerName = (id: string): string =>
@@ -139,6 +141,13 @@ export const handleDecisionsAction = (
         const oldPlayerId = state.lineupOrder[teamIdx][lineupIdx];
         // No-reentry: refuse if bench player was already substituted out.
         if (state.substitutedOut[teamIdx].includes(benchPlayerId)) {
+          return state;
+        }
+        // Whoever replaces a player on base takes over that base, as a pinch runner.
+        const base =
+          state.atBat === teamIdx ? (state.baseRunnerIds ?? []).indexOf(oldPlayerId) : -1;
+        const runs = base >= 0 && Boolean(state.baseLayout[base]);
+        if (p.runnerId && (!runs || p.runnerId !== oldPlayerId)) {
           return state;
         }
         const newLineup = [...state.lineupOrder[teamIdx]];
@@ -161,10 +170,6 @@ export const handleDecisionsAction = (
         ];
         const reasonSuffix = p.reason ? ` (${p.reason})` : "";
         const teamName = state.teamLabels[teamIdx];
-        // Whoever replaces a player on base takes over that base, as a pinch runner.
-        const base =
-          state.atBat === teamIdx ? (state.baseRunnerIds ?? []).indexOf(oldPlayerId) : -1;
-        const runs = base >= 0 && Boolean(state.baseLayout[base]);
         log(
           runs
             ? `${teamName}: ${getPlayerName(benchPlayerId)} in to run for ${getPlayerName(oldPlayerId)} at ${BASE_NAMES[base]}${reasonSuffix}.`

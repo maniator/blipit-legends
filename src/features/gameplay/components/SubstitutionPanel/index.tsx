@@ -17,7 +17,7 @@ import {
 } from "./styles";
 
 type SubstitutePayload =
-  | { kind: "batter"; lineupIdx: number; benchPlayerId: string }
+  | { kind: "batter"; lineupIdx: number; benchPlayerId: string; runnerId?: string }
   | { kind: "pitcher"; pitcherIdx: number };
 
 /** Role eligibility for a pitcher: SP = starter, RP = reliever, SP/RP = both. */
@@ -128,10 +128,16 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
     const lineupIdx = id ? lineupOrder.indexOf(id) : -1;
     return id && lineupIdx >= 0 ? [{ id, base, lineupIdx }] : [];
   });
-  // The lead runner is the usual one to replace. A runner who has left the bases no longer counts.
-  const [selectedRunnerId, setSelectedRunnerId] = React.useState<string | null>(null);
-  const selectedRunner =
-    runners.find(({ id }) => id === selectedRunnerId) ?? runners[runners.length - 1];
+  // The lead runner is the usual one to replace. The game may go on while the panel is open, and a
+  // substitution is final, so once that runner has left the bases the manager chooses again.
+  const [selectedRunnerId, setSelectedRunnerId] = React.useState(
+    runners[runners.length - 1]?.id ?? "",
+  );
+  const selectedRunner = runners.find(({ id }) => id === selectedRunnerId);
+  const [chosenPinchRunnerId, setChosenPinchRunnerId] = React.useState("");
+  const pinchRunnerId = eligibleBench.includes(chosenPinchRunnerId)
+    ? chosenPinchRunnerId
+    : (eligibleBench[0] ?? "");
   const currentPitcherId = rosterPitchers[activePitcherIdx] ?? "";
   // Only show reliever-eligible pitchers that haven't been substituted out.
   const availablePitcherOptions = rosterPitchers
@@ -158,11 +164,12 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   };
 
   const handleRunnerSub = () => {
-    if (!selectedRunner || !selectedBenchId) return;
+    if (!selectedRunner || !pinchRunnerId) return;
     onSubstitute({
       kind: "batter",
       lineupIdx: selectedRunner.lineupIdx,
-      benchPlayerId: selectedBenchId,
+      benchPlayerId: pinchRunnerId,
+      runnerId: selectedRunner.id,
     });
   };
 
@@ -219,17 +226,18 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
         )}
       </Section>
 
-      {hasBench && selectedRunner && (
+      {hasBench && runners.length > 0 && (
         <Section>
           <SectionTitle>Pinch Runner</SectionTitle>
           <Row>
             <SelectField
-              value={selectedRunner.id}
+              value={selectedRunner?.id ?? ""}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
                 setSelectedRunnerId(e.target.value)
               }
               aria-label="Runner to replace"
             >
+              {!selectedRunner && <option value="">Choose a runner</option>}
               {runners.map(({ id, base }) => (
                 <option key={id} value={id}>
                   {BASE_NAMES[base]}: {getRunnerLabel(id, playerOverrides)}
@@ -237,9 +245,9 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
               ))}
             </SelectField>
             <SelectField
-              value={selectedBenchId}
+              value={pinchRunnerId}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-                setSelectedBenchId(e.target.value)
+                setChosenPinchRunnerId(e.target.value)
               }
               aria-label="Bench player to run"
             >
@@ -249,7 +257,7 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
                 </option>
               ))}
             </SelectField>
-            <ActionButton type="button" onClick={handleRunnerSub}>
+            <ActionButton type="button" onClick={handleRunnerSub} disabled={!selectedRunner}>
               Send In to Run
             </ActionButton>
           </Row>

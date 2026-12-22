@@ -719,6 +719,12 @@ describe("handleDecisionsAction — pinch runner", () => {
     expect(runFor(next, { benchPlayerId: "slow" })).toBe(next);
   });
 
+  it("spends nobody when the runner has already left the bases", () => {
+    const gone = onFirst({ baseLayout: [0, 0, 0], baseRunnerIds: [null, null, null] });
+    expect(runFor(gone, { runnerId: "slow" })).toBe(gone);
+    expect(runFor(onFirst(), { runnerId: "slow" }).baseRunnerIds[0]).toBe("fast");
+  });
+
   it("gives a waiting steal the new runner's odds", () => {
     const pendingDecision = { kind: "steal", base: 0, successPct: 63 } as const;
     const next = runFor(onFirst({ pendingDecision }), { strategy: "balanced" });
