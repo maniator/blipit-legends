@@ -214,7 +214,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
         {wonSeasons.length > 0 && (
           <section aria-labelledby="champions">
             <SectionHeading id="champions">Your champions</SectionHeading>
-            <ChampionBanners seasons={wonSeasons} roomForNext />
+            <ChampionBanners seasons={wonSeasons} playOnAfter={lastSeason} />
           </section>
         )}
         {/* Won seasons already have a banner that opens them. */}

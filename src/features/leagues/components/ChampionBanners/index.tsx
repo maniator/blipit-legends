@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { seasonLineOf } from "@blipit/league";
 import type { SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { formatRecord } from "@feat/leagues/components/SeasonRecap/format";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
@@ -10,6 +11,7 @@ import { teamColorsOf, textOn } from "@shared/utils/teamColors";
 
 import type { TeamRecord } from "@storage/types";
 
+import NextChampionBanner from "./NextChampionBanner";
 import {
   Banner,
   BannerDate,
@@ -17,15 +19,14 @@ import {
   BannerRecord,
   BannerSeason,
   BannerTeam,
-  EmptyBanner,
   Rafters,
 } from "./styles";
 
 type Props = {
   /** Newest first. Seasons without a champion are left out. */
   seasons: SeasonRecord[];
-  /** Whether an empty spot waits for the next champion. */
-  roomForNext?: boolean;
+  /** The season whose league can play on: an empty spot in front starts its next one. */
+  playOnAfter?: SeasonRecord;
 };
 
 const dateOf = ({ completedAt, createdAt }: SeasonRecord): string =>
@@ -36,7 +37,7 @@ const dateOf = ({ completedAt, createdAt }: SeasonRecord): string =>
   });
 
 /** A banner in the rafters for every season that was won. */
-const ChampionBanners: React.FunctionComponent<Props> = ({ seasons, roomForNext = false }) => {
+const ChampionBanners: React.FunctionComponent<Props> = ({ seasons, playOnAfter }) => {
   const query = React.useMemo(
     () => ({ selector: { id: { $in: seasons.flatMap((s) => s.championTeamId ?? []) } } }),
     [seasons],
@@ -50,16 +51,12 @@ const ChampionBanners: React.FunctionComponent<Props> = ({ seasons, roomForNext 
   if (loading) return null;
 
   const championById = new Map(champions.map((team) => [team.id, team]));
+  const leagueIds = new Set(seasons.map((season) => seasonLineOf(season).firstSeasonId));
   const clubById = new Map(clubs.map((club) => [club.id, club]));
 
   return (
     <Rafters data-testid="champion-banners">
-      {roomForNext && (
-        <li>
-          <EmptyBanner>Who’s next?</EmptyBanner>
-          <BannerSeason>Next season</BannerSeason>
-        </li>
-      )}
+      {playOnAfter && <NextChampionBanner season={playOnAfter} namesLeague={leagueIds.size > 1} />}
       {seasons.map((season) => {
         const champion = championById.get(season.championTeamId ?? "");
         if (!champion) return null;

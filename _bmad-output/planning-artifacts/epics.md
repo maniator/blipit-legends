@@ -1084,6 +1084,12 @@ A player's feedback, passed on by the owner on 2026-12-22: "widen the naming poo
 - **Done when:** New teams never have the same last name twice, and teams made together use every last name once before one comes back. Nobody is called Adam Adams or like a famous player. League and single teams share one list, of names that the recorded announcers know. First names go from 68 to 245. Saved teams keep their names.
 - **Then:** 201 more last names, for 300 in all. Each comes in with its recordings, in batches, with the announcers' work (Epic 14).
 
+### Story 19.34: The empty champion banner starts the next season
+
+The owner on 2026-12-22, about "Who's next?" on the leagues page: it "looks like a cta", but a tap did nothing. And about the 16 teams: "Divisions drawn at random every season? Or does it stay in season 2 onwards?"
+
+- **Done when:** A tap on the banner starts that league's next season, as "Play season 2" (19.27) does, and it names the league when the banners are of several. It isn't there when no season can follow. The setup says that divisions are drawn once and kept.
+
 ## Epic 20: Extra 3D features
 
 Approved ideas that were set aside for hit locations and fielding (17.3). Those are in, so highlights are being built again, and photo mode after them, because they change the same files. Next big moment runs the game ahead, so it waits for the new engine instead of being built twice. Photo mode and Next big moment each have a branch with the work so far, about 680 commits behind `master`, so their first step is merging `master`.
