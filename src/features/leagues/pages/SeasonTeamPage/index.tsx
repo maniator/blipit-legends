@@ -7,13 +7,13 @@ import type {
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import { seasonPlayerPath } from "@feat/leagues/utils/leaguePaths";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
 import StatusPill from "@shared/components/StatusPill";
 import { useNavigate, useParams } from "react-router";
-import { useLiveRxQuery } from "rxdb/plugins/react";
 
 import { PageTitle, PitcherList, PitcherName, PitcherRole, PitcherRow, PlayerLink, RecordLine, ResultChip, ResultsTable, ResultsTd, ResultsTh, ResultsTr, SectionHeading } from "./styles"; // prettier-ignore
 
@@ -55,14 +55,9 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     [seasonId, seasonTeamId],
   );
 
-  const { results: gameResults, loading: gamesLoading } = useLiveRxQuery<SeasonGameRecord>({
-    collection: "seasonGames",
-    query: gamesQuery,
-  });
-
-  const games = React.useMemo(
-    () => gameResults.map((d) => d.toJSON() as unknown as SeasonGameRecord),
-    [gameResults],
+  const { records: games, loading: gamesLoading } = useStoredRecords<SeasonGameRecord>(
+    "seasonGames",
+    gamesQuery,
   );
 
   const playerStateQuery = React.useMemo(
@@ -72,16 +67,8 @@ const SeasonTeamPageInner: React.FunctionComponent = () => {
     [seasonId, seasonTeamId],
   );
 
-  const { results: playerStateResults, loading: playerStatesLoading } =
-    useLiveRxQuery<SeasonPlayerStateRecord>({
-      collection: "seasonPlayerState",
-      query: playerStateQuery,
-    });
-
-  const playerStates = React.useMemo(
-    () => playerStateResults.map((d) => d.toJSON() as unknown as SeasonPlayerStateRecord),
-    [playerStateResults],
-  );
+  const { records: playerStates, loading: playerStatesLoading } =
+    useStoredRecords<SeasonPlayerStateRecord>("seasonPlayerState", playerStateQuery);
 
   const teamRecord = React.useMemo<SeasonTeamRecord | null>(
     () => seasonTeams.find((t) => t.id === seasonTeamId) ?? null,

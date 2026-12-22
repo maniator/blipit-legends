@@ -21,13 +21,13 @@ import {
 import { usePlayerGameRows } from "@feat/careerStats/pages/PlayerCareerPage/usePlayerCareerData";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/SeasonContext";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import type { SeasonPlayerLocationState } from "@feat/leagues/utils/leaguePaths";
 import { seasonPlayerPath, seasonTeamPath } from "@feat/leagues/utils/leaguePaths";
 import { seasonTeamName, seasonTeamPlayers } from "@feat/leagues/utils/seasonTeam";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
 import { useLocation, useNavigate, useParams } from "react-router";
-import { useLiveRxQuery } from "rxdb/plugins/react";
 
 import type { TeamPlayer } from "@storage/types";
 
@@ -44,13 +44,9 @@ const PlayerStats: React.FunctionComponent<{
     () => ({ selector: { seasonId, status: "completed" as const } }),
     [seasonId],
   );
-  const { results, loading: gamesLoading } = useLiveRxQuery<SeasonGameRecord>({
-    collection: "seasonGames",
+  const { records: games, loading: gamesLoading } = useStoredRecords<SeasonGameRecord>(
+    "seasonGames",
     query,
-  });
-  const games = React.useMemo(
-    () => results.map((doc) => doc.toJSON() as unknown as SeasonGameRecord),
-    [results],
   );
   const shared = {
     loading: rowsLoading || gamesLoading,
@@ -67,7 +63,7 @@ const PlayerStats: React.FunctionComponent<{
       battingRows={rowsOfSeason(battingRows, games)}
       pitchingRows={rowsOfSeason(pitchingRows, games)}
       totalsLabel="Season Totals"
-      emptyText="No games played this season yet."
+      emptyText="No stats yet this season."
       gameDays={new Map(games.map(({ id, gameDay }) => [id, gameDay + 1]))}
     />
   );

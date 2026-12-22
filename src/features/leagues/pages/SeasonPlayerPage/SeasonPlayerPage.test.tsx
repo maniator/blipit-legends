@@ -194,7 +194,7 @@ describe("SeasonPlayerPage", () => {
 
     expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
     expect(screen.getByText(position)).toBeInTheDocument();
-    expect(await screen.findByText("No games played this season yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No stats yet this season.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Back to Gumbo Nibblers" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(seasonTeamPath(SEASON, TEAM)));
@@ -226,6 +226,19 @@ describe("SeasonPlayerPage", () => {
     const [career, careerLog] = tables();
     expect(career[1].slice(0, 3)).toEqual(["4", "40", "18"]);
     expect(careerLog[0][0]).toBe("Date");
+  });
+
+  it("never says that nothing is there while it is still looking", async () => {
+    await addSeasonGame("sg_1", 0, "completed");
+    await addStats("sg_1", 1, 7);
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => seen.push(document.body.textContent ?? ""));
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    open(zion);
+    await screen.findByText("Season Totals");
+    observer.disconnect();
+    expect(seen.join()).toContain("Season Totals");
+    expect(seen.join()).not.toMatch(/not found|No stats yet/);
   });
 
   it("shows a pitcher's pitching", async () => {

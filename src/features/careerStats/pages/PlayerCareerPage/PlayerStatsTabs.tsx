@@ -58,11 +58,12 @@ const PlayerStatsTabs: React.FunctionComponent<Props> = ({
 
   return (
     <>
-      <TabBar aria-label="Player stats tabs">
+      <TabBar role="group" aria-label="Player stats tabs">
         {showBattingTab && (
           <TabBtn
             type="button"
             $active={effectiveActiveTab === "batting"}
+            aria-pressed={effectiveActiveTab === "batting"}
             onClick={() => setActiveTab("batting")}
           >
             Batting
@@ -72,6 +73,7 @@ const PlayerStatsTabs: React.FunctionComponent<Props> = ({
           <TabBtn
             type="button"
             $active={effectiveActiveTab === "pitching"}
+            aria-pressed={effectiveActiveTab === "pitching"}
             onClick={() => setActiveTab("pitching")}
           >
             Pitching

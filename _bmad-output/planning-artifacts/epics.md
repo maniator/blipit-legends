@@ -735,7 +735,7 @@ LG-1 to LG-4. A team in an active season is already safe (16.11). Today, deletin
 
 LG-26 and LG-27, what is left of League v1. "View teams" opens all teams instead of that season's, and the editor says a team is locked only after you press Save.
 
-- **Done when:** "View teams" opens that season's teams. Cards of locked teams show a lock, and Edit says why before you type. Generated teams show "Auto". The last 11px text, in the season setup page, is 12px.
+- **Done when:** "View teams" opens that season's teams. Cards of locked teams show a lock, and Edit says why before you type. Generated teams show "Auto". The last 11px text, in the season setup page, is 12px. Going back from a player to the team page returns to the player that was tapped, not to the top. League pages don't say "not found" or "no games" before they have looked: the hub, season, schedule and setup pages move to `useStoredRecords`.
 
 ### Story 19.11: League package
 
