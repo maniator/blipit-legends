@@ -1,5 +1,7 @@
 # Game Session Refactor — Planning Artifact Package
 
+> **No longer a gate, 2026-12-22.** What is kept from this plan is story 22.4 in [epics.md](../epics.md).
+
 > **Epic:** Game Session Context + Route Split (Pre-v2)  
 > **Date:** 2026-05-11  
 > **Source decision:** Party-mode roundtable (Winston 🏗️, Amelia 💻, John 📋) — 2026-05-11  
