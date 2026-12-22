@@ -203,7 +203,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           )}
         </SideSlot>
         {settings.captions && caption && !floating?.failed && (
-          <Caption data-testid="broadcast-caption">
+          <Caption $covered={inFront} data-testid="broadcast-caption">
             <strong>{ANNOUNCERS[caption.speaker].first}</strong>
             {caption.text}
           </Caption>
@@ -231,7 +231,14 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               onTogglePanel={togglePanel}
             />
           )}
-          {!replaying && <ViewActions fullscreen={fullscreen} floating={floating} />}
+          {!replaying && (
+            <ViewActions
+              fullscreen={fullscreen}
+              floating={floating}
+              crowded={more.length > 0}
+              panelOpen={deciding || panel !== null}
+            />
+          )}
           {settings.camera === "free" && !deciding && panel === null && (
             <FreeViewBar
               onReset={picture.onResetView}
