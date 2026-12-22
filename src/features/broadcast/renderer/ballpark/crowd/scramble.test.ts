@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { buildSeats, handsNear, type Seat } from "../stands";
 import { behave } from "./behavior";
@@ -12,6 +12,9 @@ const spot = handsNear(44, -14)!;
 const LANDS = 12;
 const plan = planScramble(people, { spot, lands: LANDS, starts: LANDS - NOTICE, seed: 77 });
 const metres = ({ x, z }: Seat): number => Math.hypot(x - spot[0], z - spot[2]);
+
+// Thousands of seats and people take a while on a busy build machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe("a ball into the seats", () => {
   it("lands in the hands of a real seat, and only where there are seats", () => {

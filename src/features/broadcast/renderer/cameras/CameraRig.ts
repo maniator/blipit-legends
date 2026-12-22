@@ -11,14 +11,41 @@ interface View {
   script: PlayScript;
   time: number;
   replaying: boolean;
+  /** Seconds since this script or clip came on. */
+  elapsed?: number;
+  /** The last moment a clip shows. */
+  until?: number;
+  /** One camera for a whole clip, instead of any other. */
+  shot?: Omit<Shot, "t">;
 }
+
+/** A clip's own camera, set up for the moment the clip starts. */
+const clipShot = ({ shot, time, elapsed = time }: View): Shot | null =>
+  // Rounded, or the start would creep with every frame and look like a new shot.
+  shot ? { ...shot, t: Math.round((time - elapsed) * 1000) / 1000 } : null;
 
 const REPLAY_ANGLES: ShotKind[] = ["behind_plate", "infield_action", "infield_high"];
 /** Seconds a camera that stays on air takes to come back to the next pitch. */
 const RETURN = 1.6;
 
+/** Picture heights a camera on air may swing to its next subject. Any farther, and it is a cut. */
+const SHORT_SWING = 1.5;
+
 /** Metres a camera can shift between two pictures and still be the same camera. */
 const ONE_CAMERA = 1.5;
+
+/**
+ * Nobody holds a long lens perfectly still. A slow wander, as a share of the picture's height, and
+ * a breath of zoom. The pitching camera is locked off, so it hardly moves.
+ */
+const WANDER = { hand: 0.011, locked: 0.0015, breath: 0.012 };
+const LOCKED: ReadonlySet<ShotKind> = new Set(["center_field", "scoreboard", "skyline"]);
+
+const wander = (time: number, seed: number): readonly [x: number, y: number, zoom: number] => [
+  Math.sin(time * 0.83 + seed) * 0.6 + Math.sin(time * 1.91 + seed * 2.3) * 0.4,
+  Math.sin(time * 0.67 + seed * 1.7) * 0.6 + Math.sin(time * 2.13 + seed) * 0.4,
+  Math.sin(time * 0.41 + seed * 0.6),
+];
 
 const shotAt = ({ script, time }: View): Shot => {
   let current: Shot = script.shots[0] ?? { t: 0, kind: "center_field", subject: null };
@@ -39,6 +66,11 @@ export class CameraRig {
   /** How far the aim still is from where it should be, after a jump in what it follows. */
   private drift = [0, 0, 0, 0];
   private returning = 0;
+  /** Seconds this camera's operator has been holding it, across plays but not across pauses. */
+  private held = 0;
+  private last: { script: PlayScript; time: number } | null = null;
+  /** For viewers who asked for less motion. */
+  steady = false;
   /** Distance to what the shot is about, for focusing the lens. */
   metres = 40;
 
@@ -47,21 +79,26 @@ export class CameraRig {
   update(view: View, mode: CameraMode, dt: number): void {
     if (mode === "free") return;
     const { script, time, replaying } = view;
-    const directed = shotAt(view);
-    const directing = mode === "auto" && !replaying;
+    const own = mode === "auto" ? clipShot(view) : null;
+    const directed = own ?? shotAt(view);
+    const directing = own !== null || (mode === "auto" && !replaying);
     let { kind } = directed;
     if (mode !== "auto") kind = mode;
-    else if (replaying) kind = REPLAY_ANGLES[script.event.seq % REPLAY_ANGLES.length];
-    const shot: Shot = directing ? directed : { ...directed, kind, subject: "ball" };
+    else if (!directing) kind = REPLAY_ANGLES[script.event.seq % REPLAY_ANGLES.length];
+    // Someone else's idea of a close-up or a slow push says nothing about this camera.
+    const shot: Shot = directing ? directed : { t: directed.t, kind, subject: "ball" };
 
     const upright = this.camera.aspect < 0.85;
-    const until = script.shots.find(({ t }) => t > directed.t)?.t ?? Infinity;
+    const next = script.shots.find(({ t }) => t > directed.t)?.t ?? Infinity;
+    // A clip ends where it ends, whatever was on the air when.
+    const until = own ? (view.until ?? Infinity) : directing ? next : Infinity;
     const assignment = {
       script,
       shot,
-      until: directing ? until : Infinity,
+      until,
       upright,
       fresh: directing,
+      again: replaying,
     };
     const handover = !this.operator?.serves(assignment);
     if (!this.operator || handover) this.operator = new Operator(assignment);
@@ -75,7 +112,9 @@ export class CameraRig {
     if (kind !== this.kind || moved === null || moved > ONE_CAMERA) this.returning = 0;
     else if (handover) {
       this.drift = this.aim.map((v, i) => v - wanted[i]);
-      this.returning = 1;
+      const picture =
+        2 * Math.tan((Math.max(this.aim[3], wanted[3]) * Math.PI) / 360) * this.metres;
+      this.returning = Math.hypot(...this.drift.slice(0, 3)) < SHORT_SWING * picture ? 1 : 0;
     }
     this.kind = kind;
     this.place = position;
@@ -83,9 +122,22 @@ export class CameraRig {
     const left = this.returning * this.returning * (3 - 2 * this.returning);
     this.aim = wanted.map((v, i) => v + this.drift[i] * left);
 
-    const [x, y, z, fov] = this.aim;
+    const [x, y, z] = this.aim;
+    const loose = LOCKED.has(kind) ? WANDER.locked : WANDER.hand;
+    if (this.last?.script !== script || this.last.time !== time) this.held += dt;
+    this.last = { script, time };
+    const [aside, up, zoom] = this.steady ? [0, 0, 0] : wander(this.held, kind.length);
+    const fov = this.aim[3] * (1 + zoom * WANDER.breath * (loose / WANDER.hand));
+    const [dx, dz] = [x - position[0], z - position[2]];
+    const ground = Math.max(1e-3, Math.hypot(dx, dz));
+    // Picture heights, turned into metres where the camera is looking.
+    const metres = 2 * Math.tan((fov * Math.PI) / 360) * Math.hypot(ground, y - position[1]);
     this.camera.position.set(...(position as [number, number, number]));
-    this.camera.lookAt(x, y, z);
+    this.camera.lookAt(
+      x - (dz / ground) * aside * loose * metres,
+      y + up * loose * metres,
+      z + (dx / ground) * aside * loose * metres,
+    );
     if (this.camera.fov !== fov) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

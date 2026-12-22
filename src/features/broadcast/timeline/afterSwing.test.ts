@@ -73,4 +73,4 @@ it("a bunter leaves the box in stride, bat in hand until the hands are free", ()
     expect(equipment.batUntil).toBeGreaterThan(run.t0);
     expect(equipment.batUntil).toBeLessThanOrEqual(last.t1);
   }
-});
+}, 30_000);

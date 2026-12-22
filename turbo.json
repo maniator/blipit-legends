@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "test": {
+      "inputs": ["src/**", "package.json", "tsconfig.json", "vitest.config.ts", "vitest.setup.ts"],
+      "env": ["ENGINE_GAMES"],
+      "outputs": ["coverage/**"]
+    },
+    "typecheck": {
+      "inputs": ["src/**", "package.json", "tsconfig.json"],
+      "outputs": []
+    }
+  }
+}

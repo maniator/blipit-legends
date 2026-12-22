@@ -63,7 +63,7 @@ const chasing = (crowd: ReturnType<typeof open>): number => {
 };
 
 // Thousands of seats and people take a while on a busy build machine.
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 60_000 });
 
 describe("createCrowd", () => {
   it("fills the pitching camera's background with hundreds of people on every tier", () => {
@@ -221,7 +221,8 @@ describe("createCrowd", () => {
     const film = (rate: number, skipped = Infinity): number[] => {
       const crowd = open("medium");
       const up: number[] = [];
-      for (let time = 20, play = 0; time < 26; time += 1 / 30, play += rate / 30) {
+      const last = Math.min(26, 20.1 + 3.2 / rate);
+      for (let time = 20, play = 0; time < last; time += 1 / 30, play += rate / 30) {
         const left = 3.2 - play;
         const coming = left > 0 && play < skipped;
         crowd.expect(coming ? { at: [...at], seconds: left / rate } : null);

@@ -39,7 +39,12 @@ it.each([
     const batter = script.actors.find(({ role }) => role === "batter");
     if (event.kind !== "pitch" || !batter) continue;
     script.shots.forEach((shot, i) => {
-      if (shot.subject !== "batter" || shot.t >= script.revealAt) return;
+      // By the time he runs, the card about him coming up is long gone.
+      if (shot.subject !== "batter" || shot.kind === "runner" || shot.t >= script.revealAt) {
+        // Seen all the same: the next shot may swing over from it instead of cutting.
+        rig.update({ script, time: shot.t, replaying: false }, "auto", 0.5);
+        return;
+      }
       const end = Math.min(script.shots[i + 1]?.t ?? script.duration, script.revealAt);
       // Someone on the move may brush the card's edge; it must not stay that way.
       let before = new Set<number>();

@@ -48,7 +48,8 @@ it.each(PACINGS)("faces every pitch and throw the way the ball goes, %s", async 
         const { yaw } = sampleRoot(track, seg.t0);
         const motion = track.segments.filter((s) => s.t0 <= seg.t0).pop()?.motion;
         const degrees = turned(yaw, dx, dz);
-        // On a pivot the feet stay with the bag while the shoulders come around.
+        // On a pivot the feet stay with the bag while the shoulders come around. The turn is as
+        // wide as the angle between the feed and first base: most from a shortstop playing deep.
         const limit = motion === "field_pivot" ? 155 : 25;
         if (degrees > limit)
           problems.push(
