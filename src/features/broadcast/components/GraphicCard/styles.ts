@@ -26,9 +26,7 @@ export const Card = styled.div<{ $still: boolean }>`
   }
   /* Shown before the first pitch only, and nine names need the room. */
   &[data-kind="lineup"] {
-    ${cq.squat} {
-      max-width: 46cqw;
-    }
+    max-width: min(52cqw, 520px);
   }
   && {
     ${cq.narrow} {

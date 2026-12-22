@@ -182,8 +182,8 @@ describe("buildGraphics", () => {
     const overrides = Object.fromEntries(names.map((nickname, i) => [ids[i], { nickname }]));
     const state = { ...start, playerOverrides: [overrides, {}] as typeof start.playerOverrides };
     expect(lineupNames(state, 0).slice(0, 5)).toEqual([
-      "Rafael Young",
-      "Roberto Young",
+      "Ra. Young",
+      "Ro. Young",
       "A. Reyes",
       "L. Reyes",
       "Hale",

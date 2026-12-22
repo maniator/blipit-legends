@@ -9,7 +9,7 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Boards and career numbers make way for a manager decision and carry on after it. A shift or substitution during the opening or a break is shown first, then the boards it interrupted, with the new player in them. Brisk drops the first hitter's career card from the opening, because the first pitch comes sooner; Fast keeps only the title and the line score.
 - Career numbers come from finished games on this device, without the current one. Averages need the career page's minimums, 20 at-bats or 10 innings.
 - No download added. Nothing animates opacity or transform.
-- Reviewed with the BMAD code review (three independent reviewers) and a game review as designer, player and QA. The points above about manager moves came from it, as did "Mid 3" in the line score, wider columns for extra innings and full names for hitters who share an initial. Left for later: starters' ERA on phones, the dugout shot matching the lineup shown, and Skip clearing the opening without the first pitch.
+- Reviewed with the BMAD code review (three independent reviewers) and a game review as designer, player and QA. The points above about manager moves came from it, as did "Mid 3" in the line score, wider columns for extra innings and as much of the first name as tells two namesakes apart. A second game review, by the game review skill, found lineups cut off on upright tablets; positions now show on wide screens only, so names fit. Left for later: starters' ERA on phones, the dugout shot matching the lineup shown, and Skip clearing the opening without the first pitch.
 
 ## 2026-12-21 — Review findings and lighter ballpark
 

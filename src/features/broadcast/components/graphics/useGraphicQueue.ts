@@ -76,7 +76,7 @@ export const useGraphicQueue = ({
   const [done, setDone] = React.useState<{ seq: number; ids: string[] }>({ seq: -1, ids: [] });
   const finished = done.seq === seq ? done.ids : [];
   const next = queue.find((graphic) => !finished.includes(graphic.id)) ?? null;
-  const introduces = next?.kind === "matchup" || next?.kind === "career" || next?.kind === "due";
+  const introduces = next?.kind === "matchup" || next?.kind === "career";
   const yields = next?.board !== undefined || next?.kind === "career";
   const current = (unfolding && introduces) || (deciding && yields) ? null : next;
   const currentId = current?.id ?? null;

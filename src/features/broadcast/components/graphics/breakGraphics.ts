@@ -15,19 +15,21 @@ export const positionOf = (state: State, team: 0 | 1, slot: number): string => {
   return state.lineupPositions[team]?.[slot] ?? state.playerOverrides[team]?.[id]?.position ?? "";
 };
 
-/** Surnames; where two in the lineup share one, with an initial or, if need be, in full. */
+/** Surnames. Where two in the lineup share one, with as much of the first name as tells them apart. */
 export const lineupNames = (state: State, team: 0 | 1): string[] => {
   const size = state.lineupOrder[team].length || LINEUP_SIZE;
   const full = Array.from({ length: size }, (_, slot) =>
     playerName(state, team, resolveBatterPlayerId(state, team, slot)),
   );
-  const initialed = (name: string) =>
-    shortName(name) === name ? name : `${name[0]}. ${shortName(name)}`;
-  const shared = (name: string, as: (full: string) => string) =>
-    full.filter((one) => as(one) === as(name)).length > 1;
-  return full.map((name) => {
-    if (!shared(name, shortName)) return shortName(name);
-    return shared(name, initialed) ? name : initialed(name);
+  return full.map((name, i) => {
+    const surname = shortName(name);
+    const first = name.slice(0, name.length - surname.length).trim();
+    const namesakes = full.filter((other, j) => j !== i && shortName(other) === surname);
+    if (!first || namesakes.length === 0) return surname;
+    let letters = 1;
+    while (letters < first.length && namesakes.some((n) => n.startsWith(first.slice(0, letters))))
+      letters += 1;
+    return letters < first.length ? `${first.slice(0, letters)}. ${surname}` : name;
   });
 };
 

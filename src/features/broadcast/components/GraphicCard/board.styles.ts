@@ -147,24 +147,22 @@ export const Players = styled.ol<{ $grid: boolean }>`
     column-gap: ${({ theme }) => theme.spacing.s6};
     padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.s6};
   }
-  /* Whole names matter more than positions. */
+  /* Whole names matter more than positions, so those show only where there is plenty of room. */
   ${({ $grid }) =>
     $grid &&
     css`
-      ${cq.short} {
-        ${Note} {
-          display: none;
-        }
+      ${Note} {
+        display: none;
       }
-      ${cq.narrow} {
+      ${cq.roomy} {
         ${Note} {
           display: inline;
         }
       }
       ${cq.slim} {
-        ${Note} {
-          display: none;
-        }
+        column-gap: ${({ theme }) => theme.spacing.xs};
+        padding: ${({ theme }) => theme.spacing.xxs} ${({ theme }) => theme.spacing.xs};
+        font-size: ${({ theme }) => theme.fontSizes.xs};
       }
     `}
 `;
