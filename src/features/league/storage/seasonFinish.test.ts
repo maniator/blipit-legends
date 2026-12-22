@@ -159,7 +159,7 @@ describe("season finish", () => {
 
     await expect(
       applySeasonGameResult(db, "sg_1", makeGameSummary({ homeScore: 4, awayScore: 0 })),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(true);
 
     expect((await db.seasonGames.findOne("sg_1").exec())?.status).toBe("completed");
     vi.restoreAllMocks();

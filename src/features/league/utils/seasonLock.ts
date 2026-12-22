@@ -73,21 +73,23 @@ const MAX_WRITE_ATTEMPTS = 5;
  *
  * RxDB's `incrementalPatch` must not be used either: after a single failed write, all later ones
  * wait forever.
+ *
+ * @returns Whether it wrote, which is false only when `onlyIf` said no.
  */
 export async function patchStored<T>(
   { primary: id, collection }: RxDocument<T>,
   patch: Partial<NoInfer<T>>,
   onlyIf: (stored: NoInfer<T>) => boolean = () => true,
-): Promise<void> {
+): Promise<boolean> {
   for (let attempt = 1; ; attempt++) {
     const stored = await collection.storageInstance.findDocumentsById([id], false);
     const [previous] = stored as RxDocumentData<T>[];
     if (!previous) throw new Error(`Nothing to patch: ${id} is gone`);
-    if (!onlyIf(previous)) return;
+    if (!onlyIf(previous)) return false;
     try {
       const document = { ...previous, ...patch };
       await writeSingle(collection.storageInstance, { previous, document }, "patch-stored");
-      return;
+      return true;
     } catch (err) {
       // Another tab wrote between the read and the write.
       const isConflict = (err as { status?: number } | null)?.status === 409;

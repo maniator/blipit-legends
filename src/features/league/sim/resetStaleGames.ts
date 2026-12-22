@@ -37,10 +37,11 @@ export async function resetStaleInProgressGames(openDb?: BallgameDb): Promise<nu
 
   await Promise.all(
     stale.map((doc) =>
-      patchStored(doc, {
-        status: "scheduled",
-        claimedBy: null,
-      }),
+      patchStored(
+        doc,
+        { status: "scheduled", claimedBy: null },
+        ({ status }) => status === "in_progress",
+      ),
     ),
   );
 

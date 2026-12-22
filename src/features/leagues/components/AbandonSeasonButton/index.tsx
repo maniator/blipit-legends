@@ -24,32 +24,37 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
   const titleId = React.useId();
   const descriptionId = React.useId();
 
-  const [failed, setFailed] = React.useState(false);
+  const [problem, setProblem] = React.useState<string | null>(null);
 
   const [saving, setSaving] = React.useState(false);
 
   const open = () => {
-    setFailed(false);
+    setProblem(null);
     dialogRef.current?.showModal();
   };
 
   const abandon = async () => {
-    setFailed(false);
+    setProblem(null);
     setSaving(true);
     try {
       const db = await getDb();
       // The season may have finished in the meantime; a champion must not be thrown away.
       const seasonDoc = await db.seasons.findOne(season.id).exec();
-      if (seasonDoc) {
-        await patchStored(
+      const isAbandoned =
+        !seasonDoc ||
+        (await patchStored(
           seasonDoc,
           { status: "abandoned", completedAt: Date.now() },
           ({ status }) => status === "active",
-        );
+        ));
+      if (!isAbandoned) {
+        // Only another tab can have ended it, and this one doesn't hear of that by itself.
+        setProblem("This season has already ended in another tab. Reload the page to see it.");
+        return;
       }
     } catch (err) {
       appLog.error("[AbandonSeasonButton] could not abandon the season:", err);
-      setFailed(true);
+      setProblem("Something went wrong. Please try again.");
       return;
     } finally {
       setSaving(false);
@@ -78,9 +83,7 @@ const AbandonSeasonButton: React.FunctionComponent<Props> = ({ season }) => {
             In-flight games are kept for reference but the season won&apos;t continue. This cannot
             be undone.
           </p>
-          {failed && (
-            <AbandonError role="alert">Something went wrong. Please try again.</AbandonError>
-          )}
+          {problem && <AbandonError role="alert">{problem}</AbandonError>}
           <AbandonDialogActions>
             <CancelButton
               type="button"

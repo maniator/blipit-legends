@@ -111,6 +111,16 @@ function buildStore(getDbFn: GetDb) {
     }
   }
 
+  /** Removes a game and all its player stats, for a game that turns out not to count. */
+  async function removeCompletedGame(gameId: string): Promise<void> {
+    const db = await getDbFn();
+    const query = { selector: { gameId } };
+    await db.batterGameStats.find(query).remove();
+    await db.pitcherGameStats.find(query).remove();
+    // The game itself goes last, so that an interrupted cleanup is noticed and done again.
+    await db.completedGames.find({ selector: { id: gameId } }).remove();
+  }
+
   /**
    * Stores a completed game in place of an earlier run of the same game, so that the stats never
    * mix two runs. Used for season games, which can be started again until one result counts.
@@ -125,13 +135,7 @@ function buildStore(getDbFn: GetDb) {
       earlier?.homeScore === gameMeta.homeScore &&
       earlier.awayScore === gameMeta.awayScore &&
       earlier.rngState === gameMeta.rngState;
-    if (earlier && !isSameRun) {
-      // The game itself goes last, so that an interrupted cleanup is noticed and done again.
-      const query = { selector: { gameId } };
-      await db.batterGameStats.find(query).remove();
-      await db.pitcherGameStats.find(query).remove();
-      await earlier.remove();
-    }
+    if (earlier && !isSameRun) await removeCompletedGame(gameId);
     await commitCompletedGame(...args);
   }
 
@@ -732,6 +736,7 @@ function buildStore(getDbFn: GetDb) {
   return {
     commitCompletedGame,
     replaceCompletedGame,
+    removeCompletedGame,
     getCareerStats,
     getPlayerCareerBatting,
     getPlayerCareerPitching,

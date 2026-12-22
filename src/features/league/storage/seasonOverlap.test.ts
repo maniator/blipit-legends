@@ -4,7 +4,9 @@
  */
 import "fake-indexeddb/auto";
 
+import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
+import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { patchStored, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { commitSeasonGameStats } from "@feat/leagues/utils/commitSeasonGameStats";
@@ -145,6 +147,19 @@ describe("a season that is abandoned while one of its games is watched", () => {
     expect(await db.completedGames.find().exec()).toEqual([]);
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
   }, 30_000);
+
+  it("loses the career stats that were stored just before", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    await commitSeasonGameStats(gameId, meta(0, 7), [], [pitcher(gameId, "late")]);
+    await patchStored((await db.seasons.findOne(id).exec())!, { status: "abandoned" });
+
+    await applySeasonGameResult(db, gameId, makeGameSummary({ awayScore: 7, homeScore: 0 }));
+
+    expect(await db.completedGames.find().exec()).toEqual([]);
+    expect(await db.pitcherGameStats.find().exec()).toEqual([]);
+  }, 30_000);
 });
 
 describe("a season that is abandoned while one of its games is skipped", () => {
@@ -159,6 +174,33 @@ describe("a season that is abandoned while one of its games is skipped", () => {
     expect(await running).toEqual({ status: "season_over" });
     expect(await db.completedGames.find().exec()).toEqual([]);
     expect((await db.seasonGames.findOne(gameId).exec())!.status).toBe("scheduled");
+  }, 30_000);
+});
+
+describe("a season that is abandoned while the stats of a skipped game are stored", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("keeps none of them", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    const season = (await db.seasons.findOne(id).exec())!;
+    const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
+    const store = GameHistoryStore.replaceCompletedGame;
+    vi.spyOn(GameHistoryStore, "replaceCompletedGame").mockImplementation(async (...args) => {
+      await store(...args);
+      await patchStored(season, { status: "abandoned" });
+    });
+
+    const outcome = await runHeadlessGame({ seasonGameId: gameId, claimToken: "t" });
+
+    expect(outcome).toEqual({ status: "season_over" });
+    expect(await db.completedGames.find().exec()).toEqual([]);
+    expect(await db.batterGameStats.find().exec()).toEqual([]);
+    expect(await db.pitcherGameStats.find().exec()).toEqual([]);
+    expect(await db.seasonGames.findOne(gameId).exec()).toMatchObject({
+      status: "scheduled",
+      claimedBy: null,
+    });
   }, 30_000);
 });
 
@@ -367,6 +409,30 @@ describe("a tab that is behind another one", () => {
       status: "complete",
       championTeamId: first.homeSeasonTeamId,
     });
+  }, 30_000);
+});
+
+describe("a season that is abandoned at the moment it finishes", () => {
+  it("stays abandoned and gets no champion", async () => {
+    const db = await memoryDb();
+    const { id } = await startSeason();
+    for (const game of await db.seasonGames.find().exec()) {
+      await game.patch({ status: "completed", boxscore: { homeScore: 1, awayScore: 0 } });
+    }
+    const season = (await db.seasons.findOne(id).exec())!;
+    // The other tab writes after the season was read and before the champion is written.
+    const storage = db.seasons.storageInstance;
+    const write = storage.bulkWrite.bind(storage);
+    vi.spyOn(storage, "bulkWrite").mockImplementationOnce(async (...args) => {
+      await patchStored(season, { status: "abandoned" });
+      return write(...args);
+    });
+
+    await completeSeasonIfFinished(db, id);
+
+    const { status, championTeamId } = (await db.seasons.findOne(id).exec())!;
+    expect(status).toBe("abandoned");
+    expect(championTeamId ?? null).toBeNull();
   }, 30_000);
 });
 

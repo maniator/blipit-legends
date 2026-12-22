@@ -138,7 +138,9 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         const reason =
           simResult.status === "already_claimed"
             ? "Game is already being simulated by another process."
-            : "Game could not be found.";
+            : simResult.status === "season_over"
+              ? "This season was abandoned."
+              : "Game could not be found.";
         setSimError(reason);
         return;
       }

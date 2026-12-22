@@ -76,7 +76,7 @@ const MAX_STATS_ATTEMPTS = 3;
 
 /**
  * Plays the game and stores everything that comes out of it.
- * @returns The score, or null when the season was abandoned meanwhile and nothing was stored.
+ * @returns The score, or null when the season was abandoned meanwhile and nothing is kept.
  */
 async function playAndRecord(
   db: BallgameDb,
@@ -90,8 +90,7 @@ async function playAndRecord(
   ]);
   if (!rosters[0] || !rosters[1]) {
     const forfeit = forfeitedBy(rosters[1] ? "away" : "home");
-    await applySeasonGameResult(db, game.id, forfeit);
-    return forfeit;
+    return (await applySeasonGameResult(db, game.id, forfeit)) ? forfeit : null;
   }
   const setup = await buildSeasonGameSetup(db, game, homeTeam, awayTeam, null);
 
@@ -125,8 +124,7 @@ async function playAndRecord(
     }
   }
 
-  await applySeasonGameResult(db, game.id, summary);
-  return { homeScore, awayScore };
+  return (await applySeasonGameResult(db, game.id, summary)) ? { homeScore, awayScore } : null;
 }
 
 // ---------------------------------------------------------------------------

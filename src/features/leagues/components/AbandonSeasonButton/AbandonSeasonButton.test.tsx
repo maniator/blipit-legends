@@ -23,6 +23,7 @@ const openDialog = async () => {
 describe("AbandonSeasonButton", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(patchStored).mockResolvedValue(true);
     // jsdom does not implement modal dialogs.
     HTMLDialogElement.prototype.showModal = function () {
       this.open = true;
@@ -51,6 +52,14 @@ describe("AbandonSeasonButton", () => {
     expect(onlyIf({ status: "active" })).toBe(true);
     expect(onlyIf({ status: "complete" })).toBe(false);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+
+  it("says so when the season has already ended in another tab", async () => {
+    vi.mocked(patchStored).mockResolvedValue(false);
+    await openDialog();
+    await userEvent.click(screen.getByTestId("confirm-abandon-season"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/already ended/i);
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
   it("changes nothing on Cancel", async () => {

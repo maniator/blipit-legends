@@ -8,9 +8,11 @@
  * again when a season is opened, in case the app was closed in between.
  *
  * Idempotent: does nothing if the game is already 'completed', also when another tab did it.
- * It also does nothing once the season was abandoned.
+ * Once the season was abandoned the game no longer counts: its result isn't stored, and career
+ * stats that were stored just before are removed.
  * Call it inside `withSeasonLock`.
  */
+import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import type { GameSummary } from "@feat/gameplay/sim/headless";
 import { computePitcherFatigueUpdates } from "@feat/league/sim/updatePitcherFatigue";
 import type { SeasonGameRecord, SeasonPlayerStateRecord } from "@feat/league/storage/types";
@@ -55,30 +57,35 @@ async function computePitcherRest(
   );
 }
 
+/** @returns Whether the game counts, which is false when its season was abandoned meanwhile. */
 export async function applySeasonGameResult(
   db: BallgameDb,
   seasonGameId: string,
   result: GameSummary,
-): Promise<void> {
+): Promise<boolean> {
   const gameDoc = await db.seasonGames.findOne({ selector: { id: seasonGameId } }).exec();
   if (!gameDoc) {
     appLog.warn(`[applySeasonGameResult] seasonGame not found: ${seasonGameId}`);
-    return;
+    return false;
   }
   const isFinal = (await readStored<SeasonGameRecord>(db.seasonGames, { id: seasonGameId })).some(
     ({ status }) => status === "completed",
   );
-  if (isFinal) return;
+  if (isFinal) return true;
   // It was abandoned while this game was on, here or in another tab.
-  if (!(await isSeasonActive(db, gameDoc.seasonId))) return;
+  if (!(await isSeasonActive(db, gameDoc.seasonId))) {
+    await GameHistoryStore.removeCompletedGame(seasonGameId);
+    return false;
+  }
 
   const pitcherRest = await computePitcherRest(db, gameDoc, result.pitchers);
-  await patchStored(gameDoc, {
-    status: "completed",
+  const completed = {
+    status: "completed" as const,
     boxscore: { ...result, pitcherRest },
     completedAt: Date.now(),
     claimedBy: null,
-  });
+  };
+  await patchStored(gameDoc, completed, ({ status }) => status !== "completed");
 
   try {
     await settleSeason(db, gameDoc.seasonId);
@@ -86,4 +93,5 @@ export async function applySeasonGameResult(
     // The result is stored, so the game must not fail. Opening the season settles it again.
     appLog.warn("[applySeasonGameResult] could not settle the season:", err);
   }
+  return true;
 }
