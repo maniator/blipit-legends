@@ -1,25 +1,26 @@
-import { groundHeight } from "@feat/broadcast/field/ground";
-import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
+import type { OwnBody } from "@blipit/scene3d/renderer/eyes/person";
 import type {
   Character,
   CharacterLibrary,
   CharacterSpec,
   TeamLook,
-} from "@feat/broadcast/renderer/types";
-import { isPenCatcher } from "@feat/broadcast/timeline/bullpen";
-import { faceFor } from "@feat/broadcast/timeline/moods";
+} from "@blipit/scene3d/renderer/types";
 import {
   bottomHand,
   sampleActor,
   sampleBall,
   sampleRoot,
   toWorld,
-} from "@feat/broadcast/timeline/sampling";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+} from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import { isPenCatcher } from "@feat/broadcast/timeline/bullpen";
+import { faceFor } from "@feat/broadcast/timeline/moods";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
 
-import type { OwnBody } from "../eyes/person";
 import { Laundry } from "./dirt";
 import { personId } from "./rosters";
 import { Shirts } from "./shirts";

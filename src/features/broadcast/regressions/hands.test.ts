@@ -1,9 +1,10 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { REST_SKELETON } from "@feat/broadcast/motion/skeleton";
-import { jointPositions, solvePose } from "@feat/broadcast/motion/solver";
-import { multiply, rotate } from "@feat/broadcast/motion/vec";
-import { handPoint, sampleActor, sampleBall, toWorld } from "@feat/broadcast/timeline/sampling";
-import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { REST_SKELETON } from "@blipit/scene3d/motion/skeleton";
+import { jointPositions, solvePose } from "@blipit/scene3d/motion/solver";
+import { multiply, rotate } from "@blipit/scene3d/motion/vec";
+import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";

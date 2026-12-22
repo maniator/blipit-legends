@@ -1,4 +1,4 @@
-import type { SoundId } from "@feat/broadcast/timeline/types";
+import type { SoundId } from "@blipit/scene3d/timeline/types";
 
 import { createNoise } from "../variety";
 import type { Mode } from "./dsp";
