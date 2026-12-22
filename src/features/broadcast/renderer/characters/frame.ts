@@ -92,7 +92,9 @@ const pushFrom = (region: string, point: readonly number[]): readonly number[] =
   }
   const push = pushFromLimb(region, point);
   const leg = region === "thigh" || region === "calf";
-  return leg && push[0] < 0 ? [push[0] * INWARD, push[1], push[2]] : push;
+  // Where the legs meet, nothing may cross over to the other side.
+  const room = ramp(point[0], 0, 0.04);
+  return leg && push[0] < 0 ? [push[0] * INWARD * room, push[1], push[2]] : push;
 };
 
 const offsets = new WeakMap<PartGeometry, Float32Array>();

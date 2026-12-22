@@ -111,21 +111,25 @@ export const legBends = (pose: BodyPose, side: "l" | "r"): LegBends => {
   const shin = rotate(conjugate(pelvis), normalize(sub(ankle, knee)));
   const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
   const toes = rotate(conjugate(pelvis), rotate(fromYawPitchRoll([yaw, pitch, 0]), [0, 0, 1]));
-  // The way the kneecap would face had the hip only swung there, without twisting.
-  const down: Vec3 = [0, -1, 0];
-  const swing = alignFrame(down, cross(down, thigh), thigh, cross(down, thigh));
-  const untwisted = rotate(swing, [0, 0, 1]);
+  // The way the kneecap would face had the hip only swung there, without twisting. Measured from a
+  // thigh halfway up, so that neither a crouch nor a long stride is far from it.
+  const half = 60 / DEGREES;
+  const level: Vec3 = [0, -Math.cos(half), Math.sin(half)];
+  const swing = alignFrame(level, cross(level, thigh), thigh, cross(level, thigh));
+  const untwisted = rotate(swing, [0, Math.sin(half), Math.cos(half)]);
   const kneecap = normalize(reject(sub([0, 0, 0], shin), thigh));
   const bent = Math.acos(clamp(dot(thigh, shin), -1, 1)) * DEGREES;
   // Along a shin the kneecap's side is the front.
   const front = bent > 8 ? normalize(reject(thigh, shin)) : normalize(reject(untwisted, shin));
+  const pointed = Math.asin(clamp(dot(toes, shin), -1, 1)) * DEGREES;
   return {
     hipFlexion: Math.atan2(thigh[2], -thigh[1]) * DEGREES,
     hipSpread: Math.asin(clamp(thigh[0] * out, -1, 1)) * DEGREES,
     // A leg this straight has no kneecap to go by.
     hipTwist: bent > 20 ? -out * turnAbout(thigh, untwisted, kneecap) : 0,
     knee: bent,
-    ankle: Math.asin(clamp(-dot(toes, shin), -1, 1)) * DEGREES,
-    footTwist: -out * turnAbout(shin, front, toes),
+    ankle: -pointed,
+    // Toes in line with the shin point no way at all.
+    footTwist: Math.abs(pointed) > 65 ? 0 : -out * turnAbout(shin, front, toes),
   };
 };

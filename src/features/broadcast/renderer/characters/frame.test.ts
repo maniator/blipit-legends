@@ -59,7 +59,7 @@ describe("a ballplayer's frame", () => {
     const moved = ballplayerOffsets(pants);
     for (let i = 0; i < pants.count; i++) {
       const x = pants.position[i * 3];
-      if (pants.position[i * 3 + 1] > 0.8 || Math.abs(x) < 0.01) continue;
+      if (Math.abs(x) < 0.001) continue;
       expect(Math.sign(x + moved[i * 3] * 1.8)).toBe(Math.sign(x));
     }
   });

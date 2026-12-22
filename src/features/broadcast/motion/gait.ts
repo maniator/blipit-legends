@@ -108,6 +108,15 @@ export interface Footfall {
   aside?: number;
 }
 
+/** What `planFootfalls` lays steps over. */
+export interface Journey {
+  t0: number;
+  t1: number;
+  touches?: readonly Touch[];
+  /** Start on the right foot, so the left one swings first. */
+  onRight?: boolean;
+}
+
 /** Something on the way that a foot comes down on, such as a bag. */
 export interface Touch {
   /** Metres along the way. */
@@ -153,14 +162,14 @@ export const stepLength = (gait: Gait, speed: number, push = 0): number => {
 
 /**
  * Lays out the steps of one journey ahead of time. `distanceAt` never decreases. The left foot
- * lands at the start, and a whole number of steps fits exactly, so the journey ends in a landing;
- * at speed it ends on the left foot, which is how a slide begins. Steps before and after a touch are
- * all a little longer or shorter, so that one comes down right on it.
+ * lands at the start, or the right one, and a whole number of steps fits exactly, so the journey
+ * ends in a landing; at speed it ends on the left foot, which is how a slide begins. Steps before
+ * and after a touch are all a little longer or shorter, so that one comes down right on it.
  */
 export const planFootfalls = (
   gait: Gait,
   distanceAt: (t: number) => number,
-  { t0, t1, touches = [] }: { t0: number; t1: number; touches?: readonly Touch[] },
+  { t0, t1, touches = [], onRight = false }: Journey,
 ): Footfall[] => {
   // Distance is read once at even moments; everything else comes from those readings.
   const count = Math.max(2, Math.ceil((t1 - t0) / 0.05));
@@ -185,8 +194,12 @@ export const planFootfalls = (
     steps.push(steps[i - 1] + ((at[i] - at[i - 1]) * 2) / (lengths[i - 1] + lengths[i]));
   }
   const raw = steps[count];
+  // The left foot's steps are the even ones, counted from the one it would have started with.
+  const lead = onRight ? 1 : 0;
   const whole =
-    speed[count] > 3 && raw > 3 ? 2 * Math.round(raw / 2) : Math.max(1, Math.round(raw));
+    speed[count] > 3 && raw > 3
+      ? 2 * Math.round((raw + lead) / 2) - lead
+      : Math.max(1, Math.round(raw));
   // Whole steps, and where on the way, counted in raw ones, each of them falls.
   const anchors: { n: number; raw: number; rise?: number; aside?: number }[] = [{ n: 0, raw: 0 }];
   for (const { at: spot, rise, left } of touches) {
@@ -199,11 +212,10 @@ export const planFootfalls = (
     const last = anchors[anchors.length - 1];
     const here = between(steps, x);
     const taken = last.n + (here - last.raw) * (whole / raw);
-    // Even steps are the left foot's.
-    const odd = left < 0 ? 1 : 0;
+    const odd = Number(left < 0 !== onRight);
     const n =
       Math.abs(left) < OFF_CENTRE ? Math.round(taken) : 2 * Math.round((taken - odd) / 2) + odd;
-    const aside = left - (n % 2 ? -1 : 1) * gait.width;
+    const aside = left - ((n + lead) % 2 ? -1 : 1) * gait.width;
     if (Math.abs(aside) > MOST_ASIDE) continue;
     // Too close to an end to fit in without a stumble.
     if (n - last.n >= 2 && whole - n >= 2) anchors.push({ n, raw: here, rise, aside });
@@ -225,7 +237,7 @@ export const planFootfalls = (
       ...(n === b.n && { rise: b.rise, aside: b.aside }),
     });
   }
-  return falls;
+  return onRight ? [{ ...falls[0], at: 2 * falls[0].at - falls[1].at }, ...falls] : falls;
 };
 
 /** How far ahead of the body a foot lands. */

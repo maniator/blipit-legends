@@ -49,7 +49,8 @@ const MOUTH = { right: 0.195, top: 0.38 };
 const JAW = { left: 0.25, bottom: 0.34, width: 0.5, height: 0.3 };
 /** Sheets: 0 photo face, 1 arms and hands. */
 const SKIN_COLOR = /* glsl */ `
-vec3 photo = texture2D( faceMap, vNormalMapUv ).rgb * tint;
+vec3 plain = texture2D( faceMap, vNormalMapUv ).rgb;
+vec3 photo = plain * tint;
 // The arm map is centered on one half, so it can take any skin tone.
 vec3 flesh = texture2D( armMap, vNormalMapUv ).rgb * 2.0;
 vec2 jaw = ( vNormalMapUv - vec2( ${JAW.left}, ${JAW.bottom} ) ) / vec2( ${JAW.width}, ${JAW.height} );
@@ -83,7 +84,7 @@ if ( vSheet < 0.5 ) {
   if ( eyeball > 0.5 ) {
     float r = length( fromIris ) / ${EYE.iris};
     float iris = 1.0 - smoothstep( 0.92, 1.06, r );
-    vec3 seen = texture2D( faceMap, vNormalMapUv ).rgb;
+    vec3 seen = plain;
     // The photo froze two studio lamps in the iris; the pupil and the real light replace them.
     // Its lower half is clean, so it stands in for the upper one.
     vec2 mirrored = vec2( vNormalMapUv.x, ${EYE.y} - abs( fromIris.y ) );
@@ -184,13 +185,23 @@ export const BRIMS = {
 } as const;
 
 let pores: Texture | null = null;
+/** Lets go of what every wearer's skin shares; it is drawn again when next needed. */
+export const disposePores = (): void => {
+  pores?.dispose();
+  pores = null;
+};
 
-export const createSkinMaterial = (
-  textures: CharacterTextures,
-  face: Pick<Face, "color" | "normal">,
-  { tint, beard, hair }: Pick<Identity, "tint" | "beard" | "hair">,
-  hat: keyof typeof BRIMS,
-): MeshStandardMaterial => {
+export const createSkinMaterial = ({
+  textures,
+  face,
+  identity: { tint, beard, hair },
+  hat,
+}: {
+  textures: CharacterTextures;
+  face: Pick<Face, "color" | "normal">;
+  identity: Pick<Identity, "tint" | "beard" | "hair">;
+  hat: keyof typeof BRIMS;
+}): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({
     vertexColors: true,
     normalMap: face.normal,

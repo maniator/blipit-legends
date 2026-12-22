@@ -65,8 +65,14 @@ const official = (id: string): Physique => ({
  * was given at birth, so there are always exceptions, and every step is gradual: editing a
  * rating a little never turns a player into someone else. Says nothing about faces or skin.
  */
-export const physiqueOf = (state: State, team: 0 | 1 | null, playerId: string | null): Physique => {
-  if (team === null || playerId === null) return official(playerId ?? `coach ${team}`);
+export const physiqueOf = (
+  state: State,
+  { team, playerId: known, role }: { team: 0 | 1 | null; playerId: string | null; role: string },
+): Physique => {
+  if (team === null) return official(known ?? role);
+  if (role.startsWith("coach_")) return official(`${state.teams[team]}:${known ?? role}`);
+  // Someone without a name on the bench still has a body of their own.
+  const playerId = known ?? `${state.teams[team]}:${role}`;
   const [typical, solid] = TYPICAL[listedAt(state, team, playerId)] ?? ANYONE;
   const mods = state.resolvedMods?.[team]?.[playerId];
   const { powerMod = 0, speedMod = 0, velocityMod = 0, staminaMod = 0 } = mods ?? {};
@@ -74,7 +80,7 @@ export const physiqueOf = (state: State, team: 0 | 1 | null, playerId: string | 
     (mod) => mod / FULL,
   );
   const height = clamp(
-    typical + 11 * own(playerId, "height") + 1.5 * power - 1.5 * speed + 2.5 * velocity,
+    typical + 11 * own(playerId, "height") + 1.5 * power - 1.5 * speed + 1.9 * velocity,
     SHORTEST,
     TALLEST,
   );

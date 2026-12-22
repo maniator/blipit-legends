@@ -25,7 +25,11 @@ const BUILDS = [
   {},
   ...["heavy", "lean", "power"].map((name) => ({ [name]: 1 })),
   ...Array.from({ length: 4 }, (_, i) => {
-    const { heavy, lean, power } = physiqueOf(makeState(), null, `ump-${i}`);
+    const { heavy, lean, power } = physiqueOf(makeState(), {
+      team: null,
+      playerId: null,
+      role: `ump_${i}`,
+    });
     return { heavy, lean, power };
   }),
 ];

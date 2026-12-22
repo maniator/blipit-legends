@@ -83,7 +83,7 @@ export const createCharacter = (
     amount: dirt,
     seed: trait(spec.id, "dirt"),
   });
-  const skin = createSkinMaterial(assets.textures, face, identity, spec.head);
+  const skin = createSkinMaterial({ textures: assets.textures, face, identity, hat: spec.head });
 
   const object = new Group();
   object.name = `character-${spec.id}`;

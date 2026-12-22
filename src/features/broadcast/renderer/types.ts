@@ -18,8 +18,10 @@ export interface TeamLook {
 }
 
 export interface CharacterSpec {
-  /** Stable identity. Appearance is derived from this and nothing else. */
+  /** Stable identity. Looks come from this, the body below and who the teammates are. */
   id: string;
+  /** Only here while things are made ready; not worth fetching a face for. */
+  passing?: boolean;
   kind: "player" | "umpire" | "coach";
   /** Size and build; an average athlete when left out. */
   physique?: Physique;
@@ -62,6 +64,8 @@ export interface Character {
   setDirt?(amount: number): void;
   /** Pick a level of detail for the distance from the camera in metres. */
   setDistance(metres: number): void;
+  /** True once someone built with a borrowed face could be built again with their own. */
+  outdated?(): boolean;
   dispose(): void;
 }
 
@@ -74,6 +78,8 @@ export interface CharacterLibrary {
 /** People are named by their stable `CharacterSpec` ids. */
 export interface TeamRoster {
   everyone: readonly string[];
+  /** Of those, the relievers, who are out of sight until they are called. */
+  bullpen?: readonly string[];
   /** Needed for the first picture. */
   playing: readonly string[];
 }

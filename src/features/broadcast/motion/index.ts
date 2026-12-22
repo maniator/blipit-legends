@@ -4,6 +4,7 @@ export type { Footfall, Touch } from "./gait";
 export type { IdleEntry, IdleKind } from "./idlePlan";
 export { planIdle } from "./idlePlan";
 export { blendPoses, mirrorPose } from "./pose";
+export { applyPushOff, easeLegs } from "./pushOff";
 export { applyReach, ballPoint } from "./reach";
 export {
   batSweetSpot,

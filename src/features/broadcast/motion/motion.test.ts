@@ -199,7 +199,7 @@ describe("neighboring motions", () => {
     const { duration, loop } = getMotionInfo(from);
     const exit = getMotionExit(from, RIGHT);
     // Runs join their neighbors at the speed a runner has by then.
-    const quick = { ...RIGHT, footfalls: planMotionSteps("run", (t) => 7 * t, 0, 4) };
+    const quick = { ...RIGHT, footfalls: planMotionSteps("run", (t) => 7 * t, { t0: 0, t1: 4 }) };
     const end = momentOf(from, loop ? 0 : duration, from === "run" ? quick : RIGHT).joints;
     const start = momentOf(to, 0, to === "run" ? quick : RIGHT).joints;
     const [c, s] = [Math.cos(exit.yaw), Math.sin(exit.yaw)];
@@ -288,7 +288,7 @@ describe("baseball mechanics", () => {
     "puts each foot down once per step: %s %s m in %s s",
     (name, total, seconds, carry) => {
       const travelled = journey(total, seconds, carry);
-      const footfalls = planMotionSteps(name, travelled, 0, seconds);
+      const footfalls = planMotionSteps(name, travelled, { t0: 0, t1: seconds });
       expect(footfalls[0].at).toBe(0);
       expect(footfalls[footfalls.length - 1].at).toBeCloseTo(total, 6);
       if (carry) expect(footfalls.length % 2).toBe(1);
@@ -316,7 +316,7 @@ describe("baseball mechanics", () => {
     [8.99, 2.18, 0.118],
   ])("runs at %s m/s with the rhythm of a real runner", (speed, rate, contact) => {
     const travelled = (t: number): number => speed * t;
-    const footfalls = planMotionSteps("run", travelled, 0, 6);
+    const footfalls = planMotionSteps("run", travelled, { t0: 0, t1: 6 });
     const steps = footfalls.length - 1;
     expect(steps / 2 / 6 / rate).toBeGreaterThan(0.9);
     expect(steps / 2 / 6 / rate).toBeLessThan(1.1);

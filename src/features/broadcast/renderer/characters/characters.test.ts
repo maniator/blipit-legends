@@ -455,6 +455,45 @@ describe("loading", () => {
     fetched.mockRestore();
   });
 
+  it("gives people who came in too early their own face once it is there", async () => {
+    const everyone = Array.from({ length: 14 }, (_, i) => `Harbor:p${i}`);
+    const some = await loadCharacterLibrary({
+      quality: "high",
+      baseUrl: "/",
+      rosters: [{ everyone, playing: everyone.slice(0, 2) }],
+    });
+    const late = some.create({ ...player, id: everyone[13] });
+    expect(late.outdated?.()).toBe(false);
+    await vi.waitFor(() => expect(late.outdated?.()).toBe(true));
+    expect(some.create({ ...player, id: everyone[13] }).outdated).toBeUndefined();
+    some.dispose();
+  });
+
+  it("carries on when one face is missing, and fetches none of them twice", async () => {
+    const serve = globalThis.fetch;
+    const asked: string[] = [];
+    let lost = "";
+    vi.stubGlobal("fetch", async (url: string) => {
+      const name = /faces\/(.+)\.glb/.exec(String(url))?.[1];
+      if (name) asked.push(name);
+      if (name) lost ||= name;
+      return name === lost && name ? { ok: false, status: 404 } : serve(url);
+    });
+    const onProgress = vi.fn();
+    const assets = await loadCharacterAssets({
+      quality: "high",
+      baseUrl: "/",
+      faces: people.slice(0, 3).map(({ face }) => face),
+      onProgress,
+    });
+    expect(onProgress).toHaveBeenLastCalledWith(1);
+    expect(assets.faces.size).toBe(2);
+    const more = people.slice(3, 6).map(({ face }) => face);
+    await Promise.all([assets.fetchFaces(more), assets.fetchFaces(more)]);
+    expect(assets.faces.size).toBe(5);
+    expect(new Set(asked).size).toBe(asked.length);
+  });
+
   it("halves the face textures on phones, and only there", async () => {
     const context = { drawImage: vi.fn() } as unknown as CanvasRenderingContext2D;
     const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
