@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { track } from "@feat/broadcast/analytics/events";
+import BetaNote from "@feat/broadcast/components/BetaNote";
 import { useBroadcastSettings } from "@feat/broadcast/components/settings";
 import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import VoiceQuestion from "@feat/broadcast/components/VoiceQuestion";
@@ -564,6 +565,7 @@ const GameInner: React.FunctionComponent<Props> = ({
             </FieldPanel>
           )}
           <LogPanel data-testid="log-panel">
+            {inBroadcast && <BetaNote />}
             {inBroadcast && <VoiceQuestion />}
             <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
             <PlayerStatsPanel activeTeam={activeTeam} />

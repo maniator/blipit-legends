@@ -38,10 +38,10 @@ Reading them right:
 
 Google Analytics lists events by name under Reports, Realtime (last 30 minutes) and Reports, Engagement, Events (after a day or so). To see details, register them once under Admin, Data display, Custom definitions, with scope "Event". They count from then on, not backwards.
 
-- As dimensions: `reason`, `quality`, `fps`, `setting`, `choice`, `view`, `moment`, `play`, `item`, `step`, `finished`, `waiting_for`, `stage`
+- As dimensions: `reason`, `quality`, `fps`, `setting`, `choice`, `view`, `moment`, `play`, `item`, `step`, `finished`, `waiting_for`, `stage`, `load`, `camera`, `pace`, `picture`, `time_of_day`, `announcers`, `captions`, `manager`, `place`
 - As metrics: `watch_seconds` and `load_seconds` (seconds), `freezes` (standard)
 
-These were registered on December 21, 2026. Not registered yet, so not visible in reports: `load`, `camera`, `pace`, `picture`, `time_of_day`, `announcers`, `captions`, `manager`, `place`.
+All of these were registered on December 21, 2026.
 
 ## Adding an event
 
