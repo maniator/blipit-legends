@@ -19,7 +19,7 @@ _Also a [page with drawn diagrams](https://claude.ai/artifact/PwcsnVd6sQvE6Vfckh
 Teams, stats and leagues stay together because each needs the others. Saves aren't a subject with rules of their own: saving is storing, and it applies to all of them.
 
 - **One promise comes first.** Start a season, watch or skip any game, close the app whenever you like, and the standings, stats and champion are always right.
-- **Then seasons get an ending worth playing for:** a final between the top two teams, before injuries and trades. The backlog had it the other way round. That order is Naftali's to choose.
+- **Then seasons get an ending worth playing for:** a final between the top two teams, before injuries and trades. The backlog had it the other way round. Naftali chose this order.
 - **Every league plan in the backlog has a place** in the [plan below](#the-plan). Nothing is dropped. Three big ones wait until a stated condition is met.
 - **Checking the plan turned up data-loss bugs in today's app.** They are being fixed there first, and don't wait for this. See [What is wrong today](#what-is-wrong-today).
 
@@ -387,7 +387,7 @@ The league plans in the backlog are the source for releases 3 to 7. Each of thos
 
 | The backlog said                                                                                         | Now                                                                | Why                                                                                           |
 | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Injuries, then playoffs                                                                                  | Playoffs, then injuries, if Naftali agrees                         | See above                                                                                     |
+| Injuries, then playoffs                                                                                  | Playoffs, then injuries. Naftali's choice                          | See above                                                                                     |
 | Wear goes up 1 a game and down half a point on a day off. Above 6, a rest gets likelier each game        | A day off clears it. Rest gets likelier after five starts in a row | Worked out as written, regulars would play 44% of a 60-game season                            |
 | Injuries at 1.5% a game for everyone who plays                                                           | About 0.5% for hitters, more for catchers and starting pitchers    | Too many for a team with no minor leagues. Pitchers get hurt more than hitters                |
 | A game left under way goes back to "scheduled"                                                           | It resumes                                                         | Approved by Naftali                                                                           |
@@ -470,14 +470,10 @@ Steps 5 to 7 finish before anyone can choose the new engine. Its plan asks for e
 
 ## Still open
 
-For Naftali:
-
-1. **Does the final come before injuries, and with two teams or four?** Plan: before, with two.
-
 Settled later, by whoever builds it:
 
-2. **How a longer season paces itself.** Sixteen teams for 60 games has no days off, and each day has eight games.
-3. **The exact numbers for wear, injuries and trades.** They get their own round before release 4.
+1. **How a longer season paces itself.** Sixteen teams for 60 games has no days off, and each day has eight games.
+2. **The exact numbers for wear, injuries and trades.** They get their own round before release 4.
 
 ### Assumed, not confirmed
 
