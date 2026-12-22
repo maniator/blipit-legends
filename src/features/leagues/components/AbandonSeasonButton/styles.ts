@@ -83,5 +83,6 @@ export const AbandonError = styled.p`
 `;
 
 export const AbandonTitle = styled.h2`
+  overflow-wrap: anywhere;
   margin: 0 0 ${({ theme }) => theme.spacing.md};
 `;

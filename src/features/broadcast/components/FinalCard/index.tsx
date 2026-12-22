@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import LineScore from "@feat/gameplay/components/LineScore";
+import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { useGameContext } from "@feat/gameplay/context/index";
 
 import { playerOfTheGame } from "../playerOfTheGame";
@@ -15,6 +16,7 @@ type Props = {
 
 const FinalCard: React.FunctionComponent<Props> = ({ onNewGame, isCommitting, onHide }) => {
   const state = useGameContext();
+  const { leadsTo } = useGamePlace();
   const [away, home] = state.score;
   const winner = away > home ? 0 : 1;
   const star = playerOfTheGame(state);
@@ -32,7 +34,7 @@ const FinalCard: React.FunctionComponent<Props> = ({ onNewGame, isCommitting, on
       <Actions>
         {onNewGame && (
           <TextButton type="button" onClick={onNewGame} disabled={isCommitting}>
-            {isCommitting ? "Saving…" : "New game"}
+            {isCommitting ? "Saving…" : leadsTo === "schedule" ? "Back to schedule" : "New game"}
           </TextButton>
         )}
         <QuietButton type="button" onClick={onHide}>

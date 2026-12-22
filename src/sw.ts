@@ -2,6 +2,7 @@
 
 import { BOOTH_CACHE, CODE_CACHE, MEDIA_CACHE } from "@feat/broadcast/offline/cacheNames";
 import { neverAPage } from "@feat/broadcast/offline/isPage";
+import { isGamePath } from "@shared/utils/gamePath";
 import { createLogger } from "@shared/utils/logger";
 import { clientsClaim } from "workbox-core";
 import {
@@ -128,7 +129,7 @@ self.addEventListener("notificationclick", (event) => {
 
         const gameClients = windowClients.filter((client) => {
           try {
-            return new URL(client.url).pathname === "/game";
+            return isGamePath(new URL(client.url).pathname);
           } catch {
             return false;
           }

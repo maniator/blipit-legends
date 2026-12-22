@@ -213,6 +213,7 @@ export const LeagueTeaserTitle = styled.p`
 `;
 
 export const LeagueTeaserSub = styled.p`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textMuted};
   font-size: ${({ theme }) => theme.fontSizes.sub};
   margin: 0;
