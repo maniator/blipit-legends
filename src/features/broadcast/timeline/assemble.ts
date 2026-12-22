@@ -77,6 +77,8 @@ export interface Assembly {
   edited: boolean;
   /** The last picture before this play. */
   after?: ShotKind;
+  /** The booth may still be telling about a change. */
+  announced?: boolean;
 }
 
 const kindOf = (state: State, stage: Stage | null, batterId: string | null): PreKind => {
@@ -419,7 +421,15 @@ const walkUpSeconds = (
 const secondsNeeded = (
   cast: ReturnType<typeof castFor>,
   { leaving }: ReturnType<typeof matchStage>,
-  { kind, wayFrom }: { kind: PreKind; wayFrom: (member: CastMember) => Way },
+  {
+    kind,
+    wayFrom,
+    filesOut,
+  }: {
+    kind: PreKind;
+    wayFrom: (member: CastMember) => Way;
+    filesOut: (member: CastMember) => number | null;
+  },
 ): number => {
   // Breaks between innings are long enough: a practice swing has to fit, not stretch them.
   const swings = kind !== "new_half";
@@ -431,7 +441,7 @@ const secondsNeeded = (
       member.role === "batter" && metres > 1
         ? walkUpSeconds(source, member, { lane: lane.length ? [source, ...lane] : [], swings })
         : strollSeconds(stays ? 0 : metres);
-    return SET_OFF + travel + SETTLE;
+    return (filesOut(member) ?? SET_OFF) + travel + SETTLE;
   });
   const going = leaving.filter((p) => !isInDugout(p)).map((p) => exitSeconds(p) + 0.8);
   return Math.max(0, ...arriving, ...going);
@@ -489,7 +499,7 @@ const comeToBat = (
 
 /** Seconds a fielder needs to their position at the start of a half inning. */
 const runOut = (metres: number): number => {
-  return metres < 0.3 ? 0 : metres / (metres > 60 ? 6.6 : 4.9) + 0.6;
+  return metres < 0.3 ? 0 : metres / (metres > 60 ? 6.7 : 4.9) + 0.6;
 };
 
 /** Where the first hitter waits while the pitcher warms up: beside the next one, not on them. */
@@ -568,9 +578,18 @@ export const assemble = (
     return { source, lane: role === "batter" ? [...lane, waitingSpot(team!)] : lane };
   };
 
+  /** When somebody who comes out in file sets off: never before whoever is in front of them. */
+  const filesOut = ({ role, team }: CastMember): number | null => {
+    if (origins.has(role) || inPlace || team !== state.atBat) return null;
+    // A cut leaves no time to let the coaches go ahead: they are picked up farther along too.
+    return (first && !edits ? AFTER_COACHES : 0.3) + 0.4 * (inFile(role) - first);
+  };
+
   const usual = wait ?? LEAD_TIME[pacing][kind] * vary.range(0.9, 1.12);
   const ready =
-    edits || inPlace ? usual : Math.max(usual, secondsNeeded(cast, matched, { kind, wayFrom }));
+    edits || inPlace
+      ? usual
+      : Math.max(usual, secondsNeeded(cast, matched, { kind, wayFrom, filesOut }));
 
   // With time to get loose, the side in the field doesn't dawdle on the way out.
   const runsOut = BREAKS.has(kind) && !edits;
@@ -579,12 +598,7 @@ export const assemble = (
     const origin = origins.get(member.role);
     const eager = runsOut && member.team !== state.atBat;
     const early = kind === "same_batter" || eager ? 0.4 : SET_OFF;
-    // In file nobody sets off before whoever is in front of them.
-    const filed = !origin && !inPlace && member.team === state.atBat;
-    const start =
-      (filed
-        ? (first ? AFTER_COACHES : 0.3) + 0.4 * (inFile(member.role) - first)
-        : vary.range(0.05, early)) * Math.min(1, ready / 5);
+    const start = (filesOut(member) ?? vary.range(0.05, early)) * Math.min(1, ready / 5);
     const runner = member.role.startsWith("runner");
     const deadline = Math.max(
       start + 0.4,
@@ -691,7 +705,7 @@ export const assemble = (
       movable: (role, motion) => role !== "batter" || motion !== "bat_walk",
     });
   const armed = returnBall(draft, stage, { kind, ready, pacing, cast, state, vary });
-  const seen = { edited, after: stage?.shot };
+  const seen = { edited, after: stage?.shot, announced: stage?.announced };
   if (!BREAKS.has(kind))
     return { kind, ready: Math.max(ready, armed + 0.9), armed, moments: [], ...seen };
   const posts = new Map(cast.map((member) => [member.role, member]));

@@ -15,6 +15,7 @@ import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampl
 import type { ActorRole, ActorTrack, ShotKind } from "@blipit/scene3d/timeline/types";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
+import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlayerId";
 
 import type { ActorOptions } from "./actorDraft";
@@ -40,6 +41,8 @@ export interface Stage {
   umpires?: { role: ActorRole; at: GroundPoint; yaw: number }[];
   /** Whose coaches are in their boxes: nobody's between two halves, until the next one starts. */
   coaches?: 0 | 1;
+  /** The last script showed a change the booth has news of, such as a new pitcher or a shift. */
+  announced?: boolean;
   /** The last picture on the air. */
   shot?: ShotKind;
   /** Who has the ball, if anyone does. */
@@ -102,6 +105,7 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     players,
     umpires,
     coaches: posted?.team ?? undefined,
+    announced: isSubstitution(event) || event.kind === "defensive_shift",
     shot: script.shots.filter((shot) => shot.t <= t).pop()?.kind,
     holder: last?.kind === "held" ? last.by : null,
     strikeout,

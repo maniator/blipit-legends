@@ -61,9 +61,11 @@ export const directBuildUp = (
   // The same picture before a steal as before any pitch, or it would give the runner away.
   draft.shot({ t: live, kind: "center_field", subject: null, opens });
 
+  const tells = assembly.announced && occasion === "break";
   const wait = live > 16 ? (BOOTH_WAITS[kind] ?? 0) : 0;
   draft.cue({
-    t: wait || Math.min(0.4, ready / 4),
+    // The news of a change is told before the talk about the half inning.
+    t: wait || (tells ? Math.min(1.6, ready / 2) : Math.min(0.4, ready / 4)),
     kind: "booth",
     // Straight from the introductions to the first hitter.
     beat: kind === "same_batter" && isUntouched(before) ? "matchup" : boothOpening(kind),

@@ -21,9 +21,8 @@ vi.setConfig({ testTimeout: 600_000 });
 const FRAME = 0.1;
 /** Metres anybody may cover between two frames: a sprint, and a little for the lean of the body. */
 const JUMP = 1.2;
-/** Celebrations bring people up from the dugout in their own way; relievers come from the pens. */
-const ELSEWHERE = /^mate_|^relief$/;
-const RELIEVED = new Set<PlayEvent["kind"]>(["pitching_change"]);
+/** Celebrations bring people up from the dugout in their own way. */
+const ELSEWHERE = /^mate_/;
 
 interface Seen {
   track: ActorTrack;
@@ -162,7 +161,7 @@ const oddities = async (events: PlayEvent[], how: Watching): Promise<string[]> =
       [before, picture] = [after, now];
     }
     // With all the time in the world nobody is picked up farther along.
-    if (stage && pacing === "realistic" && script.skips && !RELIEVED.has(event.kind))
+    if (stage && pacing === "realistic" && script.skips)
       problems.push(`${label(script, "somebody", 0)}: skips ahead`);
     // And at any speed the side going off is behind the rail when the first pitch comes.
     if (event.kind === "pitch" && event.outcome !== "intentional_walk")
