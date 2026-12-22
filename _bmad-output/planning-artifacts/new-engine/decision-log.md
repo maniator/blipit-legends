@@ -75,6 +75,20 @@ In `packages/engine/src/contract`. `advance(game, { answer?, orders?, until })` 
 - Steal forecasts use one fixed set of spare dice, so the same people in the same places always show the same chance.
 - Pitchers' and batters' own choices keep seeded variety.
 
+## Pull request 270, 2026-12-22
+
+- 6:22 AM ET, Naftali: "we should take over 270 and incorporate it into the new engine". At 6:24 AM it got its own thread, "Bring PR 270 into new engine".
+- 270 was written by Copilot in May and carries on from 264, which was closed unmerged. It is about pages, seasons and team storage, not gameplay, so no engine interface changes.
+- An architect, a developer, a designer and a player went through it. The list of what is kept, who builds it and what is left behind is in prd.md, "Brought over from pull request 270".
+- The ideas are built again on today's code. 270's own files are older than the fixes for reloading and resuming.
+
+## Checked against the backlog, 2026-12-22
+
+- Naftali, 6:14 AM ET: pieces merge as they pass review. Making the new engine the default, and removing the old one, each need a separate yes.
+- Naftali, 2026-12-21 10:04 PM: challenges come "much later after the new engine is settled". So the old engine's removal doesn't wait for them.
+- Skipped league games are really played in today's game too, by [379](https://github.com/maniator/blipit-legends/pull/379).
+- The stories, their order and what each one needs are Epic 18 in `epics.md`.
+
 ## Piece 1 measured, 2026-12-21, after the review fixes
 
 - 1,000 full games: all finish, every book adds up, no play hits the time limit (longest 14.3 s of play).
