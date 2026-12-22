@@ -1,8 +1,9 @@
 import * as React from "react";
 
+import { visitFailed } from "@feat/broadcast/analytics/visit";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import type { Director } from "@feat/broadcast/director/Director";
-import { whyFailed } from "@feat/broadcast/downloadProblem";
+import { failureReason, GraphicsLost, whyFailed } from "@feat/broadcast/downloadProblem";
 import { createBallpark } from "@feat/broadcast/renderer/ballpark";
 import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
 import { SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
@@ -14,8 +15,6 @@ export type SceneStatus =
   | { phase: "loading"; progress: number }
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
   | { phase: "failed"; reason: string };
-
-/** `fetch` rejects with a TypeError when nothing answered; anything else is about this device. */
 
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
 export const autoQuality = (): QualityLevel => {
@@ -54,9 +53,13 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     host.replaceWith(surface);
     const restore = () => surface.replaceWith(host);
     setStatus({ phase: "loading", progress: 0 });
+    let failed = false;
     const fail = (error: unknown) => {
-      if (abort.signal.aborted) return;
+      // Losing the graphics while loading also ends the loading.
+      if (abort.signal.aborted || failed) return;
+      failed = true;
       appLog.error("[broadcast] 3D view unavailable:", error);
+      visitFailed(failureReason(error));
       setStatus({ phase: "failed", reason: whyFailed(error) });
     };
     BroadcastScene.create(
@@ -72,7 +75,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         signal: abort.signal,
         onProgress: (progress) =>
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
-        onContextLost: () => fail(new Error("WebGL context lost")),
+        onContextLost: () => fail(new GraphicsLost("WebGL context lost")),
       },
       { createBallpark, loadCharacterLibrary },
     ).then((created) => {
@@ -138,7 +141,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     /** Time the game went on without a picture. */
     let unseen = 0;
     let waited = 0;
-    const draw = () => {
+    let broken = false;
+    const show = () => {
       const now = performance.now();
       const incomplete = building && (director.frame()?.time ?? 0) < SETTING_UP;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
@@ -159,6 +163,15 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       unseen = 0;
       latest.current.onFrame?.(scene);
       drawn = performance.now();
+    };
+    const draw = () => {
+      try {
+        show();
+      } catch (error) {
+        if (!broken) visitFailed(failureReason(error));
+        broken = true;
+        throw error;
+      }
     };
     const loop = () => {
       frame = requestAnimationFrame(loop);

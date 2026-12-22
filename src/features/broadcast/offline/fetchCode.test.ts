@@ -1,3 +1,4 @@
+import { failureReason } from "@feat/broadcast/downloadProblem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
@@ -61,7 +62,10 @@ describe("getting the 3D code before importing it", () => {
       [LIST, new Response(list)],
       [at(CODE), new Response("", { status: 404 })],
     ]);
-    await expect(fetchCode()).rejects.toThrow(TypeError);
+    const error = await fetchCode().catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(TypeError);
+    // Counted as a failed download, not as a crash.
+    expect(failureReason(error)).toBe("download");
   });
 
   it("never takes the app's own page for code", async () => {

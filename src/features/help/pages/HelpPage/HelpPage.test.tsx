@@ -62,12 +62,12 @@ describe("HelpPage", () => {
     expect(screen.getByText("Advancing and tracking your season")).toBeInTheDocument();
   });
 
-  it("renders all 13 accordion sections", () => {
+  it("renders all 14 accordion sections", () => {
     renderHelpPage();
     const helpPage = screen.getByTestId("help-page");
     // <details> elements have implicit ARIA role "group" — scope to the container.
     const details = within(helpPage).getAllByRole("group");
-    expect(details).toHaveLength(13);
+    expect(details).toHaveLength(14);
     // Spot-check section titles via <summary> scoped to the container.
     const rawSummaries = Array.from(helpPage.querySelectorAll("summary")).map((s) =>
       s.textContent?.trim(),
@@ -82,7 +82,19 @@ describe("HelpPage", () => {
     expect(rawSummaries).toContain("Hit types");
     expect(rawSummaries).toContain("Saves");
     expect(rawSummaries).toContain("Player Stats");
+    expect(rawSummaries).toContain("Privacy");
     expect(rawSummaries).toContain("Reporting issues");
+  });
+
+  it("tells players which analytics run and what is never sent", () => {
+    render(
+      <MemoryRouter>
+        <HelpPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/We use Google Analytics and Vercel Analytics/)).toHaveTextContent(
+      /never send player names, team names or saved games/,
+    );
   });
 
   it("Reporting issues section mentions Contact / Report Bug", () => {
