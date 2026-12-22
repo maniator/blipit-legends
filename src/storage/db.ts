@@ -18,7 +18,6 @@ import { appLog } from "@shared/utils/logger";
 import {
   addRxPlugin,
   createRxDatabase,
-  removeRxDatabase,
   type RxCollection,
   type RxDatabase,
   type RxStorage,
@@ -43,13 +42,7 @@ import type {
   SeasonTeamRecord,
   TeamRecord,
 } from "./types";
-
-// ── v1 schema epoch ───────────────────────────────────────────────────────────
-// Bump BETA_SCHEMA_EPOCH whenever the v1 schema family is replaced with a new
-// incompatible version. Changing this value triggers a deliberate wipe-and-recreate
-// of the local ballgame IndexedDB on the user's next app load.
-const BETA_SCHEMA_EPOCH = "v1.2";
-const BETA_EPOCH_KEY = "ballgame:schemaEpoch";
+import { restartUnfinishedUpgrades } from "./unfinishedUpgrades";
 
 export type DbCollections = {
   saves: RxCollection<SaveRecord>;
@@ -68,58 +61,8 @@ export type DbCollections = {
 export type BallgameDb = RxDatabase<DbCollections>;
 
 /**
- * Checks whether the locally stored schema epoch matches the current BETA_SCHEMA_EPOCH.
- * When the epoch is stale (an old epoch string is present in localStorage), the existing
- * `ballgame` IndexedDB is removed so it can be recreated with the v1 schemas.
- * When no epoch has been stored yet (first install), the epoch is recorded without
- * removing anything — there is no old data to wipe.
- *
- * Returns true if a DB removal was performed (caller should set dbWasReset).
- */
-async function resetIfEpochChanged(storage: RxStorage<unknown, unknown>): Promise<boolean> {
-  if (typeof localStorage === "undefined") return false;
-  let stored: string | null = null;
-  try {
-    stored = localStorage.getItem(BETA_EPOCH_KEY);
-  } catch (err: unknown) {
-    // localStorage can throw in restricted/privacy contexts. Treat as
-    // "unknown epoch" and continue without blocking DB initialization.
-    appLog.warn("[db] Failed to read schema epoch from localStorage; skipping epoch gate:", err);
-    return false;
-  }
-  if (stored === BETA_SCHEMA_EPOCH) return false;
-
-  let wasReset = false;
-  if (stored !== null) {
-    // An old epoch is recorded — the DB belongs to an obsolete schema family.
-    // Wipe it before recreating with the new v1 schemas.
-    appLog.log(
-      `[db] Schema epoch changed (${stored} → ${BETA_SCHEMA_EPOCH}); wiping local ballgame DB.`,
-    );
-    try {
-      await removeRxDatabase("ballgame", storage as RxStorage<object, object>);
-      wasReset = true;
-    } catch (err: unknown) {
-      // Removal failure is non-fatal: initDb will attempt creation regardless.
-      // If the old DB somehow persists, RxDB may surface a schema-mismatch error
-      // which the existing schema-failure recovery path handles below.
-      appLog.warn("[db] Failed to remove old ballgame DB during epoch reset:", err);
-    }
-  }
-
-  try {
-    localStorage.setItem(BETA_EPOCH_KEY, BETA_SCHEMA_EPOCH);
-  } catch (err: unknown) {
-    // Non-fatal: DB can still run without persisting the epoch marker.
-    appLog.warn("[db] Failed to persist schema epoch to localStorage:", err);
-  }
-  return wasReset;
-}
-
-/**
  * Restores teams hidden from the lists by a missing `nameLowercase` before anything reads
- * the DB. A failure is logged and retried on the next load; it must never block startup
- * or reach the schema-failure recovery path, which wipes the DB.
+ * the DB. A failure is logged and retried on the next load; it must never block startup.
  */
 async function restoreHiddenTeams(db: BallgameDb): Promise<void> {
   try {
@@ -129,6 +72,20 @@ async function restoreHiddenTeams(db: BallgameDb): Promise<void> {
     appLog.warn("[db] Failed to restore hidden teams; will retry on next load:", err);
   }
 }
+
+const COLLECTION_CONFIGS = {
+  saves: savesV1CollectionConfig,
+  events: eventsV1CollectionConfig,
+  teams: teamsV1CollectionConfig,
+  players: playersV1CollectionConfig,
+  completedGames: completedGamesV1CollectionConfig,
+  batterGameStats: batterGameStatsV1CollectionConfig,
+  pitcherGameStats: pitcherGameStatsV1CollectionConfig,
+  seasons: seasonsCollectionConfig,
+  seasonTeams: seasonTeamsCollectionConfig,
+  seasonGames: seasonGamesCollectionConfig,
+  seasonPlayerState: seasonPlayerStateCollectionConfig,
+};
 
 async function initDb(
   storage: RxStorage<unknown, unknown>,
@@ -147,19 +104,13 @@ async function initDb(
     closeDuplicates: true,
   });
   try {
-    await db.addCollections({
-      saves: savesV1CollectionConfig,
-      events: eventsV1CollectionConfig,
-      teams: teamsV1CollectionConfig,
-      players: playersV1CollectionConfig,
-      completedGames: completedGamesV1CollectionConfig,
-      batterGameStats: batterGameStatsV1CollectionConfig,
-      pitcherGameStats: pitcherGameStatsV1CollectionConfig,
-      seasons: seasonsCollectionConfig,
-      seasonTeams: seasonTeamsCollectionConfig,
-      seasonGames: seasonGamesCollectionConfig,
-      seasonPlayerState: seasonPlayerStateCollectionConfig,
-    });
+    await restartUnfinishedUpgrades(
+      db,
+      Object.fromEntries(
+        Object.entries(COLLECTION_CONFIGS).map(([key, { schema }]) => [key, schema.version]),
+      ),
+    );
+    await db.addCollections(COLLECTION_CONFIGS);
     await restoreHiddenTeams(db);
     return db;
   } catch (err) {
@@ -172,10 +123,23 @@ async function initDb(
 
 let dbPromise: Promise<BallgameDb> | null = null;
 
-/** True if the database was wiped and recreated during this session. */
-let dbWasReset = false;
-/** Returns true if the database was reset during this session. */
-export const wasDbReset = (): boolean => dbWasReset;
+/** Why the data on this device can't be opened by this version of the app, if it can't. */
+let upgradeError: unknown = null;
+const upgradeErrorListeners = new Set<() => void>();
+
+const setUpgradeError = (err: unknown): void => {
+  upgradeError = err;
+  upgradeErrorListeners.forEach((listener) => listener());
+};
+
+/** The error that kept the database from being upgraded, or null. */
+export const getDbUpgradeError = (): unknown => upgradeError;
+
+/** Calls `listener` whenever `getDbUpgradeError` changes. Returns the unsubscribe function. */
+export const subscribeToDbUpgradeError = (listener: () => void): (() => void) => {
+  upgradeErrorListeners.add(listener);
+  return () => upgradeErrorListeners.delete(listener);
+};
 
 /**
  * FOR TESTS ONLY — closes the cached singleton DB and resets the promise so
@@ -191,58 +155,40 @@ export const _resetDbSingletonForTests = async (): Promise<void> => {
       // Ignore: DB may already be closed or the promise may have rejected.
     }
     dbPromise = null;
-    dbWasReset = false;
+    setUpgradeError(null);
   }
 };
 
 /**
- * Returns true when an error represents a schema failure that warrants a last-resort
- * DB wipe-and-recreate as emergency recovery:
+ * Returns true when the stored data doesn't fit this version of the app:
  * - DB6: schema hash mismatch (schema changed without bumping version)
- * - DM4: migration strategy execution failed
+ * - COL12: no migration strategy for a version
+ * - DM*: a migration failed
  *
- * Transient errors (quota exceeded, blocked IndexedDB, etc.) are NOT included so
- * we never silently wipe user data for non-schema faults.
+ * Other errors (quota exceeded, blocked IndexedDB, etc.) can pass, so they may be retried.
  */
-const isSchemaFailure = (err: unknown): boolean => {
+const isUpgradeFailure = (err: unknown): boolean => {
   if (!err || typeof err !== "object") return false;
-  const code = (err as { code?: string }).code;
-  return code === "DB6" || code === "DM4";
+  const { code } = err as { code?: unknown };
+  return typeof code === "string" && /^(DB6|COL12|DM\d+)$/.test(code);
 };
 
-/** Returns the singleton IndexedDB-backed database instance (lazy-initialized). */
+/**
+ * Returns the singleton IndexedDB-backed database instance (lazy-initialized).
+ *
+ * It never deletes anything. If the data can't be upgraded, this rejects until the page is
+ * reloaded, and `getDbUpgradeError` lets the app tell the player.
+ */
 export const getDb = (): Promise<BallgameDb> => {
   if (!dbPromise) {
-    dbPromise = (async () => {
-      const storage = getRxStorageDexie();
-
-      // Check for a stale schema epoch and wipe the old DB when found.
-      // This is the deliberate beta reset path — no migration strategies needed.
-      const epochReset = await resetIfEpochChanged(storage);
-      if (epochReset) dbWasReset = true;
-
-      try {
-        return await initDb(storage);
-      } catch (err: unknown) {
-        // Last-resort recovery: if the DB still fails to open (e.g. epoch removal
-        // failed and the old DB persists), attempt one final wipe.
-        if (!isSchemaFailure(err)) throw err;
-
-        appLog.warn("[db] Schema mismatch after epoch check; attempting emergency DB reset:", err);
-        let resetSucceeded = false;
-        try {
-          await removeRxDatabase("ballgame", storage as RxStorage<object, object>);
-          resetSucceeded = true;
-        } catch (removalErr: unknown) {
-          appLog.warn("[db] Emergency DB removal also failed:", removalErr);
-        }
-        if (resetSucceeded) dbWasReset = true;
-        return initDb(storage);
+    dbPromise = initDb(getRxStorageDexie()).catch((err: unknown) => {
+      if (isUpgradeFailure(err)) {
+        appLog.error("[db] The stored data could not be upgraded; leaving it as it is:", err);
+        setUpgradeError(err);
+      } else {
+        // Clear the cached promise so a future call can retry instead of reusing a rejected one.
+        dbPromise = null;
       }
-    })().catch((err) => {
-      // If overall initialization fails, clear the cached promise so a future
-      // call to getDb() can retry instead of reusing a rejected promise.
-      dbPromise = null;
       throw err;
     });
   }

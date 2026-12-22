@@ -1,10 +1,13 @@
 import * as React from "react";
 
+import DataUpgradeFailed from "@feat/gameplay/components/DataUpgradeFailed";
 import { ErrorBoundary } from "@feat/gameplay/components/Game/ErrorBoundary";
 import UpdateBanner from "@shared/components/UpdateBanner";
 import { useSeedDemoTeams } from "@shared/hooks/useSeedDemoTeams";
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
+
+import { getDbUpgradeError, subscribeToDbUpgradeError } from "@storage/db";
 
 /**
  * Thin root layout that wraps all routes with the application's ErrorBoundary
@@ -15,14 +18,20 @@ import { Outlet } from "react-router";
  * `updateAvailable`, and the banner prompts the user to reload.  The reload
  * sends SKIP_WAITING to the SW before refreshing so the updated assets are
  * guaranteed to be served.
+ *
+ * When the stored data can't be upgraded, `DataUpgradeFailed` replaces every route but the
+ * contact page.
  */
 const RootLayout: React.FunctionComponent = () => {
   const { updateAvailable, dismiss, reload } = useServiceWorkerUpdate();
   useSeedDemoTeams();
+  const upgradeError = React.useSyncExternalStore(subscribeToDbUpgradeError, getDbUpgradeError);
+  // The contact page needs no data, and it is where the problem gets reported.
+  const isContactRoute = useLocation().pathname === "/contact";
 
   return (
     <ErrorBoundary>
-      <Outlet />
+      {upgradeError && !isContactRoute ? <DataUpgradeFailed error={upgradeError} /> : <Outlet />}
       {updateAvailable && <UpdateBanner onDismiss={dismiss} onReload={reload} />}
     </ErrorBoundary>
   );
