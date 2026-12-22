@@ -31,6 +31,13 @@ export function isHitterOverCap(stats: HitterStats, givenFielding: number): bool
   return hitterStatTotal(stats) > HITTER_STAT_CAP;
 }
 
+/** The highest fielding a hitter can be saved with, or null when the bat alone is over budget. */
+export function maxFielding(stats: HitterStats, givenFielding: number): number | null {
+  const bat = stats.contact + stats.power + stats.speed;
+  if (bat > HITTER_BAT_BUDGET) return null;
+  return Math.max(givenFielding, Math.min(100, (HITTER_STAT_CAP - bat) * 2));
+}
+
 /** Returns the stat total for a pitcher (velocity + control + movement). */
 export function pitcherStatTotal(velocity: number, control: number, movement: number): number {
   return velocity + control + movement;

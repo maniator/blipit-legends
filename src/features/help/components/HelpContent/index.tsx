@@ -128,8 +128,8 @@ const HelpContent: React.FunctionComponent = () => (
           Use <strong>✨ Generate Random</strong> to create a randomized team as a starting point.
           Edit player positions and batting handedness to customize it. <strong>Note:</strong>{" "}
           player names and core stat values (Contact, Power, Speed, Velocity, Control, Movement) are
-          fixed at creation and cannot be changed afterward. Stamina (Durability) is the exception —
-          it can be adjusted at any time on the team edit page.
+          fixed at creation and cannot be changed afterward. Stamina (Durability) and Fielding are
+          the exceptions: adjust them at any time on the team edit page.
         </Li>
         <Li>
           Each team needs at least one lineup player and one pitcher before it can be used in a
@@ -160,8 +160,9 @@ const HelpContent: React.FunctionComponent = () => (
               double-play balls.
             </Li>
             <Li>
-              <strong>Fielding</strong> — range, arm and sure hands. Players keep the glove they
-              came with, even when it puts them over the cap.
+              <strong>Fielding</strong> — range, arm and sure hands. Players may start with a glove
+              that puts them over the cap. Lower it and save, and you can&apos;t raise it back over.
+              Fielding is free for pitchers.
             </Li>
           </List>
         </Li>

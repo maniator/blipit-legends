@@ -272,7 +272,23 @@ describe("PlayerStatFields — fielding", () => {
     rerender(
       <PlayerStatFields player={{ ...player, fielding: 90 }} isExistingPlayer onChange={vi.fn()} />,
     );
-    expect(screen.getByText(/195 \/ 180 — 15 over cap/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/195 \/ 180 — 15 over cap\. Fielding can go up to 80\./i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /fielding/i })).toHaveAccessibleDescription(
+      /15 over cap/i,
+    );
+  });
+
+  it("warns before a good glove is lost, and only when it couldn't be put back", () => {
+    const player = { ...makeHitter(50, 50, 50), fielding: 70, givenFielding: 80 };
+    const { rerender } = render(<PlayerStatFields player={player} onChange={vi.fn()} />);
+    expect(screen.getByText(/started with 80\..*can't go back/i)).toBeInTheDocument();
+
+    rerender(<PlayerStatFields player={{ ...player, fielding: 80 }} onChange={vi.fn()} />);
+    expect(screen.queryByText(/can't go back/i)).not.toBeInTheDocument();
+    rerender(<PlayerStatFields player={{ ...player, power: 30 }} onChange={vi.fn()} />);
+    expect(screen.queryByText(/can't go back/i)).not.toBeInTheDocument();
   });
 
   it("costs a pitcher nothing", () => {

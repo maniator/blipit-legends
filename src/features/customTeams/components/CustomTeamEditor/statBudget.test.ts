@@ -4,6 +4,7 @@ import {
   HITTER_STAT_CAP,
   hitterStatTotal,
   isHitterOverCap,
+  maxFielding,
   PITCHER_STAT_CAP,
   pitcherRemaining,
   pitcherStatTotal,
@@ -42,6 +43,26 @@ describe("isHitterOverCap", () => {
     expect(isHitterOverCap({ ...bat, fielding: 82 }, 82)).toBe(false);
     expect(isHitterOverCap({ ...bat, fielding: 83 }, 82)).toBe(true);
     expect(isHitterOverCap({ ...bat, contact: 51, fielding: 82 }, 82)).toBe(true);
+  });
+});
+
+describe("maxFielding", () => {
+  it("is the highest fielding the cap accepts", () => {
+    for (const [speed, given] of [
+      [50, 60],
+      [50, 82],
+      [41, 40],
+      [10, 40],
+    ]) {
+      const stats = { contact: 50, power: 50, speed, fielding: 0 };
+      const max = maxFielding(stats, given) as number;
+      expect(isHitterOverCap({ ...stats, fielding: max }, given)).toBe(false);
+      if (max < 100) expect(isHitterOverCap({ ...stats, fielding: max + 1 }, given)).toBe(true);
+    }
+  });
+
+  it("has no answer when lowering the glove isn't the only way out", () => {
+    expect(maxFielding({ contact: 60, power: 60, speed: 60, fielding: 50 }, 50)).toBeNull();
   });
 });
 

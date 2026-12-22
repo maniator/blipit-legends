@@ -11,6 +11,7 @@ import { hitterBudgetOf } from "./editorState";
 import {
   HITTER_STAT_CAP,
   hitterStatTotal,
+  maxFielding,
   PITCHER_STAT_CAP,
   pitcherRemaining,
   pitcherStatTotal,
@@ -62,6 +63,13 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
   const canFix = !isExistingPlayer || (hitter !== null && hitter.stats.fielding > hitter.given);
   const shouldShowOverCapWarning = canFix && overCap;
   const keepsGivenGlove = hitter !== null && !overCap && total > cap;
+  const fieldingLimit = hitter && maxFielding(hitter.stats, hitter.given);
+  const losesGivenGlove =
+    hitter !== null &&
+    fieldingLimit === hitter.given &&
+    hitter.stats.fielding < hitter.given &&
+    hitterStatTotal({ ...hitter.stats, fielding: hitter.given }) > cap;
+  const totalId = `stat-total-${player.id}`;
 
   // Shared row renderer for all stat sliders. The only difference between a
   // core-stat row and a stamina row is the `locked` flag: core stats are
@@ -82,6 +90,7 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
         max={100}
         value={val}
         disabled={locked}
+        aria-describedby={htmlFor === fieldingId && !isPitcher ? totalId : undefined}
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
           // Guard in addition to `disabled` — jsdom fires change events on disabled
           // elements via fireEvent, so the explicit check keeps tests meaningful.
@@ -126,11 +135,14 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
           </>
         )}
       </StatsGrid>
-      <StatBudgetRow $overCap={shouldShowOverCapWarning}>
+      <StatBudgetRow id={totalId} aria-live="polite" $overCap={shouldShowOverCapWarning}>
         {shouldShowOverCapWarning
           ? `⚠ ${total} / ${cap} — ${total - cap} over cap`
           : `Total: ${total} / ${cap}`}
-        {keepsGivenGlove && ". That's allowed: they came with this glove."}
+        {shouldShowOverCapWarning &&
+          fieldingLimit !== null &&
+          `. Fielding can go up to ${fieldingLimit}.`}
+        {keepsGivenGlove && ". That's allowed: it's the glove they started with."}
       </StatBudgetRow>
       {isExistingPlayer && (
         <IdentityLockHint>
@@ -162,6 +174,8 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
         {isPitcher
           ? "It doesn't count toward the cap."
           : "Every 2 points use 1 point of the total above."}
+        {losesGivenGlove &&
+          ` They started with ${hitter.given}. Once you save a lower number, you can't go back to it.`}
       </FieldHint>
     </>
   );
