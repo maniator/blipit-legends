@@ -305,6 +305,32 @@ describe("createStadiumAudio", () => {
     expect(ctx.sounding()).not.toContain("dugout");
   });
 
+  describe("from the right-field bleachers", () => {
+    const calls = (ctx: FakeAudioContext) =>
+      ctx.nodes.filter((node) => node.buffer?.name?.startsWith("ump_"));
+    const sit = async (onAir: boolean) => {
+      const ctx = await unlock();
+      audio.setOnAir(onAir);
+      audio.setListener({ position: [47, 5, -111], forward: [-0.4, 0, 0.9] });
+      audio.playUmpire("strike");
+      return { ctx, call: calls(ctx)[0], asked: ctx.currentTime };
+    };
+
+    it("hears the umpire a third of a second later than TV does", async () => {
+      const seat = await sit(false);
+      expect(seat.call.startedAt! - seat.asked).toBeCloseTo(0.35, 1);
+      const tv = await sit(true);
+      expect(calls(tv.ctx).at(-1)!.startedAt).toBe(tv.asked);
+    });
+
+    it("hears nothing of a call that was skipped while on its way", async () => {
+      const { ctx, call, asked } = await sit(false);
+      ctx.advance(0.1);
+      audio.flush();
+      expect(call.stopAt).toBeLessThan(asked + 0.35);
+    });
+  });
+
   describe("when cues arrive late and bunched", () => {
     const reactions = (ctx: FakeAudioContext) =>
       ctx.sounding().filter((name) => !name.startsWith("bed_") && !LIFE.test(name));

@@ -115,7 +115,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const broadcast = createSounding(ctx);
   /** Tunes played so far, so the same one is never played twice alike. */
   let numbers = 0;
-  let onAir = false;
+  let onAir = true;
   let loaded = false;
   let disposed = false;
   const calls = new Map<UmpireCall, number>();
@@ -189,6 +189,8 @@ export const createEngine = (options: EngineOptions): Engine => {
     },
     setOnAir: (next) => {
       onAir = next;
+      stage.setSeated(!onAir);
+      mixer.setAmongCrowd(!onAir);
       if (!onAir) broadcast.flush(SKIP_FADE);
     },
     setExcitement: (level) => {
@@ -209,7 +211,8 @@ export const createEngine = (options: EngineOptions): Engine => {
       source.buffer = buffer;
       const [x, z] = UMPIRE_SPOTS.plate;
       umpire.flush(VOICE_HANDOVER);
-      umpire.start(source, { gain: 0.6, destination: stage.place([x, 1.6, z]) });
+      const { node, seconds } = stage.place([x, 1.6, z]);
+      umpire.start(source, { gain: 0.6, destination: node, when: ctx.currentTime + seconds });
     },
     playCrowd: (reaction, intensity, favors) => {
       if (volumes.crowd === 0 || !repeats.pass(`crowd|${reaction}`, SAME_REACTION_GAP)) return;

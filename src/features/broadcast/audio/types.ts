@@ -32,7 +32,11 @@ export interface StadiumAudio {
   flush(): void;
   /** Listener follows the camera in 3D; null = plain stereo for Classic. */
   setListener(pose: { position: Vec3; forward: Vec3 } | null): void;
-  /** Heard on TV or radio, whose own music opens a break, rather than from a seat in the park. */
+  /**
+   * On TV or radio, field microphones bring the action close and the broadcast's own music opens
+   * a break. Off it, the listener sits in the park: the farther the seat, the quieter, duller and
+   * later the field sounds, with the crowd all round.
+   */
   setOnAir(onAir: boolean): void;
   /** Baseline crowd energy 0–1 from the game situation. */
   setExcitement(level: number): void;
