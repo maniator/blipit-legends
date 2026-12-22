@@ -67,8 +67,8 @@ def details(p):
     for base, tip in (((-0.034, 0.075), (-0.028, 0.185)), ((-0.006, 0.08), (0.008, 0.196)), ((0.020, 0.075), (0.040, 0.184)), ((0.042, 0.062), (0.066, 0.158))):
         d = union(d, capsule(p, (*base, 0.004), (*tip, 0.016), 0.0135, 0.0125), 0.006)
     cuff = capsule(p, (-0.030, 0.000, 0.012), (0.030, 0.000, 0.012), 0.027)
-    # The strap goes all the way round the wrist, over the end of the sleeve.
-    strap = ellipsoid(p, (0.002, 0.000, 0.002), (0.052, 0.032, 0.046))
+    # The strap closes the back of the hand above the wrist, which bends freely below it.
+    strap = ellipsoid(p, (0.002, 0.024, 0.002), (0.050, 0.022, 0.040))
     d = union(union(d, cuff, 0.016), strap, 0.010)
     bowl = ellipsoid(p, POCKET + [-0.004, 0.004, 0.050], (0.087, 0.100, 0.0635))
     d = subtract(d, bowl, 0.014)
