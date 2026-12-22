@@ -100,7 +100,7 @@ export const stealNeeds = (
  * goes when the next ball would move them up for free.
  */
 export const isPitchToRunOn = ({ balls, strikes }: Situation, toSpare: number): boolean =>
-  balls < 3 && (toSpare >= 0.08 || (strikes > 0 && strikes >= balls));
+  balls < 3 && (toSpare >= 0.02 || (strikes > 0 && strikes >= balls));
 
 /** Late, close, nobody out, a runner on first to move over, and a batter who is no better than the rest of the lineup. */
 export const buntBrain = (

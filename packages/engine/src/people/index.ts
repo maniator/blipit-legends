@@ -72,7 +72,7 @@ export const armSpeed = (player: Player, spot: FieldSpot): number =>
  * was thrown to them, such as the pivot of a double play.
  */
 export const releaseTime = (spot: FieldSpot, quick = false): number =>
-  quick ? 0.67 : isOutfield(spot) ? 0.9 : spot === "C" ? 0.85 : 0.8;
+  quick ? 0.63 : isOutfield(spot) ? 0.9 : spot === "C" ? 0.85 : 0.8;
 
 /**
  * Seconds a fielder needs to stop and turn before throwing, after a run of so many metres.
@@ -104,7 +104,7 @@ const RISK: Record<FieldSpot, number> = {
 /** Chance of a mistake with the glove and with the arm on an ordinary play. */
 export const mistakes = (player: Player, spot: FieldSpot): { drop: number; wild: number } => {
   const share = RISK[spot] * Math.max(0.3, 1 - glove(player) * 0.0525);
-  return { drop: 0.028 * share, wild: 0.027 * share };
+  return { drop: 0.027 * share, wild: 0.025 * share };
 };
 /** How often a hard chance gets away, against an average fielder. */
 export const hardMisses = (player: Player): number => clamp(1 - glove(player) * 0.014, 0.6, 1.4);
