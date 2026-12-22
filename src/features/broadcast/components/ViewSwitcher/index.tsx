@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { chooseWatching, useBroadcastSettings } from "../settings";
 import { SrOnly } from "../shared.styles";
 import { Beta, Choice, LongLabel, Reason, Switch } from "./styles";
 
@@ -14,9 +15,13 @@ export interface ViewSwitcherProps {
   lastFailure?: string | null;
 }
 
-const VIEWS: { value: GameView; label: string }[] = [
+/** Radio is a broadcast without the picture, so it needs neither the download nor a 3D device. */
+type Choosable = GameView | "radio";
+
+const VIEWS: { value: Choosable; label: string }[] = [
   { value: "classic", label: "Classic" },
   { value: "broadcast", label: "3D" },
+  { value: "radio", label: "Radio" },
 ];
 
 export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
@@ -28,6 +33,15 @@ export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
   const note = unavailableReason ?? lastFailure;
   const name = React.useId();
   const reasonId = React.useId();
+  const [settings, setSettings] = useBroadcastSettings();
+  const onRadio = settings.watching === "radio";
+  const possible = onRadio || unavailableReason === null;
+  const chosen: Choosable = view === "classic" || !possible ? "classic" : onRadio ? "radio" : view;
+  const choose = (value: Choosable) => {
+    if (value === "radio") setSettings(chooseWatching(settings, "radio"));
+    else if (value === "broadcast" && onRadio) setSettings(chooseWatching(settings, "tv"));
+    onViewChange(value === "classic" ? "classic" : "broadcast");
+  };
   return (
     <div data-testid="view-switcher">
       <Switch aria-describedby={note ? reasonId : undefined}>
@@ -38,9 +52,9 @@ export const ViewSwitcher: React.FunctionComponent<ViewSwitcherProps> = ({
               type="radio"
               name={name}
               value={value}
-              checked={view === value}
+              checked={chosen === value}
               disabled={value === "broadcast" && unavailableReason !== null}
-              onChange={() => onViewChange(value)}
+              onChange={() => choose(value)}
             />
             {label}
             {value === "broadcast" && (

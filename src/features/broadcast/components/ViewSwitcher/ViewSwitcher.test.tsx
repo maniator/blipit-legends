@@ -3,11 +3,33 @@ import * as React from "react";
 import { theme } from "@shared/theme";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ViewSwitcher } from ".";
 
+const watching = () => JSON.parse(localStorage.getItem("broadcastSettings")!).watching;
+
 describe("ViewSwitcher", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("offers radio, which works where 3D does not, and comes back to the picture", () => {
+    const onViewChange = vi.fn();
+    const ui = (view: "classic" | "broadcast", reason: string | null) => (
+      <ThemeProvider theme={theme}>
+        <ViewSwitcher view={view} onViewChange={onViewChange} unavailableReason={reason} />
+      </ThemeProvider>
+    );
+    const { rerender } = render(ui("classic", "No WebGL 2."));
+    fireEvent.click(screen.getByRole("radio", { name: "Radio" }));
+    expect(onViewChange).toHaveBeenLastCalledWith("broadcast");
+    expect(watching()).toBe("radio");
+    rerender(ui("broadcast", "No WebGL 2."));
+    expect(screen.getByRole("radio", { name: "Radio" })).toBeChecked();
+    rerender(ui("broadcast", null));
+    fireEvent.click(screen.getByRole("radio", { name: "3D Broadcast (Beta)" }));
+    expect(watching()).toBe("tv");
+  });
+
   it("switches view", () => {
     const onViewChange = vi.fn();
     render(

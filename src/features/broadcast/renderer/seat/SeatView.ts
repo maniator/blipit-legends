@@ -1,0 +1,84 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { sampleBall } from "@feat/broadcast/timeline/sampling";
+import type { PlayScript } from "@feat/broadcast/timeline/types";
+import type { PerspectiveCamera } from "three";
+
+import type { Seat } from "../ballpark/stands";
+import type { Attention } from "./gaze";
+import { SeatCamera } from "./SeatCamera";
+import type { SeatChoice } from "./seats";
+import { seatFor } from "./seats";
+
+/** Seconds to look up and find the ball after hearing the bat. */
+const NOTICE = 0.25;
+
+/** The ball once it is hit, for as long as the play has one. Never anything about the outcome. */
+export const ballToFollow = (script: PlayScript, time: number): Vec3 | null => {
+  const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
+  if (!contact || time < contact.t + NOTICE || time > script.duration) return null;
+  return sampleBall(script, time);
+};
+
+/** Watching from the stands: nothing exists until somebody takes a seat. */
+export class SeatView {
+  private view: SeatCamera | null = null;
+  private listeners = new Set<() => void>();
+  private still = false;
+  private last = 0;
+
+  constructor(
+    private readonly camera: PerspectiveCamera,
+    private readonly canvas: HTMLCanvasElement,
+    private readonly onSeat: (seat: Seat | null) => void = () => {},
+  ) {}
+
+  get taken(): boolean {
+    return this.view !== null;
+  }
+
+  /** Null leaves the stands. */
+  sit(choice: SeatChoice | null): void {
+    if (!choice) {
+      if (this.view) this.onSeat(null);
+      this.view?.dispose();
+      this.view = null;
+      return;
+    }
+    const notify = () => this.listeners.forEach((listener) => listener());
+    this.view ??= new SeatCamera(this.camera, this.canvas, notify, this.still);
+    const seat = seatFor(choice);
+    this.view.sit(seat);
+    this.onSeat(seat);
+  }
+
+  /** Motion that would bother this viewer: the head no longer turns by itself. */
+  setStill(still: boolean): void {
+    this.still = still;
+    if (this.view) this.view.still = still;
+  }
+
+  look(attention: Exclude<Attention, "own">): void {
+    this.view?.look(attention);
+  }
+
+  attention = (): Attention => this.view?.attention ?? "play";
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** `dt` is zero while the broadcast is paused, but a head can still turn then. */
+  update(frame: { script: PlayScript; time: number } | null, dt: number): void {
+    const now = performance.now();
+    const seconds = dt || Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    this.view?.update(frame && ballToFollow(frame.script, frame.time), seconds);
+  }
+
+  dispose(): void {
+    this.view?.dispose();
+    this.view = null;
+    this.listeners.clear();
+  }
+}

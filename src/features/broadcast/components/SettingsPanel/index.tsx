@@ -22,7 +22,8 @@ const SHORTCUT_HELP = [
 type Props = {
   settings: BroadcastSettings;
   onChange: (patch: Partial<BroadcastSettings>) => void;
-  picture: PictureControls;
+  /** Null when there is no picture to set up. */
+  picture: PictureControls | null;
   alerts: AlertControls;
   voice: VoiceControls;
   /** Shortcuts are only worth mentioning to someone who can press a key. */
@@ -77,7 +78,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       <Group>
         <GroupTitle>Broadcast</GroupTitle>
         {choice("pacing", "Speed", PACING_OPTIONS)}
-        {choice("camera", "Camera", CAMERA_OPTIONS)}
+        {settings.watching === "tv" && choice("camera", "Camera", CAMERA_OPTIONS)}
         {hasKeyboard && (
           <>
             {toggle("shortcuts", "Keyboard shortcuts")}
@@ -146,16 +147,18 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
           </IconButton>
         </Channel>
       </Group>
-      <Group>
-        <GroupTitle>Picture</GroupTitle>
-        <QualityField
-          quality={settings.quality}
-          picture={picture}
-          onChange={(quality) => onChange({ quality })}
-        />
-        {choice("timeOfDay", "Time of day", TIME_OPTIONS)}
-        <OfflineSection />
-      </Group>
+      {picture && (
+        <Group>
+          <GroupTitle>Picture</GroupTitle>
+          <QualityField
+            quality={settings.quality}
+            picture={picture}
+            onChange={(quality) => onChange({ quality })}
+          />
+          {choice("timeOfDay", "Time of day", TIME_OPTIONS)}
+          <OfflineSection />
+        </Group>
+      )}
     </div>
   );
 };

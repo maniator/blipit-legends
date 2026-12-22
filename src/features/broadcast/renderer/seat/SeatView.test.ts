@@ -1,0 +1,99 @@
+import { PerspectiveCamera, Vector3 } from "three";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { filmGame } from "../../regressions/games.testHelper";
+import { DEFAULT_SEAT, eyeAt, SCREEN, seatFor } from "./seats";
+import { ballToFollow, SeatView } from "./SeatView";
+
+const pointer = (type: string, x: number, y: number, pointerId = 1) =>
+  Object.assign(new Event(type), { clientX: x, clientY: y, pointerId });
+
+describe("watching from a seat", () => {
+  let camera: PerspectiveCamera;
+  let canvas: HTMLCanvasElement;
+  let view: SeatView;
+  const settle = (frame: Parameters<SeatView["update"]>[0] = null) => {
+    for (let i = 0; i < 60; i++) view.update(frame, 0.1);
+    camera.updateMatrixWorld();
+  };
+  /** Radians between the middle of the picture and a spot. */
+  const off = (spot: readonly [number, number, number]) =>
+    camera
+      .getWorldDirection(new Vector3())
+      .angleTo(new Vector3(...spot).sub(camera.position).normalize());
+
+  beforeEach(() => {
+    camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
+    canvas = document.createElement("canvas");
+    view = new SeatView(camera, canvas);
+    view.sit(DEFAULT_SEAT);
+    settle();
+  });
+
+  it("stays in the seat and watches the diamond", () => {
+    eyeAt(seatFor(DEFAULT_SEAT)).forEach((v, i) =>
+      expect(camera.position.getComponent(i)).toBeCloseTo(v),
+    );
+    expect(off([0, 1, -9])).toBeLessThan(0.02);
+  });
+
+  it("turns to the big screen and back", () => {
+    view.look("screen");
+    settle();
+    expect(off(SCREEN.centre as [number, number, number])).toBeLessThan(0.02);
+    view.look("play");
+    settle();
+    expect(off([0, 1, -9])).toBeLessThan(0.02);
+  });
+
+  it("looks where the viewer drags, stays there, and tells the buttons", () => {
+    const changed = vi.fn();
+    view.subscribe(changed);
+    const before = camera.getWorldDirection(new Vector3());
+    canvas.dispatchEvent(pointer("pointerdown", 100, 100));
+    canvas.dispatchEvent(pointer("pointermove", 160, 100));
+    canvas.dispatchEvent(pointer("pointerup", 160, 100));
+    settle();
+    expect(view.attention()).toBe("own");
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(camera.getWorldDirection(new Vector3()).angleTo(before)).toBeGreaterThan(0.01);
+  });
+
+  it("zooms with two fingers without turning the head", () => {
+    const { fov } = camera;
+    canvas.dispatchEvent(pointer("pointerdown", 100, 100, 1));
+    canvas.dispatchEvent(pointer("pointerdown", 200, 100, 2));
+    canvas.dispatchEvent(pointer("pointermove", 300, 100, 2));
+    settle();
+    expect(camera.fov).toBeLessThan(fov * 0.6);
+    expect(view.attention()).toBe("play");
+  });
+
+  it("does not turn by itself for viewers who prefer less motion", () => {
+    const script = filmGame(11).find((s) => s.hit && s.revealAt > 8)!;
+    const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"))!;
+    const frame = { script, time: contact.t + 1.2 };
+    settle(frame);
+    expect(off([0, 1, -9])).toBeGreaterThan(0.05);
+    view.setStill(true);
+    settle(frame);
+    expect(off([0, 1, -9])).toBeLessThan(0.02);
+  });
+
+  it("only follows a ball that has been hit", () => {
+    for (const script of filmGame(11).slice(0, 80)) {
+      const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
+      const until = contact?.t ?? script.duration;
+      for (let t = 0; t <= until; t += 0.5) expect(ballToFollow(script, t)).toBeNull();
+    }
+  });
+
+  it("gives the canvas back when the viewer leaves", () => {
+    view.sit(null);
+    expect(view.taken).toBe(false);
+    expect(canvas.style.touchAction).toBe("");
+    const before = camera.position.clone();
+    view.update(null, 0.1);
+    expect(camera.position.equals(before)).toBe(true);
+  });
+});

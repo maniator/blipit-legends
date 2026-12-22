@@ -3,14 +3,13 @@ import * as React from "react";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import type { Director } from "@feat/broadcast/director/Director";
 import { whyFailed } from "@feat/broadcast/downloadProblem";
-import { createBallpark } from "@feat/broadcast/renderer/ballpark";
-import { loadCharacterLibrary } from "@feat/broadcast/renderer/characters";
-import { SETTING_UP } from "@feat/broadcast/renderer/scene/ActorPool";
-import { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
+import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
 import { appLog } from "@shared/utils/logger";
 
 export type SceneStatus =
+  /** Radio: there is no picture, and nothing for one is downloaded. */
+  | { phase: "sound" }
   | { phase: "loading"; progress: number }
   | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
   | { phase: "failed"; reason: string };
@@ -37,12 +36,19 @@ interface Options {
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, looks, identity, reducedMotion } = options;
   const { quality, timeOfDay } = settings;
-  const [status, setStatus] = React.useState<SceneStatus>({ phase: "loading", progress: 0 });
+  const pictured = settings.watching !== "radio";
+  const [status, setStatus] = React.useState<SceneStatus>(
+    pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
+  );
   const looksKey = JSON.stringify(looks);
   const reduced = React.useRef(reducedMotion);
   reduced.current = reducedMotion;
 
   React.useEffect(() => {
+    if (!pictured) {
+      setStatus({ phase: "sound" });
+      return;
+    }
     const host = canvas.current;
     if (!host) return;
     const abort = new AbortController();
@@ -59,8 +65,11 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       appLog.error("[broadcast] 3D view unavailable:", error);
       setStatus({ phase: "failed", reason: whyFailed(error) });
     };
-    BroadcastScene.create(
-      {
+    const open = async () => {
+      const { BroadcastScene, createBallpark, loadCharacterLibrary } =
+        await import("@feat/broadcast/renderer/stadium");
+      abort.signal.throwIfAborted();
+      const options = {
         canvas: surface,
         quality: quality === "auto" ? autoQuality() : quality,
         adaptive: quality === "auto",
@@ -70,12 +79,13 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         baseUrl: import.meta.env.BASE_URL,
         reducedMotion: reduced.current,
         signal: abort.signal,
-        onProgress: (progress) =>
+        onProgress: (progress: number) =>
           !abort.signal.aborted && setStatus({ phase: "loading", progress }),
         onContextLost: () => fail(new Error("WebGL context lost")),
-      },
-      { createBallpark, loadCharacterLibrary },
-    ).then((created) => {
+      };
+      return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
+    };
+    open().then((created) => {
       if (abort.signal.aborted) {
         created.dispose();
         return;
@@ -88,7 +98,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       scene?.dispose();
       restore();
     };
-  }, [canvas, quality, timeOfDay, looksKey, identity]);
+  }, [canvas, pictured, quality, timeOfDay, looksKey, identity]);
 
   React.useEffect(() => {
     if (status.phase === "ready") status.scene.setReducedMotion(reducedMotion);
@@ -112,6 +122,8 @@ const HIDDEN_TICK_MS = 500;
 const FRAME_OVERDUE_MS = 250;
 /** Breathing room between background frames, so a slow device never builds up a backlog. */
 const BACKGROUND_GAP_MS = 15;
+/** How often the clock moves on in radio, where there are no frames to draw. */
+const SOUND_TICK_MS = 50;
 /** The game never waits longer than this for people to be built, whatever goes wrong. */
 const LONGEST_WAIT = 6;
 
@@ -120,6 +132,18 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
   const latest = React.useRef({ camera, onFrame });
   latest.current = { camera, onFrame };
   const overdue = React.useRef<() => void>(() => {});
+
+  // Timers instead of animation frames, which stop as soon as a phone looks at something else.
+  React.useEffect(() => {
+    if (status.phase !== "sound") return;
+    let last = performance.now();
+    const ticker = window.setInterval(() => {
+      const now = performance.now();
+      director.advance((now - last) / 1000);
+      last = now;
+    }, SOUND_TICK_MS);
+    return () => window.clearInterval(ticker);
+  }, [director, status.phase]);
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
@@ -138,7 +162,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     let waited = 0;
     const draw = () => {
       const now = performance.now();
-      const incomplete = building && (director.frame()?.time ?? 0) < SETTING_UP;
+      const incomplete = building && (director.frame()?.time ?? 0) < scene.settingUp;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
       const early = incomplete && waited < LONGEST_WAIT;
       const seconds = early ? (now - last) / 1000 : advance();

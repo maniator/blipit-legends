@@ -13,6 +13,7 @@ import type { BroadcastOverlayProps } from "../props";
 import ReplayBar from "../ReplayBar";
 import Scorebug from "../Scorebug";
 import { scorebugView, thirdOutView } from "../scorebugView";
+import SeatBar from "../SeatBar";
 import { nextCamera } from "../settings";
 import SettingsPanel from "../SettingsPanel";
 import { IconButton } from "../shared.styles";
@@ -23,6 +24,7 @@ import { useHasKeyboard } from "../useHasKeyboard";
 import { useIdleControls } from "../useIdleControls";
 import { useShortcuts } from "../useShortcuts";
 import ViewActions from "../ViewActions";
+import WatchPanel from "../WatchPanel";
 import {
   BugSlot,
   Caption,
@@ -47,6 +49,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   fullscreen,
   floating,
   picture,
+  seat = null,
   alerts,
   voice,
   manager,
@@ -115,18 +118,29 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     k: state.gameOver ? null : () => playback.onPausedChange(!playback.paused),
     n: playback.onSkip,
     r: replay ? replay.onExit : playback.onReplay,
-    c: () => onSettingsChange({ camera: nextCamera(settings.camera) }),
+    c:
+      settings.watching === "tv"
+        ? () => onSettingsChange({ camera: nextCamera(settings.camera) })
+        : seat && (() => seat.onLook(seat.attention() === "play" ? "screen" : "play")),
     f: fullscreen.onToggle,
     escape: panel ? () => setPanel(null) : null,
   });
 
   const controlsIdle = useIdleControls(
     overlayRef,
-    playback.paused || replaying || deciding || panel !== null || state.gameOver,
+    playback.paused ||
+      replaying ||
+      deciding ||
+      panel !== null ||
+      state.gameOver ||
+      settings.watching === "radio",
   );
 
-  const panelTitle =
-    panel === "settings" ? "Broadcast settings" : controls ? "Manager" : "Simulation";
+  const panelTitle = {
+    settings: "Broadcast settings",
+    watch: "Ways to watch",
+    manager: controls ? "Manager" : "Simulation",
+  }[panel ?? "manager"];
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
@@ -138,7 +152,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           $covered={deciding || panel !== null}
           $clear={controlsIdle && !settings.captions}
         >
-          {graphic && !replaying && (
+          {/* Television puts cards on the picture; in the stands there is only the park. */}
+          {graphic && !replaying && !seat && (
             <GraphicCard graphic={graphic} teams={teams} reducedMotion={reducedMotion} />
           )}
         </LowerSlot>
@@ -173,7 +188,8 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   <Icon name="close" />
                 </IconButton>
               </PanelHeader>
-              {panel === "settings" ? (
+              {panel === "watch" && <WatchPanel settings={settings} onChange={onSettingsChange} />}
+              {panel === "settings" && (
                 <SettingsPanel
                   settings={settings}
                   onChange={onSettingsChange}
@@ -182,13 +198,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   voice={voice}
                   hasKeyboard={hasKeyboard}
                 />
-              ) : (
-                <ManagerPanel manager={manager} />
               )}
+              {panel === "manager" && <ManagerPanel manager={manager} />}
             </Panel>
           )}
         </SideSlot>
-        {settings.captions && caption && !floating?.failed && (
+        {settings.captions && settings.watching !== "radio" && caption && !floating?.failed && (
           <Caption data-testid="broadcast-caption">
             <strong>{ANNOUNCERS[caption.speaker].first}</strong>
             {caption.text}
@@ -217,12 +232,17 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             />
           )}
           {!replaying && <ViewActions fullscreen={fullscreen} floating={floating} />}
-          {settings.camera === "free" && !deciding && panel === null && (
-            <FreeViewBar
-              onReset={picture.onResetView}
-              onLeave={() => onSettingsChange({ camera: "auto" })}
-            />
-          )}
+          {seat && !replaying && !deciding && panel === null && <SeatBar seat={seat} />}
+          {settings.watching === "tv" &&
+            picture &&
+            settings.camera === "free" &&
+            !deciding &&
+            panel === null && (
+              <FreeViewBar
+                onReset={picture.onResetView}
+                onLeave={() => onSettingsChange({ camera: "auto" })}
+              />
+            )}
         </TransportSlot>
       </Frame>
     </Stage>

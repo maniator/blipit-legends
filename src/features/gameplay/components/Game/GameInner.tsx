@@ -141,8 +141,9 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
   // A failed start may be a lost connection, so choosing 3D again tries again.
   const [broadcastFailure, setBroadcastFailure] = React.useState<string | null>(null);
+  const canBroadcast = broadcastProblem === null || broadcastSettings.watching === "radio";
   const gameView: GameView =
-    storedView === "broadcast" && broadcastProblem === null && broadcastFailure === null
+    storedView === "broadcast" && canBroadcast && broadcastFailure === null
       ? "broadcast"
       : "classic";
   const handleViewChange = React.useCallback(

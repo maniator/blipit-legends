@@ -1,6 +1,6 @@
 import type { SolvedPose } from "@feat/broadcast/motion/types";
 import type { CrowdReaction } from "@feat/broadcast/timeline/types";
-import type { Camera, Object3D, Scene, WebGLRenderer } from "three";
+import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
 
@@ -88,6 +88,10 @@ export interface Ballpark {
   react(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
   setScoreboard(feed: ScoreboardFeed): void;
   setReducedMotion(reduced: boolean): void;
+  /** Television pictures for the big screen; null goes back to what the park shows by itself. */
+  setLivePicture?(picture: Texture | null): void;
+  /** Leaves out the fan in the viewer's own seat and those right in front of it. */
+  keepClear?(seat: readonly [number, number, number] | null): void;
   dispose(): void;
 }
 

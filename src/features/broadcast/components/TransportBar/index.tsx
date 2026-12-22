@@ -7,7 +7,7 @@ import { CAMERA_OPTIONS, PACING_OPTIONS } from "../settings";
 import { IconButton, SelectBox } from "../shared.styles";
 import { Bar, ManagerLabel, QuickSelects } from "./styles";
 
-export type PanelName = "manager" | "settings";
+export type PanelName = "manager" | "settings" | "watch";
 
 type Props = {
   playback: PlaybackControls;
@@ -31,6 +31,7 @@ const TransportBar: React.FunctionComponent<Props> = ({
 }) => {
   const { paused, onPausedChange, onSkip, onReplay } = playback;
   const pauseLabel = paused ? "Resume" : "Pause";
+  const watchLabel = settings.watching === "seat" ? "Change seat" : "Ways to watch";
   const managerLabel = canManage ? "Manager" : "Simulation";
   return (
     <Bar role="toolbar" aria-label="Broadcast controls" data-testid="broadcast-transport">
@@ -75,18 +76,30 @@ const TransportBar: React.FunctionComponent<Props> = ({
             </option>
           ))}
         </SelectBox>
-        <SelectBox
-          value={settings.camera}
-          onChange={(e) => onSettingsChange({ camera: e.target.value as CameraChoice })}
-          aria-label="Camera"
-        >
-          {CAMERA_OPTIONS.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectBox>
+        {settings.watching === "tv" && (
+          <SelectBox
+            value={settings.camera}
+            onChange={(e) => onSettingsChange({ camera: e.target.value as CameraChoice })}
+            aria-label="Camera"
+          >
+            {CAMERA_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </SelectBox>
+        )}
       </QuickSelects>
+      <IconButton
+        type="button"
+        onClick={() => onTogglePanel("watch")}
+        aria-expanded={openPanel === "watch"}
+        aria-label={watchLabel}
+        title="Watch on TV, listen on the radio, or sit in the stands"
+      >
+        <Icon name="watch" />
+        <ManagerLabel>{settings.watching === "seat" ? "Change seat" : "Watch"}</ManagerLabel>
+      </IconButton>
       <IconButton
         type="button"
         onClick={() => onTogglePanel("manager")}

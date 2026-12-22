@@ -1,4 +1,5 @@
 import type { BoothLine, VoiceEngineKind } from "@feat/broadcast/booth/types";
+import type { Attention } from "@feat/broadcast/renderer/seat/gaze";
 import type { QualityLevel } from "@feat/broadcast/renderer/types";
 import type ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
 import type ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
@@ -43,6 +44,13 @@ export interface PictureControls {
   onResetView: () => void;
 }
 
+/** Watching from the stands. */
+export interface SeatControls {
+  onLook: (at: "play" | "screen") => void;
+  attention: () => Attention;
+  subscribe: (listener: () => void) => () => void;
+}
+
 /** The browser's Picture-in-Picture window. */
 export interface FloatingControls {
   active: boolean;
@@ -82,7 +90,10 @@ export interface BroadcastOverlayProps {
   fullscreen: FullscreenControls;
   /** Null where the browser cannot float the game. */
   floating: FloatingControls | null;
-  picture: PictureControls;
+  /** Null in radio, which has no picture. */
+  picture: PictureControls | null;
+  /** Set while the viewer sits in the stands. */
+  seat?: SeatControls | null;
   alerts: AlertControls;
   voice: VoiceControls;
   manager: ManagerControls;

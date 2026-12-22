@@ -31,6 +31,16 @@ describe("broadcast settings", () => {
     expect(effectiveVolume(clean, "music")).toBe(0.6);
   });
 
+  it("keeps a seat that makes sense and forgets one that does not", () => {
+    const seat = { section: 4, row: 0.5, place: 1 };
+    expect(sanitizeBroadcastSettings({ watching: "seat", seat })).toMatchObject({
+      watching: "seat",
+      seat,
+    });
+    for (const broken of [{ ...seat, row: 7 }, { ...seat, section: 1.5 }, { section: 4 }, "front"])
+      expect(sanitizeBroadcastSettings({ seat: broken }).seat).toBeNull();
+  });
+
   it("cycles through every camera", () => {
     let camera = CAMERA_OPTIONS[0].value;
     const seen = CAMERA_OPTIONS.map(() => (camera = nextCamera(camera)));

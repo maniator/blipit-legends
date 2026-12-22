@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { AudioChannel } from "@feat/broadcast/audio/types";
 import type { CommentaryStyle } from "@feat/broadcast/booth/types";
+import type { SeatChoice } from "@feat/broadcast/renderer/seat/seats";
 import type { QualityLevel, TimeOfDay } from "@feat/broadcast/renderer/types";
 import type { Pacing, ShotKind } from "@feat/broadcast/timeline/types";
 import { useLocalStorage } from "usehooks-ts";
@@ -11,9 +12,14 @@ export type QualityChoice = "auto" | QualityLevel;
 /** The player's answer about downloading the studio voices. "wifi" waits for Wi-Fi. */
 export type VoiceChoice = "ask" | "wifi" | "yes" | "no";
 export type AnnouncerChoice = CommentaryStyle | "off";
+/** How to follow the game: the television cameras, sound alone, or a seat in the stands. */
+export type Watching = "tv" | "radio" | "seat";
 
 /** Viewer preferences for 3D Broadcast. Independent of Classic's speed and volumes. */
 export interface BroadcastSettings {
+  watching: Watching;
+  /** Where the viewer sits. Null until they have chosen. */
+  seat: SeatChoice | null;
   pacing: Pacing;
   camera: CameraChoice;
   quality: QualityChoice;
@@ -28,6 +34,12 @@ export interface BroadcastSettings {
 }
 
 type Option<T> = { value: T; label: string };
+
+export const WATCH_OPTIONS: Option<Watching>[] = [
+  { value: "tv", label: "TV" },
+  { value: "radio", label: "Radio" },
+  { value: "seat", label: "Stadium seat" },
+];
 
 export const PACING_OPTIONS: Option<Pacing>[] = [
   { value: "realistic", label: "Realistic" },
@@ -82,6 +94,8 @@ export const CHANNELS: Option<AudioChannel>[] = [
 ];
 
 export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
+  watching: "tv",
+  seat: null,
   pacing: "realistic",
   camera: "auto",
   quality: "auto",
@@ -103,6 +117,15 @@ const pick = <T>(options: Option<T>[], value: unknown, fallback: T): T =>
 const flag = (value: unknown, fallback: boolean): boolean =>
   typeof value === "boolean" ? value : fallback;
 
+const seatOf = (value: unknown): SeatChoice | null => {
+  if (!isRecord(value)) return null;
+  const { section, row, place } = value;
+  const share = (v: unknown): v is number => typeof v === "number" && v >= 0 && v <= 1;
+  if (!Number.isInteger(section) || (section as number) < 0 || !share(row) || !share(place))
+    return null;
+  return { section: section as number, row, place };
+};
+
 /** Replaces anything missing or invalid with its default, so old or edited storage is safe. */
 export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
   const source = isRecord(raw) ? raw : {};
@@ -110,6 +133,8 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
   const muted = isRecord(source.muted) ? source.muted : {};
   const defaults = DEFAULT_BROADCAST_SETTINGS;
   const result: BroadcastSettings = {
+    watching: pick(WATCH_OPTIONS, source.watching, defaults.watching),
+    seat: seatOf(source.seat),
     pacing: pick(PACING_OPTIONS, source.pacing, defaults.pacing),
     camera: pick(CAMERA_OPTIONS, source.camera, defaults.camera),
     quality: pick(QUALITY_OPTIONS, source.quality, defaults.quality),
@@ -147,6 +172,19 @@ export const chooseAnnouncers = (
   const { volumes } = settings;
   const booth = volumes.booth || DEFAULT_BROADCAST_SETTINGS.volumes.booth;
   return { commentary: choice, muted, volumes: { ...volumes, booth } };
+};
+
+/**
+ * Another way to follow the game, with the sound that belongs to it. The announcers are only the
+ * starting point: somebody may well bring a radio to the ballpark.
+ */
+export const chooseWatching = (
+  settings: BroadcastSettings,
+  watching: Watching,
+): Partial<BroadcastSettings> => {
+  if (watching === settings.watching) return {};
+  const announcers = { tv: "television", radio: "radio", seat: "off" } as const;
+  return { watching, ...chooseAnnouncers(settings, announcers[watching]) };
 };
 
 export const nextCamera = (camera: CameraChoice): CameraChoice => {

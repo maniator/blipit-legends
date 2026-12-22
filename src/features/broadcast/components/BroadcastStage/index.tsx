@@ -7,6 +7,7 @@ import type {
   ManagerControls,
   ReplayControls,
 } from "@feat/broadcast/components/props";
+import RadioScreen from "@feat/broadcast/components/RadioScreen";
 import { scorebugView } from "@feat/broadcast/components/scorebugView";
 import { useBroadcastSettings } from "@feat/broadcast/components/settings";
 import { useDocumentHidden } from "@feat/broadcast/components/useDocumentHidden";
@@ -22,6 +23,7 @@ import { useBroadcastSound } from "@feat/broadcast/hooks/useBroadcastSound";
 import { saveOffline } from "@feat/broadcast/offline/offlineCopy";
 import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastScene";
 import { teamLooks } from "@feat/broadcast/renderer/scene/teamLooks";
+import { DEFAULT_SEAT } from "@feat/broadcast/renderer/seat/seats";
 import {
   useAuthoritativeGameContext,
   useGameContext,
@@ -116,7 +118,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   // The simulator may only continue once there is a picture to show it in.
   const attach = gate?.attach;
-  const ready = status.phase === "ready";
+  const onRadio = status.phase === "sound";
+  const ready = status.phase === "ready" || onRadio;
   const { whenReady } = sound;
   React.useEffect(() => {
     if (!attach || !ready) return;
@@ -131,16 +134,23 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
 
   // From now on 3D should work without a connection too. The game's own loading comes first.
   React.useEffect(() => {
-    if (!ready || saverMode()) return;
+    if (!ready || onRadio || saverMode()) return;
     const timer = window.setTimeout(() => void saveOffline(), SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [ready]);
+  }, [ready, onRadio]);
 
   // Lets local tooling step the clock and film chosen moments; absent from production builds.
   React.useEffect(() => {
     if (!import.meta.env.DEV || status.phase !== "ready") return;
     Object.assign(window, { broadcastDebug: { director, scene: status.scene } });
   }, [director, status]);
+
+  const { watching, seat } = settings;
+  const seated = status.phase === "ready" && watching === "seat";
+  React.useEffect(() => {
+    if (status.phase === "ready")
+      status.scene.seat.sit(watching === "seat" ? (seat ?? DEFAULT_SEAT) : null);
+  }, [status, watching, seat]);
 
   const seen = React.useRef(events[events.length - 1]?.seq ?? 0);
   React.useEffect(() => {
@@ -190,6 +200,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const { score, inning, atBat, balls, strikes, outs } = shown;
   const [awayScore, homeScore] = score;
   React.useEffect(() => {
+    sound.audio()?.setExcitement(excitementOf(shown));
     if (status.phase !== "ready") return;
     status.scene.setScoreboard({
       away: looks[0].abbreviation,
@@ -201,7 +212,6 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       strikes,
       outs,
     });
-    sound.audio()?.setExcitement(excitementOf(shown));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, awayScore, homeScore, inning, atBat, balls, strikes, outs]);
 
@@ -244,7 +254,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       <StageFrame
         ref={stageRef}
         $fills={fullscreen.fillsViewport}
-        aria-label="3D broadcast"
+        $radio={onRadio}
+        aria-label={onRadio ? "Radio broadcast" : "3D broadcast"}
         data-testid="broadcast-stage"
         data-ready={ready}
       >
@@ -255,7 +266,15 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             <progress max={1} value={status.progress || undefined} />
           </Loading>
         )}
-        {status.phase === "ready" && (
+        {onRadio && (
+          <RadioScreen
+            caption={sound.caption}
+            onAir={!paused}
+            reducedMotion={reducedMotion}
+            game={shown.teamLabels ?? shown.teams}
+          />
+        )}
+        {ready && (
           <BroadcastOverlay
             teams={looks}
             revealed={show.revealed}
@@ -265,21 +284,34 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
               paused,
               onPausedChange,
               onSkip: show.canSkip ? () => director.skip() : null,
-              onReplay: show.canReplay ? () => director.startReplay() : null,
+              onReplay: show.canReplay && !onRadio ? () => director.startReplay() : null,
               unfolding: show.unfolding,
             }}
             replay={replay}
             fullscreen={{ active: fullscreen.active, onToggle: fullscreen.toggle }}
             floating={
-              floating.supported
+              floating.supported && !onRadio
                 ? { active: floating.active, failed: floating.failed, onToggle: floating.toggle }
                 : null
             }
-            picture={{
-              autoLevel: autoQuality(),
-              size: () => ({ width: status.canvas.width, height: status.canvas.height }),
-              onResetView: () => status.scene.resetFreeView(),
-            }}
+            picture={
+              status.phase === "ready"
+                ? {
+                    autoLevel: autoQuality(),
+                    size: () => ({ width: status.canvas.width, height: status.canvas.height }),
+                    onResetView: () => status.scene.resetFreeView(),
+                  }
+                : null
+            }
+            seat={
+              seated
+                ? {
+                    onLook: (at) => status.scene.seat.look(at),
+                    attention: status.scene.seat.attention,
+                    subscribe: status.scene.seat.subscribe,
+                  }
+                : null
+            }
             alerts={alerts}
             voice={{ kind: sound.voice, reason: sound.voiceReason }}
             manager={manager}
