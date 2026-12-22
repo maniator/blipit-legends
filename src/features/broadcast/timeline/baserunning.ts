@@ -289,13 +289,17 @@ const slideInto = (
 /** Back to first behind the bag, metres from the middle of it. */
 const ROUND_FIRST: GroundPoint = [0.45, -1.3];
 
-/** Takes a few steps, reads the ball, and returns. */
-export const bluff = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number): void => {
+/** Takes a few steps, `ways` metres toward the next bag, reads the ball, and returns. */
+export const bluff = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  { base, t, ways = 3.2 }: { base: Bag; t: number; ways?: number },
+): void => {
   const actor = draft.get(role);
   const home = bagSpot(base);
   const next = bagSpot((base + 1) as Bag);
   const from = actor.where(t).at;
-  const k = 3.2 / distance(home, next);
+  const k = ways / distance(home, next);
   const out: GroundPoint = [from[0] + (next[0] - home[0]) * k, from[1] + (next[1] - home[1]) * k];
   actor.go({ t0: t + 0.2, t1: t + 1.5, via: [out] });
   const spot = besideBag(base);

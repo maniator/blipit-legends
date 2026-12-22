@@ -132,19 +132,21 @@ const carry = (
 
 /** Metres to leave beside the way of someone who takes the ball to the bag alone. */
 const BESIDE = 1.5;
+/** The same beside the way of a hitter who comes wide round first. */
+const ROUNDS = 2.8;
 
 /** Moves a spot to the side of somebody's way, if it is on it. */
 const stepOff = (
   spot: GroundPoint,
-  { from, to }: { from: GroundPoint; to: GroundPoint },
+  { from, to, beside = BESIDE }: { from: GroundPoint; to: GroundPoint; beside?: number },
 ): GroundPoint => {
   const metres = Math.max(0.01, distance(from, to));
   const [ux, uz] = [(to[0] - from[0]) / metres, (to[1] - from[1]) / metres];
   const [dx, dz] = [spot[0] - from[0], spot[1] - from[1]];
   const ahead = dx * ux + dz * uz;
   const aside = dx * uz - dz * ux;
-  if (ahead < -BESIDE || ahead > metres + BESIDE || Math.abs(aside) >= BESIDE) return spot;
-  const by = (aside < 0 ? -BESIDE : BESIDE) - aside;
+  if (ahead < -beside || ahead > metres + beside || Math.abs(aside) >= beside) return spot;
+  const by = (aside < 0 ? -beside : beside) - aside;
   return [spot[0] + uz * by, spot[1] - ux * by];
 };
 
@@ -414,6 +416,14 @@ const advanceSafely = (
       release: freeAt - 0.2,
       contactAt,
     });
+    // Out of the way of a hitter who goes on to second.
+    if (safe.some(({ from, bag }) => from === "batter" && bag > 0)) {
+      const thrower = draft.get(plan.fielder);
+      const clear = freeAt + 1.2;
+      const { at } = thrower.where(clear);
+      const stop = stepOff(at, { from: bagSpot(0), to: bagSpot(1), beside: ROUNDS });
+      if (distance(at, stop) > 0.2) thrower.go({ t0: clear, t1: clear + 1.4, via: [stop] });
+    }
   } else if (
     freeAt !== null &&
     plan.fielded &&
@@ -478,7 +488,11 @@ const advanceSafely = (
       if (CAUGHT.has(event.result ?? "") && event.before.outs === 2)
         runAnyway(draft, role, { base: runner.bag, contactAt, lands });
       // Whoever tagged up and thinks better of it comes off a few steps all the same.
-      else bluff(draft, role, runner.bag, waiting ? lands : contactAt);
+      else {
+        // The ball is right in front of him: back toward second, not into the shortstop.
+        const ways = infield && !waiting && runner.bag === 1 ? -1.6 : undefined;
+        bluff(draft, role, { base: runner.bag, t: waiting ? lands : contactAt, ways });
+      }
       continue;
     }
     if (waiting) {
@@ -509,12 +523,15 @@ const advanceSafely = (
 };
 
 const TROT = 5.1;
+/** Seconds after the ball clears the wall that a runner on a bag sets off. */
+const SEES_IT_GONE = 0.4;
 /** At high speed the picture leaves the trot this long after the ball is gone. */
 const QUICK_TROT = 7;
 
 /** Everybody scores at a trot, in order, and is met at the plate. */
 const roundTheBases = (ctx: PlayContext): number => {
-  const { draft, event, contactAt, stage, pacing } = ctx;
+  const { draft, event, plan, contactAt, stage, pacing } = ctx;
+  const [fly] = plan.segments;
   const met = pacing !== "fast" || event.endsGame;
   let last = contactAt;
   let hitterHome = contactAt;
@@ -523,7 +540,14 @@ const roundTheBases = (ctx: PlayContext): number => {
     const role = roleOf(move);
     const batter = move.from === "batter";
     const legs = batter ? 4 : 3 - (move.from as number);
-    const start = batter ? leaveBox(ctx) : contactAt + 1.2;
+    let start = batter ? leaveBox(ctx) : contactAt + 1.2;
+    // Whoever waits for a deep fly to come down waits for this one too, until it is gone: a runner
+    // who trots off at once would give it away.
+    if (fly.kind === "flight" && waits(ctx, move)) {
+      const lands = plan.clears ?? landsAt(plan);
+      waitOnBag(draft, role, { base: move.from as Bag, contactAt, lands, at: fly.to });
+      start = lands + SEES_IT_GONE;
+    }
     const arrive = start + (legs * 27.4) / TROT + 0.6;
     const actor = draft.get(role);
     runBases(draft, role, {

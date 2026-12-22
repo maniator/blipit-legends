@@ -1,8 +1,8 @@
 import { type ArmGoal } from "../arms";
 import type { ArmKey } from "../clip";
-import { RUN, runningRows } from "../gait";
+import { RUN, runningRows, swingRows } from "../gait";
 import type { Keys } from "../tracks";
-import { DEG, lerp } from "../vec";
+import { DEG, lerp, smooth } from "../vec";
 import type { AuthoredClip } from "./shared";
 
 /**
@@ -43,6 +43,7 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
     from.pelvis[0] + dx * d + dz * side,
     from.pelvis[2] + dz * d - dx * side,
   ];
+  const [hipX, , hipZ] = from.pelvis;
   const travel = (t: number): number => sprintDistance(t - delay, build);
   const grow = (t: number): number => Math.min(1, Math.max(0, (t - delay) / (end - delay)));
 
@@ -100,16 +101,17 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
     if (off - 0.08 > from[0]) track.push([off - 0.08, ...planted]);
     // The heel peels up over the planted ball of the foot, turning toward the run.
     track.push([off, planted[0], planted[1], planted[2], lerp(planted[3], heading, 0.7), toe]);
-    const start = [planted[0], planted[2]];
-    const mid = (f: number, h: number, lift: number, ahead: number): number[] => [
-      off + air * f,
-      lerp(start[0], x, ahead),
-      h * lerp(0.35, 1, g),
-      lerp(start[1], z, ahead),
-      heading,
-      lift,
-    ];
-    track.push(mid(0.3, 0.4, 88, 0.25), mid(0.62, 0.32, 62, 0.7), mid(0.86, 0.12, 18, 0.97));
+    // From there it swings through the way the recorded runner's does, carried along by the hips.
+    const [px, pz] = [planted[0] - hipX, planted[2] - hipZ];
+    const behind = px * dx + pz * dz - travel(off);
+    const aside = px * dz - pz * dx;
+    const reach = lerp(0.1, RUN.strike, g);
+    const pace = (travel(t) - travel(off)) / air;
+    for (const [u, high, along, lift] of swingRows(pace)) {
+      const at = off + air * u;
+      const [sx, sz] = spot(travel(at) + lerp(behind, reach, along), lerp(aside, width, smooth(u)));
+      track.push([at, sx, high, sz, heading, lift]);
+    }
     track.push([t, x, 0, z, heading + sign * 4, lerp(16, 6, g)]);
     const until = plants[i + 1];
     if (until === undefined) bodyAt(t, foot, 0);

@@ -40,6 +40,8 @@ const AT_WALL = 3;
 const WALL_LEAP = 3.5;
 /** Seconds more than the simulator's that a ball to the wall may take. */
 const HANGS_UP = 0.9;
+/** The same on the infield, where a liner that slowed down would float. */
+const HOLDS_UP = 0.3;
 /** Metres someone who catches it at a run needs to come to a stand. */
 const PULLING_UP = 7;
 /** Metres a fielder has to have run for a dive to go straight ahead. */
@@ -137,7 +139,8 @@ export const recordedCatch = (
   { effort, fieldedAt }: BattedBallRecord,
 ): Secured | null => {
   if (!effort || !fieldedAt) return null;
-  const { spot, throws } = fielder;
+  const { spot, throws, position } = fielder;
+  const longer = position.endsWith("F") ? HANGS_UP : HOLDS_UP;
   const ground = recordedSpot(fieldedAt);
   const time = Math.max(0.6, fieldedAt.time);
   if (effort === "dive") return diveAt(fielder, { ground, time });
@@ -156,7 +159,7 @@ export const recordedCatch = (
   const [x, height, z] = catchOf(motion, throws);
   const spare = Math.max(
     0,
-    time + (running ? 0 : HANGS_UP) - SETTING_OFF - (running ? 0 : leadOf(motion)),
+    time + (running ? 0 : longer) - SETTING_OFF - (running ? 0 : leadOf(motion)),
   );
   const reached = within(spot, ground, spare * SPRINT + Math.hypot(x, z));
   // Room to pull up in front of the wall.
@@ -167,7 +170,7 @@ export const recordedCatch = (
   // Not quite there yet: it hangs up a moment longer.
   const there = running ? 0 : SETTING_OFF + leadOf(motion) + (metres - Math.hypot(x, z)) / SPRINT;
   return {
-    time: Math.max(time, soonest, Math.min(there, time + HANGS_UP)),
+    time: Math.max(time, soonest, Math.min(there, time + longer)),
     at: [at[0], height, at[1]],
     motion,
   };

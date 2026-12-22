@@ -56,6 +56,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Empty dugouts                                           | `regressions/cameras`, `regressions/reported`        |
 | Scoreboard cut off on an upright phone                  | `regressions/cameras`                                |
 | Runs with the knees up at the hands                     | `motion/motion`, `timeline/limbs`                    |
+| Knees in the air as a run or jog begins                 | `regressions/running`                                |
 | Leg breaks at a bag                                     | `timeline/limbs`                                     |
 | Substitute walks on like a robot                        | `timeline/arms`, `timeline/afterSwing`               |
 | Arms glitch round the body in a swing                   | `timeline/arms`, `timeline/poseBlend`                |

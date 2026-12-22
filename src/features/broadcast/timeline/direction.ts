@@ -120,7 +120,8 @@ const CHASE = { after: 2.4, atLeast: 1.3 };
 const flightOf = ({ ball, revealAt }: ScriptDraft, contactAt: number) => {
   const hit = ball.find(({ kind, t0 }) => kind === "flight" && t0 >= contactAt - 0.01);
   const held = ball.find(({ kind, t0 }) => kind === "held" && t0 > contactAt);
-  return { down: Math.min(hit?.t1 ?? contactAt, revealAt), gathered: held?.t0 ?? null };
+  const lands = hit?.t1 ?? contactAt;
+  return { down: Math.min(lands, revealAt), lands, gathered: held?.t0 ?? null };
 };
 
 /**
@@ -169,14 +170,14 @@ export const directContact = (
   draft.shot({ t: contactAt + 0.32, kind: cover, subject: "ball" });
   // Late in a fly ball the story is whoever is running under it.
   const under = draft.hit?.fielder;
-  const { down, gathered } = flightOf(draft, contactAt);
+  const { down, lands, gathered } = flightOf(draft, contactAt);
   const chase = deep ? chaseAt(contactAt, down, gathered === down) : null;
   if (under && chase !== null && draft.revealAt > chase + 1) {
     // Past the infield there is only grass around the ball: show who is going after it.
     // On the high ones there is time to see who waits on a bag. It comes whether or not the ball is
-    // caught, and before anybody could tell.
+    // caught or gone, and before anybody could tell.
     const waiting =
-      down > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast ? onBag(draft, contactAt) : null;
+      lands > contactAt + LOOKS.at + LOOKS.lasts + CHASE.atLeast ? onBag(draft, contactAt) : null;
     if (waiting) draft.shot({ t: contactAt + LOOKS.at, kind: "runner", subject: waiting });
     const back = waiting ? contactAt + LOOKS.at + LOOKS.lasts : chase;
     draft.shot({ t: back, kind: "outfield_high", subject: under });
