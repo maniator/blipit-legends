@@ -280,6 +280,13 @@ The owner on 2026-12-22: "watching the big screen from a seat makes everything c
 
 - **Done when:** The pull request gives the drawing cost of a frame before and after. The big screen may update less often, but your own view never waits for it. The owner confirms on their phone that it is smooth, because it can't be measured in the cloud.
 
+### Story 13.15: Railings wherever a fan could fall
+
+The owner on 2026-12-22, with a circle round the bare stepped side of the left-field bleachers: "how are people ok with no railing in places like where I circled?" Only the fronts of the upper deck, bleachers and porch had a rail.
+
+- **Done when:** Every deck has a rail at its front, unless a wall or the net is there, along each open side and beside the dugouts, and the aisles have handrails. A test drops a line over every edge of every section. The favorite seats keep a clear view of the bases, the plate and the outfield, and the front row behind a bullpen still sees its mounds.
+- **Pull request:** #PRNUM
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.
