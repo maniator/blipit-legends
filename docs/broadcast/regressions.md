@@ -76,6 +76,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Picture-in-Picture squished on an Android phone         | `floating/useFloatingWindow`                         |
 | Radio stops with the phone locked or in another app     | `lockScreen/useLockScreen`                           |
 | Changing quality during a play gives it away            | `hooks/useHeldBack`                                  |
+| Announcers stop inside a word ("Price is aboa-")        | `booth/recorded/endings`                             |
 | Players walk through or stand inside each other         | `timeline/keepApart`                                 |
 | Big screen makes watching from a seat choppy            | `renderer/seat/LiveFeed`, `ballpark/crowd/crowd`     |
 | Coaches without names, teammates in the same number     | `renderer/scene/shirts`                              |
