@@ -77,6 +77,9 @@ export const Tied = styled.span`
 `;
 
 export const LeaderTeam = styled.p`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.xs};
   margin: 0;
   font-size: ${({ theme }) => theme.fontSizes.base};
 `;

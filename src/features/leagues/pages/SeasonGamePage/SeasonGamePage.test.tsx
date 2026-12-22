@@ -57,6 +57,7 @@ const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => 
   names: { full: `${key} Club`, short: key },
   seasonTeamId: `st_${key}`,
   customTeamId: `ct_${key}`,
+  logo: { id: `ct_${key}`, name: `${key} Club` },
   playersWithSeasonPage: new Set(["h1"]),
   runs: 0,
   hits: 0,

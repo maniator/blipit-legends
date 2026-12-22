@@ -19,15 +19,18 @@ beforeEach(() => {
   get.mockReset();
 });
 
-it("finds the colors of the two teams", async () => {
-  save(makeTeam({ id: "ct_a", abbreviation: "EAG", colors }));
+it("finds the colors and logos of the two teams", async () => {
+  const logo = { mascot: "fox" };
+  save(makeTeam({ id: "ct_a", name: "Eagles", abbreviation: "EAG", colors, logo }));
   const { result } = renderHook(() => useSavedLooks(["ct_a", "ct_b"]));
   expect(result.current).toBeNull();
-  await waitFor(() =>
-    expect(result.current).toEqual({
-      ct_a: { colors, abbreviation: "EAG", numbers: expect.any(Object) },
-    }),
-  );
+  await waitFor(() => expect(Object.keys(result.current ?? {})).toEqual(["ct_a"]));
+  expect(result.current?.ct_a).toMatchObject({
+    colors,
+    abbreviation: "EAG",
+    numbers: expect.any(Object),
+    logo: { id: "ct_a", name: "Eagles", colors, logo },
+  });
 });
 
 it("ignores colors it can't read", async () => {

@@ -1,0 +1,131 @@
+import * as React from "react";
+
+import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import { useLogoArt } from "@feat/teamLogos/hooks/useLogoArt";
+
+import type { EditorAction, EditorState } from "./editorState";
+import { FieldHint, FormSection, GenerateBtn, SectionHeading } from "./styles";
+import { ColorFieldset, ColorLegend } from "./teamColorsStyles";
+import {
+  LogoButtons,
+  LogoLayout,
+  MascotGrid,
+  MascotLabel,
+  MascotPicture,
+  MascotRadio,
+} from "./teamLogoStyles";
+
+type LogoArt = NonNullable<ReturnType<typeof useLogoArt>>;
+type SetMascot = (mascot: string | undefined) => void;
+
+type MascotOptionsProps = Pick<EditorState, "name" | "city" | "colors" | "mascot"> & {
+  teamId: string;
+  options: LogoArt["MASCOT_OPTIONS"];
+  setMascot: SetMascot;
+};
+
+/** Every mascot in the team's colors. Memoized, because drawing them all takes a moment. */
+const MascotOptions = React.memo<MascotOptionsProps>(
+  ({ teamId, name, city, colors, mascot, options, setMascot }) => (
+    <MascotGrid>
+      {options.map(({ id, label }) => (
+        <MascotLabel key={id} title={label}>
+          <MascotRadio
+            type="radio"
+            name="ct-mascot"
+            value={id}
+            checked={id === mascot}
+            onChange={() => setMascot(id)}
+            aria-label={label}
+          />
+          <MascotPicture>
+            <TeamLogo team={{ id: teamId, name, city, colors, logo: { mascot: id } }} size={56} />
+          </MascotPicture>
+        </MascotLabel>
+      ))}
+    </MascotGrid>
+  ),
+);
+MascotOptions.displayName = "MascotOptions";
+
+const NO_OPTIONS: LogoArt["MASCOT_OPTIONS"] = [];
+
+const pickedLabel = (art: LogoArt | null, mascot: string): string => {
+  // Until the drawings are here, any mascot would look unknown.
+  if (!art) return "your own mascot";
+  const known = art.MASCOT_OPTIONS.find(({ id }) => id === mascot);
+  return known?.label ?? "a mascot from a newer version of the game";
+};
+
+type Props = {
+  /** Decides small details of the logo, such as the pose. */
+  teamId: string;
+  state: EditorState;
+  dispatch: React.Dispatch<EditorAction>;
+};
+
+export const TeamLogoSection: React.FunctionComponent<Props> = ({ teamId, state, dispatch }) => {
+  const art = useLogoArt();
+  const [picking, setPicking] = React.useState(false);
+  const { name, city, colors, mascot } = state;
+  // Typing a name or dragging a color must not wait for a hundred drawings.
+  const shownName = React.useDeferredValue(name);
+  const shownCity = React.useDeferredValue(city);
+  const shownColors = React.useDeferredValue(colors);
+  const logo = mascot === undefined ? undefined : { mascot };
+  const picked = mascot === undefined ? null : pickedLabel(art, mascot);
+  const setMascot = React.useCallback<SetMascot>(
+    (choice) => dispatch({ type: "SET_MASCOT", mascot: choice }),
+    [dispatch],
+  );
+
+  return (
+    <FormSection data-testid="team-logo-section">
+      <SectionHeading>Team Logo</SectionHeading>
+      <LogoLayout>
+        <TeamLogo team={{ id: teamId, name, city, colors, logo }} size={128} />
+        <div>
+          <FieldHint>
+            {picked === null
+              ? "Your team's name decides its mascot. You can also pick one yourself."
+              : `You picked: ${picked}.`}
+          </FieldHint>
+          <LogoButtons>
+            <GenerateBtn
+              type="button"
+              aria-expanded={picking}
+              onClick={() => setPicking((shown) => !shown)}
+              data-testid="mascot-picker-toggle"
+            >
+              {picking ? "Close the mascots" : "Pick a mascot"}
+            </GenerateBtn>
+            <GenerateBtn
+              type="button"
+              aria-disabled={picked === null}
+              onClick={() => picked !== null && setMascot(undefined)}
+              data-testid="mascot-from-name"
+            >
+              Use the one from the name
+            </GenerateBtn>
+          </LogoButtons>
+        </div>
+      </LogoLayout>
+      {picking && (
+        <ColorFieldset data-testid="mascot-picker">
+          <ColorLegend>
+            Mascot: <strong>{picked ?? "From the name"}</strong>
+          </ColorLegend>
+          <MascotOptions
+            teamId={teamId}
+            name={shownName}
+            city={shownCity}
+            colors={shownColors}
+            mascot={mascot}
+            options={art?.MASCOT_OPTIONS ?? NO_OPTIONS}
+            setMascot={setMascot}
+          />
+        </ColorFieldset>
+      )}
+    </FormSection>
+  );
+};

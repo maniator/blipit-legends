@@ -8,7 +8,7 @@
  * Never record over an old one: each file stands for players who last opened the app back then.
  *
  *   yarn build
- *   RECORD_DATABASE=2026-12-22 npx playwright test --project=record-database --trace off
+ *   RECORD_DATABASE=2026-12-23 npx playwright test --project=record-database --trace off
  *   yarn vitest run src/test/safetyNet
  *
  * The second recording of a day gets a word after its date, such as 2026-12-22-before-numbers.
@@ -77,7 +77,9 @@ async function saveAndSettle(page: Page): Promise<void> {
 test("record the app's database", async ({ page }) => {
   test.setTimeout(10 * 60 * 1000);
   const name = process.env.RECORD_DATABASE!;
-  expect(name, "RECORD_DATABASE must start with a date").toMatch(/^\d{4}-\d{2}-\d{2}(-[a-z]+)*$/);
+  expect(name, "RECORD_DATABASE must start with a date").toMatch(
+    /^\d{4}-\d{2}-\d{2}[a-z]?(-[a-z]+)*$/,
+  );
   const safetyNet = path.resolve(__dirname, "../../src/test/safetyNet");
   const output = path.join(safetyNet, "databases", `${name}.json`);
   expect(existsSync(output), `${output} exists; old recordings are never replaced`).toBe(false);
