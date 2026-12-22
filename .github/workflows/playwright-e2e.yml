@@ -98,9 +98,15 @@ jobs:
             projects: --project=desktop
             grep: --grep "@league"
 
+    outputs:
+      docs-only: ${{ steps.changes.outputs.docs-only }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # The merge commit and what it was merged into.
+          fetch-depth: 2
 
       # actions/checkout marks safe.directory with a temporary HOME override that
       # is invisible to subsequent steps running inside the container.  Re-adding
@@ -109,28 +115,38 @@ jobs:
       - name: Mark workspace as safe git directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      # The job still runs and passes, because a required check that never reports blocks the merge.
+      - name: Check for a documents-only pull request
+        id: changes
+        run: node scripts/docs-only.mjs
+
       - name: Use Node.js
+        if: steps.changes.outputs.docs-only != 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
+        if: steps.changes.outputs.docs-only != 'true'
         run: corepack enable
 
       - name: Install dependencies
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn install
 
       - name: Build app
+        if: steps.changes.outputs.docs-only != 'true'
         run: yarn build
 
       - name: Run Playwright E2E tests
+        if: steps.changes.outputs.docs-only != 'true'
         run: npx playwright test ${{ matrix.projects }} ${{ matrix.grep || '' }} ${{ matrix.grepInvert || '' }} --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
         env:
           CI: true
 
       # Post a one-line summary to the GitHub Actions job summary for quick visibility.
       - name: Post job summary
-        if: always()
+        if: always() && steps.changes.outputs.docs-only != 'true'
         run: |
           echo "## E2E Results" >> $GITHUB_STEP_SUMMARY
           echo "Shard: ${{ matrix.browser }}-${{ matrix.shardIndex }}/${{ matrix.shardTotal }} | Retries enabled: 2" >> $GITHUB_STEP_SUMMARY
@@ -138,7 +154,7 @@ jobs:
       # Always upload the blob report so the merge-reports job can combine
       # results from all shards into a single HTML report.
       - name: Upload blob report
-        if: always()
+        if: always() && steps.changes.outputs.docs-only != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: blob-report-${{ matrix.browser }}-${{ matrix.shardIndex }}
@@ -148,7 +164,7 @@ jobs:
       # Keep raw test-results (traces, screenshots, videos) for debugging
       # failures without having to re-run.
       - name: Upload test artifacts on failure
-        if: failure()
+        if: failure() && steps.changes.outputs.docs-only != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: test-results-${{ matrix.browser }}-${{ matrix.shardIndex }}
@@ -163,7 +179,7 @@ jobs:
     needs: [e2e]
     # Also runs when a shard fails, but not after a cancellation: with always(), a replaced
     # run held up its replacement until this job got a machine.
-    if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}
+    if: ${{ !cancelled() && needs.e2e.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
