@@ -74,12 +74,15 @@ interface LoadDecisionOptions {
   editState?: (state: SavedState) => void;
 }
 
-/** Loads a save that is waiting on a manager decision: a pinch hitter, or `decision` when given. */
+/**
+ * Loads a save that is waiting on a manager decision: a pinch hitter, or `decision` when given.
+ * Returns whether one is waiting, because `editState` can take it away.
+ */
 export const importDecision = async (
   page: Page,
   decision?: Decision,
   { editState }: LoadDecisionOptions = {},
-): Promise<void> => {
+): Promise<boolean> => {
   const file = path.resolve(__dirname, "../fixtures/pending-decision-pinch-hitter.json");
   const save = JSON.parse(readFileSync(file, "utf8"));
   const { state } = save.header.stateSnapshot;
@@ -94,17 +97,22 @@ export const importDecision = async (
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(save)),
   });
+  return Boolean(state.pendingDecision);
 };
 
-/** `importDecision` in 3D: returns once the picture and the decision are on screen. Needs `enter3D` first. */
+/**
+ * `importDecision` in 3D: also waits for the picture, and for the decision to show if one is waiting.
+ * Needs `enter3D` first.
+ */
 export const loadDecision = async (
   page: Page,
   decision?: Decision,
   options?: LoadDecisionOptions,
 ): Promise<void> => {
-  await importDecision(page, decision, options);
+  const waiting = await importDecision(page, decision, options);
   await waitForPicture(page);
-  await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
+  if (waiting)
+    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
 };
 
 /**

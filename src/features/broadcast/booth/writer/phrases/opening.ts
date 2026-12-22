@@ -4,6 +4,7 @@ export const WELCOME = [
   "Hello, everybody, and welcome to the ballpark. {awayFull} against {homeFull}. I'm Walt Brannigan, alongside Josie Calder.",
   "It is time for baseball. {awayFull} visiting {homeFull}. Walt Brannigan here with you, and Josie Calder is right beside me.",
   "Glad you could join us. We've got {awayFull} and {homeFull}, nine innings, and a good seat. I'm Walt Brannigan, with Josie Calder.",
+  "{ifRecorded}Hello, everybody, and welcome to the ballpark. I'm Walt Brannigan, alongside Josie Calder, and it is a beautiful day for baseball.",
 ];
 export const WELCOME_REPLY = [
   "Good to be here, Walt. I've got my scorecard, I've got my peanuts, I'm ready.",
@@ -23,6 +24,11 @@ export const LEADOFF = [
   "Leading off the {half} of the {inning}, {batterFull}.",
   "{batterFull} will start things for {bat}.",
   "{half} of the {inning}, and it'll be {batterFull} to begin.",
+  "{ifRecorded}On to the {half} of the {inning}.",
+  "{ifRecorded}Here we go, {half} of the {inning}.",
+  "{ifRecorded}On to the {half} of the {inning}. Here's {batter}.",
+  "{ifRecorded}On to the {half} of the {inning}. {batter} is next.",
+  "{ifRecorded}Here we go, {half} of the {inning}. Here comes {batter}.",
 ];
 export const LEADOFF_SCORED = [
   "{half} of the {inning}, {standing}. {batterFull} leads off.",
@@ -39,6 +45,13 @@ export const INTRODUCE = [
   "First look at {batterFull}, the {position}.",
   "{batterFull} digs in.",
   "Here comes {batterFull}.",
+  "{ifRecorded}Here's {batter}.",
+  "{ifRecorded}{batter} is next.",
+];
+/** For the many names nobody has recorded. */
+export const INTRODUCE_BY_POSITION = [
+  "{ifRecorded}Here comes the {position}.",
+  "{ifRecorded}That brings up the {position}.",
 ];
 /** Later trips, with what the hitter has done. */
 export const RETURNING = [
@@ -66,6 +79,7 @@ export const RETURNING_PLAIN = [
   "{batter} is next.",
   "Now it's {batter}.",
   "Up comes {batterFull}.",
+  "{ifRecorded}Here comes {batter}.",
   "{batter} takes a last practice swing and steps in.",
 ];
 /** Appended when there is traffic. */
@@ -74,6 +88,7 @@ export const TRAFFIC = [
   "{outs}, {runners}.",
   "{outs}, with {runners}.",
   "{outs}, and {runners}.",
+  "{ifRecorded}Runner at {loneBase}, {outs}.",
 ];
 export const EMPTY = ["{outs}.", "{outs}, nobody on.", "Bases empty, {outs}."];
 export const RESET = [

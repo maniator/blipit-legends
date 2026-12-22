@@ -4,9 +4,9 @@ import styled, { css } from "styled-components";
 /**
  * Height of the fixed log panel on mobile.  Must stay in sync between
  * `LogPanel` (height) and `GameDiv` (padding-bottom) so the field area
- * is never obscured by the log. The substitution panel covers the same strip.
+ * is never obscured by the log.
  */
-export const MOBILE_LOG_HEIGHT = "33dvh";
+const MOBILE_LOG_HEIGHT = "33dvh";
 
 /**
  * With the 3D picture, the page always scrolls below desktop size: browser bars can leave very
@@ -17,6 +17,10 @@ const broadcastFrame = css`
     height: auto;
     min-height: 100dvh;
     overflow: visible;
+
+    [data-testid="log-panel"] {
+      flex: 1 0 auto;
+    }
   }
   ${mq.mobile} {
     width: 100%;
@@ -68,20 +72,13 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
 
   ${mq.tablet} {
     height: 100dvh;
+    /* Scrolls when the controls, the field and the stats do not fit at once. */
     overflow: hidden auto;
     padding: ${({ theme }) => theme.spacing.lg};
-
-    /* Phones held sideways and other low screens: scroll, or an open panel ends out of reach. */
-    ${mq.shortNotMobile} {
-      height: auto;
-      min-height: 100dvh;
-      overflow: visible;
-    }
   }
 
   ${mq.mobile} {
     height: 100dvh;
-    /* Scrolls only when the controls and a waiting decision do not fit above the log. */
     overflow: hidden auto;
     overflow-anchor: none;
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
@@ -106,8 +103,7 @@ export const GameBody = styled.div<{ $single?: boolean }>`
   }
 
   ${mq.tablet} {
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
     margin-top: ${({ theme }) => theme.spacing.s10};
     gap: ${({ theme }) => theme.spacing.md};
   }
@@ -184,9 +180,14 @@ export const LogPanel = styled.div`
   }
 
   ${mq.tablet} {
-    flex: 1;
-    min-height: 0;
+    /* Takes the room that is left, but always enough to read. */
+    flex: 1 0 240px;
     overflow-y: auto;
+
+    /* On low windows all of it shows, and the page scrolls to it. */
+    ${mq.shortNotMobile} {
+      flex: none;
+    }
   }
 
   ${mq.mobile} {

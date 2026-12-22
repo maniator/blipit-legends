@@ -18,8 +18,12 @@ export const LINE_AT_BREAK = [
   "At the {point} of the {inning}, {standing}.",
   "That's the {point} of the {inning}. {standing}.",
   "{point} of the {inning}, {standing}.",
+  "{ifRecorded}And that's the {point} of the {inning}.",
 ];
 export const DUE_UP = [
+  "{ifRecorded}Here's {firstUp}.",
+  "{ifRecorded}{firstUp} is next.",
+  "{ifRecorded}Here comes {firstUp}.",
   "Due up for {next}: {due}.",
   "Coming up for {next}, {due}.",
   "It'll be {due} for {next}.",
@@ -38,6 +42,8 @@ export const PITCHING_CHANGE = [
   "And that's all for {out}. {inFull} comes on to pitch for {team}.",
   "{team} go{team:es} to the bullpen. It'll be {inFull}.",
   "Here comes the call to the pen. {inFull} replaces {out}.",
+  "{ifRecorded}There's a change on the mound. Here comes the new pitcher.",
+  "{ifRecorded}And they're going to the bullpen.",
   "{inFull} is in to pitch.",
   "{inShort} is in to pitch.",
   "{ifUnnamed}{team} go{team:es} to the bullpen for a new pitcher.",
@@ -58,6 +64,7 @@ export const PINCH_HITTER = [
   "We've got a pinch-hitter. {inFull} will bat for {out}.",
   "{team} go{team:es} to the bench. {inFull}, batting for {out}.",
   "{out} is being called back. {inFull} will hit.",
+  "{ifRecorded}We've got a pinch-hitter coming up.",
   "{inFull} will pinch-hit.",
   "{inShort} will pinch-hit.",
   "It's {inFull} off the bench.",
@@ -103,6 +110,8 @@ export const DECISION_REPLY = [
 export const FINAL = [
   "The final score: {winnerBare} {hi}, {loserBare} {lo}.",
   "Your final from the ballpark: {winnerBare} {hi}, {loserBare} {lo}.",
+  "{ifRecorded}Your final score: {hi} to {lo}.",
+  "{ifRecorded}And that is your final from the ballpark.",
 ];
 export const FINAL_EXTRA = [
   "It took {innings} innings, but {winner} win{winner:s} it, {hi} to {lo}.",

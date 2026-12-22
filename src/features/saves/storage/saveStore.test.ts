@@ -10,6 +10,7 @@ import { createTestDb } from "@test/helpers/db";
 import { makeState } from "@test/testHelpers";
 
 import { canonicalJSON } from "./canonicalJSON";
+import { keepStartedGame, readStartedGame, type StartedGame } from "./startedGame";
 
 /**
  * Module-private signing key used by `exportRxdbSave` / `importRxdbSave`.
@@ -86,6 +87,31 @@ afterEach(async () => {
 });
 
 describe("SaveStore.createSave", () => {
+  it("keeps the save a game already has when the game is started again", async () => {
+    const id = await store.createSave(makeSetup(), { id: "save_again" });
+    expect(id).toBe("save_again");
+    await expect(store.createSave(makeSetup(), { id })).resolves.toBe(id);
+    expect(await store.listSaves()).toHaveLength(1);
+  });
+
+  it("gives both visits one save when the player leaves and returns while it is made", async () => {
+    const create = () => store.createSave(makeSetup(), { id: "save_twice" });
+    await expect(Promise.all([create(), create()])).resolves.toEqual(["save_twice", "save_twice"]);
+    expect(await store.listSaves()).toHaveLength(1);
+  });
+
+  it("stops keeping the started game with its first snapshot, whichever write that is", async () => {
+    const id = await store.createSave(makeSetup());
+    const setup = { seed: "a", playerOverrides: {} } as StartedGame["setup"];
+    keepStartedGame({ saveId: id, setup });
+    await store.updateProgress(id, 1, { scoreSnapshot: { away: 0, home: 0 } });
+    expect(readStartedGame()?.saveId).toBe(id);
+    await store.updateProgress(id, 200, {
+      stateSnapshot: { state: {} as never, rngState: 1 },
+    });
+    expect(readStartedGame()).toBeNull();
+  });
+
   it("returns a string saveId", async () => {
     const id = await store.createSave(makeSetup());
     expect(typeof id).toBe("string");
