@@ -3,6 +3,7 @@ import * as React from "react";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { closestCenter, DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import Icon from "@shared/components/Icon";
 
 import type { EditorAction, EditorPlayer } from "./editorState";
 import { makePlayerId } from "./editorState";
@@ -74,7 +75,7 @@ const DuplicateBanner: React.FunctionComponent<DuplicateBannerProps> = ({
 
   return (
     <PlayerDuplicateBanner role="alert" data-testid={`player-import-${section}-duplicate-banner`}>
-      ⚠ {pending.warning}
+      <Icon name="warning" /> {pending.warning}
       <PlayerDuplicateActions>
         <SmallIconBtn
           type="button"
@@ -95,6 +96,10 @@ const DuplicateBanner: React.FunctionComponent<DuplicateBannerProps> = ({
 
 type SectionSharedProps = {
   existingPlayerIds: Set<string>;
+  /** By player id, as they were when the editor opened. */
+  savedNumbers: ReadonlyMap<string, number>;
+  /** By player id: the name of a teammate who wears the same number. */
+  sharedNumbers: ReadonlyMap<string, string>;
   pendingPlayerImport: PendingPlayerImport | null;
   dispatch: React.Dispatch<EditorAction>;
   setPendingPlayerImport: React.Dispatch<React.SetStateAction<PendingPlayerImport | null>>;
@@ -112,6 +117,8 @@ type LineupFormSectionProps = SectionSharedProps & {
 export const LineupFormSection: React.FunctionComponent<LineupFormSectionProps> = ({
   lineup,
   existingPlayerIds,
+  savedNumbers,
+  sharedNumbers,
   pendingPlayerImport,
   dispatch,
   setPendingPlayerImport,
@@ -141,6 +148,8 @@ export const LineupFormSection: React.FunctionComponent<LineupFormSectionProps> 
             key={p.id}
             player={p}
             isExistingPlayer={existingPlayerIds.has(p.id)}
+            savedNumber={savedNumbers.get(p.id)}
+            numberSharedWith={sharedNumbers.get(p.id)}
             onChange={(patch) =>
               dispatch({ type: "UPDATE_PLAYER", section: "lineup", index: i, player: patch })
             }
@@ -185,6 +194,8 @@ type BenchFormSectionProps = SectionSharedProps & {
 export const BenchFormSection: React.FunctionComponent<BenchFormSectionProps> = ({
   bench,
   existingPlayerIds,
+  savedNumbers,
+  sharedNumbers,
   pendingPlayerImport,
   dispatch,
   setPendingPlayerImport,
@@ -214,6 +225,8 @@ export const BenchFormSection: React.FunctionComponent<BenchFormSectionProps> = 
             key={p.id}
             player={p}
             isExistingPlayer={existingPlayerIds.has(p.id)}
+            savedNumber={savedNumbers.get(p.id)}
+            numberSharedWith={sharedNumbers.get(p.id)}
             onChange={(patch) =>
               dispatch({ type: "UPDATE_PLAYER", section: "bench", index: i, player: patch })
             }
@@ -260,6 +273,8 @@ type PitchersSectionProps = SectionSharedProps & {
 export const PitchersSection: React.FunctionComponent<PitchersSectionProps> = ({
   pitchers,
   existingPlayerIds,
+  savedNumbers,
+  sharedNumbers,
   pendingPlayerImport,
   dispatch,
   setPendingPlayerImport,
@@ -295,6 +310,8 @@ export const PitchersSection: React.FunctionComponent<PitchersSectionProps> = ({
             player={p}
             isPitcher
             isExistingPlayer={existingPlayerIds.has(p.id)}
+            savedNumber={savedNumbers.get(p.id)}
+            numberSharedWith={sharedNumbers.get(p.id)}
             onChange={(patch) =>
               dispatch({ type: "UPDATE_PLAYER", section: "pitchers", index: i, player: patch })
             }

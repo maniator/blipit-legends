@@ -55,7 +55,7 @@ export type {
 } from "@feat/saves/storage/types";
 
 // Cross-feature / app-shell types (genuinely shared)
-import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/index";
+import type { Handedness, TeamCustomPlayerOverrides } from "@feat/gameplay/context/playerTypes";
 import type { GameUmpires } from "@feat/gameplay/umpires/types";
 import type { SaveRecord } from "@feat/saves/storage/types";
 
@@ -119,6 +119,8 @@ export type AppShellOutletContext = {
   onStartGame: (setup: ExhibitionGameSetup) => void;
   /** Called from the saves page when the user picks a save to load. */
   onLoadSave: (slot: SaveRecord) => void;
+  /** Called from the saves page once a save is deleted, to update hasActiveSession. */
+  onSaveDeleted: () => void;
   /** Called by GamePage when a game session starts, to update hasActiveSession. */
   onGameSessionStarted: () => void;
   // Navigation callbacks consumed by route-level page components

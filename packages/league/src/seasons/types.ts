@@ -101,3 +101,30 @@ export interface SeasonPlayerStateRecord {
   /** Total starts accumulated this season. */
   pitcherStartsThisSeason: number;
 }
+
+/** One series between two teams, by custom team ID. */
+export interface ScheduleSeries {
+  home: string;
+  away: string;
+}
+
+/** The series played side by side. No team is in two of them. */
+export type ScheduleRound = ScheduleSeries[];
+
+/** What can put one team ahead of another with the same record. */
+export type TieBreak = "head-to-head" | "run-differential" | "coin-flip";
+
+export interface TeamStandingRow {
+  seasonTeamId: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  /** (wins + 0.5 × ties) / gamesPlayed. 0 when no games played. */
+  winPct: number;
+  runDifferential: number;
+  /**
+   * What put this team ahead of the teams below it that have the same record. Only
+   * there in seasons that count the games between tied teams.
+   */
+  wonTieBy?: TieBreak;
+}

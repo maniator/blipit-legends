@@ -8,6 +8,16 @@ export const PageTitle = styled.h1`
   margin: 0 0 ${({ theme }) => theme.spacing.xl};
 `;
 
+/** The season's days are one long list, up to several screens above today. */
+export const GoToDayLink = styled.a`
+  display: inline-flex;
+  align-items: center;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  margin-bottom: ${({ theme }) => theme.spacing.sm};
+  color: ${({ theme }) => theme.colors.accentPrimary};
+  font-size: ${({ theme }) => theme.fontSizes.body};
+`;
+
 export const ScheduleList = styled.div`
   display: flex;
   flex-direction: column;
@@ -17,6 +27,8 @@ export const ScheduleList = styled.div`
 export const DaySection = styled.section``;
 
 export const DayHeader = styled.h2`
+  scroll-margin-top: ${({ theme }) => theme.spacing.md};
+  outline: none;
   font-size: ${({ theme }) => theme.fontSizes.subLg};
   color: ${({ theme }) => theme.colors.textHint};
   font-weight: 600;
@@ -41,6 +53,8 @@ const gameRow = css`
 
 export const GameRow = styled.div`
   ${gameRow}
+  /* On narrow phones the buttons of a game that was left go below its score. */
+  flex-wrap: wrap;
 `;
 
 /** A finished game. The whole row opens its breakdown. */
@@ -96,6 +110,7 @@ export const GameRowResult = styled.span`
 `;
 
 export const GameRowStatus = styled.span<{ $status: "scheduled" | "in_progress" | "completed" }>`
+  white-space: nowrap;
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme, $status }) =>
     $status === "in_progress" ? theme.colors.statusSuccess : theme.colors.textFaint};
@@ -104,5 +119,14 @@ export const GameRowStatus = styled.span<{ $status: "scheduled" | "in_progress" 
 export const GameRowActions = styled.div`
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: ${({ theme }) => theme.spacing.xs};
+`;
+
+export const SimulateError = styled.p.attrs({ role: "alert" })`
+  flex-basis: 100%;
+  margin: 0;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textDanger};
 `;

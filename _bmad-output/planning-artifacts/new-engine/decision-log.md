@@ -126,7 +126,7 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 
 - The screens don't change to fit the new engine. An adapter, `src/features/gameplay/engineAdapter/`, shows the engine's game in the shape that today's screens read, and writes the play-by-play in today's words. The app plugs it in through `context/newEngine.ts`, and it is downloaded only where it is switched on.
 - It stays hidden: `_newEngine` set to `1` in the browser's local storage turns it on for exhibition games. League games stay on today's engine until piece 5 can keep their results.
-- Its games aren't saved and don't count in career stats until piece 5. A save made by today's engine opens on today's engine, whatever the switch says.
+- Its games were not saved and did not count in career stats until piece 5. A save made by today's engine opens on today's engine, whatever the switch says.
 - Three additions to the engine's interface, agreed with "Replace the game engine": a game can be moved on to `"now"`, so that several changes fit between two pitches; the last choice of a player is kept as `Game.chosen`; and a pinch hitter can be sent up with a style.
 - Any text works as a seed. Text that isn't a seed the app made itself is hashed in full, so review-1 and review-2 are different games.
 - Words that today's engine has no use for, such as errors, wild pitches, hit batters and runners thrown out, are new lines in the play-by-play.
@@ -178,3 +178,36 @@ One code review and one game review, each by a reviewer who had not written it.
 - A bench player who has to pitch counts as a new pitcher. Broken counts, pitches and umpires in a save or a setup are refused.
 - **Left as it is:** changing strategy during an at-bat. Aggressive first and contact with two strikes won 52% of 3,000 games against Balanced, about the same as always Aggressive.
 - A second reviewer checked the fixes. They found that a save with an impossible pitch, swing, count or strategy could still open and then hang, and that a bench player who pitches in extra innings wasn't charged with the runner on second. Both are fixed with tests.
+
+## Piece 3 built, 2026-12-22
+
+The fielding rules and numbers of pull request 331 were the start. What changed on the way:
+
+- **The park is the 3D one:** 122 m to center, 100.6 m down the lines, a 2.6 m fence and a low wall beside the field, so pictures and plays agree on what is over the wall.
+- **Balls really fly:** drag, lift, wind and air temperature, 100 steps a second. They bounce, roll to a stop on the grass and come back off walls.
+- **People speed up and slow down.** Three fields were added to the interfaces for it, agreed with "Replace the game engine": a fielder's speed in both directions, a runner's pace, and whether this batter was let off by a dropped foul fly.
+- **Fielders weigh their throws.** Each possible out counts by its chance and its worth, and a relay to first adds to it. That is why they now turn two instead of throwing to third.
+- **Runners judge a race the way the forecast does:** when the ball gets there against when they do. They want more time to spare for a risk that pays less, and they are sometimes wrong, because a throw is never exactly as fast as expected.
+- **Errors come only from routine chances**, as before (rule 9.12).
+- **Poor gloves cost less than good ones save**, point for point. With an even scale a team at the bottom won 34% of its games, not 41%.
+- **Line drives:** runners freeze and go back. They were doubled off every time before.
+- **With runners on first and third,** the one on third goes home on a grounder up the middle.
+- **Speed:** a steal forecast keeps every race it has run, so a closer look only adds to a quick one.
+- **How rates are tested:** whole games between average teams, on the swings of piece 2. Until those were in, the test hit balls of its own. `ENGINE_GAMES=1000` runs it at full size.
+- **Steals.** Most hitters on the teams that ship with the game are as slow as the ratings allow, so nobody on them ran. Below average a point of speed now counts 0.4 of one above it, a stealing runner starts 5.5 m off first or 7.7 m off second, and jumps differ more from one try to the next.
+- **The computer runs by rules:** it goes on the lowest chance with an out on the board, a close game and a light bat up, wants more in any other spot, and a little less for its quickest runners, so that slow teams run too. It never goes below the manager's own limit.
+- **The steal forecast spreads its jumps evenly** instead of drawing them. With 256 races drawn at random, the same draws came up in every game and the number was 2 to 3 points too high.
+- **After the reviews:** a relay from the outfield to home takes over at 92 m instead of 72. High pops near the infield send runners back. With two out the sure out comes first. Infielders wait for whoever covers the base.
+- **After the second reviews:** a runner stays at a bag until the one ahead has reached the next. Fielders see a fly that is low enough for only an instant at the wall, so runners tag up on it. A run that was nearly in when a throw got away stays earned and batted in. The chance recorded with an extra base or a tag-up was far too low and now follows what happened in 280 games. A save with a hole in the middle of a play is refused.
+- **On piece 2's swings**, agreed with its thread, these things changed:
+  - **Fair balls bunch toward the middle of the field.** They were spread almost evenly from line to line, which made 2.4 doubles a team. This moves no ball across a foul line.
+  - **Hitters pull the ball**, grounders most and hard hit flies next: 48% of grounders are pulled and 17% go the other way.
+  - **A bat over the ball drives it down harder.** Too many balls left at 5 to 10 degrees, and most of those get through, so .323 of balls in play fell for hits. About one contact in 300 turns into a foul because of it.
+  - **The computer runs on the first pitch only with 7 points to spare**, and after it on any count with fewer than three balls. This replaces what piece 2 says about counts. Waiting for a strike had halved its steals. Now about a third of them come on each of 0-0, 0-1 and 1-0. It also asks for 1 or 2 points less than before.
+  - **Contact** gives up less exit speed than piece 2 gave it, because it had become the weakest strategy.
+  - **Small changes to hold the ranges:** a quicker pivot (0.6 seconds) and release (0.78), slightly fewer mistakes, and poor gloves cost a little less, because a team of them won 38% where 41% is wanted.
+- **After the third reviews:** infielders take the choppers that a pitcher or catcher can only hold, since those were hits 97% of the time. A catcher with the ball at the plate counts as covering it. Before, the pitcher left third to join him and the batter walked there for a triple, in 1 of 40 games.
+- **Not changed after them:** a watcher who knows the rules can tell when the computer will run, because it rolls no dice. That was Naftali's wish for the computer manager.
+- **Measured over 1,000 games that weren't used for tuning**, for each team in a game: 4.43 runs, 5.23 singles, 1.80 doubles, 0.11 triples, 1.18 home runs, .289 on balls in play, 0.50 errors, 0.72 double plays, 0.82 steals tried with 79% safe, 22.3% strikeouts and 8.5% walks. Against Balanced, 2,000 games each: Aggressive wins 52.4%, Power 51.9%, Contact 49.6% and Patient 49.1%.
+- **Home runs taken away** (asked for by Naftali, in a pull request of its own). An outfielder who can get to the fence in time goes there, and leaps with a foot against it: 3.4 m at the glove, where a leap in the open reaches 3.05. The glove waits until the ball is as low as it gets. It works a little more than half the time. About 20 are taken away in 1,000 games. Runners on third tag up on every fly to the wall, and the one on first waits on the way to second. The majors had 49 in 2022 and 73 by late 2023 ([Sports Info Solutions](https://www.sportsinfosolutions.com/?p=3699), from search extracts), which is 20 to 30 in 1,000 games. The finished play says `robbed: true`.
+- **How good a player is now reaches the engine as it should.** Only fielding was put on the engine's scale. The other ratings went in as the presets of today's game, three times too strong and rounded to steps of 5 or 10, so teams whose hitters are below average in the editor scored too little: 3.1 runs a game in leagues and 2.9 for the test teams. Every rating is now (number - 60) / 3, from the number itself. Leagues play at about 3.8 to 3.9 runs with 23% strikeouts, and starters go 5.7 to 5.8 innings (240 games). A seed plays a different game than before. The test teams are still low, at 3.3 (100 games), and closing the rest of the gap belongs to story 18.12.

@@ -2,6 +2,44 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — A left-handed reliever's glove
+
+- A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.
+- He now comes in with the arm the game gives him, and a body is only used again for the same glove hand. Held there by `regressions/gloveHand.test.ts`, which plays complete games and looks at everybody with a glove. No new downloads.
+
+## 2026-12-22 — Fielders call for the ball
+
+- Approved by the owner as a sample. "I got it!" and "Mine!" under a high fly, "You take it!" from a teammate close by, "One!" from the catcher on a slow ball with nobody on, and "He's going!" when a runner breaks. None at Fast, where they would run into the next play.
+- `timeline/fieldCalls.ts` reads the finished script and only adds `player` cues. A claim needs the fielder within two metres of where the ball comes down, four for an infielder, early enough to finish before the catch, which everybody can see, so it doesn't follow the result.
+- The reviews found the catcher giving results away by naming the base the throw would go to, players answering themselves, and answers running past the catch. Fixed, each with a test.
+- 12 clips, 0.13 MB, four men. The first takes were yelled so high that a voice classifier heard 12 of 13 as a woman. The new ones were chosen from several rounds: median pitch 170 to 330 Hz, all heard as male.
+- Whoever made them could not hear them. The owner has, on TV and from a seat, and approved them.
+
+## 2026-12-22 — Hands on the bat
+
+- Naftali saw fingers "all over the place" on the bat, a free hand that "looks broken", an index and a little finger that did not wrap, and bats going through hips. The old fit bent each finger by its own odd amount: one middle joint 28°, the next 81°, up to 14 mm from the handle.
+- `scripts/broadcast/characters/grip.py` now lays the skin of every finger against the handle for four angles between handle and hand, and brings every tip past half way around it. Fingers take an eighth of a second to close or let go. The game goes from one to the next as a swing turns the bat in the hands (`rig.hold`). Hands that hold nothing hang in one relaxed curl, for everybody on the field.
+- A free hand opens before it takes the bat, reaches round the handle and then closes; it used to pass through it half shut. Stepping in, a hitter taps the plate with one hand and the other joins as the bat comes up. With both on a bat that low, the top wrist had to fold back by 80°.
+- A ball in the throwing hand has two fingers over it and the thumb under it (`rig.holdBall`), for as long as `ballInHand` says there is one. It used to sit on the knuckles of a half-closed fist.
+- A bat carried in one hand lies across the palm. Runners hold it up in front, and dejected hitters let it hang beside the leg. Before, it went up to 7 cm into a runner's legs in about a third of the pictures.
+- The ear guard of a helmet is on the ear toward the pitcher. It followed the throwing hand, which was right-handed for every hitter; now `equipment.earFlap` says which ear, and runners keep the one they batted with.
+- Batting gloves end in a cuff with a straight edge. The bat is round and has a proper knob; the file had eight ragged corners left of it. The dropped bat uses the same outline.
+- Hair showed as black specks on helmets, because the picture began 30 cm from a camera that films from 60 m, and depth was too coarse to tell the two apart. It now begins at a twentieth of the way, 2.5 m at most (`renderer/scene/nearPlane.ts`).
+- Held there by `renderer/characters/hands.test.ts`, `renderer/characters/turnedBat.test.ts`, `motion/closeOnBat.test.ts`, `regressions/ownBat.test.ts` and `renderer/scene/nearPlane.test.ts`.
+- Adds 1.4 KB of finger angles to the compressed 3D code, and nothing else to download. Real phones not tried.
+
+## 2026-12-22 — A left-handed reliever's glove
+
+- A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.
+- He now comes in with the arm the game gives him, and a body is only used again for the same glove hand. Held there by `regressions/gloveHand.test.ts`, which plays complete games and looks at everybody with a glove. No new downloads.
+
+## 2026-12-22 — The league's mark on every uniform
+
+- Players, coaches and umpires wear the BlipIt mark: a patch just under 8 cm wide on the right sleeve, a 3 cm one at the back of the cap, and a 4 cm sticker at the back of batting and catcher's helmets. The left sleeve and the fronts stay free for club logos.
+- It is projected onto the bind pose (`renderer/characters/leagueMark.ts`), so a helmet reflected for the other ear never shows it reversed. The patch keeps its size on strong arms, where the sleeve is stretched to fit.
+- One picture of 10 KB serves everybody. No extra draw calls; the cloth shader now reads 10 textures including the bones, of the 16 that phones allow.
+- `leagueMark.test.ts` measures place, size, direction and what lies underneath, for twelve kinds of people at all three levels of detail. Not tried on real phones.
+
 ## 2026-12-22 — Feet that follow the shin
 
 - Reported by the owner about the slides: "look like their feet broke". A pose gave a foot in the air the angle it would have on the ground, so it bent up to 74° in a dive and lay twisted by up to 109° under the runner in the other slides.

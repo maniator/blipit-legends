@@ -86,17 +86,23 @@ const ColorField: React.FunctionComponent<ColorFieldProps> = ({
 type Props = {
   /** Decides the automatic colors, which show until the user picks some. */
   teamId: string;
+  /** What a generated team wore when the editor opened. It gets those back, not automatic ones. */
+  generatedColors?: TeamColors;
   state: EditorState;
   dispatch: React.Dispatch<EditorAction>;
 };
 
-export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, state, dispatch }) => {
+export const TeamColorsSection: React.FunctionComponent<Props> = ({
+  teamId,
+  generatedColors,
+  state,
+  dispatch,
+}) => {
   const [in3D, setIn3D] = React.useState(false);
   const [canShow3D] = React.useState(canRun3D);
   const colors = teamColorsOf({ id: teamId, colors: state.colors });
-  const automatic = autoTeamColors(teamId);
-  const isAutomatic =
-    colors.primary === automatic.primary && colors.secondary === automatic.secondary;
+  const original = generatedColors ?? autoTeamColors(teamId);
+  const isOriginal = colors.primary === original.primary && colors.secondary === original.secondary;
   const home = uniformColors(colors, "home");
   const road = uniformColors(colors, "road");
   const accentShows =
@@ -158,11 +164,11 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({ teamId, stat
           <ResetRow>
             <GenerateBtn
               type="button"
-              aria-disabled={isAutomatic}
-              onClick={() => !isAutomatic && setColors(automatic)}
+              aria-disabled={isOriginal}
+              onClick={() => !isOriginal && setColors(original)}
               data-testid="custom-team-colors-reset"
             >
-              Use automatic colors
+              {generatedColors ? "Undo color change" : "Use automatic colors"}
             </GenerateBtn>
           </ResetRow>
         </div>

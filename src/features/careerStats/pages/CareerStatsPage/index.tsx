@@ -7,7 +7,9 @@ import type { CareerStatsTab } from "@feat/careerStats/hooks/careerStatsShared";
 import { useCareerStatsData } from "@feat/careerStats/hooks/useCareerStatsData";
 import { useCareerStatsSorting } from "@feat/careerStats/hooks/useCareerStatsSorting";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
+import Icon from "@shared/components/Icon";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
+import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 import { useNavigate } from "react-router";
 
 import {
@@ -58,6 +60,11 @@ const CareerStatsPage: React.FunctionComponent = () => {
     sortedPitchingRows,
   } = useCareerStatsSorting(battingRows, pitchingRows);
 
+  const shirtNumbers = React.useMemo(
+    () => (selectedCustomTeam ? teamShirtNumbers(selectedCustomTeam) : NO_SHIRT_NUMBERS),
+    [selectedCustomTeam],
+  );
+
   const openPlayerCareer = React.useCallback(
     (playerId: string) => {
       navigate(
@@ -75,7 +82,9 @@ const CareerStatsPage: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <PageTitle>📊 Career Stats</PageTitle>
+      <PageTitle>
+        <Icon name="stats" /> Career Stats
+      </PageTitle>
 
       {noTeams ? (
         <EmptyState data-testid="career-stats-no-teams">
@@ -159,6 +168,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
               onHeaderClick={handleBattingThClick}
               onHeaderKeyDown={handleBattingThKeyDown}
               onPlayerSelect={openPlayerCareer}
+              shirtNumbers={shirtNumbers}
             />
           )}
 
@@ -169,6 +179,7 @@ const CareerStatsPage: React.FunctionComponent = () => {
               onHeaderClick={handlePitchingThClick}
               onHeaderKeyDown={handlePitchingThKeyDown}
               onPlayerSelect={openPlayerCareer}
+              shirtNumbers={shirtNumbers}
             />
           )}
         </>

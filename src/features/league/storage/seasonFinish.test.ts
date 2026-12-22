@@ -4,7 +4,9 @@
  */
 import "fake-indexeddb/auto";
 
+import { HEAD_TO_HEAD_RULESET } from "@blipit/league";
 import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamStore";
+import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -51,7 +53,7 @@ const pendingCount = async () =>
 
 const standingsLeader = async () => {
   const games = await store.getSeasonGames(SEASON_ID, "completed");
-  return deriveStandings(games as SeasonGameRecord[], [USER, A, B, C])[0].seasonTeamId;
+  return deriveStandings(games as SeasonGameRecord[], [USER, A, B, C], 1)[0].seasonTeamId;
 };
 
 beforeEach(async () => {
@@ -120,6 +122,24 @@ describe("season finish", () => {
     expect((await readSeason()).status).toBe("complete");
   });
 
+  it("moves the day on, and crowns a champion, when games are simulated one by one", async () => {
+    await addGame("sg_1", 0, USER, A);
+    await addGame("sg_2", 0, B, C);
+    await addGame("sg_3", 1, B, A);
+
+    await store.simulateGame(SEASON_ID, "sg_2");
+    expect(await pendingCount()).toBe(2);
+    expect(await readSeason()).toMatchObject({ status: "active", currentGameDay: 0 });
+
+    await store.simulateGame(SEASON_ID, "sg_1");
+    expect(await readSeason()).toMatchObject({ status: "active", currentGameDay: 1 });
+
+    await store.simulateGame(SEASON_ID, "sg_3");
+    const season = await readSeason();
+    expect(season.status).toBe("complete");
+    expect(season.championTeamId).toBe(await standingsLeader());
+  });
+
   it("crowns a champion as soon as the last game has been watched", async () => {
     await addGame("sg_1", 0, A, B);
 
@@ -164,4 +184,30 @@ describe("season finish", () => {
     expect((await db.seasonGames.findOne("sg_1").exec())?.status).toBe("completed");
     vi.restoreAllMocks();
   });
+});
+
+it.each([
+  { rulesetVersion: HEAD_TO_HEAD_RULESET - 1, champion: A, reason: "run differential" },
+  { rulesetVersion: HEAD_TO_HEAD_RULESET, champion: USER, reason: "the game between them" },
+])("settles a tie for the title by $reason (rules $rulesetVersion)", async (rules) => {
+  await (await db.seasons.findOne(SEASON_ID).exec())!.patch({
+    rulesetVersion: rules.rulesetVersion,
+  });
+  await db.seasonGames.find().remove();
+  const results = [
+    ["tie1", USER, 2, 1, A],
+    ["tie2", B, 1, 0, USER],
+    ["tie3", A, 20, 0, B],
+    ["tie4", USER, 1, 0, C],
+    ["tie5", A, 1, 0, C],
+  ] as const;
+  for (const [day, [id, home, homeScore, awayScore, away]] of results.entries()) {
+    await addGame(id, day, home, away);
+    const game = (await db.seasonGames.findOne(id).exec())!;
+    await game.patch({ status: "completed", boxscore: { homeScore, awayScore } });
+  }
+
+  await completeSeasonIfFinished(db, SEASON_ID);
+
+  expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: rules.champion });
 });

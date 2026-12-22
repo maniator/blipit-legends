@@ -5,9 +5,10 @@ import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
 import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import { useBestPlays } from "@feat/broadcast/highlights/useBestPlays";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
-import { useGamePlace } from "@feat/gameplay/context/gamePlace";
+import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
 import { Strategy } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
+import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
@@ -36,7 +37,8 @@ const SavesModal = React.lazy(() => import("@feat/saves/components/SavesModal"))
 type Props = {
   onNewGame?: () => void;
   gameStarted?: boolean;
-  onLoadSave?: (slot: SaveRecord) => void;
+  /** Puts the save on screen, now or in a moment. Tells whether that worked. */
+  onLoadSave?: (slot: SaveRecord) => boolean | Promise<boolean>;
   /** Leaves the game. When provided, a back button is shown. */
   onBackToHome?: () => void;
   /** When true, shows a disabled "Saving…" button instead of "New Game". */
@@ -94,16 +96,15 @@ const GameControls: React.FunctionComponent<Props> = ({
     handleToggleAlertMute,
     currentSaveId,
     setCurrentSaveId,
-    notifySaveLoaded,
     pendingDecision,
   } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
   const { leadsTo, openSave } = useGamePlace();
   const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
     const loadHere = () => {
-      onLoadSave?.(slot);
-      notifySaveLoaded();
-      onLoaded();
+      const isLoaded = onLoadSave?.(slot);
+      if (typeof isLoaded === "object") void isLoaded.then((worked) => worked && onLoaded());
+      else if (isLoaded) onLoaded();
     };
     if (openSave) openSave(slot, loadHere);
     else loadHere();
@@ -184,8 +185,8 @@ const GameControls: React.FunctionComponent<Props> = ({
     onOpenChange: handleDecisionPanelOpenChange,
   };
 
-  // After a league game both buttons would lead to the schedule.
-  const showBack = onBackToHome && !(leadsTo === "schedule" && gameOver && onNewGame);
+  // After a league game both buttons would lead to the same page.
+  const showBack = onBackToHome && !(leadsTo !== "home" && gameOver && onNewGame);
 
   return (
     <>
@@ -197,7 +198,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             disabled={isCommitting}
             data-testid="back-to-home-button"
           >
-            {leadsTo === "schedule" ? "← Schedule" : "← Home"}
+            {LEAVING[leadsTo].leave}
           </Button>
         )}
         {gameOver &&
@@ -208,13 +209,13 @@ const GameControls: React.FunctionComponent<Props> = ({
             </Button>
           ) : (
             <Button $variant="new" onClick={onNewGame} data-testid="new-game-button">
-              {leadsTo === "schedule" ? "Back to schedule" : "New Game"}
+              {LEAVING[leadsTo].afterGame}
             </Button>
           ))}
         <React.Suspense
           fallback={
             <Button $variant="saves" disabled aria-label="Open saves panel">
-              💾 Saves
+              <Icon name="saves" /> Saves
             </Button>
           }
         >
@@ -232,7 +233,7 @@ const GameControls: React.FunctionComponent<Props> = ({
         <React.Suspense
           fallback={
             <HelpButton disabled aria-label="How to play">
-              ?
+              <Icon name="help" size={20} />
             </HelpButton>
           }
         >
@@ -260,7 +261,7 @@ const GameControls: React.FunctionComponent<Props> = ({
                   data-testid="pause-play-button"
                   title={paused ? "Resume" : "Pause"}
                 >
-                  {paused ? "▶" : "⏸"}
+                  <Icon name={paused ? "play" : "pause"} />
                 </PausePlayButton>
               )}
               <ToggleLabel>

@@ -101,7 +101,7 @@ export const COVER = { closed: 0.15, closing: 0.35 } as const;
 /** Real seconds in which a second press of Skip still means the introductions, not the first pitch. */
 const ONE_PRESS = 0.8;
 const BEFORE_THE_FIRST: PregameMoment = { t: 0, board: null };
-const HIGHLIGHT_SOUNDS: ReadonlySet<Cue["kind"]> = new Set(["sound", "umpire", "crowd"]);
+const HIGHLIGHT_SOUNDS: ReadonlySet<Cue["kind"]> = new Set(["sound", "umpire", "player", "crowd"]);
 
 export interface DirectorFrame {
   script: PlayScript;

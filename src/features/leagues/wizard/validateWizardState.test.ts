@@ -9,7 +9,7 @@ import {
   validateWizardState,
   validateWizardStep,
 } from "./validateWizardState";
-import { makeInitialState } from "./wizardReducer";
+import { makeInitialState, type WizardState } from "./wizardReducer";
 
 describe("validateWizardState", () => {
   it("returns no errors for step 1 (always valid)", () => {
@@ -83,11 +83,6 @@ describe("validateWizardState", () => {
     expect(validateWizardState(state)).toHaveLength(0);
   });
 
-  it("step 3: always valid", () => {
-    const state = { ...makeInitialState(), step: 3 as const, teamMode: "allAutogen" as const };
-    expect(validateWizardState(state)).toHaveLength(0);
-  });
-
   it("step 5: errors when masterSeed is empty", () => {
     const state = {
       ...makeInitialState(),
@@ -118,7 +113,12 @@ describe("validateWizardState", () => {
 
 describe("validateAllSteps", () => {
   it("returns no errors for a fully valid allAutogen state", () => {
-    const state = { ...makeInitialState(), teamMode: "allAutogen" as const, masterSeed: "seed123" };
+    const state = {
+      ...makeInitialState(),
+      teamMode: "allAutogen" as const,
+      masterSeed: "seed123",
+      managedTeam: { kind: "generated" as const, index: 0 },
+    };
     expect(validateAllSteps(state)).toHaveLength(0);
   });
 
@@ -162,15 +162,35 @@ describe("validateWizardStep", () => {
     expect(errors[0]).toMatch(new RegExp(ERR_PREFIX_SEED));
   });
 
-  it("returns managed-team selection error on review step", () => {
-    const state = {
+  it.each(["handpick", "mixed", "allAutogen"] as const)(
+    "asks for the managed team on the review step with %s",
+    (teamMode) => {
+      const state = { ...makeInitialState(), step: 6 as const, teamMode };
+      expect(validateWizardStep(state)).toEqual([ERR_MANAGED_TEAM]);
+      expect(validateWizardStep({ ...state, managedTeam: { kind: "nobody" } })).toEqual([]);
+    },
+  );
+});
+
+describe("a season of 16 teams", () => {
+  const withTeams = (teamMode: WizardState["teamMode"], count: number) =>
+    validateWizardState({
       ...makeInitialState(),
-      step: 6 as const,
-      teamMode: "handpick" as const,
-      selectedTeamIds: ["a", "b", "c", "d", "e", "f", "g", "h"],
-      userCustomTeamId: null,
-    };
-    const errors = validateWizardStep(state);
-    expect(errors).toContain(ERR_MANAGED_TEAM);
+      step: 2,
+      preset: "standard",
+      seasonLength: "standard",
+      teamMode,
+      selectedTeamIds: Array.from({ length: count }, (_, i) => `ct_${i}`),
+    });
+
+  it("asks for 16 of the player's own teams, or 1 to 15 in a mix", () => {
+    expect(withTeams("handpick", 8)).toEqual([
+      "Handpick mode requires exactly 16 teams (8 selected).",
+    ]);
+    expect(withTeams("handpick", 16)).toEqual([]);
+    expect(withTeams("mixed", 15)).toEqual([]);
+    expect(withTeams("mixed", 16)).toEqual([
+      "Mixed mode requires 1–15 handpicked teams (16 selected).",
+    ]);
   });
 });

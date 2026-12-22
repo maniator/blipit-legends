@@ -37,26 +37,29 @@ $P people.py $D /tmp/rocketbox $W                   # people-*.glb, faces/, rig.
 yarn prettier --write ../../../src/features/broadcast/renderer/characters/*.json
 ```
 
+The league's mark is separate: `node league-mark/build.mjs` draws the three SVG files beside it onto
+`league-mark.webp`.
+
 `people.py ... --clothes` skips the faces, and then needs only `sports-male-04.glb`.
 Delete `$W/ao.npz` after moving a surface without changing its vertex count, so its shading is baked again.
 
 ## Stages
 
-| File                                                    | Does                                                                           |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `makehuman.py`                                          | Reads the base mesh, shape targets, rig and weights; checks the license is CC0 |
-| `skeleton.py`, `athlete.py`, `rig.py`                   | Rest skeleton, reference body, 20 shapes, helper bones for joints and fingers  |
-| `garments.py`                                           | Drapes the jersey and pants with Blender's cloth solver                        |
-| `clothing.py`, `headgear.py`, `equipment.py`, `skin.py` | Every wearable piece, plus head, hands and hair                                |
-| `unwrap.py`, `lod.py`                                   | Texture layout and the near, mid and far levels                                |
-| `paint_kit.py`, `occlusion.py`                          | Normal and mask textures                                                       |
-| `rocketbox.py`, `grip.py`                               | Fits an avatar to the skeleton; solves how each finger closes on a bat handle  |
-| `helmet.py`                                             | Batting helmet, as a distance field                                            |
-| `scans.py`                                              | Turns 3D scans of a real glove and shoe into light, unbranded models           |
-| `wardrobe.py`                                           | Caps, and the collar and undershirt that show at the neck                      |
-| `expressions.py`                                        | Which of the avatars' face shapes close-ups keep, for blinking, gaze and moods |
-| `people.py`                                             | Collar, arms, hands, cap, helmet, faces, beards                                |
-| `glb.py`, `build.py`                                    | Quantized, meshopt-compressed GLB files                                        |
+| File                                                    | Does                                                                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `makehuman.py`                                          | Reads the base mesh, shape targets, rig and weights; checks the license is CC0                              |
+| `skeleton.py`, `athlete.py`, `rig.py`                   | Rest skeleton, reference body, 20 shapes, helper bones for joints and fingers                               |
+| `garments.py`                                           | Drapes the jersey and pants with Blender's cloth solver                                                     |
+| `clothing.py`, `headgear.py`, `equipment.py`, `skin.py` | Every wearable piece, plus head, hands and hair                                                             |
+| `unwrap.py`, `lod.py`                                   | Texture layout and the near, mid and far levels                                                             |
+| `paint_kit.py`, `occlusion.py`                          | Normal and mask textures                                                                                    |
+| `rocketbox.py`, `grip.py`                               | Fits an avatar to the skeleton; solves how each finger closes on a bat handle, hangs loose and makes a fist |
+| `helmet.py`                                             | Batting helmet, as a distance field                                                                         |
+| `scans.py`                                              | Turns 3D scans of a real glove and shoe into light, unbranded models                                        |
+| `wardrobe.py`                                           | Caps, and the collar and undershirt that show at the neck                                                   |
+| `expressions.py`                                        | Which of the avatars' face shapes close-ups keep, for blinking, gaze and moods                              |
+| `people.py`                                             | Collar, arms, hands, cap, helmet, faces, beards                                                             |
+| `glb.py`, `build.py`                                    | Quantized, meshopt-compressed GLB files                                                                     |
 
 ## Rules the assets follow
 

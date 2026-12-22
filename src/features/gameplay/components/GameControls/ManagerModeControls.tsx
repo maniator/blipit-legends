@@ -5,8 +5,10 @@ import SubstitutionPanel from "@feat/gameplay/components/SubstitutionPanel";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { Strategy } from "@feat/gameplay/context/index";
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
+import Icon from "@shared/components/Icon";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 
+import { SrOnly } from "../LineScore/styles";
 import { NotifBadge, Select, SubButton, ToggleLabel } from "./styles";
 
 type Props = {
@@ -69,7 +71,7 @@ const SubstitutionButton: React.FunctionComponent<{
   return (
     <>
       <SubButton type="button" onClick={() => setShowPanel((v) => !v)} aria-label="Substitution">
-        🔄 Substitution
+        <Icon name="substitution" /> Substitution
       </SubButton>
       {showPanel && (
         <SubstitutionPanel
@@ -161,7 +163,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
         )}
         {notifPermission === "granted" && (
           <NotifBadge $ok={true} data-testid="notif-permission-badge">
-            🔔 on
+            <Icon name="bell" /> <SrOnly>Notifications</SrOnly> on
           </NotifBadge>
         )}
         {notifPermission === "denied" && (
@@ -170,7 +172,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             title="Enable notifications in your browser settings"
             data-testid="notif-permission-badge"
           >
-            🔕 blocked
+            <Icon name="bell-off" /> <SrOnly>Notifications</SrOnly> blocked
           </NotifBadge>
         )}
         {notifPermission === "default" && (
@@ -180,7 +182,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             title="Click to grant notification permission"
             data-testid="notif-permission-badge"
           >
-            🔔 click to enable
+            <Icon name="bell" /> <SrOnly>Notifications</SrOnly> click to enable
           </NotifBadge>
         )}
       </>

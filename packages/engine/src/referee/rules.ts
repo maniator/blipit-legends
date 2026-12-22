@@ -32,7 +32,7 @@ export const isInfieldFly = (
   now.bases[0] !== null &&
   now.bases[1] !== null &&
   launch.angle > 45 &&
-  carry < 42;
+  carry < 52;
 
 export type AfterPlay = "goOn" | "halfOver" | "gameOver";
 

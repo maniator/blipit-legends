@@ -3,6 +3,7 @@ import * as React from "react";
 import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useLocation, useNavigate, useParams } from "react-router";
 
@@ -217,7 +218,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         </BackBtn>
       </ScreenHeader>
 
-      <ScreenTitle>🏟️ Manage Teams</ScreenTitle>
+      <ScreenTitle>
+        <Icon name="teams" /> Manage Teams
+      </ScreenTitle>
 
       {hasActiveGame && (
         <InfoBanner>
@@ -318,7 +321,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         {importError && <ErrorMessage data-testid="import-teams-error">{importError}</ErrorMessage>}
         {pendingDuplicateImport && (
           <DuplicateConfirmBanner data-testid="teams-duplicate-banner" role="alert">
-            <DuplicateConfirmTitle>⚠ Duplicate players detected</DuplicateConfirmTitle>
+            <DuplicateConfirmTitle>
+              <Icon name="warning" /> Duplicate players detected
+            </DuplicateConfirmTitle>
             <DuplicateConfirmList>
               {pendingDuplicateImport.warnings.map((w, i) => (
                 <li key={i}>{w}</li>

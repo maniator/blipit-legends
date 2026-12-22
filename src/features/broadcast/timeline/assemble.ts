@@ -165,7 +165,7 @@ const backToPost = (from: GroundPoint, to: GroundPoint, seconds: number): Ground
 };
 
 /** The crew, on the way back to their posts from wherever the last play took them. */
-const addUmpires = (draft: ScriptDraft, stage: Stage | null, ready: number): void => {
+export const addUmpires = (draft: ScriptDraft, stage: Stage | null, ready: number): void => {
   const posts = [
     ["ump_plate", UMPIRE_SPOTS.plate],
     ["ump_first", UMPIRE_SPOTS.first],
@@ -543,9 +543,12 @@ export const assemble = (
     // Picked up along the way, someone is already facing where they go.
     const cutTo = distance(source, at) > 0.3;
     const next = plan && !plan.jogTo ? plan.route[1] : (still[0] ?? member.at);
+    // A runner keeps the helmet from their turn at bat, whoever pitches by now.
+    const worn = runner ? origin?.equipment.earFlap : undefined;
     const enter = (): ActorDraft =>
       draft.add({
         ...member,
+        equipment: worn ? { ...member.equipment, earFlap: worn } : member.equipment,
         at,
         yaw: (cutTo ? null : origin?.yaw) ?? (inPlace ? member.yaw : yawToward(at, next)),
         idle: staying && distance(at, member.at) < 0.3 ? "bat_stance" : "stand",

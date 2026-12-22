@@ -4,10 +4,12 @@ import { takeTurn } from "../../takeTurn";
 import type { Answer, Game, GameEvent, Order, OutMade, Setup } from "../contract";
 import { battingRatings, playerOf } from "../people";
 import { battedPath, landingOf, thrownPath } from "../physics";
+import { diceFor } from "../random";
 import { keepUp, openSaved, saveGame, startRunning, workloads } from "../save";
 import { playGame, problemsIn, testSetup } from "../testing";
 import { stealChance } from "./forecast";
 import { advance, createGame } from "./index";
+import { handsOf, startPlay, stepPlay } from "./play";
 import { NO_STEAL } from "./seats";
 
 /* One test for each bug that the reviews of the first version found. */
@@ -78,6 +80,48 @@ describe("the chance of a steal", () => {
     const fresh = { ...two, setup: { ...two.setup } };
     stealChance(one, runner, 64);
     expect(stealChance(two, runner, 64)).toBe(stealChance(fresh, runner, 64));
+  });
+
+  const runnerOnFirst = (speed: number) => {
+    const setup = structuredClone(testSetup(1)) as Setup;
+    const game = advance(createGame(setup), { until: "phase" }).game;
+    const id = setup.teams[0].lineup[3]!.id;
+    Object.assign(game.setup.teams[0].players[id]!.ratings, { speed });
+    game.now.bases = [{ id, pitcher: "x", earned: true }, null, null];
+    return { game, id };
+  };
+  const chanceAt = (speed: number) => {
+    const { game, id } = runnerOnFirst(speed);
+    return stealChance(game, id, 256);
+  };
+
+  it("leaves something to ask about on the slowest team, and little doubt with the fastest", () => {
+    expect(chanceAt(-20)).toBeGreaterThan(0.62);
+    expect(chanceAt(-10)).toBeGreaterThan(0.67);
+    expect(chanceAt(0)).toBeGreaterThan(0.72);
+    expect(chanceAt(0)).toBeLessThan(0.82);
+    expect(chanceAt(20)).toBeGreaterThan(0.88);
+    expect(chanceAt(20)).toBeLessThan(0.97);
+  });
+
+  it("is what comes out when the race is run with a game's own dice", () => {
+    for (const speed of [-20, 0, 20]) {
+      const { game, id } = runnerOnFirst(speed);
+      const hands = handsOf(game);
+      let safe = 0;
+      for (let i = 0; i < 1500; i++) {
+        const dice = diceFor(99, i);
+        const play = startPlay(game, dice, {
+          ...{ start: "steal", launch: null, going: id, batterRuns: false, bunt: false },
+          ...{ flight: 17 / (39.5 + dice.normal("speed") * 2.8), away: null, outs: [] },
+        });
+        const runner = play.runners.find((r) => r.id === id)!;
+        while (runner.done === null && runner.touched === 1)
+          if (stepPlay(play, hands, dice, [])) break;
+        if (runner.touched > 1) safe++;
+      }
+      expect(Math.abs(stealChance(game, id, 256) - safe / 1500)).toBeLessThan(0.035);
+    }
   });
 });
 
@@ -222,8 +266,21 @@ describe("a hitter's turns at bat", () => {
     expect(lost(4)).toEqual([-1, -1]);
     expect(lost(6)).toEqual([-4, -2]);
     expect(lost(4, 10)).toEqual([0, 0]);
-    expect(lost(3, -10)).toEqual([-1, -1]);
+    expect(lost(3, -10)).toEqual([-3, -1]);
     expect(lost(40)).toEqual([-10, -6]);
+  });
+
+  it("wear them out when the prompt says so, for every stamina in the team editor", () => {
+    const { setup } = createGame(testSetup(1));
+    const [player] = Object.values(setup.teams[0].players);
+    const firstTired = (editor: number) => {
+      const ratings = { ...player!.ratings, contact: 0, stamina: (editor - 60) / 3 };
+      return [1, 2, 3, 4, 5, 6].find((n) => battingRatings({ ...player!, ratings }, n).contact < 0);
+    };
+    // Today's game rounds these to -20, -20, -10, -5, 0, 5, 10, 20 and 20 points from average.
+    expect([0, 44, 50, 57, 60, 63, 70, 76, 100].map(firstTired)).toEqual([
+      2, 2, 3, 3, 4, 5, 5, 6, 6,
+    ]);
   });
 
   it("count when the computer weighs a pinch hitter", () => {
@@ -689,6 +746,33 @@ describe("a broken save", () => {
   });
 });
 
+describe("a save in the middle of a play", () => {
+  it("is refused when anything the play needs is missing", () => {
+    let running = startRunning(createGame(testSetup(1)));
+    const live = () => {
+      const { phase } = running.game;
+      return phase.at === "live" && phase.play.ball.mode === "batted" && phase.play.runners.length;
+    };
+    while (!live()) running = keepUp(running, advance(running.game, { until: "tick" }));
+    const text = JSON.stringify(saveGame(running));
+    expect(openSaved(JSON.parse(text)).ok).toBe(true);
+    const without = (list: "fielders" | "runners" | "ball", key: string) => {
+      type Part = Record<string, unknown>;
+      const saved = JSON.parse(text) as {
+        snapshot: { phase: { play: { fielders: Part[]; runners: Part[]; ball: Part } } };
+      };
+      const { [list]: part } = saved.snapshot.phase.play;
+      delete (Array.isArray(part) ? part[0]! : part)[key];
+      return openSaved(saved).ok;
+    };
+    for (const key of ["x", "vx", "speed", "arm", "ran", "busyUntil"])
+      expect([key, without("fielders", key)]).toEqual([key, false]);
+    for (const key of ["along", "pace", "speed", "from", "touched", "starts"])
+      expect([key, without("runners", key)]).toEqual([key, false]);
+    expect(without("ball", "path")).toBe(false);
+  });
+});
+
 describe("a foul pop in a game", () => {
   /** A game with a ball in the air over foul ground, on a 1-1 count. */
   const popped = (catches: boolean, strikes = 1, bunt = false): Game => {
@@ -757,12 +841,16 @@ describe("a runner who takes an extra base", () => {
   it("says so, with what they would have done otherwise", () => {
     const chose = [1, 2, 3, 4, 5].flatMap((seed) =>
       advance(createGame(testSetup(seed, { spread: 15 })), { until: "final" }).events.filter(
-        (e) => e.type === "chose",
+        (e) => e.type === "chose" && e.what === "advance",
       ),
     );
     expect(chose.length).toBeGreaterThan(0);
-    for (const e of chose)
-      expect(e).toMatchObject({ what: "advance", why: { chance: null, instead: "hold" } });
+    for (const e of chose) {
+      if (e.type !== "chose") continue;
+      expect(e.why.instead).toBe("hold");
+      expect(e.why.chance).toBeGreaterThan(0);
+      expect(e.why.chance).toBeLessThan(1);
+    }
   });
 });
 

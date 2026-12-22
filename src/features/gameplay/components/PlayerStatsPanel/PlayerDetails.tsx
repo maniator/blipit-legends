@@ -1,5 +1,8 @@
 import * as React from "react";
 
+import Icon from "@shared/components/Icon";
+import ShirtNumber from "@shared/components/ShirtNumber";
+
 import {
   DetailContainer,
   DetailEmptyState,
@@ -30,6 +33,7 @@ export type BatterStat = {
 interface Props {
   slot: number | null;
   name: string;
+  shirtNumber?: number;
   teamName: string;
   /** Position abbreviation (e.g. "1B", "SS"). Empty string if unknown. */
   position: string;
@@ -54,6 +58,7 @@ const fmtRate = (value: number): string => {
 const PlayerDetails: React.FunctionComponent<Props> = ({
   slot,
   name,
+  shirtNumber,
   teamName,
   position,
   stats,
@@ -87,11 +92,14 @@ const PlayerDetails: React.FunctionComponent<Props> = ({
       <DetailHeadingRow>
         <span>Player Details</span>
         <DetailToggle onClick={onClear} aria-label="Clear player selection">
-          ✕
+          <Icon name="close" />
         </DetailToggle>
       </DetailHeadingRow>
 
-      <DetailPlayerName>{name}</DetailPlayerName>
+      <DetailPlayerName>
+        <ShirtNumber value={shirtNumber} />
+        {name}
+      </DetailPlayerName>
       <DetailSubLabel>
         {teamName} · {position ? `${position} · ` : ""}#{slot} in lineup · This game
       </DetailSubLabel>

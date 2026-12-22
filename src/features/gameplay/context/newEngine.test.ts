@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { WATCHING } from "@test/helpers/newEngine";
+import { makeIdleEngine, WATCHING } from "@test/helpers/newEngine";
 import { makeState } from "@test/testHelpers";
 
 import type { NewEngine, NewGame } from "./newEngine";
@@ -12,14 +12,11 @@ const classic = vi.fn(
   (sim: SimulationState): SimulationState => ({ ...sim, game: { ...classicGame } }),
 );
 const idle = { game: makeState(), events: [], nextSeq: 1, newGame: null };
-const started: NewGame = { view: makeState({ teams: ["new", "new"] }) };
+const started: NewGame = { view: makeState({ teams: ["new", "new"] }), notes: [] };
 const setTeams = (newEngineSeed?: number) => ({ type: "setTeams", payload: { newEngineSeed } });
 
-const engineWith = (change: Partial<NewEngine> = {}): NewEngine => ({
-  start: () => started,
-  act: (game) => ({ game, lines: [], events: [] }),
-  ...change,
-});
+const engineWith = (change: Partial<NewEngine> = {}): NewEngine =>
+  makeIdleEngine({ start: () => started, ...change });
 
 describe("withNewEngine", () => {
   it("leaves a game that doesn't ask for the new engine to today's", () => {
@@ -53,7 +50,7 @@ describe("withNewEngine", () => {
   });
 
   it("numbers the events, writes the lines, and changes nothing when nothing happened", () => {
-    const next: NewGame = { view: makeState({ pitchKey: 5 }) };
+    const next: NewGame = { view: makeState({ pitchKey: 5 }), notes: [] };
     const event = { kind: "shift" } as unknown as ReturnType<NewEngine["act"]>["events"][number];
     const act = vi.fn(() => ({ game: next, lines: ["One.", "Two."], events: [event, event] }));
     const log = vi.fn();

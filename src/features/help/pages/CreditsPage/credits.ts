@@ -141,7 +141,7 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         licenseUrl: "https://en.wikipedia.org/wiki/Take_Me_Out_to_the_Ball_Game",
       },
       {
-        what: "Umpire, stadium announcer and crowd voices",
+        what: "Umpire, player, stadium announcer and crowd voices",
         by: "Invented with the Qwen3-TTS voice model by the Qwen team. No real person's voice is copied.",
         source: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
         ...APACHE,
@@ -208,6 +208,13 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
         by: "The Inter Project Authors.",
         license: "SIL Open Font License 1.1",
         source: "https://github.com/rsms/inter",
+        licenseUrl: "https://openfontlicense.org",
+      },
+      {
+        what: "Lettering in the logo",
+        by: "Caprasimo by The Caprasimo Project Authors, redrawn in places.",
+        license: "SIL Open Font License 1.1",
+        source: "https://github.com/docrepair-fonts/caprasimo-fonts",
         licenseUrl: "https://openfontlicense.org",
       },
     ],

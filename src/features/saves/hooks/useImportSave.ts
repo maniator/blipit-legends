@@ -5,7 +5,7 @@ import type { SaveRecord } from "@storage/types";
 
 const SIGNATURE_RE = /signature|invalid|corrupt/i;
 /** Errors that are already descriptive and should be shown as-is. */
-const PASS_THROUGH_RE = /^Cannot import save:/i;
+const PASS_THROUGH_RE = /^Cannot import save:|newer version of the app/i;
 
 /** Default user-friendly error formatter used by SavesPage. */
 export const friendlyImportError = (raw: string): string => {
