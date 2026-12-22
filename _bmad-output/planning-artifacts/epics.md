@@ -541,7 +541,7 @@ Challenge safe and out calls.
 
 ## Epic 18: New game engine
 
-Replace today's engine with one where every player decides for themselves, with all of Manager Mode kept. Requirements: [new engine PRD](new-engine/prd.md); FR, NFR and item numbers below are its. Its list "Fixes that must carry over" is the only copy of that list; add new ones there. Order: 18.2, 18.3 and 18.4, then 18.8 to 18.16 and 18.6, then 18.17, 18.18 and last 18.7.
+Replace today's engine with one where every player decides for themselves, with all of Manager Mode kept. Requirements: [new engine PRD](new-engine/prd.md); FR, NFR and item numbers below are its. Its list "Fixes that must carry over" is the only copy of that list; add new ones there. Order: 18.2 to 18.5, then 18.8 to 18.16 and 18.6, then 18.17, 18.18 and last 18.7.
 
 ### Story 18.1: Core and referee
 
