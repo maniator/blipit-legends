@@ -890,9 +890,9 @@ First step of a move from RxDB to Dexie. Closed without merging on 2026-12-22, b
 
 ### Story 22.6: PostCSS update
 
-An automatic update that doesn't do what it says: the old copy is pinned by styled-components and stays. `master` already has a newer PostCSS beside it.
+[#271](https://github.com/maniator/blipit-legends/pull/271) was closed on 2026-12-22: the old copy it names is pinned by styled-components and stays, and it doesn't reach players, because only the React Native build of styled-components loads it. What is left are small updates to build tools, done fresh on `master`.
 
-- **Done when:** [#271](https://github.com/maniator/blipit-legends/pull/271) is closed, and its last comment says whether the old copy reaches players. If it does, styled-components is updated.
+- **Done when:** In `yarn.lock`, PostCSS 8.5.8 is at least 8.5.15, Vite 7.3.2 at least 7.3.3 and picomatch 4.0.3 at least 4.0.4, and the required checks pass.
 
 ## Epic 23: Later, once the current work is in
 

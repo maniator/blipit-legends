@@ -762,7 +762,7 @@ development_status:
   22-6-postcss-update:
     status: backlog
     priority: P3
-    description: "Story 22.6: PR 271 doesn't remove the old copy; close it"
+    description: "Story 22.6: PR 271 is closed. Left: small build tool updates, done fresh; small"
 
   epic-22-retrospective:
     status: optional
