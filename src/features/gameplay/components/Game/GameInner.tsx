@@ -14,6 +14,7 @@ import HitLog from "@feat/gameplay/components/HitLog";
 import LineScore from "@feat/gameplay/components/LineScore";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
+import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
 import type { GameAction, Strategy } from "@feat/gameplay/context/index";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -23,6 +24,7 @@ import {
   STEAL_PCT_MIN,
 } from "@feat/gameplay/context/managerDecisionValues";
 import { PresentationProvider } from "@feat/gameplay/context/presentation";
+import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { useSeasonGameSync } from "@feat/leagues/hooks/useSeasonGameSync";
 import { useRxdbGameSync } from "@feat/saves/hooks/useRxdbGameSync";
 import { useSaveStore } from "@feat/saves/hooks/useSaveStore";
@@ -33,7 +35,6 @@ import { currentSeedStr } from "@shared/utils/saves";
 import { useLocalStorage } from "usehooks-ts";
 
 import type { ExhibitionGameSetup } from "@storage/types";
-import type { PlayerOverrides } from "@storage/types";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
 import { FieldPanel, GameBody, GameDiv, LogPanel, StealClampNotice } from "./styles";
@@ -271,15 +272,16 @@ const GameInner: React.FunctionComponent<Props> = ({
     onGameSessionStarted,
   ]);
 
-  const handleStart = (
-    homeTeam: string,
-    awayTeam: string,
-    homeTeamLabel: string,
-    awayTeamLabel: string,
-    managedTeam: 0 | 1 | null,
-    playerOverrides: PlayerOverrides,
-    seasonGameId?: string,
-  ) => {
+  const handleStart = ({
+    homeTeam,
+    awayTeam,
+    homeTeamLabel,
+    awayTeamLabel,
+    managedTeam,
+    playerOverrides,
+    seasonGameId,
+    umpires,
+  }: ExhibitionGameSetup) => {
     // A fresh game is never "already final".
     setWasAlreadyFinalOnLoad(false);
     // Exhibition games (no seasonGameId) always allow manager mode.
@@ -313,6 +315,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         ...(playerOverrides.startingPitcherIdx !== undefined && {
           startingPitcherIdx: playerOverrides.startingPitcherIdx,
         }),
+        umpires: umpires ?? umpiresForSeed(currentSeedStr()),
       },
     });
 
@@ -395,15 +398,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     if (pendingGameSetup.seed != null) {
       reinitSeed(pendingGameSetup.seed);
     }
-    handleStartRef.current(
-      pendingGameSetup.homeTeam,
-      pendingGameSetup.awayTeam,
-      pendingGameSetup.homeTeamLabel,
-      pendingGameSetup.awayTeamLabel,
-      pendingGameSetup.managedTeam,
-      pendingGameSetup.playerOverrides,
-      pendingGameSetup.seasonGameId,
-    );
+    handleStartRef.current(pendingGameSetup);
     onConsumeGameSetup?.();
   }, [pendingGameSetup, onConsumeGameSetup]);
 
@@ -569,6 +564,7 @@ const GameInner: React.FunctionComponent<Props> = ({
             <PlayerStatsPanel activeTeam={activeTeam} />
             <HitLog activeTeam={activeTeam} />
             <Announcements />
+            <UmpireCrew />
           </LogPanel>
         </GameBody>
       </GameDiv>

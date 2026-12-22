@@ -89,6 +89,7 @@ export const RESULT: Record<BattedResult, string[]> = {
     "The catch is made, {scorer} is coming home, and it's a sacrifice fly for {batter}.",
     "It's caught, but it brings in a run. A sacrifice fly.",
     "{ifRecorded}Caught! And here comes the runner! It's a sacrifice fly.",
+    "{ifRecorded}The catch is made. And here comes the runner! It's a sacrifice fly.",
   ],
   pop_out: [
     "And it's caught. {outNumber}.",
@@ -215,11 +216,13 @@ export const STEAL = {
     "{runner} slides in safely. A stolen base.",
     "{runner} got a great jump, and takes {base}.",
     "{ifRecorded}Safe! That's a stolen base!",
+    "{ifRecorded}Not in time! That's a stolen base!",
   ],
   out: [
     "They got the runner! {runner} is out at {base}!",
     "Out! {runner} is cut down stealing.",
     "The throw is there, and {runner} is caught stealing. {outNumber}.",
     "{ifRecorded}They got the runner! Out at the bag!",
+    "{ifRecorded}They got the runner!",
   ],
 };
