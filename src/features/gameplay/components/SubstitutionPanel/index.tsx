@@ -1,6 +1,8 @@
 import * as React from "react";
 
 import type { TeamCustomPlayerOverrides } from "@feat/gameplay/context/index";
+import Icon from "@shared/components/Icon";
+import { theme } from "@shared/theme";
 
 import {
   ActionButton,
@@ -188,9 +190,11 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   return (
     <Panel data-testid="substitution-panel">
       <PanelHeader>
-        <PanelTitle>🔄 {teamName} Substitutions</PanelTitle>
+        <PanelTitle>
+          <Icon name="substitution" /> {teamName} Substitutions
+        </PanelTitle>
         <CloseButton type="button" onClick={onClose} aria-label="Close substitution panel">
-          ✕
+          <Icon name="close" />
         </CloseButton>
       </PanelHeader>
 
@@ -291,13 +295,19 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
         {rosterPitchers.length > 0 ? (
           <>
             <Row>
-              <span style={{ fontSize: "12px", color: "#a0b4d0" }}>
+              <span style={{ fontSize: "12px", color: theme.colors.textFaint }}>
                 Current: {getPlayerLabel(currentPitcherId, playerOverrides)}
               </span>
               {pitcherBattersFaced > 0 && (
                 <FatigueLabel data-testid="fatigue-label" $level={fatigueLevel}>
                   {pitcherBattersFaced} BF
-                  {fatigueLevel === "high" ? " ⚠ tired" : fatigueLevel === "medium" ? " ~" : ""}
+                  {fatigueLevel === "high" && (
+                    <>
+                      {" "}
+                      <Icon name="warning" /> tired
+                    </>
+                  )}
+                  {fatigueLevel === "medium" && " ~"}
                 </FatigueLabel>
               )}
             </Row>

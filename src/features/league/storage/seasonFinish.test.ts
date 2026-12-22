@@ -120,6 +120,24 @@ describe("season finish", () => {
     expect((await readSeason()).status).toBe("complete");
   });
 
+  it("moves the day on, and crowns a champion, when games are simulated one by one", async () => {
+    await addGame("sg_1", 0, USER, A);
+    await addGame("sg_2", 0, B, C);
+    await addGame("sg_3", 1, B, A);
+
+    await store.simulateGame(SEASON_ID, "sg_2");
+    expect(await pendingCount()).toBe(2);
+    expect(await readSeason()).toMatchObject({ status: "active", currentGameDay: 0 });
+
+    await store.simulateGame(SEASON_ID, "sg_1");
+    expect(await readSeason()).toMatchObject({ status: "active", currentGameDay: 1 });
+
+    await store.simulateGame(SEASON_ID, "sg_3");
+    const season = await readSeason();
+    expect(season.status).toBe("complete");
+    expect(season.championTeamId).toBe(await standingsLeader());
+  });
+
   it("crowns a champion as soon as the last game has been watched", async () => {
     await addGame("sg_1", 0, A, B);
 

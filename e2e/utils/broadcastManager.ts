@@ -158,20 +158,19 @@ export const playToDecision = async (page: Page): Promise<void> => {
   }).toPass({ timeout: 120_000, intervals: [100] });
 };
 
-/** Taps on touch screens, clicks elsewhere, after waking controls that have stepped aside. */
+/**
+ * Taps on touch screens, clicks elsewhere. Controls that have stepped aside, or are about to, are
+ * woken first. Only the trial is repeated: a second real press could undo the first.
+ */
 export const press = async (page: Page, target: Locator): Promise<void> => {
   const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
-  const act = (locator: Locator, options: object = {}) =>
-    touch ? locator.tap(options) : locator.click(options);
-  const idle = page.locator('[data-testid="broadcast-stage"] [data-idle="true"]');
-  if (await idle.count()) {
-    const box = (await page.getByTestId("broadcast-stage").boundingBox())!;
-    await act(page.getByTestId("broadcast-stage"), {
-      position: { x: box.width / 2, y: box.height / 2 },
-    });
-    await expect(idle).toHaveCount(0);
-  }
-  await act(target);
+  const act = (options: object = {}) => (touch ? target.tap(options) : target.click(options));
+  await expect(async () => {
+    // Any key wakes them, and starts their few seconds again.
+    await page.keyboard.press("Shift");
+    await act({ trial: true, timeout: 3_000 });
+  }).toPass({ timeout: 90_000 });
+  await act();
 };
 
 export const pressDecision = (page: Page, name: string): Promise<void> =>

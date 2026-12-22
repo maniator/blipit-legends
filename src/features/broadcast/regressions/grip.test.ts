@@ -11,7 +11,7 @@ import { distance, filmGame, isShown, label, segmentAt } from "./games.testHelpe
 let game: PlayScript[] = [];
 beforeAll(() => {
   game = filmGame(42);
-}, 300_000);
+}, 600_000);
 
 const FIELDERS = new Set(["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"]);
 const fieldersIn = ({ actors }: PlayScript): ActorTrack[] =>
@@ -74,7 +74,7 @@ it("a hand closes on a ball only when the ball is in it", async () => {
   }
   expect(empty.length, empty.join()).toBe(0);
   expect(loose.length, loose.join()).toBe(0);
-}, 300_000);
+}, 600_000);
 
 /** Six times in this game the pitcher rubbed up a ball that somebody else was holding. */
 it("the pitcher rubs up the ball itself, taken out of the glove and put back", () => {

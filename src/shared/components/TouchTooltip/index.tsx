@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import Icon from "@shared/components/Icon";
+
 import { Bubble, BubbleCloseButton, Trigger, Wrapper } from "./styles";
 
 interface Props {
@@ -121,7 +123,7 @@ const TouchTooltip: React.FunctionComponent<Props> = ({ label, children = "ⓘ",
           }}
           data-testid="touch-tooltip-close"
         >
-          ×
+          <Icon name="close" />
         </BubbleCloseButton>
         {label}
       </Bubble>

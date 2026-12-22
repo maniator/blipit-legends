@@ -14,6 +14,7 @@ import {
 } from "@feat/league/utils/seasonName";
 import AbandonSeasonButton from "@feat/leagues/components/AbandonSeasonButton";
 import { useActiveSeason } from "@feat/leagues/hooks/useActiveSeason";
+import Icon from "@shared/components/Icon";
 import ModalShell from "@shared/components/ModalShell";
 import StatusBanner from "@shared/components/StatusBanner";
 import { appLog } from "@shared/utils/logger";
@@ -25,6 +26,7 @@ import { generateTeamId } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
 import type { TeamRecord } from "@storage/types";
 
+import { PARITY_LABELS, parityFromSlider } from "../../wizard/parityFromSlider";
 import { validateAllSteps, validateWizardStep } from "../../wizard/validateWizardState";
 import type { WizardState } from "../../wizard/wizardReducer";
 import {
@@ -106,6 +108,7 @@ interface Step2Props {
 }
 
 function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.ReactElement {
+  const parityLabel = PARITY_LABELS[parityFromSlider(state.autogenParity)];
   return (
     <StepContainer>
       <StepTitle>Team Setup</StepTitle>
@@ -176,7 +179,7 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
               ))}
             </RadioRow>
             <div style={{ marginTop: "12px" }}>
-              <FieldLabel>Team parity ({state.autogenParity})</FieldLabel>
+              <FieldLabel>Team parity ({parityLabel})</FieldLabel>
               <SeedRow>
                 <span style={{ fontSize: "12px", opacity: 0.7 }}>Lopsided</span>
                 <RangeInput
@@ -184,6 +187,8 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
                   min={0}
                   max={100}
                   value={state.autogenParity}
+                  aria-label="Team parity"
+                  aria-valuetext={parityLabel}
                   onChange={(e) =>
                     dispatch({ type: "SET_AUTOGEN_PARITY", parity: Number(e.target.value) })
                   }
@@ -209,7 +214,9 @@ function Step2({ state, dispatch, customTeams, errors }: Step2Props): React.Reac
       {errors.length > 0 && (
         <ErrorList role="status" aria-live="polite">
           {errors.map((err) => (
-            <ErrorText key={err}>⚠ {err}</ErrorText>
+            <ErrorText key={err}>
+              <Icon name="warning" /> {err}
+            </ErrorText>
           ))}
         </ErrorList>
       )}
@@ -310,7 +317,9 @@ function Step5({ state, dispatch, errors }: Step5Props): React.ReactElement {
       {errors.length > 0 && (
         <ErrorList role="status" aria-live="polite">
           {errors.map((err) => (
-            <ErrorText key={err}>⚠ {err}</ErrorText>
+            <ErrorText key={err}>
+              <Icon name="warning" /> {err}
+            </ErrorText>
           ))}
         </ErrorList>
       )}
@@ -431,7 +440,9 @@ function Step6({
       {errors.length > 0 && (
         <ErrorList aria-live="polite" role="status">
           {errors.map((err) => (
-            <ErrorText key={err}>⚠ {err}</ErrorText>
+            <ErrorText key={err}>
+              <Icon name="warning" /> {err}
+            </ErrorText>
           ))}
         </ErrorList>
       )}
@@ -542,12 +553,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
           autogenOptions: {
             count: 8,
             theme: state.autogenTheme,
-            parity:
-              state.autogenParity <= 25
-                ? "random"
-                : state.autogenParity <= 75
-                  ? "balanced"
-                  : "mixed",
+            parity: parityFromSlider(state.autogenParity),
           },
         });
       } else {
@@ -571,12 +577,7 @@ function LeagueSetupWizardInner(): React.ReactElement {
             const generated = generateLeagueTeams({
               count: slotsNeeded,
               theme: state.autogenTheme,
-              parity:
-                state.autogenParity <= 25
-                  ? "random"
-                  : state.autogenParity <= 75
-                    ? "balanced"
-                    : "mixed",
+              parity: parityFromSlider(state.autogenParity),
               masterSeed: state.masterSeed,
               autogenSubSeed,
               rosterMinimums: { lineup: 9, bench: 3, startingPitchers: 5, reliefPitchers: 3 },

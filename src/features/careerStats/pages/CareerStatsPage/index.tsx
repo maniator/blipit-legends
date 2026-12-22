@@ -7,6 +7,7 @@ import type { CareerStatsTab } from "@feat/careerStats/hooks/careerStatsShared";
 import { useCareerStatsData } from "@feat/careerStats/hooks/useCareerStatsData";
 import { useCareerStatsSorting } from "@feat/careerStats/hooks/useCareerStatsSorting";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
+import Icon from "@shared/components/Icon";
 import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
 import { useNavigate } from "react-router";
 
@@ -75,7 +76,9 @@ const CareerStatsPage: React.FunctionComponent = () => {
         </BackBtn>
       </PageHeader>
 
-      <PageTitle>📊 Career Stats</PageTitle>
+      <PageTitle>
+        <Icon name="stats" /> Career Stats
+      </PageTitle>
 
       {noTeams ? (
         <EmptyState data-testid="career-stats-no-teams">

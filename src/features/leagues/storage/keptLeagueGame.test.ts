@@ -1,4 +1,5 @@
 import { type LeagueGame, loadLeagueGame } from "@feat/leagues/utils/leagueGame";
+import { keepLeftGame, type LeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { keepStartedGame, readStartedGame } from "@feat/saves/storage/startedGame";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -46,6 +47,21 @@ describe("kept league game", () => {
     expect(lastLeagueGameId()).toBe("sg_1");
     markOtherGameStarted();
     expect(lastLeagueGameId()).toBeNull();
+  });
+
+  it("gives way to another game that this tab was playing, until it is continued", () => {
+    leaveLeagueGame();
+    keepLeftGame({
+      id: "save_1",
+      seed: "a",
+      progressIdx: 5,
+      setup: {},
+      stateSnapshot: { state: makeState(), rngState: 1 },
+    } as LeftGame);
+    expect(lastLeagueGameId()).toBeNull();
+    expect(continueLeagueGame("sg_1")).toBe(true);
+    expect(readLeftGame()).toBeNull();
+    expect(lastLeagueGameId()).toBe("sg_1");
   });
 
   it("becomes the last game again when it is continued, unchanged", () => {
