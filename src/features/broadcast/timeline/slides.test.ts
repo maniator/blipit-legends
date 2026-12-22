@@ -1,5 +1,6 @@
 import type { GroundPoint } from "@feat/broadcast/field/geometry";
 import { getMotionExit, getMotionInfo } from "@feat/broadcast/motion";
+import { solePoint } from "@feat/broadcast/motion/reach";
 import { legBends, momentOf } from "@feat/broadcast/motion/testProbe";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -49,6 +50,26 @@ describe.each(SLIDES)("%s", (slide) => {
         expect(knee, `knee at ${t.toFixed(2)}`).toBeLessThan(155);
         expect(Math.abs(hipSpread), `hip at ${t.toFixed(2)}`).toBeLessThan(65);
       }
+  });
+
+  // Reported by Naftali on 2026-12-22: "their feet broke". The feet kept the ground's angle in the
+  // air, so they stuck out at right angles in the dive and lay twisted under the runner in the rest.
+  it("turns no foot further than an ankle goes", () => {
+    for (const { t, pose } of moments)
+      for (const side of ["l", "r"] as const) {
+        const { ankle, footTwist, footTilt } = legBends(pose, side);
+        const at = `${side} foot at ${t.toFixed(2)}`;
+        expect(ankle, `${at}, up`).toBeLessThan(40);
+        expect(ankle, `${at}, pointed`).toBeGreaterThan(-55);
+        expect(Math.abs(footTwist), `${at}, turned`).toBeLessThan(35);
+        expect(Math.abs(footTilt), `${at}, on its side`).toBeLessThan(35);
+      }
+  });
+
+  it("keeps its shoes out of the ground", () => {
+    for (const { t, pose } of moments)
+      for (const side of ["l", "r"] as const)
+        expect(solePoint(pose, side)[1], `${side} at ${t.toFixed(2)}`).toBeGreaterThan(-0.015);
   });
 
   it("is down before it gets to the bag", () => {
@@ -167,6 +188,17 @@ const limbAt = ({ track, slide }: Seen, t: number): [number, number, number] => 
   const side = track.segments.find(({ motion }) => motion === slide)!.params.side;
   return toWorld(root, scale, pose[slidesWith(slide, side)]) as [number, number, number];
 };
+/** How far the nearer of heel and toe, or the hand, is from the bag. */
+const reachesBy = (seen: Seen, t: number): number => {
+  const { pose, root, scale } = sampleActor(seen.track, t);
+  const { side } = seen.track.segments.find(({ motion }) => motion === seen.slide)!.params;
+  const limb = slidesWith(seen.slide, side);
+  const ends = [limbAt(seen, t)];
+  if (limb === "footL" || limb === "footR")
+    ends.push(toWorld(root, scale, solePoint(pose, limb === "footL" ? "l" : "r")) as [number, number, number]); // prettier-ignore
+  return Math.min(...ends.map(offBagBy));
+};
+
 /** From the middle of a drawn bag; first and third lie wholly inside the lines. */
 const DRAWN: readonly GroundPoint[] = [
   bagSpot(1),
@@ -175,6 +207,16 @@ const DRAWN: readonly GroundPoint[] = [
 ];
 const offBagBy = ([x, , z]: readonly number[]): number =>
   Math.min(...DRAWN.map((bag) => near([x, z], bag)));
+
+/** A bag is a square standing on a corner: metres from its middle to its sides, and a shoe's edge. */
+const HALF_BAG = 0.2286 + 0.01;
+const besideBagBy = ([x, , z]: readonly number[]): number =>
+  Math.min(
+    ...DRAWN.map(([bx, bz]) => {
+      const [dx, dz] = [x - bx, z - bz];
+      return Math.max(Math.abs(dx + dz), Math.abs(dx - dz)) / Math.SQRT2;
+    }),
+  );
 
 describe("slides in whole games", () => {
   let realistic: Seen[];
@@ -191,7 +233,22 @@ describe("slides in whole games", () => {
     for (const seen of realistic) {
       const until = seen.event.kind === "steal" ? seen.script.revealAt - 0.15 : seen.touch + 0.5;
       for (let t = seen.touch; t < Math.min(until, seen.touch + 0.95); t += 0.05)
-        expect(offBagBy(limbAt(seen, t)), `${seen.id} ${seen.slide} at ${t}`).toBeLessThan(0.35);
+        expect(reachesBy(seen, t), `${seen.id} ${seen.slide} at ${t}`).toBeLessThan(0.35);
+    }
+  });
+
+  it("keep the toe that hooks the bag on the bag until the call, or until the runner is up", () => {
+    const hooks = realistic.filter(({ slide }) => slide === "slide_hook");
+    expect(hooks.length).toBeGreaterThan(1);
+    for (const { id, touch, track, script } of hooks) {
+      const { side } = track.segments.find(({ motion }) => motion === "slide_hook")!.params;
+      // By then the runner is up and steps off the bag; only now and then does a call take longer.
+      for (let t = touch; t <= Math.min(script.revealAt, touch + 1.3); t += 0.05) {
+        const { pose, root, scale } = sampleActor(track, t);
+        const toe = toWorld(root, scale, solePoint(pose, side === "L" ? "r" : "l"));
+        expect(besideBagBy(toe), `${id} ${(t - touch).toFixed(2)} s on`).toBeLessThan(HALF_BAG);
+        expect(toe[1], `${id} ${(t - touch).toFixed(2)} s on, height`).toBeLessThan(0.11);
+      }
     }
   });
 
