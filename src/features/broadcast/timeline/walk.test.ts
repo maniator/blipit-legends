@@ -37,16 +37,22 @@ describe("the next hitter", () => {
     (pacing) => {
       let stage: Stage | null = null;
       let arrivals = 0;
+      let fielding: number | null | undefined;
+      const breaks: { seconds: number; swings: boolean }[] = [];
       for (const event of events) {
         const script = buildPlayScript(event, { stage, pacing });
         stage = stageAfter(script);
         const batter = script.actors.find((actor) => actor.role === "batter");
+        const team = script.actors.find((actor) => actor.role === "P")?.team;
+        const changed = fielding !== undefined && team !== fielding;
+        fielding = team;
         const digIn = batter?.segments.find((s) => s.motion === "bat_stance")?.t0 ?? 0;
         const walk = batter?.segments.find((s) => s.motion === "bat_walk" && s.t0 < digIn);
         if (!batter || !walk) continue;
         arrivals += 1;
         const swings = batter.segments.some((s) => s.motion === "bat_loosen" && s.t0 < digIn);
-        if (pacing === "realistic") expect(swings).toBe(true);
+        if (changed) breaks.push({ seconds: digIn, swings });
+        else if (pacing === "realistic") expect(swings).toBe(true);
         let last = sampleRoot(batter, walk.t0);
         for (let t = walk.t0; t < digIn; t += 0.1) {
           const now = sampleRoot(batter, t);
@@ -62,6 +68,12 @@ describe("the next hitter", () => {
         expect(Math.abs(Math.atan2(Math.sin(left), Math.cos(left)))).toBeLessThan(0.6);
       }
       expect(arrivals).toBeGreaterThan(40);
+      if (pacing !== "realistic") return;
+      // Between innings a practice swing is shown when it fits, and never makes anyone wait for it.
+      expect(breaks.some(({ swings }) => swings)).toBe(true);
+      expect(breaks.some(({ swings }) => !swings)).toBe(true);
+      const mean = breaks.reduce((sum, { seconds }) => sum + seconds, 0) / breaks.length;
+      expect(mean).toBeLessThan(27.5);
       // A whole game takes a while on a busy build machine.
     },
     60_000,
