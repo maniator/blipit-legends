@@ -697,6 +697,11 @@ development_status:
     priority: P1
     description: "Story 18.22: Built, last tests. No pull request yet"
 
+  18-23-how-hard-each-pitch-was:
+    status: review
+    priority: P1
+    description: "Story 18.23: In 3D, Classic and Manager Mode, on the new engine only"
+
   epic-18-retrospective:
     status: optional
     description: "Epic 18 retrospective"

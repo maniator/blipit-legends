@@ -218,3 +218,24 @@ test.describe("Trying the new engine by link", () => {
     await expect(page.getByTestId("pitch-note")).toHaveCount(0);
   });
 });
+
+test.describe("How hard each pitch was", () => {
+  const SPEED = /^\d{2,3} mph (Fastball|Curveball|Slider|Changeup)$/;
+
+  for (const width of [320, 390, 1280])
+    test(`Classic shows it next to the count, ${width} wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await startGameViaPlayBall(page, { seed: "speeds" });
+      const last = page.getByTestId("last-pitch");
+      await expect(last).toHaveText(SPEED, { timeout: 30_000 });
+      const box = (await last.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    });
+
+  test("today's engine, which has no speeds, shows none", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("_newEngine", "0"));
+    await startGameViaPlayBall(page, { seed: "speeds" });
+    await waitForLogLines(page, 5);
+    await expect(page.getByTestId("last-pitch")).toHaveCount(0);
+  });
+});

@@ -21,6 +21,7 @@ import {
   OutLamp,
   Outs,
   PitchCount,
+  PitchReading,
   Player,
   Role,
   Runner,
@@ -35,12 +36,14 @@ type Props = {
   view: ScorebugView;
   teams: TeamPair;
   teamNames: readonly [string, string];
+  /** "94 mph Fastball", from the moment the pitch was thrown. */
+  pitch: string | null;
 };
 
 const BASE_LABELS = ["1st", "2nd", "3rd"] as const;
 
 /** The persistent score graphic: always on screen in 3D Broadcast. */
-const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames }) => {
+const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames, pitch }) => {
   const [showRunners, setShowRunners] = React.useState(false);
   const runners = view.bases.flatMap(({ occupied, runner }, i) =>
     occupied ? [{ base: BASE_LABELS[i], name: runner ?? "Runner" }] : [],
@@ -113,6 +116,12 @@ const Scorebug: React.FunctionComponent<Props> = ({ view, teams, teamNames }) =>
             <PitchCount data-testid="bug-pitch-count">{view.pitchCount}</PitchCount>
           </Player>
         </Matchup>
+      )}
+      {pitch && (
+        <PitchReading data-testid="bug-pitch">
+          <SrOnly>Last pitch: </SrOnly>
+          {pitch}
+        </PitchReading>
       )}
       {!view.final && hasRunners && (
         <Runners $open={showRunners} data-testid="bug-runners">

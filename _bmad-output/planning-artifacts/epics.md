@@ -866,6 +866,13 @@ A link that turns the new engine on for one phone, and one that turns it off, so
 
 - **Done when:** The owner can play an exhibition game to the end that way, in 3D and Classic, and sees for each pitch where the batter aimed and how early or late they were. Nothing changes for anybody else.
 
+### Story 18.23: How hard each pitch was
+
+The owner asked on 2026-12-22 to "also display pitch speeds". The new engine throws every pitch at a speed of its own; today's engine doesn't, and shows none.
+
+- **Done when:** After every pitch its speed and kind, like "94 mph Fastball", stand in the 3D score box and next to the count in Classic and Manager Mode, with the engine's own number and name. In 3D that is from the moment the ball gets to the plate, never with a hint of the outcome. It stays inside the score box on phones, clear of the play. Games on today's engine show nothing.
+- **Depends on:** 18.3, 18.4
+
 ## Epic 19: Teams, saves, leagues and stats
 
 Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) are finished before players can choose the new engine (18.17). Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.

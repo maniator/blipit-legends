@@ -84,6 +84,45 @@ describe("Director", () => {
     expect(director.snapshot().revealed).toBe(events[0]);
   });
 
+  it("tells of a pitch once it is at the plate, and until the next batter", () => {
+    const director = new Director("realistic");
+    const hit = events.find((e) => e.kind === "pitch" && e.outcome === "in_play")!;
+    const next = events.find((e) => e.seq > hit.seq)!;
+    director.enqueue([hit, next]);
+    const { script } = director.frame()!;
+    while (director.frame()!.time < script.thrownAt! - 0.05) {
+      expect(director.snapshot().thrown).toBeNull();
+      director.advance(0.05);
+    }
+    director.advance(0.1);
+    // The ball is still in the air: what becomes of it is nobody's business yet.
+    expect(director.snapshot()).toMatchObject({ thrown: hit, revealed: null });
+    while (director.frame()!.script === script) {
+      expect(director.snapshot().thrown).toBe(hit);
+      director.advance(0.25);
+    }
+    expect(director.snapshot()).toMatchObject({ thrown: null, revealed: hit });
+  });
+
+  it("leaves the last pitch up until the same batter gets the next one", () => {
+    const director = new Director("fast");
+    const pitches = events.filter((e) => e.kind === "pitch");
+    const first = pitches.findIndex(
+      (e, i) => e.result === null && pitches[i + 1].seq === e.seq + 1,
+    );
+    director.enqueue([pitches[first], pitches[first + 1]]);
+    while (director.frame()!.script.event !== pitches[first + 1]) director.advance(0.25);
+    expect(director.snapshot().thrown).toBe(pitches[first]);
+    while (director.frame()!.time < director.frame()!.script.thrownAt!) director.advance(0.05);
+    expect(director.snapshot().thrown).toBe(pitches[first + 1]);
+  });
+
+  it("counts a pitch that is not acted out as thrown", () => {
+    const director = new Director("instant");
+    director.enqueue(events.slice(0, 3));
+    expect(director.snapshot().thrown).toBe(events[2]);
+  });
+
   it("holds time while paused and does not advance the live play during a replay", () => {
     const director = new Director("realistic");
     director.enqueue([events[0]]);

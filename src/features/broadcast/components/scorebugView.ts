@@ -1,4 +1,5 @@
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
+import { readingText } from "@feat/gameplay/context/pitchLocation";
 
 import {
   currentBatterId,
@@ -28,6 +29,12 @@ export interface ScorebugView {
   pitchCount: number;
   final: boolean;
 }
+
+/** How hard the pitch of this play was and what it was. Null where nothing measured it. */
+export const pitchReading = (play: PlayEvent | null): string | null => {
+  const reading = play?.kind === "pitch" && play.after.atBatPitches?.at(-1)?.reading;
+  return reading ? readingText(reading) : null;
+};
 
 const EMPTY: BaseView = { occupied: false, runner: null };
 

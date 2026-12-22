@@ -56,6 +56,7 @@ const setup = (
   const props: BroadcastOverlayProps = {
     teams: [look("HBK", false), look("MSA", true)],
     revealed: null,
+    thrown: null,
     settings: DEFAULT_BROADCAST_SETTINGS,
     onSettingsChange: vi.fn(),
     playback: {
@@ -111,6 +112,25 @@ afterEach(() => {
 });
 
 describe("scorebug", () => {
+  it("shows a pitch's speed before its outcome, and nothing where none was measured", () => {
+    const pitch = playGame(3).events.find((e) => e.kind === "pitch" && e.outcome === "in_play")!;
+    const measured = {
+      ...pitch,
+      after: {
+        ...pitch.after,
+        atBatPitches: pitch.after.atBatPitches!.map((one) => ({
+          ...one,
+          reading: { pitch: "changeup" as const, milesPerHour: 84 },
+        })),
+      },
+    };
+    const { update } = setup(pitch.before, { thrown: measured });
+    expect(screen.getByTestId("bug-pitch")).toHaveTextContent("Last pitch: 84 mph Changeup");
+    expect(graphicKind()).not.toBe("play");
+    update(pitch.before, { thrown: pitch });
+    expect(screen.queryByTestId("bug-pitch")).not.toBeInTheDocument();
+  });
+
   it("shows the whole situation and names the runners on request", () => {
     const { lineupOrder } = makeMatchupState();
     setup({

@@ -60,6 +60,11 @@ export interface DirectorSnapshot {
   revealedSeq: number;
   /** Latest play with a public outcome. */
   revealed: PlayEvent | null;
+  /**
+   * The play whose pitch was the last to get to the plate, while its batter and pitcher are still
+   * at it. Set before its outcome is public, so tell no more of it than the pitch itself.
+   */
+  thrown: PlayEvent | null;
   /** Nothing left to show: the simulator may continue. */
   settled: boolean;
   /** The latest public outcome is still being played out: runners on their way, a trot. */
@@ -150,6 +155,7 @@ export class Director {
     this.current = {
       revealedSeq,
       revealed: null,
+      thrown: null,
       settled: true,
       unfolding: false,
       paused: false,
@@ -226,6 +232,21 @@ export class Director {
     return clip && keys.every((key) => next[key] === clip[key]) ? clip : next;
   }
 
+  /** What is not acted out counts as thrown once its outcome is public. */
+  private thrown({ thrown, revealed, revealedSeq }: DirectorSnapshot): PlayEvent | null {
+    const { script } = this;
+    if (!script || script.event.seq < revealedSeq) return revealed;
+    const { event, thrownAt = Infinity } = script;
+    if (this.time >= thrownAt) return event;
+    const goesOn =
+      thrown?.kind === "pitch" &&
+      thrown.result === null &&
+      (event.kind === "pitch" || event.kind === "steal") &&
+      event.batterId === thrown.batterId &&
+      event.pitcherId === thrown.pitcherId;
+    return goesOn ? thrown : null;
+  }
+
   private publish(patch: Partial<DirectorSnapshot> = {}): void {
     const next: DirectorSnapshot = {
       ...this.current,
@@ -241,6 +262,7 @@ export class Director {
       canReplay: this.lastPlay !== null && (this.script !== this.lastPlay || this.shownReveal),
       canSkip: this.playing,
     };
+    next.thrown = this.thrown(next);
     const keys = Object.keys(next) as (keyof DirectorSnapshot)[];
     if (keys.every((key) => next[key] === this.current[key])) return;
     this.current = next;
