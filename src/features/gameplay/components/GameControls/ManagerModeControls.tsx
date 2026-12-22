@@ -4,6 +4,7 @@ import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import SubstitutionPanel from "@feat/gameplay/components/SubstitutionPanel";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { Strategy } from "@feat/gameplay/context/index";
+import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 
 import { NotifBadge, Select, SubButton, ToggleLabel } from "./styles";
@@ -20,6 +21,8 @@ type Props = {
   onStrategyChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onManagedTeamChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onRequestNotifPermission: () => void;
+  onSubstituted?: () => void;
+  substitutionSheet?: boolean;
 };
 
 /** Inner sub-component that accesses game context for the substitution button. */
@@ -27,7 +30,9 @@ const SubstitutionButton: React.FunctionComponent<{
   managedTeam: 0 | 1;
   teams: string[];
   strategy: Strategy;
-}> = ({ managedTeam, teams, strategy }) => {
+  onSubstituted?: () => void;
+  substitutionSheet?: boolean;
+}> = ({ managedTeam, teams, strategy, onSubstituted, substitutionSheet }) => {
   const {
     dispatch,
     lineupOrder,
@@ -45,6 +50,13 @@ const SubstitutionButton: React.FunctionComponent<{
   const teamId = gameTeams[managedTeam];
   const teamDoc = useTeamWithRoster(teamId);
   const [showPanel, setShowPanel] = React.useState(false);
+
+  // In 3D the pitch on screen is already decided, so a change made now would come too late for
+  // the batter the viewer sees. Hold the next pitch, and wait for this one to finish.
+  const gate = usePresentationGate();
+  const hold = gate?.hold;
+  React.useLayoutEffect(() => (showPanel ? hold?.() : undefined), [showPanel, hold]);
+  const playOnScreen = gate !== null && !gate.ready;
 
   // Derive pitcher roles from the team doc fetched directly from DB by ID.
   const pitcherRoles = React.useMemo((): Record<string, PitchingRole> => {
@@ -73,10 +85,16 @@ const SubstitutionButton: React.FunctionComponent<{
           substitutedOut={substitutedOut[managedTeam]}
           pitcherRoles={pitcherRoles}
           pitcherBattersFaced={pitcherBattersFaced[managedTeam]}
+          sheet={substitutionSheet}
           runnerIds={
             atBat === managedTeam
               ? (baseRunnerIds ?? []).map((id, base) => (baseLayout[base] ? id : null))
               : []
+          }
+          waitReason={
+            playOnScreen
+              ? "You can substitute as soon as this play ends. Skip the play to end it now."
+              : null
           }
           onSubstitute={(payload) => {
             dispatch({
@@ -84,6 +102,7 @@ const SubstitutionButton: React.FunctionComponent<{
               payload: { teamIdx: managedTeam, strategy, ...payload },
             });
             setShowPanel(false);
+            onSubstituted?.();
           }}
           onClose={() => setShowPanel(false)}
         />
@@ -104,6 +123,8 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
   onStrategyChange,
   onManagedTeamChange,
   onRequestNotifPermission,
+  onSubstituted,
+  substitutionSheet,
 }) => (
   <>
     <ToggleLabel>
@@ -135,7 +156,13 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
           </Select>
         </ToggleLabel>
         {gameStarted && !gameOver && (
-          <SubstitutionButton managedTeam={managedTeam} teams={teams} strategy={strategy} />
+          <SubstitutionButton
+            managedTeam={managedTeam}
+            teams={teams}
+            strategy={strategy}
+            onSubstituted={onSubstituted}
+            substitutionSheet={substitutionSheet}
+          />
         )}
         {notifPermission === "granted" && (
           <NotifBadge $ok={true} data-testid="notif-permission-badge">

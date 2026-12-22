@@ -38,6 +38,10 @@ type Props = {
   pitcherBattersFaced?: number;
   /** Player on each base, 1st to 3rd, while this team bats. Null where nobody known stands. */
   runnerIds?: (string | null)[];
+  /** Why nobody can be substituted yet; null when they can. */
+  waitReason?: string | null;
+  /** On phones, sit over the stats at the bottom of the page. For pages that cannot grow. */
+  sheet?: boolean;
   onSubstitute: (payload: SubstitutePayload) => void;
   onClose: () => void;
 };
@@ -78,6 +82,8 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   pitcherRoles = {},
   pitcherBattersFaced = 0,
   runnerIds = [],
+  waitReason = null,
+  sheet = false,
   onSubstitute,
   onClose,
 }) => {
@@ -161,12 +167,13 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
         : "low";
 
   const handleBatterSub = () => {
+    if (waitReason) return;
     if (!hasBench || !selectedBenchId) return;
     onSubstitute({ kind: "batter", lineupIdx: selectedLineupIdx, benchPlayerId: selectedBenchId });
   };
 
   const handleRunnerSub = () => {
-    if (!selectedRunner || !benchRunnerReady) return;
+    if (waitReason || !selectedRunner || !benchRunnerReady) return;
     onSubstitute({
       kind: "batter",
       lineupIdx: selectedRunner.lineupIdx,
@@ -176,18 +183,25 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
   };
 
   const handlePitcherChange = () => {
+    if (waitReason) return;
     if (!hasPitcherReplacement) return;
     onSubstitute({ kind: "pitcher", pitcherIdx: selectedPitcherIdx });
   };
 
   return (
-    <Panel data-testid="substitution-panel">
-      <PanelHeader>
+    <Panel $sheet={sheet} data-testid="substitution-panel">
+      <PanelHeader $sheet={sheet}>
         <PanelTitle>🔄 {teamName} Substitutions</PanelTitle>
         <CloseButton type="button" onClick={onClose} aria-label="Close substitution panel">
           ✕
         </CloseButton>
       </PanelHeader>
+
+      {waitReason && (
+        <EmptyNote role="status" data-testid="substitution-wait">
+          {waitReason}
+        </EmptyNote>
+      )}
 
       <Section>
         <SectionTitle>Batter Substitution</SectionTitle>
@@ -219,7 +233,11 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
                 </option>
               ))}
             </SelectField>
-            <ActionButton type="button" onClick={handleBatterSub} disabled={!selectedBenchId}>
+            <ActionButton
+              type="button"
+              onClick={handleBatterSub}
+              disabled={!selectedBenchId || waitReason !== null}
+            >
               Sub In
             </ActionButton>
           </Row>
@@ -263,7 +281,7 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
             <ActionButton
               type="button"
               onClick={handleRunnerSub}
-              disabled={!selectedRunner || !benchRunnerReady}
+              disabled={!!waitReason || !selectedRunner || !benchRunnerReady}
             >
               Send In to Run
             </ActionButton>
@@ -302,7 +320,11 @@ const SubstitutionPanel: React.FunctionComponent<Props> = ({
                     </option>
                   ))}
                 </SelectField>
-                <ActionButton type="button" onClick={handlePitcherChange}>
+                <ActionButton
+                  type="button"
+                  onClick={handlePitcherChange}
+                  disabled={waitReason !== null}
+                >
                   Change Pitcher
                 </ActionButton>
               </Row>

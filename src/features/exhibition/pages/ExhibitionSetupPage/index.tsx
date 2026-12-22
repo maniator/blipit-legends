@@ -1,7 +1,15 @@
 import * as React from "react";
 
+import AnnouncerField from "@feat/broadcast/components/AnnouncerField";
+import OfflineSection from "@feat/broadcast/components/OfflineSection";
+import { announcerChoice, useBroadcastSettings } from "@feat/broadcast/components/settings";
+import type { GameView } from "@feat/broadcast/components/ViewSwitcher";
+import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
+import VoicePackSection from "@feat/broadcast/components/VoicePackSection";
+import { broadcastSupport } from "@feat/broadcast/support";
 import StarterPitcherSelector from "@feat/exhibition/components/StarterPitcherSelector";
 import { useNavigate, useOutletContext } from "react-router";
+import { useLocalStorage } from "usehooks-ts";
 
 import type { AppShellOutletContext } from "@storage/types";
 
@@ -49,6 +57,12 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
     homeLabel,
     handleSubmit,
   } = useExhibitionSetup(onStartGame);
+
+  const [view, setView] = useLocalStorage<GameView>("gameView", "classic");
+  const [broadcastProblem] = React.useState<string | null>(broadcastSupport);
+
+  const [broadcastSettings, setBroadcastSettings] = useBroadcastSettings();
+  const in3D = view === "broadcast" && !broadcastProblem;
 
   // Derive starting-pitcher selector values once (avoids IIFE in JSX).
   const isAwayManaged = managed === "0";
@@ -117,6 +131,23 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             onSelect={managedSetStarterIdx}
           />
         )}
+
+        <FieldGroup>
+          <SectionLabel>How do you want to watch?</SectionLabel>
+          <ViewSwitcher
+            view={broadcastProblem ? "classic" : view}
+            onViewChange={setView}
+            unavailableReason={broadcastProblem}
+          />
+          <SeedHint>You can switch at any time during the game.</SeedHint>
+          {in3D && (
+            <>
+              <AnnouncerField settings={broadcastSettings} onChange={setBroadcastSettings} />
+              {announcerChoice(broadcastSettings) !== "off" && <VoicePackSection />}
+            </>
+          )}
+          {in3D && <OfflineSection />}
+        </FieldGroup>
 
         <FieldGroup>
           <FieldLabel htmlFor="esp-seed">Seed</FieldLabel>

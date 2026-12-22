@@ -1,0 +1,161 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+import { readFileSync } from "fs";
+import path from "path";
+
+import { type GameConfig, resetAppState } from "./helpers.core";
+import { importTeamsFixture, startGameViaPlayBall } from "./helpers.flows";
+import { computeSaveSignature } from "./helpers.gameplay";
+
+/**
+ * Helpers for 3D Broadcast. CI has no graphics card, so spec files start with
+ * `test.use({ launchOptions: SOFTWARE_3D })` and are tagged `@desktop-only`: Chromium covers
+ * every screen size by setting the viewport.
+ */
+export const SOFTWARE_3D = {
+  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+};
+
+export type Decision = { kind: string; [key: string]: unknown };
+
+/** The saved game state inside a save file, as plain JSON. */
+export type SavedState = Record<string, unknown>;
+
+/**
+ * Opens the app in 3D, with any broadcast settings given. Call it before the first page load.
+ * The choice is stored once per tab, so changes made during the test survive a reload.
+ */
+export const enter3D = async (page: Page, settings: object = {}): Promise<void> => {
+  await page.addInitScript((stored) => {
+    if (sessionStorage.getItem("e2e3D")) return;
+    sessionStorage.setItem("e2e3D", "1");
+    localStorage.setItem("gameView", JSON.stringify("broadcast"));
+    localStorage.setItem("alertVolume", "0");
+    localStorage.setItem("broadcastSettings", JSON.stringify({ quality: "low", ...stored }));
+  }, settings);
+};
+
+export const stage = (page: Page): Locator => page.getByTestId("broadcast-stage");
+
+export const waitForPicture = async (page: Page): Promise<void> => {
+  await expect(stage(page)).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
+};
+
+/** Starts an exhibition game and waits for the picture. Needs `enter3D` first. */
+export const startGameIn3D = async (page: Page, options: GameConfig = {}): Promise<void> => {
+  await startGameViaPlayBall(page, options);
+  await waitForPicture(page);
+};
+
+interface LoadDecisionOptions {
+  /** Changes the saved game before it is signed, for example the bases or the count. */
+  editState?: (state: SavedState) => void;
+}
+
+/**
+ * Loads a save that is waiting on a manager decision: a pinch hitter, or `decision` when given.
+ * Needs `enter3D` first.
+ */
+export const loadDecision = async (
+  page: Page,
+  decision?: Decision,
+  { editState }: LoadDecisionOptions = {},
+): Promise<void> => {
+  const file = path.resolve(__dirname, "../fixtures/pending-decision-pinch-hitter.json");
+  const save = JSON.parse(readFileSync(file, "utf8"));
+  const { state } = save.header.stateSnapshot;
+  if (decision) state.pendingDecision = decision;
+  editState?.(state);
+  await resetAppState(page);
+  await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");
+  save.sig = await computeSaveSignature(page, save.header, save.events);
+  await page.getByTestId("home-load-saves-button").click();
+  await page.getByTestId("import-save-file-input").setInputFiles({
+    name: "save.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(save)),
+  });
+  await waitForPicture(page);
+};
+
+/**
+ * Runs the page's clock up to `speed` times faster and skips the drawing itself, so a whole game
+ * takes a few minutes. All of the page's own code still runs. Call it before the first page load.
+ *
+ * No frame ever covers more than a tenth of a second of game time, like a slow phone. Longer
+ * frames jump over short waits, and hid a bug that froze real games. Frames run back to back
+ * instead of 60 times a second to make up for it.
+ *
+ * Timers under 200 ms keep their real length: they wait for the page to catch up, and shortening
+ * them makes the scheduler see states no viewer could. Screenshots are blank, and a decision's
+ * ten-second countdown shrinks too, so answer decisions from inside the page.
+ */
+export const fastForward = async (page: Page, speed = 20): Promise<void> => {
+  await page.addInitScript((k) => {
+    const LONGEST_FRAME = 100;
+    const now = performance.now.bind(performance);
+    const timeout = window.setTimeout.bind(window);
+    const stopTimeout = window.clearTimeout.bind(window);
+    const start = now();
+    const startDate = Date.now();
+    let real = start;
+    let clock = start;
+    performance.now = () => clock;
+    Date.now = () => Math.round(startDate + clock - start);
+
+    // Ids far above the browser's own, which short timers still use.
+    let nextId = 1e9;
+    let frames = new Map<number, FrameRequestCallback>();
+    const timers = new Map<number, { due: number; every: number | null; run: () => void }>();
+    const wait = (run: TimerHandler, ms: number, rest: unknown[], repeat: boolean): number => {
+      const call = () => (run as (...args: unknown[]) => void)(...rest);
+      timers.set(++nextId, { due: clock + ms, every: repeat ? ms : null, run: call });
+      return nextId;
+    };
+    window.setTimeout = ((run: TimerHandler, ms = 0, ...rest: unknown[]) =>
+      ms < 200 ? timeout(run, ms, ...rest) : wait(run, ms, rest, false)) as typeof setTimeout;
+    window.setInterval = ((run: TimerHandler, ms = 0, ...rest: unknown[]) =>
+      wait(run, Math.max(ms, 16), rest, true)) as typeof setInterval;
+    window.clearTimeout = window.clearInterval = (id) => {
+      timers.delete(Number(id));
+      stopTimeout(id);
+    };
+    window.requestAnimationFrame = (run) => {
+      frames.set(++nextId, run);
+      return nextId;
+    };
+    window.cancelAnimationFrame = (id) => void frames.delete(id);
+
+    const channel = new MessageChannel();
+    const again = () => channel.port2.postMessage(null);
+    channel.port1.onmessage = () => {
+      // Asked for first, so an error in the page's own code cannot stop the clock.
+      timeout(again, 0);
+      const elapsed = now() - real;
+      real += elapsed;
+      clock += Math.min(elapsed * k, LONGEST_FRAME);
+      for (const [id, timer] of [...timers]) {
+        if (timer.due > clock || !timers.has(id)) continue;
+        if (timer.every === null) timers.delete(id);
+        else timer.due = clock + timer.every;
+        timer.run();
+      }
+      const due = frames;
+      frames = new Map();
+      due.forEach((run) => run(clock));
+    };
+    again();
+
+    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>;
+    for (const call of [
+      "drawElements",
+      "drawArrays",
+      "drawElementsInstanced",
+      "drawArraysInstanced",
+      "drawRangeElements",
+      "clear",
+      "blitFramebuffer",
+    ]) {
+      gl[call] = () => {};
+    }
+  }, speed);
+};

@@ -1,0 +1,151 @@
+import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { HOME, RUBBER } from "@feat/broadcast/field/geometry";
+import type { FaceCue, Mood } from "@feat/broadcast/renderer/types";
+import type { BattedResult, PlayEvent } from "@feat/gameplay/context/playEvents";
+
+import { cosmeticFor, styleOf } from "./cosmetic";
+import { sampleRoot } from "./sampling";
+import type { ActorTrack, PlayScript } from "./types";
+
+/**
+ * What people feel about a play, for the few faces a close-up shows. Nobody reacts before the
+ * outcome is public, and everything comes from typed event fields.
+ */
+
+/** How good each result is for the side at bat: -1 dreadful … 1 wonderful. */
+const RESULTS: Record<BattedResult | "walk" | "strikeout", number> = {
+  homerun: 1,
+  triple: 0.8,
+  double: 0.65,
+  single: 0.4,
+  walk: 0.25,
+  sacrifice_fly: 0.1,
+  sacrifice_bunt: 0.1,
+  fielders_choice: -0.3,
+  ground_out: -0.4,
+  fly_out: -0.4,
+  pop_out: -0.5,
+  line_out: -0.5,
+  bunt_out: -0.45,
+  strikeout: -0.65,
+  double_play: -0.75,
+};
+const clamp = (value: number, low = 0, high = 1): number => Math.min(high, Math.max(low, value));
+
+/** The event through the eyes of the side at bat. */
+const fortune = (event: PlayEvent): number => {
+  if (event.kind === "steal") return event.success ? 0.5 : -0.6;
+  if (event.kind !== "pitch") return 0;
+  const { score } = event.after;
+  if (event.endsGame) return score[event.battingTeam] > score[1 - event.battingTeam] ? 1 : -1;
+  if (event.result) return clamp(RESULTS[event.result] + 0.2 * event.runs, -1, 1);
+  if (event.outcome === "swinging_strike") return -0.22;
+  return event.outcome === "called_strike" ? -0.18 : 0;
+};
+
+/** How much of it is theirs: the man who did it feels it most. */
+const share = ({ role }: ActorTrack, event: PlayEvent, defending: boolean): number => {
+  const decided = event.kind !== "pitch" || event.result !== null;
+  if (role === "batter") return event.kind === "steal" ? 0.4 : 1;
+  if (role === "P") return 0.85;
+  // A strike more or less only matters to the two who are fighting over it.
+  if (!decided) return role === "C" ? 0.5 : 0;
+  if (event.kind === "steal" && role.startsWith("runner")) return 1;
+  return defending ? 0.55 : 0.75;
+};
+
+/** Metres per second that leave a player breathing hard, and how long that shows. */
+const SPRINT = 5;
+const WINDED = 7;
+const winded = (track: ActorTrack, time: number): number => {
+  for (let ago = 0; ago < WINDED; ago += 0.5) {
+    if (time - ago < 0) return 0;
+    if (sampleRoot(track, time - ago).speed > SPRINT) return 1 - ago / WINDED;
+  }
+  return 0;
+};
+
+/** 0 before the news arrives, 1 while it is fresh, gone once the next pitch is near. */
+const freshness = (since: number): number => {
+  if (since <= 0) return 0;
+  return since < 0.4 ? since / 0.4 : 1 - clamp((since - 8) / 8);
+};
+
+/** How a play leaves someone feeling: below zero is bad. `since` counts from the outcome. */
+const reaction = (
+  { event }: PlayScript,
+  track: ActorTrack,
+  since: number,
+): { feeling: number; felt: number; strength: number } => {
+  const { team, playerId, role } = track;
+  const delay = cosmeticFor(`mood:${event.seq}:${playerId ?? role}`).range(0.15, 0.7);
+  const defending = team !== event.battingTeam;
+  const feeling = fortune(event) * (defending ? -1 : 1) * share(track, event, defending);
+  // Some wear their heart on their sleeve and some never give anything away.
+  const felt = Math.abs(feeling) * (0.65 + 0.6 * styleOf(playerId));
+  return { feeling, felt, strength: clamp(felt) * freshness(since - delay) };
+};
+
+const moodOf = (
+  script: PlayScript,
+  track: ActorTrack,
+  time: number,
+  earlier: PlayScript | null,
+): { mood: Mood; intensity: number } => {
+  const { revealAt } = script;
+  const { team, playerId, role } = track;
+  if (team === null) return { mood: "focused", intensity: time < revealAt ? 0.35 : 0 };
+
+  const style = styleOf(playerId);
+  const now = reaction(script, track, time - revealAt);
+  // Close-ups mostly come between plays, when the last one still shows.
+  const then = earlier && reaction(earlier, track, earlier.duration - earlier.revealAt + time);
+  const { feeling, felt, strength } = then && then.strength > now.strength ? then : now;
+  const breath = winded(track, time);
+  if (strength > 0.12 && strength > breath * 0.45) {
+    if (feeling < 0) return { mood: "annoyed", intensity: strength };
+    return { mood: felt > 0.75 && style > 0.35 ? "shouting" : "happy", intensity: strength };
+  }
+  if (breath > 0) return { mood: "tired", intensity: breath };
+  if (time > revealAt + 2) return { mood: "calm", intensity: 0 };
+  const duel = role === "P" || role === "C" || role === "batter";
+  return { mood: "focused", intensity: duel ? 0.55 + 0.4 * style : 0.35 };
+};
+
+/** Nearer than this, a person is holding the ball rather than watching it. */
+const IN_HAND = 1.3;
+const EYE_LEVEL = 1.6;
+const PLATE: Vec3 = [HOME[0], 0.9, HOME[1]];
+const MOUND: Vec3 = [RUBBER[0], EYE_LEVEL, RUBBER[1]];
+
+const gazeOf = (
+  script: PlayScript,
+  track: ActorTrack,
+  time: number,
+  ball: Vec3 | null,
+): Vec3 | null => {
+  // Once it is over, eyes drop from the ball to wherever the player is heading.
+  if (!ball || time > script.revealAt + 1.5) return null;
+  const { at } = sampleRoot(track, time);
+  if (Math.hypot(ball[0] - at[0], ball[2] - at[1]) > IN_HAND) return ball;
+  if (track.role === "P") return PLATE;
+  return track.role === "C" ? MOUND : null;
+};
+
+export interface Surroundings {
+  /** Where `sampleBall` puts the ball at this time; it is the same for everyone. */
+  ball: Vec3 | null;
+  /** The play shown right before this one. */
+  earlier: PlayScript | null;
+}
+
+export const faceFor = (
+  script: PlayScript,
+  track: ActorTrack,
+  time: number,
+  { ball, earlier }: Surroundings,
+): FaceCue => ({
+  ...moodOf(script, track, time, earlier),
+  lookAt: gazeOf(script, track, time, ball),
+  time,
+});
