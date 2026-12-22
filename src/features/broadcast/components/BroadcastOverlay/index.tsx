@@ -199,7 +199,13 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   hasKeyboard={hasKeyboard}
                 />
               )}
-              {panel === "manager" && <ManagerPanel manager={manager} />}
+              {panel === "manager" && (
+                <ManagerPanel
+                  manager={manager}
+                  // The game waits for the decision, unless it is paused for several changes.
+                  onSubstituted={() => !playback.paused && setOpenedOver(null)}
+                />
+              )}
             </Panel>
           )}
         </SideSlot>
