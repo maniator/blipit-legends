@@ -19,7 +19,9 @@ afterEach(() => vi.restoreAllMocks());
 it("does not import code that could not be fetched, which some browsers would remember", async () => {
   vi.mocked(fetchCode).mockRejectedValueOnce(new TypeError("Failed to fetch"));
   const onUnavailable = vi.fn();
-  const props = { onUnavailable } as unknown as React.ComponentProps<typeof BroadcastGate>;
+  const props = { onUnavailable, teams: ["away", "home"] } as unknown as React.ComponentProps<
+    typeof BroadcastGate
+  >;
   render(<BroadcastGate {...props} />);
   await waitFor(() => expect(onUnavailable).toHaveBeenCalledTimes(1));
   expect(imported).not.toHaveBeenCalled();
