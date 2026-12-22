@@ -91,7 +91,7 @@ describe.each(SIDES)("fingers of the %s hand", (side) => {
 
   it.each([-20, -5, 0, 10, 20, 30])("wrap around a handle that leans %d degrees", (lean) => {
     const rig = rigWith(1);
-    rig.hold(side, { lean, share: 1 });
+    rig.hold(side, { lean, share: 1, open: 0 });
     const { ahead, thumb, middle } = inHand(rig, side);
     const angle = (lean * Math.PI) / 180;
     const along = thumb.multiplyScalar(Math.cos(angle)).addScaledVector(ahead, Math.sin(angle));
@@ -146,7 +146,7 @@ it.each(SIDES)(
   (side) => {
     for (const lean of [0, 8, 12, 16, 20]) {
       const rig = rigWith(1);
-      rig.hold(side, { lean, share: 1 });
+      rig.hold(side, { lean, share: 1, open: 0 });
       const { ahead, out, thumb, middle } = inHand(rig, side);
       const angle = (lean * Math.PI) / 180;
       const along = thumb.multiplyScalar(Math.cos(angle)).addScaledVector(ahead, Math.sin(angle));

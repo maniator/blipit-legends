@@ -14,6 +14,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { gripOffset } from "./character";
 import { batOf } from "./hands.testHelper";
 import { loadCharacterLibrary } from "./index";
 
@@ -154,4 +155,44 @@ it.each(["R", "L"] as const)("slides the top hand up for a bunt without a snap, 
   }
   character.dispose();
   expect(snaps).toEqual([]);
+});
+
+it("leaves the bat in the top hand while both have it, however low it points", async () => {
+  let stage: Stage | null = null;
+  const off: string[] = [];
+  let low = 0;
+  for (const event of (playGame(42).events as PlayEvent[]).slice(0, 60)) {
+    const script = buildPlayScript(event, { stage, pacing: "realistic" });
+    stage = stageAfter(script);
+    await takeTurn();
+    for (const track of script.actors as ActorTrack[]) {
+      const until = Math.min(script.duration, track.equipment.batUntil ?? 0);
+      const parts = track.segments.filter(({ motion }) => /^bat_(loosen|step_in)$/.test(motion));
+      if (!parts.length) continue;
+      const character = hitter(track.throws);
+      const bottom = bottomHand(track);
+      const top = bottom === "l" ? "r" : "l";
+      const gripAt = (side: "l" | "r"): Vector3 =>
+        character.object.getObjectByName(`hand_${side}`)!.localToWorld(gripOffset(side));
+      for (const { t0, t1 } of parts)
+        for (let t = t0; t < Math.min(t1, until); t += FRAME * 2) {
+          const { pose } = sampleActor(track, t);
+          if (!pose.batDir) continue;
+          character.applyPose(solvePose(pose, REST_SKELETON));
+          character.setBat(pose.batDir, bottom, { time: t, pace: paceOf(track, t) });
+          character.object.updateMatrixWorld(true);
+          const upper = gripAt(top).sub(gripAt(bottom));
+          const from = (handle: Vector3): number => upper.clone().cross(handle).length();
+          if (from(new Vector3(...pose.batDir).normalize()) > 0.01 || upper.length() > 0.2)
+            continue;
+          if (pose.batDir[1] < 0) low++;
+          const turn = batOf(character.object).getWorldQuaternion(new Quaternion());
+          const apart = from(new Vector3(0, 1, 0).applyQuaternion(turn));
+          if (apart > 0.015) off.push(`#${event.seq} ${t.toFixed(2)} ${(apart * 100).toFixed(1)}`);
+        }
+      character.dispose();
+    }
+  }
+  expect(low).toBeGreaterThan(100);
+  expect(off).toEqual([]);
 });

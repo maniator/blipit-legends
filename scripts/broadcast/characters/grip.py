@@ -23,7 +23,7 @@ ROUND = 215 * DEGREE
 WRAP = 8
 # Bends in degrees: knuckle, middle joint, last joint.
 EASY = {"index": (25, 65, 34), "middle": (30, 75, 38), "ring": (30, 78, 38), "pinky": (25, 75, 38)}
-LOOSE = {"index": (24, 34, 20), "middle": (28, 36, 22), "ring": (29, 38, 22), "pinky": (20, 38, 22)}
+LOOSE = {"index": (15, 28, 14), "middle": (21, 32, 16), "ring": (24, 36, 18), "pinky": (18, 36, 20)}
 FIST = {"index": (68, 88, 48), "middle": (68, 90, 48), "ring": (66, 88, 46), "pinky": (62, 84, 44)}
 # Metres from the first segment of a loose index finger to the tip of the thumb beside it.
 THUMB_BESIDE = np.array([0, 0.016, 0.016])
@@ -163,6 +163,9 @@ def hold(hand, lean, before):
 
     fingers = [hand.bend(name, out[name])[0] for name in FINGERS[1:4]]
 
+    # Where the handle leans away from the fingertips, the tip has room on the wood next to the first finger.
+    beyond = np.clip((hand.points["thumb"][1] - hand.grip) @ along, 0.030, 0.056)
+
     def miss_thumb(x):
         joints, skin = hand.bend("thumb", x)
         overlap = []
@@ -172,17 +175,17 @@ def hold(hand, lean, before):
             for finger in fingers:
                 for a, b in zip(finger[:-1], finger[1:]):
                     space = np.linalg.norm((a + (b - a) * steps)[:, None] - own[None], axis=2).min()
-                    overlap.append(min(0, space - 0.0185) * 2500)
+                    overlap.append(min(0, space - 0.0165) * 2500)
         gaps = np.array([gap(s) for s in skin[1:]])
         tip = off(joints[3:])[0]
         over = tip / np.linalg.norm(tip) - [0.35, 0, 0.94]  # over the top, toward the fingertips
         near = 6 * (x - before["thumb"]) if before else [0]
         return np.r_[
-            gaps * np.where(gaps < 0, 3000, [350, 150]), overlap, over * 4, ((joints[3] - hand.grip) @ along - 0.030) * 150,
-            1.5 * x[:3], x[3] - 0.35, x[4] - 0.5, near,
+            gaps * np.where(gaps < 0, 3000, [350, 500]), overlap, over * 4, ((joints[3] - hand.grip) @ along - beyond) * 300,
+            1.5 * x[:3], 4 * (x[3] - 0.3), 4 * (x[4] - 0.6), near,
         ]  # fmt: skip
 
-    limits = ([-1.2] * 3 + [-0.15, -0.1], [1.2] * 3 + [1.0, 1.3])
+    limits = ([-1.2] * 3 + [0, 0.25], [1.2] * 3 + [1.0, 1.3])
     starts = ([0, 0.3, 0, 0.3, 0.5], [0, -0.3, 0, 0.3, 0.5], [0.3, 0, 0.3, 0.3, 0.5], [-0.3, 0, -0.3, 0.3, 0.5], [0, -0.6, 0, 0.3, 0.5])
     out["thumb"] = min((least_squares(miss_thumb, s, bounds=limits) for s in starts), key=lambda r: r.cost).x
     print(f"{lean:4} thumb  ", (out["thumb"] / DEGREE).round())

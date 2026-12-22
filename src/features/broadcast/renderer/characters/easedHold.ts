@@ -7,11 +7,14 @@ import type { Hold } from "./rig";
 const CLOSES = 0.13;
 /** Degrees a second at which fingers follow a bat that turns in them. */
 const FOLLOWS = 420;
+/** Seconds in which a hand opens before it takes something. */
+const OPENS = 0.2;
 
 /** One hand's hold on a bat, which takes a moment to close and to let go, as fingers do. */
 export class EasedHold implements Hold {
   lean = 0;
   share = 0;
+  open = 0;
   private at: number | null = null;
 
   /** Goes toward a hold, or away from the last one if the hand has none now. */
@@ -26,6 +29,9 @@ export class EasedHold implements Hold {
     }
     const most = passed > 0.5 ? 1 : passed / CLOSES;
     this.share += Math.min(most, Math.max(-most, share - this.share));
+    const wider = passed > 0.5 ? 1 : passed / OPENS;
+    const open = wanted?.open ?? 0;
+    this.open += Math.min(wider, Math.max(-wider, open - this.open));
     return this;
   }
 }

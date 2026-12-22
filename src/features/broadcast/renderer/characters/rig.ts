@@ -79,11 +79,15 @@ export interface Hold {
   lean: number;
   /** 0 is a hand that has nothing to do with the bat, 1 one that is closed around it. */
   share: number;
+  /** How far the fingers are spread to take the bat or let it go, before they close on it. */
+  open: number;
 }
 
 const DEGREES = Math.PI / 180;
 /** How far the pose turns the knuckles and the thumb when a hand is closed. */
 const FULL_GRIP: Record<string, number> = { fingers: 80 * DEGREES, thumb: 30 * DEGREES };
+/** How much of its curl a hand gives up to take something. */
+const WIDE = 0.8;
 const LEANS: readonly number[] = rig.leans;
 
 const quaternion = (values: readonly number[]): Quaternion => new Quaternion().fromArray(values);
@@ -180,11 +184,13 @@ export class CharacterRig {
   }
 
   /** Closes a hand around a handle. Call after `apply`, which leaves the fingers as if empty. */
-  hold(side: "l" | "r", { lean, share }: Hold): void {
-    if (share <= 0) return;
+  hold(side: "l" | "r", { lean, share, open }: Hold): void {
+    if (share <= 0 && open <= 0) return;
     for (const { bone, finger } of this.helpers) {
-      if (finger?.side === side)
-        bone.quaternion.slerp(around(finger.held, lean, holding), Math.min(1, share));
+      if (finger?.side !== side) continue;
+      bone.quaternion
+        .slerp(IDENTITY, open * WIDE)
+        .slerp(around(finger.held, lean, holding), Math.min(1, share));
     }
   }
 
