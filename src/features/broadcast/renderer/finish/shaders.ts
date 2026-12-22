@@ -1,4 +1,5 @@
 /** Full-screen programs that turn the rendered field into a broadcast picture. */
+import { FOCUS, SLIDE, VIEW } from "./optics";
 
 export const COVER = /* glsl */ `
 varying vec2 vUv;
@@ -7,89 +8,59 @@ void main() {
   gl_Position = vec4(position.xy, 1.0, 1.0);
 }`;
 
-const VIEW = /* glsl */ `
-uniform highp sampler2D depth;
-uniform vec4 lens; // near, far, tangent of half the field of view: x, y
-float viewZ(vec2 uv) {
-  float d = texture2D(depth, uv).x;
-  return lens.x * lens.y / (lens.y - d * (lens.y - lens.x));
-}`;
-
-/** Corners, feet and folds are darker because less of the sky reaches them. */
-export const OCCLUSION = /* glsl */ `
-#define TURNS 5.0
-varying vec2 vUv;
-uniform vec2 texel;
-${VIEW}
-const float REACH = 0.42; // metres
-vec3 place(vec2 uv) {
-  float z = viewZ(uv);
-  return vec3((uv * 2.0 - 1.0) * lens.zw * z, z);
-}
-void main() {
-  vec3 p = place(vUv);
-  if (p.z > 260.0) { gl_FragColor = vec4(1.0, 1.0, 1.0, 1.0); return; }
-  // The nearer neighbour on each side belongs to the same surface.
-  vec3 r = place(vUv + vec2(texel.x, 0.0)) - p, l = p - place(vUv - vec2(texel.x, 0.0));
-  vec3 t = place(vUv + vec2(0.0, texel.y)) - p, b = p - place(vUv - vec2(0.0, texel.y));
-  vec3 n = normalize(cross(abs(t.z) < abs(b.z) ? t : b, abs(r.z) < abs(l.z) ? r : l));
-  vec2 radius = REACH / (lens.zw * 2.0 * p.z);
-  // Too small to see: spare the work on far seats.
-  float pixels = radius.y / texel.y;
-  if (pixels < 2.0) { gl_FragColor = vec4(1.0); return; }
-  radius *= min(1.0, 90.0 / pixels);
-  float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
-  float shade = 0.0;
-  for (int i = 0; i < SAMPLES; i++) {
-    float k = (float(i) + 0.5) / float(SAMPLES);
-    float a = k * TURNS * 6.2832 + spin;
-    vec3 v = place(vUv + vec2(cos(a), sin(a)) * radius * k) - p;
-    float d2 = dot(v, v);
-    float near = max(0.0, 1.0 - d2 / (REACH * REACH));
-    shade += near * near * max(0.0, dot(v, n) - 0.012 - p.z * 0.00012) / (sqrt(d2) + 0.01);
-  }
-  gl_FragColor = vec4(vec3(clamp(1.0 - shade * 2.6 / float(SAMPLES), 0.0, 1.0)), 1.0);
-}`;
-
-/** Smooths the sampling pattern away without smearing shade across an outline. */
-export const SOFTEN = /* glsl */ `
-varying vec2 vUv;
-uniform vec2 texel;
-uniform sampler2D source;
-${VIEW}
-void main() {
-  float z = viewZ(vUv), sum = 0.0, weight = 0.0;
-  for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) {
-    vec2 uv = vUv + (vec2(x, y) - 0.5) * texel;
-    float w = max(0.02, 1.0 - abs(viewZ(uv) - z) * 3.0);
-    sum += texture2D(source, uv).r * w;
-    weight += w;
-  }
-  gl_FragColor = vec4(vec3(sum / weight), 1.0);
-}`;
-
-/** How far out of focus something is; only what lies beyond the subject goes soft. */
-const FOCUS = /* glsl */ `
-uniform vec2 focus; // metres to the subject, strength
-float softness(float z) {
-  return focus.y * smoothstep(0.1, 0.9, (z - focus.x) / focus.x - 0.03);
-}`;
-
-/** The soft part of the picture alone, so a sharp player never bleeds into the stands. */
+/** What may be smeared, so a sharp player never bleeds into the stands. */
 export const BACKDROP = /* glsl */ `
 varying vec2 vUv;
 uniform vec2 texel;
 uniform sampler2D source;
 ${VIEW}
 ${FOCUS}
+${SLIDE}
 void main() {
+  vec4 c = texture2D(source, vUv);
   // A smoothed outline is part player, part stands: count it as player or it leaves a halo.
-  float z = viewZ(vUv);
+  // Alpha is one for the park and zero for whoever moves in it; lamps add up to more than one.
+  float z = viewZ(vUv), park = min(c.a, 1.0);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    z = min(z, viewZ(vUv + vec2(x, y) * texel));
+    vec2 uv = vUv + vec2(x, y) * texel;
+    z = min(z, viewZ(uv));
+    park = min(park, texture2D(source, uv).a);
   }
-  float w = softness(z) + 0.0005;
-  gl_FragColor = vec4(min(texture2D(source, vUv).rgb, vec3(12.0)) * w, w);
+  float soft = softness(z);
+  // Whoever is shown sharp must not lend the blur behind any light.
+  float w = max(soft * letGo(soft * focus.y, park), streaks(slid(slideAt(vUv, z))) * step(0.99, park));
+  gl_FragColor = vec4(min(c.rgb, vec3(12.0)), 1.0) * (w + 0.0005);
+}`;
+
+/**
+ * Spreads the soft part of the picture over the shape of the lens and along the camera's swing.
+ * Done at half size: what comes out is a blur, and it takes a quarter of the work.
+ */
+export const SMEAR = /* glsl */ `
+varying vec2 vUv;
+uniform vec2 texel;
+uniform sampler2D source;
+uniform sampler2D plain;
+${VIEW}
+${FOCUS}
+${SLIDE}
+void main() {
+  float z = viewZ(vUv);
+  // Cameras follow people, so people do not streak with the park.
+  vec2 slide = slideAt(vUv, z) * step(0.99, texture2D(plain, vUv).a);
+  // Radius as a share of the picture, so it looks the same at every resolution.
+  vec2 radius = vec2(texel.x / texel.y, 1.0) * softness(z) * focus.y;
+  // Sixteen turns over four by four pixels, which the last pass averages away exactly.
+  vec2 tile = floor(mod(gl_FragCoord.xy, 4.0));
+  float turn = fract((tile.x * 4.0 + tile.y * 5.0 + 0.5) / 16.0);
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < TAPS; i++) {
+    float k = (float(i) + 0.5) / float(TAPS);
+    float a = float(i) * 2.39996 + turn * 6.2832;
+    float along = fract(k * 7.0 + turn + k / 7.0) - 0.5;
+    sum += texture2D(source, vUv + vec2(cos(a), sin(a)) * radius * sqrt(k) + slide * along);
+  }
+  gl_FragColor = sum / float(TAPS);
 }`;
 
 /** Light that spills in the lens: lamps, helmets, white cloth in full sun. */
@@ -122,41 +93,58 @@ export const PICTURE = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D source;
 uniform sampler2D shade;
-uniform sampler2D backdrop;
+uniform sampler2D smeared;
 uniform sampler2D glow;
 uniform vec2 texel;
 uniform float seed;
 ${VIEW}
 ${FOCUS}
+${SLIDE}
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+vec3 at(vec2 uv) { return min(texture2D(source, uv).rgb, vec3(12.0)); }
 void main() {
-  vec3 color = texture2D(source, vUv).rgb;
-  float soft = softness(viewZ(vUv));
-  if (soft > 0.02) {
+  vec4 plain = texture2D(source, vUv);
+  vec3 color = plain.rgb;
+  float z = viewZ(vUv);
+  float soft = softness(z) * focus.y;
+
+  float far = plain.a > 0.99 ? slid(slideAt(vUv, z)) : 0.0;
+  float smear = max(letGo(soft, min(plain.a, 1.0)), streaks(far));
+  if (smear > 0.0) {
+    // Four looks between the pixels of the half-size blur cover one tile of its pattern. A slight
+    // blur has little pattern, and would grow from looking that far.
+    vec2 reach = texel * mix(1.0, 2.0, smoothstep(0.002, 0.005, max(soft, far * 0.4)));
     vec4 sum = vec4(0.0);
-    float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
-    // Radius as a share of the picture, so it looks the same at every resolution.
-    vec2 radius = vec2(texel.x / texel.y, 1.0) * 0.0085 * soft;
-    for (int i = 0; i < TAPS; i++) {
-      float k = sqrt((float(i) + 0.5) / float(TAPS));
-      float a = float(i) * 2.39996 + turn;
-      sum += texture2D(backdrop, vUv + vec2(cos(a), sin(a)) * radius * k);
+    for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+      sum += texture2D(smeared, vUv + (vec2(x, y) * 2.0 - 1.0) * reach);
     }
-    color = mix(color, sum.rgb / max(sum.a, 1e-4), smoothstep(0.02, 0.16, soft));
+    color = mix(color, sum.rgb / max(sum.a, 1e-4), smear);
   }
   // Shade belongs to skylight; surfaces in full sun lose much less of theirs.
-  float lit = smoothstep(0.25, 1.4, dot(color, vec3(0.2126, 0.7152, 0.0722)));
+  float lit = smoothstep(0.25, 1.4, dot(color, LUMA));
   color *= mix(texture2D(shade, vUv).r, 1.0, lit * 0.45);
-  color += texture2D(glow, vUv).rgb * 0.16;
+  color += texture2D(glow, vUv).rgb * 0.10;
+  // Television cameras crisp up edges, more so than any lens; blurred parts have none to crisp.
+  vec2 step_ = max(texel, vec2(texel.x / texel.y, 1.0) / 1080.0) * 0.9;
+  vec2 x_ = vec2(step_.x, 0.0), y_ = vec2(0.0, step_.y);
+  float here = dot(plain.rgb, LUMA);
+  float across = dot(at(vUv + x_) + at(vUv - x_), LUMA) * 0.5, upright = dot(at(vUv + y_) + at(vUv - y_), LUMA) * 0.5;
+  float a = here - across, b = here - upright;
+  // An edge stands out one way. What stands out both ways is a speck of a soft shadow's pattern.
+  float edge = a * b > 0.0 ? sign(a) * abs(a - b) : a + b;
+  float crisp = clamp(0.5 * edge / (0.25 * (2.0 * here + across + upright) + 0.04), -0.35, 0.35);
+  color *= 1.0 + crisp * CRISP * (1.0 - smear);
+
   vec2 q = vUv - 0.5;
-  color *= 1.0 - dot(q, q) * 0.34;
+  color *= 1.0 - dot(q, q) * 0.2;
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
-  // A broadcast grade: a little more contrast, warm lights, cool shadows.
+  // A broadcast grade: a little less color than the eye sees, cool shadows.
   vec3 c = gl_FragColor.rgb;
-  float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(y), c, 1.06);
-  c *= mix(vec3(0.975, 0.995, 1.03), vec3(1.02, 1.0, 0.972), smoothstep(0.03, 0.55, y));
-  gl_FragColor.rgb = max(c, 0.0);
+  float y = dot(c, LUMA);
+  c = mix(vec3(y), c, 0.9);
+  c *= mix(vec3(0.98, 0.997, 1.025), vec3(1.0), smoothstep(0.02, 0.35, y));
+  gl_FragColor.rgb = clamp(c, 0.0, 1.0);
   #include <colorspace_fragment>
   float noise = fract(sin(dot(gl_FragCoord.xy + seed, vec2(12.9898, 78.233))) * 43758.5453);
   gl_FragColor.rgb += (noise - 0.5) * 0.014;
