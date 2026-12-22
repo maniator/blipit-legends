@@ -23,10 +23,11 @@ it("reports graphics lost while loading once, though loading fails as well", asy
     identity: "park",
   } as unknown as Parameters<typeof useBroadcastScene>[0];
   const { result, unmount } = renderHook(() => useBroadcastScene(options));
-  await waitFor(() => expect(result.current.phase).toBe("failed"));
+  // All of the 3D code is imported for real, which a busy machine takes a while over.
+  await waitFor(() => expect(result.current.phase).toBe("failed"), { timeout: 20_000 });
   await Promise.resolve();
   expect(vi.mocked(sendEvent).mock.calls.filter(([name]) => name === "broadcast_failed")).toEqual([
     ["broadcast_failed", { reason: "graphics_lost" }],
   ]);
   unmount();
-});
+}, 30_000);
