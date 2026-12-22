@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import type { ContextValue } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { AWAY_AFTER_MS } from "@feat/gameplay/hooks/useAway";
@@ -302,6 +303,29 @@ describe("GameControls", () => {
       const btn = screen.getByTestId("new-game-button");
       expect(btn).not.toBeDisabled();
       expect(btn).toHaveTextContent("New Game");
+    });
+  });
+
+  describe("in a league game", () => {
+    const openSave = vi.fn();
+    const renderLeagueGame = (ui: React.ReactElement, gameOver = false) =>
+      renderWithContext(
+        <GamePlaceProvider value={{ leadsTo: "schedule", openSave }}>{ui}</GamePlaceProvider>,
+        makeContextValue({ gameOver }),
+      );
+
+    it("names the schedule as the place the buttons lead to", () => {
+      renderLeagueGame(<GameControls onBackToHome={vi.fn()} onNewGame={vi.fn()} />, true);
+      expect(screen.getByTestId("back-to-home-button")).toHaveTextContent("← Schedule");
+      expect(screen.getByTestId("new-game-button")).toHaveTextContent("Back to schedule");
+    });
+
+    it("hands a loaded save to the page instead of replacing the league game", async () => {
+      const onLoadSave = vi.fn();
+      renderLeagueGame(<GameControls gameStarted onLoadSave={onLoadSave} />);
+      fireEvent.click(await screen.findByText("Load test save"));
+      expect(openSave).toHaveBeenCalledWith({ id: "save_1" });
+      expect(onLoadSave).not.toHaveBeenCalled();
     });
   });
 
