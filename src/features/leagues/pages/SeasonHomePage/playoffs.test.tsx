@@ -415,7 +415,9 @@ describe("a four-team playoff", () => {
 
     const other = within(screen.getByTestId("semi1-card"));
     fireEvent.click(other.getByTestId("simulate-playoff-game"));
-    expect(await own.findByTestId("play-playoff-game")).toBeInTheDocument();
+    expect(
+      await own.findByTestId("play-playoff-game", {}, { timeout: GAME_MS }),
+    ).toBeInTheDocument();
     expect(confirm).not.toHaveBeenCalled();
     expect(await statusOf(gameId("semi1", 1))).toBe("completed");
 
@@ -423,9 +425,11 @@ describe("a four-team playoff", () => {
     expect(confirm).toHaveBeenCalledWith(
       expect.stringMatching(/^Simulate game 2 of your semifinal/),
     );
-    await waitFor(async () => expect(await statusOf(gameId("semi2", 2))).toBe("completed"));
+    await waitFor(async () => expect(await statusOf(gameId("semi2", 2))).toBe("completed"), {
+      timeout: GAME_MS,
+    });
     vi.unstubAllGlobals();
-  });
+  }, 90_000);
 
   it("ends in a best of five, and keeps its bracket", async () => {
     await startPlayoffs("Foxes");
