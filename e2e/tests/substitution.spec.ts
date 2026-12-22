@@ -7,7 +7,7 @@
  * 3. Substitution panel shows batter and pitcher sections
  * 4. Panel can be closed without making a change
  * 5. A pinch runner takes over the base, the lineup slot and nothing else
- * 6. On low screens every control and the stats can be reached while a decision waits
+ * 6. On every screen size all controls can be reached while a decision waits, and then the stats
  */
 import { expect, type Locator, test } from "@playwright/test";
 
@@ -93,9 +93,7 @@ test.describe("Manager Substitution Panel", () => {
     ).toHaveCount(0);
   });
 
-  test("every control and the stats can be reached on low screens while a decision waits", async ({
-    page,
-  }) => {
+  test("controls and stats can be reached on phones, tablets and low windows", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 });
     await loadFixture(
       page,
@@ -114,6 +112,7 @@ test.describe("Manager Substitution Panel", () => {
       control.evaluate((el) => {
         const main = document.querySelector("main")!;
         if (getComputedStyle(main).overflowY === "auto") {
+          main.scrollTop = 0;
           main.scrollTop += el.getBoundingClientRect().top - 8;
         }
         const { x, y, width, height } = el.getBoundingClientRect();
@@ -132,15 +131,22 @@ test.describe("Manager Substitution Panel", () => {
       [932, 430],
       [1000, 600],
       [1000, 700],
+      [769, 761],
+      [1023, 768],
+      [820, 1180],
     ]) {
       await page.setViewportSize({ width, height });
+      if (width > 768) {
+        const shown = await stats.evaluate((el) => el.clientHeight);
+        expect(shown, `height of the stats at ${width}x${height}`).toBeGreaterThan(200);
+      }
       for (const control of await panel.or(decision).locator("select, button").all()) {
         const name = (await control.getAttribute("aria-label")) ?? (await control.textContent());
         expect(await canReach(control), `${name} at ${width}x${height}`).toBe(true);
       }
     }
 
-    // Nothing of the stats is cut off: the page scrolls to them instead.
+    // On low windows nothing of the stats is cut off: the page scrolls to them instead.
     await decision.getByRole("button", { name: "Skip" }).click();
     await expect(decision).toBeHidden();
     for (const [width, height] of [
