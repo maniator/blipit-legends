@@ -11,6 +11,7 @@ import { getMotionExit, getMotionInfo } from "@feat/broadcast/motion";
 import type { State } from "@feat/gameplay/context/index";
 
 import type { ActorDraft } from "./actorDraft";
+import { coachCrosses } from "./coaches";
 import type { Cosmetic } from "./cosmetic";
 import { cosmeticFor } from "./cosmetic";
 import { offsetBy, routeLength } from "./route";
@@ -418,7 +419,8 @@ export const assemble = (
   if (!BREAKS.has(kind)) return { kind, ready: Math.max(ready, armed + 0.9), armed, moments: [] };
   const posts = new Map(cast.map((member) => [member.role, member]));
   const occupied = state.baseLayout.some(Boolean);
-  return { kind, ready, ...warmUp(draft, { ready, posts, occupied, vary }) };
+  const crossing = coachCrosses(state.atBat, ready);
+  return { kind, ready, ...warmUp(draft, { ready, posts, occupied, crossing, vary }) };
 };
 
 /** Gets the ball back to the pitcher from whoever ended the last play with it. Says when. */

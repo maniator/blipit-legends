@@ -45,6 +45,8 @@ export interface WarmupOptions {
   posts: ReadonlyMap<ActorRole, Post>;
   /** Someone is on base already, as in extra innings, so nothing is thrown past them. */
   occupied: boolean;
+  /** When a coach on the way to the box is between the mound and the plate. */
+  crossing: number | null;
   vary: Cosmetic;
 }
 
@@ -443,9 +445,37 @@ const longToss = (
 
 /* ---------------------------------------------------------------- all of it */
 
+/** Seconds a coach needs to be clear of the pitcher's line, either side of being on it. */
+const STEPS_CLEAR = 0.9;
+const SHIFTS = [0, 0.5, 1, 1.5, 2];
+
+/** Spreads the pitches over the time there is, with nobody between the mound and the plate. */
+const planReleases = ({
+  opening,
+  last,
+  count,
+  crossing,
+}: { opening: number; last: number; count: number } & Pick<
+  WarmupOptions,
+  "crossing"
+>): number[] => {
+  const clear = (release: number): boolean =>
+    crossing === null || Math.abs(release + PITCH_SECONDS / 2 - crossing) > STEPS_CLEAR;
+  for (let n = count; n > 0; n -= 1)
+    for (const later of SHIFTS)
+      for (const sooner of SHIFTS) {
+        const [a, b] = [opening + later, last - sooner];
+        if (b - a < (n - 1) * pitchEvery()) continue;
+        const releases =
+          n > 1 ? Array.from({ length: n }, (_, i) => a + (i * (b - a)) / (n - 1)) : [b];
+        if (releases.every(clear)) return releases;
+      }
+  return [last];
+};
+
 export const warmUp = (
   draft: ScriptDraft,
-  { ready, posts, occupied, vary }: WarmupOptions,
+  { ready, posts, occupied, crossing, vary }: WarmupOptions,
 ): Warmups => {
   const until = ready - CLEARED_BEFORE;
   const moments = longToss(draft, { until, posts });
@@ -482,21 +512,23 @@ export const warmUp = (
   if (!ending) return { armed: 0, moments };
 
   const last = lastFor(ending);
-  const count = pitchesFor(ending);
-  // Spread over the time there is, without anyone standing about for long.
-  const every = count > 1 ? (last - opening) / (count - 1) : 0;
+  const releases = planReleases({ opening, last, count: pitchesFor(ending), crossing });
   const ball = draft.spareBall();
   ball.hold(0, "P", "glove");
   let caught = 0;
-  for (let i = 0; i < count; i += 1) {
-    const release = count > 1 ? opening + i * every : last;
+  releases.forEach((release, i) => {
     caught = warmupPitch(draft, release, { posts, vary, ball });
-    if (i === count - 1) break;
+    if (i === releases.length - 1) return;
     moments.push({ t: release - lead, until: caught + 1.5, subject: "P", what: "warmup_pitch" });
     lobBack(draft, ball, { caught, posts });
-  }
+  });
   if (!ending.bag)
-    moments.push({ t: last - lead, until: caught + 1.5, subject: "P", what: "warmup_pitch" });
+    moments.push({
+      t: caught - PITCH_SECONDS - lead,
+      until: caught + 1.5,
+      subject: "P",
+      what: "warmup_pitch",
+    });
   const { armed, moments: finish } = finishWith(draft, ending, { caught, posts, ball });
   // From here on it is the ball the game is played with.
   ball.end(armed + 0.3);
@@ -521,7 +553,7 @@ const HORN_SPEED = 27;
  */
 export const roundTheHorn = (
   draft: ScriptDraft,
-  { ready, posts, vary }: Omit<WarmupOptions, "occupied">,
+  { ready, posts, vary }: Omit<WarmupOptions, "occupied" | "crossing">,
 ): number | null => {
   const pitcher = draft.get("P");
   const first = Math.max(1.1, draft.get("C").idleFrom + 0.8);

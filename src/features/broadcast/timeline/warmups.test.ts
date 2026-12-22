@@ -6,9 +6,23 @@ import { beforeAll, expect, it, vi } from "vitest";
 import { filmGame } from "../regressions/games.testHelper";
 import { sampleActor, sampleRoot, sampleSpareBall, toWorld } from "./sampling";
 import { castFor } from "./stage";
+import type * as Warmups from "./warmups";
 
 /** Between innings: people throw and catch for real, stay out of the way and hold nothing up. */
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+/** Switches warm-ups off, to compare a game with and without them. */
+const still = vi.hoisted(() => ({ on: false }));
+vi.mock("./warmups", async (original) => {
+  const real = await original<typeof Warmups>();
+  return {
+    ...real,
+    warmUp: (...args: Parameters<typeof real.warmUp>) =>
+      still.on ? { armed: 0, moments: [] } : real.warmUp(...args),
+    roundTheHorn: (...args: Parameters<typeof real.roundTheHorn>) =>
+      still.on ? null : real.roundTheHorn(...args),
+  };
+});
 
 const SEEDS = [11, 42, 777];
 const film = (pacing: Exclude<Pacing, "instant">): PlayScript[] =>
@@ -153,10 +167,14 @@ it("sends the ball round the infield after a strikeout with nobody on", () => {
   }
 });
 
-it("adds nothing to a break, and leaves the faster speeds alone", () => {
-  const waits = breaks.filter(({ event }) => event.inning > 1 && event.inning !== 7);
-  for (const script of waits) expect(releaseOf(script), label(script, "pitch", 0)).toBeLessThan(36);
-  for (const script of film("fast")) expect(script.spareBalls).toEqual([]);
-  for (const script of film("brisk").filter(isBreak))
-    if (script.event.inning !== 7) expect(releaseOf(script)).toBeLessThan(11);
+it("adds nothing to a game, and leaves the faster speeds alone", () => {
+  for (const pacing of ["realistic", "brisk", "fast"] as const) {
+    const lengths = () => filmGame(42, pacing).map(({ duration }) => duration.toFixed(3));
+    const lively = lengths();
+    still.on = true;
+    const quiet = lengths();
+    still.on = false;
+    expect(lively).toEqual(quiet);
+  }
+  for (const script of filmGame(42, "fast")) expect(script.spareBalls).toEqual([]);
 });

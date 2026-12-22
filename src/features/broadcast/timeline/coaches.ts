@@ -1,3 +1,4 @@
+import type { GroundPoint } from "@feat/broadcast/field/geometry";
 import { coachSpot, distance, dugoutSpot, HOME } from "@feat/broadcast/field/geometry";
 import { yawToward } from "@feat/broadcast/field/geometry";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
@@ -18,6 +19,23 @@ interface CoachOptions {
   over: number;
 }
 
+const SETS_OFF = 0.3;
+
+/** Short breaks pick coaches up on the way to their boxes. */
+const walkOutFrom = (dugout: GroundPoint, post: GroundPoint, ready: number): GroundPoint => {
+  const k = Math.min(1, (Math.max(0, ready - 2) * STROLL) / distance(dugout, post));
+  return [post[0] + (dugout[0] - post[0]) * k, post[1] + (dugout[1] - post[1]) * k];
+};
+
+/** When the coach with the longer walk is between the mound and the plate, if ever. */
+export const coachCrosses = (team: 0 | 1, ready: number): number | null => {
+  const post = coachSpot(team === 1 ? "third" : "first");
+  const from = walkOutFrom(dugoutSpot(team), post, ready);
+  if (Math.sign(from[0]) === Math.sign(post[0])) return null;
+  const share = from[0] / (from[0] - post[0]);
+  return SETS_OFF + (distance(from, post) * share) / STROLL;
+};
+
 /**
  * The batting side's coaches in their boxes. They walk out with their team, send runners on or
  * hold them up, and leave when the side is retired. Their signals follow the running, which
@@ -33,11 +51,7 @@ export const postCoaches = (
   for (const base of ["first", "third"] as const) {
     const post = coachSpot(base);
     const dugout = dugoutSpot(team);
-    // Short breaks pick them up on the way.
-    const k = Math.min(1, (Math.max(0, ready - 2) * STROLL) / distance(dugout, post));
-    const at: typeof post = walkingOut
-      ? [post[0] + (dugout[0] - post[0]) * k, post[1] + (dugout[1] - post[1]) * k]
-      : post;
+    const at = walkingOut ? walkOutFrom(dugout, post, ready) : post;
     const yaw = yawToward(post, HOME);
     const coach = draft.add({
       role: `coach_${base}`,
@@ -50,7 +64,7 @@ export const postCoaches = (
       idle: "stand",
     });
     if (walkingOut && distance(at, post) > 0.5)
-      coach.go({ t0: 0.3, t1: 0.3 + distance(at, post) / STROLL, via: [post], yaw });
+      coach.go({ t0: SETS_OFF, t1: SETS_OFF + distance(at, post) / STROLL, via: [post], yaw });
 
     if (base === "third" && contactAt !== null && event.kind === "pitch") {
       const running = event.moves.filter(({ from, to }) => from !== to && from !== 2);
