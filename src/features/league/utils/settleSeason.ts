@@ -42,6 +42,7 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
   const { standings, pitcherRest, nextGameDay } = deriveSeasonValues(
     storedGames,
     teamDocs.map((doc) => doc.id),
+    seasonDoc.rulesetVersion,
   );
 
   // ── Team records ──────────────────────────────────────────────────────────

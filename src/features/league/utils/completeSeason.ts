@@ -30,6 +30,7 @@ export async function completeSeasonIfFinished(db: BallgameDb, seasonId: string)
       championTeamId: pickChampion(
         games,
         teamDocs.map((d) => d.id),
+        seasonDoc.rulesetVersion,
       ),
     },
     ({ status }) => status === "active",

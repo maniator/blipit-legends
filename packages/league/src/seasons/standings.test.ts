@@ -32,7 +32,7 @@ const TEAMS = ["st_a", "st_b", "st_c"];
 
 describe("deriveStandings", () => {
   it("returns zeroed rows for all teams when no games provided", () => {
-    const rows = deriveStandings([], TEAMS);
+    const rows = deriveStandings([], TEAMS, 1);
     expect(rows).toHaveLength(3);
     for (const row of rows) {
       expect(row.wins).toBe(0);
@@ -50,7 +50,7 @@ describe("deriveStandings", () => {
       homeScore: 5,
       awayScore: 3,
     });
-    const rows = deriveStandings([game], TEAMS);
+    const rows = deriveStandings([game], TEAMS, 1);
     const a = rows.find((r) => r.seasonTeamId === "st_a")!;
     const b = rows.find((r) => r.seasonTeamId === "st_b")!;
     expect(a.wins).toBe(1);
@@ -68,7 +68,7 @@ describe("deriveStandings", () => {
       homeScore: 3,
       awayScore: 3,
     });
-    const rows = deriveStandings([game], TEAMS);
+    const rows = deriveStandings([game], TEAMS, 1);
     const a = rows.find((r) => r.seasonTeamId === "st_a")!;
     const b = rows.find((r) => r.seasonTeamId === "st_b")!;
     expect(a.ties).toBe(1);
@@ -84,7 +84,7 @@ describe("deriveStandings", () => {
       homeScore: 2,
       awayScore: 2,
     });
-    const rows = deriveStandings([game], TEAMS);
+    const rows = deriveStandings([game], TEAMS, 1);
     const a = rows.find((r) => r.seasonTeamId === "st_a")!;
     expect(a.winPct).toBeCloseTo(0.5);
   });
@@ -94,7 +94,7 @@ describe("deriveStandings", () => {
       makeGame({ homeSeasonTeamId: "st_a", awaySeasonTeamId: "st_b", homeScore: 5, awayScore: 1 }),
       makeGame({ homeSeasonTeamId: "st_c", awaySeasonTeamId: "st_b", homeScore: 3, awayScore: 1 }),
     ];
-    const rows = deriveStandings(games, TEAMS);
+    const rows = deriveStandings(games, TEAMS, 1);
     // st_a won by 4, st_c won by 2, st_b lost both
     expect(rows[0].seasonTeamId).toBe("st_a"); // highest winPct + runDiff
     expect(rows[1].seasonTeamId).toBe("st_c");
@@ -104,14 +104,14 @@ describe("deriveStandings", () => {
   it("skips games that are not status=completed", () => {
     const game = makeGame({ homeScore: 5, awayScore: 1 });
     const scheduledGame = { ...game, status: "scheduled" as const, boxscore: null };
-    const rows = deriveStandings([scheduledGame], TEAMS);
+    const rows = deriveStandings([scheduledGame], TEAMS, 1);
     expect(rows.every((r) => r.wins === 0)).toBe(true);
   });
 
   it("skips games with null boxscore", () => {
     const game = makeGame({ homeScore: 5, awayScore: 1 });
     const noBoxscore = { ...game, boxscore: null };
-    const rows = deriveStandings([noBoxscore], TEAMS);
+    const rows = deriveStandings([noBoxscore], TEAMS, 1);
     expect(rows.every((r) => r.wins === 0)).toBe(true);
   });
 
@@ -120,7 +120,7 @@ describe("deriveStandings", () => {
       makeGame({ homeSeasonTeamId: "st_a", awaySeasonTeamId: "st_b", homeScore: 3, awayScore: 1 }),
       makeGame({ homeSeasonTeamId: "st_a", awaySeasonTeamId: "st_c", homeScore: 2, awayScore: 4 }),
     ];
-    const rows = deriveStandings(games, TEAMS);
+    const rows = deriveStandings(games, TEAMS, 1);
     const a = rows.find((r) => r.seasonTeamId === "st_a")!;
     expect(a.wins).toBe(1);
     expect(a.losses).toBe(1);

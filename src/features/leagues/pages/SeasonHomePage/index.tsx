@@ -40,6 +40,7 @@ import {
   StandingsTd,
   StandingsTeamName,
   StandingsTh,
+  TieNote,
 } from "./styles";
 
 // ---------------------------------------------------------------------------
@@ -158,9 +159,10 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     [seasonTeams],
   );
 
+  const rulesetVersion = season?.rulesetVersion ?? 1;
   const standings = React.useMemo(
-    () => deriveStandings(completedGames, seasonTeamIds),
-    [completedGames, seasonTeamIds],
+    () => deriveStandings(completedGames, seasonTeamIds, rulesetVersion),
+    [completedGames, seasonTeamIds, rulesetVersion],
   );
 
   // Build a lookup map: seasonTeamId → customTeamId → team name from rosterSnapshot
@@ -201,6 +203,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     );
   }
 
+  // Only seasons that count the games between tied teams say what settled a tie.
+  const isTieShown = standings.some(({ wonTieBy, winPct }) => wonTieBy !== undefined && winPct > 0);
   const championName =
     season.status === "complete" && season.championTeamId
       ? (teamNameById[season.championTeamId] ?? null)
@@ -236,56 +240,64 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
       </SeasonMeta>
 
       {standings.length > 0 ? (
-        <StandingsTable aria-label="Standings">
-          <thead>
-            <tr>
-              <StandingsTh scope="col">Team</StandingsTh>
-              <StandingsTh scope="col" aria-label="Wins">
-                W
-              </StandingsTh>
-              <StandingsTh scope="col" aria-label="Losses">
-                L
-              </StandingsTh>
-              <StandingsTh scope="col" aria-label="Win percentage">
-                PCT
-              </StandingsTh>
-              <StandingsTh scope="col" aria-label="Run differential">
-                RD
-              </StandingsTh>
-            </tr>
-          </thead>
-          <tbody>
-            {standings.map((row, i) => {
-              const teamPath = `/leagues/${seasonId}/teams/${row.seasonTeamId}`;
-              return (
-                <StandingsRow
-                  key={row.seasonTeamId}
-                  $rank={i}
-                  onClick={() => navigate(teamPath)}
-                  onKeyDown={(e: React.KeyboardEvent) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      navigate(teamPath);
-                    }
-                  }}
-                  tabIndex={0}
-                  title="View team"
-                >
-                  <StandingsTd>
-                    <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
-                  </StandingsTd>
-                  <StandingsTd>{row.wins}</StandingsTd>
-                  <StandingsTd>{row.losses}</StandingsTd>
-                  <StandingsTd>{row.winPct.toFixed(3).replace(/^0/, "")}</StandingsTd>
-                  <StandingsTd>
-                    {row.runDifferential >= 0 ? "+" : ""}
-                    {row.runDifferential}
-                  </StandingsTd>
-                </StandingsRow>
-              );
-            })}
-          </tbody>
-        </StandingsTable>
+        <>
+          <StandingsTable aria-label="Standings">
+            <thead>
+              <tr>
+                <StandingsTh scope="col">Team</StandingsTh>
+                <StandingsTh scope="col" aria-label="Wins">
+                  W
+                </StandingsTh>
+                <StandingsTh scope="col" aria-label="Losses">
+                  L
+                </StandingsTh>
+                <StandingsTh scope="col" aria-label="Win percentage">
+                  PCT
+                </StandingsTh>
+                <StandingsTh scope="col" aria-label="Run differential">
+                  RD
+                </StandingsTh>
+              </tr>
+            </thead>
+            <tbody>
+              {standings.map((row, i) => {
+                const teamPath = `/leagues/${seasonId}/teams/${row.seasonTeamId}`;
+                return (
+                  <StandingsRow
+                    key={row.seasonTeamId}
+                    $rank={i}
+                    onClick={() => navigate(teamPath)}
+                    onKeyDown={(e: React.KeyboardEvent) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        navigate(teamPath);
+                      }
+                    }}
+                    tabIndex={0}
+                    title="View team"
+                  >
+                    <StandingsTd>
+                      <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
+                    </StandingsTd>
+                    <StandingsTd>{row.wins}</StandingsTd>
+                    <StandingsTd>{row.losses}</StandingsTd>
+                    <StandingsTd>{row.winPct.toFixed(3).replace(/^0/, "")}</StandingsTd>
+                    <StandingsTd>
+                      {row.runDifferential >= 0 ? "+" : ""}
+                      {row.runDifferential}
+                    </StandingsTd>
+                  </StandingsRow>
+                );
+              })}
+            </tbody>
+          </StandingsTable>
+          {isTieShown && (
+            <TieNote>
+              Teams with the same record are ordered by the games between them, then by run
+              differential (RD), then by a coin flip.
+            </TieNote>
+          )}
+        </>
       ) : (
         <EmptyState
           title="No games played yet"

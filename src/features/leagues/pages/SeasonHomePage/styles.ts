@@ -43,6 +43,12 @@ export const SeasonMeta = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing.xl};
 `;
 
+export const TieNote = styled.p`
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  color: ${({ theme }) => theme.colors.textHint};
+  margin: ${({ theme }) => theme.spacing.sm} 0 0;
+`;
+
 export const GameDayRow = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.body};
   color: ${({ theme }) => theme.colors.textHint};

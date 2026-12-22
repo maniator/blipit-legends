@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { HEAD_TO_HEAD_RULESET } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
@@ -9,7 +10,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import SeasonHomePage from "./index";
 
-vi.mock("rxdb/plugins/react", () => ({ useLiveRxQuery: () => ({ results: [], loading: false }) }));
+vi.mock("rxdb/plugins/react", () => ({
+  useLiveRxQuery: () => ({
+    results: games.map((game) => ({ toJSON: () => game })),
+    loading: false,
+  }),
+}));
 vi.mock("@feat/leagues/context/SeasonContext", () => ({
   SeasonContextProvider: ({ children }: React.PropsWithChildren) => children,
   useSeasonContext: () => ({ season, seasonTeams, loading: false, error: null }),
@@ -23,11 +29,24 @@ vi.mock("@feat/league/storage/leagueStore", () => ({
 vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({ keptLeagueGame: vi.fn() }));
 vi.mock("@feat/leagues/utils/leftGames", () => ({ mayReplayLeftGames: vi.fn() }));
 
-const seasonTeams = [{ id: "mine", customTeamId: "ct_mine", rosterSnapshot: { name: "Mine" } }];
+const makeTeam = (id: string, name: string) => ({
+  id,
+  customTeamId: `ct_${id}`,
+  rosterSnapshot: { name },
+});
+let seasonTeams = [makeTeam("mine", "Mine")];
+let games: Record<string, unknown>[] = [];
 let season: Record<string, unknown> = {};
 
-const openSeason = (userCustomTeamId: string | null) => {
-  season = { id: "s_1", name: "Spring", status: "active", currentGameDay: 0, userCustomTeamId };
+const openSeason = (userCustomTeamId: string | null, rulesetVersion = 1) => {
+  season = {
+    id: "s_1",
+    name: "Spring",
+    status: "active",
+    currentGameDay: 0,
+    userCustomTeamId,
+    rulesetVersion,
+  };
   render(
     <MemoryRouter initialEntries={["/leagues/s_1"]}>
       <Routes>
@@ -41,6 +60,8 @@ const click = (testId: string) => act(async () => fireEvent.click(screen.getByTe
 describe("SeasonHomePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    seasonTeams = [makeTeam("mine", "Mine")];
+    games = [];
     vi.mocked(mayReplayLeftGames).mockResolvedValue(true);
     vi.mocked(keptLeagueGame).mockReturnValue(null);
     vi.mocked(advanceSeason).mockResolvedValue({ nextGameId: "sg_1" } as never);
@@ -95,5 +116,40 @@ describe("SeasonHomePage", () => {
     expect(screen.getByTestId("next-game-ready-msg")).toHaveTextContent("waits in inning 5");
     expect(screen.getByTestId(button)).toHaveTextContent("Continue");
     expect(screen.getAllByText(/Continue/)).toHaveLength(1);
+  });
+
+  describe("teams with the same record", () => {
+    const makeGame = (home: string, homeScore: number, awayScore: number, away: string) => ({
+      id: `${home}-${away}`,
+      status: "completed",
+      homeSeasonTeamId: home,
+      awaySeasonTeamId: away,
+      boxscore: { homeScore, awayScore },
+    });
+    const teamOrder = () =>
+      screen.getAllByTitle("View team").map((row) => row.querySelector("td")!.textContent);
+
+    // The Owls beat the Foxes, who have by far the better runs.
+    beforeEach(() => {
+      seasonTeams = [
+        makeTeam("f", "Foxes"),
+        makeTeam("o", "Owls"),
+        makeTeam("c", "Crows"),
+        makeTeam("x", "Larks"),
+      ];
+      games = [makeGame("o", 2, 1, "f"), makeGame("f", 20, 0, "c"), makeGame("x", 1, 0, "o")];
+    });
+
+    it("are ordered by the games between them, and the page says how", () => {
+      openSeason(null, HEAD_TO_HEAD_RULESET);
+      expect(teamOrder()).toEqual(["Larks", "Owls", "Foxes", "Crows"]);
+      expect(screen.getByText(/ordered by the games between them/)).toBeInTheDocument();
+    });
+
+    it("keep the order by runs in an older season", () => {
+      openSeason(null, HEAD_TO_HEAD_RULESET - 1);
+      expect(teamOrder()).toEqual(["Larks", "Foxes", "Owls", "Crows"]);
+      expect(screen.queryByText(/ordered by the games between them/)).not.toBeInTheDocument();
+    });
   });
 });

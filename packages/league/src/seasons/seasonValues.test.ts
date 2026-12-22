@@ -36,7 +36,7 @@ describe("deriveSeasonValues", () => {
       game(0, ["a", "b"], { ...won, pitcherRest: { a: [rest("a1", 9)], b: [rest("b1", 9)] } }),
     ];
     const before = structuredClone(games);
-    const { standings, pitcherRest, nextGameDay } = deriveSeasonValues(games, ["a", "b"]);
+    const { standings, pitcherRest, nextGameDay } = deriveSeasonValues(games, ["a", "b"], 1);
 
     expect(standings.map(({ seasonTeamId, wins, losses }) => [seasonTeamId, wins, losses])).toEqual(
       [
@@ -51,16 +51,16 @@ describe("deriveSeasonValues", () => {
 
   it("stays on a day until all of its games are over", () => {
     const games = [game(0, ["a", "b"], won), game(0, ["c", "d"]), game(1, ["a", "c"], won)];
-    expect(deriveSeasonValues(games, ["a", "b", "c", "d"]).nextGameDay).toBe(0);
+    expect(deriveSeasonValues(games, ["a", "b", "c", "d"], 1).nextGameDay).toBe(0);
   });
 
   it("moves past the last day once everything is played, and starts at 0 with no games", () => {
-    expect(deriveSeasonValues([game(13, ["a", "b"], won)], ["a", "b"]).nextGameDay).toBe(14);
-    expect(deriveSeasonValues([], ["a"])).toMatchObject({ pitcherRest: [], nextGameDay: 0 });
+    expect(deriveSeasonValues([game(13, ["a", "b"], won)], ["a", "b"], 1).nextGameDay).toBe(14);
+    expect(deriveSeasonValues([], ["a"], 1)).toMatchObject({ pitcherRest: [], nextGameDay: 0 });
   });
 
   it("knows no rest from a game finished before rest was kept with it", () => {
-    expect(deriveSeasonValues([game(0, ["a", "b"], won)], ["a", "b"]).pitcherRest).toEqual([]);
+    expect(deriveSeasonValues([game(0, ["a", "b"], won)], ["a", "b"], 1).pitcherRest).toEqual([]);
   });
 });
 
@@ -71,7 +71,7 @@ describe("the end of a season", () => {
   });
 
   it("makes the standings leader the champion", () => {
-    expect(pickChampion([game(0, ["b", "a"], won)], ["a", "b"])).toBe("b");
-    expect(pickChampion([], [])).toBeNull();
+    expect(pickChampion([game(0, ["b", "a"], won)], ["a", "b"], 1)).toBe("b");
+    expect(pickChampion([], [], 1)).toBeNull();
   });
 });

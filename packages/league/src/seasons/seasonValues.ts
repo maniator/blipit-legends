@@ -1,5 +1,5 @@
-import { deriveStandings, type TeamStandingRow } from "./standings";
-import type { SeasonGameRecord, SeasonPlayerStateRecord } from "./types";
+import { deriveStandings } from "./standings";
+import type { SeasonGameRecord, SeasonPlayerStateRecord, TeamStandingRow } from "./types";
 
 /** How rested one pitcher is once a game is over. */
 export type PitcherRest = Pick<
@@ -30,12 +30,13 @@ export interface SeasonValues {
 export function deriveSeasonValues(
   seasonGames: SeasonGameRecord[],
   seasonTeamIds: string[],
+  rulesetVersion: number,
 ): SeasonValues {
   const games = [...seasonGames].sort((a, b) => a.gameDay - b.gameDay);
   const completed = games.filter((game) => game.status === "completed");
 
   return {
-    standings: deriveStandings(completed, seasonTeamIds),
+    standings: deriveStandings(completed, seasonTeamIds, rulesetVersion),
     pitcherRest: seasonTeamIds.flatMap((id) => {
       const lastGame = completed.findLast(
         (game) => game.homeSeasonTeamId === id || game.awaySeasonTeamId === id,
@@ -56,5 +57,8 @@ export const isSeasonOver = (games: SeasonGameRecord[]): boolean =>
  * The champion of a season that is over: the standings leader. `deriveStandings` breaks every
  * tie, so the answer is the same on every run. Null for a season without teams.
  */
-export const pickChampion = (games: SeasonGameRecord[], seasonTeamIds: string[]): string | null =>
-  deriveStandings(games, seasonTeamIds)[0]?.seasonTeamId ?? null;
+export const pickChampion = (
+  games: SeasonGameRecord[],
+  seasonTeamIds: string[],
+  rulesetVersion: number,
+): string | null => deriveStandings(games, seasonTeamIds, rulesetVersion)[0]?.seasonTeamId ?? null;
