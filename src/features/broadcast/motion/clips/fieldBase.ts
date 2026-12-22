@@ -161,8 +161,8 @@ export const fieldPivot: ClipBuilder = () => {
   const c = 0.22;
   const start = 0.34;
   const release = 0.86;
-  const body = throwBody(start, release, 1.5);
-  const arms = throwArms(start, release, 1.5, gatherL, gatherR);
+  const body = throwBody(start, release, 1.65);
+  const arms = throwArms(start, release, 1.65, gatherL, gatherR);
   return {
     ...body,
     reach: { marker: "catch", with: "glove", before: 0.2, after: 0.12 },

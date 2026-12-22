@@ -1,6 +1,15 @@
 /** Right-handed fielders: glove on the left (+x), the ball and the throw ahead (+z). */
 import { hand } from "../arms";
 import { pin } from "../clip";
+import {
+  mixMoment,
+  type PlayedKeys,
+  playTake,
+  recordedEvents,
+  recordedMoment,
+  rise,
+  throwingWrist,
+} from "../recorded/fielding";
 import type { ClipBuilder } from "./shared";
 import {
   at,
@@ -12,6 +21,7 @@ import {
   heldReady,
   key,
   READY,
+  STAND,
   readyArmL,
   readyArmR,
   still,
@@ -32,6 +42,46 @@ export const fieldReady: ClipBuilder = ({ style }) => ({
   waves: [{ on: "pelvis", at: 1, size: 0.01, cycles: 5, phase: 0.4 }],
 });
 
+const STEP = 0.32;
+/** The recorded second, at the clip's slightly easier pace. */
+const TOSS_AT = (recordedEvents("toss").release * 1.3) / 1.1;
+const LOW = recordedEvents("scoop").low;
+/** A recorded person bending for something on the ground, straightened up over a wider base. */
+const bending = (c: number, end: number): Pick<PlayedKeys, "pelvis" | "hips" | "chest"> => {
+  const middle = recordedMoment("scoop", LOW).pelvis;
+  const over = (row: readonly number[]): number[] => [
+    (row[0] - middle[0]) * 0.5,
+    row[1] + 0.08,
+    row[2] - middle[2] - 0.03,
+  ];
+  // They reach with one hand and tip that way; both hands go down here.
+  const level = ([yaw, pitch, roll]: readonly number[]): number[] => [yaw * 0.5, pitch, roll * 0.3];
+  const ready = { ...recordedMoment("scoop", 0), ...READY };
+  const gathered = { ...ready, ...GATHER };
+  const { pelvis, hips, chest } = playTake({
+    take: "scoop",
+    pace: [
+      [0, 0.45],
+      [c, LOW - 0.04],
+      [c + 0.09, LOW + 0.06],
+      [end, 1.95],
+    ],
+    from: 0,
+    to: end,
+    shape: (moment, t) => {
+      const upright = {
+        ...moment,
+        pelvis: over(moment.pelvis),
+        hips: level(moment.hips),
+        chest: level(moment.chest),
+      };
+      const down = mixMoment(upright, ready, { body: 1 - rise(t, 0, c * 0.7) });
+      return mixMoment(down, gathered, { body: rise(t, c + 0.1, end - 0.1) });
+    },
+  });
+  return { pelvis, hips, chest };
+};
+
 /** Low, wide base with the glove on the ground out front and the bare hand ready above it. */
 export const fieldGround: ClipBuilder = () => {
   const c = 0.5;
@@ -40,27 +90,7 @@ export const fieldGround: ClipBuilder = () => {
     loop: false,
     markers: { catch: c },
     reach: { marker: "catch", with: "glove", before: 0.35, after: 0.3 },
-    pelvis: [
-      key(0, READY.pelvis),
-      [0.3, 0, 0.64, -0.14],
-      [c, 0, 0.55, -0.1],
-      [c + 0.08, 0, 0.56, -0.08],
-      key(0.95, GATHER.pelvis),
-    ],
-    hips: [
-      key(0, READY.hips),
-      [0.3, 0, 44, 0],
-      [c, 0, 52, 0],
-      [c + 0.08, -2, 50, 0],
-      key(0.95, GATHER.hips),
-    ],
-    chest: [
-      key(0, READY.chest),
-      [0.3, 0, 22, 0],
-      [c, 0, 28, 0],
-      [c + 0.08, 0, 28, 0],
-      key(0.95, GATHER.chest),
-    ],
+    ...bending(c, 1.05),
     look: [
       [0, ...BALL_LOOK],
       [0.25, 0, 0, 5],
@@ -170,10 +200,82 @@ export const fieldBackhand: ClipBuilder = () => {
   };
 };
 
-const throwBase = throwBody(0, 0.55, 1.15);
+/** An easy one back to the pitcher: a short step, hardly any legs, arm over the top. */
+export const fieldToss: ClipBuilder = () => {
+  const { release } = recordedEvents("toss");
+  const from = { ...recordedMoment("toss", 0), ...STAND, armL: gatherL, armR: gatherR };
+  const pushed = (t: number): number => rise(t, 0.12, release + 0.05) * STEP;
+  const exit = { x: 0, z: STEP, yaw: 0 };
+  const to = {
+    ...from,
+    pelvis: at(0, STAND.pelvis, 0, STEP).slice(1),
+    armL: STAND.armL,
+    armR: STAND.armR,
+  };
+  const end = 1.3;
+  const middle = recordedMoment("toss", 0).pelvis;
+  const played = playTake({
+    take: "toss",
+    pace: [
+      [0, 0],
+      [end, 1.1],
+    ],
+    from: 0,
+    to: end,
+    shape: (moment, t) => {
+      const [x, y, z] = moment.pelvis;
+      const stood = {
+        ...moment,
+        pelvis: [
+          x - middle[0] + STAND.pelvis[0],
+          Math.min(y, STAND.pelvis[1]) - 0.045 * rise(t, 0.1, 0.4) * (1 - rise(t, 0.8, 1.2)),
+          z - middle[2] + STAND.pelvis[2] + pushed(t),
+        ],
+        armR: throwingWrist(moment.armR, t - TOSS_AT, 0.2),
+      };
+      const joined = mixMoment(stood, from, { body: 1 - rise(t, 0, 0.22) });
+      return mixMoment(joined, to, { body: rise(t, 0.85, end - 0.03) });
+    },
+  });
+  return {
+    ...played,
+    duration: end,
+    loop: false,
+    markers: { release: TOSS_AT },
+    exit,
+    look: [
+      [0, 0, 1.4, 18],
+      [end, 0, 1.5, 18],
+    ],
+    footL: [
+      key(0, STAND.footL),
+      [0.18, ...STAND.footL],
+      at(0.34, [STAND.footL[0], 0.07, STAND.footL[2] + 0.02, 8, 6], 0, STEP * 0.6),
+      at(0.48, STAND.footL, 0, STEP),
+      at(end, STAND.footL, 0, STEP),
+    ],
+    footR: [
+      key(0, STAND.footR),
+      [0.42, ...STAND.footR],
+      [TOSS_AT, ...STAND.footR.slice(0, 4), 26],
+      [0.74, ...STAND.footR.slice(0, 4), 32],
+      at(0.9, [STAND.footR[0], 0.06, STAND.footR[2], -10, 14], 0, STEP * 0.6),
+      at(1.04, STAND.footR, 0, STEP),
+      at(end, STAND.footR, 0, STEP),
+    ],
+    gripR: [
+      [0, 0.7],
+      [TOSS_AT - 0.01, 0.7],
+      [TOSS_AT + 0.05, 0.2],
+      [end, 0.35],
+    ],
+  };
+};
+
+const throwBase = throwBody(0, 0.55, 1.35);
 export const fieldThrow: ClipBuilder = () => ({
   ...throwBase,
-  ...throwArms(0, 0.55, 1.15, gatherL, gatherR),
+  ...throwArms(0, 0.55, 1.35, gatherL, gatherR),
   pelvis: [key(0, GATHER.pelvis), ...throwBase.pelvis],
   hips: [key(0, GATHER.hips), ...throwBase.hips],
   chest: [key(0, GATHER.chest), ...throwBase.chest],

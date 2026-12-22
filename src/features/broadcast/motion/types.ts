@@ -74,6 +74,7 @@ export type MotionName =
   | "field_catch_run"
   | "field_leap"
   | "field_throw"
+  | "field_toss"
   | "field_stretch_first"
   | "field_tag"
   | "field_pivot"

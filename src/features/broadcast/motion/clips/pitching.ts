@@ -1,5 +1,16 @@
-import { hand, joints } from "../arms";
+import { hand } from "../arms";
 import { styled } from "../clip";
+import {
+  mixMoment,
+  type Moment,
+  playTake,
+  recordedEvents,
+  recordedMoment,
+  rise,
+  throwingWrist,
+} from "../recorded/fielding";
+import type { Keys } from "../tracks";
+import { lerp } from "../vec";
 import type { AuthoredClip, ClipBuilder } from "./shared";
 import {
   at,
@@ -54,153 +65,105 @@ export const pitchSet: ClipBuilder = ({ style }) => ({
 });
 
 interface Tempo {
-  /** Front foot starts up, knee at the top, front foot lands, ball leaves the hand, end. */
+  /** Which recorded pitcher. */
+  take: "pitchA" | "pitchB";
+  /** Front foot starts up, knee at the top, front foot lands, ball leaves the hand, back foot lands. */
   lift: number;
   top: number;
   plant: number;
   release: number;
+  land: number;
   end: number;
   /** Height of the lifted foot. */
   kick: number;
+  /** Steps back off the rubber with the front foot before the leg kick. */
   rocker: boolean;
 }
 
-/** Stride to follow-through is the same body action from the windup and the stretch. */
-const delivery = (tempo: Tempo, style: number): AuthoredClip => {
-  const { lift, top, plant: p, release: r, end, kick, rocker } = tempo;
-  // Three-quarter to high arm slot.
-  const slot = styled(style, -7, 9);
-  const land = r + 0.36;
-  const stride = styled(style, 1.4, 1.5);
-  const side = [-0.08, 0.02, 0.3, -62, 0];
-  const start = rocker ? side : SET.footL;
+const RUBBER = -0.1;
+/** Where the lifted leg hangs at the top: knee up, shin down, as professionals carry it. */
+const HANGING = (kick: number): readonly number[] => [-0.42, kick, 0.12, -98, 24];
+
+const setMoment: Moment = {
+  ...SET,
+  armL: setArmL,
+  armR: setArmR,
+};
+
+/** A recorded pitcher from the set position to the fielding position in front of the mound. */
+const delivery = (tempo: Tempo): AuthoredClip => {
+  const { take, lift, top, plant, release: r, land, end, kick, rocker } = tempo;
+  const events = recordedEvents(take);
+  const pace: Keys = [
+    [0, events.lift - (rocker ? lift * 0.62 : lift)],
+    [lift, events.lift],
+    [top, events.top],
+    [plant, events.plant],
+    [r, events.release],
+    [r + 0.12, events.release + 0.13],
+    [land, events.land],
+    [end, events.land + 0.2],
+  ];
+  const landed = recordedMoment(take, events.land);
+  // The front foot stays where it came down, so that is where the fielding position is taken up.
+  const exit = {
+    x: landed.footL[0] + RUBBER - READY.footL[0],
+    z: landed.footL[2] - READY.footL[2],
+    yaw: 0,
+  };
+  const ready: Moment = {
+    pelvis: at(0, READY.pelvis, exit.x, exit.z).slice(1),
+    hips: READY.hips,
+    chest: READY.chest,
+    armL: readyArmL,
+    armR: readyArmR,
+    footL: at(0, READY.footL, exit.x, exit.z).slice(1),
+    footR: at(0, READY.footR, exit.x, exit.z).slice(1),
+  };
+  const shape = (recorded: Moment, t: number): Moment => {
+    let moment: Moment = {
+      ...recorded,
+      pelvis: at(0, recorded.pelvis, RUBBER).slice(1),
+      footL: at(0, recorded.footL, RUBBER).slice(1),
+      footR: at(0, recorded.footR, RUBBER).slice(1),
+      armR: throwingWrist(recorded.armR, t - r),
+    };
+    // The recorded men kick the leg out straight; the foot is brought in under the knee.
+    const hung = 0.75 * rise(t, lift, top) * (1 - rise(t, top, plant - 0.08));
+    moment = {
+      ...moment,
+      footL: mixMoment(moment, { ...moment, footL: HANGING(kick) }, { footL: hung }).footL,
+    };
+    if (!rocker) {
+      // It is picked up before it goes anywhere.
+      const [x, y, ...rest] = moment.footL;
+      const up = 0.05 * rise(t, 0.02, 0.1) * (1 - rise(t, lift, top));
+      moment = { ...moment, footL: [x, y + up, ...rest] };
+    }
+    // Out of the set position. The front foot leaves it in the air, the back one never does.
+    const joined = 1 - rise(t, 0, rocker ? lift * 0.8 : lift + 0.18);
+    const front = rocker ? 1 : 1 - rise(t, 0.05, top);
+    moment = mixMoment(moment, setMoment, { body: joined, footL: rocker ? 0 : front, footR: 0 });
+    // Into the fielding position, the back foot coming down level with the front one.
+    const settled = rise(t, r + 0.22, end - 0.1);
+    return mixMoment(moment, ready, {
+      body: settled,
+      footL: rise(t, land - 0.05, end - 0.05),
+      footR: rise(t, r + 0.2, land - 0.05),
+    });
+  };
+  const played = playTake({ take, pace, from: 0, to: end, shape });
   return {
+    ...played,
     duration: end,
     loop: false,
-    markers: { plant: p, release: r },
-    exit: { x: 0, z: 1.55, yaw: 0 },
-    pelvis: [
-      key(0, SET.pelvis),
-      [lift, rocker ? 0.0 : -0.02, 0.965, rocker ? 0.16 : 0.12],
-      [top, -0.02, 0.965, 0.08],
-      [p - 0.3, -0.04, 0.9, 0.27],
-      [p - 0.14, -0.04, 0.83, 0.53],
-      [p, -0.03, 0.79, 0.77],
-      [r - 0.04, 0.0, 0.81, 0.97],
-      [r, 0.01, 0.825, 1.03],
-      [r + 0.14, 0.05, 0.85, 1.19],
-      [land, -0.04, 0.84, 1.36],
-      at(end, READY.pelvis, 0, 1.55),
-    ],
-    hips: [
-      key(0, SET.hips),
-      [lift, rocker ? -82 : -90, 3, 0],
-      [top, -106, -5, 3],
-      [p - 0.3, -101, 0, 6],
-      [p - 0.14, -84, 4, 4],
-      [p, -46, 6, 0],
-      [r - 0.075, -14, 10, -3],
-      [r - 0.035, 0, 15, -5],
-      [r, 9, 21, -6],
-      [r + 0.14, 30, 40, -8],
-      [land, 12, 34, -2],
-      key(end, READY.hips),
-    ],
-    chest: [
-      key(0, SET.chest),
-      [lift, -2, 5, 0],
-      [top, -10, 14, 0],
-      [p - 0.3, -10, 10, 4],
-      [p - 0.14, -22, 4, 2],
-      [p, -52, -2, 0],
-      [r - 0.075, -40, -9, -8 - slot * 0.6],
-      [r - 0.035, -12, -4, -14 - slot],
-      [r, 9, 12, -17 - slot],
-      [r + 0.06, 22, 26, -14 - slot],
-      [r + 0.16, 30, 32, -8],
-      [land, 14, 22, -2],
-      key(end, READY.chest),
-    ],
+    markers: { plant, release: r },
+    exit,
     look: [
       [0, ...HOME_LOOK],
       [end, ...HOME_LOOK],
     ],
-    armL: [
-      [0, setArmL],
-      [top, hand("l", [-0.12, -0.18, 0.31], { elbow: [0.75, -0.65, 0], turn: 10, flex: 20 })],
-      [p - 0.3, joints("l", { raise: 42, forward: 45, external: 25, bend: 75, turn: 20 })],
-      [p - 0.14, joints("l", { raise: 74, forward: 22, external: 10, bend: 40, turn: 45 })],
-      [p, joints("l", { raise: 84, forward: 14, external: 8, bend: 32, turn: 60 })],
-      [r - 0.08, joints("l", { raise: 66, forward: 24, external: 35, bend: 82, turn: 10 })],
-      [r, joints("l", { raise: 34, forward: 6, external: 48, bend: 122, turn: -10 })],
-      [r + 0.16, joints("l", { raise: 38, forward: 0, external: 42, bend: 108 })],
-      [land, joints("l", { raise: 40, forward: 40, external: 25, bend: 80 })],
-      [end, readyArmL],
-    ],
-    armR: [
-      [0, setArmR],
-      [top, hand("r", [-0.08, -0.19, 0.28], { elbow: [0.75, -0.65, 0], turn: 10, flex: 25 })],
-      [p - 0.3, joints("r", { raise: 28, forward: 30, external: 10, bend: 48, turn: 40 })],
-      [p - 0.19, joints("r", { raise: 42, forward: -28, external: -8, bend: 30, turn: 55 })],
-      [p - 0.1, joints("r", { raise: 70, forward: -28, external: 12, bend: 52, turn: 60 })],
-      [p, joints("r", { raise: 88, forward: -24, external: 66, bend: 86, turn: 35, flex: -10 })],
-      [
-        r - 0.08,
-        joints("r", { raise: 92, forward: -12, external: 128, bend: 98, turn: 10, flex: -25 }),
-      ],
-      [
-        r - 0.035,
-        joints("r", { raise: 94, forward: 4, external: 168, bend: 84, turn: 0, flex: -35 }),
-      ],
-      [
-        r - 0.016,
-        joints("r", { raise: 95, forward: 8, external: 146, bend: 54, turn: 0, flex: -18 }),
-      ],
-      [r, joints("r", { raise: 95, forward: 12, external: 116, bend: 26, turn: 8, flex: 6 })],
-      [
-        r + 0.028,
-        joints("r", { raise: 92, forward: 24, external: 84, bend: 14, turn: 45, flex: 36 }),
-      ],
-      [
-        r + 0.08,
-        joints("r", { raise: 72, forward: 62, external: 50, bend: 16, turn: 72, flex: 40 }),
-      ],
-      [
-        r + 0.17,
-        joints("r", { raise: 50, forward: 104, external: 10, bend: 26, turn: 70, flex: 25 }),
-      ],
-      [land, joints("r", { raise: 40, forward: 84, external: 10, bend: 45, turn: 30, flex: 10 })],
-      [end, readyArmR],
-    ],
-    footL: [
-      key(0, SET.footL),
-      ...(rocker ? [key(0.06, SET.footL), key(0.32, side)] : []),
-      key(lift, start),
-      [(lift + top) / 2, -0.26, kick * 0.62, 0.24, -88, 26],
-      [top, -0.4, kick, 0.1, -100, 22, -6],
-      [top + 0.08, -0.4, kick * 0.98, 0.13, -100, 20, -6],
-      [p - 0.3, -0.3, kick * 0.55, 0.5, -96, 6],
-      [p - 0.15, -0.18, 0.17, 1.0, -74, -6],
-      [p - 0.05, -0.1, 0.06, stride - 0.1, -30, -10],
-      [p, -0.08, 0, stride, -12, 0],
-      [land + 0.02, -0.08, 0, stride, -12, 0],
-      [land + 0.14, 0.1, 0.07, stride + 0.12, 5, 14],
-      at(land + 0.28, READY.footL, 0, 1.55),
-      at(end, READY.footL, 0, 1.55),
-    ],
-    footR: [
-      key(0, SET.footR),
-      [p - 0.3, -0.1, 0, 0, -90, 0],
-      [p - 0.12, -0.1, 0, 0, -82, 26],
-      [p, -0.1, 0, 0.05, -62, 54],
-      [r - 0.03, -0.12, 0.01, 0.35, -42, 66],
-      [r, -0.13, 0.05, 0.46, -36, 70],
-      [r + 0.1, -0.24, 0.3, 0.7, -18, 82],
-      [r + 0.22, -0.42, 0.34, 1.1, -6, 46],
-      [land - 0.05, -0.4, 0.07, 1.54, -10, 4],
-      at(land, READY.footR, 0, 1.55),
-      at(end, READY.footR, 0, 1.55),
-    ],
+    footL: rocker ? [...rockerStep(played.footL, lift)] : played.footL,
     gripL: [
       [0, 0.5],
       [end, 0.4],
@@ -214,34 +177,46 @@ const delivery = (tempo: Tempo, style: number): AuthoredClip => {
   };
 };
 
-export const pitchWindup: ClipBuilder = ({ style }) =>
-  delivery(
-    {
-      lift: 0.45,
-      top: 0.92,
-      plant: 1.5,
-      release: 1.65,
-      end: 2.55,
-      kick: styled(style, 0.46, 0.64),
-      rocker: true,
-    },
-    style,
-  );
+/** From beside the other foot to where the recorded windup has it, behind and to the side. */
+const rockerStep = (recorded: Keys, lift: number): Keys => {
+  const [down, back] = [0.07, lift * 0.72];
+  const spot = recorded.find(([t]) => t >= back) as readonly number[];
+  const reach = (k: number): number[] => SET.footL.map((v, c) => lerp(v, spot[c + 1], k));
+  const middle = reach(0.55);
+  return [
+    key(0, SET.footL),
+    key(down, SET.footL),
+    [(down + back) / 2, middle[0], 0.07, middle[2], middle[3], 14],
+    ...recorded.filter(([t]) => t >= back),
+  ];
+};
 
-/** With runners on: a shorter, lower leg lift; about 1.3 s from first move to the plate. */
+export const pitchWindup: ClipBuilder = ({ style }) =>
+  delivery({
+    take: style < 0.5 ? "pitchA" : "pitchB",
+    lift: 0.6,
+    top: 1.12,
+    plant: 1.66,
+    release: 1.8,
+    land: 2.3,
+    end: 2.75,
+    kick: styled(style, 0.5, 0.66),
+    rocker: true,
+  });
+
+/** With runners on: straight from the set, a quicker and lower leg lift. */
 export const pitchStretch: ClipBuilder = ({ style }) =>
-  delivery(
-    {
-      lift: 0.06,
-      top: 0.34,
-      plant: 0.8,
-      release: 0.95,
-      end: 1.85,
-      kick: styled(style, 0.26, 0.4),
-      rocker: false,
-    },
-    style,
-  );
+  delivery({
+    take: style < 0.5 ? "pitchB" : "pitchA",
+    lift: 0.08,
+    top: 0.42,
+    plant: 0.88,
+    release: 1.02,
+    land: 1.52,
+    end: 1.97,
+    kick: styled(style, 0.26, 0.4),
+    rocker: false,
+  });
 
 /** From the fielding position back to standing tall. */
 export const pitchRecover: ClipBuilder = () => ({

@@ -35,6 +35,11 @@ const LIMBS: [BoneName, BoneName][] = [
   ["thigh_r", "calf_r"],
   ["calf_r", "foot_r"],
 ];
+/**
+ * A thrower's upper arm turns in its socket at 7,000 degrees a second, about 120 rad/s, the fastest
+ * any human joint moves (Fleisig et al. 1999). No other bone gets near it.
+ */
+const THROWS = /^(pitch_(windup|stretch)|catcher_throw|field_(throw|toss|pivot)|warmup_throw)$/;
 /** Sliding along the dirt is the point of these. */
 const SLIDES = new Set<MotionName>(["slide_feet", "slide_head", "field_dive"]);
 
@@ -68,6 +73,7 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
   it("moves continuously, within what joints can do", () => {
     let hand = 0;
     let turn = 0;
+    let shoulder = 0;
     for (let i = 1; i < moments.length; i += 1) {
       const [a, b] = [moments[i - 1], moments[i]];
       const dt = b.t - a.t;
@@ -77,12 +83,15 @@ describe.each(ALL_MOTIONS)("%s", (name) => {
       for (const bone of Object.keys(a.rotations) as BoneName[]) {
         // Toes snap flat within a frame or two of touching down.
         if (bone.startsWith("ball")) continue;
-        turn = Math.max(turn, angleBetween(a.rotations[bone], b.rotations[bone]) / dt);
+        const rate = angleBetween(a.rotations[bone], b.rotations[bone]) / dt;
+        if (bone === "upperarm_r" && THROWS.test(name)) shoulder = Math.max(shoulder, rate);
+        else turn = Math.max(turn, rate);
       }
     }
     // A hard throw moves the wrist at about 25-30 m/s; a joint that flips turns at hundreds of rad/s.
     expect(hand).toBeLessThan(32);
     expect(turn).toBeLessThan(45);
+    expect(shoulder).toBeLessThan(80);
   });
 
   it("never bends a knee backward or sinks into the ground", () => {
