@@ -13,8 +13,9 @@ def key_of(text):
     return re.sub(r"[^a-z0-9']+", " ", text.lower().replace("’", "'")).strip()
 
 
-# Lines that name a player, a team or a city. The game does not save them all on a device.
-NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|(that's a base hit|base hit|a single|double|a two base hit) for [\w']+|home run [\w']+|the throw gets [\w']+ at first|(?!everybody|nobody)[\w']+ (is on with a (base hit|single)|is aboard|goes down on strikes|strikes out|is out on strikes|is retired)|the .+ (lead it|win it|are coming to bat)|it's baseball in .+)$")
+# Lines that name a player, a team, a city or a spot in the order. No game needs them all, so they
+# are not all saved on a device.
+NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|(that's a base hit|base hit|a single|double|a two base hit) for [\w']+|home run [\w']+|the throw gets [\w']+ at first|(?!everybody|nobody)[\w']+ (is on with a (base hit|single)|is aboard|goes down on strikes|strikes out|is out on strikes|is retired)|the .+ (lead it|win it|are coming to bat)|it's baseball in .+|here's the batting order for the (?!visitors|home team).+|(leading off|batting \w+) the .+)$")
 
 
 def main():
@@ -36,7 +37,10 @@ def main():
         best = min(rows, key=lambda r: abs(r["pitch"][0] - usual[speaker, r["text"].endswith("!")]))
         manifest["clips"][speaker][key] = best["file"]
         shutil.copy(f"{clips}/{best['file']}.mp3", new); size += best["bytes"]; seconds += best["seconds"]
-    manifest["names"] = sorted({f for k, f in manifest["clips"]["play_by_play"].items() if NAMING.match(k)})
+    said = manifest["clips"]["play_by_play"]
+    # In a batting order a player is only a surname, which looks like any other word.
+    surnames = {k.split()[-1] for k in said if re.match(r"(here's|here comes) [\w']+$", k)}
+    manifest["names"] = sorted({f for k, f in said.items() if NAMING.match(k) or k in surnames})
     json.dump(manifest, open(f"{new}/manifest.json", "w"), indent=0, sort_keys=True)
     shutil.rmtree(out, ignore_errors=True); os.replace(new, out)
     print(f"{len(takes)} lines, {size / 1e6:.2f} MB, {seconds / 60:.1f} minutes, usual pitch {usual}")
