@@ -122,6 +122,8 @@ describe("useGameHistorySync", () => {
       await waitFor(() => expect(order).toEqual(["store", "store", "count", "settle"]));
       expect(vi.mocked(GameHistoryStore.commitCompletedGame).mock.lastCall?.[1]).toMatchObject({
         schemaVersion: 2,
+        // Counted again later, it must be found to be the same run.
+        rngState: null,
       });
     });
 

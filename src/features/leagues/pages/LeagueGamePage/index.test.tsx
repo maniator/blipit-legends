@@ -20,6 +20,7 @@ vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({
   continueLeagueGame: vi.fn(),
   keptLeagueGame: vi.fn(),
 }));
+vi.mock("@feat/leagues/storage/seasonGameProgress", () => ({ noteKeptEngineGames: vi.fn() }));
 vi.mock("@feat/leagues/utils/leagueGame", () => ({
   loadLeagueGame: vi.fn(),
   loadStarterChoices: vi.fn(),

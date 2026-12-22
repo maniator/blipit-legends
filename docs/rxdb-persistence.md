@@ -74,7 +74,7 @@ All 13 are registered in `src/storage/db.ts`. Each schema lives with its feature
 | `seasonTeams`       | One per team in a season (`SeasonTeamRecord`), with its roster as it was when the season began.                                                                                                                                                       | 0              |
 | `seasonGames`       | One per scheduled or played league game (`SeasonGameRecord`).                                                                                                                                                                                         | 0              |
 | `seasonPlayerState` | How tired each pitcher is in a season (`SeasonPlayerStateRecord`), keyed `${seasonId}:${seasonTeamId}:${playerId}`.                                                                                                                                   | 0              |
-| `engineGames`       | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result. Exhibition games only, so far.                                                                                                                             | 0              |
+| `engineGames`       | One game on the new engine (`EngineGameRecord`), from the first pitch to the final result.                                                                                                                                                            | 0              |
 | `engineEvents`      | The events of one finished half inning of such a game (`EngineEventsRecord`), keyed `${gameId}:${inning}:${batting}`.                                                                                                                                 | 0              |
 
 `TeamWithRoster` is a team with its players put back together (`populateRoster`). It is what the app works with. The players are never stored in the team's own record.
@@ -97,13 +97,17 @@ Use `makeSaveStore(getDbFn)` to create an isolated instance for tests.
 
 ### Games on the new engine
 
-`src/features/engineGames/` stores them. `engineAdapter/keeper.ts` connects it to the engine, and the `useNewGameKeeper` hook to the screens. League games still play on today's engine.
+`src/features/engineGames/` stores them. `engineAdapter/keeper.ts` connects it to the engine, and the `useNewGameKeeper` hook to the screens.
 
 - `SaveStore` lists, deletes, exports and imports the saves of both engines, and its limit of three counts them together. Such a save has `onNewEngine: true` (`engineSaves.ts`). That file is part of the first download, so it must not import the engine.
 - A game has one record, which is also its save. `useRxdbGameSync` writes nothing for it.
 - `body.app` is what only the app knows: the save's name, the setup with the manager's settings, and `view`, the `State` that the screens showed. It is written with every state, so the two never disagree.
 - An answer is stored first and played after that (`answered` and `goOn` in `context/newEngine.ts`).
 - A result is stored, counted and only then settled. Finished games and stat rows from this engine have `schemaVersion` 2. Counting holds on to the keeper of the game that ended, because another game may be on screen by then.
+- A league game has the id of its scheduled game and `seasonGameId` set, whatever that id looks like. It is on no list of saves and takes the place of none.
+  - The season's pages find it by its note in `localStorage` (`seasonGameProgress.ts`), written at every half inning and when the page goes away. `noteKeptEngineGames` writes the note again if only the database has the game.
+  - At its end `countLeagueGame` stores the stats and then the result, from which the season moves on. Opening a league page does the same for a game that was over when the app closed (`finishNewEngineGame.ts`).
+  - Skipped games aren't stored here: `runHeadlessGame` plays them with `runNewEngineGameSim` and keeps the result and stats, as for today's engine.
 - When the page goes away, the exact position also goes to `gameLeft` in `sessionStorage`, as for today's games. `openStored` takes whichever of the two is further along, and the other one if that is damaged.
 
 - `EngineGameStore` creates, keeps, opens, settles and deletes games. `body.game` is what the engine's `saveGame` returned. **Only `openSaved` may look inside its `snapshot`.** Lists and counts use the record's own fields or `body.game.book`.
