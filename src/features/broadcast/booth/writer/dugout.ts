@@ -10,7 +10,7 @@ import * as BREAK from "./phrases/breaks";
 import { MANAGER_STORY } from "./phrases/managerMoves";
 import { once, react } from "./react";
 import type { Tokens } from "./tokens";
-import { flag, teamTokens, viewTokens } from "./tokens";
+import { BASE_WORDS, flag, teamTokens, viewTokens } from "./tokens";
 import { buildView } from "./view";
 import { plural, secondsFor, spell } from "./words";
 
@@ -78,6 +78,7 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
   const incoming = spokenPlayer(event.after, team, inId);
   const outgoing = spokenPlayer(before, team, outId);
   const pitching = event.kind === "pitching_change";
+  const speedOf = (id: string) => before.playerOverrides[team]?.[id]?.speedMod ?? 0;
   if (event.kind === "pinch_hitter") deck.tell(pinchHitter(inId));
   const tokens: Tokens = {
     ...viewTokens(buildView(event.after)),
@@ -86,6 +87,8 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
     inFull: incoming.named ? incoming.full : undefined,
     out: outgoing.named ? outgoing.short : undefined,
     ifUnnamed: flag(!incoming.named),
+    atBase: event.kind === "pinch_runner" ? BASE_WORDS[event.base] : undefined,
+    ifFaster: flag(speedOf(inId) > speedOf(outId)),
     thrown: ks && ks.pitchesThrown > 1 ? spell(ks.pitchesThrown) : undefined,
     ks: ks && ks.strikeoutsRecorded > 0 ? plural(ks.strikeoutsRecorded, "strikeout") : undefined,
   };

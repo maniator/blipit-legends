@@ -161,7 +161,8 @@ const exitSeconds = (player: StagePlayer): number => {
   return metres / (metres > 20 ? JOG : 2.4);
 };
 
-const sendOff = (
+/** Walks someone who has nothing left to do here to their dugout. */
+export const sendOff = (
   draft: ScriptDraft,
   player: StagePlayer,
   { index, gone }: { index: number; gone: number },

@@ -8,6 +8,7 @@ import type {
   SubstitutionEvent,
 } from "@feat/gameplay/context/playEvents";
 
+import { sendOff } from "./assemble";
 import { besideBag, headIn } from "./baserunning";
 import { battingSide } from "./cast";
 import type { ScriptDraft } from "./scriptDraft";
@@ -25,7 +26,8 @@ const LENGTH: Record<Shown, { change: number; pinch: number; shift: number }> = 
 /** Puts people where the last script left them, or at their posts if there was none. */
 export const holdStage = (draft: ScriptDraft, event: PlayEvent, stage: Stage | null): void => {
   const cast = castFor(event.before);
-  const origins = stage && matchStage(cast, stage).origins;
+  const matched = stage && matchStage(cast, stage);
+  const origins = matched?.origins;
   for (const member of cast) {
     const was = origins?.get(member.role);
     const away = stage && !was;
@@ -36,6 +38,10 @@ export const holdStage = (draft: ScriptDraft, event: PlayEvent, stage: Stage | n
       idle: "stand",
     });
   }
+  // Whoever was still on the way off keeps walking.
+  matched?.leaving
+    .filter(({ role }) => !role.startsWith("bench_"))
+    .forEach((player, index) => sendOff(draft, player, { index, gone: Infinity }));
 };
 
 /** A reliever jogs in from the bullpen as the old pitcher walks off. */
@@ -114,7 +120,7 @@ export const pinchHit = (draft: ScriptDraft, event: SubstitutionEvent, pacing: S
 const JOG_OUT: Record<Shown, { longest: number; speed: number; after: number }> = {
   realistic: { longest: 10, speed: 4.6, after: 1.4 },
   brisk: { longest: 4.6, speed: 4.8, after: 0.7 },
-  fast: { longest: 1.8, speed: 4.4, after: 0.3 },
+  fast: { longest: 2.6, speed: 4.4, after: 1 },
 };
 /** Metres two people keep between them as one takes the other's place. */
 const ELBOW_ROOM = 1.3;
@@ -127,6 +133,7 @@ const between = (from: GroundPoint, to: GroundPoint, share: number): GroundPoint
 /** The point at which to step round someone standing on the way, if anyone is. */
 const stepRound = (from: GroundPoint, to: GroundPoint, standing: GroundPoint): GroundPoint[] => {
   const metres = distance(from, to);
+  if (metres < ELBOW_ROOM) return [];
   const [dx, dz] = [(to[0] - from[0]) / metres, (to[1] - from[1]) / metres];
   const [x, z] = [standing[0] - from[0], standing[1] - from[1]];
   const aside = x * dz - z * dx;
@@ -162,11 +169,16 @@ export const pinchRun = (draft: ScriptDraft, event: PinchRunnerEvent, pacing: Sh
     idle: "stand",
   });
   runner.go({ t0: 0, t1: arrive, via: [spot], yaw: yawToward(spot, [0, -14]) });
-  const off = [...stepRound(held, dugout, spot), dugout];
-  old.face(arrive * 0.4, off[0]);
-  const t1 = arrive + 0.2 + distance(held, dugout) / 3.6;
-  old.go({ t0: arrive + 0.2, t1, via: off });
-  old.hide(t1);
+  if (distance(held, dugout) < ELBOW_ROOM) {
+    // Put on second for extra innings straight from the dugout: nobody ever saw them go out.
+    old.hide(0);
+  } else {
+    const off = [...stepRound(held, dugout, spot), dugout];
+    const t1 = arrive + 0.2 + distance(held, dugout) / 3.6;
+    old.face(arrive * 0.4, off[0]);
+    old.go({ t0: arrive + 0.2, t1, via: off });
+    old.hide(t1);
+  }
   const seen = share === 1 && pacing !== "fast";
   if (seen) draft.shot({ t: 0, kind: "dugout", subject: "relief" });
   draft.shot({ t: seen ? arrive * 0.4 : 0, kind: "runner", subject: "relief" });

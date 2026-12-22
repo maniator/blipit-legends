@@ -77,18 +77,21 @@ export const PINCH_HITTER_COLOR = [
   "Fresh legs, fresh eyes. {pitcher} hasn't seen this bat today.",
 ];
 export const PINCH_RUNNER = [
-  "We've got a pinch-runner. {inFull} will run for {out}.",
-  "{team} go{team:es} to the bench for some speed. {inFull}, running for {out}.",
+  "We've got a pinch-runner. {inFull} will run for {out} at {atBase}.",
+  "{team} go{team:es} to the bench. {inFull}, running for {out} at {atBase}.",
+  "{ifFaster}{team} want{team:s} more speed at {atBase}. {inFull} will run for {out}.",
   "{out} is coming out of the game. {inFull} will run.",
-  "{inFull} will pinch-run.",
+  "{inFull} will pinch-run at {atBase}.",
   "{inShort} will pinch-run.",
-  "{ifUnnamed}{team} go{team:es} to the bench for a pinch-runner.",
+  "{ifUnnamed}{team} go{team:es} to the bench for a pinch-runner at {atBase}.",
   "We've got a pinch-runner.",
 ];
+/** Any bench player may be sent in, so only the first two speak of speed. */
 export const PINCH_RUNNER_COLOR = [
-  "Fresh legs, Walt. That can be the difference between a close play and a run.",
-  "You don't make that move to stand still. {pitcher} has to keep an eye on that runner now.",
-  "It costs you a bat later on, but this is when you want the speed.",
+  "{ifFaster}That's speed, Walt. It can be the difference between out at the plate and a run.",
+  "{ifFaster}You don't make that move to stand still. {pitcher} has to keep an eye on that runner now.",
+  "Once you come out, you're out. That's a move you only get to make once.",
+  "That's a cold start, Walt. You sit all game, and then you have to be ready to run.",
 ];
 export const SHIFT_ON = [
   "The defense is on the move. {field} {field:are} putting on the shift.",

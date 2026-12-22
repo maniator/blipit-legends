@@ -126,3 +126,38 @@ describe.each(PACES)("a pinch runner, %s", (pacing) => {
     expect(revealAt).toBeLessThan(duration);
   });
 });
+
+const finite = ({ actors }: PlayScript) =>
+  actors.every(({ path }) => path.every(({ at }) => at.every(Number.isFinite)));
+
+it("copes with an extra-innings runner nobody saw take the base", () => {
+  const { event } = changes.find((change) => change.event.base === 1)!;
+  // Everyone but the runner is on the field when the inning starts.
+  const { players, holder } = stageAfter(buildPlayScript(event, { stage: null, pacing: "fast" }));
+  const missing = [event.inId, event.outId];
+  const stage = { holder, players: players.filter((p) => !missing.includes(p.playerId ?? "")) };
+  for (const pacing of PACES) {
+    const script = buildPlayScript(event, { stage, pacing });
+    expect(finite(script), pacing).toBe(true);
+    expect(who(script, event.outId).visible[1], pacing).toBe(0);
+  }
+});
+
+it.each(PACES)(
+  "a runner on the way off is not dropped when another change follows, %s",
+  (pacing) => {
+    for (const change of changes) {
+      const first = film(change, pacing);
+      const again = runFor(change.event, change.event.base === 0 ? 1 : change.event.base);
+      const { after } = change.event;
+      const shift = { ...change.event, before: after, kind: "defensive_shift" as const, on: false };
+      const second = again ?? shift;
+      const script = buildPlayScript(second, { stage: stageAfter(first), pacing });
+      const leaving = who(script, change.event.outId);
+      const last = sampleRoot(who(first, change.event.outId), first.duration).at;
+      expect(leaving?.role, nameOf(change)).toMatch(/^exit_/);
+      expect(distance(sampleRoot(leaving, 0).at, last), nameOf(change)).toBeLessThan(0.3);
+      expect(finite(script)).toBe(true);
+    }
+  },
+);

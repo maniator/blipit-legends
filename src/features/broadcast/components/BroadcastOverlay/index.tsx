@@ -112,6 +112,16 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   React.useEffect(() => {
     if (openings > 0) closeRef.current?.focus({ preventScroll: true });
   }, [openings]);
+  const transportRef = React.useRef<HTMLDivElement>(null);
+  const afterSubstitution = () => {
+    // Paused, several changes in a row are likely. Otherwise the game goes on, with the decision
+    // that waits in front.
+    if (playback.paused) return;
+    setOpenedOver(null);
+    // On upright phones the panel would hide the new player, and the card that names them.
+    const bar = transportRef.current;
+    if (bar && getComputedStyle(bar).visibility === "hidden") setPanel(null);
+  };
   const open = panel !== null;
   React.useEffect(() => {
     if (!open && openerRef.current instanceof HTMLElement)
@@ -196,11 +206,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                 />
               )}
               {panel === "manager" && (
-                <ManagerPanel
-                  manager={manager}
-                  // The game waits for the decision, unless it is paused for several changes.
-                  onSubstituted={() => !playback.paused && setOpenedOver(null)}
-                />
+                <ManagerPanel manager={manager} onSubstituted={afterSubstitution} />
               )}
             </Panel>
           )}
@@ -215,6 +221,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           <Caption role="alert">This browser could not open the floating window.</Caption>
         )}
         <TransportSlot
+          ref={transportRef}
           $idle={controlsIdle}
           $deciding={deciding}
           $covered={inFront}
