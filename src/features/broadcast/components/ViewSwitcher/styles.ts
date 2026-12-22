@@ -59,6 +59,10 @@ export const LongLabel = styled.span`
   }
 `;
 
+export const Beta = styled.span`
+  font-weight: 400;
+`;
+
 export const Reason = styled.p`
   margin: ${({ theme }) => theme.spacing.xs} 0 0;
   color: ${({ theme }) => theme.colors.textMuted};
