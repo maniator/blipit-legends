@@ -92,10 +92,12 @@ older engine have none of this. None of it changes the game, and the same game h
   (`plate_zone`), the pitch slowly on its way, then a still of a few seconds at the zone. First the
   announcers say what they thought, then what the picture shows. Close calls that end an at-bat
   always get one, other close calls now and then, and so does a third strike swung at far off the
-  plate. About 14 a game; Brisk keeps the ones that ended an at-bat.
+  plate. About 14 a game; Brisk keeps the ones that ended an at-bat. A call whose replay is not
+  shown (at Fast speed, or with replays off) gets the glance instead.
 
 Unlike other replays this one doesn't wait for the play to end: about two seconds after the call the
-picture cuts away, and the play goes on unseen. The rules above hold for it too: a manager's
+picture cuts away, and the play goes on unseen, but the game only takes note of its end once the
+replay is over, so no question to the manager can come up in the middle of one. The rules above hold for it too: a manager's
 decision comes first, and any press ends it. The zone belongs to the directed television cameras,
 so a viewer in a seat or with a camera of their own never sees it.
 
