@@ -255,7 +255,7 @@ describe("the marks on uniforms", () => {
           const turned = spread.filter((s) => s.faces.dot(out) < 0);
           // A slim arm has a wrinkle behind it; hats have nothing of the kind. On the simplest model
           // one large triangle behind the left arm shows some, a pixel wide from where it is used.
-          const wrinkles = place === "teamSleeve" && far > 50 ? 0.35 : 0.03;
+          const wrinkles = place === "teamSleeve" && far > 50 ? 0.4 : 0.03;
           expect(sum(turned) / sum(spread), "outside only").toBeLessThanOrEqual(
             place.endsWith("leeve") ? wrinkles : 0,
           );

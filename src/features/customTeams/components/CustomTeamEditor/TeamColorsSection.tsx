@@ -11,7 +11,7 @@ import {
 
 import type { TeamColors } from "@storage/types";
 
-import type { EditorAction, EditorState } from "./editorState";
+import { type EditorAction, type EditorState, logoChoiceOf } from "./editorState";
 import { FieldHint, FormSection, GenerateBtn, SectionHeading } from "./styles";
 import {
   ColorFieldset,
@@ -111,7 +111,7 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({
   const paleMain = road.jersey !== colors.primary;
   const letters = (state.abbreviation.trim() || "BL").toUpperCase();
   const player = state.lineup[0]?.name.trim().split(/\s+/).pop() || "Blipit";
-  const logo = state.mascot === undefined ? undefined : { mascot: state.mascot };
+  const logo = logoChoiceOf(state);
   const setColors = (change: Partial<TeamColors>) =>
     dispatch({ type: "SET_COLORS", colors: { ...colors, ...change } });
 

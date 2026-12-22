@@ -32,8 +32,8 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   const [status, setStatus] = React.useState<Status>("loading");
   const [degrees, setDegrees] = React.useState(0);
   const { primary, secondary } = colors;
-  const { id, name, city } = logo;
-  const mascot = logo.logo?.mascot;
+  // As text, because the editor makes a new object with every key typed.
+  const logoText = JSON.stringify(logo);
 
   React.useEffect(() => {
     const host = holder.current;
@@ -83,12 +83,12 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     if (!scene) return;
     // New uniforms take a moment to make, so wait until typing or dragging a color pauses.
     const timer = setTimeout(() => {
-      const team = { id, name, city, logo: mascot ? { mascot } : undefined };
+      const team = JSON.parse(logoText) as UniformTeam["logo"];
       scene.dress({ colors: { primary, secondary }, abbreviation, player, logo: team });
       setStatus("ready");
     }, 250);
     return () => clearTimeout(timer);
-  }, [scene, primary, secondary, abbreviation, player, id, name, city, mascot]);
+  }, [scene, primary, secondary, abbreviation, player, logoText]);
   React.useEffect(() => scene?.turn(degrees * RADIANS), [scene, degrees]);
 
   const drag = (event: React.PointerEvent) => {

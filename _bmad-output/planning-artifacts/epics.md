@@ -1273,7 +1273,7 @@ The owner on 2026-12-22 asked how a new season's teams get their colors, and agr
 
 The owner on 2026-12-22: "should it generate some sort of team logo". Out of five styles they chose mascots, with a decorated letter on caps.
 
-- **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot. Uploading a picture is not part of it.
+- **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot, or take the logo off the 3D uniforms. Uploading a picture is not part of it.
 - **Pull request:** [#464](https://github.com/maniator/blipit-legends/pull/464)
 
 ## Epic 22: Project tools and older open work

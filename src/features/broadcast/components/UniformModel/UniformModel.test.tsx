@@ -41,7 +41,7 @@ describe("UniformModel", () => {
     }
     // The same logo in a new object is nothing new.
     rerender(<UniformModel {...team} logo={{ ...team.logo, logo: undefined }} />);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     expect(scene.dress).toHaveBeenCalledTimes(3);
   });
 
@@ -75,7 +75,7 @@ describe("UniformModel", () => {
     fireEvent(container.querySelector("canvas")!, new Event("webglcontextlost"));
     // Picking another color must not bring back an empty picture.
     rerender(<UniformModel {...team} abbreviation="NEW" />);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     expect(scene.dress).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });

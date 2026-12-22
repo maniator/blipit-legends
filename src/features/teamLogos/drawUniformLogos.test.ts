@@ -27,6 +27,11 @@ describe("drawUniformLogos", () => {
     expect(mascot).not.toContain(logo.colors.primary);
   });
 
+  it("draws nothing for a team that took its logo off the uniforms", async () => {
+    const plain = { ...logo, logo: { mascot: "fox", hiddenOnUniforms: true } as const };
+    expect(await drawUniformLogos({ ...field, logo: plain })).toBeNull();
+  });
+
   it("draws nothing for a team that isn't saved", async () => {
     expect(await drawUniformLogos(field)).toBeNull();
   });

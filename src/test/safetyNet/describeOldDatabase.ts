@@ -11,7 +11,7 @@
  * fix the code. If a change renames or replaces a field on purpose, translate the recorded rows here,
  * in the same pull request, and leave the recordings alone.
  */
-import { isShirtNumber } from "@blipit/league";
+import { finalGameNumber, hasPlayoffs, isShirtNumber } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
@@ -217,21 +217,25 @@ export function describeOldDatabase(name: string): void {
       "can finish its league",
       async () => {
         const { id } = (await LeagueStore.getActiveSeason())!;
-        const games = await LeagueStore.getSeasonGames(id);
-        const days = new Set(games.map((game) => game.gameDay)).size;
-        for (let day = 0; day < days; day++) await LeagueStore.simulateNextDay(id);
+        const planned = await LeagueStore.getSeasonGames(id);
+        await LeagueStore.playAhead({ seasonId: id, withPlayoffs: true });
 
         const season = await (await getDb()).seasons.findOne(id).exec();
         const finished = await LeagueStore.getSeasonGames(id, "completed");
         const teams = await LeagueStore.getSeasonTeams(id);
+        const finals = finished.filter((game) => finalGameNumber(game) !== null);
+        const decider = finals.sort((a, b) => a.gameDay - b.gameDay).at(-1);
+        // The winner of the final's last game, or first place in seasons without a final.
         const [champion] = deriveStandings(
-          finished,
+          decider ? [{ ...decider, id: "decider" }] : finished,
           teams.map((team) => team.id),
           season!.rulesetVersion,
         );
+        expect(finals.length > 0, "a final only where one is planned").toBe(hasPlayoffs(season!));
+        expect(finished.length - finals.length).toBeGreaterThanOrEqual(planned.length);
         expect(season?.status).toBe("complete");
         expect(season?.championTeamId).toBe(champion.seasonTeamId);
-        expect(finished).toHaveLength(games.length);
+        expect(finished).toHaveLength((await LeagueStore.getSeasonGames(id)).length);
       },
       TIMEOUT_MS,
     );

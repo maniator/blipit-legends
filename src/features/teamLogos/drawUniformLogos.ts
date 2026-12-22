@@ -8,9 +8,9 @@ interface UniformLook {
   secondary: string;
 }
 
-/** The mascot for a team's sleeves and the letter for its caps, as SVG. */
+/** The mascot for a team's sleeves and the letter for its caps, as SVG. Null for plain uniforms. */
 export const drawUniformLogos = async ({ logo, primary, secondary }: UniformLook) => {
-  if (!logo) return null;
+  if (!logo || logo.logo?.hiddenOnUniforms) return null;
   const { drawCapLetter, drawMascot } = await import("./art");
   const team = logoTeamOf({ ...logo, colors: { primary, secondary } });
   return { mascot: drawMascot(team, "full"), letter: drawCapLetter(team) };
