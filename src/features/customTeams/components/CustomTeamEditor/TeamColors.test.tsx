@@ -191,6 +191,17 @@ describe("team colors in the editor", () => {
     );
   });
 
+  it("gives a generated team back the colors it came with", () => {
+    const colors = { primary: "#4b2a7b", secondary: "#ffd700" };
+    const autogen = { version: 1, theme: "mix", parity: "mixed", baseSeed: "s" } as const;
+    show({ ...team, colors, autogen });
+    const undo = screen.getByRole("button", { name: "Undo color change" });
+    expect(undo.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(swatch("main", "Crimson"));
+    fireEvent.click(undo);
+    expect(swatch("main", "Purple").checked).toBe(true);
+  });
+
   it.each(["Crimson", "Forest green"])("says when a %s accent can't be read", (accent) => {
     show({ ...team, colors: { primary: "#9d1c2b", secondary: "#f0b323" } });
     expect(screen.queryByText(/hard to read/)).toBeNull();

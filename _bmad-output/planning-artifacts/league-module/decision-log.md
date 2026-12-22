@@ -1,16 +1,18 @@
 # Decision log: teams, saves, leagues and stats
 
-Every decision behind [the requirements](prd.md), with its reason. All on 2026-12-21, Eastern time. "Party" is the swarm Naftali asked for: Winston (architect), Link (developer), Buck (baseball), Samus (game designer), John (product manager) and the Edge Case Hunter, in two rounds.
+Every decision behind [the requirements](prd.md), with its reason. All on 2026-12-21 unless a row says otherwise, Eastern time. "Party" is the swarm Naftali asked for: Winston (architect), Link (developer), Buck (baseball), Samus (game designer), John (product manager) and the Edge Case Hunter, in two rounds.
 
 ## From Naftali
 
-| #   | Decision                                                                                                                                                                                                                                         | Where                  |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
-| N1  | The engine is the gameplay. Teams, stats and leagues feed it, and get their own requirements and module in the monorepo                                                                                                                          | Project chat, 8:36 PM  |
-| N2  | It covers teams, saves, leagues and stats and how they link. It may be one module or several, decided by a swarm                                                                                                                                 | Project chat           |
-| N3  | Future league plans in the backlog are to be considered                                                                                                                                                                                          | Project chat           |
-| N4  | A begun league game can't be restarted; starters rotate; watched games tire pitchers. New seasons only: tired pitchers do worse, head-to-head before run difference then a coin flip on screen, even home games, pitchers bat when the DH is off | Project chat, 8:34 PM  |
-| N5  | A two-team final comes first, before injuries and before a four-team playoff                                                                                                                                                                     | Decision card, 8:56 PM |
+| #   | Decision                                                                                                                                                                                                                                         | Where                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| N1  | The engine is the gameplay. Teams, stats and leagues feed it, and get their own requirements and module in the monorepo                                                                                                                          | Project chat, 8:36 PM                           |
+| N2  | It covers teams, saves, leagues and stats and how they link. It may be one module or several, decided by a swarm                                                                                                                                 | Project chat                                    |
+| N3  | Future league plans in the backlog are to be considered                                                                                                                                                                                          | Project chat                                    |
+| N4  | A begun league game can't be restarted; starters rotate; watched games tire pitchers. New seasons only: tired pitchers do worse, head-to-head before run difference then a coin flip on screen, even home games, pitchers bat when the DH is off | Project chat, 8:34 PM                           |
+| N5  | A two-team final comes first, before injuries and before a four-team playoff                                                                                                                                                                     | Decision card, 8:56 PM                          |
+| N6  | Playoffs, longer seasons and 16 teams are built now, in parallel with the new engine, because the engine and leagues are different modules                                                                                                       | Project chat, 2026-12-22, 11:06 and 11:07 AM ET |
+| N7  | A league can be played for a second season with the same teams                                                                                                                                                                                   | Project chat, 2026-12-22, 10:49 AM ET           |
 
 ## From the party
 
