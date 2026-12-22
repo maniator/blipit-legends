@@ -162,7 +162,7 @@ Players keep apart at the dugout door and on a home run trot, and the catcher's 
 The owner on 2026-12-22: "The hands holding the bat look unnatural with fingers all over the place", and hands still clip through hips, gloves and bats.
 
 - **Done when:** Fingers wrap the handle in every stance, for left and right-handed batters. A test fails when a wrist bends past its limit. Over 20 full games, no hand, glove or bat goes deeper into a body than the limits in `ownBody.test.ts`. The owner has seen a new close-up of the stance they sent.
-- **Pull request:** [#388](https://github.com/maniator/blipit-legends/pull/388) for the hips
+- **Pull requests:** [#391](https://github.com/maniator/blipit-legends/pull/391), merged: a hand closes only on a ball that is there. [#388](https://github.com/maniator/blipit-legends/pull/388) for the hips
 
 ## Epic 13: A ballpark and picture that pass for television
 
@@ -590,7 +590,7 @@ Swaps only the part that plays one game. The settling written for 16.10 (`settle
 ### Story 18.10: Watched and managed season games on the new engine
 
 - **Done when:** FR-36 passes from all three ways back; FR-30 passes with watched, managed and skipped games mixed; a skipped and a watched game leave the same records (FR-27); season totals add up over 100 seasons (FR-31); a game abandoned in the seventh inning never counts (LG-15); a second tab can only look, and offers "Play here instead" (LG-16); two league games left halfway both resume; "Save current game" can't make a copy that counts its stats twice; a league game keeps its seed and season link after a reload; the clean-up of stuck games never touches it; watched games tire pitchers; the `@league` browser tests run on the new engine (FR-16 item 28 for watched games, item 42).
-- **Depends on:** 18.8, 18.9 and 22.4 (the league game page)
+- **Depends on:** 18.8 and 18.9
 
 ### Story 18.11: Real gloves, weather and errors reach the new engine
 
@@ -605,7 +605,7 @@ The rates of 18.2 and 18.3 were measured apart: 18.2 without the new fielders, 1
 
 - **Done when:** Each number in the table under "How real it must be" was read at its source page, with the date noted; 10,000 games between average teams are inside every row; shutouts, blowouts and one-run games have rows in that table too, with a source; stock, starter, generated and strong teams each keep strikeouts and walks in range; steals are offered to the teams that ship, and each 5-point band with 5,000 tries succeeds within 2 points of its forecast (FR-19).
 - **In parts:** check the source numbers, which can start today; pitch and contact; fielding; leads, running and steals. Lock each before the next
-- **Depends on:** 18.2, 18.3, 18.4, 18.11
+- **Depends on:** 18.3, 18.4, 18.11
 
 ### Story 18.13: Proof at full size
 
@@ -728,7 +728,7 @@ Release 7 of the PRD. Each part has its own condition:
 
 LG-1 to LG-4. A team in an active season is already safe (16.11). Today, deleting a team after its season leaves the season pointing at nothing, and a generated team whose players you edited can be used again as if it were new.
 
-- **Depends on:** 19.11. Refusing a season with a missing team comes earlier, with 22.4.
+- **Depends on:** 19.11. Refusing a season with a missing team is in (22.4).
 - **Done when:** A team that has played can be hidden and brought back but not erased. An edited generated team is never reused. A season doesn't start with a missing, doubled or too short team.
 
 ### Story 19.10: Finding your way in leagues
@@ -741,7 +741,6 @@ LG-26 and LG-27, what is left of League v1. "View teams" opens all teams instead
 
 Move teams, stats and season rules into `@blipit/league`, with no change in behavior (LG-N1, LG-N3, LG-N5).
 
-- **Depends on:** 22.4, so that nobody's open work is moved under them
 - **Done when:** The recorded results of 200 seeds match byte for byte, the import check fails on database, clock or screen code, and coverage is 94%.
 
 ### Story 19.12: Storage package
@@ -866,8 +865,8 @@ Reviews, checks and pull requests from before the 3D work.
 
 Bring over what is worth keeping from [#270](https://github.com/maniator/blipit-legends/pull/270), built again on today's code. The full list, with who builds what and what is left behind, is "Brought over from pull request 270" in the [new engine PRD](new-engine/prd.md), which arrives with [#387](https://github.com/maniator/blipit-legends/pull/387).
 
-- **Done when:** Each league game has its own address that leads back to its schedule. A reload resumes the game, a bookmark never starts one, and a game that can't be opened says why. Seasons can be named and renamed. A season with a missing team is refused. A manager notification opens the right page. Screen readers read the update banner properly. The owner has agreed to close 270.
-- **Pull request:** [#389](https://github.com/maniator/blipit-legends/pull/389)
+- **Done when:** Each league game has its own address that leads back to its schedule. A reload resumes the game, a bookmark never starts one, and a game that can't be opened says why. Seasons can be named and renamed. A season with a missing team is refused. A manager notification opens the right page. Screen readers read the update banner properly.
+- **Pull request:** [#389](https://github.com/maniator/blipit-legends/pull/389). #270 stays open until the owner agrees to close it
 
 ### Story 22.5: Dexie storage migration foundation
 

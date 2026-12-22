@@ -68,9 +68,3 @@ export const GameRowActions = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.xs};
 `;
-
-export const LaunchErrorMsg = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.textDanger};
-  margin: ${({ theme }) => theme.spacing.xs} 0 0;
-`;

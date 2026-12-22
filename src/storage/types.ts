@@ -142,3 +142,6 @@ export type GameLocationState = {
   pendingGameSetup: ExhibitionGameSetup | null;
   pendingLoadSave: SaveRecord | null;
 } | null;
+
+/** Location state of a league game's own page: what the player pressed to open it. */
+export type LeagueGameLocationState = { choice: "manage" | "watch" } | null;
