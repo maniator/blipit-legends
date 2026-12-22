@@ -403,8 +403,8 @@ development_status:
     description: "Story 18.3: After 18.1; uses the rules from 331"
 
   18-4-manager-mode-and-screens:
-    status: backlog
-    description: "Story 18.4: After 18.1"
+    status: review
+    description: "Story 18.4: PR 374; the steal chance is rechecked after 18.3"
 
   18-5-records-and-season-games:
     status: backlog
