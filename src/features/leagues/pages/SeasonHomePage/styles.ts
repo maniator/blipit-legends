@@ -2,6 +2,7 @@ import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 export const SeasonTitle = styled.h1`
+  overflow-wrap: anywhere;
   font-size: ${({ theme }) => theme.fontSizes.h1};
   color: ${({ theme }) => theme.colors.textPrimary};
   margin: 0 0 ${({ theme }) => theme.spacing.md};
