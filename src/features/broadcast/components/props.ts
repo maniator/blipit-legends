@@ -46,7 +46,7 @@ export interface PictureControls {
 
 /** Watching from the stands. */
 export interface SeatControls {
-  /** A panel covers the lower half of an upright picture, or no longer does. */
+  /** The seat map is open, which on a narrow stage covers the lower half of the picture. */
   onCover: (covered: boolean) => void;
   onLook: (at: "play" | "screen") => void;
   attention: () => Attention;

@@ -25,6 +25,8 @@ const STEP = 1.25;
 const TURN = 0.06;
 /** Pixels a finger may wander and still be a tap, which must not stop the view from following. */
 const TAP = 8;
+/** On stages up to this wide, a panel lies over the lower half (`cq.narrow`). */
+const NARROW = 640;
 const KEYS_HELP =
   "Your view of the ballpark. Arrow keys look around, plus and minus zoom, Home goes back to the play.";
 
@@ -43,7 +45,7 @@ export class SeatCamera {
   private readonly before: { tabIndex: number; touch: string; hidden: string | null };
   /** False while the television cameras have the picture, as in a replay. */
   private active = true;
-  /** Something covers the lower half of an upright picture, such as the seat map. */
+  /** A panel is open, which on a narrow stage covers the lower half of the picture. */
   covered = false;
   attention: Attention = "play";
 
@@ -96,6 +98,7 @@ export class SeatCamera {
    */
   update(ball: Vec3 | null, dt: number, running = false): void {
     const { aspect } = this.camera;
+    const { zoom } = this;
     const usual = lensFor(this.eye, aspect, 1);
     let wanted = { gaze: this.gaze, fov: usual };
     if (this.attention === "screen") {
@@ -107,11 +110,12 @@ export class SeatCamera {
     } else if (this.attention === "play")
       wanted =
         ball && !this.still
-          ? followBall(this.eye, ball, { fov: usual, aspect })
-          : awaitPitch(this.eye, aspect);
+          ? followBall(this.eye, ball, { fov: usual, aspect, zoom })
+          : awaitPitch(this.eye, { aspect, zoom });
     // With motion turned off the view holds still, so it has to suit the pitch and the play.
     if (this.attention === "play" && (this.still || running)) wanted.fov = usual;
-    if (this.covered) wanted.gaze = aboveCover(wanted.gaze, wanted.fov, aspect);
+    if (this.covered && this.canvas.clientWidth <= NARROW)
+      wanted.gaze = aboveCover(wanted.gaze, { fov: wanted.fov, aspect, zoom });
     const atOnce = this.jump || this.still;
     if (this.attention !== "own")
       this.gaze = atOnce ? wanted.gaze : drift(this.gaze, wanted.gaze, dt);

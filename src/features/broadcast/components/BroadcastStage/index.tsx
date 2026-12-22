@@ -103,6 +103,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       },
       seq,
     );
+    created.setFromStands(settings.watching === "seat");
     const { inning, atBat: battingTeam } = live;
     created.standBy({ kind: "session", seq, before: live, after: live, inning, battingTeam });
     return created;

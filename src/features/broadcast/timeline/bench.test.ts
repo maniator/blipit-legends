@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
+import type { Stage } from "./stage";
+import { stageAfter } from "./stage";
 import type { PlayScript } from "./types";
 
 const { events } = playGame(11);
@@ -23,6 +25,33 @@ describe("the dugouts", () => {
           expect(visible![1]).toBeGreaterThan(script.duration);
         }
       }
+    }
+  });
+
+  it("keep their people from one pitch to the next", () => {
+    let stage: Stage | null = null;
+    let before: PlayScript | null = null;
+    const seats = (script: PlayScript) =>
+      new Map(
+        script.actors.flatMap(({ role, playerId }) =>
+          role.startsWith("bench_") && playerId ? [[role, playerId]] : [],
+        ),
+      );
+    for (const event of events.filter(({ kind }) => kind !== "session").slice(0, 150)) {
+      const script = buildPlayScript(event, { stage, pacing: "realistic", fromStands: true });
+      const sitting = before && seats(before);
+      const left = script.actors.filter(({ role }) => role.startsWith("exit_"));
+      expect(left.filter(({ playerId }) => [...(sitting?.values() ?? [])].includes(playerId!)))
+        // Nobody who was sitting gets up to walk off.
+        .toEqual([]);
+      const batter = event.before.batterIndex.join();
+      const same =
+        before?.event.before.batterIndex.join() === batter && event.inning === before.event.inning;
+      // Somebody back from the field may still fill an empty place.
+      if (sitting && same)
+        for (const [role, id] of sitting) expect(seats(script).get(role)).toBe(id);
+      before = script;
+      stage = stageAfter(script);
     }
   });
 
