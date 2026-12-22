@@ -24,7 +24,7 @@ describe("bestGames", () => {
     const comeback = game("comeback", nine(4), nine(0, 0, 5));
     const marathon = game("marathon", [...nine(), 0, 1], [...nine(), 0, 0]);
     const rout = game("rout", nine(12), nine(1));
-    const slugfest = game("slugfest", nine(2, 9), nine(3, 9));
+    const slugfest = game("slugfest", nine(2, 2, 2, 2), nine(3, 3, 2, 2));
     expect(kinds([rout, slugfest, marathon, comeback])).toEqual([
       "comeback comeback",
       "longest marathon",
