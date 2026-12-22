@@ -82,3 +82,9 @@ export const hypot = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 export const clamp = (x: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, x));
 export const radians = (degrees: number): number => (degrees * PI) / 180;
+
+/** Kept to this many decimals, so a save isn't full of digits nobody can see. Never -0. */
+export const keep = (x: number, decimals: number): number => {
+  const by = [1, 10, 100, 1000, 10000][decimals]!;
+  return Math.round(x * by) / by + 0;
+};
