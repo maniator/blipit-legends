@@ -169,7 +169,7 @@ const BAGS: readonly GroundPoint[] = [
 /** The bags a runner goes over, where a foot has to come down. */
 const touchesOf = (track: ActorTrack, seg: ActorSegment, until: number): Touch[] => {
   if (track.role !== "batter" && !track.role.startsWith("runner")) return [];
-  const scale = heightScaleOf(track.playerId);
+  const scale = track.physique.height;
   const table = travelTable(track);
   const touches = BAGS.flatMap((bag): Touch[] => {
     let miss = NEAR_BAG;
