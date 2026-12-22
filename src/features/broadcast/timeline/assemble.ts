@@ -193,6 +193,8 @@ const SETTLE = 1.1;
 
 /** Stepping into the box and digging in, with a moment to square up to the plate first. */
 const STEP_IN = getMotionInfo("bat_step_in").duration + 0.5;
+/** One practice swing beside the box, before stepping in. */
+const PRACTICE = getMotionInfo("bat_loosen", { style: 1 }).duration + 0.1;
 /** Shortest walk worth showing before that. */
 const APPROACH = 2;
 /** From farther away than this, hitters jog in and only walk the last part. */
@@ -280,7 +282,7 @@ const walkUpSeconds = (from: GroundPoint, post: CastMember): number => {
   const { jogTo, route } = planWalkUp(from, post, Infinity);
   // Corners are rounded wide, which adds a little to the way.
   const jog = jogTo ? strollSeconds(routeLength([from, ...jogIn(from, jogTo)])) : 0;
-  return jog + walkSeconds(routeLength(route) * 1.03) + STEP_IN + 0.1;
+  return jog + walkSeconds(routeLength(route) * 1.03) + PRACTICE + STEP_IN + 0.1;
 };
 
 /** How long the field needs before a pitch may be thrown, if nobody is to be hurried. */
@@ -338,6 +340,7 @@ const comeToBat = (
   const latest = deadline - (stops ? STEP_IN : 0);
   const t1 = Math.min(latest, t0 + walkSeconds(routeLength(route)));
   batter.go({ t0, t1, via: route.slice(1), yaw: post.yaw, gait: "bat_walk" });
+  if (latest - t1 >= PRACTICE) batter.play("bat_loosen", t1 + 0.05, "bat_rest");
   if (stops) batter.play("bat_step_in", deadline - batter.lasts("bat_step_in"), "bat_stance");
 };
 

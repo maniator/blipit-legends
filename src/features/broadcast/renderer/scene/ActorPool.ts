@@ -32,6 +32,10 @@ const keyOf = (track: ActorTrack): string => {
   return [track.team ?? "ump", track.playerId ?? track.role, head, glove].join(":");
 };
 
+/** Left-handed hitters hold the knob end in the right hand, whichever hand they throw with. */
+export const bottomHand = ({ segments }: ActorTrack): "l" | "r" =>
+  segments[0]?.params.side === "L" ? "r" : "l";
+
 /** Turns actor tracks into posed characters, reusing one character per player and outfit. */
 export class ActorPool {
   private readonly entries = new Map<string, Entry>();
@@ -167,7 +171,7 @@ export class ActorPool {
     const distance = camera.position.distanceTo(this.sphere.center) * zoom;
     character.setDistance(distance);
     character.applyPose(solvePose(pose, REST_SKELETON));
-    character.setBat(hasBat ? pose.batDir : null);
+    character.setBat(hasBat ? pose.batDir : null, bottomHand(track));
     return distance;
   }
 

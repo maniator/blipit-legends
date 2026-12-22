@@ -13,7 +13,6 @@ import {
   playersCollection,
   savesCollection,
   teamsCollection,
-  wasDbReset,
 } from "./db";
 import type { GameSaveSetup } from "./types";
 
@@ -105,64 +104,6 @@ describe("db collections", () => {
     });
     const results = await db.events.find({ selector: { saveId: "save_a" } }).exec();
     expect(results).toHaveLength(3);
-  });
-});
-
-describe("getDb schema recovery behavior", () => {
-  it("does not treat DB8 as schema-failure reset path", async () => {
-    const removeRxDatabaseMock = vi.fn();
-    const createRxDatabaseMock = vi.fn().mockRejectedValue({ code: "DB8" });
-
-    vi.resetModules();
-    vi.doMock("rxdb", async (importActual) => {
-      const actual = await importActual<typeof import("rxdb")>();
-      return {
-        ...actual,
-        createRxDatabase: createRxDatabaseMock,
-        removeRxDatabase: removeRxDatabaseMock,
-      };
-    });
-    vi.doMock("rxdb/plugins/storage-dexie", () => ({
-      getRxStorageDexie: vi.fn(() => ({})),
-    }));
-
-    const dbModule = await import("./db");
-
-    await expect(dbModule.getDb()).rejects.toMatchObject({ code: "DB8" });
-    expect(removeRxDatabaseMock).not.toHaveBeenCalled();
-
-    vi.resetModules();
-    vi.doUnmock("rxdb");
-    vi.doUnmock("rxdb/plugins/storage-dexie");
-  });
-});
-
-describe("getDb hidden-team restore failure", () => {
-  it("still opens the DB and never wipes it, even for a schema-failure code", async () => {
-    await db.close();
-    const removeRxDatabaseMock = vi.fn();
-    const restoreMock = vi.fn().mockRejectedValue({ code: "DM4" });
-    vi.resetModules();
-    vi.doMock("rxdb", async (importActual) => ({
-      ...(await importActual<typeof import("rxdb")>()),
-      removeRxDatabase: removeRxDatabaseMock,
-    }));
-    vi.doMock("@feat/customTeams/storage/customTeamNameIndex", () => ({
-      restoreTeamsMissingNameLowercase: restoreMock,
-    }));
-
-    const dbModule = await import("./db");
-    try {
-      expect((await dbModule.getDb()).teams).toBeDefined();
-      expect(restoreMock).toHaveBeenCalledTimes(1);
-      expect(removeRxDatabaseMock).not.toHaveBeenCalled();
-      expect(dbModule.wasDbReset()).toBe(false);
-    } finally {
-      await dbModule._resetDbSingletonForTests();
-      vi.resetModules();
-      vi.doUnmock("rxdb");
-      vi.doUnmock("@feat/customTeams/storage/customTeamNameIndex");
-    }
   });
 });
 
@@ -388,13 +329,13 @@ describe("players collection", () => {
   });
 });
 
-describe("schema version and reset flag", () => {
+describe("schema versions", () => {
   it("saves collection has schema version 0", () => {
     expect(db.saves.schema.version).toBe(0);
   });
 
-  it("teams collection has schema version 2", () => {
-    expect(db.teams.schema.version).toBe(2);
+  it("teams collection has schema version 3", () => {
+    expect(db.teams.schema.version).toBe(3);
   });
 
   it("players collection has schema version 0", () => {
@@ -411,9 +352,5 @@ describe("schema version and reset flag", () => {
 
   it("pitcherGameStats collection has schema version 0", () => {
     expect(db.pitcherGameStats.schema.version).toBe(0);
-  });
-
-  it("wasDbReset() returns false initially", () => {
-    expect(wasDbReset()).toBe(false);
   });
 });

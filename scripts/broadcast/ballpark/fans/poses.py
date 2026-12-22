@@ -51,6 +51,12 @@ SWING_FORE = dict(to="shoulder", offset=(0.1, -0.86, 0.32), pole=(0.3, -0.3, -1)
 SWING_BACK = dict(to="shoulder", offset=(0.14, -0.9, -0.24), pole=(0.3, 0, -1), fingers=(0, -1, -0.1), palm=(-1, 0, 0))
 
 
+# Feeling about on the floor for a loose ball, one hand and then the other.
+GRAB = dict(to="shoulder", offset=(-0.05, -0.93, 0.22), pole=(0.8, 0, -0.6), fingers=(-0.2, -1, 0.2), palm=(-0.4, 0, -1))
+GRAB_WIDE = dict(to="shoulder", offset=(0.3, -0.72, 0.34), pole=(0.9, 0.2, -0.4), fingers=(0.2, -1, 0.3), palm=(-0.5, 0, -1))
+BALL_UP = dict(to="shoulder", offset=(0.12, 0.95, 0.1), pole=(0.9, 0, 0.3), fingers=(-0.1, 1, 0.15), palm=(-0.2, 0, 1), shrug=18)
+
+
 def _legs(solver, root, splay, tuck, crossed=None):
     """Seated legs: thighs on the seat, feet on the floor when they reach it."""
     thigh, calf = solver.leg
@@ -74,11 +80,11 @@ def _sit(solver, left, right, lean=0, chest=(6, 0, 0), head=(4, 0, 0), splay=0.0
                 arm_l=left, arm_r=right, **_legs(solver, root, splay, tuck, crossed))  # fmt: skip
 
 
-def _stand(solver, left, right, chest=(2, 0, 0), head=(4, 0, 0), sway=0.0, bend=0.012, stance=0.1, up=0.0):
+def _stand(solver, left, right, chest=(2, 0, 0), head=(4, 0, 0), sway=0.0, bend=0.012, stance=0.1, up=0.0, fold=0):
     legs = sum(solver.leg)
     root = (sway, legs * (0.985 - bend) + solver.ankle + up, 0.12)
     foot = lambda z: dict(foot=(stance, solver.ankle + up, z), pole=(0.2, 0, 1))
-    return dict(root=root, pelvis=(2, 0, sway * -40), chest=chest, head=head, arm_l=left, arm_r=right,
+    return dict(root=root, pelvis=(2 + fold, 0, sway * -40), chest=chest, head=head, arm_l=left, arm_r=right,
                 leg_l=foot(0.14), leg_r=foot(0.1))  # fmt: skip
 
 
@@ -168,4 +174,7 @@ def key_poses(s):
         poses[f"vend_{i}"] = _climb(s, i, TRAY, TRAY)
     poses["vend_call"] = stand(TRAY, CUPPED, chest=(-3, 0, 0), head=(-6, 0, 0))
     poses["vend_stand"] = stand(TRAY, TRAY)
+    poses["stoop_left"] = stand(GRAB, GRAB_WIDE, chest=(24, 10, 5), head=(-6, 8, 0), bend=0.2, stance=0.16, fold=36)
+    poses["stoop_right"] = stand(GRAB_WIDE, GRAB, chest=(28, -10, -5), head=(-4, -8, 0), bend=0.24, stance=0.16, fold=36)
+    poses["ball_up"] = stand(PALMS_OUT, BALL_UP, chest=(-6, -4, 0), head=(-8, 0, 0))
     return poses

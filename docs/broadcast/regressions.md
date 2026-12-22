@@ -29,6 +29,12 @@ on other games: any number will do. A test that needs a certain kind of play tak
 | Home run replay shows the sky or an empty field  | `regressions/cameras`                                |
 | Empty dugouts                                    | `regressions/cameras`, `regressions/reported`        |
 | Scoreboard cut off on an upright phone           | `regressions/cameras`                                |
+| Runs with the knees up at the hands              | `motion/motion`, `timeline/limbs`                    |
+| Leg breaks at a bag                              | `timeline/limbs`                                     |
+| Substitute walks on like a robot                 | `timeline/arms`, `timeline/afterSwing`               |
+| Arms glitch round the body in a swing            | `timeline/arms`, `timeline/poseBlend`                |
+| Choppy movement, arms in odd directions          | `timeline/smoothness`, `timeline/poseBlend`          |
+| Dropped bat changes hands                        | `renderer/scene/LooseBat`                            |
 | Pixelated picture                                | `regressions/picture`                                |
 | Blank frame when the picture changes size        | `regressions/picture`                                |
 | Picture freezes as the loading bar goes away     | `renderer/scene/rehearsal`                           |
@@ -36,8 +42,8 @@ on other games: any number will do. A test that needs a certain kind of play tak
 | Hats float, helmets clip                         | `renderer/characters/headgear`                       |
 | Fans' hands come off, people in the aisles split | `renderer/ballpark/crowd/joined`                     |
 | Page cannot scroll, controls cut off on phones   | `e2e/tests/broadcast.spec.ts`                        |
-| Changing quality during a play gives it away     | `hooks/useHeldBack`                                  |
 | Picture-in-Picture squished on an Android phone  | `floating/useFloatingWindow`                         |
+| Changing quality during a play gives it away     | `hooks/useHeldBack`                                  |
 
 ## Only a person can judge
 

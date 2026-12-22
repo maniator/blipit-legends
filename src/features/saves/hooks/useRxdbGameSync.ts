@@ -40,7 +40,7 @@ export const useRxdbGameSync = (
   rxSaveIdRef: React.MutableRefObject<string | null>,
   actionBufferRef: React.MutableRefObject<GameAction[]>,
   { wasAlreadyFinalOnLoad = false }: UseRxdbGameSyncOptions = {},
-): void => {
+): { saveProgress: (saveId: string) => void } => {
   const { dispatch: _d, dispatchLog: _dl, log: _l, ...gameState } = useGameContext();
   const { pitchKey, inning, atBat, gameOver } = gameState;
 
@@ -54,6 +54,24 @@ export const useRxdbGameSync = (
   // (e.g. FINAL → in-progress), so we keep the ref up-to-date on every render.
   const wasAlreadyFinalOnLoadRef = React.useRef(wasAlreadyFinalOnLoad);
   wasAlreadyFinalOnLoadRef.current = wasAlreadyFinalOnLoad;
+
+  // The random position that belongs to the last rendered state. Another game may already be
+  // using the generator when a slow save arrives after this one was left.
+  const rngStateRef = React.useRef(getRngState());
+  React.useEffect(() => {
+    rngStateRef.current = getRngState();
+  });
+
+  const saveProgress = React.useCallback((saveId: string) => {
+    const state = gameStateRef.current;
+    SaveStore.updateProgress(saveId, state.pitchKey, {
+      scoreSnapshot: { away: state.score[0], home: state.score[1] },
+      inningSnapshot: { inning: state.inning, atBat: state.atBat },
+      stateSnapshot: { state, rngState: rngStateRef.current },
+    }).catch((err) => {
+      appLog.error("useRxdbGameSync: failed to save progress", err);
+    });
+  }, []);
 
   const prevPitchKeyRef = React.useRef<number | null>(null);
 
@@ -178,4 +196,6 @@ export const useRxdbGameSync = (
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: cleanup-only effect; refs always have latest values
   }, []);
+
+  return { saveProgress };
 };

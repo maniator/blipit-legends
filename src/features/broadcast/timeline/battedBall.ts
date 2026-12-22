@@ -13,6 +13,7 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import { flight, flightPosition, hops } from "./ballistics";
 import type { Cosmetic } from "./cosmetic";
+import { intoTheSeats } from "./intoTheSeats";
 import { offsetBy } from "./route";
 import type { BallSegment, BattedDirection } from "./types";
 
@@ -222,7 +223,12 @@ const homer = (origin: Origin, event: PitchEvent, vary: Cosmetic): BattedPlan =>
   const wall = fenceDistance(angle);
   const metres = wall + vary.range(5, line ? 12 : 24);
   const hang = line ? vary.range(4, 4.4) : vary.range(4.7, 5.7);
-  const seg = flight(origin.t, origin.t + hang, origin.at, along(angle, metres, vary.range(2, 6)));
+  const seg = flight(
+    origin.t,
+    origin.t + hang,
+    origin.at,
+    intoTheSeats(along(angle, metres, vary.range(2, 6))),
+  );
   let clears = seg.t1;
   for (let t = seg.t0; t < seg.t1; t += 0.02) {
     const p = flightPosition(seg, t);

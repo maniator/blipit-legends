@@ -24,8 +24,8 @@ const RUNNING = new Set(["jog", "run"]);
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** A swing turns on both feet, and is judged with the clip itself. */
-const SWINGS = new Set(["bat_swing", "bat_practice"]);
+/** Hitters turn on the balls of both feet as they swing and come back; the clips are judged alone. */
+const SWINGS = new Set(["bat_swing", "bat_recover", "bat_loosen"]);
 
 /** Moments at which someone rotates on a foot that is flat on the ground. */
 const spinsOf = (track: ActorTrack, until: number): string[] => {

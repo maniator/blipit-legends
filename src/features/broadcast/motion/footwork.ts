@@ -42,6 +42,8 @@ export interface Footwork {
   travelled?: Ground;
   /** 0…1 through the footwork. */
   progress: number;
+  /** How long all of it takes; unhurried when left out. */
+  seconds?: number;
 }
 
 type Ground = readonly [x: number, z: number];
@@ -64,6 +66,10 @@ const STEP_LENGTH = 1.1;
 const AIRBORNE = 0.012;
 /** A foot closer to its new spot than this simply settles there. */
 const NEAR = 0.05;
+/** Seconds a pair of steps needs for a full shift of weight; quicker ones hardly shift it. */
+const UNHURRIED = 0.8;
+/** How far the hips stay with the feet while the way ahead has already swung round. */
+const HIPS_BEHIND = 80 * DEG;
 const ALIGNED = 9 * DEG;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -75,12 +81,12 @@ const pairsFor = (turn: number): number => Math.max(1, Math.ceil(Math.abs(turn) 
 export const turnSeconds = (turn: number): number =>
   Math.abs(turn) < ALIGNED ? 0.25 : 0.16 + pairsFor(turn) * 0.4 + Math.abs(turn) * 0.13;
 
-interface Placed {
+export interface Placed {
   ball: Vec3;
   yaw: number;
   pitch: number;
 }
-const placedFoot = (pose: BodyPose, side: Side): Placed => {
+export const placedFoot = (pose: BodyPose, side: Side): Placed => {
   const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
   return { ball: solePoint(pose, side), yaw, pitch };
 };
@@ -205,7 +211,7 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   };
 };
 
-const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
+export const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
   const body = fromYawPitchRoll(pose.pelvisRot);
   const out = side === "l" ? 1 : -1;
   const outward = rotate(body, [out, 0, 0]);
@@ -215,7 +221,7 @@ const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
 };
 
 /** Hips, and the shoulders a little further, turned with arms and bat over the feet. */
-const turnTrunk = (pose: BodyPose, hips: number, shoulders: number): BodyPose => {
+export const turnTrunk = (pose: BodyPose, hips: number, shoulders: number): BodyPose => {
   const yaw = hips + shoulders;
   const about = (v: Vec3): Vec3 => add(pose.pelvis, spin(sub(v, pose.pelvis), yaw));
   const aim = (v: Vec3): Vec3 => spin(v, yaw);
@@ -247,8 +253,9 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
   const p = clamp(progress, 0, 1);
   // Eyes first, then the hips with the opening foot, the shoulders just behind them.
   const round = hipsRound(work);
-  const late = hipsRound({ ...work, progress: Math.max(0, p - 0.05) });
-  const hips = clamp(turn * round - turned, -34 * DEG, 34 * DEG);
+  const behind = 0.05 * (1 - smooth((p - 0.8) / 0.2));
+  const late = hipsRound({ ...work, progress: Math.max(0, p - behind) });
+  const hips = clamp(turn * round - turned, -HIPS_BEHIND, HIPS_BEHIND);
   const shoulders = clamp(turn * (late - round), -12 * DEG, 12 * DEG);
   const gaze = clamp(turn * (smooth(p + 0.28) - round), -40 * DEG, 40 * DEG);
   const body = turnTrunk(pose, hips, shoulders);
@@ -261,16 +268,16 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
   // Weight has to be over the foot that stays before the other can leave the ground.
   const pairs = pairsOf(work);
   const beat = p * pairs - Math.min(pairs - 1, Math.floor(p * pairs));
-  const opening = Math.sin(Math.PI * clamp(beat / (OPENED + 0.04), 0, 1));
-  const closing = Math.sin(Math.PI * clamp((beat - OPENED + 0.04) / (1.04 - OPENED), 0, 1));
+  // Eased at both ends, or the hips would set off and stop with a jolt.
+  const rise = (k: number): number => Math.sin(Math.PI * clamp(k, 0, 1)) ** 2;
+  const opening = rise(beat / (OPENED + 0.04));
+  const closing = rise((beat - OPENED + 0.04) / (1 - OPENED + 0.04));
   const [stays, moves] = leftFirst ? [right, left] : [left, right];
-  const over = 0.32 * (opening - 0.8 * closing);
-  const lean = (k: 0 | 2) => ((stays.ball[k] - moves.ball[k]) / 2) * over;
-  const pelvis = add(body.pelvis, [
-    clamp(lean(0), -0.07, 0.07),
-    -0.014 * Math.sin(Math.PI * p),
-    clamp(lean(2), -0.07, 0.07),
-  ]);
+  const calm = Math.min(1, (work.seconds ?? Infinity) / pairs / UNHURRIED) ** 2;
+  // The limit is on how far, not on when: feet far apart would turn a shift of weight into a jerk.
+  const lean = (k: 0 | 2) =>
+    clamp((stays.ball[k] - moves.ball[k]) * 0.16, -0.07, 0.07) * (opening - 0.8 * closing) * calm;
+  const pelvis = add(body.pelvis, [lean(0), -0.014 * Math.sin(Math.PI * p), lean(2)]);
   // The hip over the free leg sinks a little.
   const sink = (leftFirst ? -1 : 1) * 3 * DEG * (opening - closing);
   const [yaw, pitch, roll] = body.pelvisRot;

@@ -74,12 +74,8 @@ interface LoadDecisionOptions {
   editState?: (state: SavedState) => void;
 }
 
-/**
- * Loads a save that is waiting on a manager decision: a pinch hitter, or `decision` when given.
- * Returns once the decision is on screen.
- * Needs `enter3D` first.
- */
-export const loadDecision = async (
+/** Loads a save that is waiting on a manager decision: a pinch hitter, or `decision` when given. */
+export const importDecision = async (
   page: Page,
   decision?: Decision,
   { editState }: LoadDecisionOptions = {},
@@ -98,6 +94,15 @@ export const loadDecision = async (
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(save)),
   });
+};
+
+/** `importDecision` in 3D: returns once the picture and the decision are on screen. Needs `enter3D` first. */
+export const loadDecision = async (
+  page: Page,
+  decision?: Decision,
+  options?: LoadDecisionOptions,
+): Promise<void> => {
+  await importDecision(page, decision, options);
   await waitForPicture(page);
   await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
 };
