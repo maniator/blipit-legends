@@ -10,6 +10,9 @@ import { routeLength } from "./route";
 export const STROLL = 1.8;
 export const SETS_OFF = 0.3;
 
+/** Metres between the coaches when they are first seen. */
+const APART = 1.4;
+
 /** In front of the mound, clear of the plate and of the pitcher. */
 const ACROSS: GroundPoint = [0, -8.5];
 
@@ -22,8 +25,15 @@ const wholeWay = (team: 0 | 1, base: "first" | "third"): GroundPoint[] => {
 };
 
 /** Short breaks pick coaches up on the way to their boxes. */
-export const walkOut = (team: 0 | 1, base: "first" | "third", ready: number): GroundPoint[] =>
-  lastPart(wholeWay(team, base), Math.max(0, ready - 2) * STROLL);
+export const walkOut = (team: 0 | 1, base: "first" | "third", ready: number): GroundPoint[] => {
+  const metres = Math.max(0, ready - 2) * STROLL;
+  const way = wholeWay(team, base);
+  const start = lastPart(way, metres);
+  // The other coach starts at the opening: never both on the same spot.
+  if (way.length < 3 || distance(start[0], way[1]) >= APART) return start;
+  const outside = way.slice(1);
+  return lastPart(outside, routeLength(outside) - APART);
+};
 
 /** When the coach with the longer walk is between the mound and the plate, if ever. */
 export const coachCrosses = (team: 0 | 1, ready: number): number | null => {
