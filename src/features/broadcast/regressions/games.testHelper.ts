@@ -29,11 +29,12 @@ export const filmGame = (
 export const filmUntil = async (
   seed: number,
   sample: Parameters<typeof playUntil>[1],
+  pacing: Exclude<Pacing, "instant"> = "realistic",
 ): Promise<PlayScript[]> => {
   const scripts: PlayScript[] = [];
   for (const events of playUntil(seed, sample)) {
     await takeTurn();
-    scripts.push(...film(events, "realistic"));
+    scripts.push(...film(events, pacing));
   }
   return scripts;
 };

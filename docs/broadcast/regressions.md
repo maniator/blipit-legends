@@ -6,8 +6,11 @@ and timing. Every one was run on the version that had the bug, and failed there.
 
 They must hold for any game, not only for the ones they usually film, because every change to the
 odds deals each seed another game. `BROADCAST_SEED=1000 yarn test src/features/broadcast` runs them
-on other games: any number will do. A test that needs a certain kind of play takes games with
-`playUntil` or `filmUntil` until it has seen enough of them.
+on other games. A test that needs a certain kind of play takes games with `playUntil` or
+`filmUntil` until it has seen enough of them.
+
+Some numbers still find rare flaws in the picture, such as a foot twisted for a few frames when
+somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loosen the test.
 
 | Reported                                         | Test                                                 |
 | ------------------------------------------------ | ---------------------------------------------------- |

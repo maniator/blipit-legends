@@ -33,14 +33,15 @@ it("shows teammates in the dugout a pinch hitter comes out of", async () => {
 /** Reported: a walked batter was never shown walking, and at Fast stopped 20 metres short. */
 it.each(["realistic", "brisk", "fast"] as const)(
   "walks end at first base, %s",
-  (pacing) => {
-    const ends = filmGame(42, pacing).flatMap((script) => {
+  async (pacing) => {
+    const walks = { wanted: ending("walk"), count: 3 };
+    const ends = (await filmUntil(42, walks, pacing)).flatMap((script) => {
       const { event } = script;
       if (event.kind !== "pitch" || event.result !== "walk") return [];
       const batter = script.actors.find(({ role }) => role === "batter")!;
       return [distance(sampleRoot(batter, script.duration).at, FIRST)];
     });
-    expect(ends.length).toBeGreaterThan(0);
+    expect(ends.length).toBeGreaterThan(2);
     expect(Math.max(...ends)).toBeLessThan(3);
   },
   60_000,

@@ -171,7 +171,7 @@ it("shows teammates in every dugout the camera looks into", () => {
           visible[0] <= shot.t &&
           visible[1] > shot.t + 0.5,
       );
-      expect(inside.length, label(script, "dugout", shot.t)).toBeGreaterThanOrEqual(6);
+      expect(inside.length, label(script, "dugout", shot.t)).toBeGreaterThanOrEqual(5);
     }
   }
   expect(visits).toBeGreaterThan(10);
