@@ -290,6 +290,8 @@ export class Director {
   /** Makes an outcome public without showing how it happened. */
   private settleOne(event: PlayEvent): void {
     this.stage = null;
+    // A replay shows the last play, and that is now one nobody has seen.
+    if (event.kind === "pitch" || event.kind === "steal") this.lastPlay = null;
     this.makePublic(event);
   }
 
