@@ -190,8 +190,7 @@ void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometry
   float rim = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 );
   reflectedLight.directDiffuse += woven * rim * 0.35 * ( 0.25 + 0.75 * facing ) * directLight.color * BRDF_Lambert( material.diffuseColor );
   // Light goes through thin knit and comes out past the edge of a fold, so its shade starts softly.
-  float around = dot( geometryNormal, directLight.direction );
-  float soft = saturate( ( around + 0.4 ) / 1.96 );
+  float soft = saturate( ( dot( geometryNormal, directLight.direction ) + 0.25 ) / 1.5625 );
   reflectedLight.directDiffuse += woven * max( soft - facing, 0.0 ) * directLight.color * BRDF_Lambert( material.diffuseColor );
 }
 #define RE_Direct RE_Direct_Cloth
@@ -200,7 +199,7 @@ void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometry
 /** Every sheet is read, whichever is used, so that neighbouring pixels agree on the mip level. */
 const KIT_BUMPS = `vec3 mapN = vSheet > 2.5 ? vec3( 0.0, 0.0, 1.0 ) : mix( texture2D( normalMap, vNormalMapUv ), texture2D( clothNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0;
 // Folds of thin pants show in any light.
-mapN.xy *= 1.0 + 0.9 * step( 1.5, vSheet ) * step( vSheet, 2.5 )`;
+mapN.xy *= 1.0 + 0.5 * step( 1.5, vSheet ) * step( vSheet, 2.5 )`;
 
 const FACING = "float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;";
 /**
@@ -220,7 +219,7 @@ const TURNED = /* glsl */ `
 }
 #include <clearcoat_normal_fragment_begin>`;
 
-/** Light from the grass left a yellow-green glow on white cloth that faces down. It keeps a hint of it. */
+/** Light from the grass left a yellow-green glow on white cloth that faces down. A hint of the park's color stays. */
 const PALE_BOUNCE = /* glsl */ `
 #include <lights_fragment_end>
 {

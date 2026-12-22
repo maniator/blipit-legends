@@ -29,6 +29,7 @@ it("finds every line of three's shader that the uniform replaces", () => {
   );
   expect(written).toContain("gl_FrontFacing || (");
   expect(written).toContain("RE_Direct_Cloth( const in");
+  expect(written).toContain("vec3 neutral = diffuseColor.rgb");
   expect(written).toContain("texture2D( clothNormal, vNormalMapUv )");
   expect(written).toContain("float roughnessFactor = detail.b;");
   expect(written).toContain("float metalnessFactor = metal;");

@@ -57,6 +57,39 @@ def pants(athlete, work, name):
     return part.split("left", lambda p: p[:, 0]).split("front", lambda p: p[:, 2] - middle(p))
 
 
+def over_shoes(part, shoe, room=0.011):
+    """Lifts the hems of long pants off the shoes, which came through them at the heels and the laces."""
+    side = np.where(part.v[:, 0] < 0, -1.0, 1.0)
+    v = part.v * np.stack([side, np.ones(len(side)), np.ones(len(side))], 1)
+    _, weld = np.unique(np.round(part.v, 5), axis=0, return_inverse=True)
+    weld = weld.reshape(-1)  # patches repeat their seam vertices
+    n = smooth(shoe.n, shoe.f, 6) * [1, 0, 1] + np.maximum(smooth(shoe.n, shoe.f, 6), 0) * [0, 1, 0]
+    start, low = v.copy(), np.flatnonzero(v[:, 1] < 0.20)
+    for _ in range(12):
+        gaps = np.linalg.norm(v[low, None] - shoe.v[None], axis=2)
+        near = gaps.argmin(1)
+        out = n[near] / np.maximum(np.linalg.norm(n[near], axis=1, keepdims=True), 1e-9)
+        lack = np.clip(room - np.sum((v[low] - shoe.v[near]) * out, axis=1), 0, None) * (gaps.min(1) < 0.03)
+        moved = v - start
+        moved[low] += out * lack[:, None]
+        whole = np.zeros((weld.max() + 1, 3))
+        whole[weld] = moved
+        v = start + smooth(whole, weld[part.f], 2)[weld]
+    # The heel of the hem hangs just above the ground.
+    v[:, 1] = np.where(v[:, 1] < 0.07, 0.07 - (0.07 - v[:, 1]) * 0.043 / max(0.07 - v[:, 1].min(), 0.043), v[:, 1])
+    whole = np.zeros((weld.max() + 1, 3))
+    whole[weld] = v
+    v = even_hems(whole, weld[part.f], 6)[weld]
+    part.v = v * np.stack([side, np.ones(len(side)), np.ones(len(side))], 1)
+    part.n = welded_normals(part.v, part.f, weld)
+
+
+def welded_normals(v, f, weld):
+    whole = np.zeros((weld.max() + 1, 3))
+    whole[weld] = v
+    return normals(whole, weld[f])[weld]
+
+
 def belt(athlete, work):
     v, f, w, m = garment(work, "pants")
     n = normals(v, f)

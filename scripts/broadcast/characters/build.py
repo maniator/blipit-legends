@@ -9,6 +9,7 @@ import pickle
 import sys
 from pathlib import Path
 
+import clothing
 import numpy as np
 import occlusion
 import paint_kit
@@ -68,6 +69,7 @@ if __name__ == "__main__":
     print("cloth texture is", round(CLOTH / density, 3), "m wide")
     # kitMaterial.ts spaces its pinstripes and threads by this.
     assert abs(CLOTH / density - 2.5) < 0.15, "change PINSTRIPES and THREADS in kitMaterial.ts to match"
+    clothing.over_shoes(parts["pants"], parts["shoe"])
     weights = {
         p.name: full_weights(names, np.pad(p.w, ((0, 0), (0, len(bones)))), p.v, athlete) for p in gear + cloth
     }

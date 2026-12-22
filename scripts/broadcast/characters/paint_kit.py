@@ -122,16 +122,15 @@ def paint_pants(s):
     # Pulled by every step, the cloth keeps folds that fan out from where the legs meet; no two sides alike.
     reach, angle = np.hypot(away, y - 0.850), np.arctan2(y - 0.850, away)
     fan = np.sin(angle * 11 + np.where(x < 0, 0.4, 2.1) + 14 * reach + np.where(front, 0, 1.3))
-    fan *= np.clip((away - 0.008) / 0.03, 0, 1) * np.clip((reach - 0.02) / 0.03, 0, 1) * np.clip((0.17 - reach) / 0.10, 0, 1)
+    fan *= np.clip((away - 0.008) / 0.03, 0, 1) * np.clip((reach - 0.02) / 0.03, 0, 1) * np.clip((0.21 - reach) / 0.13, 0, 1)
     fan *= np.where(angle > -0.9, 1, 0) * (0.65 + 0.35 * np.sin(angle * 3 + x * 30))
-    # Cloth is pulled aslant over the hip, and gathers behind the knee and under the seat.
-    pull = np.sin((y + 0.55 * away) * 150 + 9 * np.sin(away * 17 + np.where(x < 0, 0, 2)))
-    pull *= np.exp(-(((y - 0.925) / 0.045) ** 2) - ((away - 0.115) / 0.040) ** 2) * front
+    # It also gathers behind the knee and under the seat.
     knee = j["calf_l"][1]
     gather = np.sin((y + 0.35 * np.abs(away - 0.11)) * 190 + 5 * np.sin(away * 40 + np.where(x < 0, 1, 3)))
     gather *= np.exp(-(((y - knee) / 0.055) ** 2)) + 0.8 * np.exp(-(((y - 0.80) / 0.035) ** 2))
-    gather *= np.clip((-0.02 - z) / 0.03, 0, 1)
-    folds = 1.5 * fan + 0.8 * pull + 0.8 * gather
+    # Less of it in front of the knee.
+    gather *= np.clip((0.01 - z) / 0.05, 0.45 * (y < 0.70), 1)
+    folds = 1.5 * fan + 0.8 * gather
     s.height += 0.0016 * folds
     s.shade *= 1 + 0.07 * np.clip(folds, -1.5, 1.0)
     # The fly folds over from the wearer's left and curves in at its foot.
