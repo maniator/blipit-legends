@@ -23,10 +23,11 @@ ROUND = 215 * DEGREE
 WRAP = 8
 # Bends in degrees: knuckle, middle joint, last joint.
 EASY = {"index": (25, 65, 34), "middle": (30, 75, 38), "ring": (30, 78, 38), "pinky": (25, 75, 38)}
-LOOSE = {"index": (24, 34, 20), "middle": (28, 36, 22), "ring": (30, 39, 22), "pinky": (34, 40, 24)}
+LOOSE = {"index": (24, 34, 20), "middle": (28, 36, 22), "ring": (29, 38, 22), "pinky": (20, 38, 22)}
 FIST = {"index": (68, 88, 48), "middle": (68, 90, 48), "ring": (66, 88, 46), "pinky": (62, 84, 44)}
-# Sideways, in degrees toward the thumb: the avatars stand with their fingers spread.
-GATHER = {"index": -10, "middle": -4, "ring": 3, "pinky": 14}
+# The avatars stand with their fingers spread. Off the bat they come together: degrees sideways at
+# the knuckle, toward the thumb, and degrees that the curled finger leans that way.
+GATHER = {"index": (-10, 0), "middle": (-4, 0), "ring": (3, 2), "pinky": (8, 9)}
 
 
 def frame(x, y):
@@ -99,7 +100,8 @@ class Hand:
             fold = np.cross(p[1] - p[0], p[2] - p[1])
             return [spin([1, 0, 0], x[0]) @ spin([0, 1, 0], x[1]) @ spin([0, 0, 1], x[2]), spin(fold, x[3]), spin(fold, x[4])]
         axis = np.cross(p[1] - p[0], [0, 0, 1.0])
-        return [spin([0, 0, 1], x[3]) @ spin(axis, x[0]), spin(axis, x[1]), spin(axis, x[2])]
+        lean = spin([1, 0, 0], -x[4]) if len(x) > 4 else np.eye(3)
+        return [lean @ spin([0, 0, 1], x[3]) @ spin(axis, x[0]), spin(axis, x[1]), spin(axis, x[2])]
 
     def bend(self, name, x):
         """The joints and tip, and the skin of each segment, after bending."""
@@ -185,7 +187,7 @@ def holds(hand):
     span = [np.concatenate(hand.bend(n, held[LEANS.index(12)][n])[1])[:, 1] for n in FINGERS[1:]]
     print("fist, little finger to index, mm", round(min(s.min() for s in span) * 1000), round(max(s.max() for s in span) * 1000))
     thumb = square["thumb"]
-    shapes = {name: (bends((*LOOSE[name], GATHER[name])), bends((*FIST[name], GATHER[name]))) for name in FINGERS[1:]}
+    shapes = {name: (bends((*LOOSE[name], *GATHER[name])), bends((*FIST[name], *GATHER[name]))) for name in FINGERS[1:]}
     shapes["thumb"] = (thumb * 0.35, thumb)
     out = {}
     for name in FINGERS:

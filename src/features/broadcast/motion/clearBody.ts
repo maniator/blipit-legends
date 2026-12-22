@@ -63,6 +63,8 @@ const FOREARM_AT = [
 ] as const;
 /** A hand may press this far into cloth and flesh, metres. */
 const PRESS = 0.006;
+/** Fingers bend at three joints and the outline only at one, so they are kept a little farther off. */
+const FINGER_MARGIN = 0.004;
 const ROUNDS = 8;
 /** Farther than this no arm is moved, metres: past that a movement needs its own correction. */
 const MOST = 0.35;
@@ -92,6 +94,7 @@ const handPoints = (pose: BodyPose, side: Side, wear: HandWear): Vec3[] => {
   );
   const curl = axisAngle(CURL_AXIS, curlOf(left ? pose.gripL : pose.gripR));
   const { solid, fingers } = OUTLINE.hands[wear];
+  // The fingers come last: `freeArm` counts on it.
   const all = [
     ...(solid as unknown as Vec3[]),
     ...(fingers as unknown as Vec3[]).map((p) => add(FINGERS, rotate(curl, sub(p, FINGERS)))),
@@ -171,8 +174,12 @@ const freeArm = (
     const near = body.filter((part) => isNear(part, middleOfHand, HAND_RADIUS[wear] + HAND_MARGIN));
     if (near.length) {
       points ??= handPoints(pose, side, wear);
-      for (const point of points)
-        look(add(end, point), wear === "bare" ? -PRESS : HAND_MARGIN, 1, near);
+      const palm = OUTLINE.hands[wear].solid.length;
+      points.forEach((point, i) => {
+        const finger = i >= palm;
+        const thick = wear !== "bare" ? HAND_MARGIN : finger ? FINGER_MARGIN : -PRESS;
+        look(add(end, point), thick, 1, near);
+      });
     }
     if (total < 1e-5) {
       if (!round) return null;

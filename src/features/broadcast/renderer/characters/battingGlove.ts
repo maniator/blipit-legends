@@ -31,6 +31,10 @@ const ROWS = [
   [0.0105, 0.95, -0.004],
 ] as const;
 
+/** Metres around a spot of the cuff from which bones pull on it. */
+const BLEND = 0.015;
+/** How much wider than the wrist the cuff may get toward the hand. */
+const WIDEST = 1.1;
 const FINGER = /^(thumb|index|middle|ring|pinky|fingers)/;
 
 const cuffs = new WeakMap<PartGeometry, PartGeometry>();
@@ -69,20 +73,28 @@ export const withCuff = (hand: PartGeometry): PartGeometry => {
     const along = (axis: readonly number[]) => from.reduce((n, d, k) => n + d * axis[k], 0);
     return [along(AHEAD), along(ACROSS), along(PALM)];
   });
-  const wrist = seen.filter(([ahead]) => ahead < MEASURED[1][1]);
-  const middle = [1, 2].map((k) => {
-    const values = wrist.map((p) => p[k]);
-    return (Math.max(...values) + Math.min(...values)) / 2;
-  });
-  const centred = wrist.map(([ahead, x, y]) => [ahead, x - middle[0], y - middle[1]]);
-  const [end, far] = MEASURED.map((range) => outline(centred, range));
-
   // A band around the wrist stays where it is when the thumb or a finger moves.
   const moving = seen.map((_, i) =>
     [0, 1, 2, 3].some(
       (k) => hand.skinWeight[i * 4 + k] > 0 && FINGER.test(RIG_BONES[hand.skinIndex[i * 4 + k]]),
     ),
   );
+  const wrist = seen.filter(([ahead], i) => ahead < MEASURED[1][1] && !moving[i]);
+  const middle = [1, 2].map((k) => {
+    const values = wrist.map((p) => p[k]);
+    return (Math.max(...values) + Math.min(...values)) / 2;
+  });
+  const centred = wrist.map(([ahead, x, y]) => [ahead, x - middle[0], y - middle[1]]);
+  const [end, far] = MEASURED.map((range) => outline(centred, range));
+  // It fits the wrist: the ball of the thumb comes out from under it.
+  far.forEach((reach, s) => (far[s] = Math.min(reach, end[s] * WIDEST)));
+  /** The skin's own grain would be stretched over it, so it is all painted like the back of the wrist. */
+  const back = seen.reduce((best, p, i) => {
+    const off = ([ahead, x, y]: number[]) =>
+      Math.hypot(ahead, x - middle[0]) + (y > middle[1] ? 1 : 0);
+    return !moving[i] && off(p) < off(seen[best]) ? i : best;
+  }, 0);
+
   const extra = ROWS.length * SECTORS;
   const grow = <T extends Float32Array | Uint8Array | Uint16Array>(from: T, size: number): T => {
     const out = new (from.constructor as new (n: number) => T)((count + extra) * size);
@@ -109,21 +121,35 @@ export const withCuff = (hand: PartGeometry): PartGeometry => {
       const at = [ahead, middle[0] + x * wide, middle[1] + y * wide];
       let nearest = 0;
       let least = Infinity;
+      const shares = new Map<number, number>();
       seen.forEach((p, n) => {
         if (moving[n]) return;
         const apart = Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]);
         if (apart < least) [least, nearest] = [apart, n];
+        const says = Math.exp(-((apart / BLEND) ** 2));
+        for (let k = n * 4; k < n * 4 + 4; k++)
+          shares.set(
+            hand.skinIndex[k],
+            (shares.get(hand.skinIndex[k]) ?? 0) + says * hand.skinWeight[k],
+          );
       });
       for (let k = 0; k < 3; k++) {
         out.position[i * 3 + k] = WRIST[k] + AHEAD[k] * at[0] + ACROSS[k] * at[1] + PALM[k] * at[2];
         out.normal[i * 3 + k] = ACROSS[k] * x + PALM[k] * y;
       }
-      // It moves, swells and is lit like the piece of hand it lies on.
+      // It swells and is lit like the piece of hand it lies on.
       const copy = (to: Float32Array | Uint8Array | Uint16Array, size: number) =>
         to.copyWithin(i * size, nearest * size, (nearest + 1) * size);
-      copy(out.uv, 2);
-      copy(out.skinIndex, 4);
-      copy(out.skinWeight, 4);
+      out.uv.copyWithin(i * 2, back * 2, back * 2 + 2);
+      // Bones pull on it as on the skin all around, or its edge would tear at a bent wrist.
+      const pulls = [...shares].sort((a, b) => b[1] - a[1]).slice(0, 4);
+      const all = pulls.reduce((sum, [, pull]) => sum + pull, 0);
+      const full = hand.skinWeight instanceof Float32Array ? 1 : 255;
+      for (let k = 0; k < 4; k++) {
+        const [bone, pull] = pulls[k] ?? [0, 0];
+        out.skinIndex[i * 4 + k] = bone;
+        out.skinWeight[i * 4 + k] = (pull / all) * full;
+      }
       copy(out.zone, 1);
       out.shapes.forEach((moves) => copy(moves, 3));
     }
