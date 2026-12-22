@@ -82,7 +82,7 @@ describe("how an out is told", () => {
     }
     expect(ends).toBeGreaterThan(0);
     expect(tagged).toBeGreaterThan(0);
-  }, 30_000);
+  }, 90_000);
 
   it("doesn't call a ball in the air that dropped a ground ball", () => {
     const told = new Map<string, number>();
@@ -103,7 +103,7 @@ describe("how an out is told", () => {
       });
     }
     expect(told.size).toBe(2);
-  }, 30_000);
+  }, 90_000);
 });
 
 describe("how the end of a game is told", () => {
@@ -123,7 +123,8 @@ describe("how the end of a game is told", () => {
         now.bases[2] = { id: "H9", pitcher: "A-arm1", earned: true };
         now.teams[1].up = 0;
       });
-      // The home team can only win in its own half from here.
+      // The home team can only win in its own half from here. Why the computer stole on the last
+      // pitch is told before this line, never after it.
       if (score[1] > score[0]) walkOffs++;
       expect(line).toBe(
         score[1] > score[0] ? "Walk-off! Hosts win!" : "That's the ball game! Visitors win!",

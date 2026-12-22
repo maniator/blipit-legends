@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import Icon from "@shared/components/Icon";
+
 import { RangeInput, VolumeIcon, VolumeRow } from "./styles";
 
 type Props = {
@@ -27,7 +29,7 @@ const VolumeControls: React.FunctionComponent<Props> = ({
         title={announcementVolume === 0 ? "Unmute announcements" : "Mute announcements"}
         aria-label={announcementVolume === 0 ? "Unmute announcements" : "Mute announcements"}
       >
-        {announcementVolume === 0 ? "🔇" : "🔊"}
+        <Icon name={announcementVolume === 0 ? "mute" : "sound"} />
       </VolumeIcon>
       <RangeInput
         type="range"
@@ -46,7 +48,7 @@ const VolumeControls: React.FunctionComponent<Props> = ({
         title={alertVolume === 0 ? "Unmute music" : "Mute music"}
         aria-label={alertVolume === 0 ? "Unmute music" : "Mute music"}
       >
-        {alertVolume === 0 ? "🔇" : "🎵"}
+        <Icon name={alertVolume === 0 ? "mute" : "music"} />
       </VolumeIcon>
       <RangeInput
         type="range"
