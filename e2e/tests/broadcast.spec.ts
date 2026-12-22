@@ -580,6 +580,97 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     await expect(controls).toHaveAttribute("data-idle", "false");
   });
 
+  test.describe("on a touch screen", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    /** One finger that goes down, wanders and comes up, as the browser itself sees it. */
+    const dragPicture = async (page: Page, x: number, y: number): Promise<void> => {
+      const client = await page.context().newCDPSession(page);
+      const send = (type: "touchStart" | "touchMove" | "touchEnd", dx = 0) =>
+        client.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchEnd" ? [] : [{ x: x + dx, y }],
+        });
+      await send("touchStart");
+      for (const dx of [15, 35, 60, 80]) await send("touchMove", dx);
+      await send("touchEnd");
+      // Chrome drops a tap that comes right on top of a flick.
+      await page.waitForTimeout(500);
+      await client.detach();
+    };
+
+    for (const [name, settings] of [
+      ["television", { watching: "tv" }],
+      ["a stadium seat", { watching: "seat" }],
+      ["the free camera", { watching: "tv", camera: "free" }],
+    ] as const) {
+      test(`a tap on the picture shows or hides the controls: ${name}`, async ({ page }) => {
+        await enter3D(page, settings);
+        await loadDecision(page);
+        const controls = page.locator("[data-idle]");
+        const extra = page.getByTestId(
+          name === "a stadium seat" ? "broadcast-seat" : "broadcast-transport",
+        );
+        const box = (await stage(page).boundingBox())!;
+        const tap = () => page.touchscreen.tap(box.x + box.width / 2, box.y + 200);
+
+        // A waiting decision stays, whatever is tapped.
+        await tap();
+        await expect(page.getByTestId("manager-decision-panel")).toBeVisible();
+        await expect(controls).toHaveAttribute("data-idle", "false");
+
+        const pause = page.getByRole("button", { name: "Pause", exact: true });
+        await pause.tap();
+        await page.getByRole("button", { name: "Skip", exact: true }).tap();
+        const resume = page.getByRole("button", { name: "Resume", exact: true });
+        await expect(resume).toBeVisible();
+
+        await tap();
+        await expect(controls).toHaveAttribute("data-idle", "true");
+        await expect(controls).toHaveCSS("opacity", "0");
+        await expect(extra).toHaveCSS("pointer-events", "none");
+        await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+
+        // Looking around or scrolling is no tap.
+        await dragPicture(page, box.x + 120, box.y + 150);
+        await expect(controls).toHaveAttribute("data-idle", "true");
+        if (name === "a stadium seat") await expect(extra).toHaveCSS("opacity", "0");
+
+        // A tap where a hidden button is brings the controls back and presses nothing.
+        const hidden = (await resume.boundingBox())!;
+        await page.touchscreen.tap(hidden.x + hidden.width / 2, hidden.y + hidden.height / 2);
+        await expect(controls).toHaveAttribute("data-idle", "false");
+        await expect(resume).toBeVisible();
+        await dragPicture(page, box.x + 120, box.y + 150);
+        await expect(controls).toHaveAttribute("data-idle", "false");
+        await resume.tap();
+        await expect(pause).toBeVisible();
+      });
+    }
+  });
+
+  test("a click hides the controls until the mouse moves or a key is pressed", async ({ page }) => {
+    await enter3D(page);
+    await startGameIn3D(page);
+    const controls = page.locator("[data-idle]");
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    const box = (await stage(page).boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(700);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(controls).toHaveAttribute("data-idle", "true");
+    await page.mouse.move(x + 60, y);
+    await expect(controls).toHaveAttribute("data-idle", "false");
+    await page.waitForTimeout(700);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(controls).toHaveAttribute("data-idle", "true");
+    await page.keyboard.press("Tab");
+    await expect(controls).toHaveAttribute("data-idle", "false");
+  });
+
   test("the view can be chosen before the game and changed during it", async ({ page }) => {
     // The one test here that really draws, so a picture that cannot be drawn is noticed.
     await page.addInitScript(() =>
