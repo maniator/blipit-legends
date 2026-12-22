@@ -11,14 +11,17 @@
  * scoreboard shows the latest inning found, not the inning of the play, so don't judge it here.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import { isPositive, loadPlaywright, openSetup, stopFor, text } from "./shared.mjs";
+
 const USAGE = `Options:
   --url      dev server (default http://127.0.0.1:5199)
-  --out      folder for the sheets (default game-review-film)
-  --plays    comma list of results or kinds, or play numbers from plays.txt
+  --out      folder for the sheets (default game-review-film in the temp folder)
+  --plays    comma list of results or kinds, or play numbers from plays.txt,
+             or "list" to only list every play
              (default homerun,double,single,ground_out,fly_out,strikeout,walk,steal)
   --each     how many of each result (default 1)
   --shape    wide | upright (default wide)
@@ -30,11 +33,10 @@ const USAGE = `Options:
   --innings  how much of the game to search (default 9)
   --seed     (default review-1)`;
 
-const text = (value) => ({ type: "string", default: value });
 const { values: opts } = parseArgs({
   options: {
     url: text("http://127.0.0.1:5199"),
-    out: text("game-review-film"),
+    out: text(path.join(tmpdir(), "game-review-film")),
     plays: text("homerun,double,single,ground_out,fly_out,strikeout,walk,steal"),
     each: text("1"),
     shape: text("wide"),
@@ -53,14 +55,22 @@ if (opts.help) {
   console.log(USAGE);
   process.exit(0);
 }
+const known = { quality: ["low", "medium", "high", "ultra"], time: ["day", "sunset", "night"] };
+for (const [name, choices] of Object.entries(known))
+  if (!choices.includes(opts[name])) stopFor(`Unknown --${name} ${opts[name]}`, USAGE);
+for (const name of ["each", "fps", "innings"])
+  if (!isPositive(opts[name])) stopFor(`--${name} has to be a number above 0`, USAGE);
+if (opts.from !== "result" && !(Number(opts.from) >= 0)) stopFor("--from has to be seconds", USAGE);
+if (opts.to !== undefined && !isPositive(opts.to)) stopFor("--to has to be seconds", USAGE);
 const SHAPES = { wide: [640, 360, 4], upright: [360, 450, 6] };
-const [width, height, columns] = SHAPES[opts.shape] ?? SHAPES.wide;
+if (!(opts.shape in SHAPES)) stopFor(`Unknown --shape ${opts.shape}`, USAGE);
+const [width, height, columns] = SHAPES[opts.shape];
 const MAX_FRAMES = 72;
 /** More than this on one sheet and the frames are too small to judge. */
 const FRAMES_PER_SHEET = 24;
-const wanted = opts.plays.split(",").map((name) => name.trim());
+const wanted = opts.plays === "list" ? [] : opts.plays.split(",").map((name) => name.trim());
 
-const { chromium } = createRequire("/")("playwright");
+const { chromium } = loadPlaywright();
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
@@ -68,17 +78,30 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 page.on("pageerror", (error) => console.log("Page error:", error.message.slice(0, 300)));
 await page.addInitScript(
-  ([quality, timeOfDay]) => {
+  ([quality, timeOfDay, seed]) => {
+    // The broadcast varies its cameras and timing by the game's random id. Give the same seed the
+    // same id, so that filming a play again closer shows the same play.
+    // Each length has its own row of numbers, so it doesn't matter who asks for which first.
+    const start = [...seed].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7);
+    const states = {};
+    crypto.getRandomValues = (bytes) => {
+      let state = states[bytes.length] ?? start;
+      for (let i = 0; i < bytes.length; i++) {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        bytes[i] = state >>> 8;
+      }
+      states[bytes.length] = state;
+      return bytes;
+    };
     localStorage.setItem("_e2eNoInningPause", "1");
     localStorage.setItem("speed", "150");
     localStorage.setItem("alertVolume", "0");
     localStorage.setItem("gameView", JSON.stringify("broadcast"));
     localStorage.setItem("broadcastSettings", JSON.stringify({ quality, timeOfDay }));
   },
-  [opts.quality, opts.time],
+  [opts.quality, opts.time, opts.seed],
 );
-await page.goto(`${opts.url}/exhibition/new`);
-await page.getByTestId("seed-input").fill(opts.seed);
+await openSetup(page, opts.url, opts.seed);
 await page.getByTestId("play-ball-button").click({ timeout: 60_000 });
 await page.waitForFunction(() => Boolean(window.broadcastDebug), null, { timeout: 180_000 });
 
@@ -108,21 +131,23 @@ const summary = await page.evaluate(
     const { film } = window;
     const nameOf = ({ event }) => event.result ?? event.kind;
     const enough = () =>
+      results.length + numbers.length > 0 &&
       results.every((r) => film.plays.filter((p) => nameOf(p) === r).length >= each) &&
-      numbers.every((n) => film.plays.length > n);
+      numbers.every((n) => film.plays.some((p) => p.event.seq === n));
     let quietSince = performance.now();
     while (performance.now() - quietSince < 20_000 && !enough()) {
       const frame = film.director.frame();
       if (frame && !film.plays.includes(frame.script)) {
+        if (frame.script.event.inning > innings) break;
         film.plays.push(frame.script);
         quietSince = performance.now();
-        if (frame.script.event.inning > innings) break;
       }
       film.advance(4.9);
       await new Promise((resolve) => setTimeout(resolve, 2));
     }
     return film.plays.map((play, index) => ({
       index,
+      number: play.event.seq,
       name: nameOf(play),
       inning: play.event.inning,
       duration: play.duration,
@@ -139,32 +164,41 @@ writeFileSync(
   `${summary
     .map(
       (p) =>
-        `${p.index} inning ${p.inning} ${p.name}, ${p.duration.toFixed(1)} s, ` +
+        `${p.number} inning ${p.inning} ${p.name}, ${p.duration.toFixed(1)} s, ` +
         `result known at ${p.revealAt.toFixed(1)} s | ${p.shots}`,
     )
     .join("\n")}\n`,
 );
 console.log(`Watched ${summary.length} plays, listed in ${path.join(opts.out, "plays.txt")}`);
 
+for (const number of isNumber)
+  if (!summary.some((p) => p.number === number))
+    console.log(`No play ${number} in the first ${opts.innings} innings`);
 const chosen = [
-  ...isNumber.map((index) => summary[index]).filter(Boolean),
+  ...summary.filter((play) => isNumber.includes(play.number)),
   ...isResult.flatMap((name) => summary.filter((p) => p.name === name).slice(0, Number(opts.each))),
 ];
 for (const name of isResult)
   if (!summary.some((p) => p.name === name))
     console.log(`No ${name} in this game; try a new --seed`);
 
+const zoomed = opts.from !== "0" || opts.to !== undefined;
+let sheets = 0;
 for (const play of chosen) {
   const from = opts.from === "result" ? Math.max(0, play.revealAt - 1) : Number(opts.from);
   const to = Math.min(Number(opts.to ?? play.duration), play.duration);
+  if (from >= to) {
+    console.log(`Play ${play.number} lasts ${play.duration.toFixed(1)} s; no time left to film`);
+    continue;
+  }
   const asked = Math.max(1, Math.round((to - from) * Number(opts.fps)) + 1);
   const frames = Math.min(MAX_FRAMES, asked);
   const step = frames > 1 ? (to - from) / (frames - 1) : 0;
   if (asked > frames)
     console.log(
-      `Play ${play.index}: ${asked} frames asked, ${frames} drawn; use a shorter --from --to`,
+      `Play ${play.number}: ${asked} frames asked, ${frames} drawn; use a shorter --from --to`,
     );
-  const name = `${String(play.index).padStart(3, "0")}-${play.name}${opts.close ? `-${opts.close}` : ""}`;
+  const name = `${String(play.number).padStart(3, "0")}-${play.name}${opts.close ? `-${opts.close}` : ""}${zoomed ? `-${from.toFixed(1)}s` : ""}`;
   for (let first = 0; first < frames; first += FRAMES_PER_SHEET) {
     const count = Math.min(FRAMES_PER_SHEET, frames - first);
     const sheet = await page.evaluate(filmSheet, {
@@ -176,7 +210,14 @@ for (const play of chosen) {
       height,
       columns: Math.min(columns, count),
       close: opts.close ?? null,
+      // Later sheets go on where the last one ended.
+      settle: first === 0,
     });
+    if (!sheet) {
+      console.log(`No ${opts.close} in play ${play.number}, skipped`);
+      break;
+    }
+    sheets++;
     const part = frames > FRAMES_PER_SHEET ? `-${first / FRAMES_PER_SHEET + 1}` : "";
     const file = path.join(opts.out, `${name}${part}.jpg`);
     writeFileSync(file, Buffer.from(sheet.split(",")[1], "base64"));
@@ -184,9 +225,13 @@ for (const play of chosen) {
   }
 }
 await browser.close();
+if (!sheets && opts.plays !== "list") {
+  console.log("Nothing was filmed");
+  process.exitCode = 1;
+}
 
 /** Runs in the page. Draws the frames of one play side by side and returns a JPEG. */
-async function filmSheet({ index, from, step, frames, width, height, columns, close }) {
+async function filmSheet({ index, from, step, frames, width, height, columns, close, settle }) {
   const { scene, draw, prepare, resize, plays } = window.film;
   const { renderer, camera, rig } = scene;
   const script = plays[index];
@@ -199,7 +244,7 @@ async function filmSheet({ index, from, step, frames, width, height, columns, cl
   if (close) {
     const { sampleRoot } = await import("/features/broadcast/timeline/sampling.ts");
     const person = script.actors.find((actor) => actor.role === close);
-    if (!person) throw new Error(`No ${close} in play ${index}`);
+    if (!person) return null;
     rig.update = ({ time }) => {
       const { at, yaw } = sampleRoot(person, time);
       const angle = yaw + 0.6;
@@ -208,7 +253,7 @@ async function filmSheet({ index, from, step, frames, width, height, columns, cl
       camera.fov = 24;
       camera.updateProjectionMatrix();
     };
-  } else {
+  } else if (settle) {
     // Let the camera operator settle before the first frame is kept.
     for (let t = Math.max(0, from - 1); t < from; t += 0.1) rig.update(view(t), "auto", 0.1);
   }

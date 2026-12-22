@@ -8,7 +8,7 @@ Known, intended differences from the real rules are in `docs/agent/baseball-rule
 - Runs that do not match runners who crossed the plate. Innings that do not add up to the total.
 - The bottom of the ninth played by a home team already ahead. A walk-off that goes on, or stops before the winning run.
 - A replaced player who bats, pitches or fields again.
-- The box score, scoreboard, play-by-play and 3D picture telling different stories.
+- The batting stats, scoreboard, play-by-play and 3D picture telling different stories.
 
 ## Does it read like a real game?
 
@@ -41,4 +41,4 @@ Earlier measurements of this simulator are in `.github/docs/qa-run-scoring-basel
 
 ## Same seed, same game
 
-Play one seed on both branches with the same choices. If the logs differ, the change altered the game. That is Blocking unless the pull request says it means to.
+Play one seed on both branches without `--manage`. (With it, the countdown sometimes answers first and the games part ways.) If the logs differ, the change altered the game. That is Blocking unless the pull request says it means to.

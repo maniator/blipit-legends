@@ -2,39 +2,40 @@
 /**
  * Plays a real exhibition game in a browser, the way a person would see it, and keeps the evidence.
  *
- *   node .agents/skills/blipit-game-review/scripts/play.mjs --url http://127.0.0.1:5173 \
+ *   node .agents/skills/blipit-game-review/scripts/play.mjs --url http://127.0.0.1:5199 \
  *     --out /tmp/review --screen phone --manage --innings 9
  *
- * Writes screenshots, the play-by-play (log.txt), the box score and report.json to `--out`.
- * It answers manager decisions and reports page errors, sideways scrolling, controls that cannot be
- * reached, a game that stops moving, and a line score that does not add up. It judges nothing else.
+ * Writes screenshots, the play-by-play (log.txt), the line score and report.json to `--out`.
+ * It answers manager decisions and reports page errors, sideways scrolling, controls cut off at
+ * the side, decision buttons that cannot be reached, a game that stops moving, and a line score that does not add up. It judges nothing else.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import { isPositive, loadPlaywright, openSetup, stopFor, text } from "./shared.mjs";
+
 const USAGE = `Options:
-  --url      where the app runs (default http://127.0.0.1:5173)
-  --out      folder for the evidence (default game-review)
+  --url      where the app runs (default http://127.0.0.1:5199)
+  --out      new or empty folder for the evidence (default game-review in the temp folder)
   --screen   phone | small-phone | phone-wide | tablet | desktop (default phone)
   --view     classic | 3d (default classic)
   --speed    slow | normal | fast | instant (default fast; 3D uses its own Fast pacing)
   --manage   manage the home team and answer every decision
   --innings  stop once this many innings are done (default: play to the end)
-  --seed     same seed and teams, same game (default review-1)
-  --minutes  give up after this long (default 10)`;
+  --seed     same seed and teams, same game when nobody manages (default review-1)
+  --minutes  give up after this long (default 10, or 60 in 3D)`;
 
-const text = (value) => ({ type: "string", default: value });
 const { values: opts } = parseArgs({
   options: {
-    url: text("http://127.0.0.1:5173"),
-    out: text("game-review"),
+    url: text("http://127.0.0.1:5199"),
+    out: text(path.join(tmpdir(), "game-review")),
     screen: text("phone"),
     view: text("classic"),
     speed: text("fast"),
     seed: text("review-1"),
-    minutes: text("10"),
+    minutes: { type: "string" },
     innings: { type: "string" },
     manage: { type: "boolean", default: false },
     help: { type: "boolean", default: false },
@@ -49,13 +50,26 @@ const SCREENS = {
 };
 const SPEEDS = { slow: 1200, normal: 700, fast: 150, instant: 0 };
 const screen = SCREENS[opts.screen];
-if (opts.help || !screen || !(opts.speed in SPEEDS) || !["classic", "3d"].includes(opts.view)) {
+if (opts.help) {
   console.log(USAGE);
-  process.exit(opts.help ? 0 : 1);
+  process.exit(0);
 }
+if (!screen) stopFor(`Unknown --screen ${opts.screen}`, USAGE);
+if (!(opts.speed in SPEEDS)) stopFor(`Unknown --speed ${opts.speed}`, USAGE);
+if (!["classic", "3d"].includes(opts.view)) stopFor(`Unknown --view ${opts.view}`, USAGE);
 const in3D = opts.view === "3d";
+opts.minutes ??= in3D ? "60" : "10";
+if (!isPositive(opts.minutes)) stopFor("--minutes has to be a number above 0", USAGE);
+if (opts.innings && !isPositive(opts.innings))
+  stopFor("--innings has to be a number above 0", USAGE);
+mkdirSync(opts.out, { recursive: true });
+// Pictures of an earlier build must not pass for this one.
+if (readdirSync(opts.out).length)
+  stopFor(`${opts.out} already holds files; use a new --out`, USAGE);
 const STUCK_AFTER_MS = in3D ? 180_000 : 30_000;
-const MAX_ROUTINE_SHOTS = 24;
+/** Every half-inning up to the fifteenth. */
+const MAX_ROUTINE_SHOTS = 30;
+const STAGE = '[data-testid="broadcast-stage"]';
 
 const { chromium } = loadPlaywright();
 const browser = await chromium.launch({
@@ -66,6 +80,8 @@ const context = await browser.newContext({
   viewport: { width: screen.width, height: screen.height },
   isMobile: screen.touch,
   hasTouch: screen.touch,
+  // Sharp enough to judge small text. Drawing 3D twice as large in software would take too long.
+  deviceScaleFactor: in3D ? 1 : 2,
 });
 const page = await context.newPage();
 const report = {
@@ -85,7 +101,6 @@ page.on("console", (message) => {
   if (message.type() === "error") problem(`Console error: ${message.text().slice(0, 300)}`);
 });
 
-mkdirSync(opts.out, { recursive: true });
 const shoot = async (name) => {
   const file = `${String(report.shots.length).padStart(2, "0")}-${name}.png`;
   await page.screenshot({ path: path.join(opts.out, file), timeout: 120_000 });
@@ -111,29 +126,27 @@ await page.addInitScript(
 let lines = [];
 const started = Date.now();
 try {
-  await page.goto(`${opts.url}/exhibition/new`);
-  const playBall = page.getByTestId("play-ball-button");
-  await playBall.waitFor({ timeout: 60_000 });
-  await page.waitForFunction(
-    () => document.querySelector('[data-testid="new-game-custom-away-team-select"]')?.value,
-    null,
-    { timeout: 30_000 },
-  );
-  await page.getByTestId("seed-input").fill(opts.seed);
+  await openSetup(page, opts.url, opts.seed);
   if (opts.manage) await page.locator('input[name="managed"][value="1"]').check();
   await shoot("setup");
-  await playBall.click();
-  await page
-    .locator('[data-testid="scoreboard"], [data-testid="broadcast-stage"][data-ready="true"]')
-    .first()
-    .waitFor({ timeout: 180_000 });
+  await page.getByTestId("play-ball-button").click();
+  if (in3D) {
+    await page
+      .locator(STAGE)
+      .waitFor({ timeout: 60_000 })
+      .catch(() => {
+        throw new Error("3D did not open. Does this build have it?");
+      });
+    await page.locator(`${STAGE}[data-ready="true"]`).waitFor({ timeout: 180_000 });
+  } else await page.getByTestId("scoreboard").waitFor({ timeout: 60_000 });
   await shoot("first-look");
   await watch();
-  lines = await readLog();
 } catch (error) {
   problem(`Could not go on: ${error.message.split("\n")[0]}`);
   await shoot("where-it-stopped").catch(() => {});
 }
+lines = await readLog().catch(() => []);
+if (!lines.length) problem("The play-by-play could not be read");
 report.seconds = Math.round((Date.now() - started) / 1000);
 writeFileSync(path.join(opts.out, "log.txt"), `${lines.join("\n")}\n`);
 writeFileSync(path.join(opts.out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
@@ -148,17 +161,25 @@ console.log(
   `${ending}: inning ${report.reachedInning}, ` +
     `${report.decisions.length} decisions, ${lines.length} log lines, ${report.seconds} s`,
 );
+if (report.notChecked) console.log(`Not checked: ${report.notChecked}`);
 console.log(report.problems.length ? report.problems.join("\n") : "No problems measured");
 console.log(`Now look at the ${report.shots.length} screenshots in ${opts.out}`);
+if (!report.finished && !report.stoppedAsAsked) process.exitCode = 1;
 
 async function watch() {
   const deadline = started + Number(opts.minutes) * 60_000;
   let moved = Date.now();
   let last = "";
   let half = "";
+  let routineShots = 0;
   while (Date.now() < deadline) {
     const now = await look();
     for (const what of now.layout) problem(what);
+    if (in3D && !now.inBroadcast) {
+      problem(`3D closed by itself in inning ${report.reachedInning}`);
+      await shoot("3d-closed");
+      return;
+    }
     report.reachedInning = Math.max(report.reachedInning, now.inning);
     if (now.signature !== last) {
       last = now.signature;
@@ -171,7 +192,8 @@ async function watch() {
     if (now.over) {
       report.finished = true;
       report.lineScore = now.lineScore;
-      for (const row of now.lineScore) checkRow(row);
+      if (now.lineScore[0]?.includes("R")) for (const row of now.lineScore) checkRow(row);
+      else report.notChecked = "The line score: none on this screen";
       await shoot("final");
       return;
     }
@@ -181,9 +203,9 @@ async function watch() {
       return;
     }
     if (now.decision) await decide(now.decision);
-    else if (now.half !== half && report.shots.length < MAX_ROUTINE_SHOTS) {
+    else if (now.half !== half) {
       half = now.half;
-      await shoot(`inning-${now.half}`);
+      if (routineShots++ < MAX_ROUTINE_SHOTS) await shoot(`inning-${now.half}`);
     }
     await page.waitForTimeout(150);
   }
@@ -223,7 +245,13 @@ function look() {
       const box = button.getBoundingClientRect();
       if (box.right <= innerWidth + 1 && box.left >= -1) continue;
       let scroller = button.parentElement;
-      while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowX))
+      while (
+        scroller &&
+        !(
+          /auto|scroll/.test(getComputedStyle(scroller).overflowX) &&
+          scroller.scrollWidth > scroller.clientWidth
+        )
+      )
         scroller = scroller.parentElement;
       const name = button.getAttribute("aria-label") ?? button.textContent.trim().slice(0, 40);
       if (!scroller && box.right > 0) layout.push(`Control cut off at the side: ${name}`);
@@ -232,7 +260,11 @@ function look() {
     if (shown(panel)) {
       const buttons = [...panel.querySelectorAll("button")].filter((b) => shown(b) && !b.disabled);
       decision = {
-        prompt: panel.textContent.trim().slice(0, 160),
+        // Without its countdown, which would make a stuck question look alive.
+        prompt: panel.textContent
+          .replace(/auto-skip \d+s/, "")
+          .trim()
+          .slice(0, 160),
         choices: buttons.map((b) => b.textContent.trim()),
         // The middle of a button has to be on screen with nothing over it.
         outOfReach: buttons
@@ -251,6 +283,7 @@ function look() {
       signature: `${words}|${decision?.prompt}`,
       half: `${inning}${half}`,
       inning,
+      inBroadcast: Boolean(find("broadcast-stage")),
       over: shown(find("game-over-banner")) || shown(find("broadcast-final")),
       lineScore,
       layout,
@@ -270,26 +303,26 @@ async function readLog() {
   );
 }
 
-/** Answers by pressing what a person would press, taking turns between acting and skipping. */
+/** Presses the button a person would press, a different one each time the same question comes. */
 async function decide({ prompt, choices, outOfReach }) {
   const kind = prompt.split("?")[0].split(":")[0].replace(/\d/g, "#");
-  if (!report.decisions.some((seen) => seen.kind === kind)) await shoot("decision");
+  const before = report.decisions.filter((seen) => seen.kind === kind).length;
+  if (!before) await shoot("decision");
   if (outOfReach.length)
-    problem(`${kind}: buttons off screen or covered: ${outOfReach.join(", ")}`);
-  const skip = choices.find((name) => /skip/i.test(name));
-  const act = choices.find((name) => name && name !== skip);
-  const choice = report.decisions.length % 3 === 2 ? (skip ?? act) : (act ?? skip);
+    problem(`${kind}: buttons covered, or off screen without scrolling: ${outOfReach.join(", ")}`);
+  const choice = choices[before % choices.length];
   if (!choice) return;
   const button = page
     .getByTestId("manager-decision-panel")
     .getByRole("button", { name: choice, exact: true })
     .first();
-  // The ten-second countdown may answer first, which is not a fault.
-  const pressed = await button.click({ timeout: 4_000 }).then(
+  // The ten-second countdown may answer first. That is only a fault if the same question still waits.
+  const pressed = await button.click({ timeout: in3D ? 9_000 : 4_000 }).then(
     () => true,
     () => false,
   );
-  if (!pressed && (await button.isVisible())) problem(`Could not press "${choice}"`);
+  if (!pressed && (await look()).decision?.prompt === prompt)
+    problem(`Could not press "${choice}"`);
   report.decisions.push({ inning: report.reachedInning, kind, choice, pressed });
 }
 
@@ -303,17 +336,4 @@ function checkRow(row) {
     .reduce((runs, cell) => runs + (Number(cell) || 0), 0);
   if (sum !== Number(row[total]))
     problem(`Line score does not add up for ${row[0]}: ${sum} by inning, ${row[total]} total`);
-}
-
-/** The repository's own Playwright, or the machine's when its browser is not installed. */
-function loadPlaywright() {
-  for (const from of [path.join(process.cwd(), "package.json"), "/"]) {
-    try {
-      const found = createRequire(from)(from === "/" ? "playwright" : "@playwright/test");
-      if (process.env.CHROMIUM_PATH || from === "/") return found;
-    } catch {
-      // Try the next place.
-    }
-  }
-  return createRequire(path.join(process.cwd(), "package.json"))("@playwright/test");
 }

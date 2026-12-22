@@ -42,6 +42,8 @@ yarn install --immutable                 # don't link another checkout's node_mo
 yarn vite --port 5199 --host 127.0.0.1   # film.mjs needs this dev server
 ```
 
+Offline use, downloads and file sizes only show in a production build: `yarn build && yarn vite preview`. Without one, list them under "Not judged".
+
 `play.mjs --url` also takes the address of a Vercel preview that opens without signing in. Keep the merge target running too (another worktree and port): when something looks wrong, check whether it was already wrong there.
 
 ## 3. Play
@@ -49,20 +51,20 @@ yarn vite --port 5199 --host 127.0.0.1   # film.mjs needs this dev server
 `scripts/play.mjs` plays a real game in a browser, answers the manager's decisions and saves screenshots, the play-by-play and `report.json`. A managed regular game takes about a minute.
 
 ```bash
-S=.agents/skills/blipit-game-review/scripts
+S=/path/to/a/checkout/with/this/skill/.agents/skills/blipit-game-review/scripts   # an older branch may not have it
 node $S/play.mjs --url http://127.0.0.1:5199 --screen phone --manage --out /tmp/review/phone
 node $S/play.mjs --url http://127.0.0.1:5199 --screen desktop --out /tmp/review/desktop
-node $S/play.mjs --url http://127.0.0.1:5199 --view 3d --screen phone --manage --innings 1 --out /tmp/review/3d-phone
+node $S/play.mjs --url http://127.0.0.1:5199 --view 3d --screen phone --manage --innings 1 --out /tmp/review/3d-phone   # about 2 minutes an inning
 ```
 
-`scripts/film.mjs` films chosen 3D plays as contact sheets. Green times mean the result is already known. `plays.txt` lists every play with its camera shots. Film the whole play first, then the part that matters again with `--from`, `--to` and more `--fps`; most faults show only the second time. Drawing takes one to three seconds a frame without a graphics card.
+`scripts/film.mjs` films chosen 3D plays as contact sheets. Green times mean the result is already known. `plays.txt` lists the plays it went through, with their numbers and camera shots; `--plays list` lists the whole game. The same seed gives the same plays, numbers and cameras each time. Film the whole play first, then the part that matters again with `--from`, `--to` and more `--fps`; most faults show only the second time. Drawing takes one to three seconds a frame without a graphics card.
 
 ```bash
 node $S/film.mjs --plays homerun,double,steal --each 3 --out /tmp/review/film
 node $S/film.mjs --plays 59 --from 18 --to 20 --fps 15 --close batter --out /tmp/review/close
 ```
 
-At most two 3D runs at a time on a machine without a graphics card. Both scripts take `--help`, and use `CHROMIUM_PATH` when it is set. If 3D is not in the checkout yet, `--view 3d` never becomes ready.
+At most two 3D runs at a time on a machine without a graphics card. Both scripts take `--help`, and use `CHROMIUM_PATH` when it is set. If 3D is not in the checkout yet, `--view 3d` says that it did not open.
 
 **Then open the pictures.** "No problems measured" only covers what a script can measure. Look at every screenshot and film sheet at full size.
 
