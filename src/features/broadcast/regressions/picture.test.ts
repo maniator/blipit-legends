@@ -30,13 +30,14 @@ vi.mock("three", async (original) => {
 });
 vi.mock("@feat/broadcast/renderer/finish/PictureFinish", () => ({
   PictureFinish: { create: () => null },
-  focusFor: () => ({ metres: 1, strength: 0 }),
 }));
 
 const park: Ballpark = {
   update: () => {},
   react: () => {},
   setScoreboard: () => {},
+  watchBall: () => {},
+  setPortrait: () => {},
   setReducedMotion: () => {},
   dispose: () => {},
 } as unknown as Ballpark;

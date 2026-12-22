@@ -61,7 +61,7 @@ export class LiveFeed {
   update({ frame, viewer, clock, dt, pose }: Moment): void {
     const { renderer, scene, park, quality } = this.options;
     const rate = RATE[quality];
-    if (!rate || !park.setLivePicture) return;
+    if (!rate) return;
     this.waited += dt;
     if (this.waited < 1 / rate || !this.seenBy(viewer)) return;
     this.rig.update({ ...frame, replaying: false }, "auto", Math.min(this.waited, 0.25));
@@ -89,7 +89,7 @@ export class LiveFeed {
   /** Back to what the ballpark puts on its screen by itself. */
   dispose(): void {
     if (!this.targets) return;
-    this.options.park.setLivePicture?.(null);
+    this.options.park.setLivePicture(null);
     this.targets.forEach((target) => target.dispose());
     this.targets = null;
   }

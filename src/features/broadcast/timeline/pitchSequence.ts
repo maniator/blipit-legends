@@ -1,9 +1,11 @@
 import type { Vec3 } from "@feat/broadcast/field/geometry";
+import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
+import { pitchPoint } from "@feat/broadcast/field/strikeZone";
 import { getMotionInfo } from "@feat/broadcast/motion";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
-import { flight, flightPosition } from "./ballistics";
+import { flight, flightPosition, flightReaches, flightThrough } from "./ballistics";
 import type { Cosmetic } from "./cosmetic";
 import { toLocal } from "./sampling";
 import type { ScriptDraft } from "./scriptDraft";
@@ -14,13 +16,17 @@ import type { UmpireCall } from "./types";
 const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
   fastball: { time: 0.43, bend: [1.2, 5, 0] },
   slider: { time: 0.48, bend: [-3.5, -0.5, 0] },
-  curveball: { time: 0.53, bend: [-2.2, -6, 0] },
+  curveball: { time: 0.5, bend: [-2.2, -3, 0] },
   changeup: { time: 0.51, bend: [2.4, 0.5, 0] },
 };
 
 /** Depth of the contact plane, just in front of the plate. */
 const CONTACT_Z = -0.5;
 const MITT_Z = 1.15;
+/** Middle of a mitt that rests on the ground. */
+const LOWEST_MITT = 0.16;
+/** Seconds from the dirt to the mitt; less than this and it is caught before it lands. */
+const SHORTEST_HOP = 0.02;
 
 export interface Delivery {
   release: number;
@@ -31,7 +37,8 @@ export interface Delivery {
   caught: number;
 }
 
-const locate = (event: PitchEvent | StealEvent, vary: Cosmetic): Vec3 => {
+/** Made up, for a pitch whose real location is not known. */
+const invent = (event: PitchEvent | StealEvent, vary: Cosmetic): Vec3 => {
   const inZone = (): Vec3 => [vary.range(-0.2, 0.2), vary.range(0.55, 1.0), CONTACT_Z];
   if (event.kind === "steal") return [vary.range(-0.3, 0.3), vary.range(0.9, 1.25), CONTACT_Z];
   const missing =
@@ -43,6 +50,17 @@ const locate = (event: PitchEvent | StealEvent, vary: Cosmetic): Vec3 => {
     [vary.range(-0.25, 0.25), vary.range(0.2, 0.36), CONTACT_Z],
     [vary.range(-0.25, 0.25), vary.range(1.25, 1.5), CONTACT_Z],
   ]);
+};
+
+const locate = (
+  event: PitchEvent | StealEvent,
+  { batterScale, vary }: { batterScale: number; vary: Cosmetic },
+): Vec3 => {
+  // Drawn either way, so that a known location changes nothing else about the play.
+  const invented = invent(event, vary);
+  return event.kind === "pitch" && event.location
+    ? pitchPoint(event.location, batterScale, CONTACT_Z)
+    : invented;
 };
 
 const SIGNING = 3.4;
@@ -109,24 +127,29 @@ export const deliver = (
   const kind = (event.kind === "pitch" && event.pitchType) || "fastball";
   const pitch = PITCHES[kind] ?? PITCHES.fastball;
   const from = pitcher.hand("throwing", release);
-  const crossing = locate(event, vary);
+  const crossing = locate(event, { batterScale: draft.get("batter").scale, vary });
   const arm = pitcher.track.throws === "R" ? -1 : 1;
   const bend: Vec3 = [pitch.bend[0] * arm, pitch.bend[1], pitch.bend[2]];
   const time = pitch.time * vary.range(0.97, 1.03);
-  const toMitt = (MITT_Z - from[2]) / (CONTACT_Z - from[2]);
-  const caught = release + time * toMitt;
-  const mitt: Vec3 = [
-    crossing[0] * 1.06,
-    Math.max(0.16, crossing[1] - 0.22 * (toMitt - 1) * 10 * 0.35),
-    MITT_Z,
-  ];
+  const cross = release + time;
+  const caught = release + time * ((MITT_Z - from[2]) / (CONTACT_Z - from[2]));
+  const through = { t: cross, at: crossing };
+  const end = flightThrough({ t0: release, t1: caught, from, through, spin: bend });
+  const path = flight(release, caught, from, end, bend);
+  const low = flightReaches(path, LOWEST_MITT);
 
   draft.hold(Math.max(0, release - lead - 0.9), "P", "throwing");
-  const pitched = flight(release, caught, from, mitt, bend);
-  draft.fly(pitched);
+  if (low === null) draft.fly(path);
+  else {
+    // Off the dirt into the mitt; one that would only just land is scooped before it does.
+    const lands = flightReaches(path, BALL_RADIUS);
+    const turns = Math.max(cross, lands !== null && lands < caught - SHORTEST_HOP ? lands : low);
+    const at = flightPosition(path, turns);
+    const mitt: Vec3 = [end[0], LOWEST_MITT, MITT_Z];
+    draft.fly(flight(release, turns, from, at, bend), flight(turns, caught, at, mitt));
+  }
   draft.shot({ t: 0, kind: "pitcher_close", subject: "P" });
-  const cross = release + time;
-  return { release, cross, crossing: flightPosition(pitched, cross), caught };
+  return { release, cross, crossing, caught };
 };
 
 /** The pitch pops the mitt. */

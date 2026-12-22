@@ -103,10 +103,9 @@ export class SeatCamera {
     const usual = lensFor(this.eye, aspect, 1);
     let wanted = { gaze: this.gaze, fov: usual };
     if (this.attention === "screen") {
-      const metres = Math.hypot(...SCREEN.centre.map((v, i) => v - this.eye[i]));
       wanted = {
         gaze: gazeAt(this.eye, SCREEN.centre),
-        fov: Math.min(usual, lensForScreen(metres, SCREEN.width, aspect)),
+        fov: lensForScreen(this.eye, SCREEN, aspect),
       };
     } else if (this.attention === "play")
       wanted =

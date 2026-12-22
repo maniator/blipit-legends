@@ -1,5 +1,7 @@
+import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import type { Vec3 } from "@feat/broadcast/field/geometry";
 import type { SolvedPose } from "@feat/broadcast/motion/types";
-import type { CrowdReaction } from "@feat/broadcast/timeline/types";
+import type { CrowdReaction, Pacing } from "@feat/broadcast/timeline/types";
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
@@ -48,8 +50,11 @@ export interface Character {
   /** Uniform scale relative to the 1.83 m reference athlete. */
   scale: number;
   applyPose(pose: SolvedPose): void;
-  /** Show or hide the bat, held in the bottom hand along the pose's bat direction. */
-  setBat(direction: readonly [number, number, number] | null): void;
+  /**
+   * Show or hide the bat, held in the bottom hand along the pose's bat direction. `hand` is the
+   * bottom hand; without it, the hand nearer the knob.
+   */
+  setBat(direction: readonly [number, number, number] | null, hand?: "l" | "r"): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** Pick a level of detail for the distance from the camera in metres. */
@@ -79,6 +84,29 @@ export interface ScoreboardFeed {
   balls: number;
   strikes: number;
   outs: number;
+  /** Stable text for this one game, so two games of the same teams get different shows. */
+  game?: string;
+  /** How fast the viewer has it played, which decides how long a break lasts. */
+  pacing?: Pacing;
+  /** Missing until a game is on. */
+  stats?: BoardStats;
+}
+
+/** What the stadium screen says beyond the score. Pairs are [away, home]. */
+export interface BoardStats {
+  /** Runs by inning, from the first. */
+  runs: readonly [readonly number[], readonly number[]];
+  hits: readonly [number, number];
+  homers: readonly [number, number];
+  /** Strikeouts by each side's pitchers. */
+  strikeouts: readonly [number, number];
+  /** `today` reads "2-for-3, HR, 2 RBI", or null before a first completed turn at bat. */
+  batter: { id: string; name: string; today: string | null };
+  /** Strikeouts are null when a save does not know them. */
+  pitcher: { name: string; pitches: number; strikeouts: number | null };
+  /** A runner on second or third. */
+  scoringPosition: boolean;
+  final: boolean;
 }
 
 export interface Ballpark {
@@ -86,12 +114,28 @@ export interface Ballpark {
   update(time: number, dt: number, camera: Camera): void;
   /** Crowd response; `favors` decides which supporters celebrate and which deflate. */
   react(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
-  setScoreboard(feed: ScoreboardFeed): void;
+  /**
+   * Music the crowd can hear, or null when it stops. Comes before a `stretch` reaction, so that
+   * they sing with the organ and not with the announcement. Without it they keep their own time.
+   */
+  keepTime(music: CrowdMusic | null): void;
+  /** Returns true when the big screen has just asked the home crowd for noise. */
+  setScoreboard(feed: ScoreboardFeed): boolean;
+  /**
+   * Where the ball is, for fans to watch, and where it comes down if that is `soon`, in seconds of
+   * the viewer's own clock. Null once nothing is coming, so that nobody goes for a skipped ball.
+   */
+  watchBall(at: Vec3 | null, soon: { at: Vec3; seconds: number } | null): void;
+  /** A picture for a batter's card on the big screen. It is shown only while they are up. */
+  setPortrait(playerId: string, picture: CanvasImageSource): void;
+  /**
+   * Shows this on the big screen while a batter is up, once their card has been seen. Everything
+   * else the screen has to say comes first. Null gives the screen back.
+   */
+  setLivePicture(picture: Texture | null): void;
+  /** Leaves out the fan at this spot and those just in front of it, for someone watching there. */
+  keepClear(seat: readonly [number, number, number] | null): void;
   setReducedMotion(reduced: boolean): void;
-  /** Television pictures for the big screen; null goes back to what the park shows by itself. */
-  setLivePicture?(picture: Texture | null): void;
-  /** Leaves out the fan in the viewer's own seat and those right in front of it. */
-  keepClear?(seat: readonly [number, number, number] | null): void;
   dispose(): void;
 }
 

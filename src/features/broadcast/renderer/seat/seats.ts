@@ -120,11 +120,11 @@ export const FAVORITE_SEATS: readonly { label: string; seat: SeatChoice }[] = [
 
 export const DEFAULT_SEAT: SeatChoice = FAVORITE_SEATS[1]!.seat;
 
-/** Middle of the stadium's big screen, and the way it faces. */
-export const SCREEN: { centre: Vec3; width: number; facing: GroundPoint } = (() => {
+/** The stadium's big screen with the line score under it, and the way it faces. */
+export const SCREEN: { centre: Vec3; width: number; height: number; facing: GroundPoint } = (() => {
   const [x, z] = offsetPoint(fenceAt(-0.315), 21.5);
   const metres = Math.hypot(x, z);
-  return { centre: [x, 19.8, z], width: 26, facing: [-x / metres, -z / metres] };
+  return { centre: [x, 20.8, z], width: 26, height: 18.6, facing: [-x / metres, -z / metres] };
 })();
 /** Past this angle from straight on, a screen is a sliver. */
 const WIDEST = (72 * Math.PI) / 180;
@@ -136,8 +136,6 @@ export const seesScreen = (seat: Seat): boolean => {
   return ahead > Math.cos(WIDEST) * Math.hypot(dx, dz);
 };
 
-/** How far the big screen reaches above and below its middle, with the count and the outs. */
-const HALF_HEIGHT = 7;
 const EYE_WALL = [-1, -0.5, 0, 0.5, 1].map((share) =>
   offsetPoint(fenceAt(share * BATTERS_EYE.half), BATTERS_EYE.out),
 );
@@ -157,7 +155,7 @@ export const wallHidesScreen = (seat: Seat): boolean => {
       const along = ((ax - x) * wz - (az - z) * wx) / turn;
       const across = ((ax - x) * dz - (az - z) * dx) / turn;
       if (along <= 0 || along >= 1 || across < 0 || across > 1) return false;
-      return y + (cy - HALF_HEIGHT - y) * along < BATTERS_EYE.top;
+      return y + (cy - SCREEN.height / 2 - y) * along < BATTERS_EYE.top;
     });
   });
 };

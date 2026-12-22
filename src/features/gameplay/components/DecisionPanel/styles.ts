@@ -86,3 +86,26 @@ export const Odds = styled.span`
   color: ${({ theme }) => theme.colors.textDecisionHighlight};
   font-size: ${({ theme }) => theme.fontSizes.base};
 `;
+
+/** Shares a row with the buttons where there is room, and never leaves the panel. */
+export const CandidateSelect = styled.select`
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s10};
+  background: ${({ theme }) => theme.colors.bgInput};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  border: 1px solid ${({ theme }) => theme.colors.borderForm};
+  border-radius: ${({ theme }) => theme.radii.md};
+  font-family: inherit;
+  /* Any smaller and an iPhone zooms in when the list is tapped. */
+  font-size: ${({ theme }) => theme.fontSizes.display};
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid ${({ theme }) => theme.colors.textPrimary};
+    outline-offset: 2px;
+  }
+`;

@@ -1,4 +1,4 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
+import type { GroundPoint, Vec3 } from "@feat/broadcast/field/geometry";
 
 /** Where a fan's eyes go. Plain functions, so that they can be checked without a picture. */
 
@@ -29,8 +29,10 @@ const FIELD_SHARE = 0.3;
 const LEASH = 0.45;
 /** How far above the middle a ball may fly, as a share of the height. */
 const BALL_REACH = 0.44;
-/** Share of the width that the big screen fills when somebody looks at it. */
-const SCREEN_SHARE = 0.72;
+/** Most of the width and of the height that the big screen fills when somebody looks at it. */
+const SCREEN_SHARE = { across: 0.72, up: 0.86 };
+/** It fills no wider view than this, for seats right beside it. */
+const WIDEST_LENS = 80;
 
 /** An upright phone is too narrow for the infield and a batter big enough to see, so it shows less. */
 const CLOSE_HALF = 10;
@@ -163,9 +165,40 @@ export const aboveCover = (gaze: Gaze, lens: Lens): Gaze => ({
   pitch: gaze.pitch - seenUp(lens) * COVERED,
 });
 
-/** Vertical lens angle that shows `width` metres of screen from this far away. */
-export const lensForScreen = (metres: number, width: number, aspect: number): number =>
-  degrees(Math.atan(width / 2 / metres / SCREEN_SHARE / aspect)) * 2;
+interface Board {
+  centre: Vec3;
+  width: number;
+  height: number;
+  facing: GroundPoint;
+}
+
+/**
+ * Vertical lens angle that shows all of a big screen to somebody looking at its middle. Goes by its
+ * corners, because from beside it the near edge looks much taller than the far one.
+ */
+export const lensForScreen = (eye: Vec3, board: Board, aspect: number): number => {
+  const { centre, width, height, facing } = board;
+  const middle = gazeAt(eye, centre);
+  const tall = [-0.5, 0.5].flatMap((along) =>
+    [-0.5, 0.5].map((up) => {
+      const [x, y, z] = [
+        centre[0] - facing[1] * width * along - eye[0],
+        centre[1] + height * up - eye[1],
+        centre[2] + facing[0] * width * along - eye[2],
+      ];
+      const turn = gazeAt([0, 0, 0], [x, 0, z]).yaw - middle.yaw;
+      const level = Math.hypot(x, z);
+      const [side, out] = [Math.sin(turn) * level, Math.cos(turn) * level];
+      const depth = Math.max(0.1, out * Math.cos(middle.pitch) + y * Math.sin(middle.pitch));
+      const rise = y * Math.cos(middle.pitch) - out * Math.sin(middle.pitch);
+      return Math.max(
+        Math.abs(side) / depth / SCREEN_SHARE.across / aspect,
+        Math.abs(rise) / depth / SCREEN_SHARE.up,
+      );
+    }),
+  );
+  return Math.min(WIDEST_LENS, degrees(Math.atan(Math.max(...tall))) * 2);
+};
 
 export const zoomed = (fov: number, zoom: number): number =>
   degrees(Math.atan(Math.tan(radians(fov) / 2) / zoom)) * 2;

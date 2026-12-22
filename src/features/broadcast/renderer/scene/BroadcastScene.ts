@@ -1,3 +1,5 @@
+import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import { GraphicsLost } from "@feat/broadcast/downloadProblem";
 import type {
   Ballpark,
   CharacterLibrary,
@@ -10,26 +12,23 @@ import type {
 } from "@feat/broadcast/renderer/types";
 import { sampleBall, sampleRoot } from "@feat/broadcast/timeline/sampling";
 import type { CrowdReaction, PlayScript } from "@feat/broadcast/timeline/types";
-import {
-  ACESFilmicToneMapping,
-  PCFSoftShadowMap,
-  PerspectiveCamera,
-  Scene,
-  WebGLRenderer,
-} from "three";
+import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import type { Seat } from "../ballpark/stands";
 import type { CameraMode } from "../cameras/CameraRig";
 import { CameraRig } from "../cameras/CameraRig";
 import { FreeCamera } from "../cameras/FreeCamera";
-import type { Focus } from "../finish/PictureFinish";
-import { focusFor, PictureFinish } from "../finish/PictureFinish";
+import { loadFilm } from "../finish/filmCurve";
+import { type Focus, focusFor } from "../finish/focus";
+import { PictureFinish } from "../finish/PictureFinish";
 import { LiveFeed } from "../seat/LiveFeed";
 import { SeatView } from "../seat/SeatView";
 import { ActorPool, SETTING_UP } from "./ActorPool";
 import { BallView } from "./BallView";
+import { comingDown, outOfSight } from "./comingDown";
 import { FrameGovernor } from "./FrameGovernor";
 import { LooseBat } from "./LooseBat";
+import { PortraitCamera } from "./PortraitCamera";
 import { createSketchLibrary } from "./sketchCharacters";
 import { warmUp } from "./warmUp";
 
@@ -57,6 +56,8 @@ export interface SceneFrame {
   script: PlayScript;
   time: number;
   replaying: boolean;
+  /** Seconds of play in each second of the viewer's: 1 unless told otherwise. */
+  rate?: number;
 }
 
 /** Sharpest and softest picture per level, in device pixels per CSS pixel. */
@@ -79,12 +80,14 @@ export class BroadcastScene {
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
   private readonly finish: PictureFinish | null;
+  private readonly portraits: PortraitCamera;
   private free: FreeCamera | null = null;
   /** Someone watching from the stands instead of through the television cameras. */
   readonly seat: SeatView;
   private feed: LiveFeed | null = null;
   /** Seconds at the start of a play during which nobody should be missing. */
   readonly settingUp = SETTING_UP;
+  private calm: boolean;
   private clock = 0;
   private size: readonly [number, number] | null = null;
   private resized = false;
@@ -104,6 +107,9 @@ export class BroadcastScene {
     this.bat = new LooseBat(scene);
     this.actors = new ActorPool(scene, library, options.looks);
     this.seat = new SeatView(this.camera, options.canvas, (seat) => this.takeSeat(seat));
+    this.portraits = new PortraitCamera(options.canvas, (id, picture) =>
+      park.setPortrait(id, picture),
+    );
     this.governor = new FrameGovernor(this.pixelRatios, () => (this.resized = true));
     options.canvas.addEventListener("webglcontextlost", this.handleLost);
     // Something worth looking at until the first play is ready.
@@ -111,6 +117,7 @@ export class BroadcastScene {
     this.camera.lookAt(0, 0, -42);
     this.camera.fov = 48;
     this.camera.updateProjectionMatrix();
+    this.calm = options.reducedMotion;
     park.setReducedMotion(options.reducedMotion);
     this.seat.setStill(options.reducedMotion);
   }
@@ -123,11 +130,21 @@ export class BroadcastScene {
       antialias: quality === "low",
       powerPreference: "high-performance",
     });
-    // Compresses bright sun the way film does; without it whites clip and shadows turn grey.
-    renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1;
+    loadFilm(renderer);
     renderer.shadowMap.enabled = quality !== "low";
     renderer.shadowMap.type = PCFSoftShadowMap;
+    let lost = false;
+    // Loading takes seconds, and a phone short of memory takes the graphics away just then.
+    const noticeLoss = (event: Event) => {
+      event.preventDefault();
+      lost = true;
+      options.onContextLost();
+    };
+    canvas.addEventListener("webglcontextlost", noticeLoss);
+    const goOn = () => {
+      signal.throwIfAborted();
+      if (lost) throw new GraphicsLost("WebGL context lost");
+    };
     const scene = new Scene();
     let park: Ballpark | null = null;
     let library: CharacterLibrary | null = null;
@@ -149,17 +166,17 @@ export class BroadcastScene {
         parts.createBallpark({ scene, renderer, quality, timeOfDay, teams, identity, baseUrl }),
         people,
       ]);
-      signal.throwIfAborted();
+      goOn();
       onProgress?.(0.9);
       const opened = new BroadcastScene(renderer, park, library, options, scene);
       created = opened;
       await opened.actors.rehearse(async () => {
         const into = opened.finish?.exposure ?? null;
         await warmUp(renderer, { scene, camera: opened.camera, into, signal });
-        signal.throwIfAborted();
+        goOn();
         opened.rehearse();
       });
-      signal.throwIfAborted();
+      goOn();
       onProgress?.(1);
       return opened;
     } catch (error) {
@@ -170,6 +187,8 @@ export class BroadcastScene {
         renderer.dispose();
       }
       throw error;
+    } finally {
+      canvas.removeEventListener("webglcontextlost", noticeLoss);
     }
   }
 
@@ -183,7 +202,7 @@ export class BroadcastScene {
     this.applySize();
     this.park.update(this.clock, 0, this.camera);
     // A soft background takes a pass of its own, so ask for one.
-    this.draw({ metres: this.rig.metres, strength: 1 });
+    this.draw({ metres: this.rig.metres, blur: 1 }, 0);
     // The stand-ins are not part of the show.
     this.renderer.setRenderTarget(null);
     this.renderer.clear();
@@ -223,12 +242,18 @@ export class BroadcastScene {
     this.park.react(reaction, intensity, favors);
   }
 
-  setScoreboard(feed: ScoreboardFeed): void {
-    this.park.setScoreboard(feed);
+  keepTime(music: CrowdMusic | null): void {
+    this.park.keepTime(music);
+  }
+
+  /** Returns true when the big screen has just asked the home crowd for noise. */
+  setScoreboard(feed: ScoreboardFeed): boolean {
+    return this.park.setScoreboard(feed);
   }
 
   setReducedMotion(reduced: boolean): void {
     this.seat.setStill(reduced);
+    this.calm = reduced;
     this.park.setReducedMotion(reduced);
   }
 
@@ -245,7 +270,7 @@ export class BroadcastScene {
 
   private takeSeat(seat: Seat | null): void {
     if (seat) this.setFree(false);
-    this.park.keepClear?.(seat && [seat.x, seat.y, seat.z]);
+    this.park.keepClear(seat && [seat.x, seat.y, seat.z]);
     const { renderer, scene, park } = this;
     if (seat) this.feed ??= new LiveFeed({ renderer, scene, park, quality: this.options.quality });
     else {
@@ -259,10 +284,14 @@ export class BroadcastScene {
     this.free?.reset();
   }
 
-  /** Draws one frame. `dt` is presentation time, so a paused broadcast holds still. */
-  render(frame: SceneFrame | null, mode: CameraMode, dt: number): void {
+  /**
+   * Draws one frame. `dt` is presentation time, so a paused broadcast holds still, and is kept
+   * short for whatever moves by steps. `passed` is all of it, slow frames and hidden tabs
+   * included: the crowd and the screen go by that, or they would fall behind the music.
+   */
+  render(frame: SceneFrame | null, mode: CameraMode, dt: number, passed = dt): void {
     this.applySize();
-    this.clock += dt;
+    this.clock += passed;
     // Replays are for the television cameras, wherever the viewer sits.
     const seated = this.seat.taken && !frame?.replaying;
     const shot = this.seat.taken && mode === "free" ? "auto" : mode;
@@ -286,11 +315,20 @@ export class BroadcastScene {
           pose: (camera) => this.pose(frame, camera),
         });
       this.pose(frame, this.camera);
+      const { script, time, rate = 1 } = frame;
+      const soon = comingDown(script, time);
+      this.park.watchBall(
+        sampleBall(script, time),
+        soon && { at: soon.at, seconds: soon.seconds / rate },
+      );
     }
     this.park.update(this.clock, dt, this.camera);
     const focus = focusFor(this.rig.metres, this.camera.fov);
     // Whoever flies the camera decides what to look at, so nothing is left soft.
-    this.draw(this.free || seated ? { ...focus, strength: 0 } : focus);
+    // Nor does it streak, and neither for viewers who asked for less motion.
+    const own = this.free !== null || seated;
+    this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
+    if (frame) this.portraits.watch(frame, this.camera);
   }
 
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
@@ -298,13 +336,14 @@ export class BroadcastScene {
     this.actors.update(script, time, camera);
     this.bat.update(script, time);
     const held = script.ball.some((s) => s.kind === "held" && s.t0 <= time && time < s.t1);
-    this.ball.update(sampleBall(script, time), held, camera);
+    this.ball.update(outOfSight(script, time) ? null : sampleBall(script, time), held, camera);
   }
 
-  private draw(focus: Focus): void {
+  private draw(focus: Focus, dt: number): void {
+    const { scene, camera } = this;
     this.renderer.info.reset();
-    if (this.finish) this.finish.render(this.scene, this.camera, focus);
-    else this.renderer.render(this.scene, this.camera);
+    if (this.finish) this.finish.render({ scene, camera, focus, dt });
+    else this.renderer.render(scene, camera);
   }
 
   /** Real frame durations in, resolution changes out. */

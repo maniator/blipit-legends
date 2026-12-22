@@ -4,6 +4,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Camera,
+  Color,
   DepthTexture,
   FloatType,
   HalfFloatType,
@@ -17,38 +18,48 @@ import {
   WebGLRenderTarget,
 } from "three";
 
-import { BACKDROP, COVER, GLOW, OCCLUSION, PICTURE, SOFTEN, SPREAD } from "./shaders";
+import type { Focus } from "./focus";
+import { SHARP } from "./optics";
+import { OCCLUSION, SOFTEN } from "./shade";
+import { BACKDROP, COVER, GLOW, PICTURE, SMEAR, SPREAD } from "./shaders";
+import { Swing } from "./Swing";
 
 interface Recipe {
   /** Smooths edges in the main picture. */
   samples: number;
   occlusion: number;
+  /** Samples across a blur. */
   blur: number;
+  /** How much edges are crisped, as a television camera does. */
+  crisp: number;
 }
 
 const RECIPES: Partial<Record<QualityLevel, Recipe>> = {
-  medium: { samples: 4, occlusion: 8, blur: 18 },
-  high: { samples: 4, occlusion: 14, blur: 22 },
-  ultra: { samples: 4, occlusion: 20, blur: 32 },
+  medium: { samples: 4, occlusion: 8, blur: 18, crisp: 0.4 },
+  high: { samples: 4, occlusion: 14, blur: 22, crisp: 0.5 },
+  ultra: { samples: 4, occlusion: 20, blur: 32, crisp: 0.5 },
 };
 
-export interface Focus {
-  /** Metres to whatever the shot is about. */
-  metres: number;
-  /** 0 keeps everything sharp, as a wide lens does. */
-  strength: number;
+/**
+ * Effects left out, to time what each one costs on a real device. In the browser's console:
+ * `localStorage.broadcastFinishOff = "shade,blur,glow"` (any of the three), then reload.
+ */
+const switchedOff = (): Set<string> => {
+  try {
+    return new Set((localStorage.getItem("broadcastFinishOff") ?? "").split(","));
+  } catch {
+    // Some browsers refuse storage altogether, which is no reason to go without a picture.
+    return new Set();
+  }
+};
+
+export interface Shot {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  focus: Focus;
+  /** Seconds since the previous picture; 0 when nothing should streak. */
+  dt: number;
 }
-
-const smoothstep = (a: number, b: number, x: number): number => {
-  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
-
-/** Long lenses and close subjects throw the background out of focus; wide shots do not. */
-export const focusFor = (metres: number, fov: number): Focus => ({
-  metres,
-  strength: Math.max(smoothstep(17, 5, fov), smoothstep(15, 7, metres) * smoothstep(52, 34, fov)),
-});
 
 /**
  * Draws the scene and develops it: soft shade where things touch, a lens with depth, glow and
@@ -58,10 +69,11 @@ export class PictureFinish {
   private readonly main: WebGLRenderTarget;
   private readonly shade: readonly [WebGLRenderTarget, WebGLRenderTarget];
   private readonly backdrop: WebGLRenderTarget;
+  private readonly smeared: WebGLRenderTarget;
   private readonly glow: readonly [WebGLRenderTarget, WebGLRenderTarget];
   private readonly targets: WebGLRenderTarget[];
   private readonly programs: Record<
-    "occlusion" | "soften" | "backdrop" | "bright" | "spread" | "picture",
+    "occlusion" | "soften" | "backdrop" | "smear" | "bright" | "spread" | "picture",
     ShaderMaterial
   >;
   private readonly lens = { value: new Vector4() };
@@ -69,7 +81,11 @@ export class PictureFinish {
   private readonly plane: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly eye = new Camera();
   private readonly size = new Vector2();
+  private readonly swing = new Swing();
+  private readonly kept = new Color();
+  private readonly plain = new Color();
   private seed = 0;
+  private readonly off = switchedOff();
 
   /** Null when this device or quality level draws straight to the screen. */
   static create(renderer: WebGLRenderer, quality: QualityLevel): PictureFinish | null {
@@ -93,8 +109,9 @@ export class PictureFinish {
     this.main.depthTexture = new DepthTexture(1, 1, FloatType);
     this.shade = [target(UnsignedByteType), target(UnsignedByteType)];
     this.backdrop = target(HalfFloatType);
+    this.smeared = target(HalfFloatType);
     this.glow = [target(HalfFloatType), target(HalfFloatType)];
-    this.targets = [this.main, ...this.shade, this.backdrop, ...this.glow];
+    this.targets = [this.main, ...this.shade, this.backdrop, this.smeared, ...this.glow];
 
     const depth = { value: this.main.depthTexture as Texture };
     const { lens, focus } = this;
@@ -116,7 +133,21 @@ export class PictureFinish {
     this.programs = {
       occlusion: program(OCCLUSION, {}, { SAMPLES: recipe.occlusion }),
       soften: program(SOFTEN, { source: { value: this.shade[0].texture } }),
-      backdrop: program(BACKDROP, { source: colour }),
+      backdrop: program(BACKDROP, {
+        source: colour,
+        swing: this.swing.amount,
+        before: this.swing.before,
+      }),
+      smear: program(
+        SMEAR,
+        {
+          source: { value: this.backdrop.texture },
+          plain: colour,
+          swing: this.swing.amount,
+          before: this.swing.before,
+        },
+        { TAPS: recipe.blur },
+      ),
       bright: program(GLOW, { source: colour }),
       spread: program(SPREAD, { source: { value: null }, along: { value: new Vector2() } }),
       picture: program(
@@ -124,11 +155,13 @@ export class PictureFinish {
         {
           source: colour,
           shade: { value: this.shade[1].texture },
-          backdrop: { value: this.backdrop.texture },
+          smeared: { value: this.smeared.texture },
           glow: { value: this.glow[0].texture },
           seed: { value: 0 },
+          swing: this.swing.amount,
+          before: this.swing.before,
         },
-        { TAPS: recipe.blur },
+        { CRISP: recipe.crisp },
       ),
     };
     // One oversized triangle covers the screen without a seam down the middle.
@@ -155,6 +188,7 @@ export class PictureFinish {
       [this.shade[0], 2],
       [this.shade[1], 2],
       [this.backdrop, 2],
+      [this.smeared, 2],
       [this.glow[0], 6],
       [this.glow[1], 6],
     ] as const) {
@@ -178,7 +212,25 @@ export class PictureFinish {
     this.pass(spread, into);
   }
 
-  render(scene: Scene, camera: PerspectiveCamera, focus: Focus): void {
+  private shine(): void {
+    this.pass(this.programs.bright, this.glow[0]);
+    for (const reach of [1, 2.4]) {
+      this.spread(this.glow[0], this.glow[1], reach, 0);
+      this.spread(this.glow[1], this.glow[0], 0, reach);
+    }
+  }
+
+  private fill(target: WebGLRenderTarget, level: number): void {
+    const { renderer } = this;
+    renderer.setRenderTarget(target);
+    renderer.getClearColor(this.kept);
+    const alpha = renderer.getClearAlpha();
+    renderer.setClearColor(this.plain.setScalar(level), 1);
+    renderer.clear();
+    renderer.setClearColor(this.kept, alpha);
+  }
+
+  render({ scene, camera, focus, dt }: Shot): void {
     const { renderer, programs } = this;
     this.fit();
     renderer.setRenderTarget(this.main);
@@ -186,18 +238,23 @@ export class PictureFinish {
 
     const tangent = Math.tan((camera.fov * Math.PI) / 360);
     this.lens.value.set(camera.near, camera.far, tangent * camera.aspect, tangent);
-    this.focus.value.set(focus.metres, focus.strength);
+    this.focus.value.set(focus.metres, focus.blur);
+    this.swing.follow(camera, dt);
+    if (this.off.has("blur")) this.focus.value.y = this.swing.amount.value = 0;
     // Only the last pass goes through the film curve.
     const curve = renderer.toneMapping;
     renderer.toneMapping = NoToneMapping;
-    this.pass(programs.occlusion, this.shade[0]);
-    this.pass(programs.soften, this.shade[1]);
-    if (focus.strength > 0.02) this.pass(programs.backdrop, this.backdrop);
-    this.pass(programs.bright, this.glow[0]);
-    for (const reach of [1, 2.4]) {
-      this.spread(this.glow[0], this.glow[1], reach, 0);
-      this.spread(this.glow[1], this.glow[0], 0, reach);
+    if (this.off.has("shade")) this.fill(this.shade[1], 1);
+    else {
+      this.pass(programs.occlusion, this.shade[0]);
+      this.pass(programs.soften, this.shade[1]);
     }
+    if (this.focus.value.y > SHARP || this.swing.amount.value > 0) {
+      this.pass(programs.backdrop, this.backdrop);
+      this.pass(programs.smear, this.smeared);
+    }
+    if (this.off.has("glow")) this.fill(this.glow[0], 0);
+    else this.shine();
     renderer.toneMapping = curve;
     this.seed = (this.seed + 7.13) % 97;
     programs.picture.uniforms.seed.value = this.seed;

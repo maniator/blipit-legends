@@ -161,7 +161,7 @@ export const PanelHeader = styled.header`
   }
 `;
 
-export const Caption = styled.p`
+export const Caption = styled.p<{ $covered?: boolean }>`
   ${panelSurface}
   grid-area: caption;
   justify-self: center;
@@ -175,6 +175,10 @@ export const Caption = styled.p`
   strong {
     margin-right: ${({ theme }) => theme.spacing.s6};
     color: ${({ theme }) => theme.colors.textScoreHeader};
+  }
+  /* The open panel lies over this row. */
+  ${cq.narrow} {
+    visibility: ${({ $covered }) => ($covered ? "hidden" : "visible")};
   }
 `;
 

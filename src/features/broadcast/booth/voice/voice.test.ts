@@ -1,7 +1,7 @@
-import type { BoothLine } from "@feat/broadcast/booth/types";
+import type { BoothLine, VoiceEngine } from "@feat/broadcast/booth/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pickDeviceVoices } from "./deviceEngine";
+import { pickDeviceVoices, registerFor } from "./deviceEngine";
 import { createVoiceEngine } from "./index";
 import { deliveryFor, finish, SAMPLE_RATE, styleFor, tokenize } from "./kokoro";
 import { createNeuralEngine, splitForSpeech } from "./neuralEngine";
@@ -226,17 +226,21 @@ describe("studio voices on trial", () => {
   let worker: FakeWorker;
   const seconds = (length: number) => new Float32Array(SAMPLE_RATE * length);
   const onKindChange = vi.fn();
-  /** Makes five two-second clips, each taking `madeInMs`. */
-  const trial = async (madeInMs: number) => {
-    const engine = createVoiceEngine({ output: () => null, pack: readyPack, onKindChange });
-    await flushPromises();
-    worker.reply({ type: "ready" });
-    for (let i = 0; i < 5; i++) {
-      void engine.prepare(line(`Line ${i}.`), never());
-      await vi.advanceTimersByTimeAsync(madeInMs);
+  let count = 0;
+  /** Makes two-second clips, each taking the next of `madeInMs`. */
+  const feed = async (engine: VoiceEngine, ...madeInMs: number[]) => {
+    for (const ms of madeInMs) {
+      void engine.prepare(line(`Line ${count++}.`), never());
+      await vi.advanceTimersByTimeAsync(ms);
       worker.reply({ type: "clip", samples: seconds(2) });
       await flushPromises();
     }
+  };
+  const trial = async (...madeInMs: number[]) => {
+    const engine = createVoiceEngine({ output: () => null, pack: readyPack, onKindChange });
+    await flushPromises();
+    worker.reply({ type: "ready" });
+    await feed(engine, ...madeInMs);
     return engine;
   };
 
@@ -260,13 +264,70 @@ describe("studio voices on trial", () => {
     expect(early.kind).toBe("device");
     early.dispose();
     worker = new FakeWorker();
-    const engine = await trial(500);
+    const engine = await trial(...Array<number>(5).fill(500));
     expect(engine.kind).toBe("neural");
     expect(onKindChange.mock.calls).toEqual([["neural", ""]]);
   });
 
+  it("gives a phone that is busy loading the stadium the time to catch up", async () => {
+    const loading = Array<number>(8).fill(4000);
+    expect((await trial(...loading)).kind).toBe("device");
+    expect(onKindChange).not.toHaveBeenCalled();
+    worker = new FakeWorker();
+    const engine = await trial(...loading, 1300, 1300, 1300, 1300);
+    expect(engine.kind).toBe("neural");
+  });
+
+  it("changes voice between plays when it is told when those are", async () => {
+    let next: () => void = () => undefined;
+    const engine = createVoiceEngine({
+      output: () => null,
+      pack: readyPack,
+      betweenPlays: (takeOver) => (next = takeOver),
+    });
+    await flushPromises();
+    worker.reply({ type: "ready" });
+    await feed(engine, ...Array<number>(5).fill(500));
+    expect(engine.kind).toBe("device");
+    next();
+    expect(engine.kind).toBe("neural");
+  });
+
+  it("does not hold the time behind another app against the device", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const engine = createVoiceEngine({ output: () => null, pack: readyPack });
+    await flushPromises();
+    worker.reply({ type: "ready" });
+    await feed(engine, 500, 500, 500);
+    void engine.prepare(line("Away."), never());
+    for (const away of [true, false]) {
+      hidden.mockReturnValue(away);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    worker.reply({ type: "clip", samples: seconds(2) });
+    await flushPromises();
+    await feed(engine, 500, 500);
+    expect(engine.kind).toBe("neural");
+    hidden.mockRestore();
+  });
+
+  it("tries again next game when the device was only slow at first", async () => {
+    const engine = await trial(...Array<number>(12).fill(6000), ...Array<number>(13).fill(1700));
+    expect(engine.kind).toBe("device");
+    expect(onKindChange).toHaveBeenCalledExactlyOnceWith("device", expect.stringContaining("slow"));
+    worker = new FakeWorker();
+    createVoiceEngine({ output: () => null, pack: readyPack });
+    await flushPromises();
+    expect(worker.sent).toHaveLength(1);
+  });
+
   it("stays on the device's voice when it cannot, and does not try again next game", async () => {
-    const engine = await trial(6000);
+    const engine = await trial(...Array<number>(25).fill(6000));
     expect(engine.kind).toBe("device");
     expect(worker.terminated).toBe(true);
     expect(onKindChange).toHaveBeenCalledExactlyOnceWith("device", expect.stringContaining("slow"));
@@ -301,6 +362,53 @@ describe("device voices", () => {
     ]);
     expect(picked.play_by_play?.name).toContain("Guy");
     expect(picked.color?.name).toContain("Zira");
+  });
+
+  it("never bends the device's voice to make a man of it", () => {
+    const pitchOf = (...installed: SpeechSynthesisVoice[]) => {
+      const picked = pickDeviceVoices(installed);
+      return { walt: registerFor("play_by_play", picked), josie: registerFor("color", picked) };
+    };
+    // Android does not say whether a voice is a man's, and usually lends a woman's.
+    expect(pitchOf(voice("English United States"), voice("English United States 2"))).toEqual({
+      walt: 1,
+      josie: 1,
+    });
+    expect(pitchOf().walt).toBe(1);
+    // Two people even when there is only one voice.
+    expect(pitchOf(voice("Google US English"))).toEqual({ walt: 1, josie: 1.1 });
+    expect(pitchOf(voice("Microsoft David"))).toEqual({ walt: 1, josie: 1.3 });
+  });
+
+  it("prefers a man with another accent to a voice that may be a woman's", () => {
+    const man = voice("Google UK English Male", "en-GB");
+    const picked = pickDeviceVoices([voice("Google US English"), man]);
+    expect(picked.play_by_play).toBe(man);
+    expect(picked.color?.name).toBe("Google US English");
+  });
+
+  it.each([
+    [
+      "an iPhone",
+      ["Fred/en-US", "Samantha/en-US", "Daniel/en-GB", "Karen/en-AU"],
+      "Daniel",
+      "Samantha",
+    ],
+    ["British Windows", ["Microsoft Hazel/en-GB", "Microsoft George/en-GB"], "George", "Hazel"],
+    [
+      "Edge",
+      ["Microsoft AvaMultilingual Online (Natural)/en-US", "Microsoft AndrewMultilingual/en-US"],
+      "Andrew",
+      "Ava",
+    ],
+    ["a Mac's joke voices", ["Albert/en-US", "Samantha/en-US", "Daniel/en-GB"], "Daniel", "Sam"],
+    ["Google's codes", ["Google en-us-x-iol/en-US", "Google en-us-x-sfg/en-US"], "iol", "sfg"],
+  ])("finds the man and the woman on %s", (_device, installed, walt, josie) => {
+    const picked = pickDeviceVoices(
+      installed.map((entry) => voice(...(entry.split("/") as [string, string]))),
+    );
+    expect(picked.play_by_play?.name).toContain(walt);
+    expect(picked.color?.name).toContain(josie);
   });
 
   it("copes with one voice or none", () => {

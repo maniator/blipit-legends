@@ -6,10 +6,12 @@ import { useGameContext } from "@feat/gameplay/context/index";
 import FinalCard from "../FinalCard";
 import FreeViewBar from "../FreeViewBar";
 import GraphicCard from "../GraphicCard";
+import { useCareerBook } from "../graphics/useCareerBook";
 import { useGraphicQueue } from "../graphics/useGraphicQueue";
 import Icon from "../Icon";
 import { DecisionDock, ManagerPanel } from "../ManagerDock";
-import type { BroadcastOverlayProps } from "../props";
+import MorePanel from "../MorePanel";
+import type { BroadcastOverlayProps, MoreItem } from "../props";
 import ReplayBar from "../ReplayBar";
 import Scorebug from "../Scorebug";
 import { scorebugView, thirdOutView } from "../scorebugView";
@@ -39,6 +41,8 @@ import {
   TransportSlot,
 } from "./styles";
 
+const NO_EXTRAS: readonly MoreItem[] = [];
+
 /** Everything drawn over the 3D view. All essential information is ordinary, readable DOM. */
 const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   teams,
@@ -55,6 +59,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   alerts,
   voice,
   manager,
+  more = NO_EXTRAS,
   caption,
   reducedMotion,
   onNewGame,
@@ -67,19 +72,21 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const pageHidden = useDocumentHidden();
 
   const replaying = replay !== null;
+  const { controls } = manager;
+  const managing = controls !== null && controls.managerMode && !state.gameOver;
+  const deciding = managing && state.pendingDecision !== null;
   const graphic = useGraphicQueue({
+    state,
+    careers: useCareerBook(state),
     revealed,
     pacing: settings.pacing,
     held: playback.paused || replaying,
     unfolding: playback.unfolding,
+    deciding,
   });
 
   const playOnAir = graphic?.kind === "play" || graphic?.kind === "homerun";
   const view = (playOnAir && revealed ? thirdOutView(revealed) : null) ?? scorebugView(state);
-
-  const { controls } = manager;
-  const managing = controls !== null && controls.managerMode && !state.gameOver;
-  const deciding = managing && state.pendingDecision !== null;
 
   // A game restarted from the final card gets its own final card.
   const gameKey = `${state.gameInstanceId ?? ""}-${revealed?.seq ?? 0}`;
@@ -148,11 +155,13 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
       settings.watching === "radio",
   );
 
-  const panelTitle = {
+  const titles: Record<PanelName, string> = {
     settings: "Broadcast settings",
     watch: "Ways to watch",
     manager: controls ? "Manager" : "Simulation",
-  }[panel ?? "manager"];
+    more: "More",
+  };
+  const panelTitle = panel ? titles[panel] : "";
 
   return (
     <Stage ref={overlayRef} data-testid="broadcast-overlay">
@@ -201,6 +210,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   <Icon name="close" />
                 </IconButton>
               </PanelHeader>
+              {panel === "more" && <MorePanel items={more} onClose={() => setPanel(null)} />}
               {panel === "watch" && (
                 <WatchPanel
                   settings={settings}
@@ -229,7 +239,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           )}
         </SideSlot>
         {settings.captions && settings.watching !== "radio" && caption && !floating?.failed && (
-          <Caption data-testid="broadcast-caption">
+          <Caption $covered={inFront} data-testid="broadcast-caption">
             <strong>{ANNOUNCERS[caption.speaker].first}</strong>
             {caption.text}
           </Caption>
@@ -252,11 +262,19 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               onSettingsChange={onSettingsChange}
               canManage={controls !== null}
               gameOver={state.gameOver}
+              hasMore={more.length > 0}
               openPanel={panel}
               onTogglePanel={togglePanel}
             />
           )}
-          {!replaying && <ViewActions fullscreen={fullscreen} floating={floating} />}
+          {!replaying && (
+            <ViewActions
+              fullscreen={fullscreen}
+              floating={floating}
+              crowded={more.length > 0}
+              panelOpen={deciding || panel !== null}
+            />
+          )}
           {settings.watching === "tv" &&
             picture &&
             settings.camera === "free" &&

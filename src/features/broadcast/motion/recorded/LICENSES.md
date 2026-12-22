@@ -1,14 +1,17 @@
 # Recorded movement
 
-`people.json` and `swing.ts` hold recorded human movement, converted by the scripts in
+`people.json`, `running.json` and `swing.ts` hold recorded human movement, converted by the scripts in
 `scripts/broadcast/motion/recorded/`. The recordings keep their own licenses and are not covered by this
 repository's GPL-3.0 license.
 
-## Swinging: Carnegie Mellon motion capture
+## Swinging and running: Carnegie Mellon motion capture
 
 "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from
-NSF EIA-0196217." Subject 124, trial 7. Free for research and commercial projects; the data may not be resold
-directly, even in converted form. Changes: hip and chest angles of two swings were measured and re-timed.
+NSF EIA-0196217." Subject 124, trial 7 (swinging); subject 9, trials 4, 7, 9 and 11, subject 35, trials 20, 22
+and 24, and subject 102, trial 10 (running). Free for research and commercial projects; the data may not be resold
+directly, even in converted form. Taken from the BVH copy at https://github.com/una-dinosauria/cmu-mocap.
+Changes: hip and chest angles of two swings were measured and re-timed; single strides were cut out, averaged and
+fitted to another skeleton.
 
 ## Walking: 100STYLE
 

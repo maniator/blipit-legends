@@ -146,4 +146,76 @@ describe("SubstitutionPanel", () => {
     expect(screen.getByRole("option", { name: /Alpha \(C\)/ })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /Bench A \(LF\)/ })).toBeInTheDocument();
   });
+
+  it("offers a pinch runner only while one of the team's own players is on base", () => {
+    const { rerender } = render(<SubstitutionPanel {...defaultProps} />);
+    expect(screen.queryByText("Pinch Runner")).not.toBeInTheDocument();
+    rerender(<SubstitutionPanel {...defaultProps} runnerIds={[null, "unknown", null]} />);
+    expect(screen.queryByText("Pinch Runner")).not.toBeInTheDocument();
+    rerender(<SubstitutionPanel {...defaultProps} runnerIds={["p2", null, null]} />);
+    expect(screen.getByText("Pinch Runner")).toBeInTheDocument();
+  });
+
+  it("starts with the lead runner and sends the chosen player in for the chosen runner", async () => {
+    const onSubstitute = vi.fn();
+    const none: string[] = [];
+    render(
+      <SubstitutionPanel
+        {...defaultProps}
+        playerOverrides={{
+          ...defaultProps.playerOverrides,
+          b2: { nickname: "Fast", speedMod: 20 },
+        }}
+        runnerIds={["p2", null, "p3"]}
+        substitutedOut={none}
+        onSubstitute={onSubstitute}
+      />,
+    );
+    const runner = screen.getByLabelText("Runner to replace");
+    expect(runner).toHaveValue("p3");
+    await userEvent.selectOptions(runner, "1st: Beta, speed 0");
+    await userEvent.selectOptions(screen.getByLabelText("Bench player to run"), "Fast, speed +20");
+    await userEvent.click(screen.getByRole("button", { name: "Send In to Run" }));
+    expect(onSubstitute).toHaveBeenCalledWith({
+      kind: "batter",
+      lineupIdx: 1,
+      benchPlayerId: "b2",
+      runnerId: "p2",
+    });
+    // Choosing a runner leaves the choice of hitter alone.
+    expect(screen.getByLabelText("Bench player to bring in")).toHaveValue("b1");
+  });
+
+  it("never moves on to another runner by itself when the chosen one leaves the bases", async () => {
+    const onSubstitute = vi.fn();
+    const props = { ...defaultProps, onSubstitute };
+    const { rerender } = render(<SubstitutionPanel {...props} runnerIds={["p2", null, "p3"]} />);
+    rerender(<SubstitutionPanel {...props} runnerIds={["p2", null, null]} />);
+    const send = screen.getByRole("button", { name: "Send In to Run" });
+    expect(send).toBeDisabled();
+    const runner = screen.getByLabelText("Runner to replace");
+    expect(runner).toHaveDisplayValue("Choose a runner");
+    await userEvent.selectOptions(runner, "p2");
+    await userEvent.click(send);
+    expect(onSubstitute).toHaveBeenCalledWith(expect.objectContaining({ runnerId: "p2" }));
+  });
+
+  it("starts on the fastest bench player and asks again when the chosen one is used", async () => {
+    const props = {
+      ...defaultProps,
+      rosterBench: ["b1", "b2", "b3"],
+      playerOverrides: {
+        ...defaultProps.playerOverrides,
+        b2: { nickname: "Fast", speedMod: 20 as const },
+      },
+      runnerIds: ["p2", null, null],
+    };
+    const { rerender } = render(<SubstitutionPanel {...props} />);
+    const bench = screen.getByLabelText("Bench player to run");
+    expect(bench).toHaveDisplayValue("Fast, speed +20");
+    await userEvent.selectOptions(bench, "b1");
+    rerender(<SubstitutionPanel {...props} rosterBench={["b2", "b3"]} />);
+    expect(bench).toHaveDisplayValue("Choose a player");
+    expect(screen.getByRole("button", { name: "Send In to Run" })).toBeDisabled();
+  });
 });
