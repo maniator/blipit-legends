@@ -1,6 +1,8 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { benchSpot, distance } from "@feat/broadcast/field/geometry";
-import { BEHIND_RAIL } from "@feat/broadcast/motion/clips/railSpot";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { benchSpot, distance } from "@blipit/scene3d/field/geometry";
+import { BEHIND_RAIL } from "@blipit/scene3d/motion/clips/railSpot";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { ActorRole, Shot } from "@blipit/scene3d/timeline/types";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
@@ -9,13 +11,11 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 import type { ActorDraft, Placement } from "./actorDraft";
 import { throwingHand } from "./cast";
 import { chatter } from "./chatter";
-import { cosmeticFor } from "./cosmetic";
 import { deliveryOf } from "./delivery";
 import { fortune } from "./moods";
 import { offsetBy } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage } from "./stage";
-import type { ActorRole, Shot } from "./types";
 
 type Posture = "sit_bench" | "stand" | "rail_lean";
 /** Along the dugout in metres. Never evenly spaced: some sit together, some keep to themselves. */

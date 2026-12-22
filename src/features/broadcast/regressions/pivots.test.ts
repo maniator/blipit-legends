@@ -1,7 +1,7 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
-import { solePoint } from "@feat/broadcast/motion/reach";
-import { getMotionInfo, sampleMotion } from "@feat/broadcast/motion/sample";
-import type { MotionParams } from "@feat/broadcast/motion/types";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { solePoint } from "@blipit/scene3d/motion/reach";
+import { getMotionInfo, sampleMotion } from "@blipit/scene3d/motion/sample";
+import type { MotionParams } from "@blipit/scene3d/motion/types";
 import { expect, it } from "vitest";
 
 import { distance } from "./games.testHelper";

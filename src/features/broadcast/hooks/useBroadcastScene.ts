@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { QualityLevel, TeamLook } from "@blipit/scene3d/renderer/types";
 import { visitFailed } from "@feat/broadcast/analytics/visit";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import type { Director } from "@feat/broadcast/director/Director";
@@ -9,7 +10,6 @@ import type { BroadcastScene } from "@feat/broadcast/renderer/scene/BroadcastSce
 import type { Laundry } from "@feat/broadcast/renderer/scene/dirt";
 import { rostersOf } from "@feat/broadcast/renderer/scene/rosters";
 import type { SavedNumbers } from "@feat/broadcast/renderer/scene/shirts";
-import type { QualityLevel, TeamLook } from "@feat/broadcast/renderer/types";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 

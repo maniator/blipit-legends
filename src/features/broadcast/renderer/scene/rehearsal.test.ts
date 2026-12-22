@@ -1,8 +1,8 @@
-import type { Ballpark, Character, CharacterLibrary } from "@feat/broadcast/renderer/types";
+import { SHARP } from "@blipit/scene3d/renderer/finish/optics";
+import type { Ballpark, Character, CharacterLibrary } from "@blipit/scene3d/renderer/types";
 import { Group, Scene, WebGLRenderTarget } from "three";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { SHARP } from "../finish/optics";
 import { ActorPool } from "./ActorPool";
 import { BroadcastScene } from "./BroadcastScene";
 
@@ -34,7 +34,7 @@ vi.mock("three", async (original) => {
   }
   return { ...(await original<typeof import("three")>()), WebGLRenderer: Recorder };
 });
-vi.mock("../finish/PictureFinish", () => ({
+vi.mock("@blipit/scene3d/renderer/finish/PictureFinish", () => ({
   PictureFinish: {
     create: () =>
       finished

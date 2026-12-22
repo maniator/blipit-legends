@@ -1,10 +1,11 @@
-import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
-import { jointPositions } from "@feat/broadcast/motion/solver";
-import type { BodyPose } from "@feat/broadcast/motion/types";
+import { REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
+import { jointPositions } from "@blipit/scene3d/motion/solver";
+import type { BodyPose } from "@blipit/scene3d/motion/types";
+import type { ActorSegment, ActorTrack, Pacing } from "@blipit/scene3d/timeline/types";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { Stage } from "@feat/broadcast/timeline/stage";
 import { stageAfter } from "@feat/broadcast/timeline/stage";
-import type { ActorSegment, ActorTrack, Pacing, PlayScript } from "@feat/broadcast/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 
 import { playGame, playUntil } from "@test/helpers/broadcast";
