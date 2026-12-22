@@ -545,9 +545,9 @@ development_status:
     description: "Story 16.16: PR 439"
 
   16-17-the-home-screen-still-offers-your-game-after-a-reload:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 16.17: PR 437, a draft"
+    description: "Story 16.17: PR 437"
 
   epic-16-retrospective:
     status: optional
