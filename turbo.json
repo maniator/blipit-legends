@@ -2,7 +2,7 @@
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
     "test": {
-      "inputs": ["src/**", "package.json", "tsconfig.json", "vitest.config.ts"],
+      "inputs": ["src/**", "package.json", "tsconfig.json", "vitest.config.ts", "vitest.setup.ts"],
       "outputs": ["coverage/**"]
     },
     "typecheck": {

@@ -1,0 +1,103 @@
+import type {
+  Hand,
+  ManagerSettings,
+  Player,
+  PlayerId,
+  Ratings,
+  Setup,
+  Side,
+  TeamNow,
+  TeamSheet,
+} from "../contract";
+import { clamp } from "../math";
+
+export const FIELD_SPOTS = ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const;
+export const isOutfield = (spot: string): boolean =>
+  spot === "LF" || spot === "CF" || spot === "RF";
+
+export const playerOf = (setup: Setup, side: Side, id: PlayerId): Player => {
+  const player = setup.teams[side].players[id];
+  if (!player) throw new Error(`No player ${id} on side ${side}`);
+  return player;
+};
+
+/** Switch hitters bat from the side that faces the pitcher's throwing hand. */
+export const batSide = (batter: Player, pitcher: Player): Hand =>
+  batter.bats === "S" ? (pitcher.throws === "R" ? "L" : "R") : batter.bats;
+
+const tired = (player: Player): number => 1 - clamp(player.condition ?? 1, 0, 1);
+
+/** Ratings at the plate. A worn-out hitter is about 5% worse. */
+export const battingRatings = (player: Player): Ratings => {
+  const lost = 4 * tired(player);
+  if (lost === 0) return player.ratings;
+  const { contact, power } = player.ratings;
+  return { ...player.ratings, contact: contact - lost, power: power - lost };
+};
+/** What a pitcher starts the day with, 1 when rested. At worst 12% is missing. */
+export const pitcherShape = (player: Player): number => 1 - 0.12 * tired(player);
+
+/** Metres a second at full speed. A rating of 20 is about 0.3 seconds quicker to first. */
+export const runSpeed = (player: Player): number =>
+  8.2 * (1 + clamp(player.ratings.speed, -20, 20) * 0.004);
+export const fieldSpeed = (player: Player): number =>
+  6.5 * (1 + clamp(player.ratings.speed, -20, 20) * 0.004);
+export const armSpeed = (player: Player, spot: string): number =>
+  (isOutfield(spot) ? 36 : 34) * (1 + clamp(player.ratings.fielding, -20, 20) * 0.003);
+
+/** Seconds a fielder needs to get the ball out of the glove and away. */
+export const releaseTime = (spot: string): number => (isOutfield(spot) ? 0.95 : 0.76);
+
+/** Says what is wrong with a team sheet, or null when it can play. */
+export const sheetProblem = (sheet: TeamSheet): string | null => {
+  const ids = sheet.lineup.map((entry) => entry.id);
+  if (ids.length !== 9) return "A lineup needs nine batters";
+  const everyone = [...new Set([...ids, sheet.startingPitcher]), ...sheet.bench, ...sheet.bullpen];
+  if (new Set(everyone).size !== everyone.length) return "A player is listed twice";
+  const unknown = everyone.find((id) => sheet.players[id]?.id !== id);
+  if (unknown !== undefined) return `Unknown player ${unknown}`;
+  const pitcher = sheet.lineup.find((entry) => entry.spot === "P");
+  if (pitcher && pitcher.id !== sheet.startingPitcher) return "Two starting pitchers";
+  const spots = new Set(sheet.lineup.map((entry) => entry.spot));
+  const missing = FIELD_SPOTS.find((spot) => spot !== "P" && !spots.has(spot));
+  if (missing) return `Nobody plays ${missing}`;
+  return null;
+};
+
+/** The same starting values as today's Manager Mode. The shift is off, as in the majors. */
+export const DEFAULT_SETTINGS: ManagerSettings = {
+  steal: true,
+  bunt: true,
+  intentionalWalk: true,
+  pinchHitter: true,
+  shift: false,
+  stealAt: 0.72,
+  quickHook: 0.5,
+};
+
+export const startingTeam = (sheet: TeamSheet): TeamNow => {
+  const at = (spot: string) => sheet.lineup.find((entry) => entry.spot === spot)!.id;
+  return {
+    batting: sheet.lineup.map((entry) => entry.id),
+    up: 0,
+    fielders: {
+      P: sheet.startingPitcher,
+      C: at("C"),
+      "1B": at("1B"),
+      "2B": at("2B"),
+      "3B": at("3B"),
+      SS: at("SS"),
+      LF: at("LF"),
+      CF: at("CF"),
+      RF: at("RF"),
+    },
+    bench: [...sheet.bench],
+    bullpen: [...sheet.bullpen],
+    used: [],
+    pitches: 0,
+    battersFaced: 0,
+    strategy: "balanced",
+    shift: false,
+    settings: { ...DEFAULT_SETTINGS },
+  };
+};

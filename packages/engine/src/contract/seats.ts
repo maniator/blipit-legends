@@ -74,12 +74,26 @@ export type Answer =
   | { question: string; by: "person"; value: AskMap[AskKind]["answer"] }
   | { question: string; by: "skip" | "timeout" };
 
+/** What a manager allows, for a person's prompts and for the computer alike. */
+export interface ManagerSettings {
+  steal: boolean;
+  bunt: boolean;
+  intentionalWalk: boolean;
+  pinchHitter: boolean;
+  shift: boolean;
+  /** Lowest chance, 0 to 1, at which a steal is offered or tried. */
+  stealAt: number;
+  /** How soon the computer changes pitchers, 0 (late) to 1 (early). */
+  quickHook: number;
+}
+
 /** Things a seat does without being asked. Applied at the next legal moment, or refused. */
 export type Order =
   | { do: "substitute"; side: Side; out: PlayerId; in: PlayerId }
   | { do: "changePitcher"; side: Side; in: PlayerId }
   | { do: "strategy"; side: Side; value: Strategy }
   | { do: "shift"; side: Side; on: boolean }
+  | { do: "settings"; side: Side; value: Partial<ManagerSettings> }
   /** A person sits down in a seat, or leaves it to the computer. Allowed at any moment. */
   | { do: "takeSeat"; seat: Seat }
   | { do: "leaveSeat"; seat: Seat }

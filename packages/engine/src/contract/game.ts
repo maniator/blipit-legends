@@ -2,6 +2,7 @@ import type { Bag, FieldSpot, PlayerId, Side, TeamSheet } from "./people";
 import type {
   FieldIntent,
   GroundSpot,
+  ManagerSettings,
   Order,
   PitchKind,
   PlateSpot,
@@ -50,6 +51,7 @@ export interface TeamNow {
   battersFaced: number;
   strategy: Strategy;
   shift: boolean;
+  settings: ManagerSettings;
 }
 
 /** Everything the next pitch depends on, and nothing else. */
@@ -66,6 +68,8 @@ export interface Situation {
   pitchNo: number;
   /** Order for the next pitch only. */
   order: PitchOrder;
+  /** How this one batter should hit, when a pinch hitter was sent up with a style. */
+  style: Strategy | null;
   /** Runner told to go on the next pitch. */
   going: PlayerId | null;
   /** Manager questions already answered for this batter, by side and group. */
@@ -173,7 +177,10 @@ export interface Track {
 export interface LivePlay {
   tick: number;
   start: "contact" | "steal" | "loose";
+  /** Runner who left with the pitch and keeps going until the next bag. */
+  going: PlayerId | null;
   launch: Launch | null;
+  bunt: boolean;
   ball: BallNow;
   fielders: FielderNow[];
   /** Lead runner first; the batter, if running, last. */
@@ -183,6 +190,8 @@ export interface LivePlay {
   scored: { id: PlayerId; tick: number }[];
   /** Every bag touched for the first time in this play. */
   reached: { id: PlayerId; bag: Bag; tick: number }[];
+  /** Who got to the ball first. */
+  firstUp: PlayerId | null;
   /** Players who handled the ball since the last out. */
   handled: PlayerId[];
   errors: { id: PlayerId; tick: number }[];
@@ -211,7 +220,8 @@ export type BatterResult =
   | "out"
   | "error"
   | "fieldersChoice"
-  | "sacrificeFly";
+  | "sacrificeFly"
+  | "sacrificeBunt";
 
 /** What the referee decided once the ball is dead. */
 export interface Ruling {
@@ -225,6 +235,14 @@ export interface Ruling {
 
 export type Call = "ball" | "calledStrike" | "swingingStrike" | "foul" | "inPlay" | "hitBatter";
 
+/** What is worth keeping of a live play once it is over. */
+export interface PlaySummary {
+  steal: { runner: PlayerId; to: Bag; safe: boolean } | null;
+  errors: PlayerId[];
+  fieldedBy: FieldSpot | null;
+  track: Track | null;
+}
+
 /**
  * Where the game stands within a pitch. Plain data, so a game can be saved at any of them.
  * The ball is live from `flight` until `dead`.
@@ -235,8 +253,16 @@ export type Phase =
   | { at: "delivery"; plan: PitchPlan }
   | { at: "flight"; flight: PitchFlight }
   | { at: "plate"; flight: PitchFlight; swing: SwingAnswer; bunt: boolean }
-  | { at: "live"; play: LivePlay; call: Call | null }
-  | { at: "dead"; ruling: Ruling }
+  | {
+      at: "live";
+      play: LivePlay;
+      /** The count to go on with, or null when this pitch ends the batter's turn. */
+      count: { balls: number; strikes: number } | null;
+      /** What the pitch itself already settled, such as a strikeout. */
+      decided: BatterResult | null;
+    }
+  /** Ruled, but not yet written on the scoreboard: the moment a call could be reviewed. */
+  | { at: "dead"; ruling: Ruling; play: PlaySummary | null }
   | { at: "final" };
 
 export interface Game {

@@ -9,7 +9,7 @@ import type {
   Situation,
   Track,
 } from "./game";
-import type { Bag, PlayerId, Side } from "./people";
+import type { Bag, FieldSpot, PlayerId, Side } from "./people";
 import type { AskKind, DecidedBy, Order, Question, Seat } from "./seats";
 
 export type RefusalReason =
@@ -45,7 +45,15 @@ export type EventBody =
       chance: number | null;
     }
   | { type: "ordered"; order: Order }
-  | { type: "refused"; reason: RefusalReason }
+  | { type: "refused"; reason: RefusalReason; order: Order | null }
+  /** One player takes another's place. `as` is what for. */
+  | {
+      type: "changed";
+      side: Side;
+      out: PlayerId;
+      in: PlayerId;
+      as: "bat" | "run" | "field" | "pitch";
+    }
   | { type: "seat"; seat: Seat; holder: "person" | "computer" }
   | { type: "pitch"; pitcher: PlayerId; batter: PlayerId; flight: PitchFlight }
   | {
@@ -73,6 +81,8 @@ export type EventBody =
       batter: PlayerId;
       pitcher: PlayerId;
       ruling: Ruling;
+      /** Who picked up a ball in play first, for "grounds out to short". */
+      fieldedBy: FieldSpot | null;
       steal: { runner: PlayerId; to: Bag; safe: boolean } | null;
       errors: PlayerId[];
       track: Track | null;
