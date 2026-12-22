@@ -5,10 +5,12 @@ import {
   applyFootwork,
   applyReach,
   ballPoint,
+  borrowArm,
   footworkSeconds,
   getMotionInfo,
   needsSteps,
   planMotionSteps,
+  reachWithArm,
   sampleMotion,
 } from "@feat/broadcast/motion";
 import type { BodyPose, MotionName } from "@feat/broadcast/motion/types";
@@ -413,16 +415,28 @@ const bodyAt = (track: ActorTrack, t: number): BodyPose => {
   });
 };
 
+/** Seconds before and after a greeting that a hand is led to the other one. */
+const AIMED = 0.26;
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = heightScaleOf(track.playerId);
+  const { throws } = track;
   let pose = bodyAt(track, t);
   for (const reach of track.reaches) {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
     if (off >= ease) continue;
-    const target = toLocal(root, scale, reach.target);
-    pose = applyReach(pose, reach.hand, target, smooth(1 - off / ease), track.throws);
+    const target = reach.target && toLocal(root, scale, reach.target);
+    const weight = smooth(1 - off / ease);
+    if (reach.like) {
+      const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
+      const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
+      pose = borrowArm(pose, model, side, Math.min(1, weight * 1.4));
+      // The arm comes up by itself; only the last bit is aimed, and nothing drags it back after.
+      const aim = smooth(clamp01(1 - off / Math.min(ease, AIMED)));
+      if (target) pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
+    } else if (target) pose = applyReach(pose, reach.hand, target, weight, throws);
   }
   return { root, scale, pose, hasBat: holdsBat(track, t) };
 };

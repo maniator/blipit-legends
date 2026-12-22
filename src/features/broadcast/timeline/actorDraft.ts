@@ -15,7 +15,7 @@ import { heightScaleOf, styleOf } from "./cosmetic";
 import { offsetBy, travel } from "./route";
 import type { ActorFrame, HandKind } from "./sampling";
 import { handPoint, isLocomotion, sampleActor, sampleRoot, turnBy } from "./sampling";
-import type { ActorRole, ActorTrack } from "./types";
+import type { ActorRole, ActorTrack, ReachConstraint } from "./types";
 
 export const FOREVER = 1e6;
 /** Everybody shakes with the right hand, whichever one he throws with. */
@@ -96,6 +96,11 @@ export class ActorDraft {
   where(t: number): Placement {
     const { at, yaw } = sampleRoot(this.fresh(), t);
     return { at, yaw };
+  }
+
+  /** Metres a second. */
+  speedAt(t: number): number {
+    return sampleRoot(this.fresh(), t).speed;
   }
 
   /** When the journey planned so far ends. */
@@ -301,8 +306,14 @@ export class ActorDraft {
     );
   }
 
-  reach(hand: HandKind, t: number, target: Vec3, ease = 0.3): void {
-    this.track.reaches.push({ t, hand, target, ease });
+  reach(
+    hand: HandKind,
+    t: number,
+    target: Vec3 | null,
+    ease = 0.3,
+    like?: ReachConstraint["like"],
+  ): void {
+    this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
   }
 
   hand(hand: HandKind, t: number): Vec3 {

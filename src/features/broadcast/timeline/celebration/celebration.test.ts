@@ -1,4 +1,6 @@
 import { distance, dugoutSpot, FIRST } from "@feat/broadcast/field/geometry";
+import { REST_SKELETON, solvePose } from "@feat/broadcast/motion";
+import { jointPositions } from "@feat/broadcast/motion/solver";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +8,7 @@ import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../buildScript";
-import { handPoint, sampleRoot } from "../sampling";
+import { handPoint, sampleActor, sampleBall, sampleRoot } from "../sampling";
 import type { Stage } from "../stage";
 import { stageAfter } from "../stage";
 import type { ActorTrack, Pacing, PlayScript } from "../types";
@@ -126,8 +128,8 @@ describe("celebrations", () => {
     expect(gathered).toEqual([]);
   });
 
-  it("brings the team out: seven for a home run, everyone for a walk-off", () => {
-    for (const script of homers) expect(mates(script).length, label(script)).toBeGreaterThan(5);
+  it("brings the team out: a few for a home run, everyone for a walk-off", () => {
+    for (const script of homers) expect(mates(script).length, label(script)).toBeGreaterThan(3);
     for (const script of walkOffs) expect(mates(script).length, label(script)).toBeGreaterThan(8);
     for (const script of wins) expect(mates(script).length, label(script)).toBeGreaterThan(4);
   });
@@ -145,8 +147,9 @@ describe("celebrations", () => {
     for (const script of [...homers, ...wins])
       for (const { track, reach } of meetings(script)) {
         slaps += 1;
+        if (!reach.target) continue;
         const palm = handPoint(track, reach.t, reach.hand);
-        const gap = Math.hypot(...palm.map((v, i) => v - reach.target[i]));
+        const gap = Math.hypot(...palm.map((v, i) => v - reach.target![i]));
         if (gap > 0.12) misses.push(`${label(script)} ${track.role} ${gap.toFixed(2)} m`);
       }
     expect(slaps).toBeGreaterThan(150);
@@ -166,6 +169,106 @@ describe("celebrations", () => {
       const centre = [0, 1].map((k) => spots.reduce((sum, p) => sum + p[k], 0) / spots.length);
       for (const spot of spots)
         expect(distance(spot, centre as [number, number]), label(script)).toBeLessThan(3.2);
+    }
+  });
+
+  it("treads on the plate in stride: no dead stop, no turning on the spot", () => {
+    for (const script of all) {
+      const { event, actors, duration } = script;
+      if (event.kind !== "pitch" || event.result !== "homerun") continue;
+      for (const { from } of event.moves) {
+        const role = from === "batter" ? "batter" : `runner_${from + 1}`;
+        const track = actors.find((a) => a.role === role)!;
+        let t = script.revealAt;
+        while (t < duration && distance(at(track, t), [0, 0]) > 0.5) t += 0.02;
+        const name = `${label(script)} ${role}`;
+        expect(t, name).toBeLessThan(duration);
+        for (let near = t - 1; near < t + 0.5; near += 0.05)
+          expect(sampleRoot(track, near).speed, `${name} ${(near - t).toFixed(2)}`).toBeGreaterThan(
+            1,
+          );
+      }
+    }
+  });
+
+  it("raises an arm the way people do, with the hand in line with it", () => {
+    const bent: string[] = [];
+    for (const script of all)
+      for (const track of script.actors)
+        for (const { t, hand, ease } of track.reaches.filter((r) => r.t > script.revealAt))
+          for (let s = t - ease; s <= t + ease; s += ease / 3) {
+            const side = (hand === "glove") === (track.throws === "R") ? "l" : "r";
+            const { pose } = sampleActor(track, s);
+            const joints = jointPositions(solvePose(pose, REST_SKELETON), REST_SKELETON);
+            const [elbow, wrist] = [joints[`lowerarm_${side}`], joints[`hand_${side}`]];
+            const fore = wrist.map((v, i) => v - elbow[i]);
+            const out = side === "l" ? pose.handDirL : pose.handDirR;
+            const cos = fore.reduce((sum, v, i) => sum + v * out[i], 0) / Math.hypot(...fore);
+            const degrees = (Math.acos(Math.min(1, cos / Math.hypot(...out))) * 180) / Math.PI;
+            if (degrees > 80)
+              bent.push(`${label(script)} ${track.role} ${s.toFixed(1)} ${degrees.toFixed(0)}`);
+          }
+    expect(bent).toEqual([]);
+  });
+
+  it("starts the party the moment the winning run scores", () => {
+    let walked = 0;
+    for (const { event, actors, revealAt } of walkOffs) {
+      if (event.kind !== "pitch" || event.outs || !/^(single|double|triple)$/.test(event.result!))
+        continue;
+      const homeAt = event.moves
+        .filter(({ from, to }) => to === "home" && from !== "batter")
+        .map(({ from }) => {
+          const track = actors.find((a) => a.role === `runner_${(from as number) + 1}`)!;
+          let t = 0;
+          while (t < 60 && distance(at(track, t), [0, 0]) > 0.6) t += 0.02;
+          return t;
+        });
+      walked += 1;
+      expect(Math.min(...homeAt.map((t) => Math.abs(t - revealAt)))).toBeLessThan(0.4);
+    }
+    expect(walked).toBeGreaterThan(0);
+  });
+
+  it("never leaves the ball hanging in the sky", () => {
+    for (const script of homers) {
+      const height = sampleBall(script, script.revealAt + 3)![1];
+      expect(height, label(script)).toBeLessThan(0.1);
+    }
+  });
+
+  it("keeps the camera on the jumping after a slam", () => {
+    for (const { shots, actors, revealAt } of slams) {
+      const hops = actors
+        .find((a) => a.role === "batter")!
+        .segments.filter((s) => s.motion === "hop" && s.t0 > revealAt);
+      const seen = hops.reduce((sum, hop) => {
+        const shot = shots.filter(({ t }) => t <= hop.t0).pop()!;
+        const until = shots.find(({ t }) => t > hop.t0)?.t ?? Infinity;
+        return shot.kind === "gathering" ? sum + Math.min(until, hop.t1) - hop.t0 : sum;
+      }, 0);
+      expect(seen).toBeGreaterThan(2.5);
+    }
+  });
+
+  it("keeps the losers out of the picture when the hero comes home", () => {
+    for (const script of walkOffs) {
+      const { event, actors } = script;
+      if (event.kind !== "pitch" || event.result !== "homerun") continue;
+      const hero = actors.find((a) => a.role === "batter")!;
+      let home = script.revealAt;
+      while (distance(at(hero, home), [0, 0]) > 0.6) home += 0.05;
+      const side = event.battingTeam === 1 ? 1 : -1;
+      for (let t = home - 2.4; t < home + 3.4; t += 0.2)
+        for (const track of team(script, (1 - event.battingTeam) as 0 | 1)) {
+          if (!shownAt(track, t)) continue;
+          const [x, z] = at(track, t);
+          // Between the plate and the camera on the grass, which looks past the hero.
+          const along = z / -9;
+          const off = Math.abs(x + side * 11 * along);
+          const blocks = along > 0.15 && along < 1 && off < 1 + along;
+          expect(blocks, `${label(script)} ${track.role} ${(t - home).toFixed(1)}`).toBe(false);
+        }
     }
   });
 

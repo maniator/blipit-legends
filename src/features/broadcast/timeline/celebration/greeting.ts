@@ -10,7 +10,7 @@ const LANE = 0.8;
 /** A hand meets another this far ahead of the walker's chest. */
 const AHEAD = 0.3;
 /** Seconds for an arm to come up to a slap and drop again. */
-const ARM = 0.42;
+const ARM = 0.55;
 
 /** Two palms touch; they do not go through each other. */
 const PALM = 0.03;
@@ -84,6 +84,6 @@ export const slap = (
   const touch = greeter.markerPoint("high_five", "touch", place);
   const t = levelAt(walker, [touch[0], touch[2]], { from, until, heading });
   greeter.sync({ motion: "high_five", marker: "touch", at: t, then });
-  walker.reach(handOn(walker, side), t, nearer(touch, walker.where(t).at, PALM), ARM);
+  walker.reach(handOn(walker, side), t, nearer(touch, walker.where(t).at, PALM), ARM, "high_five");
   return t;
 };

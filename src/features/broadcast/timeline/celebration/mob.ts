@@ -52,6 +52,13 @@ interface Party {
   until: number;
 }
 
+/** Up and down with the others from `t` until the party breaks up. */
+export const jump = (actor: ActorDraft, t: number, until: number): void => {
+  const vary = cosmeticFor(`jump:${actor.track.playerId}:${until}`);
+  actor.loop("hop", t);
+  actor.loop("stand", until + vary.range(-0.3, 0.3));
+};
+
 /** `heroes` in the middle, everybody else round them, all jumping. Returns when it breaks up. */
 export const mob = (
   heroes: readonly ActorDraft[],
@@ -63,15 +70,15 @@ export const mob = (
     middle,
   );
   const join = (actor: ActorDraft, to: GroundPoint, pace: number): void => {
+    const hero = heroes.includes(actor);
+    // Whoever is keenest gets there first.
     const vary = cosmeticFor(`mob:${actor.track.playerId}:${from}`);
-    const t0 = Math.max(from + vary.range(0, 0.35), 0);
+    const t0 = hero ? Math.max(from, actor.arrival) : from + vary.range(0, 0.7);
     const metres = distance(actor.where(t0).at, to);
     const t1 = t0 + metres / pace + 0.35;
-    const yaw = heroes.includes(actor) ? undefined : yawToward(to, middle);
-    actor.go({ t0, t1, via: [to], yaw });
-    const lands = Math.min(until - 0.5, t1 + 0.1);
-    actor.loop("hop", lands);
-    actor.loop("stand", until + vary.range(-0.3, 0.3));
+    const yaw = hero ? undefined : yawToward(to, middle);
+    actor.go({ t0, t1, via: [to], yaw, from: actor.speedAt(t0 - 0.02) });
+    jump(actor, Math.min(until - 0.5, hero ? t0 + 0.1 : t1 + 0.1), until);
   };
   heroes.forEach((hero, i) => join(hero, [middle[0] + i * 0.5, middle[1]], 2.4));
   others.forEach((actor) => join(actor, places.get(actor)!, 2.8));

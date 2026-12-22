@@ -70,10 +70,10 @@ export const celebrateWin = (
     const { shaken, meet, through } = winningLine(draft, event, stage);
     end = { realistic: through + 1, brisk: meet + 4, fast: shaken + 0.5 }[pacing];
     const side = sideOf(winner);
-    const mound: GroundPoint = [side * 0.5, -16];
+    const mound: GroundPoint = [side * -1.8, -16];
     const line: GroundPoint = [side * 9.5, -7.6];
     recut(draft, from + 1.1, [
-      { t: from + 1.1, kind: "pitcher_close", subject: "P" },
+      { t: from + 1.1, kind: "player_close", subject: "P" },
       { t: from + 3.4, kind: "gathering", subject: "P", focus: mound },
       { t: shaken + 0.8, kind: "crowd", subject: null },
       { t: Math.max(shaken + 3.4, meet - 2), kind: "greeting", subject: null, focus: line },

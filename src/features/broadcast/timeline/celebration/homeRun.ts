@@ -6,6 +6,7 @@ import type { ActorDraft } from "../actorDraft";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 import type { Pacing } from "../types";
+import { crossPlate, walkOn } from "./crossPlate";
 import { lineSpot, slap } from "./greeting";
 import { mob } from "./mob";
 import { callOut, goIn, quirks, runOut, sideOf } from "./teammates";
@@ -24,21 +25,30 @@ const STROLL = 1.55;
 const SPACING = 1.05;
 /** Seconds after the ball is gone that the first teammate is on the top step. */
 const NEWS = 1.2;
-const LINE_SIZE = 7;
+/** How many come out: a few for one more run, everybody who can for one that matters. */
+const LINE_SIZE = { calm: 5, big: 7, slam: 8 } as const;
+/** From this significance on a home run is a big one. */
+const BIG = 0.85;
 /** Seconds between people coming down the line. */
 const BEHIND = 1.7;
 /** Seconds a slam's four scorers jump about together. */
-const SLAM_PARTY = 3.4;
+const SLAM_PARTY = 5.4;
 
 /** Along the way from the plate to the dugout, on the dirt and grass in front of it. */
 const dugoutLine = (side: 1 | -1): readonly [GroundPoint, GroundPoint] => [
   [side * 9.7, 1.5],
   [side * 16.7, 5.5],
 ];
-const plateLine = (side: 1 | -1): readonly [GroundPoint, GroundPoint] => [
-  [side * 1.9, 0.1],
-  [side * 7, 0.5],
-];
+const plateLine = (side: 1 | -1): readonly [GroundPoint, GroundPoint] =>
+  side === 1
+    ? [
+        [2.1, 0.6],
+        [7.2, 0.9],
+      ]
+    : [
+        [-1.9, 1.7],
+        [-7, 1.5],
+      ];
 
 /** The hitter who is up next leaves the on-deck circle to be first in line. */
 const comeOver = (actor: ActorDraft, t: number, to: { at: GroundPoint; yaw: number }): void => {
@@ -52,7 +62,7 @@ const comeOver = (actor: ActorDraft, t: number, to: { at: GroundPoint; yaw: numb
  * when he is through the line.
  */
 export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): number => {
-  const { runners, home, stage, pacing } = trot;
+  const { runners, stage, pacing } = trot;
   const team = event.battingTeam;
   const side = sideOf(team);
   const vary = quirks(event, "home-run");
@@ -68,11 +78,17 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
     deck.track.equipment.batUntil = draft.revealAt + 2.4;
     comeOver(deck, draft.revealAt + 2.5, posts[0]);
   }
-  runners.forEach(({ actor, home: scored }, i) => {
-    const post = posts[i + greeters.length - runners.length];
-    const metres = distance(actor.where(scored).at, post.at);
-    actor.go({ t0: scored + 0.15, t1: scored + 0.6 + metres / 1.6, via: [post.at], yaw: post.yaw });
-  });
+  runners.forEach(({ actor, home: scored }, i) =>
+    walkOn(
+      actor,
+      crossPlate(actor, scored, { side }).past,
+      posts[i + greeters.length - runners.length],
+    ),
+  );
+  const middle: GroundPoint = [side * 3, -1.4];
+  const crossing = crossPlate(hero, trot.home, slam ? { side, to: [middle] } : { side });
+  const home = crossing.touch;
+  draft.plateAt = home;
 
   draft.cue({
     t: home,
@@ -85,13 +101,12 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
     draft.shot({ t, kind: "gathering", subject, focus });
   shot(home - 1.1, [side * 1.5, 0]);
 
-  let leaves = home + 0.35;
+  let leaves = crossing.past;
   if (slam) {
-    const middle: GroundPoint = [side * 3, -1.4];
-    const party = { middle, from: home + 0.3, until: home + 0.3 + SLAM_PARTY };
-    leaves = mob([hero], greeters, party) + 0.2;
-    draft.shot({ t: home + 2.4, kind: "crowd", subject: null });
-    shot(home + 4.4, [side * 6, 0]);
+    // They close in as he comes; the picture stays until they have jumped themselves out.
+    const until = home + 0.3 + SLAM_PARTY;
+    leaves = mob([hero], greeters, { middle, from: home, until }) + 0.2;
+    draft.shot({ t: leaves + 0.6, kind: "crowd", subject: null });
   }
 
   // The line in front of the dugout is for a broadcast that has the time.
@@ -106,7 +121,7 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
     0,
   );
   const through = leaves + metres / STROLL + 0.5;
-  hero.go({ t0: leaves, t1: through, via: route, carry: true });
+  hero.go({ t0: leaves, t1: through, via: route, carry: true, from: hero.speedAt(leaves - 0.02) });
 
   let done = leaves;
   if (!slam)
@@ -135,7 +150,8 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
     walkers.push({ actor, enters: until - 1, until: t1 });
   });
 
-  const mates = callOut(draft, event, { team, stage, count: LINE_SIZE + (slam ? 1 : 0) });
+  const size = slam ? "slam" : draft.significance >= BIG ? "big" : "calm";
+  const mates = callOut(draft, event, { team, stage, count: LINE_SIZE[size] });
   const course = yawToward(start, end);
   mates.forEach((mate, n) => {
     const spot = lineSpot(way, n, SPACING * 0.9);
@@ -143,7 +159,7 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
       ? home + vary.range(0, 1)
       : Math.max(draft.revealAt + NEWS, home - 7 + (mates.length - n) * 0.4 + vary.range(0, 0.4));
     const arrives = runOut(mate, { t: out, to: spot.at, yaw: spot.yaw, pace: 3.4 });
-    mate.loop(vary.chance(0.6) ? "clap" : "celebrate", arrives + 0.5);
+    mate.loop(vary.chance(0.75) ? "clap" : "celebrate", arrives + 0.5);
     let last = arrives;
     for (const walker of walkers) {
       const from = Math.max(walker.enters - 1, last + 0.2);
@@ -159,11 +175,11 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
   });
   walkers.forEach(({ actor, until }) => goIn(actor, until, STROLL));
 
-  const middle: GroundPoint = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
-  draft.shot({ t: enters - 1.6, kind: "greeting", subject: null, focus: middle });
+  const lane: GroundPoint = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+  draft.shot({ t: enters - 1.6, kind: "greeting", subject: null, focus: lane });
   if (slam) {
     draft.shot({ t: enters + 3, kind: "crowd", subject: null });
-    draft.shot({ t: enters + 5.4, kind: "greeting", subject: null, focus: middle });
+    draft.shot({ t: enters + 5.4, kind: "greeting", subject: null, focus: lane });
   }
   draft.cue({ t: enters + 2, kind: "crowd", reaction: "applause", intensity: 0.5, favors: team });
   // Then a look at the man who threw it.

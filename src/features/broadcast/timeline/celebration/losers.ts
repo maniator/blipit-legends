@@ -17,11 +17,15 @@ export const sulk = (
     from,
     vary,
     party,
+    clear = false,
   }: {
     team: 0 | 1;
     from: number;
     vary: Cosmetic;
-    /** Where the winners are. */ party?: GroundPoint;
+    /** Where the winners are. */
+    party?: GroundPoint;
+    /** The camera needs the infield soon: the pitcher doesn't stand there for long. */
+    clear?: boolean;
   },
 ): void => {
   for (const actor of draft.actors.values()) {
@@ -30,9 +34,15 @@ export const sulk = (
     if (his !== team || visible[1] < FOREVER || /^(bench|exit|mate|coach)_/.test(role)) continue;
     const range = role === "P" ? STARE.pitcher : role === "batter" ? STARE.batter : STARE.others;
     const t0 = Math.max(from + vary.range(0, 0.5), Math.min(actor.arrival, from + 1.5));
-    const leaves = t0 + vary.range(range[0], range[1]);
+    const hurries = clear && role === "P";
+    const leaves = t0 + (hurries ? 2 : vary.range(range[0], range[1]));
     if (leaves - t0 > 1.2 && role !== "on_deck") actor.play("dejected", t0);
+    // Round the winners, and round the camera when it is about to look at them from close by.
+    const side = team === 1 ? 1 : -1;
+    const crowd: { at: GroundPoint; radius: number } | undefined = clear
+      ? { at: [side * 4, -4], radius: 13 }
+      : party && { at: party, radius: 7 };
     const metres = distance(actor.where(leaves).at, dugoutSpot(team));
-    goIn(actor, leaves, metres > 45 ? 2.1 : 1.5, party && { at: party, radius: 7 });
+    goIn(actor, leaves, metres > 45 || hurries ? 2.2 : 1.5, crowd);
   }
 };

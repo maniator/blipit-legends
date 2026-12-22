@@ -58,9 +58,12 @@ export interface ActorSegment {
 export interface ReachConstraint {
   t: number;
   hand: "glove" | "throwing";
-  target: Vec3;
+  /** Null for a gesture that touches nothing. */
+  target: Vec3 | null;
   /** Seconds of ease on either side. */
   ease: number;
+  /** A greeting whose arm movement goes with it, for somebody who is walking meanwhile. */
+  like?: "high_five" | "handshake";
 }
 
 export interface ActorTrack {

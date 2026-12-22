@@ -232,9 +232,11 @@ const homer = (origin: Origin, event: PitchEvent, vary: Cosmetic): BattedPlan =>
     }
   }
   const under = along(angle, wall - 1);
+  // Out of sight among the people or behind the wall: a ball at rest up there hangs in the sky.
+  const drop = flight(seg.t1, seg.t1 + 0.55, seg.to, along(angle, metres + 2, -1.5));
   return {
     // Into somebody's hands, or down behind the wall: either way it is gone.
-    segments: [seg, { t0: seg.t1, t1: seg.t1 + 0.1, kind: "dead", at: seg.to }],
+    segments: [seg, drop, { t0: drop.t1, t1: drop.t1 + 0.1, kind: "dead", at: drop.to }],
     fielder: nearest([under[0], under[2]], OUTFIELD, origin.spots),
     fielded: null,
     beaten: null,

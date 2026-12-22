@@ -16,14 +16,17 @@ const FILE = { speed: 1.05, gap: 1.3, apart: 0.84 };
 const ARM = 0.3;
 const BENCH = 7;
 
-/** Pitcher and catcher meet in front of the mound and shake hands. Returns when it is over. */
-const batteryMeets = (draft: ScriptDraft, from: number): number => {
+/**
+ * Pitcher and catcher meet in front of the mound, on the side the others don't come past, and
+ * shake hands. Returns when it is over.
+ */
+const batteryMeets = (draft: ScriptDraft, from: number, side: 1 | -1): number => {
   const [pitcher, catcher] = [draft.get("P"), draft.get("C")];
   const free = Math.max(from, Math.min(pitcher.arrival, from + 1.5));
   pitcher.play("celebrate", free);
   const up = Math.max(from + 0.5, Math.min(catcher.arrival, from + 1.5));
   const start = pitcher.where(free).at;
-  const at: GroundPoint = [start[0] * 0.5, Math.max(-16.6, start[1] + 1.6)];
+  const at: GroundPoint = [start[0] * 0.5 - side * 2, Math.max(-16.6, start[1] + 1.6)];
   const there: GroundPoint = [at[0] + 0.1, at[1] + 0.95];
   const arrives = up + distance(catcher.where(up).at, there) / 3.6 + 0.6;
   catcher.go({ t0: up, t1: arrives, via: [there], yaw: yawToward(there, at) });
@@ -107,7 +110,7 @@ export const winningLine = (
   const side = sideOf(team);
   const vary = quirks(event, "win");
   const from = draft.revealAt + 0.3;
-  const shaken = batteryMeets(draft, from);
+  const shaken = batteryMeets(draft, from, side);
 
   const head: GroundPoint = [side * 5, -11.5];
   const door: GroundPoint = [side * 13, -4.8];
@@ -167,8 +170,8 @@ export const winningLine = (
       const [a, b] = [fielder.where(t).at, mate.where(t).at];
       const height = 1.18 + 0.22 * vary.next();
       const point: Vec3 = [(a[0] + b[0]) / 2, height, (a[1] + b[1]) / 2];
-      fielder.reach(handOn(fielder, "right"), t, point, ARM);
-      mate.reach(handOn(mate, "right"), t, point, ARM);
+      fielder.reach(handOn(fielder, "right"), t, point, ARM, "handshake");
+      mate.reach(handOn(mate, "right"), t, point, ARM, "handshake");
     }),
   );
   sulk(draft, { team: event.battingTeam, from: draft.revealAt + 0.5, vary });

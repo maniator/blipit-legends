@@ -98,15 +98,16 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
   if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event));
+  const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
+  // Before a celebration is planned, so that nobody runs through them.
+  postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
   if (event.endsGame) over = celebrateWin(draft, event, { over, pacing, stage });
   else if (event.endsHalf) over = retireSide(draft, event, { over, pacing });
   // A ball over the fence or a runner safe at the bag leaves nothing to crouch for.
   const decided = event.kind === "steal" || (event.kind === "pitch" && event.result === "homerun");
   const relaxed = decided ? Math.min(deadAt, draft.revealAt + 0.5) : deadAt;
-  const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
   if (contactAt !== null) watchPlay(draft, { contactAt, until: relaxed });
   standDown(draft, relaxed);
-  postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
   fillBench(draft, event, stage);
   const duration = over + (settled ? 0.2 : 0);
   draft.quiet.push([relaxed, duration]);

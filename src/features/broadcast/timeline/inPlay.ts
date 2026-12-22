@@ -146,8 +146,23 @@ const finishFor = (
   return bag === 3 ? "stop" : "round";
 };
 
+/** When the run that ends the game in the home half comes in, or null if none does. */
+const winningRun = (
+  { endsGame, battingTeam: team, before }: PitchEvent,
+  moving: readonly { bag: Bag; arrive: number }[],
+): number | null => {
+  const needed = before.score[1 - team] - before.score[team] + 1;
+  const scoring = moving.filter(({ bag }) => bag === 3).map(({ arrive }) => arrive);
+  if (!endsGame || needed < 1) return null;
+  return scoring.sort((a, b) => a - b)[needed - 1] ?? null;
+};
+
 /** Safe runners move up; a late throw makes the last one close when the ball is near. */
-const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null): Outcome => {
+const advanceSafely = (
+  ctx: PlayContext,
+  caughtAt: number,
+  freeAt: number | null,
+): Outcome & { wonAt: number | null } => {
   const { draft, event, plan, contactAt, vary } = ctx;
   const { battingTeam: team } = event;
   const tagUp = CAUGHT.has(event.result ?? "");
@@ -161,13 +176,18 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
       return { move, bag, from, arrive: naturalArrival(from, bag, start), stays: from === bag };
     });
   const moving = safe.filter((s) => !s.stays);
+  const wonAt = winningRun(event, moving);
   // The throw goes after the lead runner it could plausibly get.
   const target = moving
-    .filter((s) => s.arrive > (freeAt ?? 0) - 1)
+    .filter((s) => s.arrive > (freeAt ?? 0) - 1 && (wonAt === null || s.bag === 3))
     .sort((a, b) => b.bag - a.bag)[0];
   let close: typeof target | undefined;
   // An infielder with nobody to throw out just holds the ball.
-  if (freeAt !== null && plan.fielded && (target || plan.fielder.endsWith("F"))) {
+  if (
+    freeAt !== null &&
+    plan.fielded &&
+    (target || (plan.fielder.endsWith("F") && wonAt === null))
+  ) {
     const bag: Bag = target?.bag ?? 1;
     const cover = coverFor(bag, plan.fielder);
     const from = draft.get(plan.fielder).where(freeAt).at;
@@ -220,7 +240,7 @@ const advanceSafely = (ctx: PlayContext, caughtAt: number, freeAt: number | null
     if (runner.bag === 3) headIn(draft, role, { t: runner.arrive + 1.6, team, jog: true });
     else settleOnBag(draft, role, runner.bag, runner.arrive + 2.1);
   }
-  return { settledAt };
+  return { settledAt, wonAt };
 };
 
 const TROT = 5.1;
@@ -344,6 +364,9 @@ export const playBall = (
   const freeAt = retired ? null : quickestRelease(caughtAt, plan.fielded!.motion) + 0.2;
   const safe = advanceSafely(ctx, caughtAt, freeAt);
   draft.revealAt = Math.max(outs.settledAt, safe.settledAt, event.outs > 0 ? caughtAt + 0.15 : 0);
+  // A game is won when the run scores, wherever everybody else is by then.
+  const won = event.outs === 0 && safe.wonAt !== null;
+  if (won) draft.revealAt = Math.min(draft.revealAt, safe.wonAt! + 0.1);
   draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.2];
   return Math.max(draft.revealAt + 1, caughtAt + 1.2);
 };

@@ -3,13 +3,13 @@ import { distance, FIRST, yawToward } from "@feat/broadcast/field/geometry";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "../actorDraft";
-import { sampleRoot } from "../sampling";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
 import type { Shot } from "../types";
+import { crossPlate, touches, walkOn } from "./crossPlate";
 import type { Trot } from "./homeRun";
 import { sulk } from "./losers";
-import { mob } from "./mob";
+import { jump, mob, takePlaces } from "./mob";
 import { callOut, goIn, quirks, runOut, sideOf } from "./teammates";
 
 const TEAM_SIZE = 11;
@@ -19,30 +19,23 @@ const PILE = 14;
 const FLOOD = 6;
 /** Seconds after the news that the picture goes to the dugout. */
 const CUT = 1.2;
-/** Close enough to a base to have touched it, metres. */
-const ON_BASE = 0.9;
+/** Seconds before the plate that a hitter who has won it throws an arm up. */
+const RAISED = 0.9;
+/** How fast a hero runs to meet his team, m/s. */
+const MEETS = 3.6;
 const HOME_PLATE: GroundPoint = [0, 0];
 
 /** They wait in a half ring that leaves the line from third base open. */
 const waitingSpot = (n: number, count: number, middle: GroundPoint): GroundPoint => {
   const open = Math.atan2(-1, -1);
   const angle = open + Math.PI + ((n + 0.5) / count - 0.5) * Math.PI * 1.35;
-  const radius = n % 2 ? 2.5 : 3.2;
+  const radius = [2.1, 2.9, 2.4, 3.2][n % 4];
   return [middle[0] + Math.sin(angle) * radius, middle[1] + Math.cos(angle) * radius];
 };
 
 /** Nobody goes on celebrating for ever: arms round shoulders and in, a few at a time. */
 const breakUp = (people: readonly ActorDraft[], t: number): void =>
   people.forEach((actor, i) => goIn(actor, t + 1 + ((i * 5) % 7) * 0.9, 1.5));
-
-/** When somebody first gets to a base after `from`, or null if they don't go there. */
-const touches = (actor: ActorDraft, base: GroundPoint, from: number): number | null => {
-  // One copy for the whole search: the sampler remembers each track it has seen.
-  const track = { ...actor.track };
-  for (let t = from; t <= actor.arrival; t += 0.1)
-    if (distance(sampleRoot(track, t).at, base) < ON_BASE) return t;
-  return null;
-};
 
 /** Umpires get out of the way of a crowd at the plate. */
 const clearPlate = (draft: ScriptDraft, side: 1 | -1): void => {
@@ -75,7 +68,8 @@ export const pileAtPlate = (
   const side = sideOf(team);
   const vary = quirks(event, "walk-off");
   const hero = draft.get("batter");
-  const middle: GroundPoint = [side * 0.5, -0.9];
+  // Just past the plate, so that he treads on it and runs on into their arms.
+  const middle: GroundPoint = [0.7, 0.8];
   const deck = draft.actors.get("on_deck");
   // Whoever was up next throws his bat aside while everybody watches the ball.
   if (deck) deck.track.equipment.batUntil = draft.revealAt + CUT;
@@ -84,11 +78,9 @@ export const pileAtPlate = (
   const count = first.length + mates.length;
 
   first.forEach(({ actor, home: scored }, n) => {
-    const to = waitingSpot(n, count, middle);
-    const t0 = scored + 0.2;
-    const t1 = t0 + distance(actor.where(t0).at, to) / 2.4 + 0.5;
-    actor.go({ t0, t1, via: [to], yaw: yawToward(to, [-6, -6]) });
-    actor.loop("celebrate", t1 + 0.3);
+    const at = waitingSpot(n, count, middle);
+    const past = actor === deck ? scored : crossPlate(actor, scored, { side }).past;
+    actor.loop("celebrate", walkOn(actor, past, { at, yaw: yawToward(at, [-6, -6]) }) + 0.3);
   });
   mates.forEach((mate, i) => {
     const to = waitingSpot(first.length + i, count, middle);
@@ -97,15 +89,27 @@ export const pileAtPlate = (
     mate.loop(vary.chance(0.3) ? "hop" : "celebrate", arrives + 0.3);
   });
   clearPlate(draft, side);
-  sulk(draft, { team: (1 - team) as 0 | 1, from: draft.revealAt + 1, vary, party: middle });
+  sulk(draft, {
+    team: (1 - team) as 0 | 1,
+    from: draft.revealAt + 1,
+    vary,
+    party: middle,
+    clear: true,
+  });
 
-  const until = home + PILE;
+  const { touch } = crossPlate(hero, home, { side, to: [middle] });
+  // An arm goes up as he comes down the line.
+  hero.reach("throwing", touch - RAISED, null, 0.8, "high_five");
+  draft.plateAt = touch;
+  const until = touch + PILE;
   const people = [...first.map(({ actor }) => actor), ...mates];
-  mob([hero], people, { middle, from: home + 0.1, until });
+  mob([hero], people, { middle, from: touch, until });
   breakUp([...people, hero], until);
-  roar(draft, home + 0.2, team);
+  // Nobody sits down before he is home.
+  roar(draft, touch - 6, team);
+  roar(draft, touch + 0.2, team);
 
-  return home;
+  return touch;
 };
 
 /**
@@ -133,6 +137,25 @@ export const showPile = (draft: ScriptDraft, side: 1 | -1, trotting: boolean): v
   ]);
 };
 
+/** Where a hero on his way back and the first men out of the dugout run into each other. */
+const meetingPlace = (
+  from: GroundPoint,
+  { turns, start, side }: { turns: number; start: number; side: 1 | -1 },
+): { at: GroundPoint; t: number } => {
+  const door: GroundPoint = [side * 13, -1];
+  const metres = distance(from, door);
+  const at = (d: number): GroundPoint => [
+    from[0] + ((door[0] - from[0]) * d) / metres,
+    from[1] + ((door[1] - from[1]) * d) / metres,
+  ];
+  // Room for the whole pile between him and the rail.
+  const furthest = Math.max(1, metres - 4);
+  let d = Math.min(2, furthest);
+  const theirs = (): number => start + 1.8 + (distance(at(d), door) + 6) / FLOOD;
+  while (d < furthest && turns + d / MEETS < theirs()) d += 0.25;
+  return { at: at(d), t: turns + 0.3 + d / MEETS };
+};
+
 /** Any other hit or walk that wins it: they run him down wherever he is. */
 export const chaseHero = (
   draft: ScriptDraft,
@@ -151,53 +174,45 @@ export const chaseHero = (
   // Nobody turns off before the base he has to touch for the run to count.
   const first = hero === batter ? touches(hero, FIRST, start) : null;
   const turns = Math.max(start + 2.4, (first ?? 0) + 0.2);
-  const from = hero.where(turns).at;
-  const infield: GroundPoint = [side * 4, -13];
-  const k = Math.min(1, 6 / Math.max(1, distance(from, infield)));
-  const middle: GroundPoint = [
-    from[0] + (infield[0] - from[0]) * k,
-    from[1] + (infield[1] - from[1]) * k,
-  ];
-  const caught = turns + distance(from, middle) / 3.4 + 0.5;
-  hero.go({ t0: turns, t1: caught, via: [middle] });
-
   const mates = callOut(draft, event, { team, stage, count: TEAM_SIZE });
   const others = [...draft.actors.values()].filter(
     ({ track }) =>
       track.team === team && track !== hero.track && !/^(mate|coach|exit|bench)_/.test(track.role),
   );
   const deck = draft.actors.get("on_deck");
-  if (deck) deck.track.equipment.batUntil = Math.min(start, draft.revealAt);
-  const near = (n: number): GroundPoint => {
-    const toward = yawToward(middle, [side * 15, 0]) + (((n * 3) % 7) / 6 - 0.5) * 1.8;
-    const radius = 2.4 + (n % 3) * 0.7;
-    return [middle[0] + Math.sin(toward) * radius, middle[1] + Math.cos(toward) * radius];
-  };
-  mates.forEach((mate, i) => {
-    const t = start + i * 0.2 + vary.range(0, 0.4);
-    runOut(mate, { t, to: near(i), yaw: yawToward(near(i), middle), pace: FLOOD });
-  });
-  others.forEach((actor, i) => {
-    const scored = touches(actor, HOME_PLATE, start);
-    const t0 = Math.max(start + 0.6, scored ?? Math.min(actor.arrival, start + 2));
-    actor.track.visible = [actor.track.visible[0], 1e6];
-    const to = near(mates.length + i);
-    actor.go({
-      t0,
-      t1: t0 + distance(actor.where(t0).at, to) / 5 + 0.6,
-      via: [to],
-      yaw: yawToward(to, middle),
-    });
-  });
-  sulk(draft, { team: (1 - team) as 0 | 1, from: start + 0.4, vary, party: middle });
+  if (deck) deck.track.equipment.batUntil = draft.revealAt + CUT;
 
+  const { at: middle, t: caught } = meetingPlace(hero.where(turns).at, { turns, start, side });
+  hero.go({ t0: turns, t1: caught, via: [middle], from: hero.speedAt(turns), carry: true });
+  hero.loop("celebrate", caught);
+
+  // Everybody runs straight to a place round him and starts jumping when he gets there.
+  const leaving = new Map<ActorDraft, number>();
+  mates.forEach((mate, i) => leaving.set(mate, start + i * 0.2 + vary.range(0, 0.4)));
+  others.forEach((actor) => {
+    actor.track.visible = [actor.track.visible[0], 1e6];
+    const scored = touches(actor, HOME_PLATE, start);
+    leaving.set(actor, Math.max(start + 0.6, scored ?? Math.min(actor.arrival, start + 2)));
+  });
   const people = [...mates, ...others];
-  // The first ones reach him together; the pile is complete once the last have caught up.
-  const arrivals = people.map((actor) => actor.arrival).sort((a, b) => a - b);
-  const joined = Math.max(caught, arrivals[Math.floor(arrivals.length * 0.4)] ?? caught);
-  hero.loop("celebrate", caught + 0.2);
+  const places = takePlaces(
+    people.map((actor) => ({ actor, t: leaving.get(actor)! })),
+    middle,
+  );
+  const arrivals = people.map((actor) => {
+    const [t, to] = [leaving.get(actor)!, places.get(actor)!];
+    const yaw = yawToward(to, middle);
+    if (mates.includes(actor)) return runOut(actor, { t, to, yaw, pace: FLOOD });
+    const t1 = t + distance(actor.where(t).at, to) / 5 + 0.6;
+    actor.go({ t0: t, t1, via: [to], yaw, from: actor.speedAt(t) });
+    return t1;
+  });
+  const inOrder = [...arrivals].sort((a, b) => a - b);
+  const joined = Math.max(caught, inOrder[2] ?? caught);
   const until = joined + PILE;
-  mob([hero], people, { middle, from: joined, until });
+  people.forEach((actor, i) => jump(actor, arrivals[i] + 0.1, until));
+  jump(hero, joined + 0.2, until);
+  sulk(draft, { team: (1 - team) as 0 | 1, from: start + 0.4, vary, party: middle });
   breakUp([...people, hero], until);
   roar(draft, joined, team);
 
