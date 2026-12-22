@@ -9,8 +9,8 @@ import { createHash } from "crypto";
 
 export interface Spoken {
   text: string;
-  /** "device" is the browser's own speech; "studio" is a clip played into the mixer. */
-  by: "device" | "studio";
+  /** The browser's own speech, a clip from the studio voices, or one recorded ahead of time. */
+  by: "device" | "studio" | "recorded";
   at: number;
 }
 
@@ -31,13 +31,18 @@ type VoiceWindow = Window & { __voices: VoiceLog };
  * when no line is waiting, a paused queue keeps later lines waiting, and leaving the page drops
  * the line being said without telling anyone. By default lines take a quarter of their real time.
  */
-export const installVoices = async (page: Page, msPerWord = 90): Promise<void> => {
-  // No recorded lines, so that the browser's or the studio voices do the talking.
-  await page
-    .context()
-    .route("**/broadcast/booth/manifest.json", (route) =>
-      route.fulfill({ json: { styles: [], clips: { play_by_play: { x: "x" }, color: {} } } }),
-    );
+export const installVoices = async (
+  page: Page,
+  msPerWord = 90,
+  { recordings = false } = {},
+): Promise<void> => {
+  // Without recorded lines, the browser's or the studio voices do the talking.
+  if (!recordings)
+    await page
+      .context()
+      .route("**/broadcast/booth/manifest.json", (route) =>
+        route.fulfill({ json: { styles: [], clips: { play_by_play: { x: "x" }, color: {} } } }),
+      );
   await page.addInitScript((pace) => {
     const clips = new Set<AudioBufferSourceNode>();
     const clipAudible = () => [...clips].some(({ context }) => context.state === "running");
@@ -119,6 +124,28 @@ export const installVoices = async (page: Page, msPerWord = 90): Promise<void> =
     Object.defineProperty(window, "SpeechSynthesisUtterance", { value: Utterance });
     document.addEventListener("visibilitychange", () => document.hidden && drop(), true);
 
+    const recordings = new WeakSet<ArrayBuffer>();
+    const recorded = new WeakSet<AudioBuffer>();
+    const { arrayBuffer } = Response.prototype;
+    Response.prototype.arrayBuffer = async function () {
+      const file = await arrayBuffer.call(this);
+      if (/\/broadcast\/booth\/.*\.mp3$/.test(this.url)) recordings.add(file);
+      return file;
+    };
+    const { slice } = ArrayBuffer.prototype;
+    ArrayBuffer.prototype.slice = function (...range) {
+      const copy = slice.apply(this, range);
+      if (recordings.has(this)) recordings.add(copy);
+      return copy;
+    };
+    const decode = BaseAudioContext.prototype.decodeAudioData;
+    BaseAudioContext.prototype.decodeAudioData = async function (file, ...rest) {
+      const known = recordings.has(file);
+      const sound = await decode.call(this, file, ...rest);
+      if (known) recorded.add(sound);
+      return sound;
+    };
+
     // Studio clips are the only sound made at the voice model's own rate.
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -128,6 +155,8 @@ export const installVoices = async (page: Page, msPerWord = 90): Promise<void> =
         // One that starts partway in is the same clip going on after a pause.
         if (!args[1]) log.spoken.push({ text: "", by: "studio", at: performance.now() });
       }
+      if (this.buffer && recorded.has(this.buffer) && this.context.state === "running" && !args[1])
+        log.spoken.push({ text: "", by: "recorded", at: performance.now() });
       return start.apply(this, args);
     };
   }, msPerWord);
