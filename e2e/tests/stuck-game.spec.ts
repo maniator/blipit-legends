@@ -1,0 +1,57 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { createMixedManagedSeason, resetAppState, startGameViaPlayBall } from "../utils/helpers";
+
+const teamNames = (page: Page) =>
+  page.getByTestId("scoreboard").locator("tbody tr td:first-child").allInnerTexts();
+
+/** The pitch the kept season game is at, after asking the page to keep it now. */
+const pitchesKept = (page: Page) =>
+  page.evaluate(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    const kept = JSON.parse(localStorage.getItem("seasonGameInProgress") ?? "null");
+    return Number(kept?.stateSnapshot.state.pitchKey ?? -1);
+  });
+
+/**
+ * A game must never open as a dead "Unknown Team" screen: every way back into /game either
+ * brings the game back or says that there is none.
+ */
+test.describe("Stuck games", () => {
+  test.beforeEach(async ({ page }) => {
+    await resetAppState(page);
+  });
+
+  test("a save made in the first moments of a game can be loaded", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "early1" });
+    const teams = await teamNames(page);
+    await page.getByTestId("back-to-home-button").click();
+    await page.getByTestId("home-load-saves-button").click();
+    await page.getByTestId("load-save-button").first().click();
+
+    await expect.poll(() => teamNames(page)).toEqual(teams);
+    await expect(page.getByTestId("no-game-new-game-button")).toHaveCount(0);
+  });
+
+  test("a season game continues after the page is reloaded", async ({ page }) => {
+    await createMixedManagedSeason(page);
+    await page.getByTestId("simulate-day-button").click();
+    await page.getByTestId("watch-next-game-button").click();
+    await expect(page.getByTestId("scoreboard")).toBeVisible();
+    const teams = await teamNames(page);
+    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(0);
+
+    await page.reload();
+
+    await expect.poll(() => teamNames(page)).toEqual(teams);
+    // Continued, not started again: the first write after a fresh start is at pitch 0.
+    expect(await pitchesKept(page)).toBeGreaterThan(0);
+    await expect(page.getByTestId("no-game-new-game-button")).toHaveCount(0);
+  });
+
+  test("the game page says so when there is no game", async ({ page }) => {
+    await page.goto("/game");
+    await page.getByTestId("no-game-new-game-button").click();
+    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible();
+  });
+});
