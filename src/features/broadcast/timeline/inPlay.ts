@@ -75,6 +75,9 @@ const AT_HOME: Record<Bag, readonly DefensivePosition[]> = {
   3: ["C"],
 };
 
+/** Metres from the bag where a teammate pulls up when the fielder takes it there alone. */
+const STANDS_BACK = 3;
+
 /** Where the back foot of a double-play turn comes down on the bag. */
 const pivotSpot = (
   actor: ActorDraft,
@@ -114,6 +117,19 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       actor.go({ t0: caughtAt + 0.45, t1: arrive, via: [step] });
       // Off it again, out of the way of whoever comes through.
       actor.go({ t0: arrive + 0.05, t1: arrive + 0.6, via: [spot] });
+      // Whoever came to cover sees it is not needed and leaves them the room.
+      const helper = draft.get(cover);
+      // Just before they would have set off for the bag, so that run is replaced as a whole.
+      const breaks = contactAt + 0.35;
+      const start = helper.where(breaks).at;
+      const far = distance(start, spot);
+      const k = Math.max(0, 1 - STANDS_BACK / far);
+      const stop: GroundPoint = [
+        start[0] + (spot[0] - start[0]) * k,
+        start[1] + (spot[1] - start[1]) * k,
+      ];
+      const t1 = breaks + k * (far / 5.6 + 0.5);
+      helper.go({ t0: breaks, t1, via: [stop], yaw: yawToward(stop, step), then: "field_ready" });
     } else {
       const inbound = draft.get(cover);
       const breaks = contactAt + 0.35;

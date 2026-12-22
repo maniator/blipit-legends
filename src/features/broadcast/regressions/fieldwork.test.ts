@@ -52,6 +52,10 @@ const slowing: Seen[] = [];
 const unassisted: Seen[] = [];
 /** Metres between the hips of that fielder and of the runner they retire. */
 const passing: Seen[] = [];
+/** And between that fielder and the nearest teammate. */
+const crowding: Seen[] = [];
+/** Metres between a runner's hips and the ball on its way back to the pitcher. */
+const backPast: Seen[] = [];
 
 const FEET = ["l", "r"] as const;
 type Point = "hips" | "shoulders" | "l" | "r";
@@ -111,6 +115,14 @@ const watchUnassisted = (script: PlayScript): void => {
     gap = Math.min(gap, Math.hypot(a[0] - b[0], a[1] - b[1]));
   }
   passing.push({ where: label(script, track.role, revealAt), value: gap });
+  let room = Infinity;
+  for (const mate of script.actors)
+    if (FIELDER.test(mate.role) && mate !== track)
+      for (let t = revealAt - 1; t < revealAt + 1; t += 1 / 30) {
+        const [a, b] = [track, mate].map((actor) => sampleRoot(actor, t).at);
+        room = Math.min(room, Math.hypot(a[0] - b[0], a[1] - b[1]));
+      }
+  crowding.push({ where: label(script, track.role, revealAt), value: room });
   let nearest = Infinity;
   for (let t = revealAt - 2; t < revealAt + 0.5; t += 1 / 30) {
     const { l, r } = placesAt(track, t);
@@ -118,6 +130,22 @@ const watchUnassisted = (script: PlayScript): void => {
       if (foot[1] < 0.05) nearest = Math.min(nearest, Math.hypot(foot[0] - x, foot[2] - z));
   }
   unassisted.push({ where: label(script, track.role, revealAt), value: nearest });
+};
+
+/** Before a pitch, whoever ended the last play with the ball throws it back to the pitcher. */
+const watchReturn = (script: PlayScript): void => {
+  const at = script.ball.findIndex(({ kind }) => kind === "flight");
+  const [thrown, caught] = script.ball.slice(at);
+  if (thrown?.kind !== "flight" || caught?.kind !== "held" || caught.by !== "P") return;
+  for (const runner of script.actors.filter(({ role }) => role.startsWith("runner"))) {
+    let nearest = Infinity;
+    for (let k = 0; k <= 1; k += 0.02) {
+      const { at: spot } = sampleRoot(runner, thrown.t0 + (thrown.t1 - thrown.t0) * k);
+      const [x, z] = [0, 2].map((n) => thrown.from[n] + (thrown.to[n] - thrown.from[n]) * k);
+      nearest = Math.min(nearest, Math.hypot(spot[0] - x, spot[1] - z));
+    }
+    backPast.push({ where: label(script, runner.role, thrown.t0), value: nearest });
+  }
 };
 
 const watchPivot = (script: PlayScript, track: ActorTrack, { t0 }: ActorSegment): void => {
@@ -188,6 +216,7 @@ beforeAll(async () => {
     for (const script of filmGame(seed)) {
       await takeTurn();
       watchUnassisted(script);
+      watchReturn(script);
       const [last] = script.ball.filter(({ kind }) => kind === "flight").slice(-1);
       if (last && !(script.event.kind === "pitch" && script.event.result === "homerun"))
         cutOff.push({ where: label(script, "ball", last.t1), value: last.t1 - script.duration });
@@ -202,6 +231,7 @@ beforeAll(async () => {
     for (const script of filmGame(seed)) {
       await takeTurn();
       watchUnassisted(script);
+      watchReturn(script);
     }
 }, 120_000);
 
@@ -244,6 +274,15 @@ it("an out without a throw is made with a foot on the bag", () => {
 
 it("a runner who is out that way does not run through the fielder", () => {
   expect(passing.filter(({ value }) => value < 0.6)).toEqual([]);
+});
+
+it("a teammate who came to cover leaves that fielder room", () => {
+  expect(crowding.filter(({ value }) => value < 1.2)).toEqual([]);
+});
+
+it("the ball goes back to the pitcher past the runners, not through them", () => {
+  expect(backPast.length).toBeGreaterThan(20);
+  expect(backPast.filter(({ value }) => value < 0.7)).toEqual([]);
 });
 
 it("nobody brakes harder than people can", () => {

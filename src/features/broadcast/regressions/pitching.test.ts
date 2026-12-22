@@ -49,7 +49,7 @@ it("a pitcher lands on the dirt, not above it", () => {
     const track = script.actors.find(({ role }) => role === "P")!;
     for (const { motion, offset, t0, t1 } of track.segments) {
       if (!/^pitch_(windup|stretch)$/.test(motion) || t1 > script.duration) continue;
-      // Between innings some walk back out of the follow-through, before that foot is down.
+      // Some break off the follow-through to run after a batted ball, before that foot is down.
       if (offset + t1 - t0 < getMotionInfo(motion).duration - 0.05) continue;
       landings++;
       const { root, scale, pose } = sampleActor(track, t1 - 0.02);
