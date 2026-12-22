@@ -56,7 +56,7 @@ export const outerEdge = beside([
 /** Seconds after contact at which fielders set off. */
 export const REACT = 0.28;
 /** Seconds after contact at which whoever covers a bag sets off for it. */
-export const COVERS_AFTER = REACT + 0.1;
+const COVERS_AFTER = REACT + 0.1;
 /** The catcher lets the hitter out of the box first. */
 const LETS_OUT = 0.9;
 export const breaksFor = (bag: Bag, who: DefensivePosition): number =>

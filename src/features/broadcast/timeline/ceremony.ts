@@ -236,16 +236,18 @@ export const pinchHit = (
     wait + (routeLength([start, ...via.slice(0, -1)]) * walk) / routeLength([start, ...via]);
   // At Fast it is over before they get that far, and before a half inning they are still inside.
   const inside = leaving && behindRail(leaving.where(0).at, event.team);
-  if (leaving && (inside || pacing === "fast"))
+  // On the way in from the field already, by the other door.
+  const goesOn = leaving?.track.role.startsWith("exit_");
+  if (leaving && !goesOn && (inside || pacing === "fast"))
     headIn(draft, leaving.track.role, { t: 0.3, team: event.team });
-  else if (leaving) {
+  else if (leaving && !goesOn) {
     const [door] = wayIn(event.team, "batter");
     const { at } = leaving.where(0);
     const t = Math.max(0.3, until + AHEAD - routeLength([at, by, door]) / WALK_OFF);
     headIn(draft, leaving.track.role, { t, team: event.team, by });
   }
   if (pacing !== "fast") {
-    const gone = leaving && !inside ? leaving.track.visible[1] : 0;
+    const gone = leaving && !inside && !goesOn ? leaving.track.visible[1] : 0;
     letThrough(draft, event.team, { by, out: until, gone });
   }
   draft.shot({ t: 0, kind: "dugout", subject: "relief" });
@@ -301,7 +303,9 @@ export const pinchRun = (
   // Up from their seat, if the last picture showed them in it.
   const seat = stage?.players.find((p) => p.team === team && p.playerId === inId)?.at;
   const out = wayHome(spot, team, "relief").reverse();
-  const passing = stepRound(out[out.length - 1], spot, held);
+  // Put on base for extra innings, and still on the way in from the field with the others.
+  const unseen = old.track.visible[1] <= 0;
+  const passing = unseen ? [] : stepRound(out[out.length - 1], spot, held);
   const all = [...(seat ? [seat] : []), ...out, ...passing, spot];
   const way = lastPart(all, longest * speed);
   const [start, ...via] = way;
@@ -318,7 +322,9 @@ export const pinchRun = (
     idle: "stand",
   });
   runner.go({ t0: 0, t1: arrive, via, yaw: yawToward(spot, [0, -14]) });
-  if (behindRail(held, team) || distance(held, dugoutSpot(team)) < ELBOW_ROOM) {
+  if (unseen) {
+    // They keep going.
+  } else if (behindRail(held, team) || distance(held, dugoutSpot(team)) < ELBOW_ROOM) {
     // Put on second for extra innings straight from the dugout: nobody ever saw them go out.
     old.hide(0);
   } else {

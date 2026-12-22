@@ -27,7 +27,6 @@ import {
   bagSpot,
   breaksFor,
   coverFor,
-  COVERS_AFTER,
   fieldBall,
   inFrontOf,
   offBag,
@@ -144,7 +143,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       actor.go({ t0: arrive + 0.05, t1: arrive + 0.6, via: [spot] });
       // Whoever came to cover sees it is not needed and leaves them the room.
       const helper = draft.get(cover);
-      const breaks = contactAt + COVERS_AFTER;
+      const breaks = contactAt + breaksFor(bag, cover);
       const start = helper.setsOffFrom(breaks).at;
       const far = distance(start, spot);
       const k = Math.max(0, 1 - STANDS_BACK / far);
@@ -156,7 +155,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       helper.go({ t0: breaks, t1, via: [stop], yaw: yawToward(stop, step), then: "field_ready" });
     } else {
       const inbound = draft.get(cover);
-      const breaks = contactAt + COVERS_AFTER;
+      const breaks = contactAt + breaksFor(bag, cover);
       const reachable = breaks + 1.1 + distance(inbound.setsOffFrom(breaks).at, spot) / 5.6;
       const release = Math.max(ready, reachable - throwTime(metres));
       arrive = release + throwTime(metres);
