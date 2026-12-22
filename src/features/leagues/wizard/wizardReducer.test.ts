@@ -121,6 +121,30 @@ describe("wizardReducer", () => {
     });
   });
 
+  it.each([
+    ["mini", "sprint", "standard", "standard"],
+    ["standard", "standard", "mini", "sprint"],
+  ] as const)(
+    "asks again who to manage when the size changes the names (from %s)",
+    (preset, seasonLength, newPreset, newLength) => {
+      const state: WizardState = {
+        ...makeInitialState(),
+        preset,
+        seasonLength,
+        teamMode: "allAutogen",
+        managedTeam: { kind: "generated", index: 3 },
+      };
+      const next = wizardReducer(state, {
+        type: "SET_FORMAT",
+        preset: newPreset,
+        seasonLength: newLength,
+      });
+      expect(next.managedTeam).toBeNull();
+      const longer = wizardReducer(state, { type: "SET_FORMAT", preset, seasonLength });
+      expect(longer.managedTeam).toEqual(state.managedTeam);
+    },
+  );
+
   it("RESET returns to initial state", () => {
     let state = makeInitialState();
     state = wizardReducer(state, { type: "NEXT_STEP" });

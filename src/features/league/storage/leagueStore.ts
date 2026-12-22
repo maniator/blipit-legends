@@ -423,8 +423,8 @@ function buildStore(getDbFn: GetDb) {
 
     /**
      * Starts the next season of a league: the same teams with their rosters as they are now, the
-     * same managed team, divisions, length and designated hitter rule, and a new schedule. It gets the newest
-     * ruleset.
+     * same managed team, divisions, length and designated hitter rule, and a new schedule. It gets
+     * the newest ruleset.
      *
      * @param seasonId Any season of the league.
      */

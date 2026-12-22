@@ -11,6 +11,7 @@ import {
   StandingsTd,
   StandingsTeamName,
   StandingsTh,
+  YourTeam,
 } from "./styles";
 
 interface Table {
@@ -25,9 +26,15 @@ interface TableProps {
   table: Table;
   seasonId: string;
   teamNameById: Record<string, string>;
+  managedTeamId: string | null;
 }
 
-const TeamTable: React.FunctionComponent<TableProps> = ({ table, seasonId, teamNameById }) => {
+const TeamTable: React.FunctionComponent<TableProps> = ({
+  table,
+  seasonId,
+  teamNameById,
+  managedTeamId,
+}) => {
   const navigate = useNavigate();
   const { league, title, rows } = table;
 
@@ -69,6 +76,7 @@ const TeamTable: React.FunctionComponent<TableProps> = ({ table, seasonId, teamN
             >
               <StandingsTd>
                 <StandingsTeamName>{teamNameById[row.seasonTeamId] ?? "—"}</StandingsTeamName>
+                {row.seasonTeamId === managedTeamId && <YourTeam> (you)</YourTeam>}
               </StandingsTd>
               <StandingsTd>{row.wins}</StandingsTd>
               <StandingsTd>{row.losses}</StandingsTd>

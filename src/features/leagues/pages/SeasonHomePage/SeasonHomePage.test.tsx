@@ -128,6 +128,10 @@ describe("SeasonHomePage", () => {
       .map((row) => row.firstElementChild!.textContent);
     expect(names.sort()).toEqual(divisions[2].teamIds.map((id) => `T${id}`).sort());
     expect(screen.getAllByRole("table")).toHaveLength(4);
+
+    const button = screen.getByTestId("simulate-day-button");
+    const isBeforeTables = button.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(isBeforeTables).toBeTruthy();
   });
 
   describe("the managed team", () => {
@@ -136,8 +140,9 @@ describe("SeasonHomePage", () => {
       await click("pick-team-button");
     };
 
-    it("is named", () => {
+    it("is named, and marked in the standings", () => {
       openSeason("ct_mine");
+      expect(screen.getByTitle("View team")).toHaveTextContent("Mine (you)");
       expect(screen.getByTestId("managed-team")).toHaveTextContent("Your team: Mine");
       expect(screen.queryByTestId("pick-team-form")).toBeNull();
     });

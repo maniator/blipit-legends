@@ -126,6 +126,8 @@ export const DivisionTitle = styled.h3`
 
 export const StandingsTable = styled.table`
   width: 100%;
+  /* Keeps the columns of several tables in line. */
+  table-layout: fixed;
   border-collapse: collapse;
   margin-bottom: ${({ theme }) => theme.spacing.xl};
   font-size: ${({ theme }) => theme.fontSizes.body};
@@ -141,6 +143,13 @@ export const StandingsTh = styled.th`
 
   &:not(:first-child) {
     text-align: center;
+    padding-inline: 2px;
+    width: 48px;
+  }
+
+  &:nth-child(2),
+  &:nth-child(3) {
+    width: 32px;
   }
 `;
 
@@ -151,6 +160,7 @@ export const StandingsTd = styled.td`
 
   &:not(:first-child) {
     text-align: center;
+    padding-inline: 2px;
   }
 `;
 
@@ -176,6 +186,10 @@ export const StandingsRow = styled.tr<{ $rank: number }>`
 export const StandingsTeamName = styled.span`
   font-weight: 500;
   color: ${({ theme }) => theme.colors.textPrimary};
+`;
+
+export const YourTeam = styled.span`
+  color: ${({ theme }) => theme.colors.accentPrimary};
 `;
 
 export const SimulateSection = styled.div`

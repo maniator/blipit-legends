@@ -211,6 +211,31 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   const totalGameDays = getTotalGameDays(season.preset, season.seasonLength);
   const displayDay = Math.min(season.currentGameDay + 1, totalGameDays);
 
+  const hasDivisions = divisionStandings.length > 0;
+  const standingsTables =
+    standings.length > 0 ? (
+      <Standings
+        tables={
+          hasDivisions
+            ? divisionStandings.map(({ division, leagueName, rows }) => ({
+                id: division.id,
+                league: leagueName,
+                title: division.name,
+                rows,
+              }))
+            : [{ id: "all", rows: standings }]
+        }
+        seasonId={season.id}
+        teamNameById={teamNameById}
+        managedTeamId={userSeasonTeamId}
+      />
+    ) : (
+      <EmptyState
+        title="No games played yet"
+        body="Standings will appear as games are completed."
+      />
+    );
+
   return (
     <PageContainer data-testid="season-home">
       <PageHeader>
@@ -245,27 +270,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         />
       </SeasonMeta>
 
-      {standings.length > 0 ? (
-        <Standings
-          tables={
-            divisionStandings.length > 0
-              ? divisionStandings.map(({ division, leagueName, rows }) => ({
-                  id: division.id,
-                  league: leagueName,
-                  title: division.name,
-                  rows,
-                }))
-              : [{ id: "all", rows: standings }]
-          }
-          seasonId={season.id}
-          teamNameById={teamNameById}
-        />
-      ) : (
-        <EmptyState
-          title="No games played yet"
-          body="Standings will appear as games are completed."
-        />
-      )}
+      {!hasDivisions && standingsTables}
 
       {season.status === "active" && (
         <SimulateSection>
@@ -334,6 +339,9 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
           {simError !== null && <SimulateError>{simError}</SimulateError>}
         </SimulateSection>
       )}
+
+      {/* Four tables would push the button of every day off the screen. */}
+      {hasDivisions && standingsTables}
 
       <NavCardGrid>
         <NavCard>

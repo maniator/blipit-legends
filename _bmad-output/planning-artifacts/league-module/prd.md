@@ -256,7 +256,7 @@ _Serves UJ-2. Built beside the first release, since December 22._
 - **LG-N1.** League runs in plain Node with no browser, database, clock or stray randomness. _Check: the import check fails the build otherwise._
 - **LG-N2.** Only Storage may use the database library.
 - **LG-N3.** Moving code changes nothing. _Check: before and after each move, 200 seeds give the same teams, schedules, standings and rest, byte for byte, and an old database opens and reads the same._
-- **LG-N4.** A season's leaders appear in under a second on a mid-range phone, at the largest season on offer. _Measured before 16 teams are offered. Not measured yet._
+- **LG-N4.** A season's leaders appear in under a second on a mid-range phone, at the largest season on offer. _Measured when a leaders page is built. There is none yet._
 - **LG-N5.** Tests cover at least 94% of both modules, like the engine.
 - **LG-N6.** Works offline, with no paid service, no server and no account.
 
