@@ -8,11 +8,14 @@ import {
   applyReach,
   armShift,
   ballPoint,
+  batInFist,
   borrowArm,
+  closeOnBat,
   easeLegs,
   footworkSeconds,
   getMotionInfo,
   needsSteps,
+  placeBatArm,
   planMotionSteps,
   reachWithArm,
   sampleMotion,
@@ -397,16 +400,16 @@ const easeToward = (track: ActorTrack, reach: ReachConstraint, t: number): numbe
     return Math.sign(gap) === Math.sign(t - reach.t) ? Math.min(ease, Math.abs(gap)) : ease;
   }, reach.ease);
 
-/** A bat carried through a motion that says nothing about it: hanging from a relaxed arm. */
+/** Where a bat would hang in a motion that says nothing about it; the hand decides how nearly it can. */
 const CARRIED_BAT: Vec3 = [0.08, -0.9, 0.42];
-const withBat = (pose: BodyPose): BodyPose =>
-  pose.batDir ? pose : { ...pose, batDir: CARRIED_BAT };
 
 export interface ActorFrame {
   root: Root;
   scale: number;
   pose: BodyPose;
   hasBat: boolean;
+  /** How far the throwing hand is closed on a ball: 0 without one, 1 with one in it. */
+  onBall: number;
 }
 
 /**
@@ -628,7 +631,7 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     // A motion that carries its own displacement hands it to the path as it ends: look just before.
     const last = Math.max(seg.t0, t1 - 1e-4);
     const to = sampleRoot(track, t1 === next ? last : t1);
-    const after = withBatOf(track, t1)(segmentPose(track, seg, last, to));
+    const after = withBatOf(track, t1)(segmentPose(track, seg, last, to), seg);
     const [x, , z] = toLocal(from, scale, [to.at[0], groundHeight(...from.at), to.at[1]]);
     const turn = turnedSince(track, t0, t1);
     // Into a crouch the heel stays up, and into another run the foot swings on.
@@ -686,8 +689,20 @@ const changeAt = (track: ActorTrack, t: number): { start: Start; change: Change 
 /** Equipment belongs to the player's situation, never to whichever motion is playing. */
 export const holdsBat = ({ equipment: { batUntil } }: ActorTrack, t: number): boolean =>
   batUntil !== undefined && t < batUntil;
-const withBatOf = (track: ActorTrack, t: number) =>
-  holdsBat(track, t) ? withBat : (pose: BodyPose) => pose;
+/** The hand nearer the knob: the right one of left-handed hitters, whichever they throw with. It has the bat to itself whenever only one hand does. */
+export const bottomHand = ({ segments }: ActorTrack): Side =>
+  segments[0]?.params.side === "L" ? "r" : "l";
+
+/** What a motion looks like on someone who holds a bat, if it does not say so itself. */
+const withBatOf = (track: ActorTrack, t: number) => {
+  if (!holdsBat(track, t)) return (pose: BodyPose): BodyPose => pose;
+  const side = bottomHand(track);
+  return (pose: BodyPose, { motion }: ActorSegment): BodyPose => {
+    if (pose.batDir) return pose;
+    const carried = placeBatArm(pose, side, RUNS.has(motion) ? "tucked" : "hanging");
+    return { ...carried, batDir: batInFist(carried, side, CARRIED_BAT) };
+  };
+};
 
 /** The body with its feet as the motions, and the changes between them, have it. */
 const steppingAt = (track: ActorTrack, t: number): BodyPose => {
@@ -696,17 +711,23 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
   const equip = withBatOf(track, t);
   const { segments } = track;
   const now = changeAt(track, t);
-  if (!now) return equip(segmentPose(track, segments[segmentIndex(segments, t)], t, root));
+  const current = segments[segmentIndex(segments, t)];
+  if (!now) return equip(segmentPose(track, current, t, root), current);
   const { start, change } = now;
   const seg = segments[start.segment < 0 ? segmentIndex(segments, t) : start.segment];
-  let pose = equip(segmentPose(track, seg, Math.max(t, seg.t0), root));
+  let pose = equip(segmentPose(track, seg, Math.max(t, seg.t0), root), seg);
   if (t < change.blended) {
     // A finished motion stays where it ended even though the path has moved on under it.
     const previous = segments[start.leaving];
     const old = isLocomotion(previous.motion)
       ? ridingRoot(track, start.t, root)
       : carriedRoot(track, start.t, root);
-    const outgoing = rebasePose(equip(segmentPose(track, previous, t, old)), old, root, scale);
+    const outgoing = rebasePose(
+      equip(segmentPose(track, previous, t, old), previous),
+      old,
+      root,
+      scale,
+    );
     // Let it ride along with the new motion, so the crossfade adds no speed of its own.
     const first = segmentPose(track, seg, seg.t0, root).pelvis;
     const [dx, dz] = [pose.pelvis[0] - first[0], pose.pelvis[2] - first[2]];
@@ -749,7 +770,8 @@ const AIMED = 0.26;
 
 /** The body with its feet, before the arms are moved clear of it and any hand is pulled to the ball. */
 export const bodyAt = (track: ActorTrack, t: number): BodyPose => {
-  const pose = steppingAt(track, t);
+  const stepping = steppingAt(track, t);
+  const pose = holdsBat(track, t) ? closeOnBat(stepping, bottomHand(track)) : stepping;
   const { segments } = track;
   if (RUNS.has(segments[segmentIndex(segments, t)].motion)) return easeLegs(pose);
   // The run is still in the body for as long as it blends into what comes next.
@@ -851,8 +873,7 @@ const graspAt = ({ ballInHand = [] }: ActorTrack, t: number): number =>
       smooth(clamp01(Math.min(1 - (from - t) / CLOSING, 1 - (t - to) / OPENING))),
     ),
   );
-const graspBall = (pose: BodyPose, track: ActorTrack, t: number): BodyPose => {
-  const share = graspAt(track, t);
+const graspBall = (pose: BodyPose, track: ActorTrack, share: number): BodyPose => {
   if (share <= 0) return pose;
   const grip = track.throws === "R" ? "gripR" : "gripL";
   return { ...pose, [grip]: pose[grip] + (BALL_GRIP - pose[grip]) * share };
@@ -888,7 +909,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
-  return { root, scale, pose: graspBall(pose, track, t), hasBat: holdsBat(track, t) };
+  const onBall = graspAt(track, t);
+  return { root, scale, pose: graspBall(pose, track, onBall), hasBat: holdsBat(track, t), onBall };
 };
 
 /** Where a ball sits in this actor's hand or glove. */

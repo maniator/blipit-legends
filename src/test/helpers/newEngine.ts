@@ -112,7 +112,7 @@ export const startNewEngineGame = (seed = 1, payload: Record<string, unknown> = 
       const game = structuredClone(running.game);
       change(game.now);
       const moved = { ...running, game };
-      const newGame: Session = { running: moved, view: show(sim.game, moved) };
+      const newGame: Session = { running: moved, view: show(sim.game, moved), notes: [] };
       sim = { ...sim, newGame, game: newGame.view };
       return sim.game;
     },

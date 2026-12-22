@@ -35,7 +35,9 @@ const draw = (team: LogoTeam): string => {
 const expectCleanMarkup = (markup: string): void => {
   expect(markup).toMatch(/^<svg [^>]*viewBox="0 0 100 100"><g .+<\/g><\/svg>$/);
   expect(markup).not.toMatch(/NaN|undefined|null|Infinity|\[object/);
-  expect(markup.replace(/<\/?[a-zA-Z]+(?: [\w:-]+="[^"<>&]*")*\/?>/g, "")).toBe("");
+  for (const tag of markup.split(/(?=<)/)) {
+    expect(tag).toMatch(/^<\/?[a-zA-Z]+(?: [\w:-]+="[^"<>&]*")*\/?>$/);
+  }
 };
 
 describe("findNamedObject", () => {

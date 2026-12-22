@@ -1,18 +1,10 @@
 import * as React from "react";
 
-import { shirtNumbers } from "@blipit/league";
 import type { SavedLooks } from "@feat/broadcast/renderer/scene/teamLooks";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { appLog } from "@shared/utils/logger";
 import { parseTeamColors } from "@shared/utils/teamColors";
-
-import type { TeamWithRoster } from "@storage/types";
-
-/** From the whole roster, so that nobody's number depends on who plays today. */
-const numbersOf = ({ id, roster }: TeamWithRoster): Record<string, number> =>
-  Object.fromEntries(
-    shirtNumbers(id, [...roster.lineup, ...(roster.bench ?? []), ...roster.pitchers]),
-  );
+import { teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 
 /** Nothing for a team that isn't saved, or can't be read: that is no reason to lose the game. */
 const lookUp = async (id: string): Promise<[id: string, look: SavedLooks[string]][]> => {
@@ -23,7 +15,7 @@ const lookUp = async (id: string): Promise<[id: string, look: SavedLooks[string]
     const look = {
       colors: parseTeamColors(colors),
       abbreviation: abbreviation?.trim(),
-      numbers: numbersOf(team),
+      numbers: Object.fromEntries(teamShirtNumbers(team)),
       logo: { id, name, city, colors, logo },
     };
     return [[id, look]];

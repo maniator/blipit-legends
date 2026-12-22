@@ -2,6 +2,7 @@ import REST from "@feat/broadcast/motion/skeletonRest.json";
 import { BufferAttribute, BufferGeometry, Color } from "three";
 
 import type { PartGeometry, PartSet } from "./assets";
+import { withCuff } from "./battingGlove";
 import { DECAL_TILES } from "./decals";
 import { isOnHead, LARGER, settleHead } from "./head";
 import { markAt } from "./leagueMark";
@@ -9,6 +10,7 @@ import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
 import { ABOVE_EARS, goesUnder, HatLining, HATS, tuckChest, tuckUnder } from "./tuck";
+import { turnedBat } from "./turnedBat";
 
 const TILES = Object.values(DECAL_TILES);
 const TILE = Object.fromEntries(Object.keys(DECAL_TILES).map((name, i) => [name, i]));
@@ -85,7 +87,10 @@ export const assemble = (
 ): BufferGeometry => {
   const chosen = pieces.flatMap((piece) => {
     const part = parts.get(piece.part);
-    return part ? [{ piece, part }] : [];
+    if (!part) return [];
+    const cuffed = piece.part === "hand" && outfit.paints.hand?.covers;
+    if (piece.part === "bat") return [{ piece, part: turnedBat(part) }];
+    return [{ piece, part: cuffed ? withCuff(part) : part }];
   });
   const vertices = chosen.reduce((n, c) => n + c.part.count, 0);
   const corners = chosen.reduce((n, c) => n + c.part.index.length, 0);
