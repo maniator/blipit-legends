@@ -944,6 +944,12 @@ Numbers were made up for the 3D picture, so teammates could share one. The owner
 
 - **Done when:** Every player has a saved number that nobody else on the team wears. Existing teams get theirs the next time the app loads, safe when interrupted or open in two tabs, and players who have one keep it. You can change it in the team editor, which says so when it's taken. Lineups, stats and 3D show it, and season results stay the same. One rule covers every way to join a team: the number stays if it's free there, otherwise the newcomer gets a new one. Tested on recorded databases.
 
+### Story 19.22: Simulate one game from the schedule
+
+The owner on 2026-12-22, about the schedule: "shouldn't every game have a watch or simulate button? Why only watch?" Games could only be simulated from the season page, a whole day at a time.
+
+- **Done when:** Every unfinished game of the current day has a Simulate button next to Watch, also the managed team's game. It plays only that game and shows its score in the same row. A game that was left partway is played again only after a question. The last game of a day opens the next day, and the last game of the season crowns the champion. Later days stay closed, because each game decides who is rested for the next.
+
 ### Story 19.27: Play the next season of a league
 
 The owner on 2026-12-22: "there doesn't seem to be a way to play season 2 with the same league currently?" The start of 19.7, without new rules or a database upgrade.
@@ -1027,6 +1033,13 @@ The owner on 2026-12-22: "Can you also have a swarm redesign iconography and the
 The owner picked "The Legend" the same day.
 
 - **Done when:** The new logo is a true vector, still reads at the smallest app icon size, is original, and replaces the old one everywhere, including the installed app and the help site. Icons keep their labels for screen readers, and `docs/style-guide.md` describes the new set.
+
+### Story 21.8: Report forms on GitHub
+
+The owner on 2026-12-22: "we should make issue templates for GitHub than can be linked to instead of the current 'create GitHub issue' link", and Contact should open GitHub in a new tab instead of the contact page.
+
+- **Done when:** GitHub has a form for something broken, one for a play or call that looks wrong, and one for an idea. The home screen and the crash screen lead straight to them in a new tab. The report page keeps the email address, at the end, for players without a GitHub account.
+- **Pull request:** [#413](https://github.com/maniator/blipit-legends/pull/413)
 
 ## Epic 22: Project tools and older open work
 

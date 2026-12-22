@@ -19,7 +19,8 @@ export const forcedTo = (play: LivePlay, runner: RunnerNow): Bag | null => {
   return (runner.from + 1) as Bag;
 };
 
-const TOUCH = 0.95;
+/** Metres from which a foot on the bag is a step away. */
+const TOUCH = 1.25;
 const TAG = 1.25;
 
 /** Who the fielder with the ball puts out from where they stand, by the rules. */

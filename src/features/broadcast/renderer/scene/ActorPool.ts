@@ -6,7 +6,6 @@ import type {
   CharacterSpec,
   TeamLook,
 } from "@feat/broadcast/renderer/types";
-import { cosmeticFor } from "@feat/broadcast/timeline/cosmetic";
 import { faceFor } from "@feat/broadcast/timeline/moods";
 import { sampleActor, sampleBall, sampleRoot, toWorld } from "@feat/broadcast/timeline/sampling";
 import type { ActorTrack, PlayScript } from "@feat/broadcast/timeline/types";
@@ -15,6 +14,7 @@ import { Frustum, Matrix4, Sphere, Vector3 } from "three";
 
 import { Laundry } from "./dirt";
 import { personId } from "./rosters";
+import { Shirts } from "./shirts";
 
 interface Entry {
   character: Character;
@@ -66,23 +66,19 @@ export class ActorPool {
     private readonly library: CharacterLibrary,
     private readonly looks: readonly [TeamLook, TeamLook],
     private readonly laundry = new Laundry(),
+    private readonly shirts = new Shirts(),
   ) {}
 
   private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {
     const { team, playerId, equipment, throws } = track;
-    const { before, after } = script.event;
-    const find = (state: typeof before): string | undefined =>
-      team !== null && playerId ? state.playerOverrides?.[team]?.[playerId]?.nickname : undefined;
-    const name = find(before) ?? find(after) ?? "";
     const own = playerId ?? track.role;
-    const id = team === null ? `ump:${own}` : personId(before, team, own);
+    const id = team === null ? `ump:${own}` : personId(script.event.before, team, own);
     return {
       id,
       physique: track.physique,
       kind: team === null ? "umpire" : track.role.startsWith("coach_") ? "coach" : "player",
       look: team === null ? null : this.looks[team],
-      jerseyName: name.split(/\s+/).pop()?.toUpperCase() ?? "",
-      jerseyNumber: String(1 + Math.floor(cosmeticFor(`number:${id}`).next() * 68)),
+      ...this.shirts.wornBy(track, script),
       head: equipment.head,
       glove: equipment.glove,
       throws,

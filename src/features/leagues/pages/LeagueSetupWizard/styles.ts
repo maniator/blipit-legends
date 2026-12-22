@@ -67,6 +67,8 @@ export const SeedInput = styled.input`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   flex: 1;
+  /* An input is otherwise never narrower than about 20 letters, which pushes its button out. */
+  min-width: 0;
 
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s10};
@@ -203,5 +205,6 @@ export const SummaryValue = styled.dd`
 
 export const RangeInput = styled.input`
   flex: 1;
+  min-width: 0;
   accent-color: ${({ theme }) => theme.colors.accentPrimary};
 `;

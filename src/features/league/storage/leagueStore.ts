@@ -486,7 +486,7 @@ function buildStore(getDbFn: GetDb) {
       });
     },
 
-    /** Plays one game of the user's team without a screen. */
+    /** Plays one game without a screen. It must be a game of the current day. */
     async simulateGame(seasonId: string, seasonGameId: string): Promise<HeadlessGameOutcome> {
       return playInTurn(seasonId, async (db) =>
         (await isSeasonActive(db, seasonId))

@@ -777,6 +777,11 @@ development_status:
     priority: P1
     description: "Story 19.21: Agreed with the league plan. No pull request yet"
 
+  19-22-simulate-one-game-from-the-schedule:
+    status: in-progress
+    priority: P1
+    description: "Story 19.22"
+
   19-27-play-the-next-season-of-a-league:
     status: in-progress
     priority: P1
@@ -844,6 +849,11 @@ development_status:
     status: in-progress
     priority: P1
     description: "Story 21.7: The owner picked The Legend. Being put into the game, no pull request yet"
+
+  21-8-report-forms-on-github:
+    status: review
+    priority: P2
+    description: "Story 21.8: PR 413"
 
   epic-21-retrospective:
     status: optional

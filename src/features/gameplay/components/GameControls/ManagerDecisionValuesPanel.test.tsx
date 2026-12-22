@@ -19,7 +19,7 @@ const defaultProps = {
 };
 
 describe("ManagerDecisionValuesPanel", () => {
-  it("shows '⚙️ Decision Tuning' toggle label in normal mode", () => {
+  it("shows 'Decision Tuning' toggle label in normal mode", () => {
     render(<ManagerDecisionValuesPanel {...defaultProps} />);
     expect(screen.getByTestId("manager-decision-tuning-toggle").textContent).toMatch(
       /Decision Tuning/,
@@ -150,7 +150,7 @@ describe("ManagerDecisionValuesPanel", () => {
   });
 
   describe("spectatorMode", () => {
-    it("shows '⚙️ Simulation Style' toggle label", () => {
+    it("shows 'Simulation Style' toggle label", () => {
       render(<ManagerDecisionValuesPanel {...defaultProps} spectatorMode />);
       expect(screen.getByTestId("manager-decision-tuning-toggle").textContent).toMatch(
         /Simulation Style/,

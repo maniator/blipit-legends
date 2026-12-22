@@ -1,13 +1,15 @@
 import * as React from "react";
 
+import Icon, { type IconName } from "@shared/components/Icon";
+
 import { PillSpan, PillVariant } from "./styles";
 
-const defaultLabels: Record<PillVariant, string> = {
-  fresh: "✓ Fresh",
-  tired: "! Tired",
-  spent: "✕ Spent",
-  il: "IL",
-  auto: "Auto",
+const defaultLabels: Record<PillVariant, { text: string; icon?: IconName }> = {
+  fresh: { text: "Fresh", icon: "check" },
+  tired: { text: "Tired", icon: "warning" },
+  spent: { text: "Spent", icon: "close" },
+  il: { text: "IL" },
+  auto: { text: "Auto" },
 };
 
 interface StatusPillProps {
@@ -22,10 +24,14 @@ const StatusPill: React.FunctionComponent<StatusPillProps> = ({
   label,
   className,
   title,
-}) => (
-  <PillSpan $variant={variant} className={className} title={title}>
-    {label ?? defaultLabels[variant]}
-  </PillSpan>
-);
+}) => {
+  const { text, icon } = defaultLabels[variant];
+  return (
+    <PillSpan $variant={variant} className={className} title={title}>
+      {label === undefined && icon && <Icon name={icon} />}
+      {label ?? text}
+    </PillSpan>
+  );
+};
 
 export default StatusPill;

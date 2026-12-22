@@ -144,6 +144,16 @@ describe("SaveStore.createSave", () => {
     expect((await store.listSaves())[0].progressIdx).toBe(2);
   });
 
+  it("lets no old tab that is left take a save back, but lets a loaded save go back", async () => {
+    const id = await store.createSave(makeSetup());
+    const progress = async () => (await store.listSaves())[0].progressIdx;
+    await store.updateProgress(id, 280);
+    await store.updateProgress(id, 100, undefined, { unlessAhead: true });
+    expect(await progress()).toBe(280);
+    await store.updateProgress(id, 100);
+    expect(await progress()).toBe(100);
+  });
+
   it("stops keeping the started game with its first snapshot, whichever write that is", async () => {
     const id = await store.createSave(makeSetup());
     const setup = { seed: "a", playerOverrides: {} } as StartedGame["setup"];

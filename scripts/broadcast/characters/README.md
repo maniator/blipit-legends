@@ -37,6 +37,9 @@ $P people.py $D /tmp/rocketbox $W                   # people-*.glb, faces/, rig.
 yarn prettier --write ../../../src/features/broadcast/renderer/characters/*.json
 ```
 
+The league's mark is separate: `node league-mark/build.mjs` draws the three SVG files beside it onto
+`league-mark.webp`.
+
 `people.py ... --clothes` skips the faces, and then needs only `sports-male-04.glb`.
 Delete `$W/ao.npz` after moving a surface without changing its vertex count, so its shading is baked again.
 

@@ -1,6 +1,10 @@
 import "fake-indexeddb/auto";
 
-import { makeInitialState, saveWizardState } from "@feat/leagues/wizard/wizardReducer";
+import {
+  makeInitialState,
+  saveWizardState,
+  type WizardState,
+} from "@feat/leagues/wizard/wizardReducer";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -43,12 +47,13 @@ const insertTeam = (id: string, name: string) =>
     metadata: {},
   });
 
-const openWizard = (step: 2 | 6) => {
+const openWizard = (step: 2 | 6, changes: Partial<WizardState> = {}) => {
   saveWizardState({
     ...makeInitialState(),
     step,
     selectedTeamIds: ["ct_here", "ct_gone"],
     userCustomTeamId: "ct_here",
+    ...changes,
   });
   const router = createMemoryRouter([
     { path: "/", element: <LeagueSetupWizard /> },
@@ -101,4 +106,34 @@ describe("LeagueSetupWizard, when a chosen team is gone", () => {
     expect(await screen.findByTestId("season", {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(await db.seasons.find().exec()).toHaveLength(1);
   });
+});
+
+describe("LeagueSetupWizard, team parity", () => {
+  it("says what the slider gives", async () => {
+    openWizard(2);
+    const slider = await screen.findByRole("slider", { name: "Team parity" });
+    expect(slider).toHaveAttribute("aria-valuetext", "Balanced");
+    fireEvent.change(slider, { target: { value: "40" } });
+    expect(screen.getByText("Team parity (Uneven)")).toBeVisible();
+    fireEvent.change(slider, { target: { value: "0" } });
+    expect(screen.getByText("Team parity (Lopsided)")).toBeVisible();
+    fireEvent.change(slider, { target: { value: "100" } });
+    expect(screen.getByText("Team parity (Balanced)")).toBeVisible();
+  });
+
+  it.each(["allAutogen", "mixed"] as const)(
+    "makes balanced teams at the Balanced end with %s",
+    async (teamMode) => {
+      openWizard(6, { teamMode, autogenParity: 100, selectedTeamIds: ["ct_here"] });
+      const create = await screen.findByTestId("create-season-button");
+      await act(async () => fireEvent.click(create));
+
+      expect(await screen.findByTestId("season", {}, { timeout: 10_000 })).toBeInTheDocument();
+      const generated = (await db.teams.find().exec()).filter((team) => team.autogen);
+      expect(generated).toHaveLength(teamMode === "mixed" ? 7 : 8);
+      expect(generated.map((team) => team.autogen!.parity)).toEqual(
+        generated.map(() => "balanced"),
+      );
+    },
+  );
 });

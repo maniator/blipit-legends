@@ -3,6 +3,7 @@ title: "Manager Mode"
 description: "What each question means and when to say yes."
 ---
 
+import Icon from "../../components/Icon.astro";
 import StackedTable from "../../components/StackedTable.astro";
 import { DECISION_TIMEOUT_SEC } from "@feat/gameplay/components/DecisionPanel/constants";
 
@@ -104,11 +105,11 @@ Your strategy shapes how your hitters and runners play. Change it at any time.
 
 ## Change pitchers and hitters
 
-- Press **🔄 Substitution** at any time to swap in a bench player or a new pitcher.
+- Press <Icon name="substitution" /> **Substitution** at any time to swap in a bench player or a new pitcher.
 - When your team has a runner on base, the same panel can send in a pinch runner.
 - A player who comes out can't go back in.
 - Only relief pitchers can come in during a game.
-- **BF** is how many batters your pitcher has faced. A **⚠ tired** mark is a good time to think about a change.
+- **BF** is how many batters your pitcher has faced. A <Icon name="warning" /> **tired** mark is a good time to think about a change.
 - Tired pitchers throw more balls and give up harder hits. Pitchers with high Stamina last longer.
 
 :::tip
@@ -117,9 +118,9 @@ Lefties hit better against right-handed pitchers, and righties against left-hand
 
 ## Get a nudge when you look away
 
-- A chime plays for each decision. Its volume follows the 🎵 slider. In 3D it has its own, **Manager alerts**, in Settings.
+- A chime plays for each decision. Its volume follows the music slider (<Icon name="music" />). In 3D it has its own, **Manager alerts**, in Settings.
 - If you allow notifications, you also get a reminder if you leave the tab while a decision is waiting. Some browsers let you answer from the notification.
-- The badge shows **🔔 on**, **🔔 click to enable** or **🔕 blocked**. If it is blocked, see [how to unblock it](/help/troubleshooting/#notifications-dont-arrive).
+- The badge shows <Icon name="bell" /> **on**, <Icon name="bell" /> **click to enable** or <Icon name="bell-off" /> **blocked**. If it is blocked, see [how to unblock it](/help/troubleshooting/#notifications-dont-arrive).
 
 ## Too many questions, or too few?
 
