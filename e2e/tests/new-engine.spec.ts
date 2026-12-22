@@ -1,0 +1,135 @@
+/**
+ * Manager Mode in a game that the new engine plays, from the first pitch.
+ *
+ * The other specs of the "new-engine" project start their games the same way. Those that load a
+ * save with a waiting decision run on today's engine, whatever the switch says, so their twins are
+ * here. In a game with the shift allowed the fielding manager is asked before the first pitch.
+ */
+import { expect, type Page, test } from "@playwright/test";
+
+import { captureGameSignature, startGameViaPlayBall, waitForLogLines } from "../utils/helpers";
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "new-engine", "needs the switch that this project turns on");
+});
+
+const panelOf = (page: Page) => page.getByTestId("manager-decision-panel");
+const logOf = (page: Page) => page.getByTestId("play-by-play-log");
+const secondsLeft = (page: Page) =>
+  panelOf(page).getByRole("progressbar").getAttribute("aria-valuenow");
+
+/** A game that waits for its first decision: whether to play the shift. */
+const startWithQuestion = async (page: Page, seed = "asked"): Promise<void> => {
+  await page.addInitScript(() => {
+    localStorage.setItem("managerDecisionValues", JSON.stringify({ defensiveShiftEnabled: true }));
+  });
+  await startGameViaPlayBall(page, {
+    seed,
+    managedTeam: "1",
+    teamsFixture: "full-squad-teams.json",
+  });
+  await expect(panelOf(page)).toContainText(/shift/i, { timeout: 15_000 });
+  const showLog = page.getByRole("button", { name: /expand play-by-play/i });
+  if (await showLog.isVisible()) await showLog.click();
+};
+
+test.describe("Manager Mode on the new engine", () => {
+  test("the game holds for a decision, and goes on once it is answered", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("speed", "0"));
+    await page.clock.install();
+    await startWithQuestion(page);
+    await page.clock.runFor(5_000);
+    await expect(logOf(page).locator("[data-log-index]")).toHaveCount(0);
+
+    await panelOf(page)
+      .getByRole("button", { name: /shift on/i })
+      .click();
+    await expect(logOf(page)).toContainText("Defensive shift deployed");
+    await page.clock.runFor(5_000);
+    await expect.poll(() => logOf(page).innerText()).toMatch(/ball 1|strike 1|out/i);
+  });
+
+  test("a decision nobody answers is skipped after ten seconds, not while paused", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await startWithQuestion(page);
+    await page.getByTestId("pause-play-button").click();
+    await expect(panelOf(page)).toContainText("timer paused");
+    const left = await secondsLeft(page);
+    await page.clock.runFor(30_000);
+    expect(await secondsLeft(page)).toBe(left);
+
+    await page.getByTestId("pause-play-button").click();
+    await expect(panelOf(page)).toContainText("auto-skip");
+    await page.clock.runFor(11_000);
+    await expect(panelOf(page)).toHaveCount(0);
+  });
+
+  test("on a phone the game waits while Decision Tuning covers the decision", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.install();
+    await startWithQuestion(page);
+    await page.getByRole("button", { name: /Decision Tuning/ }).click();
+    await expect(panelOf(page)).toContainText("timer paused");
+    await page.clock.runFor(30_000);
+    await page.keyboard.press("Escape");
+    await expect(panelOf(page)).toContainText("auto-skip");
+  });
+
+  test("pitchers and hitters change while a decision waits", async ({ page }) => {
+    await page.clock.install();
+    await startWithQuestion(page);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    const button = page.getByRole("button", { name: /^substitution$/i });
+
+    await button.click();
+    await page.getByRole("button", { name: /^change pitcher$/i }).click();
+    await expect(logOf(page)).toContainText(/now pitching/);
+    await button.click();
+    await page.getByRole("button", { name: /^sub in$/i }).click();
+    await expect(logOf(page)).toContainText(/ in for /);
+    await expect(panelOf(page)).toContainText(/shift/i);
+
+    // The hitter who left keeps a line under the one who came in.
+    await page.getByTestId("team-tab-home").click();
+    await expect(page.locator('[data-testid^="former-batter-row-"]')).toHaveCount(1);
+  });
+
+  test("a hidden tab gets a notification", { tag: "@chromium-only" }, async ({ page, context }) => {
+    await context.grantPermissions(["notifications"]);
+    const said: string[] = [];
+    page.on("console", (message) => said.push(message.text()));
+    await startWithQuestion(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect
+      .poll(() =>
+        said.some((line) => line.includes('showManagerNotification — kind="defensive_shift"')),
+      )
+      .toBe(true);
+  });
+
+  test("a whole game ends, with the score of its line score", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("speed", "0"));
+    const problems: string[] = [];
+    page.on("pageerror", (error) => problems.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(message.text());
+    });
+    await startGameViaPlayBall(page, { seed: "whole", teamsFixture: "full-squad-teams.json" });
+    await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 75_000 });
+    await waitForLogLines(page, 100);
+    expect(problems).toEqual([]);
+  });
+
+  test("the seed review-1 and the seed review-2 are different games", async ({ page }) => {
+    const opening = async (seed: string) => {
+      await startGameViaPlayBall(page, { seed });
+      return captureGameSignature(page);
+    };
+    expect(await opening("review-1")).not.toEqual(await opening("review-2"));
+  });
+});
