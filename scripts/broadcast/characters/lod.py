@@ -16,13 +16,13 @@ simplifier.lib.meshopt_simplifyWithAttributes.restype = _z
 # Near-level triangle budgets; paired parts are counted once.
 NEAR = {
     "head": 2600, "eyes": 100, "arm": 420, "hand": 700, "wrist": 90, "hair_short": 420, "hair_full": 480,
-    "jersey": 1950, "pants": 1500, "pants_high": 1400, "belt": 300, "sock": 260, "shoe": 900,
-    "cap": 560, "helmet": 660, "catcher_helmet": 360, "mask": 1000, "glove": 1520, "mitt": 1100,
-    "chest_protector": 800, "shin_guard": 420, "bat": 320,
+    "jersey": 1950, "pants": 1550, "pants_high": 1450, "belt": 300, "sock": 260, "shoe": 900,
+    "cap": 560, "helmet": 660, "catcher_helmet": 360, "mask": 1000, "glove": 1520, "mitt": 1700,
+    "chest_protector": 800, "shin_guard": 620, "bat": 320,
 }  # fmt: skip
 LEVELS = {"near": 1.0, "mid": 0.32, "far": 0.085}
 # From afar, hard shells fall apart sooner than cloth and get more; the dense scans can spare some.
-FIRMER = {"shoe": 0.82, "glove": 0.75, "helmet": 1.6, "catcher_helmet": 2.4, "cap": 1.4, "eyes": 1.5, "mask": 4.0, "chest_protector": 3.0}
+FIRMER = {"shoe": 0.82, "glove": 0.75, "mitt": 0.75, "helmet": 1.6, "catcher_helmet": 2.4, "cap": 1.4, "eyes": 1.5, "mask": 4.0, "chest_protector": 3.0}
 # Coarse cloth can bulge through what is worn over it, so that stands further off at a distance.
 STANDOFF = {
     "near": {"chest_protector": 0.006, "shin_guard": 0.005},
@@ -31,14 +31,14 @@ STANDOFF = {
 }
 
 
-# Hats sit on top of a player's outline, where a coarse one looks crumpled.
-FAR_HATS = {"cap": 3.4, "helmet": 3.8, "catcher_helmet": 4.5}
+# Hats sit on top of a player's outline, where a coarse one looks crumpled, and the sleeves carry the league's mark.
+FAR_MORE = {"jersey": 1.3, "cap": 3.4, "helmet": 3.8, "catcher_helmet": 4.5}
 
 
 def budget(part, level):
     extra = 1 if level == "near" else FIRMER.get(part.name, 1)
     if level == "far":
-        extra = FAR_HATS.get(part.name, extra)
+        extra = FAR_MORE.get(part.name, extra)
     return max(int(NEAR[part.name] * LEVELS[level] * extra), 24)
 
 JOINTS = ("elbow", "knee", "hip", "shoulder")
@@ -54,7 +54,9 @@ def simplify(part, target, weights, names):
     bends = [names.index(f"{j}_{s}") for j in JOINTS for s in "lr"]
     # Texture coordinates count too, or straight cuts across curved seams sample the empty gutter.
     attributes = np.concatenate([part.n, weights[:, bends], part.uv * 2], 1).astype(np.float32)
-    importance = np.array([0.35] * 3 + [0.25] * len(bends) + [1.0] * 2, np.float32)
+    # Pants bend most, and hips.ts spreads the bend along the edges left here: too few make a shelf of the hip.
+    folds, bend = (0.5, 0.4) if part.name.startswith("pants") else (0.35, 0.25)
+    importance = np.array([folds] * 3 + [bend] * len(bends) + [1.0] * 2, np.float32)
     out = np.zeros(len(f), np.uint32)
     count = mo.simplify_with_attributes(
         out, f, part.v.astype(np.float32), np.ascontiguousarray(attributes), importance,

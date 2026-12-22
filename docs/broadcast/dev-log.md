@@ -2,6 +2,15 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — A catcher's mitt, shin guards, and pants without a knot
+
+- The mitt looked like a biscuit. `scripts/broadcast/characters/mitt.py` now sculpts one at 1 mm: padding that folds at the heel, a pocket, a laced web between thumb and fingers, seams, and finger stalls on the back. It goes through the same steps as the scanned glove, so the detail ends up in the shared texture. Our own work, after no maker's model.
+- Shin guards have three plates over the knee and channels down the shin.
+- Clothes showed through a slit along the edges of the shin guards, chest protector and straps. `build.py` moves protection further off the clothes at a distance, and moved the plate outward but its folded rim upward. Both now move together.
+- The cloth between the legs was crumpled by the cloth solver, on everybody. It is smoothed before it is simplified. Pants keep more corners where they bend, since `hips.ts` spreads the bend along them.
+- `renderer/characters/gear.test.ts` measures the edges and the crumpling; both fail on the old files.
+- The files got 12 KB smaller in all. Real phones not tried.
+
 ## 2026-12-22 — The league's mark on every uniform
 
 - Players, coaches and umpires wear the BlipIt mark: a patch just under 8 cm wide on the right sleeve, a 3 cm one at the back of the cap, and a 4 cm sticker at the back of batting and catcher's helmets. The left sleeve and the fronts stay free for club logos.
