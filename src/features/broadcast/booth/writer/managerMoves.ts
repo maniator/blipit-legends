@@ -45,7 +45,8 @@ export const createManagerMoves = (): ManagerMoves => {
       return "pinch_hitter_came_through";
     }
     if (walkedOnPurpose && event.runs > 0) return "walk_then_runs";
-    for (const { playerId } of home) {
+    // After a home run "the runner who stole the base" would sound like the hitter.
+    for (const { playerId } of event.result === "homerun" ? [] : home) {
       const story = playerId ? moved.get(playerId) : undefined;
       if (story) return story;
     }

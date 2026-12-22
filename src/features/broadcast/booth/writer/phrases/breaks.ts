@@ -41,6 +41,11 @@ export const PITCHING_CHANGE = [
   "Here comes the call to the pen. {inFull} replaces {out}.",
   "{ifRecorded}There's a change on the mound. Here comes the new pitcher.",
   "{ifRecorded}And they're going to the bullpen.",
+  "{inFull} is in to pitch.",
+  "{inShort} is in to pitch.",
+  "{ifUnnamed}{team} go{team:es} to the bullpen for a new pitcher.",
+  "{ifUnnamed}There's a new pitcher coming in.",
+  "{ifUnnamed}A new pitcher.",
 ];
 export const PITCHER_EXIT = [
   "{out} leaves after {thrown} pitches.",
@@ -57,6 +62,11 @@ export const PINCH_HITTER = [
   "{team} go{team:es} to the bench. {inFull}, batting for {out}.",
   "{out} is being called back. {inFull} will hit.",
   "{ifRecorded}We've got a pinch-hitter coming up.",
+  "{inFull} will pinch-hit.",
+  "{inShort} will pinch-hit.",
+  "It's {inFull} off the bench.",
+  "{ifUnnamed}{team} go{team:es} to the bench for a pinch-hitter.",
+  "{ifUnnamed}We've got a pinch-hitter.",
 ];
 export const PINCH_HITTER_COLOR = [
   "That's a hard job, Walt. You sit for hours, and then you get one chance.",
@@ -67,10 +77,12 @@ export const SHIFT_ON = [
   "The defense is on the move. {field} {field:are} putting on the shift.",
   "{field} shift{field:s} the defense for {batter}.",
   "Watch the fielders. {field} {field:are} shading over.",
+  "The shift is on.",
 ];
 export const SHIFT_OFF = [
   "{field} go{field:es} back to a normal alignment.",
   "And the shift comes off.",
+  "The shift is off.",
 ];
 export const SHIFT_COLOR = [
   "They're playing the percentages.",

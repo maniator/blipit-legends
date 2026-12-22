@@ -46,11 +46,25 @@ export const fitToTime = (lines: BoothLine[], available: number): BoothLine[] =>
   });
 };
 
+/** Seconds the next hitter's introduction needs. */
+const NEXT_SECONDS = 5;
+
 /** Finishes a thought about the last play before moving on. */
 const withStory = (booth: Booth, next: () => BoothLine[]): BoothLine[] => {
-  const story = managerStory(booth);
+  const story = managerStory(booth, NEXT_SECONDS);
   booth.available -= secondsFor(story);
   return [...story, ...next()];
+};
+
+/** A run gets the whole wait to itself, so Josie follows on directly if there is time left. */
+const withReaction = (
+  booth: Booth,
+  { event, significance }: WriterRequest,
+  call: BoothLine[],
+): BoothLine[] => {
+  if (event.kind !== "pitch" || event.runs === 0 || event.result === "homerun") return call;
+  booth.available -= secondsFor(call);
+  return [...call, ...after.aftermath(booth, event, significance)];
 };
 
 const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
@@ -75,7 +89,11 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
       if (event.kind === "defensive_shift") return decision(booth, event, presented);
       if (event.kind === "steal") return plays.stealResult(booth, event);
       if (event.kind !== "pitch") return [];
-      return plays.pitchResult(booth, event, request.ball, request.pitchSpot);
+      return withReaction(
+        booth,
+        request,
+        plays.pitchResult(booth, event, request.ball, request.pitchSpot),
+      );
     case "aftermath":
       return after.aftermath(booth, event, request.significance);
     case "substitution":
