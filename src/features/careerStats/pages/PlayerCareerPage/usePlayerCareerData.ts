@@ -9,6 +9,7 @@ import * as React from "react";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { computeERA, computeWHIP } from "@feat/careerStats/utils/computePitcherGameStats";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
+import { teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 import { useNavigate, useParams } from "react-router";
 
 import type { BatterGameStatRecord, PitcherGameStatRecord, TeamPlayer } from "@storage/types";
@@ -145,6 +146,11 @@ export function usePlayerCareerData(playerId: string | undefined) {
     return "Unknown Player";
   }, [battingRows, pitchingRows, playerId, teamDoc]);
 
+  const shirtNumber = React.useMemo(
+    () => (playerId && teamDoc ? teamShirtNumbers(teamDoc).get(playerId) : undefined),
+    [playerId, teamDoc],
+  );
+
   /**
    * The player's declared role from the team roster, if known.
    * Used to determine which stat tabs to show when no game history exists yet.
@@ -173,6 +179,7 @@ export function usePlayerCareerData(playerId: string | undefined) {
     battingRows,
     pitchingRows,
     playerName,
+    shirtNumber,
     roleLabel,
     rosterPlayerKeys,
     rosterRole,
