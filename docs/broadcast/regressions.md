@@ -6,6 +6,7 @@ and timing. Every one was run on the version that had the bug, and failed there.
 
 | Reported                                         | Test                                                 |
 | ------------------------------------------------ | ---------------------------------------------------- |
+| Pitch and mitt not where the game says it went   | `regressions/pitchLocation`                          |
 | Pitcher throws toward second                     | `regressions/pitching`, `timeline/facing`            |
 | Ball goes through the glove                      | `regressions/glove`                                  |
 | Pitch thrown while the last runner is leaving    | `timeline/fieldReady`                                |
