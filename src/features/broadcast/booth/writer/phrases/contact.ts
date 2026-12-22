@@ -34,9 +34,9 @@ export const CONTACT: Record<BattedBallType | "bunt", string[]> = {
   line_drive: [
     "Line drive!",
     "That's lined {toward}!",
-    "Hit on a line!",
+    "That's hit on a line!",
     "A line drive {toward}!",
-    "Stung!",
+    "That one's stung!",
     "That one's ripped {toward}!",
     "Squared up!",
   ],
