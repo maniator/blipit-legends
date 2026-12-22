@@ -17,6 +17,8 @@ export interface ZoneFrame {
   until?: number;
   /** A clip that wants the zone. */
   zone?: boolean;
+  /** This live play is going to be cut away from, to be shown again. */
+  shownAgain?: boolean;
   /** Seconds of play in each second of the viewer's. */
   rate?: number;
 }
@@ -78,12 +80,16 @@ const inReplay = (
 };
 
 /**
- * Over the live picture, after the call and before the cut. Not for a pitch with a replay of its
- * own: the zone would answer the question before the announcers have asked it.
+ * Over the live picture, after the call and before the cut. Not for a pitch that is about to be
+ * shown again: the zone would answer the question before the announcers have asked it.
  */
-const glance = ({ script, time, rate = 1 }: ZoneFrame, calm: boolean): ZoneShow | null => {
+const glance = (
+  { script, time, rate = 1, shownAgain }: ZoneFrame,
+  calm: boolean,
+): ZoneShow | null => {
   // Any sooner and it would give the call away.
-  if (time < script.revealAt || closeLookOf(script.event)?.level !== "glance") return null;
+  if (shownAgain || time < script.revealAt || closeLookOf(script.event)?.about !== "call")
+    return null;
   const pitch = thrownPitch(script);
   const { shot, until } = onAir(script, time);
   if (!pitch || shot.kind !== "center_field") return null;

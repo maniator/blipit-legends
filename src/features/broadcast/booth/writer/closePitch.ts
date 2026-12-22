@@ -19,9 +19,8 @@ const ANSWER = { play_by_play: 1.65, color: 1.35 };
 const NEAR = 0.3;
 const VERY_NEAR = 0.05;
 
-/** Of the replays, how many begin with an invitation to look, and get an opinion. */
-const INVITED = 0.7;
-const GUESSED = 0.55;
+/** Of the replays on which they don't disagree, how many begin with an invitation to look. */
+const INVITED = 0.4;
 /** How often a close pitch gets a remark when it is not shown again: more if one of them objects. */
 const REMARK = { doubted: 0.65, agreed: 0.35 };
 
@@ -110,27 +109,34 @@ export const breakdown = (booth: Booth, { close, available }: BoothRequest): Boo
   // On a swing they have nothing to disagree about.
   if (close.about === "chase") return invite(available);
 
+  // Opinions are what the replay is for: plain ones may come back later in a game.
+  const opinion = (who: Announcer, seconds: number): BoothLine[] => {
+    const lines = fresh(who, "thought", seconds);
+    return lines.length ? lines : speak(who, CLOSE_PITCH[who].thought, seconds);
+  };
   const opinions = [close.walt, close.josie];
   if (opinions.includes("strike") && opinions.includes("ball")) {
-    // The argument is what the replay is for: plain opinions may come back later in a game.
-    const opinion = (who: Announcer, seconds: number): BoothLine[] => {
-      const lines = fresh(who, "thought", seconds);
-      return lines.length ? lines : speak(who, CLOSE_PITCH[who].thought, seconds);
-    };
     const first = opinion(WALT, available - TURN - ANSWER.color);
     const second = first.length ? opinion(JOSIE, after(first, available)) : [];
     if (first.length) return [...first, ...reply(second)];
   }
-  const who = deck.roll("close:who") < 0.35 ? WALT : JOSIE;
+  // Whoever has it wrong speaks up, or owning up to it afterwards would come out of nowhere.
+  const isWrong = (who: Announcer) => {
+    const view = viewOf(close, who);
+    return view !== "unsure" && view !== close.truth;
+  };
+  const roll = deck.roll("close:who") < 0.35 ? WALT : JOSIE;
+  const who = isWrong(WALT) === isWrong(JOSIE) ? roll : isWrong(WALT) ? WALT : JOSIE;
   if (deck.roll("close:invited") < INVITED) {
-    const invitation = invite(available);
-    const guess =
-      deck.roll("close:guess") < GUESSED && invitation[0]?.speaker === WALT
-        ? fresh(JOSIE, "thought", after(invitation, available))
-        : [];
-    return [...invitation, ...reply(guess)];
+    const invitation = speak(
+      other(who),
+      CLOSE_PITCH[other(who)].invite,
+      available - TURN - ANSWER[who],
+    );
+    const guess = invitation.length ? opinion(who, after(invitation, available)) : [];
+    if (guess.length) return [...invitation, ...reply(guess)];
   }
-  const guess = fresh(who, "thought", available);
+  const guess = opinion(who, available);
   return guess.length ? guess : invite(available);
 };
 

@@ -1,4 +1,5 @@
 import { breakdownClip } from "@feat/broadcast/closePitch/breakdown";
+import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
 import { sampleBall } from "@feat/broadcast/timeline/sampling";
 import type { PlayScript } from "@feat/broadcast/timeline/types";
 import { beforeAll, expect, it } from "vitest";
@@ -71,6 +72,16 @@ it("shows nothing over the live picture until the call is made, and is gone by t
     }
   }
   expect(shown).toBeGreaterThan(100);
+});
+
+it("looks at the big ones too when they are not shown again", () => {
+  const big = replayed().filter(({ script }) => closeLookOf(script.event)!.about === "call");
+  const looks = (shownAgain: boolean) =>
+    big.filter(({ script }) =>
+      zoneShow({ ...live(script, script.revealAt + 0.3), shownAgain }, watching),
+    );
+  expect(looks(false).length).toBeGreaterThan(big.length / 2);
+  expect(looks(true)).toHaveLength(0);
 });
 
 it("looks at close pitches only, long enough to see, and comes and goes softly", () => {

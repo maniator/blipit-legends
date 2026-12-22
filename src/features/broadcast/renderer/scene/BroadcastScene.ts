@@ -80,6 +80,8 @@ export interface SceneFrame {
   shot?: Omit<Shot, "t">;
   /** Set for clips that show the strike zone and the way of the pitch. */
   zone?: boolean;
+  /** Set for live plays that are going to be cut away from, to be shown again. */
+  shownAgain?: boolean;
   /** Seconds of play in each second of the viewer's: 1 unless told otherwise. */
   rate?: number;
 }

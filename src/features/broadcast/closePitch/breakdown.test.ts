@@ -133,6 +133,7 @@ describe("cutting to it", () => {
     expect(seconds).toBeCloseTo(breakdown + verdict, 0);
     expect(stood).toBeCloseTo(verdict, 0);
     // The play went on behind it, and everything in it still happened, once.
+    for (let i = 0; i < 4; i++) director.advance(0.05);
     const heard = cues.filter((cue) => cue.startsWith(`${script.event.seq}:`));
     expect(heard).toHaveLength(script.cues.length);
     expect(new Set(heard).size).toBe(new Set(script.cues.map((c) => `${c.kind}:${c.t}`)).size);
@@ -140,6 +141,42 @@ describe("cutting to it", () => {
     expect(director.frame()!.script.event).toBe(next);
     // And it is not shown a second time when it ends.
     expect(over).not.toHaveBeenCalledWith(script);
+  });
+
+  it("keeps the play going behind it, but not over: the game waits to go on", () => {
+    const { director, script } = setUp();
+    while (live(director)) director.advance(0.05);
+    while (!live(director)) {
+      // Otherwise the manager could be asked something in the middle of it.
+      expect(director.snapshot().settled).toBe(false);
+      director.advance(0.05);
+    }
+    expect(director.frame()!.time).toBeGreaterThan(breakdownAt(script) + 5);
+    for (let i = 0; i < 400 && !director.snapshot().settled; i++) director.advance(0.05);
+    expect(director.snapshot().settled).toBe(true);
+  });
+
+  it("leaves the live picture where it is once the viewer asks for a replay", () => {
+    for (const paused of [false, true]) {
+      const { director } = setUp();
+      while (live(director)) director.advance(0.05);
+      director.advance(1);
+      director.dropAutoReplay();
+      if (paused) director.setPaused(true);
+      const { time } = director.frame()!;
+      director.startReplay();
+      for (let i = 0; i < 10; i++) director.advance(0.1);
+      expect(live(director)).toBe(false);
+      director.endReplay();
+      expect(director.frame()!.time).toBe(time);
+    }
+  });
+
+  it("tells the picture that the pitch will be shown again, unless it won't", () => {
+    expect(setUp().director.frame()!.shownAgain).toBe(true);
+    const director = new Director("realistic", {}, strikeout.event.seq - 1);
+    director.enqueue([strikeout.event]);
+    expect(director.frame()!.shownAgain).toBe(false);
   });
 
   it("doesn't happen while a manager has a decision to make", () => {

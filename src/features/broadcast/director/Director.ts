@@ -100,6 +100,8 @@ const isManagerMove = (event: PlayEvent): boolean =>
   isSubstitution(event) || event.kind === "defensive_shift";
 /** Seconds from the end of a play to its automatic replay, while something covers the cut. */
 export const REPLAY_COMES_IN = 0.4;
+/** Seconds of a play kept for after a replay that ran in front of it. */
+const LAST_MOMENT = 0.05;
 /** Seconds a clip starts and ends behind the cover. */
 export const COVER = { closed: 0.15, closing: 0.35 } as const;
 const HIGHLIGHT_SOUNDS: ReadonlySet<Cue["kind"]> = new Set(["sound", "umpire", "player", "crowd"]);
@@ -119,6 +121,8 @@ export interface DirectorFrame {
   shot?: Omit<Shot, "t">;
   /** Draw the strike zone and the way of the pitch. */
   zone?: boolean;
+  /** This play is cut away from, to be shown again. */
+  shownAgain?: boolean;
 }
 
 /**
@@ -141,6 +145,8 @@ export class Director {
   private nextCue = 0;
   /** When to leave the play on the air for a replay. */
   private cutAt = Infinity;
+  /** A replay was planned in the middle of this play when it began. */
+  private shownAgain = false;
   private shownReveal = true;
   private stage: Stage | null = null;
   private clips: readonly Clip[] = [];
@@ -198,7 +204,8 @@ export class Director {
     }
     const { script, time } = this;
     if (!script) return null;
-    return { script, time, elapsed: time, replaying: false, rate: RATE[this.pacing] };
+    const { shownAgain } = this;
+    return { script, time, elapsed: time, replaying: false, rate: RATE[this.pacing], shownAgain };
   }
 
   replay(): Replay | null {
@@ -304,6 +311,7 @@ export class Director {
     );
     this.time = this.script?.duration ?? 0;
     this.cutAt = Infinity;
+    this.shownAgain = false;
     this.nextCue = this.script?.cues.length ?? 0;
     this.shownReveal = true;
     this.stage = null;
@@ -352,7 +360,9 @@ export class Director {
     this.nextCue = 0;
     this.shownReveal = false;
     this.goesOn = false;
-    this.cutAt = attempt("planning a cut", () => this.listener.cutAway?.(script)) ?? Infinity;
+    const cut = attempt("planning a cut", () => this.listener.cutAway?.(script)) ?? null;
+    this.shownAgain = cut !== null;
+    this.cutAt = cut ?? Infinity;
     attempt("preparing a play", () => this.listener.onScript?.(script));
   }
 
@@ -405,11 +415,16 @@ export class Director {
     return true;
   }
 
-  /** What was on the air goes on behind the replay, up to its own end. */
+  /**
+   * What was on the air goes on behind the replay, almost up to its end. The end itself waits for
+   * the viewer to be back: only then does the game go on, and may ask the manager something that
+   * would have cut the replay short.
+   */
   private advanceUnseen(dt: number): void {
     const { script } = this;
     if (!this.goesOn || !script || script !== this.over || !this.playing) return;
-    this.time = Math.min(script.duration, this.time + Math.min(dt, 0.25) * RATE[this.pacing]);
+    const most = Math.max(this.time, script.duration - LAST_MOMENT);
+    this.time = Math.min(most, this.time + Math.min(dt, 0.25) * RATE[this.pacing]);
     this.emitCues();
   }
 
@@ -522,7 +537,11 @@ export class Director {
    */
   playClips(clips: readonly Clip[], kind: ClipKind = "manual"): void {
     if (!clips.length) return;
-    if (kind !== "auto") attempt("stopping the sound", () => this.listener.onFlush?.());
+    if (kind !== "auto") {
+      attempt("stopping the sound", () => this.listener.onFlush?.());
+      // Asked for by the viewer, so the live picture waits where it is.
+      this.goesOn = false;
+    }
     this.coming = null;
     this.replayPaused = false;
     this.clips = clips;

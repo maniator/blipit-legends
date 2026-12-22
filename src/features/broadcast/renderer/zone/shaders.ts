@@ -52,9 +52,10 @@ void main() {
   if (verdict > 0.5) {
     float radius = ball.z * metre;
     float inside = radius - length(at - ball.xy) * metre;
-    float rim = max(line, radius * 0.24);
+    // Its size is the ball's, or a miss would seem to touch the box. So a small one gets a thick rim.
+    float rim = max(line * 1.35, radius * 0.3);
     float ring = cover(min(inside, rim - inside));
-    color = over(color, vec3(0.0), 0.4 * smoothstep(-line * 1.3 - 1.0, 0.0, inside));
+    color = over(color, vec3(0.0), 0.7 * smoothstep(-line * 1.6 - 1.0, 0.0, inside));
     // Filled for a strike and hollow for a ball, for whoever can't tell the colors apart.
     if (verdict < 1.5) {
       color = over(color, strike, cover(inside));
