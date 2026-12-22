@@ -14,9 +14,12 @@ declare global {
   }
 }
 
-/** A mistake in a loop must not flood the reports. Counted per event name and page load. */
-export const MOST_PER_NAME = 100;
-/** Codes only. Names and sentences have capitals or spaces, so they never get through. */
+/**
+ * A mistake in a loop must not flood the reports. Counted per event name and page load, with
+ * room for someone who skips every play of a few games.
+ */
+export const MOST_PER_NAME = 1000;
+/** Codes only: a second check behind the typed lists, which stops most names and sentences. */
 const CODE = /^[a-z0-9_]{1,40}$/;
 const LATEST_MS = 2000;
 

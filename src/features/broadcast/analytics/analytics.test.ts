@@ -41,7 +41,9 @@ interface Props {
   fullScreen?: boolean;
   popOut?: boolean;
   paused?: boolean;
+  managing?: boolean;
   gameOver?: boolean;
+  finalPlay?: number | null;
 }
 const watch = (initialProps: Props) => {
   leave = openVisit();
@@ -55,7 +57,9 @@ const visit = (initialProps: Props) =>
       fullScreen = false,
       popOut = false,
       paused = false,
+      managing = false,
       gameOver = false,
+      finalPlay = null,
     }: Props) =>
       useBroadcastAnalytics({
         settings: { ...DEFAULT_BROADCAST_SETTINGS, ...settings },
@@ -63,7 +67,9 @@ const visit = (initialProps: Props) =>
         fullScreen,
         popOut,
         paused,
+        managing,
         gameOver,
+        finalPlay,
       }),
     { initialProps },
   );
@@ -91,6 +97,8 @@ describe("a visit to 3D", () => {
         picture: "auto",
         time_of_day: "day",
         announcers: "radio",
+        captions: "off",
+        manager: "off",
       },
     ]);
   });
@@ -191,18 +199,45 @@ describe("a visit to 3D", () => {
   });
 
   it("knows a game that ended here from one that was already over", () => {
-    const over = watch({ status: ready(), gameOver: true });
+    const over = watch({ status: ready(), gameOver: true, finalPlay: 90 });
     vi.advanceTimersByTime(2000);
     over.unmount();
     leave();
-    expect(reports("broadcast_game_finished")).toHaveLength(0);
-    const view = watch({ status: ready() });
+    const saved = watch({ status: ready() });
     vi.advanceTimersByTime(2000);
-    view.rerender({ status: ready(), gameOver: true });
+    saved.rerender({ status: ready(), gameOver: true });
+    saved.unmount();
+    leave();
+    expect(reports("broadcast_game_finished")).toEqual([]);
+    const view = watch({ status: ready(), managing: true });
+    vi.advanceTimersByTime(2000);
+    view.rerender({ status: ready(), managing: true, gameOver: true, finalPlay: 90 });
     view.unmount();
     leave();
+    expect(reports("broadcast_game_finished")).toEqual([{ pace: "realistic", manager: "on" }]);
+    expect(reports("broadcast_closed").map((p) => p?.finished)).toEqual(["no", "no", "yes"]);
+  });
+
+  it("reports one end when the park is rebuilt during the last play", () => {
+    const view = watch({ status: ready() });
+    view.rerender({ status: LOADING, gameOver: true, finalPlay: 90 });
+    view.rerender({ status: ready(), gameOver: false, finalPlay: null });
+    view.rerender({ status: ready(), gameOver: true, finalPlay: 90 });
     expect(reports("broadcast_game_finished")).toHaveLength(1);
-    expect(reports("broadcast_closed").map((p) => p?.finished)).toEqual(["no", "yes"]);
+  });
+
+  it("reports what is left when a page that is already hidden closes", () => {
+    const view = watch({ status: ready(), popOut: true });
+    play(view.result.current, 20);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(reports("broadcast_performance")).toMatchObject([{ watch_seconds: 20 }]);
+  });
+
+  it("reports a choice made just before leaving", () => {
+    const view = watch({ status: ready() });
+    view.rerender({ status: ready(), managing: true });
+    view.unmount();
+    expect(reports("broadcast_choice")).toEqual([{ setting: "manager", choice: "on" }]);
   });
 
   it("reports a changed choice once it has settled, not every camera on the way", () => {
@@ -226,9 +261,10 @@ describe("a stuck game", () => {
   const pitch = (endsHalf: boolean, seq = 4) => ({ kind: "pitch", seq, endsHalf }) as PlayEvent;
   const show = (settled: boolean) =>
     ({ settled, revealedSeq: 4, replaying: false }) as DirectorSnapshot;
-  const stuck = (last: PlayEvent | undefined, settled = true, waitingForSomeone = false) =>
+  const game = { started: true, popOut: false, waitingForSomeone: false };
+  const stuck = (last: PlayEvent | undefined, settled = true, options: Partial<typeof game> = {}) =>
     renderHook((props) => useStuckReport(props), {
-      initialProps: { show: show(settled), last, waitingForSomeone },
+      initialProps: { show: show(settled), last, ...game, ...options },
     });
 
   it("is reported once after half a minute without a pitch", () => {
@@ -243,8 +279,8 @@ describe("a stuck game", () => {
     const last = pitch(true);
     const view = stuck(last);
     vi.advanceTimersByTime(40_000);
-    view.rerender({ show: show(true), last, waitingForSomeone: true });
-    view.rerender({ show: show(true), last, waitingForSomeone: false });
+    view.rerender({ show: show(true), last, ...game, waitingForSomeone: true });
+    view.rerender({ show: show(true), last, ...game });
     vi.advanceTimersByTime(40_000);
     expect(reports("broadcast_stuck")).toHaveLength(1);
   });
@@ -257,14 +293,29 @@ describe("a stuck game", () => {
     expect(reports("broadcast_stuck")).toEqual([{ waiting_for: "picture", stage: "mid_inning" }]);
   });
 
-  it("is not a game that waits for a person, has not begun, is hidden or goes on", () => {
-    stuck(pitch(false), true, true);
+  it("includes one that never throws its first pitch, after a long welcome", () => {
     stuck(undefined);
     stuck({ kind: "session", seq: 1 } as PlayEvent);
+    vi.advanceTimersByTime(230_000);
+    expect(reports("broadcast_stuck")).toEqual([]);
+    vi.advanceTimersByTime(300_000);
+    expect(reports("broadcast_stuck")).toHaveLength(2);
+  });
+
+  it("is noticed in the pop-out window", () => {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    stuck(pitch(false), true, { popOut: true });
+    vi.advanceTimersByTime(31_000);
+    expect(reports("broadcast_stuck")).toHaveLength(1);
+  });
+
+  it("is not a game that waits for a person, has not begun, is hidden or goes on", () => {
+    stuck(pitch(false), true, { waitingForSomeone: true });
+    stuck(undefined, true, { started: false });
     const going = stuck(pitch(false));
     for (let seq = 5; seq < 20; seq++) {
       vi.advanceTimersByTime(20_000);
-      going.rerender({ show: show(true), last: pitch(false, seq), waitingForSomeone: false });
+      going.rerender({ show: show(true), last: pitch(false, seq), ...game });
     }
     going.unmount();
     vi.spyOn(document, "hidden", "get").mockReturnValue(true);
@@ -280,6 +331,7 @@ it("tells download steps apart", () => {
   expect(downloadStep("saving", "saved")).toBe("finished");
   expect(downloadStep("downloading", "failed")).toBe("failed");
   expect(downloadStep("downloading", "available")).toBe("stopped");
+  expect(downloadStep("available", "failed")).toBe("failed");
   expect(downloadStep("unavailable", "ready")).toBeNull();
 });
 
@@ -287,6 +339,9 @@ it("tells failures apart", () => {
   expect(failureReason(new GraphicsLost())).toBe("graphics_lost");
   expect(failureReason(new TypeError("Failed to fetch"))).toBe("download");
   expect(failureReason(new TypeError("Load failed"))).toBe("download");
+  expect(failureReason(new TypeError("network error"))).toBe("download");
+  expect(failureReason(new TypeError("The network connection was lost."))).toBe("download");
+  expect(failureReason(new Error("Unable to preload CSS for /a.css"))).toBe("download");
   expect(failureReason(new Error("Crowd file unavailable (404)"))).toBe("download");
   expect(failureReason(new TypeError("x.load is not a function"))).toBe("crash");
 });

@@ -1,4 +1,4 @@
-import type { FailureReason } from "./events";
+import type { BroadcastEvents, FailureReason } from "./events";
 import { track } from "./events";
 
 /** Starting a game builds the page twice in a row; the first one is not a visit. */
@@ -48,8 +48,8 @@ export const visitFailed = (reason: FailureReason): void => {
 };
 
 /** The game was watched to its end. */
-export const visitFinished = (): void => {
+export const visitFinished = (how: BroadcastEvents["broadcast_game_finished"]): void => {
   count();
   finished = true;
-  track("broadcast_game_finished");
+  track("broadcast_game_finished", how);
 };

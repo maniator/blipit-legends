@@ -138,7 +138,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     };
     let building = false;
     let waited = 0;
-    const draw = () => {
+    let broken = false;
+    const show = () => {
       const now = performance.now();
       const incomplete = building && (director.frame()?.time ?? 0) < SETTING_UP;
       waited = incomplete ? waited + (now - last) / 1000 : 0;
@@ -153,6 +154,15 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       scene.render(shown, latest.current.camera, still ? 0 : Math.min(seconds, 0.1));
       latest.current.onFrame?.(scene);
       drawn = performance.now();
+    };
+    const draw = () => {
+      try {
+        show();
+      } catch (error) {
+        if (!broken) visitFailed(failureReason(error));
+        broken = true;
+        throw error;
+      }
     };
     const loop = () => {
       frame = requestAnimationFrame(loop);

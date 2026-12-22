@@ -13,6 +13,8 @@ const createReportedPack = (): VoicePack => {
   const pack = createVoicePack(`${import.meta.env.BASE_URL}broadcast/voices/`);
   let before = pack.getState().status;
   pack.subscribe(({ status }) => {
+    // A look at the files that was under way when the download began, not the end of it.
+    if (status === "available" && running && !running.signal.aborted) return;
     const step = downloadStep(before, status);
     before = status;
     if (step) track("broadcast_download", { item: "voices", step });

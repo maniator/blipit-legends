@@ -5,7 +5,7 @@ export class GraphicsLost extends Error {}
 
 /** How Chrome, Firefox and Safari word it, and our own loaders, which end with the HTTP status. */
 const NOT_DOWNLOADED =
-  /^(failed to fetch|networkerror|error loading|load failed|importing a module)|\([45]\d\d\)$/i;
+  /^(failed to fetch|network ?error|the network connection|error loading|load failed|importing a module|unable to preload)|\([45]\d\d\)$/i;
 
 /** The same failure as a short code, for the usage reports. */
 export const failureReason = (error: unknown): FailureReason => {

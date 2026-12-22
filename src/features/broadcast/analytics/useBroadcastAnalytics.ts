@@ -22,8 +22,11 @@ interface Options {
   fullScreen: boolean;
   popOut: boolean;
   paused: boolean;
-  /** The end of this game has been shown. */
+  managing: boolean;
+  /** The end of this game has been shown, here or before it was loaded. */
   gameOver: boolean;
+  /** The play that ended the game, once it has been shown here. */
+  finalPlay: number | null;
 }
 
 const onOff = (on: boolean): "on" | "off" => (on ? "on" : "off");
@@ -31,7 +34,7 @@ const oneDecimal = (value: number): number => Math.round(value * 10) / 10;
 
 /** Watches 3D Broadcast for the reports. Returns what the drawing loop calls for each frame. */
 export const useBroadcastAnalytics = (options: Options): (() => void) => {
-  const { settings, status, fullScreen, popOut, paused, gameOver } = options;
+  const { settings, status, fullScreen, popOut, paused, managing, gameOver, finalPlay } = options;
   const { camera, pacing: pace, quality: picture, timeOfDay: time_of_day, captions } = settings;
   const announcers = announcerChoice(settings);
   const choices = React.useMemo<ViewerChoices>(
@@ -44,8 +47,9 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
       captions: onOff(captions),
       full_screen: onOff(fullScreen),
       pop_out: onOff(popOut),
+      manager: onOff(managing),
     }),
-    [camera, pace, picture, time_of_day, announcers, captions, fullScreen, popOut],
+    [camera, pace, picture, time_of_day, announcers, captions, fullScreen, popOut, managing],
   );
   const latest = React.useRef({ status, choices, popOut, idle: paused || gameOver });
   latest.current = { status, choices, popOut, idle: paused || gameOver };
@@ -70,15 +74,11 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
     return () => {
       const { status, choices } = latest.current;
       if (status.phase !== "ready") return;
-      const { camera, pace, picture, time_of_day, announcers } = choices;
+      const { full_screen: _full, pop_out: _popOut, ...kept } = choices;
       const again = progress.loaded;
       const seconds = again ? (performance.now() - started) / 1000 : visitReady();
       track("broadcast_ready", {
-        camera,
-        pace,
-        picture,
-        time_of_day,
-        announcers,
+        ...kept,
         load: again ? "again" : "first",
         load_seconds: oneDecimal(seconds),
         quality: status.scene.stats().quality,
@@ -95,8 +95,11 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
       meter.interrupt();
     };
     document.addEventListener("visibilitychange", onVisibility);
+    // Closed from the pop-out window, a page that was already hidden has nothing else to say.
+    window.addEventListener("pagehide", report);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", report);
       report();
       meter.interrupt();
       meter.take();
@@ -104,23 +107,29 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
   }, [meter, report]);
 
   const known = React.useRef(choices);
+  const reportChoices = React.useCallback(() => {
+    const before = known.current;
+    const { choices } = latest.current;
+    known.current = choices;
+    for (const setting of Object.keys(choices) as (keyof ViewerChoices)[])
+      if (choices[setting] !== before[setting])
+        track("broadcast_choice", { setting, choice: choices[setting] });
+  }, []);
   React.useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const before = known.current;
-      known.current = choices;
-      for (const setting of Object.keys(choices) as (keyof ViewerChoices)[])
-        if (choices[setting] !== before[setting])
-          track("broadcast_choice", { setting, choice: choices[setting] });
-    }, CHOICE_SETTLES_MS);
+    const timer = window.setTimeout(reportChoices, CHOICE_SETTLES_MS);
     return () => window.clearTimeout(timer);
-  }, [choices]);
+  }, [choices, reportChoices]);
+  // The last thing someone tried before leaving is worth knowing.
+  React.useEffect(() => reportChoices, [reportChoices]);
 
   // Opening a game that was already over is not finishing one.
-  const overBefore = React.useRef(gameOver);
+  const lastFinal = React.useRef(finalPlay);
   React.useEffect(() => {
-    if (gameOver && !overBefore.current) visitFinished();
-    overBefore.current = gameOver;
-  }, [gameOver]);
+    if (finalPlay === null || finalPlay === lastFinal.current) return;
+    lastFinal.current = finalPlay;
+    const { pace, manager } = latest.current.choices;
+    visitFinished({ pace, manager });
+  }, [finalPlay]);
 
   return React.useCallback(() => {
     const { popOut, idle } = latest.current;

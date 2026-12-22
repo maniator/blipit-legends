@@ -18,6 +18,7 @@ export interface ViewerChoices {
   captions: "on" | "off";
   full_screen: "on" | "off";
   pop_out: "on" | "off";
+  manager: "on" | "off";
 }
 
 /**
@@ -32,10 +33,7 @@ export type BroadcastEvents = {
   /** 3D started loading. */
   broadcast_opened: Record<never, never>;
   /** The picture appeared. */
-  broadcast_ready: Pick<
-    ViewerChoices,
-    "camera" | "pace" | "picture" | "time_of_day" | "announcers"
-  > & {
+  broadcast_ready: Omit<ViewerChoices, "full_screen" | "pop_out"> & {
     /** `first` when 3D was opened, `again` after a change that rebuilds the park. */
     load: "first" | "again";
     load_seconds: number;
@@ -47,7 +45,7 @@ export type BroadcastEvents = {
     quality: QualityLevel;
     /** Time the picture was on screen and running, the pop-out window included. */
     watch_seconds: number;
-    /** This and the next two are missing when there was only a pop-out window to look at. */
+    /** This and the next two are missing while the pop-out window is open. */
     fps?: number;
     /** Share of frames that took longer than 1/25 second. */
     slow_percent?: number;
@@ -63,7 +61,7 @@ export type BroadcastEvents = {
   broadcast_moment: { moment: "skip" | "replay"; play: PlayName };
   broadcast_download: { item: "voices" | "offline_3d"; step: DownloadStep };
   /** A game was watched to its end in 3D. */
-  broadcast_game_finished: Record<never, never>;
+  broadcast_game_finished: Pick<ViewerChoices, "pace" | "manager">;
   /** 3D was left, or given up on while loading. Not sent when the browser closes the page first. */
   broadcast_closed: { visit_seconds: number; finished: "yes" | "no" };
 };
@@ -86,7 +84,11 @@ export const track = <Name extends keyof BroadcastEvents>(
 /** The step a download just took, if it is worth reporting. */
 export const downloadStep = (before: string, after: string): DownloadStep | null => {
   const busy = (status: string) => status === "saving" || status === "downloading";
-  if (!busy(before)) return busy(after) ? "started" : null;
+  if (!busy(before)) {
+    if (busy(after)) return "started";
+    // The very first request can fail, before there is anything to call a download.
+    return after === "failed" && before !== "failed" ? "failed" : null;
+  }
   if (busy(after)) return null;
   if (after === "failed") return "failed";
   return after === "saved" || after === "ready" ? "finished" : "stopped";

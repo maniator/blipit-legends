@@ -61,7 +61,7 @@ it("never lets names, sentences or broken numbers through", () => {
 });
 
 it("stops an event that repeats without end, and leaves the others alone", () => {
-  for (let i = 0; i < 500; i++) analytics.sendEvent("loop");
+  for (let i = 0; i < 5000; i++) analytics.sendEvent("loop");
   analytics.sendEvent("other");
   vi.runAllTimers();
   expect(gtag).toHaveBeenCalledTimes(analytics.MOST_PER_NAME + 1);

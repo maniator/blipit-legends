@@ -179,12 +179,17 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     fullScreen: fullscreen.active,
     popOut: floating.active,
     paused,
+    managing: manager.controls?.managerMode === true,
+    gameOver: shown.gameOver,
     // A finished game loaded from a save was not watched here.
-    gameOver: shown.gameOver && !!last && "endsGame" in last && last.endsGame,
+    finalPlay: shown.gameOver && last && "endsGame" in last && last.endsGame ? last.seq : null,
   });
   useStuckReport({
     show,
     last,
+    // Spectators have no manager controls, and their game starts by itself.
+    started: manager.controls?.gameStarted ?? true,
+    popOut: floating.active,
     waitingForSomeone:
       !ready ||
       paused ||

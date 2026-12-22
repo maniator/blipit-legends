@@ -14,29 +14,36 @@ const PICTURE_LIMIT = 240;
 interface Options {
   show: DirectorSnapshot;
   last: PlayEvent | undefined;
+  /** False while there is only an empty park to look at. */
+  started: boolean;
+  /** The picture is still being shown when the page itself is hidden. */
+  popOut: boolean;
   /** Somebody is meant to act first: the game is paused, over, held or awaiting a decision. */
   waitingForSomeone: boolean;
 }
 
 /** Reports a game that stopped by itself, once per play. */
-export const useStuckReport = ({ show, last, waitingForSomeone }: Options): void => {
+export const useStuckReport = (options: Options): void => {
+  const { show, last, started, popOut, waitingForSomeone } = options;
   const { settled, revealedSeq, replaying } = show;
   const latest = React.useRef(last);
   latest.current = last;
-  const reported = React.useRef(-1);
+  const reported = React.useRef<number | undefined>(-1);
   const seq = last?.seq;
-  // Before the first play there may be no game yet, only an empty park.
-  const watching = !waitingForSomeone && !replaying && !!last && last.kind !== "session";
+  const watching = started && !waitingForSomeone && !replaying;
+  // The welcome comes before the first pitch and takes its time.
+  const opening = !last || last.kind === "session";
+  const limit = settled && !opening ? GAME_LIMIT : PICTURE_LIMIT;
   React.useEffect(() => {
     if (!watching || reported.current === seq) return;
     let seconds = 0;
     const timer = window.setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden && !popOut) return;
       seconds += CHECK_SECONDS;
-      if (seconds < (settled ? GAME_LIMIT : PICTURE_LIMIT)) return;
+      if (seconds < limit) return;
       window.clearInterval(timer);
       const event = latest.current;
-      reported.current = seq ?? -1;
+      reported.current = seq;
       const over = !!event && "endsHalf" in event && event.endsHalf;
       track("broadcast_stuck", {
         waiting_for: settled ? "game" : "picture",
@@ -44,5 +51,5 @@ export const useStuckReport = ({ show, last, waitingForSomeone }: Options): void
       });
     }, CHECK_SECONDS * 1000);
     return () => window.clearInterval(timer);
-  }, [watching, settled, seq, revealedSeq]);
+  }, [watching, settled, seq, revealedSeq, limit, popOut]);
 };
