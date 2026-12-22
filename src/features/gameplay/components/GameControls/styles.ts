@@ -200,6 +200,11 @@ export const VolumeRow = styled.label`
 `;
 
 export const VolumeIcon = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   background: none;
   border: none;
   padding: 0;

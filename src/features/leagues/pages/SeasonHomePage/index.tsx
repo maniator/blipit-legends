@@ -292,7 +292,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             disabled={simulating || launchingGame}
             data-testid="simulate-day-button"
           >
-            {!simulating && <Icon name="play" />}
+            {!simulating && <Icon name="play" />}{" "}
             {simulating ? "Simulating…" : userSeasonTeamId ? "Advance Season" : "Simulate Next Day"}
           </SimulateButton>
           {nextGameReady && (
@@ -332,7 +332,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
                   aria-label={launchingGame ? "Auto-simulating game…" : "Auto-simulate next game"}
                   data-testid="auto-sim-next-game-button"
                 >
-                  {!launchingGame && <Icon name="skip" />}
+                  {!launchingGame && <Icon name="skip" />}{" "}
                   {launchingGame ? "Simulating…" : "Auto-simulate"}
                 </GameActionBtn>
               </GameActionRow>

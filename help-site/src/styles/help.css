@@ -128,6 +128,16 @@
   color: var(--sl-color-gray-1);
 }
 
+/* The first card stands alone, right under a paragraph. */
+.sl-markdown-content p + .topic-card {
+  margin-top: 1rem;
+}
+
+/* Starlight spaces out neighbors in the text, which would push this below the icon. */
+.sl-markdown-content .topic-card .topic-card-text {
+  margin: 0;
+}
+
 .sl-markdown-content .topic-card a {
   color: var(--sl-color-white);
   font-weight: 600;

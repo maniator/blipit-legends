@@ -36,8 +36,9 @@ folders in order: seasons may use stats and teams, stats may use teams, and team
 ├── public/                         # Static assets copied verbatim to dist/ by Vite (no hashing)
 │   ├── manifest.webmanifest        # What an installed app is called, its icons and splash color
 │   ├── share.png                   # Picture shown with a shared link, 1200×630
-│   └── images/                     # All but logo.svg and favicon.svg are drawn by `yarn brand:icons`
+│   └── images/                     # PNGs are drawn from scripts/brand/ by `yarn brand:icons`
 │       ├── logo.svg                # Home screen logo
+│       ├── logo-mark.svg, logo-mark-white.svg  # The mark alone, for 3D replays
 │       ├── favicon.svg, favicon-32.png
 │       ├── icon-192.png, icon-512.png    # Installed app
 │       ├── icon-maskable-512.png   # Installed app on Android, which cuts its own shape

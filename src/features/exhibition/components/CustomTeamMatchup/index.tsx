@@ -37,7 +37,7 @@ const CustomTeamMatchup: React.FunctionComponent<Props> = ({
               style={{
                 background: "none",
                 border: "none",
-                color: theme.colors.accentPrimary,
+                color: theme.colors.textLink,
                 cursor: "pointer",
                 fontSize: "13px",
                 padding: 0,

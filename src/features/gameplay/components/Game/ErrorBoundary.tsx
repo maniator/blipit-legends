@@ -141,8 +141,8 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
                 onClick={this.handleHardReload}
                 style={{
                   ...BTN_STYLE,
-                  background: theme.colors.accentBright,
-                  color: theme.colors.btnPrimaryText,
+                  background: theme.colors.bgInput,
+                  color: theme.colors.textPrimary,
                 }}
               >
                 Hard reload (clear cache)
@@ -190,8 +190,8 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
                 onClick={this.handleHardReload}
                 style={{
                   ...BTN_STYLE,
-                  background: theme.colors.accentBright,
-                  color: theme.colors.btnPrimaryText,
+                  background: theme.colors.bgInput,
+                  color: theme.colors.textPrimary,
                 }}
               >
                 Hard reload (clear cache)

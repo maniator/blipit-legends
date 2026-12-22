@@ -9,11 +9,13 @@ This document is the visual source of truth for BlipIt Legends.
 
 ## Sprint 1 audited contrast tokens (F6 Tier 1)
 
+The Legend retinted these at the same brightness, then lightened `textHint`, `textNavFaint` and `textDisabled` so that they reach 4.5:1 where they are used.
+
 These are the high-impact contrast tokens tracked in Sprint 1.
 This list is updated incrementally as additional contrast tiers are audited in later sprints.
 
-- `theme.colors.textHint` (`#6d8e87`) — audited in Sprint 1
-- `theme.colors.textNavFaint` (`#5e7a74`) — audited in Sprint 1
+- `theme.colors.textHint` (`#7d9e97`) — audited in Sprint 1
+- `theme.colors.textNavFaint` (`#6d8e87`) — audited in Sprint 1
 - `theme.colors.textScoreDim` (`#aba391`) — audited in Sprint 1
 - `theme.colors.textScore` (`#e8d5a3`) — scoreboard numerics tracked in Sprint 1
 - `theme.colors.textScoreHeader` (`#5bc6b7`) — scoreboard heading contrast tracked in Sprint 1
@@ -94,13 +96,13 @@ Use tokens by semantic role, not by hex.
 | `theme.colors.textDialog`        | `#faedd2` | Dialog content               |
 | `theme.colors.textMuted`         | `#cac6ba` | Secondary copy               |
 | `theme.colors.textDimmer`        | `#a09883` | Quiet metadata               |
-| `theme.colors.textHint`          | `#6d8e87` | Labels/hints                 |
+| `theme.colors.textHint`          | `#7d9e97` | Labels/hints                 |
 | `theme.colors.textLink`          | `#8fd8ce` | Link and CTA secondary text  |
 | `theme.colors.textSecondaryLink` | `#61c8ba` | Secondary interactive labels |
 | `theme.colors.textScore`         | `#e8d5a3` | Score numerics               |
 | `theme.colors.textScoreHeader`   | `#5bc6b7` | Scoreboard headers           |
 | `theme.colors.textScoreDim`      | `#aba391` | Dim scoreboard text          |
-| `theme.colors.textNavFaint`      | `#5e7a74` | Faint nav copy               |
+| `theme.colors.textNavFaint`      | `#6d8e87` | Faint nav copy               |
 
 ### Accent and status
 

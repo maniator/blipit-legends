@@ -4,7 +4,9 @@
  *   yarn brand:icons
  *
  * An installed app picks up a changed icon only when its address changes. So when the artwork
- * changes, rename the files here, in `public/manifest.webmanifest` and in `src/index.html`.
+ * changes, rename the files here and wherever `images/` is named: `public/manifest.webmanifest`,
+ * `src/index.html`, `DecisionPanel/constants.ts` and the help site's `Head.astro` and
+ * `astro.config.mjs`.
  */
 import { chromium } from "@playwright/test";
 import { copyFileSync, readFileSync } from "node:fs";

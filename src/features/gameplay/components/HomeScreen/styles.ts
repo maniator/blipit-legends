@@ -49,7 +49,8 @@ export const HomeLogo = styled.h1`
   }
 
   ${mq.mobile} {
-    width: ${({ theme }) => theme.sizes.logoXs};
+    /* Smaller on a short phone, so the whole menu still fits. */
+    width: min(${({ theme }) => theme.sizes.logoXs}, 21dvh);
   }
 `;
 

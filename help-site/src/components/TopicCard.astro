@@ -16,7 +16,7 @@ const { icon, title, description, href } = Astro.props;
 
 <div class="topic-card">
   <Icon name={icon} />
-  <div>
+  <div class="topic-card-text">
     <a href={href}>{title}</a>
     <p>{description}</p>
   </div>

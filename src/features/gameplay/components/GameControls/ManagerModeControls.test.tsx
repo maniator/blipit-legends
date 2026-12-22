@@ -83,7 +83,7 @@ describe("ManagerModeControls", () => {
 
   it("shows the badge as on when notifPermission is granted", () => {
     render(<ManagerModeControls {...defaultProps} managerMode={true} notifPermission="granted" />);
-    expect(screen.getByText("on")).toBeTruthy();
+    expect(screen.getByTestId("notif-permission-badge")).toHaveTextContent("Notifications on");
   });
 
   it("shows blocked badge when notifPermission is denied", () => {

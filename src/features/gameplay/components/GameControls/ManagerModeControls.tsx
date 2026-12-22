@@ -8,6 +8,7 @@ import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import Icon from "@shared/components/Icon";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 
+import { SrOnly } from "../LineScore/styles";
 import { NotifBadge, Select, SubButton, ToggleLabel } from "./styles";
 
 type Props = {
@@ -162,7 +163,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
         )}
         {notifPermission === "granted" && (
           <NotifBadge $ok={true} data-testid="notif-permission-badge">
-            <Icon name="bell" /> on
+            <Icon name="bell" /> <SrOnly>Notifications</SrOnly> on
           </NotifBadge>
         )}
         {notifPermission === "denied" && (
@@ -171,7 +172,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             title="Enable notifications in your browser settings"
             data-testid="notif-permission-badge"
           >
-            <Icon name="bell-off" /> blocked
+            <Icon name="bell-off" /> <SrOnly>Notifications</SrOnly> blocked
           </NotifBadge>
         )}
         {notifPermission === "default" && (
@@ -181,7 +182,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             title="Click to grant notification permission"
             data-testid="notif-permission-badge"
           >
-            <Icon name="bell" /> click to enable
+            <Icon name="bell" /> <SrOnly>Notifications</SrOnly> click to enable
           </NotifBadge>
         )}
       </>
