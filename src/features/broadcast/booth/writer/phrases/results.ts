@@ -66,11 +66,12 @@ export const RESULT: Record<BattedResult, string[]> = {
     "{ifRecorded}Routine play.",
   ],
   fielders_choice: [
-    "They get the lead runner. {batter} reaches on the fielder's choice.",
+    "{ifNoRuns}They get the lead runner. {batter} reaches on the fielder's choice.",
     "Force play. {batter} is safe at first.",
     "{fielder} goes for the force, and gets it. {batter} is on.",
     "They'll take the out on the bases. {batter} is aboard.",
-    "{ifRecorded}They get the lead runner. Everybody else is safe.",
+    "{ifRecorded}{ifNoRuns}They get the lead runner. Everybody else is safe.",
+    "{ifRecorded}They got the runner. Everybody else is safe.",
   ],
   double_play: [
     "To second for one, back to first, double play!",

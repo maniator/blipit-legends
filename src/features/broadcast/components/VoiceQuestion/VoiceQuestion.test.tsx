@@ -41,7 +41,11 @@ vi.mock("@feat/broadcast/booth/voice/pack", () => ({
 }));
 const booth = vi.hoisted(() => ({ recorded: false }));
 vi.mock("@feat/broadcast/booth/recorded/index", () => ({
-  recordings: () => ({ ready: async () => undefined, covers: () => booth.recorded }),
+  recordings: () => ({
+    ready: async () => undefined,
+    all: () => ["a.mp3"],
+    covers: () => booth.recorded,
+  }),
 }));
 
 import { stopStudioVoices } from "@feat/broadcast/voices/studioVoices";

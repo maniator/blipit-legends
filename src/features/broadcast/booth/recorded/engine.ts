@@ -60,8 +60,8 @@ export const createRecordedVoice = (
     let answered = false;
     const file = fetch(url)
       .then((response) => {
-        // A server in trouble may be well again by the next time.
-        answered = response.status < 500;
+        // A server that is busy or in trouble may have it the next time.
+        answered = response.ok || response.status === 404 || response.status === 410;
         if (!isAudio(response)) throw new Error(`No recording at ${url}`);
         return response.arrayBuffer().catch((error: unknown) => {
           answered = false;

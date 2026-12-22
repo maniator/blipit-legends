@@ -107,8 +107,10 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
       const voice = recorded?.has(line) && !muted ? recorded : null;
       if (!muted && !voice && recordings) {
         // Written before the recordings were known: one quiet line is better than two voices.
-        if (onRecordings || arriving || recordings.due()) return Promise.resolve(false);
-        recordings.settleForAnother();
+        const awaited = arriving && !recordings.settled();
+        if (onRecordings || awaited || recordings.due()) return Promise.resolve(false);
+        // Where there is no other voice to be heard, the recordings are still welcome later.
+        if (current().kind !== "silent") recordings.settleForAnother();
       }
       if (!muted) switchKind(voice !== null);
       return (voice ?? current()).speak(line, signal).catch(() => false);

@@ -8,6 +8,7 @@ export interface GameRecordings extends ClipLibrary {
   due(): boolean;
   /** Another voice has been heard, so it is that one until the game is over. */
   settleForAnother(): void;
+  settled(): boolean;
 }
 
 export const forOneGame = (library: ClipLibrary): GameRecordings => {
@@ -22,5 +23,6 @@ export const forOneGame = (library: ClipLibrary): GameRecordings => {
     covers,
     due: () => latest !== undefined && covers(latest),
     settleForAnother: () => void (another = true),
+    settled: () => another,
   };
 };

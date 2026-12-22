@@ -6,7 +6,7 @@ import { recordings } from "./index";
 
 /**
  * Whether this broadcast is spoken from recordings, which need no download. Null until that is
- * known, and with the announcers off (no style), when nothing is fetched to find out.
+ * known, also after the list could not be fetched, and with the announcers off (no style), when nothing is fetched to find out.
  */
 export const useRecordedBooth = (style: CommentaryStyle | null): boolean | null => {
   const [recorded, setRecorded] = React.useState<boolean | null>(() =>
@@ -18,7 +18,10 @@ export const useRecordedBooth = (style: CommentaryStyle | null): boolean | null 
     else
       void recordings()
         .ready()
-        .then(() => live && setRecorded(recordings().covers(style)));
+        .then(() => {
+          const known = recordings().all().length > 0;
+          if (live) setRecorded(known ? recordings().covers(style) : null);
+        });
     return () => {
       live = false;
     };

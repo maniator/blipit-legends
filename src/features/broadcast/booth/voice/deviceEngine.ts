@@ -62,9 +62,10 @@ export const pickDeviceVoices = (
   const men = (from: SpeechSynthesisVoice[]) => from.filter(isKnownMale);
   const lead =
     best(MALE, FEMALE, men(english)) ?? best(MALE, FEMALE, men(anyEnglish)) ?? best(MALE, FEMALE);
-  const others = english.filter((v) => v !== lead);
+  const walt = lead ?? english[0] ?? null;
+  const others = english.filter((v) => v !== walt);
   const partner = best(FEMALE, MALE, others) ?? others[0] ?? null;
-  return { play_by_play: lead ?? english[0] ?? null, color: partner ?? lead ?? null };
+  return { play_by_play: walt, color: partner ?? walt };
 };
 
 export const hasDeviceVoice = (): boolean =>
