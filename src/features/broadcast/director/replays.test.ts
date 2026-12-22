@@ -1,7 +1,11 @@
+import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
+import { castPlanned, castReplay } from "@blipit/scene3d/renderer/cameras/casting";
+import { STATIONS } from "@blipit/scene3d/renderer/cameras/stations";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { Shot } from "@blipit/scene3d/timeline/types";
 import { isSlide } from "@feat/broadcast/timeline/baserunning";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
-import { sampleRoot } from "@feat/broadcast/timeline/sampling";
-import type { PlayScript, Shot } from "@feat/broadcast/timeline/types";
+import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { PerspectiveCamera } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -9,9 +13,6 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { playUntil } from "@test/helpers/broadcast";
 
 import { ending, filmGame } from "../regressions/games.testHelper";
-import { CameraRig } from "../renderer/cameras/CameraRig";
-import { castPlanned, castReplay } from "../renderer/cameras/casting";
-import { STATIONS } from "../renderer/cameras/stations";
 import type { DirectorListener } from "./Director";
 import { Director, REPLAY_COMES_IN } from "./Director";
 import { replaysFor } from "./replays";

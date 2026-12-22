@@ -1,5 +1,5 @@
-import { BALL_RADIUS } from "@feat/broadcast/field/geometry";
-import { handsNear } from "@feat/broadcast/renderer/ballpark/stands";
+import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
+import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 

@@ -1,6 +1,6 @@
-import type { GroundPoint } from "@feat/broadcast/field/geometry";
-import { BASES, DEFENSIVE_POSITIONS, distance } from "@feat/broadcast/field/geometry";
-import type { MotionName } from "@feat/broadcast/motion/types";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import { BASES, DEFENSIVE_POSITIONS, distance } from "@blipit/scene3d/field/geometry";
+import type { MotionName } from "@blipit/scene3d/motion/types";
 
 import type { ActorDraft } from "./actorDraft";
 import { spotAt } from "./keepApart";

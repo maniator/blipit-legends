@@ -1,4 +1,4 @@
-import type { Vec3 } from "@feat/broadcast/field/geometry";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
 
 type Pose = { position: Vec3; forward: Vec3 };
 

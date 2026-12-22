@@ -1,5 +1,5 @@
-import { Casting } from "@feat/broadcast/renderer/characters/casting";
-import people from "@feat/broadcast/renderer/characters/people.json";
+import { Casting } from "@blipit/scene3d/renderer/characters/casting";
+import people from "@blipit/scene3d/renderer/characters/people.json";
 import { personId, rostersOf } from "@feat/broadcast/renderer/scene/rosters";
 import { PLAYER_FACES } from "@feat/broadcast/timeline/bench";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";

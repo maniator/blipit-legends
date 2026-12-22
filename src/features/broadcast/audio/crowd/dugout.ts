@@ -1,5 +1,5 @@
-import { dugoutSpot } from "@feat/broadcast/field/geometry";
-import type { BenchLine } from "@feat/broadcast/timeline/types";
+import { dugoutSpot } from "@blipit/scene3d/field/geometry";
+import type { BenchLine } from "@blipit/scene3d/timeline/types";
 
 import type { ClipLibrary } from "../clips";
 import { createRest } from "../rest";

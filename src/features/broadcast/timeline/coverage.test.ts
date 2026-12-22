@@ -1,9 +1,9 @@
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { State } from "@feat/gameplay/context/index";
 import { expect, it } from "vitest";
 
 import { makeMatchupState } from "@test/helpers/broadcast";
 
-import { cosmeticFor } from "./cosmetic";
 import { coverWait } from "./coverage";
 import { weariness } from "./weariness";
 
