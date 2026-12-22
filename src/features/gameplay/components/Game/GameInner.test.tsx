@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
 import { GameContext, GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
+import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import * as rngModule from "@shared/utils/rng";
 import * as savesModule from "@shared/utils/saves";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
@@ -550,6 +551,40 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     expect(onConsumeGameSetup).toHaveBeenCalled();
     // No new-game-dialog should exist (it has been removed)
     expect(screen.queryByTestId("new-game-dialog")).not.toBeInTheDocument();
+  });
+
+  it("staffs an exhibition game with the umpires its seed picks", () => {
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingGameSetup={pendingSetup} />
+      </GameProviderWrapper>,
+    );
+    // currentSeedStr is mocked to "9ix" at the top of this file.
+    expect(screen.getByTestId("plate-umpire")).toHaveTextContent(umpiresForSeed("9ix").plate.name);
+  });
+
+  it("lists the umpires below the play-by-play, so they don't push it off laptop screens", () => {
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingGameSetup={pendingSetup} />
+      </GameProviderWrapper>,
+    );
+    const playByPlay = screen.getByRole("button", { name: /play-by-play/i });
+    const order = playByPlay.compareDocumentPosition(screen.getByTestId("umpire-crew"));
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("uses the scheduled crew for a season game instead of the seed's", () => {
+    const umpires = {
+      ...umpiresForSeed("9ix"),
+      plate: { id: "u", name: "Pat Example", missRate: 72, zone: "average" as const },
+    };
+    render(
+      <GameProviderWrapper>
+        <GameInner pendingGameSetup={{ ...pendingSetup, umpires }} />
+      </GameProviderWrapper>,
+    );
+    expect(screen.getByTestId("plate-umpire")).toHaveTextContent("Pat Example");
   });
 
   it("calls onConsumeGameSetup after consuming the setup", () => {
