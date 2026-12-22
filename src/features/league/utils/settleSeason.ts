@@ -5,22 +5,27 @@ import type {
   SeasonTeamRecord,
 } from "@feat/league/storage/types";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
-import { patchStored, readStored } from "@feat/league/utils/seasonLock";
-import type { RxDocument } from "rxdb";
+import { patchAllStored, patchStored, readStored } from "@feat/league/utils/seasonLock";
+import type { RxCollection, RxDocument } from "rxdb";
 
 import type { BallgameDb } from "@storage/db";
 
 export type { PitcherRest } from "@blipit/league";
 
-/** Patches a document only when something differs, because every write wakes the live pages. */
-async function patchIfChanged<T extends object>(
-  doc: RxDocument<T> | null,
-  patch: Partial<T>,
+/** Patches only the documents that differ, because every write wakes the live pages. */
+async function patchChanged<T extends object>(
+  collection: RxCollection<T>,
+  docs: ReadonlyMap<string, RxDocument<T>>,
+  values: ({ id: string } & Partial<T>)[],
 ): Promise<void> {
-  if (!doc) return;
-  const current = doc.toJSON() as T;
-  const changed = (Object.keys(patch) as (keyof T)[]).some((key) => current[key] !== patch[key]);
-  if (changed) await patchStored(doc, patch);
+  const changed = values.filter(({ id, ...patch }) => {
+    const current = docs.get(id)?.toJSON() as T | undefined;
+    return (
+      current &&
+      (Object.keys(patch) as (keyof T)[]).some((key) => current[key] !== (patch as T)[key])
+    );
+  });
+  await patchAllStored<T>(collection, new Map(changed.map((value) => [value.id, value])));
 }
 
 /**
@@ -45,21 +50,21 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
   );
 
   // ── Team records ──────────────────────────────────────────────────────────
-  const teamDocById = new Map(teamDocs.map((doc) => [doc.id, doc]));
-  for (const { seasonTeamId, wins, losses, ties, runDifferential } of standings) {
-    await patchIfChanged<SeasonTeamRecord>(teamDocById.get(seasonTeamId) ?? null, {
+  await patchChanged<SeasonTeamRecord>(
+    db.seasonTeams,
+    new Map(teamDocs.map((doc) => [doc.id, doc])),
+    standings.map(({ seasonTeamId: id, wins, losses, ties, runDifferential }) => ({
+      id,
       wins,
       losses,
       ties,
       runDifferential,
-    });
-  }
+    })),
+  );
 
   // ── Pitcher rest, as the last game of each team left it ───────────────────
   const stateDocs = await db.seasonPlayerState.findByIds(pitcherRest.map(({ id }) => id)).exec();
-  for (const { id, ...values } of pitcherRest) {
-    await patchIfChanged<SeasonPlayerStateRecord>(stateDocs.get(id) ?? null, values);
-  }
+  await patchChanged<SeasonPlayerStateRecord>(db.seasonPlayerState, stateDocs, pitcherRest);
 
   // ── Current day: the first one with a game left ───────────────────────────
   if (nextGameDay > seasonDoc.currentGameDay) {
@@ -67,7 +72,7 @@ export async function settleSeason(db: BallgameDb, seasonId: string): Promise<vo
   }
 
   // ── Champion, if that was the last game ───────────────────────────────────
-  await completeSeasonIfFinished(db, seasonId);
+  await completeSeasonIfFinished(db, seasonId, storedGames);
 }
 
 /** Finishes what a closed app left undone in the seasons that are being played. */
