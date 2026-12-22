@@ -143,7 +143,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
       // Whoever came to cover sees it is not needed and leaves them the room.
       const helper = draft.get(cover);
       const breaks = contactAt + COVERS_AFTER;
-      const start = helper.where(breaks).at;
+      const start = helper.setsOffFrom(breaks).at;
       const far = distance(start, spot);
       const k = Math.max(0, 1 - STANDS_BACK / far);
       const stop: GroundPoint = [
@@ -155,7 +155,7 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
     } else {
       const inbound = draft.get(cover);
       const breaks = contactAt + 0.35;
-      const reachable = breaks + 1.1 + distance(inbound.where(breaks).at, spot) / 5.6;
+      const reachable = breaks + 1.1 + distance(inbound.setsOffFrom(breaks).at, spot) / 5.6;
       const release = Math.max(ready, reachable - throwTime(metres));
       arrive = release + throwTime(metres);
       const pinned = arrive - 0.8;
@@ -282,7 +282,7 @@ const advanceSafely = (
     const late = target ? target.arrive + vary.range(0.18, 0.7) : 0;
     const pin = draft.get(cover);
     const breaks = contactAt + 0.35;
-    const covered = breaks + 1.1 + distance(pin.where(breaks).at, bagSpot(bag)) / 5.6;
+    const covered = breaks + 1.1 + distance(pin.setsOffFrom(breaks).at, bagSpot(bag)) / 5.6;
     const release = Math.max(freeAt, late - flightTime, covered - flightTime);
     const arrive = release + flightTime;
     if (cover !== plan.fielder) {

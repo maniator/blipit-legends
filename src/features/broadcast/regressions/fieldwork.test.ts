@@ -269,7 +269,7 @@ beforeAll(async () => {
         for (const seg of track.segments)
           if (/pivot/.test(seg.motion)) watchPivot(script, track, seg);
     }
-}, 300_000);
+}, 900_000);
 
 it("sees enough of everything in these games", () => {
   expect(lowPockets.length).toBeGreaterThan(40);

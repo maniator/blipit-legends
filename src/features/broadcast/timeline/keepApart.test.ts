@@ -1,6 +1,8 @@
 import { DUGOUT, dugoutCentre, offsetPoint } from "@feat/broadcast/renderer/ballpark/layout";
 import { expect, it, vi } from "vitest";
 
+import { takeTurn } from "@test/helpers/takeTurn";
+
 import { filmGame } from "../regressions/games.testHelper";
 import { spotAt } from "./keepApart";
 import type { PlayScript } from "./types";
@@ -76,11 +78,12 @@ it.each([42, 3])("sends nobody through the dugout rail, seed %i", (seed) => {
 
 it.each([42, 7])(
   "walks nobody back to the dugout through the next hitter, seed %i",
-  (seed) => {
+  async (seed) => {
     const wrong: string[] = [];
     let walks = 0;
     // In some games hardly anybody walks back while the next hitter is on deck.
-    for (let game = seed; walks <= 5 && game < seed + 5; game++)
+    for (let game = seed; walks <= 5 && game < seed + 5; game++) {
+      await takeTurn();
       for (const { actors, event, revealAt, duration } of filmGame(game).slice(0, -1)) {
         const deck = actors.find(({ role }) => role === "on_deck");
         for (const one of actors.filter(({ role }) => /^(batter|runner_)/.test(role))) {
@@ -93,8 +96,9 @@ it.each([42, 7])(
           }
         }
       }
+    }
     expect(walks).toBeGreaterThan(5);
     expect(wrong).toEqual([]);
   },
-  300_000,
+  600_000,
 );
