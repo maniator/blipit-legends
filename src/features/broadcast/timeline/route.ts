@@ -5,31 +5,90 @@ import type { PathKey } from "./types";
 
 const KEY_STEP = 0.12;
 
-/** Points along a polyline with its corners rounded; still passes through every corner. */
-const roundedRoute = (points: GroundPoint[]): GroundPoint[] => {
-  if (points.length < 3) return points;
-  const out: GroundPoint[] = [points[0]];
-  for (let i = 1; i < points.length - 1; i++) {
-    const [p, q, r] = [points[i - 1], points[i], points[i + 1]];
-    const cut = Math.min(4, distance(p, q) / 2, distance(q, r) / 2);
-    const toward = (a: GroundPoint, b: GroundPoint): GroundPoint => {
-      const k = cut / Math.max(1e-6, distance(a, b));
-      return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-    };
-    const [a, c] = [toward(q, p), toward(q, r)];
-    // Control point chosen so the curve passes through the corner: runners touch the bag.
-    const ctrl: GroundPoint = [2 * q[0] - (a[0] + c[0]) / 2, 2 * q[1] - (a[1] + c[1]) / 2];
-    for (let s = 0; s <= 8; s++) {
-      const k = s / 8;
-      const w = [(1 - k) ** 2, 2 * k * (1 - k), k * k];
-      out.push([
-        a[0] * w[0] + ctrl[0] * w[1] + c[0] * w[2],
-        a[1] * w[0] + ctrl[1] * w[1] + c[1] * w[2],
-      ]);
+/** Radius of a turn at full speed, metres. Tighter than this and nobody could lean into it. */
+const TURN_RADIUS = 6;
+/** Bends smaller than this, radians, are simply run through. */
+const STRAIGHT_ON = 0.12;
+
+/** A waypoint, or the circle someone turns on to pass it. `radius` is positive in one sense. */
+interface Turn {
+  centre: GroundPoint;
+  radius: number;
+}
+
+const turnAt = (p: GroundPoint, q: GroundPoint, r: GroundPoint): Turn => {
+  const [before, after] = [distance(p, q), distance(q, r)];
+  if (Math.min(before, after) < 1e-3) return { centre: q, radius: 0 };
+  const [ix, iz] = [(q[0] - p[0]) / before, (q[1] - p[1]) / before];
+  const [ox, oz] = [(r[0] - q[0]) / after, (r[1] - q[1]) / after];
+  const bend = Math.atan2(ix * oz - iz * ox, ix * ox + iz * oz);
+  if (Math.abs(bend) < STRAIGHT_ON) return { centre: q, radius: 0 };
+  // The circle has to clear both neighbours, and a near reversal gets a tight one.
+  const half = (Math.PI - Math.abs(bend)) / 2;
+  const near = Math.min(before, after);
+  const room = Math.min(0.6 * Math.tan(half), 0.45 / Math.cos(half));
+  const radius = Math.min(TURN_RADIUS, near * room);
+  const [nx, nz] = [ox - ix, oz - iz];
+  const k = radius / Math.hypot(nx, nz);
+  return { centre: [q[0] + nx * k, q[1] + nz * k], radius: radius * Math.sign(bend) };
+};
+
+/** Direction of the straight stretch that leaves one turn and runs into the next. */
+const straightBetween = (a: Turn, b: Turn): number => {
+  const [dx, dz] = [b.centre[0] - a.centre[0], b.centre[1] - a.centre[1]];
+  const across = (b.radius - a.radius) / Math.max(1e-6, Math.hypot(dx, dz));
+  return Math.atan2(dz, dx) - Math.asin(Math.min(1, Math.max(-1, across)));
+};
+
+const onTurn = ({ centre, radius }: Turn, direction: number): GroundPoint => [
+  centre[0] + radius * Math.sin(direction),
+  centre[1] - radius * Math.cos(direction),
+];
+
+interface Route {
+  points: GroundPoint[];
+  /** Where each waypoint is among the points. */
+  stops: number[];
+}
+
+/**
+ * The way people run round corners: they swing out early, then turn on one wide curve that goes
+ * right over each corner. Runners touch the bag in the middle of the turn.
+ */
+const roundedRoute = (corners: GroundPoint[]): Route => {
+  const last = corners.length - 1;
+  const turns = corners.map(
+    (q, i): Turn =>
+      i === 0 || i === last ? { centre: q, radius: 0 } : turnAt(corners[i - 1], q, corners[i + 1]),
+  );
+  const headings = turns.slice(1).map((turn, i) => straightBetween(turns[i], turn));
+  const points = [corners[0]];
+  const stops = [0];
+  for (let i = 1; i < last; i++) {
+    const turn = turns[i];
+    const [from, to] = [headings[i - 1], headings[i]];
+    if (turn.radius !== 0) {
+      const { centre, radius } = turn;
+      const [x, z] = [corners[i][0] - centre[0], corners[i][1] - centre[1]];
+      const over = Math.atan2(x / radius, -z / radius);
+      for (const [a, b] of [
+        [from, over],
+        [over, to],
+      ]) {
+        const angle = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+        const count = Math.max(1, Math.ceil(Math.abs(angle) / 0.09));
+        for (let n = a === from ? 0 : 1; n <= count; n++)
+          points.push(onTurn(turn, a + (angle * n) / count));
+        if (b === over) stops.push(points.length - 1);
+      }
+    } else {
+      points.push(corners[i]);
+      stops.push(points.length - 1);
     }
   }
-  out.push(points[points.length - 1]);
-  return out;
+  points.push(corners[last]);
+  stops.push(points.length - 1);
+  return { points, stops };
 };
 
 export interface Travel {
@@ -39,6 +98,9 @@ export interface Travel {
   from?: number;
   /** Keep full speed through the end, as through first base or into a slide. */
   carry?: boolean;
+  /** Where the way came from and where it goes on to, when it is one of several in a row. */
+  behind?: GroundPoint;
+  onward?: GroundPoint;
 }
 
 export interface TravelKeys {
@@ -52,13 +114,16 @@ export interface TravelKeys {
  */
 export const travel = (
   points: GroundPoint[],
-  { t0, t1, from = 0, carry = false }: Travel,
+  { t0, t1, from = 0, carry = false, behind, onward }: Travel,
 ): TravelKeys | null => {
-  const route = roundedRoute(points);
+  const whole = [...(behind ? [behind] : []), ...points, ...(onward ? [onward] : [])];
+  const { points: route, stops } = roundedRoute(whole);
   const cumulative = [0];
   for (let i = 1; i < route.length; i++)
     cumulative.push(cumulative[i - 1] + distance(route[i - 1], route[i]));
-  const total = cumulative[cumulative.length - 1];
+  // Only the stretch between the first and the last point is travelled.
+  const begin = cumulative[stops[behind ? 1 : 0]];
+  const total = cumulative[stops[stops.length - (onward ? 2 : 1)]] - begin;
   const span = t1 - t0;
   if (total < 0.05 || span <= 0.02) return null;
 
@@ -73,7 +138,8 @@ export const travel = (
     const left = span - s;
     return total - (top * left * left) / (2 * down);
   };
-  const pointAt = (d: number): GroundPoint => {
+  const pointAt = (travelled: number): GroundPoint => {
+    const d = Math.min(cumulative[cumulative.length - 1], Math.max(0, begin + travelled));
     let i = 1;
     while (i < route.length - 1 && cumulative[i] < d) i++;
     const len = Math.max(1e-6, cumulative[i] - cumulative[i - 1]);
@@ -81,8 +147,7 @@ export const travel = (
     const [a, b] = [route[i - 1], route[i]];
     return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
   };
-  const headingAt = (d: number): number =>
-    yawToward(pointAt(Math.max(0, d - 0.4)), pointAt(Math.min(total, d + 0.4)));
+  const headingAt = (d: number): number => yawToward(pointAt(d - 0.4), pointAt(d + 0.4));
 
   const steps = Math.max(2, Math.ceil(span / KEY_STEP));
   const keys: PathKey[] = [];

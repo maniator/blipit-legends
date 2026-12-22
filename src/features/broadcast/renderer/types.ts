@@ -51,8 +51,11 @@ export interface Character {
   /** Uniform scale relative to the 1.83 m reference athlete. */
   scale: number;
   applyPose(pose: SolvedPose): void;
-  /** Show or hide the bat, held in the bottom hand along the pose's bat direction. */
-  setBat(direction: readonly [number, number, number] | null): void;
+  /**
+   * Show or hide the bat, held in the bottom hand along the pose's bat direction. `hand` is the
+   * bottom hand; without it, the hand nearer the knob.
+   */
+  setBat(direction: readonly [number, number, number] | null, hand?: "l" | "r"): void;
   /** Moves the face. Call after `applyPose`; ignored unless the close-up model is showing. */
   setFace?(cue: FaceCue): void;
   /** Pick a level of detail for the distance from the camera in metres. */

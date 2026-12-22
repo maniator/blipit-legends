@@ -171,7 +171,7 @@ export const createCharacter = (
       living.update(cue, gaze);
       EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
     },
-    setBat: (direction) => {
+    setBat: (direction, held) => {
       if (!direction) {
         if (bat) bat.visible = false;
         return;
@@ -188,7 +188,8 @@ export const createCharacter = (
       locate("l", turn);
       locate("r", turn);
       // The hand nearer the knob holds the bat; one-handed carries keep whoever had it.
-      if (at.l.distanceTo(at.r) < TWO_HANDED) {
+      if (held) bottom = held;
+      else if (at.l.distanceTo(at.r) < TWO_HANDED) {
         const lead = at.l.dot(along) - at.r.dot(along);
         if (Math.abs(lead) > 0.02) bottom = lead < 0 ? "l" : "r";
       }

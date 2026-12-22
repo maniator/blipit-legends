@@ -54,6 +54,9 @@ interface Move {
   then?: MotionName;
   from?: number;
   carry?: boolean;
+  /** Where the way came from and where it goes on to, so two moves in a row make one curve. */
+  behind?: GroundPoint;
+  onward?: GroundPoint;
   /** Force a gait instead of choosing one from the speed. */
   gait?: MotionName;
 }
@@ -263,9 +266,9 @@ export class ActorDraft {
   }
 
   /** Travels a route and arrives at `t1`. */
-  go({ t0, t1, via, yaw, then = "stand", from, carry, gait }: Move): void {
+  go({ t0, t1, via, yaw, then = "stand", from, carry, behind, onward, gait }: Move): void {
     const here = this.cut(t0);
-    const moved = travel([here.at, ...via], { t0, t1, from, carry });
+    const moved = travel([here.at, ...via], { t0, t1, from, carry, behind, onward });
     if (!moved) {
       if (yaw !== undefined) this.face(t0, yaw);
       this.loop(then, t0);
@@ -273,9 +276,11 @@ export class ActorDraft {
     }
     const { keys, topSpeed } = moved;
     // Turn into the run over the first steps instead of snapping.
+    const about = Math.abs(turnBy(0, (keys[0].yaw ?? here.yaw) - here.yaw, 1));
+    const turning = 0.45 + 0.3 * Math.max(0, about / (Math.PI / 2) - 1);
     const turned = keys.map((k) => ({
       ...k,
-      yaw: turnBy(here.yaw, k.yaw ?? here.yaw, Math.min(1, (k.t - t0) / 0.45)),
+      yaw: turnBy(here.yaw, k.yaw ?? here.yaw, Math.min(1, (k.t - t0) / turning)),
     }));
     this.track.path.push(...turned);
     this.push(gait ?? gaitFor(topSpeed), t0, t1, 0);
