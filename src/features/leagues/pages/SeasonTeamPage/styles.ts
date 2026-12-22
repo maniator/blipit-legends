@@ -128,7 +128,9 @@ export const ResultsTd = styled.td`
 `;
 
 export const ResultsTr = styled.tr<{ $opens: boolean }>`
-  position: relative;
+  /* Holds the link that fills the row. Safari ignores "position: relative" on a table row, and every
+     tap would open the last game. */
+  transform: translate(0);
   height: ${({ theme }) => theme.sizes.btnLg};
 
   ${mq.canHover} {
