@@ -53,7 +53,7 @@ describe("fillShirtNumbers", () => {
     await db.players.bulkInsert([...team("ct_a"), ...team("ct_b")]);
     const before = await readAll();
 
-    expect(await fillShirtNumbers(db)).toBe(2 * TEAM_SIZE);
+    expect(await fillShirtNumbers(db.players)).toBe(2 * TEAM_SIZE);
 
     const after = await readAll();
     for (const id of ["ct_a", "ct_b"]) {
@@ -66,11 +66,11 @@ describe("fillShirtNumbers", () => {
 
   it("has nothing left to write the second time", async () => {
     await db.players.bulkInsert(team("ct_a"));
-    await fillShirtNumbers(db);
+    await fillShirtNumbers(db.players);
     const first = await readAll();
     const write = vi.spyOn(db.players.storageInstance, "bulkWrite");
 
-    expect(await fillShirtNumbers(db)).toBe(0);
+    expect(await fillShirtNumbers(db.players)).toBe(0);
     expect(write).not.toHaveBeenCalled();
     expect(await readAll()).toEqual(first);
   });
@@ -82,7 +82,7 @@ describe("fillShirtNumbers", () => {
       player("ct_a", 3, { jerseyNumber: 24 }),
       player("ct_a", 4, { jerseyNumber: null }),
     ]);
-    expect(await fillShirtNumbers(db)).toBe(2);
+    expect(await fillShirtNumbers(db.players)).toBe(2);
     const numbers = numbersOf(await readAll(), "ct_a");
     expect(numbers.slice(0, 2)).toEqual([0, 24]);
     expect(new Set(numbers).size).toBe(4);
@@ -90,19 +90,31 @@ describe("fillShirtNumbers", () => {
 
   it("leaves players without a team alone", async () => {
     await db.players.bulkInsert([player(FREE_AGENT_TEAM_ID, 1), player(FREE_AGENT_TEAM_ID, 2)]);
-    expect(await fillShirtNumbers(db)).toBe(0);
+    expect(await fillShirtNumbers(db.players)).toBe(0);
+  });
+
+  it("leaves deleted players deleted, and their numbers free", async () => {
+    await db.players.bulkInsert([
+      player("ct_a", 1, { jerseyNumber: 24 }),
+      player("ct_a", 2, { jerseyNumber: 24 }),
+    ]);
+    await db.players.findOne("pl_ct_a_1").remove();
+    expect(await fillShirtNumbers(db.players)).toBe(0);
+    expect((await readAll()).map(({ id, jerseyNumber }) => [id, jerseyNumber])).toEqual([
+      ["pl_ct_a_2", 24],
+    ]);
   });
 
   it("ends the same when it was stopped halfway", async () => {
     await db.players.bulkInsert(team("ct_a"));
-    await fillShirtNumbers(db);
+    await fillShirtNumbers(db.players);
     const uninterrupted = numbersOf(await readAll(), "ct_a");
     for (const doc of await db.players.find().exec()) {
       const isWritten = doc.orderIndex % 2 === 0;
       if (!isWritten) await doc.patch({ jerseyNumber: undefined });
     }
 
-    await fillShirtNumbers(db);
+    await fillShirtNumbers(db.players);
     expect(numbersOf(await readAll(), "ct_a")).toEqual(uninterrupted);
   });
 
@@ -116,10 +128,10 @@ describe("fillShirtNumbers", () => {
       return bulkWrite(...args);
     });
 
-    expect(await fillShirtNumbers(db)).toBe(TEAM_SIZE - 1);
+    expect(await fillShirtNumbers(db.players)).toBe(TEAM_SIZE - 1);
     expect((await db.players.findOne("pl_ct_a_3").exec())!.position).toBe("SS");
 
-    expect(await fillShirtNumbers(db)).toBe(1);
+    expect(await fillShirtNumbers(db.players)).toBe(1);
     const numbers = numbersOf(await readAll(), "ct_a");
     expect(new Set(numbers).size).toBe(TEAM_SIZE);
     expect((await db.players.findOne("pl_ct_a_3").exec())!.position).toBe("SS");
@@ -128,7 +140,7 @@ describe("fillShirtNumbers", () => {
   it("says so when nothing could be written", async () => {
     await db.players.bulkInsert(team("ct_a"));
     vi.spyOn(db.players.storageInstance, "bulkWrite").mockRejectedValueOnce(new Error("disk full"));
-    await expect(fillShirtNumbers(db)).rejects.toThrow("disk full");
+    await expect(fillShirtNumbers(db.players)).rejects.toThrow("disk full");
     expect(numbersOf(await readAll(), "ct_a").every((n) => n === undefined)).toBe(true);
   });
 });

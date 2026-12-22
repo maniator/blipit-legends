@@ -1,8 +1,6 @@
 import { shirtNumbers } from "@blipit/league";
-import { readStored } from "@feat/league/utils/seasonLock";
-import type { RxDocumentData } from "rxdb";
+import { getChangedDocumentsSince, type RxCollection, type RxDocumentData } from "rxdb";
 
-import type { BallgameDb } from "@storage/db";
 import type { PlayerRecord } from "@storage/types";
 
 import { FREE_AGENT_TEAM_ID } from "./schemaV1";
@@ -19,11 +17,14 @@ import { FREE_AGENT_TEAM_ID } from "./schemaV1";
  *
  * @returns How many players got a number.
  */
-export async function fillShirtNumbers({ players }: BallgameDb): Promise<number> {
-  const stored = await readStored<RxDocumentData<PlayerRecord>>(players, {});
+export async function fillShirtNumbers(players: RxCollection<PlayerRecord>): Promise<number> {
+  const { documents: stored } = await getChangedDocumentsSince(
+    players.storageInstance,
+    Number.MAX_SAFE_INTEGER,
+  );
   const teams = new Map<string, RxDocumentData<PlayerRecord>[]>();
   for (const player of stored) {
-    if (player.teamId === FREE_AGENT_TEAM_ID) continue;
+    if (player._deleted || player.teamId === FREE_AGENT_TEAM_ID) continue;
     const team = teams.get(player.teamId);
     if (team) team.push(player);
     else teams.set(player.teamId, [player]);
