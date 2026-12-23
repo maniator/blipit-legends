@@ -8,6 +8,8 @@ import type { EngineGameBody } from "./types";
 export const SAVE_EVERY_MS = 1_000;
 /** How soon a failed write is tried again when nothing happens in the game. */
 export const RETRY_MS = 5_000;
+/** How often a game that was left is tried again: for a minute, as there may be room soon. */
+export const TRIES_ONCE_LEFT = 12;
 /** The game goes on after this long, stored or not. */
 export const MAX_WAIT_MS = 5_000;
 
@@ -33,7 +35,8 @@ export interface GameSaver {
    */
   flush: () => Promise<boolean>;
   /**
-   * Stores what is left, for the last time.
+   * Stores what is left, for the last time. If that fails, it is tried again for a minute, until
+   * `drop` is called.
    *
    * @returns Whether everything is stored, the events of every half inning included.
    */
@@ -62,6 +65,8 @@ export const createGameSaver = ({
   let failing = false;
   let stuck = false;
   let stopped = false;
+  let dropped = false;
+  let triesOnceLeft = TRIES_ONCE_LEFT;
 
   const reportProblem = () => {
     if (failing) return;
@@ -91,7 +96,7 @@ export const createGameSaver = ({
     const tryAgain = (halves: ClosedHalf[]) => {
       latest ??= running;
       closed = [...halves, ...closed];
-      if (stopped || timer) return;
+      if (timer || dropped || (stopped && triesOnceLeft-- <= 0)) return;
       timer = setTimeout(startWrite, RETRY_MS);
       isRetry = true;
     };
@@ -173,6 +178,7 @@ export const createGameSaver = ({
     },
     drop: () => {
       stopped = true;
+      dropped = true;
       latest = null;
       closed = [];
       cancelTimer();

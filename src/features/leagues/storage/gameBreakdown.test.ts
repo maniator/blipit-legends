@@ -1,7 +1,6 @@
 import "fake-indexeddb/auto";
 
 import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
-import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -120,40 +119,12 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  localStorage.clear();
   await db.close();
 });
 
 describe("loadGameBreakdown", () => {
-  it("adds up for games played by the real engine, and always finds a winner and a loser", async () => {
-    const ids = Array.from({ length: 40 }, (_, i) => `sg${i}`);
-    for (const id of ids) await addGame(id);
-    for (const id of ids) {
-      await runHeadlessGame({ seasonGameId: id, claimToken: "t" });
-      const breakdown = (await loadGameBreakdown(db, id))!;
-
-      expect(breakdown.missing).toEqual([]);
-      const [away, home] = breakdown.teams;
-      for (const [side, team, opponent] of [
-        [0, away, home],
-        [1, home, away],
-      ] as const) {
-        expect(sum(breakdown.lineScore![side])).toBe(team.runs);
-        expect(sum(team.batters.map(({ batting }) => batting.hits))).toBe(team.hits);
-        expect(sum(opponent.pitchers.map((row) => row.runsAllowed))).toBe(team.runs);
-        const played = [...team.batters, ...team.pitchers].map(({ playerId }) => playerId);
-        expect(played.filter((id) => !team.playersWithSeasonPage.has(id))).toEqual([]);
-      }
-      const [winner, loser] = away.runs > home.runs ? [away, home] : [home, away];
-      const { winnerId, loserId } = breakdown.pitchersOfRecord!;
-      expect(winner.pitchers.map(({ playerId }) => playerId)).toContain(winnerId);
-      expect(loser.pitchers.map(({ playerId }) => playerId)).toContain(loserId);
-    }
-  }, 60_000);
-
   it("adds up for skipped games on the new engine, with errors and its own winner and loser", async () => {
-    localStorage.setItem(NEW_ENGINE_KEY, "1");
-    const ids = ["sgA", "sgB", "sgC", "sgD"];
+    const ids = Array.from({ length: 10 }, (_, i) => `sg${i}`);
     for (const id of ids) await addGame(id);
     for (const id of ids) {
       expect(await runHeadlessGame({ seasonGameId: id, claimToken: "t" })).toMatchObject({
@@ -170,6 +141,8 @@ describe("loadGameBreakdown", () => {
         expect(sum(team.batters.map(({ batting }) => batting.hits))).toBe(team.hits);
         expect(sum(opponent.pitchers.map((row) => row.runsAllowed))).toBe(team.runs);
         expect(team.errors).toBeGreaterThanOrEqual(0);
+        const played = [...team.batters, ...team.pitchers].map(({ playerId }) => playerId);
+        expect(played.filter((one) => !team.playersWithSeasonPage.has(one))).toEqual([]);
       }
       const [winner, loser] = away.runs > home.runs ? [away, home] : [home, away];
       expect(winner.pitchers.map(({ playerId }) => playerId)).toContain(pitchersOfRecord?.winnerId);

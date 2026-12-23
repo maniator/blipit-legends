@@ -58,7 +58,7 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         // Kept in their own folder so the service worker can leave them out of the first install.
-        chunkFileNames: ({ moduleIds }) => {
+        chunkFileNames: ({ moduleIds, facadeModuleId }) => {
           const has = (part: RegExp) =>
             moduleIds.some((id) => part.test(id.split(path.sep).join("/")));
           if (
@@ -67,8 +67,10 @@ export default defineConfig(({ mode }) => ({
             )
           )
             return "assets/broadcast/[name]-[hash].js";
+          // A name of its own, so a browser test can play without the new engine.
+          if (facadeModuleId?.split(path.sep).join("/").includes("/engineAdapter/index."))
+            return "assets/engineAdapter-[hash].js";
           if (has(/\/node_modules\/posthog-js\//)) return "assets/recording/[name]-[hash].js";
-          if (has(/\/packages\/engine\/src\//)) return "assets/new-engine/[name]-[hash].js";
           return "assets/[name]-[hash].js";
         },
         manualChunks(id) {
@@ -134,8 +136,6 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
-          // The new engine is behind a hidden switch for now, so players don't download it.
-          "assets/new-engine/**",
           // Only for players who say yes to being recorded, and useless offline.
           "assets/recording/**",
           "**/*.worker-*.js",

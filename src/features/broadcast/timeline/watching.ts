@@ -116,7 +116,9 @@ export const makeRoom = (
     let back = 0.6;
     while (back < 5 && trot.some(({ at }) => distance(at, spot(back)) < TROTTERS_ROOM)) back += 0.2;
     const seconds = back / STEPS_BACK;
-    const t0 = Math.min(since + 0.3 + stagger(i), first.t - DONE_BEFORE - seconds);
+    const early = Math.min(since + 0.3 + stagger(i), first.t - DONE_BEFORE - seconds);
+    // Not while still on the way there.
+    const t0 = Math.max(early, actor.arrival);
     const { yaw } = actor.where(t0);
     actor.shuffle({ t0, t1: t0 + seconds, to: spot(back), yaw });
     // Someone who had to go early still has a ball to watch.

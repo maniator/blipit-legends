@@ -291,7 +291,7 @@ describe("DecisionButtons", () => {
           onDispatch={noop}
         />,
       );
-      expect(screen.getByText(/send up a pinch hitter/i)).toBeTruthy();
+      expect(screen.getByText(/nobody is left on the bench/i)).toBeTruthy();
       expect(screen.getByRole("button", { name: /^contact/i })).toBeTruthy();
       expect(screen.getByRole("button", { name: /^power/i })).toBeTruthy();
       expect(screen.getByRole("button", { name: /skip/i })).toBeTruthy();

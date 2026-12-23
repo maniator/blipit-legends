@@ -4,8 +4,8 @@
  */
 import "fake-indexeddb/auto";
 
+import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import * as adapter from "@feat/gameplay/engineAdapter";
-import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { seasonGamesCollectionConfig } from "@feat/league/storage/seasonGamesSchema";
 import { seasonPlayerStateCollectionConfig } from "@feat/league/storage/seasonPlayerStateSchema";
 import { seasonsCollectionConfig } from "@feat/league/storage/seasonsSchema";
@@ -24,7 +24,8 @@ vi.mock("@storage/db", () => ({ getDb: vi.fn() }));
 
 // Mock GameHistoryStore so runHeadlessGame's stats commit does not
 // attempt to open the completedGames collection (not present in makeTestDb).
-vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
+vi.mock("@feat/careerStats/storage/gameHistoryStore", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@feat/careerStats/storage/gameHistoryStore")>()),
   GameHistoryStore: {
     replaceCompletedGame: vi.fn().mockResolvedValue(undefined),
   },
@@ -331,16 +332,15 @@ describe("runHeadlessGame — full flow", () => {
   });
 
   it.each([
-    { by: "today's engine", newEngine: null },
+    { by: "the new engine", newEngine: null },
     {
-      by: "today's engine after the new one failed",
+      by: "the old engine after the new one failed",
       newEngine: async () => {
         throw new Error("could not finish");
       },
     },
   ])("completes a scheduled game, played by $by", async ({ newEngine }) => {
     if (newEngine) {
-      localStorage.setItem(NEW_ENGINE_KEY, "1");
       vi.spyOn(adapter, "runNewEngineGameSim").mockImplementation(newEngine);
       vi.spyOn(appLog, "error").mockImplementation(() => {});
     }
@@ -427,6 +427,8 @@ describe("runHeadlessGame — full flow", () => {
 
     // GameHistoryStore.replaceCompletedGame called with customTeamIds.
     const { GameHistoryStore } = await import("@feat/careerStats/storage/gameHistoryStore");
+    const [, stored] = vi.mocked(GameHistoryStore.replaceCompletedGame).mock.lastCall!;
+    expect(stored.schemaVersion === NEW_ENGINE_HISTORY_VERSION).toBe(newEngine === null);
     expect(GameHistoryStore.replaceCompletedGame).toHaveBeenCalledWith(
       gameId,
       expect.objectContaining({

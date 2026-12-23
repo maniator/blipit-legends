@@ -57,8 +57,10 @@ beforeAll(async () => {
       const script = buildPlayScript(event, { stage, pacing: "realistic" });
       stage = stageAfter(script);
       if (event.kind !== "pitch" || !event.recorded) continue;
+      // From near the rubber: a third baseman throws from as deep when the ball goes round the horn.
       const pitch = script.ball.find(
-        (s): s is Flight => s.kind === "flight" && s.from[2] < -15 && s.from[2] > -18,
+        (s): s is Flight =>
+          s.kind === "flight" && s.from[2] < -15 && s.from[2] > -18 && Math.abs(s.from[0]) < 3,
       )!;
       const batter = script.actors.find(({ role }) => role === "batter")!;
       shown.push({ script, event, recorded: event.recorded, batter, release: pitch.t0 });
