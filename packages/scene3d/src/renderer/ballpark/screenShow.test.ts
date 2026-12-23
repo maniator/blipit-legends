@@ -182,3 +182,78 @@ describe("the big screen's programme", () => {
     expect(asked).toBe(4);
   });
 });
+
+describe("the joke commercials", () => {
+  const over = feed({ inning: 1, half: 0, outs: 2 }, { hits: [1, 0] });
+  const between = (change: Partial<Omit<ScoreboardFeed, "stats">> = {}) =>
+    feed({ inning: 1, half: 1, commercial: "kestrel", ...change }, { hits: [1, 0] });
+
+  const goToBreak = (change: Partial<Omit<ScoreboardFeed, "stats">> = {}) => {
+    const programme = createProgramme();
+    programme.follow(over, 0);
+    programme.follow(between(change), 10);
+    return programme;
+  };
+  const kinds = (programme: ReturnType<typeof createProgramme>, from: number, to: number) => {
+    const seen = new Set<string>();
+    for (let t = from; t < to; t += 0.25) seen.add(programme.at(t).page.kind);
+    return [...seen];
+  };
+
+  it("shows the score, one commercial, and the score again", () => {
+    expect(kinds(goToBreak(), 10, 60)).toEqual(["break", "commercial"]);
+    const programme = goToBreak();
+    const up = Array.from({ length: 200 }, (_, i) => programme.at(10 + i / 10).page.kind);
+    expect(up.at(0)).toBe("break");
+    expect(up.at(-1)).toBe("break");
+    const seconds = up.filter((kind) => kind === "commercial").length / 10;
+    expect(seconds).toBeGreaterThan(8);
+    expect(seconds).toBeLessThan(11);
+  });
+
+  it.each(["fast", "instant"] as const)("has no time for one at %s", (pacing) => {
+    expect(kinds(goToBreak({ pacing }), 10, 60)).toEqual(["break"]);
+  });
+
+  it("is only up in the break, though the feed names the sponsor all half long", () => {
+    const programme = goToBreak();
+    programme.follow(feed({ ...between(), balls: 1 }, { hits: [1, 0] }), 13);
+    expect(kinds(programme, 13, 40)).toEqual(["batter"]);
+  });
+
+  it("never takes the place of a show", () => {
+    for (let game = 0; game < 40; game++)
+      for (let inning = 2; inning <= 9; inning++) {
+        const next = feed({ inning, half: 0, game: `g${game}`, commercial: "gumlark" });
+        if (!showBefore(next)) continue;
+        const programme = createProgramme();
+        programme.follow(feed({ inning: inning - 1, half: 1, outs: 2, game: `g${game}` }), 0);
+        programme.follow(next, 10);
+        expect(kinds(programme, 10, 40)).toEqual(["break", "show"]);
+      }
+  });
+
+  it("waits for a voice that will read it, and follows its three lines", () => {
+    const programme = goToBreak({ commercialLine: null });
+    expect(kinds(programme, 10, 16)).toEqual(["break"]);
+    programme.follow(between({ commercialLine: 0 }), 16);
+    const reading = programme.at(18);
+    expect(reading).toMatchObject({ since: 16, page: { beats: { asks: Infinity } } });
+    programme.follow(between({ commercialLine: 1 }), 19.5);
+    expect(programme.at(20).page).toMatchObject({ beats: { asks: 3.5, answers: Infinity } });
+    programme.follow(between({ commercialLine: 2 }), 21);
+    const { page, since } = programme.at(22);
+    expect(since).toBe(16);
+    expect(page).toMatchObject({ beats: { asks: 3.5, answers: 5 } });
+    const { punch } = (page as { beats: { punch: number } }).beats;
+    expect(punch).toBeGreaterThan(5);
+    expect(kinds(programme, 21, 40)).toEqual(["commercial", "break"]);
+  });
+
+  it("goes when the next batter gets a pitch, whoever is still talking", () => {
+    const programme = goToBreak({ commercialLine: null });
+    programme.follow(between({ commercialLine: 0 }), 12);
+    programme.follow(feed({ ...between({ commercialLine: 0 }), strikes: 1 }, { hits: [1, 0] }), 14);
+    expect(programme.at(14).page.kind).toBe("batter");
+  });
+});
