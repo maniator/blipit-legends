@@ -1,6 +1,6 @@
 # Banter
 
-What Walt Brannigan and Josie Calder say to each other when nothing needs calling. It was written by five writers with
+What Walt Brannigan and Jim Calder say to each other when nothing needs calling. It was written by five writers with
 different strengths and then cut and corrected by a separate editor, using the repository's `bmad-party-mode` approach.
 All of it is original to this project: the people, towns, teams and sayings are invented.
 
@@ -15,9 +15,9 @@ players. `inkjs` is a development dependency that the tests use to play every ex
    ```ink
    === booth_duck_catcher ===
    # topic:duck # slot:pitch # when:any # after:booth_duck_found
-   JOSIE: About that duck in your book.
+   JIM: About that duck in your book.
    WALT: Go on.
-   JOSIE: It's a catcher.
+   JIM: It's a catcher.
    -> DONE
    ```
 

@@ -4,6 +4,7 @@ import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/gen
 import Icon from "@shared/components/Icon";
 
 import type { EditorAction, EditorState } from "./editorState";
+import { openSpots } from "./editorState";
 import {
   FieldGroup,
   FieldHint,
@@ -13,6 +14,7 @@ import {
   IdentityLockHint,
   ReadOnlyInput,
   SectionHeading,
+  StartButtons,
   TeamInfoGrid,
   TeamInfoSecondRow,
   TextInput,
@@ -33,9 +35,13 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
   isEditMode,
   dispatch,
 }) => {
+  const drafted = () => generateDefaultCustomTeamDraft(++_generateCounter);
   const handleGenerate = () => {
-    dispatch({ type: "APPLY_DRAFT", draft: generateDefaultCustomTeamDraft(++_generateCounter) });
+    dispatch({ type: "APPLY_DRAFT", draft: drafted() });
   };
+  const open = openSpots(state);
+  const openCount = open.lineup.length + open.bench + open.pitchers;
+  const hasPlayers = state.lineup.length + state.bench.length + state.pitchers.length > 0;
 
   const cityTrimmed = state.city.trim();
   const nameTrimmed = state.name.trim();
@@ -68,23 +74,24 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
                 data-testid="custom-team-name-input"
               />
               <FieldHint id="ct-name-hint">
-                Short name only — displayed as{" "}
-                {cityTrimmed || nameTrimmed ? (
-                  <strong>
-                    {cityTrimmed ? `${cityTrimmed} ` : ""}
-                    {nameTrimmed || "…"}
-                  </strong>
+                {nameTrimmed || cityTrimmed ? (
+                  <>
+                    Shown in games as{" "}
+                    <strong>
+                      {cityTrimmed ? `${cityTrimmed} ` : ""}
+                      {nameTrimmed || "…"}
+                    </strong>
+                  </>
                 ) : (
-                  <strong>City Name</strong>
-                )}{" "}
-                (e.g. Austin Eagles)
+                  "Leave the city out: it has its own box. City and name show together, like Austin Eagles."
+                )}
               </FieldHint>
             </>
           )}
         </FieldGroup>
         <TeamInfoSecondRow>
           <FieldGroup>
-            <FieldLabel htmlFor="ct-abbrev">Abbrev * (2–3 chars)</FieldLabel>
+            <FieldLabel htmlFor="ct-abbrev">Short name * (2–3 letters)</FieldLabel>
             {isEditMode ? (
               <ReadOnlyInput
                 id="ct-abbrev"
@@ -148,13 +155,40 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
         </IdentityLockHint>
       )}
       {!isEditMode && (
-        <GenerateBtn
-          type="button"
-          onClick={handleGenerate}
-          data-testid="custom-team-regenerate-defaults-button"
-        >
-          <Icon name="random" /> Generate Random
-        </GenerateBtn>
+        <>
+          <StartButtons>
+            <GenerateBtn
+              type="button"
+              onClick={handleGenerate}
+              data-testid="custom-team-regenerate-defaults-button"
+            >
+              <Icon name="random" /> Generate Random Team
+            </GenerateBtn>
+            {hasPlayers && openCount > 0 && (
+              <GenerateBtn
+                type="button"
+                onClick={() => dispatch({ type: "FILL_ROSTER", draft: drafted() })}
+                data-testid="custom-team-fill-roster-button"
+              >
+                Fill the {openCount} open {openCount === 1 ? "spot" : "spots"}
+              </GenerateBtn>
+            )}
+            {!!state.replacedRosters?.length && (
+              <GenerateBtn
+                type="button"
+                onClick={() => dispatch({ type: "UNDO_DRAFT" })}
+                data-testid="custom-team-undo-generate-button"
+              >
+                Bring back my last roster
+              </GenerateBtn>
+            )}
+          </StartButtons>
+          <FieldHint>
+            {hasPlayers
+              ? "A new random team replaces the players below, and keeps the name and city you typed."
+              : "Fills in a name and 18 players, ready to play. You can change any of it. A name or city you typed stays."}
+          </FieldHint>
+        </>
       )}
     </FormSection>
   );

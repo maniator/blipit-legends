@@ -323,7 +323,7 @@ describe("the marks on uniforms", () => {
     expect(first.teamMark).toBe(second.teamMark);
     expect(first.teamMark.value).not.toBe(first.leagueMark.value);
     for (const spec of [player, umpire]) {
-      expect(uniformsOf(spec).teamMarked).toEqual({ value: 0 });
+      expect(uniformsOf(spec).teamMarked).toEqual({ value: new Vector3() });
       expect(uniformsOf(spec).teamMarked).not.toBe(first.teamMarked);
     }
   });

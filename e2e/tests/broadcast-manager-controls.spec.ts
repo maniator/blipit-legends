@@ -103,7 +103,8 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     await openIn(page, "broadcast");
     await loadScenario(page, QUIET);
     const panel = await openManager(page);
-    await panel.getByLabel("Strategy").selectOption("power");
+    await panel.getByTestId("strategy-button").click();
+    await panel.getByRole("button", { name: /^Power/ }).click();
     await panel.getByLabel("Team").selectOption({ label: "Locals" });
     await panel.getByTestId("manager-decision-tuning-toggle").click();
     await panel.getByTestId("manager-steal-min-pct-slider").fill("80");
@@ -115,9 +116,38 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
       buntEnabled: false,
     });
     await switchTo(page, "Classic");
-    await expect(page.getByLabel("Strategy")).toHaveValue("power");
+    await expect(page.getByTestId("strategy-button")).toHaveText(/Power/);
     await expect(page.locator("select", { hasText: "VisitorsLocals" })).toHaveValue("1");
   });
+
+  for (const [name, width, height] of [
+    ["upright", 412, 915],
+    ["small", 320, 568],
+    ["sideways", 844, 390],
+  ] as const) {
+    test(`on a phone held ${name}, the strategies are a sheet that fits`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openIn(page, "broadcast");
+      await loadScenario(page, QUIET);
+      const panel = await openManager(page);
+      await panel.getByTestId("strategy-button").click();
+      const sheet = page.getByTestId("strategy-sheet");
+      const choices = sheet.getByRole("group", { name: "Strategy" }).getByRole("button");
+      await expect(choices).toHaveCount(5);
+      // Slid in, it ends at the bottom of the screen with every strategy in view.
+      await expect
+        .poll(async () => {
+          const box = (await sheet.boundingBox())!;
+          return [box.x, Math.round(box.width), Math.round(box.y + box.height)];
+        })
+        .toEqual([0, width, height]);
+      await expect(choices.first()).toBeInViewport({ ratio: 0.99 });
+      await expect(choices.last()).toBeInViewport({ ratio: 0.99 });
+      await choices.last().click();
+      await expect(sheet).toBeHidden();
+      await expect(panel.getByTestId("strategy-button")).toHaveText(/Power/);
+    });
+  }
 
   test("a kind of decision is offered once it is switched on", async ({ page }) => {
     await openIn(page, "broadcast");

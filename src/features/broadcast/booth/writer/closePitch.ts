@@ -10,7 +10,7 @@ import { flag } from "./tokens";
 import { estimateSeconds } from "./words";
 
 const WALT = "play_by_play";
-const JOSIE = "color";
+const JIM = "color";
 /** Seconds between one of them and the other. */
 const TURN = 0.26;
 /** Time kept for the shortest of their answers. */
@@ -29,9 +29,9 @@ const REMARK = { doubted: 0.65, agreed: 0.35 };
 type Part = keyof (typeof CLOSE_PITCH)[Announcer];
 type Bank = readonly (readonly [mood: string, template: string])[];
 
-const other = (who: Announcer): Announcer => (who === WALT ? JOSIE : WALT);
+const other = (who: Announcer): Announcer => (who === WALT ? JIM : WALT);
 const viewOf = (look: CloseLook, who: Announcer): Impression =>
-  who === WALT ? look.walt : look.josie;
+  who === WALT ? look.walt : look.jim;
 
 const thoughtTokens = (impression: Impression): Tokens => ({
   ifStrike: flag(impression === "strike"),
@@ -94,6 +94,15 @@ const doubts = (look: CloseLook, who: Announcer): boolean => {
   return view !== "unsure" && view !== look.called;
 };
 
+/** Offline, a device may not have what they say over a replay. */
+export const canDiscuss = ({ deck }: Booth): boolean =>
+  ([WALT, JIM] as const).every((who) =>
+    deck.offers(
+      CLOSE_PITCH_SENTENCES[who].map(({ text }) => text),
+      who,
+    ),
+  );
+
 /** While the pitch comes in again: what it looked like the first time. */
 export const breakdown = (booth: Booth, { close, available }: BoothRequest): BoothLine[] => {
   if (!close) return [];
@@ -104,7 +113,7 @@ export const breakdown = (booth: Booth, { close, available }: BoothRequest): Boo
     speak(who, unheard(booth, who, part), seconds);
   /** Somebody asks for another look; Walt more often, since it is his broadcast to run. */
   const invite = (seconds: number): BoothLine[] => {
-    const who = deck.roll("close:invite") < 0.65 ? WALT : JOSIE;
+    const who = deck.roll("close:invite") < 0.65 ? WALT : JIM;
     const lines = fresh(who, "invite", seconds);
     return lines.length ? lines : speak(WALT, CLOSE_PITCH[WALT].invite, seconds);
   };
@@ -117,10 +126,10 @@ export const breakdown = (booth: Booth, { close, available }: BoothRequest): Boo
     const lines = fresh(who, "thought", seconds);
     return lines.length ? lines : speak(who, CLOSE_PITCH[who].thought, seconds, RESTING);
   };
-  const opinions = [close.walt, close.josie];
+  const opinions = [close.walt, close.jim];
   if (opinions.includes("strike") && opinions.includes("ball")) {
     const first = opinion(WALT, available - TURN - ANSWER.color);
-    const second = first.length ? opinion(JOSIE, after(first, available)) : [];
+    const second = first.length ? opinion(JIM, after(first, available)) : [];
     if (first.length) return [...first, ...reply(second)];
   }
   // Whoever has it wrong speaks up, or owning up to it afterwards would come out of nowhere.
@@ -128,8 +137,8 @@ export const breakdown = (booth: Booth, { close, available }: BoothRequest): Boo
     const view = viewOf(close, who);
     return view !== "unsure" && view !== close.truth;
   };
-  const roll = deck.roll("close:who") < 0.35 ? WALT : JOSIE;
-  const who = isWrong(WALT) === isWrong(JOSIE) ? roll : isWrong(WALT) ? WALT : JOSIE;
+  const roll = deck.roll("close:who") < 0.35 ? WALT : JIM;
+  const who = isWrong(WALT) === isWrong(JIM) ? roll : isWrong(WALT) ? WALT : JIM;
   if (deck.roll("close:invited") < INVITED) {
     const invitation = speak(
       other(who),
@@ -155,16 +164,16 @@ export const verdict = (booth: Booth, request: BoothRequest): BoothLine[] => {
   const speak = (who: Announcer, bank: Bank, seconds: number) =>
     say(booth, who, bank, pictureTokens(close, event, who), seconds, PRIORITY.setup);
 
-  const bothWrong = wrong(WALT) && wrong(JOSIE);
+  const bothWrong = wrong(WALT) && wrong(JIM);
   const chase = close.about === "chase";
   const ended = event.kind === "pitch" && event.result !== null;
   // Whoever had it wrong gets to answer for it.
   const opener =
     bothWrong || wrong(WALT)
-      ? JOSIE
-      : wrong(JOSIE) || (ended && !chase) || deck.roll("close:opener") < 0.55
+      ? JIM
+      : wrong(JIM) || (ended && !chase) || deck.roll("close:opener") < 0.55
         ? WALT
-        : JOSIE;
+        : JIM;
   const answerer = other(opener);
   const right = close.called === close.truth;
   const pictureFor = (who: Announcer): Bank => {
@@ -207,10 +216,10 @@ export const wantsRemark = (
   { close, shownAgain }: BoothRequest,
 ): Announcer | null => {
   if (!close || shownAgain || close.about === "chase") return null;
-  const [walt, josie] = [doubts(close, WALT), doubts(close, JOSIE)];
-  if (deck.roll("close:remark") > (walt || josie ? REMARK.doubted : REMARK.agreed)) return null;
-  if (walt !== josie) return walt ? WALT : JOSIE;
-  return deck.roll("close:who") < 0.35 ? WALT : JOSIE;
+  const [walt, jim] = [doubts(close, WALT), doubts(close, JIM)];
+  if (deck.roll("close:remark") > (walt || jim ? REMARK.doubted : REMARK.agreed)) return null;
+  if (walt !== jim) return walt ? WALT : JIM;
+  return deck.roll("close:who") < 0.35 ? WALT : JIM;
 };
 
 export const remark = (

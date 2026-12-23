@@ -51,6 +51,7 @@ export function useCareerStatsData() {
   const selectedTeamId = routeTeamId ?? "";
 
   const [teamsWithHistory, setTeamsWithHistory] = React.useState<string[]>([]);
+  const [historyKnown, setHistoryKnown] = React.useState(false);
   const [answer, setAnswer] = React.useState<TeamCareer | null>(null);
 
   const selectableTeamIds = React.useMemo<string[]>(() => {
@@ -78,10 +79,12 @@ export function useCareerStatsData() {
             ids.add(row.awayTeamId);
           }
           setTeamsWithHistory(Array.from(ids));
+          setHistoryKnown(true);
         });
       })
       .catch((err) => {
         appLog.error("[useCareerStatsData] Failed to subscribe to completedGames:", err);
+        if (!cancelled) setHistoryKnown(true);
       });
 
     return () => {
@@ -98,12 +101,14 @@ export function useCareerStatsData() {
     navigate(`/stats/${encodeURIComponent(id)}`);
   };
 
-  // When there's no teamId in the URL yet and teams are available, redirect to the first team.
+  // With no team in the URL yet, open the first one that has played: the others have nothing to show.
   React.useEffect(() => {
     if (selectedTeamId) picked.current = false;
-    if (teamsLoading || selectableTeamIds.length === 0 || selectedTeamId || picked.current) return;
-    navigate(`/stats/${selectableTeamIds[0]}`, { replace: true });
-  }, [teamsLoading, selectableTeamIds, selectedTeamId, navigate]);
+    if (teamsLoading || !historyKnown || selectableTeamIds.length === 0) return;
+    if (selectedTeamId || picked.current) return;
+    const first = selectableTeamIds.find((id) => teamsWithHistory.includes(id));
+    navigate(`/stats/${first ?? selectableTeamIds[0]}`, { replace: true });
+  }, [teamsLoading, historyKnown, teamsWithHistory, selectableTeamIds, selectedTeamId, navigate]);
 
   // Loaded again when a game ends or arrives by import. The old numbers stay until then.
   React.useEffect(() => {

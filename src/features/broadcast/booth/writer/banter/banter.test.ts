@@ -68,7 +68,7 @@ describe("the banter script", () => {
   });
 
   it.each([
-    ["HAROLD: Hi.", /start with WALT: or JOSIE:/],
+    ["HAROLD: Hi.", /start with WALT: or JIM:/],
     ["WALT: {~Hi|Hello}.", /changes as it plays/],
     ["WALT: Hi. # furious", /not a mood/],
     ["", /nobody says anything/],
@@ -106,7 +106,7 @@ describe("as real ink", () => {
       story.ChoosePathString(id);
       const heard: string[] = [];
       while (story.canContinue) heard.push(story.Continue()!.trim());
-      const written = lines.map((l) => `${l.speaker === "color" ? "JOSIE" : "WALT"}: ${l.text}`);
+      const written = lines.map((l) => `${l.speaker === "color" ? "JIM" : "WALT"}: ${l.text}`);
       expect(heard, id).toEqual(written);
     }
   });

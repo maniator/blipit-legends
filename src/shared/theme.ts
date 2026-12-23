@@ -38,7 +38,6 @@ export const theme = {
     borderLog: "#333333",
     borderDarkest: "#222222",
     borderMid: "#444444",
-    borderGameError: "#884e4e",
     borderGameSection: "#2a2a2a",
     borderLineScore: "#0f413c",
     borderLineScoreCell: "#0a2a26",
@@ -270,6 +269,9 @@ export const theme = {
     countdownLabel: "52px",
     /** Bottom-safe-area offset used in page/home containers to clear the nav bar. */
     bottomBar: "80px",
+    /** Height of the volume bar at the bottom of every page outside a game. */
+    volumeBar: "44px",
+    strategyPicker: "480px",
     /** Minimum height for the import/export paste textarea. */
     pasteTextarea: "80px",
     /** Home-screen logo width: desktop, short desktop windows, phones. */

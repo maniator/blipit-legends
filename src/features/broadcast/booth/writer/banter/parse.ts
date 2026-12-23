@@ -56,7 +56,7 @@ export interface Exchange {
 }
 
 const KNOT = /^={2,}\s*(\w+)\s*=*$/;
-const LINE = /^(WALT|JOSIE):\s*(.+)$/;
+const LINE = /^(WALT|JIM):\s*(.+)$/;
 const NAMES = /\{(batter|pitcher)\}/g;
 const isMoment = (word: string): word is Moment => (MOMENTS as readonly string[]).includes(word);
 const isEnergy = (word: string): word is Energy => word === "engaged" || word === "excited";
@@ -87,7 +87,7 @@ const readKnot = (id: string, rows: string[]): Exchange => {
       continue;
     }
     const spoken = LINE.exec(text);
-    if (!spoken) return fail(`"${row}" should start with WALT: or JOSIE:`);
+    if (!spoken) return fail(`"${row}" should start with WALT: or JIM:`);
     // Each line gets one recording, so its words may not change apart from a player's name.
     if (/[{}|]|<>/.test(spoken[2].replace(NAMES, "")))
       fail(`"${row}" changes as it plays; write a second exchange instead`);

@@ -96,13 +96,15 @@ export interface Run {
 /** Nobody who scores stops on the plate: on between the catcher and the umpire, slowing down. */
 export const PAST_HOME: [GroundPoint, GroundPoint] = [
   [1.9, 0.7],
-  [4.6, 1],
+  [6.6, 1.2],
 ];
 /** Back from there to the dugout on the other side, behind the umpire. */
 const BEHIND_UMPIRE: GroundPoint[] = [
   [4.4, 3.6],
   [0.4, 4.9],
 ];
+/** Seconds in which someone who scores standing up slows down past the plate: he turns first. */
+const OVER_PLATE = 1.95;
 /** Seconds after touching the plate that someone who scored turns for the dugout. */
 export const SCORED = 1.6;
 /**
@@ -173,6 +175,8 @@ const GOES_ROUND = 1.6;
 /** Runners swing wide before a bag, so a fielder this far from the line is in the way too. */
 const SWINGS_WIDE = 3.4;
 const BY_BAG = 2.5;
+/** The same from where he set off with a lead. */
+const AT_ONCE = 0.6;
 
 interface Leg {
   from: GroundPoint;
@@ -209,7 +213,8 @@ const goingRound = (
     gone += distance(from, to);
     const leg = { from, to, t0: at, t1: t0 + ((t1 - t0) * gone) / whole };
     const { ahead, aside, apart, metres, ux, uz } = meets(leg, spotAt);
-    if (ahead < BY_BAG || ahead > metres - BY_BAG || apart >= SWINGS_WIDE) return [to];
+    if (ahead < (i ? BY_BAG : AT_ONCE) || ahead > metres - BY_BAG || apart >= SWINGS_WIDE)
+      return [to];
     // The swing before a bag goes out to the right. Someone out there only has to be left there.
     const inTheSwing = aside <= -GOES_ROUND && i < way.length - 1;
     if (Math.abs(aside) >= GOES_ROUND && !inTheSwing) return [to];
@@ -247,7 +252,12 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
   if (finish === "score") {
     const [beside, onward] = PAST_HOME;
     actor.go({ t0: start, t1: arrive, via, from: speed, carry: true, onward: beside });
-    actor.go({ t0: arrive, t1: arrive + 1.7, via: [beside, onward], from: 6.4 });
+    actor.go({
+      t0: arrive,
+      t1: arrive + OVER_PLATE,
+      via: [beside, onward],
+      from: actor.speedAt(arrive - 0.02),
+    });
     return;
   }
   if (finish === "round") {
@@ -257,11 +267,17 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
   actor.go({ t0: start, t1: arrive, via, from: speed });
 };
 
-/** Metres a second on the way round with two outs, and the seconds lost getting up to it. */
-const FLAT_OUT = 7;
-const GETS_GOING = 0.35;
-/** Seconds after a catch that whoever is running sees it. */
+/** Metres a second on the way round with two outs, as on any hit, and the seconds to get to it. */
+const FLAT_OUT = 7.6;
+const GETS_GOING = 0.9;
+/** Metres covered in the first `seconds`: the same first steps however soon the ball is caught. */
+const coveredIn = (seconds: number): number =>
+  seconds < GETS_GOING
+    ? (FLAT_OUT * seconds * seconds) / (2 * GETS_GOING)
+    : FLAT_OUT * (seconds - GETS_GOING / 2);
+/** Seconds after a catch that whoever is running sees it, and how much longer some take. */
 const SEES_CATCH = 0.1;
+const SLOWER = 0.25;
 /** Seconds below which there is no time to get going. */
 const NO_TIME = 0.6;
 /** Metres from a bag within which nobody changes pace. */
@@ -285,7 +301,7 @@ export const runUntilGone = (
 ): { from: Bag; start: number; speed: number } | null => {
   const actor = draft.get(role);
   const bags = bagsBetween(from, 3);
-  let [here, left] = [actor.where(start).at, (gone - start - GETS_GOING) * FLAT_OUT];
+  let [here, left] = [actor.where(start).at, coveredIn(gone - start)];
   const via: GroundPoint[] = [];
   let until = gone;
   for (const bag of bags) {
@@ -303,6 +319,7 @@ export const runUntilGone = (
           ? goingRound(way, actor.where(start).at, { t0: start, t1: until, spotAt: around })
           : way,
         carry: true,
+        ramp: GETS_GOING,
         onward: to,
       });
       return { from: (bag - 1) as Bag, start: until, speed: actor.speedAt(until - 0.02) };
@@ -319,26 +336,29 @@ export const runUntilGone = (
 
 /**
  * With two out nobody waits for a catch. They run as if it were a hit or a home run until it is
- * made, and only then pull up.
+ * made, and only then pull up. Tells when somebody is over the plate by then.
  */
 export const runAnyway = (
   draft: ScriptDraft,
   role: ActorRole,
   { from, start, lands, around }: Omit<UntilGone, "gone"> & { lands: number },
-): void => {
-  const gone = lands + SEES_CATCH;
-  if (gone - start < NO_TIME) return;
+): number | null => {
+  const actor = draft.get(role);
+  const reaction = cosmeticFor(`pulls-up:${actor.track.playerId}:${lands.toFixed(2)}`).next();
+  const gone = lands + SEES_CATCH + reaction * SLOWER;
+  if (gone - start < NO_TIME) return null;
   const running = runUntilGone(draft, role, { from, start, gone, around });
   if (running) {
-    pullUp(draft.get(role), running.start);
-    return;
+    pullUp(actor, running.start);
+    return null;
   }
   const arrive = naturalArrival(from, 3, start - SETS_OFF);
-  runBases(draft, role, { from, to: 3, start, arrive, finish: "score" });
+  runBases(draft, role, { from, to: 3, start, arrive, finish: "score", around });
+  return arrive;
 };
 
 /** Where a runner who is staying pulls up: metres past the bag, and outside the line. */
-const TURN = { far: 6.5, wide: 0.3 };
+const TURN = { far: 8, wide: 0.4 };
 
 /**
  * Touches the bag on the run, makes a wide turn toward the next one and pulls up to read the
@@ -364,8 +384,7 @@ const roundBag = (
     t1: arrive + ROUNDING,
     via: [stop],
     behind,
-    from: 6.8,
-    then: "field_ready",
+    from: actor.speedAt(arrive - 0.02),
   });
 };
 
@@ -467,7 +486,7 @@ export const headIn = (
   const actor = draft.get(role);
   const { at } = actor.where(t);
   const door = by ? [by, ...wayHome(by, team, role)] : wayHome(at, team, role);
-  const round = at[0] > 1.5 && at[0] < 6 && at[1] > 0 && at[1] < 2 && door[0][0] < 0;
+  const round = at[0] > 1.5 && at[0] < 7.5 && at[1] > 0 && at[1] < 2 && door[0][0] < 0;
   const via = round ? [...BEHIND_UMPIRE, ...door] : door;
   const t1 = t + routeLength([at, ...via]) / (jog ? 3.6 : 2);
   actor.go({ t0: t, t1, via, from: actor.speedAt(t - 0.02) });

@@ -67,6 +67,17 @@ describe("PresentationProvider", () => {
     expect(result.current.gate?.ready).toBe(false);
   });
 
+  it("holds back the very first line of the play-by-play too", () => {
+    const { result } = setup(true);
+    const { source, show } = makeSource();
+    act(() => result.current.gate!.attach(source));
+    act(() => result.current.live.dispatch({ type: "intentional_walk" }));
+    expect(result.current.live.plays).toHaveLength(1);
+    expect(result.current.shown.plays).toEqual([]);
+    act(() => show({ revealedSeq: 1, settled: true }));
+    expect(result.current.shown.plays).toHaveLength(1);
+  });
+
   it("holds back the count, the log and the next pitch until the play is revealed", () => {
     const { result } = setup(true);
     const { source, show } = makeSource();

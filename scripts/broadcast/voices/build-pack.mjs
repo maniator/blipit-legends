@@ -20,7 +20,7 @@ const OUT = path.join(ROOT, "public/broadcast/voices");
 const CACHE = path.join(ROOT, "node_modules/.cache/broadcast-voices");
 
 /** Bump when any source or file name changes, so browsers fetch the new pack. */
-const VERSION = "1";
+const VERSION = "2";
 
 const SOURCES = [
   {
@@ -42,7 +42,7 @@ const SOURCES = [
     files: {
       "voices/am_fenrir.bin": "am_fenrir.bin",
       "voices/am_michael.bin": "am_michael.bin",
-      "voices/af_heart.bin": "af_heart.bin",
+      "voices/am_eric.bin": "am_eric.bin",
       LICENSE: "LICENSE-APACHE-2.0.txt",
     },
   },

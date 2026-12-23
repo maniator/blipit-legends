@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
+import type { JerseyFront } from "@storage/types";
+
 import { drawUniformLogos } from "./drawUniformLogos";
 
-const field = { primary: "#0a7f3c", secondary: "#c8102e" };
+const field = { primary: "#0a7f3c", secondary: "#c8102e", home: true };
 const logo = {
   id: "ct_a",
   name: "Foxes",
@@ -27,9 +29,31 @@ describe("drawUniformLogos", () => {
     expect(mascot).not.toContain(logo.colors.primary);
   });
 
-  it("draws nothing for a team that took its logo off the uniforms", async () => {
-    const plain = { ...logo, logo: { mascot: "fox", hiddenOnUniforms: true } as const };
-    expect(await drawUniformLogos({ ...field, logo: plain })).toBeNull();
+  it("draws only the front of the jersey for a team with plain caps and sleeves", async () => {
+    const hidden = { mascot: "fox", hiddenOnUniforms: true } as const;
+    expect(await drawUniformLogos({ ...field, logo: { ...logo, logo: hidden } })).toBeNull();
+    const jersey = { front: "bigMascot" } as const;
+    const drawings = await drawUniformLogos({ ...field, logo: { ...logo, logo: hidden, jersey } });
+    expect(drawings).toEqual({ chest: { size: "big", picture: expect.stringMatching(/^<svg /) } });
+  });
+
+  it("puts the hat logo on the chest, in the club's color on white and as on the cap away", async () => {
+    const home = (await drawUniformLogos({ ...field, logo }))!;
+    const road = (await drawUniformLogos({ ...field, home: false, logo }))!;
+    expect(home.chest!.size).toBe("small");
+    expect(road.chest).toEqual({ size: "small", picture: road.letter });
+    expect(home.letter).toBe(road.letter);
+    const lettering = (svg: string) => svg.includes(`fill="${field.primary}"`);
+    expect(lettering(home.chest!.picture)).toBe(true);
+    expect(lettering(road.chest!.picture)).toBe(false);
+  });
+
+  it("puts the picked mascot on the chest, or nothing for the short name", async () => {
+    const chestWith = async (front: JerseyFront) =>
+      (await drawUniformLogos({ ...field, logo: { ...logo, jersey: { front } } }))!.chest;
+    expect((await chestWith("smallMascot"))!.size).toBe("small");
+    expect((await chestWith("bigMascot"))!.size).toBe("big");
+    expect(await chestWith("shortName")).toBeUndefined();
   });
 
   it("draws nothing for a team that isn't saved", async () => {

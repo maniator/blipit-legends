@@ -20,6 +20,8 @@ export interface SeasonGameProgress extends Pick<LeftGame, "engineGame"> {
   stateSnapshot: StateSnapshot;
   /** The player went back to this save, so it takes the place of a game that was further. */
   chosen?: true;
+  /** When it was kept. Only for the old engine: the database knows it for the new one. */
+  updated?: number;
 }
 
 const KEY_PREFIX = "seasonGameInProgress:";
@@ -93,7 +95,8 @@ export const writeSeasonGameProgress = (progress: SeasonGameProgress): boolean =
   unwritten.delete(seasonGameId);
   try {
     moveSingleGame();
-    const note = isStillChosen(progress) ? { ...progress, chosen: true } : progress;
+    const note = isStillChosen(progress) ? { ...progress, chosen: true } : { ...progress };
+    if (!progress.engineGame) note.updated = Date.now();
     localStorage.setItem(KEY_PREFIX + seasonGameId, JSON.stringify(note));
     localStorage.setItem(LAST_GAME_KEY, seasonGameId);
     return true;
@@ -172,6 +175,14 @@ const liveEngineGames = async (db: BallgameDb): Promise<EngineGameRecord[]> =>
   (await findStoredDocs<EngineGameRecord>(db.engineGames, { status: "live" })).filter(
     ({ seasonGameId }) => seasonGameId !== "",
   );
+
+/** When each league game that was left before its end was last played, by its id. */
+export const keptSeasonGameTimes = async (db: BallgameDb): Promise<Map<string, number>> => {
+  const times = new Map<string, number>();
+  for (const id of keptSeasonGameIds()) times.set(id, readSeasonGameProgress(id)?.updated ?? 0);
+  for (const { id, updated } of await liveEngineGames(db)) times.set(id, updated);
+  return times;
+};
 
 const writeNoteOf = ({ id, body }: EngineGameRecord): void => {
   const { view, setup, seed, name = "", createdAt = 0 } = body.app;

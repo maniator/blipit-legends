@@ -23,7 +23,7 @@ export interface CloseLook {
   /** How far outside the zone, in half zones; negative inside it. */
   off: number;
   walt: Impression;
-  josie: Impression;
+  jim: Impression;
 }
 
 /** How far off the announcers' eyes are, in half zones. A plate umpire's are about 0.15. */
@@ -70,13 +70,13 @@ const judge = (event: PitchEvent): CloseLook | null => {
   const side = event.after.atBatPitches?.at(-1)?.batterSide === "L" ? "L" : "R";
   const vary = cosmeticFor(`close:${before.gameInstanceId ?? ""}:${seq}`);
   const sees = () => off + ((vary.next() + vary.next() + vary.next()) * 2 - 3) * EYE;
-  const [walt, josie] = [sees(), sees()];
+  const [walt, jim] = [sees(), sees()];
   const look = {
     truth: off > 0 ? "ball" : "strike",
     edge: edgeOf(spot, side),
     off,
     walt: impressionOf(walt),
-    josie: impressionOf(josie),
+    jim: impressionOf(jim),
   } as const;
 
   if (recorded.call === "swingingStrike")
@@ -87,8 +87,8 @@ const judge = (event: PitchEvent): CloseLook | null => {
   if (outcome === "intentional_walk" || off > FARTHEST) return null;
 
   const called = recorded.call === "ball" ? "ball" : "strike";
-  const doubted = [look.walt, look.josie].some((one) => one !== "unsure" && one !== called);
-  if (!doubted && Math.min(Math.abs(walt), Math.abs(josie)) > CLOSE) return null;
+  const doubted = [look.walt, look.jim].some((one) => one !== "unsure" && one !== called);
+  if (!doubted && Math.min(Math.abs(walt), Math.abs(jim)) > CLOSE) return null;
   const big =
     result !== null ||
     vary.chance(isTense(event) ? OFTEN.tense * (doubted ? 1 : 0.4) : OFTEN.usual);

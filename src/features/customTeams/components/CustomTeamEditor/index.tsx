@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { closestCenter, DndContext } from "@dnd-kit/core";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import { problemText } from "@feat/space/problemText";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { sendEvent } from "@shared/utils/analytics";
 import { teamColorsOf } from "@shared/utils/teamColors";
@@ -15,13 +16,27 @@ import {
   type EditorState,
   editorStateToCreateInput,
   initEditorState,
+  listEditorProblems,
   numberSharedWith,
-  validateEditorState,
 } from "./editorState";
+import { ErrorText } from "./ErrorText";
+import { forgetDraft, keepDraft, readDraft } from "./keptDraft";
 import { BenchFormSection, LineupFormSection, PitchersSection } from "./RosterSections";
-import { ButtonRow, CancelBtn, EditorContainer, EditorTitle, ErrorMsg, SaveBtn } from "./styles";
+import {
+  ButtonRow,
+  CancelBtn,
+  EditorContainer,
+  EditorTitle,
+  ErrorMsg,
+  FieldHint,
+  GenerateBtn,
+  KeptNote,
+  SaveBar,
+  SaveBtn,
+} from "./styles";
 import { TeamColorsSection } from "./TeamColorsSection";
 import { TeamInfoSection } from "./TeamInfoSection";
+import { TeamJerseySection } from "./TeamJerseySection";
 import { TeamLogoSection } from "./TeamLogoSection";
 import { useEditorDragHandlers } from "./useEditorDragHandlers";
 import type { PendingPlayerImport } from "./useImportPlayerFile";
@@ -32,37 +47,70 @@ type Props = {
   /** Existing team to edit. Undefined means create-new mode. */
   team?: TeamWithRoster;
   onSave: (id: string) => void;
+  /** The saved team changed while it is still open: an imported player is saved at once. */
+  onTeamChanged?: () => void;
   onCancel: () => void;
 };
 
 const saveErrorText = (error: unknown): string => {
   if (error instanceof CustomTeamLockedError)
-    return "This team is in an active season, so its roster can't change. To change only its colors or logo, reopen the team and pick them again.";
-  return error instanceof Error ? error.message : "Save failed.";
+    return "This team is in an active season, so its roster can't change. To change only its colors, logo or jersey, reopen the team and pick them again.";
+  return problemText(error, "Save failed.");
 };
 
 const rosterText = ({ lineup, bench, pitchers }: EditorState): string =>
   JSON.stringify([lineup, bench, pitchers]);
 
-const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCancel }) => {
-  const [state, dispatch] = React.useReducer(editorReducer, team, initEditorState);
-  const initialState = React.useRef(state);
+const draftText = (state: EditorState): string => {
+  const { name, abbreviation, city, colors, mascot, logoOnUniforms, jersey } = state;
+  return JSON.stringify([
+    [name, abbreviation, city, colors, mascot, logoOnUniforms, jersey],
+    rosterText(state),
+  ]);
+};
+
+const CustomTeamEditor: React.FunctionComponent<Props> = ({
+  team,
+  onSave,
+  onTeamChanged,
+  onCancel,
+}) => {
+  const [kept, setKept] = React.useState(() => readDraft(team?.id, team?.updatedAt));
+  const [savedState] = React.useState(() => initEditorState(team));
+  const [state, dispatch] = React.useReducer(editorReducer, kept?.state ?? savedState);
   const { createTeam, updateTeam, teams: allTeams } = useCustomTeams();
-  const errorRef = React.useRef<HTMLParagraphElement>(null);
+  const errorRef = React.useRef<HTMLDivElement>(null);
 
   // A new team gets its id up front, because its automatic colors come from it.
-  const [newTeamId] = React.useState(generateTeamId);
+  const [newTeamId] = React.useState(() => kept?.teamId ?? generateTeamId());
   const teamId = team?.id ?? newTeamId;
+  const editedId = team?.id;
+  // An import saves its player at once, and with it a new date.
+  const [savedAt, setSavedAt] = React.useState(team?.updatedAt);
+
+  // Saving updates the team before this closes, which must not bring the draft back.
+  const isSaved = React.useRef(false);
+  React.useEffect(() => {
+    if (isSaved.current) return;
+    // Looks at the content, so that opening a team, or undoing a change, keeps nothing.
+    if (draftText(state) === draftText(savedState)) forgetDraft(editedId);
+    else keepDraft(editedId, { teamId, savedAt, state });
+  }, [state, savedState, editedId, teamId, savedAt]);
+
+  const startOver = () => {
+    dispatch({ type: "RESET", state: savedState });
+    setKept(null);
+  };
 
   const isEditMode = !!team;
   const existingPlayerIds = React.useMemo(
     () =>
       new Set([
-        ...(team?.roster.lineup.map((p) => p.id) ?? []),
-        ...(team?.roster.bench?.map((p) => p.id) ?? []),
-        ...(team?.roster.pitchers.map((p) => p.id) ?? []),
+        ...savedState.lineup.map((p) => p.id),
+        ...savedState.bench.map((p) => p.id),
+        ...savedState.pitchers.map((p) => p.id),
       ]),
-    [team],
+    [savedState],
   );
 
   const savedNumbers = React.useMemo(
@@ -90,6 +138,13 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
 
   const handleExportPlayer = usePlayerExport();
 
+  const handleTeamSaved = React.useCallback(
+    (updatedAt: string) => {
+      setSavedAt(updatedAt);
+      onTeamChanged?.();
+    },
+    [onTeamChanged],
+  );
   const handleImportPlayerFile = useImportPlayerFile({
     teamId: team?.id,
     allTeams,
@@ -98,6 +153,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     pitchers: state.pitchers,
     dispatch,
     setPendingPlayerImport,
+    onTeamSaved: handleTeamSaved,
   });
 
   // Pre-bind per-section handlers; useMemo caches the curried function return values.
@@ -122,43 +178,52 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
   });
 
   const handleSave = async () => {
-    const saved = initialState.current;
+    const saved = savedState;
     const shown = teamColorsOf({ id: teamId, colors: state.colors });
     const before = teamColorsOf({ id: teamId, colors: saved.colors });
     const colorsChanged = shown.primary !== before.primary || shown.secondary !== before.secondary;
     const logoChanged =
       state.mascot !== saved.mascot || state.logoOnUniforms !== saved.logoOnUniforms;
+    const { jersey } = state;
+    const jerseyChanged =
+      jersey?.front !== saved.jersey?.front || jersey?.stripes !== saved.jersey?.stripes;
     // Compared by content, so an edit that was undone doesn't count. Adding a player always does:
     // removing an imported one again still has to reach the database.
     const rosterChanged = state.playerAdded || rosterText(state) !== rosterText(saved);
     // Saving looks alone leaves the roster out. A team in an active season, or an imported one
-    // with roster problems, can then still change its colors and logo.
-    const onlyLooks = isEditMode && (colorsChanged || logoChanged) && !rosterChanged;
-    const err = onlyLooks ? "" : validateEditorState(state);
-    if (err) {
-      dispatch({ type: "SET_ERROR", error: err });
+    // with roster problems, can then still change its colors, logo and jersey.
+    const onlyLooks =
+      isEditMode && (colorsChanged || logoChanged || jerseyChanged) && !rosterChanged;
+    const problems = onlyLooks ? [] : listEditorProblems(state);
+    if (problems.length > 0) {
+      dispatch({ type: "SET_ERROR", error: problems[0], problems });
       setTimeout(() => {
         errorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         errorRef.current?.focus();
       }, 0);
       return;
     }
+    isSaved.current = true;
     try {
       const input = editorStateToCreateInput(state);
       if (team) {
         await updateTeam(team.id, {
           ...(colorsChanged && { colors: input.colors }),
           ...(logoChanged && { logo: input.logo ?? null }),
+          ...(jerseyChanged && { jersey: input.jersey ?? null }),
           ...(!onlyLooks && { roster: input.roster }),
         });
+        forgetDraft(editedId);
         sendEvent("team_saved", { how: "edit" });
         onSave(team.id);
       } else {
         const id = await createTeam(input, { id: newTeamId });
+        forgetDraft(editedId);
         sendEvent("team_saved", { how: "new" });
         onSave(id);
       }
     } catch (e) {
+      isSaved.current = false;
       dispatch({ type: "SET_ERROR", error: saveErrorText(e) });
       setTimeout(() => {
         errorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -167,9 +232,24 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     }
   };
 
+  const problemCount = state.problems?.length ?? 0;
+
   return (
     <EditorContainer>
       <EditorTitle>{team ? "Edit Team" : "Create Team"}</EditorTitle>
+
+      {kept?.state === state && (
+        <KeptNote role="status" data-testid="custom-team-kept-draft">
+          <span>We kept the changes you hadn’t saved.</span>
+          <GenerateBtn
+            type="button"
+            onClick={startOver}
+            data-testid="custom-team-start-over-button"
+          >
+            {team ? "Undo them" : "Start over"}
+          </GenerateBtn>
+        </KeptNote>
+      )}
 
       <TeamInfoSection state={state} isEditMode={isEditMode} dispatch={dispatch} />
       <TeamColorsSection
@@ -178,6 +258,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
         state={state}
         dispatch={dispatch}
       />
+      <TeamJerseySection teamId={teamId} state={state} dispatch={dispatch} />
       <TeamLogoSection teamId={teamId} state={state} dispatch={dispatch} />
 
       {state.error && (
@@ -187,7 +268,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
           tabIndex={-1}
           data-testid="custom-team-editor-error-summary"
         >
-          {state.error}
+          <ErrorText state={state} />
         </ErrorMsg>
       )}
 
@@ -238,19 +319,38 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
         handlePitchersDragEnd={handlePitchersDragEnd}
       />
 
-      <ButtonRow>
-        <SaveBtn type="button" onClick={handleSave} data-testid="custom-team-save-button">
-          Save Team
-        </SaveBtn>
-        <CancelBtn type="button" onClick={onCancel} data-testid="custom-team-cancel-button">
-          Cancel
-        </CancelBtn>
-      </ButtonRow>
-      {state.error && (
-        <ErrorMsg role="presentation" aria-hidden="true" data-testid="custom-team-save-error-hint">
-          {state.error}
-        </ErrorMsg>
-      )}
+      <SaveBar>
+        {state.error && (
+          <ErrorMsg
+            role="presentation"
+            aria-hidden="true"
+            data-testid="custom-team-save-error-hint"
+          >
+            {state.error}
+            {problemCount > 1 && ` And ${problemCount - 1} more, listed above.`}
+          </ErrorMsg>
+        )}
+        {!isEditMode && (
+          <FieldHint data-testid="custom-team-lock-warning">
+            After saving, names, the city and players’ main ratings can’t change.
+          </FieldHint>
+        )}
+        <ButtonRow>
+          <SaveBtn type="button" onClick={handleSave} data-testid="custom-team-save-button">
+            Save Team
+          </SaveBtn>
+          <CancelBtn
+            type="button"
+            onClick={() => {
+              forgetDraft(editedId);
+              onCancel();
+            }}
+            data-testid="custom-team-cancel-button"
+          >
+            Cancel
+          </CancelBtn>
+        </ButtonRow>
+      </SaveBar>
     </EditorContainer>
   );
 };

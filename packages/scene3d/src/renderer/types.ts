@@ -1,4 +1,4 @@
-import type { TeamRecord } from "@blipit/league";
+import type { PlayerLook, TeamRecord } from "@blipit/league";
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
 import type { Vec3 } from "../field/geometry";
@@ -18,12 +18,12 @@ export interface TeamLook {
   home: boolean;
   /** Short text for the cap and chest. */
   abbreviation: string;
-  /** What the logo is drawn from. */
-  logo?: Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo">;
+  /** What the logo and the jersey are drawn from. */
+  logo?: Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo" | "jersey">;
 }
 
 export interface CharacterSpec {
-  /** Stable identity. Looks come from this, the body below and who the teammates are. */
+  /** Stable identity. Without a saved look, everything comes from this and who the teammates are. */
   id: string;
   /** Only here while things are made ready; not worth fetching a face for. */
   passing?: boolean;
@@ -130,19 +130,25 @@ export interface TeamRoster {
   bullpen?: readonly string[];
   /** Needed for the first picture. */
   playing: readonly string[];
+  /** Saved with the players. The others get a look that differs from these. */
+  looks?: Readonly<Record<string, PlayerLook>>;
 }
 
-/** A team's logos as SVG. */
+/** A team's logos as SVG. One that is missing isn't worn. */
 export interface TeamDrawings {
   /** Worn on the left sleeve. */
-  mascot: string;
-  /** Worn on the front of caps and batting helmets. */
-  letter: string;
+  mascot?: string;
+  /** Worn on the front of caps and batting helmets, in place of a plain letter. */
+  letter?: string;
+  /** Worn on the front of the jersey, in place of the abbreviation. */
+  chest?: { picture: string; size: ChestLogoSize };
 }
+/** A small logo sits over the heart; a big one fills the front. */
+export type ChestLogoSize = "small" | "big";
 
 /** Draws a team's logos in the colors it wears on the field. Null for a team that wears none. */
 export type DrawLogos = (
-  look: Pick<TeamLook, "logo" | "primary" | "secondary">,
+  look: Pick<TeamLook, "logo" | "primary" | "secondary" | "home">,
 ) => Promise<TeamDrawings | null>;
 
 export type LoadCharacterLibrary = (options: {

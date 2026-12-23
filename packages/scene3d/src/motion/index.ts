@@ -25,3 +25,4 @@ export {
 export { REST_SKELETON } from "./skeleton";
 export { jointsOf } from "./solver";
 export { solvePose } from "./solver";
+export { BLEND_SECONDS } from "./types";

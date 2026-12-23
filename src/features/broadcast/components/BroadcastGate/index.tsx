@@ -12,6 +12,8 @@ type Stage = typeof BroadcastStage;
 type Props = Omit<React.ComponentProps<Stage>, "savedLooks"> & {
   /** Ids of the two teams. */
   teams: readonly [string, string];
+  /** Ids of everyone on each side of this game. */
+  players?: readonly [readonly string[], readonly string[]];
 };
 
 /** Reports a crash of the 3D view and passes it on to whoever handles it. */
@@ -37,8 +39,8 @@ class ReportCrash extends React.Component<
  * Downloads the 3D view when it is first asked for. Unlike `React.lazy`, a failed download is
  * reported and can be tried again, so someone offline keeps their game in Classic.
  */
-const BroadcastGate: React.FunctionComponent<Props> = ({ teams, ...props }) => {
-  const savedLooks = useSavedLooks(teams);
+const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...props }) => {
+  const savedLooks = useSavedLooks(teams, players);
   const [Loaded, setLoaded] = React.useState<Stage | null>(null);
   const [{ watching }] = useBroadcastSettings();
   // Whoever turns the picture on later gets its code then.

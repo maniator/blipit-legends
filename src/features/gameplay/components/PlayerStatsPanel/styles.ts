@@ -35,13 +35,6 @@ export const DetailToggle = styled.button`
   }
 `;
 
-export const DetailEmptyState = styled.div`
-  color: ${({ theme }) => theme.colors.textDisabled};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  padding: ${({ theme }) => theme.spacing.sm} 0;
-  text-align: center;
-`;
-
 export const DetailPlayerName = styled.div`
   color: ${({ theme }) => theme.colors.textNav};
   font-weight: 700;

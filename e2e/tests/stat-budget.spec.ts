@@ -9,9 +9,14 @@
  * 5. Over-cap error message names the player and shows total / cap
  * 6. Mobile — stat counter is visible without horizontal scroll
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { resetAppState } from "../utils/helpers";
+
+const openFirstStats = async (page: Page, section: string) => {
+  const cards = page.getByTestId(`custom-team-${section}-section`);
+  await cards.getByTestId("custom-team-player-stats-toggle").first().click();
+};
 
 async function openCreateEditorWithDefaults(page: Parameters<typeof resetAppState>[0]) {
   await page.getByTestId("home-manage-teams-button").click();
@@ -20,6 +25,8 @@ async function openCreateEditorWithDefaults(page: Parameters<typeof resetAppStat
   await expect(page.getByTestId("custom-team-name-input")).toBeVisible({ timeout: 5_000 });
   await page.getByTestId("custom-team-regenerate-defaults-button").click();
   await expect(page.getByTestId("custom-team-name-input")).not.toHaveValue("", { timeout: 3_000 });
+  // Generated players keep their sliders closed until asked.
+  for (const section of ["lineup", "pitchers"]) await openFirstStats(page, section);
 }
 
 // ─── Generated defaults are savable ─────────────────────────────────────────

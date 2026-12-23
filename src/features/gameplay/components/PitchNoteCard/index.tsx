@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { HeadingRow } from "@feat/gameplay/components/Announcements/styles";
+import { HeadingRow } from "@feat/gameplay/components/PlayByPlay/styles";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { PitchNotesContext } from "@feat/gameplay/context/newEngine";
 import { isEngineTrial } from "@feat/gameplay/engineAdapter/switch";

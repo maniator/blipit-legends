@@ -1,8 +1,9 @@
 import type { BattedDirection, BoothBeat } from "@blipit/scene3d/timeline/types";
 import type { BoothRequest } from "@feat/broadcast/booth/types";
+import { significanceOf } from "@feat/broadcast/timeline/significance";
 import { directionOf } from "@feat/broadcast/timeline/toward";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
-import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 /** `quick` is for the Fast speed: only the call of a play, and only a short one. */
@@ -16,7 +17,12 @@ const SECONDS = {
   stretch: 6,
   half_break: 10,
   final: 14,
+  /** Jim's turn: a word on a play, or some talk between two pitches. */
+  aftermath: 6,
+  between_pitches: 12,
 } as const;
+/** How much a play has to mean before there is more to say about it than the call. */
+const WORTH_TALK = 0.25;
 /** Who scored, and what that does to the score. */
 const SCORING_SECONDS = 8;
 const QUICK_SECONDS = 2.6;
@@ -32,7 +38,14 @@ const request = (
   beat: BoothBeat,
   event: PlayEvent,
   { presented, available }: { presented: State; available: number },
-): BoothRequest => ({ beat, event, presented, available, style: "radio", significance: 0 });
+): BoothRequest => ({
+  beat,
+  event,
+  presented,
+  available,
+  style: "radio",
+  significance: significanceOf(event),
+});
 
 /** The first words of a game, or of the part of it that is left to play. */
 export const openingRequests = (event: PlayEvent): BoothRequest[] => {
@@ -47,6 +60,12 @@ export const openingRequests = (event: PlayEvent): BoothRequest[] => {
 const isCalledOffTheBat = ({ contact, result }: PitchEvent): boolean =>
   contact !== null && result !== null && !(result === "ground_out" && contact === "line_drive");
 
+/** Whether Jim gets a turn of his own. The calls of a run already make room for him. */
+const hasReaction = (event: PitchEvent | StealEvent): boolean =>
+  (event.kind === "steal" || event.result !== null) &&
+  (event.runs === 0 || (event.kind === "pitch" && event.result === "homerun")) &&
+  significanceOf(event) >= WORTH_TALK;
+
 /** What there is to say once this has happened, in order. */
 export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothRequest[] => {
   const { before, after } = event;
@@ -55,7 +74,8 @@ export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothReque
   const at = (beat: keyof typeof SECONDS, available: number = SECONDS[beat]): BoothRequest => ({
     ...request(beat, event, { presented: beat === "contact" ? before : after, available }),
     // On the radio the number of outs is told with every hitter, also right after the play told it.
-    ...(beat === "matchup" && { style: "television" }),
+    // And there they talk between most pitches, where here the next one has to wait for it.
+    ...((beat === "matchup" || beat === "between_pitches") && { style: "television" }),
     ...(ball && { ball }),
   });
   if (event.kind === "pinch_hitter") return quick ? [] : [at("result"), at("matchup")];
@@ -74,6 +94,7 @@ export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothReque
       ...at("result", runs > 0 ? SCORING_SECONDS : SECONDS.result),
       outsFollow: introduces && after.baseLayout.some(Boolean),
     },
+    ...(hasReaction(event) ? [at("aftermath")] : []),
   ];
   if (endsGame) return [...calls, at("final")];
   // The break ends with who comes to bat.
@@ -82,5 +103,6 @@ export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothReque
     return [...calls, ...(isStretch ? [at("stretch")] : []), at("half_break")];
   }
   // A runner thrown out leaves the same hitter at the plate.
-  return introduces ? [...calls, at("matchup")] : calls;
+  if (introduces) return [...calls, at("matchup")];
+  return isPlay ? calls : [...calls, at("between_pitches")];
 };

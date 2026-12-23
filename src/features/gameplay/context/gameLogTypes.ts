@@ -97,3 +97,15 @@ export type PitcherLogEntry = {
   unearnedRuns?: number;
   homersAllowed: number;
 };
+
+/** One line of the play-by-play: a finished turn at bat, a steal, a run or a new player. */
+export interface PlayLine {
+  inning: number;
+  /** 0 = top (away bats), 1 = bottom (home bats). */
+  half: 0 | 1;
+  /** The scorer's short form, such as "1B" or "K". */
+  tag: string;
+  /** Who did what, by name, without a full stop. */
+  text: string;
+  runs: number;
+}

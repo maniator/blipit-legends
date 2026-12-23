@@ -86,12 +86,14 @@ describe("CareerStatsPage", () => {
       expect(await screen.findByTestId("career-stats-no-teams")).toBeInTheDocument();
     });
 
-    it("says so when the team hasn't played, with nothing to pick", async () => {
-      open();
+    it("offers a game when the team hasn't played, with no zeros and nothing to pick", async () => {
+      const router = open();
       expect(await screen.findByTestId("career-stats-empty-no-games")).toBeInTheDocument();
-      expect(screen.getByTestId("team-summary-section")).toBeInTheDocument();
+      expect(screen.queryByTestId("team-summary-section")).not.toBeInTheDocument();
       expect(screen.queryByTestId("season-by-season")).not.toBeInTheDocument();
       expect(screen.queryByTestId("career-games-select")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Play a game" }));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/exhibition/new"));
     });
 
     it("stays usable when the database can't be read", async () => {
@@ -112,6 +114,13 @@ describe("CareerStatsPage", () => {
     await router.navigate("/stats/us");
     fireEvent.click(await screen.findByRole("button", { name: /back/i }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
+  it("opens on a team that has played", async () => {
+    haveTeams(team("a_new", "Newcomers"), team("us", "Nibblers"));
+    await addGame(db, { id: "game_1", home: "us", away: "Mets" });
+    const router = open("/stats");
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/stats\/(us|Mets)$/));
   });
 
   it("offers teams that are only in the history", async () => {

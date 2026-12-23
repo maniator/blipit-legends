@@ -4,6 +4,7 @@ import type { PlayAheadProgress } from "@feat/league/storage/leagueStore";
 import { playAhead } from "@feat/league/storage/leagueStore";
 import { GameActionBtn } from "@feat/leagues/components/styles";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
+import { problemText } from "@feat/space/problemText";
 import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
 
@@ -110,7 +111,7 @@ const SkipAhead: React.FunctionComponent<Props> = ({
       setResult(`${verb} ${countGames(gamesSimulated)}.`);
     } catch (err: unknown) {
       appLog.error("[SkipAhead] could not play on:", err);
-      setError(err instanceof Error ? err.message : "Unable to simulate games. Please try again.");
+      setError(problemText(err, "Unable to simulate games. Please try again."));
     } finally {
       runRef.current = null;
       setIsPlaying(false);
