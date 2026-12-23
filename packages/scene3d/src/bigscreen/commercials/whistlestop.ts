@@ -193,7 +193,7 @@ export const drawWhistlestop: Commercial = (stage, time, beats) => {
   const { g, wide } = stage;
   const { asks, answers, punch } = beats;
   stand(stage);
-  const pour = ramp(time, 1.3, 2.5);
+  const pour = ramp(time, 2.2, 3.3);
   const arrival = smooth(ramp(time, asks, asks + 0.7));
   const serve = smooth(ramp(time, answers, answers + 0.7));
   const turning = smooth(ramp(time, punch - 0.15, punch + 0.4));
@@ -206,7 +206,7 @@ export const drawWhistlestop: Commercial = (stage, time, beats) => {
   counter(stage);
   lunch(g, TRAY + serve * 30, { mustard: pour, ketchup: ramp(time, answers + 0.5, punch - 0.2) });
   if (time < asks) {
-    const tip = ramp(time, 0.9, 1.3) * (1 - ramp(time, 2.5, 2.8));
+    const tip = ramp(time, 1.8, 2.2) * (1 - ramp(time, 3.3, 3.6));
     // Over the sausage, following its own squiggle.
     const x = TRAY + 150 - tip * 40 - pour * tip * 10;
     const at = -88 + 176 * pour;
@@ -229,7 +229,7 @@ export const drawWhistlestop: Commercial = (stage, time, beats) => {
   }
   const white = place(wide, "#ffffff");
   const yellow = place(wide, MUSTARD);
-  if (time < asks) words(stage, ["MUSTARD", "ENCOURAGED"], time - 1.3, yellow);
+  if (time < asks) words(stage, ["MUSTARD", "ENCOURAGED"], time - 2.2, yellow);
   else if (time < answers)
     words(stage, ["KETCHUP?"], time - asks - 0.3, place(wide, "#ffffff", 100));
   else if (time < punch) words(stage, ["WE'LL", "SERVE YOU."], time - answers, white);

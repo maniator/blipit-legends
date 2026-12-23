@@ -68,6 +68,16 @@ const COMMERCIALS: Record<Sponsor, Commercial> = {
   your_ad_here: drawYourAdHere,
 };
 
+/** When each one's lines begin as the announcers recorded them, for a screen that nobody cues. */
+export const RECORDED: Record<Sponsor, Beats> = {
+  whistlestop: { asks: 3.9, answers: 4.9, punch: 6.8 },
+  brightwater: { asks: 2.75, answers: 4.3, punch: 4.5 },
+  kestrel: { asks: 2.75, answers: 3.7, punch: 3.9 },
+  verticopolis: { asks: 4, answers: 5.75, punch: 6.6 },
+  gumlark: { asks: 2.9, answers: 4.1, punch: 5 },
+  your_ad_here: { asks: 2.2, answers: 3.3, punch: 3.5 },
+};
+
 /** Draws one moment of a sponsor's joke commercial over the whole canvas. */
 export const drawCommercial = (
   g: CanvasRenderingContext2D,

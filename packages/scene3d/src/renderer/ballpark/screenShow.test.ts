@@ -207,7 +207,7 @@ describe("the joke commercials", () => {
     expect(up.at(0)).toBe("break");
     expect(up.at(-1)).toBe("break");
     const seconds = up.filter((kind) => kind === "commercial").length / 10;
-    expect(seconds).toBeGreaterThan(8);
+    expect(seconds).toBeGreaterThan(6);
     expect(seconds).toBeLessThan(11);
   });
 

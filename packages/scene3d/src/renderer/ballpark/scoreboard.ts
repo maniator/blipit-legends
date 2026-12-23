@@ -29,7 +29,7 @@ const RATE = 12;
 /** A commercial is short and seldom, so a computer can afford it smoother. */
 const AD_RATE = 24;
 /** The moment of a commercial that viewers who want less movement see. */
-const AD_STILL = 2.8;
+const AD_STILL = 3.8;
 /** Seconds a batter's card is up before a live picture may take its place. */
 const CARD_SECONDS = 7;
 

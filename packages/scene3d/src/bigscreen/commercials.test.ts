@@ -1,14 +1,17 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SPONSORS } from "../timeline/commercials";
-import { drawCommercial } from ".";
+import { drawCommercial, RECORDED } from ".";
 import { recorder } from "./recorder.testHelper";
 
-const BEATS = { asks: 3, answers: 4.6, punch: 5.9 };
 /** Waiting for a voice: nobody has asked yet. */
 const UNASKED = { asks: Infinity, answers: Infinity, punch: Infinity };
 
-const callsAt = (sponsor: (typeof SPONSORS)[number], time: number, beats = BEATS): string[] => {
+const callsAt = (
+  sponsor: (typeof SPONSORS)[number],
+  time: number,
+  beats = RECORDED[sponsor],
+): string[] => {
   const { g, calls, depth } = recorder();
   drawCommercial(g, sponsor, { width: 1024, height: 576, time, beats });
   expect(depth()).toBe(0);
@@ -55,16 +58,16 @@ describe("the joke commercials", () => {
 
   it.each(SPONSORS)("keeps the joke of %s until the answer", (sponsor) => {
     const { joke } = TOLD[sponsor];
-    for (let time = 0; time < BEATS.answers; time += 0.1)
+    for (let time = 0; time < RECORDED[sponsor].answers; time += 0.1)
       expect(textsAt(sponsor, time)).not.toContain(joke);
     for (let time = 0; time < 14; time += 0.5)
       expect(textsAt(sponsor, time, { ...UNASKED, asks: 3 })).not.toContain(joke);
-    expect(textsAt(sponsor, BEATS.punch + 1)).toContain(joke);
+    expect(textsAt(sponsor, RECORDED[sponsor].punch + 1)).toContain(joke);
   });
 
   it("draws nothing on a screen without a size", () => {
     const { g, calls } = recorder();
-    drawCommercial(g, "kestrel", { width: 0, height: 0, time: 1, beats: BEATS });
+    drawCommercial(g, "kestrel", { width: 0, height: 0, time: 1, beats: RECORDED.kestrel });
     expect(calls).toEqual([]);
   });
 });

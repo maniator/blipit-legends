@@ -1,4 +1,4 @@
-import { type Beats, showFor, type ShowKind } from "../../bigscreen";
+import { type Beats, RECORDED, showFor, type ShowKind } from "../../bigscreen";
 import type { Sponsor } from "../../timeline/commercials";
 import type { BoardStats, ScoreboardFeed } from "../types";
 import { pick, seedOf } from "./variety";
@@ -38,10 +38,8 @@ const SHOUT_SECONDS: Record<Shout, number> = {
 const NOISE_SECONDS = 7;
 /** Seconds of score before a show, and of the show, that fit in a break. Fast games have no time. */
 const BREAKS = { realistic: { score: 5, show: 16 }, brisk: { score: 3.5, show: 8 } } as const;
-/** The screen's own time for a commercial that nobody reads aloud. */
-const UNREAD: Beats = { asks: 3, answers: 4.6, punch: 5.9 };
-/** Seconds of score before an unread one, how long the last picture stays, and the joke's place in the answer. */
-const AD = { score: 2, hold: 3.6, punch: 1.3 } as const;
+/** Seconds of score before a commercial that nobody cues, and how long its last picture stays. */
+const AD = { score: 2, hold: 3.6 } as const;
 /** A voice that falls silent halfway does not keep the screen longer than this. */
 const LONGEST_AD = 16;
 
@@ -144,10 +142,11 @@ export const createProgramme = (): Programme => {
       if (!commercial || commercialLine !== undefined) return;
       // A strikeout that ends the half is celebrated first, and may leave too little time.
       const since = Math.max(now + AD.score, special?.until ?? 0);
-      const until = since + UNREAD.punch + AD.hold;
+      const beats = RECORDED[commercial];
+      const until = since + beats.punch + AD.hold;
       const { score, show: seconds } = BREAKS[pacing];
       if (until > now + score + seconds) return;
-      ad = { page: { kind: "commercial", sponsor: commercial, beats: UNREAD }, since, until };
+      ad = { page: { kind: "commercial", sponsor: commercial, beats }, since, until };
       return;
     }
     const { score, show: seconds } = BREAKS[pacing];
@@ -179,12 +178,14 @@ export const createProgramme = (): Programme => {
     }
     if (!ad) return;
     const t = now - ad.since;
-    const { beats } = ad.page;
+    const { beats, sponsor } = ad.page;
+    const { answers, punch } = RECORDED[sponsor];
+    const joke = t + punch - answers;
     const heard =
       line === 1
         ? { ...beats, asks: t }
-        : { asks: Math.min(beats.asks, t), answers: t, punch: t + AD.punch };
-    const until = line === 1 ? ad.until : now + AD.punch + AD.hold;
+        : { asks: Math.min(beats.asks, t), answers: t, punch: joke };
+    const until = line === 1 ? ad.until : ad.since + joke + AD.hold;
     ad = { ...ad, page: { ...ad.page, beats: heard }, until };
   };
 
