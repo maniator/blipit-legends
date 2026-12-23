@@ -45,8 +45,40 @@ export const openRoster = async (page: Page): Promise<Locator> => {
   const lineup = page.getByTestId("custom-team-lineup-section");
   const step = page.getByTestId("team-step-players");
   const card = page.getByTestId("team-card-lineup");
-  await expect(lineup.or(step).or(card).first()).toBeVisible({ timeout: 15_000 });
-  if (!(await lineup.isVisible())) await step.or(card).click();
+
+  const waitAFrame = async () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => resolve());
+        }),
+    );
+
+  if (await lineup.isVisible()) return lineup;
+
+  const done = page.getByTestId("custom-team-player-done");
+  if (await done.isVisible()) {
+    await page.goBack();
+    await expect(lineup).toBeVisible({ timeout: 15_000 });
+    return lineup;
+  }
+
+  if (await step.isVisible()) {
+    await step.click();
+  } else if (await card.isVisible()) {
+    await card.click();
+  } else {
+    const next = page.getByTestId("custom-team-next-step");
+    for (let i = 0; i < 3 && !(await lineup.isVisible()); i++) {
+      if (await next.isVisible()) await next.click();
+      await waitAFrame();
+      if (await step.isVisible()) {
+        await step.click();
+        break;
+      }
+    }
+  }
+
   // The first 3D picture can hold the page up for seconds where there is no graphics card.
   await expect(lineup).toBeVisible({ timeout: 15_000 });
   return lineup;

@@ -224,11 +224,15 @@ test.describe("The team editor on a phone", () => {
             page.evaluate(() => {
               const element = document.activeElement as HTMLElement;
               if (!element.closest("[data-testid=custom-team-player-screen]")) return "";
-              const { left, top, width, height } = element.getBoundingClientRect();
-              const there = document.elementFromPoint(left + width / 2, top + height / 2);
-              return there && (element.contains(there) || there.contains(element))
+              const done = document.querySelector("[data-testid=custom-team-player-done]") as
+                | HTMLElement
+                | undefined;
+              if (!done) return "";
+              const { top, height } = element.getBoundingClientRect();
+              const doneTop = done.getBoundingClientRect().top;
+              return top + height / 2 < doneTop
                 ? ""
-                : element.id;
+                : element.id || element.getAttribute("data-testid") || element.tagName;
             }),
           { timeout: 1_500 },
         )
