@@ -39,6 +39,8 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     strategy:
       fail-fast: false
+      # A pull request leaves out the Pixel 5 and the iPhone 15 Pro Max, whose screens are nearly the
+      # same size as those of the Pixel 7 and the iPhone 15. They run after the merge, on master.
       matrix:
         include:
           # Chromium shard 1: determinism + desktop + Pixel devices
@@ -50,7 +52,7 @@ jobs:
               --project=new-engine
               --project=desktop
               --project=pixel-7
-              --project=pixel-5
+              ${{ github.event_name != 'pull_request' && '--project=pixel-5' || '' }}
             grepInvert: --grep-invert "@league"
           # Chromium shard 2: determinism + desktop + Pixel devices
           - browser: chromium
@@ -61,7 +63,7 @@ jobs:
               --project=new-engine
               --project=desktop
               --project=pixel-7
-              --project=pixel-5
+              ${{ github.event_name != 'pull_request' && '--project=pixel-5' || '' }}
             grepInvert: --grep-invert "@league"
           # Chromium shard 3: determinism + desktop + Pixel devices
           - browser: chromium
@@ -72,7 +74,7 @@ jobs:
               --project=new-engine
               --project=desktop
               --project=pixel-7
-              --project=pixel-5
+              ${{ github.event_name != 'pull_request' && '--project=pixel-5' || '' }}
             grepInvert: --grep-invert "@league"
           # WebKit shard 1: tablet + iPhone devices
           - browser: webkit
@@ -80,7 +82,7 @@ jobs:
             shardTotal: 3
             projects: >-
               --project=tablet
-              --project=iphone-15-pro-max
+              ${{ github.event_name != 'pull_request' && '--project=iphone-15-pro-max' || '' }}
               --project=iphone-15
             grepInvert: --grep-invert "@league"
           # WebKit shard 2: tablet + iPhone devices
@@ -89,7 +91,7 @@ jobs:
             shardTotal: 3
             projects: >-
               --project=tablet
-              --project=iphone-15-pro-max
+              ${{ github.event_name != 'pull_request' && '--project=iphone-15-pro-max' || '' }}
               --project=iphone-15
             grepInvert: --grep-invert "@league"
           # WebKit shard 3: tablet + iPhone devices
@@ -98,7 +100,7 @@ jobs:
             shardTotal: 3
             projects: >-
               --project=tablet
-              --project=iphone-15-pro-max
+              ${{ github.event_name != 'pull_request' && '--project=iphone-15-pro-max' || '' }}
               --project=iphone-15
             grepInvert: --grep-invert "@league"
           # League shard: runs only @league-tagged tests on desktop chromium

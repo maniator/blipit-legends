@@ -156,6 +156,8 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 2. `node scripts/browser-tests.mjs 1/3 …` — runs a part of all projects except `broadcast` headlessly (browser binaries pre-installed in the container). It deals the tests out one by one, because Playwright's own `--shard` puts all the slow ones together
 3. Uploads `playwright-report/` + `test-results/` as artifacts on failure
 
+A pull request leaves out the projects `pixel-5` and `iphone-15-pro-max`, whose screens are nearly the same size as those of `pixel-7` and `iphone-15`. They run on `master` after the merge, and when the workflow is started by hand, so look at that run on `master` too.
+
 A video is recorded only when a failed test runs again: recording them all took a third of the time. The first failure leaves a screenshot, the second try a trace and a video.
 
 `.github/workflows/ci.yml` runs the app's unit tests in four parts at once (`scripts/unit-tests.mjs`). The part `counted` holds the total to the coverage limits. The other three share the long files, which play and film complete games in 3D: counting coverage makes those take nearly twice as long, and the limits hold without them. So `yarn test:coverage` shows a little more than CI counts; `node scripts/unit-tests.mjs counted` shows the same. `scripts/long-unit-tests.json` lists them with their seconds. Add a new test file there once it takes more than about 20 seconds with coverage, and correct the numbers when one of the parts takes much longer than the others. Forgetting it does no harm: a file that isn't listed runs in `counted`.

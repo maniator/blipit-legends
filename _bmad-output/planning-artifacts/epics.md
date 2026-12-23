@@ -1388,6 +1388,7 @@ The owner on 2026-12-22, about the code moving into packages: "And then we can h
 The owner on 2026-12-22, about the checks on GitHub: "because this is ridiculous, it's so slow."
 
 - **Done when:** The checks of a full run take clearly less machine time, and the slowest one is no longer about twice as long as the others. No test is dropped, no check stops being required, and the coverage limits stay.
+- **Decided by the owner on 2026-12-22:** The Pixel 5 and the iPhone 15 Pro Max run only on `master`, after a merge.
 - **Depends on:** 22.15
 - **Pull request:** [#514](https://github.com/gumlark/blipit-legends/pull/514)
 

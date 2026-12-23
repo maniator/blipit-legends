@@ -76,6 +76,8 @@ The `playwright-e2e` workflow runs **7 parallel jobs**:
 | webkit-shard-1, 2, 3   | WebKit   | tablet, iphone-15-pro-max, iphone-15   | 1/3 to 3/3 |
 | league-shard-1         | Chromium | desktop, `@league` tests only          | 1/1        |
 
+On a pull request, `pixel-5` and `iphone-15-pro-max` are left out. They run on `master` after the merge.
+
 Each shard uploads a **blob report** artifact. After all shards complete, a
 `merge-reports` job merges them into a single HTML report (`playwright-report-merged`
 artifact, 14-day retention).

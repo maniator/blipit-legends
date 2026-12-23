@@ -52,6 +52,8 @@ Use the following pattern for all `docker run` invocations. The `n 24` step inst
 ```bash
 # Run all E2E tests using shards — mirrors the CI playwright-e2e.yml workflow exactly.
 # The 3D specs run apart from these, in playwright-3d.yml: --project=broadcast --workers=2.
+# On a pull request CI leaves out --project=pixel-5 and --project=iphone-15-pro-max: do the same
+# to get the same parts.
 # CI runs 6 parallel jobs (3 Chromium + 3 WebKit shards); run them sequentially here.
 # Build once, then run each shard. `scripts/browser-tests.mjs N/3` deals the tests out evenly.
 
