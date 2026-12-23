@@ -260,20 +260,11 @@ export const carryOverGame = (game: ResumableGame): Promise<ResumableGame | null
     return moved;
   });
 
-/** A game saved so shortly ago may still be on in a tab with an older version of the app. */
-const LEFT_ALONE_MS = 10 * 60_000;
-
-/** Moves all games that nobody is playing. The others are moved when they are opened. */
+/** Moves every unfinished game of the earlier engine, including in-progress league games. The one open in this tab is moved when it is opened. */
 export const carryOverAll = async (): Promise<void> => {
   const db = await getDb();
   const saves = await findStoredDocs<SaveRecord>(db.saves, {});
-  const idle = saves.filter(
-    (save) =>
-      Date.now() - save.updatedAt > LEFT_ALONE_MS &&
-      save.id !== readLeftGame()?.id &&
-      // It may still go on as the league game it was saved in. That is asked when it is opened.
-      leagueGameIdOfSave(save) === null,
-  );
+  const idle = saves.filter((save) => save.id !== readLeftGame()?.id);
   // Of two saves of one game, the one that is further keeps the game's id.
   const moves = idle
     .sort((a, b) => b.progressIdx - a.progressIdx)
@@ -284,6 +275,21 @@ export const carryOverAll = async (): Promise<void> => {
       move: async () => {
         const kept = readSeasonGameProgress(id);
         if (!kept || kept.engineGame || !(await isSeasonGameOpen(id))) return undefined;
+        return moveLeagueGame(db, kept);
+      },
+    });
+  }
+  // In-progress league games that are only in the database (no local note yet).
+  const inProgress = await findStoredDocs<{ id: string; status: string }>(db.seasonGames, {
+    status: "in_progress",
+  });
+  for (const { id } of inProgress) {
+    if (moves.some((m) => m.id === id)) continue;
+    moves.push({
+      id,
+      move: async () => {
+        const kept = readSeasonGameProgress(id);
+        if (!kept || kept.engineGame) return undefined;
         return moveLeagueGame(db, kept);
       },
     });

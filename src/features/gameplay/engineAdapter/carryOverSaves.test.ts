@@ -262,10 +262,10 @@ describe("old saves, when the app has been updated", () => {
     expect(await SaveStore.listSaves()).toEqual([]);
   });
 
-  it("wait while another tab may still be playing them", async () => {
+  it("moves a save that was updated just now", async () => {
     await put(saveOf("save_now", stateAt(0.4), { updatedAt: Date.now() }));
     await carryOverAll();
-    expect(await isOldSaveThere("save_now")).toBe(true);
+    expect(await isOldSaveThere("save_now")).toBe(false);
   });
 });
 
