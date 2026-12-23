@@ -48,7 +48,7 @@ export const BALL = [
   "Didn't get the call. {count}.",
   "{batter} lays off. {count}.",
   "{ifHigh}Too high with the {pitch}. {count}.",
-  "{ifLow}{pitch} in the dirt, {count}.",
+  "{ifDirt}{pitch} in the dirt, {count}.",
   "Good take by {batter}. {count}.",
   "{batter} wasn't fooled by the {pitch}. {count}.",
 ];
@@ -188,3 +188,22 @@ export const INTENTIONAL_WALK = [
   "No pitch to hit for {batter}. {field} will take their chances with the next one.",
   "{ifRecorded}Four fingers from the dugout. That's an intentional walk.",
 ];
+
+/**
+ * What some of these say about where the pitch was. Where the booth knows, they are left out when
+ * that is not so.
+ */
+export const CLAIMS: Record<string, "missed" | "justMissed" | "wanted" | "inThere" | "chased"> = {
+  "Misses. {count}.": "missed",
+  "{pitch} misses. {count}.": "missed",
+  "{batter} lays off. {count}.": "missed",
+  "Good take by {batter}. {count}.": "missed",
+  "{batter} wasn't fooled by the {pitch}. {count}.": "missed",
+  "Just misses. {count}.": "justMissed",
+  "Didn't get the call. {count}.": "wanted",
+  "Drops the {pitch} in there. {count}.": "inThere",
+  "In there. {count}.": "inThere",
+  "Good {pitch}, called a strike. {count}.": "inThere",
+  "In there with a {pitch}, and the count is {count}.": "inThere",
+  "Chased the {pitch}. {count}.": "chased",
+};

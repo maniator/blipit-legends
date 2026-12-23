@@ -1,6 +1,7 @@
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { ActorRole, Pacing, Shot } from "@blipit/scene3d/timeline/types";
+import { breakdownClip } from "@feat/broadcast/closePitch/breakdown";
 import { isSlide } from "@feat/broadcast/timeline/baserunning";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 
@@ -125,6 +126,18 @@ const clipsOf = (script: PlayScript): Clip[] => {
     ];
   }
   return [swing(script, contact)];
+};
+
+/** A close pitch as it will be shown again, if it will. The announcers prepare for it. */
+export const breakdownFor = (
+  script: PlayScript,
+  { pacing, enabled }: Pick<ReplayOptions, "pacing" | "enabled">,
+): Clip | null => (enabled ? breakdownClip(script, pacing) : null);
+
+/** The same, now that it is time to cut to it. A manager's decision comes first. */
+export const breakdownNow = (script: PlayScript, options: ReplayOptions): Clip[] | null => {
+  const breakdown = options.deciding ? null : breakdownFor(script, options);
+  return breakdown && [breakdown];
 };
 
 /** The clips to show now that a play is over, or null to go straight on. */

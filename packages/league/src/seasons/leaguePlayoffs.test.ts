@@ -155,6 +155,7 @@ describe("playoffs of two leagues", () => {
     ]);
   });
 
+  // Took 78 seconds on a slow GitHub machine.
   it("end each of 200 seasons with one champion, in any order of play", () => {
     const finalLengths = new Set<number>();
     for (let seed = 0; seed < 200; seed++) {
@@ -230,5 +231,5 @@ describe("playoffs of two leagues", () => {
       expect(hosts).toEqual([true, true, false, false, false, true, true]);
       return;
     }
-  });
+  }, 180_000);
 });

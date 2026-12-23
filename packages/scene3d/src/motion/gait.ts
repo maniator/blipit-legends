@@ -281,6 +281,21 @@ const sampleBoth = (gait: Gait, name: keyof GaitTracks, at: number, k: number): 
   return own.map((v, i) => lerp(v, fast[i], k));
 };
 
+/**
+ * How the recorded runner's foot swings through at `speed`, for clips that place their own steps:
+ * share of the time in the air, height, share of the way from behind the hips to in front of them,
+ * and heel lift in degrees. Lift-off and landing are left to the clip.
+ */
+export const swingRows = (speed: number): number[][] => {
+  const k = urgency(RUN, speed);
+  const vigor = clamp(speed / lerp(JOG.speed, RUN.speed, k), 0.35, 1.1);
+  return Array.from({ length: 9 }, (_, i) => {
+    const u = (i + 1) / 10;
+    const [height, along, lift] = sampleBoth(JOG, "swing", u, k);
+    return [u, Math.max(0, height * vigor), along, lift];
+  });
+};
+
 /** A foot, given the step it last landed on and the one it will land on next. */
 const footAt = (
   gait: Gait,

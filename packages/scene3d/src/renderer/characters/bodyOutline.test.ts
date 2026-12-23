@@ -93,6 +93,9 @@ it("knows the outline of everyone's clothed body", async () => {
         break;
       }
     });
+    // A whole row above the leg's own cloth goes by the row below it.
+    for (let i = cells.length - SECTORS - 1; i >= 0; i--)
+      if (cells[i].by < 0) Object.assign(cells[i], cells[i + SECTORS]);
     /** How much farther out the same spots of the cloth are on another build. */
     const more = (shape: string): number[] => {
       const points = pointsOf(name, { [shape]: 0.7 });
