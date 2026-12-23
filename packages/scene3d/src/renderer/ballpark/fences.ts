@@ -15,6 +15,7 @@ import { penEnds, penGate } from "../../field/bullpen";
 import { FENCE_HEIGHT } from "../../field/geometry";
 import { shade } from "./bowl";
 import type { ParkDesign } from "./design";
+import type { HouseSign } from "./houseSigns";
 import {
   DUGOUT,
   dugoutCentre,
@@ -184,6 +185,9 @@ export const NET_HEIGHT = 9;
  */
 const OPEN_VIEW = 9;
 
+/** The board behind the plate that the pitching camera has most fully in its picture. */
+const PITCHING_VIEW = -2.4;
+
 /** Outfield wall, side walls, backstop, foul poles, netting and advertising. */
 export const createFences = (
   design: ParkDesign,
@@ -232,17 +236,33 @@ export const createFences = (
 
   const boards = new MeshBuilder();
   let n = 0;
-  const next = (): number => n++ % sheet.count;
-  for (const angle of [-0.71, -0.36, -0.26, 0.26, 0.36, 0.71]) {
-    sign(boards, sheet, next(), fenceAt(angle), 8.4, 0.35, 1.75);
+  /** The next sponsor in this park's order, whose turn passes where the studio has its own sign. */
+  const next = (own?: HouseSign): number => {
+    const sponsor = n++ % sheet.count;
+    return own ? sheet.house(own) : sponsor;
+  };
+  // From the left-field corner to the right-field one.
+  const wall: readonly (readonly [angle: number, own?: HouseSign])[] = [
+    [-0.71, "yourAd"],
+    [-0.36, "verticopolis"],
+    [-0.26],
+    [0.26, "gumlark"],
+    [0.36],
+    [0.71, "verticopolis"],
+  ];
+  for (const [angle, own] of wall) {
+    sign(boards, sheet, next(own), fenceAt(angle), 8.4, 0.35, 1.75);
   }
   // Two rotating boards behind the plate, right where the pitching camera looks.
   for (const offset of [-7.2, -2.4, 2.4, 7.2]) {
-    sign(boards, sheet, next(), HOME_PLATE_U + offset, 4.6, 0.12, 0.86);
+    const own = offset === PITCHING_VIEW ? "verticopolisPlate" : undefined;
+    sign(boards, sheet, next(own), HOME_PLATE_U + offset, 4.6, 0.12, 0.86);
   }
   for (const team of [0, 1] as const) {
     for (const k of [22, 34, 46]) {
-      sign(boards, sheet, next(), dugoutCentre(team) + (team === 1 ? -k : k), 5.6, 0.12, 0.84);
+      // Beside the home dugout, where the high camera sees it.
+      const own = team === 1 && k === 22 ? "gumlarkSide" : undefined;
+      sign(boards, sheet, next(own), dugoutCentre(team) + (team === 1 ? -k : k), 5.6, 0.12, 0.84);
     }
   }
 

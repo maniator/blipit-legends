@@ -2,6 +2,13 @@
 
 Newest first. Records what was done, by which agents and skills, and what was actually tested.
 
+## 2026-12-22 — The studio's own signs
+
+- Asked for by the owner: Verticopolis behind the plate and twice on the outfield wall, Gumlark on the wall and beside the first-base dugout, and "Your ad could be here" with hello@gumlark.com in the left-field corner.
+- They hang in the same places in every park (`fences.ts`); the made-up sponsors keep the other boards and their order. The signs are drawn in code (`houseSigns.ts`) into the free places of the sponsors' texture, which has nine rows now, so there is nothing to download.
+- The sign behind the plate has no skyline and softer letters, and its purple is lighter than a navy helmet and darker than the ball. Looked at from the pitching camera by day and by night, with hitters on both sides of the plate.
+- `houseSigns.test.ts` checks the places, the shapes and the words.
+
 ## 2026-12-22 — Jerseys with the logo on the front
 
 - The front of a jersey has the hat logo over the heart instead of the abbreviation, unless the team's user picked something else in the editor: the short name, a small mascot or a big one. Teams that took their logo off keep the short name.

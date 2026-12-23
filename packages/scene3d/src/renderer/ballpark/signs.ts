@@ -1,6 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 
 import type { ParkDesign } from "./design";
+import { drawHouseSign, HOUSE_SIGNS, type HouseSign } from "./houseSigns";
 import { pick } from "./variety";
 
 /** Original, fictional sponsors for the wall and backstop boards. */
@@ -31,16 +32,17 @@ const SPONSORS: readonly Sponsor[] = [
 ]; // prettier-ignore
 
 export const SIGN_COLUMNS = 2;
-export const SIGN_ROWS = 8;
-const EXTRA = SIGN_COLUMNS * SIGN_ROWS;
+export const SIGN_ROWS = 9;
+const CELLS = SIGN_COLUMNS * SIGN_ROWS;
 
 export interface SignSheet {
   texture: CanvasTexture;
   /** Texture rectangle [u0, v0, u1, v1] for the nth board. */
   rect(index: number): readonly [number, number, number, number];
+  /** How many made-up sponsors there are. They come first. */
   count: number;
-  /** Boards 12-15: park name, distance markers. */
-  parkName: number;
+  /** The board with one of the studio's own signs. */
+  house(sign: HouseSign): number;
 }
 
 export const createSignSheet = (design: ParkDesign, large: boolean): SignSheet => {
@@ -56,18 +58,12 @@ export const createSignSheet = (design: ParkDesign, large: boolean): SignSheet =
   if (g) {
     g.textAlign = "center";
     g.textBaseline = "middle";
-    for (let i = 0; i < EXTRA; i++) {
-      const x = (i % SIGN_COLUMNS) * w;
-      const y = Math.floor(i / SIGN_COLUMNS) * h;
-      const sponsor = order[i]?.s ?? {
-        name: design.name,
-        line: "HOME OF THE HOME TEAM",
-        ink: "#f3eee0",
-        paper: design.steel,
-        font: SERIF,
-      };
-      board(g, sponsor, x, y, w, h);
-    }
+    const corner = (i: number) =>
+      [(i % SIGN_COLUMNS) * w, Math.floor(i / SIGN_COLUMNS) * h] as const;
+    order.forEach(({ s }, i) => board(g, s, ...corner(i), w, h));
+    HOUSE_SIGNS.forEach((sign, i) =>
+      drawHouseSign(g, sign, [...corner(SPONSORS.length + i), w, h]),
+    );
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -75,9 +71,9 @@ export const createSignSheet = (design: ParkDesign, large: boolean): SignSheet =
   return {
     texture,
     count: SPONSORS.length,
-    parkName: SPONSORS.length,
+    house: (sign) => SPONSORS.length + HOUSE_SIGNS.indexOf(sign),
     rect: (index) => {
-      const i = index % EXTRA;
+      const i = index % CELLS;
       const u = (i % SIGN_COLUMNS) / SIGN_COLUMNS;
       const v = 1 - Math.floor(i / SIGN_COLUMNS) / SIGN_ROWS;
       const e = 0.002;
