@@ -11,6 +11,7 @@ import type {
   Cue,
   Shot,
   SoundId,
+  PitchGrip,
 } from "@blipit/scene3d/timeline/types";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { State } from "@feat/gameplay/context/index";
@@ -134,14 +135,18 @@ export class ScriptDraft {
   passToHand(
     by: ActorRole,
     release: number,
-    { earliest = release - TRANSFER, ball = this.gameBall } = {},
+    {
+      earliest = release - TRANSFER,
+      ball = this.gameBall,
+      grip,
+    }: { earliest?: number; ball?: BallDraft; grip?: PitchGrip } = {},
   ): void {
     const last = ball.segments[ball.segments.length - 1];
     const has = last?.kind === "held" && last.by === by;
     const from = Math.max(0, earliest, has ? last.t0 : 0);
-    if (has && last.hand === "throwing") return ball.hold(from, by, "throwing");
+    if (has && last.hand === "throwing") return ball.hold(from, by, "throwing", grip);
     const until = Math.max(from, release - LET_GO);
-    ball.hold(this.get(by).handsMeet(from, until), by, "throwing");
+    ball.hold(this.get(by).handsMeet(from, until), by, "throwing", grip);
   }
 
   fly(...segments: BallSegment[]): void {

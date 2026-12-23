@@ -79,3 +79,24 @@ it("lets the air take 6 to 11 in 100 of a pitch's speed by the time it is at the
   expect(Math.min(...lost)).toBeGreaterThan(0.06);
   expect(Math.max(...lost)).toBeLessThan(0.11);
 });
+
+it("is held for the pitch that comes, and turns the way that pitch does", () => {
+  const seen = new Set<string>();
+  for (const { scripts } of games)
+    for (const { event, ball } of scripts) {
+      if (event.kind !== "pitch" || !event.pitchType) continue;
+      const held = ball.findIndex((seg) => seg.kind === "held" && seg.grip);
+      const [hand, pitch] = [ball[held], ball[held + 1]];
+      if (hand?.kind !== "held" || pitch?.kind !== "flight") continue;
+      expect(hand.grip).toBe(event.pitchType);
+      seen.add(event.pitchType);
+      // Between 1,300 and 2,800 turns a minute.
+      expect(pitch.spin!.rate).toBeGreaterThan(21);
+      expect(pitch.spin!.rate).toBeLessThan(47);
+      // A slider turns like a bullet, a fastball backward.
+      const along = Math.abs(pitch.spin!.along);
+      if (event.pitchType === "slider") expect(along).toBeGreaterThan(0.85);
+      if (event.pitchType === "fastball") expect(along).toBeLessThan(0.4);
+    }
+  expect([...seen].sort()).toEqual(["changeup", "curveball", "fastball", "slider"]);
+});

@@ -295,7 +295,7 @@ export const createCharacter = (
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
     },
-    setBall: (hand, share) => rig.holdBall(hand, share),
+    setBall: (hand, share, grip) => rig.holdBall(hand, share, grip),
     setDirt: ({ worn, hip, chest }) => {
       dirt.value.set(worn, hip, chest);
     },

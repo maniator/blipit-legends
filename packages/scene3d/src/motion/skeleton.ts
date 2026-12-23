@@ -52,7 +52,7 @@ export const LOOSE_GRIP = 0.45;
 /** Center of a gripped handle. */
 export const GRIP: HandPoint = { along: 0.088, out: 0.03 };
 /** Center of a ball held in the fingertips. */
-export const BALL_IN_FINGERS: HandPoint = { along: 0.135, out: 0.052 };
+export const BALL_IN_FINGERS: HandPoint = { along: 0.118, out: 0.055 };
 /**
  * Center of a ball in the pocket of a glove or mitt, between thumb and first finger. Measured on
  * the shapes in `packages/scene3d/scripts/characters` (`mitt.py`, `scans.py`): any higher and it sticks out through

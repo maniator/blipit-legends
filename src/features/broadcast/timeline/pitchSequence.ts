@@ -11,6 +11,7 @@ import {
 } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { toLocal } from "@blipit/scene3d/timeline/sampling";
+import type { PitchGrip, PitchSpin } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
@@ -29,16 +30,17 @@ import { castFor } from "./stage";
 
 /**
  * Seconds from hand to plate, and the acceleration that the spin gives the ball (arm side = +x
- * here): what bends each pitch as far as the major leagues' cameras measure it on average.
+ * here): what bends each pitch as far as the major leagues' cameras measure it on average. The same
+ * for how fast it turns.
  */
-const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
-  fastball: { time: 0.43, bend: [2.2, 5.1, 0] },
-  sinker: { time: 0.44, bend: [3, 2.5, 0] },
-  cutter: { time: 0.46, bend: [-1.2, 3, 0] },
-  slider: { time: 0.48, bend: [-1.7, 0.5, 0] },
-  curveball: { time: 0.5, bend: [-2.1, -2.4, 0] },
-  changeup: { time: 0.51, bend: [3.6, 1.7, 0] },
-  splitter: { time: 0.5, bend: [1.8, -0.8, 0] },
+const PITCHES: Record<PitchGrip, { time: number; bend: Vec3; spin: PitchSpin }> = {
+  fastball: { time: 0.43, bend: [2.2, 5.1, 0], spin: { rate: 38, along: 0.2 } },
+  sinker: { time: 0.44, bend: [4.8, 2.4, 0], spin: { rate: 36, along: 0.3 } },
+  cutter: { time: 0.46, bend: [-0.7, 2.4, 0], spin: { rate: 40, along: 0.7 } },
+  slider: { time: 0.48, bend: [-1.7, 0.5, 0], spin: { rate: 40, along: 0.93 } },
+  curveball: { time: 0.5, bend: [-2.1, -2.4, 0], spin: { rate: 42, along: 0.7 } },
+  changeup: { time: 0.51, bend: [3.6, 1.7, 0], spin: { rate: 29, along: 0.25 } },
+  splitter: { time: 0.5, bend: [2.8, 0.8, 0], spin: { rate: 23, along: 0.3 } },
 };
 
 const MITT_Z = 1.15;
@@ -165,7 +167,8 @@ export const deliver = (
 
   const recorded = recordedPitchOf(event);
   const kind = recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
-  const pitch = PITCHES[kind] ?? PITCHES.fastball;
+  const grip: PitchGrip = kind in PITCHES ? (kind as PitchGrip) : "fastball";
+  const pitch = PITCHES[grip];
   const from = pitcher.hand("throwing", release);
   const crossing = locate(event, { batterScale: draft.get("batter").scale, vary });
   const arm = pitcher.track.throws === "R" ? -1 : 1;
@@ -176,10 +179,13 @@ export const deliver = (
   const cross = release + time;
   const caught = release + time * ((MITT_Z - from[2]) / (CONTACT_Z - from[2]));
   const through = { t: cross, at: crossing };
-  const path = flightThrough({ t0: release, t1: caught, from, through, spin: bend });
+  const path = {
+    ...flightThrough({ t0: release, t1: caught, from, through, spin: bend }),
+    spin: { ...pitch.spin, along: -arm * pitch.spin.along },
+  };
   const low = flightReaches(path, LOWEST_MITT);
 
-  draft.passToHand("P", release, { earliest: release - lead });
+  draft.passToHand("P", release, { earliest: release - lead, grip });
   let ballAt = (t: number): Vec3 => flightPosition(path, t);
   if (low === null) draft.fly(path);
   else {

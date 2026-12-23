@@ -9,6 +9,7 @@ import {
   type SkeletonRest,
   type SolvedPose,
 } from "../../motion/types";
+import type { PitchGrip } from "../../timeline/types";
 import rig from "./rig.json";
 
 const REST = skeletonRest as unknown as SkeletonRest;
@@ -69,8 +70,8 @@ interface FingerJoint {
   fist: Quaternion;
   /** Around a handle, for each of the angles in `LEANS`. */
   held: readonly Quaternion[];
-  /** On a ball held in the fingertips. */
-  ball: Quaternion;
+  /** On a ball held in the fingertips, for each pitch. */
+  ball: Record<PitchGrip, Quaternion>;
 }
 
 /** Which way a handle runs through a hand, and how surely the hand is on it. */
@@ -99,7 +100,9 @@ const fingerJoint = (helper: (typeof rig.helpers)[number]): FingerJoint | null =
         loose: quaternion(helper.loose!),
         fist: quaternion(helper.fist!),
         held: helper.held!.map(quaternion),
-        ball: quaternion(helper.ball!),
+        ball: Object.fromEntries(
+          Object.entries(helper.ball!).map(([grip, turned]) => [grip, quaternion(turned)]),
+        ) as Record<PitchGrip, Quaternion>,
       }
     : null;
 
@@ -213,11 +216,11 @@ export class CharacterRig {
     }
   }
 
-  /** Lays a hand's fingers on a ball. Call after `apply`. */
-  holdBall(side: "l" | "r", share: number): void {
+  /** Lays a hand's fingers on a ball, the way a pitch is held. Call after `apply`. */
+  holdBall(side: "l" | "r", share: number, grip: PitchGrip = "fastball"): void {
     if (share <= 0) return;
     for (const { bone, finger } of this.helpers)
-      if (finger?.side === side) bone.quaternion.slerp(finger.ball, Math.min(1, share));
+      if (finger?.side === side) bone.quaternion.slerp(finger.ball[grip], Math.min(1, share));
   }
 
   dispose(): void {

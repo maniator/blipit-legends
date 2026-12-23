@@ -221,7 +221,7 @@ export class ActorPool {
     if (!object.visible) return Infinity;
     const sample = this.sampled.get(track) ?? sampleActor(track, time);
     this.sampled.set(track, sample);
-    const { root, scale, pose, hasBat, onBall } = sample;
+    const { root, scale, pose, hasBat, onBall, grip } = sample;
     const ground = groundHeight(...root.at);
     object.position.set(root.at[0], ground, root.at[1]);
     object.rotation.y = root.yaw;
@@ -238,7 +238,7 @@ export class ActorPool {
     character.applyPose(solvePose(pose, REST_SKELETON));
     const carry = { time, pace: hasBat ? paceOf(track, time) : 0, opens };
     character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
-    character.setBall?.(track.throws === "R" ? "r" : "l", onBall);
+    character.setBall?.(track.throws === "R" ? "r" : "l", onBall, grip);
     return distance;
   }
 

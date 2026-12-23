@@ -29,7 +29,14 @@ import type { Quat } from "../motion/types";
 import { axisAngle, cross, fromBasis, multiply, normalize, reject } from "../motion/vec";
 import { flightPosition, rolled } from "./ballistics";
 import { blendPoses, movePose } from "./poseBlend";
-import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
+import type {
+  ActorSegment,
+  ActorTrack,
+  BallSegment,
+  PlayScript,
+  ReachConstraint,
+  PitchGrip,
+} from "./types";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
 
@@ -421,6 +428,8 @@ export interface ActorFrame {
   hasBat: boolean;
   /** How far the throwing hand is closed on a ball: 0 without one, 1 with one in it. */
   onBall: number;
+  /** Which pitch that hand is about to throw, or has just thrown. */
+  grip?: PitchGrip;
 }
 
 /**
@@ -884,6 +893,9 @@ const graspAt = ({ ballInHand = [] }: ActorTrack, t: number): number =>
       smooth(clamp01(Math.min(1 - (from - t) / CLOSING, 1 - (t - to) / OPENING))),
     ),
   );
+/** The grip of the ball that is in the hand, or was last, or will be first. */
+const gripAt = ({ ballInHand = [] }: ActorTrack, t: number): PitchGrip | undefined =>
+  (ballInHand.findLast(([from]) => from - CLOSING <= t) ?? ballInHand[0])?.[2];
 const graspBall = (pose: BodyPose, track: ActorTrack, share: number): BodyPose => {
   if (share <= 0) return pose;
   const grip = track.throws === "R" ? "gripR" : "gripL";
@@ -921,7 +933,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
   const onBall = graspAt(track, t);
-  return { root, scale, pose: graspBall(pose, track, onBall), hasBat: holdsBat(track, t), onBall };
+  const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
+  return { root, scale, pose: graspBall(pose, track, onBall), ...holding };
 };
 
 /** Where a ball sits in this actor's hand or glove. */

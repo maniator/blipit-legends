@@ -18,7 +18,7 @@ import {
 } from "../motion/vec";
 import { flightVelocity, rolled } from "./ballistics";
 import { HAND_CHANGE, handTurn } from "./sampling";
-import type { BallSegment, PlayScript } from "./types";
+import type { BallSegment, PitchGrip, PlayScript } from "./types";
 
 /** How a ball is turned and how fast it spins, so that its seams show what it is doing. */
 export interface BallTurn {
@@ -31,15 +31,45 @@ export interface BallTurn {
 type Held = Extract<BallSegment, { kind: "held" }>;
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 
-/** Halfway between two necks: thrown from here with backspin, four seams go round with each turn. */
-const FOUR_SEAMS = 0.125;
-/** The usual grip: fingertips across the seam, where a hand has its -y side toward the ball. */
-const IN_FINGERS = alignFrame(
-  seamPoint(FOUR_SEAMS),
-  seamDirection(FOUR_SEAMS),
-  [0, -1, 0],
-  [1, 0, 0],
+/**
+ * What part of the seam lies where in the right hand: `at` along the seam (0 to 1, all round), its
+ * place on the ball seen from the middle, and which way it runs there. In those directions y is out
+ * of the palm, z to the fingertips and x to the little finger.
+ */
+const SEAMS: Record<PitchGrip, { at: number; lies: Vec3; runs: Vec3 }> = {
+  // Halfway between two necks, across the fingertips: with backspin, four seams come round each turn.
+  fastball: { at: 0.125, lies: [0, -0.35, 0.94], runs: [1, 0, 0] },
+  // Along both fingers, where the two strands come closest.
+  sinker: { at: 0, lies: [-0.36, -0.66, 0.66], runs: [0, 0.71, 0.71] },
+  // A fastball's, turned a little under the fingertips.
+  cutter: { at: 0.125, lies: [0.1, -0.3, 0.95], runs: [0.94, 0.2, -0.05] },
+  // Off to the outside, with the middle finger along the end of the horseshoe.
+  slider: { at: 0.125, lies: [0.15, 0.1, 0.98], runs: [0.94, 0.3, -0.2] },
+  // A long stretch of seam between the two fingers.
+  curveball: { at: 0.125, lies: [0.03, -0.75, 0.66], runs: [0, 0.66, 0.75] },
+  // The horseshoe opens round the circle of thumb and first finger.
+  changeup: { at: 0.125, lies: [-0.45, -0.45, 0.77], runs: [0, 0.86, 0.5] },
+  // Between two fingers spread wide, along the seams of a sinker but outside them.
+  splitter: { at: 0, lies: [-0.36, -0.66, 0.66], runs: [0, 0.71, 0.71] },
+};
+
+const mirrored = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
+const opposite = ([x, y, z]: Vec3): Vec3 => [-x, -y, -z];
+
+const inFingers = ({ at, lies, runs }: (typeof SEAMS)[PitchGrip], left: boolean): Quat =>
+  left
+    ? // The seam is its own mirror image, run through the other way.
+      alignFrame(seamPoint(-at), opposite(seamDirection(-at)), mirrored(lies), mirrored(runs))
+    : alignFrame(seamPoint(at), seamDirection(at), lies, runs);
+
+const IN_FINGERS = new Map(
+  (Object.keys(SEAMS) as PitchGrip[]).map((grip) => [
+    grip,
+    { L: inFingers(SEAMS[grip], true), R: inFingers(SEAMS[grip], false) },
+  ]),
 );
+const gripped = (grip: PitchGrip = "fastball", throws: "L" | "R"): Quat =>
+  IN_FINGERS.get(grip)![throws];
 
 /** A 95 mph fastball turns about 2,300 times a minute, and slower throws turn less. */
 const SPIN_PER_METRE = 5.7;
@@ -60,8 +90,16 @@ const spinOf = (seg: Flight): { axis: Vec3; speed: number } => {
   // Hit into the ground or hopping along it, a ball turns forward. Thrown or in the air, backward.
   const forward = !bends && (touchesGround(seg.from) || (touchesGround(seg.to) && way[1] < 0));
   const up: Vec3 = bends ? lift : [0, forward ? -1 : 1, 0];
+  const across = normalize(cross(way, up), [1, 0, 0]);
+  if (seg.spin) {
+    const { rate, along } = seg.spin;
+    const ahead = normalize(way);
+    const aside = Math.sqrt(1 - along * along);
+    const axis = [0, 1, 2].map((i) => across[i] * aside + ahead[i] * along) as unknown as Vec3;
+    return { axis, speed: 2 * Math.PI * rate };
+  }
   const speed = forward ? Math.hypot(way[0], way[2]) / BALL_RADIUS : length(way) * SPIN_PER_METRE;
-  return { axis: normalize(cross(way, up), [1, 0, 0]), speed: Math.min(FASTEST, speed) };
+  return { axis: across, speed: Math.min(FASTEST, speed) };
 };
 
 /** How each stretch of the ball's way begins; kept, because every one depends on the one before. */
@@ -74,7 +112,7 @@ const heldTurn = (script: PlayScript, ball: BallSegment[], i: number, t: number)
   if (!holder) return IDENTITY;
   const now = handTurn(holder, t, seg.hand);
   const before = ball[i - 1];
-  if (!before || before.kind === "held") return multiply(now, IN_FINGERS);
+  if (!before || before.kind === "held") return multiply(now, gripped(seg.grip, holder.throws));
   let begins = beginnings.get(seg);
   if (!begins) {
     begins = multiply(

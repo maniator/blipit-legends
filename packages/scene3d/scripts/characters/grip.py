@@ -29,11 +29,48 @@ FIST = {"index": (68, 88, 48), "middle": (68, 90, 48), "ring": (66, 88, 46), "pi
 THUMB_BESIDE = np.array([0, 0.016, 0.016])
 # A ball's radius and its center in the hand, `BALL_RADIUS` and `BALL_IN_FINGERS` in the game.
 BALL = 0.037
-BALL_AT = (0.135, 0, 0.052)
-# Metres that each finger lies to the thumb's side of the ball's center, and bends to stay close to.
-OVER_BALL = {"index": (0.016, (5, 20, 12)), "middle": (-0.002, (5, 20, 12)), "ring": (-0.022, (60, 30, 18)), "pinky": (-0.040, (60, 50, 30))}
-# Where the tip of the thumb is, seen from the center.
-UNDER_BALL = np.array([-0.45, 0.25, 0.86])
+BALL_AT = (0.118, 0, 0.055)
+# How each pitch is held, from photos of grips on Wikimedia Commons (`docs/broadcast/assets.md` of the
+# repository has their addresses). `over`: metres that a finger lies to the thumb's side of the
+# ball's center, and bends to stay close to. `tips`: where the end of a finger touches, seen from
+# the center: x to the fingertips, y to the thumb, z away from the palm.
+GRIPS = {
+    # Two fingers over the top, a finger apart, and the thumb under them.
+    "fastball": {
+        "over": {"index": (0.019, (5, 20, 12)), "middle": (-0.009, (5, 20, 12)), "ring": (-0.022, (60, 30, 18)), "pinky": (-0.040, (60, 50, 30))},
+        "tips": {"thumb": (-0.45, 0.25, 0.86)},
+    },
+    # Along the two strands where the seams come closest.
+    "sinker": {
+        "over": {"index": (0.013, (5, 20, 12)), "middle": (-0.009, (5, 20, 12)), "ring": (-0.028, (60, 32, 19)), "pinky": (-0.044, (60, 50, 30))},
+        "tips": {"thumb": (-0.42, 0.18, 0.89)},
+    },
+    # A fastball's fingers, together and a little to the outside.
+    "cutter": {
+        "over": {"index": (0.004, (5, 21, 13)), "middle": (-0.0125, (5, 21, 13)), "ring": (-0.030, (61, 35, 21)), "pinky": (-0.045, (61, 52, 31))},
+        "tips": {"thumb": (-0.40, 0.32, 0.86)},
+    },
+    # Side by side along one seam, with the thumb right across from them.
+    "curveball": {
+        "over": {"index": (0.007, (10, 36, 22)), "middle": (-0.0095, (10, 36, 22)), "ring": (-0.028, (62, 45, 27)), "pinky": (-0.044, (62, 58, 35))},
+        "tips": {"thumb": (-0.25, 0.12, 0.96)},
+    },
+    # Side by side on the outer half, away from the thumb, which comes up the inside.
+    "slider": {
+        "over": {"index": (0.000, (6, 24, 14)), "middle": (-0.0165, (6, 24, 14)), "ring": (-0.034, (62, 42, 25)), "pinky": (-0.048, (62, 56, 34))},
+        "tips": {"thumb": (-0.30, 0.55, 0.78)},
+    },
+    # A circle of thumb and first finger against the side, and the other three over the top.
+    "changeup": {
+        "over": {"middle": (0.010, (6, 24, 14)), "ring": (-0.009, (6, 24, 14)), "pinky": (-0.028, (15, 30, 18))},
+        "tips": {"index": (-0.18, 0.93, 0.32), "thumb": (-0.55, 0.76, 0.35)},
+    },
+    # Jammed between two fingers spread wide.
+    "splitter": {
+        "over": {"index": (0.027, (12, 20, 12)), "middle": (-0.022, (12, 20, 12)), "ring": (-0.038, (60, 35, 21)), "pinky": (-0.050, (60, 52, 31))},
+        "tips": {"thumb": (-0.40, 0.10, 0.91)},
+    },
+}
 # The avatars stand with their fingers spread. Off the bat they come together: degrees sideways at
 # the knuckle, toward the thumb, and degrees that the curled finger leans that way.
 GATHER = {"index": (-10, 0), "middle": (-4, 0), "ring": (3, 2), "pinky": (8, 9)}
@@ -192,8 +229,8 @@ def hold(hand, lean, before):
     return out
 
 
-def hold_ball(hand, center):
-    """Bends that lay two fingers over a ball, the thumb under it and the others along its side."""
+def hold_ball(hand, center, held):
+    """Bends that lay some fingers over a ball or along its side, and the ends of others where `held` says."""
     from scipy.optimize import least_squares
 
     steps = np.linspace(0, 1, 7)[:, None]
@@ -203,7 +240,7 @@ def hold_ball(hand, center):
     beside = None
     gap = lambda p: np.sort(np.linalg.norm(p - center, axis=1) - BALL)[:4].mean()  # noqa: E731
     out = {}
-    for name, (row, rest) in OVER_BALL.items():
+    for name, (row, rest) in held["over"].items():
         easy = np.array(rest) * DEGREE
 
         def miss(x, name=name, row=row, easy=easy, beside=beside):
@@ -213,23 +250,39 @@ def hold_ball(hand, center):
             space = apart(joints, beside) if beside is not None else 1
             return np.r_[np.where(gaps < 0, gaps * 3000, gaps * [50, 300, 900]), min(0, space - 0.016) * 3000, aside, 5 * (x[:3] - easy), 3 * x[3:], 15 * (x[2] - 0.6 * x[1])]
 
-        # Fingers along its side leave the top to the other two.
-        limits = ([*(0.6 * easy if name in ("ring", "pinky") else [0, 0, 0]), -0.5, -0.5], [80 * DEGREE, 105 * DEGREE, 62 * DEGREE, 0.5, 0.5])
+        # Fingers along its side leave the top to the others.
+        tucked = rest[0] > 45
+        limits = ([*(0.6 * easy if tucked else [0, 0, 0]), -0.5, -0.5], [80 * DEGREE, 105 * DEGREE, 62 * DEGREE, 0.5, 0.5])
         starts = [bends(b) for b in ((5, 10, 6), (15, 35, 20), (30, 45, 25), (5, 60, 35))]
         out[name] = min((least_squares(miss, [*np.clip(b[:3], limits[0][:3], limits[1][:3]) + 0.01, 0, 0], bounds=limits) for b in starts), key=lambda r: r.cost).x
         beside = hand.bend(name, out[name])[0] if name != "index" else None
-        print(f"ball {name:7}", (out[name] / DEGREE).round(), "gap mm", [round(float(gap(s)) * 1000, 1) for s in hand.bend(name, out[name])[1]])
+
+    if "index" in held["tips"]:
+        across = hand.bend("middle", out["middle"])[0]
+
+        def miss_index(x):
+            joints, skin = hand.bend("index", x)
+            gaps = np.array([gap(s) for s in skin])
+            tip = (joints[3] - center) / np.linalg.norm(joints[3] - center)
+            return np.r_[gaps * np.where(gaps < 0, 3000, [0, 100, 900]), (tip - held["tips"]["index"]) * 20, min(0, apart(joints, across) - 0.016) * 3000, 2 * x[3:], 4 * (x[2] - 0.6 * x[1])]
+
+        limits = ([0, 0, 0, -0.6, -0.6], [80 * DEGREE, 105 * DEGREE, 62 * DEGREE, 0.6, 0.6])
+        starts = [np.r_[np.array(b) * DEGREE, 0.2, 0.2] for b in ((40, 60, 35), (55, 80, 45), (25, 80, 45))]
+        out["index"] = min((least_squares(miss_index, s, bounds=limits) for s in starts), key=lambda r: r.cost).x
+
+    first = hand.bend("index", out["index"])[0]
 
     def miss_thumb(x):
         joints, skin = hand.bend("thumb", x)
         gaps = np.array([gap(s) for s in skin])
         tip = (joints[3] - center) / np.linalg.norm(joints[3] - center)
-        return np.r_[gaps * np.where(gaps < 0, 3000, [0, 100, 900]), (tip - UNDER_BALL) * 6, 1.5 * x[:3], x[3] - 0.2, x[4] - 0.3]
+        return np.r_[gaps * np.where(gaps < 0, 3000, [0, 100, 900]), (tip - held["tips"]["thumb"]) * (20 if "index" in held["tips"] else 6), min(0, apart(joints, first) - 0.016) * 3000, 1.5 * x[:3], x[3] - 0.2, x[4] - 0.3]
 
     limits = ([-1.2] * 3 + [-0.15, -0.1], [1.2] * 3 + [1.0, 1.3])
     starts = ([0, 0.3, 0, 0.3, 0.5], [0, -0.3, 0, 0.3, 0.5], [0.3, 0, 0.3, 0.3, 0.5], [-0.3, 0, -0.3, 0.3, 0.5], [0, -0.6, 0, 0.3, 0.5])
     out["thumb"] = min((least_squares(miss_thumb, s, bounds=limits) for s in starts), key=lambda r: r.cost).x
-    print("ball thumb  ", (out["thumb"] / DEGREE).round(), "gap mm", [round(float(gap(s)) * 1000, 1) for s in hand.bend("thumb", out["thumb"])[1]])
+    for name in FINGERS:
+        print(f"ball {name:7}", (out[name] / DEGREE).round(), "gap mm", [round(float(gap(s)) * 1000, 1) for s in hand.bend(name, out[name])[1]])
     return out
 
 
@@ -256,16 +309,19 @@ def holds(hand):
     span = [np.concatenate(hand.bend(n, held[LEANS.index(12)][n])[1])[:, 1] for n in FINGERS[1:]]
     print("fist, little finger to index, mm", round(min(s.min() for s in span) * 1000), round(max(s.max() for s in span) * 1000))
     thumb = square["thumb"]
-    ball = hold_ball(hand, np.array(BALL_AT))
+    balls = {}
+    for pitch, held_so in GRIPS.items():
+        print(pitch)
+        balls[pitch] = hold_ball(hand, np.array(BALL_AT), held_so)
     shapes = {name: (bends((*LOOSE[name], *GATHER[name])), bends((*FIST[name], *GATHER[name]))) for name in FINGERS[1:]}
     shapes["thumb"] = (hang_thumb(hand), thumb)
     out = {}
     for name in FINGERS:
-        poses = [*shapes[name], *(h[name] for h in held), ball[name]]
+        poses = [*shapes[name], *(h[name] for h in held), *(b[name] for b in balls.values())]
         turned = [hand.world(hand.turns(name, x)) for x in poses]
         for s, flip in (("l", 1), ("r", -1)):
             for k in range(3):
                 quats = [[round(c, 4) for c in (q[0], q[1] * flip, q[2] * flip, q[3])] for q in (t[k] for t in turned)]
                 scale = {"scale": SCALE[name]} if k == 0 else {}
-                out[f"{name}_{k + 1}_{s}"] = {**scale, "loose": quats[0], "fist": quats[1], "held": quats[2:-1], "ball": quats[-1]}
+                out[f"{name}_{k + 1}_{s}"] = {**scale, "loose": quats[0], "fist": quats[1], "held": quats[2 : 2 + len(held)], "ball": dict(zip(balls, quats[2 + len(held) :]))}
     return out

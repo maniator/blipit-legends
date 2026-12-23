@@ -1,7 +1,7 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import type { HandKind } from "@blipit/scene3d/timeline/sampling";
-import type { ActorRole, BallSegment } from "@blipit/scene3d/timeline/types";
+import type { ActorRole, BallSegment, PitchGrip } from "@blipit/scene3d/timeline/types";
 
 import { FOREVER } from "./actorDraft";
 
@@ -24,9 +24,9 @@ export class BallDraft {
     this.close(t);
   }
 
-  hold(t0: number, by: ActorRole, hand: HandKind): void {
+  hold(t0: number, by: ActorRole, hand: HandKind, grip?: PitchGrip): void {
     this.close(t0);
-    this.segments.push({ t0, t1: FOREVER, kind: "held", by, hand });
+    this.segments.push({ t0, t1: FOREVER, kind: "held", by, hand, ...(grip && { grip }) });
   }
 
   fly(...segments: BallSegment[]): void {

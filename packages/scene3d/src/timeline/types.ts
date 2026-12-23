@@ -82,7 +82,7 @@ export interface ActorTrack {
   segments: ActorSegment[];
   reaches: ReachConstraint[];
   /** When a ball is in the throwing hand, whose fingers close on it. */
-  ballInHand?: readonly (readonly [from: number, to: number])[];
+  ballInHand?: readonly (readonly [from: number, to: number, grip?: PitchGrip])[];
   equipment: {
     glove: "none" | "field" | "mitt";
     head: "cap" | "helmet" | "mask";
@@ -95,13 +95,46 @@ export interface ActorTrack {
   visible: readonly [from: number, to: number];
 }
 
+/** How the fingers of the throwing hand lie on the ball and its seams. Without one, a fastball's. */
+export type PitchGrip =
+  | "fastball"
+  | "sinker"
+  | "cutter"
+  | "slider"
+  | "curveball"
+  | "changeup"
+  | "splitter";
+
+/** What the fingers gave a pitch: turns a second, and which share of them is round its own way. */
+export interface PitchSpin {
+  rate: number;
+  /** From -1 to 1. Like a bullet out of a right hand it is 1, and none of that bends the path. */
+  along: number;
+}
+
 export type BallSegment =
-  | { t0: number; t1: number; kind: "held"; by: ActorRole; hand: "glove" | "throwing" }
+  | {
+      t0: number;
+      t1: number;
+      kind: "held";
+      by: ActorRole;
+      hand: "glove" | "throwing";
+      grip?: PitchGrip;
+    }
   /**
    * Free flight. `accel` is gravity plus what the ball's spin does to it, `drag` the share of its
-   * speed that the air takes every second.
+   * speed that the air takes every second. Without `spin`, it is worked out from how it bends.
    */
-  | { t0: number; t1: number; kind: "flight"; from: Vec3; to: Vec3; accel: Vec3; drag?: number }
+  | {
+      t0: number;
+      t1: number;
+      kind: "flight";
+      from: Vec3;
+      to: Vec3;
+      accel: Vec3;
+      drag?: number;
+      spin?: PitchSpin;
+    }
   /** Along the ground, slowing down evenly to the share `keeps` of its speed, or to a stop. */
   | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3; keeps?: number }
   | { t0: number; t1: number; kind: "dead"; at: Vec3 };

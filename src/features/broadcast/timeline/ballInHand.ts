@@ -70,7 +70,9 @@ export const handleBall = (
     actors: settled.map((track) => ({
       ...track,
       ballInHand: held.flatMap((s) =>
-        s.kind === "held" && s.by === track.role && s.hand === "throwing" ? [[s.t0, s.t1]] : [],
+        s.kind === "held" && s.by === track.role && s.hand === "throwing"
+          ? [[s.t0, s.t1, s.grip] as const]
+          : [],
       ),
     })),
   };
