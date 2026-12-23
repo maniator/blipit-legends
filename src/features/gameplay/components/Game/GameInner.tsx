@@ -554,7 +554,9 @@ const GameInner: React.FunctionComponent<Props> = ({
         show(save, save.setup, snap.state.gameOver === true);
         return true;
       };
-      if (!isMoved(save)) return openOnOldEngine();
+      // The earlier engine no longer plays. If the new engine is not loaded,
+      // an old save cannot be continued.
+      if (!isMoved(save)) return showNotOpened(save, "no engine");
       return newEngine!
         .carryOver(save)
         .catch((err: unknown) => {
