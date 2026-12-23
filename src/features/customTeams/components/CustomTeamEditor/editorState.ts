@@ -1,4 +1,4 @@
-import { isShirtNumber, shirtNumbers, type TeamLogoChoice } from "@blipit/league";
+import { isShirtNumber, shirtNumbers, type TeamJersey, type TeamLogoChoice } from "@blipit/league";
 import type {
   CustomTeamDraft,
   GeneratedPlayer,
@@ -97,6 +97,8 @@ export interface EditorState {
   mascot?: string;
   /** False when the players wear plain caps and sleeves in 3D. */
   logoOnUniforms: boolean;
+  /** Undefined while the jerseys are automatic. */
+  jersey?: TeamJersey;
   lineup: EditorBatterPlayer[];
   bench: EditorBatterPlayer[];
   pitchers: EditorPitcherPlayer[];
@@ -137,6 +139,7 @@ export type EditorAction =
   | { type: "SET_COLORS"; colors: TeamColors }
   | { type: "SET_MASCOT"; mascot: string | undefined }
   | { type: "SET_LOGO_ON_UNIFORMS"; shown: boolean }
+  | { type: "SET_JERSEY"; jersey: TeamJersey | undefined }
   | { type: "SET_ERROR"; error: string };
 
 /** Generated pitchers are stored with the generic position "P", so their role says which they are. */
@@ -251,6 +254,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, mascot: action.mascot, error: "" };
     case "SET_LOGO_ON_UNIFORMS":
       return { ...state, logoOnUniforms: action.shown, error: "" };
+    case "SET_JERSEY":
+      return { ...state, jersey: action.jersey, error: "" };
     case "SET_ERROR":
       return { ...state, error: action.error };
     default:
@@ -346,6 +351,7 @@ export const initEditorState = (team?: TeamWithRoster): EditorState => ({
   colors: team?.colors,
   mascot: team?.logo?.mascot,
   logoOnUniforms: !team?.logo?.hiddenOnUniforms,
+  jersey: team?.jersey,
   lineup: (team?.roster.lineup ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   bench: (team?.roster.bench ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   pitchers: (team?.roster.pitchers ?? []).map(docPlayerToEditor) as EditorPitcherPlayer[],
@@ -469,6 +475,7 @@ export function editorStateToCreateInput(state: EditorState): CreateCustomTeamIn
     nickname: state.nickname.trim() || undefined,
     ...(state.colors && { colors: state.colors }),
     ...(logo && { logo }),
+    ...(state.jersey && { jersey: state.jersey }),
     roster: {
       lineup: state.lineup.map(editorToTeamPlayer),
       bench: state.bench.map(editorToTeamPlayer),

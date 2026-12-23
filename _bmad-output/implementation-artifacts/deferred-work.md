@@ -36,6 +36,7 @@ File names are relative to `src/features/broadcast/`.
 - Heavy builds have hips and thighs that are too wide and swollen bent arms. Check after story 12.3. Not confirmed.
 - Two opponents can share a face, and teams of more than 20 can have twins. Not confirmed.
 - White flecks on the catcher's leg guards, a gray road uniform that is too light by day, and "Jr." and very long names on backs. Not confirmed.
+- A team imported without an abbreviation shows "BL" on its jersey in the team editor, but its initials in 3D (`scene/teamLooks.ts`), so the automatic stripes can differ too (story 21.15).
 
 ### Park and picture
 

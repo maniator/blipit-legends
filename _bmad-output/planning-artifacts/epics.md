@@ -1345,6 +1345,13 @@ The owner on 2026-12-22: "should it generate some sort of team logo". Out of fiv
 - **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot, or take the logo off the 3D uniforms. Uploading a picture is not part of it.
 - **Pull request:** [#464](https://github.com/maniator/blipit-legends/pull/464)
 
+### Story 21.15: Choose the team's jerseys
+
+The owner on 2026-12-22: the logo belongs on the front of the jersey, and "maybe have options for the user? With defaults". From a page with every option they chose the hat logo as the front that teams start with.
+
+- **Done when:** In the team editor you can pick the front of the jersey (hat logo, short name, small or big mascot) and its stripes (automatic, five kinds), see both at home and on the road, and go back to the automatic jersey. The choice shows on 3D players and in the app's drawings of uniforms, is saved with the team, and can change during a season. Teams made earlier keep their stripes and get the hat logo, unless they took their logo off.
+- **Later, if the owner wants it:** team name at home and city on the road, gray road jerseys, and player names on or off. After that sleeve, cap logo, brim, cream or club color at home, and a small number on the front.
+
 ## Epic 22: Project tools and older open work
 
 Reviews, checks and pull requests from before the 3D work.
