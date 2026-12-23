@@ -103,4 +103,9 @@ export const DecisionRegion = styled.div<{ $yields: boolean }>`
       order: 3;
     }
   }
+
+  /* Likewise when every strategy is spelled out: the timer goes above the list. */
+  && [data-testid="manager-decision-panel"] > [role="group"] {
+    order: 1;
+  }
 `;

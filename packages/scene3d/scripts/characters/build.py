@@ -27,6 +27,8 @@ ROOT = REST.parents[2]
 OUT = ROOT / "public/broadcast/characters"
 KIT = 2048
 CLOTH = 2048
+# Texels per metre. The simpler models depend on it a little, so a change to one garment moves none of the others.
+CLOTH_SCALE = 855.0737023353577
 # Everything on the gear atlas, then everything on the cloth atlas.
 GEAR = ("belt", "sock", "shoe", "catcher_helmet", "mask", "glove", "mitt", "chest_protector", "shin_guard", "bat")
 GARMENTS = ("jersey", "pants", "pants_high")
@@ -65,7 +67,7 @@ if __name__ == "__main__":
     parts["shoe"] = scans.cleat(sys.argv[3], parts["shoe"], len(MORPHS))
     gear, cloth = ([parts[name] for name in names] for names in (GEAR, GARMENTS))
     pack(gear, KIT)
-    density = max(r[4] for r in pack(cloth, CLOTH).values())
+    density = max(r[4] for r in pack(cloth, CLOTH, CLOTH_SCALE).values())
     print("cloth texture is", round(CLOTH / density, 3), "m wide")
     # kitMaterial.ts spaces its pinstripes and threads by this.
     assert abs(CLOTH / density - 2.5) < 0.15, "change PINSTRIPES and THREADS in kitMaterial.ts to match"

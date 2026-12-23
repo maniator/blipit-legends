@@ -14,6 +14,7 @@ import { fillBench } from "./bench";
 import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
 import { postCoaches } from "./coaches";
+import type { SavedPlayerLooks } from "./physique";
 import { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
 
@@ -110,6 +111,8 @@ export interface PregameOptions {
   read?: boolean;
   /** Who may relieve whom, for the bullpens. */
   plans?: PitchingPlans;
+  /** How the players look, where that is saved. */
+  saved?: SavedPlayerLooks;
 }
 
 const planFor = ({ pacing, fromStands, read = true }: PregameOptions): Rundown => {
@@ -190,7 +193,7 @@ export const buildPregame = (event: PlayEvent, options: PregameOptions): PlayScr
   const state = event.before;
   const { pacing, fromStands = false, plans } = options;
   const plan = planFor(options);
-  const draft = new ScriptDraft(state);
+  const draft = new ScriptDraft(state, options.saved);
   const assembly = assemble(draft, state, { stage: null, pacing, wait: plan.ready });
   const duration = Math.max(plan.ready, assembly.ready);
   draft.quiet.push([0, duration]);

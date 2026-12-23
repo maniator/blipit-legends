@@ -6,6 +6,7 @@ import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { keepLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { forgetStartedGame } from "@feat/saves/storage/startedGame";
+import { keepTrying } from "@feat/saves/utils/keepTrying";
 import { keepGameWhenAsked } from "@shared/utils/keepGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
@@ -197,6 +198,14 @@ export const useRxdbGameSync = (
     saveProgress(saveId, "half-inning");
   }, [halfKey, rxSaveIdRef, saveProgress]);
 
+  const isMountedRef = React.useRef(false);
+  React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   // Update progress when the game ends.
   React.useEffect(() => {
     if (!gameOver) return;
@@ -206,9 +215,17 @@ export const useRxdbGameSync = (
     // is redundant and triggers a console error from updateProgress.
     if (wasAlreadyFinalOnLoadRef.current) return;
     const saveId = rxSaveIdRef.current;
-    if (!saveId) return;
-    saveProgress(saveId, "game over");
-  }, [gameOver, rxSaveIdRef, saveProgress]);
+    if (!saveId || isNewEngineGameRef.current) return;
+    // No later write would make up for this one.
+    const { pitchKey: position, summary } = captureProgress();
+    keepTrying(
+      `result ${saveId}`,
+      () => SaveStore.updateProgress(saveId, position, summary, { unlessAhead: true }),
+      () => isMountedRef.current && rxSaveIdRef.current === saveId,
+    ).catch((err: unknown) => {
+      appLog.error(`useRxdbGameSync: failed to save the result saveId=${saveId}`, err);
+    });
+  }, [gameOver, rxSaveIdRef, captureProgress]);
 
   // Save the exact position whenever the page may be going away: a reload, a closed or hidden tab,
   // or another screen of the app.

@@ -16,6 +16,10 @@ export interface Booth {
   /** Only recorded words can be said, and players go by their surnames. */
   recorded(): boolean;
   available: number;
+  /** The play whose catch has been called, while a runner was still on his way. */
+  caught: number | null;
+  /** The last play was called with the number of outs in it. */
+  outsTold: boolean;
   /** The outs are told by what follows, so the play leaves them out. */
   outsFollow: boolean;
   /** Matchups since the score was last given. */
@@ -36,6 +40,12 @@ export const color = (text: string | null, energy: Energy, priority: number): Bo
 /** Marks lines that answer the one before them, and are dropped along with it. */
 export const reply = (lines: BoothLine[]): BoothLine[] =>
   lines.map((line) => ({ ...line, reply: true }));
+
+/** Seen as it is said, or not worth saying: the ball is off the bat, the runner is going. */
+export const AS_IT_HAPPENS_MS = 600;
+
+export const asItHappens = (lines: BoothLine[]): BoothLine[] =>
+  lines.map((line) => ({ ...line, within: AS_IT_HAPPENS_MS }));
 
 /** Mood before the pitch, from what is at stake and never from what is about to happen. */
 export const mood = (leverage: number): Energy =>

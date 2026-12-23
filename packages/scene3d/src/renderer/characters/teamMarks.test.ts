@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DrawLogos, TeamLook } from "../types";
-import { bleedEdges, TeamMarks } from "./teamMarks";
+import { CHEST_LOGOS } from "./decals";
+import { bleedEdges, type TeamMark, TeamMarks } from "./teamMarks";
 
 const look: TeamLook = {
   primary: "#14305e",
@@ -11,6 +12,11 @@ const look: TeamLook = {
   logo: { id: "ct_a", name: "Foxes", city: "Pomona", colors: { primary: "#1", secondary: "#2" } },
 };
 const other = (id: string): TeamLook => ({ ...look, logo: { ...look.logo!, id } });
+
+/** Which of the mascot, the cap letter and the chest logo are there. */
+const shownOn = ({ shown }: TeamMark) => shown.value.toArray();
+const NONE = [0, 0, 0];
+const ALL = [1, 1, 1];
 
 const drawLogos = vi.fn<DrawLogos>();
 
@@ -33,6 +39,7 @@ beforeEach(() => {
   drawLogos.mockReset().mockImplementation(async ({ primary }) => ({
     mascot: `<svg id="mascot" fill="${primary}"/>`,
     letter: `<svg id="letter" fill="${primary}"/>`,
+    chest: { picture: `<svg id="chest" fill="${primary}"/>`, size: "small" },
   }));
   decode = async () => {};
   class Picture {
@@ -54,22 +61,48 @@ afterEach(() => {
 });
 
 describe("a team's logo on its uniforms", () => {
-  it("is drawn once for the whole team, mascot left and cap letter right", async () => {
+  it("is drawn once for the whole team, with the mascot, cap letter and chest logo in a row", async () => {
     const onDrawn = vi.fn();
     const marks = new TeamMarks({ quality: "medium", drawLogos, onLogo: onDrawn });
     const mark = marks.of(look)!;
-    expect(mark.shown.value, "the plain letter stays until then").toBe(0);
-    expect(marks.of({ ...look, home: false })).toBe(mark);
+    expect(shownOn(mark), "the plain letters stay until then").toEqual(NONE);
+    expect(marks.of({ ...look })).toBe(mark);
     await vi.waitFor(() => expect(onDrawn).toHaveBeenCalledTimes(1));
-    expect(mark.shown.value).toBe(1);
-    expect(mark.map.value.image).toMatchObject({ width: 512, height: 256 });
-    expect(drawings).toHaveLength(2);
+    expect(shownOn(mark)).toEqual(ALL);
+    expect(mark.chest.value.toArray()).toEqual(CHEST_LOGOS.small);
+    expect(mark.map.value.image).toMatchObject({ width: 768, height: 256 });
+    expect(drawings).toHaveLength(3);
     expect(drawings[0]).toMatch(/^<svg width="256" height="256" id="mascot"/);
     expect(drawImage.mock.calls.map((call) => call.slice(1))).toEqual([
       [0, 0, 256, 256],
       [256, 0, 256, 256],
+      [512, 0, 256, 256],
     ]);
     marks.dispose();
+  });
+
+  it("is drawn apart for the road, where the shirt has another color", () => {
+    const marks = new TeamMarks({ quality: "low", drawLogos });
+    expect(marks.of({ ...look, home: false })).not.toBe(marks.of(look));
+    expect(drawLogos.mock.calls.map(([{ home }]) => home)).toEqual([false, true]);
+    marks.dispose();
+  });
+
+  it("shows only what the team wears", async () => {
+    const letter = `<svg id="letter"/>`;
+    const mascot = `<svg id="mascot"/>`;
+    const chest = { picture: `<svg id="chest"/>`, size: "big" as const };
+    for (const [worn, shown] of [
+      [{ mascot, letter }, [1, 1, 0]],
+      [{ chest }, [0, 0, 1]],
+    ] as const) {
+      drawLogos.mockResolvedValue(worn);
+      const marks = new TeamMarks({ quality: "low", drawLogos });
+      const mark = marks.of(look)!;
+      await vi.waitFor(() => expect(shownOn(mark)).toEqual(shown));
+      if ("chest" in worn) expect(mark.chest.value.toArray()).toEqual(CHEST_LOGOS.big);
+      marks.dispose();
+    }
   });
 
   it("is drawn again when the team changes its colors", async () => {
@@ -85,7 +118,7 @@ describe("a team's logo on its uniforms", () => {
     const onDrawn = vi.fn();
     const mark = new TeamMarks({ quality: "low", drawLogos, onLogo: onDrawn }).of(look)!;
     await new Promise((resolve) => setTimeout(resolve));
-    expect(mark.shown.value).toBe(0);
+    expect(shownOn(mark)).toEqual(NONE);
     expect(onDrawn).not.toHaveBeenCalled();
   });
 
@@ -102,7 +135,7 @@ describe("a team's logo on its uniforms", () => {
     const onDrawn = vi.fn();
     const mark = new TeamMarks({ quality: "medium", drawLogos, onLogo: onDrawn }).of(look)!;
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    expect(mark.shown.value).toBe(0);
+    expect(shownOn(mark)).toEqual(NONE);
     expect(onDrawn).not.toHaveBeenCalled();
   });
 
@@ -113,7 +146,7 @@ describe("a team's logo on its uniforms", () => {
     const first = marks.of(look)!;
     await vi.waitFor(() => expect(marks.of(look)).not.toBe(first));
     decode = async () => {};
-    await vi.waitFor(() => expect(marks.of(look)!.shown.value).toBe(1));
+    await vi.waitFor(() => expect(shownOn(marks.of(look)!)).toEqual(ALL));
     marks.dispose();
   });
 
@@ -123,7 +156,7 @@ describe("a team's logo on its uniforms", () => {
     const mark = new TeamMarks({ quality: "medium", drawLogos, onLogo: onDrawn }).of(look)!;
     await vi.waitFor(() => expect(getImageData).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve));
-    expect(mark.shown.value).toBe(0);
+    expect(shownOn(mark)).toEqual(NONE);
     expect(drawings).toHaveLength(0);
   });
 
@@ -137,9 +170,9 @@ describe("a team's logo on its uniforms", () => {
     marks.dispose();
     decode = async () => {};
     finish();
-    await vi.waitFor(() => expect(drawImage).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(drawImage).toHaveBeenCalledTimes(3));
     await new Promise((resolve) => setTimeout(resolve));
-    expect(mark.shown.value).toBe(0);
+    expect(shownOn(mark)).toEqual(NONE);
     expect(onDrawn).not.toHaveBeenCalled();
   });
 
@@ -158,9 +191,14 @@ describe("a team's logo on its uniforms", () => {
 
 describe("bleedEdges", () => {
   it("gives see-through pixels the color of the edge of their own drawing", () => {
-    // Two drawings of two pixels: an edge and a hole, then a solid pixel and a hole.
-    const data = new Uint8ClampedArray([200, 100, 50, 128, 0, 0, 0, 0, 9, 9, 9, 255, 0, 0, 0, 0]);
-    bleedEdges({ data, width: 4, height: 1 } as ImageData);
-    expect([...data]).toEqual([200, 100, 50, 128, 200, 100, 50, 0, 9, 9, 9, 255, 0, 0, 0, 0]);
+    const edge = [200, 100, 50, 128];
+    const other = [10, 20, 30, 128];
+    const solid = [9, 9, 9, 255];
+    const hole = [0, 0, 0, 0];
+    // Three drawings of two pixels.
+    const data = new Uint8ClampedArray([edge, hole, solid, hole, hole, other].flat());
+    bleedEdges({ data, width: 6, height: 1 } as ImageData);
+    const filled = [edge, [200, 100, 50, 0], solid, hole, [10, 20, 30, 0], other];
+    expect([...data]).toEqual(filled.flat());
   });
 });

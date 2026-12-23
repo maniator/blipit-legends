@@ -17,16 +17,19 @@ The files are used unmodified. The joined model has the SHA-256 that `kokoro-q8-
 
 Measured on six baseball lines, 8-bit model. "Range" is the spread between the 10th and 90th percentile of pitch, in semitones: higher is livelier. Word errors come from Moonshine Tiny, a small speech recognizer, and include its own mistakes ("9" for "nine"), so only large differences mean anything.
 
-| Voice                   | Median pitch | Range | Word errors | Decision                                          |
-| ----------------------- | ------------ | ----- | ----------- | ------------------------------------------------- |
-| `am_michael`            | 118 Hz       | 7.7   | 9.9%        | Warm but flat on big calls; half of the blend     |
-| `am_fenrir`             | 142 Hz       | 11.2  | 11.3%       | Most expressive; the other half                   |
-| `am_puck`               | 116 Hz       | 9.1   | 14.1%       | Rejected: least intelligible                      |
-| fenrir + michael, 50/50 | 131 Hz       | 9.2   | 9.9%        | **Walt**, leaning to fenrir as excitement grows   |
-| `af_heart`              | 199 Hz       | 7.3   | 8.5%        | **Josie**: clearest, and unmistakable beside Walt |
-| `af_bella`              | 197 Hz       | 7.9   | 11.3%       | Rejected: less clear than heart                   |
+| Voice                   | Median pitch | Range | Word errors | Decision                                        |
+| ----------------------- | ------------ | ----- | ----------- | ----------------------------------------------- |
+| `am_michael`            | 118 Hz       | 7.7   | 9.9%        | Warm but flat on big calls; half of the blend   |
+| `am_fenrir`             | 142 Hz       | 11.2  | 11.3%       | Most expressive; the other half                 |
+| `am_puck`               | 116 Hz       | 9.1   | 14.1%       | Rejected: least intelligible                    |
+| fenrir + michael, 50/50 | 131 Hz       | 9.2   | 9.9%        | **Walt**, leaning to fenrir as excitement grows |
+| `am_eric`               | 165 Hz       | 14.9  | not run     | **Jim**: a lighter, younger man than Walt       |
+| `af_heart`              | 199 Hz       | 7.3   | 8.5%        | Not used: Walt's partner is a man               |
+| `af_bella`              | 197 Hz       | 7.9   | 11.3%       | Rejected: less clear than heart                 |
 
 Walt is a blend, so he is not any existing voice. Neither imitates a real broadcaster.
+
+`am_eric` was measured later, on other lines (5th to 95th percentile for the range); the recognizer read six lines of his without a mistake.
 
 ## Speed
 

@@ -198,7 +198,7 @@ export const AddPlayerBtn = styled.button`
   }
 `;
 
-export const ErrorMsg = styled.p`
+export const ErrorMsg = styled.div`
   color: ${({ theme }) => theme.colors.textWarn};
   font-size: ${({ theme }) => theme.fontSizes.base};
   margin: 0 0 ${({ theme }) => theme.spacing.md};
@@ -281,8 +281,72 @@ export const NumberError = styled.p`
 export const ButtonRow = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.md};
-  margin-top: ${({ theme }) => theme.spacing.xxl};
   flex-wrap: wrap;
+`;
+
+/** Save stays in reach however long the roster is. The app's volume bar sits below it. */
+export const SaveBar = styled.div`
+  position: sticky;
+  bottom: calc(${({ theme }) => theme.sizes.volumeBar} + env(safe-area-inset-bottom, 0px));
+  z-index: 10;
+
+  ${mq.mobile} {
+    /* The page scrolls inside a box there, and its bottom padding already lifts the bar. */
+    bottom: calc(
+      ${({ theme }) => theme.sizes.volumeBar} - ${({ theme }) => theme.sizes.bottomBar} +
+        env(safe-area-inset-bottom, 0px)
+    );
+  }
+
+  margin-top: ${({ theme }) => theme.spacing.xl};
+  padding: ${({ theme }) => theme.spacing.s10} 0;
+  background: ${({ theme }) => theme.colors.bgGame};
+  border-top: 1px solid ${({ theme }) => theme.colors.borderDark};
+
+  > [data-testid="custom-team-save-error-hint"] {
+    margin: 0 0 ${({ theme }) => theme.spacing.sm};
+  }
+`;
+
+export const KeptNote = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
+  background: ${({ theme }) => theme.colors.bgSurface};
+  border: 1px solid ${({ theme }) => theme.colors.borderForm};
+  border-radius: ${({ theme }) => theme.radii.md};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+`;
+
+export const StartButtons = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.sm};
+`;
+
+export const ProblemList = styled.ul`
+  margin: ${({ theme }) => theme.spacing.xs} 0 0;
+  padding-left: ${({ theme }) => theme.spacing.xl};
+
+  li {
+    color: inherit;
+  }
+`;
+
+export const StatsToggleRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing.sm};
+`;
+
+export const StatsSummary = styled.span`
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  color: ${({ theme }) => theme.colors.textSemiLight};
 `;
 
 export const SaveBtn = styled.button`
@@ -385,6 +449,11 @@ export const FieldHint = styled.p`
   color: ${({ theme }) => theme.colors.textHint};
   margin: ${({ theme }) => theme.spacing.s3} 0 0;
   line-height: 1.3;
+`;
+
+/** Says what a roster section is for, under its heading. */
+export const SectionHint = styled(FieldHint)`
+  margin: 0 0 ${({ theme }) => theme.spacing.s10};
 `;
 
 /** Thin rule that separates the stat-budget section from the Durability section. */

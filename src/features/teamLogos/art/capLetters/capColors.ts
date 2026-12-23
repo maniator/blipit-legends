@@ -42,8 +42,37 @@ const lookDifferent = (a: string, b: string): boolean =>
 const hexOr = (color: string, fallback: string): string =>
   /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
 
+/** Cloth that isn't the cap's color, such as a home jersey, and the club's color for letters on it. */
+export interface PaleCloth {
+  cloth: string;
+  letter: string;
+}
+
+/** On white or gray the letter wears the club's color, since cream would vanish. */
+const onPaleCloth = (colors: CapColors, team: TeamColors, { cloth, letter }: PaleCloth) => {
+  const shows = (color: string) => lookDifferent(color, cloth) && lookDifferent(color, letter);
+  const object =
+    [colors.object, hexOr(team.secondary, FALLBACK), hexOr(team.primary, FALLBACK)].find(shows) ??
+    mix(letter, cloth, 0.5);
+  return {
+    cap: cloth,
+    letter,
+    object,
+    outline: colors.outline,
+    onCap: colors.outline,
+    onObject: object === CREAM ? colors.outline : CREAM,
+    darkLetter: false,
+    creamObject: object === CREAM,
+    paleObject: contrast(object, CREAM) < 1.3,
+  };
+};
+
 /** `darkAnimal` is for ravens, panthers and pirates: they stay close to the cap instead of cream. */
-export const capColorsFor = (team: TeamColors, darkAnimal = false): CapColors => {
+export const capColorsFor = (
+  team: TeamColors,
+  darkAnimal = false,
+  paleCloth?: PaleCloth,
+): CapColors => {
   const cap = hexOr(team.primary, FALLBACK);
   const secondary = hexOr(team.secondary, FALLBACK);
   const outline = outlineFor(cap, secondary);
@@ -61,7 +90,7 @@ export const capColorsFor = (team: TeamColors, darkAnimal = false): CapColors =>
     lookDifferent(secondary, letter);
   const object = secondaryShows ? secondary : objectFromCap();
 
-  return {
+  const onCap = {
     cap,
     letter,
     object,
@@ -72,4 +101,5 @@ export const capColorsFor = (team: TeamColors, darkAnimal = false): CapColors =>
     creamObject: object === CREAM,
     paleObject: contrast(object, CREAM) < 1.3,
   };
+  return paleCloth ? onPaleCloth(onCap, team, paleCloth) : onCap;
 };

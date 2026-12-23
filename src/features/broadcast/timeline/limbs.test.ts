@@ -140,7 +140,10 @@ it.each([
     const byPlay = Map.groupBy(others, (leg) => leg.split(" ").slice(0, 2).join(" "));
     const long = [...byPlay.values()].filter((frames) => frames.length > 3);
     expect(long).toEqual([]);
-    expect(byPlay.size, others.join("\n")).toBeLessThan(8);
+    // An umpire's last step is already part of getting down.
+    const umpires = [...byPlay.keys()].filter((play) => play.includes(" ump_")).length;
+    expect(umpires, others.join("\n")).toBeLessThan(8);
+    expect(byPlay.size - umpires, others.join("\n")).toBeLessThan(5);
   },
   300_000,
 );

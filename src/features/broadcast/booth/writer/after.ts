@@ -1,12 +1,15 @@
 import type { BoothLine, BoothRequest } from "@feat/broadcast/booth/types";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
+import { isTagUp } from "./advances";
 import type { Moment } from "./banter/parse";
 import * as closePitch from "./closePitch";
 import type { Booth } from "./context";
 import { color, PRIORITY } from "./context";
 import { managerStory } from "./dugout";
 import { spokenPlayer } from "./names";
+import { TAG_UP_REACTION } from "./phrases/advances";
+import { GREAT_PLAY_REACTION } from "./phrases/greatPlays";
 import * as REACT from "./phrases/reactions";
 import { reactionTokens, settledState } from "./plays";
 import { once, react } from "./react";
@@ -15,7 +18,7 @@ import { viewTokens } from "./tokens";
 import { buildView, largestDeficit } from "./view";
 import { spell } from "./words";
 
-/** How likely Josie is to have something to say about a play, 0–1. */
+/** How likely Jim is to have something to say about a play, 0–1. */
 const appetite = (booth: Booth, event: PitchEvent, significance: number): number => {
   if (!event.result) return 0;
   const base = booth.style === "radio" ? 0.42 : 0.22;
@@ -60,8 +63,9 @@ const steal = (booth: Booth, event: StealEvent): BoothLine[] => {
 
 export const aftermath = (booth: Booth, request: BoothRequest): BoothLine[] => {
   const { event, significance } = request;
+  const great = request.ball?.great;
   // The replay follows, and they will have plenty to say about it then.
-  if (request.close && request.shownAgain) return [];
+  if (request.close && request.shownAgain && closePitch.canDiscuss(booth)) return [];
   if (event.kind === "steal") return steal(booth, event);
   if (event.kind !== "pitch" || !event.result || event.endsGame) return [];
   const { deck } = booth;
@@ -83,6 +87,17 @@ export const aftermath = (booth: Booth, request: BoothRequest): BoothLine[] => {
     bank
       ? color(once(booth, deck.draw(bank, { ...tokens, ...extra }, fit)), energy, PRIORITY.insight)
       : [];
+
+  // The catch is what everybody saw. A double play has plenty of talk of its own.
+  if (great && event.runs === 0 && (great !== "turn" || deck.roll("turn") < 0.3)) {
+    const lines = say(GREAT_PLAY_REACTION[great]);
+    if (lines.length) return lines;
+  }
+
+  if (event.runs === 0 && isTagUp(event) && deck.roll("tagged") < 0.5) {
+    const lines = say(TAG_UP_REACTION);
+    if (lines.length) return lines;
+  }
 
   const caughtUp =
     before.score[team] < before.score[other] && after.score[team] >= after.score[other];

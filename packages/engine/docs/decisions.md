@@ -64,6 +64,20 @@ An order that isn't possible comes back as a `refused` event with a reason, and 
 
 It decides steals, bunts, intentional walks, pinch hitters, the strategy, and when the pitcher comes out and who replaces them. The simplest answers are in `PROMPTS` itself: it puts the shift on, takes at 3-0, and protects the plate at 0-2. Players' own choices of pitch and swing do use the seeded dice.
 
+## What a strategy is worth
+
+Averages per game for a team that keeps one strategy all game against one that stays on Balanced, 1,500 games each, with stealing, bunts and pinch hitters off:
+
+| Strategy   | Walks | Strikeouts | Hits | Home runs | Runs | On the bases                       |
+| ---------- | ----- | ---------- | ---- | --------- | ---- | ---------------------------------- |
+| Balanced   | 3.7   | 8.3        | 8.4  | 1.17      | 4.5  |                                    |
+| Aggressive | 2.2   | 7.6        | 9.0  | 1.46      | 4.6  | Bigger leads, dares more           |
+| Patient    | 5.6   | 9.8        | 7.7  | 1.11      | 4.9  | Smaller leads, dares less          |
+| Contact    | 3.2   | 7.1        | 9.0  | 1.23      | 4.7  | Slightly bigger leads, dares more  |
+| Power      | 3.7   | 9.3        | 8.2  | 1.35      | 4.6  | Slightly smaller leads, dares less |
+
+The app tells players in a line each what holds both here and in the engine it still uses: `src/features/gameplay/components/StrategyPicker/strategies.ts` and the help page on Manager Mode. When `STYLE`, `TEMPER` or `RUNNING` changes, measure again and check those words.
+
 ## Adding a question
 
 1. Add a line to `AskMap` in `src/contract/seats.ts`: what the seat is told, and the shape of its answer.

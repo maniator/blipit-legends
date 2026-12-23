@@ -224,6 +224,10 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 - `TeamColorsSection` (team editor): 32px round swatches, each in a 44px label around a visually hidden radio, so arrow keys and screen readers work as in any radio group.
 - Team colors are data, not theme tokens. They come from `src/shared/utils/teamColors.ts`, and those of generated teams from `packages/league/src/teams/clubColors.ts`. They are the one place a component may paint with a hex value from outside the theme. For text on a team color, use `textOn`. Give every swatch a border, because dark colors vanish on the app background.
 
+### Picture options
+
+- `TeamJerseySection` (team editor) shows each choice as a small drawing of the jersey with its name below, over a visually hidden radio. Four fit side by side on a phone. The legend says which one is chosen, and the chosen card has a border and a tick, so it doesn't rely on color.
+
 ### Team logos
 
 - Show a team's logo with `TeamLogo` (`src/features/teamLogos`), always beside the team's name. It is hidden from screen readers, because the name says it all.

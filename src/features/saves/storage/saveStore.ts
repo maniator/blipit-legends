@@ -1,4 +1,9 @@
-import { seasonByPlayingTeam, type SeasonRecord, withRemappedLine } from "@blipit/league";
+import {
+  parseTeamJersey,
+  seasonByPlayingTeam,
+  type SeasonRecord,
+  withRemappedLine,
+} from "@blipit/league";
 import { withNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
 import {
   ENGINE_EXPORT_VERSION,
@@ -319,6 +324,38 @@ function buildStore(getDbFn: GetDb) {
         });
         // From here on a reload continues the save instead of starting the game again.
         if (summary?.stateSnapshot) forgetStartedGame(saveId);
+      });
+    },
+
+    /**
+     * Stores the game on screen anew, under its own id, after the browser erased everything. Its
+     * earlier plays are lost, but it can go on from here.
+     */
+    async storeAgain(
+      id: string,
+      { name, seed }: { name: string; seed: string },
+      progressIdx: number,
+      summary: ProgressSummary & Required<Pick<ProgressSummary, "setup">>,
+    ): Promise<void> {
+      return inTurn(async () => {
+        const db = await getDbFn();
+        // By the disk: RxDB's memory still has the save that was erased.
+        if ((await readStoredDocs(db.saves, [id])).length > 0) return;
+        // The next index is counted from the plays that were stored since.
+        nextIdxMap.delete(id);
+        const now = Date.now();
+        await db.saves.insert({
+          id,
+          name,
+          seed,
+          homeTeamId: summary.setup.homeTeam,
+          awayTeamId: summary.setup.awayTeam,
+          createdAt: now,
+          updatedAt: now,
+          progressIdx,
+          schemaVersion: DOC_SCHEMA_VERSION,
+          ...summary,
+        });
       });
     },
 
@@ -650,10 +687,13 @@ function buildStore(getDbFn: GetDb) {
         // ── 2. customTeams (teams) — written after collision check ──────────
         if (Array.isArray(collections.customTeams) && collections.customTeams.length > 0) {
           await db.teams.bulkUpsert(
-            // Bundles can carry teams stored without `nameLowercase`, which hides them from lists.
-            (collections.customTeams as unknown as TeamRecord[]).map((team) =>
-              typeof team.name === "string" ? withNameLowercase(team) : team,
-            ),
+            (collections.customTeams as unknown as TeamRecord[]).map(({ jersey, ...rest }) => {
+              // A jersey this version doesn't know can't be drawn.
+              const known = parseTeamJersey(jersey);
+              const team: TeamRecord = { ...rest, ...(known && { jersey: known }) };
+              // Bundles can carry teams stored without `nameLowercase`, which hides them from lists.
+              return typeof team.name === "string" ? withNameLowercase(team) : team;
+            }),
           );
         }
 

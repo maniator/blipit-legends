@@ -3,6 +3,7 @@ import path from "node:path";
 import { Texture, TextureLoader, Vector3 } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import REST from "../../motion/skeletonRest.json";
 import { type CharacterAssets, loadCharacterAssets, type PartGeometry } from "./assets";
 
 const FOLDER = path.resolve("public/broadcast/characters");
@@ -62,6 +63,32 @@ describe("the catcher's protection", () => {
     const open = edgesOf(assets.levels.get(level)!.get(name)!).filter((e) => e.faces.length === 1);
     // Only the inside of the rim is open, against the clothes. With the slit it was three times as much.
     expect(sum(open, (e) => e.length)).toBeLessThan(most);
+  });
+});
+
+describe("sleeves", () => {
+  /** They hung open like bells, with ends that ran up and down. */
+  it.each(["near", "mid", "far"] as const)("fit the arm and end straight, %s", (level) => {
+    const { upperarm_l, lowerarm_l } = REST.bones;
+    const [from, to] = [upperarm_l, lowerarm_l].map(({ position }) =>
+      new Vector3().fromArray(position),
+    );
+    const arm = to.clone().sub(from);
+    const jersey = assets.levels.get(level)!.get("jersey")!;
+    for (const side of [-1, 1]) {
+      const ends = edgesOf(jersey).filter(
+        ({ middle: { x, y }, faces }) => faces.length === 1 && x * side > 0.25 && y > 1.1,
+      );
+      // Around an upper arm of about 32 cm; it was 48.
+      const round = sum(ends, (e) => e.length);
+      expect(round).toBeGreaterThan(0.33);
+      expect(round).toBeLessThan(0.4);
+      const along = ends.map(
+        ({ middle: { x, y, z } }) =>
+          new Vector3(Math.abs(x), y, z).sub(from).dot(arm) / arm.lengthSq(),
+      );
+      expect(Math.max(...along) - Math.min(...along)).toBeLessThan(0.03);
+    }
   });
 });
 

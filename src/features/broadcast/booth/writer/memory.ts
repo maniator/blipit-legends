@@ -15,7 +15,7 @@ export interface BoothMemory {
   /** The manager's decision that the last play followed up on, until somebody has told it. */
   story(): ManagerStory | null;
   storyTold(): void;
-  /** False for saves whose hit log does not go back to the first inning. */
+  /** False for saves whose play log does not go back to the first inning. */
   logsComplete(state: State): boolean;
 }
 

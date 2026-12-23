@@ -45,6 +45,7 @@ test.describe("Import Save — missing custom team rejection", { tag: "@desktop-
     await page.getByTestId("home-load-saves-button").click();
     await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
 
+    await page.getByTestId("paste-save-fold").locator("summary").click();
     await page.getByTestId("paste-save-textarea").fill(saveJson);
     await page.getByTestId("paste-save-button").click();
 

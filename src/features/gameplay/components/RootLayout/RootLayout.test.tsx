@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@feat/gameplay/components/Game/ErrorBoundary", () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => (
@@ -29,6 +29,7 @@ import { setGameMoment } from "@shared/utils/gameMoment";
 import { keepGameWhenAsked } from "@shared/utils/keepGame";
 
 import { getDbUpgradeError } from "@storage/db";
+import { dismissUnsaved, watchOpening, watchWrites } from "@storage/deviceSpace";
 
 import RootLayout from "./index";
 
@@ -57,7 +58,14 @@ function renderLayout(path = "/") {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<RootLayout />}>
-          <Route path="/" element={<div data-testid="child">child</div>} />
+          <Route
+            path="/"
+            element={
+              <div data-testid="child">
+                <UpdateButton />
+              </div>
+            }
+          />
           <Route path="/game" element={<UpdateButton />} />
           <Route path="/contact" element={<div data-testid="contact">contact</div>} />
         </Route>
@@ -180,5 +188,45 @@ describe("RootLayout", () => {
     act(() => setGameMoment("over"));
     expect(banner()).toHaveTextContent("Your game is finished and saved");
     act(() => setGameMoment(null));
+  });
+
+  describe("on a full device", () => {
+    const full = () => Promise.reject(new DOMException("", "QuotaExceededError"));
+    const failToSave = async (collectionName: string) => {
+      const storage = { createStorageInstance: async () => ({ bulkWrite: full }) };
+      const instance = await watchWrites(storage as never).createStorageInstance({
+        collectionName,
+      } as never);
+      await instance.bulkWrite([], "test").catch(() => undefined);
+    };
+    const notice = () => screen.queryByTestId("space-notice");
+    afterEach(() => act(() => dismissUnsaved()));
+
+    it("says what wasn't saved, in the place of the update banner, until dismissed", async () => {
+      updateIs("new");
+      renderLayout();
+      await act(() => failToSave("teams"));
+      expect(notice()).toHaveTextContent("Some teams, or changes to them, weren\u2019t saved.");
+      expect(screen.queryByTestId("update-banner")).not.toBeInTheDocument();
+      // The update may be what a player wants first, so its button stays.
+      press("Update");
+      expect(banner()).toBeInTheDocument();
+      expect(notice()).not.toBeInTheDocument();
+      closeNotice.mockImplementationOnce(() => updateIs("put off"));
+      press("Later");
+      expect(banner()).not.toBeInTheDocument();
+      updateIs("new");
+      press("Dismiss space notice");
+      expect(notice()).not.toBeInTheDocument();
+      expect(screen.getByTestId("update-banner")).toBeInTheDocument();
+    });
+
+    it("leaves it to a game to say so, unless nothing could be opened", async () => {
+      renderLayout("/game");
+      await act(() => failToSave("saves"));
+      expect(notice()).not.toBeInTheDocument();
+      await act(async () => void (await watchOpening(full).catch(() => undefined)));
+      expect(notice()).toHaveTextContent("can\u2019t be opened until there is some");
+    });
   });
 });

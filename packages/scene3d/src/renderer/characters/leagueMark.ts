@@ -42,8 +42,12 @@ const onFront = (y: number, z: number, slope: number) => {
   const out = new Vector3(0, slope, 1).normalize();
   return { center: new Vector3(0, y, z), out, up: out.clone().cross(new Vector3(1, 0, 0)) };
 };
-/** Where the two drawings are on a team's own texture; see teamMarks.ts. */
-export const TEAM_TILES = { mascot: [0, 0, 0.5, 1], letter: [0.5, 0, 0.5, 1] } as const;
+/** Where the drawings are on a team's own texture; see teamMarks.ts. */
+export const TEAM_TILES = {
+  mascot: [0, 0, 1 / 3, 1],
+  letter: [1 / 3, 0, 1 / 3, 1],
+  chest: [2 / 3, 0, 1 / 3, 1],
+} as const;
 
 /** By the number that a vertex carries, less one. Hats grow by a twentieth with the head. */
 export const PLACEMENTS: readonly Placement[] = [

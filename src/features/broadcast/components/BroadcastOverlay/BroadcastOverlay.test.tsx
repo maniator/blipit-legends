@@ -6,11 +6,13 @@ import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { ContextValue, DecisionType, PlayEvent, State } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
+import { isFreeSpaceOpen, setFreeSpaceOpen } from "@feat/space/freeSpace";
 import { theme } from "@shared/theme";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { dismissUnsaved, watchOpening } from "@storage/deviceSpace";
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
 import type { BroadcastOverlayProps, MoreItem } from "../props";
@@ -111,6 +113,22 @@ beforeEach(() => {
 afterEach(() => {
   Object.defineProperty(document, "hidden", { value: false, configurable: true });
   vi.useRealTimers();
+});
+
+describe("on a full device", () => {
+  afterEach(dismissUnsaved);
+  const full = new DOMException("Encountered full disk", "QuotaExceededError");
+
+  it("says so on the picture only where it covers the note above the game", async () => {
+    await watchOpening(() => Promise.reject(full)).catch(() => undefined);
+    const { props, update } = setup();
+    const tag = () => screen.queryByRole("button", { name: /device full/ });
+    expect(tag()).not.toBeInTheDocument();
+    update({}, { fullscreen: { ...props.fullscreen, active: true } });
+    fireEvent.click(tag()!);
+    expect(isFreeSpaceOpen()).toBe(true);
+    setFreeSpaceOpen(false);
+  });
 });
 
 describe("scorebug", () => {
@@ -585,7 +603,7 @@ describe("controls", () => {
     const { update } = setup({}, { caption });
     expect(screen.queryByTestId("broadcast-caption")).toBeNull();
     update({}, { caption, settings: { ...DEFAULT_BROADCAST_SETTINGS, captions: true } });
-    expect(screen.getByTestId("broadcast-caption")).toHaveTextContent("JosieHe sat on that one.");
+    expect(screen.getByTestId("broadcast-caption")).toHaveTextContent("JimHe sat on that one.");
   });
 });
 

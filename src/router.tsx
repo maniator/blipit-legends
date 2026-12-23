@@ -10,7 +10,8 @@ import { withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
 import { noteKeptEngineGames } from "@feat/leagues/storage/seasonGameProgress";
 import { countFinishedLeagueGames } from "@feat/leagues/utils/finishNewEngineGame";
-import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
+import { type HomeLeagues, loadHomeLeagues } from "@feat/leagues/utils/homeLeagues";
+import { rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { appLog } from "@shared/utils/logger";
 import {
   createBrowserRouter,
@@ -21,7 +22,7 @@ import {
 } from "react-router";
 
 import { getDb } from "@storage/db";
-import type { AppShellOutletContext, SeasonRecord } from "@storage/types";
+import type { AppShellOutletContext } from "@storage/types";
 
 const CareerStatsPage = React.lazy(() => import("@feat/careerStats/pages/CareerStatsPage"));
 const ContactPage = React.lazy(() => import("@feat/contact/pages/ContactPage"));
@@ -48,29 +49,28 @@ function LazyRoute({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** What home showed last, so that coming back doesn't start with an empty card. */
+let shownLeagues: HomeLeagues | undefined;
+
 /** Route element for `/` — reads navigation callbacks from AppShell outlet context. */
 function HomeRoute() {
   const ctx = useOutletContext<AppShellOutletContext>();
   const navigate = useNavigate();
 
-  const [leaguesInPlay, setLeaguesInPlay] = React.useState<{ id: string; label: string }[]>([]);
+  const [leagues, setLeagues] = React.useState(shownLeagues);
 
   React.useEffect(() => {
     getDb()
-      .then(async (db) => {
-        const docs = await db.seasons
-          .find({ selector: { status: "active" }, sort: [{ createdAt: "desc" }] })
-          .exec();
-        setLeaguesInPlay(
-          docs.map((doc) => {
-            const season = doc.toJSON() as unknown as SeasonRecord;
-            const { day, totalDays, playoffs } = seasonProgressOf(season);
-            const progress = playoffs?.toLowerCase() ?? `day ${day} / ${totalDays}`;
-            return { id: season.id, label: `${season.name} · ${progress}` };
-          }),
-        );
+      .then(loadHomeLeagues)
+      .then((found) => {
+        shownLeagues = found;
+        setLeagues(found);
       })
-      .catch(() => setLeaguesInPlay([]));
+      .catch((err: unknown) => {
+        appLog.warn("[home] could not read the leagues:", err);
+        // Both ways on stay open.
+        setLeagues({ inPlay: [], hasPastSeasons: true });
+      });
   }, []);
 
   return (
@@ -82,9 +82,16 @@ function HomeRoute() {
       onHelp={ctx.onHelp}
       onContact={ctx.onContact}
       onCareerStats={ctx.hasCareerStats ? ctx.onCareerStats : undefined}
-      leaguesInPlay={leaguesInPlay}
-      onContinueSeason={(id) => navigate(`/leagues/${id}`)}
-      onStartLeague={() => navigate("/leagues")}
+      leagues={leagues}
+      onContinueSeason={(id) => {
+        rememberLeagueOpenedFrom("home");
+        navigate(`/leagues/${id}`);
+      }}
+      onOpenLeagues={() => navigate("/leagues")}
+      onStartLeague={() => {
+        rememberLeagueOpenedFrom("home");
+        navigate("/leagues/new");
+      }}
     />
   );
 }

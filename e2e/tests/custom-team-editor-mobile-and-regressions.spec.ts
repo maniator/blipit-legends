@@ -88,6 +88,7 @@ test.describe("Custom Team Editor — mobile stat row layout", () => {
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
 
     await expect(page.getByTestId("custom-team-lineup-section")).toBeVisible({ timeout: 5_000 });
+    await page.getByTestId("custom-team-player-stats-toggle").first().click();
 
     // Find the first Contact label and value — they should each be visible
     const contactLabel = page

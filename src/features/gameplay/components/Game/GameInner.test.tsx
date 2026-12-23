@@ -859,7 +859,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
         <GameInner pendingGameSetup={pendingSetup} />
       </GameProviderWrapper>,
     );
-    const playByPlay = screen.getByRole("button", { name: /play-by-play/i });
+    const playByPlay = screen.getByRole("region", { name: "Play-by-play" });
     const order = playByPlay.compareDocumentPosition(screen.getByTestId("umpire-crew"));
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

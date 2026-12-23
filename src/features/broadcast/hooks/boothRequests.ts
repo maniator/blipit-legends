@@ -28,7 +28,10 @@ export const boothRequests = (
       beat,
       presented: isPublic ? event.after : event.before,
       available: Math.max(0, until - t) / rate,
-      ...(hit && beat !== "windup" ? { ball: hit } : {}),
+      // How the out was made is not known before it is.
+      ...(hit && beat !== "windup"
+        ? { ball: t < revealAt && beat !== "caught" ? { ...hit, great: null } : hit }
+        : {}),
       ...(isPublic && breakdown ? { shownAgain: true } : {}),
     };
   });

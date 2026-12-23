@@ -1,6 +1,6 @@
 import { mq } from "@shared/utils/mediaQueries";
 import type * as React from "react";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 export const HomeContainer = styled.div`
   display: flex;
@@ -181,7 +181,7 @@ export const LeagueTeaserBox = styled.div`
 `;
 
 /** Small muted label that visually groups the exhibition buttons below the league card. */
-export const SectionLabel = styled.p`
+export const SectionLabel = styled.h2`
   color: ${({ theme }) => theme.colors.textSubdued};
   font-size: ${({ theme }) => theme.fontSizes.sub};
   font-weight: 600;
@@ -192,7 +192,8 @@ export const SectionLabel = styled.p`
   text-align: left;
 `;
 
-export const LeagueTeaserTitle = styled.p`
+export const LeagueTeaserTitle = styled.h2`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textAccent};
   font-size: ${({ theme }) => theme.fontSizes.subLg};
   font-weight: 600;
@@ -205,6 +206,71 @@ export const LeagueTeaserSub = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.sub};
   margin: 0;
   line-height: 1.4;
+`;
+
+/** The room that a league with its two buttons takes. */
+export const LeaguePlaceholder = styled.div`
+  height: 166px;
+`;
+
+/** The league card's buttons, one under the other. */
+export const LeagueButtons = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin-top: ${({ theme }) => theme.spacing.md};
+`;
+
+/** The leagues in play, when there are several, and the way to all of them. */
+export const LeagueRows = styled.ul`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin: ${({ theme }) => theme.spacing.sm} 0 0;
+  padding: 0;
+  list-style: none;
+`;
+
+const leagueRow = css`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.md};
+  width: 100%;
+  min-height: ${({ theme }) => theme.sizes.btnXxl};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.s14};
+  text-align: left;
+`;
+
+/** The league played last stands out. */
+export const FirstLeagueRowBtn = styled(PrimaryBtn)`
+  ${leagueRow}
+`;
+
+export const LeagueRowBtn = styled(SecondaryBtn)`
+  ${leagueRow}
+`;
+
+export const LeagueRowText = styled.span`
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+`;
+
+export const LeagueRowName = styled.span`
+  display: block;
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  font-weight: 600;
+`;
+
+export const LeagueRowDay = styled.span`
+  display: block;
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+  font-weight: 400;
+`;
+
+export const AllLeaguesBtn = styled(SecondaryBtn)`
+  width: 100%;
 `;
 
 export const Attribution = styled.p`

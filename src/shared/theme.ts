@@ -38,7 +38,6 @@ export const theme = {
     borderLog: "#333333",
     borderDarkest: "#222222",
     borderMid: "#444444",
-    borderGameError: "#884e4e",
     borderGameSection: "#2a2a2a",
     borderLineScore: "#0f413c",
     borderLineScoreCell: "#0a2a26",
@@ -272,6 +271,9 @@ export const theme = {
     bottomBar: "80px",
     /** The same, with room for the notice of a new version while it is open (UpdateBanner). */
     bottomRoom: "calc(80px + var(--update-notice-height, 0px))",
+    /** Height of the volume bar at the bottom of every page outside a game. */
+    volumeBar: "44px",
+    strategyPicker: "480px",
     /** Minimum height for the import/export paste textarea. */
     pasteTextarea: "80px",
     /** Home-screen logo width: desktop, short desktop windows, phones. */

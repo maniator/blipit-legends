@@ -9,6 +9,7 @@ import {
   armShift,
   ballPoint,
   batInFist,
+  BLEND_SECONDS,
   borrowArm,
   closeOnBat,
   easeLegs,
@@ -32,8 +33,6 @@ import { blendPoses, movePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
-
-const BLEND_SECONDS = 0.22;
 
 /** Motions moved by the path; every other motion carries its own displacement. */
 const LOCOMOTION: ReadonlySet<MotionName> = new Set([
@@ -730,9 +729,13 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
   if (t < change.blended) {
     // A finished motion stays where it ended even though the path has moved on under it.
     const previous = segments[start.leaving];
+    // One that runs on does its own travelling for as long as the change takes.
+    const { runsOn } = getMotionInfo(previous.motion, previous.params);
     const old = isLocomotion(previous.motion)
       ? ridingRoot(track, start.t, root)
-      : carriedRoot(track, start.t, root);
+      : runsOn
+        ? sampleRoot(track, start.t - 1e-4)
+        : carriedRoot(track, start.t, root);
     const outgoing = rebasePose(
       equip(segmentPose(track, previous, t, old), previous),
       old,
@@ -741,7 +744,7 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     );
     // Let it ride along with the new motion, so the crossfade adds no speed of its own.
     const first = segmentPose(track, seg, seg.t0, root).pelvis;
-    const [dx, dz] = [pose.pelvis[0] - first[0], pose.pelvis[2] - first[2]];
+    const [dx, dz] = runsOn ? [0, 0] : [pose.pelvis[0] - first[0], pose.pelvis[2] - first[2]];
     const k = (t - change.t0) / Math.max(1e-6, change.blended - change.t0);
     pose = blendPoses(movePose(outgoing, dx, dz, 0), pose, smooth(clamp01(k)));
   }
