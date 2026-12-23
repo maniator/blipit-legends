@@ -57,9 +57,9 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
   const score = pbp(where, "engaged", PRIORITY.score);
   const upNext = () => pbp(deck.draw(BREAK.DUE_UP, ahead), "calm", PRIORITY.insight);
   const sponsored = commercial(booth, presented);
-  if (sponsored.length) {
-    // The score is on the scorebug, so it makes way when there isn't time for both.
-    const hasRoom = secondsFor([...score, ...sponsored]) <= booth.available;
+  const hasRoom = secondsFor([...score, ...sponsored]) <= booth.available;
+  // On TV the score is on the screen, so it makes way when there isn't time for both.
+  if (sponsored.length && (hasRoom || booth.style === "television")) {
     return [...(hasRoom ? score : []), ...sponsored, ...upNext()];
   }
   const half: Moment[] = [

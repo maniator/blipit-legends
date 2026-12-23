@@ -194,7 +194,8 @@ export interface ScoreboardFeed {
   moment?: number;
   /** How fast the viewer has it played, which decides how long a break lasts. */
   pacing?: Pacing;
-  /** Whose joke commercial is read in the break before this half, if there is one. */
+  /** Whose joke commercial belongs to the break before this half, if there is one. Set all half long,
+   * and at every pacing, so show it only during the break and never in a fast game. */
   commercial?: Sponsor | null;
   /** Missing until a game is on. */
   stats?: BoardStats;

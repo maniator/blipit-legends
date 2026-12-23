@@ -2,7 +2,8 @@ import { pick, seedOf } from "../renderer/ballpark/variety";
 
 /**
  * The joke commercials between innings: which breaks have one, and whose it is. It follows from the
- * game alone, so the announcers, the park's loudspeakers and the big screen always agree.
+ * game alone, so the announcers, the park's loudspeakers and the big screen all pick
+ * the same one. It may still go unheard: when the break is too short, or a recording is missing.
  */
 export const SPONSORS = [
   "whistlestop",

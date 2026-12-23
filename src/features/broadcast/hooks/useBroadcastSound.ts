@@ -73,11 +73,11 @@ interface Options {
 }
 
 /** With nobody broadcasting to the seats, the commercial comes from the park's loudspeakers. */
-const playInPark = async (
+const playInPark = (
   audio: StadiumAudio,
   { event, cues }: PlayScript,
   settings: BroadcastSettings,
-): Promise<void> => {
+): void => {
   const { pacing, watching } = settings;
   const [from, until] = (["half_break", "windup"] as const).map(
     (beat) => cues.find((cue) => cue.kind === "booth" && cue.beat === beat)?.t ?? 0,
@@ -85,8 +85,9 @@ const playInPark = async (
   const hasTime = pacing === "realistic" || pacing === "brisk";
   if (!hasTime || !isInPark(watching) || effectiveVolume(settings, "booth") > 0) return;
   if (effectiveVolume(settings, "pa") === 0) return;
-  const clips = await commercialClips(event.before);
-  if (clips) audio.playCommercial(clips, { maxDuration: (until - from) / RATE[pacing] });
+  audio.playCommercial(commercialClips(event.before), {
+    maxDuration: (until - from) / RATE[pacing],
+  });
 };
 
 /** Stadium sound and the booth, for as long as the broadcast is on screen. */
@@ -283,7 +284,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
         break;
       case "booth":
         if (cue.beat === "windup") audio.fadeOrgan(0.8);
-        if (cue.beat === "half_break") void playInPark(audio, script, latest.current.settings);
+        if (cue.beat === "half_break") playInPark(audio, script, latest.current.settings);
         boothRef.current?.cue(script.event.seq, cue.beat);
     }
   }, []);

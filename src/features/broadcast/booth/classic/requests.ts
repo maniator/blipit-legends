@@ -1,5 +1,6 @@
 import type { BattedDirection, BoothBeat } from "@blipit/scene3d/timeline/types";
 import type { BoothRequest } from "@feat/broadcast/booth/types";
+import { sponsorOf } from "@feat/broadcast/booth/writer/commercials";
 import { significanceOf } from "@feat/broadcast/timeline/significance";
 import { directionOf } from "@feat/broadcast/timeline/toward";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
@@ -16,6 +17,8 @@ const SECONDS = {
   matchup: 5,
   stretch: 6,
   half_break: 10,
+  /** With a commercial in it, so that the score and the next hitter are still told. */
+  sponsored_break: 16,
   final: 14,
   /** Jim's turn: a word on a play, or some talk between two pitches. */
   aftermath: 6,
@@ -71,7 +74,10 @@ export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothReque
   const { before, after } = event;
   const quick = pace === "quick";
   const ball = event.kind === "pitch" ? ballOf(event) : undefined;
-  const at = (beat: keyof typeof SECONDS, available: number = SECONDS[beat]): BoothRequest => ({
+  const at = (
+    beat: BoothBeat & keyof typeof SECONDS,
+    available: number = SECONDS[beat],
+  ): BoothRequest => ({
     ...request(beat, event, { presented: beat === "contact" ? before : after, available }),
     // On the radio the number of outs is told with every hitter, also right after the play told it.
     // And there they talk between most pitches, where here the next one has to wait for it.
@@ -100,7 +106,11 @@ export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothReque
   // The break ends with who comes to bat.
   if (endsHalf) {
     const isStretch = after.inning === 7 && after.atBat === 1;
-    return [...calls, ...(isStretch ? [at("stretch")] : []), at("half_break")];
+    return [
+      ...calls,
+      ...(isStretch ? [at("stretch")] : []),
+      at("half_break", sponsorOf(after) ? SECONDS.sponsored_break : SECONDS.half_break),
+    ];
   }
   // A runner thrown out leaves the same hitter at the plate.
   if (introduces) return [...calls, at("matchup")];
