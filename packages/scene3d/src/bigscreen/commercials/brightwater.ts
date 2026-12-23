@@ -108,7 +108,12 @@ export const drawBrightwater: Commercial = (canvas, time, { asks, answers, punch
   g.fillStyle = TEAL;
   g.fillRect(0, top, wide, 84);
   flood(canvas, rise * 60 + float * 118, time);
-  if (float > 0) duck(g, wide - 90 - float * 60, high - rise * 60 - float * 118 + 4);
+  if (float > 0)
+    duck(
+      g,
+      wide - 90 - float * 60,
+      high + 4 - rise * 60 - float * 118 + (1 - ramp(float, 0, 0.6)) * 130,
+    );
   lettering(g, "BRIGHTWATER PLUMBING", [wide / 2, top + 42], {
     size: 56,
     room: wide * 0.94,

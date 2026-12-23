@@ -256,4 +256,52 @@ describe("the joke commercials", () => {
     programme.follow(feed({ ...between({ commercialLine: 0 }), strikes: 1 }, { hits: [1, 0] }), 14);
     expect(programme.at(14).page.kind).toBe("batter");
   });
+
+  it("lets a strikeout that ended the half finish first, and then plays from the top", () => {
+    const struck = { hits: [1, 0], strikeouts: [0, 1] } as const;
+    const next = { ...between(), stats: { ...STATS, ...struck } };
+    const programme = createProgramme();
+    programme.follow(over, 0);
+    programme.follow(next, 10);
+    expect(programme.at(10).page.kind).toBe("shout");
+    const start = [...Array(100).keys()].map((i) => programme.at(10 + i / 10));
+    const first = start.find(({ page }) => page.kind === "commercial")!;
+    expect(first.since).toBeCloseTo(14.5, 5);
+    // A brisk break has no room for both.
+    const brisk = createProgramme();
+    brisk.follow({ ...over, pacing: "brisk" }, 0);
+    brisk.follow({ ...next, pacing: "brisk" }, 10);
+    expect(kinds(brisk, 10, 40)).toEqual(["shout", "break"]);
+  });
+
+  it("still tells the joke when the question was never heard", () => {
+    const programme = goToBreak({ commercialLine: 0 });
+    programme.follow(between({ commercialLine: 2 }), 14);
+    expect(programme.at(15).page).toMatchObject({ beats: { asks: 4, answers: 4 } });
+  });
+
+  it.each([null, undefined])("gives way when the voice is cut off (%s)", (commercialLine) => {
+    const programme = goToBreak({ commercialLine: 0 });
+    expect(programme.at(11).page.kind).toBe("commercial");
+    programme.follow(between({ commercialLine }), 12);
+    expect(programme.at(12).page.kind).toBe("break");
+  });
+
+  it("does not wait for ever for a voice that never goes on", () => {
+    expect(goToBreak({ commercialLine: 0 }).at(40).page.kind).toBe("break");
+  });
+
+  it("stops at once when the viewer speeds up, and never starts at that pace", () => {
+    const programme = goToBreak();
+    expect(programme.at(13).page.kind).toBe("commercial");
+    programme.follow(between({ pacing: "instant" }), 13);
+    expect(programme.at(13).page.kind).toBe("break");
+    expect(goToBreak({ pacing: "fast", commercialLine: 0 }).at(11).page.kind).toBe("break");
+  });
+
+  it("starts afresh when the viewer skips from one break into the next", () => {
+    const programme = goToBreak();
+    programme.follow(feed({ inning: 2, half: 0 }, { hits: [1, 0] }), 13);
+    expect(programme.at(13)).toMatchObject({ page: { kind: "break" }, since: 13 });
+  });
 });

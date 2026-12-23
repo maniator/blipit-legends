@@ -175,7 +175,7 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     if (!screen.ink || !(stale || page !== drawn || moving)) return;
     const own = portrait && portrait.id === feed.stats?.batter.id ? portrait.picture : null;
     const t = still ? (page.kind === "commercial" ? AD_STILL : 0) : now - since;
-    drawPage(screen.ink, page, { feed, teams, park: design.name, t, portrait: own });
+    drawPage(screen.ink, page, { feed, teams, park: design.name, t, still, portrait: own });
     screen.texture.needsUpdate = true;
     drawn = page;
     drawnAt = now;

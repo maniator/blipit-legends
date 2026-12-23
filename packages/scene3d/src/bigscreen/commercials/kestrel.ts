@@ -1,4 +1,4 @@
-import { ramp, smooth } from "../ease";
+import { pop, ramp, smooth } from "../ease";
 import { blob, fill, INK, ink, lettering, oval, polygon } from "../paint";
 import type { Canvas, Commercial } from "./types";
 
@@ -75,9 +75,9 @@ export const drawKestrel: Commercial = (canvas, time, { asks, answers }) => {
   g.font = font(26);
   g.fillStyle = "#9fb0c2";
   g.fillText("DEPARTS", left + 26, top + 24);
-  // The question is about this column, so its heading lights up with it.
-  g.fillStyle = time >= asks ? "#ffe066" : "#9fb0c2";
-  g.fillText(time >= asks ? "TO?" : "TO", column, top + 24);
+  // The question is about this column: once asked, its heading becomes the question.
+  const asked = smooth(ramp(time, asks, asks + 0.3));
+  if (asked < 1) g.fillText("TO", column, top + 24);
   FLIGHTS.forEach((at, i) => {
     const y = top + 72 + i * 58;
     const shown = smooth(ramp(time, 0.5 + i * 0.6, 0.9 + i * 0.6));
@@ -89,6 +89,14 @@ export const drawKestrel: Commercial = (canvas, time, { asks, answers }) => {
     const turn = smooth(ramp(time, answers + 0.15 + i * STEP, answers + 0.6 + i * STEP));
     flap(g, [column, y, wide - 80 - 356], turn);
   });
+  // Large enough for the upper deck, over flaps that are still blank.
+  if (asked > 0 && time < answers + 0.2)
+    lettering(g, "WHERE TO?", [column + (wide - 80 - 356) / 2, top + 130], {
+      size: 92,
+      room: wide - 80 - 340,
+      color: "#ffe066",
+      scale: pop(asked),
+    });
   g.fillStyle = INK;
   g.fillRect(0, high - 78, wide, 78);
   g.fillStyle = RED;

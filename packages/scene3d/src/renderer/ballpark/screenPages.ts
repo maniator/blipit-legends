@@ -12,6 +12,9 @@ export const STRIP = { width: 1024, height: 144 } as const;
 const FONT = "Inter, 'Helvetica Neue', Arial, sans-serif";
 const INNINGS = 9;
 
+/** A still picture stays the same one, whatever the voice has got to. */
+const UNASKED = { asks: Infinity, answers: Infinity, punch: Infinity };
+
 type Ink = CanvasRenderingContext2D;
 type Teams = readonly [TeamLook, TeamLook];
 
@@ -21,6 +24,8 @@ export interface PageContext {
   park: string;
   /** Seconds this page has been up; frozen for viewers who want less movement. */
   t: number;
+  /** One picture is all the viewer gets, since they want less movement. */
+  still?: boolean;
   /** A picture of the batter, when a camera has taken one. */
   portrait: CanvasImageSource | null;
 }
@@ -218,7 +223,11 @@ export const drawPage = (g: Ink, page: Page, context: PageContext): void => {
       });
     }
     case "commercial":
-      return drawCommercial(g, page.sponsor, { ...SCREEN, time: context.t, beats: page.beats });
+      return drawCommercial(g, page.sponsor, {
+        ...SCREEN,
+        time: context.t,
+        beats: context.still ? UNASKED : page.beats,
+      });
     case "noise":
       // Counts of eight, so the words change over with the beat.
       return party(g, context, context.t % 3.2 < 1.6 ? ["MAKE SOME", "NOISE!"] : ["LOUDER!"], 2.5);

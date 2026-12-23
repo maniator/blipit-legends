@@ -42,6 +42,8 @@ const BREAKS = { realistic: { score: 5, show: 16 }, brisk: { score: 3.5, show: 8
 const UNREAD: Beats = { asks: 3, answers: 4.6, punch: 5.9 };
 /** Seconds of score before an unread one, how long the last picture stays, and the joke's place in the answer. */
 const AD = { score: 2, hold: 3.6, punch: 1.3 } as const;
+/** A voice that falls silent halfway does not keep the screen longer than this. */
+const LONGEST_AD = 16;
 
 /** Asking for noise too often would make it mean nothing. */
 const NOISE_REST = 150;
@@ -129,7 +131,8 @@ export const createProgramme = (): Programme => {
     if (!feed.stats) kind = "welcome";
     else if (feed.stats.final) kind = "final";
     else if (onBreak && fresh) kind = "break";
-    if (kind === standing.page.kind) return;
+    // Skipped from one break straight into the next, that is another break.
+    if (kind === standing.page.kind && !(kind === "break" && turned)) return;
     standing = { page: { kind }, since: now };
     show = null;
     ad = null;
@@ -139,9 +142,12 @@ export const createProgramme = (): Programme => {
     if (pacing === "fast" || pacing === "instant") return;
     if (!seed) {
       if (!commercial || commercialLine !== undefined) return;
-      const since = now + AD.score;
-      const page = { kind: "commercial", sponsor: commercial, beats: UNREAD } as const;
-      ad = { page, since, until: since + UNREAD.punch + AD.hold };
+      // A strikeout that ends the half is celebrated first, and may leave too little time.
+      const since = Math.max(now + AD.score, special?.until ?? 0);
+      const until = since + UNREAD.punch + AD.hold;
+      const { score, show: seconds } = BREAKS[pacing];
+      if (until > now + score + seconds) return;
+      ad = { page: { kind: "commercial", sponsor: commercial, beats: UNREAD }, since, until };
       return;
     }
     const { score, show: seconds } = BREAKS[pacing];
@@ -150,15 +156,24 @@ export const createProgramme = (): Programme => {
   };
 
   /** Takes the commercial's cues from the voice reading it. */
-  const listen = ({ commercial, commercialLine: line }: ScoreboardFeed, now: number): void => {
-    if (line === last?.commercialLine || line == null) return;
-    if (standing.page.kind !== "break" || !commercial) return;
+  const listen = (feed: ScoreboardFeed, now: number): void => {
+    const { commercial, commercialLine: line, pacing } = feed;
+    const before = last?.commercialLine;
+    if (pacing === "fast" || pacing === "instant") ad = null;
+    if (line === before) return;
+    if (line == null) {
+      // Cut off before the answer, there is no joke to wait for.
+      if (before === 0 || before === 1) ad = null;
+      return;
+    }
+    const isFree = standing.page.kind === "break" && !show;
+    if (!isFree || !commercial || pacing === "fast" || pacing === "instant") return;
     if (line === 0) {
       const beats = { asks: Infinity, answers: Infinity, punch: Infinity };
       ad = {
         page: { kind: "commercial", sponsor: commercial, beats },
         since: now,
-        until: Infinity,
+        until: now + LONGEST_AD,
       };
       return;
     }
@@ -166,8 +181,10 @@ export const createProgramme = (): Programme => {
     const t = now - ad.since;
     const { beats } = ad.page;
     const heard =
-      line === 1 ? { ...beats, asks: t } : { ...beats, answers: t, punch: t + AD.punch };
-    const until = line === 1 ? Infinity : now + AD.punch + AD.hold;
+      line === 1
+        ? { ...beats, asks: t }
+        : { asks: Math.min(beats.asks, t), answers: t, punch: t + AD.punch };
+    const until = line === 1 ? ad.until : now + AD.punch + AD.hold;
     ad = { ...ad, page: { ...ad.page, beats: heard }, until };
   };
 
@@ -181,12 +198,13 @@ export const createProgramme = (): Programme => {
       // By the next pitch the last one is old news, and a call for noise has been answered.
       if (last && pitched(last, feed)) special = null;
       const news = last && newsIn(last, feed);
+      const shout = news?.kind === "shout" ? news : null;
+      if (shout) special = { page: shout, since: now, until: now + SHOUT_SECONDS[shout.shout] };
       settle(feed, now);
       listen(feed, now);
       last = feed;
-      if (news?.kind === "shout") {
-        special = { page: news, since: now, until: now + SHOUT_SECONDS[news.shout] };
-      } else if (!wantsNoise(feed)) {
+      if (shout) return;
+      if (!wantsNoise(feed)) {
         // Answered: the big pitch has been thrown.
         if (special?.page.kind === "noise") special = null;
       } else if (

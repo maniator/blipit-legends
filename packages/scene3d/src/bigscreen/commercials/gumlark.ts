@@ -50,7 +50,8 @@ export const drawGumlark: Commercial = (canvas, time, { asks, answers, punch }) 
   if (time < answers) return words(canvas, ["BASEBALL GAMES?"], time - asks - 0.1, shown);
   const spot = [wide * 0.72, 322] as const;
   g.save();
-  g.globalAlpha = aside;
+  // Not before the logo is out of the way.
+  g.globalAlpha = smooth(ramp(time, answers + 0.4, answers + 0.8));
   ballpark(g, spot[0], spot[1], 1.14);
   g.restore();
   words(canvas, ["YOU'RE", "IN ONE."], time - answers - 0.2, {
