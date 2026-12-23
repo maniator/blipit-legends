@@ -6,9 +6,9 @@ import "fake-indexeddb/auto";
 
 import * as React from "react";
 
+import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import { GameProviderWrapper, type State, useGameContext } from "@feat/gameplay/context/index";
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
-import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
@@ -22,6 +22,7 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
+import { readStoredDocs } from "@storage/storedDocs";
 import { createTestDb } from "@test/helpers/db";
 import { makeGameSummary, makeRosterSnapshot } from "@test/helpers/league";
 
@@ -210,13 +211,7 @@ describe("playing a skipped game", () => {
   });
 });
 
-describe.each([
-  { engine: "today's", isOn: "0" },
-  { engine: "the new", isOn: "1" },
-])("what a skipped game leaves behind on $engine engine", ({ isOn }) => {
-  beforeEach(() => localStorage.setItem(NEW_ENGINE_KEY, isOn));
-  afterEach(() => localStorage.clear());
-
+describe("what a skipped game leaves behind", () => {
   it("stores a box score and stats that add up to the result", async () => {
     const outcome = await skip("sg_1");
     if (outcome.status !== "completed") throw new Error(outcome.status);
@@ -229,6 +224,8 @@ describe.each([
     expect([awayScore, homeScore]).toEqual([outcome.awayScore, outcome.homeScore]);
     expect(lineScore.map(sum)).toEqual([awayScore, homeScore]);
 
+    const [run] = await readStoredDocs(db.completedGames, ["sg_1"]);
+    expect(run.schemaVersion, "played by the new engine").toBe(NEW_ENGINE_HISTORY_VERSION);
     const batters = await db.batterGameStats.find({ selector: { gameId: "sg_1" } }).exec();
     const pitchers = await db.pitcherGameStats.find({ selector: { gameId: "sg_1" } }).exec();
     for (const [i, teamId] of ["ct_away", "ct_home"].entries()) {

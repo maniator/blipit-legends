@@ -35,7 +35,6 @@ import {
   useIsNewEngineGame,
 } from "@feat/gameplay/context/newEngine";
 import { PresentationProvider } from "@feat/gameplay/context/presentation";
-import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { useTellGameMoment } from "@feat/gameplay/hooks/useTellGameMoment";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
@@ -462,8 +461,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   }, []);
   /** Whether it is a game of the old engine that goes on on the new one. */
   const isMoved = React.useCallback(
-    (save: ResumableGame) =>
-      !save.onNewEngine && !save.engineGame && newEngine !== null && isNewEngineOn(),
+    (save: ResumableGame) => !save.onNewEngine && !save.engineGame && newEngine !== null,
     [newEngine],
   );
 
@@ -603,8 +601,8 @@ const GameInner: React.FunctionComponent<Props> = ({
     void showSave(rxAutoSave);
   }, [rxAutoSave, customTeamsLoading, showSave]);
 
-  // Where the new engine is switched on but could not be loaded, or can't play these teams,
-  // today's engine plays. So who saves a game, and what to report, is known once it has started.
+  // The old engine only plays where the new one could not be loaded, or can't play these teams.
+  // So who saves a game, and what to report, is known once it has started.
   const saveStartedRef = React.useRef<((isNew: boolean) => void) | null>(null);
   const reportStartedRef = React.useRef<((isNewEngine: boolean) => void) | null>(null);
   React.useEffect(() => {
@@ -661,7 +659,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       seasonGameId,
       umpires,
     } = start;
-    const onNewEngine = isNewEngineOn();
+    const onNewEngine = newEngine !== null;
     shownRef.current++;
     leaveGameBeingSaved();
     markOtherGameStarted();

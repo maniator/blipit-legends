@@ -7,7 +7,7 @@
 ```mermaid
 flowchart TB
   subgraph app["The app (src/)"]
-    sim["Today's engine<br/>features/gameplay/context"]
+    sim["The earlier engine<br/>features/gameplay/context"]
     classic["Classic view"]
     three["3D Broadcast (beta)<br/>features/broadcast"]
     league["League Mode<br/>features/league, features/leagues"]
@@ -17,22 +17,22 @@ flowchart TB
   engine["@blipit/engine<br/>packages/engine"]
   rules["@blipit/league<br/>packages/league"]
   scene["@blipit/scene3d<br/>packages/scene3d"]
-  sim -- "state" --> classic
+  sim -- "games saved on it" --> classic
   sim -- "play events" --> three
   sim -- "saves, stats" --> db
-  league -- "plays skipped games" --> sim
+  league -- "plays skipped games" --> engine
   league --> db
   league --> rules
+  engine -- "every new game" --> classic
+  engine -- "every new game" --> three
+  engine -- "saves" --> store
   three -- "play scripts" --> scene
-  engine -. "only with the hidden switch" .-> classic
-  engine -. "only with the hidden switch" .-> three
-  engine -. "not used yet" .-> store
   store -.-> db
 ```
 
-- **Every game a player starts, watched or skipped, in Classic or 3D, runs on the engine in `src/features/gameplay/context/`.** The one exception is a [hidden switch](#the-new-engine-behind-a-hidden-switch) for tests and previews. The rest of this page describes that engine unless it says otherwise.
+- **Every new game, watched or skipped, in Classic or 3D, runs on [`packages/engine`](#the-engine-plugged-in).** The engine in `src/features/gameplay/context/` finishes games saved on it and is about to be removed. Parts of this page that name files in that folder describe the earlier engine.
 - **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast-beta).
-- **`packages/engine` is the replacement engine, still being built.** See [Packages](#packages).
+- **`packages/engine` holds the rules and the players' decisions,** and knows nothing of the app. See [Packages](#packages).
 
 ## Packages
 
@@ -43,10 +43,10 @@ Each package describes itself, and its README is the place for details:
 | Package                                            | What it is                                                                                  | More                                                                                                                                        |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`@blipit/engine`](../packages/engine/README.md)   | One game, pitch by pitch. Players decide and move, and the result follows                   | [A pitch](../packages/engine/docs/pitch.md), [a play](../packages/engine/docs/play.md), [who decides](../packages/engine/docs/decisions.md) |
-| [`@blipit/league`](../packages/league/README.md)   | The rules between games: teams, stats and seasons. The app uses it today                    | [Seasons](../packages/league/docs/seasons.md), [teams and stats](../packages/league/docs/teams-and-stats.md)                                |
+| [`@blipit/league`](../packages/league/README.md)   | The rules between games: teams, stats and seasons. The app uses it                          | [Seasons](../packages/league/docs/seasons.md), [teams and stats](../packages/league/docs/teams-and-stats.md)                                |
 | [`@blipit/scene3d`](../packages/scene3d/README.md) | Draws 3D Broadcast: players, movements, ballpark and cameras. Knows no rules and no screens |                                                                                                                                             |
 
-None of them imports from the app, which ESLint enforces. The engine and the league also use no database, page or clock, and keep an order between their folders. How the app plugs the new engine in is [below](#the-new-engine-behind-a-hidden-switch), and where its games are stored is in [persistence](rxdb-persistence.md#games-on-the-new-engine).
+None of them imports from the app, which ESLint enforces. The engine and the league also use no database, page or clock, and keep an order between their folders. `@blipit/engine` plays every new game: how the app plugs it in is [below](#the-engine-plugged-in), and where its games are stored is in [persistence](rxdb-persistence.md#games-on-the-new-engine).
 
 **A new package needs a README,** which `yarn lint` checks. [CONTRIBUTING.md](../CONTRIBUTING.md#package-docs) says what goes in it.
 
@@ -134,16 +134,18 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 - `ibb_or_steal` is never offered (the two choices belong to opposing managers). The kind remains for saves that may hold it.
 - `DecisionPanel/index.tsx` renders the panel, plays a chime, shows a browser notification via service worker, and runs a 10-second countdown bar.
 
-### The new engine, behind a hidden switch
+### The engine plugged in
 
-`packages/engine` is the engine that will replace today's. With `_newEngine` set to `1` in localStorage, new games are played by it, on the same screens, league games included. So are skipped league games (`engineAdapter/headless.ts`; today's engine plays one that the new engine can't be loaded for or can't finish):
+`packages/engine` plays every new game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`). The earlier engine plays one that the new engine can't be loaded for or can't finish. The parts:
 
-- `context/newEngine.ts` is where the app plugs it in. Besides that the app only asks `engineAdapter/switch.ts` whether it is on, and loads `engineAdapter/` when it is. `withNewEngine` wraps today's reducer and hands every action of such a game to the engine's side. It imports types only.
-- `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as today's `State`, play-by-play lines and play events. `Game/index.tsx` loads it when the switch is on, and the build keeps it in `assets/new-engine/`, out of the first install.
-- Every pitch it throws has a speed. The last entry of `State.atBatPitches` carries it as `reading`, with the kind of pitch, and `readingText()` puts it in words ("94 mph Fastball"). `LineScore` and the 3D score box show it. Today's engine throws nothing at any speed, so its pitches have no `reading`: never make one up.
+- `context/newEngine.ts` is where the app plugs it in. `withNewEngine` wraps the earlier engine's reducer and hands every action of a game on the new engine to the engine's side. It imports types only.
+- `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. `Game/index.tsx` loads it as a chunk of its own, which the service worker keeps for offline play.
+- `engineAdapter/lineups.ts` gives the engine the nine fielders it needs when a roster has gaps or two players at one position.
+- Every pitch it throws has a speed. The last entry of `State.atBatPitches` carries it as `reading`, with the kind of pitch, and `readingText()` puts it in words ("94 mph Fastball"). `LineScore` and the 3D score box show it. The earlier engine throws nothing at any speed, so its pitches have no `reading`: never make one up.
 - `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the new engine](rxdb-persistence.md#games-on-the-new-engine).
+- The earlier engine still finishes games saved on it, and steps in when the new one can't be loaded or can't play the teams.
 
-To try it on a phone, open any page of the app (not the help) with `?engine=new`, and `?engine=today` to go back. That also sets `_newEngineTrial`, which shows a note on the setup page and a "Last pitch" card in the game: what the batter saw, how they swung and what came of it (`components/PitchNoteCard`).
+Opening any page of the app (not the help) with `?engine=new` adds a "Last pitch" card to games in that browser: what the batter saw, how they swung and what came of it (`components/PitchNoteCard`). `?engine=today` takes it away again.
 
 ### `managerModeAllowed` semantics
 

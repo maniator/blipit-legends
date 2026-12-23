@@ -3,7 +3,13 @@ import { testSetup } from "@blipit/engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { KeepResult } from "./engineGameStore";
-import { createGameSaver, MAX_WAIT_MS, RETRY_MS, SAVE_EVERY_MS } from "./gameSaver";
+import {
+  createGameSaver,
+  MAX_WAIT_MS,
+  RETRY_MS,
+  SAVE_EVERY_MS,
+  TRIES_ONCE_LEFT,
+} from "./gameSaver";
 
 const halfInnings = (count: number): Running[] => {
   const states: Running[] = [];
@@ -279,6 +285,38 @@ describe("createGameSaver", () => {
     ]);
   });
 
+  it("stores a game that was left on a full device once there is room", async () => {
+    keep.mockRejectedValue(new Error("disk full"));
+    const saver = createGameSaver({ store, onProblem });
+    saver.keep(one);
+    expect(await saver.stop()).toBe(false);
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    keep.mockClear().mockResolvedValue(KEPT);
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(stored()).toEqual([[one.book.next, 1]]);
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+    expect(keep).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives up on a game that was left after a minute, or when it is dropped", async () => {
+    keep.mockRejectedValue(new Error("disk full"));
+    const left = createGameSaver({ store, onProblem });
+    left.keep(one);
+    await left.stop();
+    await vi.advanceTimersByTimeAsync(RETRY_MS * TRIES_ONCE_LEFT);
+    keep.mockClear();
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+    expect(keep).not.toHaveBeenCalled();
+
+    const dropped = createGameSaver({ store, onProblem });
+    dropped.keep(one);
+    await dropped.stop();
+    await dropped.drop();
+    keep.mockClear();
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+    expect(keep).not.toHaveBeenCalled();
+  });
+
   it("tries refused half innings once more when it stops, and says when they stay behind", async () => {
     const refusing: KeepResult = { stored: true, unstored: two.closed };
     keep.mockResolvedValueOnce(refusing);
@@ -291,6 +329,8 @@ describe("createGameSaver", () => {
     const second = createGameSaver({ store, onProblem });
     second.keep(two);
     expect(await second.stop()).toBe(false);
+    // They are tried for a minute more, and then it is over.
+    await vi.advanceTimersByTimeAsync(RETRY_MS * (TRIES_ONCE_LEFT + 1));
     expect(vi.getTimerCount()).toBe(0);
   });
 });

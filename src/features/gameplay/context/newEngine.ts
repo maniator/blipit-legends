@@ -12,8 +12,8 @@ import type { PlayEvent, SimulationState } from "./playEvents";
 import { PLAY_EVENT_BUFFER } from "./playEvents";
 
 /*
- * Where the new engine plugs in. The engine itself is loaded only when it is switched on, so
- * nothing here may import it. See engineAdapter/ for the part that does.
+ * Where the new engine plugs in. The engine is a chunk of its own, loaded when a game page opens,
+ * so nothing here may import it. See engineAdapter/ for the part that does.
  */
 
 /** What the person in charge has set in the controls. Part of every pitch. */
@@ -198,12 +198,12 @@ export const withNewEngine =
       const started = engine.start(next.game, seed);
       return { ...next, newGame: started, game: started.view };
     } catch (error) {
-      appLog.error("The new engine can't play these teams, so today's engine does:", error);
+      appLog.error("The new engine can't play these teams, so the old engine does:", error);
       return next;
     }
   };
 
-/** Empty for games on today's engine. */
+/** Empty for games on the old engine. */
 export const PitchNotesContext = React.createContext<readonly PitchNote[]>([]);
 
 export const NewEngineGameContext = React.createContext<NewGame | null>(null);

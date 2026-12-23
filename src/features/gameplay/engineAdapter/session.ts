@@ -7,6 +7,7 @@ import {
   createGame,
   type EventOf,
   type Game,
+  type GameEvent,
   keepUp,
   type Order,
   type Running,
@@ -21,6 +22,7 @@ import type {
   PitchNote,
 } from "@feat/gameplay/context/newEngine";
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
+import type { RecordedStep } from "@feat/gameplay/context/playEvents";
 import { withPlayLines } from "@feat/gameplay/context/playLines";
 import { appLog } from "@shared/utils/logger";
 
@@ -99,6 +101,9 @@ const accepted = ({ events }: Advance): boolean => {
   if (refusal) refuse(refusal.reason, refusal.order);
   return !refusal;
 };
+
+const STEPS = new Set(["fielded", "misplayed", "missed", "threw", "touched", "out", "ballOver"]);
+const isStep = (e: GameEvent): e is RecordedStep => STEPS.has(e.type);
 
 /** Plays a game on and keeps the screens' state, the play-by-play and the events in step. */
 class Teller {
@@ -182,12 +187,13 @@ class Teller {
     const shown = this.view.pendingDecision;
     const signs = this.signs();
     const play: Omit<Play, "over" | "bunt" | "path"> = {
-      ...{ pitch: null, call: null, swing: null, misplayed: [] },
+      ...{ pitch: null, call: null, swing: null, misplayed: [], steps: [] },
       ...signs,
     };
     let over: Play["over"] | null = null;
     const ending: string[] = [];
     for (const e of result.events) {
+      if (isStep(e)) play.steps.push(e);
       if (e.type === "decided") this.decided(e, result.game.now);
       else if (e.type === "changed") this.changed(e, result.game.now);
       else if (e.type === "pitch") play.pitch = e;
@@ -238,17 +244,18 @@ class Teller {
     const entry = `${view.pitchKey}:${decisionEntry(e, now)}${who}`;
     this.view = { ...view, decisionLog: [...view.decisionLog, entry] };
     if (by === "skip" || by === "timeout") return;
-    const why = by === "computer" ? computerLine(e, view) : null;
     if (kind === "shift" && value === "shift") {
-      this.lines.push(shiftLine(view, seat.side), ...(why ? [why] : []));
+      this.lines.push(shiftLine(view, seat.side));
       const before = this.view;
-      this.view = { ...before, defensiveShift: true };
+      const { fielderSpots: _, ...open } = before;
+      this.view = { ...open, defensiveShift: true };
       this.events.push(shiftEvent(before, this.view));
       return;
     }
+    const why = by === "computer" ? computerLine(e, view) : null;
     if (kind === "pinchHitter" && value !== "stay") {
       const { send, style } = value as { send?: string; style?: Strategy };
-      const line = styleLine(view, seat.side, style ?? now.teams[seat.side].strategy);
+      const line = styleLine(view, seat.side, style ?? now.teams[seat.side].strategy, !!send);
       // The new batter is named first, by the change that comes next.
       this.sent = send ?? null;
       if (send) this.afterChange = [...(style || why ? [line] : []), ...(why ? [why] : [])];
