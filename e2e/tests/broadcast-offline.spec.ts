@@ -283,16 +283,20 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
           }>,
       ),
     );
-    // Names are saved once they are said, and nobody here has a recorded name ("Home Player 2").
+    // Names, scores and the like are saved once they are said, on top of these.
     const files = new Set(Object.values(clips).flatMap((lines) => Object.values(lines)));
     names.forEach((name) => files.delete(name));
     expect(files.size).toBeGreaterThan(400);
     const saved = () =>
       page.evaluate(async () => {
         const store = await caches.open("ballgame-broadcast-booth");
-        return (await store.keys()).filter(({ url }) => url.endsWith(".mp3")).length;
+        return (await store.keys()).map(({ url }) => url).filter((url) => url.endsWith(".mp3"));
       });
-    await expect.poll(saved, { timeout: 330_000, intervals: [2000] }).toBe(files.size);
+    const unsaved = async () => {
+      const urls = await saved();
+      return [...files].filter((file) => !urls.some((url) => url.endsWith(`${file}.mp3`)));
+    };
+    await expect.poll(unsaved, { timeout: 330_000, intervals: [2000] }).toEqual([]);
     expect(new Set((await spokenLines(page)).map(({ by }) => by))).toEqual(new Set(["recorded"]));
 
     await goOffline(page, context, cable);
