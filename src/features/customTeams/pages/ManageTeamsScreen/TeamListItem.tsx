@@ -28,7 +28,6 @@ type Props = {
   onCareerStats: (id: string) => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
-  onExport: (id: string) => void;
 };
 
 const TeamListItem: React.FunctionComponent<Props> = ({
@@ -37,7 +36,6 @@ const TeamListItem: React.FunctionComponent<Props> = ({
   onCareerStats,
   onEdit,
   onDelete,
-  onExport,
 }) => {
   const displayName = customTeamToDisplayName(team);
   const lineupCount = team.roster.lineup.length;
@@ -78,14 +76,6 @@ const TeamListItem: React.FunctionComponent<Props> = ({
           data-testid="custom-team-edit-button"
         >
           Edit
-        </ActionBtn>
-        <ActionBtn
-          type="button"
-          aria-label={`Export ${displayName}`}
-          onClick={() => onExport(team.id)}
-          data-testid="export-team-button"
-        >
-          Export
         </ActionBtn>
         <ActionBtn
           type="button"

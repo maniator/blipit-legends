@@ -5,14 +5,13 @@ import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAd
 import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import { TRANSFER_NOTE } from "@feat/saves/transferNote";
 import { problemText } from "@feat/space/problemText";
-import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { isOutOfSpace } from "@storage/deviceSpace";
-import { downloadJson, teamsFilename } from "@storage/saveIO";
 
 import CustomTeamEditor from "../../components/CustomTeamEditor";
 import { readDraft } from "../../components/CustomTeamEditor/keptDraft";
@@ -33,13 +32,10 @@ import {
   FileInput,
   HeaderActions,
   ImportExportBtn,
-  ImportExportRow,
   ImportExportSection,
   ImportExportTitle,
   InfoBanner,
   NotFoundMsg,
-  PasteActions,
-  PasteTextarea,
   PlayRow,
   ScreenContainer,
   ScreenHeader,
@@ -97,19 +93,14 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     null,
   );
   const [deletedName, setDeletedName] = React.useState("");
-  const [exportError, setExportError] = React.useState<string | null>(null);
 
   const {
-    pasteJson,
-    setPasteJson,
     importError,
     importing,
     pendingDuplicateImport,
     confirmDuplicateImport,
     cancelDuplicateImport,
     handleFileImport,
-    handlePasteImport,
-    handlePasteFromClipboard,
   } = useImportCustomTeams({
     importFn: (json, options) => CustomTeamStore.importCustomTeams(json, options),
     onSuccess: (result) => {
@@ -118,26 +109,6 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       setImportSuccess(formatImportSuccessMessage(result));
     },
   });
-
-  const handleExportTeam = async (id: string) => {
-    try {
-      setExportError(null);
-      const json = await CustomTeamStore.exportCustomTeams([id]);
-      downloadJson(json, teamsFilename());
-    } catch {
-      setExportError("Failed to export team. Please try again.");
-    }
-  };
-
-  const handleExportAll = async () => {
-    try {
-      setExportError(null);
-      const json = await CustomTeamStore.exportCustomTeams();
-      downloadJson(json, teamsFilename());
-    } catch {
-      setExportError("Failed to export teams. Please try again.");
-    }
-  };
 
   /** Who gets focus once a deleted team is off the page. */
   const afterDelete = React.useRef<{ gone: string; next: string } | null>(null);
@@ -327,7 +298,6 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
               onEdit={(id) => navigate(`/teams/${id}/edit`)}
               deleteError={deleteError?.teamId === team.id ? deleteError.message : undefined}
               onDelete={handleDeleteTeam}
-              onExport={handleExportTeam}
             />
           ))}
         </TeamList>
@@ -335,68 +305,20 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
 
       <ImportExportSection data-testid="teams-import-export-section">
         <ImportExportTitle>Import / Export Teams</ImportExportTitle>
-        <ImportExportRow>
-          {teams.length > 0 && (
-            <ImportExportBtn
-              type="button"
-              onClick={handleExportAll}
-              data-testid="export-all-teams-button"
-            >
-              ↓ Export All Teams
-            </ImportExportBtn>
-          )}
-          <ImportExportBtn
-            type="button"
-            onClick={() => {
-              setImportSuccess(null);
-              importFileRef.current?.click();
-            }}
-            disabled={importing}
-            data-testid="import-teams-button"
-          >
-            {importing ? "Importing…" : "↑ Import from File"}
-          </ImportExportBtn>
-          <FileInput
-            ref={importFileRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleFileImport}
-            data-testid="import-teams-file-input"
-            aria-label="Import teams file"
-          />
-        </ImportExportRow>
-        <Fold label="Paste a team as text instead" data-testid="import-teams-paste-fold">
-          <PasteTextarea
-            value={pasteJson}
-            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPasteJson(e.target.value)}
-            placeholder='{"type":"customTeams","formatVersion":1,"payload":{"teams":[…]}}'
-            data-testid="import-teams-paste-textarea"
-            aria-label="Paste teams JSON"
-          />
-          <PasteActions>
-            <ImportExportBtn
-              type="button"
-              onClick={() => {
-                setImportSuccess(null);
-                handlePasteImport();
-              }}
-              disabled={importing}
-              data-testid="import-teams-paste-button"
-            >
-              {importing ? "Importing…" : "↑ Import from Text"}
-            </ImportExportBtn>
-            {typeof navigator !== "undefined" && navigator.clipboard && (
-              <ImportExportBtn
-                type="button"
-                onClick={handlePasteFromClipboard}
-                data-testid="import-teams-clipboard-button"
-              >
-                Paste from Clipboard
-              </ImportExportBtn>
-            )}
-          </PasteActions>
-        </Fold>
-        {exportError && <ErrorMessage data-testid="export-teams-error">{exportError}</ErrorMessage>}
+        <EmptyState>{TRANSFER_NOTE}</EmptyState>
+        <FileInput
+          ref={importFileRef}
+          hidden
+          type="file"
+          accept=".json,application/json"
+          onChange={(e) => {
+            setImportSuccess(null);
+            handleFileImport(e);
+          }}
+          disabled={importing}
+          data-testid="import-teams-file-input"
+          aria-label="Import teams file"
+        />
         {importError && <ErrorMessage data-testid="import-teams-error">{importError}</ErrorMessage>}
         {pendingDuplicateImport && (
           <DuplicateConfirmBanner data-testid="teams-duplicate-banner" role="alert">

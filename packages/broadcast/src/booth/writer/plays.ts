@@ -144,6 +144,52 @@ const countCall = (
   return pbp(text, full ? "engaged" : "calm", PRIORITY.call);
 };
 
+/** A runner cut down at the plate, including one sent home on a pitch in the dirt. */
+const outAtHome = (event: PitchEvent | StealEvent) =>
+  event.moves.find((move) => {
+    if (move.to !== "out" || move.from === "batter") return false;
+    return move.outAt === 3 || (move.from === 2 && move.outAt === undefined);
+  });
+
+const runnerWord = (event: PitchEvent | StealEvent, id: string | null | undefined): string => {
+  if (!id) return "the runner";
+  const view = buildView(settledState(event));
+  return spokenPlayer(view.state, view.batting, id).short;
+};
+
+/** Names the out at home. A recording is used when one exists. Otherwise one sentence is said. */
+const homeOutCall = (booth: Booth, tokens: Tokens): BoothLine[] => {
+  // A generic "caught stealing" never says it was at the plate.
+  const bank = RES.STEAL.out.filter(
+    (line) => line.includes("{base}") || line.includes("{ifHome}") || line.includes("{ifRecorded}"),
+  );
+  const said = booth.deck.draw(
+    bank,
+    { ...tokens, base: "home", ifHome: flag(true), runner: tokens.runner ?? "the runner" },
+    { maxSeconds: booth.available },
+  );
+  if (said) return pbp(said, "excited", PRIORITY.call);
+  return [
+    {
+      speaker: "play_by_play",
+      text: "Out at home!",
+      energy: "excited",
+      priority: PRIORITY.call,
+      unrecorded: true,
+    },
+  ];
+};
+
+const sayHitByPitch = (energy: Energy): BoothLine[] => [
+  {
+    speaker: "play_by_play",
+    text: "Hit by the pitch.",
+    energy,
+    priority: PRIORITY.call,
+    unrecorded: true,
+  },
+];
+
 /** Says who scored if that is known and there is time for the names. */
 const whoScored = (
   { deck }: Booth,
@@ -352,6 +398,19 @@ export const pitchResult = (
   const where = whereabouts(event, close, !!talker || (!!close && !!shownAgain));
   const tokens = pitchTokens(booth, view, event, ball, where);
   if (!event.result) {
+    const thrownOut = outAtHome(event);
+    if (thrownOut) {
+      const lines = homeOutCall(booth, {
+        ...tokens,
+        runner: runnerWord(event, thrownOut.playerId),
+      });
+      if (event.endsHalf) {
+        lines.push(
+          ...pbp(booth.deck.draw(RES.LAST_OUT.retired, tokens), "engaged", PRIORITY.setup - 1),
+        );
+      }
+      return lines;
+    }
     const call = countCall(booth, event, tokens, where);
     if (!talker) return call;
     const said = closePitch.remark(booth, talker, request, booth.available - secondsFor(call));
@@ -382,6 +441,7 @@ export const pitchResult = (
     energy,
     PRIORITY.call,
   );
+  if (!lines.length && event.recorded?.call === "hitBatter") lines = sayHitByPitch(energy);
   const play = event.result && RES.RUN_IN_ONE[event.result as keyof typeof RES.RUN_IN_ONE];
   if (
     scoring &&
@@ -428,22 +488,24 @@ export const stealResult = (booth: Booth, event: StealEvent): BoothLine[] => {
   const view = buildView(settledState(event));
   const move = event.moves.find((m) => (event.success ? m.to !== m.from : m.to === "out"));
   const target = event.success ? move?.to : move?.outAt;
-  // Nobody steals home, so the base is always one of the three with a name.
-  const runner = move?.playerId
-    ? spokenPlayer(view.state, view.batting, move.playerId).short
-    : "the runner";
+  const atHome = target === "home" || target === 3 || Boolean(outAtHome(event));
+  const runner = runnerWord(event, move?.playerId);
   const tokens: Tokens = {
     ...viewTokens(view),
     runner,
-    base: typeof target === "number" && target !== 3 ? BASE[target] : undefined,
+    base: atHome ? "home" : typeof target === "number" && target < 3 ? BASE[target] : undefined,
+    ifHome: flag(atHome && !event.success),
     outNumber: OUT_NUMBER[event.before.outs + event.outs] || undefined,
   };
   const bank = event.success ? RES.STEAL.safe : RES.STEAL.out;
-  const lines = pbp(
-    booth.deck.draw(bank, tokens, { maxSeconds: booth.available }),
-    "excited",
-    PRIORITY.call,
-  );
+  const lines =
+    event.success || !atHome
+      ? pbp(
+          booth.deck.draw(bank, tokens, { maxSeconds: booth.available }),
+          "excited",
+          PRIORITY.call,
+        )
+      : homeOutCall(booth, tokens);
   if (event.endsGame) return [...lines, ...finalCall(booth, event, tokens)];
   if (event.endsHalf) {
     lines.push(

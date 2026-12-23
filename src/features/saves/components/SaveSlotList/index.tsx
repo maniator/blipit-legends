@@ -14,7 +14,7 @@ interface Props {
   /** Optional: transform a save name before display (e.g. resolve ct_* IDs). Defaults to identity. */
   resolveName?: (name: string) => string;
   onLoad: (slot: SaveRecord) => void;
-  onExport: (slot: SaveRecord) => void;
+  onExport?: (slot: SaveRecord) => void;
   onDelete: (id: string) => void;
   /** data-testid for the <ul> element. Default: "saves-list" */
   listTestId?: string;
@@ -53,13 +53,15 @@ const SaveSlotList: React.FunctionComponent<Props> = ({
                 >
                   Load
                 </ActionBtn>
-                <ActionBtn
-                  type="button"
-                  onClick={() => onExport(s)}
-                  data-testid="export-save-button"
-                >
-                  Export
-                </ActionBtn>
+                {onExport && (
+                  <ActionBtn
+                    type="button"
+                    onClick={() => onExport(s)}
+                    data-testid="export-save-button"
+                  >
+                    Export
+                  </ActionBtn>
+                )}
                 <ActionBtn
                   type="button"
                   $variant="danger"

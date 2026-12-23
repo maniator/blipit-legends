@@ -287,7 +287,7 @@ describe("pitches", () => {
     expect(late.hitBatters).toBeLessThan(0.022);
   });
 
-  it("are left alone on 3-0 with the sign to swing, unless they are good to hit", () => {
+  it("swings at a 3-0 pitch when told to swing, even if it is off the plate", () => {
     const sees = (x: number) =>
       ({
         ...{ kind: "fastball" as const, seen: { x, y: 0 }, arrives: 0.4 },
@@ -297,7 +297,8 @@ describe("pitches", () => {
     const swings = (x: number) =>
       batterBrain({ ...sees(x), sign: "swing" }, "balanced", 0.4, 0.5, 0).swing;
     expect(swings(0)).toBe(true);
-    expect(swings(1)).toBe(false);
+    expect(swings(1)).toBe(true);
+    expect(swings(2)).toBe(true);
   });
 
   it("are hit harder with more power", () => {

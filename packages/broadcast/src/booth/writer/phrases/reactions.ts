@@ -106,4 +106,14 @@ export const STEAL_REACTION = {
     "That'll slow down the running game.",
     "You live with that. You've got to take the chance sometimes.",
   ],
+  home: [
+    "He tried to steal home, and they cut him down.",
+    "That is a bold send, and the throw won it.",
+    "You don't see a play at the plate on a steal very often.",
+  ],
 };
+export const HIT_BY_PITCH_REACTION = [
+  "That one caught him. He'll take his base.",
+  "You hate to see that. He's all right, and he gets first.",
+  "Hit by the pitch. No argument, he takes his base.",
+];

@@ -120,6 +120,14 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
       // A muted booth keeps time in the other engines, which know how long a line takes.
       const voice = recorded?.has(line) && !muted ? recorded : null;
       if (!muted && !voice && recordings) {
+        // A play the recordings never learned still has to be said. One sentence, then the
+        // recorded voice goes on. The kind of voice on the screen does not change for it.
+        if (line.unrecorded) {
+          openStudio();
+          return current()
+            .speak(line, signal)
+            .catch(() => false);
+        }
         // Written before the recordings were known: one quiet line is better than two voices.
         const awaited = arriving && !recordings.settled();
         if (onRecordings || awaited || recordings.due()) return Promise.resolve(false);

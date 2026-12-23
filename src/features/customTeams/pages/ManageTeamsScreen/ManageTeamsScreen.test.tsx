@@ -59,11 +59,9 @@ vi.mock("../../hooks/useImportCustomTeams", () => ({
 }));
 
 import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
-import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
-import { downloadJson } from "@storage/saveIO";
 import type { TeamWithRoster } from "@storage/types";
 
 import type { UseImportCustomTeamsReturn } from "../../hooks/useImportCustomTeams";
@@ -243,7 +241,7 @@ describe("ManageTeamsScreen — Import/Export section", () => {
     updatedAt: "2024-01-01T00:00:00.000Z",
   } as unknown as TeamWithRoster;
 
-  it("shows import and export all buttons", () => {
+  it("says import and export are turned off", () => {
     vi.mocked(useCustomTeams).mockReturnValueOnce({
       teams: [sampleTeam],
       loading: false,
@@ -253,47 +251,10 @@ describe("ManageTeamsScreen — Import/Export section", () => {
       updateTeam: vi.fn(),
     });
     renderAt("/teams");
-    expect(screen.getByTestId("import-teams-button")).toBeInTheDocument();
-    expect(screen.getByTestId("export-all-teams-button")).toBeInTheDocument();
-  });
-
-  it("does not show export-all when no teams exist", () => {
-    renderAt("/teams");
+    expect(screen.getByText("Import and export are turned off for now.")).toBeInTheDocument();
+    expect(screen.queryByTestId("import-teams-button")).not.toBeInTheDocument();
     expect(screen.queryByTestId("export-all-teams-button")).not.toBeInTheDocument();
-    expect(screen.getByTestId("import-teams-button")).toBeInTheDocument();
-  });
-
-  it("calls exportCustomTeams and downloadJson when export-all is clicked", async () => {
-    vi.mocked(useCustomTeams).mockReturnValueOnce({
-      teams: [sampleTeam],
-      loading: false,
-      deleteTeam: vi.fn(),
-      refresh: vi.fn(),
-      createTeam: vi.fn(),
-      updateTeam: vi.fn(),
-    });
-    renderAt("/teams");
-    fireEvent.click(screen.getByTestId("export-all-teams-button"));
-    await waitFor(() => {
-      expect(vi.mocked(CustomTeamStore.exportCustomTeams)).toHaveBeenCalled();
-      expect(vi.mocked(downloadJson)).toHaveBeenCalled();
-    });
-  });
-
-  it("calls exportCustomTeams with team id when per-team export button is clicked", async () => {
-    vi.mocked(useCustomTeams).mockReturnValueOnce({
-      teams: [sampleTeam],
-      loading: false,
-      deleteTeam: vi.fn(),
-      refresh: vi.fn(),
-      createTeam: vi.fn(),
-      updateTeam: vi.fn(),
-    });
-    renderAt("/teams");
-    fireEvent.click(screen.getByTestId("export-team-button"));
-    await waitFor(() => {
-      expect(vi.mocked(CustomTeamStore.exportCustomTeams)).toHaveBeenCalledWith(["ct_sample"]);
-    });
+    expect(screen.queryByTestId("export-team-button")).not.toBeInTheDocument();
   });
 
   it("shows success message after successful import", async () => {

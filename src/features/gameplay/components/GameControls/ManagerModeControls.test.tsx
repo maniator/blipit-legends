@@ -182,4 +182,10 @@ describe("ManagerModeControls", () => {
     );
     expect(screen.queryByRole("button", { name: /substitution/i })).toBeNull();
   });
+
+  it("does not let you switch teams when the team is locked", () => {
+    renderWithContext(<ManagerModeControls {...defaultProps} managerMode={true} teamLocked />);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByTestId("managed-team-name")).toHaveTextContent("Yankees");
+  });
 });

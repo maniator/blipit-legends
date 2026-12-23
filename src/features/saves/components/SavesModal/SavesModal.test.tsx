@@ -7,7 +7,6 @@ import { NewEngineGameContext, SaveNewGameContext } from "@feat/gameplay/context
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { downloadJson } from "@storage/saveIO";
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 import { someNewGame } from "@test/helpers/newEngine";
 import { makeSaveDoc } from "@test/helpers/saves";
@@ -296,37 +295,13 @@ describe("SavesModal", () => {
     expect(mockDeleteSave).toHaveBeenCalledWith("save_1");
   });
 
-  it("shows an error message when import text is invalid", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    vi.mocked(useSaveStore).mockReturnValue(
-      makeMockStore({
-        importRxdbSave: vi.fn().mockRejectedValue(new Error("Invalid JSON")),
-      }),
-    );
+  it("says import and export are turned off", async () => {
     renderModal();
     await openPanel();
-    fireEvent.change(screen.getByRole("textbox", { name: /import save json/i }), {
-      target: { value: "not-json" },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /import from text/i }));
-    });
-    expect(screen.getByText("Invalid JSON")).toBeInTheDocument();
-  });
-
-  it("calls importRxdbSave on successful paste import", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const mockImport = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ importRxdbSave: mockImport }));
-    renderModal();
-    await openPanel();
-    fireEvent.change(screen.getByRole("textbox", { name: /import save json/i }), {
-      target: { value: '{"valid":"json"}' },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /import from text/i }));
-    });
-    expect(mockImport).toHaveBeenCalledWith('{"valid":"json"}');
+    expect(screen.getByText("Import and export are turned off for now.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /import save json/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /import from text/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^export$/i })).not.toBeInTheDocument();
   });
 
   it("shows 'Failed to read file' when FileReader errors", async () => {
@@ -369,24 +344,6 @@ describe("SavesModal", () => {
     expect(onSaveIdChange).toHaveBeenCalledWith(null);
   });
 
-  it("calls exportRxdbSave and downloadJson when Export is clicked", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const slot = makeSaveDoc({ ...slotBase });
-    const mockExport = vi
-      .fn()
-      .mockResolvedValue('{"version":1,"sig":"abc","header":{},"events":[]}');
-    vi.mocked(useSaveStore).mockReturnValue(
-      makeMockStore({ saves: [slot], exportRxdbSave: mockExport }),
-    );
-    renderModal();
-    await openPanel();
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: /^export$/i })[0]);
-      await vi.waitFor(() => expect(downloadJson).toHaveBeenCalled());
-    });
-    expect(mockExport).toHaveBeenCalledWith(slot.id);
-  });
-
   it("calls onLoadSave with the full slot when Load is clicked", async () => {
     const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
     const slot = makeSaveDoc({
@@ -399,28 +356,6 @@ describe("SavesModal", () => {
     await openPanel();
     fireEvent.click(screen.getAllByRole("button", { name: /^load$/i })[0]);
     expect(onLoadSave).toHaveBeenCalledWith(slot, expect.any(Function));
-  });
-
-  it("auto-loads imported save after successful paste import", async () => {
-    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
-    const importedSlot = makeSaveDoc({
-      ...slotBase,
-      id: "imported_1",
-      stateSnapshot: { state: makeState({ inning: 6 }), rngState: null },
-    });
-    const mockImport = vi.fn().mockResolvedValue(importedSlot);
-    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ importRxdbSave: mockImport }));
-    const onLoadSave = vi.fn();
-    renderModal({ onLoadSave });
-    await openPanel();
-    fireEvent.change(screen.getByRole("textbox", { name: /import save json/i }), {
-      target: { value: '{"valid":"json"}' },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /import from text/i }));
-      await vi.waitFor(() => expect(onLoadSave).toHaveBeenCalled());
-    });
-    expect(onLoadSave).toHaveBeenCalledWith(importedSlot, expect.any(Function));
   });
 
   it("auto-loads imported save after successful file import", async () => {

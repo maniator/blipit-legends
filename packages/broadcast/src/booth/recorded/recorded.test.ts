@@ -151,7 +151,7 @@ describe("a broadcast spoken from recordings", () => {
     const beats = narrate(playGame(4, initial).events, initial, { library });
     const lines = beats.flatMap((b) => b.lines);
     expect(lines.length).toBeGreaterThan(100);
-    expect(lines.filter((l) => !l.clips?.length)).toEqual([]);
+    expect(lines.filter((l) => !l.clips?.length && !l.unrecorded)).toEqual([]);
     expect(new Set(lines.map((l) => l.speaker)).size).toBe(2);
   });
 

@@ -262,7 +262,10 @@ export const STEAL = {
     "They got the runner! {runner} is out at {base}!",
     "Out! {runner} is cut down stealing.",
     "The throw is there, and {runner} is caught stealing. {outNumber}.",
+    "{ifHome}Out at the plate! {runner} is tagged out trying to score.",
+    "{ifHome}They get him at home!",
     "{ifRecorded}They got the runner! Out at the bag!",
     "{ifRecorded}They got the runner!",
+    "{ifRecorded}Out at the bag!",
   ],
 };

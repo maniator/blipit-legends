@@ -3,6 +3,7 @@ import * as React from "react";
 import type { Announcements } from "@dnd-kit/core";
 import { DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { TRANSFER_NOTE } from "@feat/saves/transferNote";
 import { problemText } from "@feat/space/problemText";
 import Icon from "@shared/components/Icon";
 
@@ -13,7 +14,6 @@ import PlayerRow from "./PlayerRow";
 import {
   AddPlayerBtn,
   FormSection,
-  ImportPlayerBtn,
   PlayerDuplicateActions,
   PlayerDuplicateBanner,
   SectionHeading,
@@ -78,7 +78,6 @@ const SECTIONS = {
   lineup: {
     title: "Lineup",
     add: "Add lineup player",
-    import: "Import lineup player",
     addId: "custom-team-add-lineup-player-button",
     importId: "import-lineup-player-input",
     importLabel: "Import lineup player from file",
@@ -86,7 +85,6 @@ const SECTIONS = {
   bench: {
     title: "Bench",
     add: "Add bench player",
-    import: "Import bench player",
     addId: "custom-team-add-bench-player-button",
     importId: "import-bench-player-input",
     importLabel: "Import bench player from file",
@@ -94,7 +92,6 @@ const SECTIONS = {
   pitchers: {
     title: "Pitchers",
     add: "Add pitcher",
-    import: "Import pitcher",
     addId: "custom-team-add-pitcher-button",
     importId: "import-pitchers-player-input",
     importLabel: "Import pitcher from file",
@@ -150,7 +147,6 @@ const Section: React.FunctionComponent<SectionProps> = ({
   onOpenPlayer,
   onAddPlayer,
 }) => {
-  const fileRef = React.useRef<HTMLInputElement>(null);
   const players: readonly EditorPlayer[] = state[section];
   const words = SECTIONS[section];
   const isFull = section === "lineup" && players.length >= 9;
@@ -192,7 +188,6 @@ const Section: React.FunctionComponent<SectionProps> = ({
         </AddPlayerBtn>
       )}
       <input
-        ref={fileRef}
         type="file"
         accept=".json"
         hidden
@@ -200,9 +195,6 @@ const Section: React.FunctionComponent<SectionProps> = ({
         data-testid={words.importId}
         aria-label={words.importLabel}
       />
-      <ImportPlayerBtn type="button" onClick={() => fileRef.current?.click()}>
-        ↑ {words.import}
-      </ImportPlayerBtn>
     </FormSection>
   );
 };
@@ -284,6 +276,7 @@ export const RosterSections: React.FunctionComponent<SharedProps> = (props) => {
       <RosterColumns data-testid="lineup-bench-dnd-container">
         <LineupSection {...props} />
         <div>
+          <SectionHint data-testid="custom-team-transfer-note">{TRANSFER_NOTE}</SectionHint>
           <BenchSection {...props} />
           <DndContext
             sensors={sensors}

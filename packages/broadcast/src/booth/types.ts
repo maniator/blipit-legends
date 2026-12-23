@@ -18,6 +18,11 @@ export interface BoothLine {
   within?: number;
   /** Recordings that say exactly these words, in order. Without them the line is synthesized. */
   clips?: string[];
+  /**
+   * Say it with the studio voice even in a recorded game. Used when the recordings have no line
+   * for this play, and silence would be worse than a second voice for one sentence.
+   */
+  unrecorded?: boolean;
 }
 
 export interface BoothRequest {

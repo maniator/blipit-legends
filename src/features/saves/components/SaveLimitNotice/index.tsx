@@ -66,7 +66,7 @@ const SaveLimitNotice: React.FunctionComponent<Props> = ({ onOpenSaves }) => {
       <Notice variant="warn" title="This game will replace your oldest save" action={openSaves}>
         Only {MAX_SAVES} saves are kept. Starting this game deletes{" "}
         <strong>{resolveCustomIdsInString(oldest.name, teams)}</strong>, last played{" "}
-        {formatSaveDate(oldest.updatedAt)}. To keep it, export it first.
+        {formatSaveDate(oldest.updatedAt)}. Saving this game replaces it.
       </Notice>
     </div>
   );

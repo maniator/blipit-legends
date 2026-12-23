@@ -166,12 +166,14 @@ const GameControls: React.FunctionComponent<Props> = ({
   };
 
   const inBroadcast = view === "broadcast";
+  const leagueGame = leadsTo !== "home";
   const bestPlays = useBestPlays();
   const managerControls: React.ComponentProps<typeof ManagerModeControls> = {
     managerMode,
     strategy,
     managedTeam,
     teams: resolvedTeamLabels,
+    teamLocked: leagueGame,
     notifPermission,
     gameStarted,
     gameOver,
@@ -221,24 +223,26 @@ const GameControls: React.FunctionComponent<Props> = ({
               {LEAVING[leadsTo].afterGame}
             </Button>
           ))}
-        <React.Suspense
-          fallback={
-            <Button $variant="saves" disabled aria-label="Open saves panel">
-              <Icon name="saves" /> Saves
-            </Button>
-          }
-        >
-          <SavesModal
-            strategy={strategy}
-            managedTeam={managerModeAllowed ? managedTeam : null}
-            managerMode={managerMode}
-            decisionValues={decisionValues}
-            currentSaveId={currentSaveId}
-            onSaveIdChange={setCurrentSaveId}
-            onLoadSave={onLoadSave && handleLoadSave}
-            gameStarted={gameStarted}
-          />
-        </React.Suspense>
+        {leagueGame ? null : (
+          <React.Suspense
+            fallback={
+              <Button $variant="saves" disabled aria-label="Open saves panel">
+                <Icon name="saves" /> Saves
+              </Button>
+            }
+          >
+            <SavesModal
+              strategy={strategy}
+              managedTeam={managerModeAllowed ? managedTeam : null}
+              managerMode={managerMode}
+              decisionValues={decisionValues}
+              currentSaveId={currentSaveId}
+              onSaveIdChange={setCurrentSaveId}
+              onLoadSave={onLoadSave && handleLoadSave}
+              gameStarted={gameStarted}
+            />
+          </React.Suspense>
+        )}
         <React.Suspense
           fallback={
             <HelpButton disabled aria-label="How to play">
