@@ -1061,14 +1061,13 @@ development_status:
     description: "Story 22.15: PR 495"
 
   22-20-every-build-says-which-release-it-is:
-    status: in-progress
-    priority: P1
-    description: "Story 22.20: PR 498 is in. Left: see it once on the live site"
+    status: done
+    description: "Story 22.20: PR 498"
 
   22-16-a-staging-site:
     status: in-progress
     priority: P1
-    description: "Story 22.16: Needs the owner's settings in Vercel and Squarespace"
+    description: "Story 22.16: The settings are in. Left: check the staging site"
 
   22-17-releases-with-a-number:
     status: in-progress
@@ -1076,14 +1075,13 @@ development_status:
     description: "Story 22.17: PR 520, a draft"
 
   22-18-know-where-visits-come-from-and-how-long-they-last:
-    status: in-progress
-    priority: P1
-    description: "Story 22.18: PR 497 is in. Left: see it once on the live site"
+    status: done
+    description: "Story 22.18: PR 497"
 
   22-19-know-what-managers-leagues-and-teams-do-and-leave-tests-out:
     status: in-progress
     priority: P1
-    description: "Story 22.19: PR 497 is in. Left: see it once on the live site"
+    description: "Story 22.19: PR 497 is in and seen on the live site. Left: staging, and a game on the new engine"
 
   22-21-faster-checks:
     status: done
@@ -1172,7 +1170,7 @@ development_status:
     description: "Epic 23 retrospective"
 
   epic-24:
-    status: in-progress
+    status: done
     description: "What new users ran into"
 
   24-1-create-a-team-without-getting-stuck:

@@ -504,7 +504,6 @@ The owner picked a new voice for Josie on 2026-12-22 (sample 19). Of the emotion
 - **Done when:** All of the partner's lines are recorded in Jim's voice, and his and Josie's are never mixed in a game. No call ends in a cut-off sound: about 250 of the first 1,383 recordings did. Walt's big calls are recorded with the new emotion, and his calls by name for 99 last names. The words and pitch of every recording are checked. The owner has an inning to listen to. Both voices are free and credited as AI.
 - **Pull requests:** [#429](https://github.com/maniator/blipit-legends/pull/429), [#517](https://github.com/maniator/blipit-legends/pull/517)
 
-
 ### Story 14.13: Music like a real ballpark
 
 The owner asked on 2026-12-22 for more realistic music everywhere, and approved each sample that day:
