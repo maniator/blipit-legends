@@ -94,6 +94,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Announcers stop inside a word ("Price is aboa-")        | `booth/recorded/endings`                             |
 | View through somebody's eyes shakes or whirls round     | `renderer/eyes/eyes`                                 |
 | Players walk through or stand inside each other         | `timeline/keepApart`                                 |
+| 3D shows another play than the text tells               | `regressions/sameStory`                              |
 | Big screen makes watching from a seat choppy            | `renderer/seat/LiveFeed`, `ballpark/crowd/crowd`     |
 | Coaches without names, teammates in the same number     | `renderer/scene/shirts`                              |
 | Fans' legs and backs go through seats                   | `renderer/ballpark/crowd/seated`                     |
