@@ -19,6 +19,16 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Beside openly licensed film of a big leaguer on the bases, stride, heels and arms match; ours leans forward a little less, left as it is because the owner likes the look. Known leftovers: the last steps of a steal speed up too much, and the turn at first is flat.
 - The first clip had the elbows swinging back level with the shoulders, and the owner did not like it. The recorded quick runner's arms were already that high, and driving them harder made it worse. `elbowDown` in `motion/arms.ts` now slows an upper arm down behind the ribs. On the film the elbow stays about half an upper arm below the shoulder, as ours does now.
 
+## 2026-12-22 — Sleeves that fit the arm
+
+- Reported by the owner: "shirts look very billowy at the sleeves". The cloth solver left them hanging open like bells, 48 cm around at the end, with a hem that ran up and down.
+- `trim_sleeves` in `clothing.py` takes in what hangs farther than about 1.5 cm from the arm, keeps the folds, and cuts the hem straight. The end is now 38 cm around.
+- `kept` in `lod.py` holds a ring of points around each sleeve's end at every level. Without it the simpler models lost a corner there and the arm showed through from behind, as it had before. The far model gets a few more triangles, so that the marks on the sleeves stay whole.
+- Reviewed with the BMAD code review and a game review; the ring came from them.
+- `regressions/waiting.test.ts` caught that the first version also pulled the sides of the shirt out toward the arms, which then hung less straight. Only cloth that moves with the arm is taken in now.
+- The cloth texture keeps its scale (`CLOTH_SCALE` in `build.py`), so the pants stay exactly as they were.
+- `renderer/characters/gear.test.ts` measures the end of each sleeve at every level. The files grow by about 7 KB. Real phones were not checked.
+
 ## 2026-12-22 — Pants that look sewn
 
 - The first try smoothed the whole crotch, and the owner was not sure: it looked molded. Now only the spot the cloth solver pinches is eased, and the folds that run into it stay.
