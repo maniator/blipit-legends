@@ -3,6 +3,9 @@ import type { DecisionType } from "@feat/gameplay/context/decisionTypes";
 /** The help is a separate static site (`help-site/`), served from the same address as the app. */
 export const HELP_HOME = "/help/";
 
+/** Every release and what is new in it, made from CHANGELOG.md. */
+export const WHATS_NEW = "/help/whats-new/";
+
 /** The heading in `help-site/src/content/docs/manager-mode.mdx` that explains each question. */
 const DECISION_HEADINGS: Record<DecisionType["kind"], string> = {
   steal: "steal-attempt",
@@ -21,6 +24,7 @@ export const decisionHelp = (kind: DecisionType["kind"]): string =>
 /** Every help address the app opens. `scripts/check-help-links.mjs` checks that they exist. */
 export const HELP_ADDRESSES = [
   HELP_HOME,
+  WHATS_NEW,
   ...(Object.keys(DECISION_HEADINGS) as DecisionType["kind"][]).map(decisionHelp),
 ];
 

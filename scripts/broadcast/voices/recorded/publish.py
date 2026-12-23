@@ -17,7 +17,7 @@ def key_of(text):
 # game needs more than a few of them, so they are not all saved on a device.
 NAMING = re.compile(r"^((here's|here comes) [\w']+|[\w']+ is next|(that's a base hit|base hit|a single|double|a two base hit) for [\w']+|home run [\w']+|the throw gets [\w']+ at first|(?!everybody|nobody)[\w']+ (is on with a (base hit|single)|is aboard|goes down on strikes|strikes out|is out on strikes|is retired)|the .+ (lead it|win it|are coming to bat)|it's baseball in .+|here's the batting order for the (?!visitors|home team).+|(leading off|batting \w+) the .+|with (one out|two outs) that brings up the .+|(one|two|three|four|five|six|seven|eight|nine|ten) to (nothing|one|two|three|four|five|six|seven|eight|nine)|.+ (to (left|right|center) field|to (left|right) center))$")
 
-# The same goes for a great catch, and for the talk while a close pitch is shown again in 3D.
+# The same goes for a great catch, for the commercials, and for the talk while a close pitch is shown again in 3D.
 PHRASES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../src/features/broadcast/booth/writer/phrases")
 
 
@@ -26,7 +26,10 @@ def rare_lines():
     pitches, plays = (open(f"{PHRASES}/{f}.ts").read() for f in ("closePitches", "greatPlays"))
     # What he says while a fielder is still running is heard in every game.
     plays = plays[plays.index("export const GREAT_PLAY:"):]
-    said = re.findall(r'"((?:[^"\\]|\\.)*)"', pitches + plays)
+    # A game has two of the joke commercials, if that.
+    ads = open(f"{PHRASES}/commercials.ts").read()
+    ads = ads[ads.index("export const COMMERCIALS"):]
+    said = re.findall(r'"((?:[^"\\]|\\.)*)"', pitches + plays + ads)
     return {key_of(s) for q in said for s in [re.sub(r"\{\w+\}", "", q)] if " " in s}
 
 
