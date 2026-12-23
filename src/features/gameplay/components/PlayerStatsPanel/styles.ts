@@ -158,3 +158,13 @@ export const StatsTableTr = styled.tr<{ $selected?: boolean }>`
     outline-offset: -1px;
   }
 `;
+
+/** Who made errors, under the batting table: "E: Carter 2, Henderson". */
+export const ErrorsNote = styled.p`
+  margin: ${({ theme }) => theme.spacing.sm} 0 0;
+  padding: 0 ${({ theme }) => theme.spacing.sm};
+  color: ${({ theme }) => theme.colors.textBody};
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+`;

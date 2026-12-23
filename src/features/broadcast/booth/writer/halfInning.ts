@@ -3,6 +3,7 @@ import type { State } from "@feat/gameplay/context/index";
 
 import { gameMoments } from "./banter/moments";
 import type { Moment } from "./banter/parse";
+import { commercial } from "./commercials";
 import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
@@ -54,6 +55,13 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
     deck.draw(BREAK.LEADER_AT_BREAK, tokens) ??
     deck.draw(BREAK.POINT_AT_BREAK, tokens);
   const score = pbp(where, "engaged", PRIORITY.score);
+  const upNext = () => pbp(deck.draw(BREAK.DUE_UP, ahead), "calm", PRIORITY.insight);
+  const sponsored = commercial(booth, presented);
+  const hasRoom = secondsFor([...score, ...sponsored]) <= booth.available;
+  // On TV the score is on the screen, so it makes way when there isn't time for both.
+  if (sponsored.length && (hasRoom || booth.style === "television")) {
+    return [...(hasRoom ? score : []), ...sponsored, ...upNext()];
+  }
   const half: Moment[] = [
     ...(runs > 0 ? ["break_runs" as const] : quiet ? ["break_quiet" as const] : []),
   ];
@@ -67,12 +75,7 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
           priority: PRIORITY.setup + 1,
         })
       : [];
-  return [
-    ...pbp(deck.draw(recap, tokens), "calm", PRIORITY.setup),
-    ...score,
-    ...chat,
-    ...pbp(deck.draw(BREAK.DUE_UP, ahead), "calm", PRIORITY.insight),
-  ];
+  return [...pbp(deck.draw(recap, tokens), "calm", PRIORITY.setup), ...score, ...chat, ...upNext()];
 };
 
 export const stretch = (booth: Booth): BoothLine[] => {
