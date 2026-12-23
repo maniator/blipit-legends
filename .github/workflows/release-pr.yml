@@ -44,8 +44,8 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version-file: ".nvmrc"
-          cache: "npm"
-      - run: npm ci
+          cache: "yarn"
+      - run: yarn install --immutable
       - name: Cut the release and open the PR
         env:
           APP: ${{ inputs.app }}
@@ -60,7 +60,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           base=$(git rev-parse --short HEAD)
           git checkout -b release/pending
-          if [ -n "$APP" ]; then npm run release -- --app "$APP"; else npm run release; fi
+          if [ -n "$APP" ]; then yarn release --app "$APP"; else yarn release; fi
           app=$(node -p 'require("./package.json").version')
           branch="release/$app"
           if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
