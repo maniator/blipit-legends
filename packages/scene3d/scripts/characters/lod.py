@@ -5,6 +5,7 @@ import ctypes
 import meshoptimizer as mo
 import numpy as np
 from meshoptimizer import simplifier
+from meshops import edges
 
 # The binding leaves this call's signature undeclared, so floats would not convert.
 _f, _u, _z = ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint), ctypes.c_size_t
@@ -32,7 +33,7 @@ STANDOFF = {
 
 
 # Hats sit on top of a player's outline, where a coarse one looks crumpled, and the sleeves carry the league's mark.
-FAR_MORE = {"jersey": 1.3, "cap": 3.4, "helmet": 3.8, "catcher_helmet": 4.5}
+FAR_MORE = {"jersey": 1.6, "cap": 3.4, "helmet": 3.8, "catcher_helmet": 4.5}
 
 
 def budget(part, level):
@@ -44,9 +45,29 @@ def budget(part, level):
 JOINTS = ("elbow", "knee", "hip", "shoulder")
 
 
-def widest(part):
-    """The widest point of the hips on each side stays, or they come out narrower than the cloth hangs."""
+SLEEVE_ENDS = 8
+
+
+def kept(part):
+    """Points that stay at every level.
+
+    The widest point of the hips on each side, or they come out narrower than the cloth hangs, and a
+    ring around the end of each sleeve, or the arm shows through.
+    """
     keep = np.zeros(len(part.v), np.uint8)
+    if part.name == "jersey":
+        # Cloth that is split along a seam still ends only where no other triangle has the same two places.
+        _, place = np.unique(part.v.round(5), axis=0, return_inverse=True)
+        e, n = edges(place.reshape(-1)[part.f])
+        rim = np.isin(place.reshape(-1), e[n == 1]) & (part.v[:, 1] > 1.1)
+        for side in (-1, 1):
+            end = np.flatnonzero(rim & (part.v[:, 0] * side > 0.25))
+            out = part.v[end] - part.v[end].mean(0)
+            # Around the arm, which points down and out in the bind pose.
+            angle = np.arctan2(out[:, 2], out[:, 0] * side + out[:, 1])
+            for k in range(SLEEVE_ENDS):
+                off = np.abs(np.angle(np.exp(1j * (angle - 2 * np.pi * k / SLEEVE_ENDS))))
+                keep[place.reshape(-1) == place.reshape(-1)[end[off.argmin()]]] = 1
     if part.name.startswith("pants"):
         hips = np.flatnonzero((part.v[:, 1] >= 0.86) & (part.v[:, 1] < 1.0))
         keep[hips[[part.v[hips, 0].argmin(), part.v[hips, 0].argmax()]]] = 1
@@ -69,7 +90,7 @@ def simplify(part, target, weights, names):
     out = np.zeros(len(f), np.uint32)
     count = mo.simplify_with_attributes(
         out, f, part.v.astype(np.float32), np.ascontiguousarray(attributes), importance,
-        vertex_lock=widest(part), target_index_count=target * 3, target_error=1.0, options=0,
+        vertex_lock=kept(part), target_index_count=target * 3, target_error=1.0, options=0,
     )  # fmt: skip
     if count == 0:  # nothing left at this budget; the caller's coarser look is a small remnant
         return simplify(part, target * 2, weights, names)
