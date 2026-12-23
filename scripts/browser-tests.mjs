@@ -9,10 +9,12 @@
  * the other (`mode: "serial"`) would be separated, so they can't be used here.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+
+const SPECS = path.resolve(import.meta.dirname, "../e2e/tests");
 
 /** What separates the names in one line of a Playwright test list. */
 const BETWEEN = " › ";
@@ -63,6 +65,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // Playwright passes over a line that it can't find, and that test would never run.
   if (findTests(partArgs).join("\n") !== tests.join("\n"))
     throw new Error("Playwright finds other tests than the ones in this part.");
+  for (const file of new Set(tests.map((line) => line.split(BETWEEN)[1])))
+    if (/["']serial["']/.test(readFileSync(path.join(SPECS, file), "utf8")))
+      throw new Error(`${file} has tests that must stay together, and the parts separate them.`);
   const { status } = spawnSync("npx", ["playwright", "test", ...partArgs], { stdio: "inherit" });
   process.exitCode = status ?? 1;
 }

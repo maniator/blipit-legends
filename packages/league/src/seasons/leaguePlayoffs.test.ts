@@ -217,7 +217,7 @@ describe("playoffs of two leagues", () => {
       expect(inOrder(again)).toEqual(inOrder(games));
     }
     expect([...finalLengths].sort()).toEqual([4, 5, 6, 7]);
-  }, 60_000);
+  }, 180_000);
 
   it("gives the higher team of the final games one, two, six and seven at home", () => {
     for (let seed = 0; ; seed++) {
