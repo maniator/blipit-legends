@@ -1,6 +1,7 @@
 import * as React from "react";
 
-import type { PinchHitterCandidate, Strategy } from "@feat/gameplay/context/index";
+import StrategyChoices from "@feat/gameplay/components/StrategyPicker/StrategyChoices";
+import type { PinchHitterCandidate } from "@feat/gameplay/context/index";
 
 import { ActionButton, CandidateSelect, Odds, Prompt, SkipButton } from "./styles";
 
@@ -44,15 +45,11 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
     return (
       <>
         <Prompt>Send up a pinch hitter? Pick a strategy:</Prompt>
-        {(["contact", "patient", "power", "aggressive", "balanced"] as Strategy[]).map((s) => (
-          <ActionButton
-            key={s}
-            onClick={() => onDispatch({ type: "set_pinch_hitter_strategy", payload: s })}
-          >
-            {s.charAt(0).toUpperCase() + s.slice(1)}
-          </ActionButton>
-        ))}
         <SkipButton onClick={onSkip}>Skip</SkipButton>
+        <StrategyChoices
+          label="Batting style"
+          onChoose={(payload) => onDispatch({ type: "set_pinch_hitter_strategy", payload })}
+        />
       </>
     );
   }

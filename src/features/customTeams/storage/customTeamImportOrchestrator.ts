@@ -253,9 +253,11 @@ export async function importPlayerIntoTeam(
   });
 
   const saved = await db.players.findOne(playerToInsert.id).exec();
+  const savedTeam = await db.teams.findOne(targetTeamId).exec();
   return {
     status: "success",
     finalLocalId: playerToInsert.id,
     jerseyNumber: saved?.jerseyNumber ?? undefined,
+    updatedAt: savedTeam?.updatedAt,
   };
 }

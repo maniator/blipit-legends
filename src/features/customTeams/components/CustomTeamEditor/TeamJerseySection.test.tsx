@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
@@ -59,6 +59,7 @@ describe("the jerseys in the team editor", () => {
   beforeAll(() => import("@feat/teamLogos/art"));
 
   beforeEach(() => {
+    sessionStorage.clear();
     vi.clearAllMocks();
     createTeam.mockResolvedValue("ct_new");
     updateTeam.mockResolvedValue(undefined);
@@ -147,6 +148,14 @@ describe("the jerseys in the team editor", () => {
     expect(option("front", "Hat logo").checked).toBe(true);
     await save();
     expect(updateTeam).toHaveBeenCalledWith("ct_a", { jersey: { front: "hatLogo" } });
+  });
+
+  it("are still there after the page is opened again without saving", () => {
+    show(team);
+    fireEvent.click(option("front", "Big mascot"));
+    cleanup();
+    show(team);
+    expect(option("front", "Big mascot").checked).toBe(true);
   });
 
   it("go to the 3D players and to a new team", async () => {

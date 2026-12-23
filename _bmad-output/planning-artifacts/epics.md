@@ -1623,3 +1623,31 @@ RxDB, the database library, is pinned to a beta and limits how many tables can b
 - **Keep from it:** Old save files must still import, so their signature key `ballgame:rxdb:v1` never changes. Copy the data once, never reset it, and never write to both databases.
 - **Fix in its plan:** The copy leaves out seasons and the new engine's games. If it is cut short, the next try refuses to run. Switching back to RxDB can leave games behind on the other side. Its newer Dexie can't load beside the one RxDB brings.
 - **Done when:** A real old database, seasons included, opens with every record intact, an interrupted copy finishes on the next try, and RxDB is gone.
+
+## Epic 24: What new users ran into
+
+Problems found on 2026-12-22 by testers who played the live site as new users, and by the owner in a live game.
+
+### Story 24.1: Create a team without getting stuck
+
+Making a team was the lowest-graded part of the new-user test: "Generate Random" wiped the typed name, one empty spot meant starting over, errors came one at a time, new players broke the stat limits, and a reload lost everything.
+
+- **Done when:** A typed name, city and short name stay when players are generated. Open spots can be filled, and the last roster brought back. Every problem is listed at once, next to Save. Unsaved work survives a reload. Stats stay closed until asked for.
+
+### Story 24.2: Say what each strategy does
+
+The owner on 2026-12-22: "We should also define what all these mean in the live game, no?" and that the native list should not be used. Design and accessibility reviews agreed.
+
+- **Done when:** A list that is a bottom sheet on phones and opens in place elsewhere, in Classic and 3D, says what each strategy gains and costs, in words measured in whole games. The pinch hitter's question says it too. Looking through the list never changes the game.
+
+### Story 24.3: Show the field on small phones
+
+In Manager Mode on a 360 by 640 phone the controls took all the room and the field was gone.
+
+- **Done when:** On phones the field comes right after the score, and the field and the pause button are both in view at 360 by 640. No control is lost.
+
+### Story 24.4: Keep technical extras out of the way
+
+Boxes for pasted JSON on Teams and Saves, a seed box between a new user and Play Ball, and a career stats page full of zeros.
+
+- **Done when:** Pasting is folded away, the seed comes after Play Ball, and career stats opens on a team that has played or says how to get stats.

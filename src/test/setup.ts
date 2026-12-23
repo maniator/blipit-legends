@@ -131,5 +131,8 @@ const mockAudioCtx = {
   })) as unknown as typeof Notification;
 (Notification as unknown as { permission: NotificationPermission }).permission = "granted";
 
+// The team editor keeps unsaved work there, which the next test must not find.
+afterEach(() => globalThis.sessionStorage?.clear());
+
 // Whole-game tests are pure computation, so the worker gets a turn after every test.
 afterEach(takeTurn);
