@@ -6,19 +6,19 @@ It draws a `PlayScript`: who is where at which moment, what they do, and where t
 
 ## What is in it
 
-| Folder                    | What it is                                                                                                   |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `src/field`               | The size and shape of the field, in metres                                                                   |
-| `src/motion`              | The skeleton, every movement, recorded people in `recorded/`, and the solver that turns goals into joints    |
-| `src/timeline`            | What a `PlayScript` is, and where everybody is at any moment of one (`sampling.ts`)                          |
-| `src/renderer/characters` | Players, umpires and coaches: bodies, faces, uniforms and gear                                               |
-| `src/renderer/ballpark`   | Field, stands, crowd, sky, light and scoreboard                                                              |
-| `src/renderer/cameras`    | Television cameras. `seat/` is a fan's view and `eyes/` a player's                                           |
-| `src/renderer/finish`     | What a camera does to a picture: blur, exposure, color                                                       |
-| `src/renderer/scene`      | The ball, close-ups for the big screen, and getting everything ready                                         |
-| `src/bigscreen`           | The shows on the big screen                                                                                  |
-| `public/broadcast`        | Models and pictures, served at `/broadcast/…`                                                                |
-| `scripts`                 | What the models, pictures and recorded movements are built with. `characters/` and `ballpark/*` have READMEs |
+| Folder                    | What it is                                                                                                        |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `src/field`               | The size and shape of the field, in metres                                                                        |
+| `src/motion`              | The skeleton, every movement, recorded people in `recorded/`, and the solver that turns goals into joints         |
+| `src/timeline`            | What a `PlayScript` is, and where everybody is at any moment of one (`sampling.ts`)                               |
+| `src/renderer/characters` | Players, umpires and coaches: bodies, faces, uniforms and gear. A player's saved look comes from `@blipit/league` |
+| `src/renderer/ballpark`   | Field, stands, crowd, sky, light and scoreboard                                                                   |
+| `src/renderer/cameras`    | Television cameras. `seat/` is a fan's view and `eyes/` a player's                                                |
+| `src/renderer/finish`     | What a camera does to a picture: blur, exposure, color                                                            |
+| `src/renderer/scene`      | The ball, close-ups for the big screen, and getting everything ready                                              |
+| `src/bigscreen`           | The shows on the big screen                                                                                       |
+| `public/broadcast`        | Models and pictures, served at `/broadcast/…`                                                                     |
+| `scripts`                 | What the models, pictures and recorded movements are built with. `characters/` and `ballpark/*` have READMEs      |
 
 The class that runs a whole game on screen, `BroadcastScene`, is still in the app (`src/features/broadcast/renderer/scene/`), with the files that read names, numbers, rosters and tiredness from the game.
 

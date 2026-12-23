@@ -1,3 +1,26 @@
+import type { Body } from "./bodies";
+import type { FaceLook } from "./faces";
+
+/** The color of something that some match to their club, whichever that is. */
+export type KitShade = "club" | "black" | "light";
+
+/** What a player chooses to wear and carry. Colors are "#rrggbb". */
+export interface PlayerKit {
+  highSocks: boolean;
+  longSleeves: boolean;
+  battingGloves: boolean;
+  battingGloveShade: KitShade;
+  shoeShade: KitShade;
+  gloveColor: string;
+  batColor: string;
+}
+
+/**
+ * Everything about how a player looks. It is drawn once, saved with the player, and stays the same
+ * whatever team they are on and however their ratings change.
+ */
+export interface PlayerLook extends FaceLook, Body, PlayerKit {}
+
 /** Batting statistics for a custom team player. */
 export interface TeamPlayerBatting {
   contact: number;
@@ -30,6 +53,8 @@ interface TeamPlayerBase {
   isBenchEligible?: boolean;
   isPitcherEligible?: boolean;
   jerseyNumber?: number | null;
+  /** Face, body and kit. Saving gives one to whoever has none, and never changes it. */
+  look?: PlayerLook;
   /**
    * Pitcher role eligibility: SP = starter only, RP = reliever only, SP/RP = both (swingman).
    * Only meaningful for pitchers (role === "pitcher").
@@ -52,7 +77,7 @@ interface TeamPlayerBase {
    * FNV-1a integrity signature covering the player's identity fields:
    * `name`, `role`, and the full `batting`/`pitching` blocks (stamina
    * included). Editable fields outside those blocks (`position`,
-   * `handedness`, `jerseyNumber`, `pitchingRole`) and local IDs are
+   * `handedness`, `jerseyNumber`, `look`, `pitchingRole`) and local IDs are
    * intentionally excluded so the sig remains valid after position edits,
    * team moves, or ID remapping. Present only in export bundles; stripped
    * before DB storage.
@@ -180,6 +205,8 @@ interface PlayerRecordBase {
   isBenchEligible?: boolean;
   isPitcherEligible?: boolean;
   jerseyNumber?: number | null;
+  /** Face, body and kit. Saving gives one to whoever has none, and never changes it. */
+  look?: PlayerLook;
   /** Persistent FNV-1a content fingerprint covering immutable identity fields. */
   fingerprint?: string;
   createdAt: string;

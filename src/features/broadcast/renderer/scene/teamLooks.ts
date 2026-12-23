@@ -3,7 +3,7 @@ import type { State } from "@feat/gameplay/context/index";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import { autoTeamColors, matchupColors } from "@shared/utils/teamColors";
 
-import type { TeamColors } from "@storage/types";
+import type { PlayerLook, TeamColors } from "@storage/types";
 
 const initials = (label: string): string => {
   const words = label
@@ -20,6 +20,8 @@ interface SavedLook {
   abbreviation?: string;
   /** Each player's shirt number, by player id. */
   numbers?: Readonly<Record<string, number>>;
+  /** How each player looks, by player id. */
+  players?: Readonly<Record<string, PlayerLook>>;
   /** What its logo and jersey are drawn from. */
   logo?: TeamWithLogo;
 }

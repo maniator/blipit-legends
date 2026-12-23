@@ -252,6 +252,12 @@ The pants looked crumpled between the legs, and a first try at smoothing them lo
 - **Done when:** The legs meet at a seam, folds are soft, and the shoes stay under the hem, standing, pitching, running and in the crouch, by day and at night. `gear.test.ts` measures it.
 - **Pull request:** [#482](https://github.com/maniator/blipit-legends/pull/482)
 
+### Story 12.23: A look that is a player's own for good
+
+A look was worked out from who else is on the team, so a roster change could give a player another face, and a new team changed nearly everything. The owner on 2026-12-22: "We need to make them static", and it has to be saved on the device. A screen to create a character is a later story (23.15).
+
+- **Done when:** Each player's face, beard, height, build and kit are saved with the player. They stay the same after a roster change, a new team, other ratings, and an export and import. Players from before keep the look they had, checked on a recorded database. Teammates don't share a face while there are enough faces.
+
 ### Story 12.24: Catchers who give signs
 
 The owner on 2026-12-22: "the catcher is giving no hand signals".

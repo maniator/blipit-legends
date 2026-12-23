@@ -1,3 +1,4 @@
+import { PLAYER_FACES, playerLooks } from "@blipit/league";
 import { describe, expect, it } from "vitest";
 
 import { Casting } from "./casting";
@@ -12,6 +13,25 @@ const looks = (everyone: string[]) => {
 };
 
 describe("casting", () => {
+  it("knows every face that the league gives to players, with the same beards", () => {
+    const known = people.filter((p) => !p.veteran).map(({ face, bearded }) => [face, bearded]);
+    const given = PLAYER_FACES.map(({ face, bearded = false }) => [face, bearded]);
+    expect(given.sort()).toEqual(known.sort());
+  });
+
+  it("shows saved looks as they are, and keeps teammates from getting those faces", () => {
+    const everyone = team("Harbor", 12);
+    const hitters = everyone.slice(0, 5).map((id) => ({ id, position: "C" }));
+    const saved = Object.fromEntries(playerLooks("elsewhere", { hitters, pitchers: [] }));
+    const casting = new Casting([{ ...roster(everyone), looks: saved }]);
+    const all = everyone.map((id) => casting.lookOf({ id, kind: "player" }));
+    hitters.forEach(({ id }, i) => {
+      expect(all[i]).toMatchObject({ face: saved[id].face, tint: saved[id].tint });
+      expect(all[i].kit).toMatchObject({ batColor: saved[id].batColor });
+    });
+    expect(new Set(all.map(({ face }) => face)).size).toBe(everyone.length);
+  });
+
   it("never gives two teammates the same face", () => {
     for (let n = 0; n < 60; n++) {
       const faces = [...looks(team(`team-${n}`, 20)).values()].map((look) => look.face);

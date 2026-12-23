@@ -21,6 +21,7 @@ export type {
   JerseyFront,
   JerseyStripes,
   PitcherPlayerRecord,
+  PlayerLook,
   PlayerRecord,
   TeamBatterPlayer,
   TeamColors,

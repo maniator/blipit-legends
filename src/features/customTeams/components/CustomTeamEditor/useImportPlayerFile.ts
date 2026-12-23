@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { isShirtNumber } from "@blipit/league";
+import { isShirtNumber, parseLook } from "@blipit/league";
 import {
   buildPlayerSig,
   parseExportedCustomPlayer,
@@ -131,6 +131,7 @@ export function useImportPlayerFile({
             ...(isShirtNumber(importedPlayer.jerseyNumber) && {
               jerseyNumber: importedPlayer.jerseyNumber,
             }),
+            look: parseLook(importedPlayer.look),
             ...(editorPlayer.role === "batter" && { givenFielding: fielding }),
           };
 
@@ -163,7 +164,12 @@ export function useImportPlayerFile({
               if (result.updatedAt) onTeamSaved?.(result.updatedAt);
               const alignedPlayer =
                 id === importedPlayer.id
-                  ? { ...editorPlayer, id, jerseyNumber: withKeptFielding.jerseyNumber }
+                  ? {
+                      ...editorPlayer,
+                      id,
+                      jerseyNumber: withKeptFielding.jerseyNumber,
+                      look: withKeptFielding.look,
+                    }
                   : { ...withKeptFielding, id };
               dispatch({ type: "ADD_PLAYER", section, player: alignedPlayer, savedNumber });
             } else {

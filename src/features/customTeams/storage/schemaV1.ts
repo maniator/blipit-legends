@@ -117,7 +117,7 @@ export const teamsV1CollectionConfig = {
 };
 
 const playersSchemaV1: RxJsonSchema<PlayerRecord> = {
-  version: 0,
+  version: 1,
   primaryKey: "id",
   type: "object",
   properties: {
@@ -138,6 +138,8 @@ const playersSchemaV1: RxJsonSchema<PlayerRecord> = {
     isBenchEligible: { type: "boolean" },
     isPitcherEligible: { type: "boolean" },
     jerseyNumber: { type: ["number", "null"] },
+    /** Face, body and kit. Filled in at startup for players from before looks were saved. */
+    look: { type: "object", additionalProperties: true },
     pitchingRole: { type: "string" },
     /**
      * Persistent FNV-1a content fingerprint stored in the DB.
@@ -166,7 +168,11 @@ const playersSchemaV1: RxJsonSchema<PlayerRecord> = {
   indexes: ["teamId"],
 };
 
-/** v1 collection config for the `players` collection. No migration strategies. */
+/** Collection config for the `players` collection. Includes the v0 → v1 migration. */
 export const playersV1CollectionConfig = {
   schema: playersSchemaV1,
+  migrationStrategies: {
+    // v0 → v1: adds optional look. It depends on teammates, so `fillLooks` adds it at startup.
+    1: (oldDoc: Record<string, unknown>) => oldDoc,
+  },
 };

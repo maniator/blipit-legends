@@ -5,6 +5,7 @@ import {
   pitcherGameStatsV1CollectionConfig,
 } from "@feat/careerStats/storage/schemaV1";
 import { restoreTeamsMissingNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
+import { fillLooks } from "@feat/customTeams/storage/fillLooks";
 import { fillShirtNumbers } from "@feat/customTeams/storage/fillShirtNumbers";
 import {
   playersV1CollectionConfig,
@@ -99,6 +100,16 @@ async function giveShirtNumbers(db: BallgameDb): Promise<void> {
   }
 }
 
+/** Saves how players look who have no look yet. A failure waits for the next load. */
+async function giveLooks(db: BallgameDb): Promise<void> {
+  try {
+    const given = await fillLooks(db.players);
+    if (given > 0) appLog.log(`[db] Saved how ${given} player(s) look.`);
+  } catch (err: unknown) {
+    appLog.warn("[db] Failed to save how players look; will retry on next load:", err);
+  }
+}
+
 const UPGRADE_STOPPED_CODE = "UPGRADE_STOPPED";
 
 const COLLECTION_CONFIGS = {
@@ -183,6 +194,7 @@ async function initDb(
     await upgradeCollections(db);
     await restoreHiddenTeams(db);
     await giveShirtNumbers(db);
+    await giveLooks(db);
     return db;
   } catch (err) {
     // Best-effort cleanup: close partially initialized instances so retries do

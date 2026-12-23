@@ -1,3 +1,4 @@
+export { type Body, type BodyRatings, drawBody } from "./bodies";
 export {
   buildRoster,
   clampPlayerStats,
@@ -19,6 +20,16 @@ export {
 } from "./checkRoster";
 export { pickClubColors } from "./clubColors";
 export { colorsLookAlike, luminance, parseTeamColors } from "./colors";
+export {
+  type Beard,
+  BULLPEN_USE,
+  chooseFace,
+  type FaceLook,
+  finishFace,
+  PLAYER_FACES,
+  type PlayerFace,
+  trait,
+} from "./faces";
 export { AVERAGE_FIELDING, estimatedFielding } from "./fielding";
 export { buildPlayerSig, buildTeamFingerprint } from "./fingerprints";
 export {
@@ -41,6 +52,7 @@ export {
 export { JERSEY_FRONTS, JERSEY_STRIPES, jerseyFrontOf, parseTeamJersey } from "./jerseys";
 export { automaticStripes, stripesAt } from "./jerseyStripes";
 export { MASCOT_ID_LENGTH, parseTeamLogo } from "./logos";
+export { drawKit, type LookRoster, type LookWearer, parseLook, playerLooks } from "./looks";
 export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
 export {

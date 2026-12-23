@@ -45,7 +45,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
     const face = (alike.length ? alike : arrived).reduce((a, b) => (poor(b) < poor(a) ? b : a));
     lent.set(face, (lent.get(face) ?? 0) + 1);
     const bearded = people.find((p) => p.face === face)!.bearded;
-    return { face, tint: 1, beard: bearded ? [0, 0, 0] : look.beard };
+    return { ...look, face, tint: 1, beard: bearded ? [0, 0, 0] : look.beard };
   };
 
   return {

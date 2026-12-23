@@ -1,4 +1,4 @@
-import type { TeamRecord } from "@blipit/league";
+import type { PlayerLook, TeamRecord } from "@blipit/league";
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
 import type { Vec3 } from "../field/geometry";
@@ -23,7 +23,7 @@ export interface TeamLook {
 }
 
 export interface CharacterSpec {
-  /** Stable identity. Looks come from this, the body below and who the teammates are. */
+  /** Stable identity. Without a saved look, everything comes from this and who the teammates are. */
   id: string;
   /** Only here while things are made ready; not worth fetching a face for. */
   passing?: boolean;
@@ -130,6 +130,8 @@ export interface TeamRoster {
   bullpen?: readonly string[];
   /** Needed for the first picture. */
   playing: readonly string[];
+  /** Saved with the players. The others get a look that differs from these. */
+  looks?: Readonly<Record<string, PlayerLook>>;
 }
 
 /** A team's logos as SVG. One that is missing isn't worn. */

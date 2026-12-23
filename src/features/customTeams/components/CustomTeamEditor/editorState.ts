@@ -17,6 +17,7 @@ import { estimatedFielding } from "@shared/utils/fielding";
 
 import type {
   CreateCustomTeamInput,
+  PlayerLook,
   TeamBatterPlayer,
   TeamColors,
   TeamPitcherPlayer,
@@ -43,6 +44,8 @@ export interface EditorBatterPlayer {
   handedness: "R" | "L" | "S";
   /** On their shirt, 0 to 99. Without one, saving keeps the number they had, or picks one. */
   jerseyNumber?: number;
+  /** Not edited here, only kept. Saving gives one to a player without. */
+  look?: PlayerLook;
   contact: number;
   power: number;
   speed: number;
@@ -64,6 +67,8 @@ export interface EditorPitcherPlayer {
   handedness: "R" | "L" | "S";
   /** On their shirt, 0 to 99. Without one, saving keeps the number they had, or picks one. */
   jerseyNumber?: number;
+  /** Not edited here, only kept. Saving gives one to a player without. */
+  look?: PlayerLook;
   velocity: number;
   control: number;
   movement: number;
@@ -446,6 +451,7 @@ const docBatterToEditor = (p: TeamBatterPlayer): EditorBatterPlayer => ({
   position: p.position ?? "",
   handedness: p.handedness ?? "R",
   ...savedNumber(p),
+  ...(p.look && { look: p.look }),
   contact: p.batting.contact,
   power: p.batting.power,
   speed: p.batting.speed,
@@ -470,6 +476,7 @@ const docPitcherToEditor = (p: TeamPitcherPlayer): EditorPitcherPlayer => {
     position: pitcherPosition(p.position ?? "", p.pitchingRole),
     handedness: p.handedness ?? "R",
     ...savedNumber(p),
+    ...(p.look && { look: p.look }),
     velocity: pitching.velocity,
     control: pitching.control,
     movement: pitching.movement,
@@ -672,6 +679,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
       position: normalizedPosition,
       handedness: p.handedness,
       jerseyNumber: p.jerseyNumber,
+      ...(p.look && { look: p.look }),
       pitching: {
         velocity: p.velocity,
         control: p.control,
@@ -690,6 +698,7 @@ const editorToTeamPlayer = (p: EditorPlayer): TeamPlayer => {
     position: trimmedPosition || "DH",
     handedness: p.handedness,
     jerseyNumber: p.jerseyNumber,
+    ...(p.look && { look: p.look }),
     batting: {
       contact: p.contact,
       power: p.power,

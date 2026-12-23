@@ -1,3 +1,4 @@
+import { playerLooks } from "@blipit/league";
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -1037,6 +1038,15 @@ describe("shirt numbers", () => {
     const team = { roster: { schemaVersion: 1, ...roster } } as TeamWithRoster;
     const { lineup } = editorStateToCreateInput(initEditorState(team)).roster;
     expect(lineup.slice(0, 4).map((p) => p.jerseyNumber)).toEqual([5, 24, 0, undefined]);
+  });
+
+  it("don't cost anybody their look when a team is opened and saved", () => {
+    const { roster } = editorStateToCreateInput(withNumbers(5, 24, 0));
+    const looks = playerLooks("ct_a", { hitters: roster.lineup, pitchers: [] });
+    const lineup = roster.lineup.map((p) => ({ ...p, look: looks.get(p.id) }));
+    const team = { roster: { schemaVersion: 1, ...roster, lineup } } as TeamWithRoster;
+    const saved = editorStateToCreateInput(initEditorState(team)).roster.lineup;
+    expect(saved.map((p) => p.look)).toEqual(lineup.map((p) => p.look));
   });
 
   it("count as none when nobody can wear them", () => {
