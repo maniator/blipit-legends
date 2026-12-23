@@ -204,6 +204,10 @@ describe("buildPlayScript over complete games", () => {
       const lead = distance(sampleActor(track, breaking.t0).root.at, BASES[from]);
       expect(lead).toBeLessThan(5);
       expect(slide.t0 - breaking.t0).toBeGreaterThan(2);
+      // "There goes the runner!" belongs to the first steps, not to the slide.
+      const going = script.cues.find((cue) => cue.kind === "booth" && cue.beat === "contact")!;
+      expect(going.t - breaking.t0).toBeGreaterThanOrEqual(0);
+      expect(going.t - breaking.t0).toBeLessThan(0.3);
       expect(distance(sampleActor(track, slide.t0).root.at, BASES[from + 1])).toBeLessThan(6);
     }
   });

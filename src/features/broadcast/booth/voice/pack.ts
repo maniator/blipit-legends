@@ -68,7 +68,11 @@ export const canRunNeuralVoices = (): boolean =>
   typeof caches !== "undefined" &&
   typeof crypto?.subtle?.digest === "function";
 
-export const createVoicePack = (baseUrl = "/broadcast/voices/"): VoicePack => {
+/** `needs` names the files this build cannot do without, which an older pack may lack. */
+export const createVoicePack = (
+  baseUrl = "/broadcast/voices/",
+  needs: readonly string[] = [],
+): VoicePack => {
   let state: PackState = { status: "unavailable" };
   let manifest: PackManifest | null = null;
   let running: Promise<PackState> | null = null;
@@ -97,7 +101,25 @@ export const createVoicePack = (baseUrl = "/broadcast/voices/"): VoicePack => {
       // Offline, or not part of this build. The cached copy decides.
     }
     const saved: unknown = await (await index.match(url))?.json();
-    return isManifest(saved) ? saved : null;
+    if (!isManifest(saved)) return null;
+    // Offline with an older version's list: it would call itself complete without what we need.
+    const names = new Set(saved.files.map(({ name }) => name));
+    return needs.every((name) => names.has(name)) ? saved : null;
+  };
+
+  /** A new version often changes one small file. Whatever stayed the same moves over. */
+  const adoptUnchanged = async (from: Cache, into: Cache, files: PackFile[]): Promise<void> => {
+    for (const { name, bytes, sha256 } of files) {
+      if (await into.match(keyOf(name))) continue;
+      const blob = await (await from.match(keyOf(name)))?.blob();
+      if (blob?.size !== bytes) continue;
+      const digest = hex(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
+      if (digest !== sha256) continue;
+      // The blob is in hand, and storage may not have room for two of it.
+      await from.delete(keyOf(name));
+      // With no room even so, this one is downloaded again, and the others still get their turn.
+      await into.put(keyOf(name), new Response(blob)).catch(() => undefined);
+    }
   };
 
   const fetchMissing = async (signal?: AbortSignal): Promise<PackState> => {
@@ -146,13 +168,21 @@ export const createVoicePack = (baseUrl = "/broadcast/voices/"): VoicePack => {
         manifest = await loadManifest();
         if (!manifest) return set({ status: "unavailable" });
         const cache = await open();
-        const present = await Promise.all(manifest.files.map((f) => cache.match(keyOf(f.name))));
         // Only one version is ever kept.
         const current = [`${VOICES_PREFIX}${manifest.version}`, VOICES_INDEX];
         for (const name of await caches.keys()) {
-          if (name.startsWith(VOICES_PREFIX) && !current.includes(name)) await caches.delete(name);
+          if (!name.startsWith(VOICES_PREFIX) || current.includes(name)) continue;
+          try {
+            await adoptUnchanged(await caches.open(name), cache, manifest.files);
+          } catch {
+            // Unreadable. What did not move over is downloaded again.
+          }
+          await caches.delete(name);
         }
-        return set({ status: present.every(Boolean) ? "ready" : "available", bytes: total() });
+        const present = await Promise.all(manifest.files.map((f) => cache.match(keyOf(f.name))));
+        const missing = manifest.files.filter((_, i) => !present[i]);
+        if (missing.length === 0) return set({ status: "ready", bytes: total() });
+        return set({ status: "available", bytes: missing.reduce((sum, f) => sum + f.bytes, 0) });
       } catch {
         return set({ status: "unavailable" });
       }

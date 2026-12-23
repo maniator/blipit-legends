@@ -1,6 +1,6 @@
 import type { BattedResult } from "@feat/gameplay/context/playEvents";
 
-/** Color: Josie, dry, curious, a hitter's sympathy. Reactions to what everyone just saw. */
+/** Color: Jim, dry, curious, a hitter's sympathy. Reactions to what everyone just saw. */
 export const REACTION: Partial<Record<BattedResult | "strikeout" | "walk", string[]>> = {
   homerun: [
     "Oh, {batter} knew it. Everybody in the park knew it.",

@@ -12,10 +12,11 @@ import { fillPens } from "./bullpen";
 import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
 import { postCoaches } from "./coaches";
-import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
+import { directBuildUp, directContact, directResult, showFeeling, talkUntil } from "./direction";
 import { withFieldCalls } from "./fieldCalls";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
+import { keepApart } from "./keepApart";
 import type { SavedPlayerLooks } from "./physique";
 import type { Delivery } from "./pitchSequence";
 import { deliver, returnToPitcher, swingAsRecorded, swingAt } from "./pitchSequence";
@@ -122,6 +123,9 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
   if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
+  const talk = talkUntil(draft, event, pacing);
+  const talksOn = talk > over;
+  if (talksOn) over = talk;
   const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
   // Before a celebration is planned, so that nobody runs through them.
   postCoaches(draft, event, { ...assembly, contactAt, over: deadAt });
@@ -132,6 +136,8 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   const relaxed = decided ? Math.min(deadAt, draft.revealAt + 0.5) : deadAt;
   if (contactAt !== null) watchPlay(draft, { contactAt, until: relaxed });
   standDown(draft, relaxed);
+  // The longer everybody stays in the picture, the more of them cross on the way back.
+  if (talksOn) keepApart(draft.actors.values(), { since: deadAt, until: over });
   if (event.kind === "pitch" && event.result === "homerun" && !event.endsGame)
     makeRoom(draft, { since: draft.revealAt, until: over });
   const duration = over + (settled ? 0.2 : 0);

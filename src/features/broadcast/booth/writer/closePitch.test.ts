@@ -74,7 +74,7 @@ const LOOKED: Record<Impression, RegExp> = {
   unsure: /either way|couldn't tell|too close|hate to|easier/i,
 };
 const sayAs = (speaker: Announcer, close: CloseLook) =>
-  speaker === "color" ? close.josie : close.walt;
+  speaker === "color" ? close.jim : close.walt;
 
 const agreesWithLook = ({ speaker, text }: BoothLine, close: CloseLook) => {
   for (const [impression, words] of Object.entries(LOOKED))
@@ -169,6 +169,17 @@ describe("close pitches over whole games", () => {
           /miss(es|ed)\b(?! it)|corner|knees|outside|inside|\blow\b|high|in there|good|the call|dirt/i,
         );
     }
+  });
+
+  it("talks about the play as usual when the words for the replay are not on the device", () => {
+    const lacking = {
+      covers: () => true,
+      find: (who: Announcer, text: string) => (LISTED[who].has(text) ? null : ["clip"]),
+    } as unknown as ClipLibrary;
+    const said = requests
+      .flatMap(({ tv }) => broadcast(tv, lacking))
+      .filter(({ request: r }) => r.beat === "aftermath" && r.close && r.shownAgain);
+    expect(said.some(({ lines }) => lines.length > 0)).toBe(true);
   });
 
   it("never speaks of a replay or a picture where there is none", () => {
@@ -276,7 +287,7 @@ describe("every way a close pitch can go", () => {
       CALLS.flatMap((truth) =>
         EDGES.flatMap((edge) =>
           VIEWS.flatMap((walt) =>
-            VIEWS.flatMap((josie) =>
+            VIEWS.flatMap((jim) =>
               [null, called === "strike" ? "strikeout" : "walk"].flatMap((result) =>
                 [0.02, 0.2, 0.45].map((off) => ({
                   event: { ...event, result } as PitchEvent,
@@ -288,7 +299,7 @@ describe("every way a close pitch can go", () => {
                     edge,
                     off: truth === "ball" ? off : -off,
                     walt,
-                    josie,
+                    jim,
                   } as CloseLook,
                 })),
               ),
@@ -300,7 +311,7 @@ describe("every way a close pitch can go", () => {
   const chases = (event: PitchEvent): { event: PitchEvent; close: CloseLook }[] =>
     EDGES.flatMap((edge) =>
       VIEWS.flatMap((walt) =>
-        VIEWS.map((josie) => ({
+        VIEWS.map((jim) => ({
           event: { ...event, result: "strikeout" } as PitchEvent,
           close: {
             level: "breakdown",
@@ -310,7 +321,7 @@ describe("every way a close pitch can go", () => {
             edge,
             off: 0.8,
             walt,
-            josie,
+            jim,
           } as CloseLook,
         })),
       ),
@@ -342,7 +353,7 @@ describe("every way a close pitch can go", () => {
         agreesWithPicture(answer, close, event);
         expect(guess.length && answer.length).toBeGreaterThan(0);
         // Whoever was wrong says so, when there is time.
-        const wrong = [close.walt, close.josie].filter((v) => v !== "unsure" && v !== close.truth);
+        const wrong = [close.walt, close.jim].filter((v) => v !== "unsure" && v !== close.truth);
         if (hold > 4 && wrong.length) expect(answer.length).toBe(2);
         [...guess, ...answer].forEach((line) => {
           expect(isListed(line)).toBe(true);

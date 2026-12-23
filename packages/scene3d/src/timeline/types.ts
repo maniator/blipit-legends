@@ -157,6 +157,8 @@ export type BoothBeat =
   | "between_pitches"
   | "windup"
   | "contact"
+  /** The ball is caught, and a runner is still on his way. */
+  | "caught"
   | "result"
   | "aftermath"
   /** A close pitch is about to be shown again: what did it look like? */
@@ -236,9 +238,19 @@ export interface Shot {
   pitchX?: number;
 }
 
+/**
+ * Glove work beyond the routine: a dive, a leap, a long run, a long throw from the backhand side,
+ * a double play, a liner snagged in the infield.
+ */
+export type GreatPlay = "dive" | "stop" | "leap" | "run" | "hole" | "turn" | "snag";
+
 export interface BattedDirection {
   toward: "left" | "left_center" | "center" | "right_center" | "right";
   fielder: ActorRole | null;
+  /** An outfielder has a long way to go for it, whether it is caught or not. */
+  chased?: boolean;
+  /** How the out was made, if it took something special. Known only once the play is over. */
+  great?: GreatPlay | null;
 }
 
 /** What drawing a play has to know about it. The game's own events say more. */

@@ -123,7 +123,8 @@ export const createRecordedVoice = (
     async speak(line, signal) {
       const node = output();
       if (!node || silenced()) return false;
-      const patience = line.priority >= PRIORITY.call ? GRACE_MS.call : GRACE_MS.talk;
+      const patience =
+        line.within ?? (line.priority >= PRIORITY.call ? GRACE_MS.call : GRACE_MS.talk);
       const clips = await inTime(parts(line, node), patience, signal);
       if (!clips) return false;
       talking = true;

@@ -6,6 +6,10 @@ import { createVoicePack } from "./pack";
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const BASE = "/broadcast/voices/";
 
+let isFull = false;
+/** A file that there is no room for. */
+let tooBig = "nothing";
+
 const createFakeCaches = () => {
   let diskIsFull = false;
   const stores = new Map<string, Map<string, Response>>();
@@ -19,6 +23,8 @@ const createFakeCaches = () => {
         match: async (key: string) => store.get(key)?.clone(),
         put: async (key: string, value: Response) => {
           if (diskIsFull) throw new DOMException("Unexpected internal error.", "UnknownError");
+          if (isFull || key.endsWith(tooBig))
+            throw new DOMException("no room", "QuotaExceededError");
           store.set(key, value);
         },
         keys: async () => [...store.keys()],
@@ -49,7 +55,7 @@ describe("voice pack", () => {
 
   beforeEach(() => {
     publish("1");
-    offline = false;
+    offline = isFull = false;
     fetched = [];
     fakeCaches = createFakeCaches();
     vi.stubGlobal("Worker", class {});
@@ -94,6 +100,52 @@ describe("voice pack", () => {
     expect(fetched).toEqual(["b.bin"]);
   });
 
+  it("fetches only what a new version changed", async () => {
+    await createVoicePack().download();
+    fetched = [];
+    content["b.bin"] = "bravo two";
+    publish("2");
+    const pack = createVoicePack();
+    expect(await pack.check()).toEqual({ status: "available", bytes: 9 });
+    expect(await pack.download()).toEqual({ status: "ready", bytes: 14 });
+    expect(fetched).toEqual(["manifest.json", "b.bin"]);
+    expect(await (await pack.read("a.bin")).text()).toBe("alpha");
+    content["b.bin"] = "bravo!";
+  });
+
+  it("clears an older version even when there is no room to move its files over", async () => {
+    await createVoicePack().download();
+    const [old] = [...fakeCaches.stores.keys()].filter((name) => name.endsWith("-1"));
+    content["b.bin"] = "bravo two";
+    publish("2");
+    // The list itself still fits, as it does in a browser where only the big files do not.
+    const index = await fakeCaches.open("ballgame-booth-voices-index");
+    await index.put(`${BASE}manifest.json`, new Response(site["manifest.json"]));
+    offline = isFull = true;
+    expect((await createVoicePack().check()).status).toBe("available");
+    expect(fakeCaches.stores.has(old)).toBe(false);
+    content["b.bin"] = "bravo!";
+  });
+
+  it("keeps the files that fit when one does not", async () => {
+    await createVoicePack().download();
+    publish("2");
+    tooBig = "a.bin";
+    const pack = createVoicePack();
+    expect(await pack.check()).toEqual({ status: "available", bytes: 5 });
+    expect(await (await pack.read("b.bin")).text()).toBe("bravo!");
+    tooBig = "nothing";
+  });
+
+  it("does not call an older version ready, offline, when it lacks a voice we need", async () => {
+    await createVoicePack().download();
+    offline = true;
+    expect((await createVoicePack().check()).status).toBe("ready");
+    expect((await createVoicePack(BASE, ["a.bin"]).check()).status).toBe("ready");
+    expect((await createVoicePack(BASE, ["a.bin", "c.bin"]).check()).status).toBe("unavailable");
+    expect([...fakeCaches.stores.keys()].some((name) => name.endsWith("-1"))).toBe(true);
+  });
+
   it("says so when the device is full", async () => {
     const pack = createVoicePack();
     await pack.check();
@@ -106,7 +158,7 @@ describe("voice pack", () => {
     await pack.check();
     await pack.download();
     publish("2");
-    expect((await createVoicePack().check()).status).toBe("available");
+    expect((await createVoicePack().check()).status).toBe("ready");
     expect([...fakeCaches.stores.keys()].some((k) => k.endsWith("-1"))).toBe(false);
     await pack.remove();
     expect(pack.getState().status).toBe("available");
