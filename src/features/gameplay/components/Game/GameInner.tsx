@@ -536,24 +536,6 @@ const GameInner: React.FunctionComponent<Props> = ({
 
       const { stateSnapshot: snap } = save;
       if (!snap) return false;
-      const openOnOldEngine = (): boolean => {
-        if (snap.rngState !== null) {
-          restoreSeed(save.seed);
-          restoreRng(snap.rngState);
-        } else {
-          reinitSeed(save.seed);
-        }
-        dispatch({
-          type: "restore_game",
-          payload: {
-            ...snap.state,
-            teamLabels: resolveRestoreLabels(snap.state, customTeams),
-            gameInstanceId: resolveInstanceId(save, snap.state),
-          },
-        });
-        show(save, save.setup, snap.state.gameOver === true);
-        return true;
-      };
       // The earlier engine no longer plays. If the new engine is not loaded,
       // an old save cannot be continued.
       if (!isMoved(save)) return showNotOpened(save, "no engine");
