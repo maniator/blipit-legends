@@ -119,7 +119,7 @@ All stable test selectors added to the app:
 
 **In-game controls (GameControls / SavesModal):** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `import-save-textarea`, `import-save-button`, `back-to-home-button`, `new-game-button` (visible only after FINAL), `game-seed`
 
-**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `umpire-crew`, `plate-umpire`, `first-umpire`, `second-umpire`, `third-umpire`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
+**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `score-table`, `errors-note`, `umpire-crew`, `plate-umpire`, `first-umpire`, `second-umpire`, `third-umpire`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
 
 ### Visual snapshots
 

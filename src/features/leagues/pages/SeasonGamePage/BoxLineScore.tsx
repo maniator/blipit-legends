@@ -19,7 +19,8 @@ const BoxLineScore: React.FunctionComponent<Props> = ({ teams, lineScore }) => {
   const isUnplayed = isLastHalfUnplayed({
     awayRuns: teams[AWAY].runs,
     homeRuns: teams[HOME].runs,
-    homeRunsInLast: lineScore[HOME][innings - 1] ?? 0,
+    homeRunsByInning: lineScore[HOME],
+    innings,
   });
   const hasErrors = teams.every(({ errors }) => errors !== null);
   const cellOf = (side: 0 | 1, index: number) =>

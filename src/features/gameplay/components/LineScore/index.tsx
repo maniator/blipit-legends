@@ -103,7 +103,8 @@ const LineScore: React.FunctionComponent<Props> = ({ tableOnly = false }) => {
     isLastHalfUnplayed({
       awayRuns: score[0],
       homeRuns: score[1],
-      homeRunsInLast: inningRuns[1][inning - 1] ?? 0,
+      homeRunsByInning: inningRuns[1],
+      innings: inning,
     });
   const displayInnings = gameOver && atBat === 0 ? inning - 1 : inning;
   const totalInnings = Math.max(9, displayInnings);

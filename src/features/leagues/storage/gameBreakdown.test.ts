@@ -172,6 +172,17 @@ describe("loadGameBreakdown", () => {
     expect([...teams[0].substitutes]).toEqual(["away_bench"]);
   });
 
+  it("names who made errors only when it knows all of them", async () => {
+    const officialScore = { errors: [2, 2], winnerId: "home_sp1", loserId: "away_sp1" };
+    const errorsBy = [["away_b1", "away_sp1"], ["home_b1"]];
+    const boxscore = { homeScore: 3, awayScore: 0, officialScore, errorsBy };
+    await addGame("sg", { status: "completed", boxscore });
+    const { teams } = (await loadGameBreakdown(db, "sg"))!;
+    expect(teams[0].errorsBy.map(({ playerId }) => playerId)).toEqual(["away_b1", "away_sp1"]);
+    expect(teams[0].errorsBy.every(({ name }) => name.length > 0)).toBe(true);
+    expect(teams[1].errorsBy).toEqual([]);
+  });
+
   it("lists batters in lineup order and names the teams", async () => {
     await addGame("sg");
     await runHeadlessGame({ seasonGameId: "sg", claimToken: "t" });

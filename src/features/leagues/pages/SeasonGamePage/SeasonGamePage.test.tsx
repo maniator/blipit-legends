@@ -193,9 +193,10 @@ describe("SeasonGamePage", () => {
 
   it("lists who made errors under that team's batting", () => {
     const [away, home] = playedGame.teams;
+    const [ames, bird] = ["Ann Ames", "Bo Bird"].map((name) => ({ playerId: name, name }));
     open({
       ...playedGame,
-      teams: [away, { ...home, errors: 3, errorsBy: ["Ann Ames", "Bo Bird", "Ann Ames"] }],
+      teams: [away, { ...home, errors: 3, errorsBy: [ames, bird, ames] }],
     });
     expect(screen.getByRole("region", { name: "HOM Club" })).toHaveTextContent(
       "E: Ann Ames 2, Bo Bird",

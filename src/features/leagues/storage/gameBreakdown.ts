@@ -16,6 +16,7 @@ import { playoffGameName } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamLogo } from "@feat/leagues/utils/seasonTeamLogo";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
+import type { Fielder } from "@shared/utils/stats/errorsLine";
 
 import type { BallgameDb } from "@storage/db";
 import type {
@@ -36,8 +37,8 @@ export interface TeamBreakdown {
   hits: number | null;
   /** Null when errors were not saved with the game. */
   errors: number | null;
-  /** Who made each error, by name. Empty when that was not saved. */
-  errorsBy: string[];
+  /** Who made each error. Empty when that was not saved for all of them. */
+  errorsBy: Fielder[];
   /** In lineup order. Substitutes follow the one they came in for, or stand last if not known. */
   batters: BatterGameStatRecord[];
   /** Those of the batters who came in for another one. Empty when that was not saved. */
@@ -188,6 +189,11 @@ export async function loadGameBreakdown(
     for (const { playerId, nameAtGameTime } of [...batters, ...pitchers].filter(isOurs)) {
       names.set(playerId, nameAtGameTime);
     }
+    const errors = saved.officialScore?.errors[side] ?? null;
+    const errorsBy = (saved.errorsBy?.[side] ?? []).flatMap((playerId) => {
+      const name = names.get(playerId);
+      return name ? [{ playerId, name }] : [];
+    });
     return {
       seasonTeamId: team.id,
       customTeamId: team.customTeamId,
@@ -197,8 +203,9 @@ export async function loadGameBreakdown(
         seasonTeamLogo(team),
       runs: side === 0 ? saved.awayScore : saved.homeScore,
       hits: saved.hits?.[side] ?? null,
-      errors: saved.officialScore?.errors[side] ?? null,
-      errorsBy: (saved.errorsBy?.[side] ?? []).flatMap((id) => names.get(id) ?? []),
+      errors,
+      // A game that moved from the old engine halfway may know only some of them.
+      errorsBy: errorsBy.length === errors ? errorsBy : [],
       batters: inOrderOf(batters.filter(isOurs), [
         ...(saved.battingOrder?.[side].flat() ?? []),
         ...playerIdsOf(team, "lineup"),

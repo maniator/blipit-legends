@@ -235,10 +235,10 @@ const PlayerStatsPanel: React.FunctionComponent<{ activeTeam?: 0 | 1 }> = ({ act
   const errors = errorsLine(
     errorLog
       .filter(({ team }) => team === activeTeam)
-      .map(
-        ({ playerId, position }) =>
-          playerOverrides[activeTeam][playerId]?.nickname?.trim() || position,
-      ),
+      .map(({ playerId, position }) => ({
+        playerId,
+        name: playerOverrides[activeTeam][playerId]?.nickname?.trim() || position,
+      })),
   );
 
   const selectedStats = selectedSlot != null ? getSlotStats(selectedSlot) : null;

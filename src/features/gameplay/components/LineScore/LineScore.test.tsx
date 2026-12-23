@@ -95,6 +95,11 @@ describe("runs by inning", () => {
     );
   });
 
+  it("doesn't guess for an old save without its runs by inning", () => {
+    const old = { inning: 9, atBat: 1 as const, gameOver: true, score: [4, 5] as [number, number] };
+    expect(inningsOf(1, { ...old, inningRuns: [[], []] })).toBe("0 0 0 0 0 0 0 0 0");
+  });
+
   it("shows a nought when the home team batted in the last inning and lost", () => {
     // Its last out has already turned to the next inning.
     const lost = { inning: 10, atBat: 0 as const, gameOver: true };
