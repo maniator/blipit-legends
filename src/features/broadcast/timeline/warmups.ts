@@ -1,16 +1,14 @@
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
-  BALL_RADIUS,
   benchSpot,
   bullpenSpot,
   distance,
   SECOND,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
-import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { flight } from "@blipit/scene3d/timeline/ballistics";
+import { grounded, thrown } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { toLocal } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, BallSegment } from "@blipit/scene3d/timeline/types";
@@ -151,7 +149,7 @@ const warmupPitch = (
   const caught = release + PITCH_SECONDS;
   const mitt: Vec3 = [vary.range(-0.2, 0.2), vary.range(0.5, 0.95), 1.15];
   ball.hold(start - SET, "P", "throwing");
-  ball.fly(flight(release, caught, pitcher.hand("throwing", release), mitt));
+  ball.fly(thrown(release, caught, pitcher.hand("throwing", release), mitt));
   const { root } = catcher.frame(caught);
   catcher.sync({
     motion: "catcher_receive",
@@ -273,40 +271,15 @@ const finishWith = (
 
 /* ---------------------------------------------------------------- infield */
 
-/** Metres a second along the grass, and seconds between the small hops it takes. */
+/** Metres a second along the grass, and seconds until it first touches it. */
 const ROLL = 12.5;
-const HOP = 0.34;
 const LANDS_AFTER = 0.5;
 
 /** Thrown down at the grass, then skimming along in small, dying hops. */
 const alongTheGround =
   (release: number, arrive: number) =>
-  (from: Vec3, to: Vec3): BallSegment[] => {
-    const share = LANDS_AFTER / (arrive - release);
-    const point = (k: number): Vec3 => {
-      const [x, z] = [from[0] + (to[0] - from[0]) * k, from[2] + (to[2] - from[2]) * k];
-      return [x, groundHeight(x, z) + BALL_RADIUS, z];
-    };
-    const landed = release + LANDS_AFTER;
-    const hops = Math.max(2, Math.round((arrive - landed) / HOP));
-    const segments: BallSegment[] = [flight(release, landed, from, point(share))];
-    // Each hop is a little shorter than the last.
-    const weights = Array.from({ length: hops }, (_, i) => 1 - (0.55 * i) / hops);
-    const total = weights.reduce((sum, w) => sum + w, 0);
-    let covered = 0;
-    let t = landed;
-    let at = point(share);
-    weights.forEach((weight, i) => {
-      covered += weight / total;
-      const last = i === hops - 1;
-      const next = last ? to : point(share + (1 - share) * covered);
-      const end = last ? arrive : landed + (arrive - landed) * covered;
-      segments.push(flight(t, end, at, next));
-      t = end;
-      at = next;
-    });
-    return segments;
-  };
+  (from: Vec3, to: Vec3): BallSegment[] =>
+    grounded({ t0: release, t1: arrive, from, to }, LANDS_AFTER * ROLL * 0.8);
 
 /** Room to leave between a ball and whoever is running past, metres. */
 const CLEARANCE = 1.2;
@@ -440,7 +413,7 @@ const putAway = (
   actor.sync({ motion, marker: "release", at: release });
   const seconds = distance(here, [to[0], to[2]]) / FAREWELL;
   ball.hold(release - 0.4, by, "throwing");
-  ball.fly(flight(release, release + seconds, actor.hand("throwing", release), to));
+  ball.fly(thrown(release, release + seconds, actor.hand("throwing", release), to));
 };
 
 /* ---------------------------------------------------------------- outfield */

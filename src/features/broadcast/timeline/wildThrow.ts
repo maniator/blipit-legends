@@ -1,7 +1,7 @@
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { BASES, distance, yawToward } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
-import { flight, hops, throwTime } from "@blipit/scene3d/timeline/ballistics";
+import { bounces, flight, thrown, throwTime } from "@blipit/scene3d/timeline/ballistics";
 
 import { breaksFor, inFrontOf, pursue } from "./fielding";
 import { TO_FIRST } from "./recordedPlay";
@@ -53,10 +53,11 @@ export const throwAway = (
   const down = passes + throwTime(MISSES.lands) * 1.3;
   const rests = down + ROLLS;
   const rest = beyond(MISSES.rests, 0.14);
+  const past = flight(passes, down, beyond(0, MISSES.height), beyond(MISSES.lands, 0.04));
   draft.fly(
-    flight(release, passes, thrower.hand("throwing", release), beyond(0, MISSES.height)),
-    flight(passes, down, beyond(0, MISSES.height), beyond(MISSES.lands, 0.04)),
-    ...hops(down, rests, beyond(MISSES.lands, 0.04), rest, 3),
+    thrown(release, passes, thrower.hand("throwing", release), beyond(0, MISSES.height)),
+    past,
+    ...bounces(past, rests, rest),
   );
   // The hitter comes through right where he sets off, so whoever gets there second waits.
   const crosses = passes + 0.45 + CROSSES;

@@ -1,7 +1,7 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { yawToward } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { flight } from "@blipit/scene3d/timeline/ballistics";
+import { thrown } from "@blipit/scene3d/timeline/ballistics";
 import type { HandKind } from "@blipit/scene3d/timeline/sampling";
 import { turnBy } from "@blipit/scene3d/timeline/sampling";
 import type {
@@ -165,7 +165,7 @@ export class ScriptDraft {
     unhurried,
     then = "stand",
     ball = this.gameBall,
-    path = (hand, glove) => [flight(release, arrive, hand, glove)],
+    path = (hand, glove) => [thrown(release, arrive, hand, glove)],
     gain = 0.7,
   }: Throw): Vec3 {
     const thrower = this.get(from);

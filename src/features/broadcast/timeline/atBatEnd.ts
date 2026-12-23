@@ -1,7 +1,7 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS, batterSpot, distance, yawToward } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { flight, hops } from "@blipit/scene3d/timeline/ballistics";
+import { bounces, flight, lofted } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
@@ -108,7 +108,8 @@ const dropsOff = (
   };
   const [down, rest] = [after(out), after(out + on)];
   const still = lands + (bone ? 1.1 : 0.75);
-  draft.fly(flight(t, lands, from, down), ...hops(lands, still, down, rest, 3));
+  const drop = flight(t, lands, from, down);
+  draft.fly(drop, ...bounces(drop, still, rest));
   draft.dead(still, rest);
 };
 
@@ -305,12 +306,13 @@ export const playFoul = (
     ? swingAsRecorded(draft, delivery, recorded)
     : swingAt(draft, delivery, { loft: kind === "chopper" ? -1 : 1 });
   batter.play("bat_recover", swung);
-  draft.fly(...(flies ?? [flight(cross, cross + hang, crossing, to)]));
+  const fly = lofted(cross, cross + hang, crossing, to);
+  draft.fly(...(flies ?? [fly]));
   if (recorded?.track) chaseFoul(draft, { track: recorded.track, contactAt: cross });
   if (flies) draft.dead(flies[flies.length - 1].t1, to);
   else if (rolls) {
     const stops = cross + hang + rolls.seconds;
-    draft.fly(...hops(cross + hang, stops, to, rolls.to, 4));
+    draft.fly(...bounces(fly, stops, rolls.to));
     draft.dead(stops, rolls.to);
   } else draft.dead(cross + hang, to);
   draft.sound(cross, "bat_foul", crossing, 0.9);

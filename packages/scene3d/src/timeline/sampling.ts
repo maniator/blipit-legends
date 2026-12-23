@@ -27,7 +27,7 @@ import type { Side } from "../motion/skeleton";
 import type { BodyPose, MotionName } from "../motion/types";
 import type { Quat } from "../motion/types";
 import { axisAngle, cross, fromBasis, multiply, normalize, reject } from "../motion/vec";
-import { flightPosition } from "./ballistics";
+import { flightPosition, rolled } from "./ballistics";
 import { blendPoses, movePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
 
@@ -976,7 +976,7 @@ const sampleSegments = (script: PlayScript, ball: BallSegment[], t: number): Vec
   if (seg.kind === "flight") return flightPosition(seg, t);
   if (seg.kind === "roll") {
     const k = Math.min(1, Math.max(0, (t - seg.t0) / Math.max(1e-6, seg.t1 - seg.t0)));
-    const eased = 1 - (1 - k) ** 2;
+    const eased = rolled(seg.keeps, k);
     return [0, 1, 2].map((n) => seg.from[n] + (seg.to[n] - seg.from[n]) * eased) as unknown as Vec3;
   }
   const now = heldAt(script, seg, t);

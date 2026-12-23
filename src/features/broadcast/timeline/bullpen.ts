@@ -7,7 +7,7 @@ import { getMotionInfo } from "@blipit/scene3d/motion";
 import { BEHIND_RAIL } from "@blipit/scene3d/motion/clips/railSpot";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { BULLPEN } from "@blipit/scene3d/renderer/ballpark/layout";
-import { flight } from "@blipit/scene3d/timeline/ballistics";
+import { thrown } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot, toLocal } from "@blipit/scene3d/timeline/sampling";
@@ -396,7 +396,7 @@ const pitchTo = (draft: ScriptDraft, session: Session, release: number): number 
   });
   const mitt: Vec3 = [x, groundHeight(x, z) + vary.range(MITT.low, MITT.high), z];
   ball.hold(start - SET, session.pitcher, "throwing");
-  ball.fly(flight(release, caught, pitcher.hand("throwing", release), mitt));
+  ball.fly(thrown(release, caught, pitcher.hand("throwing", release), mitt));
   const { root } = catcher.frame(caught);
   catcher.sync({
     motion: "catcher_receive",

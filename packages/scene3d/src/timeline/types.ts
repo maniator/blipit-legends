@@ -97,9 +97,13 @@ export interface ActorTrack {
 
 export type BallSegment =
   | { t0: number; t1: number; kind: "held"; by: ActorRole; hand: "glove" | "throwing" }
-  /** Constant-acceleration flight; `accel` includes gravity plus pitch break. */
-  | { t0: number; t1: number; kind: "flight"; from: Vec3; to: Vec3; accel: Vec3 }
-  | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3 }
+  /**
+   * Free flight. `accel` is gravity plus what the ball's spin does to it, `drag` the share of its
+   * speed that the air takes every second.
+   */
+  | { t0: number; t1: number; kind: "flight"; from: Vec3; to: Vec3; accel: Vec3; drag?: number }
+  /** Along the ground, slowing down evenly to the share `keeps` of its speed, or to a stop. */
+  | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3; keeps?: number }
   | { t0: number; t1: number; kind: "dead"; at: Vec3 };
 
 export type SoundId =

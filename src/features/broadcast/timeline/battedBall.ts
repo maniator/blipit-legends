@@ -9,7 +9,13 @@ import {
 } from "@blipit/scene3d/field/geometry";
 import { getMotionPoint } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { flight, flightPosition, hops } from "@blipit/scene3d/timeline/ballistics";
+import {
+  bounces,
+  flight,
+  flightPosition,
+  grounded,
+  lofted,
+} from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
@@ -105,7 +111,7 @@ const caught = (
     const { time, ...how } = secured;
     const t = origin.t + time;
     return {
-      segments: [flight(origin.t, t, origin.at, how.at)],
+      segments: [lofted(origin.t, t, origin.at, how.at)],
       fielder,
       fielded: { t, ...how },
       beaten: null,
@@ -127,7 +133,7 @@ const caught = (
   const end: Vec3 = [at[0], height, at[1]];
   const t = origin.t + hang;
   return {
-    segments: [flight(origin.t, t, origin.at, end)],
+    segments: [lofted(origin.t, t, origin.at, end)],
     fielder,
     fielded: { t, at: end, motion },
     beaten: null,
@@ -136,17 +142,19 @@ const caught = (
   };
 };
 
+/** Into the ground in front of the infield, and on in hops to where somebody gets it. */
+const hitDown = ({ t, at }: Struck, t1: number, to: Vec3): BallSegment[] =>
+  grounded({ t0: t, t1, from: at, to }, Math.min(Math.hypot(to[0], to[2]) * 0.3, 9));
+
 /** A ball that dies in front of the plate, for the catcher to come out and get. */
 const inFrontOfPlate = (origin: Struck, angle: number, vary: Cosmetic): BattedPlan => {
   // A hit rolls on until it is too late.
   const metres = origin.result === "single" ? vary.range(8.5, 10) : vary.range(4, 6);
   const at = along(angle, metres, 0.16);
-  const first = along(angle, metres * 0.4);
-  const land = origin.t + 0.25;
   const run = distance(origin.spots.C, [at[0], at[2]]) / RUN;
   const t = origin.t + REACTION + run + leadOf("field_ground") + 0.3;
   return {
-    segments: [flight(origin.t, land, origin.at, first), ...hops(land, t, first, at, 3)],
+    segments: grounded({ t0: origin.t, t1: t, from: origin.at, to: at }, metres * 0.4),
     fielder: "C",
     fielded: { t, at, motion: "field_ground" },
     beaten: null,
@@ -167,11 +175,8 @@ const divingStop = (origin: Struck, fielder: DefensivePosition): BattedPlan | nu
   const { time, ...how } = dive;
   const t = origin.t + time;
   const angle = angleOf([how.at[0], how.at[2]]);
-  const metres = Math.hypot(how.at[0], how.at[2]);
-  const first = along(angle, Math.min(metres * 0.3, 9));
-  const land = origin.t + Math.min(0.42, time * 0.3);
   return {
-    segments: [flight(origin.t, land, origin.at, first), ...hops(land, t, first, how.at, 4)],
+    segments: hitDown(origin, t, how.at),
     fielder,
     fielded: { t, ...how },
     beaten: null,
@@ -203,14 +208,7 @@ const asRecorded = (
   const [x, , z] = how.at;
   const angle = angleOf([x, z]);
   const metres = Math.hypot(x, z);
-  const first = along(angle, Math.min(metres * 0.3, 9));
-  const land = origin.t + Math.min(0.42, time * 0.3);
-  const pace = metres / time;
-  const bounces = pace < 12 ? 3 : pace < 18 ? 5 : 4;
-  const segments = [
-    flight(origin.t, land, origin.at, first),
-    ...hops(land, t, first, how.at, bounces),
-  ];
+  const segments = hitDown(origin, t, how.at);
   const beaten = ball.missedDive?.position === fielder ? null : missedDive(origin, segments, { angle, down: how.at }); // prettier-ignore
   const common = { fielder, beaten, clears: null, angle };
   if (!fumbled) return { ...common, segments, fielded: { t, ...how } };
@@ -218,11 +216,14 @@ const asRecorded = (
   const side = vary.range(0.25, 0.5) * vary.pick([-1, 1]);
   const away = along(angle + side / metres, metres - vary.range(0.8, 1.1), 0.14);
   const drops = t + 0.55;
+  const half: Vec3 = [(how.at[0] + away[0]) / 2, BALL_RADIUS, (how.at[2] + away[2]) / 2];
+  const dropped = flight(t, t + 0.25, how.at, half);
   return {
     ...common,
     segments: [
       ...segments,
-      ...hops(t, drops, how.at, away, 2),
+      dropped,
+      ...bounces(dropped, drops, away),
       { t0: drops, t1: t + FUMBLES, kind: "dead", at: away },
     ],
     bobble: { t, at: how.at },
@@ -254,11 +255,8 @@ const grounder = (
   const t = origin.t + metres / pace;
   const backhand = origin.throws[fielder] === "R" ? lateral < -1.4 : lateral > 1.4;
   const at = along(angle, metres, 0.16);
-  const bounces = pace < 12 ? 3 : pace < 18 ? 5 : 4;
-  const first = along(angle, Math.min(metres * 0.3, 9));
-  const land = origin.t + Math.min(0.42, (metres / pace) * 0.3);
   return {
-    segments: [flight(origin.t, land, origin.at, first), ...hops(land, t, first, at, bounces)],
+    segments: hitDown(origin, t, at),
     fielder,
     fielded: { t, at, motion: backhand ? "field_backhand" : "field_ground" },
     beaten: null,
@@ -308,6 +306,9 @@ const missedDive = (
   return null;
 };
 
+/** Down sooner than this, in seconds, a hit is one along the ground. */
+const SKIPS = 0.6;
+
 /** Falls in or gets through, and somebody runs it down. */
 const throughForHit = (
   origin: Struck,
@@ -347,10 +348,11 @@ const throughForHit = (
       ? t1 + upAgain("field_layout") + (rolls - landed) / RUN + 1.2
       : 0;
   const t2 = Math.max(t1 + after, origin.t + REACTION + run + 0.7, again);
-  const segments: BallSegment[] = [
-    flight(origin.t, t1, origin.at, down),
-    ...hops(t1, t2, down, stop, 6),
-  ];
+  const fly = lofted(origin.t, t1, origin.at, down);
+  const segments: BallSegment[] =
+    t1 - origin.t < SKIPS
+      ? grounded({ t0: origin.t, t1: t2, from: origin.at, to: stop }, landed)
+      : [fly, ...bounces(fly, t2, stop)];
   return {
     segments,
     fielder,
@@ -371,7 +373,7 @@ const homer = (
   const wall = fenceDistance(angle);
   const metres = wall + vary.range(5, line ? 12 : 24);
   const hang = line ? vary.range(4, 4.4) : vary.range(4.7, 5.7);
-  const seg = flight(
+  const seg = lofted(
     origin.t,
     origin.t + hang,
     origin.at,

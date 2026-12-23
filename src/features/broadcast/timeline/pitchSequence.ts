@@ -27,14 +27,17 @@ import {
 import type { ScriptDraft } from "./scriptDraft";
 import { castFor } from "./stage";
 
-/** Seconds from hand to plate and extra acceleration that bends the path (arm side = +x here). */
+/**
+ * Seconds from hand to plate, and the acceleration that the spin gives the ball (arm side = +x
+ * here): what bends each pitch as far as the major leagues' cameras measure it on average.
+ */
 const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
-  fastball: { time: 0.43, bend: [1.2, 5, 0] },
+  fastball: { time: 0.43, bend: [2.2, 5.1, 0] },
   sinker: { time: 0.44, bend: [3, 2.5, 0] },
   cutter: { time: 0.46, bend: [-1.2, 3, 0] },
-  slider: { time: 0.48, bend: [-3.5, -0.5, 0] },
-  curveball: { time: 0.5, bend: [-2.2, -3, 0] },
-  changeup: { time: 0.51, bend: [2.4, 0.5, 0] },
+  slider: { time: 0.48, bend: [-1.7, 0.5, 0] },
+  curveball: { time: 0.5, bend: [-2.1, -2.4, 0] },
+  changeup: { time: 0.51, bend: [3.6, 1.7, 0] },
   splitter: { time: 0.5, bend: [1.8, -0.8, 0] },
 };
 
@@ -173,8 +176,7 @@ export const deliver = (
   const cross = release + time;
   const caught = release + time * ((MITT_Z - from[2]) / (CONTACT_Z - from[2]));
   const through = { t: cross, at: crossing };
-  const end = flightThrough({ t0: release, t1: caught, from, through, spin: bend });
-  const path = flight(release, caught, from, end, bend);
+  const path = flightThrough({ t0: release, t1: caught, from, through, spin: bend });
   const low = flightReaches(path, LOWEST_MITT);
 
   draft.passToHand("P", release, { earliest: release - lead });
@@ -185,9 +187,9 @@ export const deliver = (
     const lands = flightReaches(path, BALL_RADIUS);
     const turns = Math.max(cross, lands !== null && lands < caught - SHORTEST_HOP ? lands : low);
     const at = flightPosition(path, turns);
-    const mitt: Vec3 = [end[0], LOWEST_MITT, MITT_Z];
+    const mitt: Vec3 = [path.to[0], LOWEST_MITT, MITT_Z];
     const hop = flight(turns, caught, at, mitt);
-    draft.fly(flight(release, turns, from, at, bend), hop);
+    draft.fly({ ...path, t1: turns, to: at }, hop);
     ballAt = (t) => flightPosition(t < turns ? path : hop, t);
   }
   draft.shot({ t: 0, kind: "pitcher_close", subject: "P" });

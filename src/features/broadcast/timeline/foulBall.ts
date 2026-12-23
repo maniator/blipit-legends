@@ -135,7 +135,7 @@ export const followFoul = (
     const airborne = Math.max(a.at[1], b.at[1]) > 2 * BALL_RADIUS;
     const leg: BallSegment = airborne
       ? flight(a.t, b.t, a.at, b.at)
-      : { t0: a.t, t1: b.t, kind: "roll", from: a.at, to: b.at };
+      : { t0: a.t, t1: b.t, kind: "roll", from: a.at, to: b.at, keeps: 1 };
     if (leg.kind === "flight") {
       const metres = Math.hypot(b.at[0] - a.at[0], b.at[2] - a.at[2]);
       const looks = Math.max(1, Math.ceil(metres / STEP));

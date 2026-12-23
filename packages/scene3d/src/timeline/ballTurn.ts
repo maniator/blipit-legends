@@ -16,7 +16,7 @@ import {
   slerp,
   smooth,
 } from "../motion/vec";
-import { flightVelocity } from "./ballistics";
+import { flightVelocity, rolled } from "./ballistics";
 import { HAND_CHANGE, handTurn } from "./sampling";
 import type { BallSegment, PlayScript } from "./types";
 
@@ -117,13 +117,15 @@ const turnIn = (script: PlayScript, ball: BallSegment[], i: number, t: number): 
   const way = addScaled(seg.to, seg.from, -1);
   const long = Math.hypot(way[0], way[2]);
   const seconds = Math.max(1e-6, seg.t1 - seg.t0);
-  const left = 1 - Math.max(0, since) / seconds;
+  const { keeps = 0 } = seg;
+  const k = Math.max(0, since) / seconds;
   const axis = normalize(cross([0, 1, 0], way), [1, 0, 0]);
-  // It slows down evenly, just as `sampleBall` moves it.
-  const turned = (long * (1 - left * left)) / BALL_RADIUS;
+  const turned = (long * rolled(keeps, k)) / BALL_RADIUS;
+  // Its speed, just as `sampleBall` moves it.
+  const pace = (2 * long * (1 - (1 - keeps) * k)) / (1 + keeps) / seconds;
   return {
     turn: multiply(axisAngle(axis, turned), begins),
-    spin: Math.min(FASTEST, (2 * left * long) / seconds / BALL_RADIUS),
+    spin: Math.min(FASTEST, pace / BALL_RADIUS),
     axis,
   };
 };

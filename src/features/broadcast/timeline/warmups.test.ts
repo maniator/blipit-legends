@@ -1,6 +1,7 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { distance } from "@blipit/scene3d/field/geometry";
 import { turnSeconds } from "@blipit/scene3d/motion";
+import { flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import {
   bodyAt,
   sampleActor,
@@ -134,12 +135,7 @@ it("throws the way people face, and never through anybody", () => {
           .pop();
         const busy = [thrower, to].map((s) => (s?.kind === "held" ? s.by : null));
         for (let t = seg.t0; t < seg.t1; t += 0.03) {
-          const k = (t - seg.t0) / (seg.t1 - seg.t0);
-          const x = seg.from[0] + (seg.to[0] - seg.from[0]) * k;
-          const z = seg.from[2] + (seg.to[2] - seg.from[2]) * k;
-          const d = seg.t1 - seg.t0;
-          const y =
-            seg.from[1] + (seg.to[1] - seg.from[1]) * k + 0.5 * seg.accel[1] * d * d * (k * k - k);
+          const [x, y, z] = flightPosition(seg, t);
           for (const track of script.actors) {
             if (busy.includes(track.role) || t < track.visible[0] || t > track.visible[1]) continue;
             const { at } = sampleRoot(track, t);
