@@ -9,7 +9,7 @@
  * 5. Stage 2A regression: Load Saved Game flow / saves modal close semantics
  * 6. Editor shell: consistent back navigation in create/edit mode
  */
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
   openPlayer,
@@ -19,6 +19,17 @@ import {
   startGameViaPlayBall,
   waitForNewGameDialog,
 } from "../utils/helpers";
+
+/** The first tap on WebKit can land while the editor is still moving, and only focuses the button. */
+const backToTeamList = async (page: Page): Promise<void> => {
+  const back = page.getByTestId("manage-teams-editor-back-button");
+  const list = page.getByTestId("manage-teams-screen");
+  await expect(back).toBeVisible();
+  await expect(async () => {
+    if (!(await list.isVisible())) await back.click();
+    await expect(list).toBeVisible();
+  }).toPass({ timeout: 15_000 });
+};
 
 // Helper: create a custom team via Manage Teams UI.
 async function createCustomTeam(page: Parameters<typeof resetAppState>[0], name: string) {
@@ -58,11 +69,7 @@ test.describe("Custom Team Editor — mobile scroll container", () => {
   test("editor back button returns to team list (mobile)", async ({ page }) => {
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
-    await expect(page.getByTestId("manage-teams-editor-back-button")).toBeVisible({
-      timeout: 5_000,
-    });
-    await page.getByTestId("manage-teams-editor-back-button").click();
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 5_000 });
+    await backToTeamList(page);
   });
 
   test("the way on, out and to saving always show", async ({ page }) => {
@@ -181,11 +188,7 @@ test.describe("Custom Team Editor — editor shell navigation", () => {
   test("create mode shows a back button that returns to the team list", async ({ page }) => {
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
-    await expect(page.getByTestId("manage-teams-editor-back-button")).toBeVisible({
-      timeout: 5_000,
-    });
-    await page.getByTestId("manage-teams-editor-back-button").click();
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 5_000 });
+    await backToTeamList(page);
     // manage-teams-back-button (to Home) should be in the list view
     await expect(page.getByTestId("manage-teams-back-button")).toBeVisible();
   });
@@ -194,11 +197,7 @@ test.describe("Custom Team Editor — editor shell navigation", () => {
     await createCustomTeam(page, "Navigation Test Team");
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("custom-team-edit-button").first().click();
-    await expect(page.getByTestId("manage-teams-editor-back-button")).toBeVisible({
-      timeout: 5_000,
-    });
-    await page.getByTestId("manage-teams-editor-back-button").click();
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 5_000 });
+    await backToTeamList(page);
   });
 });
 

@@ -201,11 +201,21 @@ for (const [name, viewport] of [
     await expect(notice).toBeVisible();
     const bar = page.getByTestId("custom-team-cancel-button");
     await expect(bar).toBeInViewport({ ratio: 1 });
+    // boundingBox waits until the bar stops moving. The 3D picture and the notice
+    // keep shifting it, so the wait never ends even when the notice is already clear.
     await expect
-      .poll(async () => {
-        const [button, below] = [await bar.boundingBox(), await notice.boundingBox()];
-        return below!.y - button!.y - button!.height;
-      })
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const button = document.querySelector("[data-testid='custom-team-cancel-button']");
+            const below = document.querySelector("[data-testid='update-banner']");
+            if (!(button instanceof HTMLElement) || !(below instanceof HTMLElement)) return -1;
+            const bar = button.getBoundingClientRect();
+            const notice = below.getBoundingClientRect();
+            return notice.top - (bar.top + bar.height);
+          }),
+        { timeout: 15_000 },
+      )
       .toBeGreaterThanOrEqual(0);
   });
 
