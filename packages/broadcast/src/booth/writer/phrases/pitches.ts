@@ -179,6 +179,8 @@ export const HIT_BATTER = [
   "Hit by the pitch. {batter} is aboard.",
   "{pitcher} plunks {batter} with the {pitch}.",
   "{ifInside}Way inside, and it catches {batter}.",
+  "{ifRecorded}That one got him. Take your base.",
+  "{ifRecorded}Hit by the pitch.",
 ];
 export const HIT_BATTER_FORCES_RUN = [
   "Hit by the pitch, and that forces in a run!",

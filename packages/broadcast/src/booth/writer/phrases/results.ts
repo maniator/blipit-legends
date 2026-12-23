@@ -267,5 +267,8 @@ export const STEAL = {
     "{ifRecorded}They got the runner! Out at the bag!",
     "{ifRecorded}They got the runner!",
     "{ifRecorded}Out at the bag!",
+    "{ifHome}{ifRecorded}Out at the plate!",
+    "{ifHome}{ifRecorded}They get him at home!",
+    "{ifHome}{ifRecorded}Out at home!",
   ],
 };
