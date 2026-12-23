@@ -754,3 +754,45 @@ describe("PlayerStatsPanel — career RBI regression", () => {
     unmount();
   });
 });
+
+describe("PlayerStatsPanel errors", () => {
+  const error = (team: 0 | 1, playerId: string, position = "SS") => ({
+    inning: 1,
+    team,
+    playerId,
+    position,
+    kind: "bobble" as const,
+  });
+  const playerOverrides = [
+    { a1: { nickname: "Devon Carter" }, a2: { nickname: "Cole Henderson" } },
+    { h1: { nickname: "Leo Martinez" } },
+  ];
+  const errorLog = [error(0, "a1"), error(1, "h1"), error(0, "a2"), error(0, "a1")];
+
+  it("names the team's own fielders, with a number for more than one", () => {
+    renderWithContext({ playerOverrides, errorLog });
+    expect(screen.getByTestId("errors-note")).toHaveTextContent(
+      "Errors: Devon Carter 2, Cole Henderson",
+    );
+    expect(screen.getByTestId("errors-note")).not.toHaveTextContent("Leo Martinez");
+  });
+
+  it("gives the position when the fielder is unknown", () => {
+    renderWithContext({ playerOverrides, errorLog: [error(1, "", "3B")] }, 1);
+    expect(screen.getByTestId("errors-note")).toHaveTextContent("3B");
+  });
+
+  it("is left out without errors, and next to career stats", () => {
+    vi.spyOn(GameHistoryStore, "getCareerStats").mockResolvedValue({});
+    renderWithContext({ playerOverrides, errorLog });
+    fireEvent.click(screen.getByTestId("stats-mode-career"));
+    expect(screen.queryByTestId("errors-note")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("stats-mode-game"));
+    expect(screen.getByTestId("errors-note")).toBeInTheDocument();
+  });
+
+  it("has no line for a team that made none", () => {
+    renderWithContext({ playerOverrides, errorLog: [error(1, "h1")] });
+    expect(screen.queryByTestId("errors-note")).not.toBeInTheDocument();
+  });
+});

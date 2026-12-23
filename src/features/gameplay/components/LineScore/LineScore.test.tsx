@@ -45,78 +45,62 @@ vi.mock("@shared/hooks/useTeamWithRoster", () => ({
 const renderWithContext = (ui: React.ReactElement, ctx: ContextValue = makeContextValue()) =>
   render(<GameContext.Provider value={ctx}>{ui}</GameContext.Provider>);
 
-// ---------------------------------------------------------------------------
-// getCellValue — pure logic replicated from LineScore/index.tsx for isolation
-// ---------------------------------------------------------------------------
-function getCellValue(
-  team: 0 | 1,
-  n: number,
-  inning: number,
-  atBat: 0 | 1,
-  gameOver: boolean,
-  inningRuns: [number[], number[]],
-): string | number {
-  const hasStarted =
-    team === 0
-      ? n <= inning
-      : n < inning || (n === inning && atBat === 1) || (n === inning && gameOver);
-  if (!hasStarted) return "-";
-  return inningRuns[team][n - 1] ?? 0;
-}
+/** What the table shows for one team's innings, without its runs, hits and errors. */
+const inningsOf = (team: 0 | 1, overrides: Partial<ContextValue>) => {
+  const { container, unmount } = renderWithContext(<LineScore />, makeContextValue(overrides));
+  const row = container.querySelectorAll("tbody tr")[team];
+  const cells = [...row.querySelectorAll("td")].map((cell) => cell.textContent);
+  unmount();
+  // The first is the team, and an empty one divides innings from totals.
+  return cells
+    .slice(1)
+    .filter((text) => text !== "")
+    .slice(0, -3)
+    .join(" ");
+};
 
-describe("getCellValue — away team (top of inning)", () => {
-  it("shows 0 for innings already played with no runs", () => {
-    expect(getCellValue(0, 1, 3, 0, false, [[], []])).toBe(0);
-  });
-
-  it("shows actual runs for an inning that has been played", () => {
-    const runs: [number[], number[]] = [[0, 2, 1], []];
-    expect(getCellValue(0, 2, 3, 0, false, runs)).toBe(2);
-  });
-
-  it("shows '-' for future innings (away team)", () => {
-    expect(getCellValue(0, 5, 3, 0, false, [[], []])).toBe("-");
-  });
-
-  it("shows current inning as started (away team bats top)", () => {
-    expect(getCellValue(0, 4, 4, 0, false, [[], []])).toBe(0);
-  });
-});
-
-describe("getCellValue — home team (bottom of inning)", () => {
-  it("shows '-' for current inning when it is the top half (away batting)", () => {
-    expect(getCellValue(1, 5, 5, 0, false, [[], []])).toBe("-");
-  });
-
-  it("shows 0 for current inning when it is the bottom half (home batting)", () => {
-    expect(getCellValue(1, 5, 5, 1, false, [[], []])).toBe(0);
-  });
-
-  it("shows actual runs for a past inning (home team)", () => {
-    const runs: [number[], number[]] = [[], [0, 3, 0]];
-    expect(getCellValue(1, 2, 5, 0, false, runs)).toBe(3);
-  });
-
-  it("shows '-' for a future inning (home team)", () => {
-    expect(getCellValue(1, 8, 5, 0, false, [[], []])).toBe("-");
-  });
-
-  it("shows 0 for current inning when gameOver=true (final score visible)", () => {
-    expect(getCellValue(1, 9, 9, 0, true, [[], []])).toBe(0);
-  });
-
-  it("shows '-' for inning after game-over inning", () => {
-    expect(getCellValue(1, 10, 9, 0, true, [[], []])).toBe("-");
-  });
-});
-
-describe("getCellValue — extra innings", () => {
-  it("shows runs scored in inning 10 (extra innings)", () => {
-    const runs: [number[], number[]] = [
-      [0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+describe("runs by inning", () => {
+  it("shows runs so far, noughts, and dashes for what is still to come", () => {
+    const inningRuns: [number[], number[]] = [
+      [0, 2, 1],
+      [0, 3],
     ];
-    expect(getCellValue(0, 10, 10, 0, false, runs)).toBe(1);
+    const top = { inning: 4, atBat: 0 as const, inningRuns };
+    expect(inningsOf(0, top)).toBe("0 2 1 0 - - - - -");
+    expect(inningsOf(1, top)).toBe("0 3 0 - - - - - -");
+    expect(inningsOf(1, { ...top, atBat: 1 })).toBe("0 3 0 0 - - - - -");
+  });
+
+  it("marks the ninth with an X when the home team didn't need it", () => {
+    const ahead = {
+      inning: 9,
+      atBat: 1 as const,
+      score: [1, 5] as [number, number],
+      inningRuns: [[0, 1], [5]] as [number[], number[]],
+    };
+    expect(inningsOf(1, { ...ahead, gameOver: true })).toBe("5 0 0 0 0 0 0 0 X");
+    expect(inningsOf(0, { ...ahead, gameOver: true })).toBe("0 1 0 0 0 0 0 0 0");
+    expect(inningsOf(1, { ...ahead, gameOver: false })).toBe("5 0 0 0 0 0 0 0 0");
+  });
+
+  it("shows the runs of a walk-off, in the ninth and in extra innings", () => {
+    const over = { atBat: 1 as const, gameOver: true };
+    const ninth: [number[], number[]] = [[2], [1, 0, 0, 0, 0, 0, 0, 0, 2]];
+    expect(inningsOf(1, { ...over, inning: 9, score: [2, 3], inningRuns: ninth })).toBe(
+      "1 0 0 0 0 0 0 0 2",
+    );
+    const tenth: [number[], number[]] = [[], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]];
+    expect(inningsOf(1, { ...over, inning: 10, score: [0, 1], inningRuns: tenth })).toBe(
+      "0 0 0 0 0 0 0 0 0 1",
+    );
+  });
+
+  it("shows a nought when the home team batted in the last inning and lost", () => {
+    // Its last out has already turned to the next inning.
+    const lost = { inning: 10, atBat: 0 as const, gameOver: true };
+    expect(inningsOf(1, { ...lost, score: [4, 1], inningRuns: [[4], [1]] })).toBe(
+      "1 0 0 0 0 0 0 0 0",
+    );
   });
 });
 
@@ -308,5 +292,30 @@ describe("LineScore - the last pitch", () => {
     renderWithContext(<LineScore />, makeContextValue({ atBatPitches: [pitch] }));
     expect(screen.queryByTestId("last-pitch")).not.toBeInTheDocument();
     expect(screen.queryByText(/mph/)).not.toBeInTheDocument();
+  });
+});
+
+describe("LineScore under the 3D picture", () => {
+  it("is the table and the weather, as the picture has the count", () => {
+    const errorLog = [
+      { inning: 1, team: 1 as const, playerId: "p", position: "SS", kind: "throw" as const },
+    ];
+    const weather = { temperatureF: 80, windMph: 0, windTowardDeg: 0 };
+    renderWithContext(
+      <LineScore tableOnly />,
+      makeContextValue({ errorLog, score: [2, 5], weather }),
+    );
+    expect(screen.getByTestId("weather")).toBeInTheDocument();
+    const rows = screen.getAllByRole("row").slice(1);
+    const lastCells = rows.map((row) =>
+      [...row.querySelectorAll("td")].slice(-3).map((cell) => cell.textContent),
+    );
+    expect(lastCells).toEqual([
+      ["2", "0", "0"],
+      ["5", "0", "1"],
+    ]);
+    // A second one would read the count out loud twice.
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("scoreboard")).not.toBeInTheDocument();
   });
 });

@@ -871,6 +871,11 @@ development_status:
     status: done
     description: "Story 19.39: A row for each league in play, and a View Leagues button on the home page"
 
+  19-40-see-who-made-errors:
+    status: review
+    priority: P1
+    description: "Story 19.40: Score by inning and an errors line under the 3D picture"
+
   19-30-longer-seasons-for-eight-teams:
     status: done
     description: "Story 19.30: PR 451"

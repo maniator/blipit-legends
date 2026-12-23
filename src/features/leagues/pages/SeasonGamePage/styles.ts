@@ -118,8 +118,8 @@ export const PitcherMark = styled.span`
   white-space: nowrap;
 `;
 
-/** Extra-base hits and the like, under the batting table. */
-export const HitNotes = styled.p`
+/** Extra-base hits, errors and the like, under the batting table. */
+export const BoxNotes = styled.p`
   color: ${({ theme }) => theme.colors.textBody};
   font-size: ${({ theme }) => theme.fontSizes.base};
   line-height: 1.5;

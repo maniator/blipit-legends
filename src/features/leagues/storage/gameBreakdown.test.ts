@@ -141,6 +141,7 @@ describe("loadGameBreakdown", () => {
         expect(sum(team.batters.map(({ batting }) => batting.hits))).toBe(team.hits);
         expect(sum(opponent.pitchers.map((row) => row.runsAllowed))).toBe(team.runs);
         expect(team.errors).toBeGreaterThanOrEqual(0);
+        expect(team.errorsBy).toHaveLength(team.errors!);
         const played = [...team.batters, ...team.pitchers].map(({ playerId }) => playerId);
         expect(played.filter((one) => !team.playersWithSeasonPage.has(one))).toEqual([]);
       }
@@ -156,6 +157,7 @@ describe("loadGameBreakdown", () => {
     const officialScore = { errors: [2, 0], winnerId: "home_sp1", loserId: "away_sp1" };
     const battingOrder = [[["away_b1", "away_bench"], ["away_b2"]], []];
     const boxscore = { homeScore: 3, awayScore: 0, officialScore, battingOrder };
+    // Older games of the new engine kept only how many errors there were.
     await addGame("sg", { status: "completed", boxscore });
     await addRun("sg", {});
     for (const id of ["away_b2", "away_bench", "away_b1"]) await addBatter("sg", id);
@@ -166,6 +168,7 @@ describe("loadGameBreakdown", () => {
       "away_b2",
     ]);
     expect(teams.map(({ errors }) => errors)).toEqual([2, 0]);
+    expect(teams.map(({ errorsBy }) => errorsBy)).toEqual([[], []]);
     expect([...teams[0].substitutes]).toEqual(["away_bench"]);
   });
 
