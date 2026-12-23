@@ -605,6 +605,29 @@ const GameInner: React.FunctionComponent<Props> = ({
   }, [gameKey, isNewEngineGame]);
   const unsaved = useUnsaved();
   // The game's own save is made anew every time, so an open that failed counts too.
+  const wasErased = unsaved.includes("erased");
+  const storeAgain = () => {
+    if (!gameActive || seasonGameIdRef.current) return;
+    if (isNewEngineGame) return void newGameKeeper.saveNow();
+    const saveId = rxSaveIdRef.current;
+    if (!saveId) return;
+    const { pitchKey, summary } = captureProgress();
+    const [away, home] = summary.stateSnapshot.state.teamLabels;
+    const about = { name: `${away} vs ${home}`, seed: currentSeedStr() };
+    keepTrying(
+      `save ${saveId}`,
+      () => SaveStore.storeAgain(saveId, about, pitchKey, summary),
+      () => false,
+    ).catch((err: unknown) => {
+      appLog.error("GameInner: could not store the game again", err);
+    });
+  };
+  const storeAgainRef = React.useRef(storeAgain);
+  storeAgainRef.current = storeAgain;
+  // Everything else is gone for good, but the game on screen is still here.
+  React.useEffect(() => {
+    if (wasErased) storeAgainRef.current();
+  }, [wasErased]);
   const gameUnsaved = gameActive && (unsaved.includes("game") || unsaved.includes("open"));
   useWarnBeforeLeaving((newGameKeeper.notSaved !== null && !gameOver) || gameUnsaved);
 
@@ -894,7 +917,7 @@ const GameInner: React.FunctionComponent<Props> = ({
       )}
       {isNewEngineGame && newGameKeeper.notSaved === "failed" && unsaved.length === 0 && (
         <GameNote variant="warn" title="This game isn't being saved">
-          You can play on. This device may be out of space. What was saved before is still there.
+          You can play on. This device may be out of space.
         </GameNote>
       )}
       {isNewEngineGame && newGameKeeper.notSaved === "deleted" && (

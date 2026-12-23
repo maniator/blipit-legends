@@ -176,6 +176,19 @@ describe("a browser that erases everything", () => {
     stop();
   });
 
+  it("is noticed between two writes that both work", async () => {
+    vi.useFakeTimers({ now: Date.now() + 60_000 });
+    stubDatabases(["game--_rxdb_internal"]);
+    await watchOpening(async () => "db");
+    stubDatabases([]);
+    const bulkWrite = async () => ({ error: [] });
+    const storage = watchWrites({ createStorageInstance: async () => ({ bulkWrite }) } as never);
+    const instance = await storage.createStorageInstance({ collectionName: "saves" } as never);
+    await instance.bulkWrite([], "test");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getUnsaved()).toEqual(["erased"]);
+  });
+
   it("is noticed on the next visit too, once", async () => {
     stubDatabases(["game--_rxdb_internal"]);
     await watchOpening(async () => "db");

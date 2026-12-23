@@ -184,6 +184,15 @@ const lookForErasure = (): void => {
   }, LOOK_EVERY_MS);
 };
 
+const LOOK_APART_MS = 10_000;
+let lastLook = 0;
+/** For an erasure between two writes, neither of which fails. */
+const lookNowAndThen = (): void => {
+  if (Date.now() - lastLook < LOOK_APART_MS) return;
+  lastLook = Date.now();
+  void checkForErasure();
+};
+
 /** Runs `open`, and notes whether there was space to do it. */
 export const watchOpening = async <T>(open: () => Promise<T>): Promise<T> => {
   await checkForErasure();
@@ -215,6 +224,7 @@ export const watchWrites = <Internals, Options>(
       try {
         const result = await write(rows, context);
         noteKept(name);
+        lookNowAndThen();
         return result;
       } catch (error) {
         if (isOutOfSpace(error)) noteFull(name);
