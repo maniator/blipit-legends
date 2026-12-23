@@ -435,6 +435,7 @@ test.describe(
       await download.saveAs(playerPath);
 
       // ── Step 2: Navigate back and create Team B ──────────────────────────────
+      await page.getByTestId("custom-team-player-done").click();
       await page.getByTestId("custom-team-cancel-button").click();
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 

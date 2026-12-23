@@ -96,6 +96,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const [deleteError, setDeleteError] = React.useState<{ teamId: string; message: string } | null>(
     null,
   );
+  const [deletedName, setDeletedName] = React.useState("");
   const [exportError, setExportError] = React.useState<string | null>(null);
 
   const {
@@ -113,6 +114,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     importFn: (json, options) => CustomTeamStore.importCustomTeams(json, options),
     onSuccess: (result) => {
       refresh();
+      setDeletedName("");
       setImportSuccess(formatImportSuccessMessage(result));
     },
   });
@@ -137,7 +139,6 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     }
   };
 
-  const [deletedName, setDeletedName] = React.useState("");
   /** Who gets focus once a deleted team is off the page. */
   const afterDelete = React.useRef<{ gone: string; next: string } | null>(null);
   React.useEffect(() => {
