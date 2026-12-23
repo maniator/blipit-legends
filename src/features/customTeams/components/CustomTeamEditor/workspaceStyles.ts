@@ -99,12 +99,12 @@ export const Picture = styled.div<{ $layout: Layout }>`
 /** Room above and below for the picture and the bars, which would cover what has focus. */
 const clearOfTheBars = css`
   :is(button, input, select, a, h2) {
-    scroll-margin: 240px 0 150px;
+    scroll-margin: 240px 0 280px;
   }
 
   ${mq.twoColumns} {
     :is(button, input, select, a, h2) {
-      scroll-margin: 16px 0 130px;
+      scroll-margin: 16px 0 250px;
     }
   }
 

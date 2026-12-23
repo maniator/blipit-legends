@@ -116,7 +116,7 @@ test.describe("League Mode", () => {
       await expect(page.getByRole("button", { name: /next →/i })).toBeVisible({ timeout: 15_000 });
 
       // The ModalShell renders a close button with aria-label="Close".
-      const closeBtn = page.getByRole("button", { name: /close dialog/i });
+      const closeBtn = page.getByRole("button", { name: /close/i });
       await expect(closeBtn).toBeVisible({ timeout: 10_000 });
       await closeBtn.click();
 

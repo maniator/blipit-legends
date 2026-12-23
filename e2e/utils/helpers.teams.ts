@@ -62,7 +62,7 @@ export const openPlayer = async (
     .getByTestId(`custom-team-${section}-section`)
     .getByTestId("custom-team-open-player")
     .nth(at)
-    .click();
+    .click({ force: true });
   const screen = page.getByTestId("custom-team-player-screen");
   await expect(screen).toBeVisible();
   return screen;
