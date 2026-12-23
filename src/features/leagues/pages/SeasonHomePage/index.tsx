@@ -20,6 +20,7 @@ import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { playoffsWord } from "@feat/leagues/utils/playoffNames";
 import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
+import { problemText } from "@feat/space/problemText";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -98,8 +99,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         await simulateNextDay(seasonId);
       }
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Unable to simulate games. Please try again.";
+      const msg = problemText(err, "Unable to simulate games. Please try again.");
       appLog.error("[SeasonHomePage] simulate error:", err);
       setSimError(msg);
     } finally {
@@ -149,8 +149,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         setNextGameId(null);
       }
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Unable to auto-simulate game. Please try again.";
+      const msg = problemText(err, "Unable to auto-simulate game. Please try again.");
       appLog.error("[SeasonHomePage] auto-sim game error:", err);
       setSimError(msg);
     } finally {

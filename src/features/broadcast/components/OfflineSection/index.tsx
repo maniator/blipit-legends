@@ -35,7 +35,11 @@ const OfflineSection: React.FunctionComponent = () => {
       {state.status === "saved" && <Note>3D is saved on this device and works offline.</Note>}
       {state.status === "failed" && (
         <>
-          <Note role="alert">3D could not be saved. Check your connection and free space.</Note>
+          <Note role="alert">
+            {state.noSpace
+              ? "There isn\u2019t enough free space on this device to save 3D. You can still watch online."
+              : "3D could not be saved. Check your connection."}
+          </Note>
           <QuietButton type="button" onClick={download}>
             Try again
           </QuietButton>

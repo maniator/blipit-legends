@@ -1,7 +1,7 @@
 import styled from "styled-components";
 
 import { cq, STAGE_CONTAINER } from "../containerQueries";
-import { panelSurface } from "../shared.styles";
+import { focusRing, panelSurface } from "../shared.styles";
 
 /** Covers the stage without taking its pointer events, so the camera stays draggable. */
 export const Stage = styled.div`
@@ -81,6 +81,22 @@ export const ReplayTag = styled.div`
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+`;
+
+export const SpaceTag = styled.button`
+  ${panelSurface}
+  ${focusRing}
+  width: fit-content;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  margin-top: ${({ theme }) => theme.spacing.xs};
+  padding: 0 ${({ theme }) => theme.spacing.md};
+  border-color: ${({ theme }) => theme.colors.borderDanger};
+  border-radius: ${({ theme }) => theme.radii.md};
+  font: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  font-weight: 700;
+  pointer-events: auto;
+  cursor: pointer;
 `;
 
 /** Cards run along the bottom of the picture, in the controls' place while those are away. */

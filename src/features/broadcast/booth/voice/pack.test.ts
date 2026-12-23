@@ -7,17 +7,25 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 const BASE = "/broadcast/voices/";
 
 const createFakeCaches = () => {
+  let diskIsFull = false;
   const stores = new Map<string, Map<string, Response>>();
   return {
     stores,
+    fill: () => void (diskIsFull = true),
     open: async (name: string) => {
       const store = stores.get(name) ?? new Map<string, Response>();
       stores.set(name, store);
       return {
         match: async (key: string) => store.get(key)?.clone(),
-        put: async (key: string, value: Response) => void store.set(key, value),
+        put: async (key: string, value: Response) => {
+          if (diskIsFull) throw new DOMException("Unexpected internal error.", "UnknownError");
+          store.set(key, value);
+        },
+        keys: async () => [...store.keys()],
+        delete: async (key: string) => store.delete(key),
       };
     },
+    has: async (name: string) => stores.has(name),
     keys: async () => [...stores.keys()],
     delete: async (name: string) => stores.delete(name),
   };
@@ -84,6 +92,13 @@ describe("voice pack", () => {
     fetched = [];
     expect((await pack.download()).status).toBe("ready");
     expect(fetched).toEqual(["b.bin"]);
+  });
+
+  it("says so when the device is full", async () => {
+    const pack = createVoicePack();
+    await pack.check();
+    fakeCaches.fill();
+    expect(await pack.download()).toMatchObject({ status: "failed", noSpace: true });
   });
 
   it("clears an older version and can be removed", async () => {

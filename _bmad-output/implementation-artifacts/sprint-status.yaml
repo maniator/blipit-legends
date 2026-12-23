@@ -578,6 +578,11 @@ development_status:
     status: done
     description: "Story 16.17: PR 437"
 
+  16-18-the-game-says-when-the-device-is-full:
+    status: review
+    priority: P1
+    description: "Story 16.18: PR 515"
+
   epic-16-retrospective:
     status: optional
     description: "Epic 16 retrospective"

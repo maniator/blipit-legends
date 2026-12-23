@@ -328,6 +328,38 @@ function buildStore(getDbFn: GetDb) {
     },
 
     /**
+     * Stores the game on screen anew, under its own id, after the browser erased everything. Its
+     * earlier plays are lost, but it can go on from here.
+     */
+    async storeAgain(
+      id: string,
+      { name, seed }: { name: string; seed: string },
+      progressIdx: number,
+      summary: ProgressSummary & Required<Pick<ProgressSummary, "setup">>,
+    ): Promise<void> {
+      return inTurn(async () => {
+        const db = await getDbFn();
+        // By the disk: RxDB's memory still has the save that was erased.
+        if ((await readStoredDocs(db.saves, [id])).length > 0) return;
+        // The next index is counted from the plays that were stored since.
+        nextIdxMap.delete(id);
+        const now = Date.now();
+        await db.saves.insert({
+          id,
+          name,
+          seed,
+          homeTeamId: summary.setup.homeTeam,
+          awayTeamId: summary.setup.awayTeam,
+          createdAt: now,
+          updatedAt: now,
+          progressIdx,
+          schemaVersion: DOC_SCHEMA_VERSION,
+          ...summary,
+        });
+      });
+    },
+
+    /**
      * Permanently removes a save header and all its associated event documents.
      */
     async deleteSave(saveId: string): Promise<void> {

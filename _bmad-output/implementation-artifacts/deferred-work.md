@@ -107,6 +107,13 @@ From the code review of story 19.28, older than that change. Not confirmed:
 
 - In a browser without Web Locks, a tab can write older standings over those another tab has just stored. The next game of those teams, or opening the season again, puts it right, but a season that has just ended keeps them. `settleSeason` could compare with the stored team records instead of the ones the tab knows.
 
+## A full device
+
+From the game review of story 16.18:
+
+- When the database can't be opened, the notice says so, but the teams and setup pages behind it still say "No custom teams yet", and a season page stays on "Loading…".
+- On a 360 by 640 phone the notice covers part of Play Ball on the setup page until it is dismissed.
+
 ## Ideas not picked yet
 
 Nobody has approved these:
