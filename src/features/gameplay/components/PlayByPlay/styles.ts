@@ -20,14 +20,24 @@ export const HeadingRow = styled.div`
 `;
 
 export const Toggle = styled.button`
+  position: relative;
   background: none;
   border: none;
-  color: ${({ theme }) => theme.colors.textDisabled};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.textSecondaryLink};
+  font-size: ${({ theme }) => theme.fontSizes.label};
   cursor: pointer;
   padding: 0 ${({ theme }) => theme.spacing.xxs};
-  &:hover {
-    color: ${({ theme }) => theme.colors.textMuted};
+
+  /* A thumb's 44 px around one line of text. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -${({ theme }) => theme.spacing.lg} 0;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
   }
 `;
 
@@ -38,7 +48,6 @@ export const Area = styled.div`
   min-height: 60px;
   ${mq.mobile} {
     min-height: auto;
-    max-height: none;
   }
 `;
 

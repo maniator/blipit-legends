@@ -28,6 +28,12 @@ describe("PlayAnnouncer", () => {
     expect(spoken()).toHaveTextContent(/^Bo Reed doubles\. Away 1, Home 0\.$/);
   });
 
+  it("reads everything that came in together, such as a new pitcher and the next out", () => {
+    const { rerender } = render(at({ plays: [] }));
+    rerender(at({ plays: [line("Cy Lane comes in"), line("Al Ortiz strikes out")] }));
+    expect(spoken()).toHaveTextContent(/^Cy Lane comes in\. Al Ortiz strikes out\.$/);
+  });
+
   it("reads the same words again when they happen again", () => {
     const { rerender } = render(at({ plays: [] }));
     rerender(at({ plays: [line("Al Ortiz walks")] }));

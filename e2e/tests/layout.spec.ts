@@ -91,7 +91,7 @@ async function setupLayout(page: Page, viewport: Viewport): Promise<void> {
   await page.setViewportSize(viewport);
   await startGameViaPlayBall(page, { seed: "layout1" });
   await disableAnimations(page);
-  // Wait for enough entries so AnnouncementsArea and HitLog fill to max-height.
+  // Wait for enough entries so the play-by-play fills to max-height.
   await waitForLogLines(page, 30, 90_000);
   await waitForStableHeight(page, "main");
   await pauseGame(page);
