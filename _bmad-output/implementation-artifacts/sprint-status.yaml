@@ -250,7 +250,7 @@ development_status:
   12-23-a-run-that-looks-like-a-sprint:
     status: in-progress
     priority: P1
-    description: "Story 12.23: Built, second elbow fixed; tests and reviews next"
+    description: "Story 12.23: Built, reviewed and tested; a draft that follows PR 447"
 
   12-24-catchers-who-give-signs:
     status: in-progress

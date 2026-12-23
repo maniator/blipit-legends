@@ -234,7 +234,7 @@ The pants looked crumpled between the legs, and a first try at smoothing them lo
 
 The owner on 2026-12-22 about the run: "Much better than before, but still doesn't look like running 100%", and "When the batter throws the bat and then runs, somehow his arm gains a second elbow".
 
-- **Done when:** Starts are low and quick, arms pump without straightening, no step jolts or skids, and the forearm is never wrung as the bat drops. Tests over whole games measure each. The owner has seen a clip beside the recorded runner. Left: compare with footage of real ballplayers, the surge at the end of a steal, and the turn at first.
+- **Done when:** Starts are low and quick, arms pump without straightening, no step jolts or skids, and the forearm is never wrung as the bat drops. Tests over whole games measure each. The owner has seen a clip beside the recorded runner. Left: the surge at the end of a steal, and the turn at first.
 
 ### Story 12.24: Catchers who give signs
 
