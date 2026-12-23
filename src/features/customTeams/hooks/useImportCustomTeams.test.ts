@@ -1,6 +1,8 @@
+import { sendEvent } from "@shared/utils/analytics";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@storage/saveIO", () => ({
   readFileAsText: vi.fn(),
   downloadJson: vi.fn(),
@@ -39,6 +41,21 @@ describe("useImportCustomTeams", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([
+    [makeResult({ created: 3 }), 1],
+    [makeResult({ created: 0, skipped: 2 }), 0],
+    [makeResult({ created: 0, requiresDuplicateConfirmation: true }), 0],
+  ])("reports an import only when it added teams (%#)", async (outcome, times) => {
+    mockImportFn.mockResolvedValue(outcome);
+    const { result } = renderHookUnderTest();
+    act(() => result.current.setPasteJson("{}"));
+    await act(async () => result.current.handlePasteImport());
+    await waitFor(() => expect(result.current.importing).toBe(false));
+    expect(vi.mocked(sendEvent).mock.calls).toEqual(
+      Array(times).fill(["team_saved", { how: "import" }]),
+    );
   });
 
   it("exposes initial state", () => {

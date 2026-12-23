@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { nextInLine, seasonsOfSameLeague } from "@blipit/league";
+import { reportLeagueStarted } from "@feat/league/analytics/leagueReports";
 import { playNextSeason } from "@feat/league/storage/leagueStore";
 import type { SeasonRecord } from "@feat/league/storage/types";
 import { nextSeasonName } from "@feat/league/utils/seasonName";
@@ -42,8 +43,9 @@ export function useNextSeason(season: Pick<SeasonRecord, "id" | "featureFlags">)
     setStarting(true);
     setProblem(null);
     try {
-      const { id } = await playNextSeason(season.id);
-      navigate(`/leagues/${id}`);
+      const started = await playNextSeason(season.id);
+      reportLeagueStarted(started, "next");
+      navigate(`/leagues/${started.id}`);
     } catch (err) {
       appLog.error("[useNextSeason] could not start the season:", err);
       setProblem(err instanceof Error ? err.message : "Something went wrong. Please try again.");

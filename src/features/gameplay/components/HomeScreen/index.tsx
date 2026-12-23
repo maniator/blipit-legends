@@ -5,6 +5,7 @@ import { HELP_HOME } from "@feat/help/helpAddress";
 import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
+import { sendEvent } from "@shared/utils/analytics";
 import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
 import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SectionLabel } from "./styles"; // prettier-ignore
@@ -168,6 +169,7 @@ const HomeScreen: React.FunctionComponent<Props> = ({
         href="https://gumlark.com/?utm_source=blipit"
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => sendEvent("link_clicked", { link: "gumlark" })}
         data-testid="home-studio-link"
       >
         A Gumlark game

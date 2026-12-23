@@ -43,10 +43,12 @@ const safeMessage = (message: string, error: unknown): string => {
   return "(message left out)";
 };
 
-/** Only files of the game: an address of a page has ids in it, and extensions are not ours. */
+const OWN_FOLDERS = ["/assets/", "/help/_astro/"];
+
+/** Only our own files: an address of a page has ids in it, and extensions are not ours. */
 const ownFrames = (exception: Exception) =>
   exception.stacktrace?.frames?.filter(({ filename }) =>
-    filename?.startsWith(`${window.location.origin}/assets/`),
+    OWN_FOLDERS.some((folder) => filename?.startsWith(`${window.location.origin}${folder}`)),
   );
 
 /** Sends an error to PostHog's error tracking, unless other people's code made it. */

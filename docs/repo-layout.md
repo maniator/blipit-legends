@@ -317,7 +317,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── hooks/
     │   │   └── useCustomTeams.ts   # useLiveRxQuery wrapper for the customTeams RxDB collection
     │   └── utils/
-    │       ├── analytics.ts        # sendEvent: fixed codes to PostHog (public/visits.js), live site only
+    │       ├── analytics.ts        # sendEvent: fixed codes to PostHog (public/visits.js)
     │       ├── reportPages.ts      # Reports each page that opens, by its route
     │       ├── pageTitles.ts       # Names the browser tab after the page that is open; see docs/seo.md
     │       ├── logger.ts           # Shared colored console logger; exports createLogger(tag) + appLog singleton

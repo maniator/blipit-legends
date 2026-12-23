@@ -1390,6 +1390,40 @@ The owner on 2026-12-22, about the code moving into packages: "And then we can h
 - **Depends on:** 22.11
 - **Pull request:** [#495](https://github.com/gumlark/blipit-legends/pull/495)
 
+### Story 22.20: Every build says which release it is
+
+The owner on 2026-12-22: "we need to stamp and do version releases like verticopolis".
+
+- **Done when:** `/version.json`, every analytics event of the game and the help pages, and every exported save carry the number in `package.json`; the first two also the commit. Seen on an event from the live site.
+
+### Story 22.16: A staging site
+
+The owner on 2026-12-22: "every merge to main won't goto prod", and a staging address like the one Verticopolis has.
+
+- **Done when:** `staging.blipit.net` shows the newest `master`, keeps its own saves, stays out of search engines and opens on a phone. Its analytics arrive and stay apart from the players' numbers.
+- **Depends on:** 22.20
+
+### Story 22.17: Releases with a number
+
+Only a release goes to `blipit.net`. Merges keep going live as before until this works from start to end.
+
+- **Done when:** Merging a release pull request raises the number, writes the changelog from the notes in `.changes/`, tags the commit, publishes a GitHub release and puts it live. An older release can be put back in one short, written step, and that has been tried. The owner has approved how players see the number and the notes.
+- **Depends on:** 22.20, 22.16
+
+### Story 22.18: Know where visits come from and how long they last
+
+The numbers can't tell an arrival from a page opened inside the site, or a game that was watched from one that ran by itself. The owner asked on 2026-12-22 to find and fill such gaps, and to count visits between the studio's sites.
+
+- **Done when:** Every event says whether the app is installed. Page views say where they came from. The time a game runs in front of the player is reported, in Classic too. The link to the studio's site is counted. Errors on the help pages arrive. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
+- **Depends on:** 22.9, 22.12
+
+### Story 22.19: Know what managers, leagues and teams do, and leave tests out
+
+The rest of the gaps found for 22.18, and the owner's wish of 2026-12-22 that visits by tests and AI don't count, on the live site, staging or a preview.
+
+- **Done when:** The answers to the manager's questions, seasons that start, end or are given up, saved teams, saves that fail and games that get stuck are reported, and every game says which engine played it. Tests, previews, robots and pages opened with `?count=off` send nothing, and `?count=test` sends with a mark. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
+- **Depends on:** 22.18
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.
