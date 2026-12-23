@@ -1096,22 +1096,22 @@ development_status:
     description: "What new users ran into"
 
   24-1-create-a-team-without-getting-stuck:
-    status: in-progress
+    status: review
     priority: P1
     description: "Create a team without getting stuck. Story 24.1"
 
   24-2-say-what-each-strategy-does:
-    status: in-progress
+    status: review
     priority: P1
     description: "Say what each strategy does. Story 24.2"
 
   24-3-show-the-field-on-small-phones:
-    status: in-progress
+    status: review
     priority: P1
     description: "Show the field on small phones. Story 24.3"
 
   24-4-keep-technical-extras-out-of-the-way:
-    status: in-progress
+    status: review
     priority: P1
     description: "Keep technical extras out of the way. Story 24.4"
 
