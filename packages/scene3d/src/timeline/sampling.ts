@@ -1,5 +1,5 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
-import { BASES, HOME } from "../field/geometry";
+import { BAG_MIDDLES, HOME } from "../field/geometry";
 import { groundHeight } from "../field/ground";
 import type { ArmShift, Footfall, Touch } from "../motion";
 import {
@@ -188,20 +188,14 @@ const BAG_TOP = 0.064;
 const ON_BAG = 0.14;
 /** Farther than this from a bag's middle, a runner is not going over it. */
 const NEAR_BAG = 0.45;
-/** Middles of the bags. First and third lie wholly inside the lines, second on its spot. */
-const BAGS: readonly GroundPoint[] = [
-  [BASES[0][0] - 0.323, BASES[0][1]],
-  BASES[1],
-  [BASES[2][0] + 0.323, BASES[2][1]],
-  HOME,
-];
 
 /** The bags a runner goes over, where a foot has to come down. */
 const touchesOf = (track: ActorTrack, seg: ActorSegment, until: number): Touch[] => {
-  if (track.role !== "batter" && !track.role.startsWith("runner")) return [];
+  const runs = track.role === "batter" || track.role.startsWith("runner");
+  if (!runs && !seg.tags) return [];
   const scale = track.physique.height;
   const table = travelTable(track);
-  const touches = BAGS.flatMap((bag): Touch[] => {
+  const touches = BAG_MIDDLES.flatMap((bag): Touch[] => {
     let miss = NEAR_BAG;
     let touch: Touch | null = null;
     track.path.forEach((b, i) => {

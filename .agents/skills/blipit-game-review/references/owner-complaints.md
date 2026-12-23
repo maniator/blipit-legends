@@ -10,6 +10,8 @@ Naftali's own reactions while playing, collected through 2026-12-21. Check each 
 - Arms held out from the body, like a T-pose.
 - Turning without steps. Stopping dead at first. Running in and spinning round.
 - The walk to the plate looking odd or ending in what reads as a "thumbs up" (the bat was in the wrong hand).
+- Legs crossing on the way to tag the bag ("cris cross"). A first baseman turning round on the bag.
+- Throwing out of a crouch: the catcher, and everybody else, stands up for every throw.
 - Pitchers throwing the wrong way.
 - Odd fingers and shoulders in close-ups.
 

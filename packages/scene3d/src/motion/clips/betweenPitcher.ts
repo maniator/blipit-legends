@@ -252,31 +252,40 @@ export const catcherSigns: ClipBuilder = ({ style }) => {
   });
 };
 
-export const catcherRise: ClipBuilder = () =>
+const RISE = {
+  from: CROUCHED,
+  duration: 1.3,
+  pelvis: [
+    [0.15, 0, 0.5, -0.27],
+    [0.75, 0.02, 0.94, -0.04],
+  ],
+  hips: [
+    [0.25, 0, 34, 0],
+    [0.7, 0, 14, 0],
+  ],
+  chest: [[0.3, 0, 14, 0]],
+  footL: [
+    [0.5, ...CROUCHED.footL],
+    [0.68, 0.28, 0.05, 0.12, 20, 10],
+    [0.84, ...STAND.footL],
+  ],
+  footR: [
+    [0.5, ...CROUCHED.footR],
+    [0.82, -0.42, 0, 0.02, -34, 14],
+    [1.0, -0.28, 0.05, 0.04, -22, 10],
+    [1.16, ...STAND.footR],
+  ],
+} satisfies Partial<Parameters<typeof gesture>[0]>;
+
+export const catcherRise: ClipBuilder = () => gesture({ ...RISE, to: STANDING });
+
+/** The same with the ball in the mitt: the bare hand goes in after it on the way up. */
+export const catcherRiseBall: ClipBuilder = () =>
   gesture({
-    from: CROUCHED,
-    to: STANDING,
-    duration: 1.3,
-    pelvis: [
-      [0.15, 0, 0.5, -0.27],
-      [0.75, 0.02, 0.94, -0.04],
-    ],
-    hips: [
-      [0.25, 0, 34, 0],
-      [0.7, 0, 14, 0],
-    ],
-    chest: [[0.3, 0, 14, 0]],
-    footL: [
-      [0.5, ...CROUCHED.footL],
-      [0.68, 0.28, 0.05, 0.12, 20, 10],
-      [0.84, ...STAND.footL],
-    ],
-    footR: [
-      [0.5, ...CROUCHED.footR],
-      [0.82, -0.42, 0, 0.02, -34, 14],
-      [1.0, -0.28, 0.05, 0.04, -22, 10],
-      [1.16, ...STAND.footR],
-    ],
+    ...RISE,
+    to: { ...STANDING, armL: gatherL, armR: gatherR },
+    armL: [[0.85, gatherL]],
+    armR: [[0.9, gatherR]],
   });
 
 export const catcherSquat: ClipBuilder = () =>

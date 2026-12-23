@@ -1,5 +1,6 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { yawToward } from "@blipit/scene3d/field/geometry";
+import { getMotionInfo } from "@blipit/scene3d/motion/index";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { flight } from "@blipit/scene3d/timeline/ballistics";
 import type { HandKind } from "@blipit/scene3d/timeline/sampling";
@@ -173,6 +174,7 @@ export class ScriptDraft {
     const target = this.receive({ to, from, arrive, catchMotion, onward, then });
     if (throwMotion) {
       const start = Math.max(0, release - (unhurried ? 1.3 : 0.6));
+      thrower.upBy(release - (getMotionInfo(throwMotion).markers.release ?? 0));
       thrower.halt(start);
       thrower.face(
         start,

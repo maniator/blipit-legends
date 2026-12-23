@@ -57,6 +57,8 @@ export interface ActorSegment {
   params: MotionParams;
   /** Where the eyes stay, for someone running after a ball or waiting for its catch. */
   watch?: readonly [x: number, z: number];
+  /** A fielder running over a bag to put a foot on it. Runners always do. */
+  tags?: true;
 }
 
 /** Pulls a hand to a world-space point around `t`, so catches and tags truly touch. */

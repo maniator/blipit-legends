@@ -119,6 +119,7 @@ export type MotionName =
   | "pitch_sign_shake"
   | "catcher_signs"
   | "catcher_rise"
+  | "catcher_rise_ball"
   | "catcher_squat"
   | "catcher_point"
   | "mound_talk"

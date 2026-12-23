@@ -26,6 +26,16 @@ export const RUBBER: GroundPoint = [0, -RUBBER_DISTANCE];
 /** First, second, third — indexed like `State.baseLayout`. */
 export const BASES: readonly [GroundPoint, GroundPoint, GroundPoint] = [FIRST, SECOND, THIRD];
 
+/** From the corner of the lines to the middle of a bag lying wholly inside them. */
+const INSIDE = 0.323;
+/** Middles of the bags as they lie there, and home: second lies on its spot, first and third inside the lines. */
+export const BAG_MIDDLES: readonly GroundPoint[] = [
+  [FIRST[0] - INSIDE, FIRST[1]],
+  SECOND,
+  [THIRD[0] + INSIDE, THIRD[1]],
+  HOME,
+];
+
 export type DefensivePosition = "P" | "C" | "1B" | "2B" | "3B" | "SS" | "LF" | "CF" | "RF";
 export const DEFENSIVE_POSITIONS: readonly DefensivePosition[] = [
   "P",

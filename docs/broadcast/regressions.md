@@ -21,6 +21,9 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Pitches, throws and the crouch look keyed by hand       | `regressions/throwing`                               |
 | Pitchers let go at waist height, glove in the face      | `regressions/throwing`                               |
 | First baseman has their back to the throw               | `regressions/throwing`                               |
+| Catcher springs out of the crouch to throw              | `regressions/onTheirFeet`                            |
+| First baseman crosses his legs on the way to the bag    | `regressions/onTheirFeet`                            |
+| First baseman spins round on the bag for the throw      | `regressions/onTheirFeet`                            |
 | Backhand drops to a knee; side steps cross the feet     | `regressions/sidesteps`                              |
 | Ball hangs between glove and hand, or outside the glove | `regressions/hands`                                  |
 | Catcher's wrist folds back; throws through the batter   | `regressions/hands`                                  |

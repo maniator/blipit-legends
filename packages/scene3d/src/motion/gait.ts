@@ -126,6 +126,8 @@ export interface Touch {
 }
 /** Farther than this from its usual place, metres, a foot would have to be dragged there. */
 const MOST_ASIDE = 0.2;
+/** Rounds of moving a step until its foot comes down on the spot; each leaves a third of the miss. */
+const SETTLED = 4;
 /** Something this far off to one side is for the foot on that side. */
 const OFF_CENTRE = 0.03;
 
@@ -200,16 +202,22 @@ export const planFootfalls = (
       ? 2 * Math.round((raw + lead) / 2) - lead
       : Math.max(1, Math.round(raw));
   // Whole steps, and where on the way, counted in raw ones, each of them falls.
-  const anchors: { n: number; raw: number; rise?: number; aside?: number }[] = [{ n: 0, raw: 0 }];
+  const anchors: { n: number; raw: number; spot?: number; rise?: number; aside?: number }[] = [
+    { n: 0, raw: 0 },
+  ];
+  const stepsBy = (place: number): number => {
+    let near = 0;
+    while (near < count - 1 && at[near + 1] <= place) near += 1;
+    const x = near + (place - at[near]) / Math.max(1e-9, at[near + 1] - at[near]);
+    return between(steps, x);
+  };
   for (const { at: spot, rise, left } of touches) {
     let near = 0;
     while (near < count - 1 && at[near + 1] < spot) near += 1;
     const landing = spot - strikeAt(gait, speed[near]);
     if (landing <= at[0] || landing >= at[count]) continue;
-    while (near > 0 && at[near] > landing) near -= 1;
-    const x = near + (landing - at[near]) / Math.max(1e-9, at[near + 1] - at[near]);
     const last = anchors[anchors.length - 1];
-    const here = between(steps, x);
+    const here = stepsBy(landing);
     const taken = last.n + (here - last.raw) * (whole / raw);
     const odd = Number(left < 0 !== onRight);
     const n =
@@ -217,24 +225,36 @@ export const planFootfalls = (
     const aside = left - ((n + lead) % 2 ? -1 : 1) * gait.width;
     if (Math.abs(aside) > MOST_ASIDE) continue;
     // Too close to an end to fit in without a stumble.
-    if (n - last.n >= 2 && whole - n >= 2) anchors.push({ n, raw: here, rise, aside });
+    if (n - last.n >= 2 && whole - n >= 2) anchors.push({ n, raw: here, spot, rise, aside });
   }
   anchors.push({ n: whole, raw });
-  const falls: Footfall[] = [];
-  let i = 0;
-  let leg = 1;
-  for (let n = 0; n <= whole; n += 1) {
-    while (n > anchors[leg].n) leg += 1;
-    const [a, b] = [anchors[leg - 1], anchors[leg]];
-    const goal = lerp(a.raw, b.raw, (n - a.n) / (b.n - a.n));
-    while (i < count - 1 && steps[i + 1] < goal) i += 1;
-    const x = n === whole ? count : i + (goal - steps[i]) / Math.max(1e-9, steps[i + 1] - steps[i]);
-    falls.push({
-      at: between(at, x),
-      speed: between(speed, x),
-      push: between(push, x),
-      ...(n === b.n && { rise: b.rise, aside: b.aside }),
-    });
+  const lay = (): Footfall[] => {
+    const falls: Footfall[] = [];
+    let i = 0;
+    let leg = 1;
+    for (let n = 0; n <= whole; n += 1) {
+      while (n > anchors[leg].n) leg += 1;
+      const [a, b] = [anchors[leg - 1], anchors[leg]];
+      const goal = lerp(a.raw, b.raw, (n - a.n) / (b.n - a.n));
+      while (i < count - 1 && steps[i + 1] < goal) i += 1;
+      const x =
+        n === whole ? count : i + (goal - steps[i]) / Math.max(1e-9, steps[i + 1] - steps[i]);
+      falls.push({
+        at: between(at, x),
+        speed: between(speed, x),
+        push: between(push, x),
+        ...(n === b.n && { rise: b.rise, aside: b.aside }),
+      });
+    }
+    return falls;
+  };
+  let falls = lay();
+  // A longer step reaches farther ahead, so where the foot lands depends on the steps laid out.
+  for (let pass = 0; pass < SETTLED && anchors.length > 2; pass += 1) {
+    for (const anchor of anchors)
+      if (anchor.spot !== undefined)
+        anchor.raw = stepsBy(anchor.spot - stepAt(gait, falls, anchor.n).strike);
+    falls = lay();
   }
   return onRight ? [{ ...falls[0], at: 2 * falls[0].at - falls[1].at }, ...falls] : falls;
 };

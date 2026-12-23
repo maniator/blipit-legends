@@ -1,5 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { BASES } from "@blipit/scene3d/field/geometry";
+import { BAG_MIDDLES } from "@blipit/scene3d/field/geometry";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import { REST_SKELETON } from "@blipit/scene3d/motion/skeleton";
 import { solveTorso } from "@blipit/scene3d/motion/solver";
@@ -110,7 +110,7 @@ const watchUnassisted = (script: PlayScript): void => {
   if (ball.slice(struck).some((b, i, rest) => b.kind === "flight" && rest[i - 1]?.kind === "held"))
     return;
   const track = script.actors.find(({ role }) => role === last.by)!;
-  const [x, z] = bagSpot(out.outAt);
+  const [x, z] = BAG_MIDDLES[out.outAt];
   const runner = script.actors.find(
     ({ role }) => role === (out.from === "batter" ? "batter" : `runner_${out.from + 1}`),
   );
@@ -131,8 +131,9 @@ const watchUnassisted = (script: PlayScript): void => {
   let nearest = Infinity;
   for (let t = revealAt - 2; t < revealAt + 0.5; t += 1 / 30) {
     const { l, r } = placesAt(track, t);
+    // The top of a bag is 6 cm above the dirt.
     for (const foot of [l, r])
-      if (foot[1] < 0.05) nearest = Math.min(nearest, Math.hypot(foot[0] - x, foot[2] - z));
+      if (foot[1] < 0.1) nearest = Math.min(nearest, Math.hypot(foot[0] - x, foot[2] - z));
   }
   unassisted.push({ where: label(script, track.role, revealAt), value: nearest });
 };
@@ -162,7 +163,9 @@ const watchPivot = (script: PlayScript, track: ActorTrack, { t0 }: ActorSegment)
   const where = label(script, track.role, thrown.t0);
   pivots.push({ where, value: Math.abs(degreesBetween(root.yaw + Math.atan2(x, z), goes)) });
   const back = placesAt(track, t0 + 0.22)[track.throws === "R" ? "r" : "l"];
-  const metres = BASES.map((bag) => Math.hypot(back[0] - bag[0], back[2] - bag[1]));
+  const metres = BAG_MIDDLES.slice(0, 3).map((bag) =>
+    Math.hypot(back[0] - bag[0], back[2] - bag[1]),
+  );
   onTheBag.push({ where, value: Math.min(...metres) });
 };
 

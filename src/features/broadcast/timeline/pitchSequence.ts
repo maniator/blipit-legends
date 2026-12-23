@@ -328,8 +328,9 @@ export const swingAsRecorded = (
   return missWith(draft, { at: release + swing.at, aimed, passes: cross, ballAt });
 };
 
-/** Catcher stands and lobs it back. */
-export const returnToPitcher = (draft: ScriptDraft, release: number): number => {
+/** Catcher gets up, and lobs it back once standing. */
+export const returnToPitcher = (draft: ScriptDraft, soonest: number): number => {
+  const release = Math.max(soonest, draft.get("C").soonestStanding("field_toss", "release"));
   const arrive = release + 1;
   draft.get("P").loop("stand", Math.max(0, release - 1));
   draft.throwTo({

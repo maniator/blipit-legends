@@ -224,6 +224,7 @@ describe("neighboring motions", () => {
     ["pitch_sign_nod", "pitch_set"],
     ["pitch_sign_shake", "pitch_set"],
     ["catcher_rise", "stand"],
+    ["catcher_rise_ball", "field_toss"],
     ["catcher_squat", "catcher_crouch"],
     ["bat_step_out", "bat_rest"],
     ["bat_stance", "bat_plunked_high"],

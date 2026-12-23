@@ -84,6 +84,8 @@ interface Move {
   square?: boolean;
   /** Eyes on this on the way. */
   watch?: GroundPoint;
+  /** Puts a foot on the bag on the way over it. */
+  tags?: true;
   /** Force a gait instead of choosing one from the speed. */
   gait?: MotionName;
 }
@@ -336,6 +338,24 @@ export class ActorDraft {
     return end;
   }
 
+  /**
+   * On their feet by `t`, if they would be crouching behind the plate then: as late as they can
+   * without hurrying, and never before the crouch planned last begins.
+   */
+  upBy(t: number): void {
+    const last = this.track.segments[this.track.segments.length - 1];
+    if (last.motion !== "catcher_crouch" || last.t0 >= t) return;
+    this.play("catcher_rise_ball", Math.max(last.t0, t - this.lasts("catcher_rise_ball")), "stand");
+  }
+
+  /** The soonest this motion's marker can come if they have to get up from a crouch first. */
+  soonestStanding(motion: MotionName, marker: MotionMarker): number {
+    const { motion: doing, t0 } = this.track.segments[this.track.segments.length - 1];
+    if (doing !== "catcher_crouch") return 0;
+    const { markers } = getMotionInfo(motion, this.params(motion));
+    return t0 + this.lasts("catcher_rise_ball") + (markers[marker] ?? 0);
+  }
+
   /** Where to stand, facing `yaw`, so that this motion's marker lands on a world point. */
   spotFor(
     motion: MotionName,
@@ -426,6 +446,7 @@ export class ActorDraft {
     turnIn,
     square,
     watch,
+    tags,
   }: Move): void {
     const here = this.cut(t0);
     const moved = travel([here.at, ...via], { t0, t1, from, carry, behind, onward });
@@ -457,6 +478,7 @@ export class ActorDraft {
     this.track.path.push(...turned);
     this.push(gait ?? gaitFor(topSpeed), t0, t1, 0);
     if (watch) this.track.segments[this.track.segments.length - 1].watch = watch;
+    if (tags) this.track.segments[this.track.segments.length - 1].tags = tags;
     this.loop(then, t1);
     if (yaw !== undefined) {
       const last = turned[turned.length - 1];
@@ -493,9 +515,11 @@ export class ActorDraft {
 
   /** Blends the last strides of a run into the facing wanted on arrival. */
   settleFacing(t: number, yaw: number, seconds = 0.45): void {
+    // What is left at the end is spread over the strides before, so that a bend never turns it round.
+    const left = turnBy(0, yaw - this.where(t).yaw, 1);
     this.track.path = this.track.path.map((k) =>
-      k.t > t - seconds && k.t <= t
-        ? { ...k, yaw: turnBy(k.yaw ?? yaw, yaw, 1 - (t - k.t) / seconds) }
+      k.t > t - seconds && k.t <= t && k.yaw !== undefined
+        ? { ...k, yaw: k.yaw + left * (1 - (t - k.t) / seconds) }
         : k,
     );
   }
