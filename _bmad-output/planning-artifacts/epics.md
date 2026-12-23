@@ -1570,3 +1570,16 @@ In Manager Mode on a 360 by 640 phone the controls took all the room and the fie
 Boxes for pasted JSON on Teams and Saves, a seed box between a new user and Play Ball, and a career stats page full of zeros.
 
 - **Done when:** Pasting is folded away, the seed comes after Play Ball, and career stats opens on a team that has played or says how to get stats.
+
+### Story 24.5: Rename a saved team and its players
+
+Every field of a saved team was locked, so a typo in a name stayed for good. The owner on 2026-12-22 chose "Names yes, ratings stay locked".
+
+- **Done when:** A saved team's name, city and short name and its players' names can be changed, and the new names show in the career pages. Ratings stay locked. A team in a running season keeps its names until the season is over, and the page says so.
+
+### Story 24.6: One standard for windows and buttons
+
+The browser's own question boxes, and buttons that swap sides from screen to screen, made testers unsure what a tap would do.
+
+- **Done when:** `docs/windows-and-buttons.md` holds the rules shared with the studio's other games, and deleting a team or save and leaving the team editor with unsaved changes ask in the game's own window, which follows them.
+- **Left:** The leagues pages and the question before the oldest save is replaced still use the browser's box.

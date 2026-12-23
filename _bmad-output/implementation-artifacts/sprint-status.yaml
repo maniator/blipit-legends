@@ -1149,6 +1149,16 @@ development_status:
     priority: P1
     description: "Keep technical extras out of the way. Story 24.4"
 
+  24-5-rename-a-saved-team-and-its-players:
+    status: in-progress
+    priority: P1
+    description: "Rename a saved team and its players. Story 24.5"
+
+  24-6-one-standard-for-windows-and-buttons:
+    status: in-progress
+    priority: P2
+    description: "One standard for windows and buttons. Story 24.6"
+
   epic-24-retrospective:
     status: optional
     description: "Epic 24 retrospective"
