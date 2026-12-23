@@ -201,6 +201,9 @@ const MOVED_UP_SECONDS = 2.4;
 const isMovedUp = (event: PlayEvent): boolean =>
   event.kind === "pitch" &&
   event.result === "ground_out" &&
+  event.runs === 0 &&
+  !event.endsHalf &&
+  !event.endsGame &&
   event.moves.some(
     ({ from, to }) => typeof from === "number" && typeof to === "number" && to > from,
   );
@@ -251,7 +254,7 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   const great = draft.hit?.great && pacing === "realistic";
   const greatCall = GREAT_CALL_SECONDS[last ? "lastOut" : "out"];
   const isSplit = draft.cues.some((cue) => cue.kind === "booth" && cue.beat === "caught");
-  const movedUp = !last && pacing === "realistic" && isMovedUp(event);
+  const movedUp = pacing === "realistic" && isMovedUp(event);
   const outOnly = (great && !isSplit ? greatCall : 3) + (movedUp ? MOVED_UP_SECONDS : 0);
   const talkAt = runs && pacing !== "fast" ? 7 : outOnly;
   if (big >= 0.25 && (!runs || homer))

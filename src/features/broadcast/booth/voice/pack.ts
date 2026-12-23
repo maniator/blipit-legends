@@ -115,7 +115,8 @@ export const createVoicePack = (
       if (digest !== sha256) continue;
       // The blob is in hand, and storage may not have room for two of it.
       await from.delete(keyOf(name));
-      await into.put(keyOf(name), new Response(blob));
+      // With no room even so, this one is downloaded again, and the others still get their turn.
+      await into.put(keyOf(name), new Response(blob)).catch(() => undefined);
     }
   };
 
@@ -170,7 +171,7 @@ export const createVoicePack = (
           try {
             await adoptUnchanged(await caches.open(name), cache, manifest.files);
           } catch {
-            // Storage is full. What did not move over is downloaded again.
+            // Unreadable. What did not move over is downloaded again.
           }
           await caches.delete(name);
         }

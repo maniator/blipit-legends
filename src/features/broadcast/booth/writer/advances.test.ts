@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PlayedGame } from "@test/helpers/broadcast";
 import { playGame } from "@test/helpers/broadcast";
 
+import type { ClipLibrary } from "../recorded/library";
 import { makeNamedMatchup } from "../testing/transcript";
 import { hasAdvance, isTagUp, outOnFly } from "./advances";
 import { createCommentaryWriter } from "./index";
@@ -30,7 +31,8 @@ const call = (
     beat,
     event,
     presented: event.after,
-    available: 5.5,
+    // As on the air, where a run gets more time.
+    available: event.runs > 0 ? 7 : 5.5,
     style: "television",
     significance: 0.4,
     ball: { toward: "center", fielder: "CF", great },
@@ -107,5 +109,85 @@ describe("what the runners do with an out", () => {
     expect(GREAT_PLAY.run).toContain(caught);
     expect(result).toMatch(/\btags?\b.*third|over to third/);
     expect(result).not.toMatch(/catch|caught/i);
+  });
+
+  const sacrifice = (): PitchEvent => {
+    const fly = eachPlay().find((e) => e.result === "sacrifice_fly" && e.outs === 1)!;
+    const score = (us: number, them: number): [number, number] =>
+      fly.battingTeam === 0 ? [us, them] : [them, us];
+    const before = { ...fly.before, score: score(2, 1) };
+    return { ...fly, runs: 1, before, after: { ...fly.after, score: score(3, 1) } };
+  };
+
+  it("tells a run that wins the game also after calling the catch", () => {
+    const fly = sacrifice();
+    const before: PitchEvent["before"] = { ...fly.before, inning: 9, atBat: 1, score: [2, 2] };
+    const event: PitchEvent = {
+      ...fly,
+      battingTeam: 1,
+      inning: 9,
+      endsGame: true,
+      endsHalf: true,
+      before,
+      after: { ...before, score: [2, 3], gameOver: true },
+    };
+    const writer = createCommentaryWriter();
+    writer.reset(before);
+    const say = (beat: "caught" | "result") =>
+      writer.write({
+        beat,
+        event,
+        presented: beat === "caught" ? event.before : event.after,
+        available: 4.5,
+        style: "television",
+        significance: 1,
+        ball: { toward: "center", fielder: "CF", great: null },
+      });
+    expect(say("caught").length).toBeGreaterThan(0);
+    expect(say("result").length).toBeGreaterThan(0);
+  });
+
+  it("tells the second out behind a run", () => {
+    const fly = sacrifice();
+    const event: PitchEvent = {
+      ...fly,
+      outs: 2,
+      endsHalf: false,
+      moves: [
+        ...fly.moves.filter(({ from }) => from !== 0),
+        { playerId: null, from: 0, to: "out", outAt: 1 },
+      ],
+    };
+    expect(call(event)).toMatch(/other runner! Double play/);
+  });
+
+  it("gives the outs once when the next hitter is only known by his position", () => {
+    const event = eachPlay().find(
+      (e) => e.result === "ground_out" && !e.endsHalf && !e.after.baseLayout.some(Boolean),
+    )!;
+    // Everything is recorded but the hitters' names.
+    const nameless = {
+      covers: () => true,
+      find: (_: string, text: string) =>
+        /Here's|is next|Here comes [A-Z]|digs|steps|up\b.*[A-Z]\w+\.$/.test(text) ? null : ["x"],
+    } as unknown as ClipLibrary;
+    for (let i = 0; i < 12; i++) {
+      const writer = createCommentaryWriter(undefined, nameless);
+      writer.reset({ ...initial, gameInstanceId: `outs-${i}` });
+      const said = (["result", "matchup"] as const)
+        .flatMap((beat) =>
+          writer.write({
+            beat,
+            event,
+            presented: event.after,
+            available: 6,
+            style: "television",
+            significance: 0.1,
+          }),
+        )
+        .map(({ text }) => text)
+        .join(" ");
+      expect(said.match(/\b(one|two) (outs?|down)\b/gi)?.length ?? 0, said).toBeLessThan(2);
+    }
   });
 });

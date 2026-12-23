@@ -35,9 +35,22 @@ const bankFor = (event: PitchEvent): Record<"third" | "second" | "both", string[
   return event.runs > 0 ? MOVED.BEHIND_THE_RUN : MOVED.TAGGED_UP;
 };
 
+/** One runner scored on a caught ball, and another was out on it. */
+export const isRunAndOut = (event: PitchEvent): boolean =>
+  CAUGHT.has(event.result) &&
+  event.runs > 0 &&
+  event.outs === 2 &&
+  event.moves.some(({ from, to }) => typeof from === "number" && to === "out");
+
 /** Is there something to say about the runners, besides who was out? */
-export const hasAdvance = (event: PitchEvent): boolean =>
-  !event.endsHalf && !event.endsGame && bankFor(event) !== null && event.moves.some(tookABase);
+export const hasAdvance = (event: PitchEvent): boolean => {
+  if (event.endsGame || event.endsHalf || isRunAndOut(event)) return false;
+  return bankFor(event) !== null && event.moves.some(tookABase);
+};
+
+/** The second out on a caught ball that brought in a run. */
+export const outBehindTheRun = ({ deck }: Booth, tokens: Tokens): BoothLine[] =>
+  pbp(deck.draw(MOVED.OUT_BEHIND_THE_RUN, tokens), "excited", PRIORITY.call);
 
 /** The runner who moved up while somebody else was out. */
 export const advanceLine = (

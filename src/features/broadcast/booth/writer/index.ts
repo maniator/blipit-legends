@@ -118,6 +118,9 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
   }
 };
 
+/** "Two down.", or any other way to give the number of outs. */
+const OUTS = /\b(one|two) (outs?|down|away|gone)\b/i;
+
 /** Beats that follow the reveal. A pending decision or a windup still has a secret to keep. */
 const isPublic = ({ beat, event }: WriterRequest): boolean =>
   beat === "result" ||
@@ -185,6 +188,7 @@ export const createCommentaryWriter = (
     recorded: repertoire.active,
     available: 0,
     caught: null,
+    outsTold: false,
     outsFollow: false,
     sinceReset: 0,
     remarks: 0,
@@ -206,6 +210,8 @@ export const createCommentaryWriter = (
       booth.available = request.available;
       booth.outsFollow = request.outsFollow ?? false;
       const lines = compose(booth, request);
+      if (request.beat === "caught" || request.beat === "result")
+        booth.outsTold = lines.some(({ text }) => OUTS.test(text));
       if (isPublic(request)) booth.memory.watched(request.event);
       // A batting order has already been fitted, and must not lose anybody.
       const whole = request.beat === "lineup_away" || request.beat === "lineup_home";

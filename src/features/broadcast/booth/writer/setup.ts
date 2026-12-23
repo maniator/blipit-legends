@@ -101,7 +101,10 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
       deck.draw(OPEN.RETURNING, tokens, budget) ??
       deck.draw(OPEN.WALKED_EARLIER, tokens, budget) ??
       deck.draw(OPEN.RETURNING_PLAIN, tokens, budget);
-    const facts = { ...tokens, ifOuts: flag(state.outs > 0 && view.runnersOn === 0) };
+    const facts = {
+      ...tokens,
+      ifOuts: flag(state.outs > 0 && view.runnersOn === 0 && !booth.outsTold),
+    };
     const withOuts = named ? null : deck.draw(OPEN.INTRODUCE_WITH_OUTS, facts, budget);
     const intro = withOuts ?? named ?? deck.draw(OPEN.INTRODUCE_BY_POSITION, tokens, budget);
     const scene = view.runnersOn > 0 ? OPEN.TRAFFIC : radio && !withOuts ? OPEN.EMPTY : null;

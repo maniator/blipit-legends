@@ -3,9 +3,17 @@ import type { State } from "@feat/gameplay/context/index";
 import type { BattedResult, PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
-import { ADVANCE_SECONDS, advanceLine, hasAdvance, outOnFly } from "./advances";
+import {
+  ADVANCE_SECONDS,
+  advanceLine,
+  hasAdvance,
+  isRunAndOut,
+  outBehindTheRun,
+  outOnFly,
+} from "./advances";
 import type { BattedBall, Booth, PitchSpot } from "./context";
 import { asItHappens, pbp, PRIORITY, reply } from "./context";
+import type { Deck } from "./deck";
 import { positionWord, spokenPlayer } from "./names";
 import { CONTACT, FLIGHT_RADIO } from "./phrases/contact";
 import { CHASE, GREAT_PLAY } from "./phrases/greatPlays";
@@ -268,9 +276,20 @@ const outcomeBank = (event: PitchEvent): readonly string[] => {
     return event.swung ? PITCH.STRIKEOUT_SWINGING : PITCH.STRIKEOUT_BUNT;
   }
   if (result === "homerun" && runs === 4) return RES.GRAND_SLAM;
-  const caughtOff = outOnFly(event);
-  if (caughtOff) return caughtOff;
   return RES.RESULT[result!];
+};
+
+const drawOutcome = (
+  deck: Deck,
+  event: PitchEvent,
+  tokens: Tokens,
+  maxSeconds: number,
+): string | null => {
+  const caughtOff = outOnFly(event);
+  return (
+    (caughtOff && deck.draw(caughtOff, tokens, { maxSeconds })) ??
+    deck.draw(outcomeBank(event), tokens, { maxSeconds })
+  );
 };
 
 /** Did these runs tie the game or change the lead? */
@@ -292,6 +311,9 @@ const callEnergy = (event: PitchEvent): Energy => {
   return "calm";
 };
 
+/** "Murphy is retired." is a fine second half of a call, but nobody hears a catch in it. */
+const tellsOfTheCatch = (words: string): boolean => !/^(\{\w+\})?\{batter\} is retired/.test(words);
+
 /** The catch itself, called when it is made. What the runners do with it is still to be seen. */
 export const catchMade = (booth: Booth, event: PitchEvent, ball?: BattedBall): BoothLine[] => {
   if (!event.result) return [];
@@ -302,7 +324,7 @@ export const catchMade = (booth: Booth, event: PitchEvent, ball?: BattedBall): B
   const special = great ? deck.draw(GREAT_PLAY[great], tokens, { maxSeconds }) : null;
   const plain = event.result === "sacrifice_fly" ? "fly_out" : (event.result as BattedResult);
   const lines = pbp(
-    special ?? deck.draw(RES.RESULT[plain], tokens, { maxSeconds }),
+    special ?? deck.draw(RES.RESULT[plain].filter(tellsOfTheCatch), tokens, { maxSeconds }),
     great ? "electric" : "engaged",
     PRIORITY.call,
   );
@@ -337,16 +359,21 @@ export const pitchResult = (
           available - (event.endsHalf || event.endsGame ? LAST_OUT_SECONDS : Math.max(0, spare)),
       })
     : null;
-  const isCalled = booth.caught === event.seq;
+  // A winning run is the whole call, whatever was said about the catch.
+  const isCalled = booth.caught === event.seq && !walkOff;
   let lines = pbp(
-    isCalled
-      ? null
-      : (special ?? deck.draw(outcomeBank(event), tokens, { maxSeconds: available - room })),
+    isCalled ? null : (special ?? drawOutcome(deck, event, tokens, available - room)),
     energy,
     PRIORITY.call,
   );
   const play = event.result && RES.RUN_IN_ONE[event.result as keyof typeof RES.RUN_IN_ONE];
-  if (scoring && play && !isCalled && available - secondsFor(lines) < RUN_SECONDS) {
+  if (
+    scoring &&
+    play &&
+    !isCalled &&
+    !isRunAndOut(event) &&
+    available - secondsFor(lines) < RUN_SECONDS
+  ) {
     booth.sinceReset = 0;
     const tail = RES.RUN_IN_ONE_TAIL[event.runs === 1 ? "one" : "many"];
     const both = pbp(deck.draw(tail, { ...tokens, play }), energy, PRIORITY.call);
@@ -365,6 +392,7 @@ export const pitchResult = (
   if (walkOff) return lines;
   if (event.runs > 0) {
     booth.sinceReset = 0;
+    if (isRunAndOut(event)) lines.push(...outBehindTheRun(booth, tokens));
     lines.push(...scoringLines(booth, event, tokens, available - secondsFor(lines)));
   }
   if (moved) {

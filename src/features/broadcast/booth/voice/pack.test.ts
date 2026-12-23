@@ -7,6 +7,8 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 const BASE = "/broadcast/voices/";
 
 let isFull = false;
+/** A file that there is no room for. */
+let tooBig = "nothing";
 
 const createFakeCaches = () => {
   const stores = new Map<string, Map<string, Response>>();
@@ -18,7 +20,8 @@ const createFakeCaches = () => {
       return {
         match: async (key: string) => store.get(key)?.clone(),
         put: async (key: string, value: Response) => {
-          if (isFull) throw new DOMException("no room", "QuotaExceededError");
+          if (isFull || key.endsWith(tooBig))
+            throw new DOMException("no room", "QuotaExceededError");
           store.set(key, value);
         },
         delete: async (key: string) => store.delete(key),
@@ -117,6 +120,16 @@ describe("voice pack", () => {
     expect((await createVoicePack().check()).status).toBe("available");
     expect(fakeCaches.stores.has(old)).toBe(false);
     content["b.bin"] = "bravo!";
+  });
+
+  it("keeps the files that fit when one does not", async () => {
+    await createVoicePack().download();
+    publish("2");
+    tooBig = "a.bin";
+    const pack = createVoicePack();
+    expect(await pack.check()).toEqual({ status: "available", bytes: 5 });
+    expect(await (await pack.read("b.bin")).text()).toBe("bravo!");
+    tooBig = "nothing";
   });
 
   it("does not call an older version ready, offline, when it lacks a voice we need", async () => {

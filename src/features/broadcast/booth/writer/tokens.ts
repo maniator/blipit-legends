@@ -125,7 +125,7 @@ export const canFill = (template: string, tokens: Tokens): boolean =>
   [...template.matchAll(TOKEN)].every(([, key]) => tokens[key] !== undefined);
 
 /** "A slider", but "an off-speed pitch" and "a one-run lead". */
-const VOWEL = /^(?!one\b|u)[aeio]/i;
+const VOWEL = /^(?!one\b)[aeio]/i;
 
 export const fill = (template: string, tokens: Tokens): string =>
   template

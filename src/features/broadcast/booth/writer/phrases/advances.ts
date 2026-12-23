@@ -35,6 +35,8 @@ export const BEHIND_THE_RUN = {
   second: ["And the other runner moves up to second."],
   both: ["And everybody moves up."],
 };
+/** One runner scored on the fly, and another did not make it. */
+export const OUT_BEHIND_THE_RUN = ["But they get the other runner! Double play!"];
 /** A fly ball that cost the runner too. */
 export const RUNNER_OUT_ON_FLY = {
   tagging: [
