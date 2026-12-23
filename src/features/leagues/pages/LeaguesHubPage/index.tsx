@@ -266,6 +266,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
           </SrOnly>
         ))}
       {main}
+      {comingLater}
       <IdleLeagues seasons={seasons} except={isPlaying ? undefined : lastSeason} />
       {wonSeasons.length > 0 && (
         <section aria-labelledby="champions">
@@ -275,7 +276,6 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
       )}
       {/* Won seasons already have a banner that opens them. */}
       {historicalSeasons.length > Math.max(isPlaying ? 0 : 1, wonSeasons.length) && pastSeasons}
-      {comingLater}
     </PageContainer>
   );
 };
