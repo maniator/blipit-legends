@@ -70,6 +70,9 @@ const NOTICE = 0.03;
 /** Clap clips begin before their beat, so a tune that may open with a clap needs more. */
 const CLAP_NOTICE = CLAP_LEAD + 0.02;
 const SKIP_FADE = 0.12;
+/** Seconds between two people in a commercial, and for the organ to make way for it. */
+const COMMERCIAL_GAP = 0.3;
+const COMMERCIAL_FADE = 0.8;
 /** Seconds within which a repeat is the same moment reported twice, not a second event. */
 const SAME_SOUND_GAP = 0.06;
 const SAME_REACTION_GAP = 0.6;
@@ -145,7 +148,11 @@ export const createEngine = (options: EngineOptions): Engine => {
   /** When the tune the stands were told of ends by itself. */
   let tuneEnds = 0;
 
+  /** Goes up with every number that ends, so a commercial that arrives late stays out. */
+  let program = 0;
+
   const fadeOrgan = (seconds: number): void => {
+    program++;
     organ.fade(seconds);
     ceremony.flush(seconds);
     broadcast.flush(seconds);
@@ -309,6 +316,32 @@ export const createEngine = (options: EngineOptions): Engine => {
         sung: tune.sung === true,
       });
       return Math.max(0, tuneEnds - ctx.currentTime);
+    },
+    playCommercial: (lines, { maxDuration }) => {
+      if (volumes.pa === 0) return;
+      const mine = program;
+      const latest = ctx.currentTime + maxDuration;
+      const fetched = lines.map(async (url) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`${url}: ${response.status}`);
+        return ctx.decodeAudioData(await response.arrayBuffer());
+      });
+      void Promise.all(fetched)
+        .then((buffers) => {
+          if (disposed || mine !== program) return;
+          let when = ctx.currentTime + COMMERCIAL_FADE;
+          const lasts = buffers.reduce((sum, { duration }) => sum + duration + COMMERCIAL_GAP, 0);
+          if (when + lasts > latest) return;
+          fadeOrgan(COMMERCIAL_FADE);
+          for (const buffer of buffers) {
+            const source = ctx.createBufferSource();
+            source.buffer = buffer;
+            ceremony.start(source, { gain: 1, destination: mixer.inputs.pa, when });
+            when += buffer.duration + COMMERCIAL_GAP;
+          }
+        })
+        // Without all of it there is no joke. The organ plays on.
+        .catch(() => undefined);
     },
     fadeOrgan,
     dispose: () => {
