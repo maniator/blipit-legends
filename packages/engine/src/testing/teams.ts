@@ -97,7 +97,7 @@ export const testTeam = (id: string, spread: number | Rate = 0, seed = 1): TeamS
     // Somebody else for every seed: who a pitcher is decides what he throws.
     const key = `${id}-${name}-${seed}`;
     const ratings = rate((part) => draw(seed, [`${id}-${name}`, part]));
-    players[key] = { id: key, name, bats, throws, ratings };
+    players[key] = { id: key, name: key, bats, throws, ratings };
     return key;
   };
   const lineup = SPOTS.map((spot, i) => ({ id: add(spot, i % 3 === 1 ? "L" : "R", "R"), spot }));

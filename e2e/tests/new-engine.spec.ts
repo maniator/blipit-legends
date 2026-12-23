@@ -222,16 +222,18 @@ test.describe("Manager Mode on the new engine", () => {
   });
 
   test("the seed review-1 and the seed review-2 are different games", async ({ page }) => {
+    const teams = ["ct_fixture_away_00", "ct_fixture_home_00"] as const;
     const opening = async (seed: string) => {
-      await startGameViaPlayBall(page, { seed });
+      await startGameViaPlayBall(page, { seed, teams });
       return captureGameSignature(page);
     };
     expect(await opening("review-1")).not.toEqual(await opening("review-2"));
   });
 
   test("the seed shown under the play-by-play starts the same game again", async ({ page }) => {
+    const teams = ["ct_fixture_away_00", "ct_fixture_home_00"] as const;
     const opening = async (seed: string) => {
-      await startGameViaPlayBall(page, { seed });
+      await startGameViaPlayBall(page, { seed, teams });
       const signature = await captureGameSignature(page);
       const shown = await page.getByTestId("game-seed").innerText();
       return { signature, seed: shown.replace("Game seed: ", "") };
