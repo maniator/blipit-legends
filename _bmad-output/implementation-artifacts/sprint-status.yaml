@@ -269,8 +269,7 @@ development_status:
     description: "Story 12.25: PR 509"
 
   12-23-a-look-that-is-a-players-own-for-good:
-    status: review
-    priority: P1
+    status: done
     description: "Story 12.23: saved with each player"
 
   epic-12-retrospective:
@@ -580,8 +579,7 @@ development_status:
     description: "Story 16.17: PR 437"
 
   16-18-the-game-says-when-the-device-is-full:
-    status: review
-    priority: P1
+    status: done
     description: "Story 16.18: PR 515"
 
   epic-16-retrospective:
@@ -870,8 +868,7 @@ development_status:
     description: "Story 19.35: PR 513"
 
   19-39-a-way-to-your-leagues-from-the-home-page:
-    status: in-progress
-    priority: P1
+    status: done
     description: "Story 19.39: A row for each league in play, and a View Leagues button on the home page"
 
   19-30-longer-seasons-for-eight-teams:

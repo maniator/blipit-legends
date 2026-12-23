@@ -506,6 +506,21 @@ describe("LeaguesHubPage while leagues play", () => {
     expect(screen.getByTestId("hub-start-new-season")).toHaveTextContent("Start a new league");
   });
 
+  it("ends with what leagues don't have yet, once, also before the first league", async () => {
+    const line = "Coming later: trades and injuries.";
+    open();
+    await screen.findByText("Welcome to League Mode");
+    expect(screen.getByTestId("leagues-hub").lastElementChild).toHaveTextContent(line);
+    cleanup();
+
+    await addSeason("a", { ...RUNNING, name: "Coast League" });
+    await addScheduled("a", 2, "kings", "suns");
+    open();
+    await cardOf("Coast League");
+    expect(screen.getByTestId("leagues-hub").lastElementChild).toHaveTextContent(line);
+    expect(screen.getAllByText(line)).toHaveLength(1);
+  });
+
   it("puts the managed team first: its place, its next game and its row", async () => {
     await addSeason("a", { ...RUNNING, userCustomTeamId: "ct_suns" });
     await addGame("a", 0, ["suns", 0], ["owls", 6]);
