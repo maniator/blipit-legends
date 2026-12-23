@@ -16,7 +16,7 @@ A season has teams, a list of scheduled games, and the rest of each pitcher. Wha
 - **Home games are even.** `meetOnce` seats the teams in a circle where one keeps its seat and the others move on by one each round. A team is home and away in turn, and pairs that meet again swap. Nobody hosts more than one series more or less than they visit.
 - **With two divisions of four** (`divisionRounds.ts`) a team meets each rival of its division four times and each other team of the league twice, half of them at home. The order is shuffled until nobody has more than two series in a row at home or away, or meets the same team twice running. The second half repeats the first with homes swapped.
 
-Each game gets a `derivedSeed` from the season, its round, its place in the series, and the two teams. It is stored with the game and never worked out again.
+Each game gets a `derivedSeed` from the season, its round, its place in the series, and the two teams. It is stored with the game and never worked out again. `scheduledTimeOfDay` works out from it whether the game is played by day, at sunset or at night. That isn't stored, so changing the rule changes the games of every league.
 
 ## Standings and ties
 

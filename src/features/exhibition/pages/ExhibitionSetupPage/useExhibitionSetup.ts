@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import type { TimeOfDay } from "@blipit/league";
+import { useBroadcastSettings } from "@feat/broadcast/components/settings";
 import {
   customTeamToBenchRoster,
   customTeamToDisplayName,
@@ -32,6 +34,9 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
   // Auto-generates a fresh seed on mount. User edits are preserved since seedInput
   // is normal state — the initializer only runs once per component mount.
   const [seedInput, setSeedInput] = React.useState(() => generateFreshSeed().toString(36));
+  // It was a setting of 3D before, so somebody who had chosen one there starts with that.
+  const [{ timeOfDay: usualTime }] = useBroadcastSettings();
+  const [timeOfDay, setTimeOfDay] = React.useState<TimeOfDay>(usualTime);
   const [teamValidationError, setTeamValidationError] = React.useState<string>("");
 
   const { teams: customTeams } = useCustomTeams();
@@ -141,6 +146,7 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
       homeTeamLabel: homeLabel,
       awayTeamLabel: awayLabel,
       managedTeam: mt,
+      timeOfDay,
       playerOverrides: {
         away: customTeamToPlayerOverrides(awayDoc),
         home: customTeamToPlayerOverrides(homeDoc),
@@ -168,6 +174,8 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
     setManaged,
     seedInput,
     setSeedInput,
+    timeOfDay,
+    setTimeOfDay,
     teamValidationError,
     isSameTeam,
     customTeams,

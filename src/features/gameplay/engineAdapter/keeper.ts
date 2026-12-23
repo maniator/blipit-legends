@@ -1,4 +1,5 @@
 import { openSaved, type Running, SAVE_FORMAT, type SavedGame, saveGame } from "@blipit/engine";
+import { scheduledTimeOfDay } from "@blipit/league";
 import { claimGame, type GameClaim } from "@feat/engineGames/storage/claimGame";
 import { EngineGameStore } from "@feat/engineGames/storage/engineGameStore";
 import { createGameSaver, type GameSaver } from "@feat/engineGames/storage/gameSaver";
@@ -142,13 +143,22 @@ export const beginKeeping: NewEngine["begin"] = (game, labels, onSaving) => {
 };
 
 type Stored = { game: SavedGame; app: Partial<EngineGameApp> };
+
+/** A league game that was begun before the schedule had times is played at its time all the same. */
+const withTimeOfDay = (
+  view: EngineGameApp["view"],
+  { setup, seed }: GameLabels,
+): EngineGameApp["view"] =>
+  view.timeOfDay || !setup.seasonGameId ? view : { ...view, timeOfDay: scheduledTimeOfDay(seed) };
+
 type Playable = { running: Running | null; view: EngineGameApp["view"]; labels: GameLabels };
 
 const read = ({ game, app }: Stored): Playable | "newer" | "damaged" => {
-  const { view, name = "", seed, createdAt = 0, setup } = app;
+  const { view: stored, name = "", seed, createdAt = 0, setup } = app;
   if (game.format > SAVE_FORMAT) return "newer";
-  if (!view?.lineupOrder || !setup || seed === undefined) return "damaged";
+  if (!stored?.lineupOrder || !setup || seed === undefined) return "damaged";
   const labels = { name, seed, createdAt, setup };
+  const view = withTimeOfDay(stored, labels);
   const opened = openSaved(game);
   if (opened.ok) return { running: opened.running, view, labels };
   if (opened.why === "finished") return { running: null, view, labels };

@@ -13,7 +13,6 @@ export interface ViewerChoices {
   camera: CameraChoice;
   pace: Pacing;
   picture: QualityChoice;
-  time_of_day: TimeOfDay;
   announcers: AnnouncerChoice;
   captions: "on" | "off";
   full_screen: "on" | "off";
@@ -38,6 +37,8 @@ export type BroadcastEvents = {
     load: "first" | "again";
     load_seconds: number;
     quality: QualityLevel;
+    /** Set by the game, not a choice made in 3D. */
+    time_of_day: TimeOfDay;
   };
   broadcast_failed: { reason: FailureReason };
   /** How smoothly it ran since the previous report, measured only while it could be seen. */

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { TimeOfDay } from "@blipit/league";
 import type { QualityLevel, TeamLook } from "@blipit/scene3d/renderer/types";
 import { visitFailed } from "@feat/broadcast/analytics/visit";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
@@ -41,6 +42,7 @@ const pictureCode = async () => {
 interface Options {
   canvas: React.RefObject<HTMLCanvasElement | null>;
   settings: BroadcastSettings;
+  timeOfDay: TimeOfDay;
   looks: readonly [TeamLook, TeamLook];
   identity: string;
   /** Read when the scene is built. */
@@ -56,14 +58,14 @@ interface Options {
 
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
-  const { canvas, settings, looks, identity, reducedMotion, laundry } = options;
+  const { canvas, settings, timeOfDay, looks, identity, reducedMotion, laundry } = options;
   const state = React.useRef(options.state);
   state.current = options.state;
   const shirtNumbers = React.useRef(options.shirtNumbers);
   shirtNumbers.current = options.shirtNumbers;
   const playerLooks = React.useRef(options.playerLooks);
   playerLooks.current = options.playerLooks;
-  const { quality, timeOfDay } = settings;
+  const { quality } = settings;
   const pictured = settings.watching !== "radio";
   const [status, setStatus] = React.useState<SceneStatus>(
     pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },

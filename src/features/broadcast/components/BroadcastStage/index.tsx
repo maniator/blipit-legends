@@ -173,9 +173,11 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [introducing]);
 
   const looks = teamLooks(live, savedLooks);
+  const timeOfDay = live.timeOfDay ?? settings.timeOfDay;
   const status = useBroadcastScene({
     canvas: canvasRef,
     settings,
+    timeOfDay,
     looks,
     identity,
     state: currentState,
@@ -302,6 +304,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const last = events[events.length - 1];
   const countFrame = useBroadcastAnalytics({
     settings,
+    timeOfDay,
     status,
     fullScreen: fullscreen.active,
     popOut: floating.active,

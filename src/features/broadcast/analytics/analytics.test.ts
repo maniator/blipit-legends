@@ -1,3 +1,4 @@
+import type { TimeOfDay } from "@blipit/league";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import { DEFAULT_BROADCAST_SETTINGS } from "@feat/broadcast/components/settings";
 import type { DirectorSnapshot } from "@feat/broadcast/director/Director";
@@ -37,6 +38,7 @@ const LOADING: SceneStatus = { phase: "loading", progress: 0 };
 
 interface Props {
   settings?: Partial<BroadcastSettings>;
+  timeOfDay?: TimeOfDay;
   status?: SceneStatus;
   fullScreen?: boolean;
   popOut?: boolean;
@@ -53,6 +55,7 @@ const visit = (initialProps: Props) =>
   renderHook(
     ({
       settings,
+      timeOfDay = "day",
       status = LOADING,
       fullScreen = false,
       popOut = false,
@@ -63,6 +66,7 @@ const visit = (initialProps: Props) =>
     }: Props) =>
       useBroadcastAnalytics({
         settings: { ...DEFAULT_BROADCAST_SETTINGS, ...settings },
+        timeOfDay,
         status,
         fullScreen,
         popOut,
@@ -84,9 +88,13 @@ describe("a visit to 3D", () => {
   it("reports the loading time from the moment 3D was asked for, with the choices", () => {
     leave = openVisit();
     vi.advanceTimersByTime(1000);
-    const view = visit({ settings: { commentary: "radio" } });
+    const view = visit({ settings: { commentary: "radio" }, timeOfDay: "night" });
     vi.advanceTimersByTime(2500);
-    view.rerender({ settings: { commentary: "radio" }, status: ready() });
+    view.rerender({
+      settings: { commentary: "radio" },
+      timeOfDay: "night",
+      status: ready(),
+    });
     expect(reports("broadcast_ready")).toEqual([
       {
         load: "first",
@@ -95,12 +103,19 @@ describe("a visit to 3D", () => {
         camera: "auto",
         pace: "realistic",
         picture: "auto",
-        time_of_day: "day",
+        time_of_day: "night",
         announcers: "radio",
         captions: "off",
         manager: "off",
       },
     ]);
+  });
+
+  it("does not call the next game's time of day somebody's choice", () => {
+    const view = watch({ timeOfDay: "night", status: ready() });
+    view.rerender({ timeOfDay: "day", status: ready() });
+    vi.advanceTimersByTime(5000);
+    expect(reports("broadcast_choice")).toEqual([]);
   });
 
   it("does not call a failed or abandoned start ready", () => {

@@ -69,4 +69,5 @@ export {
 } from "./seasonValues";
 export { deriveStandings, type TitleRace, titleRace } from "./standings";
 export { type GameKind, type StoredGames, type TeamGame, teamGames } from "./teamGames";
+export { scheduledTimeOfDay, type TimeOfDay } from "./timeOfDay";
 export type * from "./types";
