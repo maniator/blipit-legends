@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CHARACTERS } from "./characters";
-import { chooseMascot } from "./chooseMascot";
+import { chooseMascot, mascotIdOf } from "./chooseMascot";
 import { BASEBALL_ITEMS, FOODS } from "./foods/foods";
 import { POSES } from "./poses/poses";
 
@@ -62,6 +62,17 @@ describe("chooseMascot", () => {
     expect(describeChoice("Pomona", "Jugglers", "donut")).toBe("food donut juggler");
     expect(describeChoice("Pomona", "Jugglers", "plate")).toBe("baseball plate juggler");
     expect(describeChoice("Pomona", "Maurices", "bat")).toBe("baseball bat");
+  });
+
+  it("gives an automatically random baseball mascot a stable id", () => {
+    const team = {
+      id: "ct_1",
+      city: "Pomona",
+      nickname: "Maurices",
+      colors: { primary: "#1757a6", secondary: "#f0b323" },
+    };
+    expect(["ball", "bat", "plate"]).toContain(mascotIdOf(team));
+    expect(mascotIdOf(team)).toBe(mascotIdOf(team));
   });
 
   it.each(["unicorn", "", "constructor", "__proto__"])("ignores the unknown pick %j", (mascot) => {

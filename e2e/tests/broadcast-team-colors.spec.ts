@@ -12,6 +12,7 @@ const pick = (page: Page, group: "main" | "accent", name: string) =>
 const saveColors = async (page: Page, team: string, main: string, accent: string) => {
   const row = page.getByTestId("custom-team-list-item").filter({ hasText: team });
   await row.getByTestId("custom-team-edit-button").click();
+  await page.getByTestId("team-card-look").click();
   await pick(page, "main", main);
   await pick(page, "accent", accent);
   await page.getByTestId("custom-team-save-button").click();
@@ -44,19 +45,25 @@ test("the score box of a 3D game shows the picked colors @desktop-only", async (
 test("the editor shows the uniforms on 3D players @desktop-only", async ({ page }) => {
   await resetAppState(page);
   await page.goto("/teams/new");
+  await page.getByTestId("team-step-look").click();
   await pick(page, "main", "Purple");
-  await page.getByTestId("uniform-3d-toggle").click();
   const model = page.getByTestId("uniform-model");
   await expect(model).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
 
   const picture = async () => (await model.screenshot()).toString("base64");
   const front = await picture();
-  await page.getByRole("slider", { name: "Turn the players" }).fill("180");
+  await page.getByRole("button", { name: "Turn right" }).click();
   await expect.poll(picture).not.toBe(front);
   const back = await picture();
   await pick(page, "main", "Red");
   await expect.poll(picture).not.toBe(back);
 
-  await page.getByTestId("uniform-3d-toggle").click();
-  await expect(model).toBeHidden();
+  // Every player is shown the same way, one at a time.
+  await page.getByTestId("team-step-players").click();
+  await page.getByTestId("custom-team-fill-roster-button").click();
+  await page.getByTestId("custom-team-open-player").first().click();
+  await expect(model).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
+  const one = await picture();
+  await page.getByTestId("next-player").click();
+  await expect.poll(picture, { timeout: 60_000 }).not.toBe(one);
 });

@@ -1,30 +1,40 @@
 import * as React from "react";
 
-import { type UniformScene, type UniformTeam } from "@blipit/scene3d/renderer/UniformScene";
+import {
+  type UniformPlayer,
+  type UniformScene,
+  type UniformTeam,
+} from "@blipit/scene3d/renderer/UniformScene";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
+import Icon from "@shared/components/Icon";
 import { appLog } from "@shared/utils/logger";
 
 import { QuietButton } from "../shared.styles";
-import {
-  CanvasHolder,
-  Caption,
-  Captions,
-  ModelFrame,
-  ModelNote,
-  TurnLabel,
-  TurnSlider,
-} from "./styles";
+import { CanvasHolder, ModelFrame, ModelNote, StandIn, TurnButton, TurnButtons } from "./styles";
 
 type Status = "loading" | "ready" | "failed";
 const RADIANS = Math.PI / 180;
+const TURN = 45;
+const DRESS_DELAY = 250;
 
-type PlayersProps = UniformTeam & { onRetry: () => void };
+type Props = UniformTeam & {
+  /** One player at home, or two: at home and on the road. A team without any has samples. */
+  players?: readonly UniformPlayer[];
+  /** Says who is in the picture, for everyone who can't see it. */
+  label: string;
+  /** A drawing to look at while the players load, or if they can't. */
+  children?: React.ReactNode;
+};
+
+type PlayersProps = Props & { onRetry: () => void };
 
 const Players: React.FunctionComponent<PlayersProps> = ({
   colors,
   abbreviation,
-  player,
   logo,
+  players,
+  label,
+  children,
   onRetry,
 }) => {
   const holder = React.useRef<HTMLDivElement>(null);
@@ -34,6 +44,9 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   const { primary, secondary } = colors;
   // As text, because the editor makes a new object with every key typed.
   const logoText = JSON.stringify(logo);
+  const playersText = players && JSON.stringify(players);
+  // Only the first ones: whoever comes later is fetched then.
+  const [firstPlayers] = React.useState(players);
 
   React.useEffect(() => {
     const host = holder.current;
@@ -59,6 +72,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
         import.meta.env.BASE_URL,
         abort.signal,
         drawUniformLogos,
+        firstPlayers,
       );
       if (abort.signal.aborted) return opened.dispose();
       created = opened;
@@ -77,65 +91,77 @@ const Players: React.FunctionComponent<PlayersProps> = ({
       surface.remove();
       setScene(null);
     };
-  }, []);
+  }, [firstPlayers]);
 
   React.useEffect(() => {
     if (!scene) return;
+    let isCurrent = true;
     // New uniforms take a moment to make, so wait until typing or dragging a color pauses.
-    const timer = setTimeout(() => {
-      const team = JSON.parse(logoText) as UniformTeam["logo"];
-      scene.dress({ colors: { primary, secondary }, abbreviation, player, logo: team });
-      setStatus("ready");
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [scene, primary, secondary, abbreviation, player, logoText]);
+    const timer = setTimeout(async () => {
+      const team = {
+        colors: { primary, secondary },
+        abbreviation,
+        logo: JSON.parse(logoText) as UniformTeam["logo"],
+      };
+      try {
+        await scene.dress(
+          team,
+          playersText ? (JSON.parse(playersText) as UniformPlayer[]) : undefined,
+        );
+        if (isCurrent) setStatus("ready");
+      } catch (error: unknown) {
+        if (!isCurrent) return;
+        appLog.warn("[broadcast] Uniform preview unavailable:", error);
+        setScene(null);
+        setStatus("failed");
+      }
+    }, DRESS_DELAY);
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [scene, primary, secondary, abbreviation, logoText, playersText]);
   React.useEffect(() => scene?.turn(degrees * RADIANS), [scene, degrees]);
 
+  const turn = (by: number) =>
+    setDegrees((before) => ((((before + by + 180) % 360) + 360) % 360) - 180);
   const drag = (event: React.PointerEvent) => {
-    if (!event.buttons) return;
-    const turned = degrees + event.movementX * 0.8;
-    setDegrees(((((turned + 180) % 360) + 360) % 360) - 180);
+    if (event.buttons) turn(event.movementX * 0.8);
   };
 
-  if (status === "failed")
-    return (
-      <ModelFrame>
+  return (
+    <ModelFrame data-testid="uniform-model" data-ready={status === "ready"} onPointerMove={drag}>
+      {status !== "ready" && <StandIn>{children}</StandIn>}
+      {status !== "failed" && (
+        <CanvasHolder ref={holder} role="img" aria-label={label} $shown={status === "ready"} />
+      )}
+      {status === "loading" && <ModelNote>Loading 3D…</ModelNote>}
+      {status === "ready" && (
+        <TurnButtons>
+          <TurnButton type="button" aria-label="Turn left" onClick={() => turn(-TURN)}>
+            <Icon name="turnLeft" />
+          </TurnButton>
+          <TurnButton type="button" aria-label="Turn right" onClick={() => turn(TURN)}>
+            <Icon name="turnRight" />
+          </TurnButton>
+        </TurnButtons>
+      )}
+      {status === "failed" && (
         <ModelNote role="status">
-          The 3D players couldn&apos;t load. Check your connection, then try again.
+          3D couldn&apos;t load.
           <QuietButton type="button" onClick={onRetry}>
             Try again
           </QuietButton>
         </ModelNote>
-      </ModelFrame>
-    );
-  return (
-    <>
-      <ModelFrame data-testid="uniform-model" data-ready={status === "ready"} onPointerMove={drag}>
-        <CanvasHolder ref={holder} aria-hidden="true" />
-        {status === "loading" && <ModelNote role="status">Loading the players…</ModelNote>}
-      </ModelFrame>
-      <Captions>
-        <Caption>Home</Caption>
-        <Caption>Road</Caption>
-      </Captions>
-      <TurnLabel>
-        Turn the players
-        <TurnSlider
-          type="range"
-          min={-180}
-          max={180}
-          value={Math.round(degrees)}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDegrees(Number(e.target.value))}
-        />
-      </TurnLabel>
-    </>
+      )}
+    </ModelFrame>
   );
 };
 
-/** The team's uniforms on the players of 3D Broadcast. Drag or use the slider to turn them. */
-const UniformModel: React.FunctionComponent<UniformTeam> = (team) => {
+/** The team's uniforms on the players of 3D Broadcast. Drag or use the buttons to turn them. */
+const UniformModel: React.FunctionComponent<Props> = (props) => {
   const [attempt, setAttempt] = React.useState(0);
-  return <Players key={attempt} {...team} onRetry={() => setAttempt((n) => n + 1)} />;
+  return <Players key={attempt} {...props} onRetry={() => setAttempt((n) => n + 1)} />;
 };
 
 export default UniformModel;

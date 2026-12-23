@@ -56,3 +56,8 @@ export const REQUIRED_FIELD_POSITIONS: ReadonlyArray<string> = [
  * Sourced from BATTING_POSITIONS in roster.ts (same set).
  */
 export const DEFAULT_LINEUP_POSITIONS: ReadonlyArray<string> = [...BATTING_POSITIONS] as const;
+
+/** "Shortstop" for "SS". Empty while no position is picked. */
+export const positionName = (position: string): string =>
+  [...BATTER_POSITION_OPTIONS, ...PITCHER_POSITION_OPTIONS].find(({ value }) => value === position)
+    ?.label ?? "";

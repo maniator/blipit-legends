@@ -110,7 +110,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             <Icon name="warning" />{" "}
             {teamValidationError
               ? teamValidationError
-              : "Away and home teams must be different — choose two different teams."}
+              : "Away and home teams must be different. Choose two different teams."}
           </TeamValidationError>
         )}
 
@@ -126,7 +126,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
                 onChange={() => setManaged(v)}
               />
               {v === "none"
-                ? "None — just watch"
+                ? "None, just watch"
                 : v === "0"
                   ? `Away (${awayLabel})`
                   : `Home (${homeLabel})`}

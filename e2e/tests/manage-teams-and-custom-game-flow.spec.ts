@@ -3,6 +3,10 @@ import * as path from "path";
 
 import {
   expectNoRawIdsVisible,
+  goAhead,
+  openPlayer,
+  openRoster,
+  pressSave,
   resetAppState,
   saveCurrentGame,
   startGameViaPlayBall,
@@ -50,7 +54,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
 
     // Should return to list and show the new team
     await expect(page.getByTestId("custom-team-list")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("Test City Rockets")).toBeVisible();
+    await expect(page.getByTestId("custom-team-list").getByText("Test City Rockets")).toBeVisible();
   });
 
   test("custom team saved via editor is visible after page reload", async ({ page }) => {
@@ -60,7 +64,9 @@ test.describe("Manage Teams — team list and CRUD", () => {
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Persistent Eagles");
     await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Persistent Eagles")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("custom-team-list").getByText("Persistent Eagles")).toBeVisible({
+      timeout: 15_000,
+    });
 
     // Confirm the saved team survives an in-app route cycle before hard reload.
     await page.getByTestId("manage-teams-back-button").click();
@@ -94,27 +100,36 @@ test.describe("Manage Teams — team list and CRUD", () => {
     }).toPass({ timeout: 45_000, intervals: [500, 1_000] });
   });
 
-  test("editing a custom team: name is read-only in Edit mode; team remains in list after save", async ({
-    page,
-  }) => {
+  test("a saved team and its players can be renamed", async ({ page }) => {
     // First create a team
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Original Name");
     await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Original Name")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("custom-team-list").getByText("Original Name")).toBeVisible({
+      timeout: 15_000,
+    });
 
-    // Open edit — name field must be read-only (identity immutability)
     await page.getByTestId("custom-team-edit-button").first().click();
-    await expect(page.getByTestId("custom-team-name-input")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("custom-team-name-input")).toHaveAttribute("readonly");
+    await page.getByTestId("team-card-name").click();
+    await page.getByTestId("custom-team-name-input").fill("New Name");
+    await page.getByTestId("team-editor-back").click();
+    await openPlayer(page);
+    await page.getByTestId("custom-team-player-name-input").fill("Renamed Rick");
+    await pressSave(page);
 
-    // Save without changing the name
-    await page.getByTestId("custom-team-save-button").click();
+    await expect(page.getByTestId("custom-team-list").getByText("New Name")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText("Original Name")).toHaveCount(0);
 
-    // Team should still be in the list with its original name
-    await expect(page.getByText("Original Name")).toBeVisible({ timeout: 15_000 });
+    // Both names are still there after a reload.
+    await page.reload();
+    await page.getByTestId("custom-team-edit-button").first().click();
+    await expect(page.getByTestId("team-card-name")).toContainText("New Name");
+    await openPlayer(page);
+    await expect(page.getByTestId("custom-team-player-name-input")).toHaveValue("Renamed Rick");
   });
 
   test("editing a team: newly added player has an editable name field", async ({ page }) => {
@@ -123,15 +138,18 @@ test.describe("Manage Teams — team list and CRUD", () => {
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Test Squad");
-    await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Test Squad")).toBeVisible({ timeout: 15_000 });
+    await pressSave(page);
+    await expect(page.getByTestId("custom-team-list").getByText("Test Squad")).toBeVisible({
+      timeout: 15_000,
+    });
 
     // Open edit mode and add a new bench player
     await page.getByTestId("custom-team-edit-button").first().click();
+    await openRoster(page);
     await page.getByTestId("custom-team-add-bench-player-button").click();
 
-    // New player's name input must be editable (not locked like existing players)
-    const newPlayerNameInput = page.getByPlaceholder("Player name").last();
+    // New player's name input must be editable
+    const newPlayerNameInput = page.getByTestId("custom-team-player-name-input");
     await expect(newPlayerNameInput).toBeEditable();
     await newPlayerNameInput.fill("New Bench Star");
     await expect(newPlayerNameInput).toHaveValue("New Bench Star");
@@ -208,7 +226,7 @@ test.describe("Resume Current Game — gating and navigation", () => {
   });
 });
 
-test.describe("New Game dialog — custom team picker", () => {
+test.describe("Exhibition Setup — custom team picker", () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
@@ -230,7 +248,9 @@ test.describe("New Game dialog — custom team picker", () => {
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Custom Away Team");
     await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Custom Away Team")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("custom-team-list").getByText("Custom Away Team")).toBeVisible({
+      timeout: 15_000,
+    });
 
     // Go back home and open New Game
     await page.getByTestId("manage-teams-back-button").click();
@@ -254,13 +274,17 @@ test.describe("New Game dialog — custom team picker", () => {
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Red Team");
     await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Red Team")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("custom-team-list").getByText("Red Team")).toBeVisible({
+      timeout: 15_000,
+    });
 
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Blue Team");
     await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Blue Team")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("custom-team-list").getByText("Blue Team")).toBeVisible({
+      timeout: 15_000,
+    });
 
     // Go back to Home → New Game
     await page.getByTestId("manage-teams-back-button").click();
@@ -285,13 +309,17 @@ test.describe("New Game dialog — custom team picker", () => {
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Scarlet Hawks");
     await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Scarlet Hawks")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("custom-team-list").getByText("Scarlet Hawks")).toBeVisible({
+      timeout: 15_000,
+    });
 
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Cobalt Wolves");
     await page.getByTestId("custom-team-save-button").click();
-    await expect(page.getByText("Cobalt Wolves")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("custom-team-list").getByText("Cobalt Wolves")).toBeVisible({
+      timeout: 15_000,
+    });
 
     // Start a game with the two custom teams.
     await page.getByTestId("manage-teams-back-button").click();
@@ -329,7 +357,7 @@ test.describe("New Game dialog — custom team picker", () => {
     await page.getByRole("button", { name: /go to manage teams/i }).click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
-    // The New Game dialog's backdrop must be gone — buttons must be actionable.
+    // The setup page must be gone — buttons must be actionable.
     // Verify both the Create button and Back button are clickable.
     await expect(page.getByTestId("manage-teams-create-button")).toBeVisible();
     await page.getByTestId("manage-teams-create-button").click();
@@ -355,13 +383,17 @@ test.describe("Label resolution — no raw IDs in any user-facing surface", () =
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Golden Foxes");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText("Golden Foxes")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("custom-team-list").getByText("Golden Foxes")).toBeVisible({
+        timeout: 15_000,
+      });
 
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Silver Bears");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText("Silver Bears")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("custom-team-list").getByText("Silver Bears")).toBeVisible({
+        timeout: 15_000,
+      });
 
       // Start a game with the two custom teams.
       await page.getByTestId("manage-teams-back-button").click();
@@ -435,8 +467,8 @@ test.describe("Custom Team Import — start game → save → load flow", () => 
 
       // Step 2: Delete both teams and re-import from file.
       for (let i = 0; i < 2; i++) {
-        page.once("dialog", (d) => d.accept());
         await page.getByTestId("custom-team-delete-button").first().click();
+        await goAhead(page);
         await page.waitForTimeout(300);
       }
       await expect(page.getByText(/no custom teams yet/i)).toBeVisible({ timeout: 15_000 });

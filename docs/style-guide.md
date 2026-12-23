@@ -58,6 +58,7 @@ From `@shared/utils/mediaQueries`:
 - `mq.tablet` — `769px` to `1023px`
 - `mq.desktop` — `min-width: 1024px`
 - `mq.notMobile` — `min-width: 769px`
+- `mq.twoColumns` — 560px to 1023px, for a picture beside the choices
 - `mq.shortNotMobile` — short, non-mobile viewport compaction
 
 ## Color tokens
@@ -200,6 +201,10 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 
 ## Component patterns
 
+### Words
+
+- No long dashes (—) in anything players read or hear: use a period, comma or colon. `yarn lint` checks `src/`, `packages/` and `e2e/`. A lone one marks an empty cell in a table.
+
 ### Buttons
 
 - Primary CTA: use `theme.colors.btnPrimaryBg` + `theme.colors.accentPrimary`.
@@ -224,6 +229,15 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 - `TeamColorsSection` (team editor): 32px round swatches, each in a 44px label around a visually hidden radio, so arrow keys and screen readers work as in any radio group.
 - Team colors are data, not theme tokens. They come from `src/shared/utils/teamColors.ts`, and those of generated teams from `packages/league/src/teams/clubColors.ts`. They are the one place a component may paint with a hex value from outside the theme. For text on a team color, use `textOn`. Give every swatch a border, because dark colors vanish on the app background.
 
+### Team editor
+
+- Making something new is a guide: named steps on top that can be opened in any order, "Back" on the left, "Next" on the right. Changing it is one page with a card for each part (`PartCard` in `workspaceStyles.ts`): the name, what it is now, and a "›".
+- What is looked at stays in view beside or above the choices (`Picture`), and is hidden rather than removed, so that 3D loads once.
+- Every problem is a link to the field it is about (`ErrorText`), and goes away once it is fixed. The field says it too, below itself.
+- A player's screen only has "Done". Save and Cancel are on the page behind it. A saved player's main ratings are read-only; name, number, position, handedness, Fielding and Stamina remain editable.
+- From 560px up to the desktop, `mq.twoColumns` puts the picture beside the choices.
+- Nothing may only work by dragging: each player's screen has their place in the list as a select.
+
 ### Picture options
 
 - `TeamJerseySection` (team editor) shows each choice as a small drawing of the jersey with its name below, over a visually hidden radio. Four fit side by side on a phone. The legend says which one is chosen, and the chosen card has a border and a tick, so it doesn't rely on color.
@@ -236,6 +250,8 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 - A mascot's id is saved with teams, so never rename one. A change to how a mascot is chosen, or to `nameHash`, changes the logos of existing teams.
 
 ### Modals and dialogs
+
+Order of buttons, words, focus and closing: [Windows and buttons](windows-and-buttons.md).
 
 - Surfaces use `bgSurface`.
 - Borders use `borderForm` or `borderCard`.
@@ -284,7 +300,6 @@ When applying `::before` hit-area expansion to **adjacent buttons in a flex row*
 | ----------------------- | ----------- | --------------------------------- | ------------------------------------------------------ |
 | `HelpButton`            | 25px        | −5px desktop / −3px mobile        | 10px desktop / 6px mobile (Controls gap provides this) |
 | `ActionBtn` (save card) | 32px height | −6px                              | ≥ 12px (`spacing.md`)                                  |
-| Modal close buttons     | 28px        | −8px                              | N/A (isolated, no adjacent button)                     |
 | `AttributionLink`       | 16px text   | −16px top, −12px bottom and sides | 16px above, 12px below; its neighbors don't expand     |
 
 **Pre-PR checklist item:** Before submitting a PR that adds or changes `::before` inset on any button in a flex container, verify the adjacent `gap` value satisfies `gap ≥ 2 × |inset|`.

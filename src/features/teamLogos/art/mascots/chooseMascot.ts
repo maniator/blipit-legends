@@ -1,10 +1,12 @@
 import type { LogoTeam } from "../types";
+import { baseballFigure } from "./baseballFigure";
 import { type Character, CHARACTERS } from "./characters";
 import { createFinder } from "./findByWord";
 import { ball } from "./foods/baseball";
 import { BASEBALL_ITEMS, FOODS } from "./foods/foods";
 import type { Food } from "./foods/types";
-import { wordsOf } from "./look";
+import { createLook, wordsOf } from "./look";
+import { createPalette } from "./pen/palette";
 import { POSES } from "./poses/poses";
 import type { Pose } from "./poses/types";
 
@@ -25,6 +27,17 @@ const pickedMascot = (id: string, pose: Pose | undefined): Mascot | null => {
     return { type: "baseball", food: BASEBALL_ITEMS[id].food, pose };
   }
   return null;
+};
+
+/** The id that picks this mascot by hand, including the ball, bat or plate chosen by chance. */
+export const mascotIdOf = (team: LogoTeam): string => {
+  const mascot = chooseMascot(team);
+  if (mascot.type === "character")
+    return Object.keys(CHARACTERS).find((id) => CHARACTERS[id] === mascot.character) ?? "ball";
+  const food =
+    mascot.food ?? baseballFigure(createLook(team), createPalette(team.colors), mascot).food;
+  const foods = { ...FOODS, ...BASEBALL_ITEMS };
+  return Object.keys(foods).find((id) => foods[id].food === food) ?? "ball";
 };
 
 /** The mascot picked by hand, or else the one the name calls for, nickname before city. */

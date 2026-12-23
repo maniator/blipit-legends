@@ -15,14 +15,6 @@ export const JerseyGrid = styled.div`
   }
 `;
 
-export const JerseyPair = styled.div`
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 150px));
-  justify-content: center;
-  gap: ${({ theme }) => theme.spacing.xl};
-  margin-bottom: ${({ theme }) => theme.spacing.sm};
-`;
-
 export const JerseyLabel = styled.label`
   position: relative;
   display: block;

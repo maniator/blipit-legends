@@ -11,6 +11,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   captureGameSignature,
   createMixedManagedSeason,
+  goAhead,
   importSaveFromFixture,
   importTeamsFixture,
   openSavesModal,
@@ -287,11 +288,11 @@ test.describe("Saved games on the new engine", () => {
     await page.getByTestId("save-game-button").click();
     await expect(saves).toHaveCount(1);
 
-    page.once("dialog", (dialog) => dialog.accept());
     await page
       .getByTestId("saves-modal")
       .getByRole("button", { name: /delete save/i })
       .click();
+    await goAhead(page);
     await expect(saves).toHaveCount(0);
     // The game plays on behind the window, and must not bring its save back.
     const lines = page.locator("[data-log-index]");

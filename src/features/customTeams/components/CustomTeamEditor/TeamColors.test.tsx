@@ -1,24 +1,32 @@
-import * as React from "react";
-
 import { canRun3D } from "@feat/broadcast/support";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { autoTeamColors } from "@shared/utils/teamColors";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
 import { makeTeam } from "@test/helpers/customTeams";
+import {
+  click,
+  openLook,
+  openPart,
+  openPlayer,
+  renderEditor,
+  rows,
+  save,
+} from "@test/helpers/teamEditor";
 
 import { generateDefaultCustomTeamDraft } from "../../generation/generateDefaultTeam";
 import { CustomTeamLockedError } from "../../storage/errors";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
-import CustomTeamEditor from "./index";
 
 vi.mock("@feat/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
 vi.mock("@feat/broadcast/components/UniformModel", () => ({
-  default: (props: object) => <output data-testid="uniform-model">{JSON.stringify(props)}</output>,
+  default: ({ children: _, ...props }: { children: React.ReactNode }) => (
+    <output data-testid="uniform-model">{JSON.stringify(props)}</output>
+  ),
 }));
-window.HTMLElement.prototype.scrollIntoView = vi.fn();
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 
 const createTeam = vi.fn();
@@ -37,18 +45,20 @@ const team = makeTeam({
   roster: { schemaVersion: 1, ...roster } as TeamWithRoster["roster"],
 });
 
-const show = (existing?: TeamWithRoster) =>
-  render(<CustomTeamEditor team={existing} onSave={vi.fn()} onCancel={vi.fn()} />);
+const show = (existing?: TeamWithRoster) => {
+  renderEditor({ team: existing });
+  // A new team is complete once it has players.
+  if (!existing) click("custom-team-regenerate-defaults-button");
+  openLook("colors");
+};
 const swatch = (field: "main" | "accent", name: string) =>
   within(screen.getByTestId(`ct-color-${field}`)).getByRole<HTMLInputElement>("radio", { name });
-const save = () =>
-  act(async () => {
-    fireEvent.click(screen.getByTestId("custom-team-save-button"));
-  });
 
 describe("team colors in the editor", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
+    vi.mocked(canRun3D).mockReturnValue(true);
     createTeam.mockResolvedValue("ct_new");
     updateTeam.mockResolvedValue(undefined);
     vi.mocked(useCustomTeams).mockReturnValue({
@@ -61,24 +71,34 @@ describe("team colors in the editor", () => {
     });
   });
 
-  it("shows the picked colors on 3D players when asked", async () => {
+  it("shows the picked colors on 3D players without asking", async () => {
     show(team);
     fireEvent.click(swatch("main", "Navy"));
-    expect(screen.queryByTestId("uniform-model")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("uniform-3d-toggle"));
-    const model = await screen.findByTestId("uniform-model");
-    expect(JSON.parse(model.textContent!)).toMatchObject({
+    const model = JSON.parse((await screen.findByTestId("uniform-model")).textContent!);
+    expect(model).toMatchObject({
       colors: { primary: swatch("main", "Navy").value },
       abbreviation: "EAG",
     });
-    fireEvent.click(screen.getByTestId("uniform-3d-toggle"));
-    expect(screen.queryByTestId("uniform-model")).not.toBeInTheDocument();
+    // Two of the team's own players, each with a look of their own.
+    expect(model.players).toHaveLength(2);
+    expect(model.players[0].look.face).toEqual(expect.any(String));
   });
 
-  it("offers no 3D players where 3D can't run", () => {
-    vi.mocked(canRun3D).mockReturnValueOnce(false);
+  it("draws the uniforms where 3D can't run", () => {
+    vi.mocked(canRun3D).mockReturnValue(false);
     show(team);
-    expect(screen.queryByTestId("uniform-3d-toggle")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("uniform-model")).not.toBeInTheDocument();
+    expect(screen.getByTestId("uniform-home")).toBeInTheDocument();
+    expect(screen.getByText(/this device can’t show 3D/)).toBeInTheDocument();
+  });
+
+  it("asks before the 3D download when the browser saves data", () => {
+    vi.stubGlobal("navigator", { ...navigator, connection: { saveData: true } });
+    show(team);
+    expect(screen.queryByTestId("uniform-model")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /show in 3D/i }));
+    expect(screen.getByTestId("uniform-model")).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it("starts on the automatic colors of a team that never picked any", () => {
@@ -108,12 +128,10 @@ describe("team colors in the editor", () => {
   it("saves the roster too when both changed", async () => {
     show(team);
     fireEvent.click(swatch("accent", "Gold"));
-    const lastPitcher = screen
-      .getAllByTestId<HTMLSelectElement>("custom-team-player-position-select")
-      .at(-1)!;
-    fireEvent.change(lastPitcher, {
-      target: { value: lastPitcher.value === "SP" ? "RP" : "SP" },
-    });
+    openPart("players");
+    fireEvent.click(rows().at(-1)!);
+    const position = screen.getByTestId<HTMLSelectElement>("custom-team-player-position-select");
+    fireEvent.change(position, { target: { value: position.value === "SP" ? "RP" : "SP" } });
     await save();
     expect(updateTeam).toHaveBeenCalledWith("ct_a", {
       colors: { primary: "#9d1c2b", secondary: "#f0b323" },
@@ -123,12 +141,12 @@ describe("team colors in the editor", () => {
 
   it("saves only the colors when a roster edit was undone", async () => {
     show(team);
-    const select = screen.getAllByTestId<HTMLSelectElement>(
-      "custom-team-player-position-select",
-    )[0];
+    openPlayer(roster.lineup[0].name);
+    const select = screen.getByTestId<HTMLSelectElement>("custom-team-player-position-select");
     const original = select.value;
     fireEvent.change(select, { target: { value: original === "C" ? "SS" : "C" } });
     fireEvent.change(select, { target: { value: original } });
+    openLook("colors");
     fireEvent.click(swatch("main", "Teal"));
     await save();
     expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["colors"]);
@@ -146,16 +164,19 @@ describe("team colors in the editor", () => {
     fireEvent.click(swatch("main", "Teal"));
     fireEvent.click(swatch("main", "Crimson"));
     await save();
-    expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["roster"]);
+    // Back on the automatic color, so nothing was picked.
+    expect(updateTeam).not.toHaveBeenCalled();
   });
 
   it("saves the roster after a player was added and removed again", async () => {
     show(team);
-    const removeButtons = () => screen.getAllByRole("button", { name: /^remove player/i });
-    const count = removeButtons().length;
-    fireEvent.click(screen.getByTestId("custom-team-add-pitcher-button"));
-    fireEvent.click(removeButtons().at(-1)!);
-    expect(removeButtons()).toHaveLength(count);
+    openPart("players");
+    const count = rows().length;
+    click("custom-team-add-pitcher-button");
+    click("custom-team-remove-player-button");
+    click("confirm-window-go-ahead");
+    expect(rows()).toHaveLength(count);
+    openLook("colors");
     fireEvent.click(swatch("main", "Teal"));
     await save();
     expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["colors", "roster"]);
@@ -164,16 +185,20 @@ describe("team colors in the editor", () => {
   it("explains in plain words why a locked team's roster was not saved", async () => {
     updateTeam.mockRejectedValue(new CustomTeamLockedError("ct_a"));
     show(team);
+    fireEvent.click(swatch("main", "Teal"));
     await save();
-    expect(screen.getByRole("alert").textContent).toContain(
-      "change only its colors, logo or jersey",
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain(
+        "save only its colors, logo or jersey",
+      ),
     );
   });
 
   it("does not save colors that nobody picked", async () => {
     show(team);
     await save();
-    expect(updateTeam).toHaveBeenCalledWith("ct_a", { roster: expect.any(Object) });
+    // Nothing changed, so the roster is left alone and no update is sent.
+    expect(updateTeam).not.toHaveBeenCalled();
   });
 
   it("takes any color from the custom picker", async () => {
@@ -222,7 +247,6 @@ describe("team colors in the editor", () => {
 
   it("creates a new team under the id whose automatic colors it showed", async () => {
     show();
-    fireEvent.click(screen.getByTestId("custom-team-regenerate-defaults-button"));
     const shown = within(screen.getByTestId("team-colors-section"))
       .getAllByRole<HTMLInputElement>("radio")
       .filter((radio) => radio.checked)
@@ -237,7 +261,8 @@ describe("team colors in the editor", () => {
   it("keeps picked colors when a random team is generated", async () => {
     show();
     fireEvent.click(swatch("main", "Pink"));
-    fireEvent.click(screen.getByTestId("custom-team-regenerate-defaults-button"));
+    openPart("name");
+    click("custom-team-regenerate-defaults-button");
     await save();
     expect(createTeam.mock.calls[0][0].colors.primary).toBe("#e45c96");
   });

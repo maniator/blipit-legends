@@ -5,6 +5,15 @@ import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
 
+const noLongDashes = [
+  "Literal[value=/[^—]—|—[^—]/]",
+  "TemplateElement[value.raw=/—/]",
+  "JSXText[value=/\\S\\s*—|—\\s*\\S/]",
+].map((text) => ({
+  selector: `${text}:not(CallExpression[callee.object.name=/^(appLog|log|console)$/] *, TaggedTemplateExpression *)`,
+  message: "Players read this: use a period, comma or colon instead of a long dash.",
+}));
+
 export default tseslint.config(
   // Ignore generated and dependency directories
   { ignores: ["dist/**", "node_modules/**", ".vite/**"] },
@@ -79,6 +88,26 @@ export default tseslint.config(
             },
           ],
         },
+      ],
+    },
+  },
+
+  // Players read no long dashes: a period, comma or colon does it. A lone one marks an empty
+  // cell, and the developers' log is not for players.
+  {
+    files: ["src/**/*.{ts,tsx}", "packages/**/*.{ts,tsx,mts}", "e2e/**/*.ts"],
+    ignores: [
+      "**/*.test.{ts,tsx}",
+      "**/*.spec.ts",
+      "**/*.manual.ts",
+      "src/test/**",
+      "src/sw.ts",
+      "src/features/broadcast/booth/voice/**",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...noLongDashes,
       ],
     },
   },
@@ -178,6 +207,7 @@ export default tseslint.config(
           selector: "BinaryExpression[operator='**']",
           message: "Browsers may differ in the last digit of **. Multiply, or use ../math.",
         },
+        ...noLongDashes,
       ],
       "no-console": "error",
     },
@@ -242,6 +272,7 @@ export default tseslint.config(
           selector: "ImportExpression, TSImportType",
           message: "Import at the top of the file, where the import rules can see it.",
         },
+        ...noLongDashes,
       ],
       "no-restricted-globals": [
         "error",

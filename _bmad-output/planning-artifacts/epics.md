@@ -245,6 +245,18 @@ The owner on 2026-12-22 asked for the proper hand grip for every pitch type, and
 - **Done when:** Each of the seven pitches is held as in reference photos. The ball in 3D slows down in the air, falls and bends as a real one does, from the hand to the glove, and never changes where or when the engine says that it arrives. The owner has seen a video.
 - **In parts:** 3D first, from the numbers the new engine has now. Speed lost on the way to the plate and on throws comes into the engine's own record after 18.18.
 
+### Story 12.30: Every pitcher has a form of his own
+
+The owner on 2026-12-22 asked for pitchers who don't all throw alike, and said "Yes!" to the plan.
+
+- **Done when:** Pitchers differ in windup, arm slot and follow-through, and each keeps his own form in every game. It is only a look: the engine's pitches don't change. The owner has seen a clip with several forms side by side before the rest is built.
+
+### Story 12.31: Runners stay on their base
+
+The owner on 2026-12-22 saw a runner stand past second base on a double, while a fielder there had the ball (seed 1enoqpm, bottom of the 7th). Only the 3D picture was wrong.
+
+- **Done when:** Nobody stands off a base while a fielder there has the ball, unless he is getting back or being tagged. A test checks it over whole games, the reported play among them.
+
 ### Story 12.21: The league mark on every uniform
 
 The owner asked on 2026-12-22 for the BlipIt mark on every player, the way real players wear a league logo.
@@ -424,6 +436,20 @@ The ball was a plain white sphere that glowed.
 - **Done when:** Up close it is leather with one raised seam and red stitches, and you can see it spin. From far away it can still be followed on a phone. Its size and path stay the same, and nothing more is downloaded.
 - **Pull request:** [#507](https://github.com/gumlark/blipit-legends/pull/507)
 
+### Story 13.20: Signs around the park
+
+The owner on 2026-12-22 wanted signs in the ballpark.
+
+- **Done when:** Signs for Verticopolis and Gumlark, and "Your ad could be here" with an address, stand on the outfield wall, beside the first-base dugout and behind home plate. The board behind the plate changes every half inning, and a replay keeps the sign that the play had. Nothing extra is downloaded.
+- **Pull request:** [#522](https://github.com/gumlark/blipit-legends/pull/522)
+
+### Story 13.21: Ads that move on the big screen
+
+The owner on 2026-12-22 asked for animated ads on the big screen, to go with the spoken commercials.
+
+- **Done when:** Each commercial has a picture of about ten seconds on the big screen, in time with the words. It gives way to replays, the score and the game. The owner has seen one from a stadium seat with sound first.
+- **Depends on:** 14.20
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.
@@ -564,6 +590,47 @@ The owner on 2026-12-22: "I should be able to hear things on the field as well i
 The owner on 2026-12-22, about how YouTube opens a small window when you switch tabs in Chrome: "if we can as well".
 
 - **Done when:** In Chrome and Edge on a computer, leaving the tab during a 3D game on TV opens the small window by itself, once the browser allows it for the site. The TV sound counts as media for the browser, as radio already does. Browsers without it keep today's button.
+
+### Story 14.20: Joke commercials between innings
+
+The owner on 2026-12-22: Walt and Jim read joke commercials for made-up sponsors, Verticopolis and Gumlark.
+
+- **Done when:** About two are heard in a game, never the same one twice, on TV, radio and in Classic. In a stadium seat without announcers they come over the park's loudspeakers. None play at Fast or in the seventh-inning stretch, and skipping cuts them off. Only the games that play them download them.
+- **Pull request:** [#522](https://github.com/gumlark/blipit-legends/pull/522)
+
+### Story 14.21: A sponsored play of the game
+
+The owner on 2026-12-22 wanted a "Play of the game" with a made-up sponsor.
+
+- **Done when:** After the final out, the biggest play of the game comes back as a replay with the sponsor's name, and one press skips it. It never plays before the result is shown. The owner has seen a picture first.
+- **Depends on:** 13.21
+
+### Story 14.22: Promos for shows that do not exist
+
+The owner on 2026-12-22 wanted the announcers to promote made-up TV and radio shows, "8 Eastern 5 Pacific".
+
+- **Done when:** About six recorded promos share the breaks with the commercials of 14.20, under the same rules. No real show or station is named. The owner has read the scripts before they are recorded.
+- **Depends on:** 14.20
+
+### Story 14.23: Small promos in the corner of the TV picture
+
+The owner on 2026-12-22, as on real television: a small promo for a made-up show now and then in a corner.
+
+- **Done when:** In the TV view, a small promo shows for a moment in a quiet spell. It never covers the ball, the score, a decision or the controls, also on a phone, and it doesn't show on radio or from a seat. The owner has seen pictures first.
+- **Depends on:** 14.22 for the shows, and 13.21
+
+### Story 14.24: The weather on the title card and the big screen
+
+The owner on 2026-12-22 wanted to see the weather at the start of a game.
+
+- **Done when:** The opening title card and the big screen show the weather that the game is played in, the same as in the stats under the picture. The owner has seen pictures first.
+
+### Story 14.25: More to hear in the stadium seat between innings
+
+From the owner's wish of 2026-12-22 for a livelier park between innings.
+
+- **Done when:** From a stadium seat, breaks have more shows and the park calls for noise at big moments. The owner has heard a clip first. It stops when the game goes on.
+- **Depends on:** 14.20
 
 ## Epic 15: 3D that is fast, stable and tested
 
@@ -952,7 +1019,7 @@ Last story of the epic, right after 18.18.
 
 ### Story 18.19: Finer running, fielding and scoring
 
-LATER. Leftovers of 18.2 and 18.3: height changes reach (FR-11), longer rundowns, a pitcher covering home on a wild pitch, slow rollers, a double given when the throw went elsewhere, no save for a reliever who gets the last outs of a small lead, throws to first, pitchers with their own mix of pitches.
+LATER. Leftovers of 18.2 and 18.3: height changes reach (FR-11), a pitcher covering home on a wild pitch, slow rollers, a double given when the throw went elsewhere, no save for a reliever who gets the last outs of a small lead, throws to first, pitchers with their own mix of pitches.
 
 - **Done when:** Each has a scene, and 18.12's ranges still hold.
 - **Depends on:** 18.12, and 23.4 for height
@@ -991,6 +1058,13 @@ The owner wanted a faster pitch to come off the bat harder, and more kinds of pi
 
 - **Done when:** Sinker, cutter and splitter join the four kinds there were. Every pitcher has three to six of them that stay his. The play-by-play, 3D and the announcers' script name them. Older saves still open, and the check against the majors passes.
 - **Pull request:** [#502](https://github.com/gumlark/blipit-legends/pull/502)
+
+### Story 18.25: Real rundowns
+
+The owner on 2026-12-22: "Ya a rundown would be cool too." Today a runner who is caught between bases is chased once, with one throw at most.
+
+- **Done when:** A rundown can have several throws back and forth, ends in an out, a safe return or an error, and is about as common as in the majors. The play-by-play and the scorer's numbers name every fielder who threw. 3D draws it as the engine recorded it, with the movement work. 18.12's ranges still hold.
+- **Depends on:** 18.7 and 18.12
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -1238,6 +1312,12 @@ The owner on 2026-12-22, watching in 3D: "There was an error, how do I see that 
 - **Done when:** In 3D, the stats under the picture start with the score by inning, with runs, hits and errors, and the weather. Under each team's batting stats, a line names the fielders who made errors, with a number for more than one, and there is no line without errors. New league box scores have the same line. A last half inning that the home team didn't need shows an X, not a 0. Nothing is shown before the play is over on screen.
 - **Not in this story:** errors in career stats, and the names for league games that finished before it.
 
+### Story 19.41: Each game has its own time of day
+
+The owner on 2026-12-22: the time of day should belong to the game, not to a setting ("Perfect" to this plan).
+
+- **Done when:** A league's schedule says when each game is played, an exhibition game asks before the start, and the setting is gone. A saved game keeps its time, and older saves and leagues open with a sensible one. 3D, the title card and the schedule agree. The owner has seen pictures first.
+
 ### Story 19.32: More player names
 
 A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.
@@ -1421,6 +1501,12 @@ The owner on 2026-12-22 found the team editor in need of "a wizard or tabbed som
 
 - **Done when:** A new team takes three steps, and "Fill the rest" can finish it. A saved team has one page for its look, lineup, bench and pitchers, and its name can be changed. Viewing or editing a player always shows them in 3D with their own face and number, and something sensible shows while that loads or where 3D can't run. Every error leads to the place to fix. A designer, an accessibility reviewer and new players who haven't seen the design have tried the built version, and what they found is fixed.
 - **Depends on:** 12.23
+
+### Story 21.17: No long dashes in what players read
+
+Agreed with the owner on 2026-12-22.
+
+- **Done when:** The play-by-play and the other sentences that players read have no long dashes. A dash that stands for "nothing" in a stats table can stay.
 
 ## Epic 22: Project tools and older open work
 
@@ -1737,3 +1823,16 @@ The owner on 2026-12-22: "should we remove some things that were needed in class
 
 - **Done when:** The play-by-play has a line for each play, by name, also after a reload, and a button for every pitch and manager's decision. The Hit Log is gone, the umpires are folded, and player details show only for a picked batter. In 3D all of it is one closed line under the picture, and screen readers hear each play's result in both views, never before it is shown.
 - **Pull request:** [#491](https://github.com/maniator/blipit-legends/pull/491)
+
+### Story 24.6: Rename a saved team and its players
+
+Every field of a saved team was locked, so a typo in a name stayed for good. The owner on 2026-12-22 chose "Names yes, ratings stay locked".
+
+- **Done when:** A saved team's name, city and short name and its players' names can be changed, and the new names show in the career pages. Ratings stay locked. A team in a running season keeps its names until the season is over, and the page says so.
+
+### Story 24.7: One standard for windows and buttons
+
+The browser's own question boxes, and buttons that swap sides from screen to screen, made testers unsure what a tap would do.
+
+- **Done when:** `docs/windows-and-buttons.md` holds the rules shared with the studio's other games, and deleting a team or save and leaving the team editor with unsaved changes ask in the game's own window, which follows them.
+- **Left:** The leagues pages and the question before the oldest save is replaced still use the browser's box.

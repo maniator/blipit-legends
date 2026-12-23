@@ -108,7 +108,7 @@ export function parseExportedCustomTeams(json: string): ExportedCustomTeams {
   const expectedBundleSig = fnv1a(TEAMS_EXPORT_KEY + JSON.stringify(obj["payload"]));
   if (typeof obj["sig"] !== "string" || obj["sig"] !== expectedBundleSig)
     throw new Error(
-      "Teams signature mismatch — file may be corrupted or not a valid BlipIt Baseball Legends teams export",
+      "Teams signature mismatch. The file may be corrupted or not a valid BlipIt Baseball Legends teams export",
     );
 
   // ── 2. Per-player signatures ───────────────────────────────────────────────
@@ -117,11 +117,11 @@ export function parseExportedCustomTeams(json: string): ExportedCustomTeams {
     (["lineup", "bench", "pitchers"] as const).forEach((slot) => {
       const slotValue = roster[slot] ?? [];
       if (!Array.isArray(slotValue)) {
-        throw new Error(`Team[${ti}] roster.${slot} is not an array — file may be malformed`);
+        throw new Error(`Team[${ti}] roster.${slot} is not an array. The file may be malformed`);
       }
       (slotValue as unknown[]).forEach((rawPlayer, pi) => {
         if (!rawPlayer || typeof rawPlayer !== "object") {
-          throw new Error(`Team[${ti}] ${slot}[${pi}] is not an object — file may be malformed`);
+          throw new Error(`Team[${ti}] ${slot}[${pi}] is not an object. The file may be malformed`);
         }
         const p = rawPlayer as Record<string, unknown>;
         if (typeof p["id"] !== "string" || !p["id"])
@@ -130,7 +130,7 @@ export function parseExportedCustomTeams(json: string): ExportedCustomTeams {
           throw new Error(`Team[${ti}] ${slot}[${pi}] missing required field: name`);
         if (typeof p["role"] !== "string" || !["batter", "pitcher"].includes(p["role"]))
           throw new Error(
-            `Team[${ti}] ${slot}[${pi}] invalid role "${p["role"]}" — must be "batter" or "pitcher"`,
+            `Team[${ti}] ${slot}[${pi}] invalid role "${p["role"]}". It must be "batter" or "pitcher"`,
           );
         if (p["role"] === "batter" && (!p["batting"] || typeof p["batting"] !== "object"))
           throw new Error(`Team[${ti}] ${slot}[${pi}] missing required field: batting`);
@@ -141,8 +141,7 @@ export function parseExportedCustomTeams(json: string): ExportedCustomTeams {
         // and bench must not contain pitchers.
         if (slot === "pitchers" && p["role"] !== "pitcher") {
           throw new Error(
-            `Team[${ti}] pitchers[${pi}] must have role "pitcher" — ` +
-              `got "${String(p["role"])}"`,
+            `Team[${ti}] pitchers[${pi}] must have role "pitcher", ` + `got "${String(p["role"])}"`,
           );
         }
         if ((slot === "lineup" || slot === "bench") && p["role"] === "pitcher") {
@@ -155,8 +154,8 @@ export function parseExportedCustomTeams(json: string): ExportedCustomTeams {
         const expectedPlayerSig = buildPlayerSig(player);
         if (player.sig !== expectedPlayerSig) {
           throw new Error(
-            `Team[${ti}] ${slot}[${pi}] player signature mismatch — ` +
-              `player data may have been tampered with after export`,
+            `Team[${ti}] ${slot}[${pi}] player signature mismatch. ` +
+              `The player data may have been tampered with after export`,
           );
         }
       });

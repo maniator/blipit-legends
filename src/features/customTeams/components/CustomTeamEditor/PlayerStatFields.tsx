@@ -20,6 +20,7 @@ import {
 import {
   FieldHint,
   IdentityLockHint,
+  LockedBar,
   StaminaSectionDivider,
   StaminaSectionLabel,
   StatBudgetRow,
@@ -32,7 +33,7 @@ import {
 
 type Props = {
   player: EditorPlayer;
-  /** When true, stat sliders are disabled — stats are immutable after player creation. */
+  /** Main ratings can't change after a player is saved, so they show as plain bars. */
   isExistingPlayer?: boolean;
   onChange: (patch: EditorPlayerPatch) => void;
 };
@@ -65,6 +66,8 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
   const shouldShowOverCapWarning = canFix && overCap;
   const keepsGivenGlove = hitter !== null && !overCap && total > cap;
   const fieldingLimit = hitter && maxFielding(hitter.stats, hitter.given);
+  const glovePoints =
+    hitter && hitterStatTotal(hitter.stats) - hitterStatTotal({ ...hitter.stats, fielding: 0 });
   const losesGivenGlove =
     hitter !== null &&
     fieldingLimit === hitter.given &&
@@ -81,26 +84,30 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
     htmlFor: string,
     toPatch: (n: number) => EditorPlayerPatch,
     locked: boolean,
-  ) => (
-    <StatRow key={`stat-${htmlFor}`} $locked={locked}>
-      <StatLabel htmlFor={htmlFor}>{label}</StatLabel>
-      <StatInput
-        id={htmlFor}
-        type="range"
-        min={0}
-        max={100}
-        value={val}
-        disabled={locked}
-        aria-describedby={htmlFor === fieldingId && !isPitcher ? totalId : undefined}
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-          // Guard in addition to `disabled` — jsdom fires change events on disabled
-          // elements via fireEvent, so the explicit check keeps tests meaningful.
-          if (!locked) onChange(toPatch(Number(e.target.value)));
-        }}
-      />
-      <StatValue>{val}</StatValue>
-    </StatRow>
-  );
+  ) =>
+    locked ? (
+      <StatRow key={`stat-${htmlFor}`} data-testid={`locked-${label.toLowerCase()}`}>
+        <StatLabel as="span">{label}</StatLabel>
+        <LockedBar aria-hidden="true" $value={val} />
+        <StatValue>{val}</StatValue>
+      </StatRow>
+    ) : (
+      <StatRow key={`stat-${htmlFor}`}>
+        <StatLabel htmlFor={htmlFor}>{label}</StatLabel>
+        <StatInput
+          id={htmlFor}
+          type="range"
+          min={0}
+          max={100}
+          value={val}
+          aria-describedby={htmlFor === fieldingId && !isPitcher ? totalId : undefined}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            onChange(toPatch(Number(e.target.value)))
+          }
+        />
+        <StatValue>{val}</StatValue>
+      </StatRow>
+    );
 
   const statRow = (
     label: string,
@@ -116,6 +123,17 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
     htmlFor: string,
     toPatch: (n: number) => EditorPlayerPatch,
   ) => renderRow(label, val, htmlFor, toPatch, false);
+
+  const fieldingRow = renderRow("Fielding", fielding, fieldingId, (n) => ({ fielding: n }), false);
+  const fieldingHint = (
+    <FieldHint>
+      {isEstimate && "Fielding is estimated for this player. Move the slider to change it. "}
+      {isPitcher ? "Fielding doesn't count toward the total. " : "2 points of fielding use 1. "}
+      It matters most at shortstop, third and second, and not at all for a DH.
+      {losesGivenGlove &&
+        ` They started with ${hitter.given}. Once you save a lower number, you can't go back to it.`}
+    </FieldHint>
+  );
 
   return (
     <>
@@ -133,24 +151,28 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
             }))}
             {statRow("Power", asBatter?.power ?? 0, `power-${player.id}`, (n) => ({ power: n }))}
             {statRow("Speed", asBatter?.speed ?? 0, `speed-${player.id}`, (n) => ({ speed: n }))}
+            {fieldingRow}
           </>
         )}
       </StatsGrid>
       <StatBudgetRow id={totalId} aria-live="polite" $overCap={shouldShowOverCapWarning}>
         {shouldShowOverCapWarning && <Icon name="warning" />}
         {shouldShowOverCapWarning
-          ? ` ${total} / ${cap} — ${total - cap} over cap`
-          : `Total: ${total} / ${cap}`}
+          ? ` ${total} / ${cap} (${total - cap} over cap)`
+          : glovePoints === null
+            ? `Total: ${total} / ${cap}`
+            : `Total: ${total - glovePoints} + ${glovePoints} for fielding = ${total} / ${cap}`}
         {shouldShowOverCapWarning &&
           fieldingLimit !== null &&
           `. Fielding can go up to ${fieldingLimit}.`}
-        {keepsGivenGlove && ". That's allowed: it's the glove they started with."}
+        {keepsGivenGlove && ". That's allowed, because they came with this fielding."}
       </StatBudgetRow>
-      {isExistingPlayer && (
-        <IdentityLockHint>
-          Core stats are locked after creation. Stamina and fielding can still be adjusted.
-        </IdentityLockHint>
-      )}
+      <IdentityLockHint>
+        {isExistingPlayer
+          ? "Main ratings are locked. Stamina and fielding can still change."
+          : "Once you save the team, main ratings are locked. Stamina and fielding can still change."}
+      </IdentityLockHint>
+      {!isPitcher && fieldingHint}
       <StaminaSectionDivider />
       <StaminaSectionLabel>Durability</StaminaSectionLabel>
       {isPitcher
@@ -166,18 +188,18 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
             `batting-stamina-${player.id}`,
             (n) => ({ stamina: n }),
           )}
-      <StaminaSectionDivider />
-      <StaminaSectionLabel>In the field</StaminaSectionLabel>
-      {renderRow("Fielding", fielding, fieldingId, (n) => ({ fielding: n }), false)}
+      {isPitcher && (
+        <>
+          <StaminaSectionDivider />
+          <StaminaSectionLabel>In the field</StaminaSectionLabel>
+          {fieldingRow}
+          {fieldingHint}
+        </>
+      )}
       <FieldHint>
-        {isEstimate && "Estimated for this player. Move the slider to change it. "}
-        Higher means more range and fewer errors. It matters most at shortstop, third and second,
-        and not at all for a DH.{" "}
-        {isPitcher
-          ? "It doesn't count toward the cap."
-          : "Every 2 points use 1 point of the total above."}
-        {losesGivenGlove &&
-          ` They started with ${hitter.given}. Once you save a lower number, you can't go back to it.`}
+        <a href="/help/teams/#what-each-stat-does" target="_blank" rel="noreferrer">
+          What each stat does (new tab)
+        </a>
       </FieldHint>
     </>
   );

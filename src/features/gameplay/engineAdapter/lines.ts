@@ -54,24 +54,24 @@ const runsLine = (runs: number): string[] =>
 
 const countLine = ({ call, over, pitch, bunt }: Play, before: State): string | null => {
   if (!pitch) return null;
-  const say = (text: string) => `${pitchName(pitch.flight.kind)} — ${text}`;
+  const say = (text: string) => `${pitchName(pitch.flight.kind)}, ${text}`;
   const strike = before.strikes + 1;
   const struckOut = over.ruling.batter === "strikeout";
   const safeAnyway = struckOut && !over.ruling.outs.some((out) => out.id === over.batter);
   switch (call) {
     case "ball":
-      return say(before.balls === 3 ? "ball four — take your base!" : `ball ${before.balls + 1}.`);
+      return say(before.balls === 3 ? "ball four. Take your base!" : `ball ${before.balls + 1}.`);
     case "hitBatter":
       return say("hits the batter. Take your base!");
     case "calledStrike":
     case "swingingStrike": {
-      const how = call === "calledStrike" ? "called strike" : "swing and a miss — strike";
+      const how = call === "calledStrike" ? "called strike" : "swing and a miss. Strike";
       if (safeAnyway) return say(`${how} three, but the ball gets away! The batter is safe.`);
       return say(struckOut ? `${how} three! He's out!` : `${how} ${strike}.`);
     }
     case "foul":
-      if (struckOut && bunt) return say("bunted foul — strike three! He's out!");
-      return say(strike > 2 ? "foul ball — count stays." : `foul ball — strike ${strike}.`);
+      if (struckOut && bunt) return say("bunted foul. Strike three! He's out!");
+      return say(strike > 2 ? "foul ball. The count stays." : `foul ball. Strike ${strike}.`);
     default:
       return null;
   }
@@ -178,7 +178,7 @@ const hitLine = (play: Play, before: State, hit: Exclude<Hit, Hit.Walk>): string
 };
 
 const catchLine = (play: Play, before: State): string => {
-  if (play.bunt) return "Bunt popped up — out!";
+  if (play.bunt) return "Bunt popped up. Out!";
   if (play.over.robbed) return "Up over the wall, and a home run is taken away!";
   if (play.over.ruling.outs.some(({ how }) => how === "infieldFly"))
     return "Pop-up on the infield. Infield fly rule, the batter is out.";
@@ -266,7 +266,7 @@ const caughtLines = (play: Play, before: State): string[] => {
   const lines = [catchLine(play, before)];
   const from = (id: string | undefined) => (id ? startOf(before, play, id) : null);
   const sacrifice = ruling.batter === "sacrificeFly" && ruling.runs.some((r) => from(r.id) === 2);
-  if (sacrifice) lines.push("Runner tags up from third — sacrifice fly! One run scores.");
+  if (sacrifice) lines.push("Runner tags up from third. Sacrifice fly! One run scores.");
   lines.push(...runsLine(ruling.runs.length - (sacrifice ? 1 : 0)));
   // With two outs the runners go on contact, and the catch ends the half before they get anywhere.
   const third = before.outs + ruling.outs.length >= 3 ? undefined : ruling.bases[2]?.id;
@@ -295,29 +295,29 @@ const groundLines = (play: Play, before: State): string[] => {
   }
   const doublePlay = () => {
     if (bunt) return "Bunted into a double play!";
-    if (!grounded) return `${late} — double play!`;
+    if (!grounded) return `${late}. Double play!`;
     return dive
       ? `Diving stop by ${who}! They turn the double play!`
       : `${start}. ${Who} starts it... double play!`;
   };
   if (outs.length >= 2) return [doublePlay(), ...runs, ...errors];
   const choice = () => {
-    if (bunt) return "Fielder's choice! Lead runner thrown out — batter reaches first safely.";
+    if (bunt) return "Fielder's choice! Lead runner thrown out, batter reaches first safely.";
     const at = outs[0]?.at;
-    if (!grounded) return `${late}${at ? ` at ${BAGS[at - 1]}` : ""} — fielder's choice.`;
+    if (!grounded) return `${late}${at ? ` at ${BAGS[at - 1]}` : ""}, fielder's choice.`;
     return at
       ? `${start}. ${Who} gets the runner at ${BAGS[at - 1]}, fielder's choice.`
       : `${start}. ${Who} gets the runner, fielder's choice.`;
   };
   if (ruling.batter === "fieldersChoice") {
-    const allSafe = "Fielder's choice — everyone is safe!";
+    const allSafe = "Fielder's choice, and everyone is safe!";
     return [outs.length > 0 ? choice() : allSafe, ...runs, ...errors];
   }
   if (ruling.batter === "sacrificeBunt")
     return ["Sacrifice bunt! Runner(s) advance.", ...runs, ...errors];
   const first = () => {
-    if (bunt) return "Bunt fielded — out at first.";
-    if (!grounded) return `${late} — out at first.`;
+    if (bunt) return "Bunt fielded, out at first.";
+    if (!grounded) return `${late}. Out at first.`;
     if (outs[0]?.how === "tag")
       return `${start}. ${Who} takes care of it, and the batter is tagged out.`;
     if (dive) return `Diving stop by ${who}! The throw... out at first!`;
@@ -421,10 +421,10 @@ const changeReason = (
       return "pitcher fatigue becoming a concern";
     return view.inning >= 7 ? "looking fresh arm late in the game" : "looking for a fresh arm";
   }
-  if (edge(view, side, change.in).pct > 0) return "pinch hitter — platoon edge";
+  if (edge(view, side, change.in).pct > 0) return "pinch hitter with the platoon edge";
   return (view.resolvedMods[side][change.in]?.contactMod ?? 0) > 0
-    ? "pinch hitter — strong contact bat"
-    : "pinch hitter — best available";
+    ? "pinch hitter with a strong contact bat"
+    : "best pinch hitter available";
 };
 
 /** `view` is the game just before the change. */
@@ -444,7 +444,7 @@ export const changeLine = (change: EventOf<"changed">, view: State, quickHook: n
 export const styleLine = (view: State, side: Side, style: Strategy, sent: boolean): string => {
   const batter = nameOf(view, side, view.lineupOrder[side][view.batterIndex[side]]);
   return sent
-    ? `${view.teamLabels[side]} manager: Pinch hitter in — playing ${style} strategy.`
+    ? `${view.teamLabels[side]} manager: Pinch hitter in, playing ${style} strategy.`
     : `${view.teamLabels[side]} manager: ${batter} hits with the ${style} strategy.`;
 };
 
@@ -463,7 +463,7 @@ export const computerLine = (
     case "bunt":
       return said("sacrifice bunt in close late game");
     case "intentionalWalk":
-      return said("intentional walk — set up the force out");
+      return said("intentional walk to set up the force out");
     case "pinchHitter": {
       const { send } = value as { send: string };
       const { hand, pct } = edge(view, seat.side, send);
