@@ -11,6 +11,7 @@ import {
 } from "@feat/gameplay/context/newEngine";
 import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
+import { keepGameWhenAsked } from "@shared/utils/keepGame";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
@@ -82,13 +83,15 @@ export const useNewGameKeeper = (
 
   /** Notes where the game stands in the browser's own storage, which is written at once. */
   const notePosition = React.useCallback(
-    (now: NewGame) => {
+    (now: NewGame): boolean | void => {
       const position = keeperOf(now)?.position(now, labelsOf(now));
       if (!position) return;
       const { seasonGameId } = position.setup;
       if (seasonGameId) {
-        writeSeasonGameProgress({ ...position, setup: { ...position.setup, seasonGameId } });
-      } else keepLeftGame(position);
+        const setup = { ...position.setup, seasonGameId };
+        return writeSeasonGameProgress({ ...position, setup });
+      }
+      return keepLeftGame(position);
     },
     [keeperOf, labelsOf],
   );
@@ -127,14 +130,27 @@ export const useNewGameKeeper = (
       notePosition(now);
       void keeper.flush();
     };
+    const keepWhenAsked = async () => {
+      const now = gameRef.current;
+      if (!now || now.view.gameOver) return;
+      const keeper = keeperOf(now);
+      // Its save was deleted, or never came about.
+      if (!keeper || keeper.isGone()) return false;
+      const isNoted = notePosition(now);
+      const isStored = await keeper.flush();
+      // Either of the two brings the game back at this pitch.
+      return isNoted || isStored;
+    };
     const latestOpening = opening;
     const keepIfHidden = () => {
       if (document.visibilityState === "hidden") keepPosition();
     };
     window.addEventListener("pagehide", keepPosition);
+    const stopKeeping = keepGameWhenAsked(keepWhenAsked);
     document.addEventListener("visibilitychange", keepIfHidden);
     return () => {
       window.removeEventListener("pagehide", keepPosition);
+      stopKeeping();
       document.removeEventListener("visibilitychange", keepIfHidden);
       keepPosition();
       latestOpening.current++;

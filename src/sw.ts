@@ -2,6 +2,7 @@
 
 import { BOOTH_CACHE, CODE_CACHE, MEDIA_CACHE } from "@feat/broadcast/offline/cacheNames";
 import { neverAPage } from "@feat/broadcast/offline/isPage";
+import { WHATS_NEW } from "@feat/help/helpAddress";
 import { isGamePath } from "@shared/utils/gamePath";
 import { createLogger } from "@shared/utils/logger";
 import { NOT_PAGES } from "@shared/utils/notPages";
@@ -9,6 +10,7 @@ import { clientsClaim } from "workbox-core";
 import {
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
+  matchPrecache,
   precacheAndRoute,
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
@@ -32,6 +34,21 @@ self.addEventListener("message", (event) => {
     me.waitUntil(self.skipWaiting());
   }
 });
+
+// ---------------------------------------------------------------------------
+// "What's new" in the help comes from the server when there is a connection: the
+// notice of a new version links to it, and the copy saved here is from the old one.
+// ---------------------------------------------------------------------------
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && url.pathname === WHATS_NEW,
+  async ({ request }) => {
+    const saved = () => matchPrecache(`${WHATS_NEW}index.html`);
+    const online = await fetch(request, { signal: AbortSignal.timeout(4000) }).catch(
+      () => undefined,
+    );
+    return (online?.ok ? online : await saved()) ?? Response.error();
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Precache all build output entries injected by vite-plugin-pwa and wire up
