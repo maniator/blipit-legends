@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 
 import { version } from "../package.json";
 
-/** A commit on `production` names the one it puts live (put-live.yml). */
+/** A commit on `production` names the one it puts live (release.yml). */
 const nameOf = (sha: string, message: string): string =>
   (/^Live: ([\da-f]{7})\b/.exec(message)?.[1] ?? sha).slice(0, 7);
 

@@ -1,0 +1,21 @@
+---
+// Every release in CHANGELOG.md, newest first.
+import { releasesIn } from "../../../scripts/release";
+
+import changelog from "../../../CHANGELOG.md?raw";
+
+const releases = releasesIn(changelog);
+---
+
+{
+  releases.map(({ version, notes }) => (
+    <section>
+      <h2 id={version}>{version}</h2>
+      <ul>
+        {notes.map((note) => (
+          <li>{note}</li>
+        ))}
+      </ul>
+    </section>
+  ))
+}

@@ -192,6 +192,11 @@ describe("HomeScreen", () => {
     expect(screen.queryByText(/created by/i)).toBeNull();
   });
 
+  it("shows which version is running", () => {
+    render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
+    expect(screen.getByTestId("home-version")).toHaveTextContent(/^Version \S+/);
+  });
+
   it("always shows the League Mode teaser", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
     expect(screen.getByTestId("league-play-teaser")).toBeInTheDocument();

@@ -1,6 +1,6 @@
 {
   "name": "blipit-legends",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "Naftali Lubin <naftalilubin@gmail.com>",
   "license": "GPL-3.0-only",
   "packageManager": "yarn@4.13.0",
@@ -29,6 +29,8 @@
     "check:circular-deps": "madge --circular --extensions ts,tsx --ts-config tsconfig.json src packages/engine/src packages/league/src packages/scene3d/src",
     "packages:check": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck test",
     "prepare": "husky",
+    "release": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release.ts cut",
+    "release:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release.ts check",
     "test": "vitest run --reporter=verbose",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "yarn build && playwright test",

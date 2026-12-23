@@ -269,6 +269,8 @@ export const theme = {
     countdownLabel: "52px",
     /** Bottom-safe-area offset used in page/home containers to clear the nav bar. */
     bottomBar: "80px",
+    /** The same, with room for the notice of a new version while it is open (UpdateBanner). */
+    bottomRoom: "calc(80px + var(--update-notice-height, 0px))",
     /** Height of the volume bar at the bottom of every page outside a game. */
     volumeBar: "44px",
     strategyPicker: "480px",
