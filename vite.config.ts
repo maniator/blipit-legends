@@ -7,7 +7,12 @@ import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
 import { offlineList } from "./scripts/broadcast/offlineList";
+import { buildStamp } from "./scripts/buildStamp";
 import { LongestFirst } from "./scripts/longestFirst";
+
+// Vite puts these into the game's code and into index.html.
+process.env.VITE_APP_VERSION = buildStamp.version;
+process.env.VITE_APP_SHA = buildStamp.sha;
 
 /** Serves the built help pages in `vite dev`, which otherwise ignores folders in `public/`. */
 const helpPagesInDev = (): Plugin => ({
@@ -24,6 +29,19 @@ const helpPagesInDev = (): Plugin => ({
         req.url = page;
       }
       next();
+    });
+  },
+});
+
+/** Lets anyone see which release an address serves. */
+const versionFile = (): Plugin => ({
+  name: "version-file",
+  apply: "build",
+  generateBundle() {
+    this.emitFile({
+      type: "asset",
+      fileName: "version.json",
+      source: `${JSON.stringify(buildStamp)}\n`,
     });
   },
 });
@@ -97,6 +115,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     helpPagesInDev(),
     publicFiles(),
+    versionFile(),
     offlineList(path.resolve(__dirname, "dist")),
     VitePWA({
       strategies: "injectManifest",

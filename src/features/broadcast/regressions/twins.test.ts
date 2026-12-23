@@ -39,6 +39,7 @@ it.each([
         const people = script.actors.filter(
           (a) =>
             a.team === team &&
+            a.visible[1] > 0 &&
             !/^(coach|exit)_/.test(a.role) &&
             !isPenCatcher(a.role) &&
             // With this many players, those without a name have to share a face with somebody.

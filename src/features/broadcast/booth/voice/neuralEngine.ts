@@ -14,6 +14,7 @@ export interface NeuralOptions extends Omit<SynthPoolOptions, "onFailure" | "onC
   /**
    * Called once if this device cannot keep up or the model will not start. `hopeless` means that
    * making speech took longer than saying it, so the next game need not find out again.
+   * It is missing when the voices broke, which says nothing of the device's speed.
    */
   onUnusable: (reason: string, hopeless?: boolean) => void;
   /** Called once, as soon as this device makes speech faster than it is spoken. */

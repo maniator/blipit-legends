@@ -1,6 +1,7 @@
 import type { ArmGoal } from "../arms";
 import type { ArmKey } from "../clip";
 import {
+  gloveArm,
   mixArm,
   mixMoment,
   type Moment,
@@ -10,11 +11,23 @@ import {
   recordedMoment,
   rise,
   throwingWrist,
+  tipped,
 } from "../recorded/fielding";
 import type { Keys } from "../tracks";
 import { lerp, scale } from "../vec";
 import type { AuthoredClip } from "./shared";
-import { at, GATHER, gatherL, gatherR, READY, STAND, standArmL, standArmR } from "./shared";
+import {
+  at,
+  GATHER,
+  gatherL,
+  gatherR,
+  READY,
+  readyArmL,
+  readyArmR,
+  STAND,
+  standArmL,
+  standArmR,
+} from "./shared";
 
 /**
  * Overhand throw shared by infielders, outfielders, the catcher and the pivot: the recorded
@@ -38,6 +51,13 @@ const placed = (row: readonly number[], height = 1): number[] => [
   row[2] * STRIDE + PUSH[1],
   ...row.slice(3),
 ];
+
+/** The recorded man leans toward his arm as he lets go; good throwers lean to the glove side. */
+const OVER = 34;
+/** Degrees the hips and the chest go on down after the ball is gone. */
+const FOLLOW = [8, 14] as const;
+
+const armsFolded = (moment: Moment): Moment => ({ ...moment, armL: readyArmL, armR: readyArmR });
 
 const events = recordedEvents(TAKE);
 const exitOf = () => {
@@ -95,12 +115,14 @@ const playThrow = (t0: number, r: number, end: number): PlayedKeys => {
   ];
   const shape = (recorded: Moment, t: number): Moment => {
     const lifted = rise(t, before(0.42), before(0.32));
+    const over = rise(t, plant - 0.06 * s, r - 0.01) * (1 - rise(t, r + 0.08, r + 0.4));
     const moment: Moment = {
       ...recorded,
+      ...tipped(recorded, OVER * over),
       pelvis: placed(recorded.pelvis),
       footL: placed(recorded.footL, lerp(1, STEP_HEIGHT, 1 - rise(t, plant, r)) * lifted),
       footR: placed(recorded.footR),
-      armL: bentArm(recorded.armL),
+      armL: bentArm(gloveArm(recorded.armL, t, { opens: before(0.35), plant, release: r })),
       armR: throwingWrist(recorded.armR, t - r),
     };
     const joined = 1 - rise(t, t0, before(0.2));
@@ -109,14 +131,31 @@ const playThrow = (t0: number, r: number, end: number): PlayedKeys => {
     }).footL;
     const stepped = { ...moment, footL: [x, moment.footL[1], z, yaw, lift] };
     const joinedUp = mixMoment(stepped, gathered, { body: joined, footL: 0, footR: 0 });
-    const { footL, ...rest } = mixMoment(joinedUp, finish, {
+    // The arms fold in front of the belt first. Straight down from the follow-through they swing wide.
+    const folding = rise(t, r + 0.14, r + 0.42);
+    const folded = mixMoment(joinedUp, armsFolded(joinedUp), { armL: folding, armR: folding });
+    const lowered = rise(t, r + 0.4, end - 0.05);
+    const { footL, ...rest } = mixMoment(folded, finish, {
+      armL: lowered,
+      armR: lowered,
       body: rise(t, r + 0.16, end - 0.05),
       footL: rise(t, land - 0.05, end - 0.02),
       footR: rise(t, r + 0.12, land - 0.04),
     });
     // Squaring up, the front foot turns on its ball.
     const heel = 18 * rise(t, land - 0.08, land) * (1 - rise(t, end - 0.09, end - 0.01));
-    return { ...rest, footL: [...footL.slice(0, 4), Math.max(footL[4], heel)] };
+    const follow = rise(t, r - 0.02, r + 0.22) * (1 - rise(t, r + 0.3, end - 0.02));
+    const bent = (angles: readonly number[], by: number): number[] => [
+      angles[0],
+      angles[1] + by * follow,
+      angles[2],
+    ];
+    return {
+      ...rest,
+      hips: bent(rest.hips, FOLLOW[0]),
+      chest: bent(rest.chest, FOLLOW[1]),
+      footL: [...footL.slice(0, 4), Math.max(footL[4], heel)],
+    };
   };
   // The keys before the first of these belong to whatever comes before the throw.
   return playTake({ take: TAKE, pace, from: t0 + 1 / 60, to: end, shape });

@@ -456,6 +456,8 @@ interface AssembleOptions {
   wait?: number;
 }
 
+/** Seconds between two fielders getting up from the bench. */
+const GETS_UP = 0.7;
 /** Metres within which two hitters on their way are in each other's. */
 const TOO_CLOSE = 1.1;
 /** Longest the next hitter waits for the first one, seconds. */
@@ -513,10 +515,21 @@ export const assemble = (
 
   // With time to get loose, the side in the field doesn't dawdle on the way out.
   const runsOut = BREAKS.has(kind) && pacing === "realistic";
+  // There is no room to pass between the bench and the rail: whoever is nearest to the opening goes first.
+  const fromDoor = ({ team, role }: CastMember): number =>
+    distance(origins.get(role)!.at, wayIn(team!, role)[1]);
+  const inTurn = cast
+    .filter(({ role, team }) => {
+      const origin = origins.get(role);
+      return origin && team !== state.atBat && isInDugout(origin);
+    })
+    .sort((a, b) => fromDoor(a) - fromDoor(b));
   for (const member of cast) {
     const origin = origins.get(member.role);
     const eager = runsOut && member.team !== state.atBat;
+    const turn = eager ? Math.max(0, inTurn.indexOf(member)) * GETS_UP : 0;
     const start =
+      turn +
       vary.range(0.05, kind === "same_batter" || eager ? 0.4 : SET_OFF) * Math.min(1, ready / 5);
     const runner = member.role.startsWith("runner");
     const deadline = Math.max(

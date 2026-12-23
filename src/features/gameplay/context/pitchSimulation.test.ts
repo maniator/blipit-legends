@@ -9,7 +9,7 @@
  *   - Integration: identical inputs always produce identical outputs (determinism)
  */
 
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -393,7 +393,7 @@ describe("resolveBattedBallType", () => {
     });
 
     it("low pitches bring more grounders than high ones", () => {
-      const grounders = (pitchType: PitchType): number =>
+      const grounders = (pitchType: OldPitchType): number =>
         Array.from({ length: 100 }, (_, roll) =>
           resolveBattedBallType(40, roll, { pitchType }),
         ).filter((type) => type.endsWith("grounder")).length;
