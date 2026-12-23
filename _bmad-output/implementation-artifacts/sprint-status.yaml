@@ -234,18 +234,31 @@ development_status:
     description: "Story 12.19: PR 416"
 
   12-20-dives-catches-at-the-wall-and-tag-ups:
-    status: review
-    priority: P1
+    status: done
     description: "Story 12.20: PR 447"
+
+  12-26-pitchers-and-fielders-move-like-the-professionals:
+    status: in-progress
+    priority: P1
+    description: "Story 12.26: PR 488, a draft"
+
+  12-27-nobody-vanishes-between-innings:
+    status: in-progress
+    priority: P1
+    description: "Story 12.27: PR 490, a draft"
+
+  12-28-more-reactions-to-a-hit-by-pitch:
+    status: in-progress
+    priority: P1
+    description: "Story 12.28: PR 505, a draft"
 
   12-21-the-league-mark-on-every-uniform:
     status: done
     description: "Story 12.21: PR 427"
 
   12-22-baseball-pants-that-look-sewn:
-    status: in-progress
-    priority: P1
-    description: "Story 12.22: PR 482, a draft"
+    status: done
+    description: "Story 12.22: PR 482"
 
   epic-12-retrospective:
     status: optional
@@ -325,6 +338,16 @@ development_status:
   13-17-the-station-logo-on-replays-like-real-tv:
     status: done
     description: "Story 13.17: PR 442"
+
+  13-18-full-dugouts-in-replays:
+    status: in-progress
+    priority: P1
+    description: "Story 13.18: PR 501, a draft"
+
+  13-19-a-real-baseball:
+    status: in-progress
+    priority: P1
+    description: "Story 13.19: PR 507, a draft"
 
   epic-13-retrospective:
     status: optional
@@ -568,7 +591,7 @@ development_status:
   17-4-ball-and-strike-challenges:
     status: backlog
     priority: P3
-    description: "LATER: after 18.7, on the new engine. Story 17.4: PR 313 is reference only"
+    description: "LATER: after 18.7, built fresh on the new engine. PR 313 is closed and shows how it worked. Story 17.4"
 
   17-5-challenges-on-outs-at-the-bases:
     status: backlog
@@ -659,7 +682,7 @@ development_status:
   18-18-the-new-engine-becomes-the-default:
     status: in-progress
     priority: P1
-    description: "Story 18.18: Being built. No pull request yet"
+    description: "Story 18.18: PR 506, a draft"
 
   18-19-finer-running-fielding-and-scoring:
     status: backlog
@@ -682,6 +705,11 @@ development_status:
   18-23-how-hard-each-pitch-was:
     status: done
     description: "Story 18.23: PR 471"
+
+  18-24-seven-kinds-of-pitches-and-speed-that-comes-back-off-the-bat:
+    status: in-progress
+    priority: P1
+    description: "Story 18.24: PR 502, a draft"
 
   epic-18-retrospective:
     status: optional
@@ -918,7 +946,7 @@ development_status:
   21-11-the-announcers-call-the-regular-game:
     status: in-progress
     priority: P1
-    description: "Story 21.11: Walt alone first; his partner follows with 14.12's new recordings"
+    description: "Story 21.11: Walt calls the regular game (PR 496). His partner follows with the new recordings of 14.12"
 
   21-12-the-main-theme-plays-on-in-help:
     status: done
@@ -984,9 +1012,8 @@ development_status:
     description: "Story 22.7: PRs 398 and 399"
 
   22-11-3d-players-in-their-own-package:
-    status: in-progress
-    priority: P1
-    description: "Story 22.11: Draft pull request from claude/project-thread-xuxx4n, on top of batch 8 (483)"
+    status: done
+    description: "Story 22.11: PR 484"
 
   22-8-shared-lists-stop-causing-conflicts:
     status: backlog
@@ -1006,16 +1033,16 @@ development_status:
     description: "Story 22.12: PR 481"
 
   22-13-search-engines-find-blipit-and-its-help:
-    status: done
-    description: "Story 22.13: PR 487"
+    status: in-progress
+    priority: P1
+    description: "Story 22.13: PR 487 is in. Left: the owner submits the two site maps in Google Search Console"
 
   22-14-see-which-visits-come-from-search:
     status: done
     description: "Story 22.14: Three charts on the PostHog dashboard, no code"
 
   22-15-run-only-the-checks-a-change-needs:
-    status: review
-    priority: P2
+    status: done
     description: "Story 22.15: PR 495"
 
   22-20-every-build-says-which-release-it-is:
