@@ -6,11 +6,12 @@ import Icon from "@shared/components/Icon";
 
 import type { EditorPlayer } from "./editorState";
 import { positionName } from "./playerConstants";
-import { playerSummary } from "./playerSummary";
+import { isOverCap, playerSummary } from "./playerSummary";
 import {
   CardDetail,
   Chevron,
   DragHandle,
+  Grip,
   OpenRow,
   RowItem,
   RowName,
@@ -53,7 +54,8 @@ const PlayerRow: React.FunctionComponent<Props> = ({
       data-testid="custom-team-player-row"
     >
       <DragHandle type="button" {...attributes} {...listeners} aria-label={`Move ${name}`}>
-        {order ?? "⠿"}
+        <Grip aria-hidden="true">⠿</Grip>
+        {order}
       </DragHandle>
       <OpenRow
         type="button"
@@ -67,7 +69,7 @@ const PlayerRow: React.FunctionComponent<Props> = ({
         </RowPosition>
         <RowName>
           {name}
-          {needsFixing && (
+          {(needsFixing || isOverCap(player)) && (
             <RowProblem>
               {" "}
               <Icon name="warning" />
@@ -77,8 +79,12 @@ const PlayerRow: React.FunctionComponent<Props> = ({
           <CardDetail>{playerSummary(player)}</CardDetail>
         </RowName>
         <RowNumber>
-          {number !== undefined && <SrOnly>number </SrOnly>}
-          {number}
+          {number !== undefined && (
+            <>
+              <SrOnly>number {number}</SrOnly>
+              <span aria-hidden="true">#{number}</span>
+            </>
+          )}
         </RowNumber>
         <Chevron aria-hidden="true">›</Chevron>
       </OpenRow>

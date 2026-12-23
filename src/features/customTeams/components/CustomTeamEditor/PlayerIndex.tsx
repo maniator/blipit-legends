@@ -17,6 +17,9 @@ const LISTS: readonly { section: RosterSection; title: string }[] = [
   { section: "pitchers", title: "Pitchers" },
 ];
 
+const numberText = (number: number | undefined): string =>
+  number === undefined ? "" : `#${number}`;
+
 /** On a desktop, everybody stays beside the open player. */
 export const PlayerIndex: React.FunctionComponent<Props> = ({
   state,
@@ -39,7 +42,7 @@ export const PlayerIndex: React.FunctionComponent<Props> = ({
               >
                 <RowPosition>{position || "–"}</RowPosition>
                 <RowName>{name.trim() || "New player"}</RowName>
-                <RowNumber>{jerseyNumber ?? savedNumbers.get(id)}</RowNumber>
+                <RowNumber>{numberText(jerseyNumber ?? savedNumbers.get(id))}</RowNumber>
               </OpenRow>
             </li>
           ))}

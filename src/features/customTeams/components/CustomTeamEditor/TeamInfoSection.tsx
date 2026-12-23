@@ -6,6 +6,7 @@ import {
   FieldHint,
   FieldLabel,
   FormSection,
+  NumberError,
   TeamInfoGrid,
   TeamInfoSecondRow,
   TextInput,
@@ -16,6 +17,8 @@ type Props = {
   isEditMode: boolean;
   /** Marks empty fields as wrong once the user tried to save. */
   tried: boolean;
+  /** Another team has this name. */
+  isNameTaken: boolean;
   dispatch: React.Dispatch<EditorAction>;
 };
 
@@ -23,10 +26,18 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
   state,
   isEditMode,
   tried,
+  isNameTaken,
   dispatch,
 }) => {
   const cityTrimmed = state.city.trim();
   const nameTrimmed = state.name.trim();
+  const shortLength = state.abbreviation.trim().length;
+  const nameError = tried
+    ? !nameTrimmed
+      ? "Your team needs a name."
+      : isNameTaken && "You already have a team with this name."
+    : "";
+  const shortError = tried && (shortLength < 2 || shortLength > 3) && "Use 2 or 3 letters.";
 
   return (
     <FormSection>
@@ -40,10 +51,12 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
               dispatch({ type: "SET_FIELD", field: "name", value: e.target.value })
             }
             placeholder="e.g. Eagles"
-            aria-invalid={!state.name.trim() && tried ? "true" : undefined}
-            aria-describedby="ct-name-hint"
+            aria-required="true"
+            aria-invalid={nameError ? "true" : undefined}
+            aria-describedby={nameError ? "ct-name-error ct-name-hint" : "ct-name-hint"}
             data-testid="custom-team-name-input"
           />
+          {nameError && <NumberError id="ct-name-error">{nameError}</NumberError>}
           <FieldHint id="ct-name-hint">
             {nameTrimmed || cityTrimmed ? (
               <>
@@ -73,16 +86,12 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
               }
               placeholder="e.g. EAG"
               maxLength={3}
-              aria-invalid={
-                tried &&
-                (!state.abbreviation.trim() ||
-                  state.abbreviation.trim().length < 2 ||
-                  state.abbreviation.trim().length > 3)
-                  ? "true"
-                  : undefined
-              }
+              aria-required="true"
+              aria-invalid={shortError ? "true" : undefined}
+              aria-describedby={shortError ? "ct-abbrev-error" : undefined}
               data-testid="custom-team-abbreviation-input"
             />
+            {shortError && <NumberError id="ct-abbrev-error">{shortError}</NumberError>}
           </FieldGroup>
           <FieldGroup>
             <FieldLabel htmlFor="ct-city">City</FieldLabel>
@@ -98,6 +107,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
           </FieldGroup>
         </TeamInfoSecondRow>
       </TeamInfoGrid>
+      <FieldHint>* Required</FieldHint>
       {isEditMode && (
         <FieldHint>
           You can rename the team and its players at any time, except during a season they play in.

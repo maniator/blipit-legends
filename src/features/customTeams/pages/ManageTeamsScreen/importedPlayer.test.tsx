@@ -45,7 +45,7 @@ it("keeps an imported player and other unsaved work when the editor is left and 
   fireEvent.click(await screen.findByTestId("custom-team-edit-button"));
   await openLineup();
   expect(await screen.findByText("Second Player")).toBeInTheDocument();
-  expect(screen.getByText("77")).toBeInTheDocument();
+  expect(screen.getByText("#77")).toBeInTheDocument();
   const saved = async () => (await CustomTeamStore.getCustomTeam(id))?.roster.lineup;
   await waitFor(async () => expect(await saved()).toHaveLength(2));
 });

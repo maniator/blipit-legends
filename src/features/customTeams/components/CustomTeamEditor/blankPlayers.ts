@@ -1,20 +1,23 @@
+import { generatePlayerId } from "@storage/generateId";
+
 import type { EditorBatterPlayer, EditorPitcherPlayer } from "./editorState";
-import { makePlayerId } from "./editorState";
 
 export const makeBlankBatter = (position = ""): EditorBatterPlayer => ({
-  id: makePlayerId(),
+  id: generatePlayerId(),
   name: "",
   role: "batter",
   position,
   handedness: "R",
-  // Even, and within the stat cap whatever their glove.
+  // Even, and exactly at the stat cap with an average glove.
   contact: 50,
   power: 50,
   speed: 50,
+  fielding: 60,
+  givenFielding: 60,
 });
 
 export const makeBlankPitcher = (position = ""): EditorPitcherPlayer => ({
-  id: makePlayerId(),
+  id: generatePlayerId(),
   name: "",
   role: "pitcher",
   position,

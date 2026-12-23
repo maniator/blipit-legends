@@ -8,10 +8,16 @@ export const EditorContainer = styled.div`
   max-width: 1240px;
   margin: 0 auto;
   width: 100%;
-  padding: ${({ theme }) => theme.spacing.xxl};
+  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.xxl}
+    ${({ theme }) => theme.spacing.xxl};
 
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.lg};
+  }
+
+  /* A phone held sideways has no height to spare. */
+  ${mq.phoneLandscape} {
+    padding-bottom: 0;
   }
 `;
 
@@ -30,6 +36,10 @@ export const EditorKicker = styled.p`
   color: ${({ theme }) => theme.colors.accentPrimary};
   font-size: ${({ theme }) => theme.fontSizes.base};
   margin: 0;
+
+  ${mq.phoneLandscape} {
+    display: none;
+  }
 `;
 
 export const BackLink = styled.button`
@@ -97,6 +107,12 @@ export const TextInput = styled.input`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};
   width: 100%;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+
+  &::placeholder {
+    color: ${({ theme }) => theme.colors.textHint};
+    opacity: 1;
+  }
 
   &:focus {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
@@ -241,7 +257,7 @@ export const SelectInput = styled.select`
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.base};
   cursor: pointer;
-  min-height: ${({ theme }) => theme.sizes.inputMd};
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:focus {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
@@ -291,17 +307,20 @@ export const ButtonRow = styled.div<{ $toEnd?: boolean }>`
   justify-content: ${({ $toEnd }) => ($toEnd ? "flex-end" : "space-between")};
   gap: ${({ theme }) => theme.spacing.md};
   flex-wrap: wrap;
+
+  /* Three buttons still fit beside each other on the narrowest phones. */
+  ${mq.mobile} {
+    gap: ${({ theme }) => theme.spacing.sm};
+
+    > button {
+      padding-inline: clamp(12px, 17vw - 42px, 28px);
+    }
+  }
 `;
 
 /** Save stays in reach however long the roster is. The app's volume bar sits below it. */
 export const SaveBar = styled.div`
   position: sticky;
-
-  /* On a phone held sideways it would take half the screen. */
-  ${mq.phoneLandscape} {
-    position: static;
-  }
-
   bottom: calc(${({ theme }) => theme.sizes.volumeBar} + env(safe-area-inset-bottom, 0px));
   z-index: 10;
 
@@ -453,6 +472,8 @@ export const FieldHint = styled.p`
 `;
 
 export const SaveBarHint = styled(FieldHint)`
+  color: ${({ theme }) => theme.colors.textWarn};
+  font-size: ${({ theme }) => theme.fontSizes.base};
   margin: 0 0 ${({ theme }) => theme.spacing.sm};
 `;
 

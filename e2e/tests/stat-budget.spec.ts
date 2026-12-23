@@ -1,7 +1,7 @@
 /** The points a player can spend on stats, in the team editor. */
 import { expect, type Page, test } from "@playwright/test";
 
-import { openPlayer, openWholeNewTeam, resetAppState, saveTeam } from "../utils/helpers";
+import { openPlayer, openWholeNewTeam, pressSave, resetAppState, saveTeam } from "../utils/helpers";
 
 /** Spends far more points on the player who is open than the limit allows. */
 const maxOut = async (page: Page) => {
@@ -45,7 +45,7 @@ test("a player over the limit blocks the save, by name, and the message opens th
   await page.getByTestId("custom-team-player-name-input").fill("Homer Simpson");
   await maxOut(page);
   await page.getByTestId("custom-team-player-done").click();
-  await page.getByTestId("custom-team-save-button").click();
+  await pressSave(page);
 
   const problems = page.getByTestId("custom-team-editor-error-summary");
   await expect(problems).toBeFocused();

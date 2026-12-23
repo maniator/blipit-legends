@@ -3,7 +3,7 @@ import styled from "styled-components";
 
 export { BackBtn } from "@shared/components/PageLayout/styles";
 
-export const ScreenContainer = styled.div`
+export const ScreenContainer = styled.main`
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -42,6 +42,10 @@ export const ScreenTitle = styled.h1`
 
   ${mq.mobile} {
     font-size: ${({ theme }) => theme.fontSizes.xxl};
+  }
+
+  &:focus {
+    outline: none;
   }
 `;
 
@@ -127,6 +131,12 @@ export const TeamMeta = styled.div`
   margin-top: ${({ theme }) => theme.spacing.xxs};
 `;
 
+export const DraftNote = styled.p`
+  margin: 0;
+  color: ${({ theme }) => theme.colors.textWarn};
+  font-size: ${({ theme }) => theme.fontSizes.label};
+`;
+
 export const TeamActions = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.sm};
@@ -167,7 +177,7 @@ export const EmptyState = styled.p`
 `;
 
 /** Wrapper for the inline editor view — provides its own scroll on mobile. */
-export const EditorShell = styled.div`
+export const EditorShell = styled.main`
   display: flex;
   flex-direction: column;
   max-width: 1240px;
@@ -187,7 +197,7 @@ export const EditorShellHeader = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.md};
-  padding: ${({ theme }) => theme.spacing.xxl} ${({ theme }) => theme.spacing.xxl} 0;
+  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.xxl} 0;
 
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.lg} 0;
@@ -249,6 +259,11 @@ export const SuccessMessage = styled.p`
   padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.s14};
   font-size: ${({ theme }) => theme.fontSizes.base};
   margin-top: ${({ theme }) => theme.spacing.sm};
+`;
+
+/** Under the message about a saved team. */
+export const PlayRow = styled.div`
+  margin: ${({ theme }) => theme.spacing.sm} 0 ${({ theme }) => theme.spacing.md};
 `;
 
 export const FileInput = styled.input`

@@ -6,8 +6,10 @@ import ConfirmWindow from "@shared/components/ConfirmWindow";
 
 import type { TeamWithRoster } from "@storage/types";
 
+import { readDraft } from "../../components/CustomTeamEditor/keptDraft";
 import {
   ActionBtn,
+  DraftNote,
   ErrorMessage,
   TeamActions,
   TeamInfo,
@@ -15,6 +17,9 @@ import {
   TeamMeta,
   TeamName,
 } from "./styles";
+
+/** The id of the button that opens a team's editor, to give focus back to it. */
+export const editButtonId = (teamId: string): string => `edit-team-${teamId}`;
 
 type Props = {
   team: TeamWithRoster;
@@ -49,6 +54,7 @@ const TeamListItem: React.FunctionComponent<Props> = ({
         <TeamMeta>
           {lineupCount} batters · {pitcherCount} pitchers · {benchCount} bench
         </TeamMeta>
+        {readDraft(team.id, team.updatedAt) && <DraftNote>Has changes you haven’t saved</DraftNote>}
         {deleteError && (
           <ErrorMessage role="alert" data-testid="delete-team-error">
             {deleteError}
@@ -58,24 +64,33 @@ const TeamListItem: React.FunctionComponent<Props> = ({
       <TeamActions>
         <ActionBtn
           type="button"
+          aria-label={`Career Stats of ${displayName}`}
           onClick={() => onCareerStats(team.id)}
           data-testid="custom-team-career-stats-button"
         >
           Career Stats
         </ActionBtn>
         <ActionBtn
+          id={editButtonId(team.id)}
           type="button"
+          aria-label={`Edit ${displayName}`}
           onClick={() => onEdit(team.id)}
           data-testid="custom-team-edit-button"
         >
           Edit
         </ActionBtn>
-        <ActionBtn type="button" onClick={() => onExport(team.id)} data-testid="export-team-button">
+        <ActionBtn
+          type="button"
+          aria-label={`Export ${displayName}`}
+          onClick={() => onExport(team.id)}
+          data-testid="export-team-button"
+        >
           Export
         </ActionBtn>
         <ActionBtn
           type="button"
           $danger
+          aria-label={`Delete ${displayName}`}
           onClick={() => setAsking(true)}
           data-testid="custom-team-delete-button"
         >

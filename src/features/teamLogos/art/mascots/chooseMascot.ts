@@ -27,6 +27,15 @@ const pickedMascot = (id: string, pose: Pose | undefined): Mascot | null => {
   return null;
 };
 
+/** The id that picks this mascot by hand. None for a ball, plate or bat that chance decides. */
+export const mascotIdOf = (team: LogoTeam): string | undefined => {
+  const mascot = chooseMascot(team);
+  if (mascot.type === "character")
+    return Object.keys(CHARACTERS).find((id) => CHARACTERS[id] === mascot.character);
+  const foods = { ...FOODS, ...BASEBALL_ITEMS };
+  return Object.keys(foods).find((id) => foods[id].food === mascot.food);
+};
+
 /** The mascot picked by hand, or else the one the name calls for, nickname before city. */
 export const chooseMascot = ({ city, nickname, mascot }: LogoTeam): Mascot => {
   const nicknameWords = wordsOf(nickname);

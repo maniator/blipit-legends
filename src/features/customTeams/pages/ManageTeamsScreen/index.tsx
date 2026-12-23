@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { SrOnly } from "@feat/broadcast/components/shared.styles";
+import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
@@ -13,6 +15,7 @@ import { isOutOfSpace } from "@storage/deviceSpace";
 import { downloadJson, teamsFilename } from "@storage/saveIO";
 
 import CustomTeamEditor from "../../components/CustomTeamEditor";
+import { readDraft } from "../../components/CustomTeamEditor/keptDraft";
 import { useImportCustomTeams } from "../../hooks/useImportCustomTeams";
 import {
   BackBtn,
@@ -37,6 +40,7 @@ import {
   NotFoundMsg,
   PasteActions,
   PasteTextarea,
+  PlayRow,
   ScreenContainer,
   ScreenHeader,
   ScreenTitle,
@@ -44,7 +48,18 @@ import {
   TeamList,
   TeamListLink,
 } from "./styles";
-import TeamListItem from "./TeamListItem";
+import TeamListItem, { editButtonId } from "./TeamListItem";
+
+/** How the list was reached, kept with its place in the browser's history. */
+type ListState = {
+  savedTeamId?: string;
+  /** The id of what gets focus after leaving the editor. */
+  returnTo?: string;
+};
+
+const TITLE_ID = "manage-teams-title";
+const SAVED_ID = "team-saved";
+const CREATE_ID = "create-team";
 
 type Props = {
   onBack: () => void;
@@ -74,7 +89,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const navigate = useNavigate();
   const { teamId } = useParams<{ teamId: string }>();
   const location = useLocation();
-  const { savedTeamId } = (location.state ?? {}) as { savedTeamId?: string };
+  const { savedTeamId, returnTo } = (location.state ?? {}) as ListState;
   const [params] = useSearchParams();
   const importFileRef = React.useRef<HTMLInputElement>(null);
   const [importSuccess, setImportSuccess] = React.useState<string | null>(null);
@@ -122,10 +137,25 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     }
   };
 
+  const [deletedName, setDeletedName] = React.useState("");
+  /** Who gets focus once a deleted team is off the page. */
+  const afterDelete = React.useRef<{ gone: string; next: string } | null>(null);
+  React.useEffect(() => {
+    const { gone, next } = afterDelete.current ?? {};
+    if (!next || teams.some(({ id }) => id === gone)) return;
+    afterDelete.current = null;
+    document.getElementById(next)?.focus();
+  }, [teams]);
+
   const handleDeleteTeam = async (id: string) => {
     setDeleteError(null);
+    setDeletedName("");
+    const at = teams.findIndex((team) => team.id === id);
+    const neighbor = teams[at + 1] ?? teams[at - 1];
     try {
       await deleteTeam(id);
+      afterDelete.current = { gone: id, next: neighbor ? editButtonId(neighbor.id) : TITLE_ID };
+      setDeletedName(customTeamToDisplayName(teams[at]));
       // Or it would say so again once the team is imported.
       if (id === savedTeamId) navigate("/teams", { replace: true });
     } catch (err) {
@@ -150,14 +180,28 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const isInsideEditor = params.has("player") || (isEditing && params.has("part"));
   const goToSavedTeam = (id: string) => {
     refresh();
-    navigate("/teams", { state: { savedTeamId: id } });
+    navigate("/teams", { state: { savedTeamId: id, returnTo: SAVED_ID } satisfies ListState });
   };
+  const leaveEditor = () =>
+    navigate("/teams", {
+      state: { returnTo: teamId ? editButtonId(teamId) : CREATE_ID } satisfies ListState,
+    });
   const savedTeam = teams.find(({ id }) => id === savedTeamId);
+
+  /** The visit to the list that already gave focus, so that a refresh doesn't take it again. */
+  const returned = React.useRef("");
+  React.useEffect(() => {
+    if (isCreating || isEditing || !returnTo || returned.current === location.key) return;
+    const target = document.getElementById(returnTo);
+    if (!target) return;
+    returned.current = location.key;
+    target.focus();
+  }, [isCreating, isEditing, returnTo, location.key, teams]);
 
   const editorHeader = !isInsideEditor && (
     <EditorShellHeader>
       <BackBtn
-        onClick={() => navigate("/teams")}
+        onClick={leaveEditor}
         data-testid="manage-teams-editor-back-button"
         aria-label="Back to team list"
       >
@@ -181,7 +225,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
         {editorHeader}
-        <CustomTeamEditor onSave={goToSavedTeam} onCancel={() => navigate("/teams")} />
+        <CustomTeamEditor key="new" onSave={goToSavedTeam} onCancel={leaveEditor} />
       </EditorShell>
     );
   }
@@ -209,11 +253,13 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
         {editorHeader}
+        {/* The browser's history can go from one team straight to another. */}
         <CustomTeamEditor
+          key={editingTeam.id}
           team={editingTeam}
           onTeamChanged={refresh}
           onSave={goToSavedTeam}
-          onCancel={() => navigate("/teams")}
+          onCancel={leaveEditor}
         />
       </EditorShell>
     );
@@ -227,17 +273,29 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         </BackBtn>
       </ScreenHeader>
 
-      <ScreenTitle>
+      <ScreenTitle id={TITLE_ID} tabIndex={-1}>
         <Icon name="teams" /> Manage Teams
       </ScreenTitle>
 
       <div role="status">
         {savedTeam && (
-          <SuccessMessage data-testid="team-saved-message">
-            {savedTeam.name} is saved.
+          <SuccessMessage id={SAVED_ID} tabIndex={-1} data-testid="team-saved-message">
+            {customTeamToDisplayName(savedTeam)} is saved.
           </SuccessMessage>
         )}
+        {deletedName && <SrOnly>{deletedName} is deleted.</SrOnly>}
       </div>
+      {savedTeam && (
+        <PlayRow>
+          <ImportExportBtn
+            type="button"
+            onClick={() => navigate("/exhibition/new")}
+            data-testid="team-saved-play-button"
+          >
+            Play a game
+          </ImportExportBtn>
+        </PlayRow>
+      )}
 
       {hasActiveGame && (
         <InfoBanner>
@@ -246,11 +304,12 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       )}
 
       <CreateBtn
+        id={CREATE_ID}
         type="button"
         onClick={() => navigate("/teams/new")}
         data-testid="manage-teams-create-button"
       >
-        + Create New Team
+        {readDraft(undefined, undefined) ? "Continue your new team" : "+ Create New Team"}
       </CreateBtn>
 
       {loading ? (

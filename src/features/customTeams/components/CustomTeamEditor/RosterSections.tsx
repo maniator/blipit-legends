@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { Announcements } from "@dnd-kit/core";
-import { closestCenter, DndContext, useDroppable } from "@dnd-kit/core";
+import { DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { problemText } from "@feat/space/problemText";
 import Icon from "@shared/components/Icon";
@@ -22,6 +22,7 @@ import {
 } from "./styles";
 import {
   BENCH_DROPPABLE_ID,
+  closestPlayer,
   LINEUP_DROPPABLE_ID,
   useEditorDragHandlers,
 } from "./useEditorDragHandlers";
@@ -76,16 +77,16 @@ const DuplicateBanner: React.FunctionComponent<DuplicateBannerProps> = ({
 const SECTIONS = {
   lineup: {
     title: "Lineup",
-    add: "Add player",
-    import: "Import player",
+    add: "Add lineup player",
+    import: "Import lineup player",
     addId: "custom-team-add-lineup-player-button",
     importId: "import-lineup-player-input",
     importLabel: "Import lineup player from file",
   },
   bench: {
     title: "Bench",
-    add: "Add player",
-    import: "Import player",
+    add: "Add bench player",
+    import: "Import bench player",
     addId: "custom-team-add-bench-player-button",
     importId: "import-bench-player-input",
     importLabel: "Import bench player from file",
@@ -99,6 +100,12 @@ const SECTIONS = {
     importLabel: "Import pitcher from file",
   },
 } as const;
+
+const DROPPABLE_IDS: Record<RosterSection, string> = {
+  lineup: LINEUP_DROPPABLE_ID,
+  bench: BENCH_DROPPABLE_ID,
+  pitchers: "pitchers",
+};
 
 /** The id of a list's heading, to scroll and give focus to it. */
 export const sectionHeadingId = (section: RosterSection): string => `roster-${section}`;
@@ -161,7 +168,11 @@ const Section: React.FunctionComponent<SectionProps> = ({
           onClose={() => setPendingPlayerImport(null)}
         />
       )}
-      <SortableContext items={players.map(({ id }) => id)} strategy={verticalListSortingStrategy}>
+      <SortableContext
+        id={DROPPABLE_IDS[section]}
+        items={players.map(({ id }) => id)}
+        strategy={verticalListSortingStrategy}
+      >
         <RosterList aria-labelledby={sectionHeadingId(section)}>
           {players.map((player, i) => (
             <PlayerRow
@@ -223,6 +234,15 @@ const BenchSection: React.FunctionComponent<SharedProps> = (props) => {
 /** Says who is moved and over whom, instead of their ids. */
 const announcementsFor = ({ lineup, bench, pitchers }: EditorState): Announcements => {
   const everyone = [...lineup, ...bench, ...pitchers];
+  const lists = { lineup, bench, pitchers };
+  /** Like "over Nick Orr, lineup place 3 of 9". */
+  const placeOf = (id: string | number): string => {
+    for (const [title, list] of Object.entries(lists)) {
+      const at = list.findIndex((player) => player.id === id);
+      if (at !== -1) return `${nameOf(id)}, ${title} place ${at + 1} of ${list.length}`;
+    }
+    return nameOf(id);
+  };
   const nameOf = (id: string | number): string => {
     if (id === LINEUP_DROPPABLE_ID) return "the lineup";
     if (id === BENCH_DROPPABLE_ID) return "the bench";
@@ -234,10 +254,10 @@ const announcementsFor = ({ lineup, bench, pitchers }: EditorState): Announcemen
       if (!over) return undefined;
       // Said right after the start too, in place of the words above.
       if (active.id === over.id) return `Holding ${nameOf(active.id)}, in their own place.`;
-      return `${nameOf(active.id)} is over ${nameOf(over.id)}.`;
+      return `${nameOf(active.id)} is over ${placeOf(over.id)}.`;
     },
     onDragEnd: ({ active, over }) =>
-      over ? `Dropped ${nameOf(active.id)} at ${nameOf(over.id)}.` : `${nameOf(active.id)} stays.`,
+      over ? `Dropped ${nameOf(active.id)} at ${placeOf(over.id)}.` : `${nameOf(active.id)} stays.`,
     onDragCancel: ({ active }) => `${nameOf(active.id)} stays.`,
   };
 };
@@ -257,7 +277,7 @@ export const RosterSections: React.FunctionComponent<SharedProps> = (props) => {
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={closestPlayer}
       onDragEnd={handleLineupBenchDragEnd}
       accessibility={accessibility}
     >
@@ -267,7 +287,7 @@ export const RosterSections: React.FunctionComponent<SharedProps> = (props) => {
           <BenchSection {...props} />
           <DndContext
             sensors={sensors}
-            collisionDetection={closestCenter}
+            collisionDetection={closestPlayer}
             onDragEnd={handlePitchersDragEnd}
             accessibility={accessibility}
           >

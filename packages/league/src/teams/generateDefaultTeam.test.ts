@@ -210,6 +210,10 @@ describe("makeAbbreviation", () => {
     expect(makeAbbreviation("San Jose West", "Dragons")).toBe("SJW");
   });
 
+  it("takes the nickname when the letters spell something embarrassing", () => {
+    expect(makeAbbreviation("Portland", "Otters")).toBe("OTT");
+  });
+
   it("result is uppercase", () => {
     const result = makeAbbreviation("boston", "eagles");
     expect(result).toBe(result.toUpperCase());

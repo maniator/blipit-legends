@@ -97,7 +97,7 @@ export const TeamLogoSection: React.FunctionComponent<Props> = ({ teamId, state,
           <FieldHint>
             {picked === null
               ? "Your team's name decides its mascot. You can also pick one yourself."
-              : `You picked: ${picked}.`}
+              : `Your mascot: ${picked}.`}
           </FieldHint>
           <LogoButtons>
             <GenerateBtn

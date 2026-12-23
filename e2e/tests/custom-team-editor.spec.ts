@@ -190,6 +190,25 @@ test.describe("A player's screen", () => {
 test.describe("The team editor on a phone", () => {
   test.use({ viewport: { width: 393, height: 659 } });
 
+  test("what has focus is never under the bars", async ({ page }) => {
+    await openWholeNewTeam(page);
+    await openPlayer(page);
+    await page.getByTestId("custom-team-player-name-input").focus();
+    const covered: string[] = [];
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press("Tab");
+      const hidden = await page.evaluate(() => {
+        const element = document.activeElement as HTMLElement;
+        if (!element.closest("[data-testid=custom-team-player-screen]")) return "";
+        const { left, top, width, height } = element.getBoundingClientRect();
+        const there = document.elementFromPoint(left + width / 2, top + height / 2);
+        return there && (element.contains(there) || there.contains(element)) ? "" : element.id;
+      });
+      if (hidden) covered.push(hidden);
+    }
+    expect(covered).toEqual([]);
+  });
+
   test("fits the width on every step and on a player's screen", async ({ page }) => {
     await openWholeNewTeam(page);
     await expectNoSidewaysScroll(page);
@@ -208,6 +227,30 @@ test.describe("The team editor on a phone", () => {
 
 test.describe("Moving players by hand", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("a starter dragged onto the bench trades places with whoever is there", async ({ page }) => {
+    await openWholeNewTeam(page);
+    const lineup = await openRoster(page);
+    const bench = page.getByTestId("custom-team-bench-section");
+    const names = "custom-team-open-player";
+    const starter = await lineup.getByTestId(names).nth(1).getAttribute("id");
+    const from = await lineup
+      .getByRole("button", { name: /^Move / })
+      .nth(1)
+      .boundingBox();
+    const to = await bench
+      .getByRole("button", { name: /^Move / })
+      .nth(2)
+      .boundingBox();
+    await page.mouse.move(from!.x + 10, from!.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(to!.x, to!.y, { steps: 8 });
+    await page.mouse.move(to!.x + 10, to!.y + 10, { steps: 4 });
+    await page.mouse.up();
+    await expect(bench.getByTestId(names).nth(2)).toHaveAttribute("id", starter!);
+    await expect(lineup.getByTestId(names)).toHaveCount(9);
+    await expect(bench.getByTestId(names)).toHaveCount(4);
+  });
 
   test("the keyboard moves a hitter down the batting order", async ({ page }) => {
     await openWholeNewTeam(page);

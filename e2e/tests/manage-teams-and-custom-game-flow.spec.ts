@@ -6,6 +6,7 @@ import {
   goAhead,
   openPlayer,
   openRoster,
+  pressSave,
   resetAppState,
   saveCurrentGame,
   startGameViaPlayBall,
@@ -116,7 +117,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
     await page.getByTestId("team-editor-back").click();
     await openPlayer(page);
     await page.getByTestId("custom-team-player-name-input").fill("Renamed Rick");
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
 
     await expect(page.getByTestId("custom-team-list").getByText("New Name")).toBeVisible({
       timeout: 15_000,
@@ -137,7 +138,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Test Squad");
-    await page.getByTestId("custom-team-save-button").click();
+    await pressSave(page);
     await expect(page.getByTestId("custom-team-list").getByText("Test Squad")).toBeVisible({
       timeout: 15_000,
     });

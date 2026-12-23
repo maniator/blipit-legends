@@ -3,6 +3,7 @@ import * as React from "react";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { problemText } from "@feat/space/problemText";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
+import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useMediaQuery } from "@shared/hooks/useMediaQuery";
 import { sendEvent } from "@shared/utils/analytics";
@@ -13,7 +14,12 @@ import type { TeamWithRoster } from "@storage/types";
 
 import { makeBlankBatter, makeBlankPitcher } from "./blankPlayers";
 import type { EditorPlayer, EditorProblem, RosterSection } from "./editorState";
-import { editorStateToCreateInput, openPositions } from "./editorState";
+import {
+  editorStateToCreateInput,
+  listTeamInfoProblems,
+  numbersForNew,
+  openPositions,
+} from "./editorState";
 import { ErrorText } from "./ErrorText";
 import { FillRoster, WholeTeam } from "./FillRoster";
 import { LookPart } from "./LookPart";
@@ -40,10 +46,11 @@ import { TeamCards } from "./TeamCards";
 import { changesTo, problemsOf, updatesFor } from "./teamChanges";
 import { TeamInfoSection } from "./TeamInfoSection";
 import { TeamStage } from "./TeamStage";
-import type { EditorPart, EditorPlace } from "./useEditorPlace";
+import type { EditorPart, EditorPlace, EditorStep } from "./useEditorPlace";
 import { STEPS, useEditorPlace } from "./useEditorPlace";
 import type { PendingPlayerImport } from "./useImportPlayerFile";
 import { useImportPlayerFile } from "./useImportPlayerFile";
+import { useKeptMascot } from "./useKeptMascot";
 import { usePlayerExport } from "./usePlayerExport";
 import { usePlayerLooks } from "./usePlayerLooks";
 import { useTeamDraft } from "./useTeamDraft";
@@ -73,7 +80,7 @@ const SECTIONS: readonly RosterSection[] = ["lineup", "bench", "pitchers"];
 
 const saveErrorText = (error: unknown): string => {
   if (error instanceof CustomTeamLockedError)
-    return "This team is in an active season, so its names and roster can't change until the season ends. To change only its colors, logo or jersey, reopen the team and pick them again.";
+    return "This team is in an active season, so its names and roster can't change until the season ends. To save only its colors, logo or jersey, first change the names and players back, or press Cancel and pick just those again.";
   return problemText(error, "Save failed.");
 };
 
@@ -93,7 +100,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   const isNew = !team;
   const {
     teamId,
-    state,
+    state: draft,
     savedState,
     dispatch,
     isChanged,
@@ -103,6 +110,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     isSaved,
     forget,
   } = useTeamDraft(team);
+  const state = useKeptMascot(teamId, draft, team && savedState);
   const { createTeam, updateTeam, teams: allTeams } = useCustomTeams();
   const isDesktop = useMediaQuery(mq.desktop);
   const looks = usePlayerLooks(teamId, state);
@@ -124,7 +132,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   // ── Where focus goes ────────────────────────────────────────────────────────
   /** Set right before a change of place. "" leaves focus alone. */
   const focusNext = React.useRef<string | undefined>(undefined);
-  const lastOpen = React.useRef<string | undefined>(undefined);
+  const lastOpen = React.useRef(openId);
   const lastPlace = React.useRef(`${part} ${openId}`);
   React.useEffect(() => {
     const now = `${part} ${openId}`;
@@ -140,6 +148,17 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     (target ?? document.getElementById(TITLE_ID))?.focus();
   }, [part, openId]);
 
+  // The page before is gone, and focus with it.
+  React.useEffect(() => document.getElementById(TITLE_ID)?.focus(), []);
+
+  const isLost = place.playerId !== undefined && !open;
+  React.useEffect(() => {
+    if (isLost) go({ part }, { replace: true });
+  }, [isLost, go, part]);
+
+  /** Read out by screen readers. */
+  const [said, setSaid] = React.useState("");
+
   const goTo = (next: EditorPlace, focus?: string, options?: { replace?: boolean }) => {
     if (next.part === part && next.playerId === openId) {
       document.getElementById(focus ?? TITLE_ID)?.focus();
@@ -152,12 +171,20 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   const openNeighbor = (by: 1 | -1) =>
     goTo({ part, playerId: everyone[at + by].player.id }, "", { replace: true });
 
+  /** Whoever was just added by hand, to offer another one. */
+  const [addedId, setAddedId] = React.useState("");
+  const savedNumbers = React.useMemo(
+    () => (team ? teamShirtNumbers(team) : NO_SHIRT_NUMBERS),
+    [team],
+  );
   const addPlayer = (section: RosterSection) => {
     const player =
       section === "pitchers"
         ? makeBlankPitcher(state.pitchers.some(({ position }) => position === "SP") ? "RP" : "SP")
         : makeBlankBatter(section === "lineup" ? openPositions(state.lineup)[0] : undefined);
-    dispatch({ type: "ADD_PLAYER", section, player });
+    const jerseyNumber = numbersForNew(state, [player], savedNumbers).get(player.id);
+    dispatch({ type: "ADD_PLAYER", section, player: { ...player, jerseyNumber } });
+    setAddedId(player.id);
     openPlayer(player.id);
   };
 
@@ -165,17 +192,22 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   /** Problems show once the user tried to save, and go away as they are fixed. */
   const [tried, setTried] = React.useState(false);
   const changes = isNew ? undefined : changesTo(teamId, state, savedState);
-  const problems = problemsOf(state, changes);
-  const shownProblems = tried
-    ? problems.filter(({ playerId }) => !openId || playerId === openId)
-    : [];
+  const takenNames = React.useMemo(
+    () => new Set(allTeams.filter(({ id }) => id !== teamId).map(({ name }) => name.toLowerCase())),
+    [allTeams, teamId],
+  );
+  const problems = problemsOf(state, changes, takenNames);
+  /** The last step has the button that saves, so it lists everything. */
+  const belongsHere = ({ part: where, playerId }: EditorProblem) =>
+    openId ? playerId === openId : !isNew || part === "players" || where === part;
+  const shownProblems = tried ? problems.filter(belongsHere) : [];
   const faulty = new Set(tried ? problems.flatMap(({ playerId }) => playerId ?? []) : []);
-  const openProblem = ({ part: where, playerId, field }: EditorProblem) =>
+  const openProblem = ({ part: where, playerId, field, list }: EditorProblem) =>
     playerId
       ? openPlayer(playerId)
       : goTo(
           { part: where === "players" ? rosterPart : where },
-          field ?? sectionHeadingId("lineup"),
+          field ?? sectionHeadingId(list ?? "lineup"),
         );
 
   /** Counts failed saves, so that focus goes to the reasons each time. */
@@ -188,17 +220,18 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     if (error) document.getElementById(ERRORS_ID)?.focus();
   }, [error]);
 
+  const [isSaving, setIsSaving] = React.useState(false);
   const save = async () => {
+    // A second tap would save the team again, or bring its draft back.
+    if (isSaved.current) return;
     if (problems.length > 0) {
       setTried(true);
       dispatch({ type: "SET_ERROR", error: "" });
-      // Only this player's problems show here. The page behind has them all.
-      if (openId && problems.some(({ playerId }) => playerId !== openId))
-        goTo({ part: rosterPart }, ERRORS_ID);
       setFailures((n) => n + 1);
       return;
     }
     isSaved.current = true;
+    setIsSaving(true);
     try {
       // New players get new ids when they are saved, so the look they were shown with goes along.
       const withLook = <T extends EditorPlayer>(player: T): T => ({
@@ -220,6 +253,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
       onSave(id);
     } catch (e) {
       isSaved.current = false;
+      setIsSaving(false);
       dispatch({ type: "SET_ERROR", error: saveErrorText(e) });
       setFailures((n) => n + 1);
     }
@@ -254,10 +288,6 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   });
   const exportPlayer = usePlayerExport();
 
-  const savedNumbers = React.useMemo(
-    () => (team ? teamShirtNumbers(team) : NO_SHIRT_NUMBERS),
-    [team],
-  );
   const existingPlayerIds = React.useMemo(
     () => new Set(SECTIONS.flatMap((section) => savedState[section].map(({ id }) => id))),
     [savedState],
@@ -270,10 +300,19 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   // On the way back from a player, focus returns to their row by itself.
   const backTo = open ? rosterPart : "team";
   const showsBack = Boolean(open) || (!isNew && part !== "team");
+  const canAddAnother =
+    open?.player.id === addedId && !(open.section === "lineup" && state.lineup.length >= 9);
+  const unfinished = new Set<EditorStep>(
+    // The name comes first, so later steps are the ones it is missing from.
+    listTeamInfoProblems(state).length > 0 ? ["name"] : [],
+  );
   const title = open ? open.player.name.trim() || "New player" : titleOf(part, team);
 
   return (
     <EditorContainer>
+      <SrOnly role="status" data-testid="team-editor-said">
+        {said}
+      </SrOnly>
       {showsBack && (
         <BackLink
           type="button"
@@ -284,7 +323,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
         </BackLink>
       )}
       {isNew && !open && part !== "team" && (
-        <StepNav step={part} onOpen={(next) => goTo({ part: next })} />
+        <StepNav step={part} unfinished={unfinished} onOpen={(next) => goTo({ part: next })} />
       )}
       <TitleRow>
         <div>
@@ -374,7 +413,9 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
               onOpen={(next, list) => goTo({ part: next }, list && sectionHeadingId(list))}
             />
           )}
-          {layout === "players" && <FillRoster state={state} dispatch={dispatch} />}
+          {layout === "players" && (
+            <FillRoster state={state} savedNumbers={savedNumbers} dispatch={dispatch} />
+          )}
         </Side>
         <Main>
           {layout === "name" && (
@@ -383,9 +424,10 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
                 state={state}
                 isEditMode={!isNew}
                 tried={tried}
+                isNameTaken={takenNames.has(state.name.trim().toLowerCase())}
                 dispatch={dispatch}
               />
-              {isNew && <WholeTeam state={state} dispatch={dispatch} />}
+              {isNew && <WholeTeam state={state} takenNames={takenNames} dispatch={dispatch} />}
             </>
           )}
           {layout === "look" && (
@@ -420,6 +462,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
               tried={tried}
               dispatch={dispatch}
               onExport={exportPlayer}
+              onSay={setSaid}
               onRemoved={() =>
                 goTo({ part: rosterPart }, sectionHeadingId(open.section), { replace: true })
               }
@@ -429,13 +472,13 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
       </Workspace>
 
       <SaveBar>
-        {isNew && (open || part === "players") && (
+        {isNew && !open && part === "players" && (
           <SaveBarHint data-testid="custom-team-lock-warning">
-            After saving, players’ main ratings can’t change. Names can.
+            <Icon name="warning" /> Saving locks players’ main ratings.
           </SaveBarHint>
         )}
-        <ButtonRow $toEnd={isNew && Boolean(open)}>
-          {isNew && !open && step > 0 ? (
+        <ButtonRow $toEnd={Boolean(open) && !canAddAnother}>
+          {isNew && !open && step > 0 && (
             <CancelBtn
               type="button"
               onClick={() => goTo({ part: STEPS[step - 1] })}
@@ -443,26 +486,35 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
             >
               Back
             </CancelBtn>
-          ) : (
-            !(isNew && open) && (
-              <CancelBtn
-                type="button"
-                onClick={() => (isChanged ? setAskingToLeave(true) : leave())}
-                data-testid="custom-team-cancel-button"
-              >
-                Cancel
-              </CancelBtn>
-            )
+          )}
+          {!open && !(isNew && step > 0) && (
+            <CancelBtn
+              type="button"
+              onClick={() => (isChanged ? setAskingToLeave(true) : leave())}
+              data-testid="custom-team-cancel-button"
+            >
+              Cancel
+            </CancelBtn>
+          )}
+          {canAddAnother && (
+            <CancelBtn
+              type="button"
+              onClick={() => addPlayer(open.section)}
+              data-testid="custom-team-add-another"
+            >
+              Add another
+            </CancelBtn>
           )}
           {/* A new team can be saved from any step as soon as it is complete. */}
-          {(!nextStep || problems.length === 0) && !(isNew && open) && (
+          {(!nextStep || problems.length === 0) && !open && (
             <SaveBtn
               type="button"
               $quiet={Boolean(nextStep)}
+              aria-disabled={isSaving}
               onClick={() => void save()}
               data-testid="custom-team-save-button"
             >
-              Save Team
+              {isSaving ? "Saving…" : "Save Team"}
             </SaveBtn>
           )}
           {nextStep && (
@@ -474,10 +526,10 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
               Next
             </SaveBtn>
           )}
-          {isNew && open && (
+          {open && (
             <SaveBtn
               type="button"
-              onClick={() => goTo({ part: "players" })}
+              onClick={() => goTo({ part: rosterPart })}
               data-testid="custom-team-player-done"
             >
               Done

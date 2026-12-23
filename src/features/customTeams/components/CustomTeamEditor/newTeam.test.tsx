@@ -9,7 +9,12 @@ import { editorReducer, initEditorState, listEditorProblems, openSpots } from ".
 
 const createTeam = vi.fn();
 vi.mock("@shared/hooks/useCustomTeams", () => ({
-  useCustomTeams: () => ({ teams: [], loading: false, createTeam, updateTeam: vi.fn() }),
+  useCustomTeams: () => ({
+    teams: [{ id: "ct_x", name: "Marlins" }],
+    loading: false,
+    createTeam,
+    updateTeam: vi.fn(),
+  }),
 }));
 
 const draft = generateDefaultCustomTeamDraft(7);
@@ -170,6 +175,7 @@ describe("the form of a new team", () => {
       expect.stringMatching(/short name/i),
       expect.stringMatching(/must have a name/i),
       expect.stringMatching(/nobody in the lineup plays/i),
+      expect.stringMatching(/at least one pitcher/i),
     ]);
     expect(createTeam).not.toHaveBeenCalled();
     expect(summary).toHaveFocus();
@@ -202,6 +208,47 @@ describe("the form of a new team", () => {
     expect(screen.getByTestId("custom-team-name-input")).toHaveFocus();
   });
 
+  it("doesn't take the name of another team", () => {
+    open();
+    click("custom-team-regenerate-defaults-button");
+    fireEvent.change(screen.getByTestId("custom-team-name-input"), {
+      target: { value: "marlins " },
+    });
+    expect(screen.queryByTestId("custom-team-save-button")).toBeNull();
+    openPart("players");
+    click("custom-team-save-button");
+    expect(createTeam).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /already have a team called marlins/i }));
+    expect(screen.getByTestId("custom-team-name-input")).toHaveAccessibleDescription(
+      /already have a team with this name/i,
+    );
+  });
+
+  it("gives a player made by hand a number and an even start, and offers another", () => {
+    open();
+    openPart("players");
+    click("custom-team-add-pitcher-button");
+    const number = () => screen.getByTestId<HTMLInputElement>("custom-team-player-number-input");
+    const first = number().value;
+    expect(first).toMatch(/^\d+$/);
+    expect(screen.getByLabelText("Throws").textContent).toBe("RightLeft");
+    click("custom-team-add-another");
+    expect(number().value).toMatch(/^\d+$/);
+    expect(number().value).not.toBe(first);
+    click("custom-team-player-done");
+    click("custom-team-add-bench-player-button");
+    expect(screen.getByText(/= 180 \/ 180/)).toBeInTheDocument();
+  });
+
+  it("marks the first step while the name is missing, and leaves that out of the look", () => {
+    open();
+    openPart("players");
+    expect(screen.getByTestId("team-step-name")).toHaveTextContent("something is missing");
+    click("custom-team-save-button");
+    openPart("look");
+    expect(screen.queryByTestId("custom-team-editor-error-summary")).toBeNull();
+  });
+
   it("goes through three steps, and offers to save as soon as nothing is missing", () => {
     open();
     expect(screen.queryByTestId("custom-team-save-button")).toBeNull();
@@ -224,7 +271,7 @@ describe("the form of a new team", () => {
     open();
     openPart("players");
     expect(screen.getByTestId("custom-team-lock-warning")).toHaveTextContent(
-      /ratings can’t change. Names can/,
+      /locks players’ main ratings/,
     );
   });
 

@@ -149,7 +149,7 @@ export class UniformScene {
         earFlap: side === "L" ? "r" : "l",
         glove: bats ? "none" : holds === "mitt" ? "mitt" : "field",
         throws: side,
-        catcherGear: false,
+        catcherGear: holds === "mitt",
       });
       const pose = sampleMotion(bats ? "bat_rest" : "stand", 0, { side, style: 0.5 });
       character.setDistance(4);

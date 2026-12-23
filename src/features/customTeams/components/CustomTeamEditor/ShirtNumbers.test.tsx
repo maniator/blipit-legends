@@ -48,6 +48,7 @@ describe("shirt numbers in the team editor", () => {
     );
     expect(updateTeam).not.toHaveBeenCalled();
 
+    openPlayer("Player 0");
     type("46");
     expect(screen.queryByText(/also wears/)).toBeNull();
     await save();

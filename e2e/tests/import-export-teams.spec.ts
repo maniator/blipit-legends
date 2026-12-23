@@ -17,6 +17,7 @@ import {
   importTeamsFixture,
   openPlayer,
   openRoster,
+  pressSave,
   resetAppState,
 } from "../utils/helpers";
 
@@ -440,7 +441,7 @@ test.describe(
       await page.getByTestId("manage-teams-create-button").click();
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Team B");
-      await page.getByTestId("custom-team-save-button").click();
+      await pressSave(page);
       await expect(page.getByTestId("custom-team-list").getByText("Team B")).toBeVisible({
         timeout: 15_000,
       });

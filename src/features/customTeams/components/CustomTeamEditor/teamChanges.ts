@@ -46,10 +46,31 @@ export type TeamChanges = ReturnType<typeof changesTo>;
 export const leavesRosterOut = ({ colors, logo, jersey, info, roster }: TeamChanges): boolean =>
   !roster && (colors || logo || jersey || Object.keys(info).length > 0);
 
-/** What has to be fixed before this can be saved. Leave out the changes for a new team. */
-export const problemsOf = (state: EditorState, changes?: TeamChanges): EditorProblem[] => {
-  if (!changes || !leavesRosterOut(changes)) return listEditorProblems(state);
-  return Object.keys(changes.info).length > 0 ? listTeamInfoProblems(state) : [];
+const nameProblem = (name: string, takenNames: ReadonlySet<string>): EditorProblem[] =>
+  takenNames.has(name.trim().toLowerCase())
+    ? [
+        {
+          text: `You already have a team called ${name.trim()}. Pick another name.`,
+          part: "name",
+          field: "ct-name",
+        },
+      ]
+    : [];
+
+/**
+ * What has to be fixed before this can be saved. Leave out the changes for a new team.
+ *
+ * @param takenNames Of the other teams, in lower case.
+ */
+export const problemsOf = (
+  state: EditorState,
+  changes: TeamChanges | undefined,
+  takenNames: ReadonlySet<string>,
+): EditorProblem[] => {
+  const isRenamed = !changes || changes.info.name !== undefined;
+  const taken = isRenamed ? nameProblem(state.name, takenNames) : [];
+  if (!changes || !leavesRosterOut(changes)) return [...taken, ...listEditorProblems(state)];
+  return Object.keys(changes.info).length > 0 ? [...taken, ...listTeamInfoProblems(state)] : [];
 };
 
 /** Fields of `updateTeam` for a saved team. */

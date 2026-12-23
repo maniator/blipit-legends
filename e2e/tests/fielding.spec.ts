@@ -54,6 +54,7 @@ test.describe("Hits and fielding", () => {
     await expect(page.getByText(/over cap/i).first()).toBeVisible();
     await slider.fill("31");
 
+    await page.getByTestId("custom-team-player-done").click();
     const save = page.getByTestId("custom-team-save-button");
     await dispatchClickUntil(save, async () => {
       await expect(save).not.toBeVisible({ timeout: 5_000 });

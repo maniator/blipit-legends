@@ -16,7 +16,7 @@ type Props = {
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-const colorName = (value: string): string =>
+export const colorName = (value: string): string =>
   TEAM_COLOR_OPTIONS.find((option) => option.value === value)?.name ?? "Custom color";
 
 /** The way to each part of a saved team, with how it is now. */

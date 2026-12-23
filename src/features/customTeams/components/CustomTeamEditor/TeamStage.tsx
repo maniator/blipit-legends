@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { surnameOf } from "@blipit/league";
 import type { UniformPlayer } from "@blipit/scene3d/renderer/UniformScene";
 import UniformModel from "@feat/broadcast/components/UniformModel";
 import { canRun3D } from "@feat/broadcast/support";
@@ -17,6 +18,7 @@ import {
 } from "./editorState";
 import { positionName } from "./playerConstants";
 import { GenerateBtn } from "./styles";
+import { colorName } from "./TeamCards";
 import UniformPreview, { lettersOf } from "./UniformPreview";
 import { PictureCaption, PictureNote, StageFrame } from "./workspaceStyles";
 
@@ -67,7 +69,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
     const number = one.jerseyNumber ?? savedNumbers.get(one.id);
     return {
       id: `${teamId}:${one.id}`,
-      lastName: one.name.trim().split(/\s+/).pop() ?? "",
+      lastName: surnameOf(one.name),
       number: number === undefined ? "" : `${number}`,
       look: looks.get(one.id),
       holds,
@@ -80,7 +82,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
     : pair && [uniformed(pair[0]), uniformed(pair[1], true)];
   const label = player
     ? `${[player.name.trim() || "New player", positionName(player.position)].filter(Boolean).join(", ")}, in the home uniform`
-    : "Players in the home and road uniforms";
+    : `Players in the home and road uniforms, ${colorName(colors.primary)} and ${colorName(colors.secondary)}`;
   const shows3D = canShow3D && wants3D;
   const drawing = (
     <UniformPreview

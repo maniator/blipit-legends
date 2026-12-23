@@ -66,6 +66,8 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
   const shouldShowOverCapWarning = canFix && overCap;
   const keepsGivenGlove = hitter !== null && !overCap && total > cap;
   const fieldingLimit = hitter && maxFielding(hitter.stats, hitter.given);
+  const glovePoints =
+    hitter && hitterStatTotal(hitter.stats) - hitterStatTotal({ ...hitter.stats, fielding: 0 });
   const losesGivenGlove =
     hitter !== null &&
     fieldingLimit === hitter.given &&
@@ -122,6 +124,17 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
     toPatch: (n: number) => EditorPlayerPatch,
   ) => renderRow(label, val, htmlFor, toPatch, false);
 
+  const fieldingRow = renderRow("Fielding", fielding, fieldingId, (n) => ({ fielding: n }), false);
+  const fieldingHint = (
+    <FieldHint>
+      {isEstimate && "Fielding is estimated for this player. Move the slider to change it. "}
+      {isPitcher ? "Fielding doesn't count toward the total. " : "2 points of fielding use 1. "}
+      It matters most at shortstop, third and second, and not at all for a DH.
+      {losesGivenGlove &&
+        ` They started with ${hitter.given}. Once you save a lower number, you can't go back to it.`}
+    </FieldHint>
+  );
+
   return (
     <>
       <StatsGrid>
@@ -138,6 +151,7 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
             }))}
             {statRow("Power", asBatter?.power ?? 0, `power-${player.id}`, (n) => ({ power: n }))}
             {statRow("Speed", asBatter?.speed ?? 0, `speed-${player.id}`, (n) => ({ speed: n }))}
+            {fieldingRow}
           </>
         )}
       </StatsGrid>
@@ -145,17 +159,20 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
         {shouldShowOverCapWarning && <Icon name="warning" />}
         {shouldShowOverCapWarning
           ? ` ${total} / ${cap} — ${total - cap} over cap`
-          : `Total: ${total} / ${cap}`}
+          : glovePoints === null
+            ? `Total: ${total} / ${cap}`
+            : `Total: ${total - glovePoints} + ${glovePoints} for fielding = ${total} / ${cap}`}
         {shouldShowOverCapWarning &&
           fieldingLimit !== null &&
           `. Fielding can go up to ${fieldingLimit}.`}
-        {keepsGivenGlove && ". That's allowed: it's the glove they started with."}
+        {keepsGivenGlove && ". That's allowed, because they came with this fielding."}
       </StatBudgetRow>
-      {isExistingPlayer && (
-        <IdentityLockHint>
-          These ratings stay as they are. Stamina and fielding can still change.
-        </IdentityLockHint>
-      )}
+      <IdentityLockHint>
+        {isExistingPlayer
+          ? "Main ratings are locked. Stamina and fielding can still change."
+          : "Once you save the team, main ratings are locked. Stamina and fielding can still change."}
+      </IdentityLockHint>
+      {!isPitcher && fieldingHint}
       <StaminaSectionDivider />
       <StaminaSectionLabel>Durability</StaminaSectionLabel>
       {isPitcher
@@ -171,18 +188,18 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
             `batting-stamina-${player.id}`,
             (n) => ({ stamina: n }),
           )}
-      <StaminaSectionDivider />
-      <StaminaSectionLabel>In the field</StaminaSectionLabel>
-      {renderRow("Fielding", fielding, fieldingId, (n) => ({ fielding: n }), false)}
+      {isPitcher && (
+        <>
+          <StaminaSectionDivider />
+          <StaminaSectionLabel>In the field</StaminaSectionLabel>
+          {fieldingRow}
+          {fieldingHint}
+        </>
+      )}
       <FieldHint>
-        {isEstimate && "Estimated for this player. Move the slider to change it. "}
-        Higher means more range and fewer errors. It matters most at shortstop, third and second,
-        and not at all for a DH.{" "}
-        {isPitcher
-          ? "It doesn't count toward the cap."
-          : "Every 2 points use 1 point of the total above."}
-        {losesGivenGlove &&
-          ` They started with ${hitter.given}. Once you save a lower number, you can't go back to it.`}
+        <a href="/help/teams/#what-each-stat-does" target="_blank" rel="noreferrer">
+          What each stat does (new tab)
+        </a>
       </FieldHint>
     </>
   );

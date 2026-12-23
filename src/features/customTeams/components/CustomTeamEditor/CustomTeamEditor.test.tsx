@@ -90,6 +90,15 @@ const renderEditor = (props?: Props) => {
 const nameInput = () => screen.getByTestId<HTMLInputElement>("custom-team-player-name-input");
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 
+const ace = {
+  id: "ea1",
+  name: "Ace Moore",
+  role: "pitcher" as const,
+  pitching: { velocity: 50, control: 50, movement: 50, stamina: 60 },
+  position: "SP",
+  handedness: "R" as const,
+};
+
 describe("CustomTeamEditor — create mode", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -214,7 +223,7 @@ describe("CustomTeamEditor — edit mode", () => {
         makePlayer("p9", "Max Jones", "DH"),
       ],
       bench: [],
-      pitchers: [],
+      pitchers: [ace],
     },
     metadata: { archived: false },
   };
@@ -305,7 +314,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
   });
 
   const updateTeam = vi.fn();
-  const editSavedTeam = async () => {
+  const editSavedTeam = async (team: TeamWithRoster = existingTeam) => {
     const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
     updateTeam.mockResolvedValue(undefined);
     vi.mocked(useCustomTeams).mockReturnValue({
@@ -315,13 +324,16 @@ describe("CustomTeamEditor — renaming a saved team", () => {
       updateTeam,
       deleteTeam: vi.fn(),
     } as unknown as ReturnType<typeof useCustomTeams>);
-    renderAtStart({ team: existingTeam });
+    renderAtStart({ team });
     openPart("name");
   };
-  const save = () =>
-    act(async () => {
+  const save = () => {
+    if (screen.queryByTestId("custom-team-player-done")) click("custom-team-player-done");
+    return act(async () => {
       fireEvent.click(screen.getByTestId("custom-team-save-button"));
     });
+  };
+  const withPitcher = { ...existingTeam, roster: { ...existingTeam.roster, pitchers: [ace] } };
 
   it("saves only the new name, and keeps the short name as it was", async () => {
     await editSavedTeam();
@@ -354,7 +366,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
   });
 
   it("saves a player's new name and leaves the ratings locked", async () => {
-    await editSavedTeam();
+    await editSavedTeam(withPitcher);
     openPlayer("Alice Smith");
     type(nameInput(), "Alice Stone");
     await save();
@@ -365,6 +377,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
       name: "Alice Stone",
       batting: { contact: 45, power: 45, speed: 45 },
     });
+    openPlayer("Alice Stone");
     expect(screen.queryByRole("slider", { name: /contact/i })).toBeNull();
     expect(screen.getByTestId("locked-contact")).toHaveTextContent("45");
   });
@@ -378,16 +391,65 @@ describe("CustomTeamEditor — renaming a saved team", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Move Eve Park to Catcher" }));
     expect(screen.queryByTestId("custom-team-position-taken")).toBeNull();
+    expect(screen.getByLabelText("Position")).toHaveFocus();
     openPart("players");
     expect(rowOf("Eve Park")).toHaveTextContent("Catcher");
     expect(rowOf("Alice Smith")).toHaveTextContent("Shortstop");
   });
 
-  it("starts somebody from the bench in place of whoever plays there", async () => {
+  it("gives the position a player left to whoever they push out, not the first open one", async () => {
     await editSavedTeam();
+    openPlayer("Alice Smith");
+    type(screen.getByLabelText("Position"), "");
+    click("team-editor-back");
+    openPlayer("Hank Chen");
+    type(screen.getByLabelText("Position"), "SS");
+    expect(screen.getByRole("button", { name: "Move Eve Park to Right Field" })).toBeVisible();
+  });
+
+  it("changes the batting order without dragging", async () => {
+    await editSavedTeam(withPitcher);
+    openPlayer("Alice Smith");
+    type(screen.getByLabelText("Batting place"), "2");
+    await save();
+    const { lineup } = updateTeam.mock.calls[0][1].roster;
+    expect(lineup.slice(0, 3).map(({ name }: { name: string }) => name)).toEqual([
+      "Bob Jones",
+      "Carol Lee",
+      "Alice Smith",
+    ]);
+  });
+
+  it("saves once however often Save is tapped", async () => {
+    await editSavedTeam();
+    type(screen.getByTestId("custom-team-name-input"), "Otters");
+    await act(async () => {
+      click("custom-team-save-button");
+      click("custom-team-save-button");
+    });
+    expect(updateTeam).toHaveBeenCalledOnce();
+  });
+
+  it("asks for a pitcher once the players change", async () => {
+    await editSavedTeam();
+    openPlayer("Alice Smith");
+    type(nameInput(), "Alice Stone");
+    await save();
+    expect(updateTeam).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "You need at least one pitcher." }));
+    expect(screen.getByRole("heading", { name: "Pitchers" })).toHaveFocus();
+  });
+
+  it("starts somebody from the bench in place of whoever plays there", async () => {
+    await editSavedTeam(withPitcher);
     openPlayer("Bench Benny");
-    fireEvent.click(screen.getByRole("button", { name: "Start in place of Alice Smith" }));
-    expect(screen.getByRole("button", { name: "Move to the bench" })).toBeInTheDocument();
+    const swap = screen.getByRole("button", { name: "Start in place of Alice Smith" });
+    swap.focus();
+    fireEvent.click(swap);
+    expect(screen.getByRole("button", { name: "Move to the bench" })).toHaveFocus();
+    expect(screen.getByTestId("team-editor-said")).toHaveTextContent(
+      "Bench Benny is in the lineup, and Alice Smith is on the bench.",
+    );
     await save();
     const { roster } = updateTeam.mock.calls[0][1];
     expect(roster.lineup).toHaveLength(9);
@@ -475,7 +537,7 @@ describe("CustomTeamEditor — export, import-button, and DnD handlers", () => {
 
   it("Import Player button for lineup triggers file input click without error", async () => {
     renderEditor();
-    const importBtns = screen.getAllByRole("button", { name: /import player/i });
+    const importBtns = screen.getAllByRole("button", { name: /import (lineup|bench) player/i });
     // The first "Import Player" button belongs to the Lineup section.
     await act(async () => {
       fireEvent.click(importBtns[0]);
@@ -484,7 +546,7 @@ describe("CustomTeamEditor — export, import-button, and DnD handlers", () => {
 
   it("Import Player button for bench triggers file input click without error", async () => {
     renderEditor();
-    const importBtns = screen.getAllByRole("button", { name: /import player/i });
+    const importBtns = screen.getAllByRole("button", { name: /import (lineup|bench) player/i });
     // The second "Import Player" button belongs to the Bench section.
     await act(async () => {
       fireEvent.click(importBtns[1]);

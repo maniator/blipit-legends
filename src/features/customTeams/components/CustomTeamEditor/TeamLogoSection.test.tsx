@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
 import { makeTeam } from "@test/helpers/customTeams";
-import { click, openLook, renderEditor, save } from "@test/helpers/teamEditor";
+import { click, openLook, openPart, renderEditor, save } from "@test/helpers/teamEditor";
 
 import { generateDefaultCustomTeamDraft } from "../../generation/generateDefaultTeam";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
@@ -80,6 +80,30 @@ describe("the logo in the team editor", () => {
     fireEvent.click(screen.getByTestId("mascot-from-name"));
     expect(fox.checked).toBe(false);
     expect(bigLogo()).toBe(fromName);
+  });
+
+  it("keeps a renamed team's mascot, unless the user wants the one from the new name", async () => {
+    show(team);
+    const mascot = await openPicker();
+    expect(mascot.checked).toBe(false);
+    openPart("name");
+    fireEvent.change(screen.getByTestId("custom-team-name-input"), { target: { value: "Foxes" } });
+    await save();
+    expect(updateTeam).toHaveBeenLastCalledWith("ct_a", {
+      name: "Foxes",
+      logo: { mascot: "eagle" },
+    });
+  });
+
+  it("gives a renamed team the mascot from its new name when asked to", async () => {
+    show(team);
+    await openPicker();
+    openPart("name");
+    fireEvent.change(screen.getByTestId("custom-team-name-input"), { target: { value: "Foxes" } });
+    openLook("mascot");
+    fireEvent.click(screen.getByTestId("mascot-from-name"));
+    await save();
+    expect(updateTeam).toHaveBeenLastCalledWith("ct_a", { name: "Foxes" });
   });
 
   it("finds a mascot by its name", async () => {

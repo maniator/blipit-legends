@@ -136,14 +136,14 @@ export function generateDefaultCustomTeamDraft(seed: string | number): CustomTea
   };
 }
 
-/**
- * Derives a deterministic 2–3 char abbreviation from city + nickname.
- * Strategy:
- * - 3+ word city: first letter of each of the first 3 words.
- * - 2-word city: first letter of each word + first letter of nickname.
- * - Single-word city: first 2 letters of city + first letter of nickname.
- */
-export function makeAbbreviation(city: string, nickname: string): string {
+/** Letters that nobody wants on a cap. */
+const EMBARRASSING = new Set(
+  "ASS BUM CUM DIE FAG FAT FUC FUK GAY HOE JAP KKK NIG PEE PIS POO PUS SEX SHT SOB STD TIT WTF".split(
+    " ",
+  ),
+);
+
+const firstLetters = (city: string, nickname: string): string => {
   const cityWords = city.trim().toUpperCase().split(/\s+/).filter(Boolean);
   const nickChar = nickname.trim().toUpperCase()[0] ?? "X";
   if (cityWords.length >= 3) {
@@ -158,4 +158,18 @@ export function makeAbbreviation(city: string, nickname: string): string {
   // Single-word city: first 2 letters of city + first letter of nickname
   const c = cityWords[0] ?? "X";
   return (c.slice(0, 2) + nickChar).slice(0, 3);
+};
+
+/**
+ * Derives a deterministic 2–3 char abbreviation from city + nickname.
+ * Strategy:
+ * - 3+ word city: first letter of each of the first 3 words.
+ * - 2-word city: first letter of each word + first letter of nickname.
+ * - Single-word city: first 2 letters of city + first letter of nickname.
+ * - Letters that spell something embarrassing: first 3 letters of nickname.
+ */
+export function makeAbbreviation(city: string, nickname: string): string {
+  const letters = firstLetters(city, nickname);
+  if (!EMBARRASSING.has(letters)) return letters;
+  return (nickname.trim().toUpperCase().replace(/ /g, "") + letters).slice(0, 3);
 }

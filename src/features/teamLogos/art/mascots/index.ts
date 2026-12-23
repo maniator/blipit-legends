@@ -12,6 +12,8 @@ import { renderSvg } from "./pen/renderSvg";
 import { catcher, pitcher, slugger } from "./poses/ballplayers";
 import type { Look } from "./types";
 
+export { mascotIdOf } from "./chooseMascot";
+
 /** Some symmetric heads get crossed bats or a ball, so that two teams of Bears differ. */
 const drawCharacter = (pen: Pen, look: Look, { draw, symmetric }: Character): void => {
   const extra = symmetric && !pen.small ? look.chance("back") : 0;

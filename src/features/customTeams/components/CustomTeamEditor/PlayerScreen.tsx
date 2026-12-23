@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { resolvePitcherHandedness } from "@feat/gameplay/context/handednessMatchup";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
 
 import type {
@@ -41,7 +42,12 @@ type Props = {
   dispatch: React.Dispatch<EditorAction>;
   onExport: (player: EditorPlayer) => void;
   onRemoved: () => void;
+  /** Tells people who can't see it what just changed. */
+  onSay: (text: string) => void;
 };
+
+/** Nobody pitches with both hands here. */
+const THROWING_OPTIONS = HANDEDNESS_OPTIONS.filter(({ value }) => value !== "S");
 
 const nameOf = ({ name }: EditorPlayer) => name.trim() || "the new player";
 
@@ -56,6 +62,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
   dispatch,
   onExport,
   onRemoved,
+  onSay,
 }) => {
   const [isRemoving, setIsRemoving] = React.useState(false);
   const { lineup, bench } = state;
@@ -67,6 +74,8 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
     position: `pos-${player.id}`,
     hand: `hand-${player.id}`,
     numberError: `number-error-${player.id}`,
+    nameError: `name-error-${player.id}`,
+    place: `place-${player.id}`,
   };
   const change = (patch: EditorPlayerPatch) =>
     dispatch({ type: "UPDATE_PLAYER", section, index, player: patch });
@@ -78,20 +87,39 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
       ? lineup.findIndex(({ id, position }) => id !== player.id && position === player.position)
       : -1;
   const double = lineup[doubleAt];
-  const [open] = openPositions(lineup);
+  // The place this player just left is the natural one for whoever they take over from.
+  const openNow = openPositions(lineup);
+  const [leftOpen, setLeftOpen] = React.useState("");
+  const open = openNow.includes(leftOpen) ? leftOpen : openNow[0];
+  const positionField = React.useRef<HTMLSelectElement>(null);
+  const isUnnamed = tried && !player.name.trim();
+  const list: readonly EditorPlayer[] = state[section];
+  const reorder = (to: number) => {
+    const orderedIds = list.map(({ id }) => id).filter((id) => id !== player.id);
+    orderedIds.splice(to, 0, player.id);
+    dispatch({ type: "REORDER", section, orderedIds });
+  };
 
   // Whoever has the same position makes room, or else the last one in the order.
   const samePosition = lineup.findIndex(({ position }) => position === player.position);
   const starterAt = samePosition === -1 ? lineup.length - 1 : samePosition;
   const isFull = lineup.length >= 9;
-  const move = (toSection: "lineup" | "bench", toIndex: number) =>
+  const isStarter = section === "lineup";
+  const moveAcross = () => {
+    const replaced = !isStarter && isFull ? lineup[starterAt] : undefined;
     dispatch({
       type: "TRANSFER_PLAYER",
-      fromSection: toSection === "lineup" ? "bench" : "lineup",
-      toSection,
+      fromSection: isStarter ? "lineup" : "bench",
+      toSection: isStarter ? "bench" : "lineup",
       playerId: player.id,
-      toIndex,
+      toIndex: isStarter ? bench.length : isFull ? starterAt : lineup.length,
     });
+    onSay(
+      isStarter
+        ? `${nameOf(player)} is on the bench.`
+        : `${nameOf(player)} is in the lineup${replaced ? `, and ${nameOf(replaced)} is on the bench` : ""}.`,
+    );
+  };
 
   return (
     <div data-testid="custom-team-player-screen">
@@ -103,9 +131,12 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => change({ name: e.target.value })}
           placeholder="First and last name"
           autoComplete="off"
-          aria-invalid={tried && !player.name.trim() ? "true" : undefined}
+          aria-required="true"
+          aria-invalid={isUnnamed ? "true" : undefined}
+          aria-describedby={isUnnamed ? ids.nameError : undefined}
           data-testid="custom-team-player-name-input"
         />
+        {isUnnamed && <NumberError id={ids.nameError}>This player needs a name.</NumberError>}
       </MetaGroup>
       <PlayerFields>
         <MetaGroup>
@@ -130,9 +161,11 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
           <SelectInput
             id={ids.position}
             value={player.position}
-            onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-              change({ position: e.target.value })
-            }
+            ref={positionField}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+              setLeftOpen(player.position);
+              change({ position: e.target.value });
+            }}
             data-testid="custom-team-player-position-select"
           >
             <option value="">Choose one</option>
@@ -147,19 +180,40 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
           <FieldLabel htmlFor={ids.hand}>{isPitcher ? "Throws" : "Bats"}</FieldLabel>
           <SelectInput
             id={ids.hand}
-            value={player.handedness}
+            value={
+              isPitcher ? resolvePitcherHandedness(player.handedness, player.id) : player.handedness
+            }
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
               change({ handedness: e.target.value as EditorPlayer["handedness"] })
             }
             data-testid="custom-team-player-handedness-select"
           >
-            {HANDEDNESS_OPTIONS.map((option) => (
+            {(isPitcher ? THROWING_OPTIONS : HANDEDNESS_OPTIONS).map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
           </SelectInput>
         </MetaGroup>
+        {list.length > 1 && (
+          <MetaGroup>
+            <FieldLabel htmlFor={ids.place}>{isStarter ? "Batting place" : "Place"}</FieldLabel>
+            <SelectInput
+              id={ids.place}
+              value={index}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                reorder(Number(e.target.value))
+              }
+              data-testid="custom-team-player-place-select"
+            >
+              {list.map(({ id }, i) => (
+                <option key={id} value={i}>
+                  {i + 1} of {list.length}
+                </option>
+              ))}
+            </SelectInput>
+          </MetaGroup>
+        )}
       </PlayerFields>
       <div role="status">
         {sameNumber && (
@@ -175,14 +229,17 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
             {open && (
               <GenerateBtn
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   dispatch({
                     type: "UPDATE_PLAYER",
                     section: "lineup",
                     index: doubleAt,
                     player: { position: open },
-                  })
-                }
+                  });
+                  onSay(`${nameOf(double)} now plays ${positionName(open)}.`);
+                  // The button goes away with the problem.
+                  positionField.current?.focus();
+                }}
                 data-testid="custom-team-swap-positions"
               >
                 Move {nameOf(double)} to {positionName(open)}
@@ -195,17 +252,13 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
       <PlayerStatFields player={player} isExistingPlayer={isExistingPlayer} onChange={change} />
 
       <PlayerActions>
-        {section === "lineup" && (
-          <GenerateBtn type="button" onClick={() => move("bench", bench.length)}>
-            Move to the bench
-          </GenerateBtn>
-        )}
-        {section === "bench" && (
-          <GenerateBtn
-            type="button"
-            onClick={() => move("lineup", isFull ? starterAt : lineup.length)}
-          >
-            {isFull ? `Start in place of ${nameOf(lineup[starterAt])}` : "Move to the lineup"}
+        {!isPitcher && (
+          <GenerateBtn type="button" onClick={moveAcross}>
+            {isStarter
+              ? "Move to the bench"
+              : isFull
+                ? `Start in place of ${nameOf(lineup[starterAt])}`
+                : "Move to the lineup"}
           </GenerateBtn>
         )}
         <GenerateBtn
@@ -231,6 +284,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
           onClose={() => setIsRemoving(false)}
           onGoAhead={() => {
             dispatch({ type: "REMOVE_PLAYER", section, index });
+            onSay(`${nameOf(player)} is removed.`);
             onRemoved();
           }}
         >

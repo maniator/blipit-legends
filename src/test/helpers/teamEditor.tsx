@@ -48,7 +48,8 @@ export const rows = () => screen.queryAllByTestId("custom-team-open-player");
 export const rowOf = (name: string): HTMLElement =>
   rows().find((row) => row.textContent?.includes(name))!;
 
-export const save = () =>
-  act(async () => {
-    click("custom-team-save-button");
-  });
+export const save = () => {
+  // A player's own screen has no save button.
+  if (screen.queryByTestId("custom-team-player-done")) click("custom-team-player-done");
+  return act(async () => click("custom-team-save-button"));
+};

@@ -18,9 +18,18 @@ export const openWholeNewTeam = async (page: Page, name?: string): Promise<void>
   if (name) await page.getByTestId("custom-team-name-input").fill(name);
 };
 
+/** Presses Save. A player's own screen has no such button, so this closes it first. */
+export const pressSave = async (page: Page): Promise<void> => {
+  const done = page.getByTestId("custom-team-player-done");
+  const save = page.getByTestId("custom-team-save-button");
+  await expect(done.or(save).first()).toBeVisible();
+  if (await done.isVisible()) await done.click();
+  await save.click();
+};
+
 /** Saves the team and waits until the list says so. */
 export const saveTeam = async (page: Page): Promise<void> => {
-  await page.getByTestId("custom-team-save-button").click();
+  await pressSave(page);
   await expect(page.getByTestId("team-saved-message")).toBeVisible({ timeout: 15_000 });
 };
 

@@ -31,18 +31,15 @@ const DESKTOP_COLUMNS: Record<Layout, ReturnType<typeof css>> = {
   `,
 };
 
-/** Places with a picture to look at while choosing. */
-const isLookedAt = (layout: Layout): boolean => layout !== "team" && layout !== "players";
-
-/** One column on phones and tablets. Beside each other on a desktop and on a sideways phone. */
+/** One column on an upright phone. The picture goes beside the rest where there is room. */
 export const Workspace = styled.div<{ $layout: Layout }>`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: ${({ theme }) => theme.spacing.lg};
   align-items: start;
 
-  ${mq.phoneLandscape} {
-    ${({ $layout }) => isLookedAt($layout) && "grid-template-columns: 2fr 3fr;"}
+  ${mq.twoColumns} {
+    ${({ $layout }) => $layout !== "players" && "grid-template-columns: 2fr 3fr;"}
   }
 
   ${mq.desktop} {
@@ -56,7 +53,7 @@ const HEIGHT: Record<Layout, string> = {
   name: "210px",
   look: "210px",
   players: "0",
-  player: "min(34dvh, 280px)",
+  player: "min(30dvh, 210px)",
 };
 
 /** Holds the one 3D picture. It is never taken away, only hidden, so that it loads once. */
@@ -74,13 +71,13 @@ export const Picture = styled.div<{ $layout: Layout }>`
       box-shadow: 0 0 0 8px ${({ theme }) => theme.colors.bgGame};
     `}
 
-  ${mq.phoneLandscape} {
+  ${mq.twoColumns} {
     ${({ $layout }) =>
-      isLookedAt($layout) &&
+      $layout !== "players" &&
       css`
         position: sticky;
         top: ${({ theme }) => theme.spacing.sm};
-        height: min(100dvh - 80px, 230px);
+        height: min(100dvh - 180px, 420px);
         box-shadow: none;
       `}
   }
@@ -99,7 +96,28 @@ export const Picture = styled.div<{ $layout: Layout }>`
   }
 `;
 
+/** Room above and below for the picture and the bars, which would cover what has focus. */
+const clearOfTheBars = css`
+  :is(button, input, select, a, h2) {
+    scroll-margin: 240px 0 150px;
+  }
+
+  ${mq.twoColumns} {
+    :is(button, input, select, a, h2) {
+      scroll-margin: 16px 0 130px;
+    }
+  }
+
+  ${mq.desktop} {
+    :is(button, input, select, a, h2) {
+      scroll-margin: 24px 0 150px;
+    }
+  }
+`;
+
 export const Side = styled.div`
+  ${clearOfTheBars}
+
   &:empty {
     display: none;
   }
@@ -110,6 +128,8 @@ export const Side = styled.div`
 `;
 
 export const Main = styled.div`
+  ${clearOfTheBars}
+
   ${mq.desktop} {
     grid-area: main;
   }
@@ -239,7 +259,8 @@ export const Chevron = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.xl};
 `;
 
-export const FillCard = styled.div`
+/** Stands out while the team can't be saved without it. */
+export const FillCard = styled.div<{ $urgent: boolean }>`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -248,7 +269,8 @@ export const FillCard = styled.div`
   padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.s14};
   color: ${({ theme }) => theme.colors.textPrimary};
   background: ${({ theme }) => theme.colors.bgSurface};
-  border: 1px solid ${({ theme }) => theme.colors.accentPrimary};
+  border: 1px solid
+    ${({ theme, $urgent }) => ($urgent ? theme.colors.accentPrimary : theme.colors.borderForm)};
   border-radius: ${({ theme }) => theme.radii.lg};
 
   > p {
@@ -285,10 +307,15 @@ export const DragHandle = styled.button`
   ${focusRing}
 `;
 
+export const Grip = styled.span`
+  margin-right: ${({ theme }) => theme.spacing.xs};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+`;
+
 export const OpenRow = styled.button<{ $short?: boolean }>`
   display: grid;
   grid-template-columns: ${({ $short }) =>
-    $short ? "30px minmax(0, 1fr) 26px" : "34px minmax(0, 1fr) 30px 14px"};
+    $short ? "30px minmax(0, 1fr) 32px" : "34px minmax(0, 1fr) 34px 14px"};
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
   flex: 1;
@@ -327,8 +354,8 @@ export const RowName = styled.span`
 `;
 
 export const RowNumber = styled.span`
-  color: ${({ theme }) => theme.colors.accentPrimary};
-  font-weight: 700;
+  color: ${({ theme }) => theme.colors.textHint};
+  font-size: ${({ theme }) => theme.fontSizes.label};
   text-align: right;
 `;
 
@@ -369,14 +396,12 @@ export const TitleRow = styled.div`
 
 export const PlayerFields = styled.div`
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) 100px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: ${({ theme }) => theme.spacing.sm};
   margin: ${({ theme }) => theme.spacing.md} 0;
 
-  input,
   select {
     width: 100%;
-    min-height: ${({ theme }) => theme.sizes.btnLg};
   }
 `;
 
