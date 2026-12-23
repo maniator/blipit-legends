@@ -15,6 +15,7 @@ import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/S
 import { usePlayoffs } from "@feat/leagues/hooks/usePlayoffs";
 import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { leagueWayBack } from "@feat/leagues/utils/leagueWayBack";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { playoffsWord } from "@feat/leagues/utils/playoffNames";
 import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
@@ -55,6 +56,7 @@ import {
 
 const SeasonHomePageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
+  const [back] = React.useState(leagueWayBack);
   const { seasonId } = useParams<{ seasonId: string }>();
   const { season, seasonTeams, loading } = useSeasonContext();
   const series = usePlayoffs(season);
@@ -184,8 +186,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     return (
       <PageContainer data-testid="season-home">
         <PageHeader>
-          <BackBtn type="button" onClick={() => navigate("/leagues")} aria-label="Back to leagues">
-            ← Leagues
+          <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
+            {back.text}
           </BackBtn>
         </PageHeader>
         <EmptyState title="Loading…" body="Loading season data." />
@@ -197,8 +199,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     return (
       <PageContainer data-testid="season-home">
         <PageHeader>
-          <BackBtn type="button" onClick={() => navigate("/leagues")} aria-label="Back to leagues">
-            ← Leagues
+          <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
+            {back.text}
           </BackBtn>
         </PageHeader>
         <EmptyState title="Season not found" body="This season does not exist." />
@@ -231,8 +233,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   return (
     <PageContainer data-testid="season-home">
       <PageHeader>
-        <BackBtn type="button" onClick={() => navigate("/leagues")} aria-label="Back to leagues">
-          ← Leagues
+        <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
+          {back.text}
         </BackBtn>
       </PageHeader>
 

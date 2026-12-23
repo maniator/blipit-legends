@@ -1189,6 +1189,14 @@ The owner on 2026-12-22: "We need to allow for multiple leagues happening at onc
 - **Done when:** You can start a league while others play. A team plays in one league at a time: the setup shows which league a team is in, and neither a new league, the next season nor an import can take it. Between seasons a team is free, and "Play season 2" names a team that has joined another league. The leagues page has a card for every league in play, with its day, standings, next games or open playoff series, and lists the leagues between seasons. After an abandoned season, both pages say that it is over, and from season 2 on they offer to start that season over, from day 1. The home page says how many leagues are in play. Buttons and setup say "league" where a new league is meant.
 - **Not in this story:** trades between leagues, mergers, and starting an abandoned first season over (a new league does the same).
 
+### Story 19.39: A way to your leagues from the home page
+
+The owner on 2026-12-22: "There's no way to view leagues from the homepage. You can click on the current league and then press back in the top corner that gets you to the leagues page, but it's kind of weird and awkward."
+
+- **Done when:** While one league is in play, the home page's league card has its name, its day, "Continue" and a "View Leagues" button for the leagues page. With several, it has a row for each, up to three, with the one played last on top, also when its game was left halfway, and "View Leagues" says how many are in play when there are more. Between seasons, "View Leagues" stands under "Start a League". Before the first league there is one button, since the leagues page is where a first league starts. Back on a league returns to the page it was opened from, home or leagues, also after a look at its schedule, a team or a game.
+- **Why rows:** the owner asked "But what does continue continue if two leagues are running at once?" and wanted UX reviewers and new players to choose. All of them chose rows by name over "Continue", "Continue Harbor League" and a single button to the leagues page.
+- **Depends on:** 19.35
+
 ### Story 19.32: More player names
 
 A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.

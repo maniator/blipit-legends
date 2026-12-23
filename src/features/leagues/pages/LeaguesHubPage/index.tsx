@@ -10,6 +10,7 @@ import RunningLeagueCard from "@feat/leagues/components/RunningLeagueCard";
 import SeasonRecap from "@feat/leagues/components/SeasonRecap";
 import { SectionHeading } from "@feat/leagues/components/SeasonRecap/styles";
 import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
+import { rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { STATUS_LABELS } from "@feat/leagues/utils/statusLabels";
 import EmptyState from "@shared/components/EmptyState";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -275,6 +276,8 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
 
 const LeaguesHubPage: React.FunctionComponent = () => {
   const [db, setDb] = React.useState<BallgameDb | null>(null);
+
+  React.useEffect(() => rememberLeagueOpenedFrom("leagues"), []);
 
   React.useEffect(() => {
     getDb()

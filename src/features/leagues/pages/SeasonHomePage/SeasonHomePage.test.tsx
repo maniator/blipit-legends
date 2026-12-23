@@ -9,8 +9,9 @@ import {
   simulateNextDay,
 } from "@feat/league/storage/leagueStore";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -84,6 +85,19 @@ describe("SeasonHomePage", () => {
     vi.mocked(advanceSeason).mockResolvedValue({ nextGameId: "sg_1" } as never);
     vi.mocked(simulateGame).mockResolvedValue({ status: "completed" } as never);
   });
+
+  it.each(["active", "complete"])(
+    "goes back to where the league was opened from (%s)",
+    (status) => {
+      rememberLeagueOpenedFrom("home");
+      openSeason(null, 1, { status });
+      expect(screen.getByRole("button", { name: "Back to home" })).toHaveTextContent("Home");
+      cleanup();
+      rememberLeagueOpenedFrom("leagues");
+      openSeason(null, 1, { status });
+      expect(screen.getByRole("button", { name: "Back to leagues" })).toHaveTextContent("Leagues");
+    },
+  );
 
   it("simulates a single day, however often the button is pressed", async () => {
     openSeason(null);

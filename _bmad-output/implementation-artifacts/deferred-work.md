@@ -94,6 +94,13 @@ From the code review of story 21.10:
 
 - Once a team is deleted, its finished seasons draw it in automatic colors with the mascot from its name, and career stats and saved games show no logo for it. Saving the colors and mascot when a season ends would fix the seasons.
 
+## Home page and leagues
+
+From the reviews of story 19.39, all older than that change:
+
+- The leagues page lists the leagues in play by when they were started, and home by when they were played last. The same order on both would be easier to follow.
+- After a change of page the keyboard focus is on nothing, and the tab's title is the same on every page, so a screen reader doesn't say that the page changed.
+
 ## Leagues in two tabs
 
 From the code review of story 19.28, older than that change. Not confirmed:
