@@ -18,6 +18,7 @@ const bunted: RecordedPitch = {
   launch: null,
   path: null,
   track: null,
+  steps: [],
 };
 const swung = (at: number, height = 0): RecordedPitch => ({
   ...bunted,

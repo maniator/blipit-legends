@@ -157,7 +157,7 @@ describe("a home run taken away", () => {
       playLines(
         {
           ...{ pitch: {}, call: "inPlay", goingFrom: null, squared: false },
-          ...{ misplayed: [], missed: [], fielded: [{ by: "H7", effort: "routine" }] },
+          ...{ misplayed: [], steps: [{ type: "fielded", by: "H7", effort: "routine" }] },
           bunt: false,
           over: {
             ...{ ruling, batting: 0, batter: "A1", errors: [], robbed },
@@ -214,7 +214,7 @@ describe("what happens on the bases", () => {
     const before: State = { ...view, outs, baseRunnerIds: ["A2", null, null], ...others };
     const play = {
       ...{ pitch: {}, call: "inPlay", goingFrom: null, squared: false, bunt: false },
-      ...{ misplayed: [], missed: [], fielded: [{ by: "H8", effort: "routine" }] },
+      ...{ misplayed: [], steps: [{ type: "fielded", by: "H8", effort: "routine" }] },
       over: {
         ruling: { outs: [], runs: [], bases: [null, null, null], ...ruling },
         ...{ batting: 0, batter: "A1", errors, fieldedBy: "CF", pitchNo: 1 },

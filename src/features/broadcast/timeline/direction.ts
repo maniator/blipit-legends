@@ -260,7 +260,7 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   if (event.kind === "pitch" && favors === 1 && pacing !== "fast") {
     if (event.result === "homerun")
       draft.cue({ t: t + 0.8, kind: "organ", piece: "homerun", maxDuration: 14 });
-    else if (event.result === "strikeout")
+    else if (event.result === "strikeout" && event.outs > 0)
       draft.cue({ t: t + 1, kind: "organ", piece: "strikeout", maxDuration: 4 });
     else if (event.runs > 0) draft.cue({ t: t + 1, kind: "organ", piece: "run", maxDuration: 6 });
   }

@@ -1,4 +1,12 @@
-import type { BallPath, Call, Launch, PitchFlight, SwingAnswer, Track } from "@blipit/engine";
+import type {
+  BallPath,
+  Call,
+  EventOf,
+  Launch,
+  PitchFlight,
+  SwingAnswer,
+  Track,
+} from "@blipit/engine";
 import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import { Hit } from "@shared/constants/hitTypes";
 import { appLog } from "@shared/utils/logger";
@@ -65,6 +73,11 @@ interface PlayEventBase {
   battingTeam: 0 | 1;
 }
 
+/** One thing somebody did while the ball was live, in the order in which it happened. */
+export type RecordedStep = EventOf<
+  "fielded" | "misplayed" | "missed" | "threw" | "touched" | "out" | "ballOver"
+>;
+
 /** What the new engine worked out about one pitch, for a picture that shows it as it was. */
 export interface RecordedPitch {
   flight: PitchFlight;
@@ -77,6 +90,8 @@ export interface RecordedPitch {
   path: BallPath | null;
   /** Where everybody was while the ball was in play; null when it never was. */
   track: Track | null;
+  /** Everything that happened while the ball was live, in the track's ticks. */
+  steps: RecordedStep[];
 }
 
 export interface PitchEvent extends PlayEventBase {
@@ -108,6 +123,8 @@ export interface StealEvent extends PlayEventBase {
   batterId: string;
   pitcherId: string | null;
   success: boolean;
+  /** The same as that of the pitch it came on. Only in games on the new engine. */
+  recorded?: RecordedPitch;
   moves: RunnerMove[];
   outs: number;
   runs: 0;

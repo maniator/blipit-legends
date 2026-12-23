@@ -18,7 +18,16 @@ import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import { Hit } from "@shared/constants/hitTypes";
 
 import { hitOf } from "./history";
-import { contactOf, mistakeOf, type Play, positionOf, startOf, wasCaught, wasInAir } from "./play";
+import {
+  contactOf,
+  mistakeOf,
+  type Play,
+  positionOf,
+  startOf,
+  stepsOf,
+  wasCaught,
+  wasInAir,
+} from "./play";
 import { nameOf, type Side } from "./teams";
 
 /*
@@ -107,16 +116,16 @@ const capital = (text: string): string => `${text[0].toUpperCase()}${text.slice(
 
 /** Where the ball went, who got to it first and how, in words. */
 const ballTo = (play: Play, before: State) => {
-  const { over, fielded, missed } = play;
+  const { over } = play;
   const contact = contactOf(play);
   const [x, z] = over.landing ?? [0, 0];
   const angle = (Math.atan2(x, -z) * 180) / Math.PI;
   // Whoever had the ball first. One who only got a glove on it is told of when it was an error.
-  const first = fielded[0];
+  const [first] = stepsOf(play, "fielded");
   const held = first && positionOf(before, play, first.by);
   const spot = isSpot(held) ? held : over.fieldedBy;
   const who = first ? fielderName(play, before, first.by) : "the defense";
-  const diver = missed.find(({ how }) => how === "dive");
+  const diver = stepsOf(play, "missed").find(({ how }) => how === "dive");
   return {
     spot,
     direction: fieldDirection(angle),
@@ -157,7 +166,7 @@ const hitLine = (play: Play, before: State, hit: Exclude<Hit, Hit.Walk>): string
     if (effort === "dive")
       return `Diving stop by ${who}, but the batter beats it out. Infield single!`;
     if (!grounded) return `${ball} drops in near ${to}. Base hit!`;
-    return play.threwToFirst
+    return stepsOf(play, "threw").some(({ to: base }) => base === 1)
       ? `${ball} to ${to}. ${Who}'s throw is late. Infield single!`
       : `${ball} to ${to}, and there's no play. Infield single!`;
   }

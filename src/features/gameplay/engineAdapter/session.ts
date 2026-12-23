@@ -7,6 +7,7 @@ import {
   createGame,
   type EventOf,
   type Game,
+  type GameEvent,
   keepUp,
   type Order,
   type Running,
@@ -21,6 +22,7 @@ import type {
   PitchNote,
 } from "@feat/gameplay/context/newEngine";
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
+import type { RecordedStep } from "@feat/gameplay/context/playEvents";
 import { appLog } from "@shared/utils/logger";
 
 import { carryOverGame } from "./carryOverSaves";
@@ -98,6 +100,9 @@ const accepted = ({ events }: Advance): boolean => {
   if (refusal) refuse(refusal.reason, refusal.order);
   return !refusal;
 };
+
+const STEPS = new Set(["fielded", "misplayed", "missed", "threw", "touched", "out", "ballOver"]);
+const isStep = (e: GameEvent): e is RecordedStep => STEPS.has(e.type);
 
 /** Plays a game on and keeps the screens' state, the play-by-play and the events in step. */
 class Teller {
@@ -181,22 +186,19 @@ class Teller {
     const shown = this.view.pendingDecision;
     const signs = this.signs();
     const play: Omit<Play, "over" | "bunt" | "path"> = {
-      ...{ pitch: null, call: null, swing: null, misplayed: [], fielded: [], missed: [] },
-      threwToFirst: false,
+      ...{ pitch: null, call: null, swing: null, misplayed: [], steps: [] },
       ...signs,
     };
     let over: Play["over"] | null = null;
     const ending: string[] = [];
     for (const e of result.events) {
+      if (isStep(e)) play.steps.push(e);
       if (e.type === "decided") this.decided(e, result.game.now);
       else if (e.type === "changed") this.changed(e, result.game.now);
       else if (e.type === "pitch") play.pitch = e;
       else if (e.type === "swing") play.swing = e;
       else if (e.type === "call") play.call = e.call;
       else if (e.type === "misplayed") play.misplayed.push(e);
-      else if (e.type === "fielded") play.fielded.push(e);
-      else if (e.type === "missed") play.missed.push(e);
-      else if (e.type === "threw") play.threwToFirst ||= e.to === 1;
       else if (e.type === "playOver") over = e;
       else if (e.type === "halfStart") ending.push(...halfLines(e, this.view));
       else if (e.type === "gameEnd") ending.push(...endLines(e, this.view));
@@ -237,7 +239,8 @@ class Teller {
     if (kind === "shift" && value === "shift") {
       this.lines.push(shiftLine(view, seat.side));
       const before = this.view;
-      this.view = { ...before, defensiveShift: true };
+      const { fielderSpots: _, ...open } = before;
+      this.view = { ...open, defensiveShift: true };
       this.events.push(shiftEvent(before, this.view));
       return;
     }

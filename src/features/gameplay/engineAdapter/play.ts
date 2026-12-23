@@ -1,7 +1,7 @@
 import type { BallPath, Call, EventOf } from "@blipit/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { BattedBallType } from "@feat/gameplay/context/pitchSimulation";
-import type { BaseIndex, MoveOrigin } from "@feat/gameplay/context/playEvents";
+import type { BaseIndex, MoveOrigin, RecordedStep } from "@feat/gameplay/context/playEvents";
 
 /** Everything the engine reported about one pitch, or about an intentional walk. */
 export interface Play {
@@ -17,15 +17,15 @@ export interface Play {
   /** Base a runner left with the pitch. */
   goingFrom: 0 | 1 | null;
   misplayed: EventOf<"misplayed">[];
-  /** Everyone who got to the ball off the bat, in order. */
-  fielded: EventOf<"fielded">[];
-  /** Dives and leaps that came up empty. */
-  missed: EventOf<"missed">[];
-  /** Somebody threw to first. */
-  threwToFirst: boolean;
+  /** Everything that happened while the ball was live. */
+  steps: RecordedStep[];
   /** Where a hit ball went until somebody touched it, or would have gone. */
   path: BallPath | null;
 }
+
+/** The steps of one kind, in the order in which they happened. */
+export const stepsOf = <T extends RecordedStep["type"]>({ steps }: Play, type: T) =>
+  steps.filter((step): step is Extract<RecordedStep, { type: T }> => step.type === type);
 
 const MILES_PER_HOUR = 2.23694;
 /** The engine's metres a second, as a scoreboard shows them. */
