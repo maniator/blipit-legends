@@ -154,7 +154,8 @@ describe("starting a team", () => {
 
 describe("the form of a new team", () => {
   beforeEach(() => createTeam.mockReset().mockResolvedValue("ct_1"));
-  const open = () => render(<CustomTeamEditor onSave={vi.fn()} onCancel={vi.fn()} />);
+  const open = (onCancel = vi.fn()) =>
+    render(<CustomTeamEditor onSave={vi.fn()} onCancel={onCancel} />);
   const click = (id: string) => fireEvent.click(screen.getByTestId(id));
 
   it("lists everything that is wrong at once", () => {
@@ -206,12 +207,32 @@ describe("the form of a new team", () => {
       const { unmount } = open();
       click("custom-team-regenerate-defaults-button");
       click(button);
+      if (button === "custom-team-cancel-button") click("confirm-window-go-ahead");
       await vi.waitFor(() => expect(sessionStorage).toHaveLength(0));
       unmount();
       open();
       expect(screen.queryByTestId("custom-team-kept-draft")).toBeNull();
     },
   );
+
+  it("keeps editing after the way out of the question about leaving", () => {
+    const onCancel = vi.fn();
+    open(onCancel);
+    click("custom-team-regenerate-defaults-button");
+    const nameInput = screen.getByTestId<HTMLInputElement>("custom-team-name-input");
+    const name = nameInput.value;
+    click("custom-team-cancel-button");
+    click("confirm-window-way-out");
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(nameInput).toHaveValue(name);
+  });
+
+  it("leaves without a question when nothing was entered", () => {
+    const onCancel = vi.fn();
+    open(onCancel);
+    click("custom-team-cancel-button");
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
 
   it("shows one line of stats for each generated player until asked for more", () => {
     open();

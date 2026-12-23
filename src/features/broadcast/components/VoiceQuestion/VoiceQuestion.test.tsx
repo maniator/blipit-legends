@@ -99,11 +99,11 @@ describe("asking about the studio voices", () => {
     expect(pack.download).not.toHaveBeenCalled();
   });
 
-  it("goes away for good after Not now", async () => {
+  it("goes away for good after Later", async () => {
     await show();
     // Without connection details, waiting for Wi-Fi would be an empty promise.
     expect(screen.queryByRole("button", { name: /wi-fi/i })).toBeNull();
-    await press(/not now/i);
+    await press(/^later$/i);
     expect(screen.queryByTestId("voice-question")).toBeNull();
     expect(answer()).toBe("no");
   });

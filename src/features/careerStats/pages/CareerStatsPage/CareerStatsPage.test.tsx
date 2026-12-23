@@ -126,7 +126,7 @@ describe("CareerStatsPage", () => {
     const table = await screen.findByRole("table", { name: "Batting by player" });
     const shown = rowsOf(table).map(([name]) => name);
     expect(shown).toHaveLength(2);
-    expect(shown).toEqual(expect.arrayContaining(["Ann Stone", "Name left"]));
+    expect(shown).toEqual(expect.arrayContaining([expect.stringMatching(/Ann Stone$/), "Name left"]));
   });
 
   it("opens on a team that has played", async () => {

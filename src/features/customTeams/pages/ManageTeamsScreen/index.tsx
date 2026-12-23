@@ -340,17 +340,17 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
             <DuplicateConfirmActions>
               <ImportExportBtn
                 type="button"
-                onClick={confirmDuplicateImport}
-                data-testid="teams-duplicate-confirm-button"
-              >
-                Import Anyway
-              </ImportExportBtn>
-              <ImportExportBtn
-                type="button"
                 onClick={cancelDuplicateImport}
                 data-testid="teams-duplicate-cancel-button"
               >
                 Cancel
+              </ImportExportBtn>
+              <ImportExportBtn
+                type="button"
+                onClick={confirmDuplicateImport}
+                data-testid="teams-duplicate-confirm-button"
+              >
+                Import anyway
               </ImportExportBtn>
             </DuplicateConfirmActions>
           </DuplicateConfirmBanner>

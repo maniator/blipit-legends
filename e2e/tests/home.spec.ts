@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  goAhead,
   openSavesModal,
   resetAppState,
   saveCurrentGame,
@@ -200,11 +201,11 @@ test.describe("Home Screen", () => {
     await expect(resume).toBeVisible({ timeout: 10_000 });
     await page.reload();
     await page.getByTestId("home-load-saves-button").click();
-    page.on("dialog", (dialog) => dialog.accept());
     const deletes = page.getByRole("button", { name: /delete save/i });
     await expect(deletes.first()).toBeVisible({ timeout: 15_000 });
     for (let left = await deletes.count(); left > 0; left--) {
       await deletes.first().click();
+      await goAhead(page);
       await expect(deletes).toHaveCount(left - 1);
     }
     await expect(page.getByTestId("saves-page-back-to-game-button")).toHaveCount(0);

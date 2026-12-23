@@ -228,6 +228,8 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 
 ### Modals and dialogs
 
+Order of buttons, words, focus and closing: [Windows and buttons](windows-and-buttons.md).
+
 - Surfaces use `bgSurface`.
 - Borders use `borderForm` or `borderCard`.
 - Backdrop uses overlay tokens (`overlayDark`, `overlayMedDark`, `overlayLight`).
@@ -275,7 +277,6 @@ When applying `::before` hit-area expansion to **adjacent buttons in a flex row*
 | ----------------------- | ----------- | --------------------------------- | ------------------------------------------------------ |
 | `HelpButton`            | 25px        | −5px desktop / −3px mobile        | 10px desktop / 6px mobile (Controls gap provides this) |
 | `ActionBtn` (save card) | 32px height | −6px                              | ≥ 12px (`spacing.md`)                                  |
-| Modal close buttons     | 28px        | −8px                              | N/A (isolated, no adjacent button)                     |
 | `AttributionLink`       | 16px text   | −16px top, −12px bottom and sides | 16px above, 12px below; its neighbors don't expand     |
 
 **Pre-PR checklist item:** Before submitting a PR that adds or changes `::before` inset on any button in a flex container, verify the adjacent `gap` value satisfies `gap ≥ 2 × |inset|`.

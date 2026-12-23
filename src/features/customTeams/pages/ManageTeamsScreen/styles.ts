@@ -353,7 +353,11 @@ export const DuplicateConfirmList = styled.ul`
 
 export const DuplicateConfirmActions = styled.div`
   display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
+  gap: ${({ theme }) => theme.spacing.md};
+
+  > button {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
   flex-wrap: wrap;
   margin-top: ${({ theme }) => theme.spacing.sm};
 `;

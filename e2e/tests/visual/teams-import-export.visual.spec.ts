@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { disableAnimations, resetAppState } from "../../utils/helpers";
+import { disableAnimations, goAhead, resetAppState } from "../../utils/helpers";
 
 // Visual snapshots for the Teams Import/Export section UI states.
 // Separated from team-editor.visual.spec.ts to keep both files under the
@@ -66,8 +66,8 @@ test.describe("Visual — Teams Import/Export UI states", { tag: "@desktop-only"
     const tmpFile = join(testInfo.outputDir, "snapshot-success-team.json");
     await download.saveAs(tmpFile);
 
-    page.once("dialog", (d) => d.accept());
     await page.getByTestId("custom-team-delete-button").click();
+    await goAhead(page);
     await expect(page.getByText(/no custom teams yet/i)).toBeVisible({ timeout: 5_000 });
 
     await page.getByTestId("import-teams-file-input").setInputFiles(tmpFile);

@@ -3,6 +3,7 @@ import * as path from "path";
 
 import {
   expectNoRawIdsVisible,
+  goAhead,
   resetAppState,
   saveCurrentGame,
   startGameViaPlayBall,
@@ -438,8 +439,8 @@ test.describe("Custom Team Import — start game → save → load flow", () => 
 
       // Step 2: Delete both teams and re-import from file.
       for (let i = 0; i < 2; i++) {
-        page.once("dialog", (d) => d.accept());
         await page.getByTestId("custom-team-delete-button").first().click();
+        await goAhead(page);
         await page.waitForTimeout(300);
       }
       await expect(page.getByText(/no custom teams yet/i)).toBeVisible({ timeout: 15_000 });

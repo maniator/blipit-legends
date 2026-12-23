@@ -79,15 +79,15 @@ const DuplicateBanner: React.FunctionComponent<DuplicateBannerProps> = ({
     <PlayerDuplicateBanner role="alert" data-testid={`player-import-${section}-duplicate-banner`}>
       <Icon name="warning" /> {pending.warning}
       <PlayerDuplicateActions>
+        <SmallIconBtn type="button" onClick={onCancel}>
+          Cancel
+        </SmallIconBtn>
         <SmallIconBtn
           type="button"
           data-testid={`player-import-${section}-confirm-button`}
           onClick={() => void handleConfirm()}
         >
-          Import Anyway
-        </SmallIconBtn>
-        <SmallIconBtn type="button" onClick={onCancel}>
-          Cancel
+          Import anyway
         </SmallIconBtn>
       </PlayerDuplicateActions>
     </PlayerDuplicateBanner>

@@ -11,7 +11,12 @@ import {
   TEAMS_EXPORT_KEY,
 } from "../../src/features/customTeams/storage/customTeamExportImport";
 import { fnv1a } from "../../src/storage/hash";
-import { computeTeamsSignature, importTeamsFixture, resetAppState } from "../utils/helpers";
+import {
+  computeTeamsSignature,
+  goAhead,
+  importTeamsFixture,
+  resetAppState,
+} from "../utils/helpers";
 
 type TeamsExportBundle = {
   payload: {
@@ -137,8 +142,8 @@ test.describe("Custom Teams — Import/Export", { tag: "@desktop-only" }, () => 
     await download.saveAs(tmpPath);
 
     // Delete the team so we can import it back cleanly
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByTestId("custom-team-delete-button").click();
+    await goAhead(page);
     await expect(page.getByText(/no custom teams yet/i)).toBeVisible({ timeout: 5_000 });
 
     await page.getByTestId("import-teams-file-input").setInputFiles(tmpPath);
@@ -252,8 +257,8 @@ test.describe("Custom Teams — Import/Export", { tag: "@desktop-only" }, () => 
     const compatPath = path.join(testInfo.outputDir, "compat-missing-fields.json");
     fs.writeFileSync(compatPath, JSON.stringify(compatObj));
 
-    page.once("dialog", (d) => d.accept());
     await page.getByTestId("custom-team-delete-button").first().click();
+    await goAhead(page);
     await expect(page.getByText(/no custom teams yet/i)).toBeVisible({ timeout: 5_000 });
 
     await page.getByTestId("import-teams-file-input").setInputFiles(compatPath);
@@ -312,8 +317,8 @@ test.describe("Custom Teams — Import/Export", { tag: "@desktop-only" }, () => 
     const compatPath = path.join(testInfo.outputDir, "compat-dup.json");
     fs.writeFileSync(compatPath, JSON.stringify(compatObj));
 
-    page.once("dialog", (d) => d.accept());
     await page.getByTestId("custom-team-delete-button").first().click();
+    await goAhead(page);
     await expect(page.getByText(/no custom teams yet/i)).toBeVisible({ timeout: 5_000 });
 
     await page.getByTestId("import-teams-file-input").setInputFiles(compatPath);

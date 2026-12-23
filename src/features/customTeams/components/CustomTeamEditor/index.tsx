@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { closestCenter, DndContext } from "@dnd-kit/core";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import ConfirmWindow from "@shared/components/ConfirmWindow";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { sendEvent } from "@shared/utils/analytics";
 import { teamColorsOf } from "@shared/utils/teamColors";
@@ -240,6 +241,16 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     }
   };
 
+  const [askingToLeave, setAskingToLeave] = React.useState(false);
+  const leave = () => {
+    forgetDraft(editedId);
+    onCancel();
+  };
+  const cancel = () => {
+    if (draftText(state) === draftText(savedState)) leave();
+    else setAskingToLeave(true);
+  };
+
   const problemCount = state.problems?.length ?? 0;
 
   return (
@@ -343,21 +354,27 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
           </FieldHint>
         )}
         <ButtonRow>
+          <CancelBtn type="button" onClick={cancel} data-testid="custom-team-cancel-button">
+            Cancel
+          </CancelBtn>
           <SaveBtn type="button" onClick={handleSave} data-testid="custom-team-save-button">
             Save Team
           </SaveBtn>
-          <CancelBtn
-            type="button"
-            onClick={() => {
-              forgetDraft(editedId);
-              onCancel();
-            }}
-            data-testid="custom-team-cancel-button"
-          >
-            Cancel
-          </CancelBtn>
         </ButtonRow>
       </SaveBar>
+      {askingToLeave && (
+        <ConfirmWindow
+          title={team ? "Discard your changes?" : "Discard this team?"}
+          goAhead="Discard"
+          wayOut="Keep editing"
+          onClose={() => setAskingToLeave(false)}
+          onGoAhead={leave}
+        >
+          {team
+            ? "What you changed since the last save is lost. Players you imported stay on the team."
+            : "It isn’t saved yet, so everything you entered is lost."}
+        </ConfirmWindow>
+      )}
     </EditorContainer>
   );
 };

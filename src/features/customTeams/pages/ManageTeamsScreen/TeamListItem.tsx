@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { customTeamToDisplayName } from "@feat/customTeams/adapters/customTeamAdapter";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
+import ConfirmWindow from "@shared/components/ConfirmWindow";
 
 import type { TeamWithRoster } from "@storage/types";
 
@@ -38,11 +39,7 @@ const TeamListItem: React.FunctionComponent<Props> = ({
   const pitcherCount = team.roster.pitchers.length;
   const benchCount = team.roster.bench?.length ?? 0;
 
-  const handleDelete = () => {
-    if (window.confirm(`Delete "${displayName}"? This cannot be undone.`)) {
-      onDelete(team.id);
-    }
-  };
+  const [asking, setAsking] = React.useState(false);
 
   return (
     <TeamListItemCard data-testid="custom-team-list-item">
@@ -79,12 +76,25 @@ const TeamListItem: React.FunctionComponent<Props> = ({
         <ActionBtn
           type="button"
           $danger
-          onClick={handleDelete}
+          onClick={() => setAsking(true)}
           data-testid="custom-team-delete-button"
         >
           Delete
         </ActionBtn>
       </TeamActions>
+      {asking && (
+        <ConfirmWindow
+          title={`Delete ${displayName}?`}
+          goAhead="Delete"
+          onClose={() => setAsking(false)}
+          onGoAhead={() => {
+            setAsking(false);
+            onDelete(team.id);
+          }}
+        >
+          Its players go with it. This can’t be undone.
+        </ConfirmWindow>
+      )}
     </TeamListItemCard>
   );
 };

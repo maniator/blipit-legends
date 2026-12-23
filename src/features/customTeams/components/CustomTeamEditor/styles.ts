@@ -280,6 +280,7 @@ export const NumberError = styled.p`
 
 export const ButtonRow = styled.div`
   display: flex;
+  justify-content: space-between;
   gap: ${({ theme }) => theme.spacing.md};
   flex-wrap: wrap;
 `;
@@ -484,7 +485,11 @@ export const PlayerDuplicateBanner = styled.div`
 
 export const PlayerDuplicateActions = styled.div`
   display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
+  gap: ${({ theme }) => theme.spacing.md};
+
+  > button {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
   margin-top: ${({ theme }) => theme.spacing.sm};
   flex-wrap: wrap;
 `;
