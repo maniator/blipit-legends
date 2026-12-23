@@ -131,6 +131,16 @@ const mockAudioCtx = {
   })) as unknown as typeof Notification;
 (Notification as unknown as { permission: NotificationPermission }).permission = "granted";
 
+// Test files share this prototype, and some leave a showModal on it that opens nothing. Each file
+// starts with the real ones, which the first file of a worker puts aside.
+const windows = globalThis.HTMLDialogElement?.prototype as
+  | (HTMLDialogElement & { real?: Pick<HTMLDialogElement, "showModal" | "close"> })
+  | undefined;
+if (windows) {
+  windows.real ??= { showModal: windows.showModal, close: windows.close };
+  Object.assign(windows, windows.real);
+}
+
 // The team editor keeps unsaved work there, which the next test must not find.
 afterEach(() => globalThis.sessionStorage?.clear());
 
