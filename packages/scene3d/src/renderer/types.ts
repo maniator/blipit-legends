@@ -197,6 +197,11 @@ export interface ScoreboardFeed {
   /** Whose joke commercial belongs to the break before this half, if there is one. Set all half long,
    * and at every pacing, so show it only during the break and never in a fast game. */
   commercial?: Sponsor | null;
+  /**
+   * Which of its three lines is being said, so that picture and words land together: null while the
+   * first is still to come. Left out when nobody reads it, and the screen keeps its own time.
+   */
+  commercialLine?: 0 | 1 | 2 | null;
   /** Missing until a game is on. */
   stats?: BoardStats;
 }

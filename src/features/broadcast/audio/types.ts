@@ -50,8 +50,12 @@ export interface StadiumAudio {
    * A spoken commercial over the park's loudspeakers, one recorded line after another, in place of
    * the organ, which comes back if there is time. Nothing is heard unless all of it has arrived
    * and ends within `maxDuration` from now. Whatever ends the organ's number ends this too.
+   * `onLine` hears the number of each line as it starts, or null if it won't be read at all.
    */
-  playCommercial(lines: Promise<string[] | null>, options: { maxDuration: number }): void;
+  playCommercial(
+    lines: Promise<string[] | null>,
+    options: { maxDuration: number; onLine?: (line: number | null) => void },
+  ): void;
   /** Fade whatever the organ is playing, e.g. as the pitcher comes set. */
   fadeOrgan(seconds: number): void;
   /**
