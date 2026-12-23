@@ -2,7 +2,7 @@
 
 One baseball game, pitch by pitch. Every player decides and moves, and the result follows from that. It never rolls "single" and then makes up a play to match.
 
-> **Status:** this engine is replacing the one in `src/features/gameplay/context/`. Where the app uses it today is described in the [architecture page](../../docs/architecture.md#the-new-engine-behind-a-hidden-switch). What is left to build is in the [requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
+> **Status:** this engine plays every new game. Where the app uses it is described in the [architecture page](../../docs/architecture.md#the-engine-plugged-in). What is left to build is in the [requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
 
 - [How a pitch works](docs/pitch.md)
 - [How a play works](docs/play.md)
@@ -54,6 +54,7 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 | `saveGame(running)`, `openSaved(saved)`           | See [Saving](#saving).                                                                                                                                                                                      |
 | `openBook(setup)`, `writeBook(book, events)`      | The box score alone, made from events and nothing else.                                                                                                                                                     |
 | `workloads(book)`                                 | Who pitched, how many pitches and outs, and who started. A season uses it for rest.                                                                                                                         |
+| `readySpots(game)`                                | Where the fielders wait for the next pitch, in metres, shifted or not. For a picture between two pitches; everything that happens during one is in the events.                                              |
 | `sheetProblem(sheet)`                             | What is wrong with a team sheet, or `null`.                                                                                                                                                                 |
 | `seatKey(seat)`                                   | A seat as text, as listed in `game.held`.                                                                                                                                                                   |
 

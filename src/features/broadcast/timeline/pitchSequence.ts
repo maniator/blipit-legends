@@ -1,5 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, distance } from "@blipit/scene3d/field/geometry";
 import { CONTACT_Z, pitchPoint } from "@blipit/scene3d/field/strikeZone";
 import { batSweetSpot, getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
@@ -196,8 +196,15 @@ export const deliver = (
   return { release, cross: met, crossing: ballAt(met), caught, ballAt };
 };
 
-/** The pitch pops the mitt. */
-export const receivePitch = (draft: ScriptDraft, { caught }: Delivery): void => {
+/** How loud a pitch is that only brushes the mitt. */
+const GLANCES = 0.3;
+
+/** The pitch pops the mitt, or it glances off it when they do not `hold` it. */
+export const receivePitch = (
+  draft: ScriptDraft,
+  { caught }: Delivery,
+  { holds = true }: { holds?: boolean } = {},
+): void => {
   const flightSegment = draft.ball[draft.ball.length - 1];
   const mitt = flightSegment.kind === "flight" ? flightSegment.to : ([0, 0.7, MITT_Z] as const);
   const catcher = draft.get("C");
@@ -210,6 +217,7 @@ export const receivePitch = (draft: ScriptDraft, { caught }: Delivery): void => 
     target: toLocal(root, catcher.scale, mitt),
   });
   catcher.reach("glove", caught, mitt, 0.22);
+  if (!holds) return draft.sound(caught, "glove_catch", mitt, GLANCES);
   draft.hold(caught, "C", "glove");
   draft.sound(caught, "glove_pop", mitt, 0.9);
 };
@@ -331,12 +339,19 @@ export const swingAsRecorded = (
   return missWith(draft, { at: release + swing.at, aimed, passes: cross, ballAt });
 };
 
-/** Catcher stands and lobs it back. */
+/** Metres a second over a throw back to the mound from farther away than the plate. */
+const THROWN_BACK = 28;
+
+/** Whoever has it, mostly the catcher, lobs it back. */
 export const returnToPitcher = (draft: ScriptDraft, release: number): number => {
-  const arrive = release + 1;
+  const last = draft.ball[draft.ball.length - 1];
+  const from = last.kind === "held" ? last.by : "C";
+  if (from === "P") return release;
+  const metres = distance(draft.get(from).where(release).at, draft.get("P").where(release).at);
+  const arrive = release + Math.max(1, metres / THROWN_BACK);
   draft.get("P").loop("stand", Math.max(0, release - 1));
   draft.throwTo({
-    from: "C",
+    from,
     to: "P",
     release,
     arrive,

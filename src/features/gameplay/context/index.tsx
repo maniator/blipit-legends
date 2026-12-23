@@ -62,7 +62,7 @@ export const GameProviderWrapper: React.FunctionComponent<{
   children?: React.ReactNode;
   onDispatch?: (action: GameAction) => void;
   announcePreprocessor?: (text: string) => string;
-  /** The new engine, once loaded. Without it every game is played by today's engine. */
+  /** The new engine, once loaded. Without it the earlier engine plays. */
   newEngine?: NewEngine | null;
 }> = ({ children, onDispatch, announcePreprocessor, newEngine = null }) => {
   const [logState, dispatchLogger] = React.useReducer(logReducer, { announcements: [] });

@@ -649,14 +649,13 @@ development_status:
     description: "Story 18.5: PR 383"
 
   18-6-3d-draws-the-engines-own-plays:
-    status: in-progress
-    priority: P1
-    description: "Story 18.6: Pitches, swings and fouls are in (PR 456). Batted balls, fielders, runners and the rare plays follow"
+    status: done
+    description: "Story 18.6: PRs 456 and 506"
 
   18-7-remove-the-old-engine:
     status: backlog
     priority: P2
-    description: "Story 18.7: Right after 18.18, in a pull request of its own"
+    description: "Story 18.7: Once 18.18 has held up on the live site, in a pull request of its own"
 
   18-8-save-resume-and-count-exhibition-games:
     status: done
@@ -702,8 +701,7 @@ development_status:
     description: "Story 18.16: 18.4 is in, so it can start"
 
   18-18-the-new-engine-becomes-the-default:
-    status: review
-    priority: P1
+    status: done
     description: "Story 18.18: PR 506"
 
   18-19-finer-running-fielding-and-scoring:
@@ -1063,9 +1061,8 @@ development_status:
     description: "Story 22.12: PR 481"
 
   22-13-search-engines-find-blipit-and-its-help:
-    status: in-progress
-    priority: P1
-    description: "Story 22.13: PR 487 is in. Left: the owner submits the two site maps in Google Search Console"
+    status: done
+    description: "Story 22.13: PRs 487 and 512"
 
   22-14-see-which-visits-come-from-search:
     status: done
@@ -1087,7 +1084,7 @@ development_status:
   22-17-releases-with-a-number:
     status: in-progress
     priority: P1
-    description: "Story 22.17: PR 520, a draft"
+    description: "Story 22.17: PR 520 is in. Left: release 1.1.0 on the live site, and putting an older one back once"
 
   22-18-know-where-visits-come-from-and-how-long-they-last:
     status: done
@@ -1101,6 +1098,10 @@ development_status:
   22-21-faster-checks:
     status: done
     description: "Story 22.21: PR 514"
+
+  22-22-say-what-is-new-and-keep-an-update-in-reach:
+    status: done
+    description: "Story 22.22: PR 520"
 
   22-23-the-studios-privacy-text-and-window:
     status: backlog

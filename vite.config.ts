@@ -1,6 +1,6 @@
 import { publicFiles } from "@blipit/scene3d/publicFiles";
 import react from "@vitejs/plugin-react";
-import { existsSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import path from "path";
 import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -9,6 +9,7 @@ import { defineConfig, type ViteUserConfig } from "vitest/config";
 import { offlineList } from "./scripts/broadcast/offlineList";
 import { buildStamp } from "./scripts/buildStamp";
 import { LongestFirst } from "./scripts/longestFirst";
+import { releasesIn } from "./scripts/release";
 
 // Vite puts these into the game's code and into index.html.
 process.env.VITE_APP_VERSION = buildStamp.version;
@@ -33,15 +34,20 @@ const helpPagesInDev = (): Plugin => ({
   },
 });
 
-/** Lets anyone see which release an address serves. */
+/** How many releases an old copy of the game can read about. The help has them all. */
+const RECENT_RELEASES = 10;
+
+/** Says which release an address serves, and what is new in it and the ones before. */
 const versionFile = (): Plugin => ({
   name: "version-file",
   apply: "build",
   generateBundle() {
+    const changelog = readFileSync(path.resolve(__dirname, "CHANGELOG.md"), "utf8");
+    const releases = releasesIn(changelog).slice(0, RECENT_RELEASES);
     this.emitFile({
       type: "asset",
       fileName: "version.json",
-      source: `${JSON.stringify(buildStamp)}\n`,
+      source: `${JSON.stringify({ ...buildStamp, releases })}\n`,
     });
   },
 });
@@ -58,7 +64,7 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         // Kept in their own folder so the service worker can leave them out of the first install.
-        chunkFileNames: ({ moduleIds }) => {
+        chunkFileNames: ({ moduleIds, facadeModuleId }) => {
           const has = (part: RegExp) =>
             moduleIds.some((id) => part.test(id.split(path.sep).join("/")));
           if (
@@ -67,8 +73,10 @@ export default defineConfig(({ mode }) => ({
             )
           )
             return "assets/broadcast/[name]-[hash].js";
+          // A name of its own, so a browser test can play without the new engine.
+          if (facadeModuleId?.split(path.sep).join("/").includes("/engineAdapter/index."))
+            return "assets/engineAdapter-[hash].js";
           if (has(/\/node_modules\/posthog-js\//)) return "assets/recording/[name]-[hash].js";
-          if (has(/\/packages\/engine\/src\//)) return "assets/new-engine/[name]-[hash].js";
           return "assets/[name]-[hash].js";
         },
         manualChunks(id) {
@@ -134,8 +142,6 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
-          // The new engine is behind a hidden switch for now, so players don't download it.
-          "assets/new-engine/**",
           // Only for players who say yes to being recorded, and useless offline.
           "assets/recording/**",
           "**/*.worker-*.js",

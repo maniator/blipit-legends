@@ -6,7 +6,7 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 
 import { countFinishedGames } from "@feat/careerStats/utils/countFinishedGames";
-import { followEngineLink } from "@feat/gameplay/engineAdapter/switch";
+import { followPitchNoteLink } from "@feat/gameplay/engineAdapter/pitchNoteLink";
 import { moveOldGames } from "@feat/gameplay/utils/moveOldGames";
 import { startRecordingIfAllowed } from "@feat/recording/recording";
 import { reportFull } from "@feat/space/reportFull";
@@ -24,7 +24,7 @@ import { getDb } from "@storage/db";
 
 import { router } from "./router";
 
-followEngineLink();
+followPitchNoteLink();
 initSeed();
 titlePages(router);
 reportPages(router);

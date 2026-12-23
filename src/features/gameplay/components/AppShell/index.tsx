@@ -3,6 +3,7 @@ import * as React from "react";
 import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControls";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
+import UpdateButton from "@shared/components/UpdateButton";
 import { isGamePath } from "@shared/utils/gamePath";
 import { appLog } from "@shared/utils/logger";
 import { Outlet, useLocation, useNavigate } from "react-router";
@@ -222,6 +223,8 @@ const AppShell: React.FunctionComponent = () => {
             onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
             onToggleAlertMute={volume.handleToggleAlertMute}
           />
+          {/* The home screen has it beside the version number. */}
+          {location.pathname !== "/" && <UpdateButton />}
         </AppVolumeBar>
       )}
     </>
