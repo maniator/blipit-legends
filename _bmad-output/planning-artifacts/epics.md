@@ -1586,6 +1586,7 @@ The owner on 2026-12-22: "how do we signal to a user that closed this modal that
 
 - **Done when:** The notice of a new version shows its number and up to three lines of what is new, with Later and Update now. After Later, an Update button stays on every page and in games. The help lists every release. Updating in the middle of a game goes on from the same pitch, and if the game can't be saved nothing reloads. The owner has seen a phone and a desktop picture.
 - **Depends on:** 22.17
+- **Pull request:** [#520](https://github.com/maniator/blipit-legends/pull/520)
 
 ## Epic 23: Later, once the current work is in
 
