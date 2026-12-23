@@ -26,13 +26,16 @@ export const commercialLines = (sponsor: Sponsor): { speaker: Announcer; text: s
   ];
 };
 
+/** For the pauses between the two of them, and a slow reader. */
+const SPARE_SECONDS = 1;
+
 /** Nothing, unless there is time for all of it: the joke is in the last line. */
 export const commercial = (booth: Booth, state: State): BoothLine[] => {
   const sponsor = sponsorOf(state);
   if (!sponsor) return [];
   const lines = commercialLines(sponsor);
   const isSayable = lines.every(({ speaker, text }) => booth.deck.offers([text], speaker));
-  if (!isSayable || secondsFor(lines) > booth.available) return [];
+  if (!isSayable || secondsFor(lines) + SPARE_SECONDS > booth.available) return [];
   const [read, asks, answer] = COMMERCIALS[sponsor];
   return [
     ...pbp(read, "engaged", PRIORITY.score),

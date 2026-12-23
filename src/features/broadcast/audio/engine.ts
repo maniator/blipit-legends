@@ -148,11 +148,16 @@ export const createEngine = (options: EngineOptions): Engine => {
   /** When the tune the stands were told of ends by itself. */
   let tuneEnds = 0;
 
+  const commercial = createSounding(ctx);
   /** Goes up with every number that ends, so a commercial that arrives late stays out. */
   let program = 0;
+  const stopCommercial = (seconds: number): void => {
+    program++;
+    commercial.flush(seconds);
+  };
 
   const fadeOrgan = (seconds: number): void => {
-    program++;
+    stopCommercial(seconds);
     organ.fade(seconds);
     ceremony.flush(seconds);
     broadcast.flush(seconds);
@@ -178,7 +183,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     return tuneEnds - ctx.currentTime;
   };
 
-  return {
+  const engine: Engine = {
     booth: mixer.inputs.booth,
     setOpen: mixer.setMasterOpen,
     load: async () => {
@@ -190,6 +195,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       if (!disposed) life.setRunning(volumes.crowd > 0);
     },
     setVolume: (channel, volume) => {
+      const before = volumes[channel];
       volumes[channel] = volume;
       mixer.setVolume(channel, volume);
       if (channel === "crowd") {
@@ -197,7 +203,9 @@ export const createEngine = (options: EngineOptions): Engine => {
         if (loaded) life.setRunning(volume > 0);
         if (volume === 0) reactions.flush(SKIP_FADE);
       }
-      if (channel === "music" && volume === 0) fadeOrgan(SKIP_FADE);
+      // The announcers read the commercials themselves.
+      if (channel === "booth" && volume > 0) stopCommercial(SKIP_FADE);
+      if (channel === "music" && volume === 0 && before > 0) fadeOrgan(SKIP_FADE);
     },
     flush: () => {
       effects.flush(SKIP_FADE);
@@ -214,7 +222,8 @@ export const createEngine = (options: EngineOptions): Engine => {
       onAir = next;
       stage.setSeated(!onAir);
       mixer.setAmongCrowd(!onAir);
-      if (!onAir) broadcast.flush(SKIP_FADE);
+      if (onAir) stopCommercial(SKIP_FADE);
+      else broadcast.flush(SKIP_FADE);
     },
     setExcitement: (level) => {
       crowd.setExcitement(level);
@@ -317,31 +326,42 @@ export const createEngine = (options: EngineOptions): Engine => {
       });
       return Math.max(0, tuneEnds - ctx.currentTime);
     },
-    playCommercial: (lines, { maxDuration }) => {
+    playCommercial: (wanted, { maxDuration }) => {
       if (volumes.pa === 0) return;
+      // Counted from here, however long the recordings take to arrive.
       const mine = program;
       const latest = ctx.currentTime + maxDuration;
-      const fetched = lines.map(async (url) => {
+      const isWanted = () => !disposed && mine === program && volumes.pa > 0;
+      const fetchLine = async (url: string): Promise<AudioBuffer> => {
         const response = await fetch(url);
         if (!response.ok) throw new Error(`${url}: ${response.status}`);
         return ctx.decodeAudioData(await response.arrayBuffer());
-      });
-      void Promise.all(fetched)
-        .then((buffers) => {
-          if (disposed || mine !== program) return;
-          let when = ctx.currentTime + COMMERCIAL_FADE;
-          const lasts = buffers.reduce((sum, { duration }) => sum + duration + COMMERCIAL_GAP, 0);
-          if (when + lasts > latest) return;
-          fadeOrgan(COMMERCIAL_FADE);
-          for (const buffer of buffers) {
-            const source = ctx.createBufferSource();
-            source.buffer = buffer;
-            ceremony.start(source, { gain: 1, destination: mixer.inputs.pa, when });
-            when += buffer.duration + COMMERCIAL_GAP;
-          }
-        })
-        // Without all of it there is no joke. The organ plays on.
-        .catch(() => undefined);
+      };
+      const play = async (): Promise<void> => {
+        const lines = await wanted;
+        if (!lines?.length || !isWanted()) return;
+        const buffers = await Promise.all(lines.map(fetchLine));
+        let when = ctx.currentTime + COMMERCIAL_FADE;
+        const lasts = buffers.reduce((sum, { duration }) => sum + duration + COMMERCIAL_GAP, 0);
+        if (!isWanted() || when + lasts > latest) return;
+        fadeOrgan(COMMERCIAL_FADE);
+        const spot = program;
+        buffers.forEach((buffer, i) => {
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          const onEnd = () => {
+            // The organist takes over again for what is left of the break.
+            const left = latest - ctx.currentTime;
+            if (i < buffers.length - 1 || disposed || spot !== program) return;
+            if (left > MIN_MUSIC_AFTER_BREAK)
+              engine.playOrgan("half_inning", { maxDuration: left });
+          };
+          commercial.start(source, { gain: 1, destination: mixer.inputs.pa, when, onEnd });
+          when += buffer.duration + COMMERCIAL_GAP;
+        });
+      };
+      // Without all of it there is no joke. The organ plays on.
+      void play().catch(() => undefined);
     },
     fadeOrgan,
     dispose: () => {
@@ -353,4 +373,5 @@ export const createEngine = (options: EngineOptions): Engine => {
       mixer.dispose();
     },
   };
+  return engine;
 };

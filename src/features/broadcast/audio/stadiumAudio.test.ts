@@ -587,7 +587,7 @@ describe("createStadiumAudio", () => {
         .nodes.filter(({ buffer }) => ["read", "asks", "answer"].includes(buffer?.name ?? ""))
         .filter(({ startedAt }) => startedAt !== null);
     const ask = async (maxDuration = 60) => {
-      audio.playCommercial(LINES, { maxDuration });
+      audio.playCommercial(Promise.resolve(LINES), { maxDuration });
       await settle();
     };
 
@@ -607,11 +607,45 @@ describe("createStadiumAudio", () => {
       await ask();
       audio.fadeOrgan(0.8);
       expect(spoken().every(({ stopAt }) => stopAt <= ctx.currentTime + 0.8)).toBe(true);
-      audio.playCommercial(LINES, { maxDuration: 60 });
+      audio.playCommercial(Promise.resolve(LINES), { maxDuration: 60 });
       audio.flush();
       const before = spoken().length;
       await settle();
       expect(spoken()).toHaveLength(before);
+    });
+
+    it("stays out when the list of recordings comes too late", async () => {
+      const ctx = await unlock();
+      let arrive = (_: string[]) => {};
+      const late = () => new Promise<string[]>((resolve) => (arrive = resolve));
+      audio.playCommercial(late(), { maxDuration: 60 });
+      audio.flush();
+      arrive(LINES);
+      await settle();
+      expect(spoken()).toEqual([]);
+      audio.playCommercial(late(), { maxDuration: 10 });
+      ctx.advance(9);
+      arrive(LINES);
+      await settle();
+      expect(spoken()).toEqual([]);
+    });
+
+    it("gives the break back to the organ, and makes way for announcers", async () => {
+      const ctx = await unlock();
+      const tunes = vi.fn();
+      audio.onMusic((music) => music && tunes());
+      await ask();
+      expect(tunes).not.toHaveBeenCalled();
+      ctx.advance(20);
+      expect(tunes).toHaveBeenCalledOnce();
+      await ask();
+      audio.setVolume("music", 0);
+      await ask();
+      const [last] = spoken().slice(-1);
+      audio.setVolume("music", 0);
+      expect(last.stopAt).toBeGreaterThan(ctx.currentTime + 1);
+      audio.setVolume("booth", 1);
+      expect(last.stopAt).toBeLessThan(ctx.currentTime + 1);
     });
 
     it("is not begun without the time, the sound or all of the recordings", async () => {
