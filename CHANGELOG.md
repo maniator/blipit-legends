@@ -2,6 +2,13 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 1.2.0
+
+- The ballpark in 3D has new signs on the outfield wall, beside the first-base dugout and behind home plate, where the sign changes each half inning.
+- Walt and Jim read joke commercials between innings, about two a game, on TV, on radio and over the ballpark's loudspeakers. They are never played at Fast.
+- In 3D, "Stats and play-by-play" starts with the score by inning, and the batting stats and box scores name who made errors.
+- The leagues page says what comes later.
+
 ## 1.1.0
 
 - A new engine plays every new game: fielders and runners decide each play, so a runner can be thrown out going for an extra base. Games you already started finish as they began.
