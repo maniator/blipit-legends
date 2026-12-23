@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -53,6 +53,7 @@ vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
   },
 }));
 
+import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import { getDb } from "@storage/db";
@@ -85,6 +86,43 @@ describe("useCareerStatsData", () => {
     await waitFor(() => {
       expect(screen.getByTestId("selected-team-id")).toHaveTextContent("team2");
     });
+  });
+
+  it("shows the new name of a renamed player, and the last name of one who left", async () => {
+    const row = (playerId: string, nameAtGameTime: string) => ({ playerId, nameAtGameTime });
+    vi.mocked(useCustomTeams).mockReturnValue({
+      teams: [
+        {
+          id: "team2",
+          roster: { lineup: [{ id: "p1", name: "Ann Stone" }], bench: [], pitchers: [] },
+        },
+      ],
+      loading: false,
+    } as unknown as ReturnType<typeof useCustomTeams>);
+    vi.mocked(GameHistoryStore.getTeamCareerBattingStats).mockResolvedValueOnce([
+      row("p1", "Ann Smith"),
+      row("p2", "Bob Jones"),
+    ] as never);
+    vi.mocked(GameHistoryStore.getTeamBattingLeaders).mockResolvedValueOnce({
+      hrLeader: row("p1", "Ann Smith"),
+      avgLeader: null,
+      rbiLeader: null,
+    } as never);
+    const { result } = renderHook(() => useCareerStatsData(), {
+      wrapper: ({ children }: React.PropsWithChildren) => (
+        <MemoryRouter initialEntries={["/stats/team2"]}>
+          <Routes>
+            <Route path="/stats/:teamId" element={children} />
+          </Routes>
+        </MemoryRouter>
+      ),
+    });
+    await waitFor(() => expect(result.current.battingRows).toHaveLength(2));
+    expect(result.current.battingRows.map((player) => player.nameAtGameTime)).toEqual([
+      "Ann Stone",
+      "Bob Jones",
+    ]);
+    expect(result.current.hrLeader?.nameAtGameTime).toBe("Ann Stone");
   });
 
   it("redirects /stats deterministically when only history team IDs exist", async () => {

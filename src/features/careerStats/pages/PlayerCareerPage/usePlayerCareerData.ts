@@ -8,6 +8,7 @@ import * as React from "react";
 
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { computeERA, computeWHIP } from "@feat/careerStats/utils/computePitcherGameStats";
+import { currentPlayerNames } from "@feat/careerStats/utils/currentPlayerNames";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 import { useNavigate, useParams } from "react-router";
@@ -131,18 +132,10 @@ export function usePlayerCareerData(playerId: string | undefined) {
   );
 
   const playerName = React.useMemo<string>(() => {
+    const currentName = playerId && currentPlayerNames(teamDoc).get(playerId);
+    if (currentName) return currentName;
     if (battingRows.length > 0) return battingRows[battingRows.length - 1].nameAtGameTime;
     if (pitchingRows.length > 0) return pitchingRows[pitchingRows.length - 1].nameAtGameTime;
-    // No game history yet — look up the player's name directly from the DB-fetched team doc.
-    if (playerId && teamDoc) {
-      const allPlayers = [
-        ...(teamDoc.roster.lineup ?? []),
-        ...(teamDoc.roster.bench ?? []),
-        ...(teamDoc.roster.pitchers ?? []),
-      ] as TeamPlayer[];
-      const player = allPlayers.find((p) => p.id === playerId);
-      if (player?.name) return player.name;
-    }
     return "Unknown Player";
   }, [battingRows, pitchingRows, playerId, teamDoc]);
 

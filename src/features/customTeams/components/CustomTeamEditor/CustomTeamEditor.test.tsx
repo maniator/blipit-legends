@@ -324,7 +324,7 @@ describe("CustomTeamEditor — edit mode", () => {
       "ct_edit",
       expect.objectContaining({ roster: expect.any(Object) }),
     );
-    // Identity fields are locked and not passed in the update
+    // Names that didn't change are left out of the update
     expect(mockUpdate).toHaveBeenCalledWith(
       "ct_edit",
       expect.not.objectContaining({ name: expect.any(String) }),
@@ -333,7 +333,7 @@ describe("CustomTeamEditor — edit mode", () => {
   });
 });
 
-describe("CustomTeamEditor — edit mode identity immutability", () => {
+describe("CustomTeamEditor — renaming a saved team", () => {
   const makePlayer = (id: string, name: string, position: string) => ({
     id,
     name,
@@ -376,37 +376,69 @@ describe("CustomTeamEditor — edit mode identity immutability", () => {
     vi.clearAllMocks();
   });
 
-  it("team name is read-only in edit mode", () => {
+  const updateTeam = vi.fn();
+  const editSavedTeam = async () => {
+    const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
+    updateTeam.mockResolvedValue(undefined);
+    vi.mocked(useCustomTeams).mockReturnValue({
+      teams: [],
+      loading: false,
+      createTeam: vi.fn(),
+      updateTeam,
+      deleteTeam: vi.fn(),
+    } as unknown as ReturnType<typeof useCustomTeams>);
     renderEditor({ team: existingTeam });
-    const nameInput = screen.getByTestId("custom-team-name-input") as HTMLInputElement;
-    expect(nameInput.readOnly).toBe(true);
-  });
-
-  it("team abbreviation is read-only in edit mode", () => {
-    renderEditor({ team: existingTeam });
-    const abbrevInput = screen.getByTestId("custom-team-abbreviation-input") as HTMLInputElement;
-    expect(abbrevInput.readOnly).toBe(true);
-  });
-
-  it("city is read-only in edit mode", () => {
-    renderEditor({ team: existingTeam });
-    const cityInput = screen.getByTestId("custom-team-city-input") as HTMLInputElement;
-    expect(cityInput.readOnly).toBe(true);
-  });
-
-  it("existing player names are read-only", () => {
-    renderEditor({ team: existingTeam });
-    // All player name inputs for existing players should be read-only (no placeholder text)
-    const playerNameInputs = screen
-      .getAllByRole("textbox")
-      .filter(
-        (el) => (el as HTMLInputElement).getAttribute("aria-label") === "Player name",
-      ) as HTMLInputElement[];
-    // All lineup + bench players (ep1..ep9 + eb1) should be read-only
-    expect(playerNameInputs.length).toBeGreaterThanOrEqual(1);
-    playerNameInputs.forEach((input) => {
-      expect(input.readOnly).toBe(true);
+  };
+  const type = (field: HTMLElement, value: string) =>
+    fireEvent.change(field, { target: { value } });
+  const save = () =>
+    act(async () => {
+      fireEvent.click(screen.getByTestId("custom-team-save-button"));
     });
+
+  it("saves only the new name, and keeps the short name as it was", async () => {
+    await editSavedTeam();
+    type(screen.getByTestId("custom-team-name-input"), "Otters");
+    expect(screen.getByTestId("custom-team-abbreviation-input")).toHaveValue("LCK");
+    await save();
+    // The team has no pitcher, which must not stop a new name.
+    expect(updateTeam).toHaveBeenCalledExactlyOnceWith("ct_edit2", { name: "Otters" });
+  });
+
+  it("saves a new short name and an emptied city", async () => {
+    await editSavedTeam();
+    type(screen.getByTestId("custom-team-abbreviation-input"), "ott");
+    type(screen.getByTestId("custom-team-city-input"), "");
+    await save();
+    expect(updateTeam).toHaveBeenCalledExactlyOnceWith("ct_edit2", {
+      abbreviation: "OTT",
+      city: "",
+    });
+  });
+
+  it("doesn't save a team without a name", async () => {
+    await editSavedTeam();
+    type(screen.getByTestId("custom-team-name-input"), " ");
+    await save();
+    expect(updateTeam).not.toHaveBeenCalled();
+    expect(screen.getByTestId("custom-team-editor-error-summary")).toHaveTextContent(
+      "Team name is required.",
+    );
+  });
+
+  it("saves a player's new name and leaves the ratings locked", async () => {
+    await editSavedTeam();
+    type(screen.getByDisplayValue("Alice Smith"), "Alice Stone");
+    await save();
+    const [, update] = updateTeam.mock.calls[0];
+    expect(update).toEqual({ roster: expect.any(Object) });
+    expect(update.roster.lineup[0]).toMatchObject({
+      id: "ep1",
+      name: "Alice Stone",
+      batting: { contact: 45, power: 45, speed: 45 },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Edit stats of Alice Stone" }));
+    expect(screen.getByRole("slider", { name: /contact/i })).toBeDisabled();
   });
 
   it("new players added to lineup have editable names", async () => {
@@ -437,13 +469,6 @@ describe("CustomTeamEditor — edit mode identity immutability", () => {
       fireEvent.change(newPlayerInput, { target: { value: "Brand New Slugger" } });
     });
     expect(newPlayerInput.value).toBe("Brand New Slugger");
-  });
-
-  it("identity lock hint is shown in edit mode", () => {
-    renderEditor({ team: existingTeam });
-    expect(
-      screen.getByText("Team identity fields and player names are locked after creation."),
-    ).toBeTruthy();
   });
 
   it("create mode: all team identity fields are editable", () => {

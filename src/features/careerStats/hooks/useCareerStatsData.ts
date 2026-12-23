@@ -8,6 +8,7 @@ import { useNavigate, useParams } from "react-router";
 import { getDb } from "@storage/db";
 import type { TeamCareerSummary } from "@storage/types";
 
+import { currentPlayerNames } from "../utils/currentPlayerNames";
 import type { BattingRow, PitchingRow } from "./careerStatsShared";
 
 export function useCareerStatsData() {
@@ -188,26 +189,37 @@ export function useCareerStatsData() {
     [customTeams, selectedTeamId],
   );
 
+  // A renamed player goes by the new name here. Those who left the team keep their last one.
+  const renamed = React.useMemo(() => {
+    const names = currentPlayerNames(selectedCustomTeam);
+    return <T extends { playerId: string; nameAtGameTime: string }>(row: T): T => ({
+      ...row,
+      nameAtGameTime: names.get(row.playerId) ?? row.nameAtGameTime,
+    });
+  }, [selectedCustomTeam]);
+  const namedBattingRows = React.useMemo(() => battingRows.map(renamed), [battingRows, renamed]);
+  const namedPitchingRows = React.useMemo(() => pitchingRows.map(renamed), [pitchingRows, renamed]);
+
   const noTeams = !teamsLoading && selectableTeamIds.length === 0;
 
   return {
-    avgLeader,
-    battingRows,
+    avgLeader: avgLeader && renamed(avgLeader),
+    battingRows: namedBattingRows,
     customTeams,
     dataLoading,
-    eraLeader,
+    eraLeader: eraLeader && renamed(eraLeader),
     hasCompletedGames,
-    hrLeader,
+    hrLeader: hrLeader && renamed(hrLeader),
     isEmpty,
     noTeams,
-    pitchingRows,
-    rbiLeader,
-    savesLeader,
+    pitchingRows: namedPitchingRows,
+    rbiLeader: rbiLeader && renamed(rbiLeader),
+    savesLeader: savesLeader && renamed(savesLeader),
     selectTeam,
     selectableTeamIds,
     selectedCustomTeam,
     selectedTeamId,
-    strikeoutsLeader,
+    strikeoutsLeader: strikeoutsLeader && renamed(strikeoutsLeader),
     teamSummary,
   };
 }

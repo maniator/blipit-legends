@@ -15,6 +15,7 @@ import {
   editorStateToCreateInput,
   initEditorState,
   listEditorProblems,
+  listTeamInfoProblems,
   numberSharedWith,
 } from "./editorState";
 import { ErrorText } from "./ErrorText";
@@ -49,7 +50,7 @@ type Props = {
 
 const saveErrorText = (error: unknown): string => {
   if (error instanceof CustomTeamLockedError)
-    return "This team is in an active season, so its roster can't change. To change only its colors or logo, reopen the team and pick them again.";
+    return "This team is in an active season, so its names and roster can't change until the season ends. To change only its colors or logo, reopen the team and pick them again.";
   return error instanceof Error ? error.message : "Save failed.";
 };
 
@@ -170,10 +171,24 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     // Compared by content, so an edit that was undone doesn't count. Adding a player always does:
     // removing an imported one again still has to reach the database.
     const rosterChanged = state.playerAdded || rosterText(state) !== rosterText(saved);
-    // Saving looks alone leaves the roster out. A team in an active season, or an imported one
-    // with roster problems, can then still change its colors and logo.
-    const onlyLooks = isEditMode && (colorsChanged || logoChanged) && !rosterChanged;
-    const problems = onlyLooks ? [] : listEditorProblems(state);
+    const input = editorStateToCreateInput(state);
+    const savedInput = editorStateToCreateInput(saved);
+    const renamed = {
+      ...(input.name !== savedInput.name && { name: input.name }),
+      ...(input.abbreviation !== savedInput.abbreviation && { abbreviation: input.abbreviation }),
+      ...(input.city !== savedInput.city && { city: input.city ?? "" }),
+    };
+    const infoChanged = Object.keys(renamed).length > 0;
+    // Without a change to the players, saving leaves the roster out. A team in an active season
+    // can then still change its colors and logo, and an imported one with roster problems its
+    // names too.
+    const keepsRoster =
+      isEditMode && !rosterChanged && (colorsChanged || logoChanged || infoChanged);
+    const problems = !keepsRoster
+      ? listEditorProblems(state)
+      : infoChanged
+        ? listTeamInfoProblems(state)
+        : [];
     if (problems.length > 0) {
       dispatch({ type: "SET_ERROR", error: problems[0], problems });
       setTimeout(() => {
@@ -184,12 +199,12 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
     }
     isSaved.current = true;
     try {
-      const input = editorStateToCreateInput(state);
       if (team) {
         await updateTeam(team.id, {
+          ...renamed,
           ...(colorsChanged && { colors: input.colors }),
           ...(logoChanged && { logo: input.logo ?? null }),
-          ...(!onlyLooks && { roster: input.roster }),
+          ...(!keepsRoster && { roster: input.roster }),
         });
         forgetDraft(editedId);
         onSave(team.id);
@@ -307,7 +322,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({ team, onSave, onCanc
         )}
         {!isEditMode && (
           <FieldHint data-testid="custom-team-lock-warning">
-            After saving, names, the city and players’ main ratings can’t change.
+            After saving, players’ main ratings can’t change. Names can.
           </FieldHint>
         )}
         <ButtonRow>

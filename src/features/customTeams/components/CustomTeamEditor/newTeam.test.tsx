@@ -160,7 +160,9 @@ describe("the form of a new team", () => {
 
   it("says before saving what can't change afterwards", () => {
     open();
-    expect(screen.getByTestId("custom-team-lock-warning")).toHaveTextContent(/names.*can’t change/);
+    expect(screen.getByTestId("custom-team-lock-warning")).toHaveTextContent(
+      /ratings can’t change. Names can/,
+    );
   });
 
   it("brings back unsaved work after the page went away, and can start over", () => {

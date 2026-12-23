@@ -18,6 +18,8 @@ const makeInput = (overrides: Partial<CreateCustomTeamInput> = {}): CreateCustom
   ...overrides,
 });
 
+const MADE_BY_A_SEASON = { version: 1, theme: "classic", parity: "balanced", baseSeed: "abc" };
+
 let db: BallgameDb;
 let store: ReturnType<typeof makeCustomTeamStore>;
 
@@ -69,6 +71,25 @@ describe("updateCustomTeam", () => {
   it("allows renaming a team to its own current name (no false duplicate error)", async () => {
     const id = await store.createCustomTeam(makeInput({ name: "Gamma" }));
     await expect(store.updateCustomTeam(id, { name: "Gamma" })).resolves.toBeUndefined();
+  });
+
+  it("finds the other team with that name when the renamed one has it too", async () => {
+    const marlins = makeInput({ name: "Marlins", autogen: MADE_BY_A_SEASON });
+    const first = await store.createCustomTeam({ ...marlins, city: "Boise" });
+    const second = await store.createCustomTeam({ ...marlins, city: "Toledo" });
+    await expect(store.updateCustomTeam(first, { name: "MARLINS" })).rejects.toThrow("already");
+    await expect(store.updateCustomTeam(second, { name: "MARLINS" })).rejects.toThrow("already");
+  });
+
+  it("renames a player and keeps their id and ratings", async () => {
+    const id = await store.createCustomTeam(makeInput());
+    const before = (await store.getCustomTeam(id))!.roster.lineup[0];
+    await store.updateCustomTeam(id, {
+      roster: { lineup: [{ ...before, name: "New Name" }], bench: [], pitchers: [] },
+    });
+    const after = (await store.getCustomTeam(id))!.roster.lineup[0];
+    expect(after).toMatchObject({ id: before.id, name: "New Name", batting: before.batting });
+    expect(after.fingerprint).not.toBe(before.fingerprint);
   });
 
   it("updates optional fields", async () => {

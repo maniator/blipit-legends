@@ -485,6 +485,8 @@ export const initEditorState = (team?: TeamWithRoster): EditorState => ({
   lineup: (team?.roster.lineup ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   bench: (team?.roster.bench ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   pitchers: (team?.roster.pitchers ?? []).map(docPlayerToEditor) as EditorPitcherPlayer[],
+  // A saved short name stays when the team is renamed.
+  ...(team?.abbreviation && { typed: { abbreviation: true as const } }),
   error: "",
 });
 
@@ -505,16 +507,22 @@ export const validateEditorState = (state: EditorState): string =>
 
 const isUnnamed = ({ name }: EditorPlayer) => !name.trim();
 
-/** Everything that stops the team from being saved, in the order of the form. */
-export function listEditorProblems(state: EditorState): string[] {
-  const { lineup, bench, pitchers } = state;
-  const everyone = [...lineup, ...bench, ...pitchers];
+/** What is wrong with the team's own names. */
+export function listTeamInfoProblems(state: EditorState): string[] {
   const problems: string[] = [];
   if (!state.name.trim()) problems.push("Team name is required.");
   const abbrev = state.abbreviation.trim();
   if (!abbrev) problems.push("Short name is required (2–3 characters).");
   else if (abbrev.length < 2 || abbrev.length > 3)
     problems.push("Short name must be 2–3 characters.");
+  return problems;
+}
+
+/** Everything that stops the team from being saved, in the order of the form. */
+export function listEditorProblems(state: EditorState): string[] {
+  const { lineup, bench, pitchers } = state;
+  const everyone = [...lineup, ...bench, ...pitchers];
+  const problems = listTeamInfoProblems(state);
   if (lineup.length === 0) problems.push("At least 1 lineup player is required.");
 
   const unnamed = everyone.filter(isUnnamed).length;

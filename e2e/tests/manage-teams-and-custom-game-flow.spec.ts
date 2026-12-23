@@ -94,9 +94,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
     }).toPass({ timeout: 45_000, intervals: [500, 1_000] });
   });
 
-  test("editing a custom team: name is read-only in Edit mode; team remains in list after save", async ({
-    page,
-  }) => {
+  test("a saved team and its players can be renamed", async ({ page }) => {
     // First create a team
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
@@ -105,16 +103,21 @@ test.describe("Manage Teams — team list and CRUD", () => {
     await page.getByTestId("custom-team-save-button").click();
     await expect(page.getByText("Original Name")).toBeVisible({ timeout: 15_000 });
 
-    // Open edit — name field must be read-only (identity immutability)
     await page.getByTestId("custom-team-edit-button").first().click();
-    await expect(page.getByTestId("custom-team-name-input")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("custom-team-name-input")).toHaveAttribute("readonly");
-
-    // Save without changing the name
+    await page.getByTestId("custom-team-name-input").fill("New Name");
+    await page.getByRole("textbox", { name: "Player name" }).first().fill("Renamed Rick");
     await page.getByTestId("custom-team-save-button").click();
 
-    // Team should still be in the list with its original name
-    await expect(page.getByText("Original Name")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("New Name")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Original Name")).toHaveCount(0);
+
+    // Both names are still there after a reload.
+    await page.reload();
+    await page.getByTestId("custom-team-edit-button").first().click();
+    await expect(page.getByTestId("custom-team-name-input")).toHaveValue("New Name");
+    await expect(page.getByRole("textbox", { name: "Player name" }).first()).toHaveValue(
+      "Renamed Rick",
+    );
   });
 
   test("editing a team: newly added player has an editable name field", async ({ page }) => {
@@ -130,7 +133,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
     await page.getByTestId("custom-team-edit-button").first().click();
     await page.getByTestId("custom-team-add-bench-player-button").click();
 
-    // New player's name input must be editable (not locked like existing players)
+    // New player's name input must be editable
     const newPlayerNameInput = page.getByPlaceholder("Player name").last();
     await expect(newPlayerNameInput).toBeEditable();
     await newPlayerNameInput.fill("New Bench Star");

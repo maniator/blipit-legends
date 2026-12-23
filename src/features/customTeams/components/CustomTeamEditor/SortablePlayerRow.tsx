@@ -21,7 +21,6 @@ import {
   PlayerCard,
   PlayerHeader,
   PlayerMeta,
-  ReadOnlyInput,
   RemoveBtn,
   SelectInput,
   SmallIconBtn,
@@ -95,26 +94,14 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
         >
           ⠿
         </span>
-        {isExistingPlayer ? (
-          <ReadOnlyInput
-            value={player.name}
-            readOnly
-            aria-readonly="true"
-            aria-label="Player name"
-            style={{ flex: 1 }}
-          />
-        ) : (
-          <TextInput
-            value={player.name}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-              onChange({ name: e.target.value })
-            }
-            placeholder="Player name"
-            aria-label="Player name"
-            aria-invalid={!player.name.trim() ? "true" : undefined}
-            style={{ flex: 1 }}
-          />
-        )}
+        <TextInput
+          value={player.name}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange({ name: e.target.value })}
+          placeholder="Player name"
+          aria-label="Player name"
+          aria-invalid={!player.name.trim() ? "true" : undefined}
+          style={{ flex: 1 }}
+        />
         {onExport && (
           <SmallIconBtn
             type="button"

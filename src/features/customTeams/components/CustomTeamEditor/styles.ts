@@ -425,19 +425,6 @@ export const StatBudgetRow = styled.div<{ $overCap: boolean }>`
   color: ${({ $overCap, theme }) => ($overCap ? theme.colors.textWarn : theme.colors.textHint)};
 `;
 
-export const ReadOnlyInput = styled(TextInput)`
-  opacity: 0.7;
-  cursor: default;
-  background: ${({ theme }) => theme.colors.bgSubtle};
-  color: ${({ theme }) => theme.colors.textReadOnly};
-  border-color: ${({ theme }) => theme.colors.borderPanel};
-
-  &[readonly] {
-    cursor: default;
-    opacity: 0.7;
-  }
-`;
-
 export const IdentityLockHint = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme }) => theme.colors.textNavMid};
