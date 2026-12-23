@@ -155,7 +155,7 @@ describe("overlapping advances in one tab", () => {
 
     expect((await running).gamesSimulated).toBeLessThan(4);
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
-  }, 30_000);
+  });
 });
 
 describe("playing ahead", () => {
@@ -245,7 +245,7 @@ describe("playing ahead", () => {
 
     expect(gamesSimulated).toBeLessThan(8);
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
-  }, 30_000);
+  });
 
   it.each([
     ["to the end", (seasonId: string) => store.playAhead({ seasonId })],
@@ -283,7 +283,7 @@ describe("playing ahead", () => {
     await db.seasonTeams.find().remove();
 
     await expect(store.playAhead({ seasonId: id })).rejects.toThrow(/could not be played/);
-  }, 30_000);
+  });
 });
 
 describe("a season that is abandoned while one of its games is watched", () => {
@@ -300,7 +300,7 @@ describe("a season that is abandoned while one of its games is watched", () => {
     expect(await readScores(db)).toEqual({});
     expect(await db.completedGames.find().exec()).toEqual([]);
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
-  }, 30_000);
+  });
 
   it("loses the career stats that were stored just before", async () => {
     const db = await memoryDb();
@@ -313,7 +313,7 @@ describe("a season that is abandoned while one of its games is watched", () => {
 
     expect(await db.completedGames.find().exec()).toEqual([]);
     expect(await db.pitcherGameStats.find().exec()).toEqual([]);
-  }, 30_000);
+  });
 });
 
 describe("a season that an older version ended with games still unplayed", () => {
@@ -328,7 +328,7 @@ describe("a season that an older version ended with games still unplayed", () =>
 
     expect(await db.completedGames.find().exec()).toHaveLength(1);
     expect(await db.pitcherGameStats.find().exec()).toHaveLength(1);
-  }, 30_000);
+  });
 });
 
 describe("a game that another tab finishes at the same moment", () => {
@@ -346,7 +346,7 @@ describe("a game that another tab finishes at the same moment", () => {
     await applySeasonGameResult(db, game.id, makeGameSummary({ homeScore: 0, awayScore: 5 }));
 
     expect(await readScores(db)).toEqual({ [game.id]: [0, 9] });
-  }, 30_000);
+  });
 });
 
 describe("a season that is abandoned while one of its games is skipped", () => {
@@ -361,7 +361,7 @@ describe("a season that is abandoned while one of its games is skipped", () => {
     expect(await running).toEqual({ status: "season_over" });
     expect(await db.completedGames.find().exec()).toEqual([]);
     expect((await db.seasonGames.findOne(gameId).exec())!.status).toBe("scheduled");
-  }, 30_000);
+  });
 });
 
 describe("a season that is abandoned while the stats of a skipped game are stored", () => {
@@ -388,7 +388,7 @@ describe("a season that is abandoned while the stats of a skipped game are store
       status: "scheduled",
       claimedBy: null,
     });
-  }, 30_000);
+  });
 });
 
 describe("writing to a season", () => {
@@ -401,7 +401,7 @@ describe("writing to a season", () => {
     failOnce(db, new Error("disk full"));
     await expect(store.simulateNextDay(id)).rejects.toThrow("disk full");
     expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
-  }, 30_000);
+  });
 
   it("keeps the stats of a skipped game when one write failed", async () => {
     const db = await memoryDb();
@@ -418,7 +418,7 @@ describe("writing to a season", () => {
     await runHeadlessGame({ seasonGameId: gameId, claimToken: "t" });
     expect(await db.batterGameStats.find({ selector: { gameId } }).exec()).not.toHaveLength(0);
     expect(await db.pitcherGameStats.find({ selector: { gameId } }).exec()).not.toHaveLength(0);
-  }, 30_000);
+  });
 });
 
 describe("the season lock", () => {
@@ -504,7 +504,7 @@ describe("career stats of a season game that was played twice", () => {
     await commitSeasonGameStats(game.id, meta(70, 80), [], [pitcher(game.id, "ghost")]);
     expect((await savedStats()).header.homeScore).toBe(header.homeScore);
     expect((await savedStats()).pitchers).toHaveLength(pitchers.length);
-  }, 30_000);
+  });
 });
 
 describe("a tab that is behind another one", () => {
@@ -587,7 +587,7 @@ describe("a tab that is behind another one", () => {
     });
     switchTo(reloaded);
     expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
-  }, 30_000);
+  });
 
   it("knows which starters pitched in the other tab", async () => {
     const source = await memoryDb();
@@ -605,7 +605,7 @@ describe("a tab that is behind another one", () => {
     switchTo(front);
     await store.simulateNextDay(id);
     expect(await tiredStarters()).toBe(1);
-  }, 30_000);
+  });
 
   it("doesn't start a season with a team another tab has deleted", async () => {
     const teams = teamsV1CollectionConfig as RxCollectionCreator;
@@ -638,7 +638,7 @@ describe("a tab that is behind another one", () => {
         userCustomTeamId: null,
       }),
     ).rejects.toThrow("no longer exists");
-  }, 30_000);
+  });
 
   it("plays the next season with teams and players as another tab left them", async () => {
     const source = await memoryDb();
@@ -670,7 +670,7 @@ describe("a tab that is behind another one", () => {
     const { lineup } = team.rosterSnapshot as { lineup: { id: string; name: string }[] };
     expect(lineup.find((batter) => batter.id === player.id)?.name).toBe("Traded Name");
     expect(Object.keys(lineup[0]).filter((key) => key.startsWith("_"))).toEqual([]);
-  }, 30_000);
+  });
 
   it.each([
     { playoffFormat: null, does: "crowns the right team" },
@@ -739,7 +739,7 @@ describe("a season that is abandoned at the moment it finishes", () => {
     const { status, championTeamId } = (await db.seasons.findOne(id).exec())!;
     expect(status).toBe("abandoned");
     expect(championTeamId ?? null).toBeNull();
-  }, 30_000);
+  });
 });
 
 describe("a season from before rosters were locked", () => {
@@ -769,5 +769,5 @@ describe("a season from before rosters were locked", () => {
     expect(await runHeadlessGame({ seasonGameId: next.id, claimToken: "t" })).toEqual({
       status: "season_over",
     });
-  }, 30_000);
+  });
 });

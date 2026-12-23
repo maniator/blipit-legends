@@ -105,7 +105,7 @@ yarn workspace @blipit/engine test                      # tests and coverage lim
 yarn workspace @blipit/engine typecheck
 yarn workspace @blipit/engine run -T vitest run src/referee    # some of them, without coverage
 ENGINE_GAMES=1000 yarn workspace @blipit/engine test    # many more whole games, for tuning
-yarn packages:check                                     # every package, as CI runs it
+yarn packages:check                                     # every package; CI runs those a change affects
 ```
 
 `@blipit/engine/testing` helps to test code that uses the engine:

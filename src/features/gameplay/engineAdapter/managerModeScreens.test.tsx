@@ -329,7 +329,7 @@ describe("Manager Mode's screens on the new engine", () => {
       if (baseLayout.some(Boolean)) seen++;
     }
     expect(seen).toBeGreaterThan(10);
-  }, 30_000);
+  });
 
   it("a hitter who left the game keeps a line in the batting stats", () => {
     const screens = startScreens(1, { managerMode: false });

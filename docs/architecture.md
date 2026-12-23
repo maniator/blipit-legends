@@ -36,7 +36,7 @@ flowchart TB
 
 ## Packages
 
-The repository is a Yarn workspace. `packages/*` holds code that runs without the app, and [Turborepo](https://turborepo.com) runs each package's checks: `yarn packages:check` type-checks and tests them all, and CI runs it on every pull request that changes more than documents.
+The repository is a Yarn workspace. `packages/*` holds code that runs without the app, and [Turborepo](https://turborepo.com) runs each package's checks: `yarn packages:check` type-checks and tests them all, and CI runs it for the packages a pull request changes and those that use them ([which checks run when](e2e-testing.md#ci)).
 
 Each package describes itself, and its README is the place for details:
 
@@ -113,6 +113,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 > **Note:** The game is always auto-play unless paused. There is **no step-by-step pitch mode**. The scheduler runs continuously, in Classic at the selected speed and in 3D at that view's own pace. It only pauses when: (a) the user presses the pause button, (b) a Manager Mode decision is pending, (c) the tab or app is in the background (`useAway`; Picture-in-Picture and radio can keep it going), (d) 3D Broadcast is still showing the last play or holding the game, (e) the help, or Decision Tuning on a phone, is open, or (f) `GamePage` unmounts.
 
 - Speech-gated `setTimeout` scheduler (`tick`) that calls `handlePitch()`. Receives `inning` and `atBat` as direct values for proper React dependency tracking.
+- **Who talks in Classic** — `useClassicBooth` loads the recorded announcer (`src/features/broadcast/booth/classic`) once a game is on and the announcer's volume is up. He says all there is to say about a play in one go; `setBoothTalking` makes `isSpeechPending()` true until the last word, so the next pitch waits, 20 seconds at most. If the list of recordings can't be had, the Web Speech voice in `utils/tts.ts` calls that whole game. The two never mix.
 - **Route-aware pause** — `GamePage` unmounts when the user navigates away from `/game`, which cancels the scheduler's cleanup function. No `isRouteActive` flag needed — the component lifecycle handles it.
 - Manager Mode pausing — when `pendingDecision` is set, the scheduler returns early and restarts once the decision resolves.
 - All settings are persisted in `localStorage` (`speed`, `announcementVolume`, `alertVolume`, `managerMode`, `strategy`, `managedTeam`, `managerDecisionValues`, `gameView`) and restored on page load.
@@ -199,7 +200,7 @@ Rules for changing it:
 
 `src/sw.ts` is a **module service worker** registered at `/sw.js` with `{ type: "module" }`. It uses `self.__WB_MANIFEST` (the precache list injected at build time by `vite-plugin-pwa`'s `injectManifest` strategy), serves those files from the cache, and listens for `notificationclick` events, posting `{ type: 'NOTIFICATION_ACTION', action, payload }` to the page.
 
-**3D Broadcast** files are not in that list, because they are large and optional. The worker keeps them once 3D has been used: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
+**3D Broadcast** files are not in that list, because they are large and optional. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
 
 **Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
 

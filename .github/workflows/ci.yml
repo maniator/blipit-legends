@@ -37,27 +37,27 @@ jobs:
           fetch-depth: 0
 
       # The job still runs and passes, because a required check that never reports blocks the merge.
-      - name: Check for a documents-only pull request
+      - name: See what the pull request needs
         id: changes
-        run: node scripts/docs-only.mjs
+        run: node scripts/what-to-check.mjs
 
       - name: Use Node.js
-        if: steps.changes.outputs.docs-only != 'true'
+        if: steps.changes.outputs.unit != 'none'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
-        if: steps.changes.outputs.docs-only != 'true'
+        if: steps.changes.outputs.unit != 'none'
         run: corepack enable
 
       - name: Install dependencies
-        if: steps.changes.outputs.docs-only != 'true'
+        if: steps.changes.outputs.unit != 'none'
         run: yarn install
 
       # A part covers too little to judge by itself: `build` holds the total to the limits.
       - name: Test
-        if: steps.changes.outputs.docs-only != 'true'
+        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         run: >-
           yarn vitest run --coverage --shard=${{ matrix.part }}/6
           --reporter=default --reporter=github-actions --reporter=blob
@@ -65,8 +65,16 @@ jobs:
           --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
           --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
 
+      # Neither the app nor its tests changed, so its coverage isn't counted here. A package can
+      # still move it a little, which the run on master counts.
+      - name: Test what uses the changed packages
+        if: steps.changes.outputs.unit == 'changed'
+        run: >-
+          yarn vitest run --changed HEAD^1 --shard=${{ matrix.part }}/6
+          --reporter=default --reporter=github-actions
+
       - name: Keep this part's report
-        if: steps.changes.outputs.docs-only != 'true'
+        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         uses: actions/upload-artifact@v4
         with:
           name: unit-report-${{ matrix.part }}
@@ -86,27 +94,27 @@ jobs:
           fetch-depth: 0
 
       # The job still runs and passes, because a required check that never reports blocks the merge.
-      - name: Check for a documents-only pull request
+      - name: See what the pull request needs
         id: changes
-        run: node scripts/docs-only.mjs
+        run: node scripts/what-to-check.mjs
 
       - name: Use Node.js
-        if: steps.changes.outputs.docs-only != 'true'
+        if: steps.changes.outputs.packages != 'none'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
-        if: steps.changes.outputs.docs-only != 'true'
+        if: steps.changes.outputs.packages != 'none'
         run: corepack enable
 
       - name: Install dependencies
-        if: steps.changes.outputs.docs-only != 'true'
+        if: steps.changes.outputs.packages != 'none'
         run: yarn install
 
       - name: Typecheck and test packages
-        if: steps.changes.outputs.docs-only != 'true'
-        run: yarn packages:check
+        if: steps.changes.outputs.packages != 'none'
+        run: yarn packages:check ${{ steps.changes.outputs.packages }}
 
   build:
     needs: [unit, packages]
@@ -131,9 +139,9 @@ jobs:
           fetch-depth: 0
 
       # The job still runs and passes, because a required check that never reports blocks the merge.
-      - name: Check for a documents-only pull request
+      - name: See what the pull request needs
         id: changes
-        run: node scripts/docs-only.mjs
+        run: node scripts/what-to-check.mjs
 
       - name: Use Node.js
         if: steps.changes.outputs.docs-only != 'true'
@@ -158,7 +166,7 @@ jobs:
         run: yarn typecheck:e2e
 
       - name: Collect the parts
-        if: steps.changes.outputs.docs-only != 'true'
+        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         uses: actions/download-artifact@v4
         with:
           pattern: unit-report-*
@@ -166,11 +174,11 @@ jobs:
           merge-multiple: true
 
       - name: Coverage of all parts together
-        if: steps.changes.outputs.docs-only != 'true'
+        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         run: yarn vitest run --merge-reports=${{ github.workspace }}/unit-report --coverage --reporter=dot
 
       - name: Upload coverage report
-        if: always() && steps.changes.outputs.docs-only != 'true'
+        if: always() && steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report

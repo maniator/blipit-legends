@@ -11,6 +11,7 @@ const team = {
   colors: { primary: "#4b2a7b", secondary: "#ffd700" },
   abbreviation: "EAG",
   player: "Smith",
+  logo: { id: "ct_a", name: "Eagles", city: "Pomona", logo: { mascot: "eagle" } },
 };
 
 beforeEach(() => {
@@ -28,6 +29,20 @@ describe("UniformModel", () => {
     await waitFor(() => expect(scene.dress).toHaveBeenLastCalledWith({ ...team, colors }));
     expect(scene.dress).toHaveBeenCalledTimes(2);
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("dresses the players again when a mascot is picked, and when it is taken back", async () => {
+    const { rerender } = render(<UniformModel {...team} />);
+    await waitFor(() => expect(scene.dress).toHaveBeenCalledWith(team));
+    for (const mascot of ["fox", undefined]) {
+      const logo = { ...team.logo, logo: mascot ? { mascot } : undefined };
+      rerender(<UniformModel {...team} logo={logo} />);
+      await waitFor(() => expect(scene.dress).toHaveBeenLastCalledWith({ ...team, logo }));
+    }
+    // The same logo in a new object is nothing new.
+    rerender(<UniformModel {...team} logo={{ ...team.logo, logo: undefined }} />);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(scene.dress).toHaveBeenCalledTimes(3);
   });
 
   it("turns the players with the slider", async () => {
@@ -60,7 +75,7 @@ describe("UniformModel", () => {
     fireEvent(container.querySelector("canvas")!, new Event("webglcontextlost"));
     // Picking another color must not bring back an empty picture.
     rerender(<UniformModel {...team} abbreviation="NEW" />);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     expect(scene.dress).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });

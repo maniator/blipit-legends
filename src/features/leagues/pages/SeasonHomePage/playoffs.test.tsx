@@ -530,7 +530,7 @@ describe("a four-team playoff", () => {
     expect(card).toHaveTextContent(/and lost 0–2 to Foxes in the semifinal\./);
     expect(await readSeason()).toMatchObject({ status: "complete" });
     vi.unstubAllGlobals();
-  }, 30_000);
+  });
 
   it("shows during the season who would go on", async () => {
     await startSeason(null, FOUR_TEAM_FORMAT);
