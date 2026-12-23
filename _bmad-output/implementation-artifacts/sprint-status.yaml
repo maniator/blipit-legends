@@ -1043,6 +1043,11 @@ development_status:
     priority: P1
     description: "Story 22.19: Decisions, leagues, teams, failed saves, stuck games; ?count=off and ?count=test"
 
+  22-21-faster-checks:
+    status: review
+    priority: P1
+    description: "Story 22.21: Less machine time and even parts for the checks on GitHub, PR 514"
+
   epic-22-retrospective:
     status: optional
     description: "Epic 22 retrospective"
