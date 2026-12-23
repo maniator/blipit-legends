@@ -1,5 +1,5 @@
 /**
- * Games on the new engine as the lists of saved games show them, next to those of today's engine.
+ * Games on the new engine as the lists of saved games show them, next to those of the old engine.
  *
  * Part of the app's first download, so nothing here may load the engine.
  */
@@ -63,10 +63,6 @@ export const forgetCarriedAt = async (db: BallgameDb, saveId: string): Promise<v
       return { ...game, body: { ...game.body, app } };
     });
 };
-
-/** Whether any game on the new engine is stored. */
-export const hasEngineGames = async (db: BallgameDb): Promise<boolean> =>
-  (await db.engineGames.findOne().exec()) !== null;
 
 /** Deletes the events of a game. */
 export const removeHalves = async (db: BallgameDb, id: string): Promise<void> => {

@@ -1,4 +1,4 @@
-import type { Running, Situation } from "@blipit/engine";
+import { readySpots, type Running, type Situation } from "@blipit/engine";
 import type { OnePitchModifier } from "@feat/gameplay/context/decisionTypes";
 import type { OfficialScore, State } from "@feat/gameplay/context/gameStateTypes";
 
@@ -87,6 +87,7 @@ export const show = (view: State, running: Running): State => {
     onePitchModifier: signOf(now.order),
     pinchHitterStrategy: now.style,
     defensiveShift: now.teams[board.atBat === 0 ? 1 : 0].shift,
+    ...(now.inning > 0 && !board.gameOver && { fielderSpots: readySpots(game) }),
     defensiveShiftOffered: asked.includes("half:shift"),
     suppressNextDecision: asked.includes("afterWalk"),
   };

@@ -243,6 +243,13 @@ Asked for by Naftali, together with staying close to the majors.
 - **Saves are layout 2**, so that an app from before says "saved by a newer version" and not "damaged".
 - **Left by the reviews:** starters and relievers have equally many pitches (in the majors relievers have fewer). A pitcher with only one slower pitch throws it to everybody. The teams that ship with the app hit a bit better than the majors (4.8 runs, 1.3 home runs before the last fixes), so the season check leaves them out. The recorded announcers don't say the three new names yet. A hard thrower's fastball isn't hit harder on average, because batters are late on it more often.
 
+## The switch (2026-12-22)
+
+- **Naftali: "Shouldn't we just use the new engine? Don't offer the old one".** Every new game runs on it. The opt-in step and the rule that Naftali watches three games first are dropped.
+- **Two pull requests:** one makes it the default, one removes the old engine. The second waits until unfinished old games are carried over.
+- **Rosters the old engine took are played:** gaps are filled from the bench and extra batters move to it (`engineAdapter/lineups.ts`). A team with fewer than nine hitters can't be played.
+- **A steal, bunt or pinch hitter question that runs out** is skipped as before, without an error in the log. With nobody left on the bench, the pinch hitter question asks for a batting style.
+
 ## Old games move to the new engine (December 22, 2026)
 
 - 1:34 PM: Naftali wants only the new engine, with a script that carries unfinished games and old saves over, also when one is loaded, and a new save version. This replaces "view and export only" of 8:17 PM the day before.

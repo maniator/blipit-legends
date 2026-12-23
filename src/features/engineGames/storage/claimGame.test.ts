@@ -43,6 +43,13 @@ describe("claimGame", () => {
     expect(await third).not.toBeNull();
   });
 
+  it("waits for a page that takes its time to go away, as after a reload on a slow phone", async () => {
+    stubLocks();
+    const oldPage = await claimGame("a");
+    setTimeout(() => void oldPage!.release(), 1_500);
+    expect(await claimGame("a")).not.toBeNull();
+  });
+
   it("lets a game be played where the browser can't tell", async () => {
     vi.stubGlobal("navigator", {});
     const claim = await claimGame("a");
