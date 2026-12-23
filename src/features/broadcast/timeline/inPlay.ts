@@ -6,7 +6,7 @@ import {
   yawToward,
 } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
-import { turnSeconds } from "@blipit/scene3d/motion/footwork";
+import {} from "@blipit/scene3d/motion/footwork";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { throwTime } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
@@ -218,8 +218,6 @@ const LITTLE = 0.7;
 /** The most, radians, that the way to the bag bends toward the throw, and over how many metres. */
 const BENDS = 0.95;
 const BENDS_OVER = 2.1;
-/** Metres a second at which somebody jogs to a bag with time to spare. */
-const EASY = 3.8;
 
 /** Round toward the throw on the way in, so that a step or two on the bag does the rest. */
 const wayToBag = (
@@ -247,15 +245,12 @@ const takeBag = (
   const pinned = arrive - 0.8;
   if (distance(actor.where(pinned).at, spot) <= 0.3) return;
   const from = actor.setsOffFrom(t0).at;
-  const straight = t0 + secondsToCover(distance(from, spot));
-  // Without the time to stop and turn, more of it has to happen on the way.
-  const via = wayToBag(from, spot, { yaw, left: pinned - straight < STOPS_AND_TURNS ? LITTLE : ONE_PAIR }); // prettier-ignore
+  // Without the time to stop and turn, more of it has to happen on the way. At first there is always time.
+  const hurried = pinned - t0 - secondsToCover(distance(from, spot)) < STOPS_AND_TURNS;
+  const via = wayToBag(from, spot, { yaw, left: hurried ? LITTLE : ONE_PAIR });
   const metres = via.reduce((sum, to, i) => sum + distance(i ? via[i - 1] : from, to), 0);
-  const before = via[via.length - 2] ?? from;
-  const rest = turnSeconds(turnBy(0, yaw - yawToward(before, spot), 1));
-  // No sooner than the turn needs, as long as they can jog it.
-  const unhurried = Math.min(pinned - rest, t0 + metres / EASY + 0.5);
-  const t1 = Math.min(pinned, Math.max(t0 + secondsToCover(metres), unhurried));
+  // As fast as they can: a pace that went by the ball would show whether it comes in time.
+  const t1 = Math.min(pinned, t0 + secondsToCover(metres));
   actor.go({ t0, t1, via, then });
   // With the ball nearly there they come round in the last strides instead.
   if (pinned - t1 < COMES_ROUND) actor.settleFacing(t1, yaw, SETTLES);

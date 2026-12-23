@@ -22,6 +22,8 @@ const unassisted: {
   room: number;
 }[] = [];
 
+/** How fast first basemen go to the bag, by whether the batter turns out to be safe. */
+const paces: { safe: boolean; pace: number }[] = [];
 const turns: { where: string; onBag: number; fastest: number; crossed: number }[] = [];
 
 /** Metres by which the right foot is to the left of the left one. */
@@ -39,6 +41,15 @@ const measureTurns = (script: PlayScript, track: ActorTrack): void =>
     if (motion !== "field_target" || !came || !/^(?:run|jog)$/.test(came.motion)) return;
     const times = moments(Math.max(came.t0 + 0.4, t0 - 1.2), t1);
     const yaws = times.map((t) => sampleActor(track, t).root.yaw);
+    const { event } = script;
+    if (event.kind === "pitch" && track.role === "1B") {
+      const batter = event.moves.find(({ from }) => from === "batter");
+      const metres = distance(
+        [...sampleRoot(track, came.t0).at, 0],
+        [...sampleRoot(track, t0).at, 0],
+      );
+      if (batter) paces.push({ safe: batter.to !== "out", pace: metres / (t0 - came.t0) });
+    }
     turns.push({
       where: label(script, track.role, t0),
       onBag: Math.abs(degreesBetween(sampleRoot(track, t0).yaw, sampleRoot(track, t1).yaw)),
@@ -154,4 +165,13 @@ it("has the first baseman come round to the throw on the way in, not by spinning
   expect(turns.filter(({ onBag }) => onBag > 110)).toEqual([]);
   expect(turns.filter(({ fastest }) => fastest > 260)).toEqual([]);
   expect(turns.filter(({ crossed }) => crossed > 0.3).length).toBeLessThan(turns.length / 30);
+});
+
+it("has the first baseman hurry to the bag the same way for a safe batter as for an out", () => {
+  const median = (safe: boolean): number => {
+    const all = paces.filter((run) => run.safe === safe).map(({ pace }) => pace);
+    expect(all.length).toBeGreaterThan(3);
+    return all.sort((a, b) => a - b)[Math.floor(all.length / 2)];
+  };
+  expect(Math.abs(median(true) - median(false))).toBeLessThan(0.4);
 });
