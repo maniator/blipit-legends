@@ -1,3 +1,4 @@
+import { SPONSORS } from "@blipit/scene3d/timeline/commercials";
 import { CITIES, LAST_NAMES, NICKNAMES } from "@feat/customTeams/generation/nameConstants";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -8,6 +9,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { airGame, makeNamedMatchup, RUN_WORDS } from "../testing/transcript";
 import type { Announcer } from "../types";
+import { commercialLines } from "../writer/commercials";
 import {
   BEHIND_THE_RUN,
   MOVED_OVER,
@@ -94,6 +96,13 @@ it("has all that either of them says about a close pitch", () => {
     expect(said.length).toBeGreaterThan(30);
     expect(said.filter((text) => library.find(who, text) === null)).toEqual([]);
   }
+});
+
+it("has every commercial, each line in one piece, fetched only by the games that have it", () => {
+  const lines = SPONSORS.flatMap(commercialLines);
+  const files = lines.map(({ speaker, text }) => library.find(speaker, text) ?? []);
+  expect(lines.filter((_, i) => files[i].length !== 1)).toEqual([]);
+  expect(files.flat().filter((url) => !library.isName(url))).toEqual([]);
 });
 
 it("knows the last names that the game gives its players", () => {

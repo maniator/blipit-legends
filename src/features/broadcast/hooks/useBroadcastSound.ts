@@ -7,6 +7,7 @@ import { walkingUp } from "@feat/broadcast/audio/walkUps";
 import type { BoothConductor } from "@feat/broadcast/booth";
 import {
   canReadLineups,
+  commercialClips,
   createBoothConductor,
   createCommentaryWriter,
   createVoiceEngine,
@@ -70,6 +71,24 @@ interface Options {
   /** Tells the stands what the organ is playing, and null when it stops. */
   onMusic: (music: CrowdMusic | null) => void;
 }
+
+/** With nobody broadcasting to the seats, the commercial comes from the park's loudspeakers. */
+const playInPark = (
+  audio: StadiumAudio,
+  { event, cues }: PlayScript,
+  settings: BroadcastSettings,
+): void => {
+  const { pacing, watching } = settings;
+  const [from, until] = (["half_break", "windup"] as const).map(
+    (beat) => cues.find((cue) => cue.kind === "booth" && cue.beat === beat)?.t ?? 0,
+  );
+  const hasTime = pacing === "realistic" || pacing === "brisk";
+  if (!hasTime || !isInPark(watching) || effectiveVolume(settings, "booth") > 0) return;
+  if (effectiveVolume(settings, "pa") === 0) return;
+  audio.playCommercial(commercialClips(event.before), {
+    maxDuration: (until - from) / RATE[pacing],
+  });
+};
 
 /** Stadium sound and the booth, for as long as the broadcast is on screen. */
 export const useBroadcastSound = (options: Options): BroadcastSound => {
@@ -265,6 +284,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
         break;
       case "booth":
         if (cue.beat === "windup") audio.fadeOrgan(0.8);
+        if (cue.beat === "half_break") playInPark(audio, script, latest.current.settings);
         boothRef.current?.cue(script.event.seq, cue.beat);
     }
   }, []);

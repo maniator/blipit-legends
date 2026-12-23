@@ -4,6 +4,7 @@ import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 import type { Vec3 } from "../field/geometry";
 import type { Physique } from "../motion/physique";
 import type { SolvedPose } from "../motion/types";
+import type { Sponsor } from "../timeline/commercials";
 import type { CrowdReaction, Pacing } from "../timeline/types";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
@@ -193,6 +194,9 @@ export interface ScoreboardFeed {
   moment?: number;
   /** How fast the viewer has it played, which decides how long a break lasts. */
   pacing?: Pacing;
+  /** Whose joke commercial belongs to the break before this half, if there is one. Set all half long,
+   * and at every pacing, so show it only during the break and never in a fast game. */
+  commercial?: Sponsor | null;
   /** Missing until a game is on. */
   stats?: BoardStats;
 }

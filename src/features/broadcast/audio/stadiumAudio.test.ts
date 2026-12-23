@@ -580,6 +580,86 @@ describe("createStadiumAudio", () => {
     });
   });
 
+  describe("a commercial over the loudspeakers", () => {
+    const LINES = ["/read.mp3", "/asks.mp3", "/answer.mp3"];
+    const spoken = () =>
+      context()
+        .nodes.filter(({ buffer }) => ["read", "asks", "answer"].includes(buffer?.name ?? ""))
+        .filter(({ startedAt }) => startedAt !== null);
+    const ask = async (maxDuration = 60) => {
+      audio.playCommercial(Promise.resolve(LINES), { maxDuration });
+      await settle();
+    };
+
+    it("takes over from the organ and is said in turn", async () => {
+      await unlock();
+      audio.playOrgan("half_inning", { maxDuration: 60 });
+      await ask();
+      const lines = spoken();
+      expect(lines.map(({ buffer }) => buffer!.name)).toEqual(["read", "asks", "answer"]);
+      const [read, asks, answer] = lines;
+      expect(asks.startedAt).toBeGreaterThan(read.startedAt! + read.buffer!.duration);
+      expect(answer.startedAt).toBeGreaterThan(asks.startedAt! + asks.buffer!.duration);
+    });
+
+    it("stops when the pitcher comes set or the viewer skips ahead", async () => {
+      const ctx = await unlock();
+      await ask();
+      audio.fadeOrgan(0.8);
+      expect(spoken().every(({ stopAt }) => stopAt <= ctx.currentTime + 0.8)).toBe(true);
+      audio.playCommercial(Promise.resolve(LINES), { maxDuration: 60 });
+      audio.flush();
+      const before = spoken().length;
+      await settle();
+      expect(spoken()).toHaveLength(before);
+    });
+
+    it("stays out when the list of recordings comes too late", async () => {
+      const ctx = await unlock();
+      let arrive = (_: string[]) => {};
+      const late = () => new Promise<string[]>((resolve) => (arrive = resolve));
+      audio.playCommercial(late(), { maxDuration: 60 });
+      audio.flush();
+      arrive(LINES);
+      await settle();
+      expect(spoken()).toEqual([]);
+      audio.playCommercial(late(), { maxDuration: 10 });
+      ctx.advance(9);
+      arrive(LINES);
+      await settle();
+      expect(spoken()).toEqual([]);
+    });
+
+    it("gives the break back to the organ, and makes way for announcers", async () => {
+      const ctx = await unlock();
+      const tunes = vi.fn();
+      audio.onMusic((music) => music && tunes());
+      await ask();
+      expect(tunes).not.toHaveBeenCalled();
+      ctx.advance(20);
+      expect(tunes).toHaveBeenCalledOnce();
+      await ask();
+      audio.setVolume("music", 0);
+      await ask();
+      const [last] = spoken().slice(-1);
+      audio.setVolume("music", 0);
+      expect(last.stopAt).toBeGreaterThan(ctx.currentTime + 1);
+      audio.setVolume("booth", 1);
+      expect(last.stopAt).toBeLessThan(ctx.currentTime + 1);
+    });
+
+    it("is not begun without the time, the sound or all of the recordings", async () => {
+      await unlock();
+      await ask(1);
+      audio.setVolume("pa", 0);
+      await ask();
+      audio.setVolume("pa", 1);
+      vi.stubGlobal("fetch", (url: string) => Promise.resolve({ ok: !url.includes("answer") }));
+      await ask();
+      expect(spoken()).toEqual([]);
+    });
+  });
+
   it("closes the context for good on dispose", async () => {
     const ctx = await unlock();
     audio.dispose();
