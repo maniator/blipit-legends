@@ -1,8 +1,9 @@
-import { type ArmGoal } from "../arms";
+import { type ArmGoal, elbowDown } from "../arms";
 import type { ArmKey } from "../clip";
-import { RUN, runningRows } from "../gait";
+import { RUN, runningRows, swingRows } from "../gait";
 import type { Keys } from "../tracks";
-import { DEG, lerp } from "../vec";
+import { BLEND_SECONDS } from "../types";
+import { DEG, lerp, smooth } from "../vec";
 import type { AuthoredClip } from "./shared";
 
 /**
@@ -29,8 +30,16 @@ export interface SprintStart {
   through?: ArmKey;
 }
 
+/** Seconds that a start goes on as a run past its end, and between its poses there. */
+const RUNS_ON = BLEND_SECONDS + 0.02;
+const RUN_ON_STEP = 0.04;
+
 const TOP_SPEED = 8.2;
 const TIME_CONSTANT = 0.8;
+/** Degrees that a body leans at the start on top of the lean of a run. It comes up step by step. */
+const LEANS = 44;
+/** What is left of that as the start turns into a run, which is still speeding up. */
+const STILL_LEANS = 6;
 const sprintDistance = (t: number, build: number): number =>
   t <= 0 ? 0 : TOP_SPEED * (t - build * (1 - Math.exp(-t / build)));
 
@@ -43,6 +52,7 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
     from.pelvis[0] + dx * d + dz * side,
     from.pelvis[2] + dz * d - dx * side,
   ];
+  const [hipX, , hipZ] = from.pelvis;
   const travel = (t: number): number => sprintDistance(t - delay, build);
   const grow = (t: number): number => Math.min(1, Math.max(0, (t - delay) / (end - delay)));
 
@@ -63,10 +73,9 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   /** The recorded run, as the body has it `share` of a step after a landing. */
   const running = (landed: "L" | "R", share: number) => {
     const { step } = runningRows(topSpeed, 0);
-    return runningRows(topSpeed, (share + (landed === "L" ? 0 : 1)) * step);
+    return runningRows(topSpeed, (share + (landed === "L" ? 0 : 1)) * step, true);
   };
   // From the first landing on, the body is the recorded runner's, bent low at the start.
-  const upright = (t: number): number => Math.sqrt(grow(t));
   const low = (t: number): number => 1 - grow(t);
   for (let t = 0.06; t < plants[0] - 0.02; t += 0.08) {
     const [x, z] = spot(travel(t), 0);
@@ -76,12 +85,14 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
   const bodyAt = (t: number, landed: "L" | "R", share: number): void => {
     const pose = running(landed, share);
     const [x, z] = spot(travel(t) + pose.pelvis[2] * grow(t), pose.pelvis[0] * grow(t));
-    const lean = lerp(22, 0, upright(t));
+    const lean = lerp(LEANS, STILL_LEANS, grow(t) ** 1.2);
     pelvis.push([t, x, pose.pelvis[1] - 0.1 * low(t), z]);
     hips.push([t, heading + pose.hips[0], pose.hips[1] + lean * 0.65, pose.hips[2]]);
     chest.push([t, pose.chest[0], pose.chest[1] + lean * 0.35, pose.chest[2]]);
-    if (t > (plan.through ? plan.through[0] + 0.1 : 0)) armL.push([t, pose.armL]);
-    armR.push([t, pose.armR]);
+    const held = (arm: ArmGoal): ArmGoal =>
+      elbowDown(arm, pose.hips[1] + pose.chest[1] + lean, lean);
+    if (t > (plan.through ? plan.through[0] + 0.1 : 0)) armL.push([t, held(pose.armL)]);
+    armR.push([t, held(pose.armR)]);
   };
   plants.forEach((t, i) => {
     const g = grow(t);
@@ -100,44 +111,48 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
     if (off - 0.08 > from[0]) track.push([off - 0.08, ...planted]);
     // The heel peels up over the planted ball of the foot, turning toward the run.
     track.push([off, planted[0], planted[1], planted[2], lerp(planted[3], heading, 0.7), toe]);
-    const start = [planted[0], planted[2]];
-    const mid = (f: number, h: number, lift: number, ahead: number): number[] => [
-      off + air * f,
-      lerp(start[0], x, ahead),
-      h * lerp(0.35, 1, g),
-      lerp(start[1], z, ahead),
-      heading,
-      lift,
-    ];
-    track.push(mid(0.3, 0.4, 88, 0.25), mid(0.62, 0.32, 62, 0.7), mid(0.86, 0.12, 18, 0.97));
+    // From there it swings through the way the recorded runner's does, carried along by the hips.
+    const [px, pz] = [planted[0] - hipX, planted[2] - hipZ];
+    const behind = px * dx + pz * dz - travel(off);
+    const aside = px * dz - pz * dx;
+    const reach = lerp(0.1, RUN.strike, g);
+    const pace = (travel(t) - travel(off)) / air;
+    for (const [u, high, along, lift] of swingRows(pace)) {
+      const at = off + air * u;
+      const [sx, sz] = spot(travel(at) + lerp(behind, reach, along), lerp(aside, width, smooth(u)));
+      track.push([at, sx, high, sz, heading, lift]);
+    }
     track.push([t, x, 0, z, heading + sign * 4, lerp(16, 6, g)]);
     const until = plants[i + 1];
     if (until === undefined) bodyAt(t, foot, 0);
     else for (const share of [0, 0.25, 0.5, 0.75]) bodyAt(lerp(t, until, share), foot, share);
     foot = other[foot];
   });
-  // One key past the end keeps the runner at speed through the last frame.
-  bodyAt(end + 0.05, foot === "L" ? "R" : "L", (travel(end + 0.05) - last) / running("L", 0).step);
-  const [ex, ez] = spot(last, 0);
   // The foot in the air at the end is where the running gait has it half a cycle on.
   const rear = feet[foot];
   const planted = rear[rear.length - 1].slice(1);
   const off = plants[plants.length - 2] + 0.1;
-  const airborne = (t: number): number[] => {
-    const [side, height, ahead, , lift] = runningRows(topSpeed, travel(t) - last).footR;
-    const [x, z] = spot(travel(t) + ahead, side);
-    return [t, x, height, z, heading, lift];
+  rear.push([off - 0.08, ...planted], [off, planted[0], 0, planted[2], heading, 55]);
+  const [ex, ez] = spot(last, 0);
+  /** A foot of the steady run at a moment past the last landing. */
+  const steady = (side: "L" | "R", t: number): number[] => {
+    const rows = runningRows(topSpeed, travel(t) - last);
+    const [aside, height, ahead, yaw, lift] = side === "L" ? rows.footL : rows.footR;
+    const [x, z] = spot(travel(t) + ahead, aside);
+    return [t, x, height, z, heading + yaw, lift];
   };
-  rear.push(
-    [off - 0.08, ...planted],
-    [off, planted[0], 0, planted[2], heading, 55],
-    airborne(end),
-    // Already swinging through, as the gait continues it.
-    airborne(end + 0.05),
-  );
+  rear.push(steady("R", end));
+  // On at speed for as long as it takes to blend into the run that follows.
+  for (let k = 1; k <= Math.round(RUNS_ON / RUN_ON_STEP); k += 1) {
+    const t = end + k * RUN_ON_STEP;
+    bodyAt(t, "L", (travel(t) - last) / running("L", 0).step);
+    feet.L.push(steady("L", t));
+    feet.R.push(steady("R", t));
+  }
   const reachFar = 40;
   return {
     duration: end,
+    runsOn: RUNS_ON,
     loop: false,
     markers: {},
     exit: { x: ex, z: ez, yaw: heading * DEG },
@@ -146,7 +161,7 @@ export const sprintStart = (plan: SprintStart): AuthoredClip => {
     chest,
     look: [
       [0, dx * reachFar, 1.5, dz * reachFar],
-      [end, dx * reachFar, 1.5, dz * reachFar],
+      [end + RUNS_ON, dx * reachFar, 1.5, dz * reachFar],
     ],
     armL,
     armR,

@@ -6,9 +6,9 @@ import "fake-indexeddb/auto";
 
 import * as React from "react";
 
+import { NEW_ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistoryStore";
 import { GameProviderWrapper, type State, useGameContext } from "@feat/gameplay/context/index";
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
-import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
@@ -22,6 +22,7 @@ import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
+import { readStoredDocs } from "@storage/storedDocs";
 import { createTestDb } from "@test/helpers/db";
 import { makeGameSummary, makeRosterSnapshot } from "@test/helpers/league";
 
@@ -174,7 +175,9 @@ describe("playing a skipped game", () => {
   it.each(["sg_1", "sg_2", "sg_3"])("ends %s exactly as if it had been watched", async (id) => {
     const setup = await buildSetup(id);
 
-    const watched = watch(setup);
+    // Today's engine writes the play-by-play only for a game on screen.
+    const { plays, ...watched } = watch(setup);
+    expect(plays?.length).toBeGreaterThan(0);
     const skipped = runHeadlessGameSim({
       setup: { ...setup, seed: setup.seed! },
       pitcherRoles,
@@ -184,6 +187,15 @@ describe("playing a skipped game", () => {
     // Career stats are stored under this id, so a game counts once however it is played.
     expect(watched.gameInstanceId).toBe(id);
     expect(skipped).toEqual(watched);
+  });
+
+  it("tells the game how rested each pitcher is", async () => {
+    const tired = { selector: { playerId: "home_rp1" } };
+    await (await db.seasonPlayerState.findOne(tired).exec())!.patch({ pitcherAvailability: 0.3 });
+    const { home, away } = (await buildSetup("sg_1")).playerOverrides;
+    expect(home.home_rp1.condition).toBe(0.3);
+    expect(home.home_rp2.condition).toBe(1);
+    expect(away.away_rp1.condition).toBe(1);
   });
 
   it("does not disturb the random numbers of a game being played on screen", async () => {
@@ -199,13 +211,7 @@ describe("playing a skipped game", () => {
   });
 });
 
-describe.each([
-  { engine: "today's", isOn: "0" },
-  { engine: "the new", isOn: "1" },
-])("what a skipped game leaves behind on $engine engine", ({ isOn }) => {
-  beforeEach(() => localStorage.setItem(NEW_ENGINE_KEY, isOn));
-  afterEach(() => localStorage.clear());
-
+describe("what a skipped game leaves behind", () => {
   it("stores a box score and stats that add up to the result", async () => {
     const outcome = await skip("sg_1");
     if (outcome.status !== "completed") throw new Error(outcome.status);
@@ -218,6 +224,8 @@ describe.each([
     expect([awayScore, homeScore]).toEqual([outcome.awayScore, outcome.homeScore]);
     expect(lineScore.map(sum)).toEqual([awayScore, homeScore]);
 
+    const [run] = await readStoredDocs(db.completedGames, ["sg_1"]);
+    expect(run.schemaVersion, "played by the new engine").toBe(NEW_ENGINE_HISTORY_VERSION);
     const batters = await db.batterGameStats.find({ selector: { gameId: "sg_1" } }).exec();
     const pitchers = await db.pitcherGameStats.find({ selector: { gameId: "sg_1" } }).exec();
     for (const [i, teamId] of ["ct_away", "ct_home"].entries()) {
@@ -229,19 +237,20 @@ describe.each([
   });
 
   it("writes every stat row once when an interrupted game is played again", async () => {
-    await skip("sg_1");
-    const first = await readGame("sg_1");
+    // The app closes after the stats and before the result.
+    const teams = vi.spyOn(db.seasonTeams, "findByIds").mockImplementation(() => {
+      throw new Error("the app closed");
+    });
+    await expect(skip("sg_1")).rejects.toThrow("the app closed");
+    teams.mockRestore();
+    expect(await readGame("sg_1")).toMatchObject({ status: "scheduled", boxscore: null });
     const rows = async () => (await db.batterGameStats.find().exec()).map((row) => row.toJSON());
     const firstRows = await rows();
+    expect(firstRows.length).toBeGreaterThan(17);
 
-    // As left by an app that closed after the stats and before the result.
-    await db.seasonGames
-      .findOne("sg_1")
-      .patch({ status: "scheduled", boxscore: null, claimedBy: null });
     await skip("sg_1");
 
-    const again = (await readGame("sg_1")).boxscore as Record<string, unknown>;
-    expect(again.homeScore).toBe((first.boxscore as Record<string, unknown>).homeScore);
+    expect(await readGame("sg_1")).toMatchObject({ status: "completed" });
     expect(await rows()).toEqual(firstRows);
   });
 

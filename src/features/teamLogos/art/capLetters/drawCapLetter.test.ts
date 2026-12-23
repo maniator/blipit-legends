@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { LogoTeam } from "../types";
 import { boundsOf } from "./bounds";
-import { capColorsFor } from "./capColors";
+import { capColorsFor, CREAM } from "./capColors";
 import { composeCap } from "./capPicture";
+import { contrast, hueDistance } from "./colorMath";
 import { drawCapLetter } from "./index";
 import { findNamedObject, initialOf } from "./names";
 import { WORD_ENTRIES } from "./objectWords";
@@ -39,6 +40,39 @@ const expectCleanMarkup = (markup: string): void => {
     expect(tag).toMatch(/^<\/?[a-zA-Z]+(?: [\w:-]+="[^"<>&]*")*\/?>$/);
   }
 };
+
+describe("a letter on cloth that isn't the cap's color", () => {
+  it.each([
+    ["home white", "#e9e8e4", "#0b2a5b"],
+    ["road gray", "#9ea2a7", "#17181b"],
+  ])("can be read on %s, and so can what stands beside it", (_, cloth, letter) => {
+    for (const secondary of ["#f2f2f2", "#ffd700", "#0b2a5b", "#c8102e"]) {
+      const team = { primary: "#0b2a5b", secondary };
+      const colors = capColorsFor(team, false, { cloth, letter });
+      expect(colors).toMatchObject({ cap: cloth, letter });
+      for (const behind of [letter, cloth]) {
+        const standsOut =
+          contrast(colors.object, behind) > 1.25 || hueDistance(colors.object, behind) > 0.12;
+        expect(standsOut, `${secondary} on ${behind}`).toBe(true);
+      }
+    }
+  });
+
+  it("draws details on a cream object in a dark color, as on the cap", () => {
+    const road = { cloth: "#9ea2a7", letter: "#17181b" };
+    const colors = capColorsFor({ primary: "#ffd700", secondary: "#000000" }, false, road);
+    expect(colors.object).toBe(CREAM);
+    expect(colors.creamObject).toBe(true);
+    expect(contrast(colors.onObject, colors.object)).toBeGreaterThan(3);
+  });
+
+  it("draws every named thing on white without leaking anything", () => {
+    for (const { word } of [...WORD_ENTRIES].map(([word]) => ({ word })))
+      expectCleanMarkup(
+        drawCapLetter(teamOf("Pomona", word), { cloth: "#e9e8e4", letter: "#0b2a5b" }),
+      );
+  });
+});
 
 describe("findNamedObject", () => {
   it.each([
@@ -121,7 +155,7 @@ describe("drawCapLetter", () => {
 
   // Each path is a part only that drawing has.
   it.each([
-    ["Fresno", "Foxes", "M8 72C4 92"],
+    ["Fresno", "Foxes", "M62 95C30 100"],
     ["Albany", "Wolves", "M4 -26C7 -34"],
     ["Boise", "Bison", "M-29 8C-33 -10"],
     ["Tulsa", "Bulls", "M10 -24C20 -22"],
@@ -206,7 +240,7 @@ describe("drawCapLetter", () => {
     "copes with %j as a name without leaking it",
     (name) => {
       const markups = [teamOf(name, name), teamOf(name, "Foxes"), teamOf("Boise", name)].map(
-        drawCapLetter,
+        (team) => drawCapLetter(team),
       );
       markups.forEach(expectCleanMarkup);
       expect(markups.join("")).not.toMatch(/script|aaaa|ñ|東/i);

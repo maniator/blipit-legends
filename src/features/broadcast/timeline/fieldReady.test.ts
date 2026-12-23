@@ -45,7 +45,8 @@ it.each(["realistic", "brisk", "fast"] as const)(
               note(`${track.role} is out of the box`);
             continue;
           }
-          // Teammates watching from the dugout are not on the field.
+          // Relievers and teammates watching from the dugout are not on the field.
+          if (track.role.startsWith("pen_")) continue;
           if (!post) {
             if (!behindRail(sampleRoot(track, t).at, track.team))
               note(`${track.role} is still on the field`);

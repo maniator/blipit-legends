@@ -13,7 +13,8 @@ import * as after from "./after";
 import { createBanterDirector } from "./banter/director";
 import type { BanterHistory } from "./banter/history";
 import { createHistory } from "./banter/history";
-import type { Booth, PitchSpot } from "./context";
+import * as closePitch from "./closePitch";
+import type { Booth } from "./context";
 import { PRIORITY } from "./context";
 import { createDeck } from "./deck";
 import { decision, managerStory, substitution } from "./dugout";
@@ -24,9 +25,6 @@ import * as pregame from "./pregame";
 import * as setup from "./setup";
 import { estimateSeconds, secondsFor } from "./words";
 import { final } from "./wrapup";
-
-/** A request may also say where the pitch crossed, once the presentation decides that. */
-export type WriterRequest = BoothRequest & { pitchSpot?: PitchSpot };
 
 /** Keep the most important lines that fit, in the order they were written. */
 export const fitToTime = (lines: BoothLine[], available: number): BoothLine[] => {
@@ -58,18 +56,15 @@ const withStory = (booth: Booth, next: () => BoothLine[]): BoothLine[] => {
   return [...story, ...next()];
 };
 
-/** A run gets the whole wait to itself, so Josie follows on directly if there is time left. */
-const withReaction = (
-  booth: Booth,
-  { event, significance }: WriterRequest,
-  call: BoothLine[],
-): BoothLine[] => {
+/** A run gets the whole wait to itself, so Jim follows on directly if there is time left. */
+const withReaction = (booth: Booth, request: BoothRequest, call: BoothLine[]): BoothLine[] => {
+  const { event } = request;
   if (event.kind !== "pitch" || event.runs === 0 || event.result === "homerun") return call;
   booth.available -= secondsFor(call);
-  return [...call, ...after.aftermath(booth, event, significance)];
+  return [...call, ...after.aftermath(booth, request)];
 };
 
-const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
+const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
   const { beat, event, presented } = request;
   switch (beat) {
     case "welcome":
@@ -90,19 +85,21 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
       if (event.kind === "steal") return plays.runnerGoes(booth);
       if (event.kind !== "pitch" || !event.contact) return [];
       return plays.contact(booth, presented, event.contact, request.ball);
+    case "caught":
+      return event.kind === "pitch" ? plays.catchMade(booth, event, request.ball) : [];
     case "result":
       // For anything but a play, the news is the move itself.
       if (isSubstitution(event)) return substitution(booth, event);
       if (event.kind === "defensive_shift") return decision(booth, event, presented);
       if (event.kind === "steal") return plays.stealResult(booth, event);
       if (event.kind !== "pitch") return [];
-      return withReaction(
-        booth,
-        request,
-        plays.pitchResult(booth, event, request.ball, request.pitchSpot),
-      );
+      return withReaction(booth, request, plays.pitchResult(booth, event, request));
     case "aftermath":
-      return after.aftermath(booth, event, request.significance);
+      return after.aftermath(booth, request);
+    case "breakdown":
+      return closePitch.breakdown(booth, request);
+    case "verdict":
+      return closePitch.verdict(booth, request);
     case "substitution":
       return isSubstitution(event) ? substitution(booth, event) : [];
     case "decision":
@@ -116,9 +113,13 @@ const compose = (booth: Booth, request: WriterRequest): BoothLine[] => {
   }
 };
 
+/** "Two down.", or any other way to give the number of outs. */
+const OUTS = /\b(one|two) (outs?|down|away|gone)\b/i;
+
 /** Beats that follow the reveal. A pending decision or a windup still has a secret to keep. */
-const isPublic = ({ beat, event }: WriterRequest): boolean =>
+const isPublic = ({ beat, event }: BoothRequest): boolean =>
   beat === "result" ||
+  beat === "caught" ||
   beat === "aftermath" ||
   beat === "substitution" ||
   event.kind === "defensive_shift" ||
@@ -181,6 +182,9 @@ export const createCommentaryWriter = (
     style: "television" as CommentaryStyle,
     recorded: repertoire.active,
     available: 0,
+    caught: null,
+    outsTold: false,
+    outsFollow: false,
     sinceReset: 0,
     remarks: 0,
     lastRemark: new Map(),
@@ -199,7 +203,10 @@ export const createCommentaryWriter = (
       const booth = (opened ??= fresh(null));
       booth.style = request.style;
       booth.available = request.available;
+      booth.outsFollow = request.outsFollow ?? false;
       const lines = compose(booth, request);
+      if (request.beat === "caught" || request.beat === "result")
+        booth.outsTold = lines.some(({ text }) => OUTS.test(text));
       if (isPublic(request)) booth.memory.watched(request.event);
       // A batting order has already been fitted, and must not lose anybody.
       const whole = request.beat === "lineup_away" || request.beat === "lineup_home";

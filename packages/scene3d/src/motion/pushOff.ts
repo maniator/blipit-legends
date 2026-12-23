@@ -39,6 +39,8 @@ const PUSHING = 48 * DEG;
 const HIPS_AHEAD = 55 * DEG;
 /** Metres before a leg is straight at which the hips begin to come down. */
 const SOFT_KNEES = 0.07;
+/** Brings the highest point of `k * (1 - k) ** 2`, a third of the way, to 1. */
+const EARLY = 27 / 4;
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 const footAt = (side: Side, { stood, lands, swing, heel }: PushOff): Placed => {
@@ -50,13 +52,15 @@ const footAt = (side: Side, { stood, lands, swing, heel }: PushOff): Placed => {
   const pivot = smooth((heel[side] - 0.4) / 0.6) * 0.35;
   const { loose } = from;
   if (k <= 0) return { ball: from.ball, yaw: from.yaw + round * pivot, pitch: up, loose };
-  const along = smooth(k);
+  // The heel comes up first and the foot follows the knee: it is highest early on, behind the body,
+  // and comes in low. Carried ahead at that height it would be someone climbing a stair.
+  const along = smooth(k ** 1.35);
   const far = Math.hypot(to.ball[0] - from.ball[0], to.ball[2] - from.ball[2]);
   const [x, y, z] = mix(from.ball, to.ball, along);
-  const high = 0.03 + 0.13 * Math.min(1, far);
-  const trailing = 34 * DEG * Math.min(1, far) * Math.sin(Math.PI * Math.min(1, k * 1.6));
+  const high = 0.03 + 0.09 * Math.min(1, far);
+  const trailing = 44 * DEG * Math.min(1, far) * Math.sin(Math.PI * Math.min(1, k * 1.4));
   return {
-    ball: [x, y + high * Math.sin(Math.PI * k), z],
+    ball: [x, y + high * EARLY * k * (1 - k) ** 2, z],
     yaw: from.yaw + round * lerp(pivot, 1, along),
     pitch: lerp(up, to.pitch, along) + trailing,
     loose: lerp(loose, to.loose, along),
@@ -117,7 +121,7 @@ export const applyPushOff = (pose: BodyPose, work: PushOff): BodyPose => {
 };
 
 /** How far a foot can be turned from the hips, and how high a heel is before the foot can pivot. */
-const FOOT_FROM_HIPS = 52 * DEG;
+const FOOT_FROM_HIPS = 56 * DEG;
 const PIVOTS = 13 * DEG;
 
 /** A correction this large also decides where the knee points. */

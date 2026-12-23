@@ -1,3 +1,4 @@
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import type { Seat } from "@blipit/scene3d/renderer/ballpark/stands";
 import type { CameraMode } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
@@ -27,17 +28,24 @@ import type {
   TeamRoster,
   TimeOfDay,
 } from "@blipit/scene3d/renderer/types";
+import { zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
+import { ZoneView } from "@blipit/scene3d/renderer/zone/ZoneView";
+import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import {
   gameBallShows,
   sampleBall,
   sampleRoot,
   sampleSpareBall,
 } from "@blipit/scene3d/timeline/sampling";
-import type { CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
+import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
 import { GraphicsLost } from "@feat/broadcast/downloadProblem";
 import { gateOpen } from "@feat/broadcast/timeline/bullpen";
+import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
+import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
+import { theme } from "@shared/theme";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import { ActorPool, SETTING_UP } from "./ActorPool";
@@ -66,6 +74,8 @@ export interface SceneOptions {
   laundry?: Laundry;
   /** Numbers saved with the players. */
   shirtNumbers: SavedNumbers;
+  /** How the players look, where that is saved. */
+  playerLooks?: SavedPlayerLooks;
   signal: AbortSignal;
   onProgress?: (fraction: number) => void;
   onContextLost: () => void;
@@ -79,6 +89,10 @@ export interface SceneFrame {
   elapsed?: number;
   until?: number;
   shot?: Omit<Shot, "t">;
+  /** Set for clips that show the strike zone and the way of the pitch. */
+  zone?: boolean;
+  /** Set for live plays that are going to be cut away from, to be shown again. */
+  shownAgain?: boolean;
   /** Seconds of play in each second of the viewer's: 1 unless told otherwise. */
   rate?: number;
 }
@@ -106,6 +120,7 @@ export class BroadcastScene {
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
+  private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
   private readonly finish: PictureFinish | null;
@@ -137,7 +152,11 @@ export class BroadcastScene {
     renderer.info.autoReset = false;
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
-    this.bat = new LooseBat(scene);
+    this.bat = new LooseBat(scene, options.playerLooks);
+    this.zone = new ZoneView(scene, {
+      strike: theme.colors.bsoStrike,
+      ball: theme.colors.bsoBall,
+    });
     this.actors = new ActorPool(
       scene,
       library,
@@ -200,6 +219,7 @@ export class BroadcastScene {
               rosters,
               baseUrl,
               signal,
+              drawLogos: drawUniformLogos,
               onProgress: (f) => onProgress?.(f * 0.6),
             })
             // Missing character data should not cost the viewer the game.
@@ -358,6 +378,8 @@ export class BroadcastScene {
     if (inside && frame) this.eyes.update(frame, dt);
     let filmed = false;
     if (frame) {
+      const { inning, atBat } = frame.script.event.before;
+      this.park.turnSign((inning - 1) * 2 + atBat);
       if (!seated && !inside) this.rig.update(frame, shot, Math.max(dt, 1 / 120));
       this.free?.update(
         frame.script.actors
@@ -398,6 +420,9 @@ export class BroadcastScene {
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.autoUpdate = true;
+    const watching = { mode: seated || inside ? null : shot, calm: this.calm };
+    const show = frame && zoneShow({ ...frame, look: closeLookOf(frame.script.event) }, watching);
+    if (show) this.zone.draw(this.renderer, this.camera, show);
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }
@@ -409,18 +434,18 @@ export class BroadcastScene {
   }
 
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
-  private pose({ script, time }: SceneFrame, camera: PerspectiveCamera, smaller = 1): void {
+  private pose({ script, time, rate }: SceneFrame, camera: PerspectiveCamera, smaller = 1): void {
     const own = camera === this.camera ? this.eyes.own : null;
     this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
-    this.ball.update(shows ? sampleBall(script, time) : null, { ball: script.ball, time }, camera);
+    const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
+      const turned = () => sampleBallTurn(script, ball, time);
+      view.update(at, { ball, time, turned, rate }, camera);
+    };
+    show(this.ball, shows ? sampleBall(script, time) : null, script.ball);
     this.spares.forEach((view, n) =>
-      view.update(
-        sampleSpareBall(script, n, time),
-        { ball: script.spareBalls[n] ?? [], time },
-        camera,
-      ),
+      show(view, sampleSpareBall(script, n, time), script.spareBalls[n] ?? []),
     );
   }
 
@@ -451,6 +476,7 @@ export class BroadcastScene {
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
+    this.zone.dispose();
     this.finish?.dispose();
     this.library.dispose();
     this.park.dispose();

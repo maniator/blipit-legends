@@ -58,7 +58,7 @@ export interface ActorSegment {
   /** Motion-local time at `t0`. */
   offset: number;
   params: MotionParams;
-  /** Where the eyes stay on the way, for someone running after a ball. */
+  /** Where the eyes stay, for someone running after a ball or waiting for its catch. */
   watch?: readonly [x: number, z: number];
 }
 
@@ -160,18 +160,28 @@ export type BoothBeat =
   | "between_pitches"
   | "windup"
   | "contact"
+  /** The ball is caught, and a runner is still on his way. */
+  | "caught"
   | "result"
   | "aftermath"
+  /** A close pitch is about to be shown again: what did it look like? */
+  | "breakdown"
+  /** The replay has stopped with the ball at the zone: what was it? */
+  | "verdict"
   | "substitution"
   | "decision"
   | "half_break"
   | "stretch"
   | "final";
 
+/** What the home bench shouts: "Good eye!", "Let's go, right here!", "Two hands!" and so on. */
+export type BenchLine = "eye" | "go" | "battle" | "runner" | "stay" | "hands";
+
 export type Cue = { t: number } & (
   | { kind: "sound"; sound: SoundId; at: Vec3; gain: number }
   | { kind: "umpire"; call: UmpireCall }
   | { kind: "player"; call: PlayerCall; by: ActorRole; at: Vec3 }
+  | { kind: "bench"; line: BenchLine }
   | { kind: "crowd"; reaction: CrowdReaction; intensity: number; favors: 0 | 1 | null }
   | { kind: "organ"; piece: OrganPiece; maxDuration: number }
   | { kind: "booth"; beat: BoothBeat }
@@ -181,6 +191,8 @@ export type Cue = { t: number } & (
 
 export type ShotKind =
   | "center_field"
+  /** Close on the plate from the outfield, for a pitch and the strike zone. */
+  | "plate_zone"
   | "behind_plate"
   | "behind_pitcher"
   | "batter_close"
@@ -225,11 +237,23 @@ export interface Shot {
   size?: FigureSize;
   /** Starts wider than `size` and closes in gently. On the pitching shot, starts on the infield. */
   opens?: boolean;
+  /** Metres from the middle of the plate that a replayed pitch crosses it, toward first base. */
+  pitchX?: number;
 }
+
+/**
+ * Glove work beyond the routine: a dive, a leap, a long run, a long throw from the backhand side,
+ * a double play, a liner snagged in the infield.
+ */
+export type GreatPlay = "dive" | "stop" | "leap" | "run" | "hole" | "turn" | "snag";
 
 export interface BattedDirection {
   toward: "left" | "left_center" | "center" | "right_center" | "right";
   fielder: ActorRole | null;
+  /** An outfielder has a long way to go for it, whether it is caught or not. */
+  chased?: boolean;
+  /** How the out was made, if it took something special. Known only once the play is over. */
+  great?: GreatPlay | null;
 }
 
 /** What drawing a play has to know about it. The game's own events say more. */

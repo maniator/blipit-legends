@@ -140,7 +140,8 @@ describe("celebrations", () => {
   it("brings the team out: a few for a home run, everyone for a walk-off", () => {
     for (const script of homers) expect(mates(script).length, label(script)).toBeGreaterThan(3);
     for (const script of walkOffs) expect(mates(script).length, label(script)).toBeGreaterThan(8);
-    for (const script of wins) expect(mates(script).length, label(script)).toBeGreaterThan(4);
+    // Those on the bench: the relievers are in the bullpen.
+    for (const script of wins) expect(mates(script).length, label(script)).toBeGreaterThan(3);
   });
 
   it("jumps for a slam, and not for a solo home run", () => {
@@ -481,6 +482,9 @@ describe("celebrations", () => {
   });
 
   it("fits in the pool of drawn people", () => {
-    for (const script of all) expect(script.actors.length, label(script)).toBeLessThanOrEqual(44);
+    // The pool makes room for the people in the bullpens on top of these.
+    const inPlay = ({ actors }: PlayScript) =>
+      actors.filter(({ role }) => !role.startsWith("pen_"));
+    for (const script of all) expect(inPlay(script).length, label(script)).toBeLessThanOrEqual(44);
   });
 });

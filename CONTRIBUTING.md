@@ -36,7 +36,7 @@ yarn build
 
 ## Validation
 
-Run all of the following before opening a PR — CI enforces each step:
+Run all of the following before opening a PR. CI enforces each step that your changes call for ([which ones](docs/e2e-testing.md#ci)):
 
 ```bash
 # Lint workflow (lint.yml)
@@ -51,7 +51,7 @@ yarn packages:check # Type-check and test packages/ (the new engine, the league 
 yarn build          # TypeScript compile + Vite bundle
 
 # E2E workflow (playwright-e2e.yml)
-yarn test:e2e       # Playwright E2E tests across 9 projects
+yarn test:e2e       # Playwright E2E tests across 8 projects
 ```
 
 Run `yarn lint:fix && yarn format` to auto-fix import order and Prettier issues before checking lint.
@@ -68,7 +68,7 @@ src/
   shared/            ← utilities used by 2+ unrelated features
   storage/           ← DB wiring, shared types, file I/O utilities
 packages/
-  engine/            ← the replacement game engine; used only when a hidden test switch is on
+  engine/            ← the game engine; plays every new game
   league/            ← the rules between games: teams, stats and seasons
   scene3d/           ← draws 3D: players, movements, ballpark and cameras
 ```
@@ -98,6 +98,38 @@ What needs more room, such as how a rule is worked out, goes into a `docs/` fold
 | [`docs/e2e-testing.md`](docs/e2e-testing.md)                                                                                                                                         | Before writing or changing E2E tests, fixtures, or visual snapshots                                                       |
 | [`packages/engine`](packages/engine/README.md), [`packages/league`](packages/league/README.md), [`packages/scene3d`](packages/scene3d/README.md), [`help-site`](help-site/README.md) | Before changing or using that part                                                                                        |
 | [`docs/repo-layout.md`](docs/repo-layout.md)                                                                                                                                         | For a full directory tour and path aliases                                                                                |
+
+---
+
+## Versioning
+
+The game has one version, `major.minor.patch`, in `package.json`. Everything else reads it from there: `/version.json`, analytics events, exported saves. The packages in `packages/` are private and keep their own.
+
+**Where a change goes.** A merge to `master` shows up on `staging.blipit.net`, which has its own saves. Players on `blipit.net` get only releases.
+
+**Every pull request that changes what players get** adds a note in `.changes/` with a level and a line for players, and leaves the version alone. [.changes/README.md](.changes/README.md) shows how, and `yarn release:check` tells whether one is missing.
+
+**To release** what is on `master`:
+
+1. Try it on staging.
+2. On a new branch from `master`, run `yarn release`. It takes any number of notes, so one release can hold several batches. It raises the version by the highest level among the waiting notes, moves their lines into `CHANGELOG.md` and deletes them. For a milestone, name the version: `yarn release 2.0.0`.
+3. Read the new lines and put the three that matter most to players first, because the update notice shows only those. Name the branch `release/<version>`, commit and open the pull request. Nothing else goes into it.
+4. Merge it. The Release workflow tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
+
+Have one release open at a time. If a pull request with a note is merged before it, merge `master` into the release and run `yarn release` again: it adds the new lines to the same release. Once the release is merged, the workflow refuses to put it live while a note is waiting; the way out is the same, on a new `release/` branch.
+
+Don't revert a release pull request, since its number is used. Revert the change that caused the trouble and release that.
+
+**To release a single fix** while `master` holds work that isn't ready:
+
+1. Start a branch `release/<version>` from the tag that is live, bring in the fix and its note, and run `yarn release`. It takes a number after the newest release, even when an older one was put back.
+2. Open a pull request to `master`, and wait for its checks.
+3. Run the Release workflow on that branch (Actions, Release, "Run workflow"). It goes live without the rest.
+4. Merge the pull request, so that `master` has the fix, the version and the changelog too. If the fix was on `master` already, delete its note there in the same pull request, or players read it twice. The workflow sees the tag and changes nothing. The next release is refused until this is merged, because it would take the fix away again.
+
+**To put an older release back**, run the Release workflow with its tag, such as `v1.2.0`. Don't when a release since then changed how saves are stored (a schema `version` in `src/storage`): older code can't open newer saves. Release a fix instead.
+
+A released number is never used again. Open and installed copies of the game stay on an old release for days, so compare analytics by `version`, never by date.
 
 ---
 

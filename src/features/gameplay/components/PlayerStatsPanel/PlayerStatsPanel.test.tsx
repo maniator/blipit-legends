@@ -239,9 +239,9 @@ describe("PlayerStatsPanel", () => {
     expect(screen.queryByTestId("batting-stats-table")).not.toBeInTheDocument();
   });
 
-  it("shows Player Details empty state when no batter selected", () => {
+  it("has no Player Details until a batter is selected", () => {
     renderWithContext();
-    expect(screen.getByText(/select a batter in batting stats/i)).toBeInTheDocument();
+    expect(screen.queryByText("Player Details")).not.toBeInTheDocument();
   });
 
   it("shows Player Details for selected batter after clicking a row", () => {
@@ -272,7 +272,7 @@ describe("PlayerStatsPanel", () => {
     fireEvent.click(screen.getByTestId("batter-row-2"));
     // clicking again should deselect
     fireEvent.click(screen.getByTestId("batter-row-2"));
-    expect(screen.getByText(/select a batter in batting stats/i)).toBeInTheDocument();
+    expect(screen.queryByText("Player Details")).not.toBeInTheDocument();
   });
 
   it("selects a row when Enter is pressed", () => {
@@ -293,21 +293,21 @@ describe("PlayerStatsPanel", () => {
     renderWithContext();
     fireEvent.keyDown(screen.getByTestId("batter-row-1"), { key: "Enter" });
     fireEvent.keyDown(screen.getByTestId("batter-row-1"), { key: "Enter" });
-    expect(screen.getByText(/select a batter in batting stats/i)).toBeInTheDocument();
+    expect(screen.queryByText("Player Details")).not.toBeInTheDocument();
   });
 
   it("ignores other keys (e.g. Tab) on a row", () => {
     renderWithContext();
     fireEvent.keyDown(screen.getByTestId("batter-row-1"), { key: "Tab" });
-    // Player Details should remain in empty state
-    expect(screen.getByText(/select a batter in batting stats/i)).toBeInTheDocument();
+    // Player Details should stay away
+    expect(screen.queryByText("Player Details")).not.toBeInTheDocument();
   });
 
   it("clears selection when clear button is clicked", () => {
     renderWithContext();
     fireEvent.click(screen.getByTestId("batter-row-3"));
     fireEvent.click(screen.getByRole("button", { name: /clear player selection/i }));
-    expect(screen.getByText(/select a batter in batting stats/i)).toBeInTheDocument();
+    expect(screen.queryByText("Player Details")).not.toBeInTheDocument();
   });
 
   it("shows AVG .000 when batter has no at-bats", () => {
@@ -752,5 +752,47 @@ describe("PlayerStatsPanel — career RBI regression", () => {
     expect(cells?.[cells.length - 1]?.textContent).toBe("5");
 
     unmount();
+  });
+});
+
+describe("PlayerStatsPanel errors", () => {
+  const error = (team: 0 | 1, playerId: string, position = "SS") => ({
+    inning: 1,
+    team,
+    playerId,
+    position,
+    kind: "bobble" as const,
+  });
+  const playerOverrides = [
+    { a1: { nickname: "Devon Carter" }, a2: { nickname: "Cole Henderson" } },
+    { h1: { nickname: "Leo Martinez" } },
+  ];
+  const errorLog = [error(0, "a1"), error(1, "h1"), error(0, "a2"), error(0, "a1")];
+
+  it("names the team's own fielders, with a number for more than one", () => {
+    renderWithContext({ playerOverrides, errorLog });
+    expect(screen.getByTestId("errors-note")).toHaveTextContent(
+      "Errors: Devon Carter 2, Cole Henderson",
+    );
+    expect(screen.getByTestId("errors-note")).not.toHaveTextContent("Leo Martinez");
+  });
+
+  it("gives the position when the fielder is unknown", () => {
+    renderWithContext({ playerOverrides, errorLog: [error(1, "", "3B")] }, 1);
+    expect(screen.getByTestId("errors-note")).toHaveTextContent("3B");
+  });
+
+  it("is left out without errors, and next to career stats", () => {
+    vi.spyOn(GameHistoryStore, "getCareerStats").mockResolvedValue({});
+    renderWithContext({ playerOverrides, errorLog });
+    fireEvent.click(screen.getByTestId("stats-mode-career"));
+    expect(screen.queryByTestId("errors-note")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("stats-mode-game"));
+    expect(screen.getByTestId("errors-note")).toBeInTheDocument();
+  });
+
+  it("has no line for a team that made none", () => {
+    renderWithContext({ playerOverrides, errorLog: [error(1, "h1")] });
+    expect(screen.queryByTestId("errors-note")).not.toBeInTheDocument();
   });
 });

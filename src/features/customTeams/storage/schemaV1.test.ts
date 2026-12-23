@@ -16,7 +16,7 @@ import type { TeamRecord } from "./types";
 
 // ── v0 schema (no activeLeagueIds / autogen) ─────────────────────────────────
 const teamsSchemaV0: RxJsonSchema<
-  Omit<TeamRecord, "activeLeagueIds" | "autogen" | "colors" | "logo">
+  Omit<TeamRecord, "activeLeagueIds" | "autogen" | "colors" | "logo" | "jersey">
 > = {
   version: 0,
   primaryKey: "id",
@@ -248,7 +248,7 @@ describe("teams schema migration: v0 → v1", () => {
       version: 3,
       properties: v3Properties,
     } as unknown as RxJsonSchema<TeamRecord>;
-    const { 4: _toV4, ...v3Strategies } = teamsV1CollectionConfig.migrationStrategies;
+    const { 4: _toV4, 5: _toV5, ...v3Strategies } = teamsV1CollectionConfig.migrationStrategies;
     const name = `${DB_NAME_BASE}_logo`;
     const storage = getRxStorageMemory();
     const team = {
@@ -275,6 +275,86 @@ describe("teams schema migration: v0 → v1", () => {
     expect(doc.toJSON()).toEqual(team);
     await doc.patch({ logo: { mascot: "fox" } });
     expect((await after.teams.findOne(team.id).exec())!.toJSON().logo).toEqual({ mascot: "fox" });
+    await after.close();
+  });
+
+  it("keeps the picked mascot of v4 teams, and then hides it on uniforms", async () => {
+    const { schema, migrationStrategies } = teamsV1CollectionConfig;
+    const v4Schema = {
+      ...schema,
+      version: 4,
+      properties: {
+        ...schema.properties,
+        logo: { type: "object", properties: { mascot: { type: "string", maxLength: 32 } } },
+      },
+    } as unknown as RxJsonSchema<TeamRecord>;
+    const { 5: _toV5, ...v4Strategies } = migrationStrategies;
+    const name = `${DB_NAME_BASE}_uniforms`;
+    const storage = getRxStorageMemory();
+    const team = {
+      id: "ct_with_mascot",
+      schemaVersion: 1,
+      createdAt: "2024-01-01T00:00:00.000Z",
+      updatedAt: "2024-01-01T00:00:00.000Z",
+      name: "Older",
+      nameLowercase: "older",
+      logo: { mascot: "fox" },
+      metadata: {},
+    };
+
+    const before = await createRxDatabase({ name, storage, multiInstance: false });
+    await before.addCollections({
+      teams: { schema: v4Schema, migrationStrategies: v4Strategies },
+    });
+    await before.teams.insert(team);
+    await before.close();
+
+    const after = await createRxDatabase({ name, storage, multiInstance: false });
+    await after.addCollections({ teams: teamsV1CollectionConfig });
+    const doc = (await after.teams.findOne(team.id).exec())!;
+    expect(doc.toJSON()).toEqual(team);
+    const logo = { mascot: "fox", hiddenOnUniforms: true } as const;
+    await doc.patch({ logo });
+    expect((await after.teams.findOne(team.id).exec())!.toJSON().logo).toEqual(logo);
+    await after.close();
+  });
+
+  it("keeps v5 teams as they are, with an automatic jersey, and then accepts a picked one", async () => {
+    const { schema, migrationStrategies } = teamsV1CollectionConfig;
+    const { jersey: _, ...v5Properties } = schema.properties;
+    const v5Schema = {
+      ...schema,
+      version: 5,
+      properties: v5Properties,
+    } as unknown as RxJsonSchema<TeamRecord>;
+    const { 6: _toV6, ...v5Strategies } = migrationStrategies;
+    const name = `${DB_NAME_BASE}_jersey`;
+    const storage = getRxStorageMemory();
+    const team = {
+      id: "ct_before_jerseys",
+      schemaVersion: 1,
+      createdAt: "2024-01-01T00:00:00.000Z",
+      updatedAt: "2024-01-01T00:00:00.000Z",
+      name: "Older",
+      nameLowercase: "older",
+      logo: { mascot: "fox", hiddenOnUniforms: true as const },
+      metadata: {},
+    };
+
+    const before = await createRxDatabase({ name, storage, multiInstance: false });
+    await before.addCollections({
+      teams: { schema: v5Schema, migrationStrategies: v5Strategies },
+    });
+    await before.teams.insert(team);
+    await before.close();
+
+    const after = await createRxDatabase({ name, storage, multiInstance: false });
+    await after.addCollections({ teams: teamsV1CollectionConfig });
+    const doc = (await after.teams.findOne(team.id).exec())!;
+    expect(doc.toJSON()).toEqual(team);
+    const jersey = { front: "bigMascot", stripes: "none" } as const;
+    await doc.patch({ jersey });
+    expect((await after.teams.findOne(team.id).exec())!.toJSON().jersey).toEqual(jersey);
     await after.close();
   });
 });

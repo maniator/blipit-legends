@@ -1,5 +1,11 @@
-import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
-import { batterSpot, distance, HOME, yawToward } from "@blipit/scene3d/field/geometry";
+import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import {
+  batterSpot,
+  DEFENSIVE_POSITIONS,
+  distance,
+  HOME,
+  yawToward,
+} from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import { throwTime } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
@@ -15,6 +21,13 @@ import type { ScriptDraft } from "./scriptDraft";
 
 /** Seconds from a runner's first step to the bag, slide included. */
 const STEAL_TIME = 3.7;
+
+/** Who took the throw, when the engine recorded it. */
+const takesThrow = (draft: ScriptDraft, { recorded }: StealEvent): DefensivePosition | null => {
+  const step = recorded?.steps.find(({ type }) => type === "fielded");
+  if (step?.type !== "fielded") return null;
+  return DEFENSIVE_POSITIONS.find((role) => draft.get(role).track.playerId === step.by) ?? null;
+};
 
 /**
  * Break, delivery, receipt, throw, slide, tag, call. The simulator resolves a steal between
@@ -35,9 +48,12 @@ export const playSteal = (
   receivePitch(draft, delivery);
   // The first step comes as the pitcher's front foot leaves the ground.
   const breakAt = delivery.release - vary.range(0.78, 0.92);
+  // The booth sees the runner go when everybody does.
+  draft.cue({ t: breakAt + 0.1, kind: "booth", beat: "contact" });
   const off = runner.play("runner_break", breakAt, "run");
 
-  const cover = bag === 1 ? (vary.chance(0.6) ? "SS" : "2B") : "3B";
+  const anyone = bag === 1 ? (vary.chance(0.6) ? "SS" : "2B") : "3B";
+  const cover = takesThrow(draft, event) ?? anyone;
   const fielder = draft.get(cover);
   const receive = getMotionInfo("catcher_receive");
   const throwAt =

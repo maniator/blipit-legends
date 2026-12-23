@@ -451,23 +451,6 @@ const heldBy = (stage: Stage | null, role: ActorRole): boolean =>
 
 /* ---------------------------------------------------------------- what the cameras see */
 
-const isRight = (toward: string): boolean => toward.startsWith("right");
-const FOLLOWING: ReadonlySet<ShotKind> = new Set(["outfield_track", "outfield_high"]);
-
-/** While a picture may show the pen of this team, seconds, or null when none does. */
-const onScreen = (draft: ScriptDraft, team: 0 | 1): readonly [number, number] | null => {
-  const shots = [...draft.shots].sort((a, b) => a.t - b.t);
-  const toward = draft.hit?.toward;
-  const shows = ({ kind, focus }: Shot): boolean => {
-    if (kind === "bullpen") return (focus?.[0] ?? 0) > 0 === (team === 1);
-    if (!FOLLOWING.has(kind) || !toward || toward === "center") return false;
-    return isRight(toward) === (team === 1);
-  };
-  const seen = shots.map((shot, i) => ({ shot, until: shots[i + 1]?.t ?? Infinity }));
-  const times = seen.filter(({ shot }) => shows(shot));
-  return times.length ? [times[0].shot.t, times[times.length - 1].until] : null;
-};
-
 /** Pictures during a wait that can make room for one of the bullpen. */
 const LOOKS: ReadonlySet<ShotKind> = new Set([
   "dugout",
@@ -526,14 +509,12 @@ const fillOne = (
     team,
     stage,
     plans,
-    window: [from, until],
     seconds,
     audible,
   }: {
     team: 0 | 1;
     stage: Stage | null;
     plans: PitchingPlans;
-    window: readonly [number, number];
     seconds: number;
     audible: boolean;
   },
@@ -581,7 +562,7 @@ const fillOne = (
       },
     );
     ready.set(role, there);
-    actor.track.visible = [from, until];
+    actor.track.visible = [0, Infinity];
     if (!post && cheers && there === 0)
       actor.play("celebrate", draft.revealAt + 0.3 + 0.2 * place, seat.idle);
   };
@@ -612,7 +593,7 @@ const fillOne = (
       ball: draft.spareBall(),
       holder: heldBy(stage, catcher) ? "catcher" : "pitcher",
       // Never both at once.
-      from: Math.max(both, from) + 0.3 + lane * 2.3 + vary.range(0, 0.8),
+      from: both + 0.3 + lane * 2.3 + vary.range(0, 0.8),
       until: seconds,
       vary,
       audible,
@@ -634,7 +615,7 @@ export interface PenOptions {
   fromStands: boolean;
 }
 
-/** Puts everybody in the bullpens whom somebody may see during this play. */
+/** Puts everybody in the bullpens, whichever cameras are on the air: replays look from elsewhere. */
 export const fillPens = (
   draft: ScriptDraft,
   event: PlayEvent,
@@ -644,9 +625,7 @@ export const fillPens = (
   if (!fromStands && event.kind === "pitch" && warmingUp(event.before, fielding, plans).length)
     lookIn(draft, fielding, cosmeticFor(`look:${event.seq}:${event.before.pitchKey ?? 0}`));
   for (const team of [0, 1] as const) {
-    const called = event.kind === "pitching_change" && event.team === team;
-    const window = fromStands || called ? ([0, Infinity] as const) : onScreen(draft, team);
-    if (window) fillOne(draft, event, { team, stage, plans, window, seconds, audible: fromStands });
+    fillOne(draft, event, { team, stage, plans, seconds, audible: fromStands });
   }
 };
 

@@ -19,7 +19,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 ├── eslint.config.mjs               # ESLint flat config (TS + React + import-sort + Prettier + e2e overrides)
 ├── tsconfig.json                   # TypeScript config with path aliases (jsx: react-jsx)
 ├── vite.config.ts                  # Vite + Vitest config: React plugin, path aliases, vite-plugin-pwa, test section
-├── playwright.config.ts            # Playwright E2E config: 9 projects (determinism + broadcast + new-engine + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
+├── playwright.config.ts            # Playwright E2E config: 8 projects (determinism + broadcast + desktop/tablet/iphone-15-pro-max/iphone-15/pixel-7/pixel-5)
 ├── package.json                    # Scripts, dependencies, Husky/Commitizen config
 ├── yarn.lock
 ├── scripts/                        # Build and check scripts; broadcast/ makes the sounds and voices of 3D and films it
@@ -61,6 +61,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │   ├── smoke.spec.ts           # App loads, Play Ball starts game, autoplay progresses
 │   │   ├── determinism.spec.ts     # Same seed → same play-by-play (desktop-only project, two fresh IndexedDB contexts)
 │   │   ├── save-load.spec.ts       # Save game, load game, autoplay resumes
+│   │   ├── device-full.spec.ts     # Writes that fail as on a full disk: the note, "Free up space", saving again
 │   │   ├── import.spec.ts          # Import fixture, save visible in list
 │   │   ├── routing.spec.ts         # Route transitions: Home→/exhibition/new, /saves, /help, /teams/:id/edit (desktop-only)
 │   │   ├── home.spec.ts            # Home screen buttons + resume-current-game flow
@@ -72,7 +73,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │   ├── custom-team-editor-mobile-and-regressions.spec.ts  # Mobile team editor regressions
 │   │   ├── import-export-teams.spec.ts  # Custom teams export/import round-trips, legacy file import, tamper detection
 │   │   ├── import-save-missing-teams.spec.ts  # Save import with missing team data
-│   │   ├── stats.spec.ts           # Live batting stats + hit log correctness
+│   │   ├── stats.spec.ts           # Live batting stats + play-by-play lines
 │   │   ├── batting-stats.spec.ts   # Stat-budget regression
 │   │   ├── stat-budget.spec.ts     # Stat-budget smoke
 │   │   ├── starting-pitcher-selection.spec.ts  # Custom-game starting pitcher selector
@@ -97,6 +98,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     ├── storage/                    # Shared persistence infra (DB wiring + thin re-exports; no feature logic)
     │   ├── db.ts                   # Lazy-singleton BallgameDb; adds all collections via schemas imported from features/;
     │   │                           #   exports getDb(), _createTestDb()
+    │   ├── deviceSpace.ts          # Which writes failed because the device is full; see docs/rxdb-persistence.md
     │   ├── hash.ts                 # fnv1a(str): string — FNV-1a 32-bit hash, 8 hex chars (lives in @blipit/league)
     │   ├── generateId.ts           # nanoid-based ID generators: generateTeamId(), generatePlayerId(), generateSaveId(), generateSeed()
     │   ├── saveIO.ts               # formatSaveDate, downloadJson, readFileAsText, saveFilename,
@@ -107,7 +109,8 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── engineGames/storage/    # Saved games of the new engine; see docs/rxdb-persistence.md
     │   ├── broadcast/              # 3D Broadcast (beta); every folder is described in docs/broadcast/architecture.md
     │   ├── teamLogos/              # Every team's logo, drawn from its name, id and colors
-    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt only
+    │   │   ├── art/                # The drawings: mascots/ and capLetters/. Load through useLogoArt, or drawUniformLogos.ts for 3D
+    │   │   ├── chestLogo.ts        # The logo on the front of a jersey, in 3D and in the flat drawings
     │   │   ├── components/TeamLogo/  # The one component that shows a logo
     │   │   └── hooks/              # useLogoArt, useSavedTeams
     │   ├── contact/pages/ContactPage/  # /contact route
@@ -122,6 +125,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   ├── components/  context/  hooks/  storage/  utils/
     │   │   ├── pages/              # LeaguesHubPage, LeagueSetupWizard, SeasonHomePage, SeasonSchedulePage, SeasonTeamPage, LeagueGamePage
     │   │   └── wizard/             # State and checks of the setup wizard
+    │   ├── space/                  # What the player sees when the device is full: notice, "Free up space", storage_full event
     │   ├── exhibition/             # /exhibition/new route — New Game setup
     │   │   ├── pages/ExhibitionSetupPage/
     │   │   │   ├── index.tsx           # Full-page Exhibition Setup — primary New Game entry point (/exhibition/new)
@@ -163,16 +167,22 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │       └── types.ts            # SaveDoc, EventDoc, GameSaveSetup, RxdbExportedSave, GameLocationState, …
     │   ├── careerStats/            # /stats + /players/:key routes
     │   │   ├── pages/CareerStatsPage/
-    │   │   │   └── index.tsx           # Career batting/pitching leaderboards
+    │   │   │   └── index.tsx           # A team's record by league and season, leaders, tables
     │   │   ├── pages/PlayerCareerPage/
-    │   │   │   └── index.tsx           # Per-player career stats (batting + pitching tabs)
+    │   │   │   └── index.tsx           # A player's card and game log (PlayerRecordView, shared with the league's player page)
+    │   │   ├── components/
+    │   │   │   ├── CareerCard/            # The back of a player's baseball card
+    │   │   │   ├── SeasonTable/           # A team's record in every season
+    │   │   │   └── GamesPicker.tsx        # Picks the games that the numbers are of (?games=)
     │   │   ├── hooks/
     │   │   │   └── useGameHistorySync.ts  # Writes completed game stats to RxDB on game-over
     │   │   ├── storage/
+    │   │   │   ├── careerGames.ts         # Which games a team played, and what each was for
     │   │   │   ├── gameHistoryStore.ts    # GameHistoryStore singleton — career batting/pitching aggregates
     │   │   │   ├── schemaV1.ts           # completedGames, batterGameStats, pitcherGameStats schemas (v0)
     │   │   │   └── types.ts              # GameDoc, PlayerGameStatDoc, TeamCareerSummary, …
     │   │   ├── utils/
+    │   │   │   ├── gameChoices.ts              # Splits a career by league, season, playoffs, exhibitions
     │   │   │   ├── buildGameStatRows.ts        # Stat rows from a finished game
     │   │   │   └── computePitcherGameStats.ts  # Old import path for @blipit/league
     │   │   └── styles.ts               # Shared styled components for career stats pages
@@ -213,9 +223,6 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   ├── HomeScreen/
     │       │   │   ├── index.tsx       # Home screen: New Game / Load Saved Game / Manage Teams / Help buttons
     │       │   │   └── styles.ts       # Styled components for home screen
-    │       │   ├── Announcements/
-    │       │   │   ├── styles.ts       # Styled components for play-by-play log
-    │       │   │   └── index.tsx       # Play-by-play log with heading + empty-state placeholder
     │       │   ├── Ball/
     │       │   │   ├── constants.ts    # hitDistances: pixel travel distance per Hit type
     │       │   │   ├── styles.ts       # Baseball keyframes + Baseball styled-component
@@ -241,17 +248,22 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   │   ├── useGameControls.ts  # Hook: wires all game-controls hooks + localStorage state
     │       │   │   ├── ManagerModeControls.tsx  # Manager Mode checkbox, team/strategy selectors, notif badge
     │       │   │   └── VolumeControls.tsx  # Announcement + alert volume sliders with mute toggles
-    │       │   ├── HitLog/
-    │       │   │   ├── styles.ts       # Styled components for hit log
-    │       │   │   └── index.tsx       # Hit log component
     │       │   ├── LineScore/
     │       │   │   ├── index.tsx       # Score/inning/strikes/balls/outs + FINAL banner when gameOver
     │       │   │   └── styles.ts       # Styled components for line score
+    │       │   ├── PlayAnnouncer/index.tsx  # Reads each play out to screen readers, in Classic and in the 3D overlay
+    │       │   ├── PlayByPlay/
+    │       │   │   ├── styles.ts       # Styled components for the play-by-play
+    │       │   │   └── index.tsx       # A line for each play (context/playLines.ts), or every pitch
     │       │   ├── PlayerStatsPanel/
     │       │   │   ├── styles.ts       # Styled components for stats table + player detail panel
     │       │   │   ├── PlayerDetails.tsx  # Expanded per-batter stats (AVG/OBP/SLG/OPS + counting stats)
     │       │   │   └── index.tsx       # Live batting stats table
     │       │   ├── RootLayout/index.tsx  # Top-level layout wrapper with ErrorBoundary
+    │       │   ├── StrategyPicker/
+    │       │   │   ├── index.tsx       # The team's strategy, and the list to change it: a bottom sheet on phones, in place elsewhere
+    │       │   │   ├── StrategyChoices.tsx  # One button a strategy; the pinch hitter prompt uses it too
+    │       │   │   └── strategies.ts   # What each strategy gains and costs, in a line
     │       │   ├── SubstitutionPanel/index.tsx  # Pinch hitter substitution UI
     │       │   ├── TeamTabBar/
     │       │   │   ├── styles.ts       # Styled components for team tab bar
@@ -305,6 +317,8 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     ├── shared/                     # Genuinely cross-feature utilities (2+ unrelated features)
     │   ├── components/PageLayout/
     │   │   └── styles.ts           # PageContainer, PageHeader, BackBtn — shared page chrome
+    │   ├── components/UpdateBanner/ # The notice of a new version: what is new, Later and Update now
+    │   ├── components/UpdateButton/ # Opens that notice again; context.ts tells whether a version waits
     │   ├── components/StudioIntro/ # The studio's intro on top of the app: once per device, on the home screen, any tap skips it
     │   │   ├── index.tsx           # The full-screen dialog and its timing
     │   │   ├── bigChew.ts          # Draws a given moment of the intro on a canvas
@@ -317,8 +331,9 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── hooks/
     │   │   └── useCustomTeams.ts   # useLiveRxQuery wrapper for the customTeams RxDB collection
     │   └── utils/
-    │       ├── analytics.ts        # sendEvent: fixed codes to PostHog (public/visits.js), live site only
+    │       ├── analytics.ts        # sendEvent: fixed codes to PostHog (public/visits.js)
     │       ├── reportPages.ts      # Reports each page that opens, by its route
+    │       ├── pageTitles.ts       # Names the browser tab after the page that is open; see docs/seo.md
     │       ├── logger.ts           # Shared colored console logger; exports createLogger(tag) + appLog singleton
     │       ├── mediaQueries.ts     # Breakpoints + mq helpers: mq.mobile, mq.desktop, mq.tablet, mq.notMobile
     │       ├── rng.ts              # Seeded PRNG (mulberry32): initSeed, reinitSeed, random, getSeed, getRngState, restoreRng, restoreSeed, generateFreshSeed

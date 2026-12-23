@@ -12,7 +12,10 @@ export interface RecordedManifest {
   styles: CommentaryStyle[];
   /** Speaker to the words, as `keyOf` writes them, to the file's name without its extension. */
   clips: Record<Announcer, Record<string, string>>;
-  /** Files with the names of players, teams and cities. A game needs only a few of them. */
+  /**
+   * Files of which a game needs only a few: the names of players, teams and cities, the scores,
+   * where a ball went, great catches, commercials, and the talk while a close pitch is shown again.
+   */
   names?: string[];
 }
 
@@ -23,7 +26,7 @@ export interface ClipLibrary {
   find(speaker: Announcer, text: string): string[] | null;
   /** Every file there is, and the list of them. */
   all(): string[];
-  /** Whether this file names a player, a team or a city. */
+  /** Whether this file is one of those a game needs only a few of, like the players' names. */
   isName(url: string): boolean;
   readonly list: string;
   /** Fetches the list the first time. Resolves once known whether there are recordings. */

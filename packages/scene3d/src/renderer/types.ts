@@ -1,9 +1,10 @@
-import type { TeamRecord } from "@blipit/league";
+import type { PlayerLook, TeamRecord } from "@blipit/league";
 import type { Camera, Object3D, Scene, Texture, WebGLRenderer } from "three";
 
 import type { Vec3 } from "../field/geometry";
 import type { Physique } from "../motion/physique";
 import type { SolvedPose } from "../motion/types";
+import type { Sponsor } from "../timeline/commercials";
 import type { CrowdReaction, Pacing } from "../timeline/types";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
@@ -18,12 +19,12 @@ export interface TeamLook {
   home: boolean;
   /** Short text for the cap and chest. */
   abbreviation: string;
-  /** What the logo is drawn from. */
-  logo?: Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo">;
+  /** What the logo and the jersey are drawn from. */
+  logo?: Pick<TeamRecord, "id" | "name" | "city" | "colors" | "logo" | "jersey">;
 }
 
 export interface CharacterSpec {
-  /** Stable identity. Looks come from this, the body below and who the teammates are. */
+  /** Stable identity. Without a saved look, everything comes from this and who the teammates are. */
   id: string;
   /** Only here while things are made ready; not worth fetching a face for. */
   passing?: boolean;
@@ -130,7 +131,26 @@ export interface TeamRoster {
   bullpen?: readonly string[];
   /** Needed for the first picture. */
   playing: readonly string[];
+  /** Saved with the players. The others get a look that differs from these. */
+  looks?: Readonly<Record<string, PlayerLook>>;
 }
+
+/** A team's logos as SVG. One that is missing isn't worn. */
+export interface TeamDrawings {
+  /** Worn on the left sleeve. */
+  mascot?: string;
+  /** Worn on the front of caps and batting helmets, in place of a plain letter. */
+  letter?: string;
+  /** Worn on the front of the jersey, in place of the abbreviation. */
+  chest?: { picture: string; size: ChestLogoSize };
+}
+/** A small logo sits over the heart; a big one fills the front. */
+export type ChestLogoSize = "small" | "big";
+
+/** Draws a team's logos in the colors it wears on the field. Null for a team that wears none. */
+export type DrawLogos = (
+  look: Pick<TeamLook, "logo" | "primary" | "secondary" | "home">,
+) => Promise<TeamDrawings | null>;
 
 export type LoadCharacterLibrary = (options: {
   /** Lets teammates get different faces, and only the faces of this game be fetched. */
@@ -140,6 +160,10 @@ export type LoadCharacterLibrary = (options: {
   /** Fetch only these faces, for a picture of a few known people. */
   faces?: readonly string[];
   onProgress?: (fraction: number) => void;
+  /** Without it nobody wears a team's logo, only its letters. */
+  drawLogos?: DrawLogos;
+  /** Called when a team's logo appears on its uniforms, a moment after the first player. */
+  onLogo?: () => void;
   signal?: AbortSignal;
 }) => Promise<CharacterLibrary>;
 
@@ -170,6 +194,9 @@ export interface ScoreboardFeed {
   moment?: number;
   /** How fast the viewer has it played, which decides how long a break lasts. */
   pacing?: Pacing;
+  /** Whose joke commercial belongs to the break before this half, if there is one. Set all half long,
+   * and at every pacing, so show it only during the break and never in a fast game. */
+  commercial?: Sponsor | null;
   /** Missing until a game is on. */
   stats?: BoardStats;
 }
@@ -203,6 +230,11 @@ export interface Ballpark {
   keepTime(music: CrowdMusic | null): void;
   /** Swings the gate of a team's bullpen: 0 is shut, 1 is wide open. */
   openGate(team: 0 | 1, share: number): void;
+  /**
+   * Turns the board behind the plate to its sign for a half inning, counted from 0. Give it the
+   * half of the play on screen, so that a replay has the sign the play had.
+   */
+  turnSign(half: number): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**

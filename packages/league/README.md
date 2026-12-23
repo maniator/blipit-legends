@@ -3,7 +3,7 @@
 The rules between games: teams, stats, and seasons. It makes and checks teams, adds up stat lines, draws up a schedule, ranks the standings, and rests the pitchers. The app uses it today.
 
 - [Seasons](docs/seasons.md): schedule, standings and ties, divisions, the playoffs, pitchers' rest, and the ruleset version
-- [Teams and stats](docs/teams-and-stats.md): generated teams, stat limits, fingerprints, shirt numbers, saves and holds, leaders
+- [Teams and stats](docs/teams-and-stats.md): generated teams, stat limits, fingerprints, shirt numbers, looks, saves and holds, leaders
 
 Playing a game is not its job. That is [`@blipit/engine`](../engine/README.md) or the engine in `src/features/gameplay/context/`. The reasons behind these rules, and what is planned, are in the [requirements](../../_bmad-output/planning-artifacts/league-module/prd.md). The [architecture page](../../docs/architecture.md#packages) shows where the package sits.
 
@@ -80,7 +80,7 @@ People have seasons and teams saved on their devices, and those must keep their 
 yarn workspace @blipit/league test                     # tests and coverage limits
 yarn workspace @blipit/league typecheck
 yarn workspace @blipit/league run -T vitest run src/seasons   # some of them, without coverage
-yarn packages:check                                    # every package, as CI runs it
+yarn packages:check                                    # every package; CI runs those a change affects
 ```
 
 `src/testing/teams.ts` has `makePlayer` and `makeTeam` for the package's own tests. Tests that check recorded leagues from start to finish, through the app and its database, are in `src/test/safetyNet/`.

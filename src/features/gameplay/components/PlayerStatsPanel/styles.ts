@@ -35,13 +35,6 @@ export const DetailToggle = styled.button`
   }
 `;
 
-export const DetailEmptyState = styled.div`
-  color: ${({ theme }) => theme.colors.textDisabled};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  padding: ${({ theme }) => theme.spacing.sm} 0;
-  text-align: center;
-`;
-
 export const DetailPlayerName = styled.div`
   color: ${({ theme }) => theme.colors.textNav};
   font-weight: 700;
@@ -164,4 +157,14 @@ export const StatsTableTr = styled.tr<{ $selected?: boolean }>`
     outline: 1px solid ${({ theme }) => theme.colors.textNav};
     outline-offset: -1px;
   }
+`;
+
+/** Who made errors, under the batting table: "E: Carter 2, Henderson". */
+export const ErrorsNote = styled.p`
+  margin: ${({ theme }) => theme.spacing.sm} 0 0;
+  padding: 0 ${({ theme }) => theme.spacing.sm};
+  color: ${({ theme }) => theme.colors.textBody};
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 `;

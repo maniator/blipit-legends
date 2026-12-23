@@ -1,3 +1,4 @@
+import { track } from "@feat/broadcast/analytics/events";
 import type { GameRecordings } from "@feat/broadcast/booth/recorded/oneVoice";
 import type { BoothLine, VoiceEngine } from "@feat/broadcast/booth/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,8 @@ import { createPausableTimers } from "./pausable";
 import { phonemize, toKokoroSymbols } from "./phonemes";
 import type { FromWorker, ToWorker } from "./protocol";
 import { createSynthPool } from "./synthPool";
+
+vi.mock("@feat/broadcast/analytics/events", () => ({ track: vi.fn() }));
 
 const line = (text: string, priority = 10): BoothLine => ({
   speaker: "play_by_play",
@@ -86,7 +89,7 @@ describe("kokoro helpers", () => {
 
   it("gives each announcer their own style, livelier as the moment grows", () => {
     const bank = (v: number) => new Float32Array(510 * 256).fill(v);
-    const voices = { am_fenrir: bank(1), am_michael: bank(0), af_heart: bank(5) };
+    const voices = { am_fenrir: bank(1), am_michael: bank(0), am_eric: bank(5) };
     expect(styleFor(voices, "color", "calm", 20)[0]).toBe(5);
     const calm = styleFor(voices, "play_by_play", "calm", 20)[0];
     expect(styleFor(voices, "play_by_play", "electric", 20)[0]).toBeGreaterThan(calm);
@@ -293,6 +296,7 @@ describe("studio voices on trial", () => {
     expect(engine.kind).toBe("recorded");
     expect(onKindChange.mock.calls.length).toBeGreaterThan(1);
     expect(onKindChange.mock.lastCall?.[0]).toBe("recorded");
+    expect(track).toHaveBeenLastCalledWith("broadcast_voices_failed", { reason: "broken" });
     engine.dispose();
   });
 
@@ -358,6 +362,7 @@ describe("studio voices on trial", () => {
     expect(engine.kind).toBe("device");
     expect(worker.terminated).toBe(true);
     expect(onKindChange).toHaveBeenCalledExactlyOnceWith("device", expect.stringContaining("slow"));
+    expect(track).toHaveBeenLastCalledWith("broadcast_voices_failed", { reason: "slow" });
 
     worker = new FakeWorker();
     const next = createVoiceEngine({ output: () => null, pack: readyPack });
@@ -379,7 +384,7 @@ describe("studio voices on trial", () => {
 describe("device voices", () => {
   const voice = (name: string, lang = "en-US") => ({ name, lang }) as SpeechSynthesisVoice;
 
-  it("prefers two different American voices, a man for play-by-play", () => {
+  it("prefers two different American men", () => {
     const picked = pickDeviceVoices([
       voice("Daniel", "en-GB"),
       voice("Microsoft Zira"),
@@ -388,30 +393,30 @@ describe("device voices", () => {
       voice("Thomas", "fr-FR"),
     ]);
     expect(picked.play_by_play?.name).toContain("Guy");
-    expect(picked.color?.name).toContain("Zira");
+    expect(picked.color?.name).toContain("David");
   });
 
   it("never bends the device's voice to make a man of it", () => {
     const pitchOf = (...installed: SpeechSynthesisVoice[]) => {
       const picked = pickDeviceVoices(installed);
-      return { walt: registerFor("play_by_play", picked), josie: registerFor("color", picked) };
+      return { walt: registerFor("play_by_play", picked), jim: registerFor("color", picked) };
     };
     // Android does not say whether a voice is a man's, and usually lends a woman's.
     expect(pitchOf(voice("English United States"), voice("English United States 2"))).toEqual({
       walt: 1,
-      josie: 1,
+      jim: 1,
     });
     expect(pitchOf().walt).toBe(1);
     // Two people even when there is only one voice.
-    expect(pitchOf(voice("Google US English"))).toEqual({ walt: 1, josie: 1.1 });
-    expect(pitchOf(voice("Microsoft David"))).toEqual({ walt: 1, josie: 1.3 });
+    expect(pitchOf(voice("Google US English"))).toEqual({ walt: 1, jim: 1.1 });
+    expect(pitchOf(voice("Microsoft David"))).toEqual({ walt: 1, jim: 1.15 });
   });
 
   it("prefers a man with another accent to a voice that may be a woman's", () => {
     const man = voice("Google UK English Male", "en-GB");
     const picked = pickDeviceVoices([voice("Google US English"), man]);
     expect(picked.play_by_play).toBe(man);
-    expect(picked.color?.name).toBe("Google US English");
+    expect(picked.color).toBe(man);
   });
 
   it.each([
@@ -419,23 +424,30 @@ describe("device voices", () => {
       "an iPhone",
       ["Fred/en-US", "Samantha/en-US", "Daniel/en-GB", "Karen/en-AU"],
       "Daniel",
-      "Samantha",
+      "Daniel",
     ],
-    ["British Windows", ["Microsoft Hazel/en-GB", "Microsoft George/en-GB"], "George", "Hazel"],
+    ["British Windows", ["Microsoft Hazel/en-GB", "Microsoft George/en-GB"], "George", "George"],
     [
       "Edge",
       ["Microsoft AvaMultilingual Online (Natural)/en-US", "Microsoft AndrewMultilingual/en-US"],
       "Andrew",
-      "Ava",
+      "Andrew",
     ],
-    ["a Mac's joke voices", ["Albert/en-US", "Samantha/en-US", "Daniel/en-GB"], "Daniel", "Sam"],
-    ["Google's codes", ["Google en-us-x-iol/en-US", "Google en-us-x-sfg/en-US"], "iol", "sfg"],
-  ])("finds the man and the woman on %s", (_device, installed, walt, josie) => {
+    ["a Mac's joke voices", ["Albert/en-US", "Samantha/en-US", "Daniel/en-GB"], "Daniel", "Daniel"],
+    ["Google's codes", ["Google en-us-x-iol/en-US", "Google en-us-x-sfg/en-US"], "iol", "iol"],
+  ])("finds two men, or one with two pitches, on %s", (_device, installed, walt, jim) => {
     const picked = pickDeviceVoices(
       installed.map((entry) => voice(...(entry.split("/") as [string, string]))),
     );
     expect(picked.play_by_play?.name).toContain(walt);
-    expect(picked.color?.name).toContain(josie);
+    expect(picked.color?.name).toContain(jim);
+  });
+
+  it("never gives Jim a voice known to be a woman's", () => {
+    const [plain, woman] = [voice("English One"), voice("Samantha")];
+    expect(pickDeviceVoices([plain, woman]).color).toBe(plain);
+    const other = voice("English Two");
+    expect(pickDeviceVoices([plain, woman, other]).color).toBe(other);
   });
 
   it("copes with one voice or none", () => {

@@ -78,7 +78,7 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
 - **3D Broadcast (beta)** — watch the same game like a TV broadcast, in a 3D ballpark with a crowd, replays and announcers. See [3D Broadcast](#3d-broadcast-beta).
 - **League Mode** — create a season with 8 teams and 14, 28 or 42 games each, or 16 teams in two leagues of two divisions with 60 games each, and full standings tracking. Choose All autogen, Mixed, or Hand-pick team mode. Four autogen themes: Classic (city + animal), Sci-fi (planet + role), Whimsical (food + verb-er), or Mix. Use the parity slider to control how evenly matched teams are. Manage one team or just watch, and advance the season day by day. Games you skip are really played, with the same rules as the ones you watch, and are fully deterministic from the master seed.
 - **Auto-play** — the game plays itself at Slow, Normal, Fast or Instant speed. (3D Broadcast has its own speeds.) Pause and resume whenever you like.
-- **Play-by-play announcements** — in the Classic view, the Web Speech API narrates every pitch, hit, and out. 3D Broadcast has its own two announcers.
+- **Play-by-play announcements** — in the Classic view, two recorded announcers call the pitches, hits and outs, and talk about the big ones. Without the recordings, for example offline, the browser's own voice (Web Speech API) calls the whole game instead. 3D Broadcast has two announcers.
 - **Live scoreboard** — line score with per-inning runs, hits, balls/strikes/outs indicator, and an EXTRA INNINGS banner when the game goes deep.
 - **Live batting stats panel** — AB, H, HR, RBI, AVG, OBP, and SLG for every batter in both lineups, updated in real time.
 - **Realistic game logic** — four pitch types (fastball, curveball, slider, changeup), ground-ball double plays, walk-off wins, extra-inning tiebreak runners, and a home-team "no need to bat" rule.
@@ -180,9 +180,8 @@ yarn packages:check     # type-check and test packages/ (they have their own tes
 ### E2E tests (Playwright)
 
 End-to-end tests live in `e2e/` and cover the highest-risk user flows across
-**9 browser / device projects**: a dedicated `determinism` project (desktop
-Chromium), `broadcast` (the 3D specs, desktop Chromium), `new-engine` (games on the
-replacement engine, desktop Chromium), plus `desktop`, `tablet`,
+**8 browser / device projects**: a dedicated `determinism` project (desktop
+Chromium), `broadcast` (the 3D specs, desktop Chromium), plus `desktop`, `tablet`,
 `iphone-15-pro-max`, `iphone-15`, `pixel-7`, and `pixel-5`.
 
 ```bash
@@ -242,7 +241,7 @@ Consult it before adding or changing any UI element — it covers:
 | Styling      | styled-components v6 + SASS       |
 | Bundler      | Vite v7                           |
 | Unit testing | Vitest + Testing Library          |
-| E2E testing  | Playwright (9 projects)           |
+| E2E testing  | Playwright (8 projects)           |
 | 3D           | three.js on WebGL 2               |
 | Speech       | Web Speech API, recorded clips    |
 | Audio        | Web Audio API                     |

@@ -20,11 +20,11 @@ const WAYS = {
   batting: { motions: /^bat_(stance|swing|take|walk|step|loosen|recover)/, most: 0.04 },
   pitching: { motions: /^pitch_(windup|stretch|set|recover)/, most: 0.06 },
   walking: { motions: /^(walk|field_smooth|field_outs)/, most: 0.05 },
-  fielding: { motions: /^field_(ground|backhand|tag|throw|catch)/, most: 0.09 },
+  fielding: { motions: /^field_(ground|backhand|tag|throw|catch|wall)/, most: 0.09 },
   catching: { motions: /^catcher_(receive|throw|crouch)/, most: 0.055 },
   // One hand goes over the thigh and shows its fingers between them.
   signs: { motions: /^catcher_signs$/, most: 0.02 },
-  sliding: { motions: /^(slide_|field_dive)/, most: 0.08 },
+  sliding: { motions: /^(slide_|field_dive|field_layout)/, most: 0.08 },
   // An arm that swings past the hip two and a half times a second may brush it.
   running: { motions: /^(run|jog)$/, most: 0.09 },
   // Letting go of the bat, a hand whips past the leg within a tenth of a second.

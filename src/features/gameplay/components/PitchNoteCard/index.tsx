@@ -1,9 +1,9 @@
 import * as React from "react";
 
-import { HeadingRow } from "@feat/gameplay/components/Announcements/styles";
+import { HeadingRow } from "@feat/gameplay/components/PlayByPlay/styles";
 import { useGameContext } from "@feat/gameplay/context/index";
 import { PitchNotesContext } from "@feat/gameplay/context/newEngine";
-import { isEngineTrial } from "@feat/gameplay/engineAdapter/switch";
+import { showsPitchNotes } from "@feat/gameplay/engineAdapter/pitchNoteLink";
 
 import { ACROSS, describePitch, UP } from "./describe";
 import { Card, Crossed, Quiet, Seen, Zone } from "./styles";
@@ -20,11 +20,11 @@ const placed = ({ x, y }: { x: number; y: number }) => {
   return { cx: within(x * ACROSS, REACH.x), cy: -within(y * UP, REACH.y) };
 };
 
-/** What the batter saw, how they swung and what came of it. Only while the engine is tried out. */
+/** What the batter saw, how they swung and what came of it. Only for who asked for it by link. */
 const PitchNoteCard: React.FunctionComponent = () => {
   const notes = React.useContext(PitchNotesContext);
   const { pitchKey } = useGameContext();
-  const [shown] = React.useState(isEngineTrial);
+  const [shown] = React.useState(showsPitchNotes);
   // The 3D picture is some time behind the game: only what it has shown may be told.
   const note = notes.findLast((one) => one.pitchKey < pitchKey);
   if (!shown || !note) return null;

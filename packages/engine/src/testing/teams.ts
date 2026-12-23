@@ -94,9 +94,10 @@ export const testTeam = (id: string, spread: number | Rate = 0, seed = 1): TeamS
   const rate = typeof spread === "number" ? spreadBy(spread) : spread;
   const players: Record<string, Player> = {};
   const add = (name: string, bats: Hand | "S", throws: Hand): string => {
-    const key = `${id}-${name}`;
-    const ratings = rate((part) => draw(seed, [key, part]));
-    players[key] = { id: key, name, bats, throws, ratings };
+    // Somebody else for every seed: who a pitcher is decides what he throws.
+    const key = `${id}-${name}-${seed}`;
+    const ratings = rate((part) => draw(seed, [`${id}-${name}`, part]));
+    players[key] = { id: key, name: key, bats, throws, ratings };
     return key;
   };
   const lineup = SPOTS.map((spot, i) => ({ id: add(spot, i % 3 === 1 ? "L" : "R", "R"), spot }));

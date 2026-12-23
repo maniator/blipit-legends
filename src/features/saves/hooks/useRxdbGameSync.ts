@@ -6,6 +6,8 @@ import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { keepLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { forgetStartedGame } from "@feat/saves/storage/startedGame";
+import { keepTrying } from "@feat/saves/utils/keepTrying";
+import { keepGameWhenAsked } from "@shared/utils/keepGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
@@ -196,6 +198,14 @@ export const useRxdbGameSync = (
     saveProgress(saveId, "half-inning");
   }, [halfKey, rxSaveIdRef, saveProgress]);
 
+  const isMountedRef = React.useRef(false);
+  React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   // Update progress when the game ends.
   React.useEffect(() => {
     if (!gameOver) return;
@@ -205,9 +215,17 @@ export const useRxdbGameSync = (
     // is redundant and triggers a console error from updateProgress.
     if (wasAlreadyFinalOnLoadRef.current) return;
     const saveId = rxSaveIdRef.current;
-    if (!saveId) return;
-    saveProgress(saveId, "game over");
-  }, [gameOver, rxSaveIdRef, saveProgress]);
+    if (!saveId || isNewEngineGameRef.current) return;
+    // No later write would make up for this one.
+    const { pitchKey: position, summary } = captureProgress();
+    keepTrying(
+      `result ${saveId}`,
+      () => SaveStore.updateProgress(saveId, position, summary, { unlessAhead: true }),
+      () => isMountedRef.current && rxSaveIdRef.current === saveId,
+    ).catch((err: unknown) => {
+      appLog.error(`useRxdbGameSync: failed to save the result saveId=${saveId}`, err);
+    });
+  }, [gameOver, rxSaveIdRef, captureProgress]);
 
   // Save the exact position whenever the page may be going away: a reload, a closed or hidden tab,
   // or another screen of the app.
@@ -216,21 +234,27 @@ export const useRxdbGameSync = (
       const saveId = rxSaveIdRef.current;
       // A finished game was saved at the final out. If that write is cut off, the last position
       // before it is played out again, so that the result still counts.
-      if (!saveId || !gameShownRef.current || gameStateRef.current.gameOver) return;
+      if (!gameShownRef.current || gameStateRef.current.gameOver) return;
+      // A league game is kept by useSeasonGameProgress. Any other without a save can't be kept.
+      if (!saveId) return setupRef.current.seasonGameId ? undefined : false;
       const { pitchKey: progressIdx, summary } = captureProgress();
       const { stateSnapshot, setup: latestSetup } = summary;
       const position = { id: saveId, seed: currentSeedStr(), progressIdx, setup: latestSetup };
       // The position says more than the start of the game does.
-      if (keepLeftGame({ ...position, stateSnapshot })) forgetStartedGame(saveId);
+      const isKept = keepLeftGame({ ...position, stateSnapshot });
+      if (isKept) forgetStartedGame(saveId);
       saveProgress(saveId, "leaving");
+      return isKept;
     };
     const keepIfHidden = () => {
       if (document.visibilityState === "hidden") keepPosition();
     };
     window.addEventListener("pagehide", keepPosition);
+    const stopKeeping = keepGameWhenAsked(keepPosition);
     document.addEventListener("visibilitychange", keepIfHidden);
     return () => {
       window.removeEventListener("pagehide", keepPosition);
+      stopKeeping();
       document.removeEventListener("visibilitychange", keepIfHidden);
       keepPosition();
     };

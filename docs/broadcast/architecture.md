@@ -2,7 +2,7 @@
 
 An immersive, television-style way to watch a Ballgame. The existing simulator decides everything; the broadcast only illustrates what it decided.
 
-**Status: beta.** It is on `master` and opt-in; Classic stays the default. It shows games of today's engine (`src/features/gameplay/context/`). With the [hidden test switch](../architecture.md#the-new-engine-behind-a-hidden-switch) on, exhibition games come from the replacement engine in `packages/engine`, through the same play events. [Architecture Reference](../architecture.md#3d-broadcast-beta) covers how it plugs into the app.
+**Status: beta.** It is on `master` and opt-in; Classic stays the default. It shows games of the engine in `packages/engine`, and those saved on the earlier one (`src/features/gameplay/context/`), through the same play events. [Architecture Reference](../architecture.md#3d-broadcast-beta) covers how it plugs into the app.
 
 ## One direction of flow
 
@@ -26,6 +26,7 @@ GameAction → reducer → State ──────────────► s
 | `packages/scene3d/src/field`         | Regulation geometry in metres; no rendering                                                                |
 | `src/features/broadcast/timeline`    | Play scripts and pacing                                                                                    |
 | `src/features/broadcast/director`    | The clock and queue of plays, and which plays get a replay                                                 |
+| `src/features/broadcast/closePitch`  | Which pitches the announcers find close, and their replay with the strike zone                             |
 | `packages/scene3d/src/motion`        | Goal-space poses, motions and the inverse-kinematics solver                                                |
 | `packages/scene3d/src/renderer`      | three.js scene; lazy-loaded, never fetched by Classic games. The team editor's uniform preview uses it too |
 | `packages/scene3d/src/renderer/seat` | Watching from the stands: seats, where a fan looks, live picture for the big screen                        |

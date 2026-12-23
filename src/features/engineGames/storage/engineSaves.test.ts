@@ -66,7 +66,7 @@ const storeClassic = (id: string) =>
 const ids = async () => (await store.listSaves()).map(({ id }) => id);
 
 describe("saves of games on the new engine", () => {
-  it("are listed with those of today's engine, last played first, without league games", async () => {
+  it("are listed with those of the old engine, last played first, without league games", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
     await storeNew("game_1");
     vi.setSystemTime(2_000);
@@ -77,7 +77,7 @@ describe("saves of games on the new engine", () => {
     expect(await ids()).toEqual(["game_2", "save_1", "game_1"]);
   });
 
-  it("share the limit of three with those of today's engine", async () => {
+  it("share the limit of three with those of the old engine", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_000 });
     await storeNew("game_1");
     for (const [i, id] of ["save_1", "save_2"].entries()) {
@@ -98,6 +98,7 @@ describe("saves of games on the new engine", () => {
     const halves = await games.readHalves("game_1");
     expect(halves).not.toEqual([]);
     const file = await store.exportRxdbSave("game_1");
+    expect(JSON.parse(file).appVersion).toMatch(/^\d+\.\d+\.\d+$/);
     await store.deleteSave("game_1");
     expect(await ids()).toEqual([]);
 

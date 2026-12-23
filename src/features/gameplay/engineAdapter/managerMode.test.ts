@@ -322,9 +322,7 @@ describe("prompts", () => {
       expect(game.pitch(VISITORS).pendingDecision).toMatchObject({ candidates: [] });
       const after = game.send({ type: "set_pinch_hitter_strategy", payload: style });
       expect(after).toMatchObject({ pendingDecision: null, pinchHitterStrategy: style });
-      expect(game.log.at(-1)).toBe(
-        `Visitors manager: Pinch hitter in — playing ${style} strategy.`,
-      );
+      expect(game.log.at(-1)).toBe(`Visitors manager: A SS hits with the ${style} strategy.`);
     },
   );
 
@@ -336,7 +334,7 @@ describe("prompts", () => {
     const on = game.send({ type: "set_defensive_shift", payload: true });
     expect(on).toMatchObject({ defensiveShift: true, defensiveShiftOffered: true });
     expect(game.log.at(-1)).toBe(
-      "Hosts manager: Defensive shift deployed — outfield repositioned.",
+      "Hosts manager: Defensive shift on. The infield moves to the pull side.",
     );
     const more: string[] = [];
     playWhile(
@@ -716,10 +714,7 @@ describe("computer manager", () => {
       off: { defensiveShiftEnabled: true },
       spot: () => {},
       logged: "shift:on",
-      told: [
-        "Hosts manager: Defensive shift deployed — outfield repositioned.",
-        "The manager: defensive shift deployed.",
-      ],
+      told: ["Hosts manager: Defensive shift on. The infield moves to the pull side."],
     },
     {
       name: "protects the plate",
@@ -820,7 +815,7 @@ describe("computer manager", () => {
     expect(pitchesWith(3, 0)).toEqual(fresh);
     expect(pitchesWith(11, 0).misses).toBeGreaterThan(fresh.misses);
     expect(pitchesWith(0, 120).flight).toBeGreaterThan(fresh.flight);
-  }, 30_000);
+  });
 });
 
 describe("records", () => {

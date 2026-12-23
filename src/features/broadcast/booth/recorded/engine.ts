@@ -44,6 +44,8 @@ const inTime = <T>(work: Promise<T>, ms: number, signal: AbortSignal): Promise<T
 export const createRecordedVoice = (
   library: ClipLibrary,
   output: () => AudioNode | null,
+  /** Whether the rest of the recordings are saved on the device once a few have been heard. */
+  { keep = true }: { keep?: boolean } = {},
 ): RecordedVoice => {
   const player = createClipPlayer();
   const files = new Map<string, Promise<ArrayBuffer | null>>();
@@ -121,7 +123,8 @@ export const createRecordedVoice = (
     async speak(line, signal) {
       const node = output();
       if (!node || silenced()) return false;
-      const patience = line.priority >= PRIORITY.call ? GRACE_MS.call : GRACE_MS.talk;
+      const patience =
+        line.within ?? (line.priority >= PRIORITY.call ? GRACE_MS.call : GRACE_MS.talk);
       const clips = await inTime(parts(line, node), patience, signal);
       if (!clips) return false;
       talking = true;
@@ -139,7 +142,7 @@ export const createRecordedVoice = (
         names.add(url);
         saved = false;
       }
-      void keepTheRest();
+      if (keep) void keepTheRest();
       return true;
     },
     setPaused: (paused) => player.setPaused(paused),

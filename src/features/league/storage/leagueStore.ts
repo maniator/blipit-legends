@@ -20,6 +20,7 @@ import {
   playoffFormatFor,
   type SeasonDivision,
   type SeasonLine,
+  seasonsOfSameLeague,
   sharedNameReason,
 } from "@blipit/league";
 import { saveGeneratedTeams } from "@feat/customTeams/storage/generatedTeams";
@@ -32,6 +33,7 @@ import { resetStaleInProgressGames } from "@feat/league/sim/resetStaleGames";
 import type { HeadlessGameOutcome } from "@feat/league/sim/runHeadlessGame";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { computePitcherFatigueUpdates } from "@feat/league/sim/updatePitcherFatigue";
+import { findPlayingTeams } from "@feat/league/storage/playingTeams";
 import { storedRosters, storedTeams } from "@feat/league/storage/storedTeams";
 import type {
   SeasonGameRecord,
@@ -61,6 +63,11 @@ import { getDb } from "@storage/db";
 import { generateSeasonId, generateSeasonTeamId, generateSeed } from "@storage/generateId";
 import { fnv1a } from "@storage/hash";
 import { SANCTIONED_WRITE_CTX, withSanctionedCustomTeamWrite } from "@storage/sanctionedWrite";
+import type { TeamPlayer } from "@storage/types";
+
+/** A season's own copy of its players leaves out their looks, which never change. */
+const withoutLooks = (players: readonly TeamPlayer[] = []) =>
+  players.map(({ look: _, ...player }) => player);
 
 // ---------------------------------------------------------------------------
 // Input / Output types
@@ -167,13 +174,6 @@ export interface SimulatePlayoffsInput {
 
 type GetDb = () => Promise<BallgameDb>;
 
-async function assertNoActiveSeason(db: BallgameDb): Promise<void> {
-  const active = await readStored<SeasonRecord>(db.seasons, { status: "active" });
-  if (active.length > 0) {
-    throw new Error("You already have an active season. Finish or abandon it first.");
-  }
-}
-
 /** @throws When teams of the season were deleted since, or lost their players, with their names. */
 async function assertTeamsCanPlayOn(db: BallgameDb, season: SeasonRecord): Promise<void> {
   const teamIds = season.leagues.flatMap((league) => league.teamIds);
@@ -194,7 +194,7 @@ async function assertTeamsCanPlayOn(db: BallgameDb, season: SeasonRecord): Promi
   });
   throw new Error(
     `These teams were deleted or have no players, so this league can't go on: ${names.join(", ")}. ` +
-      "Start a new season to choose other teams.",
+      "Start a new league to choose other teams.",
   );
 }
 
@@ -253,7 +253,9 @@ function buildStore(getDbFn: GetDb) {
    *   3. seasonGames bulkInsert
    *   4. seasons upsert — last, so status="active" is a reliable init signal
    *
-   * The caller holds the season lock and has checked that no other season is active.
+   * The caller holds the season lock.
+   *
+   * @throws When one of the teams is playing in another season.
    */
   async function writeSeason(db: BallgameDb, input: CreateSeasonInput): Promise<SeasonRecord> {
     const { name, masterSeed, preset, seasonLength, userCustomTeamId, line, playoffFormat } = input;
@@ -278,6 +280,8 @@ function buildStore(getDbFn: GetDb) {
     const teams = await storedTeams(db, allCustomTeamIds);
     const problem = missingTeamsReason(allCustomTeamIds.map((id) => ({ exists: teams.has(id) })));
     if (problem) throw new Error(problem);
+    const { problem: playingProblem } = await findPlayingTeams(db, allCustomTeamIds);
+    if (playingProblem) throw new Error(playingProblem);
     const rosters = await storedRosters(db, allCustomTeamIds);
 
     const seasonId = generateSeasonId();
@@ -311,9 +315,9 @@ function buildStore(getDbFn: GetDb) {
           rosterSnapshot["city"] = team.city;
           rosterSnapshot["nickname"] = team.nickname;
           rosterSnapshot["slug"] = team.slug;
-          rosterSnapshot["lineup"] = roster.lineup;
-          rosterSnapshot["bench"] = roster.bench ?? [];
-          rosterSnapshot["pitchers"] = roster.pitchers;
+          rosterSnapshot["lineup"] = withoutLooks(roster.lineup);
+          rosterSnapshot["bench"] = withoutLooks(roster.bench);
+          rosterSnapshot["pitchers"] = withoutLooks(roster.pitchers);
         }
 
         const seasonTeamId = generateSeasonTeamId();
@@ -423,11 +427,13 @@ function buildStore(getDbFn: GetDb) {
   }
 
   const store = {
-    /** Starts a season with teams that are saved already. Only one season can be active. */
+    /**
+     * Starts a season with teams that are saved already. Several seasons can be active, but no team
+     * can play in two of them.
+     */
     async createSeason(input: CreateSeasonInput): Promise<SeasonRecord> {
       return withSeasonLock(async () => {
         const db = await getDbFn();
-        await assertNoActiveSeason(db);
         return writeSeason(db, input);
       });
     },
@@ -443,9 +449,6 @@ function buildStore(getDbFn: GetDb) {
       const format = input.format ?? { preset: "mini", seasonLength: "sprint" };
       return withSeasonLock(async () => {
         const db = await getDbFn();
-        // Before any team is generated, so that a refused season leaves none behind.
-        await assertNoActiveSeason(db);
-
         // Use the caller-supplied autogenSeed when provided; otherwise derive a
         // stable sub-seed from the master seed so the same masterSeed always
         // produces the same teams when autogenSeed is omitted.
@@ -496,7 +499,8 @@ function buildStore(getDbFn: GetDb) {
         const seasons = await readStored<SeasonRecord>(db.seasons, {});
         const season = seasons.find(({ id }) => id === seasonId);
         if (!season) throw new Error("This season no longer exists.");
-        await assertNoActiveSeason(db);
+        const isPlaying = seasonsOfSameLeague(season, seasons).some((s) => s.status === "active");
+        if (isPlaying) throw new Error("This league is playing already. Finish that season first.");
         const next = nextInLine(season, seasons);
         if (!next) throw new Error("Finish this season before you start the next one.");
         const { after, line } = next;
@@ -665,7 +669,7 @@ function buildStore(getDbFn: GetDb) {
       }
     },
 
-    /** Returns the active season (the first one found), or null. */
+    /** One of the active seasons, or null when none is being played. */
     async getActiveSeason(): Promise<SeasonRecord | null> {
       const db = await getDbFn();
       const docs = await db.seasons.find({ selector: { status: "active" } }).exec();

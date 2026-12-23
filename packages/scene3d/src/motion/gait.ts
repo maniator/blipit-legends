@@ -1,4 +1,5 @@
 import type { Vec3 } from "../field/geometry";
+import { elbowDown } from "./arms";
 import { type FootGoal, type Frame, hipDrop } from "./frame";
 import { recordedStroll } from "./recorded/people";
 import { recordedFeet, recordedRun } from "./recorded/running";
@@ -149,6 +150,13 @@ const STEP_LENGTHS: readonly (readonly [speed: number, metres: number])[] = [
   [9, 2.07],
 ];
 
+/**
+ * Steps a second of someone starting to run, from the first one on: speed comes from longer steps.
+ * Between 4.4 and 4.7 in ten men over ten metres (PMC5358026).
+ */
+const STARTING_RATE = 4.4;
+const SHORTEST = 0.5;
+
 /** Length of one step. Someone building up speed takes shorter, quicker ones. */
 export const stepLength = (gait: Gait, speed: number, push = 0): number => {
   if (gait === WALK) return clamp(0.42 + 0.243 * speed, 0.4, 0.95);
@@ -156,7 +164,8 @@ export const stepLength = (gait: Gait, speed: number, push = 0): number => {
   while (i < STEP_LENGTHS.length - 1 && STEP_LENGTHS[i][0] < speed) i += 1;
   const [[v0, l0], [v1, l1]] = [STEP_LENGTHS[i - 1], STEP_LENGTHS[i]];
   const steady = lerp(l0, l1, clamp((speed - v0) / (v1 - v0), 0, 1));
-  return steady * (1 - 0.18 * clamp(push / 4, 0, 1));
+  const quick = Math.max(SHORTEST, speed / STARTING_RATE);
+  return lerp(steady, Math.min(steady, quick), clamp(push / 4, 0, 1));
 };
 
 /**
@@ -281,6 +290,21 @@ const sampleBoth = (gait: Gait, name: keyof GaitTracks, at: number, k: number): 
   return own.map((v, i) => lerp(v, fast[i], k));
 };
 
+/**
+ * How the recorded runner's foot swings through at `speed`, for clips that place their own steps:
+ * share of the time in the air, height, share of the way from behind the hips to in front of them,
+ * and heel lift in degrees. Lift-off and landing are left to the clip.
+ */
+export const swingRows = (speed: number): number[][] => {
+  const k = urgency(RUN, speed);
+  const vigor = clamp(speed / lerp(JOG.speed, RUN.speed, k), 0.35, 1.1);
+  return Array.from({ length: 9 }, (_, i) => {
+    const u = (i + 1) / 10;
+    const [height, along, lift] = sampleBoth(JOG, "swing", u, k);
+    return [u, Math.max(0, height * vigor), along, lift];
+  });
+};
+
 /** A foot, given the step it last landed on and the one it will land on next. */
 const footAt = (
   gait: Gait,
@@ -339,7 +363,18 @@ export interface GaitMoment {
   footfalls?: readonly Footfall[];
   turning?: number;
   way?: MotionParams["way"];
+  /** Leaves the arms as recorded, for clips that bend the trunk further and hold them back after. */
+  freeArms?: boolean;
 }
+
+/**
+ * Degrees by which the recordings' turns of the spine bend our back too far forward: their
+ * reference pose leans back a little. Measured from where their shoulders are over their hips.
+ */
+const STOOP = { jog: 9, run: 15 };
+
+/** Speeds, metres a second, at which the arms begin to be driven harder and are driven hardest. */
+const ARMS = { from: 4.4, to: 7.4 };
 
 /** Steepest anyone leans into a turn, radians, and the sideways pull, m/s², that comes close to it. */
 const BANK = { most: 0.3, pull: 9 };
@@ -356,7 +391,7 @@ const RECORDED_PACE = 0.95;
 
 export const gaitFrame = (
   gait: Gait,
-  { travelled, speed, style, footfalls, turning = 0, way }: GaitMoment,
+  { travelled, speed, style, footfalls, turning = 0, way, freeArms }: GaitMoment,
 ): Frame => {
   // The step under way: the last landing at or before this point.
   let n = Math.floor((2 * travelled) / gait.stride);
@@ -415,9 +450,13 @@ export const gaitFrame = (
     urgency: k,
     style,
     size: clamp(vigor, 0.6, 1.15),
+    arms: clamp((pace - ARMS.from) / (ARMS.to - ARMS.from), 0, 1),
   });
   // The body leans into a start and into a sprint, and sinks and sits back against a stop.
-  const lean = clamp(push * 2.6, -9, 14) + 4 * drive(pace) + (style - 0.5) * 3;
+  const lean =
+    clamp(push * 5, -9, 20) + 4 * drive(pace) + (style - 0.5) * 3 - lerp(STOOP.jog, STOOP.run, k);
+  // They come upright from the back more than from the hips, or the leg behind would bend too far.
+  const inHips = lean * (lean > 0 ? 0.6 : 0.2);
   const sink = 0.012 + 0.045 * drive(pace) + 0.012 * clamp(-push, 0, 4);
   // The faster someone runs, the flatter.
   const height =
@@ -429,7 +468,7 @@ export const gaitFrame = (
       height * Math.cos(bank),
       pelvis[2] + lerp(0.045, 0.02, k),
     ] as Vec3,
-    pelvisRot: [hips[0] * DEG, (hips[1] + lean * 0.6) * DEG, hips[2] * DEG - bank] as Vec3,
+    pelvisRot: [hips[0] * DEG, (hips[1] + inHips) * DEG, hips[2] * DEG - bank] as Vec3,
   };
   // Hips come down for a foot that pushes off far behind, and gently: half a step before and after it.
   // Farther down than this would be a collapse.
@@ -446,6 +485,7 @@ export const gaitFrame = (
       }),
     ),
   );
+  const bent = hips[1] + chest[1] + lean;
   const pelvisAt: Vec3 = [trunk.pelvis[0], trunk.pelvis[1] - drop, trunk.pelvis[2]];
   // In the air it is the other way round: a foot out of reach comes along with the hips.
   const within = (foot: FootGoal, side: Side): FootGoal => {
@@ -458,10 +498,10 @@ export const gaitFrame = (
   return {
     ...trunk,
     pelvis: pelvisAt,
-    chestRot: [chest[0] * DEG, (chest[1] + lean * 0.4) * DEG, chest[2] * DEG + bank * 0.35],
+    chestRot: [chest[0] * DEG, (chest[1] + lean - inHips) * DEG, chest[2] * DEG + bank * 0.35],
     look: [12 * Math.sin(gaze * DEG) + 5 * bank, 1.62, 12],
-    armL,
-    armR,
+    armL: freeArms ? armL : elbowDown(armL, bent),
+    armR: freeArms ? armR : elbowDown(armR, bent),
     footL: within(footL, "l"),
     footR: within(footR, "r"),
     gripL: 0.55,
@@ -474,10 +514,16 @@ export const gaitFrame = (
  * A steady run `ahead` metres past a landing of the left foot, as rows for clips that take over
  * from a run or hand over to one: turns and heel lift in degrees, feet as x, height, z, yaw, lift.
  */
-export const runningRows = (speed: number, ahead: number, style = 0.5) => {
+export const runningRows = (speed: number, ahead: number, freeArms = false) => {
   const length = stepLength(RUN, speed);
   const footfalls = Array.from({ length: 6 }, (_, i) => ({ at: i * length, speed, push: 0 }));
-  const frame = gaitFrame(RUN, { travelled: 2 * length + ahead, speed, style, footfalls });
+  const frame = gaitFrame(RUN, {
+    travelled: 2 * length + ahead,
+    speed,
+    style: 0.5,
+    footfalls,
+    freeArms,
+  });
   const degrees = (turns: Vec3): number[] => turns.map((v) => v / DEG);
   const foot = ({ ball, yaw, pitch }: FootGoal): number[] => [...ball, yaw / DEG, pitch / DEG];
   return {

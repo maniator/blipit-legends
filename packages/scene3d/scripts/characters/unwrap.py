@@ -51,8 +51,11 @@ def project(v, f):
     return uv - uv.min(0)
 
 
-def pack(parts, size):
-    """Shelf-packs every kit patch; returns {(part, label): (x, y, w, h, texels per metre)}."""
+def pack(parts, size, most=4000.0):
+    """Shelf-packs every kit patch at up to `most` texels per metre.
+
+    Returns {(part, label): (x, y, w, h, texels per metre)}.
+    """
     flats, charts = [], []
     for part in parts:
         part.uv = np.zeros((len(part.v), 2))
@@ -78,7 +81,7 @@ def pack(parts, size):
             x, shelf = x + w + MARGIN * 2, max(shelf, h)
         return places if y + shelf + MARGIN * 2 + FLAT < size else None
 
-    low, high = 100.0, 4000.0
+    low, high = (most, most) if attempt(most) else (100.0, most)
     for _ in range(24):
         middle = (low + high) / 2
         low, high = (middle, high) if attempt(middle) else (low, middle)

@@ -1,6 +1,12 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
+/**
+ * Side of the field on phones. It follows the height too, so that on a small one the pause button
+ * under the field is still in view, above the stats.
+ */
+export const MOBILE_FIELD = "min(59vw, max(120px, 45dvh - 145px), 260px)";
+
 export const FieldWrapper = styled.div`
   position: relative;
   overflow: hidden;
@@ -59,11 +65,11 @@ export const OutfieldDiv = styled.div`
 
   ${mq.mobile} {
     /*
-     * --mobile-field scales the whole field with the viewport width and is
+     * --mobile-field scales the whole field with the viewport and is
      * inherited by DiamondDiv, Mound, and their children via CSS cascade.
-     * At 320 px → 189 px; 375 px → 221 px; 414 px → 244 px; capped at 260 px.
+     * On a tall screen: 320 px → 189 px; 375 px → 221 px; 414 px → 244 px; capped at 260 px.
      */
-    --mobile-field: min(59vw, 260px);
+    --mobile-field: ${MOBILE_FIELD};
     height: var(--mobile-field);
     width: var(--mobile-field);
     top: 0;

@@ -1,5 +1,5 @@
 /**
- * Games on the new engine as the lists of saved games show them, next to those of today's engine.
+ * Games on the new engine as the lists of saved games show them, next to those of the old engine.
  *
  * Part of the app's first download, so nothing here may load the engine.
  */
@@ -64,10 +64,6 @@ export const forgetCarriedAt = async (db: BallgameDb, saveId: string): Promise<v
     });
 };
 
-/** Whether any game on the new engine is stored. */
-export const hasEngineGames = async (db: BallgameDb): Promise<boolean> =>
-  (await db.engineGames.findOne().exec()) !== null;
-
 /** Deletes the events of a game. */
 export const removeHalves = async (db: BallgameDb, id: string): Promise<void> => {
   for (const half of await findStoredDocs(db.engineEvents, { gameId: id }))
@@ -86,7 +82,7 @@ export const removeEngineGame = async (db: BallgameDb, id: string): Promise<void
 const EXPORT_KEY = "ballgame:engine-game:v3";
 export const ENGINE_EXPORT_VERSION = 3;
 /** The engine's `SAVE_FORMAT`, which can't be imported here. */
-export const KNOWN_SAVE_FORMAT = 1;
+export const KNOWN_SAVE_FORMAT = 2;
 
 const signatureOf = (header: unknown, events: unknown): string =>
   fnv1a(EXPORT_KEY + JSON.stringify({ header, events }));
@@ -107,7 +103,12 @@ export const exportEngineGame = async (db: BallgameDb, id: string): Promise<stri
     }),
   );
   const sig = signatureOf(header, events);
-  return JSON.stringify({ version: ENGINE_EXPORT_VERSION, header, events, sig }, null, 2);
+  const appVersion = import.meta.env?.VITE_APP_VERSION;
+  return JSON.stringify(
+    { version: ENGINE_EXPORT_VERSION, appVersion, header, events, sig },
+    null,
+    2,
+  );
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

@@ -5,6 +5,13 @@ export const theme = {
     brandMustard: "#f6a62a",
     brandTomato: "#e8512b",
     brandTeal: "#12605e",
+    // The back of a player's card: the only dark text on a light ground
+    cardStock: "#faedd2",
+    cardStockAlt: "#f2e3c5",
+    cardInk: "#0a2624",
+    cardLabel: "#12605e",
+    cardAccent: "#994200",
+    cardRule: "#cdb98f",
     // Backgrounds
     bgVoid: "#000000",
     bgSurface: "#08221f",
@@ -31,7 +38,6 @@ export const theme = {
     borderLog: "#333333",
     borderDarkest: "#222222",
     borderMid: "#444444",
-    borderGameError: "#884e4e",
     borderGameSection: "#2a2a2a",
     borderLineScore: "#0f413c",
     borderLineScoreCell: "#0a2a26",
@@ -263,6 +269,11 @@ export const theme = {
     countdownLabel: "52px",
     /** Bottom-safe-area offset used in page/home containers to clear the nav bar. */
     bottomBar: "80px",
+    /** The same, with room for the notice of a new version while it is open (UpdateBanner). */
+    bottomRoom: "calc(80px + var(--update-notice-height, 0px))",
+    /** Height of the volume bar at the bottom of every page outside a game. */
+    volumeBar: "44px",
+    strategyPicker: "480px",
     /** Minimum height for the import/export paste textarea. */
     pasteTextarea: "80px",
     /** Home-screen logo width: desktop, short desktop windows, phones. */

@@ -5,6 +5,7 @@ import {
   pitcherGameStatsV1CollectionConfig,
 } from "@feat/careerStats/storage/schemaV1";
 import { restoreTeamsMissingNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
+import { fillLooks } from "@feat/customTeams/storage/fillLooks";
 import { fillShirtNumbers } from "@feat/customTeams/storage/fillShirtNumbers";
 import {
   playersV1CollectionConfig,
@@ -40,6 +41,7 @@ import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 // Required for any collection that specifies `migrationStrategies`.
 addRxPlugin(RxDBMigrationSchemaPlugin);
 
+import { watchOpening, watchWrites } from "./deviceSpace";
 import type {
   BatterGameStatRecord,
   CompletedGameRecord,
@@ -95,6 +97,16 @@ async function giveShirtNumbers(db: BallgameDb): Promise<void> {
     if (given > 0) appLog.log(`[db] Gave ${given} player(s) a shirt number.`);
   } catch (err: unknown) {
     appLog.warn("[db] Failed to save shirt numbers; will retry on next load:", err);
+  }
+}
+
+/** Saves how players look who have no look yet. A failure waits for the next load. */
+async function giveLooks(db: BallgameDb): Promise<void> {
+  try {
+    const given = await fillLooks(db.players);
+    if (given > 0) appLog.log(`[db] Saved how ${given} player(s) look.`);
+  } catch (err: unknown) {
+    appLog.warn("[db] Failed to save how players look; will retry on next load:", err);
   }
 }
 
@@ -182,6 +194,7 @@ async function initDb(
     await upgradeCollections(db);
     await restoreHiddenTeams(db);
     await giveShirtNumbers(db);
+    await giveLooks(db);
     return db;
   } catch (err) {
     // Best-effort cleanup: close partially initialized instances so retries do
@@ -254,7 +267,7 @@ const isUpgradeFailure = (err: unknown): boolean => {
  * each other's way. A second tab waits, and then finds the upgrade finished.
  */
 const openAlone = async (): Promise<BallgameDb> => {
-  const open = () => initDb(getRxStorageDexie());
+  const open = () => watchOpening(() => initDb(watchWrites(getRxStorageDexie())));
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
   return locks ? await locks.request("ballgame-open-db", open) : open();
 };

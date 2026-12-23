@@ -1,4 +1,5 @@
 import type { BattedDirection, BoothBeat } from "@blipit/scene3d/timeline/types";
+import type { CloseLook } from "@feat/broadcast/closePitch/closeLook";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 
 export type Announcer = "play_by_play" | "color";
@@ -13,6 +14,8 @@ export interface BoothLine {
   priority: number;
   /** Answers the line before it, so it is only worth saying if that line was heard. */
   reply?: boolean;
+  /** Tells what is just beginning. Left out if it can't start within this many ms of its cue. */
+  within?: number;
   /** Recordings that say exactly these words, in order. Without them the line is synthesized. */
   clips?: string[];
 }
@@ -28,8 +31,14 @@ export interface BoothRequest {
   style: CommentaryStyle;
   /** 0–1. */
   significance: number;
+  /** The next hitter's introduction comes right after this and tells how many are out. */
+  outsFollow?: boolean;
   /** Where the play script sends the ball, so words and pictures agree. */
   ball?: BattedDirection;
+  /** What the two made of a close pitch. Only once the umpire's call is public. */
+  close?: CloseLook;
+  /** The close pitch is about to be shown again, and there will be time to discuss it then. */
+  shownAgain?: boolean;
 }
 
 /** Writes commentary from typed facts. Same inputs and history always give the same words. */

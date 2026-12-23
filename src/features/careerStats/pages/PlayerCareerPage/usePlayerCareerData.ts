@@ -6,36 +6,13 @@
  */
 import * as React from "react";
 
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
-import { computeERA, computeWHIP } from "@feat/careerStats/utils/computePitcherGameStats";
+import type { CardPlayer } from "@feat/careerStats/components/CareerCard";
+import { usePlayerRecord } from "@feat/careerStats/hooks/usePlayerRecord";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
 import { teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 
-import type { BatterGameStatRecord, PitcherGameStatRecord, TeamPlayer } from "@storage/types";
-
-// ─── Formatters ──────────────────────────────────────────────────────────────
-
-/** Formats batting average: H/AB to 3 decimal places, or ".---" when AB=0. */
-export function formatAVG(hits: number, atBats: number): string {
-  if (atBats === 0) return ".---";
-  const avg = hits / atBats;
-  return avg.toFixed(3).replace(/^0/, "");
-}
-
-/** Formats ERA: "0.00" or "—" when 0 IP. */
-export function formatERA(earnedRuns: number, outsPitched: number): string {
-  const era = computeERA(earnedRuns, outsPitched);
-  if (era === null) return "—";
-  return era.toFixed(2);
-}
-
-/** Formats WHIP: "0.00" or "—" when 0 IP. */
-export function formatWHIP(walksAllowed: number, hitsAllowed: number, outsPitched: number): string {
-  const whip = computeWHIP(walksAllowed, hitsAllowed, outsPitched);
-  if (whip === null) return "—";
-  return whip.toFixed(2);
-}
+import type { TeamPlayer } from "@storage/types";
 
 /** Formats a createdAt timestamp as a short date string (YYYY-MM-DD). */
 export function formatDate(createdAt: number): string {
@@ -44,73 +21,23 @@ export function formatDate(createdAt: number): string {
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
-/** Every stored game line of one player, oldest first. */
-export function usePlayerGameRows(playerId: string | undefined) {
-  const [loading, setLoading] = React.useState(true);
-  const [battingRows, setBattingRows] = React.useState<BatterGameStatRecord[]>([]);
-  const [pitchingRows, setPitchingRows] = React.useState<PitcherGameStatRecord[]>([]);
-
-  React.useEffect(() => {
-    if (!playerId) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    async function loadData() {
-      try {
-        const [batting, pitching] = await Promise.all([
-          GameHistoryStore.getPlayerCareerBatting(playerId!),
-          GameHistoryStore.getPlayerCareerPitching(playerId!),
-        ]);
-        if (cancelled) return;
-        setBattingRows(batting);
-        setPitchingRows(pitching);
-      } catch {
-        if (!cancelled) {
-          setBattingRows([]);
-          setPitchingRows([]);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void loadData();
-    return () => {
-      cancelled = true;
-    };
-  }, [playerId]);
-
-  return { loading, battingRows, pitchingRows };
-}
-
 export function usePlayerCareerData(playerId: string | undefined) {
   const navigate = useNavigate();
+  const { state, search } = useLocation();
   const { teamId } = useParams<{ teamId?: string }>();
 
   // Fetch the team doc directly from DB by its ID — no array scan needed.
   const teamDoc = useTeamWithRoster(teamId || undefined);
 
-  const { loading, battingRows, pitchingRows } = usePlayerGameRows(playerId);
+  const { loading, record } = usePlayerRecord(playerId);
 
-  // Build the ordered list of player keys from the team's roster for prev/next nav.
-  const rosterPlayerKeys = React.useMemo<string[]>(() => {
+  const roster = React.useMemo<TeamPlayer[]>(() => {
     if (!teamDoc) return [];
-    const allPlayers = [
-      ...(teamDoc.roster.lineup ?? []),
-      ...(teamDoc.roster.bench ?? []),
-      ...(teamDoc.roster.pitchers ?? []),
-    ];
-    const seen = new Set<string>();
-    const keys: string[] = [];
-    for (const p of allPlayers as TeamPlayer[]) {
-      if (!seen.has(p.id)) {
-        seen.add(p.id);
-        keys.push(p.id);
-      }
-    }
-    return keys;
+    const { lineup = [], bench = [], pitchers = [] } = teamDoc.roster;
+    const all = [...(lineup ?? []), ...(bench ?? []), ...(pitchers ?? [])];
+    return [...new Map(all.map((player) => [player.id, player])).values()];
   }, [teamDoc]);
+  const rosterPlayerKeys = React.useMemo(() => roster.map(({ id }) => id), [roster]);
 
   const currentIdx = rosterPlayerKeys.indexOf(playerId ?? "");
   const prevKey = currentIdx > 0 ? rosterPlayerKeys[currentIdx - 1] : null;
@@ -119,72 +46,35 @@ export function usePlayerCareerData(playerId: string | undefined) {
       ? rosterPlayerKeys[currentIdx + 1]
       : null;
 
+  // Replaces the address, so that Back leads out from any player.
   const navigateToPlayer = React.useCallback(
     (id: string) => {
-      if (teamId) {
-        navigate(`/stats/${encodeURIComponent(teamId)}/players/${encodeURIComponent(id)}`);
-        return;
-      }
-      navigate(`/stats/players/${encodeURIComponent(id)}`);
+      const path = teamId
+        ? `/stats/${encodeURIComponent(teamId)}/players/${encodeURIComponent(id)}`
+        : `/stats/players/${encodeURIComponent(id)}`;
+      navigate(path + search, { replace: true, state });
     },
-    [navigate, teamId],
+    [navigate, teamId, state, search],
   );
-
-  const playerName = React.useMemo<string>(() => {
-    if (battingRows.length > 0) return battingRows[battingRows.length - 1].nameAtGameTime;
-    if (pitchingRows.length > 0) return pitchingRows[pitchingRows.length - 1].nameAtGameTime;
-    // No game history yet — look up the player's name directly from the DB-fetched team doc.
-    if (playerId && teamDoc) {
-      const allPlayers = [
-        ...(teamDoc.roster.lineup ?? []),
-        ...(teamDoc.roster.bench ?? []),
-        ...(teamDoc.roster.pitchers ?? []),
-      ] as TeamPlayer[];
-      const player = allPlayers.find((p) => p.id === playerId);
-      if (player?.name) return player.name;
-    }
-    return "Unknown Player";
-  }, [battingRows, pitchingRows, playerId, teamDoc]);
 
   const shirtNumber = React.useMemo(
     () => (playerId && teamDoc ? teamShirtNumbers(teamDoc).get(playerId) : undefined),
     [playerId, teamDoc],
   );
 
-  /**
-   * The player's declared role from the team roster, if known.
-   * Used to determine which stat tabs to show when no game history exists yet.
-   */
-  const rosterRole = React.useMemo<TeamPlayer["role"] | null>(() => {
-    if (!playerId || !teamDoc) return null;
-    const allPlayers = [
-      ...(teamDoc.roster.lineup ?? []),
-      ...(teamDoc.roster.bench ?? []),
-      ...(teamDoc.roster.pitchers ?? []),
-    ] as TeamPlayer[];
-    return allPlayers.find((p) => p.id === playerId)?.role ?? null;
-  }, [playerId, teamDoc]);
-
-  const roleLabel = React.useMemo<string>(() => {
-    const hasBatting = battingRows.length > 0;
-    const hasPitching = pitchingRows.length > 0;
-    if (hasBatting && hasPitching) return "Batter / Pitcher";
-    if (hasPitching) return "Pitcher";
-    if (hasBatting) return "Batter";
-    return "";
-  }, [battingRows, pitchingRows]);
-
-  return {
-    loading,
-    battingRows,
-    pitchingRows,
-    playerName,
-    shirtNumber,
-    roleLabel,
-    rosterPlayerKeys,
-    rosterRole,
-    prevKey,
-    nextKey,
-    navigateToPlayer,
+  const onRoster = roster.find(({ id }) => id === playerId);
+  const lastLine = record.batting.at(-1) ?? record.pitching.at(-1);
+  const hasLeft = teamDoc && !onRoster && lastLine;
+  const teamName = teamDoc && [teamDoc.city, teamDoc.name].filter(Boolean).join(" ");
+  const player: CardPlayer = {
+    // As the player is called now. The numbers can be from before a new name.
+    name: onRoster?.name || lastLine?.nameAtGameTime || "Unknown Player",
+    number: shirtNumber,
+    teamName: (teamName && (hasLeft ? `Used to play for the ${teamName}` : teamName)) || undefined,
+    position: onRoster && (onRoster.pitchingRole || onRoster.position),
+    handedness: onRoster?.handedness,
+    role: onRoster?.role ?? null,
   };
+
+  return { loading, record, player, teamDoc, rosterPlayerKeys, prevKey, nextKey, navigateToPlayer };
 }

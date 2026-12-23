@@ -72,7 +72,8 @@ const sheet = {
   texture: new Texture() as CanvasTexture,
   rect: () => [0, 0, 1, 1] as const,
   count: 4,
-  parkName: 0,
+  house: () => 0,
+  calm: [],
 };
 const fences = createFences(design, sheet, built.painted, built.metal);
 fences.group.updateMatrixWorld(true);
@@ -120,7 +121,7 @@ describe("railings", () => {
       });
     }
     expect(open).toEqual([]);
-  }, 30_000);
+  });
 
   it("stands every front rail on the edge of the concrete", () => {
     for (const { id, from, to, rows } of SECTIONS) {
@@ -189,7 +190,7 @@ describe("railings", () => {
       const lines = some.flatMap((seat) => PLAYS.map((spot) => sees(eyeAt(seat), spot)));
       expect(lines.filter((clear) => !clear).length / lines.length).toBeLessThan(0.01);
     }
-  }, 30_000);
+  });
 
   it("lets the front row behind a bullpen look down on its mounds", () => {
     const middle = fenceAt(-(BULLPEN.from + BULLPEN.to) / 2);

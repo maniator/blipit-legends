@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { seasonLeaders } from "./seasonLeaders";
+import { LONGEST_SEASON, seasonLeaders } from "./seasonLeaders";
 import type { BatterGameStatRecord, PitcherGameStatRecord } from "./types";
 
 type Batting = Partial<BatterGameStatRecord["batting"]>;
@@ -96,5 +96,21 @@ describe("seasonLeaders", () => {
     );
     expect(leaders.map(({ kind, value }) => [kind, value])).toEqual([["era", 0]]);
     expect(seasonLeaders([], [])).toEqual([]);
+  });
+
+  it("asks for no more than the longest season over a whole career", () => {
+    const games = (from: number, to: number, playerId: string) =>
+      Array.from({ length: to - from }, (_, i) =>
+        bat(`g${from + i}`, playerId, { atBats: 4, hits: 1 }),
+      );
+    // A newcomer with 50 of the team's 200 games.
+    const lines = [...games(0, 150, "veteran"), ...games(150, 200, "newcomer")].map((line) =>
+      line.playerId === "newcomer" ? { ...line, batting: { ...line.batting, hits: 2 } } : line,
+    );
+    expect(leader(seasonLeaders(lines, []), "avg")).toBeUndefined();
+    expect(leader(seasonLeaders(lines, [], LONGEST_SEASON), "avg")).toMatchObject({
+      playerId: "newcomer",
+      value: 0.5,
+    });
   });
 });

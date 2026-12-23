@@ -14,7 +14,8 @@ from parselmouth.praat import call
 RATE = 24000
 SPEAKERS = {"0": "play_by_play", "1": "color"}
 # Median and top pitch in Hz, for calm lines and for big calls. Above these they are somebody else.
-CEILING = {"play_by_play": ((212, 268), (250, 315)), "color": ((235, 330), (260, 360))}
+CEILING = {"play_by_play": ((212, 268), (275, 345)), "color": ((290, 400), (300, 420))}
+GROWL = 75
 DIGITS = "oh one two three four five six seven eight nine ten eleven twelve".split()
 ORDINALS = "- first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split()
 FACTS = {*DIGITS, *ORDINALS, "top", "bottom", "middle", "end", "left", "right", "center", "corners", "loaded",
@@ -28,7 +29,8 @@ ALIKE = {"owen won": "oh and one", "owen one": "oh and one", "for shung": "for x
          "comes wynn": "comes nguyen", "right is ": "wright is ", "here's zealus": "here's ellis",
          "it's baseball and ": "it's baseball in ", "in series": "in ceres", "alan is": "allen is",
          "a board": "aboard", "bass hit": "base hit", "cruises aboard": "cruz is aboard",
-         "for cruise": "for cruz", "belle is": "bell is", "alan strikes": "allen strikes"}
+         "for cruise": "for cruz", "home run call": "home run cole", "run cruise": "run cruz", "run win": "run nguyen",
+         "run shiong": "run xiong", "for jiang": "for xiong", "for newin": "for nguyen", "hit for right": "hit for wright", "belle is": "bell is", "alan strikes": "allen strikes"}
 
 
 def words_of(text):
@@ -62,11 +64,11 @@ def agrees(text, heard):
     return facts_of(wanted) == facts_of(heard) and (framed(wanted, heard) or same_count(text, " ".join(heard)))
 
 
-NAMED = re.compile(r"^(?:here's|here comes|that's a base hit for|a single for|the|it's baseball in) (.+?)(?: (?:lead it|win it|are coming to bat))?$"
-                   r"|^(\S+) (?:is next|is on with a base hit|is aboard|goes down on strikes|strikes out|is out on strikes)$")
+NAMED = re.compile(r"^(?:here's|here comes|that's a base hit for|a single for|home run|double for|a two base hit for|the throw gets|the|it's baseball in) (.+?)(?: (?:lead it|win it|are coming to bat|at first))?$"
+                   r"|^(\S+) (?:is next|is on with a base hit|is aboard|goes down on strikes|strikes out|is out on strikes|is retired)$")
 
 
-CALL = re.compile(r"^(That's a base hit|A single) for [A-Z]|^[A-Z][\w']+ (is on with|is aboard|goes down on|strikes out|is out on)")
+CALL = re.compile(r"^(That's a base hit for|A single for|Home run,|Double for|A two-base hit for|The throw gets) [A-Z]|^[A-Z][\w']+ (is on with|is aboard|goes down on|strikes out|is out on|is retired)")
 
 
 def names_of(texts):
@@ -290,8 +292,8 @@ def main():
             if row["match"] < .88 and not same_count(text, row["heard"]): row["bad"] = "words"
             elif not agrees(text, row["heard"]) or mistaken(text, row["heard"], names): row["bad"] = "facts"
             elif CALL.search(text) and garbled(text, row["heard"]): row["bad"] = "name"
-            # No measurable pitch means a whisper or a breath.
-            elif high(tone) or not tone[0]: row["bad"] = "pitch"
+            # No measurable pitch means a whisper or a breath, and next to none a growl.
+            elif high(tone) or tone[0] < GROWL: row["bad"] = "pitch"
             elif not row["whole"]: row["bad"] = "cut off"
             elif row["rate"] < 5 and len(text) > 14: row["bad"] = "slow"
             goal = -18 if text.endswith("!") else -20.5

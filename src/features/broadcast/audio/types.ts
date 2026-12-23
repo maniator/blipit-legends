@@ -2,6 +2,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import type { CrowdMusic } from "@blipit/scene3d/renderer/types";
 import type {
   ActorRole,
+  BenchLine,
   CrowdReaction,
   OrganPiece,
   PlayerCall,
@@ -37,12 +38,20 @@ export interface StadiumAudio {
   playUmpire(call: UmpireCall): void;
   /** A fielder shouting to the others. Nothing is heard if they have no recording of it. */
   playPlayer(call: PlayerCall, by: ActorRole, at: Vec3): void;
+  /** Someone in the home dugout. Silent when the same words were heard a short while ago. */
+  playBench(line: BenchLine): void;
   playCrowd(reaction: CrowdReaction, intensity: number, favors: 0 | 1 | null): void;
   /**
    * Returns the seconds the piece will last; it fades out by `maxDuration`. When a home hitter
    * walks up, named by place in the order, their own song plays instead if all of it fits.
    */
   playOrgan(piece: OrganPiece, options: { maxDuration: number; walkUp?: number | null }): number;
+  /**
+   * A spoken commercial over the park's loudspeakers, one recorded line after another, in place of
+   * the organ, which comes back if there is time. Nothing is heard unless all of it has arrived
+   * and ends within `maxDuration` from now. Whatever ends the organ's number ends this too.
+   */
+  playCommercial(lines: Promise<string[] | null>, options: { maxDuration: number }): void;
   /** Fade whatever the organ is playing, e.g. as the pitcher comes set. */
   fadeOrgan(seconds: number): void;
   /**

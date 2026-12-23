@@ -4,6 +4,7 @@ import { DEFAULT_SEAT } from "@blipit/scene3d/renderer/seat/seats";
 import { playName, track } from "@feat/broadcast/analytics/events";
 import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
 import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
+import { breakdownAt } from "@feat/broadcast/closePitch/breakdown";
 import Binoculars from "@feat/broadcast/components/Binoculars";
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
 import { highlightsRow } from "@feat/broadcast/components/highlightsRow";
@@ -23,7 +24,7 @@ import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
 import { Director } from "@feat/broadcast/director/Director";
 import { rememberIntroduced, wasIntroduced } from "@feat/broadcast/director/introduced";
-import { replaysFor } from "@feat/broadcast/director/replays";
+import { breakdownFor, breakdownNow, replaysFor } from "@feat/broadcast/director/replays";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "@feat/broadcast/highlights/bestPlays";
 import { buildReel } from "@feat/broadcast/highlights/buildReel";
@@ -52,6 +53,8 @@ import {
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { currentSeedStr } from "@shared/utils/saves";
 import { useMediaQuery } from "usehooks-ts";
+
+import { isDeviceFull } from "@storage/deviceSpace";
 
 import { scoreboardFeed } from "./boardStats";
 import { excitementOf } from "./excitement";
@@ -126,6 +129,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const [laundry] = React.useState(() => new Laundry());
   const deciding = live.pendingDecision !== null;
   const replayOptions = React.useRef({ pacing: settings.pacing, enabled: false, deciding });
+  const playerLooks = Object.fromEntries(
+    Object.entries(savedLooks).map(([id, { players }]) => [id, players]),
+  );
   const [director] = React.useState(() => {
     const seq = events[events.length - 1]?.seq ?? 0;
     const created = new Director(
@@ -133,13 +139,17 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       {
         onScript: (script) => {
           laundry.watch(script);
-          soundRef.current.onScript(script);
+          soundRef.current.onScript(script, breakdownFor(script, replayOptions.current));
         },
         onCue: (cue, script, late) => {
           soundRef.current.onCue(cue, script, late);
           if (cue.kind === "crowd")
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
+        onTalk: (beat, script) => soundRef.current.onTalk(beat, script),
+        cutAway: (script) =>
+          breakdownFor(script, replayOptions.current) ? breakdownAt(script) : null,
+        onCutAway: (script) => breakdownNow(script, replayOptions.current),
         onRevised: (script, time) => soundRef.current.onRevised(script, time),
         mayIntroduce: (state) => startedRef.current && !wasIntroduced(state),
         readsLineups: (state) => soundRef.current.readsLineups(state),
@@ -148,6 +158,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       },
       seq,
     );
+    created.setSavedLooks(playerLooks);
     created.setFromStands(isInPark(settings.watching));
     const { inning, atBat: battingTeam } = live;
     created.standBy({ kind: "session", seq, before: live, after: live, inning, battingTeam });
@@ -173,6 +184,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     shirtNumbers: Object.fromEntries(
       Object.entries(savedLooks).map(([id, { numbers }]) => [id, numbers]),
     ),
+    playerLooks,
   });
   sceneRef.current = status.phase === "ready" ? status.scene : null;
 
@@ -192,7 +204,11 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   // From now on 3D should work without a connection too. The game's own loading comes first.
   React.useEffect(() => {
     if (!ready || onRadio || saverMode()) return;
-    const timer = window.setTimeout(() => void saveOffline(), SAVE_DELAY_MS);
+    const save = () => {
+      // The game itself needs what little space there is.
+      if (!isDeviceFull()) void saveOffline();
+    };
+    const timer = window.setTimeout(save, SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [ready, onRadio]);
 
@@ -399,7 +415,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const playHighlights = () => {
     // A game skipped to its end while paused would leave the stadium silent.
     onPausedChange(false);
-    director.playClips(buildReel(bestPlays.plays, isInPark(watching)), "highlights");
+    director.playClips(
+      buildReel(bestPlays.plays, {
+        fromStands: isInPark(watching),
+        saved: playerLooks,
+      }),
+      "highlights",
+    );
   };
   const watchHighlights = canWatchHighlights ? playHighlights : null;
   const replay: ReplayControls | null =

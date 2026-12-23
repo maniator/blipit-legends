@@ -1,4 +1,9 @@
-import { type SeasonRecord, withRemappedLine } from "@blipit/league";
+import {
+  parseTeamJersey,
+  seasonByPlayingTeam,
+  type SeasonRecord,
+  withRemappedLine,
+} from "@blipit/league";
 import { withNameLowercase } from "@feat/customTeams/storage/customTeamNameIndex";
 import {
   ENGINE_EXPORT_VERSION,
@@ -323,6 +328,38 @@ function buildStore(getDbFn: GetDb) {
     },
 
     /**
+     * Stores the game on screen anew, under its own id, after the browser erased everything. Its
+     * earlier plays are lost, but it can go on from here.
+     */
+    async storeAgain(
+      id: string,
+      { name, seed }: { name: string; seed: string },
+      progressIdx: number,
+      summary: ProgressSummary & Required<Pick<ProgressSummary, "setup">>,
+    ): Promise<void> {
+      return inTurn(async () => {
+        const db = await getDbFn();
+        // By the disk: RxDB's memory still has the save that was erased.
+        if ((await readStoredDocs(db.saves, [id])).length > 0) return;
+        // The next index is counted from the plays that were stored since.
+        nextIdxMap.delete(id);
+        const now = Date.now();
+        await db.saves.insert({
+          id,
+          name,
+          seed,
+          homeTeamId: summary.setup.homeTeam,
+          awayTeamId: summary.setup.awayTeam,
+          createdAt: now,
+          updatedAt: now,
+          progressIdx,
+          schemaVersion: DOC_SCHEMA_VERSION,
+          ...summary,
+        });
+      });
+    },
+
+    /**
      * Permanently removes a save header and all its associated event documents.
      */
     async deleteSave(saveId: string): Promise<void> {
@@ -391,7 +428,13 @@ function buildStore(getDbFn: GetDb) {
         .exec();
       const events = eventDocs.map((d) => d.toJSON() as unknown as EventRecord);
       const sig = fnv1a(RXDB_EXPORT_KEY + JSON.stringify({ header, events }));
-      const payload: RxdbExportedSave = { version: RXDB_EXPORT_VERSION, header, events, sig };
+      const payload: RxdbExportedSave = {
+        version: RXDB_EXPORT_VERSION,
+        appVersion: import.meta.env?.VITE_APP_VERSION,
+        header,
+        events,
+        sig,
+      };
       return JSON.stringify(payload, null, 2);
     },
 
@@ -602,14 +645,12 @@ function buildStore(getDbFn: GetDb) {
         const { collections } = rawHeader;
 
         // ── 1. seasons — collision check FIRST (before any writes) ─────────
-        // The app assumes at most one active season exists at a time.
-        // Reject the import as soon as we detect that it would create a second
-        // active season, regardless of whether the IDs match.
-        const localActiveSeasonsResult = await db.seasons
-          .find({ selector: { status: "active" } })
-          .exec();
-        const localActiveSeasonIds = new Set(localActiveSeasonsResult.map((d) => d.id));
-        const localHasActiveSeason = localActiveSeasonIds.size > 0;
+        // No team can play in two seasons at once, so an active season is refused when one of its
+        // teams is playing here already.
+        const localActiveSeasons = await db.seasons.find({ selector: { status: "active" } }).exec();
+        const playing = seasonByPlayingTeam(
+          localActiveSeasons.map((d) => d.toJSON() as SeasonRecord),
+        );
 
         const incomingSeasons: Array<Record<string, unknown>> = Array.isArray(collections.seasons)
           ? (collections.seasons as unknown as Array<Record<string, unknown>>)
@@ -620,14 +661,18 @@ function buildStore(getDbFn: GetDb) {
           const seasonId = season["id"] as string;
           const isActive = season["status"] === "active";
 
-          if (isActive && localHasActiveSeason) {
-            // Any incoming active season is rejected when one already exists locally —
-            // regardless of whether the IDs match. The app treats "first active season"
-            // as the current one; importing a second would make selection non-deterministic.
-            throw new Error(
-              "You already have an active season. Complete or abandon it before importing a bundle " +
-                "that contains an active season.",
-            );
+          if (isActive) {
+            const { leagues } = season as unknown as SeasonRecord;
+            const busyIn = leagues
+              .flatMap(({ teamIds }) => teamIds)
+              .map((id) => playing.get(id))
+              .find((local) => local !== undefined);
+            if (busyIn) {
+              throw new Error(
+                `Teams of the season you are importing are playing in "${busyIn.name}". Finish or ` +
+                  "abandon that season first.",
+              );
+            }
           }
 
           // Any season (active or completed) whose ID already exists locally gets
@@ -642,10 +687,13 @@ function buildStore(getDbFn: GetDb) {
         // ── 2. customTeams (teams) — written after collision check ──────────
         if (Array.isArray(collections.customTeams) && collections.customTeams.length > 0) {
           await db.teams.bulkUpsert(
-            // Bundles can carry teams stored without `nameLowercase`, which hides them from lists.
-            (collections.customTeams as unknown as TeamRecord[]).map((team) =>
-              typeof team.name === "string" ? withNameLowercase(team) : team,
-            ),
+            (collections.customTeams as unknown as TeamRecord[]).map(({ jersey, ...rest }) => {
+              // A jersey this version doesn't know can't be drawn.
+              const known = parseTeamJersey(jersey);
+              const team: TeamRecord = { ...rest, ...(known && { jersey: known }) };
+              // Bundles can carry teams stored without `nameLowercase`, which hides them from lists.
+              return typeof team.name === "string" ? withNameLowercase(team) : team;
+            }),
           );
         }
 

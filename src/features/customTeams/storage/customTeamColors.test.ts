@@ -136,18 +136,59 @@ describe("picked mascots", () => {
     );
   });
 
+  it("can be taken off the uniforms during a season", async () => {
+    const id = await store.createCustomTeam(input());
+    await lockInSeason(id);
+    await store.updateCustomTeam(id, { logo: { hiddenOnUniforms: true } });
+    expect((await store.getCustomTeam(id))?.logo).toEqual({ hiddenOnUniforms: true });
+  });
+
   it("survive an export and import, and bad ones are ignored", async () => {
     const bad = { mascot: "<svg onload=x>" };
     await store.importCustomTeams(
       exportCustomTeams([
-        makeTeam({ id: "ct_in", logo: FOX }),
+        makeTeam({ id: "ct_in", logo: { ...FOX, hiddenOnUniforms: true } }),
         makeTeam({ id: "ct_bad", name: "Rockets", logo: bad }),
       ]),
       { allowDuplicatePlayers: true },
     );
-    expect((await store.getCustomTeam("ct_in"))?.logo).toEqual(FOX);
+    expect((await store.getCustomTeam("ct_in"))?.logo).toEqual({
+      ...FOX,
+      hiddenOnUniforms: true,
+    });
     const team = await store.getCustomTeam("ct_bad");
     expect(team?.name).toBe("Rockets");
     expect(team?.logo).toBeUndefined();
+  });
+});
+
+describe("picked jerseys", () => {
+  const JERSEY = { front: "smallMascot", stripes: "pinstripes" } as const;
+
+  it("are saved with a new team", async () => {
+    const id = await store.createCustomTeam({ ...input(), jersey: JERSEY });
+    expect((await store.getCustomTeam(id))?.jersey).toEqual(JERSEY);
+  });
+
+  it("can change during a season, and go back to the automatic one", async () => {
+    const id = await store.createCustomTeam(input());
+    await lockInSeason(id);
+    await store.updateCustomTeam(id, { jersey: JERSEY });
+    expect((await store.getCustomTeam(id))?.jersey).toEqual(JERSEY);
+    await store.updateCustomTeam(id, { jersey: null });
+    expect((await store.getCustomTeam(id))?.jersey).toBeUndefined();
+  });
+
+  it("survive an export and import, and bad ones are ignored", async () => {
+    const bad = { front: "<svg onload=x>", stripes: "none" } as unknown as typeof JERSEY;
+    await store.importCustomTeams(
+      exportCustomTeams([
+        makeTeam({ id: "ct_in", jersey: JERSEY }),
+        makeTeam({ id: "ct_bad", name: "Rockets", jersey: bad }),
+      ]),
+      { allowDuplicatePlayers: true },
+    );
+    expect((await store.getCustomTeam("ct_in"))?.jersey).toEqual(JERSEY);
+    expect((await store.getCustomTeam("ct_bad"))?.jersey).toEqual({ stripes: "none" });
   });
 });

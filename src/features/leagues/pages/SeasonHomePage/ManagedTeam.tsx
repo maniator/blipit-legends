@@ -3,6 +3,7 @@ import * as React from "react";
 import { manageTeam } from "@feat/league/storage/leagueStore";
 import { FieldSelect, GameActionBtn } from "@feat/leagues/components/styles";
 import { seasonTeamName } from "@feat/leagues/utils/seasonTeam";
+import { problemText } from "@feat/space/problemText";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
 import { appLog } from "@shared/utils/logger";
@@ -66,7 +67,7 @@ const ManagedTeam: React.FunctionComponent<Props> = ({
     } catch (err) {
       justPickedRef.current = false;
       appLog.error("[ManagedTeam] could not pick a team:", err);
-      setProblem(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setProblem(problemText(err, "Something went wrong. Please try again."));
     } finally {
       setSaving(false);
     }

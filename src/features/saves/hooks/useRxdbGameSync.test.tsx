@@ -10,6 +10,7 @@ import {
   readStartedGame,
   type StartedGame,
 } from "@feat/saves/storage/startedGame";
+import { askToKeepGame } from "@shared/utils/keepGame";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,10 +43,11 @@ const renderSync = (
   refs: ReturnType<typeof makeRefs>,
   ctxOverrides: Partial<ContextValue> = {},
   gameShown = true,
+  managed: Parameters<typeof useRxdbGameSync>[2]["setup"] = setup,
 ) => {
   const ctx = makeContextValue(ctxOverrides);
   return renderHook(
-    () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown, setup }),
+    () => useRxdbGameSync(refs.rxSaveIdRef, refs.actionBufferRef, { gameShown, setup: managed }),
     {
       wrapper: ({ children }: { children: React.ReactNode }) => (
         <GameContext.Provider value={ctx}>{children}</GameContext.Provider>
@@ -379,6 +381,18 @@ describe("useRxdbGameSync", () => {
     );
   });
 
+  it("keeps trying to save the result on a full device", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { updateProgress } = saveStoreModule.SaveStore;
+    vi.mocked(updateProgress).mockRejectedValueOnce(new DOMException("", "QuotaExceededError"));
+    const { unmount } = renderSync(makeRefs(), { gameOver: true });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(updateProgress).toHaveBeenCalledTimes(2);
+    unmount();
+    vi.useRealTimers();
+  });
+
   it("does not call updateProgress on game over when no saveId", async () => {
     const refs = makeRefs(null);
     let ctx = makeContextValue({ gameOver: false });
@@ -613,6 +627,19 @@ describe("useRxdbGameSync", () => {
       window.dispatchEvent(new Event("pagehide"));
       expect(readLeftGame()).toBeNull();
       expect(updateProgress).not.toHaveBeenCalled();
+    });
+
+    it("says that a game without a save can't be kept, unless the league keeps it", async () => {
+      const { unmount } = renderSync(makeRefs(null), midInning);
+      expect(await askToKeepGame()).toBe(false);
+      unmount();
+      const league = { ...setup, seasonGameId: "g1" };
+      const first = renderSync(makeRefs(null), midInning, true, league);
+      expect(await askToKeepGame()).toBe(true);
+      first.unmount();
+      renderSync(makeRefs(), midInning);
+      expect(await askToKeepGame()).toBe(true);
+      expect(readLeftGame()).not.toBeNull();
     });
 
     it("takes the place of the game's start, unless it could not be kept", () => {

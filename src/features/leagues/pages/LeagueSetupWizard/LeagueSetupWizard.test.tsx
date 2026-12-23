@@ -8,6 +8,7 @@ import {
   saveWizardState,
   type WizardState,
 } from "@feat/leagues/wizard/wizardReducer";
+import { sendEvent } from "@shared/utils/analytics";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -20,6 +21,7 @@ import LeagueSetupWizard from "./index";
 
 const deletedElsewhere = vi.hoisted(() => new Set<string>());
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
@@ -84,6 +86,72 @@ afterEach(async () => {
 });
 
 const options = () => within(screen.getByTestId("managed-team-options")).getAllByRole("radio");
+
+const insertRunningSeason = (name: string, teamIds: string[]) =>
+  db.seasons.insert({
+    id: `s_${name}`,
+    name,
+    status: "active",
+    createdAt: 1,
+    preset: "mini",
+    seasonLength: "sprint",
+    masterSeed: "seed",
+    leagues: [{ id: "lg", name: "League", teamIds, dhEnabled: true }],
+    currentGameDay: 0,
+    rulesetVersion: 1,
+  });
+
+describe("LeagueSetupWizard, while another league plays", () => {
+  it("shows which team is taken and by which league, and can't choose it", async () => {
+    await insertTeam("ct_free", "Free");
+    await insertRunningSeason("Coast League", ["ct_here"]);
+    openWizard(2, { selectedTeamIds: ["ct_free", "ct_here"] });
+
+    const taken = await screen.findByRole("checkbox", { name: "Here Playing in Coast League" });
+    expect(taken).toBeDisabled();
+    const all = screen.getAllByRole("checkbox");
+    expect(all.map((box) => box.closest("label")?.textContent?.trim())).toEqual([
+      "Free",
+      expect.stringMatching(/^Here/),
+    ]);
+    expect(all[0]).toBeEnabled();
+    await waitFor(() => expect(chosen()).toEqual(["ct_free"]));
+    expect(taken).not.toBeChecked();
+  });
+
+  it("starts a second league, with a name that isn't taken", async () => {
+    await insertRunningSeason("New League", ["ct_elsewhere"]);
+    openWizard(6, { selectedTeamIds: ["ct_here"] });
+    await waitFor(() =>
+      expect(screen.getByTestId("season-name-field")).toHaveAttribute(
+        "placeholder",
+        "New League 2",
+      ),
+    );
+    await act(async () => fireEvent.click(screen.getByTestId("create-season-button")));
+
+    expect(await screen.findByTestId("season", {}, { timeout: 10_000 })).toBeInTheDocument();
+    const names = (await db.seasons.find({ selector: { status: "active" } }).exec()).map(
+      ({ name }) => name,
+    );
+    expect(names.sort()).toEqual(["New League", "New League 2"]);
+  });
+
+  it("generates no teams for a league that a team has just been taken from", async () => {
+    openWizard(6, { selectedTeamIds: ["ct_here"] });
+    await screen.findByTestId("create-season-button");
+    // Let the first look at the stored teams pass, then take the team as another tab would.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await insertRunningSeason("Coast League", ["ct_here"]);
+      fireEvent.click(screen.getByTestId("create-season-button"));
+    });
+
+    expect(await screen.findByText(/Here \(Coast League\)/)).toBeVisible();
+    expect(await db.teams.find().exec()).toHaveLength(1);
+    expect(await db.seasons.find().exec()).toHaveLength(1);
+  });
+});
 
 describe("LeagueSetupWizard, when a chosen team is gone", () => {
   it("drops a team that was deleted before the setup was opened again", async () => {
@@ -192,7 +260,19 @@ describe("LeagueSetupWizard, the team to manage", () => {
     const last = selectedTeamIds.length + count - 1;
     const name = labels()[last];
     fireEvent.click(options()[last]);
+    vi.mocked(sendEvent).mockClear();
     const team = await createSeason();
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      [
+        "league_started",
+        {
+          teams: 8,
+          games: expect.any(Number),
+          managed: "yes",
+          how: teamMode === "allAutogen" ? "generated" : "picked",
+        },
+      ],
+    ]);
     expect(`${team!.city} ${team!.name}`).toBe(name);
     expect(team!.autogen).toBeTruthy();
   });
@@ -273,7 +353,7 @@ describe("LeagueSetupWizard, the season's length", () => {
     const managed = (await db.teams.findOne(season.userCustomTeamId!).exec())!;
     expect(`${managed.city} ${managed.name}`).toBe(label);
     expect(await db.seasonGames.find().exec()).toHaveLength(480);
-  }, 30_000);
+  });
 
   it("goes back to eight teams, and asks again who to manage", async () => {
     openWizard(1, {
@@ -348,7 +428,7 @@ describe("LeagueSetupWizard, divisions", () => {
     const teams = await db.teams.findByIds(division.teamIds).exec();
     const stored = division.teamIds.map((id) => customTeamToDisplayName(teams.get(id)!));
     expect(stored).toEqual(harbor);
-  }, 30_000);
+  });
 
   it("lets go of a team, and picks another of the same division instead", async () => {
     openDivisions();

@@ -8,13 +8,12 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 ### Projects
 
-`playwright.config.ts` defines **9 projects**:
+`playwright.config.ts` defines **8 projects**:
 
 | Project             | Browser                    | Viewport | Runs                             |
 | ------------------- | -------------------------- | -------- | -------------------------------- |
 | `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only       |
 | `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only   |
-| `new-engine`        | Desktop Chrome             | 1280×800 | specs that play a game           |
 | `desktop`           | Desktop Chrome             | 1280×800 | all except `determinism.spec.ts` |
 | `tablet`            | WebKit (iPad gen 7)        | 820×1180 | all except `determinism.spec.ts` |
 | `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | all except `determinism.spec.ts` |
@@ -26,7 +25,7 @@ The device projects also leave out the 3D specs, which set their own viewports.
 
 Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. Each spec's header says how to run it.
 
-The `new-engine` project turns on the hidden switch for the new game engine (`_newEngine` in localStorage) and plays the same specs on it. Its list of specs, and the tests left out because a game has only one save there and a league game none, are in `playwright.config.ts`. `startGameViaPlayBall` checks that the engine that was asked for plays the game. Screenshot comparisons are left out, because the same seed is another game there.
+Every project plays its games on the new engine; `startGameViaPlayBall` checks that. `new-engine.spec.ts` holds the tests of a game as a whole, and runs only on `desktop`.
 
 Every test starts as if the Gumlark studio's intro had been shown, or it would cover the first page: `introSeenAt` in `e2e/utils/studioIntro.ts` fills in `storageState`. A project or test with a `storageState` of its own must use it too. Only `studio-intro.spec.ts` plays the intro.
 
@@ -98,13 +97,15 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 
 All stable test selectors added to the app:
 
-**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`
+**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`, `home-report-link`, `home-studio-link`
 
 **Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `export-save-button`, `delete-save-button`, `import-save-file-input`, `import-error`
 
-**Leagues hub (`/leagues`):** `leagues-hub`, `abandon-season-button`, `confirm-abandon-season`
+**Home page's league card (`/`):** `league-play-teaser`, `home-browse-leagues-button` (none in play), `home-continue-season-button` (one in play), `home-league-row` (several in play), `home-leagues-button`
+
+**Leagues hub (`/leagues`):** `leagues-hub`, `hub-continue-card` (one for every league in play), `hub-continue-link`, `hub-start-new-season`, `hub-idle-leagues`, `play-next-season`, `abandoned-season`, `abandon-season-button`, `confirm-abandon-season`
 
 **Season schedule (`/leagues/:seasonId/schedule`):** `season-schedule`, `game-row-<season game id>` (a link once the game is finished), `play-game-<id>`, `watch-game-<id>`
 
@@ -114,11 +115,11 @@ All stable test selectors added to the app:
 
 **Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo` (every team logo in the app), `custom-team-edit-button`, `custom-team-delete-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`, `export-all-teams-button`, `export-team-button`, `import-teams-file-input`, `import-teams-success`, `import-teams-error`, `teams-duplicate-banner`, `teams-duplicate-confirm-button`, `teams-duplicate-cancel-button`
 
-**Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `custom-team-save-error-hint`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `uniform-home`, `uniform-road`, `uniform-3d-toggle`, `uniform-model`
+**Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `custom-team-save-error-hint`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-home`, `jersey-road`, `jersey-reset`, `uniform-home`, `uniform-road`, `uniform-3d-toggle`, `uniform-model`
 
 **In-game controls (GameControls / SavesModal):** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `import-save-textarea`, `import-save-button`, `back-to-home-button`, `new-game-button` (visible only after FINAL), `game-seed`
 
-**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `log-panel`, `hit-log`, `umpire-crew`, `plate-umpire`, `first-umpire`, `second-umpire`, `third-umpire`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
+**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `score-table`, `errors-note`, `umpire-crew`, `plate-umpire`, `first-umpire`, `second-umpire`, `third-umpire`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
 
 ### Visual snapshots
 
@@ -153,8 +154,14 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 `.github/workflows/playwright-e2e.yml` — pure test runner; does **not** regenerate or commit snapshots:
 
 1. `yarn build` — produces `dist/` for `vite preview`
-2. `npx playwright test` — runs all projects except `broadcast` headlessly (browser binaries pre-installed in the container)
+2. `node scripts/browser-tests.mjs 1/3 …` — runs a part of all projects except `broadcast` headlessly (browser binaries pre-installed in the container). It deals the tests out one by one, because Playwright's own `--shard` puts all the slow ones together
 3. Uploads `playwright-report/` + `test-results/` as artifacts on failure
+
+A pull request leaves out the projects `pixel-5` and `iphone-15-pro-max`, whose screens are nearly the same size as those of `pixel-7` and `iphone-15`. They run on `master` after the merge, and when the workflow is started by hand, so look at that run on `master` too.
+
+A video is recorded only when a failed test runs again: recording them all took a third of the time. The first failure leaves a screenshot, the second try a trace and a video.
+
+`.github/workflows/ci.yml` runs the app's unit tests in four parts at once (`scripts/unit-tests.mjs`). The part `counted` holds the total to the coverage limits. The other three share the long files, which play and film complete games in 3D: counting coverage makes those take nearly twice as long, and the limits hold without them. So `yarn test:coverage` shows a little more than CI counts; `node scripts/unit-tests.mjs counted` shows the same. `scripts/long-unit-tests.json` lists them with their seconds. Add a new test file there once it takes more than about 20 seconds with coverage, and correct the numbers when one of the parts takes much longer than the others. Forgetting it does no harm: a file that isn't listed runs in `counted`.
 
 `.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. `broadcast.spec.ts` draws the full picture and runs on one of GitHub's Macs, which have graphics; the rest run on Linux. See `e2e/README.md`.
 
@@ -175,9 +182,30 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 
 Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base is `master` and it then gets a push, or is closed and reopened. Changing the base alone starts nothing, and the pull request stays blocked until the required checks have run. The workflows must not listen for `edited`: a title or description edit then adds an empty run for the same commit, and GitHub blocks the merge although every required check has passed.
 
-A draft runs only `lint` and `ci` (unit tests and build). The browser tests, the 3D tests, the photo booth and the snapshot updates start when it leaves draft, and stop when it goes back to draft. While they are skipped, the required browser tests don't report, so the pull request can't merge on a run that tested nothing. That relies on the test groups being a matrix: GitHub counts a skipped job with a fixed name as passed. So don't add this rule to `lint`, `ci` or any other required job with a fixed name.
+A draft runs only `lint` and `ci` (unit tests, types and build). The browser tests, the 3D tests, the photo booth and the snapshot updates start when it leaves draft, and stop when it goes back to draft. While they are skipped, the required browser tests don't report, so the pull request can't merge on a run that tested nothing. That relies on the test groups being a matrix: GitHub counts a skipped job with a fixed name as passed. So don't add this rule to `lint`, `ci` or any other required job with a fixed name.
 
-A pull request that changes only documents runs `lint`, which checks their formatting. The `ci` and `playwright-e2e` jobs still start and pass, because GitHub blocks a merge while a required check hasn't reported, but they skip the tests and the build. `scripts/docs-only.mjs` decides, over the whole pull request. Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, except for a README and a `docs/` folder at the top of a package or of `help-site/`. Nor does `docs/broadcast/assets.md`, which a unit test reads. `master` always runs everything.
+A pull request runs only the checks that its changes call for. `scripts/what-to-check.mjs` decides, over the whole pull request:
+
+| What changed                                     | Package tests                      | The app's unit tests                             | Browser tests |
+| ------------------------------------------------ | ---------------------------------- | ------------------------------------------------ | ------------- |
+| Code in `packages/*/src`                         | That package and those that use it | Those that import, directly or not, what changed | Yes           |
+| Another file of a package                        | That package and those that use it | All                                              | Yes           |
+| Only a package's `*.testHelper.ts`               | That package and those that use it | Those that import, directly or not, what changed | No            |
+| Only the unit tests of a package                 | That package                       | None                                             | No            |
+| `src/`, `public/`                                | None                               | All                                              | Yes           |
+| Only unit tests in `src/`                        | None                               | All                                              | No            |
+| `e2e/tests/`, `e2e/utils/`, `help-site/`         | None                               | None                                             | Yes           |
+| `.github/ISSUE_TEMPLATE/`                        | None                               | All                                              | No            |
+| Only documents                                   | None                               | None                                             | No            |
+| Anything else, such as `yarn.lock` or a workflow | All                                | All                                              | Yes           |
+
+A pull request that changes several of these gets the checks of each. `lint` always runs all of it, and `build` always builds the app, except for documents. The 3D tests and the photo booth have their own lists, the `paths` in their workflows. `master` always runs everything.
+
+The required `build` and browser jobs still start and pass when there is nothing for them to do, because GitHub blocks a merge while a required check hasn't reported. When only the tests that import a change run, the app's coverage isn't counted, because neither its code nor its tests changed. A package can still move it a little; `master` counts it.
+
+A new package needs nothing here: who uses it is read from each `package.json`. Unit tests in `src/__tests__/what-to-check.test.ts`, which `lint` runs too, guard what the table relies on: the code of a package uses nothing from outside its folder and names the packages it imports, and the app's tests don't read package code, browser tests or the help site as files.
+
+Markdown inside `src/`, `packages/`, `public/` and `help-site/` doesn't count as a document, except for a README and a `docs/` folder at the top of a package or of `help-site/`. Nor does `docs/broadcast/assets.md`, which a unit test reads.
 
 ---
 

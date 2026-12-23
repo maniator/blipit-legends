@@ -5,8 +5,13 @@
 import "fake-indexeddb/auto";
 
 import { FINAL_FORMAT } from "@blipit/league";
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import {
+  GameHistoryStore,
+  NEW_ENGINE_HISTORY_VERSION,
+} from "@feat/careerStats/storage/gameHistoryStore";
 import { teamsV1CollectionConfig } from "@feat/customTeams/storage/schemaV1";
+import * as mockedEngine from "@feat/gameplay/engineAdapter";
+import type { HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { patchStored, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
@@ -37,6 +42,22 @@ vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
 }));
+
+/** `seasonOverlap.realGames.test.ts` runs these tests with games that are really played. */
+const isReallyPlayed = () => process.env.REAL_GAMES === "1";
+
+// This is about who plays which game when, so the games are made up.
+vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
+  const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
+  return {
+    ...actual,
+    runNewEngineGameSim: vi.fn(async (options: HeadlessGameOptions) =>
+      process.env.REAL_GAMES === "1"
+        ? actual.runNewEngineGameSim(options)
+        : (await import("../../../test/safetyNet/madeUpGame")).playMadeUpGame(options),
+    ),
+  };
+});
 
 type PitcherRow = NonNullable<Parameters<typeof commitSeasonGameStats>[3]>[number];
 
@@ -110,22 +131,25 @@ afterEach(closeAll);
 
 describe("overlapping advances in one tab", () => {
   it("play every game once, with the results of a season played one step at a time", async () => {
+    const days = isReallyPlayed() ? 2 : 4;
     const calm = await memoryDb();
     const { id } = await startSeason();
     const start = await copySeason(calm);
-    for (let day = 0; day < 4; day++) await store.simulateNextDay(id);
+    for (let day = 0; day < days; day++) await store.simulateNextDay(id);
     const expected = await readScores(calm);
     await closeAll();
 
     const busy = await memoryDb();
     await pasteSeason(busy, start);
-    const days = await Promise.all([1, 2, 3, 4].map(() => store.simulateNextDay(id)));
+    const played = await Promise.all(Array.from({ length: days }, () => store.simulateNextDay(id)));
 
-    expect(days.map((day) => day.gamesSimulated)).toEqual([4, 4, 4, 4]);
+    expect(played.map((day) => day.gamesSimulated)).toEqual(Array(days).fill(4));
     expect(await readScores(busy)).toEqual(expected);
+    for (const run of await busy.completedGames.find().exec())
+      expect(run.schemaVersion, "played by the new engine").toBe(NEW_ENGINE_HISTORY_VERSION);
     const wins = (await busy.seasonTeams.find().exec()).reduce((sum, team) => sum + team.wins, 0);
-    expect(wins).toBeLessThanOrEqual(16);
-  }, 30_000);
+    expect(wins).toBeLessThanOrEqual(days * 4);
+  });
 
   it("stops simulating a day once the season is abandoned", async () => {
     const db = await memoryDb();
@@ -140,7 +164,7 @@ describe("overlapping advances in one tab", () => {
 
     expect((await running).gamesSimulated).toBeLessThan(4);
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
-  }, 30_000);
+  });
 });
 
 describe("playing ahead", () => {
@@ -151,6 +175,10 @@ describe("playing ahead", () => {
       ["createdAt", "completedAt"].includes(key) ? undefined : value,
     );
   };
+
+  /** The whole season, or its first three days when the games are really played. */
+  const toPlay = () => (isReallyPlayed() ? { days: 3 } : {});
+  const daysToPlay = () => toPlay().days ?? 14;
 
   /** The same season in a new database for each way of playing it. */
   const startTwice = async () => {
@@ -171,35 +199,41 @@ describe("playing ahead", () => {
   it("gives the same season as playing a day at a time", async () => {
     const { id, startAgain } = await startTwice();
     const daily = await startAgain();
-    for (let day = 0; day < 14; day++) await store.simulateNextDay(id);
+    for (let day = 0; day < daysToPlay(); day++) await store.simulateNextDay(id);
     const expected = await readSeason(daily);
 
     const atOnce = await startAgain();
     const progress: unknown[] = [];
-    const result = await store.playAhead({ seasonId: id, onProgress: (p) => progress.push(p) });
+    const onProgress = (p: unknown) => progress.push(p);
+    const result = await store.playAhead({ seasonId: id, ...toPlay(), onProgress });
 
-    expect(result).toEqual({ gamesSimulated: 56 });
+    const total = daysToPlay() * 4;
+    expect(result).toEqual({ gamesSimulated: total });
     expect(await readSeason(atOnce)).toBe(expected);
+    expect(progress[0]).toEqual({ played: 0, total });
+    expect(progress.at(-1)).toEqual({ played: total, total });
+    if (daysToPlay() < 14) return;
     // It stops before the final, which the player opens.
     expect(await atOnce.seasonGames.find({ selector: { gameDay: 14 } }).exec()).toHaveLength(1);
-    expect(progress[0]).toEqual({ played: 0, total: 56 });
-    expect(progress.at(-1)).toEqual({ played: 56, total: 56 });
     // Asking again plays nothing more.
     expect(await store.playAhead({ seasonId: id })).toEqual({ gamesSimulated: 0 });
-  }, 60_000);
+  });
 
+  // GitHub's slow machines need over a minute for it on the new engine.
   it("stops after the game being played, and goes on from there with the same results", async () => {
+    // A week, or on the new engine the days that `toPlay` gives it.
+    const days = Math.min(7, daysToPlay());
     const { id, startAgain } = await startTwice();
     const whole = await startAgain();
-    await store.playAhead({ seasonId: id, days: 7 });
+    await store.playAhead({ seasonId: id, days });
     const expected = await readSeason(whole);
-    expect((await whole.seasons.findOne(id).exec())!.currentGameDay).toBe(7);
+    expect((await whole.seasons.findOne(id).exec())!.currentGameDay).toBe(days);
 
     const stopped = await startAgain();
     const stop = new AbortController();
     const { gamesSimulated } = await store.playAhead({
       seasonId: id,
-      days: 7,
+      days,
       signal: stop.signal,
       onProgress: ({ played }) => played === 6 && stop.abort(),
     });
@@ -210,9 +244,9 @@ describe("playing ahead", () => {
     expect((await stopped.seasons.findOne(id).exec())!.currentGameDay).toBe(1);
 
     // The rest of the day it was stopped on counts as the first one.
-    await store.playAhead({ seasonId: id, days: 6 });
+    await store.playAhead({ seasonId: id, days: days - 1 });
     expect(await readSeason(stopped)).toBe(expected);
-  }, 60_000);
+  }, 180_000);
 
   it("ends quietly when the season is abandoned meanwhile", async () => {
     const db = await memoryDb();
@@ -230,15 +264,19 @@ describe("playing ahead", () => {
 
     expect(gamesSimulated).toBeLessThan(8);
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
-  }, 30_000);
+  });
 
   it.each([
-    ["to the end", (seasonId: string) => store.playAhead({ seasonId })],
+    [
+      "to the end",
+      // The first day has been played.
+      (seasonId: string) => store.playAhead({ seasonId, days: daysToPlay() - 1 }),
+    ],
     [
       "one day at a time",
       async (seasonId: string) => {
         // The first day has been played.
-        for (let day = 1; day < 14; day++) await store.simulateNextDay(seasonId);
+        for (let day = 1; day < daysToPlay(); day++) await store.simulateNextDay(seasonId);
       },
     ],
   ])(
@@ -246,7 +284,7 @@ describe("playing ahead", () => {
     async (_, playOn) => {
       const { id, startAgain } = await startTwice();
       const calm = await startAgain();
-      await store.playAhead({ seasonId: id });
+      await store.playAhead({ seasonId: id, ...toPlay() });
       const expected = await readSeason(calm);
 
       const db = await startAgain();
@@ -268,7 +306,7 @@ describe("playing ahead", () => {
     await db.seasonTeams.find().remove();
 
     await expect(store.playAhead({ seasonId: id })).rejects.toThrow(/could not be played/);
-  }, 30_000);
+  });
 });
 
 describe("a season that is abandoned while one of its games is watched", () => {
@@ -285,7 +323,7 @@ describe("a season that is abandoned while one of its games is watched", () => {
     expect(await readScores(db)).toEqual({});
     expect(await db.completedGames.find().exec()).toEqual([]);
     expect((await db.seasons.findOne(id).exec())!.status).toBe("abandoned");
-  }, 30_000);
+  });
 
   it("loses the career stats that were stored just before", async () => {
     const db = await memoryDb();
@@ -298,7 +336,7 @@ describe("a season that is abandoned while one of its games is watched", () => {
 
     expect(await db.completedGames.find().exec()).toEqual([]);
     expect(await db.pitcherGameStats.find().exec()).toEqual([]);
-  }, 30_000);
+  });
 });
 
 describe("a season that an older version ended with games still unplayed", () => {
@@ -313,7 +351,7 @@ describe("a season that an older version ended with games still unplayed", () =>
 
     expect(await db.completedGames.find().exec()).toHaveLength(1);
     expect(await db.pitcherGameStats.find().exec()).toHaveLength(1);
-  }, 30_000);
+  });
 });
 
 describe("a game that another tab finishes at the same moment", () => {
@@ -331,7 +369,7 @@ describe("a game that another tab finishes at the same moment", () => {
     await applySeasonGameResult(db, game.id, makeGameSummary({ homeScore: 0, awayScore: 5 }));
 
     expect(await readScores(db)).toEqual({ [game.id]: [0, 9] });
-  }, 30_000);
+  });
 });
 
 describe("a season that is abandoned while one of its games is skipped", () => {
@@ -346,7 +384,7 @@ describe("a season that is abandoned while one of its games is skipped", () => {
     expect(await running).toEqual({ status: "season_over" });
     expect(await db.completedGames.find().exec()).toEqual([]);
     expect((await db.seasonGames.findOne(gameId).exec())!.status).toBe("scheduled");
-  }, 30_000);
+  });
 });
 
 describe("a season that is abandoned while the stats of a skipped game are stored", () => {
@@ -373,7 +411,7 @@ describe("a season that is abandoned while the stats of a skipped game are store
       status: "scheduled",
       claimedBy: null,
     });
-  }, 30_000);
+  });
 });
 
 describe("writing to a season", () => {
@@ -386,11 +424,16 @@ describe("writing to a season", () => {
     failOnce(db, new Error("disk full"));
     await expect(store.simulateNextDay(id)).rejects.toThrow("disk full");
     expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
-  }, 30_000);
+  });
 
   it("keeps the stats of a skipped game when one write failed", async () => {
     const db = await memoryDb();
     await startSeason();
+    // Made-up games have no batting lines.
+    const { runNewEngineGameSim } = await vi.importActual<
+      typeof import("@feat/gameplay/engineAdapter")
+    >("@feat/gameplay/engineAdapter");
+    vi.mocked(mockedEngine.runNewEngineGameSim).mockImplementationOnce(runNewEngineGameSim);
     const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
     vi.spyOn(db.batterGameStats.storageInstance, "bulkWrite").mockRejectedValueOnce(
       new Error("disk full"),
@@ -398,7 +441,7 @@ describe("writing to a season", () => {
     await runHeadlessGame({ seasonGameId: gameId, claimToken: "t" });
     expect(await db.batterGameStats.find({ selector: { gameId } }).exec()).not.toHaveLength(0);
     expect(await db.pitcherGameStats.find({ selector: { gameId } }).exec()).not.toHaveLength(0);
-  }, 30_000);
+  });
 });
 
 describe("the season lock", () => {
@@ -484,7 +527,7 @@ describe("career stats of a season game that was played twice", () => {
     await commitSeasonGameStats(game.id, meta(70, 80), [], [pitcher(game.id, "ghost")]);
     expect((await savedStats()).header.homeScore).toBe(header.homeScore);
     expect((await savedStats()).pitchers).toHaveLength(pitchers.length);
-  }, 30_000);
+  });
 });
 
 describe("a tab that is behind another one", () => {
@@ -567,7 +610,7 @@ describe("a tab that is behind another one", () => {
     });
     switchTo(reloaded);
     expect((await store.simulateNextDay(id)).gamesSimulated).toBe(4);
-  }, 30_000);
+  });
 
   it("knows which starters pitched in the other tab", async () => {
     const source = await memoryDb();
@@ -585,7 +628,7 @@ describe("a tab that is behind another one", () => {
     switchTo(front);
     await store.simulateNextDay(id);
     expect(await tiredStarters()).toBe(1);
-  }, 30_000);
+  });
 
   it("doesn't start a season with a team another tab has deleted", async () => {
     const teams = teamsV1CollectionConfig as RxCollectionCreator;
@@ -618,7 +661,7 @@ describe("a tab that is behind another one", () => {
         userCustomTeamId: null,
       }),
     ).rejects.toThrow("no longer exists");
-  }, 30_000);
+  });
 
   it("plays the next season with teams and players as another tab left them", async () => {
     const source = await memoryDb();
@@ -650,7 +693,7 @@ describe("a tab that is behind another one", () => {
     const { lineup } = team.rosterSnapshot as { lineup: { id: string; name: string }[] };
     expect(lineup.find((batter) => batter.id === player.id)?.name).toBe("Traded Name");
     expect(Object.keys(lineup[0]).filter((key) => key.startsWith("_"))).toEqual([]);
-  }, 30_000);
+  });
 
   it.each([
     { playoffFormat: null, does: "crowns the right team" },
@@ -693,7 +736,7 @@ describe("a tab that is behind another one", () => {
       const opener = final.find((game) => game.id === `${id}:final:1`);
       expect(opener?.homeSeasonTeamId).toBe(first.homeSeasonTeamId);
     },
-    30_000,
+    60_000,
   );
 });
 
@@ -719,7 +762,7 @@ describe("a season that is abandoned at the moment it finishes", () => {
     const { status, championTeamId } = (await db.seasons.findOne(id).exec())!;
     expect(status).toBe("abandoned");
     expect(championTeamId ?? null).toBeNull();
-  }, 30_000);
+  });
 });
 
 describe("a season from before rosters were locked", () => {
@@ -749,5 +792,5 @@ describe("a season from before rosters were locked", () => {
     expect(await runHeadlessGame({ seasonGameId: next.id, claimToken: "t" })).toEqual({
       status: "season_over",
     });
-  }, 30_000);
+  });
 });

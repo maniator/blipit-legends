@@ -10,39 +10,6 @@ const recordDatabase = !!process.env.RECORD_DATABASE;
 // project and their own workflow (playwright-3d.yml), so the other tests don't wait for them.
 const BROADCAST_3D = "**/broadcast{,-*}.spec.ts";
 
-// Every spec that starts a game. A test in them that loads an old save carries it over, unless the
-// save doesn't say who plays: that one goes on on today's engine.
-const NEW_ENGINE_SPECS = [
-  "audio",
-  "batting-stats",
-  "determinism",
-  "game-analytics",
-  "help-page",
-  "home",
-  "layout",
-  "league",
-  "league-box-score",
-  "league-game-page",
-  "league-qa-followup",
-  "manage-teams-and-custom-game-flow",
-  "manager-mode",
-  "modals",
-  "new-engine",
-  "notifications",
-  "qa-regression",
-  "reload-game",
-  "responsive-smoke",
-  "save-load",
-  "skipped-games",
-  "smoke",
-  "speed-and-pause",
-  "starting-pitcher-selection",
-  "stats",
-  "stuck-game",
-  "substitution",
-  "touch-targets",
-].map((name) => `**/${name}.spec.ts`);
-
 export default defineConfig({
   testDir: "./e2e/tests",
   fullyParallel: true,
@@ -64,7 +31,8 @@ export default defineConfig({
     storageState: introSeenAt("http://localhost:5173"),
     trace: "on-first-retry",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    // Recording every test, only to throw nearly all videos away, took a third of the time.
+    video: isCI ? "on-first-retry" : "retain-on-failure",
   },
   projects: [
     // ── Determinism tests ──────────────────────────────────────────────────
@@ -114,35 +82,12 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
     },
 
-    // ── The new engine ─────────────────────────────────────────────────────
-    // The same screens played by the new engine, which a hidden switch turns on.
-    {
-      name: "new-engine",
-      testMatch: NEW_ENGINE_SPECS,
-      // A game has one save there, so none is left in the list after deleting it (new-engine.spec.ts).
-      grepInvert: [
-        /@mobile-only|@iphone-15-only|@flaky/,
-        /delete button removes a save from the list/,
-        // A league game is kept by itself there, and "Save current game" makes no copy of it.
-        /a save of a league game that is over stays a copy/,
-        /a league game loaded from Saves goes on as the league game/,
-      ],
-      // The pictures hold today's play-by-play, which is another game. The rest still counts.
-      ignoreSnapshots: true,
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 1280, height: 800 },
-        storageState: introSeenAt("http://localhost:5173", [{ name: "_newEngine", value: "1" }]),
-      },
-    },
-
     // ── All other tests ────────────────────────────────────────────────────
     {
       name: "desktop",
       testIgnore: [
         BROADCAST_3D,
         "**/determinism.spec.ts",
-        "**/new-engine.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",

@@ -4,9 +4,13 @@ from pathlib import Path
 
 import numpy as np
 from athlete import MORPHS
-from garments import BELT, neckline, ramp, suit
+from garments import BELT, neckline, ramp, sleeve, suit
 from meshops import Nearest, clip, even_hems, normals, smooth, subdivide
 from part import Part, join, slab
+
+
+HANG = 0.015
+"""Metres: the most room, or nearly, between an arm and its sleeve."""
 
 
 def garment(work, name):
@@ -14,8 +18,37 @@ def garment(work, name):
     return even_hems(d["v"], d["f"], 40), d["f"], smooth(d["w"], d["f"], 4), d["m"]
 
 
+def trim_sleeves(athlete, v, f, w, m, skin):
+    """(v, f, w, m) with the sleeves, which hang from the solver like bells, taken in and hemmed straight.
+
+    Cloth keeps its folds, but no part of it stays much farther from the arm than HANG.
+    """
+    lap, hem = np.abs(v[:, 0]) > 0.2, 0.87
+    along = np.where(lap, sleeve(athlete, v), 0)
+    a, b = athlete.joints["upperarm_l"], athlete.joints["lowerarm_l"]
+    fold = lambda p: np.abs(p[:, :1]) * [1, 0, 0] + p * [0, 1, 1]  # noqa: E731
+    limb = [i for i, name in enumerate(athlete.joints) if name.startswith(("upperarm", "lowerarm"))]
+    # The arm between points is found on many small faces, so cloth isn't drawn to the corners of large ones.
+    fine, faces, bare = subdivide(skin["v"], skin["f"], skin["w"][:, limb].sum(1, keepdims=True), levels=2)
+    arm = fold(fine[bare[:, 0] > 0.75])
+    on = np.flatnonzero(along > 0.05)
+    near = Nearest(arm).blend(fold(v[on]), arm, 3)
+    gap = fold(v[on]) - near
+    far = np.linalg.norm(gap, axis=1, keepdims=True)
+    closer = HANG * (1 - np.exp(-far / HANG))
+    # The shirt's side is below the shoulder as well, and stays where it is.
+    share = w[on][:, limb].sum(1)
+    move = np.zeros_like(v)
+    move[on] = gap * (closer / np.maximum(far, 1e-6) - 1) * (ramp(along[on], 0.08, 0.42) * ramp(share, 0.3, 0.7))[:, None]
+    side = np.where(v[:, 0] < 0, -1, 1)[:, None] * [1, 0, 0] + [0, 1, 1]
+    v = v + smooth(move, f, 5) * side
+    # One straight end across the arm, instead of wherever the cloth slid to.
+    return clip(v, f, np.where(np.abs(v[:, 0]) > 0.2, hem - sleeve(athlete, v), 1), w, m)
+
+
 def jersey(athlete, work):
     v, f, w, m = garment(work, "jersey")
+    v, f, w, m = trim_sleeves(athlete, v, f, w, m, np.load(Path(work) / "torso.npz"))
     v, f, w, m = clip(v, f, v[:, 1] - (BELT - 0.010), w, m)  # the belt hides the join
     # The shirt billows over the belt without hiding it: what sagged past the top edge is lifted.
     edge, soft = BELT + 0.004, 0.012
@@ -38,14 +71,56 @@ def jersey(athlete, work):
 
 def pants(athlete, work, name):
     v, f, w, m = garment(work, name)
-    v, f, w, m = clip(v, f, BELT - 0.008 - v[:, 1], w, m)
-    # The thighs leave room between them, or a bigger wearer's would grow through each other.
-    apart = (np.abs(v[:, 0]) ** 4 + (0.020 * ramp(-v[:, 1], -0.87, -0.81)) ** 4) ** 0.25
-    v[:, 0] = np.where(v[:, 0] < 0, -apart, apart)
+    leg = np.sign(np.load(Path(work) / f"{name}.npz")["rest"][:, 0])
+    v, f, w, m, leg = clip(v, f, BELT - 0.008 - v[:, 1], w, m, leg)
+    # The solver pinches the cloth where the legs meet. That spot is eased; the folds that run into it stay.
+    pinch = ramp(-np.abs(v[:, 0]), -0.055, -0.020) * ramp(v[:, 1], 0.80, 0.85) * ramp(-v[:, 1], -0.95, -0.90)
+    for _ in range(10):
+        v = v + pinch[:, None] * (smooth(v, f, 1) - v)
+    # The thighs leave room between them, more and more on the way down, or a bigger wearer's would grow
+    # through each other. At the top they meet in a point, as sewn legs do. Cloth that sagged past the middle
+    # goes back to its own leg: left there, it would be stretched into a web between the two.
+    gap = 0.020 * np.clip((0.865 - v[:, 1]) / 0.13, 0, 1)
+    own = np.where(leg < 0, -1, 1) * v[:, 0]
+    apart = (np.maximum(own, 0) ** 4 + gap**4) ** 0.25
+    v[:, 0] = np.where(gap > 0, np.where(leg < 0, -apart, apart), v[:, 0])
     part = Part(name, v, f, w, m, "pants")
     knee, hip, foot = (athlete.joints[f"{b}_l"] for b in ("calf", "thigh", "foot"))
     middle = lambda p: np.interp(p[:, 1], [foot[1], knee[1], hip[1]], [foot[2] - 0.01, knee[2] - 0.01, 0.0])  # noqa: E731
     return part.split("left", lambda p: p[:, 0]).split("front", lambda p: p[:, 2] - middle(p))
+
+
+def over_shoes(part, shoe, room=0.014):
+    """Lifts the hems of long pants off the shoes, which came through them at the heels and the laces."""
+    side = np.where(part.v[:, 0] < 0, -1.0, 1.0)
+    v = part.v * np.stack([side, np.ones(len(side)), np.ones(len(side))], 1)
+    _, weld = np.unique(np.round(part.v, 5), axis=0, return_inverse=True)
+    weld = weld.reshape(-1)  # patches repeat their seam vertices
+    n = smooth(shoe.n, shoe.f, 6) * [1, 0, 1] + np.maximum(smooth(shoe.n, shoe.f, 6), 0) * [0, 1, 0]
+    start, low = v.copy(), np.flatnonzero(v[:, 1] < 0.20)
+    for _ in range(12):
+        gaps = np.linalg.norm(v[low, None] - shoe.v[None], axis=2)
+        near = gaps.argmin(1)
+        out = n[near] / np.maximum(np.linalg.norm(n[near], axis=1, keepdims=True), 1e-9)
+        lack = np.clip(room - np.sum((v[low] - shoe.v[near]) * out, axis=1), 0, None) * (gaps.min(1) < 0.03)
+        moved = v - start
+        moved[low] += out * lack[:, None]
+        whole = np.zeros((weld.max() + 1, 3))
+        whole[weld] = moved
+        v = start + smooth(whole, weld[part.f], 2)[weld]
+    # The heel of the hem hangs just above the ground.
+    v[:, 1] = np.where(v[:, 1] < 0.07, 0.07 - (0.07 - v[:, 1]) * 0.043 / max(0.07 - v[:, 1].min(), 0.043), v[:, 1])
+    whole = np.zeros((weld.max() + 1, 3))
+    whole[weld] = v
+    v = np.where(v[:, 1:2] < 0.20, even_hems(whole, weld[part.f], 6)[weld], v)
+    part.v = v * np.stack([side, np.ones(len(side)), np.ones(len(side))], 1)
+    part.n = welded_normals(part.v, part.f, weld)
+
+
+def welded_normals(v, f, weld):
+    whole = np.zeros((weld.max() + 1, 3))
+    whole[weld] = v
+    return normals(whole, weld[f])[weld]
 
 
 def belt(athlete, work):

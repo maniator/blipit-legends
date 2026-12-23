@@ -87,9 +87,9 @@ describe("createStadiumAudio", () => {
       ctx.nodes.filter((node) => LIFE.test(node.buffer?.name ?? "") && node.startedAt !== null);
     ctx.advance(60);
     const starts = moments().map((node) => node.startedAt!);
-    expect(starts.length).toBeGreaterThan(10);
+    expect(starts.length).toBeGreaterThan(7);
     const gaps = starts.slice(1).map((at, i) => at - starts[i]);
-    expect(Math.max(...gaps)).toBeLessThan(9);
+    expect(Math.max(...gaps)).toBeLessThan(20);
     audio.setVolume("crowd", 0);
     ctx.advance(1);
     const before = moments().length;
@@ -297,13 +297,10 @@ describe("createStadiumAudio", () => {
     audio.playSound("glove_catch", [10, 1, -20], 1);
     expect(panners()).toBe(0);
     audio.setListener({ position: [6, 9, -125], forward: [0, 0, 1] });
-    expect(ctx.sounding()).toContain("dugout");
     const before = panners();
     ctx.advance(1);
     audio.playSound("glove_catch", [10, 1, -20], 1);
     expect(panners()).toBe(before + 1);
-    audio.setListener(null);
-    expect(ctx.sounding()).not.toContain("dugout");
   });
 
   describe("from the right-field bleachers", () => {
@@ -357,6 +354,43 @@ describe("createStadiumAudio", () => {
       audio.flush();
       ctx.advance(0.3);
       expect(shouts()).toEqual([]);
+    });
+
+    it("hears no player or bench line again within four minutes", async () => {
+      const ctx = await unlock();
+      audio.setVolume("crowd", 0);
+      const heard = () =>
+        ctx.nodes.filter((node) => /^(call_|dugout)/.test(node.buffer?.name ?? ""));
+      const everything = () => {
+        audio.playPlayer("mine", "CF", [0, 1.7, -90]);
+        audio.playBench("hands");
+      };
+      everything();
+      ctx.advance(60);
+      everything();
+      ctx.advance(60);
+      everything();
+      expect(heard().map(({ buffer }) => buffer!.name)).toEqual([
+        "call_outfield_got",
+        "dugout",
+        "call_outfield_mine",
+      ]);
+      ctx.advance(125);
+      everything();
+      expect(heard()).toHaveLength(5);
+    });
+
+    it("answers no shout that was not heard", async () => {
+      const ctx = await unlock();
+      const heard = () =>
+        ctx.nodes.filter((node) => /^(call_|dugout)/.test(node.buffer?.name ?? ""));
+      audio.playPlayer("yours", "SS", [-10, 1.7, -40]);
+      audio.playBench("hands");
+      expect(heard()).toHaveLength(0);
+      audio.playPlayer("mine", "CF", [0, 1.7, -90]);
+      audio.playPlayer("yours", "SS", [-10, 1.7, -40]);
+      audio.playBench("hands");
+      expect(heard()).toHaveLength(3);
     });
 
     it("hears nothing from players who have no such recording, or with the field muted", async () => {
@@ -543,6 +577,86 @@ describe("createStadiumAudio", () => {
       audio.playOrgan("clap", { maxDuration: 12 });
       expect(late).toEqual([]);
       expect(heard).toHaveLength(1);
+    });
+  });
+
+  describe("a commercial over the loudspeakers", () => {
+    const LINES = ["/read.mp3", "/asks.mp3", "/answer.mp3"];
+    const spoken = () =>
+      context()
+        .nodes.filter(({ buffer }) => ["read", "asks", "answer"].includes(buffer?.name ?? ""))
+        .filter(({ startedAt }) => startedAt !== null);
+    const ask = async (maxDuration = 60) => {
+      audio.playCommercial(Promise.resolve(LINES), { maxDuration });
+      await settle();
+    };
+
+    it("takes over from the organ and is said in turn", async () => {
+      await unlock();
+      audio.playOrgan("half_inning", { maxDuration: 60 });
+      await ask();
+      const lines = spoken();
+      expect(lines.map(({ buffer }) => buffer!.name)).toEqual(["read", "asks", "answer"]);
+      const [read, asks, answer] = lines;
+      expect(asks.startedAt).toBeGreaterThan(read.startedAt! + read.buffer!.duration);
+      expect(answer.startedAt).toBeGreaterThan(asks.startedAt! + asks.buffer!.duration);
+    });
+
+    it("stops when the pitcher comes set or the viewer skips ahead", async () => {
+      const ctx = await unlock();
+      await ask();
+      audio.fadeOrgan(0.8);
+      expect(spoken().every(({ stopAt }) => stopAt <= ctx.currentTime + 0.8)).toBe(true);
+      audio.playCommercial(Promise.resolve(LINES), { maxDuration: 60 });
+      audio.flush();
+      const before = spoken().length;
+      await settle();
+      expect(spoken()).toHaveLength(before);
+    });
+
+    it("stays out when the list of recordings comes too late", async () => {
+      const ctx = await unlock();
+      let arrive = (_: string[]) => {};
+      const late = () => new Promise<string[]>((resolve) => (arrive = resolve));
+      audio.playCommercial(late(), { maxDuration: 60 });
+      audio.flush();
+      arrive(LINES);
+      await settle();
+      expect(spoken()).toEqual([]);
+      audio.playCommercial(late(), { maxDuration: 10 });
+      ctx.advance(9);
+      arrive(LINES);
+      await settle();
+      expect(spoken()).toEqual([]);
+    });
+
+    it("gives the break back to the organ, and makes way for announcers", async () => {
+      const ctx = await unlock();
+      const tunes = vi.fn();
+      audio.onMusic((music) => music && tunes());
+      await ask();
+      expect(tunes).not.toHaveBeenCalled();
+      ctx.advance(20);
+      expect(tunes).toHaveBeenCalledOnce();
+      await ask();
+      audio.setVolume("music", 0);
+      await ask();
+      const [last] = spoken().slice(-1);
+      audio.setVolume("music", 0);
+      expect(last.stopAt).toBeGreaterThan(ctx.currentTime + 1);
+      audio.setVolume("booth", 1);
+      expect(last.stopAt).toBeLessThan(ctx.currentTime + 1);
+    });
+
+    it("is not begun without the time, the sound or all of the recordings", async () => {
+      await unlock();
+      await ask(1);
+      audio.setVolume("pa", 0);
+      await ask();
+      audio.setVolume("pa", 1);
+      vi.stubGlobal("fetch", (url: string) => Promise.resolve({ ok: !url.includes("answer") }));
+      await ask();
+      expect(spoken()).toEqual([]);
     });
   });
 

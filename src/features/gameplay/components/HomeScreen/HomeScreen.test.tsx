@@ -1,9 +1,12 @@
 import * as React from "react";
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { sendEvent } from "@shared/utils/analytics";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import HomeScreen from "./index";
+
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 
 describe("HomeScreen", () => {
   const noop = vi.fn();
@@ -97,6 +100,15 @@ describe("HomeScreen", () => {
     expect(onHelp).toHaveBeenCalled();
   });
 
+  it("links to the help, for search engines and for opening it in a new tab", () => {
+    const onHelp = vi.fn();
+    render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onHelp={onHelp} />);
+    const link = screen.getByRole("link", { name: "How to Play" });
+    expect(link).toHaveAttribute("href", "/help/");
+    fireEvent.click(link, { ctrlKey: true });
+    expect(onHelp).not.toHaveBeenCalled();
+  });
+
   it("does NOT show Career Stats button when onCareerStats is not provided", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
     expect(screen.queryByTestId("home-career-stats-button")).not.toBeInTheDocument();
@@ -173,49 +185,98 @@ describe("HomeScreen", () => {
     const studioLink = screen.getByRole("link", { name: "A Gumlark game" });
     expect(studioLink).toHaveAttribute("href", "https://gumlark.com/?utm_source=blipit");
     expect(studioLink).toHaveAttribute("target", "_blank");
+    expect(studioLink).toHaveAttribute("rel", "noopener noreferrer");
+    expect(sendEvent).not.toHaveBeenCalled();
+    fireEvent.click(studioLink);
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([["link_clicked", { link: "gumlark" }]]);
     expect(screen.queryByText(/created by/i)).toBeNull();
+  });
+
+  it("shows which version is running", () => {
+    render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
+    expect(screen.getByTestId("home-version")).toHaveTextContent(/^Version \S+/);
   });
 
   it("always shows the League Mode teaser", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
     expect(screen.getByTestId("league-play-teaser")).toBeInTheDocument();
-    expect(screen.getByText(/league mode/i)).toBeInTheDocument();
   });
 
-  it("shows idle league CTA with Start a Season button", () => {
-    const onStartLeague = vi.fn();
+  const coast = { id: "a", name: "Coast League", progress: "Day 3 / 14" };
+  const hill = { id: "b", name: "Hill League", progress: "The final" };
+  const showLeagues = (leagues?: React.ComponentProps<typeof HomeScreen>["leagues"]) => {
+    const calls = { onContinueSeason: vi.fn(), onOpenLeagues: vi.fn(), onStartLeague: vi.fn() };
     render(
       <HomeScreen
         onNewGame={noop}
         onLoadSaves={noop}
         onManageTeams={noop}
-        onStartLeague={onStartLeague}
+        leagues={leagues}
+        {...calls}
       />,
     );
+    return calls;
+  };
+  const leagueButtons = () =>
+    within(screen.getByTestId("league-play-teaser"))
+      .getAllByRole("button")
+      .map((button) => button.textContent?.trim());
 
-    expect(screen.getByTestId("home-browse-leagues-button")).toBeInTheDocument();
-    expect(screen.getByText("Start a Season")).toBeInTheDocument();
-    expect(screen.queryByTestId("home-continue-season-button")).not.toBeInTheDocument();
+  it("offers nothing until the leagues are read, so that nobody presses the wrong button", () => {
+    showLeagues(undefined);
+    const card = screen.getByTestId("league-play-teaser");
+    expect(card).toHaveAttribute("aria-busy", "true");
+    expect(within(card).queryByRole("button")).toBeNull();
   });
 
-  it("shows active-season CTA with Continue button + season label", () => {
-    const onContinueSeason = vi.fn();
-    render(
-      <HomeScreen
-        onNewGame={noop}
-        onLoadSaves={noop}
-        onManageTeams={noop}
-        activeSeasonId="season_1"
-        activeSeasonLabel="Spring 2026 · day 3 / 14"
-        onContinueSeason={onContinueSeason}
-      />,
-    );
+  it("has one way to a first league, over the leagues page", () => {
+    const calls = showLeagues({ inPlay: [], hasPastSeasons: false });
+    expect(leagueButtons()).toEqual(["Start a League"]);
+    fireEvent.click(screen.getByRole("button", { name: "Start a League" }));
+    expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
+    expect(calls.onStartLeague).not.toHaveBeenCalled();
+  });
 
-    expect(screen.getByText(/continue season/i)).toBeInTheDocument();
-    expect(screen.getByText("Spring 2026 · day 3 / 14")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("home-continue-season-button"));
-    expect(onContinueSeason).toHaveBeenCalled();
-    expect(screen.queryByTestId("home-browse-leagues-button")).not.toBeInTheDocument();
+  it("leads to the leagues page between seasons too, and starts a league right away", () => {
+    const calls = showLeagues({ inPlay: [], hasPastSeasons: true });
+    expect(leagueButtons()).toEqual(["Start a League", "View Leagues"]);
+    fireEvent.click(screen.getByRole("button", { name: "Start a League" }));
+    expect(calls.onStartLeague).toHaveBeenCalledOnce();
+    expect(calls.onOpenLeagues).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "View Leagues" }));
+    expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
+  });
+
+  it("continues the one league in play, and leads to the leagues page", () => {
+    const calls = showLeagues({ inPlay: [coast], hasPastSeasons: false });
+    const card = screen.getByTestId("league-play-teaser");
+    expect(card).toHaveTextContent("Coast League");
+    expect(card).toHaveTextContent("Day 3 / 14");
+    expect(leagueButtons()).toEqual(["Continue", "View Leagues"]);
+    fireEvent.click(screen.getByRole("button", { name: "Continue Coast League" }));
+    expect(calls.onContinueSeason).toHaveBeenCalledExactlyOnceWith("a");
+    fireEvent.click(screen.getByRole("button", { name: "View Leagues" }));
+    expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
+  });
+
+  it("opens any of several leagues by its name, or the page with all of them", () => {
+    const calls = showLeagues({ inPlay: [hill, coast], hasPastSeasons: true });
+    expect(leagueButtons()).toEqual([
+      "Hill League The final",
+      "Coast League Day 3 / 14",
+      "View Leagues",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: /Coast League/ }));
+    expect(calls.onContinueSeason).toHaveBeenCalledExactlyOnceWith("a");
+    fireEvent.click(screen.getByRole("button", { name: "View Leagues" }));
+    expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
+  });
+
+  it("shows three leagues at most, and then says how many there are", () => {
+    const inPlay = [hill, coast, { ...coast, id: "c" }, { ...coast, id: "d" }];
+    showLeagues({ inPlay, hasPastSeasons: true });
+    expect(screen.getAllByTestId("home-league-row")).toHaveLength(3);
+    expect(leagueButtons().at(-1)).toBe("View Leagues · 4 in play");
   });
 });
 

@@ -79,14 +79,20 @@ export type MotionName =
   | "field_catch_high"
   | "field_catch_run"
   | "field_leap"
+  | "field_layout"
+  | "field_wall_catch"
+  | "field_wall_leap"
   | "field_throw"
   | "field_toss"
+  | "field_target"
   | "field_stretch_first"
   | "field_tag"
   | "field_pivot"
   // Runner
   | "runner_lead"
   | "runner_break"
+  | "runner_tag"
+  | "runner_tag_break"
   | "slide_feet"
   | "slide_popup"
   | "slide_hook"
@@ -121,6 +127,13 @@ export type MotionName =
   // Hit by a pitch, above or below the belt
   | "bat_plunked_high"
   | "bat_plunked_low"
+  | "bat_plunked_arm"
+  | "bat_plunked_tough"
+  | "bat_plunked_stare"
+  | "bat_plunked_hop"
+  | "bat_plunked_knee"
+  | "bat_plunked_fall"
+  | "bat_plunked_fired"
   | "bat_step_in"
   | "bat_relax"
   | "bat_leave"
@@ -171,10 +184,15 @@ export type MotionName =
 
 export type MotionMarker = "release" | "contact" | "catch" | "plant" | "touch" | "call";
 
+/** Seconds in which one motion turns into the next. */
+export const BLEND_SECONDS = 0.22;
+
 export interface MotionInfo {
   /** Seconds at natural athletic speed. Looping motions report one cycle. */
   duration: number;
   loop: boolean;
+  /** Seconds that the movement goes on past its end, for whatever takes over to blend with. */
+  runsOn?: number;
   /** Motion-local times of the physical contacts that everything else synchronizes to. */
   markers: Partial<Record<MotionMarker, number>>;
 }

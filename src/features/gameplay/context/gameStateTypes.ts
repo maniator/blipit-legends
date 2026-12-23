@@ -5,7 +5,13 @@ import type { GameUmpires } from "../umpires/types";
 import type { BattedBallRecord } from "./ballInPlay/record";
 import type { Weather } from "./ballInPlay/weather";
 import type { DecisionType, OnePitchModifier } from "./decisionTypes";
-import type { ErrorEntry, PitcherLogEntry, PlayLogEntry, StrikeoutEntry } from "./gameLogTypes";
+import type {
+  ErrorEntry,
+  PitcherLogEntry,
+  PlayLine,
+  PlayLogEntry,
+  StrikeoutEntry,
+} from "./gameLogTypes";
 import type { LogAction } from "./logReducer";
 import type { PitchRecord } from "./pitchLocation/types";
 import type {
@@ -67,10 +73,14 @@ export interface State {
   suppressNextDecision: boolean; // true after an intentional walk; clears on next pitch
   pinchHitterStrategy: Strategy | null; // overrides manager strategy for one batter
   defensiveShift: boolean; // moves the infielders toward the batter's pull side
+  /** Where the new engine has the fielders wait for the pitch, metres from home; `z` is negative. */
+  fielderSpots?: Partial<Record<string, readonly [x: number, z: number]>>;
   defensiveShiftOffered: boolean; // prevents re-offering shift during the same half-inning
   batterIndex: [number, number]; // 0–8 position in the 9-batter lineup per team
   inningRuns: [number[], number[]]; // runs scored per inning index per team (sparse)
   playLog: PlayLogEntry[]; // record of every hit/walk with batter attribution
+  /** The play-by-play, one line for each play, oldest first. Absent in older saves. */
+  plays?: PlayLine[];
   strikeoutLog: StrikeoutEntry[]; // record of every strikeout with batter attribution
   outLog: StrikeoutEntry[]; // record of every at-bat without a hit (K + pop-out + groundout + FC + sac-bunt + reached on error)
   playerOverrides: [TeamCustomPlayerOverrides, TeamCustomPlayerOverrides]; // [away, home]

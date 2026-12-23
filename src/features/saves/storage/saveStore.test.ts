@@ -365,6 +365,22 @@ describe("SaveStore.updateProgress", () => {
   });
 });
 
+describe("SaveStore.storeAgain", () => {
+  it("brings back an erased save where the game is now, and can be played on", async () => {
+    const { seed, setup } = makeSetup();
+    const about = { name: "Mets vs Yankees", seed };
+    const stateSnapshot = { state: makeState(), rngState: 1 };
+    await store.storeAgain("save_1", about, 7, { setup, stateSnapshot });
+    await store.appendEvents("save_1", [{ type: "hit", at: 7, payload: {} }]);
+    await store.updateProgress("save_1", 9);
+    // Another tab may have been first, and has played on.
+    await store.storeAgain("save_1", about, 8, { setup, stateSnapshot });
+    const doc = await db.saves.findOne("save_1").exec();
+    expect(doc).toMatchObject({ name: "Mets vs Yankees", seed, progressIdx: 9 });
+    expect(await db.events.count().exec()).toBe(1);
+  });
+});
+
 describe("SaveStore.deleteSave", () => {
   it("removes the save header", async () => {
     const saveId = await store.createSave(makeSetup());
@@ -431,6 +447,7 @@ describe("SaveStore.exportRxdbSave / importRxdbSave", () => {
       { type: "strike", at: 2, payload: { swung: true } },
     ]);
     const json = await store.exportRxdbSave(saveId);
+    expect(JSON.parse(json).appVersion).toMatch(/^\d+\.\d+\.\d+$/);
     const parsed = JSON.parse(json);
     expect(parsed.version).toBe(1);
     expect(parsed.header.id).toBe(saveId);
@@ -1350,47 +1367,46 @@ describe("SaveStore.importRxdbSaveV2", () => {
     await expect(store.importRxdbSaveV2(bundle)).rejects.toThrow("corrupted");
   });
 
-  it("throws when importing active season when one already exists", async () => {
-    await db.seasons.insert({
-      id: "s_local",
-      name: "Local Season",
-      status: "active",
+  describe("a bundle with an active season, while another one is active", () => {
+    const activeSeason = (id: string, name: string, teamIds: string[]) => ({
+      id,
+      name,
+      status: "active" as const,
       createdAt: Date.now(),
-      preset: "mini",
-      seasonLength: "sprint",
-      masterSeed: "ms_local",
-      leagues: [],
+      preset: "mini" as const,
+      seasonLength: "sprint" as const,
+      masterSeed: `ms_${id}`,
+      leagues: [{ id: "lg", name: "League", teamIds, dhEnabled: true }],
       currentGameDay: 0,
       rulesetVersion: 1,
     });
+    const bundleOf = (season: object) =>
+      makeV2Bundle({
+        saves: [],
+        events: [],
+        customTeams: [],
+        seasons: [season],
+        seasonTeams: [],
+        seasonGames: [],
+        seasonPlayerState: [],
+        seasonTransactions: [],
+        gameHistory: [],
+      });
 
-    const collections = {
-      saves: [],
-      events: [],
-      customTeams: [],
-      seasons: [
-        {
-          id: "s_imported",
-          name: "Imported Season",
-          status: "active",
-          createdAt: Date.now(),
-          preset: "mini",
-          seasonLength: "sprint",
-          masterSeed: "ms_imported",
-          leagues: [],
-          currentGameDay: 0,
-          rulesetVersion: 1,
-        },
-      ],
-      seasonTeams: [],
-      seasonGames: [],
-      seasonPlayerState: [],
-      seasonTransactions: [],
-      gameHistory: [],
-    };
+    it("is refused when a team would play in both", async () => {
+      await db.seasons.insert(activeSeason("s_local", "Local League", ["ct_a", "ct_b"]));
+      const json = await bundleOf(activeSeason("s_imported", "Imported", ["ct_c", "ct_b"]));
+      await expect(store.importRxdbSaveV2(json)).rejects.toThrow('playing in "Local League"');
+      expect(await db.seasons.find().exec()).toHaveLength(1);
+    });
 
-    const json = await makeV2Bundle(collections);
-    await expect(store.importRxdbSaveV2(json)).rejects.toThrow("already have an active season");
+    it("is let in with teams of its own", async () => {
+      await db.seasons.insert(activeSeason("s_local", "Local League", ["ct_a", "ct_b"]));
+      await store.importRxdbSaveV2(
+        await bundleOf(activeSeason("s_imported", "Imported", ["ct_c", "ct_d"])),
+      );
+      expect(await db.seasons.find({ selector: { status: "active" } }).exec()).toHaveLength(2);
+    });
   });
 
   it("remaps season IDs when importing completed season with existing ID", async () => {
@@ -1514,7 +1530,7 @@ describe("SaveStore.importRxdbSaveV2", () => {
     expect(team?.name).toBe("Imported Team");
   });
 
-  it("fills in nameLowercase for custom teams from an older v2 bundle", async () => {
+  it("fills in nameLowercase and cleans the jersey of custom teams from a v2 bundle", async () => {
     const json = await makeV2Bundle({
       saves: [],
       events: [],
@@ -1525,6 +1541,7 @@ describe("SaveStore.importRxdbSaveV2", () => {
           createdAt: "2025-01-01T00:00:00.000Z",
           updatedAt: "2025-01-01T00:00:00.000Z",
           name: "Older Team",
+          jersey: { front: "bigMascot", stripes: "plaid" },
           metadata: { archived: false },
         },
       ],
@@ -1539,6 +1556,9 @@ describe("SaveStore.importRxdbSaveV2", () => {
 
     const team = await db.teams.findOne("ct_import_older").exec();
     expect(team?.nameLowercase).toBe("older team");
+    expect(team?.toJSON().jersey, "without the stripes nobody can draw").toEqual({
+      front: "bigMascot",
+    });
   });
 
   it("imports saves and events from v2 bundle", async () => {

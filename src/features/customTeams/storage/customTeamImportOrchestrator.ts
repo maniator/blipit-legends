@@ -1,4 +1,4 @@
-import { parseTeamLogo } from "@blipit/league";
+import { parseTeamJersey, parseTeamLogo } from "@blipit/league";
 import { appLog } from "@shared/utils/logger";
 import { parseTeamColors } from "@shared/utils/teamColors";
 
@@ -113,15 +113,22 @@ export async function orchestrateTeamImport(
   team: TeamWithRoster,
   rosterSchemaVersion: number,
 ): Promise<void> {
-  const { colors: importedColors, logo: importedLogo, ...withoutLooks } = team;
+  const {
+    colors: importedColors,
+    logo: importedLogo,
+    jersey: importedJersey,
+    ...withoutLooks
+  } = team;
   const colors = parseTeamColors(importedColors);
   const logo = parseTeamLogo(importedLogo);
+  const jersey = parseTeamJersey(importedJersey);
   const teamDoc: TeamWithRoster = {
     // Older export files have no `nameLowercase`; without it the team is hidden from lists.
     ...withNameLowercase(withoutLooks),
     // Colors that can't be read are left out, so the team wears its automatic ones.
     ...(colors && { colors }),
     ...(logo && { logo }),
+    ...(jersey && { jersey }),
     roster: { schemaVersion: rosterSchemaVersion, lineup: [], bench: [], pitchers: [] },
   };
   await db.teams.upsert(teamDoc);
@@ -246,9 +253,11 @@ export async function importPlayerIntoTeam(
   });
 
   const saved = await db.players.findOne(playerToInsert.id).exec();
+  const savedTeam = await db.teams.findOne(targetTeamId).exec();
   return {
     status: "success",
     finalLocalId: playerToInsert.id,
     jerseyNumber: saved?.jerseyNumber ?? undefined,
+    updatedAt: savedTeam?.updatedAt,
   };
 }

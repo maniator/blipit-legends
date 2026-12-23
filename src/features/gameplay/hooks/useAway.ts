@@ -9,6 +9,8 @@ const subscribe = (onChange: () => void) => {
   };
 };
 const outOfView = () => document.hidden && !document.pictureInPictureElement;
+/** Nobody can see the game at this moment. For pausing it, use `useAway`, which waits a little. */
+export const useOutOfView = (): boolean => React.useSyncExternalStore(subscribe, outOfView);
 
 /**
  * A browser that opens Picture-in-Picture by itself does so just after the page is hidden, and
@@ -18,7 +20,7 @@ export const AWAY_AFTER_MS = 1000;
 
 /** Nobody can see the game: its page is hidden and no Picture-in-Picture window shows it. */
 export const useAway = (): boolean => {
-  const unseen = React.useSyncExternalStore(subscribe, outOfView);
+  const unseen = useOutOfView();
   const [settled, setSettled] = React.useState(false);
   React.useEffect(() => {
     if (!unseen) return;

@@ -6,15 +6,19 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { addUmpires, assemble } from "./assemble";
 import { awardFirst, playFoul, playTaken } from "./atBatEnd";
 import { fillBench } from "./bench";
+import { withBenchCall } from "./benchCalls";
 import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
 import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
 import { keepCoaches, postCoaches } from "./coaches";
-import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
+import { directBuildUp, directContact, directResult, showFeeling, talkUntil } from "./direction";
 import { withFieldCalls } from "./fieldCalls";
+import { gotAwayOf, playGotAway, wildStealOf } from "./gotAway";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
+import { keepApart } from "./keepApart";
+import type { SavedPlayerLooks } from "./physique";
 import type { Delivery } from "./pitchSequence";
 import { deliver, returnToPitcher, swingAsRecorded, swingAt } from "./pitchSequence";
 import { recordedPitchOf } from "./recordedPitch";
@@ -23,16 +27,19 @@ import { significanceOf } from "./significance";
 import { skipsAhead } from "./skipsAhead";
 import type { Stage } from "./stage";
 import { playSteal } from "./steal";
+import { playAsRecorded, recordedPlayOf } from "./trackPlay";
 import { makeRoom, standDown, watchPlay } from "./watching";
 
 export interface BuildOptions {
   /** Where the previous script left everyone; null when the broadcast joins the game here. */
   stage: Stage | null;
   pacing: Exclude<Pacing, "instant">;
-  /** Somebody watches from the stands, so the dugouts and bullpens are in view the whole time. */
+  /** Somebody watches from the stands, who can hear the bullpens and look at them any time. */
   fromStands?: boolean;
   /** Who may relieve whom, for the bullpens. */
   plans?: PitchingPlans;
+  /** How the players look, where that is saved. */
+  saved?: SavedPlayerLooks;
 }
 
 /** How long the picture stays on the play once it is over. */
@@ -60,8 +67,8 @@ const keyOf = (event: PlayEvent): string => {
 const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const { stage, pacing, fromStands = false, plans } = options;
   const pens = (seconds: number) => ({ stage, plans, seconds, fromStands });
-  const bench = (over: number) => ({ stage, throughout: fromStands ? over : null });
-  const draft = new ScriptDraft(event.before);
+  const bench = (seconds: number) => ({ stage, seconds, fromStands });
+  const draft = new ScriptDraft(event.before, options.saved);
   draft.significance = significanceOf(event);
 
   if (event.kind !== "pitch" && event.kind !== "steal") {
@@ -83,8 +90,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
     if (event.kind === "session") draft.shot({ t: 0, kind: "overview", subject: null });
     directResult(draft, event, pacing);
     fillPens(draft, event, pens(seconds));
-    const fromBench = event.kind === "pinch_hitter" || event.kind === "pinch_runner";
-    if (fromStands || fromBench) fillBench(draft, event, bench(seconds));
+    fillBench(draft, event, bench(seconds));
     return draft.finish(event, seconds);
   }
 
@@ -101,7 +107,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
     postCoaches(draft, event, { ...assembly, stage, edits, contactAt: null, over: end });
     directResult(draft, event, pacing);
     fillPens(draft, event, pens(end));
-    if (fromStands) fillBench(draft, event, bench(end));
+    fillBench(draft, event, bench(end));
     return draft.finish(event, end);
   }
 
@@ -121,6 +127,9 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
     over += draft.significance >= 0.4 ? BIG_TAIL[pacing] : TAIL[pacing];
   }
   if (pacing !== "fast") over = Math.max(over, showFeeling(draft, event, pacing));
+  const talk = talkUntil(draft, event, pacing);
+  const talksOn = talk > over;
+  if (talksOn) over = talk;
   const contactAt = event.kind === "pitch" && event.outcome === "in_play" ? delivery.cross : null;
   // Before a celebration is planned, so that nobody runs through them.
   postCoaches(draft, event, { ...assembly, stage, edits, contactAt, over: deadAt });
@@ -131,6 +140,8 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const relaxed = decided ? Math.min(deadAt, draft.revealAt + 0.5) : deadAt;
   if (contactAt !== null) watchPlay(draft, { contactAt, until: relaxed });
   standDown(draft, relaxed);
+  // The longer everybody stays in the picture, the more of them cross on the way back.
+  if (talksOn) keepApart(draft.actors.values(), { since: deadAt, until: over });
   if (event.kind === "pitch" && event.result === "homerun" && !event.endsGame)
     makeRoom(draft, { since: draft.revealAt, until: over });
   const duration = over + (settled ? 0.2 : 0);
@@ -139,7 +150,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   draft.quiet.push([relaxed, duration]);
   const script = draft.finish(event, duration);
   // At high speed a shout would still be going on in the next play.
-  return pacing === "fast" ? script : withFieldCalls(script);
+  return pacing === "fast" ? script : withBenchCall(withFieldCalls(script));
 };
 
 /** Turns one typed event into the complete, synchronized picture of it. Pure. */
@@ -159,8 +170,15 @@ const act = (
     hurried: boolean;
   },
 ): number => {
-  if (event.kind === "steal") return playSteal(draft, event, context);
+  if (event.kind === "steal") {
+    const wild = wildStealOf(event);
+    return wild
+      ? playGotAway(draft, event, { ...context, away: wild })
+      : playSteal(draft, event, context);
+  }
   if (event.outcome === "foul") return playFoul(draft, event, context);
+  const away = gotAwayOf(event);
+  if (away) return playGotAway(draft, event, { ...context, away });
   if (event.outcome !== "in_play") return playTaken(draft, event, context);
   const recorded = recordedPitchOf(event);
   if (recorded) swingAsRecorded(draft, context.delivery, recorded);
@@ -169,7 +187,10 @@ const act = (
       motion: event.contact === "bunt" ? "bat_bunt" : "bat_swing",
       loft: LOFT[event.contact ?? "bunt"],
     });
-  const over = playBall(draft, event, context);
+  const play = recordedPlayOf(event);
+  const over = play
+    ? playAsRecorded(draft, event, { ...context, play })
+    : playBall(draft, event, context);
   const { delivery, vary, pacing } = context;
   directContact(draft, event, { contactAt: delivery.cross, vary, pacing });
   return over;

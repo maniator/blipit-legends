@@ -1,6 +1,6 @@
 import { mq } from "@shared/utils/mediaQueries";
 import type * as React from "react";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 export const HomeContainer = styled.div`
   display: flex;
@@ -9,7 +9,7 @@ export const HomeContainer = styled.div`
   justify-content: center;
   min-height: 100dvh;
   padding: ${({ theme }) => theme.spacing.xxxl} ${({ theme }) => theme.spacing.xxl}
-    calc(${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomBar});
+    calc(${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomRoom});
   gap: ${({ theme }) => theme.spacing.lg};
 
   /* Compact layout for short non-mobile viewports (e.g. 1280×720) so more
@@ -17,7 +17,7 @@ export const HomeContainer = styled.div`
   ${mq.shortNotMobile} {
     padding-top: ${({ theme }) => theme.spacing.xs};
     padding-bottom: calc(
-      ${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomBar}
+      ${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomRoom}
     );
     gap: ${({ theme }) => theme.spacing.md};
   }
@@ -26,6 +26,7 @@ export const HomeContainer = styled.div`
     justify-content: flex-start;
     max-height: 100dvh;
     overflow-y: auto;
+    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     -webkit-overflow-scrolling: touch;
     gap: ${({ theme }) => theme.spacing.md};
 
@@ -134,7 +135,7 @@ export const SecondaryBtn = styled.button`
   }
 `;
 
-export const SecondaryQuietBtn = styled(SecondaryBtn)`
+const SecondaryQuietBtn = styled(SecondaryBtn)`
   color: ${({ theme }) => theme.colors.textSecondaryLink};
   border-color: ${({ theme }) => theme.colors.borderPanel};
   background: ${({ theme }) => theme.colors.bgSubtle};
@@ -157,6 +158,7 @@ export const QuietLinkBtn = styled(SecondaryQuietBtn).attrs({ as: "a" })<
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0.25em;
   text-decoration: none;
 `;
 
@@ -179,7 +181,7 @@ export const LeagueTeaserBox = styled.div`
 `;
 
 /** Small muted label that visually groups the exhibition buttons below the league card. */
-export const SectionLabel = styled.p`
+export const SectionLabel = styled.h2`
   color: ${({ theme }) => theme.colors.textSubdued};
   font-size: ${({ theme }) => theme.fontSizes.sub};
   font-weight: 600;
@@ -190,7 +192,8 @@ export const SectionLabel = styled.p`
   text-align: left;
 `;
 
-export const LeagueTeaserTitle = styled.p`
+export const LeagueTeaserTitle = styled.h2`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textAccent};
   font-size: ${({ theme }) => theme.fontSizes.subLg};
   font-weight: 600;
@@ -205,6 +208,71 @@ export const LeagueTeaserSub = styled.p`
   line-height: 1.4;
 `;
 
+/** The room that a league with its two buttons takes. */
+export const LeaguePlaceholder = styled.div`
+  height: 166px;
+`;
+
+/** The league card's buttons, one under the other. */
+export const LeagueButtons = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin-top: ${({ theme }) => theme.spacing.md};
+`;
+
+/** The leagues in play, when there are several, and the way to all of them. */
+export const LeagueRows = styled.ul`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin: ${({ theme }) => theme.spacing.sm} 0 0;
+  padding: 0;
+  list-style: none;
+`;
+
+const leagueRow = css`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.md};
+  width: 100%;
+  min-height: ${({ theme }) => theme.sizes.btnXxl};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.s14};
+  text-align: left;
+`;
+
+/** The league played last stands out. */
+export const FirstLeagueRowBtn = styled(PrimaryBtn)`
+  ${leagueRow}
+`;
+
+export const LeagueRowBtn = styled(SecondaryBtn)`
+  ${leagueRow}
+`;
+
+export const LeagueRowText = styled.span`
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+`;
+
+export const LeagueRowName = styled.span`
+  display: block;
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  font-weight: 600;
+`;
+
+export const LeagueRowDay = styled.span`
+  display: block;
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+  font-weight: 400;
+`;
+
+export const AllLeaguesBtn = styled(SecondaryBtn)`
+  width: 100%;
+`;
+
 export const Attribution = styled.p`
   margin: ${({ theme }) => theme.spacing.sm} 0 0;
   color: ${({ theme }) => theme.colors.textMuted};
@@ -213,8 +281,17 @@ export const Attribution = styled.p`
 `;
 
 export const AttributionLink = styled.a`
+  position: relative;
   color: ${({ theme }) => theme.colors.textLink};
   text-underline-offset: 2px;
+
+  /* A finger needs 44px. Less of it below, where the recording line has its own button. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -${({ theme }) => theme.spacing.lg} -${({ theme }) => theme.spacing.md};
+    bottom: -${({ theme }) => theme.spacing.md};
+  }
 
   &:hover {
     color: ${({ theme }) => theme.colors.textSecondaryLink};
@@ -224,5 +301,26 @@ export const AttributionLink = styled.a`
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
     outline-offset: 2px;
     border-radius: ${({ theme }) => theme.radii.sm};
+  }
+`;
+
+/** The version number, and beside it the way back to an update that was put off. */
+export const VersionRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+`;
+
+export const VersionLink = styled(AttributionLink)`
+  display: inline-flex;
+  align-items: center;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+
+  /* Its own box is tall enough for a finger. */
+  &::before {
+    content: none;
   }
 `;

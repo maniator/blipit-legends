@@ -95,6 +95,39 @@ describe("the logo in the team editor", () => {
     expect(updateTeam).toHaveBeenCalledWith("ct_a", { logo: null });
   });
 
+  it("saves taking the logo off the uniforms, and keeps the picked mascot", async () => {
+    show({ ...team, logo: { mascot: "fox" } });
+    const worn = screen.getByLabelText<HTMLInputElement>(/caps and sleeves in 3D/);
+    expect(worn.checked).toBe(true);
+    fireEvent.click(worn);
+    await save();
+    const logo = { mascot: "fox", hiddenOnUniforms: true };
+    expect(updateTeam).toHaveBeenCalledWith("ct_a", { logo });
+  });
+
+  it("goes back to the mascot from the name without putting it on the uniforms", async () => {
+    show({ ...team, logo: { mascot: "fox", hiddenOnUniforms: true } });
+    expect(screen.getByTestId<HTMLInputElement>("logo-on-uniforms").checked).toBe(false);
+    fireEvent.click(screen.getByTestId("mascot-from-name"));
+    await save();
+    expect(updateTeam).toHaveBeenCalledWith("ct_a", { logo: { hiddenOnUniforms: true } });
+  });
+
+  it("saves putting the logo back on the uniforms", async () => {
+    show({ ...team, logo: { hiddenOnUniforms: true } });
+    fireEvent.click(screen.getByTestId("logo-on-uniforms"));
+    await save();
+    expect(updateTeam).toHaveBeenCalledWith("ct_a", { logo: null });
+  });
+
+  it("shows plain uniforms on the 3D players while the logo is off", async () => {
+    show(team);
+    fireEvent.click(screen.getByTestId("uniform-3d-toggle"));
+    fireEvent.click(screen.getByTestId("logo-on-uniforms"));
+    const shown = JSON.parse((await screen.findByTestId("uniform-model")).textContent!);
+    expect(shown.logo.logo).toEqual({ hiddenOnUniforms: true });
+  });
+
   it("saves a new team with its mascot", async () => {
     show();
     fireEvent.click(screen.getByTestId("custom-team-regenerate-defaults-button"));

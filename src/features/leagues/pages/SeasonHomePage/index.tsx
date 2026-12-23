@@ -3,9 +3,10 @@ import * as React from "react";
 import { divisionsOf, hasPlayoffs } from "@blipit/league";
 import { advanceSeason, simulateGame, simulateNextDay } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord } from "@feat/league/storage/types";
+import AbandonedSeason from "@feat/leagues/components/AbandonedSeason";
 import LeagueChampions from "@feat/leagues/components/LeagueChampions";
 import NextSeasonButton from "@feat/leagues/components/NextSeasonButton";
-import { NextSteps } from "@feat/leagues/components/NextSeasonButton/styles";
+import { NextSteps, StepLink } from "@feat/leagues/components/NextSeasonButton/styles";
 import Playoffs from "@feat/leagues/components/Playoffs";
 import SeasonRecap from "@feat/leagues/components/SeasonRecap";
 import SeasonStandings from "@feat/leagues/components/SeasonStandings";
@@ -14,10 +15,12 @@ import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/S
 import { usePlayoffs } from "@feat/leagues/hooks/usePlayoffs";
 import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { leagueWayBack } from "@feat/leagues/utils/leagueWayBack";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { playoffsWord } from "@feat/leagues/utils/playoffNames";
 import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
+import { problemText } from "@feat/space/problemText";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -54,6 +57,7 @@ import {
 
 const SeasonHomePageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
+  const [back] = React.useState(leagueWayBack);
   const { seasonId } = useParams<{ seasonId: string }>();
   const { season, seasonTeams, loading } = useSeasonContext();
   const series = usePlayoffs(season);
@@ -95,8 +99,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         await simulateNextDay(seasonId);
       }
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Unable to simulate games. Please try again.";
+      const msg = problemText(err, "Unable to simulate games. Please try again.");
       appLog.error("[SeasonHomePage] simulate error:", err);
       setSimError(msg);
     } finally {
@@ -146,8 +149,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         setNextGameId(null);
       }
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Unable to auto-simulate game. Please try again.";
+      const msg = problemText(err, "Unable to auto-simulate game. Please try again.");
       appLog.error("[SeasonHomePage] auto-sim game error:", err);
       setSimError(msg);
     } finally {
@@ -183,8 +185,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     return (
       <PageContainer data-testid="season-home">
         <PageHeader>
-          <BackBtn type="button" onClick={() => navigate("/leagues")} aria-label="Back to leagues">
-            ← Leagues
+          <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
+            {back.text}
           </BackBtn>
         </PageHeader>
         <EmptyState title="Loading…" body="Loading season data." />
@@ -196,8 +198,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     return (
       <PageContainer data-testid="season-home">
         <PageHeader>
-          <BackBtn type="button" onClick={() => navigate("/leagues")} aria-label="Back to leagues">
-            ← Leagues
+          <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
+            {back.text}
           </BackBtn>
         </PageHeader>
         <EmptyState title="Season not found" body="This season does not exist." />
@@ -230,8 +232,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   return (
     <PageContainer data-testid="season-home">
       <PageHeader>
-        <BackBtn type="button" onClick={() => navigate("/leagues")} aria-label="Back to leagues">
-          ← Leagues
+        <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
+          {back.text}
         </BackBtn>
       </PageHeader>
 
@@ -256,14 +258,23 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
             disabled={simulating || launchingGame || skippingAhead}
           />
 
-          <SeasonMeta>
-            <GameDayRow>{playoffs ?? `Day ${day} / ${totalDays}`}</GameDayRow>
-            <SeasonProgress
-              value={day}
-              max={totalDays}
-              aria-label={`Season progress: day ${day} of ${totalDays}`}
-            />
-          </SeasonMeta>
+          {season.status === "abandoned" ? (
+            <AbandonedSeason season={season}>
+              <NextSteps>
+                <NextSeasonButton season={season} />
+                <StepLink to="/leagues/new">Start a new league</StepLink>
+              </NextSteps>
+            </AbandonedSeason>
+          ) : (
+            <SeasonMeta>
+              <GameDayRow>{playoffs ?? `Day ${day} / ${totalDays}`}</GameDayRow>
+              <SeasonProgress
+                value={day}
+                max={totalDays}
+                aria-label={`Season progress: day ${day} of ${totalDays}`}
+              />
+            </SeasonMeta>
+          )}
 
           {hasPlayoffsBegun && (
             <Playoffs
@@ -276,12 +287,6 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
           {!hasDivisions && standings}
         </>
-      )}
-
-      {season.status === "abandoned" && (
-        <NextSteps>
-          <NextSeasonButton season={season} />
-        </NextSteps>
       )}
 
       {season.status === "active" && !hasPlayoffsBegun && (

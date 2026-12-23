@@ -8,7 +8,7 @@
  */
 export class CustomTeamLockedError extends Error {
   constructor(readonly teamId: string) {
-    super("This team is playing in your active season. Finish or abandon the season first.");
+    super("This team is playing in a league right now. Finish or abandon that season first.");
     this.name = "CustomTeamLockedError";
   }
 }

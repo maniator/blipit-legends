@@ -1,3 +1,4 @@
+import { playerLooks } from "@blipit/league";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -8,7 +9,7 @@ import { makePlayer, makeTeam } from "@test/helpers/customTeams";
 import { useSavedLooks } from "./useSavedLooks";
 
 vi.mock("@feat/customTeams/storage/customTeamStore", () => ({
-  CustomTeamStore: { getCustomTeam: vi.fn() },
+  CustomTeamStore: { getCustomTeam: vi.fn(), listPlayerLooks: vi.fn() },
 }));
 const get = vi.mocked(CustomTeamStore.getCustomTeam);
 const save = (...teams: TeamWithRoster[]) =>
@@ -74,4 +75,43 @@ it("has a different number for everyone on the roster, saved ones first", async 
   const { result } = renderHook(() => useSavedLooks(["ct_a", "ct_b"]));
   await waitFor(() => expect(result.current?.ct_a.numbers?.b2).toBe(42));
   expect(new Set(Object.values(result.current!.ct_a.numbers!)).size).toBe(3);
+});
+
+it("finds how the players look, and leaves out looks that can't be read", async () => {
+  const lineup = [makePlayer({ id: "pl_a" }), makePlayer({ id: "pl_b" })];
+  const looks = playerLooks("ct_a", { hitters: lineup, pitchers: [] });
+  const [seen, broken] = [looks.get("pl_a")!, { ...looks.get("pl_b")!, face: "nobody" }];
+  const roster = {
+    schemaVersion: 1,
+    lineup: [
+      { ...lineup[0], look: seen },
+      { ...lineup[1], look: broken },
+    ],
+    pitchers: [],
+  };
+  save(makeTeam({ id: "ct_a", roster }));
+  const { result } = renderHook(() => useSavedLooks(["ct_a", "ct_b"]));
+  await waitFor(() => expect(result.current?.ct_a.players).toEqual({ pl_a: seen }));
+});
+
+it("finds how players look who are in the game but have left the team", async () => {
+  const [stays, left] = [makePlayer({ id: "pl_a" }), makePlayer({ id: "pl_b" })];
+  const looks = playerLooks("ct_a", { hitters: [stays, left], pitchers: [] });
+  const roster = {
+    schemaVersion: 1,
+    lineup: [{ ...stays, look: looks.get("pl_a") }],
+    pitchers: [],
+  };
+  save(makeTeam({ id: "ct_a", roster }));
+  const find = vi.mocked(CustomTeamStore.listPlayerLooks);
+  find.mockImplementation(async (ids) =>
+    Object.fromEntries(ids.map((id) => [id, looks.get("pl_b")!])),
+  );
+  const { result } = renderHook(() =>
+    useSavedLooks(["ct_a", "ct_gone"], [["pl_a", "pl_b"], ["pl_c"]]),
+  );
+  await waitFor(() => expect(result.current?.ct_a.players).toEqual(Object.fromEntries(looks)));
+  expect(find).toHaveBeenCalledWith(["pl_b"]);
+  // A deleted team's players may be on another team by now.
+  expect(result.current?.ct_gone).toEqual({ players: { pl_c: looks.get("pl_b") } });
 });

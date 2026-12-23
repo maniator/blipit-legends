@@ -1,7 +1,7 @@
 import { openSaved, type Running, SAVE_FORMAT, type SavedGame, saveGame } from "@blipit/engine";
 import { claimGame, type GameClaim } from "@feat/engineGames/storage/claimGame";
 import { EngineGameStore } from "@feat/engineGames/storage/engineGameStore";
-import { createGameSaver } from "@feat/engineGames/storage/gameSaver";
+import { createGameSaver, type GameSaver } from "@feat/engineGames/storage/gameSaver";
 import type { EngineGameApp } from "@feat/engineGames/storage/types";
 import type {
   GameKeeper,
@@ -18,6 +18,18 @@ import type { Session } from "./sessionType";
 
 /** Settles once the games that this tab has left are stored and can be claimed again. */
 let lettingGo: Promise<unknown> = Promise.resolve();
+
+/** Games that were left and could not be stored yet. They are still tried for a while. */
+const leftUnstored = new Map<string, GameSaver>();
+
+/** Whoever opens such a game again gets its last position, and is the only one to store it. */
+const finishLeft = async (id: string): Promise<void> => {
+  const saver = leftUnstored.get(id);
+  if (!saver) return;
+  leftUnstored.delete(id);
+  await saver.flush();
+  await saver.drop();
+};
 
 const exists = async (id: string): Promise<boolean> =>
   (await EngineGameStore.read(id)) !== undefined;
@@ -90,7 +102,10 @@ const makeKeeper = ({ id, claim, onSaving, begin }: KeeperOptions): GameKeeper =
         engineGame: { game: saveGame(running), stored: isStored, name, createdAt },
       };
     },
-    stop: () => letGo(saver.stop),
+    stop: () =>
+      letGo(async () => {
+        if (!(await saver.stop())) leftUnstored.set(id, saver);
+      }),
     drop: () => letGo(saver.drop),
     settle: async () => {
       await letGo(saver.stop);
@@ -190,6 +205,7 @@ const open = async (
 
 export const openStored: NewEngine["open"] = async (save, onSaving) => {
   await lettingGo;
+  await finishLeft(save.id);
   let claim: GameClaim | null = null;
   try {
     claim = await claimGame(save.id);

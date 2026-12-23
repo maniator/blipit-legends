@@ -14,7 +14,7 @@ import type { PlayerRecord, TeamRecord } from "./types";
 export const FREE_AGENT_TEAM_ID = "team_free_agents";
 
 const teamsSchemaV1: RxJsonSchema<TeamRecord> = {
-  version: 4,
+  version: 6,
   primaryKey: "id",
   type: "object",
   properties: {
@@ -37,10 +37,21 @@ const teamsSchemaV1: RxJsonSchema<TeamRecord> = {
         secondary: { type: "string", maxLength: 7 },
       },
     },
-    /** Picked logo. Absent while the team's name decides its mascot. */
+    /** Chosen logo. Absent while the name decides the mascot and uniforms show it. */
     logo: {
       type: "object",
-      properties: { mascot: { type: "string", maxLength: 32 } },
+      properties: {
+        mascot: { type: "string", maxLength: 32 },
+        hiddenOnUniforms: { type: "boolean" },
+      },
+    },
+    /** What was picked for the jerseys. Absent while all of it is automatic. */
+    jersey: {
+      type: "object",
+      properties: {
+        front: { type: "string", maxLength: 32 },
+        stripes: { type: "string", maxLength: 32 },
+      },
     },
     metadata: { type: "object", additionalProperties: true },
     statsProfile: { type: "string", maxLength: 64 },
@@ -72,7 +83,7 @@ const teamsSchemaV1: RxJsonSchema<TeamRecord> = {
   indexes: ["updatedAt", "nameLowercase"],
 };
 
-/** Collection config for the `teams` collection. Includes v0 → v4 migrations. */
+/** Collection config for the `teams` collection. Includes v0 → v6 migrations. */
 export const teamsV1CollectionConfig = {
   schema: teamsSchemaV1,
   migrationStrategies: {
@@ -98,11 +109,15 @@ export const teamsV1CollectionConfig = {
     3: (oldDoc: Record<string, unknown>) => oldDoc,
     // v3 → v4: adds optional logo. Without one the team's name decides, so nothing to fill in.
     4: (oldDoc: Record<string, unknown>) => oldDoc,
+    // v4 → v5: adds optional logo.hiddenOnUniforms. Older teams wear their logo.
+    5: (oldDoc: Record<string, unknown>) => oldDoc,
+    // v5 → v6: adds optional jersey. Without one it is automatic, so nothing to fill in.
+    6: (oldDoc: Record<string, unknown>) => oldDoc,
   },
 };
 
 const playersSchemaV1: RxJsonSchema<PlayerRecord> = {
-  version: 0,
+  version: 1,
   primaryKey: "id",
   type: "object",
   properties: {
@@ -123,6 +138,8 @@ const playersSchemaV1: RxJsonSchema<PlayerRecord> = {
     isBenchEligible: { type: "boolean" },
     isPitcherEligible: { type: "boolean" },
     jerseyNumber: { type: ["number", "null"] },
+    /** Face, body and kit. Filled in at startup for players from before looks were saved. */
+    look: { type: "object", additionalProperties: true },
     pitchingRole: { type: "string" },
     /**
      * Persistent FNV-1a content fingerprint stored in the DB.
@@ -151,7 +168,11 @@ const playersSchemaV1: RxJsonSchema<PlayerRecord> = {
   indexes: ["teamId"],
 };
 
-/** v1 collection config for the `players` collection. No migration strategies. */
+/** Collection config for the `players` collection. Includes the v0 → v1 migration. */
 export const playersV1CollectionConfig = {
   schema: playersSchemaV1,
+  migrationStrategies: {
+    // v0 → v1: adds optional look. It depends on teammates, so `fillLooks` adds it at startup.
+    1: (oldDoc: Record<string, unknown>) => oldDoc,
+  },
 };

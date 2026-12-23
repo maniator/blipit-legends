@@ -114,6 +114,8 @@ export interface ProgressSummary {
 export type RxdbExportedSave =
   | {
       version: 1;
+      /** The release that wrote the file, to help with a report. Nothing depends on it. */
+      appVersion?: string;
       header: SaveRecord;
       events: EventRecord[];
       /** FNV-1a 32-bit signature of RXDB_EXPORT_KEY + JSON.stringify({header, events}) */

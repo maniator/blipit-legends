@@ -2,12 +2,15 @@
 
 import { BOOTH_CACHE, CODE_CACHE, MEDIA_CACHE } from "@feat/broadcast/offline/cacheNames";
 import { neverAPage } from "@feat/broadcast/offline/isPage";
+import { WHATS_NEW } from "@feat/help/helpAddress";
 import { isGamePath } from "@shared/utils/gamePath";
 import { createLogger } from "@shared/utils/logger";
+import { NOT_PAGES } from "@shared/utils/notPages";
 import { clientsClaim } from "workbox-core";
 import {
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
+  matchPrecache,
   precacheAndRoute,
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
@@ -18,16 +21,6 @@ declare const self: ServiceWorkerGlobalScope & {
 };
 
 const log = createLogger("SW");
-
-const THEME_CACHE = "ballgame-main-theme";
-/** Workbox plugin: saving a file drops every other file in its cache. */
-const onlyNewest = {
-  cacheDidUpdate: async ({ cacheName, request }: { cacheName: string; request: Request }) => {
-    const cache = await caches.open(cacheName);
-    const old = (await cache.keys()).filter((kept) => kept.url !== request.url);
-    await Promise.all(old.map((kept) => cache.delete(kept)));
-  },
-};
 
 // ---------------------------------------------------------------------------
 // SKIP_WAITING prompt — the client sends this when the user clicks "Reload" in
@@ -41,6 +34,21 @@ self.addEventListener("message", (event) => {
     me.waitUntil(self.skipWaiting());
   }
 });
+
+// ---------------------------------------------------------------------------
+// "What's new" in the help comes from the server when there is a connection: the
+// notice of a new version links to it, and the copy saved here is from the old one.
+// ---------------------------------------------------------------------------
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && url.pathname === WHATS_NEW,
+  async ({ request }) => {
+    const saved = () => matchPrecache(`${WHATS_NEW}index.html`);
+    const online = await fetch(request, { signal: AbortSignal.timeout(4000) }).catch(
+      () => undefined,
+    );
+    return (online?.ok ? online : await saved()) ?? Response.error();
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Precache all build output entries injected by vite-plugin-pwa and wire up
@@ -63,10 +71,7 @@ cleanupOutdatedCaches();
 // SPA navigation fallback — serve the precached index.html for every
 // same-origin navigation request so client-side routes work while offline.
 // ---------------------------------------------------------------------------
-// License texts opened from the credits page are files, not pages of the app.
-registerRoute(
-  new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: [/^\/broadcast\//] }),
-);
+registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: NOT_PAGES }));
 
 // ---------------------------------------------------------------------------
 // 3D Broadcast — too large to install for people who never open it, so whatever
@@ -117,13 +122,11 @@ registerRoute(
 );
 
 // ---------------------------------------------------------------------------
-// Main theme — kept from the first time it loads through here (usually the second visit), so it
-// also plays offline. Its name changes with its content, and only the newest one stays. Muted visitors never download it.
+// The main theme is left alone on purpose: homeTheme.ts keeps it. When it came through here, Safari's
+// engine on a slow machine sometimes held up the next page for 70 seconds after a page was left:
+// 5 times in about 800 loads, and never in about 1,000 with the theme kept by the page, muted, or
+// without this worker.
 // ---------------------------------------------------------------------------
-registerRoute(
-  ({ url, sameOrigin }) => sameOrigin && /\/assets\/main-theme-[^/]+\.mp3$/.test(url.pathname),
-  new CacheFirst({ cacheName: THEME_CACHE, plugins: [neverAPage, onlyNewest] }),
-);
 
 // Take immediate control of all open tabs on first install.
 clientsClaim();

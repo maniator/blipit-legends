@@ -35,6 +35,8 @@ vi.mock("@storage/db", async (importOriginal) => {
 
 const SEASON = "s_1";
 const FINAL = [1, 2, 3].map((number) => `${SEASON}:final:${number}`);
+/** Enough for a whole game on a busy computer. */
+const GAME_MS = 20_000;
 const TEAMS = ["Owls", "Foxes", "Crows", "Larks"];
 /** The Owls finish first and the Foxes second. */
 const LAST_DAY = 13;
@@ -168,7 +170,9 @@ describe("the final of a season", () => {
     for (let played = 1; (await readSeason()).status === "active"; played++) {
       expect(played).toBeLessThanOrEqual(3);
       fireEvent.click(await card.findByTestId("simulate-playoff-game"));
-      await waitFor(async () => expect(await statusOf(FINAL[played - 1])).toBe("completed"));
+      await waitFor(async () => expect(await statusOf(FINAL[played - 1])).toBe("completed"), {
+        timeout: GAME_MS,
+      });
       // The last game brings the look back on the season, with a card of its own.
       await screen.findByRole("link", { name: new RegExp(`^Game ${played}:`) });
     }
@@ -187,7 +191,7 @@ describe("the final of a season", () => {
     const mvp = await card.findByTestId("final-mvp");
     expect(within(mvp).getByRole("link")).toHaveTextContent(championTeamId!);
     expect(card.queryByTestId("simulate-playoff-game")).not.toBeInTheDocument();
-  });
+  }, 90_000);
 
   it("adds the third game only when each team has won one", async () => {
     await startSeason(null);
@@ -241,10 +245,10 @@ describe("the final of a season", () => {
 
     confirm.mockReturnValue(true);
     fireEvent.click(screen.getByTestId("simulate-playoff-game"));
-    const result = await screen.findByRole("link", { name: /^Game 1:/ });
+    const result = await screen.findByRole("link", { name: /^Game 1:/ }, { timeout: GAME_MS });
     await waitFor(() => expect(result).toHaveFocus());
     vi.unstubAllGlobals();
-  });
+  }, 90_000);
 
   it("is added by Advance Season when the app was closed before that happened", async () => {
     await startSeason("Foxes");
@@ -353,6 +357,33 @@ describe("the final of a season", () => {
     expect(await readSeason()).toMatchObject({ status: "complete" });
   });
 
+  it("goes on next to a league with other teams, and not when its own teams play elsewhere", async () => {
+    await startSeason(null);
+    await playRegularSeason();
+    const season = await readSeason();
+    const endTooEarly = () =>
+      db.seasons
+        .findOne(SEASON)
+        .patch({ status: "complete", completedAt: 5, championTeamId: "Owls" });
+    const other = (id: string, teamIds: string[]) => ({
+      ...season,
+      id,
+      status: "active" as const,
+      createdAt: 9,
+      leagues: [{ ...season.leagues[0], teamIds }],
+    });
+    await endTooEarly();
+    const usedTeam = season.leagues[0].teamIds[0];
+    await db.seasons.insert(other("s_same_team", ["ct_x", usedTeam]));
+    await settleActiveSeasons(db);
+    expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: "Owls" });
+
+    await db.seasons.findOne("s_same_team").patch({ status: "abandoned" });
+    await db.seasons.insert(other("s_other_teams", ["ct_x", "ct_y"]));
+    await settleActiveSeasons(db);
+    expect(await readSeason()).toMatchObject({ status: "active", championTeamId: null });
+  });
+
   it("gets no extra games from settling twice", async () => {
     await startSeason(null);
     await playRegularSeason();
@@ -411,7 +442,9 @@ describe("a four-team playoff", () => {
 
     const other = within(screen.getByTestId("semi1-card"));
     fireEvent.click(other.getByTestId("simulate-playoff-game"));
-    expect(await own.findByTestId("play-playoff-game")).toBeInTheDocument();
+    expect(
+      await own.findByTestId("play-playoff-game", {}, { timeout: GAME_MS }),
+    ).toBeInTheDocument();
     expect(confirm).not.toHaveBeenCalled();
     expect(await statusOf(gameId("semi1", 1))).toBe("completed");
 
@@ -419,9 +452,11 @@ describe("a four-team playoff", () => {
     expect(confirm).toHaveBeenCalledWith(
       expect.stringMatching(/^Simulate game 2 of your semifinal/),
     );
-    await waitFor(async () => expect(await statusOf(gameId("semi2", 2))).toBe("completed"));
+    await waitFor(async () => expect(await statusOf(gameId("semi2", 2))).toBe("completed"), {
+      timeout: GAME_MS,
+    });
     vi.unstubAllGlobals();
-  });
+  }, 90_000);
 
   it("ends in a best of five, and keeps its bracket", async () => {
     await startPlayoffs("Foxes");
@@ -522,7 +557,7 @@ describe("a four-team playoff", () => {
     expect(card).toHaveTextContent(/and lost 0–2 to Foxes in the semifinal\./);
     expect(await readSeason()).toMatchObject({ status: "complete" });
     vi.unstubAllGlobals();
-  }, 30_000);
+  });
 
   it("shows during the season who would go on", async () => {
     await startSeason(null, FOUR_TEAM_FORMAT);

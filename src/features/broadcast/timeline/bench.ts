@@ -223,10 +223,12 @@ const takeSeat = (actor: ActorDraft, { seat, t }: { seat: number; t: number }): 
 export const fillBench = (
   draft: ScriptDraft,
   event: PlayEvent,
-  { stage, throughout }: { stage: Stage | null; throughout: number | null },
+  {
+    stage,
+    seconds,
+    fromStands = false,
+  }: { stage: Stage | null; seconds: number; fromStands?: boolean },
 ): void => {
-  const { before } = event;
-  const always = throughout !== null;
   const shots = [...draft.shots].sort((a, b) => a.t - b.t);
   const mates = new Map(
     [...draft.actors.values()]
@@ -236,7 +238,8 @@ export const fillBench = (
 
   const pitcher = draft.actors.get("P");
   for (const team of [AWAY, HOME] as const) {
-    const visits = shots.filter((shot) => seenIn(shot, before.atBat).includes(team));
+    const always = fromStands;
+    const visits = shots.filter((shot) => seenIn(shot, event.before.atBat).includes(team));
     if (!visits.length && !always) continue;
     const last = visits[visits.length - 1]?.t ?? 0;
     const next = shots.find(({ t }) => t > last)?.t ?? Infinity;
@@ -298,7 +301,7 @@ export const fillBench = (
     const hurt =
       (event.kind === "pitch" ? fortune(event) : 0) * (team === event.battingTeam ? 1 : -1) < 0;
     // They stay in their seats after the play, but have talked for long enough.
-    const quiet = throughout ?? Math.min(until, last + SAY);
+    const quiet = always ? seconds : Math.min(until, last + SAY);
     for (const rest of ["sit_bench", "rail_lean"] as const) {
       const pairs = row.filter((_, i) => PLACES[i].rest === rest);
       // They stop to watch the pitch, and take it up again once the play has sunk in.

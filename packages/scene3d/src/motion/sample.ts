@@ -186,7 +186,8 @@ const sampleAuthored = (name: ClipName, time: number, params: MotionParams, targ
   const t = localTime(ready.clip, time);
   let frame = sampleClip(ready, t);
   const { reach, markers } = ready.clip;
-  if (!reach || !target || !ready.contact) return finishFrame(frame);
+  if (!reach || !target || !ready.contact)
+    return finishFrame(!reach && target ? watching(frame, target) : frame);
   const w = window(t, markers[reach.marker] ?? 0, reach.before, reach.after);
   const delta = sub(target, ready.contact);
   if (reach.with === "bat")
@@ -302,8 +303,9 @@ export const getMotionInfo: GetMotionInfo = (name, params): MotionInfo => {
     const strides = GAITS[name] === WALK ? RECORDED_STRIDES : 1;
     return { duration: (strides * stride) / speed, loop: true, markers: {} };
   }
-  const { duration, loop, markers } = clipFor(name, { ...params, side: params?.side ?? "R" }).clip;
-  return { duration, loop, markers: { ...markers } };
+  const { clip } = clipFor(name, { ...params, side: params?.side ?? "R" });
+  const { duration, loop, markers, runsOn } = clip;
+  return { duration, loop, markers: { ...markers }, ...(runsOn && { runsOn }) };
 };
 
 /** Reaching with these moves the whole body; a glove or a throwing arm reaches by itself. */

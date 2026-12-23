@@ -60,8 +60,11 @@ const TIME: Record<BoothBeat, number> = {
   between_pitches: 7,
   windup: 2.2,
   contact: 2.2,
+  caught: 3,
   result: 6,
   aftermath: 7,
+  breakdown: 3,
+  verdict: 4,
   substitution: 12,
   decision: 8,
   half_break: 16,
@@ -182,6 +185,7 @@ export const airGame = (
     const heard = beat.lines.filter((line) => {
       const ends = now + estimateSeconds(line.text);
       const latest = next + finishMs(line.priority) / 1000;
+      if (now > at + (line.within ?? Infinity) / 1000) return false;
       const whole = now < next && ends <= latest;
       if (now < next) now = Math.min(ends, latest) + PAUSE;
       return whole;
@@ -194,7 +198,7 @@ export const airGame = (
 export const asScript = (beats: SpokenBeat[]): string =>
   beats
     .flatMap(({ beat, lines }) =>
-      lines.map((l) => `${l.speaker === "color" ? "JOSIE" : "WALT "} [${beat}] ${l.text}`),
+      lines.map((l) => `${l.speaker === "color" ? "JIM" : "WALT "} [${beat}] ${l.text}`),
     )
     .join("\n");
 

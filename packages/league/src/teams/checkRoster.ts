@@ -1,6 +1,7 @@
 import { parseTeamColors } from "./colors";
 import { estimatedFielding } from "./fielding";
 import { buildPlayerSig } from "./fingerprints";
+import { parseLook } from "./looks";
 import { HITTER_STAT_CAP, hitterStatTotal, isHitterOverCap, PITCHER_STAT_CAP } from "./statCaps";
 import type { TeamColors, TeamPlayer, TeamRoster } from "./types";
 
@@ -228,6 +229,8 @@ export function sanitizePlayer(
       player.jerseyNumber,
       `roster ${section}[${index}].jerseyNumber`,
     ),
+    // One that can't be read is left out, so saving gives the player a new one.
+    look: parseLook(player.look),
     fingerprint: player.fingerprint,
     sig: player.sig,
   };

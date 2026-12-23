@@ -1,12 +1,13 @@
 import * as React from "react";
 
-import type { Cue } from "@blipit/scene3d/timeline/types";
+import type { BoothBeat, Cue } from "@blipit/scene3d/timeline/types";
 import { createStadiumAudio } from "@feat/broadcast/audio";
 import type { AudioChannel, CrowdMusic, StadiumAudio } from "@feat/broadcast/audio/types";
 import { walkingUp } from "@feat/broadcast/audio/walkUps";
 import type { BoothConductor } from "@feat/broadcast/booth";
 import {
   canReadLineups,
+  commercialClips,
   createBoothConductor,
   createCommentaryWriter,
   createVoiceEngine,
@@ -15,7 +16,7 @@ import {
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 import type { BroadcastSettings } from "@feat/broadcast/components/settings";
 import { effectiveVolume, isInPark } from "@feat/broadcast/components/settings";
-import { RATE } from "@feat/broadcast/director/Director";
+import { type Clip, RATE } from "@feat/broadcast/director/Director";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import { RUNDOWN } from "@feat/broadcast/timeline/pregame";
 import { checkStudioVoices, studioVoicePack } from "@feat/broadcast/voices/studioVoices";
@@ -30,10 +31,21 @@ const CHANNELS: AudioChannel[] = ["booth", "crowd", "effects", "music", "pa"];
 /** Longest the first play waits for the announcers to find their voices. */
 const BOOTH_PATIENCE_MS = 6000;
 /** Seconds after which a cue is history and would only confuse. */
-const STALE = { sound: 0.4, umpire: 0.8, player: 0.4, crowd: 1.5, organ: 2, booth: 1.5 } as const;
+const STALE = {
+  sound: 0.4,
+  umpire: 0.8,
+  player: 0.4,
+  bench: 0.6,
+  crowd: 1.5,
+  organ: 2,
+  booth: 1.5,
+} as const;
 
 export interface BroadcastSound {
-  onScript: (script: PlayScript) => void;
+  /** `breakdown` is the close pitch as it will be shown again, if it will. */
+  onScript: (script: PlayScript, breakdown?: Clip | null) => void;
+  /** The announcers speak up during a clip. */
+  onTalk: (beat: BoothBeat, script: PlayScript) => void;
   onCue: (cue: Cue, script: PlayScript, late: number) => void;
   /** Whether the batting orders of this game will be heard. */
   readsLineups: (state: State) => boolean;
@@ -59,6 +71,24 @@ interface Options {
   /** Tells the stands what the organ is playing, and null when it stops. */
   onMusic: (music: CrowdMusic | null) => void;
 }
+
+/** With nobody broadcasting to the seats, the commercial comes from the park's loudspeakers. */
+const playInPark = (
+  audio: StadiumAudio,
+  { event, cues }: PlayScript,
+  settings: BroadcastSettings,
+): void => {
+  const { pacing, watching } = settings;
+  const [from, until] = (["half_break", "windup"] as const).map(
+    (beat) => cues.find((cue) => cue.kind === "booth" && cue.beat === beat)?.t ?? 0,
+  );
+  const hasTime = pacing === "realistic" || pacing === "brisk";
+  if (!hasTime || !isInPark(watching) || effectiveVolume(settings, "booth") > 0) return;
+  if (effectiveVolume(settings, "pa") === 0) return;
+  audio.playCommercial(commercialClips(event.before), {
+    maxDuration: (until - from) / RATE[pacing],
+  });
+};
 
 /** Stadium sound and the booth, for as long as the broadcast is on screen. */
 export const useBroadcastSound = (options: Options): BroadcastSound => {
@@ -195,12 +225,17 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
     boothRef.current?.setPaused(paused);
   }, [paused]);
 
-  const onScript = React.useCallback((script: PlayScript) => {
+  const onScript = React.useCallback((script: PlayScript, breakdown: Clip | null = null) => {
     started.current = true;
     // Between plays, so nobody changes voice in the middle of a call.
     nextVoice.current?.();
     const { commentary, pacing } = latest.current.settings;
-    boothRef.current?.plan(boothRequests(script, { style: commentary, rate: RATE[pacing] }));
+    const broadcast = { style: commentary, rate: RATE[pacing], breakdown };
+    boothRef.current?.plan(boothRequests(script, broadcast));
+  }, []);
+
+  const onTalk = React.useCallback((beat: BoothBeat, script: PlayScript) => {
+    boothRef.current?.cue(script.event.seq, beat);
   }, []);
 
   const onRevised = React.useCallback((script: PlayScript, time: number) => {
@@ -235,6 +270,9 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
       case "player":
         audio.playPlayer(cue.call, cue.by, cue.at);
         break;
+      case "bench":
+        audio.playBench(cue.line);
+        break;
       case "crowd":
         audio.playCrowd(cue.reaction, cue.intensity, cue.favors);
         break;
@@ -246,6 +284,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
         break;
       case "booth":
         if (cue.beat === "windup") audio.fadeOrgan(0.8);
+        if (cue.beat === "half_break") playInPark(audio, script, latest.current.settings);
         boothRef.current?.cue(script.event.seq, cue.beat);
     }
   }, []);
@@ -268,6 +307,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   const audio = React.useCallback(() => audioRef.current, []);
   return {
     onScript,
+    onTalk,
     onCue,
     onRevised,
     readsLineups,

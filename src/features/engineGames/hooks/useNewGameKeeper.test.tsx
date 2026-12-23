@@ -10,6 +10,7 @@ import { newEngine } from "@feat/gameplay/engineAdapter";
 import { readSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
+import { askToKeepGame } from "@shared/utils/keepGame";
 import { act, render, waitFor } from "@testing-library/react";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -180,7 +181,7 @@ describe("useNewGameKeeper", () => {
     expect(again.view()).toEqual(end);
     await again.now.keeper.current()!.settle();
     expect(await again.open()).toMatchObject({ ok: true, settled: true });
-  }, 30_000);
+  });
 
   it("goes on from where the page went away, also when the database didn't hear of it", async () => {
     const page = openPage();
@@ -234,7 +235,8 @@ describe("useNewGameKeeper", () => {
     }
     const asked = page.view();
     expect(asked.pendingDecision?.kind).toBe("steal");
-    await waitFor(async () => expect(await stored()).toEqual(asked));
+    // At this speed a game is stored once a second, which is as long as waitFor waits by itself.
+    await waitFor(async () => expect(await stored()).toEqual(asked), { timeout: 5_000 });
 
     let finishWrite = () => {};
     const keep = EngineGameStore.keep;
@@ -251,7 +253,38 @@ describe("useNewGameKeeper", () => {
     slow.mockRestore();
     await act(async () => finishWrite());
     await waitFor(() => expect(page.view().pitchKey).toBe(asked.pitchKey + 1));
-  }, 30_000);
+  });
+
+  it.each(["an exhibition", "a league"])(
+    "tells an update whether %s game was kept, in either of its two places",
+    async (kind) => {
+      localStorage.clear();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const page = openPage();
+      await page.start(ID, kind === "a league" ? ID : undefined);
+      await page.now.keeper.saveNow();
+      const ask = async () => {
+        let isKept = false;
+        await act(async () => void (isKept = await askToKeepGame()));
+        return isKept;
+      };
+      const fail = () => {
+        throw new Error("full");
+      };
+      expect(await ask()).toBe(true);
+      const browser = [sessionStorage, localStorage].map((storage) =>
+        vi.spyOn(storage, "setItem").mockImplementation(fail),
+      );
+      await page.pitches(1);
+      expect(await ask()).toBe(true);
+      const database = vi.spyOn(EngineGameStore, "keep").mockImplementation(async () => fail());
+      await page.pitches(1);
+      expect(await ask()).toBe(false);
+      for (const storage of browser) storage.mockRestore();
+      expect(await ask()).toBe(true);
+      database.mockRestore();
+    },
+  );
 
   it("says when a game can't be stored, and when it can again", async () => {
     const page = openPage();
@@ -300,6 +333,7 @@ describe("useNewGameKeeper", () => {
     expect(await stored()).toBeUndefined();
     window.dispatchEvent(new Event("pagehide"));
     expect(readLeftGame()).toBeNull();
+    expect(await askToKeepGame()).toBe(false);
 
     await act(async () => void (await page.now.keeper.saveNow()));
     expect(await stored()).toEqual(page.view());
@@ -342,7 +376,7 @@ describe("useNewGameKeeper", () => {
     await page.pitches(20);
     await act(async () => void (await page.now.keeper.saveNow()));
     expect((await EngineGameStore.read("other"))?.body.app.view).toEqual(page.view());
-  }, 30_000);
+  });
 
   it("stores the game before when another one is opened, and keeps it when that fails", async () => {
     const first = openPage();
