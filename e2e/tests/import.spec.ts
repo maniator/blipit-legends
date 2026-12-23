@@ -57,6 +57,7 @@ test.describe("Import Save", () => {
     await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
 
     // Paste the fixture JSON into the textarea and click Import
+    await page.getByTestId("paste-save-fold").locator("summary").click();
     const pasteTextareaEl = page.getByTestId("paste-save-textarea");
     await fillAndDispatchInput(pasteTextareaEl, fixtureJson);
     await page.getByTestId("paste-save-button").click();
@@ -70,6 +71,7 @@ test.describe("Import Save", () => {
     await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
 
     // fillAndDispatchInput ensures React's synthetic onChange fires on WebKit.
+    await page.getByTestId("paste-save-fold").locator("summary").click();
     const pasteInvalidTextarea = page.getByTestId("paste-save-textarea");
     await fillAndDispatchInput(pasteInvalidTextarea, "not valid json");
     await page.getByTestId("paste-save-button").click();

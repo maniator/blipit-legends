@@ -6,7 +6,7 @@ import { ViewSwitcher } from "@feat/broadcast/components/ViewSwitcher";
 import { useBestPlays } from "@feat/broadcast/highlights/useBestPlays";
 import { resolveTeamLabel } from "@feat/customTeams/adapters/customTeamAdapter";
 import { LEAVING, useGamePlace } from "@feat/gameplay/context/gamePlace";
-import { Strategy } from "@feat/gameplay/context/index";
+import { useGameContext } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
@@ -100,6 +100,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     pendingDecision,
   } = useGameControls({ gameStarted, managerModeAllowed, playsUnseen });
 
+  const { playerOverrides } = useGameContext();
   const { leadsTo, openSave } = useGamePlace();
   const handleLoadSave = (slot: SaveRecord, onLoaded: () => void) => {
     const loadHere = () => {
@@ -174,7 +175,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     gameStarted,
     gameOver,
     onManagerModeChange: handleManagerModeChange,
-    onStrategyChange: (e) => setStrategy(e.target.value as Strategy),
+    onStrategyChange: setStrategy,
     onManagedTeamChange: (e) => setManagedTeam(Number(e.target.value) === 1 ? 1 : 0),
     onRequestNotifPermission: handleRequestNotifPermission,
   };
@@ -308,6 +309,7 @@ const GameControls: React.FunctionComponent<Props> = ({
       {inBroadcast && (
         <BroadcastGate
           teams={teams}
+          players={[Object.keys(playerOverrides[0]), Object.keys(playerOverrides[1])]}
           manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
           alerts={{
             volume: alertVolume,

@@ -239,9 +239,9 @@ describe("PlayerStatsPanel", () => {
     expect(screen.queryByTestId("batting-stats-table")).not.toBeInTheDocument();
   });
 
-  it("shows Player Details empty state when no batter selected", () => {
+  it("has no Player Details until a batter is selected", () => {
     renderWithContext();
-    expect(screen.getByText(/select a batter in batting stats/i)).toBeInTheDocument();
+    expect(screen.queryByText("Player Details")).not.toBeInTheDocument();
   });
 
   it("shows Player Details for selected batter after clicking a row", () => {
@@ -272,7 +272,7 @@ describe("PlayerStatsPanel", () => {
     fireEvent.click(screen.getByTestId("batter-row-2"));
     // clicking again should deselect
     fireEvent.click(screen.getByTestId("batter-row-2"));
-    expect(screen.getByText(/select a batter in batting stats/i)).toBeInTheDocument();
+    expect(screen.queryByText("Player Details")).not.toBeInTheDocument();
   });
 
   it("selects a row when Enter is pressed", () => {
@@ -293,21 +293,21 @@ describe("PlayerStatsPanel", () => {
     renderWithContext();
     fireEvent.keyDown(screen.getByTestId("batter-row-1"), { key: "Enter" });
     fireEvent.keyDown(screen.getByTestId("batter-row-1"), { key: "Enter" });
-    expect(screen.getByText(/select a batter in batting stats/i)).toBeInTheDocument();
+    expect(screen.queryByText("Player Details")).not.toBeInTheDocument();
   });
 
   it("ignores other keys (e.g. Tab) on a row", () => {
     renderWithContext();
     fireEvent.keyDown(screen.getByTestId("batter-row-1"), { key: "Tab" });
-    // Player Details should remain in empty state
-    expect(screen.getByText(/select a batter in batting stats/i)).toBeInTheDocument();
+    // Player Details should stay away
+    expect(screen.queryByText("Player Details")).not.toBeInTheDocument();
   });
 
   it("clears selection when clear button is clicked", () => {
     renderWithContext();
     fireEvent.click(screen.getByTestId("batter-row-3"));
     fireEvent.click(screen.getByRole("button", { name: /clear player selection/i }));
-    expect(screen.getByText(/select a batter in batting stats/i)).toBeInTheDocument();
+    expect(screen.queryByText("Player Details")).not.toBeInTheDocument();
   });
 
   it("shows AVG .000 when batter has no at-bats", () => {

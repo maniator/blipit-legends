@@ -56,7 +56,7 @@ const withStory = (booth: Booth, next: () => BoothLine[]): BoothLine[] => {
   return [...story, ...next()];
 };
 
-/** A run gets the whole wait to itself, so Josie follows on directly if there is time left. */
+/** A run gets the whole wait to itself, so Jim follows on directly if there is time left. */
 const withReaction = (booth: Booth, request: BoothRequest, call: BoothLine[]): BoothLine[] => {
   const { event } = request;
   if (event.kind !== "pitch" || event.runs === 0 || event.result === "homerun") return call;
@@ -85,6 +85,8 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
       if (event.kind === "steal") return plays.runnerGoes(booth);
       if (event.kind !== "pitch" || !event.contact) return [];
       return plays.contact(booth, presented, event.contact, request.ball);
+    case "caught":
+      return event.kind === "pitch" ? plays.catchMade(booth, event, request.ball) : [];
     case "result":
       // For anything but a play, the news is the move itself.
       if (isSubstitution(event)) return substitution(booth, event);
@@ -111,9 +113,13 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
   }
 };
 
+/** "Two down.", or any other way to give the number of outs. */
+const OUTS = /\b(one|two) (outs?|down|away|gone)\b/i;
+
 /** Beats that follow the reveal. A pending decision or a windup still has a secret to keep. */
 const isPublic = ({ beat, event }: BoothRequest): boolean =>
   beat === "result" ||
+  beat === "caught" ||
   beat === "aftermath" ||
   beat === "substitution" ||
   event.kind === "defensive_shift" ||
@@ -176,6 +182,8 @@ export const createCommentaryWriter = (
     style: "television" as CommentaryStyle,
     recorded: repertoire.active,
     available: 0,
+    caught: null,
+    outsTold: false,
     outsFollow: false,
     sinceReset: 0,
     remarks: 0,
@@ -197,6 +205,8 @@ export const createCommentaryWriter = (
       booth.available = request.available;
       booth.outsFollow = request.outsFollow ?? false;
       const lines = compose(booth, request);
+      if (request.beat === "caught" || request.beat === "result")
+        booth.outsTold = lines.some(({ text }) => OUTS.test(text));
       if (isPublic(request)) booth.memory.watched(request.event);
       // A batting order has already been fitted, and must not lose anybody.
       const whole = request.beat === "lineup_away" || request.beat === "lineup_home";

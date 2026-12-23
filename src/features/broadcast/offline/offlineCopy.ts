@@ -1,5 +1,7 @@
 import { downloadStep, track } from "@feat/broadcast/analytics/events";
 
+import { keepInCache, NoSpaceError } from "@storage/deviceSpace";
+
 import { CODE_CACHE, MEDIA_CACHE } from "./cacheNames";
 import { isPage } from "./isPage";
 
@@ -24,7 +26,7 @@ export type OfflineState =
   | { status: "available"; bytes: number }
   | { status: "saving"; loaded: number; bytes: number }
   | { status: "saved"; bytes: number }
-  | { status: "failed"; bytes: number };
+  | { status: "failed"; bytes: number; noSpace?: boolean };
 
 export const LIST = "broadcast/offline.json";
 const AT_ONCE = 4;
@@ -62,6 +64,8 @@ export const isNewerThanPage = ({ page }: OfflineList): boolean => {
 
 let state: OfflineState = { status: "unknown" };
 let running: Promise<void> | null = null;
+/** Ends the download that is running. */
+let stopper = new AbortController();
 const listeners = new Set<() => void>();
 const set = (next: OfflineState): void => {
   const step = downloadStep(state.status, next.status);
@@ -106,16 +110,17 @@ const save = async (): Promise<void> => {
   let loaded = 0;
   set({ status: "saving", loaded, bytes });
   const queue = [...wanted];
+  const { signal } = stopper;
   let stopped = false;
   const work = async (): Promise<void> => {
     for (let file = queue.shift(); file; file = queue.shift()) {
       const cache = await caches.open(cacheFor(file.path));
       const kept = had.has(file.path + file.hash) && (await cache.match(url(file.path)));
       if (!kept) {
-        const response = await fetch(url(file.path), { cache: "no-cache" });
+        const response = await fetch(url(file.path), { cache: "no-cache", signal });
         if (!response.ok) throw new Error(`${file.path}: ${response.status}`);
         if (isPage(response)) throw new Error(`${file.path}: not on the server`);
-        await cache.put(url(file.path), response);
+        await keepInCache(cache, url(file.path), response, "offline_3d");
       }
       loaded += file.bytes;
       if (stopped) return;
@@ -123,9 +128,19 @@ const save = async (): Promise<void> => {
     }
   };
   try {
-    await Promise.all(Array.from({ length: AT_ONCE }, work));
+    // Whoever removes the copy waits for the last file, so none of them may be left behind.
+    const giveUp = (error: unknown) => {
+      stopped = true;
+      queue.length = 0;
+      throw error;
+    };
+    const ends = Array.from({ length: AT_ONCE }, () => work().catch(giveUp));
+    await Promise.allSettled(ends);
+    await Promise.all(ends);
+    signal.throwIfAborted();
     const media = await caches.open(MEDIA_CACHE);
-    await media.put(url(LIST), new Response(JSON.stringify(current)));
+    const list = new Response(JSON.stringify(current));
+    await keepInCache(media, url(LIST), list, "offline_3d");
     // The page may still be running the version before this one, so its files stay one round longer.
     const keep = new Set(
       [LIST, ...wanted.map((f) => f.path), ...saved.map((f) => f.path)].map(url),
@@ -136,11 +151,17 @@ const save = async (): Promise<void> => {
       await Promise.all(stale.map((request) => cache.delete(request)));
     }
     set({ status: "saved", bytes });
-  } catch {
-    stopped = true;
-    queue.length = 0;
-    set({ status: "failed", bytes });
+  } catch (error) {
+    set({ status: "failed", bytes, noSpace: error instanceof NoSpaceError });
   }
+};
+
+/** Call it before removing the copy. Ends a download, and from then on 3D counts as not saved. */
+export const stopOffline = async (): Promise<void> => {
+  stopper.abort();
+  await running;
+  stopper = new AbortController();
+  if ("bytes" in state) set({ status: "available", bytes: state.bytes });
 };
 
 /** Saves whatever is missing. Calling it again while it runs, or after a failure, is fine. */

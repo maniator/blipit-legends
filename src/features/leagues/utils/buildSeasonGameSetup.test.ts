@@ -7,6 +7,8 @@
  */
 import "fake-indexeddb/auto";
 
+import { parseLook } from "@blipit/league";
+import { customTeamToGameId } from "@feat/customTeams/adapters/customTeamAdapter";
 import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -237,5 +239,21 @@ describe("buildSeasonGameSetup", () => {
     await expect(
       buildSeasonGameSetup(db, game, homeSeasonTeam, badAwaySeasonTeam, null),
     ).rejects.toThrow(/nonexistent-team-id/);
+  });
+
+  it("plays with the saved teams, so everyone looks as they do in an exhibition game", async () => {
+    const [home, away] = [
+      makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId),
+      makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId),
+    ];
+    const game = makeSeasonGameRecord("st-home", "st-away");
+    const setup = await buildSeasonGameSetup(db, game, home, away, null);
+    // 3D finds a team, and how its players look, by these ids in both kinds of game.
+    const store = makeCustomTeamStore(() => Promise.resolve(db));
+    const team = (await store.getCustomTeam(homeCustomTeamId))!;
+    expect(setup.homeTeam).toBe(customTeamToGameId(team));
+    const ids = team.roster.lineup.map(({ id }) => id);
+    expect(setup.playerOverrides.homeOrder).toEqual(ids);
+    expect(team.roster.lineup.every(({ look }) => parseLook(look))).toBe(true);
   });
 });

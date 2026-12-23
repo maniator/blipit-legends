@@ -28,7 +28,7 @@ vi.mock("@feat/customTeams/storage/customTeamStore", () => ({
 
 const noop = () => {};
 
-/** Wraps the component with a minimal GameContext (needed for SubstitutionButton). */
+/** Wraps the component with a minimal GameContext (the strategy picker and substitutions read it). */
 const renderWithContext = (ui: React.ReactElement) =>
   render(<GameContext.Provider value={makeContextValue()}>{ui}</GameContext.Provider>);
 
@@ -46,59 +46,75 @@ describe("ManagerModeControls", () => {
   };
 
   it("renders Manager Mode checkbox", () => {
-    render(<ManagerModeControls {...defaultProps} />);
+    renderWithContext(<ManagerModeControls {...defaultProps} />);
     expect(screen.getByRole("checkbox")).toBeTruthy();
     expect(screen.getByText(/manager mode/i)).toBeTruthy();
   });
 
   it("does not show team/strategy selects when managerMode is false", () => {
-    render(<ManagerModeControls {...defaultProps} managerMode={false} />);
+    renderWithContext(<ManagerModeControls {...defaultProps} managerMode={false} />);
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
-  it("shows team and strategy selects when managerMode is true", () => {
-    render(<ManagerModeControls {...defaultProps} managerMode={true} />);
-    expect(screen.getAllByRole("combobox").length).toBe(2);
+  it("shows the team and strategy pickers when managerMode is true", () => {
+    renderWithContext(<ManagerModeControls {...defaultProps} managerMode={true} />);
+    expect(screen.getByRole("combobox", { name: "Team" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Strategy: Balanced/ })).toBeTruthy();
   });
 
   it("renders team names in the team selector", () => {
-    render(<ManagerModeControls {...defaultProps} managerMode={true} />);
+    renderWithContext(<ManagerModeControls {...defaultProps} managerMode={true} />);
     expect(screen.getByText("Yankees")).toBeTruthy();
     expect(screen.getByText("Red Sox")).toBeTruthy();
   });
 
-  it("renders all 5 strategy options", () => {
-    render(<ManagerModeControls {...defaultProps} managerMode={true} />);
-    ["balanced", "aggressive", "patient", "contact", "power"].forEach((s) =>
-      expect(screen.getByText(new RegExp(s, "i"))).toBeTruthy(),
+  it("offers all 5 strategies", async () => {
+    const onStrategyChange = vi.fn();
+    renderWithContext(
+      <ManagerModeControls
+        {...defaultProps}
+        managerMode={true}
+        onStrategyChange={onStrategyChange}
+      />,
     );
+    await userEvent.click(screen.getByRole("button", { name: /Strategy: Balanced/ }));
+    for (const name of ["Balanced", "Aggressive", "Patient", "Contact", "Power"])
+      expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /^Power/ }));
+    expect(onStrategyChange).toHaveBeenCalledWith("power");
   });
 
   it("calls onManagerModeChange when checkbox toggled", async () => {
     const onChange = vi.fn();
-    render(<ManagerModeControls {...defaultProps} onManagerModeChange={onChange} />);
+    renderWithContext(<ManagerModeControls {...defaultProps} onManagerModeChange={onChange} />);
     await userEvent.click(screen.getByRole("checkbox"));
     expect(onChange).toHaveBeenCalledOnce();
   });
 
   it("shows the badge as on when notifPermission is granted", () => {
-    render(<ManagerModeControls {...defaultProps} managerMode={true} notifPermission="granted" />);
+    renderWithContext(
+      <ManagerModeControls {...defaultProps} managerMode={true} notifPermission="granted" />,
+    );
     expect(screen.getByTestId("notif-permission-badge")).toHaveTextContent("Notifications on");
   });
 
   it("shows blocked badge when notifPermission is denied", () => {
-    render(<ManagerModeControls {...defaultProps} managerMode={true} notifPermission="denied" />);
+    renderWithContext(
+      <ManagerModeControls {...defaultProps} managerMode={true} notifPermission="denied" />,
+    );
     expect(screen.getByText(/blocked/i)).toBeTruthy();
   });
 
   it("shows click-to-enable badge when notifPermission is default", () => {
-    render(<ManagerModeControls {...defaultProps} managerMode={true} notifPermission="default" />);
+    renderWithContext(
+      <ManagerModeControls {...defaultProps} managerMode={true} notifPermission="default" />,
+    );
     expect(screen.getByText(/click to enable/i)).toBeTruthy();
   });
 
   it("calls onRequestNotifPermission when click-to-enable badge is clicked", async () => {
     const onRequest = vi.fn();
-    render(
+    renderWithContext(
       <ManagerModeControls
         {...defaultProps}
         managerMode={true}
@@ -111,7 +127,7 @@ describe("ManagerModeControls", () => {
   });
 
   it("does not show notification badge when notifPermission is unavailable", () => {
-    render(
+    renderWithContext(
       <ManagerModeControls {...defaultProps} managerMode={true} notifPermission="unavailable" />,
     );
     expect(screen.queryByText("on")).toBeNull();

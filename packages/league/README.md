@@ -3,7 +3,7 @@
 The rules between games: teams, stats, and seasons. It makes and checks teams, adds up stat lines, draws up a schedule, ranks the standings, and rests the pitchers. The app uses it today.
 
 - [Seasons](docs/seasons.md): schedule, standings and ties, divisions, the playoffs, pitchers' rest, and the ruleset version
-- [Teams and stats](docs/teams-and-stats.md): generated teams, stat limits, fingerprints, shirt numbers, saves and holds, leaders
+- [Teams and stats](docs/teams-and-stats.md): generated teams, stat limits, fingerprints, shirt numbers, looks, saves and holds, leaders
 
 Playing a game is not its job. That is [`@blipit/engine`](../engine/README.md) or the engine in `src/features/gameplay/context/`. The reasons behind these rules, and what is planned, are in the [requirements](../../_bmad-output/planning-artifacts/league-module/prd.md). The [architecture page](../../docs/architecture.md#packages) shows where the package sits.
 

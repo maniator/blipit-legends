@@ -15,10 +15,12 @@ import { SeasonContextProvider, useSeasonContext } from "@feat/leagues/context/S
 import { usePlayoffs } from "@feat/leagues/hooks/usePlayoffs";
 import { useSeasonLogos } from "@feat/leagues/hooks/useSeasonLogos";
 import { keptLeagueGame } from "@feat/leagues/storage/keptLeagueGame";
+import { leagueWayBack } from "@feat/leagues/utils/leagueWayBack";
 import { mayReplayLeftGames } from "@feat/leagues/utils/leftGames";
 import { playoffsWord } from "@feat/leagues/utils/playoffNames";
 import { seasonProgressOf } from "@feat/leagues/utils/seasonProgress";
 import { simulationProblem } from "@feat/leagues/utils/simulationProblem";
+import { problemText } from "@feat/space/problemText";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
@@ -55,6 +57,7 @@ import {
 
 const SeasonHomePageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
+  const [back] = React.useState(leagueWayBack);
   const { seasonId } = useParams<{ seasonId: string }>();
   const { season, seasonTeams, loading } = useSeasonContext();
   const series = usePlayoffs(season);
@@ -96,8 +99,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         await simulateNextDay(seasonId);
       }
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Unable to simulate games. Please try again.";
+      const msg = problemText(err, "Unable to simulate games. Please try again.");
       appLog.error("[SeasonHomePage] simulate error:", err);
       setSimError(msg);
     } finally {
@@ -147,8 +149,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
         setNextGameId(null);
       }
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Unable to auto-simulate game. Please try again.";
+      const msg = problemText(err, "Unable to auto-simulate game. Please try again.");
       appLog.error("[SeasonHomePage] auto-sim game error:", err);
       setSimError(msg);
     } finally {
@@ -184,8 +185,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     return (
       <PageContainer data-testid="season-home">
         <PageHeader>
-          <BackBtn type="button" onClick={() => navigate("/leagues")} aria-label="Back to leagues">
-            ← Leagues
+          <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
+            {back.text}
           </BackBtn>
         </PageHeader>
         <EmptyState title="Loading…" body="Loading season data." />
@@ -197,8 +198,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
     return (
       <PageContainer data-testid="season-home">
         <PageHeader>
-          <BackBtn type="button" onClick={() => navigate("/leagues")} aria-label="Back to leagues">
-            ← Leagues
+          <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
+            {back.text}
           </BackBtn>
         </PageHeader>
         <EmptyState title="Season not found" body="This season does not exist." />
@@ -231,8 +232,8 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   return (
     <PageContainer data-testid="season-home">
       <PageHeader>
-        <BackBtn type="button" onClick={() => navigate("/leagues")} aria-label="Back to leagues">
-          ← Leagues
+        <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
+          {back.text}
         </BackBtn>
       </PageHeader>
 

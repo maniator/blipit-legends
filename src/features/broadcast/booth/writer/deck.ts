@@ -14,6 +14,8 @@ import { estimateSeconds, sentenceCase } from "./words";
 export interface Deck {
   /** Null when nothing in the bank fits the facts. */
   draw(bank: readonly string[], tokens: Tokens, options?: DrawOptions): string | null;
+  /** Whether each of these can be said: with recordings, every one of them has to be at hand. */
+  offers(texts: readonly string[], by: Announcer): boolean;
   /** Repeatable 0–1 roll that moves on with each call. */
   roll(label: string): number;
   hasTold(fact: string): boolean;
@@ -94,6 +96,7 @@ export const createDeck = (seed: string, recorded?: Repertoire): Deck => {
       lastUsed.set(chosen.template, clock);
       return chosen.text;
     },
+    offers: (texts, by) => !recorded?.active() || texts.every((text) => recorded.has(text, by)),
     roll(label) {
       clock++;
       return hash(label);

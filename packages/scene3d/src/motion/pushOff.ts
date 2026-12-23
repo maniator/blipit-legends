@@ -121,7 +121,7 @@ export const applyPushOff = (pose: BodyPose, work: PushOff): BodyPose => {
 };
 
 /** How far a foot can be turned from the hips, and how high a heel is before the foot can pivot. */
-const FOOT_FROM_HIPS = 52 * DEG;
+const FOOT_FROM_HIPS = 56 * DEG;
 const PIVOTS = 13 * DEG;
 
 /** A correction this large also decides where the knee points. */

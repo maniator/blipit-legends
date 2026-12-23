@@ -141,6 +141,43 @@ describe("booth conductor", () => {
     expect(said).toEqual(["Chat.", "Gone!"]);
   });
 
+  // "Here comes the runner!", after the slide.
+  it("cuts nobody off for an answer to a call that comes too late", async () => {
+    const hit = { ...line("A fly ball!", 10), within: 600 };
+    const chase = { ...line("He's on the run!", 10), reply: true };
+    const { booth, plan, cut, said } = setUp([
+      { windup: [line("Deals.")], contact: [hit, chase], result: [line("Caught.", 10)] },
+    ]);
+    plan(1);
+    booth.cue(1, "windup");
+    await pass(100);
+    booth.cue(1, "contact");
+    await pass(3000);
+    expect(cut).toEqual([]);
+    expect(said).toEqual(["Deals."]);
+  });
+
+  it("leaves out what would come too late, and cuts nobody off for it", async () => {
+    const going = { ...line("The runner's going!", 10), within: 600 };
+    const { booth, plan, cut, said } = setUp([
+      { windup: [line("Deals.")], contact: [going], result: [line("Safe!", 10)] },
+      { contact: [going] },
+    ]);
+    plan(1);
+    booth.cue(1, "windup");
+    await pass(100);
+    booth.cue(1, "contact");
+    await pass(3000);
+    booth.cue(1, "result");
+    await pass(3000);
+    expect(said).toEqual(["Deals.", "Safe!"]);
+    expect(cut).toEqual([]);
+    plan(2);
+    booth.cue(2, "contact");
+    await pass(600);
+    expect(said).toContain("The runner's going!");
+  });
+
   it("goes quiet on skip and ignores cues from the skipped play", async () => {
     const { booth, plan, said, cut, captions } = setUp([
       { windup: [line("Deals."), line("Again.")], result: [line("Gone!", 10)] },

@@ -85,7 +85,23 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
     finish();
   };
 
+  /** Tells whether a line that began with this cue would now come too late. */
+  const lateness = (lines: BoothLine[], signal: AbortSignal) => {
+    const late = new Set<BoothLine>();
+    for (const line of lines)
+      if (line.within !== undefined)
+        void timers.wait(line.within, signal).then(() => late.add(line));
+    const cued = performance.now();
+    /** What the voice gets to hear: only the time that is left, not all of it over again. */
+    const inTime = (line: BoothLine): BoothLine =>
+      line.within === undefined
+        ? line
+        : { ...line, within: Math.max(0, line.within - (performance.now() - cued)) };
+    return { isLate: (line: BoothLine) => late.has(line), inTime };
+  };
+
   const perform = async (beat: Planned, after: Promise<void>, turn: AbortController) => {
+    const { isLate, inTime } = lateness(beat.lines, turn.signal);
     await after;
     if (!opened) {
       const voiced = (signal: AbortSignal) =>
@@ -100,12 +116,13 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
       const gap = line.speaker === lastSpeaker ? SAME_SPEAKER_MS : TURN_MS;
       if (lastSpeaker) await timers.wait(gap, turn.signal);
       if (turn.signal.aborted) break;
+      if (isLate(line)) continue;
       const voice = new AbortController();
       const me = { turn, voice, priority: line.priority };
       onAir = me;
       lastSpeaker = line.speaker;
       onLine?.(line);
-      heard = await engine.speak(line, voice.signal);
+      heard = await engine.speak(inTime(line), voice.signal);
       if (onAir === me) onAir = null;
     }
     if (!onAir) onLine?.(null);
@@ -113,12 +130,18 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
   };
 
   /** Make room for a new beat: drop what has not started, and cut in only when it matters. */
-  const yieldFloor = (incoming: number) => {
+  const yieldFloor = (lines: BoothLine[]) => {
     currentTurn?.abort();
     const speaking = onAir;
     if (!speaking) return;
-    if (incoming < PRIORITY.call) return;
     const patience = finishMs(speaking.priority);
+    // What would be late by then is left out, so nobody is cut off for it.
+    let dropped = false;
+    const incoming = lines.filter(({ within = Infinity, reply }) => {
+      dropped = within <= patience || (dropped && reply === true);
+      return !dropped;
+    });
+    if (!incoming.some(({ priority }) => priority >= PRIORITY.call)) return;
     if (patience === 0) speaking.voice.abort();
     else void timers.wait(patience, speaking.voice.signal).then(() => speaking.voice.abort());
   };
@@ -166,7 +189,7 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
       planned = planned.slice(index + 1);
       if (next.lines.length === 0) return;
       writer.aired?.(beat);
-      yieldFloor(Math.max(...next.lines.map((l) => l.priority)));
+      yieldFloor(next.lines);
       const turn = new AbortController();
       currentTurn = turn;
       const mine = generation;

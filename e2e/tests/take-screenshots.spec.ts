@@ -162,16 +162,7 @@ test.describe("Documentation Screenshots", () => {
       await startGameViaPlayBall(page, { seed: "abc123" });
       // Wait for some play-by-play entries to appear
       await waitForLogLines(page, 5, 60_000);
-      // Try to expand the play-by-play log if there's a toggle
-      const logToggle = page.getByRole("button", { name: /expand play-by-play/i });
-      if (await logToggle.isVisible({ timeout: 2_000 }).catch(() => false)) {
-        await logToggle.click();
-        // Wait until the log section is visible/expanded before screenshotting
-        await page
-          .getByTestId("play-by-play-log")
-          .waitFor({ state: "visible", timeout: 5_000 })
-          .catch(() => {});
-      }
+      await page.getByRole("button", { name: "Show plays only" }).click();
       await captureScreenshot(page, `in-game-${viewport}.png`);
     });
   });

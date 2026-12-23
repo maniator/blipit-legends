@@ -6,10 +6,16 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PlayedGame } from "@test/helpers/broadcast";
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
+import type { ClipLibrary } from "../recorded/library";
 import type { SpokenBeat } from "../testing/transcript";
 import { asScript, makeNamedMatchup, narrate } from "../testing/transcript";
+import { hasAdvance } from "./advances";
 import { BANTER } from "./banter/index";
 import { createCommentaryWriter, fitToTime } from "./index";
+import { CONTACT } from "./phrases/contact";
+import { GREAT_PLAY } from "./phrases/greatPlays";
+import * as RES from "./phrases/results";
+import { fill } from "./tokens";
 import { countWords, scoreWords } from "./tokens";
 import { estimateSeconds, spell } from "./words";
 
@@ -47,6 +53,37 @@ const pitchBeats = (beat: SpokenBeat["beat"]) =>
   allBeats().filter((b) => b.beat === beat && b.event.kind === "pitch") as (SpokenBeat & {
     event: PitchEvent;
   })[];
+
+describe("a great play without its own recordings", () => {
+  it("still gets called, in the ordinary words", () => {
+    const great = Object.values(GREAT_PLAY).flat();
+    const writer = createCommentaryWriter(undefined, {
+      covers: () => true,
+      find: (_, text) => (great.includes(text) ? null : ["clip"]),
+    } as ClipLibrary);
+    const { game, initial } = aired[0];
+    writer.reset(initial);
+    const event = game.events.find(
+      (e): e is PitchEvent =>
+        e.kind === "pitch" &&
+        e.result === "fly_out" &&
+        !e.endsHalf &&
+        e.runs === 0 &&
+        !hasAdvance(e),
+    )!;
+    const lines = writer.write({
+      beat: "result",
+      event,
+      presented: event.after,
+      available: 4.8,
+      style: "television",
+      significance: 0.5,
+      ball: { toward: "left", fielder: "LF", great: "dive" },
+    });
+    expect(lines).toHaveLength(1);
+    expect(great).not.toContain(lines[0].text);
+  });
+});
 
 describe("commentary writer over complete games", () => {
   it("says the same thing for the same game", () => {
@@ -139,7 +176,7 @@ describe("commentary writer over complete games", () => {
     for (const { tv } of aired) {
       const color = aboutTheGame(tv).flatMap((b) => b.lines.filter((l) => l.speaker === "color"));
       const texts = color.map((l) => l.text);
-      // Josie does not repeat herself in close succession, and rarely at all.
+      // Jim does not repeat himself in close succession, and rarely at all.
       texts.forEach((t, i) => expect(texts.slice(i + 1, i + 9)).not.toContain(t));
       expect(new Set(texts).size / texts.length).toBeGreaterThan(0.75);
       const calls = tv.flatMap((b) => b.lines.map((l) => l.text));
@@ -258,4 +295,24 @@ describe("when time is short", () => {
     const kept = fitToTime([long, say("Ha!", 4, true), say("So.", 4, true), say("Ball.", 6)], 3);
     expect(kept.map((l) => l.text)).toEqual(["Ball."]);
   });
+});
+
+describe("calls made once the play is over", () => {
+  it("tells what happened, not what is about to", () => {
+    const soon =
+      /here comes the runner|on the way|is going to|going to be|still rolling|is coming/i;
+    const over = [...Object.values(RES.RESULT).flat(), ...RES.WALK_OFF, ...RES.STEAL.safe];
+    expect(over.filter((words) => soon.test(words))).toEqual([]);
+  });
+
+  it("runs on to the place without a comma, which the recorded voice makes a stop", () => {
+    const banks = [...Object.values(CONTACT), ...Object.values(RES.RESULT)].flat();
+    expect(banks.filter((words) => /, \{toward/.test(words))).toEqual([]);
+  });
+});
+
+it("says a or an as the word after it asks for", () => {
+  const swings = (pitch: string) => fill("Swings at a {pitch}. A {pitch}!", { pitch });
+  expect(swings("slider")).toBe("Swings at a slider. A slider!");
+  expect(swings("off-speed pitch")).toBe("Swings at an off-speed pitch. An off-speed pitch!");
 });

@@ -78,7 +78,7 @@ describe("kept league game", () => {
 
     expect(continueLeagueGame("sg_1")).toBe(true);
     expect(lastLeagueGameId()).toBe("sg_1");
-    expect(readSeasonGameProgress("sg_1")).toEqual(left);
+    expect(readSeasonGameProgress("sg_1")).toEqual({ ...left, updated: expect.any(Number) });
     expect(readStartedGame()).toBeNull();
   });
 

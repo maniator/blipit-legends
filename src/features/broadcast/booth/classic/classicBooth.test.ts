@@ -14,7 +14,6 @@ import { createHistory } from "../writer/banter/history";
 import { createCommentaryWriter } from "../writer/index";
 import { estimateSeconds } from "../writer/words";
 import { createClassicBooth } from "./classicBooth";
-import { playByPlayOnly } from "./playByPlayOnly";
 import type { ClassicPace } from "./requests";
 
 const FOLDER = `${process.cwd()}/public/broadcast/booth/`;
@@ -40,7 +39,7 @@ const session = (state: State): PlayEvent => ({
 
 const setUp = (seed: number) => {
   const initial = makeNamedMatchup(seed);
-  const clips = playByPlayOnly(forOneGame(library));
+  const clips = forOneGame(library);
   const heard: BoothLine[] = [];
   const cutOff: string[] = [];
   let talking = false;
@@ -97,10 +96,11 @@ const callGame = async (seed: number, pace: ClassicPace) => {
 };
 const isPlay = (event: PlayEvent) =>
   event.kind === "steal" || (event.kind === "pitch" && event.result !== null);
+const text = (lines: BoothLine[]) => lines.map((line) => line.text).join(" ");
 const seconds = (lines: BoothLine[]) => lines.reduce((s, l) => s + estimateSeconds(l.text), 0);
 
-describe("the recorded announcer in Classic", () => {
-  it.each([4, 9])("calls every play of game %i alone, in recorded words", async (seed) => {
+describe("the recorded announcers in Classic", () => {
+  it.each([4, 9])("call every play of game %i, in recorded words", async (seed) => {
     const { opening, calls } = await callGame(seed, "full");
     const lines = [...opening, ...calls.flatMap((call) => call.lines)];
     expect(opening.length).toBeGreaterThan(0);
@@ -109,21 +109,26 @@ describe("the recorded announcer in Classic", () => {
       expect(new Set(said).size, said.join(" ")).toBe(said.length);
     }
     expect(lines.filter(({ clips }) => !clips?.length)).toEqual([]);
-    expect(lines.filter(({ speaker }) => speaker !== "play_by_play")).toEqual([]);
-    expect(lines.filter(({ text }) => /Josie/.test(text))).toEqual([]);
+    expect(text(opening)).toMatch(/Jim Calder/);
     expect(calls.filter((call) => isPlay(call.event) && call.lines.length === 0)).toEqual([]);
-    // A pitch without a play holds up the game for one short sentence.
+    // A pitch without a play holds up the game for one short sentence, unless they get talking.
     const pitches = calls.filter((call) => call.event.kind === "pitch" && !isPlay(call.event));
-    expect(Math.max(...pitches.map((call) => seconds(call.lines)))).toBeLessThan(5);
-    expect(pitches.filter((call) => call.lines.length === 0).length).toBeLessThan(
-      pitches.length * 0.1,
+    const talks = pitches.filter(({ lines }) => lines.some(({ speaker }) => speaker === "color"));
+    const called = pitches.filter((call) => !talks.includes(call));
+    expect(Math.max(...called.map((call) => seconds(call.lines)))).toBeLessThan(5);
+    expect(called.filter((call) => call.lines.length === 0).length).toBeLessThan(
+      called.length * 0.1,
     );
+    expect(talks.length).toBeGreaterThan(0);
+    expect(talks.length / pitches.length).toBeLessThan(0.1);
+    const jims = lines.filter(({ speaker }) => speaker === "color");
+    expect(jims.length).toBeGreaterThan(8);
+    expect(seconds(jims) / seconds(lines)).toBeLessThan(0.25);
     expect(Math.max(...calls.map((call) => seconds(call.lines)))).toBeLessThan(20);
   });
 
-  const text = (lines: BoothLine[]) => lines.map((line) => line.text).join(" ");
   const isPitch = (event: PlayEvent) => event.kind === "pitch";
-  const lastNameUp = ({ after }: PlayEvent) => {
+  const lastNameUp = ({ after }: Pick<PlayEvent, "after">) => {
     const id = after.lineupOrder[after.atBat][after.batterIndex[after.atBat]];
     return after.playerOverrides[after.atBat][id]?.nickname?.split(" ").at(-1) ?? "?";
   };
@@ -136,7 +141,12 @@ describe("the recorded announcer in Classic", () => {
     );
     expect(breaks.length).toBeGreaterThan(25);
     const times = breaks.map(({ event, lines }) => text(lines).split(lastNameUp(event)).length - 1);
-    expect(Math.max(...times)).toBe(1);
+    // Two teams may each have a Butler.
+    const outgoing = ({ before }: PlayEvent) => lastNameUp({ after: before });
+    const twice = breaks.filter(
+      ({ event }, i) => times[i] > 1 && outgoing(event) !== lastNameUp(event),
+    );
+    expect(twice.map(({ lines }) => text(lines))).toEqual([]);
     expect(times.filter(Boolean).length / times.length).toBeGreaterThan(0.7);
     expect(breaks.filter(({ lines }) => /seventh-inning stretch/.test(text(lines)))).toHaveLength(
       2,

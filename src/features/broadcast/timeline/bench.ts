@@ -12,6 +12,7 @@ import type { ActorDraft, Placement } from "./actorDraft";
 import { throwingHand } from "./cast";
 import { chatter } from "./chatter";
 import { deliveryOf } from "./delivery";
+import { keepApart } from "./keepApart";
 import { fortune } from "./moods";
 import { offsetBy } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
@@ -171,6 +172,9 @@ export const seatsFor = (
   });
 };
 
+/** Metres from the first seat within which somebody is still in the dugout. */
+const NEAR = 9;
+
 /**
  * Fills the dugouts with teammates who are not on the field, for the whole play of `seconds`,
  * whichever cameras are on the air: replays, highlights and people in the stands look at it from
@@ -226,5 +230,10 @@ export const fillBench = (
     // Last, because whatever is planned earlier would push it out.
     if (happy)
       row.forEach((one, i) => one?.play("celebrate", draft.revealAt + 0.2 * i, "celebrate"));
+    // Whoever gets up and runs out goes round their teammates at the rail.
+    const inDugout = [...draft.actors.values()].filter(
+      ({ track }) => track.team === team && distance(track.path[0].at, seatSpot(team, 0).at) < NEAR,
+    );
+    keepApart(inDugout, { until: sets });
   }
 };

@@ -1,8 +1,8 @@
 import * as React from "react";
 
-import { HeadingRow } from "@feat/gameplay/components/Announcements/styles";
 import { useGameContext } from "@feat/gameplay/context/index";
 import type { GameUmpires } from "@feat/gameplay/umpires/types";
+import Fold from "@shared/components/Fold";
 
 import { List, Person, Spot } from "./styles";
 
@@ -22,10 +22,7 @@ const UmpireCrew: React.FunctionComponent = () => {
   if (!umpires) return null;
 
   return (
-    <section aria-label="Umpires" data-testid="umpire-crew">
-      <HeadingRow>
-        <span>Umpires</span>
-      </HeadingRow>
+    <Fold label="Umpires" data-testid="umpire-crew">
       <List>
         {SPOTS.map(({ spot, label }) => (
           <React.Fragment key={spot}>
@@ -34,7 +31,7 @@ const UmpireCrew: React.FunctionComponent = () => {
           </React.Fragment>
         ))}
       </List>
-    </section>
+    </Fold>
   );
 };
 

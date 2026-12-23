@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { VoiceEngineKind } from "@feat/broadcast/booth/types";
+import type { PackState } from "@feat/broadcast/booth/voice/pack";
 import { useStudioVoices } from "@feat/broadcast/voices/useStudioVoices";
 
 import type { VoiceControls } from "../props";
@@ -16,9 +17,8 @@ const KIND_LABELS: Record<VoiceEngineKind, string> = {
 
 const megabytes = (bytes: number): string => `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
 
-/** Browsers word a full disk in ways nobody should have to read. */
-const failure = (message: string): string =>
-  /quota|space/i.test(message)
+const failure = ({ message, noSpace }: Extract<PackState, { status: "failed" }>): string =>
+  noSpace
     ? "There isn\u2019t enough free space on this device for the studio voices."
     : `The download stopped: ${message}.`;
 
@@ -118,7 +118,7 @@ const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
       )}
       {state.status === "failed" && (
         <>
-          <Note role="alert">{failure(state.message)}</Note>
+          <Note role="alert">{failure(state)}</Note>
           <Buttons>
             <QuietButton type="button" onClick={download}>
               Try again

@@ -23,6 +23,11 @@ describe("UmpireCrew", () => {
     }
   });
 
+  it("starts folded into one line", () => {
+    renderCrew(umpiresForSeed("abc"));
+    expect(screen.getByTestId("umpire-crew")).not.toHaveAttribute("open");
+  });
+
   it("renders nothing for a save made before umpires existed", () => {
     renderCrew(undefined);
     expect(screen.queryByTestId("umpire-crew")).not.toBeInTheDocument();
