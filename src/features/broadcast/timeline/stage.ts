@@ -120,7 +120,10 @@ const SHIFTED: Partial<Record<DefensivePosition, GroundPoint>> = {
 /** Ready spot for a fielder, mirrored toward the batter's pull side when the shift is on. */
 export const fieldSpot = (position: DefensivePosition, state: State): GroundPoint => {
   const spot = FIELDER_SPOTS[position];
-  if (!state.defensiveShift || position === "P" || position === "C") return spot;
+  if (position === "P" || position === "C") return spot;
+  const known = state.fielderSpots?.[position];
+  if (known) return known;
+  if (!state.defensiveShift) return spot;
   const batter = resolveBatterPlayerId(state, state.atBat, state.batterIndex[state.atBat]);
   if (battingSide(state, batter) === "L") return SHIFTED[position] ?? spot;
   const mirror: Record<string, DefensivePosition> = {

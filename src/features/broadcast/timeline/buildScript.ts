@@ -14,6 +14,7 @@ import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ce
 import { postCoaches } from "./coaches";
 import { directBuildUp, directContact, directResult, showFeeling } from "./direction";
 import { withFieldCalls } from "./fieldCalls";
+import { gotAwayOf, playGotAway, wildStealOf } from "./gotAway";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import type { Delivery } from "./pitchSequence";
@@ -23,6 +24,7 @@ import { ScriptDraft } from "./scriptDraft";
 import { significanceOf } from "./significance";
 import type { Stage } from "./stage";
 import { playSteal } from "./steal";
+import { playAsRecorded, recordedPlayOf } from "./trackPlay";
 import { makeRoom, standDown, watchPlay } from "./watching";
 
 export interface BuildOptions {
@@ -149,8 +151,15 @@ const act = (
     hurried: boolean;
   },
 ): number => {
-  if (event.kind === "steal") return playSteal(draft, event, context);
+  if (event.kind === "steal") {
+    const wild = wildStealOf(event);
+    return wild
+      ? playGotAway(draft, event, { ...context, away: wild })
+      : playSteal(draft, event, context);
+  }
   if (event.outcome === "foul") return playFoul(draft, event, context);
+  const away = gotAwayOf(event);
+  if (away) return playGotAway(draft, event, { ...context, away });
   if (event.outcome !== "in_play") return playTaken(draft, event, context);
   const recorded = recordedPitchOf(event);
   if (recorded) swingAsRecorded(draft, context.delivery, recorded);
@@ -159,7 +168,10 @@ const act = (
       motion: event.contact === "bunt" ? "bat_bunt" : "bat_swing",
       loft: LOFT[event.contact ?? "bunt"],
     });
-  const over = playBall(draft, event, context);
+  const play = recordedPlayOf(event);
+  const over = play
+    ? playAsRecorded(draft, event, { ...context, play })
+    : playBall(draft, event, context);
   const { delivery, vary, pacing } = context;
   directContact(draft, event, { contactAt: delivery.cross, vary, pacing });
   return over;

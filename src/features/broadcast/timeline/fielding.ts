@@ -97,6 +97,8 @@ const LOW = new Set<MotionName>(["field_ground", "field_backhand"]);
 const ASIDE = 0.6;
 /** Metres people cover in side steps; for more they turn and run. */
 const SLIDES = 2.4;
+/** Metres a second over the whole of a run after a ball on the ground. */
+const RUN = 6.4;
 /** Seconds they can take off those steps when the ball is on them. */
 const QUICKER = 0.35;
 /** Catches that people make standing still if there is time to get there first. */
@@ -110,7 +112,22 @@ const HURRIES = 5.4;
 export const pursue = (
   draft: ScriptDraft,
   who: DefensivePosition,
-  { t0, t, at, motion, yaw: facing, target }: { t0: number } & NonNullable<BattedPlan["fielded"]>,
+  {
+    t0,
+    t,
+    at,
+    motion,
+    yaw: facing,
+    target,
+    there,
+    pace = LOW.has(motion) ? RUN : SPRINT,
+  }: {
+    t0: number;
+    /** When they are under the ball and wait for it, if that is sooner. */
+    there?: number;
+    /** The fastest they can go, metres a second over the whole way. */
+    pace?: number;
+  } & NonNullable<BattedPlan["fielded"]>,
 ): void => {
   const actor = draft.get(who);
   const from = actor.setsOffFrom(t0).at;
@@ -131,10 +148,7 @@ export const pursue = (
     const latest = Math.max(t0 + 0.1, t - lead);
     // On a bullet there is no time for a step: the reach alone has to do it.
     const wanted = distance(from, spot);
-    const k = Math.min(
-      1,
-      Math.max(0, (latest - t0 - 0.2) * (LOW.has(motion) ? 6.4 : SPRINT)) / Math.max(0.01, wanted),
-    );
+    const k = Math.min(1, Math.max(0, (latest - t0 - 0.2) * pace) / Math.max(0.01, wanted));
     const reachable: GroundPoint = [
       from[0] + (spot[0] - from[0]) * k,
       from[1] + (spot[1] - from[1]) * k,
@@ -142,7 +156,10 @@ export const pursue = (
     const metres = distance(from, reachable);
     // People run to where a high ball comes down and wait there; they don't drift under it.
     const under = Math.max(t - WAITS_UNDER, t0 + 0.6 + metres / HURRIES);
-    const t1 = CAUGHT_STANDING.has(motion) ? Math.min(latest, under) : latest;
+    const quickest = t0 + metres / RUN + 0.4;
+    const ready = there === undefined ? under : Math.max(there, quickest);
+    const waits = there !== undefined || CAUGHT_STANDING.has(motion);
+    const t1 = waits ? Math.max(t0 + 0.1, Math.min(latest, ready)) : latest;
     const aside = Math.abs(turnBy(0, yawToward(from, reachable) - yaw, 1));
     const sideways = LOW.has(motion) && aside > ASIDE && aside < Math.PI - ASIDE;
     const seconds = slideSeconds(metres);

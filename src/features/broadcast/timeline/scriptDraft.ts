@@ -25,6 +25,8 @@ import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
 
+/** Seconds before a throw comes in between which whoever it is for turns to it. */
+const SQUARES = { first: 0.75, latest: 0.3 };
 /** Radians: how far round to the next base someone already stands as the ball comes. */
 const HALF_OPEN = 0.7;
 /** A throw on from a base turns by whole steps, so that a few versions of it serve every game. */
@@ -207,7 +209,9 @@ export class ScriptDraft {
     const { yaw, turn } = onward
       ? squaredBetween(yawToward(here.at, source), yawToward(here.at, onward))
       : { yaw: yawToward(here.at, source), turn: 0 };
-    catcher.face(Math.max(0, arrive - 0.75), yaw, 0.25);
+    // Turning would stop someone who is still on the way to the bag.
+    const there = Math.min(catcher.arrival, arrive - SQUARES.latest);
+    catcher.face(Math.max(0, arrive - SQUARES.first, there), yaw, 0.25);
     catcher.sync({ motion: catchMotion, marker: "catch", at: arrive, then, turn });
     const point = catcher.markerPoint(catchMotion, "catch", { at: here.at, yaw });
     catcher.reach("glove", arrive, point);

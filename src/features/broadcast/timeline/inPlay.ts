@@ -53,40 +53,46 @@ import type { Stage } from "./stage";
 import { directionOf } from "./toward";
 import { throwAway } from "./wildThrow";
 
-type Shown = Exclude<Pacing, "instant">;
+export type Shown = Exclude<Pacing, "instant">;
 
-const roleOf = (move: RunnerMove): ActorRole =>
+export const roleOf = (move: RunnerMove): ActorRole =>
   move.from === "batter" ? "batter" : `runner_${(move.from + 1) as 1 | 2 | 3}`;
-const bagOf = (to: RunnerMove["to"]): Bag => (to === "home" ? 3 : (to as Bag));
+export const bagOf = (to: RunnerMove["to"]): Bag => (to === "home" ? 3 : (to as Bag));
 
-const CAUGHT = new Set(["fly_out", "line_out", "pop_out", "sacrifice_fly"]);
+export const CAUGHT = new Set(["fly_out", "line_out", "pop_out", "sacrifice_fly"]);
 
 interface Outcome {
   /** The last thing that decides the play. */
   settledAt: number;
 }
 
-interface PlayContext {
+export interface LiveBall {
   draft: ScriptDraft;
   event: PitchEvent;
-  plan: BattedPlan;
   contactAt: number;
   vary: Cosmetic;
   stage: Stage | null;
   pacing: Shown;
 }
 
+interface PlayContext extends LiveBall {
+  plan: BattedPlan;
+}
+
+/** What runners go by while a ball is in the air. */
+export type Fly = Pick<BattedPlan, "segments" | "fielder" | "clears">;
+
 /** Seconds after contact that the umpires know where the play will be. */
-const MOVES_IN = 0.5;
+export const MOVES_IN = 0.5;
 
 /** Seconds between ball and runner within which an umpire waits to see both arrive. */
-const CLOSE = 1.1;
+export const CLOSE = 1.1;
 
 /** Speed at the end of the first strides from the plate, m/s. */
-const OUT_OF_BOX = 7;
+export const OUT_OF_BOX = 7;
 
 /** Drops the bat and gets out of the box. */
-const leaveBox = ({ draft, event, contactAt }: PlayContext): number => {
+export const leaveBox = ({ draft, event, contactAt }: LiveBall): number => {
   const batter = draft.get("batter");
   const t = contactAt + 0.35;
   const end = batter.play(event.contact === "bunt" ? "bat_bunt_run" : "bat_drop_run", t, "run");
@@ -97,7 +103,7 @@ const leaveBox = ({ draft, event, contactAt }: PlayContext): number => {
 
 /** Metres from the middle of a bag to where a foot drags across its edge. */
 const BAG_EDGE = 0.17;
-const edgeOf = (bag: Bag): GroundPoint => {
+export const edgeOf = (bag: Bag): GroundPoint => {
   const [middle, front] = [bagSpot(bag), inFrontOf(bag)];
   const out = BAG_EDGE / distance(middle, front);
   const at = (n: 0 | 1): number => middle[n] + (front[n] - middle[n]) * out;
@@ -161,7 +167,7 @@ const stepOff = (
 const CLOSE_BY = 4;
 
 /** Where the back foot of a double-play turn comes down on the bag. */
-const pivotSpot = (
+export const pivotSpot = (
   actor: ActorDraft,
   { bag, from, onward }: { bag: Bag; from: GroundPoint; onward: GroundPoint },
 ): GroundPoint => {
@@ -296,7 +302,11 @@ const throwOutRunners = (ctx: PlayContext, caughtAt: number): Outcome => {
 };
 
 /** The same for runners who will be safe and who will be out, so a slide gives nothing away. */
-const slideFor = ({ event }: PlayContext, { from }: RunnerMove, to: Bag): Run["slide"] => ({
+export const slideFor = (
+  { event }: Pick<LiveBall, "event">,
+  { from }: RunnerMove,
+  to: Bag,
+): Run["slide"] => ({
   // Once the ball is caught nobody is forced anywhere.
   against: CAUGHT.has(event.result ?? "")
     ? "throw"
@@ -331,7 +341,7 @@ const finishFor = (
 };
 
 /** The run that ends the game in the home half, or null if none does. */
-const winningRun = (
+export const winningRun = (
   { endsGame, battingTeam: team, before }: PitchEvent,
   moving: readonly { bag: Bag; arrive: number; move: RunnerMove }[],
 ): { arrive: number; move: RunnerMove } | null => {
@@ -351,7 +361,7 @@ const EASIEST = { outfield: 25, infield: 28 };
 const HOPELESS = 0.8;
 
 /** When a ball in the air is caught or comes down. */
-const landsAt = ({ segments }: BattedPlan): number => segments[0].t1;
+const landsAt = ({ segments }: Pick<Fly, "segments">): number => segments[0].t1;
 
 /**
  * Whether a runner waits on the bag while the ball is up. On third, and on second under a deep fly,
@@ -360,7 +370,7 @@ const landsAt = ({ segments }: BattedPlan): number => segments[0].t1;
  * wait for it.
  */
 const waits = (
-  { event, plan, contactAt }: Pick<PlayContext, "event" | "plan" | "contactAt">,
+  { event, plan, contactAt }: Pick<LiveBall, "event" | "contactAt"> & { plan: Fly },
   { from, to }: RunnerMove,
 ): boolean => {
   if (from === "batter" || event.before.outs === 2) return false;
@@ -399,7 +409,7 @@ const spread = <T extends { bag: Bag; from: Bag | "batter"; arrive: number; stay
 };
 
 /** Between catcher and umpire, for whoever slid home and has to get to the first-base side. */
-const PAST_PLATE: GroundPoint = [0.9, 0.3];
+export const PAST_PLATE: GroundPoint = [0.9, 0.3];
 
 /** Safe runners move up; a late throw makes the last one close when the ball is near. */
 const advanceSafely = (
@@ -572,7 +582,7 @@ const TROT = 5.1;
 /** Seconds after the ball clears the wall that a runner sets off. */
 const SEES_IT_GONE = 0.4;
 /** At high speed the picture leaves the trot this long after the ball is gone. */
-const QUICK_TROT = 7;
+export const QUICK_TROT = 7;
 
 /** Seconds at a trot from here over the bags that are left. */
 const trotHome = (here: GroundPoint, from: Bag | "batter"): number => {
@@ -582,7 +592,7 @@ const trotHome = (here: GroundPoint, from: Bag | "batter"): number => {
 };
 
 /** Everybody scores at a trot, in order, and is met at the plate. */
-const roundTheBases = (ctx: PlayContext): number => {
+export const roundTheBases = (ctx: LiveBall & { plan: Fly }): number => {
   const { draft, event, plan, contactAt, stage, pacing } = ctx;
   const [fly] = plan.segments;
   const met = pacing !== "fast" || event.endsGame;
