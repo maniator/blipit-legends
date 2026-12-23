@@ -3,10 +3,9 @@
 //
 // It builds into public/help/, before the app, so Vite copies it into dist/ and the app's
 // service worker saves it for offline use with everything else (`yarn build` runs both).
-import { fileURLToPath } from "node:url";
-
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import { fileURLToPath } from "node:url";
 
 const fromRepo = (/** @type {string} */ path) =>
   fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -62,7 +61,7 @@ export default defineConfig({
           label: "Take charge",
           items: ["manager-mode", "decision-tuning", "teams", "leagues"],
         },
-        { label: "Look something up", items: ["stats", "rules", "glossary"] },
+        { label: "Look something up", items: ["stats", "rules", "glossary", "whats-new"] },
         { label: "Keep your games safe", items: ["saves", "troubleshooting"] },
       ],
     }),

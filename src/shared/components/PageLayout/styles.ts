@@ -12,7 +12,7 @@ export const PageContainer = styled.div`
   min-height: 100dvh;
   padding: ${({ theme }) => theme.spacing.xxl};
   padding-bottom: calc(
-    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomBar}
+    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomRoom}
   );
   max-width: 680px;
   margin: 0 auto;
@@ -21,10 +21,11 @@ export const PageContainer = styled.div`
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.lg};
     padding-bottom: calc(
-      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomBar}
+      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomRoom}
     );
     height: 100dvh;
     overflow-y: auto;
+    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     -webkit-overflow-scrolling: touch;
     /* Flex children must not shrink so overflow-y: auto can scroll long pages. */
     > * {
