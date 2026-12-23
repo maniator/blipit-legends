@@ -25,7 +25,7 @@ export interface StudioVoices {
   canWait: boolean;
   download: () => void;
   waitForWifi: () => void;
-  /** "Not now", and also what stopping a download or a wait means. */
+  /** "Later", and also what stopping a download or a wait means. */
   decline: () => void;
   remove: () => void;
 }

@@ -479,7 +479,9 @@ function buildStore(getDbFn: GetDb) {
         throw new Error("Invalid save data");
       const expectedSig = fnv1a(RXDB_EXPORT_KEY + JSON.stringify({ header, events }));
       if (sig !== expectedSig)
-        throw new Error("Save signature mismatch — file may be corrupted or from a different app");
+        throw new Error(
+          "Save signature mismatch. The file may be corrupted or from a different app",
+        );
 
       // Validate team ID fields are strings.
       if (typeof header.homeTeamId !== "string" || typeof header.awayTeamId !== "string") {

@@ -1,22 +1,22 @@
-import * as React from "react";
-
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import type * as React from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
 import { makeTeam } from "@test/helpers/customTeams";
+import { click, openLook, openPart, renderEditor, save } from "@test/helpers/teamEditor";
 
 import { generateDefaultCustomTeamDraft } from "../../generation/generateDefaultTeam";
 import { editorReducer, editorStateToCreateInput, initEditorState } from "./editorState";
-import CustomTeamEditor from "./index";
 
 vi.mock("@feat/broadcast/support", () => ({ canRun3D: vi.fn(() => true) }));
 vi.mock("@feat/broadcast/components/UniformModel", () => ({
-  default: (props: object) => <output data-testid="uniform-model">{JSON.stringify(props)}</output>,
+  default: ({ children: _, ...props }: { children: React.ReactNode }) => (
+    <output data-testid="uniform-model">{JSON.stringify(props)}</output>
+  ),
 }));
 vi.unmock("@feat/teamLogos/hooks/useLogoArt");
-window.HTMLElement.prototype.scrollIntoView = vi.fn();
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 
 const createTeam = vi.fn();
@@ -35,12 +35,12 @@ const team = makeTeam({
   roster: { schemaVersion: 1, ...roster } as TeamWithRoster["roster"],
 });
 
-const show = (existing?: TeamWithRoster) =>
-  render(<CustomTeamEditor team={existing} onSave={vi.fn()} onCancel={vi.fn()} />);
-const save = () =>
-  act(async () => {
-    fireEvent.click(screen.getByTestId("custom-team-save-button"));
-  });
+const show = (existing?: TeamWithRoster) => {
+  renderEditor({ team: existing });
+  // A new team is complete once it has players.
+  if (!existing) click("custom-team-regenerate-defaults-button");
+  openLook("mascot");
+};
 
 const openPicker = async () => {
   fireEvent.click(screen.getByTestId("mascot-picker-toggle"));
@@ -55,6 +55,7 @@ describe("the logo in the team editor", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
     createTeam.mockResolvedValue("ct_new");
     updateTeam.mockResolvedValue(undefined);
     vi.mocked(useCustomTeams).mockReturnValue({
@@ -79,6 +80,41 @@ describe("the logo in the team editor", () => {
     fireEvent.click(screen.getByTestId("mascot-from-name"));
     expect(fox.checked).toBe(false);
     expect(bigLogo()).toBe(fromName);
+  });
+
+  it("keeps a renamed team's mascot, unless the user wants the one from the new name", async () => {
+    show(team);
+    const mascot = await openPicker();
+    expect(mascot.checked).toBe(false);
+    openPart("name");
+    fireEvent.change(screen.getByTestId("custom-team-name-input"), { target: { value: "Foxes" } });
+    await save();
+    expect(updateTeam).toHaveBeenLastCalledWith("ct_a", {
+      name: "Foxes",
+      logo: { mascot: "eagle" },
+    });
+  });
+
+  it("gives a renamed team the mascot from its new name when asked to", async () => {
+    show(team);
+    await openPicker();
+    openPart("name");
+    fireEvent.change(screen.getByTestId("custom-team-name-input"), { target: { value: "Foxes" } });
+    openLook("mascot");
+    fireEvent.click(screen.getByTestId("mascot-from-name"));
+    await save();
+    expect(updateTeam).toHaveBeenLastCalledWith("ct_a", { name: "Foxes" });
+  });
+
+  it("finds a mascot by its name", async () => {
+    show(team);
+    await openPicker();
+    const search = screen.getByTestId("mascot-search");
+    fireEvent.change(search, { target: { value: "fox" } });
+    await waitFor(() => expect(screen.queryByRole("radio", { name: "Bear" })).toBeNull());
+    expect(screen.getByRole("radio", { name: "Fox" })).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "xyzzy" } });
+    expect(await screen.findByText("No mascot by that name.")).toBeInTheDocument();
   });
 
   it("saves only the mascot when only it changed", async () => {
@@ -122,7 +158,6 @@ describe("the logo in the team editor", () => {
 
   it("shows plain uniforms on the 3D players while the logo is off", async () => {
     show(team);
-    fireEvent.click(screen.getByTestId("uniform-3d-toggle"));
     fireEvent.click(screen.getByTestId("logo-on-uniforms"));
     const shown = JSON.parse((await screen.findByTestId("uniform-model")).textContent!);
     expect(shown.logo.logo).toEqual({ hiddenOnUniforms: true });
@@ -130,7 +165,6 @@ describe("the logo in the team editor", () => {
 
   it("saves a new team with its mascot", async () => {
     show();
-    fireEvent.click(screen.getByTestId("custom-team-regenerate-defaults-button"));
     fireEvent.click(await openPicker());
     await save();
     expect(createTeam.mock.calls[0][0].logo).toEqual({ mascot: "fox" });
@@ -141,7 +175,10 @@ describe("the logo in the team editor", () => {
     expect(await screen.findByText(/newer version/)).toBeTruthy();
     fireEvent.click(screen.getByTestId("mascot-picker-toggle"));
     expect(screen.getByTestId("mascot-picker").textContent).toMatch(/newer version/);
+    fireEvent.click(screen.getByTestId("logo-on-uniforms"));
     await save();
-    expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["roster"]);
+    expect(updateTeam).toHaveBeenCalledWith("ct_a", {
+      logo: { mascot: "narwhal", hiddenOnUniforms: true },
+    });
   });
 });

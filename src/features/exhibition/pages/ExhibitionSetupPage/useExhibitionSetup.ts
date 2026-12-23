@@ -108,18 +108,18 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
     }
 
     if (customAwayId === customHomeId) {
-      setTeamValidationError("Away and home teams must be different — choose two different teams.");
+      setTeamValidationError("Away and home teams must be different. Choose two different teams.");
       return;
     }
 
     const awayError = validateCustomTeamForGame(awayDoc);
     if (awayError) {
-      setTeamValidationError(`Away team — ${awayError}`);
+      setTeamValidationError(`Away team: ${awayError}`);
       return;
     }
     const homeError = validateCustomTeamForGame(homeDoc);
     if (homeError) {
-      setTeamValidationError(`Home team — ${homeError}`);
+      setTeamValidationError(`Home team: ${homeError}`);
       return;
     }
 

@@ -68,6 +68,12 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       };
       return character;
     },
+    welcome: async (people) => {
+      for (const { id, look } of people) if (look) casting.remember(id, look);
+      await assets.fetchFaces(facesOf(people.map(({ id }) => id)));
+      // Left while they were on their way: nobody will ever wear them.
+      if (!open) disposeAssets(assets);
+    },
     dispose: () => {
       open = false;
       for (const character of [...cast]) character.dispose();

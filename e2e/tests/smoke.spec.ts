@@ -51,7 +51,7 @@ test.describe("Smoke", () => {
 
   // ---------------------------------------------------------------------------
   // Game-start gating: the simulation must not produce events until the user
-  // submits the New Game dialog ("Play Ball!").
+  // submits the Exhibition Setup page ("Play Ball!").
   // ---------------------------------------------------------------------------
 
   test("game does not start (no log entries) before Play Ball is clicked", async ({ page }) => {

@@ -2,7 +2,7 @@ import type { EditorPlayer } from "./editorState";
 import { hitterBudgetOf } from "./editorState";
 import { pitcherRemaining } from "./statBudget";
 
-/** A player's main stats on one line, for a card whose sliders are closed. */
+/** A player's main ratings, short enough for one line on a phone. */
 export const playerSummary = (player: EditorPlayer): string => {
   const stats =
     player.role === "pitcher"
@@ -11,7 +11,6 @@ export const playerSummary = (player: EditorPlayer): string => {
           Contact: player.contact,
           Power: player.power,
           Speed: player.speed,
-          Fielding: hitterBudgetOf(player).stats.fielding,
         };
   return Object.entries(stats)
     .map(([label, value]) => `${label} ${value}`)

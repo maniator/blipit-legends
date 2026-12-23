@@ -20,19 +20,9 @@
     "stateSnapshot": {
       "state": {
         "inning": 9,
-        "score": [
-          3,
-          5
-        ],
-        "teams": [
-          "ct_fixture_away_00",
-          "ct_fixture_home_00"
-        ],
-        "baseLayout": [
-          0,
-          0,
-          0
-        ],
+        "score": [3, 5],
+        "teams": ["ct_fixture_away_00", "ct_fixture_home_00"],
+        "baseLayout": [0, 0, 0],
         "outs": 0,
         "strikes": 0,
         "balls": 0,
@@ -46,45 +36,16 @@
         "pinchHitterStrategy": null,
         "defensiveShift": false,
         "defensiveShiftOffered": false,
-        "batterIndex": [
-          0,
-          0
-        ],
+        "batterIndex": [0, 0],
         "inningRuns": [
-          [
-            0,
-            1,
-            0,
-            0,
-            0,
-            1,
-            1,
-            0,
-            0
-          ],
-          [
-            0,
-            0,
-            2,
-            0,
-            0,
-            0,
-            1,
-            0,
-            2
-          ]
+          [0, 1, 0, 0, 0, 1, 1, 0, 0],
+          [0, 0, 2, 0, 0, 0, 1, 0, 2]
         ],
         "playLog": [],
         "strikeoutLog": [],
         "outLog": [],
-        "playerOverrides": [
-          {},
-          {}
-        ],
-        "lineupOrder": [
-          [],
-          []
-        ]
+        "playerOverrides": [{}, {}],
+        "lineupOrder": [[], []]
       },
       "rngState": 9876543210
     },

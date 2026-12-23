@@ -29,14 +29,12 @@ Teams, stats and leagues stay together because each needs the others. Saves aren
 flowchart TB
   app["The app: screens, sounds, 3D"]
   league["League<br/>teams, stats, seasons"]:::new
-  storage["Storage<br/>saves, upgrades, backup"]:::new
+  storage["App storage<br/>src/storage + feature adapters"]:::new
   engine["Engine: plays one game"]:::core
   db[("Database on the device")]
   app -- "make a schedule, settle a game" --> league
   app -- "save, load, back up" --> storage
   app -- "play a game" --> engine
-  storage -- "shapes of teams, seasons, stats" --> league
-  storage -- "shape of a game" --> engine
   league -- "team sheet, box score" --> engine
   storage --> db
   classDef new stroke:#a9552f,stroke-width:3px
@@ -445,9 +443,9 @@ flowchart LR
   b["2. Today's bugs fixed<br/>on the main branch"] --> c
   c --> d["4. Settle games<br/>from the new engine"]:::core
   e["Engine pieces 1 and 3"] --> d
-  d --> f["5. Storage module"] --> g["6. Backup and restore"]
+  d --> f["5. App storage refactor"] --> g["6. Backup and restore"]
   d --> h["7. New-season rules:<br/>rest, pitchers who bat"]
-  g & h --> i["Players can choose<br/>the new engine"]
+  g & h --> i["New engine is the default<br/>for every new game"]
   c --> j["8. Season 2, home games,<br/>ties, final, playoffs"]
   classDef core fill:#17633a,color:#fff
 ```

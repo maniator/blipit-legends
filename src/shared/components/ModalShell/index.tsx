@@ -60,7 +60,7 @@ const ModalShell: React.FunctionComponent<ModalShellProps> = ({
     <ModalDialog ref={dialogRef} className={className} aria-labelledby={titleId}>
       <ModalHeader>
         <ModalTitle id={titleId}>{title}</ModalTitle>
-        <ModalCloseButton type="button" onClick={onClose} aria-label="Close dialog">
+        <ModalCloseButton type="button" onClick={onClose} aria-label="Close">
           <Icon name="close" />
         </ModalCloseButton>
       </ModalHeader>

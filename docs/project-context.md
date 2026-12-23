@@ -42,7 +42,7 @@
 
 - **`import * as React from "react"`** — not the default import.
 - **`React.FunctionComponent` with no type param** for zero-prop components (not `React.FunctionComponent<{}>`).
-- **Lazy-loaded components:** `InstructionsModal`, `SavesModal`, `DecisionPanel` use `React.lazy()` in `GameControls/index.tsx`. Do not convert to static imports.
+- **Lazy-loaded in-game components:** `InstructionsModal`, `SavesModal`, `DecisionPanel` use `React.lazy()` in `GameControls/index.tsx`. Do not convert to static imports. The primary saves list and load workflow is the `/saves` route.
 - **Options-hash for new functions with >2 non-`state`/`log` params** — use a named options interface with destructured defaults, not positional magic numbers.
 
 ## Key Files
@@ -50,7 +50,7 @@
 | Area                 | Key Files                                                                                                 |
 | -------------------- | --------------------------------------------------------------------------------------------------------- |
 | Simulation engine    | `packages/engine` (rules and decisions), `src/features/gameplay/engineAdapter/` (its link to the screens) |
-| Earlier engine       | `src/features/gameplay/context/reducer.ts` and the files next to it: finishes old saves, no new work      |
+| Earlier engine       | `src/features/gameplay/context/reducer.ts` and adjacent files: old-save compatibility and load fallback   |
 | PRNG                 | `src/shared/utils/rng.ts`                                                                                 |
 | RxDB persistence     | `src/storage/db.ts`, `src/features/saves/storage/saveStore.ts`                                            |
 | Custom teams         | `src/features/customTeams/storage/customTeamStore.ts`                                                     |

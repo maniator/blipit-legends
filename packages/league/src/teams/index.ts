@@ -37,6 +37,7 @@ export {
   generateDefaultCustomTeamDraft,
   type GeneratedPlayer,
   makeAbbreviation,
+  wordAbbreviation,
 } from "./generateDefaultTeam";
 export {
   type AutogenMarker,

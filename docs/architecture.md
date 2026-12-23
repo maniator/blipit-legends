@@ -10,6 +10,7 @@ flowchart TB
     sim["The earlier engine<br/>features/gameplay/context"]
     classic["Classic view"]
     three["3D Broadcast (beta)<br/>features/broadcast"]
+    teamEditor["Team editor<br/>features/customTeams"]
     league["League Mode<br/>features/league, features/leagues"]
     db[("RxDB<br/>src/storage")]
     store["Saved games of the new engine<br/>features/engineGames"]
@@ -27,10 +28,12 @@ flowchart TB
   engine -- "every new game" --> three
   engine -- "saves" --> store
   three -- "play scripts" --> scene
+  teamEditor -- "uniform preview" --> scene
+  scene --> rules
   store -.-> db
 ```
 
-- **Every new game, watched or skipped, in Classic or 3D, runs on [`packages/engine`](#the-engine-plugged-in).** The engine in `src/features/gameplay/context/` finishes games saved on it and is about to be removed. Parts of this page that name files in that folder describe the earlier engine.
+- **Every new game, watched or skipped, in Classic or 3D, runs on [`packages/engine`](#the-engine-plugged-in).** The engine in `src/features/gameplay/context/` remains for older saves and load fallback. Parts of this page that name files in that folder describe the earlier engine.
 - **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast-beta).
 - **`packages/engine` holds the rules and the players' decisions,** and knows nothing of the app. See [Packages](#packages).
 
@@ -138,8 +141,8 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 `packages/engine` plays every new game, on the same screens. Skipped league games too (`engineAdapter/headless.ts`). The earlier engine plays one that the new engine can't be loaded for or can't finish. The parts:
 
-- `context/newEngine.ts` is where the app plugs it in. `withNewEngine` wraps the earlier engine's reducer and hands every action of a game on the new engine to the engine's side. It imports types only.
-- `engineAdapter/` is that side: it translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. `Game/index.tsx` loads it as a chunk of its own, which the service worker keeps for offline play.
+- `context/newEngine.ts` is the bridge and type boundary to the engine adapter. `withNewEngine` wraps the earlier engine's reducer and hands every action of a new-engine game to that adapter.
+- `engineAdapter/` is imported dynamically as `@feat/gameplay/engineAdapter` by `Game/index.tsx`. It translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. The service worker keeps that chunk for offline play.
 - `engineAdapter/lineups.ts` gives the engine the nine fielders it needs when a roster has gaps or two players at one position.
 - Every pitch it throws has a speed. The last entry of `State.atBatPitches` carries it as `reading`, with the kind of pitch, and `readingText()` puts it in words ("94 mph Fastball"). `LineScore` and the 3D score box show it. The earlier engine throws nothing at any speed, so its pitches have no `reading`: never make one up.
 - `useIsNewEngineGame()` tells whether such a game is on screen. It is stored in its own collections; see [Games on the new engine](rxdb-persistence.md#games-on-the-new-engine).

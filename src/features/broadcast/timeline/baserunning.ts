@@ -91,6 +91,8 @@ export interface Run {
   around?: (t: number) => GroundPoint;
   /** What a slide is up against, and where its variety comes from. */
   slide?: { against: SlideAgainst; vary: Cosmetic };
+  /** When a fielder has the ball at the last bag: whoever goes past it is back on it by then. */
+  ballAt?: number;
 }
 
 /** Nobody who scores stops on the plate: on between the catcher and the umpire, slowing down. */
@@ -260,7 +262,7 @@ export const runBases = (draft: ScriptDraft, role: ActorRole, run: Run): void =>
     });
     return;
   }
-  if (finish === "round") {
+  if (finish === "round" && turnFor(run) > 0) {
     roundBag(actor, { ...run, via });
     return;
   }
@@ -357,8 +359,27 @@ export const runAnyway = (
   return arrive;
 };
 
-/** Where a runner who is staying pulls up: metres past the bag, and outside the line. */
-const TURN = { far: 8, wide: 0.4 };
+/**
+ * Where a runner who is staying pulls up: metres past the bag, and outside the line. Nobody can stop
+ * from a full run in less than the `least`.
+ */
+const TURN = { least: 6, far: 8, wide: 0.4 };
+/** Metres a second on the way out there, and hurrying back; and the seconds to turn round. */
+const SLOWS = 4;
+const HURRIES_BACK = 4.5;
+const TURNS_ROUND = 0.6;
+/** Seconds that a foot is on the bag before the ball gets there. */
+const TO_SPARE = 0.15;
+
+/**
+ * Metres past the bag that there is time for. Only first can be overrun: anywhere else a runner off
+ * the bag is out as soon as he is tagged. 0 for pulling up on the bag itself.
+ */
+export const turnFor = ({ arrive, ballAt = Infinity }: Pick<Run, "arrive" | "ballAt">): number => {
+  const time = ballAt - arrive - TO_SPARE - TURNS_ROUND;
+  const far = Math.min(TURN.far, time / (1 / SLOWS + 1 / HURRIES_BACK));
+  return far < TURN.least ? 0 : far;
+};
 
 /**
  * Touches the bag on the run, makes a wide turn toward the next one and pulls up to read the
@@ -366,30 +387,28 @@ const TURN = { far: 8, wide: 0.4 };
  */
 const roundBag = (
   actor: ActorDraft,
-  { to, start, arrive, via, speed }: Run & { via: GroundPoint[] },
+  { to, start, arrive, via, speed, ballAt }: Run & { via: GroundPoint[] },
 ): void => {
+  const far = turnFor({ arrive, ballAt });
   const bag = via[via.length - 1];
   const next = bagSpot((to + 1) as Bag);
   const metres = distance(bag, next);
   const [dx, dz] = [(next[0] - bag[0]) / metres, (next[1] - bag[1]) / metres];
   // Outward is away from the middle of the diamond.
   const stop: GroundPoint = [
-    bag[0] + dx * TURN.far - dz * TURN.wide,
-    bag[1] + dz * TURN.far + dx * TURN.wide,
+    bag[0] + dx * far - dz * TURN.wide,
+    bag[1] + dz * far + dx * TURN.wide,
   ];
   const behind = via.length > 1 ? via[via.length - 2] : actor.where(start).at;
   actor.go({ t0: start, t1: arrive, via, from: speed, carry: true, onward: stop });
   actor.go({
     t0: arrive,
-    t1: arrive + ROUNDING,
+    t1: arrive + far / SLOWS,
     via: [stop],
     behind,
     from: actor.speedAt(arrive - 0.02),
   });
 };
-
-/** Seconds from the bag to standing still up the line. */
-export const ROUNDING = 2;
 
 /** Full speed until the slide begins; the slide itself covers the last few metres. */
 const slideInto = (
@@ -505,7 +524,16 @@ export const besideBag = (base: Bag): GroundPoint => {
 /** Coming back to first from the turn, on the outfield side of whoever is holding the bag. */
 const BACK_TO_FIRST: GroundPoint = [-0.9, -2];
 
-export const settleOnBag = (draft: ScriptDraft, role: ActorRole, base: Bag, t: number): void => {
+/** Metres a second back to the bag with nobody after them. */
+const STROLLS = 1.9;
+
+export const settleOnBag = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  base: Bag,
+  t: number,
+  by = Infinity,
+): void => {
   const actor = draft.get(role);
   const spot = besideBag(base);
   const { at } = actor.where(t);
@@ -513,5 +541,21 @@ export const settleOnBag = (draft: ScriptDraft, role: ActorRole, base: Bag, t: n
   const turned = base === 0 && x - at[0] > 1.5;
   const via: GroundPoint[] = turned ? [[x + BACK_TO_FIRST[0], z + BACK_TO_FIRST[1]], spot] : [spot];
   const metres = via.reduce((sum, p, i) => sum + distance(i ? via[i - 1] : at, p), 0);
-  actor.go({ t0: t, t1: t + Math.max(1, metres / 1.9 + 0.3), via, yaw: yawToward(spot, [0, -14]) });
+  const t1 = Math.max(t + 0.5, Math.min(by, t + Math.max(1, metres / STROLLS + 0.3)));
+  actor.go({ t0: t, t1, via, yaw: yawToward(spot, [0, -14]) });
+};
+
+/** Seconds after a slide, or after going straight through first, until someone comes back. */
+const GETS_UP = 2.1;
+
+/** Whoever is safe at a bag short of home gets a foot back on it, before the ball does. */
+export const backToBag = (
+  draft: ScriptDraft,
+  role: ActorRole,
+  { to, arrive, finish, ballAt = Infinity }: Pick<Run, "to" | "arrive" | "finish" | "ballAt">,
+): void => {
+  const far = turnFor({ arrive, ballAt });
+  if (finish !== "round") settleOnBag(draft, role, to, arrive + GETS_UP);
+  else if (far === 0) settleOnBag(draft, role, to, arrive + 0.5);
+  else settleOnBag(draft, role, to, arrive + far / SLOWS + 0.1, ballAt - TO_SPARE);
 };

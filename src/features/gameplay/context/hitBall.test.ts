@@ -17,7 +17,7 @@ describe("hitBall", () => {
     const { logs, log } = makeLogs();
     const next = hitBall(Hit.Single, makeState({ score: [0, 0], atBat: 0 }), log);
     expect(next.baseLayout[0]).toBe(1);
-    expect(logs.some((l) => l.includes("base hit"))).toBe(true);
+    expect(logs.some((l) => l.includes("Base hit"))).toBe(true);
   });
 
   it("pop-out: randomNumber >= popOutThreshold causes out", () => {
@@ -141,7 +141,7 @@ describe("hitBall — handleGrounder (ground ball out paths)", () => {
     const { logs, log } = makeLogs();
     const next = hitBall(Hit.Single, makeState({ baseLayout: [1, 0, 0], outs: 0 }), log);
     expect(next.outs).toBe(2);
-    expect(logs.some((l) => l.includes("double play"))).toBe(true);
+    expect(logs.some((l) => l.includes("Double play"))).toBe(true);
   });
 
   it("fielder's choice: runner on 1st, DP roll >= 65 → 1 out, batter safe at 1st", () => {
