@@ -38,7 +38,6 @@ export const theme = {
     borderLog: "#333333",
     borderDarkest: "#222222",
     borderMid: "#444444",
-    borderGameError: "#884e4e",
     borderGameSection: "#2a2a2a",
     borderLineScore: "#0f413c",
     borderLineScoreCell: "#0a2a26",

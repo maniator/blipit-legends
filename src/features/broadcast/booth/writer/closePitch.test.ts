@@ -177,7 +177,7 @@ describe("close pitches over whole games", () => {
       find: (who: Announcer, text: string) => (LISTED[who].has(text) ? null : ["clip"]),
     } as unknown as ClipLibrary;
     const said = requests
-      .flatMap(({ tv }) => broadcast(tv, lacking))
+      .flatMap(({ tv }, i) => broadcast(tv, SEEDS[i], lacking))
       .filter(({ request: r }) => r.beat === "aftermath" && r.close && r.shownAgain);
     expect(said.some(({ lines }) => lines.length > 0)).toBe(true);
   });
