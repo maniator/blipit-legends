@@ -10,7 +10,9 @@ import * as air from "./clips/fieldAir";
 import * as base from "./clips/fieldBase";
 import { fieldDive } from "./clips/fieldDive";
 import * as ground from "./clips/fieldGround";
+import { fieldLayout } from "./clips/fieldLayout";
 import { fieldShuffle } from "./clips/fieldShuffle";
+import * as wall from "./clips/fieldWall";
 import * as habits from "./clips/habits";
 import * as liveBall from "./clips/liveBall";
 import * as pitching from "./clips/pitching";
@@ -64,6 +66,9 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   field_dive: fieldDive,
   field_catch_high: air.fieldCatchHigh,
   field_leap: air.fieldLeap,
+  field_layout: fieldLayout,
+  field_wall_catch: wall.fieldWallCatch,
+  field_wall_leap: wall.fieldWallLeap,
   field_throw: ground.fieldThrow,
   field_toss: ground.fieldToss,
   field_target: base.fieldTarget,
@@ -72,6 +77,8 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   field_pivot: base.fieldPivot,
   runner_lead: running.runnerLead,
   runner_break: running.runnerBreak,
+  runner_tag: running.runnerTag,
+  runner_tag_break: running.runnerTagBreak,
   slide_feet: sliding.slideFeet,
   slide_popup: sliding.slidePopup,
   slide_hook: sliding.slideHook,

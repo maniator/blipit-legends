@@ -12,6 +12,11 @@ export const STATIONS = {
   center: [-7.5, 9.5, -114],
   /** Its neighbour with the longest lens in the park, for faces at the plate. */
   tight_center: [-11, 8, -113],
+  /**
+   * Under it, for a pitch on its way. From higher up the hand is below the zone in the picture, and
+   * every pitch looks lobbed. Any lower, the umpire at second gets in the way.
+   */
+  low_center: [-11, 5.5, -113],
   /** Press level behind home plate: follows every ball in play. Looks over the backstop net. */
   high_home: [0, 17.5, 35.4],
   /** Upper deck front, up either line. */
@@ -33,6 +38,7 @@ const FACES: readonly Station[] = [...SIDES, "low_home", "tight_center", "high_h
 /** Cameras that can take each picture, first choice first. Pictures missing here have one place. */
 export const CAMERAS: Partial<Record<ShotKind, readonly Station[]>> = {
   center_field: ["center"],
+  plate_zone: ["low_center"],
   batter_close: [...SIDES, "tight_center"],
   first_base_side: ["low_first"],
   third_base_side: ["low_third"],

@@ -41,4 +41,41 @@ describe("where field sounds come from", () => {
     expect(near.echoes).toBe(0);
     expect(far.echoes).toBe(1);
   });
+
+  describe("somebody shouting on the field", () => {
+    const CENTER: Vec3 = [0, 1.7, -90];
+    const INFIELD: Vec3 = [-20, 1.7, -28];
+    const shout = (at: Vec3, camera: Vec3 | null, seated = false) => {
+      const ctx = new FakeAudioContext();
+      const stage = createStage(ctx as unknown as BaseAudioContext, {} as AudioNode);
+      stage.setSeated(seated);
+      stage.setListener(camera && { position: camera, forward: [0, 0, -1] });
+      const { node } = stage.placeVoice(at);
+      return {
+        hz: (node as unknown as { frequency: { value: number } }).frequency.value,
+        level: (ctx.nodes.find(({ kind }) => kind === "gain")!.gain as { value: number }).value,
+        panner: ctx.nodes.some(({ kind }) => kind === "panner"),
+      };
+    };
+
+    it("sounds as far away on TV however near the camera is, and on the radio", () => {
+      const wide = shout(CENTER, [0, 12, 40]);
+      expect(shout(CENTER, [0, 2, -88])).toEqual(wide);
+      expect(shout(CENTER, null)).toEqual(wide);
+      expect(wide.level).toBeLessThan(0.15);
+      expect(wide.hz).toBeLessThan(2500);
+    });
+
+    it("is a little clearer from the infield than from center field", () => {
+      expect(shout(INFIELD, null).level).toBeGreaterThan(shout(CENTER, null).level);
+      expect(shout(INFIELD, null).level).toBeLessThan(0.25);
+    });
+
+    it("is close only for somebody who is there", () => {
+      const beside = shout(CENTER, [2, 1.8, -88], true);
+      expect(beside.panner).toBe(true);
+      expect(beside.level).toBeGreaterThan(1);
+      expect(beside.hz).toBeGreaterThan(10_000);
+    });
+  });
 });

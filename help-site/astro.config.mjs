@@ -11,8 +11,11 @@ import { defineConfig } from "astro/config";
 const fromRepo = (/** @type {string} */ path) =>
   fileURLToPath(new URL(`../${path}`, import.meta.url));
 
+const SITE = "https://blipit.net";
+const SHARE_ALT = "BlipIt Baseball Legends: a cap over a baseball-stitched handlebar mustache";
+
 export default defineConfig({
-  site: "https://blipit.net",
+  site: SITE,
   base: "/help",
   outDir: fromRepo("public/help"),
   trailingSlash: "always",
@@ -22,9 +25,20 @@ export default defineConfig({
   },
   integrations: [
     starlight({
-      title: "How to Play",
+      // Ends every page title in search results and browser tabs. The header says "How to Play".
+      title: "BlipIt Legends Help",
       description: "How to watch, manage and build teams in BlipIt Baseball Legends.",
-      favicon: "/images/favicon.svg",
+      // A full address: Starlight would look for a plain path under /help.
+      favicon: `${SITE}/images/favicon.svg`,
+      // The picture shown when a help page is shared.
+      head: [
+        ["property", "og:image", `${SITE}/share.png`],
+        ["property", "og:image:width", "1200"],
+        ["property", "og:image:height", "630"],
+        ["property", "og:image:alt", SHARE_ALT],
+        ["name", "twitter:image", `${SITE}/share.png`],
+        ["name", "twitter:image:alt", SHARE_ALT],
+      ].map(([key, name, content]) => ({ tag: "meta", attrs: { [key]: name, content } })),
       // The app answers unknown addresses under /help itself (HelpFallbackPage).
       disable404Route: true,
       expressiveCode: false,

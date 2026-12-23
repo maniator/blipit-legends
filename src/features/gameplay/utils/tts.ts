@@ -112,6 +112,14 @@ export const setSpeechRate = (intervalMs: number): void => {
   _speechRate = MIN_RATE + t * (MAX_RATE - MIN_RATE);
 };
 
+let _boothTalking = false;
+
+/** The recorded announcers have something to say, so the next pitch waits as it does for speech. */
+export const setBoothTalking = (talking: boolean): void => {
+  _boothTalking = talking;
+};
+export const isBoothTalking = (): boolean => _boothTalking;
+
 export const canAnnounce = () => !(synth?.speaking || synth?.pending);
 export const isSpeechPending = (): boolean =>
-  Boolean(_batchTimer !== null || synth?.speaking || synth?.pending);
+  Boolean(_boothTalking || _batchTimer !== null || synth?.speaking || synth?.pending);
