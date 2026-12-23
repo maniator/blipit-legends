@@ -4,33 +4,38 @@ import { resetAppState, startGameViaPlayBall } from "../utils/helpers";
 
 type Sent = [name: string, params: Record<string, unknown>, page: string];
 
-test("a new game is reported once, without names", { tag: "@desktop-only" }, async ({ page }) => {
-  // The live site tells PostHog; here a stand-in writes down what it would be sent.
-  await page.addInitScript(() => {
-    const sent: Sent[] = [];
-    Object.assign(window, { sent, blipitReport: (...event: Sent) => void sent.push(event) });
-  });
-  const started = () =>
-    page.evaluate(() =>
-      (window as unknown as { sent: Sent[] }).sent.filter(([name]) => name.startsWith("game_")),
-    );
-  await resetAppState(page);
-  await startGameViaPlayBall(page);
-  await expect
-    .poll(started)
-    .toEqual([["game_started", { manager: "off", view: "classic", engine: "classic" }, "/game"]]);
-  await page.waitForTimeout(3000);
-  expect(await started()).toHaveLength(1);
-  const [played] = await page.evaluate(() => {
-    window.dispatchEvent(new Event("pagehide"));
-    const { sent } = window as unknown as { sent: Sent[] };
-    return new Promise<Sent[]>((done) =>
-      setTimeout(() => done(sent.filter(([name]) => name === "session_end")), 2500),
-    );
-  });
-  expect(played).toEqual(["session_end", { seconds: expect.any(Number), final: true }, "/game"]);
-  expect(played[1].seconds).toBeGreaterThan(1);
-});
+test(
+  "a new game is reported once, without names",
+  { tag: "@desktop-only" },
+  async ({ page }, testInfo) => {
+    const engine = testInfo.project.name === "new-engine" ? "new" : "classic";
+    // The live site tells PostHog; here a stand-in writes down what it would be sent.
+    await page.addInitScript(() => {
+      const sent: Sent[] = [];
+      Object.assign(window, { sent, blipitReport: (...event: Sent) => void sent.push(event) });
+    });
+    const started = () =>
+      page.evaluate(() =>
+        (window as unknown as { sent: Sent[] }).sent.filter(([name]) => name.startsWith("game_")),
+      );
+    await resetAppState(page);
+    await startGameViaPlayBall(page);
+    await expect
+      .poll(started)
+      .toEqual([["game_started", { manager: "off", view: "classic", engine }, "/game"]]);
+    await page.waitForTimeout(3000);
+    expect(await started()).toHaveLength(1);
+    const [played] = await page.evaluate(() => {
+      window.dispatchEvent(new Event("pagehide"));
+      const { sent } = window as unknown as { sent: Sent[] };
+      return new Promise<Sent[]>((done) =>
+        setTimeout(() => done(sent.filter(([name]) => name === "session_end")), 2500),
+      );
+    });
+    expect(played).toEqual(["session_end", { seconds: expect.any(Number), final: true }, "/game"]);
+    expect(played[1].seconds).toBeGreaterThan(1);
+  },
+);
 
 test("the recording question is asked once and leaves the menu usable", async ({ page }) => {
   await page.addInitScript(() => {
