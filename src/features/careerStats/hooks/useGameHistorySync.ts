@@ -122,7 +122,7 @@ export const useGameHistorySync = (
 
     const isLeagueGame = Boolean(seasonGameIdRef?.current);
     const count = () => {
-      // On today's engine, useSeasonGameSync stores the result of a league game.
+      // On the old engine, useSeasonGameSync stores the result of a league game.
       if (isLeagueGame && isNewEngineGame) return countLeagueGame(gameId, state, gameMeta);
       const { statRows, pitcherRows } = buildGameStatRows(state, gameId);
       const commit = isLeagueGame ? commitSeasonGameStats : GameHistoryStore.commitCompletedGame;

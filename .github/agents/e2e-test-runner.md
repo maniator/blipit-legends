@@ -72,7 +72,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 1/3 --project=determinism --project=new-engine --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 1/3 --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # --- Chromium shard 2/3 ---
@@ -81,7 +81,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 2/3 --project=determinism --project=new-engine --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 2/3 --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # --- Chromium shard 3/3 ---
@@ -90,7 +90,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 3/3 --project=determinism --project=new-engine --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 3/3 --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # --- WebKit shard 1/3 ---
@@ -354,7 +354,7 @@ docker run --rm \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 2/3 --project=determinism --project=new-engine --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 2/3 --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
 # Reproduce webkit-shard-1 failure exactly

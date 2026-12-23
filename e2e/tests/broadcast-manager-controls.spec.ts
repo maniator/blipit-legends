@@ -23,18 +23,10 @@ import { createAutogenSeason, SOFTWARE_3D, waitForPicture } from "../utils/helpe
 test.use({ launchOptions: SOFTWARE_3D });
 test.describe.configure({ timeout: 240_000 });
 
-const SHIFT = { managedTeam: 1, state: { pendingDecision: { kind: "defensive_shift" } } } as const;
-const STEAL = {
-  state: {
-    inning: 5,
-    baseLayout: [1, 0, 0],
-    baseRunnerIds: ["vis_b0", null, null],
-    pendingDecision: { kind: "steal", base: 0, successPct: 74 },
-  },
-};
+const SHIFT = { question: "shift" } as const;
+const STEAL = { question: "steal", state: { inning: 5 } } as const;
 const QUIET = {
   state: {
-    pendingDecision: null,
     inning: 3,
     inningRuns: [
       [0, 2],
@@ -43,7 +35,6 @@ const QUIET = {
     baseLayout: [0, 0, 0],
     baseRunnerIds: [null, null, null],
     outs: 0,
-    defensiveShiftOffered: true,
   },
 };
 
@@ -151,10 +142,7 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
 
   test("a kind of decision is offered once it is switched on", async ({ page }) => {
     await openIn(page, "broadcast");
-    await loadScenario(page, {
-      managedTeam: 1,
-      state: { ...QUIET.state, defensiveShiftOffered: false },
-    });
+    await loadScenario(page, { ...QUIET, managedTeam: 1 });
     // Off by default, so the at-bat simply starts.
     await expect.poll(() => pitchCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(decisionPanel(page)).toHaveCount(0);
@@ -423,7 +411,7 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
       page.evaluate(() => (window as unknown as { sentAlerts: Alert[] }).sentAlerts);
     await expect.poll(async () => (await alerts()).length).toBeGreaterThan(0);
     const [{ body, data }] = await alerts();
-    expect(body).toContain("Steal from 1st base? (74% success)");
+    expect(body).toContain("Steal from 1st base? (73% success)");
     const tap = (pitchKey: number) =>
       page.evaluate(
         ([alert, key]) =>

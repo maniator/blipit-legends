@@ -37,7 +37,7 @@ describe("withNewEngine", () => {
     expect(sim).toMatchObject({ newGame: started, game: started.view });
   });
 
-  it("falls back to today's engine when the new one isn't there or can't play the teams", () => {
+  it("falls back to the old engine when the new one isn't there or can't play the teams", () => {
     const broken = engineWith({
       start: () => {
         throw new Error("no catcher");
@@ -65,7 +65,7 @@ describe("withNewEngine", () => {
     expect(still(sim, { type: "skip_decision" })).toBe(sim);
   });
 
-  it.each(["reset", "restore_game", "setTeams"])("hands %s back to today's engine", (type) => {
+  it.each(["reset", "restore_game", "setTeams"])("hands %s back to the old engine", (type) => {
     const act = vi.fn();
     const reduce = withNewEngine(classic, { current: engineWith({ act }) }, vi.fn());
     const sim = { ...idle, newGame: started, game: started.view };

@@ -47,18 +47,19 @@
 
 ## Key Files
 
-| Area                 | Key Files                                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------- |
-| Simulation engine    | `src/features/gameplay/context/reducer.ts`, `playerActions.ts`, `hitBall.ts`, `advanceRunners.ts` |
-| PRNG                 | `src/shared/utils/rng.ts`                                                                         |
-| RxDB persistence     | `src/storage/db.ts`, `src/features/saves/storage/saveStore.ts`                                    |
-| Custom teams         | `src/features/customTeams/storage/customTeamStore.ts`                                             |
-| Routes               | `src/router.tsx`                                                                                  |
-| Styling theme        | `src/shared/theme.ts`, `src/shared/utils/mediaQueries.ts`                                         |
-| E2E helpers          | `e2e/utils/helpers.ts`                                                                            |
-| Baseball rules delta | `docs/agent/baseball-rules-delta.md`                                                              |
-| PM knowledge map     | `docs/agent/pm-agent-knowledge-map.md`                                                            |
-| PRD                  | `_bmad-output/planning-artifacts/prd.md`                                                          |
+| Area                 | Key Files                                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------------------------- |
+| Simulation engine    | `packages/engine` (rules and decisions), `src/features/gameplay/engineAdapter/` (its link to the screens) |
+| Earlier engine       | `src/features/gameplay/context/reducer.ts` and the files next to it: finishes old saves, no new work      |
+| PRNG                 | `src/shared/utils/rng.ts`                                                                                 |
+| RxDB persistence     | `src/storage/db.ts`, `src/features/saves/storage/saveStore.ts`                                            |
+| Custom teams         | `src/features/customTeams/storage/customTeamStore.ts`                                                     |
+| Routes               | `src/router.tsx`                                                                                          |
+| Styling theme        | `src/shared/theme.ts`, `src/shared/utils/mediaQueries.ts`                                                 |
+| E2E helpers          | `e2e/utils/helpers.ts`                                                                                    |
+| Baseball rules delta | `docs/agent/baseball-rules-delta.md`                                                                      |
+| PM knowledge map     | `docs/agent/pm-agent-knowledge-map.md`                                                                    |
+| PRD                  | `_bmad-output/planning-artifacts/prd.md`                                                                  |
 
 ## Path Aliases (tsconfig)
 

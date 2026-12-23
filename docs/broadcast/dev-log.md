@@ -10,6 +10,15 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - Signs on that board have letters duller than the ball. An independent code and game review found that the first version's pale letters hid the ball in the slow replay from low center field, which the board nearly fills, and that upright phones cut off the first letter.
 - `houseSigns.test.ts` checks places, shapes, drawing and turns, and that the board is in the pitching camera's picture; `regressions/turningSign.test.ts` that no half inning starts with a picture of it. Real phones were not checked.
 
+## 2026-12-22 — Plays as the new engine recorded them
+
+- Asked by the owner: "Should try to show as accurate as possible in the rendered game." With the new engine, 3D still made up its own version of a ball in play: 276 of 434 went to another third of the field, runners thrown out on a hit kept standing there, and nobody ran on a wild pitch.
+- `timeline/trackPlay.ts` and `trackRunners.ts` now follow the engine's track and steps: where the ball goes, who gets to it, who drops it, every throw, tag and turn, and everybody who runs. `gotAway.ts` does it for a ball nobody hit: wild pitches, passed balls, dropped third strikes, and steals on which more happened than one throw and one tag. A plain steal keeps its own picture, with the fielder who really took the throw.
+- The engine adapter puts `steps` beside `track` on each pitch, and the same record on a steal. Neither is saved, and results don't change. The game's view, which is saved, now also has the spots where the fielders wait. Games on the engine from before are drawn as they were.
+- A throw to somebody still running to the bag no longer stops them short of it (`scriptDraft.ts`), and an infielder makes room for a home run trot only once they have arrived (`watching.ts`).
+- `regressions/sameStory.test.ts` holds the picture of three whole games against the play-by-play and the record: ball, fielders, bags, outs, errors, loose balls and runs. It was run on 21 games while building; with the recorded plays turned off, six of its eight checks fail.
+- Left: on a few long runs that end in a pickup, fielders go at 10 to 12 m/s for a moment. A runner still going when a throw beats him slides in up to 4 m from where the engine tagged him. A short game review of five filmed plays found that the camera stayed on the outfielders after a dropped fly while a run scored; it now goes to the hitter. Still open from it: a bobbled grounder looks much like a clean pickup, the lead runner is not shown on it, runner and fielder overlap at a bag after some plays, and outfielders stand still for seconds once the throw is in.
+
 ## 2026-12-22 — Jerseys with the logo on the front
 
 - The front of a jersey has the hat logo over the heart instead of the abbreviation, unless the team's user picked something else in the editor: the short name, a small mascot or a big one. Teams that took their logo off keep the short name.
@@ -110,11 +119,6 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - The ball drops beside him, or comes off a bone out in front. The catcher comes over to somebody who is down, the pitcher looks away, and home fans boo a hard one.
 - Reviewed by three separate reviewers. They found a sideways jump three seconds after the hit, the wrong leg being nursed and a ball going through the front leg; `regressions/recordedPitches.test.ts` now holds all three.
 - Left: he jogs to first without a limp, and the bat leaves his hand through the body on the way, as after any walk.
-
-## 2026-12-22 — A left-handed reliever's glove
-
-- A bug report: a left-handed pitcher had his glove on his left hand. Every reliever jogged in from the bullpen as a right-hander, and the picture keeps the body it built for a player. So a left-handed one threw left-handed with the glove on that same hand until he left the game. Starters were right.
-- He now comes in with the arm the game gives him, and a body is only used again for the same glove hand. Held there by `regressions/gloveHand.test.ts`, which plays complete games and looks at everybody with a glove. No new downloads.
 
 ## 2026-12-22 — A catcher's mitt and shin guards
 

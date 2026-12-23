@@ -44,7 +44,7 @@ const PinchHitterDecisionButtons: React.FunctionComponent<Props> = ({
   if (candidates.length === 0) {
     return (
       <>
-        <Prompt>Send up a pinch hitter? Pick a strategy:</Prompt>
+        <Prompt>Nobody is left on the bench. Pick a batting style:</Prompt>
         <SkipButton onClick={onSkip}>Skip</SkipButton>
         <StrategyChoices
           label="Batting style"

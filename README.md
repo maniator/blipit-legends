@@ -180,9 +180,8 @@ yarn packages:check     # type-check and test packages/ (they have their own tes
 ### E2E tests (Playwright)
 
 End-to-end tests live in `e2e/` and cover the highest-risk user flows across
-**9 browser / device projects**: a dedicated `determinism` project (desktop
-Chromium), `broadcast` (the 3D specs, desktop Chromium), `new-engine` (games on the
-replacement engine, desktop Chromium), plus `desktop`, `tablet`,
+**8 browser / device projects**: a dedicated `determinism` project (desktop
+Chromium), `broadcast` (the 3D specs, desktop Chromium), plus `desktop`, `tablet`,
 `iphone-15-pro-max`, `iphone-15`, `pixel-7`, and `pixel-5`.
 
 ```bash
@@ -242,7 +241,7 @@ Consult it before adding or changing any UI element — it covers:
 | Styling      | styled-components v6 + SASS       |
 | Bundler      | Vite v7                           |
 | Unit testing | Vitest + Testing Library          |
-| E2E testing  | Playwright (9 projects)           |
+| E2E testing  | Playwright (8 projects)           |
 | 3D           | three.js on WebGL 2               |
 | Speech       | Web Speech API, recorded clips    |
 | Audio        | Web Audio API                     |
