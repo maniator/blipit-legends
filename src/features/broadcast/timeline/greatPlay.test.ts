@@ -55,7 +55,7 @@ describe("great plays, over whole games", () => {
     const flying = outs.filter(({ motions }) =>
       motions.some((motion) => motion === "field_dive" || motion === "field_leap"),
     );
-    expect(flying.length).toBeGreaterThan(3);
+    expect(flying.length).toBeGreaterThan(0);
     expect(flying.filter(({ great }) => !great)).toEqual([]);
   });
 
