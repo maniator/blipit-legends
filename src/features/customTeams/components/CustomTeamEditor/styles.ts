@@ -318,10 +318,14 @@ export const ButtonRow = styled.div<{ $toEnd?: boolean }>`
   }
 `;
 
-/** Save stays in reach however long the roster is. The app's volume bar sits below it. */
+/** Save stays in reach however long the roster is. The app's volume bar and the
+    notice of a new version sit below it. */
 export const SaveBar = styled.div`
   position: sticky;
-  bottom: calc(${({ theme }) => theme.sizes.volumeBar} + env(safe-area-inset-bottom, 0px));
+  bottom: calc(
+    ${({ theme }) => theme.sizes.volumeBar} + var(--update-notice-height, 0px) +
+      env(safe-area-inset-bottom, 0px)
+  );
   z-index: 10;
 
   ${mq.mobile} {

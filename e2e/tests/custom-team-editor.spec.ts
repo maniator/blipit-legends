@@ -188,6 +188,25 @@ test.describe("A player's screen", () => {
   });
 });
 
+for (const [name, viewport] of [
+  ["a phone", { width: 393, height: 780 }],
+  ["a desktop", { width: 1280, height: 800 }],
+] as const)
+  test(`the notice of a new version doesn't cover Save on ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/teams/new?_sw_update=1");
+    const notice = page.getByTestId("update-banner");
+    await expect(notice).toBeVisible();
+    const bar = page.getByTestId("custom-team-cancel-button");
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const [button, below] = [await bar.boundingBox(), await notice.boundingBox()];
+        return below!.y - button!.y - button!.height;
+      })
+      .toBeGreaterThanOrEqual(0);
+  });
+
 test.describe("The team editor on a phone", () => {
   test.use({ viewport: { width: 393, height: 659 } });
 
