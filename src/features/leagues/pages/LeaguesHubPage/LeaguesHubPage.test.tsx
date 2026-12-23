@@ -518,7 +518,10 @@ describe("LeaguesHubPage while leagues play", () => {
       createdAt: 3,
       featureFlags: { line: { firstSeasonId: "b", number: 2 } },
     });
-    vi.mocked(playNextSeason).mockResolvedValue({ id: "a2" } as SeasonRecord);
+    vi.mocked(playNextSeason).mockResolvedValue({
+      id: "a2",
+      leagues: [],
+    } as unknown as SeasonRecord);
     const router = open();
     const idle = await screen.findByRole("region", { name: "Between seasons" });
     expect(within(idle).getAllByRole("listitem")).toHaveLength(1);
