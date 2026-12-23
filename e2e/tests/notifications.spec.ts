@@ -14,7 +14,7 @@ import {
  * correctly, without relying on real OS-level notification delivery.
  *
  * Strategy:
- * - Select a managed team in the New Game dialog so that GameInner's
+ * - Select a managed team on the Exhibition Setup page so that GameInner's
  *   handleStart enables manager mode properly (no localStorage race).
  * - Grant `notifications` permission via the Playwright BrowserContext.
  * - Wait for the DecisionPanel to appear — this confirms the full path:

@@ -10,7 +10,7 @@ How every question, window and pair of buttons in the game works, so that a play
 
 ## Leaving
 
-- The ✕, Escape and the way out do the same thing, and change nothing.
+- When the window supplies them, the ✕, Escape and the way out do the same thing, and change nothing. `ConfirmWindow` deliberately has only **Way out** and **Go ahead** buttons.
 - A tap beside a window may close it, unless work would be lost.
 
 ## When to use which

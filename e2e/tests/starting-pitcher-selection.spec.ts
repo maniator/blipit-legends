@@ -38,7 +38,7 @@ async function createAndSaveTeam(
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 }
 
-test.describe("Starting pitcher selector — New Game dialog", { tag: "@desktop-only" }, () => {
+test.describe("Starting pitcher selector — Exhibition Setup page", { tag: "@desktop-only" }, () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
     await disableAnimations(page);

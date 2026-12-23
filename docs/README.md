@@ -13,7 +13,7 @@ This directory contains the main engineering and contributor reference docs for 
 | [seo.md](seo.md)                                 | What search engines and link previews see: titles, descriptions, site maps, structured data                                                                                                            |
 | [e2e-testing.md](e2e-testing.md)                 | Playwright projects, E2E helpers, `data-testid` reference, visual snapshots, CI workflows, save fixtures                                                                                               |
 
-**Packages** describe themselves: [`@blipit/engine`](../packages/engine/README.md), the new game engine; [`@blipit/league`](../packages/league/README.md), teams, stats and seasons; and the [help site](../help-site/README.md)
+**Packages** describe themselves: [`@blipit/engine`](../packages/engine/README.md), the game engine; [`@blipit/league`](../packages/league/README.md), teams, stats and seasons; [`@blipit/scene3d`](../packages/scene3d/README.md), players, motion, ballpark and cameras; and the [help site](../help-site/README.md).
 
 **New game engine** (plays every new game): [requirements](../_bmad-output/planning-artifacts/new-engine/prd.md) and [decision log](../_bmad-output/planning-artifacts/new-engine/decision-log.md)
 

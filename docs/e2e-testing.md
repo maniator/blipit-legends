@@ -8,7 +8,7 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 ### Projects
 
-`playwright.config.ts` defines **8 projects**:
+`playwright.config.ts` defines **8 normal projects**:
 
 | Project             | Browser                    | Viewport | Runs                             |
 | ------------------- | -------------------------- | -------- | -------------------------------- |
@@ -23,7 +23,7 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 The device projects also leave out the 3D specs, which set their own viewports.
 
-Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. Each spec's header says how to run it.
+Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. With both opt-in projects enabled there are 10. Each spec's header says how to run it. The `testIgnore` and `grepInvert` lists in `playwright.config.ts` are the source of truth for exactly which specs run in each project.
 
 Every project plays its games on the new engine; `startGameViaPlayBall` checks that. `new-engine.spec.ts` holds the tests of a game as a whole, and runs only on `desktop`.
 
@@ -50,7 +50,9 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 - **Fresh context per determinism run** — `browser.newContext()` gives each game run its own IndexedDB, preventing the auto-save from the first run from restoring mid-game state in the second run and breaking seed reproducibility.
 - **Responsive CSS assertions: always use the mobile (minimum) value** — when a styled-component overrides a CSS value inside a `${mq.mobile}` block (e.g. `::before` inset), Playwright's 6 device projects include mobile emulations (Pixel-5, Pixel-7, iPhone) where that override applies. Always assert against the smallest breakpoint value. For example, if `::before { inset: -5px }` on desktop and `-3px` on mobile, assert `top <= -3` (not `-5`) so all projects pass.
 
-### Helper functions (`e2e/utils/helpers.ts`)
+### Helper functions (`e2e/utils/helpers*.ts`)
+
+`e2e/utils/helpers.ts` is a barrel. Implementations are split by concern into `helpers.core.ts`, `helpers.saves.ts`, `helpers.teams.ts`, `helpers.broadcast.ts`, `helpers.network.ts` and `helpers.voices.ts`.
 
 | Helper                                               | Purpose                                                                                                                              |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -60,10 +62,10 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 | `loadFixture(page, fixtureName)`                     | Navigate to `/` → Load Saved Game → import file fixture → auto-load restores state — self-contained, no prior `resetAppState` needed |
 | `waitForLogLines(page, count, timeout?)`             | Expand log if collapsed, poll until ≥ count entries (default 60 s timeout)                                                           |
 | `captureGameSignature(page, minLines?, logTimeout?)` | Wait for entries, read `data-log-index` 0–4, return joined string                                                                    |
-| `openSavesModal(page)`                               | Click saves button, wait for modal                                                                                                   |
-| `saveCurrentGame(page)`                              | Open modal + click Save current game                                                                                                 |
-| `loadFirstSave(page)`                                | Open modal + click first Load button, wait for modal to close                                                                        |
-| `importSaveFromFixture(page, fixtureName)`           | Open modal + set file input to fixture path (requires active game)                                                                   |
+| `openSavesModal(page)`                               | Click the in-game Saves button and wait for the modal                                                                                |
+| `saveCurrentGame(page)`                              | Open the in-game Saves modal and save the current game                                                                               |
+| `loadFirstSave(page)`                                | Open the in-game modal, load its first save and wait for the modal to close                                                          |
+| `importSaveFromFixture(page, fixtureName)`           | Open the in-game modal and set its file input to a fixture (requires an active game)                                                 |
 | `assertFieldAndLogVisible(page)`                     | Assert field-view + scoreboard visible with non-zero bounding boxes                                                                  |
 | `disableAnimations(page)`                            | Inject CSS to zero all animation/transition durations (use before visual snapshots)                                                  |
 | `computeTeamsSignature(page, payload)`               | Evaluate `fnv1a(TEAMS_EXPORT_KEY + JSON.stringify(payload))` in the browser page context                                             |
@@ -115,7 +117,7 @@ All stable test selectors added to the app:
 
 **Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo` (every team logo in the app), `custom-team-edit-button`, `custom-team-delete-button`, `team-saved-message`, `team-saved-play-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`, `export-all-teams-button`, `export-team-button`, `import-teams-file-input`, `import-teams-success`, `import-teams-error`, `teams-duplicate-banner`, `teams-duplicate-confirm-button`, `teams-duplicate-cancel-button`
 
-**Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-step-name`, `team-step-look`, `team-step-players`, `custom-team-next-step`, `custom-team-previous-step`, `team-card-look`, `team-card-lineup`, `team-card-bench`, `team-card-pitchers`, `team-card-name`, `team-editor-back`, `team-stage`, `look-tab-colors`, `look-tab-jersey`, `look-tab-mascot`, `custom-team-fill-roster-button`, `custom-team-lock-warning`, `custom-team-open-player` (one for each player), `custom-team-player-screen`, `custom-team-player-name-input`, `custom-team-position-taken`, `custom-team-swap-positions`, `custom-team-remove-player-button`, `custom-team-player-done`, `custom-team-add-another`, `team-editor-said` (what screen readers are told), `previous-player`, `next-player`, `locked-contact` and the other locked ratings, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-reset`, `mascot-search`, `uniform-home`, `uniform-road`, `uniform-model`
+**Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-kept-draft`, `custom-team-start-over-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-place-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-step-name`, `team-step-look`, `team-step-players`, `custom-team-next-step`, `custom-team-previous-step`, `team-card-look`, `team-card-lineup`, `team-card-bench`, `team-card-pitchers`, `team-card-name`, `team-editor-back`, `team-stage`, `look-tab-colors`, `look-tab-jersey`, `look-tab-mascot`, `custom-team-fill-roster-button`, `custom-team-undo-generate-button`, `custom-team-lock-warning`, `custom-team-open-player` (one for each player), `custom-team-player-screen`, `custom-team-player-name-input`, `custom-team-position-taken`, `custom-team-swap-positions`, `custom-team-remove-player-button`, `custom-team-player-done`, `custom-team-add-another`, `team-editor-said` (what screen readers are told), `previous-player`, `next-player`, `locked-contact` and the other locked ratings, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-reset`, `mascot-search`, `uniform-home`, `uniform-road`, `uniform-model`
 
 `e2e/utils/helpers.teams.ts` has `openNewTeam`, `openWholeNewTeam`, `openRoster`, `openPlayer`, `pressSave`, `saveTeam` and `editTeam`. A player's screen has "Done" and no Save, so `pressSave` presses Done first: don't press it yourself just before.
 
@@ -125,9 +127,9 @@ All stable test selectors added to the app:
 
 ### Visual snapshots
 
-Committed baseline PNGs live in `e2e/tests/visual.spec.ts-snapshots/` named `<screen>-<project>-linux.png`. These baselines are rendered inside the `mcr.microsoft.com/playwright:v1.58.2-noble` container (the same image used by `playwright-e2e.yml`), so they must **always** be regenerated inside that same container to guarantee pixel-identical rendering.
+Committed baseline PNGs live beside the visual specs in `e2e/tests/visual/*.spec.ts-snapshots/`, named `<screen>-<project>-linux.png`. These baselines are rendered inside the `mcr.microsoft.com/playwright:v1.58.2-noble` container (the same image used by `playwright-e2e.yml`), so they must **always** be regenerated inside that same container to guarantee pixel-identical rendering.
 
-**Never run `yarn test:e2e:update-snapshots` locally and commit the result.** Local OS fonts and rendering differ from the CI container, causing false visual-diff failures on every subsequent CI run.
+Run `yarn test:e2e:update-snapshots` inside the matching Docker container; the script refuses a normal host run because local OS fonts and rendering differ from CI.
 
 When an intentional UI change requires new baselines, you have two options:
 
@@ -157,7 +159,7 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 
 1. `yarn build` — produces `dist/` for `vite preview`
 2. `node scripts/browser-tests.mjs 1/3 …` — runs a part of all projects except `broadcast` headlessly (browser binaries pre-installed in the container). It deals the tests out one by one, because Playwright's own `--shard` puts all the slow ones together
-3. Uploads `playwright-report/` + `test-results/` as artifacts on failure
+3. Uploads a blob report for the shard and raw `test-results/` when the shard fails; the merge job builds the HTML `playwright-report-merged` artifact
 
 A pull request leaves out the projects `pixel-5` and `iphone-15-pro-max`, whose screens are nearly the same size as those of `pixel-7` and `iphone-15`. They run on `master` after the merge, and when the workflow is started by hand, so look at that run on `master` too.
 
@@ -240,15 +242,15 @@ await loadFixture(page, "pending-decision.json");
 
 ### Available fixtures
 
-| File                                       | State summary                                                    | Covers                                              |
-| ------------------------------------------ | ---------------------------------------------------------------- | --------------------------------------------------- |
-| `sample-save.json`                         | Inning 2, Mets vs Yankees, no pending decision                   | Import smoke tests                                  |
-| `pending-decision.json`                    | Inning 4 bottom, defensive_shift pending, managerMode on         | Manager decision panel UI, notification smoke       |
-| `pending-decision-pinch-hitter.json`       | Inning 7 top, pinch_hitter pending + 2 candidates, default teams | Pinch-hitter dropdown visual snapshot               |
-| `pending-decision-pinch-hitter-teams.json` | Same as above but with custom teams + player sigs in the bundle  | Signed custom-team fixture with player fingerprints |
-| `mid-game-with-rbi.json`                   | Inning 5 top, 3-2 score, playLog has RBI entries                 | RBI stats display + save/reload persistence         |
-| `finished-game.json`                       | Completed game, FINAL banner shown                               | Game-over state regression tests                    |
-| `legacy-teams-no-fingerprints.json`        | Pre-v2 teams bundle (no player or team fingerprints)             | Legacy import migration regression                  |
+| File                                       | State summary                                                   | Covers                                                |
+| ------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------- |
+| `sample-save.json`                         | Inning 2, Visitors vs Locals, no pending decision               | Import smoke tests with bundled custom teams          |
+| `pending-decision.json`                    | Inning 4 bottom, defensive_shift pending, managerMode on        | Manager decision UI with bundled custom teams         |
+| `pending-decision-pinch-hitter.json`       | Inning 7 top, pinch_hitter pending + 2 candidates               | Pinch-hitter dropdown visual snapshot                 |
+| `pending-decision-pinch-hitter-teams.json` | Same as above but with custom teams + player sigs in the bundle | Signed custom-team fixture with player fingerprints   |
+| `mid-game-with-rbi.json`                   | Inning 5 top, Visitors vs Locals, 3-2, playLog has RBI entries  | RBI display and save/reload with bundled custom teams |
+| `finished-game.json`                       | Completed game, FINAL banner shown                              | Game-over state regression tests                      |
+| `legacy-teams-no-fingerprints.json`        | Pre-v2 teams bundle (no player or team fingerprints)            | Legacy import migration regression                    |
 
 ### Authoring a new fixture
 

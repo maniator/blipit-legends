@@ -203,7 +203,7 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 
 ### Words
 
-- No long dashes (—) in anything players read or hear: use a period, comma or colon. `yarn lint` checks `src/`. A lone one marks an empty cell in a table.
+- No long dashes (—) in anything players read or hear: use a period, comma or colon. `yarn lint` checks `src/`, `packages/` and `e2e/`. A lone one marks an empty cell in a table.
 
 ### Buttons
 
@@ -234,7 +234,7 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 - Making something new is a guide: named steps on top that can be opened in any order, "Back" on the left, "Next" on the right. Changing it is one page with a card for each part (`PartCard` in `workspaceStyles.ts`): the name, what it is now, and a "›".
 - What is looked at stays in view beside or above the choices (`Picture`), and is hidden rather than removed, so that 3D loads once.
 - Every problem is a link to the field it is about (`ErrorText`), and goes away once it is fixed. The field says it too, below itself.
-- A player's screen only has "Done". Save and Cancel are on the page behind it.
+- A player's screen only has "Done". Save and Cancel are on the page behind it. A saved player's main ratings are read-only; name, number, position, handedness, Fielding and Stamina remain editable.
 - From 560px up to the desktop, `mq.twoColumns` puts the picture beside the choices.
 - Nothing may only work by dragging: each player's screen has their place in the list as a select.
 
