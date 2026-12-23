@@ -37,6 +37,8 @@ yarn check:circular-deps    # Madge circular dependency analysis
 
 Pre-commit hooks (Husky + lint-staged) auto-run ESLint fix, Prettier, and Vitest on staged files.
 
+A pull request that changes what players get needs a note in `.changes/`, and never edits the version. Merges go to staging, releases to blipit.net: "Versioning" in `CONTRIBUTING.md`.
+
 ## Detailed Reference Docs
 
 | Doc                                           | Contents                                                                                                                                                                                  |

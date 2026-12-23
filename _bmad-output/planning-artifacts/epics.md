@@ -1580,6 +1580,13 @@ The owner on 2026-12-22, about the checks on GitHub: "because this is ridiculous
 - **Depends on:** 22.15
 - **Pull request:** [#514](https://github.com/gumlark/blipit-legends/pull/514)
 
+### Story 22.22: Say what is new, and keep an update in reach
+
+The owner on 2026-12-22: "how do we signal to a user that closed this modal that an update is waiting?" The studio's games share one answer.
+
+- **Done when:** The notice of a new version shows its number and up to three lines of what is new, with Later and Update now. After Later, an Update button stays on every page and in games. The help lists every release. Updating in the middle of a game goes on from the same pitch, and if the game can't be saved nothing reloads. The owner has seen a phone and a desktop picture.
+- **Depends on:** 22.17
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.

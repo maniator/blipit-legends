@@ -1107,6 +1107,11 @@ development_status:
     status: done
     description: "Story 22.21: PR 514"
 
+  22-22-say-what-is-new-and-keep-an-update-in-reach:
+    status: in-progress
+    priority: P1
+    description: "Story 22.22: Comes with the pull request of 22.17"
+
   22-23-the-studios-privacy-text-and-window:
     status: backlog
     priority: P2

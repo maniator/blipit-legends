@@ -1,0 +1,35 @@
+name: Release notes
+
+# Asks a pull request for its line in the next release (.changes/README.md). It is not a required
+# check, so it never blocks a merge.
+on:
+  pull_request:
+    branches:
+      - master
+
+concurrency:
+  group: release-notes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  note:
+    name: note for the next release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # The merge with master, and master itself.
+          fetch-depth: 2
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Look for a note
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: node scripts/release.ts check HEAD^1 "$BRANCH"

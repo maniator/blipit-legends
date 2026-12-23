@@ -317,6 +317,8 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     ├── shared/                     # Genuinely cross-feature utilities (2+ unrelated features)
     │   ├── components/PageLayout/
     │   │   └── styles.ts           # PageContainer, PageHeader, BackBtn — shared page chrome
+    │   ├── components/UpdateBanner/ # The notice of a new version: what is new, Later and Update now
+    │   ├── components/UpdateButton/ # Opens that notice again; context.ts tells whether a version waits
     │   ├── components/StudioIntro/ # The studio's intro on top of the app: once per device, on the home screen, any tap skips it
     │   │   ├── index.tsx           # The full-screen dialog and its timing
     │   │   ├── bigChew.ts          # Draws a given moment of the intro on a canvas
