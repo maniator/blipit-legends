@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BallgameDb } from "@storage/db";
 import { createTestDb } from "@test/helpers/db";
 
+import { writeSeasonGameProgress } from "../storage/seasonGameProgress";
 import { loadHomeLeagues } from "./homeLeagues";
 
 let db: BallgameDb;
@@ -14,6 +15,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await db.close();
+  localStorage.clear();
 });
 
 const addSeason = (id: string, overrides: Record<string, unknown> = {}) =>
@@ -64,11 +66,42 @@ describe("loadHomeLeagues", () => {
     });
   });
 
-  it("counts a league that just began as played last", async () => {
+  it("counts a game that was left before its end, on either engine", async () => {
+    await addSeason("Coast", { currentGameDay: 1 });
+    await addGame("Coast", 0, 900);
+    await addSeason("Hill");
+    await addGame("Hill", 0, null);
+    await db.engineGames.insert({
+      id: "Hill_0",
+      seasonGameId: "Hill_0",
+      status: "live",
+      updated: 950,
+      format: 1,
+      body: { game: {}, app: {} },
+    } as never);
+    expect((await loadHomeLeagues(db)).inPlay[0]).toMatchObject({
+      id: "Hill",
+      hasBeenPlayed: true,
+    });
+
+    await addGame("Coast", 1, null);
+    writeSeasonGameProgress({
+      seed: "x",
+      setup: { seasonGameId: "Coast_1" },
+      stateSnapshot: { state: {}, rngState: null },
+    } as never);
+    expect((await loadHomeLeagues(db)).inPlay[0].id).toBe("Coast");
+  });
+
+  it("puts a league that just began first, but doesn't call it played", async () => {
     await addSeason("Coast", { currentGameDay: 1 });
     await addGame("Coast", 0, 900);
     await addSeason("Hill", { createdAt: 1000 });
-    expect((await loadHomeLeagues(db)).inPlay[0].id).toBe("Hill");
+    const { inPlay } = await loadHomeLeagues(db);
+    expect(inPlay.map(({ id, hasBeenPlayed }) => [id, hasBeenPlayed])).toEqual([
+      ["Hill", false],
+      ["Coast", true],
+    ]);
   });
 
   it.each(["complete", "abandoned"])("knows of a season that is %s", async (status) => {

@@ -830,7 +830,7 @@ development_status:
   19-39-a-way-to-your-leagues-from-the-home-page:
     status: in-progress
     priority: P1
-    description: "Story 19.39: Continue the league played last, and a Leagues button on the home page"
+    description: "Story 19.39: Continue the league played last, and a View Leagues button on the home page"
 
   19-30-longer-seasons-for-eight-teams:
     status: done

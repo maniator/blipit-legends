@@ -179,11 +179,10 @@ describe("HomeScreen", () => {
   it("always shows the League Mode teaser", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
     expect(screen.getByTestId("league-play-teaser")).toBeInTheDocument();
-    expect(screen.getByText(/league mode/i)).toBeInTheDocument();
   });
 
-  const coast = { id: "a", name: "Coast League", progress: "Day 3 / 14" };
-  const hill = { id: "b", name: "Hill League", progress: "The final" };
+  const coast = { id: "a", name: "Coast League", progress: "Day 3 / 14", hasBeenPlayed: true };
+  const hill = { id: "b", name: "Hill League", progress: "The final", hasBeenPlayed: true };
   const showLeagues = (leagues?: React.ComponentProps<typeof HomeScreen>["leagues"]) => {
     const calls = { onContinueSeason: vi.fn(), onOpenLeagues: vi.fn(), onStartLeague: vi.fn() };
     render(
@@ -202,24 +201,33 @@ describe("HomeScreen", () => {
       .getAllByRole("button")
       .map((button) => button.textContent?.trim());
 
-  it.each([undefined, { inPlay: [], hasPastSeasons: false }])(
-    "has one way to a first league, over the leagues page (%o)",
-    (leagues) => {
-      const calls = showLeagues(leagues);
-      expect(leagueButtons()).toEqual(["Start a League"]);
-      fireEvent.click(screen.getByRole("button", { name: "Start a League" }));
-      expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
-      expect(calls.onStartLeague).not.toHaveBeenCalled();
-    },
-  );
+  it("offers nothing until the leagues are read, so that nobody presses the wrong button", () => {
+    showLeagues(undefined);
+    const card = screen.getByTestId("league-play-teaser");
+    expect(card).toHaveAttribute("aria-busy", "true");
+    expect(within(card).queryByRole("button")).toBeNull();
+  });
+
+  it("has one way to a first league, over the leagues page", () => {
+    const calls = showLeagues({ inPlay: [], hasPastSeasons: false });
+    expect(leagueButtons()).toEqual(["Start a League"]);
+    fireEvent.click(screen.getByRole("button", { name: "Start a League" }));
+    expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
+    expect(calls.onStartLeague).not.toHaveBeenCalled();
+  });
+
+  it("doesn't call a new league played last", () => {
+    showLeagues({ inPlay: [{ ...hill, hasBeenPlayed: false }, coast], hasPastSeasons: false });
+    expect(screen.getByTestId("league-play-teaser")).not.toHaveTextContent("Played last");
+  });
 
   it("leads to the leagues page between seasons too, and starts a league right away", () => {
     const calls = showLeagues({ inPlay: [], hasPastSeasons: true });
-    expect(leagueButtons()).toEqual(["Start a League", "Leagues"]);
+    expect(leagueButtons()).toEqual(["Start a League", "View Leagues"]);
     fireEvent.click(screen.getByRole("button", { name: "Start a League" }));
     expect(calls.onStartLeague).toHaveBeenCalledOnce();
     expect(calls.onOpenLeagues).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Leagues" }));
+    fireEvent.click(screen.getByRole("button", { name: "View Leagues" }));
     expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
   });
 
@@ -229,17 +237,17 @@ describe("HomeScreen", () => {
     expect(card).toHaveTextContent("Coast League");
     expect(card).toHaveTextContent("Day 3 / 14");
     expect(card).not.toHaveTextContent("Played last");
-    expect(leagueButtons()).toEqual(["Continue", "Leagues"]);
+    expect(leagueButtons()).toEqual(["Continue", "View Leagues"]);
     fireEvent.click(screen.getByRole("button", { name: "Continue Coast League" }));
     expect(calls.onContinueSeason).toHaveBeenCalledExactlyOnceWith("a");
-    fireEvent.click(screen.getByRole("button", { name: "Leagues" }));
+    fireEvent.click(screen.getByRole("button", { name: "View Leagues" }));
     expect(calls.onOpenLeagues).toHaveBeenCalledOnce();
   });
 
   it("continues the league played last, and says how many are in play", () => {
     const calls = showLeagues({ inPlay: [hill, coast], hasPastSeasons: true });
     expect(screen.getByTestId("league-play-teaser")).toHaveTextContent("Played last · The final");
-    expect(leagueButtons()).toEqual(["Continue", "Leagues · 2 in play"]);
+    expect(leagueButtons()).toEqual(["Continue", "View Leagues · 2 in play"]);
     fireEvent.click(screen.getByRole("button", { name: "Continue Hill League" }));
     expect(calls.onContinueSeason).toHaveBeenCalledExactlyOnceWith("b");
   });

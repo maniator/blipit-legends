@@ -250,11 +250,19 @@ test.describe("League QA — abandon season", () => {
       await page.getByRole("button", { name: "Back to season" }).click();
       await page.getByRole("button", { name: "Back to home" }).click();
 
-      await page.getByRole("button", { name: "Leagues · 2 in play" }).click();
+      await page.getByRole("button", { name: "View Leagues · 2 in play" }).click();
       await page.getByRole("link", { name: "Continue Coast League" }).click();
       await expect(page.getByTestId("season-home")).toContainText("Coast League");
       await page.getByRole("button", { name: "Back to leagues" }).click();
       await expect(page.getByTestId("leagues-hub")).toBeVisible();
+
+      // Home continues the league played last, also when it is the older one.
+      await page.getByRole("link", { name: "Continue Coast League" }).click();
+      await page.getByTestId("simulate-day-button").click();
+      await page.getByTestId("play-next-game-button").click();
+      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 20_000 });
+      await page.goto("/");
+      await expect(page.getByRole("button", { name: "Continue Coast League" })).toBeVisible();
     },
   );
 

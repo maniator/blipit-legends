@@ -179,7 +179,7 @@ export const LeagueTeaserBox = styled.div`
 `;
 
 /** Small muted label that visually groups the exhibition buttons below the league card. */
-export const SectionLabel = styled.p`
+export const SectionLabel = styled.h2`
   color: ${({ theme }) => theme.colors.textSubdued};
   font-size: ${({ theme }) => theme.fontSizes.sub};
   font-weight: 600;
@@ -190,7 +190,7 @@ export const SectionLabel = styled.p`
   text-align: left;
 `;
 
-export const LeagueTeaserTitle = styled.p`
+export const LeagueTeaserTitle = styled.h2`
   overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textAccent};
   font-size: ${({ theme }) => theme.fontSizes.subLg};
@@ -204,6 +204,11 @@ export const LeagueTeaserSub = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.sub};
   margin: 0;
   line-height: 1.4;
+`;
+
+/** The room that a league with its two buttons takes. */
+export const LeaguePlaceholder = styled.div`
+  height: 166px;
 `;
 
 /** The league card's buttons, one under the other. */

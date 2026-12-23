@@ -5,6 +5,7 @@ import Icon from "@shared/components/Icon";
 
 import {
   LeagueButtons,
+  LeaguePlaceholder,
   LeagueTeaserBox,
   LeagueTeaserSub,
   LeagueTeaserTitle,
@@ -13,6 +14,7 @@ import {
 } from "./styles";
 
 export type LeagueBoxProps = {
+  /** Undefined while they are being read. */
   leagues?: HomeLeagues;
   /** Called with the season to continue: the one played last. */
   onContinueSeason?: (id: string) => void;
@@ -22,19 +24,28 @@ export type LeagueBoxProps = {
   onStartLeague?: () => void;
 };
 
-/** The home page's league card: a quick way on, and always a way to the leagues page. */
+/** The home page's league card: a quick way on, and a way to the leagues page. */
 const LeagueBox: React.FunctionComponent<LeagueBoxProps> = ({
   leagues,
   onContinueSeason,
   onOpenLeagues,
   onStartLeague,
 }) => {
-  const inPlay = leagues?.inPlay ?? [];
+  if (!leagues) {
+    // As high as the card of a league, so that the buttons below don't move when it comes.
+    return (
+      <LeagueTeaserBox data-testid="league-play-teaser" aria-busy="true">
+        <LeaguePlaceholder />
+      </LeagueTeaserBox>
+    );
+  }
+
+  const { inPlay, hasPastSeasons } = leagues;
   const current = inPlay.at(0);
   const hasSeveral = inPlay.length > 1;
 
   // Before the first league, the leagues page is where one starts: a second button to it says nothing.
-  const isFirstVisit = !current && !leagues?.hasPastSeasons;
+  const isFirstVisit = !current && !hasPastSeasons;
 
   return (
     <LeagueTeaserBox data-testid="league-play-teaser">
@@ -43,7 +54,7 @@ const LeagueBox: React.FunctionComponent<LeagueBoxProps> = ({
       </LeagueTeaserTitle>
       <LeagueTeaserSub>
         {current
-          ? `${hasSeveral ? "Played last · " : ""}${current.progress}`
+          ? `${hasSeveral && current.hasBeenPlayed ? "Played last · " : ""}${current.progress}`
           : "Start a league, follow the standings, and crown a champion."}
       </LeagueTeaserSub>
       <LeagueButtons>
@@ -65,7 +76,7 @@ const LeagueBox: React.FunctionComponent<LeagueBoxProps> = ({
         )}
         {!isFirstVisit && (
           <SecondaryBtn onClick={onOpenLeagues} data-testid="home-leagues-button">
-            Leagues{hasSeveral && ` · ${inPlay.length} in play`}
+            View Leagues{hasSeveral && ` · ${inPlay.length} in play`}
           </SecondaryBtn>
         )}
       </LeagueButtons>

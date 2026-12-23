@@ -6,6 +6,7 @@ import { FINAL_FORMAT, HEAD_TO_HEAD_RULESET } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { playNextSeason } from "@feat/league/storage/leagueStore";
 import SeasonHomePage from "@feat/leagues/pages/SeasonHomePage";
+import { leagueWayBack, rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
@@ -150,6 +151,13 @@ describe("LeaguesHubPage after a season", () => {
   afterEach(async () => {
     cleanup();
     await db.close();
+  });
+
+  it("becomes the way back from a league, instead of home", async () => {
+    rememberLeagueOpenedFrom("home");
+    open();
+    await screen.findByRole("heading", { name: "Leagues" });
+    expect(leagueWayBack().to).toBe("/leagues");
   });
 
   it("celebrates the champion and says how close it was", async () => {

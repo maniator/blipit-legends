@@ -49,18 +49,28 @@ function LazyRoute({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** What home showed last, so that coming back doesn't start with an empty card. */
+let shownLeagues: HomeLeagues | undefined;
+
 /** Route element for `/` — reads navigation callbacks from AppShell outlet context. */
 function HomeRoute() {
   const ctx = useOutletContext<AppShellOutletContext>();
   const navigate = useNavigate();
 
-  const [leagues, setLeagues] = React.useState<HomeLeagues>();
+  const [leagues, setLeagues] = React.useState(shownLeagues);
 
   React.useEffect(() => {
     getDb()
       .then(loadHomeLeagues)
-      .then(setLeagues)
-      .catch((err: unknown) => appLog.warn("[home] could not read the leagues:", err));
+      .then((found) => {
+        shownLeagues = found;
+        setLeagues(found);
+      })
+      .catch((err: unknown) => {
+        appLog.warn("[home] could not read the leagues:", err);
+        // Both ways on stay open.
+        setLeagues({ inPlay: [], hasPastSeasons: true });
+      });
   }, []);
 
   return (
@@ -78,7 +88,10 @@ function HomeRoute() {
         navigate(`/leagues/${id}`);
       }}
       onOpenLeagues={() => navigate("/leagues")}
-      onStartLeague={() => navigate("/leagues/new")}
+      onStartLeague={() => {
+        rememberLeagueOpenedFrom("home");
+        navigate("/leagues/new");
+      }}
     />
   );
 }
