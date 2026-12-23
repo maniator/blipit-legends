@@ -226,6 +226,22 @@ export const watchWrites = <Internals, Options>(
   },
 });
 
+const ROOM_CHECK = "ballgame-room-check";
+const ROOM_CHECK_BYTES = 200_000;
+
+/** Finds out whether there is room again, without waiting for something that has to be saved. */
+export const checkForRoom = async (): Promise<void> => {
+  if (!isFull || typeof caches === "undefined") return;
+  try {
+    const cache = await caches.open(ROOM_CHECK);
+    await cache.put("/room", new Response(new Uint8Array(ROOM_CHECK_BYTES)));
+    noteRoom(false);
+  } catch {
+    // Still full.
+  }
+  await removeCache(ROOM_CHECK).catch(() => undefined);
+};
+
 /** Thrown by `keepInCache` when there is no space for the file. */
 export class NoSpaceError extends Error {
   constructor(cause: unknown) {

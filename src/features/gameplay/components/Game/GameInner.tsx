@@ -61,7 +61,7 @@ import {
   readStartedGame,
   type StartedGame,
 } from "@feat/saves/storage/startedGame";
-import { createWithRetries } from "@feat/saves/utils/createWithRetries";
+import { keepTrying } from "@feat/saves/utils/keepTrying";
 import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import { setFreeSpaceOpen } from "@feat/space/freeSpace";
 import { unsavedText, unsavedTitle } from "@feat/space/unsavedText";
@@ -317,6 +317,13 @@ const GameInner: React.FunctionComponent<Props> = ({
     // Its plays were waiting for its save and must not end up in the other game's.
     actionBufferRef.current.length = 0;
   }, [captureProgress, actionBufferRef]);
+  // Another page. The game goes on from session storage when the player comes back.
+  React.useEffect(
+    () => () => {
+      if (gameBeingSavedRef.current) gameBeingSavedRef.current.leftAt = captureProgress();
+    },
+    [captureProgress],
+  );
   const leaveGameBeingSaved = React.useCallback(() => {
     setAsideGameBeingSaved();
     leaveNewGame();
@@ -599,7 +606,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   const unsaved = useUnsaved();
   // The game's own save is made anew every time, so an open that failed counts too.
   const gameUnsaved = gameActive && (unsaved.includes("game") || unsaved.includes("open"));
-  useWarnBeforeLeaving((newGameKeeper.notSaved !== null || gameUnsaved) && !gameOver);
+  useWarnBeforeLeaving((newGameKeeper.notSaved !== null && !gameOver) || gameUnsaved);
 
   const handleStart = (
     start: ExhibitionGameSetup,
@@ -682,7 +689,8 @@ const GameInner: React.FunctionComponent<Props> = ({
         setup,
       };
       const meta = { id: saveId, name: `${awayTeamLabel} vs ${homeTeamLabel}` };
-      createWithRetries(
+      keepTrying(
+        `save ${saveId}`,
         () => createSave(gameSetup, meta),
         () => !beingSaved.leftAt,
       )

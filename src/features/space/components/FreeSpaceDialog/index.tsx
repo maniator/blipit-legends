@@ -6,7 +6,7 @@ import { useDeviceFull, useUnsaved } from "@feat/space/useUnsaved";
 import ModalShell from "@shared/components/ModalShell";
 import { appLog } from "@shared/utils/logger";
 
-import { dismissUnsaved, type Download } from "@storage/deviceSpace";
+import { checkForRoom, dismissUnsaved, type Download, type Unsaved } from "@storage/deviceSpace";
 
 import { About, Button, Downloads, Row, Text } from "./styles";
 
@@ -17,6 +17,10 @@ const NAMES: Record<Download, { name: string; without: string }> = {
 };
 
 const megabytes = (bytes: number): string => `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
+
+const LOOK_FOR_ROOM_MS = 5_000;
+/** What goes on: the game keeps trying, and the database takes a reload. */
+const LASTING: Unsaved[] = ["game", "open"];
 
 type Props = { onClose: () => void };
 
@@ -36,6 +40,11 @@ const FreeSpaceDialog: React.FunctionComponent<Props> = ({ onClose }) => {
     }
   }, []);
   React.useEffect(() => void look(), [look]);
+  React.useEffect(() => {
+    if (!isFull) return;
+    const timer = setInterval(() => void checkForRoom(), LOOK_FOR_ROOM_MS);
+    return () => clearInterval(timer);
+  }, [isFull]);
 
   const remove = async ({ item, bytes }: KeptDownload) => {
     setRemoving(true);
@@ -50,6 +59,7 @@ const FreeSpaceDialog: React.FunctionComponent<Props> = ({ onClose }) => {
       appLog.error("[FreeSpaceDialog] could not remove a download:", err);
       setNote(`${NAMES[item].name} couldn\u2019t be removed.`);
     }
+    await checkForRoom();
     await look();
     setRemoving(false);
   };
@@ -57,7 +67,7 @@ const FreeSpaceDialog: React.FunctionComponent<Props> = ({ onClose }) => {
   const cannotOpen = unsaved.includes("open");
   const close = () => {
     // What is said here is over, and in a game nothing else would take the note away.
-    if (!isFull) dismissUnsaved();
+    if (!isFull) unsaved.filter((kind) => !LASTING.includes(kind)).forEach(dismissUnsaved);
     onClose();
   };
   return (

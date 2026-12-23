@@ -12,14 +12,14 @@ test("a game on a full device says it isn't saved, until it is again", async ({ 
   });
   await resetAppState(page);
   await startGameViaPlayBall(page);
-  await setFull(page, true);
-  const note = page.getByRole("alert").filter({ hasText: "This game isn't being saved" });
-  await expect(note).toBeVisible({ timeout: 30_000 });
-
   await page.evaluate(async () => {
     const voices = await caches.open("ballgame-booth-voices-1");
     await voices.put("/voice", new Response(new Uint8Array(2_000_000)));
   });
+  await setFull(page, true);
+  const note = page.getByRole("alert").filter({ hasText: "This game isn't being saved" });
+  await expect(note).toBeVisible({ timeout: 30_000 });
+
   await note.getByRole("button", { name: "Free up space" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Remove Studio voices" }).click();
@@ -67,6 +67,25 @@ for (const engine of ["classic", "new"]) {
   });
 }
 
+test("a game left while the device is full is saved if there is room soon after", async ({
+  page,
+}) => {
+  await useDeviceThatCanFill(page);
+  await resetAppState(page);
+  await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+  await page.goto("/exhibition/new");
+  await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("");
+  await setFull(page, true);
+  await page.getByTestId("play-ball-button").click();
+  await expect(page.getByRole("alert").filter({ hasText: "isn't being saved" })).toBeVisible();
+  await page.getByTestId("back-to-home-button").click();
+  await expect(page.getByTestId("space-notice")).toContainText("wasn’t saved");
+  await setFull(page, false);
+  await expect(page.getByTestId("space-notice")).toBeHidden({ timeout: 15_000 });
+  await page.goto("/saves");
+  await expect(page.getByTestId("load-save-button")).toHaveCount(1);
+});
+
 test("the notice below a page leaves its buttons within reach on a small phone", async ({
   page,
 }) => {
@@ -87,5 +106,15 @@ test("the notice below a page leaves its buttons within reach on a small phone",
   await expect(page.getByRole("dialog")).toBeInViewport();
   await page.getByRole("button", { name: "Close dialog" }).click();
   await notice.getByRole("button", { name: "Dismiss space notice" }).click();
+  await expect(notice).toBeHidden();
+
+  // Nothing is written here by itself, and still the window sees that there is room again.
+  await remove.click();
+  await notice.getByRole("button", { name: "Free up space" }).click();
+  await setFull(page, false);
+  await expect(page.getByRole("dialog")).toContainText("BlipIt can save again", {
+    timeout: 15_000,
+  });
+  await page.getByRole("button", { name: "Close dialog" }).click();
   await expect(notice).toBeHidden();
 });
