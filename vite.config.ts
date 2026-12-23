@@ -8,7 +8,7 @@ import { defineConfig, type ViteUserConfig } from "vitest/config";
 
 import { offlineList } from "./scripts/broadcast/offlineList";
 import { buildStamp } from "./scripts/buildStamp";
-import { releaseLines } from "./scripts/release";
+import { releasesIn } from "./scripts/release";
 
 // Vite puts these into the game's code and into index.html.
 process.env.VITE_APP_VERSION = buildStamp.version;
@@ -33,18 +33,20 @@ const helpPagesInDev = (): Plugin => ({
   },
 });
 
-/** Says which release an address serves, and what is new in it. */
+/** How many releases an old copy of the game can read about. The help has them all. */
+const RECENT_RELEASES = 10;
+
+/** Says which release an address serves, and what is new in it and the ones before. */
 const versionFile = (): Plugin => ({
   name: "version-file",
   apply: "build",
   generateBundle() {
     const changelog = readFileSync(path.resolve(__dirname, "CHANGELOG.md"), "utf8");
-    const lines = releaseLines(changelog, buildStamp.version).split("\n").filter(Boolean);
-    const notes = lines.map((line) => line.replace(/^- /, ""));
+    const releases = releasesIn(changelog).slice(0, RECENT_RELEASES);
     this.emitFile({
       type: "asset",
       fileName: "version.json",
-      source: `${JSON.stringify({ ...buildStamp, notes })}\n`,
+      source: `${JSON.stringify({ ...buildStamp, releases })}\n`,
     });
   },
 });

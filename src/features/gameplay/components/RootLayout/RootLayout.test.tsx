@@ -23,16 +23,34 @@ vi.mock("@storage/db", () => ({
   subscribeToDbUpgradeError: () => () => undefined,
 }));
 
+import UpdateButton from "@shared/components/UpdateButton";
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
 import { setGameMoment } from "@shared/utils/gameMoment";
+import { keepGameWhenAsked } from "@shared/utils/keepGame";
 
 import { getDbUpgradeError } from "@storage/db";
 
 import RootLayout from "./index";
 
 const mockUseUpdate = vi.mocked(useServiceWorkerUpdate);
-const mockDismiss = vi.fn();
-const mockReload = vi.fn();
+const closeNotice = vi.fn();
+const openNotice = vi.fn();
+const updateNow = vi.fn();
+
+/** What the hook says: nothing new, a notice to show, or one that was closed. */
+const updateIs = (state: "none" | "new" | "put off") =>
+  mockUseUpdate.mockReturnValue({
+    isWaiting: state !== "none",
+    isNoticeOpen: state === "new",
+    release: {
+      version: "99.0.0",
+      sha: "abc1234",
+      releases: [{ version: "99.0.0", notes: ["Bats."] }],
+    },
+    closeNotice,
+    openNotice,
+    updateNow,
+  });
 
 function renderLayout(path = "/") {
   return render(
@@ -40,7 +58,7 @@ function renderLayout(path = "/") {
       <Routes>
         <Route element={<RootLayout />}>
           <Route path="/" element={<div data-testid="child">child</div>} />
-          <Route path="/game" element={<div>game</div>} />
+          <Route path="/game" element={<UpdateButton />} />
           <Route path="/contact" element={<div data-testid="contact">contact</div>} />
         </Route>
       </Routes>
@@ -51,11 +69,7 @@ function renderLayout(path = "/") {
 describe("RootLayout", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseUpdate.mockReturnValue({
-      updateAvailable: false,
-      dismiss: mockDismiss,
-      reload: mockReload,
-    });
+    updateIs("none");
   });
 
   it("renders children via Outlet inside the ErrorBoundary", () => {
@@ -76,51 +90,62 @@ describe("RootLayout", () => {
     vi.mocked(getDbUpgradeError).mockReturnValue(null);
   });
 
-  it("does not render the update banner when no update is available", () => {
-    renderLayout();
-    expect(screen.queryByTestId("update-banner")).not.toBeInTheDocument();
+  const banner = () => screen.queryByTestId("update-banner");
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("says nothing without a new version", () => {
+    renderLayout("/game");
+    expect(banner()).not.toBeInTheDocument();
+    expect(screen.queryByTestId("update-button")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
-  it("renders the update banner when an update is available", () => {
-    mockUseUpdate.mockReturnValue({
-      updateAvailable: true,
-      dismiss: mockDismiss,
-      reload: mockReload,
-    });
+  it("tells of a new version, also to screen readers, without taking the focus", () => {
+    updateIs("new");
     renderLayout();
-    expect(screen.getByTestId("update-banner")).toBeInTheDocument();
+    expect(banner()).toHaveTextContent("Version 99.0.0 is ready");
+    expect(screen.getByRole("status")).toHaveTextContent("Version 99.0.0 is ready. Bats.");
+    expect(document.body).toHaveFocus();
+    press("Later");
+    expect(closeNotice).toHaveBeenCalledOnce();
+    expect(updateNow).not.toHaveBeenCalled();
   });
 
-  it("calls dismiss when the banner dismiss button is clicked", () => {
-    mockUseUpdate.mockReturnValue({
-      updateAvailable: true,
-      dismiss: mockDismiss,
-      reload: mockReload,
-    });
-    renderLayout();
-    fireEvent.click(screen.getByRole("button", { name: /dismiss update notice/i }));
-    expect(mockDismiss).toHaveBeenCalledOnce();
+  it("keeps an Update button after Later, which opens the notice again at once", () => {
+    updateIs("put off");
+    renderLayout("/game");
+    act(() => setGameMoment("play"));
+    expect(banner()).not.toBeInTheDocument();
+    openNotice.mockImplementationOnce(() => updateIs("new"));
+    press("Update");
+    expect(banner()).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update now" })).toHaveFocus();
+
+    closeNotice.mockImplementationOnce(() => updateIs("put off"));
+    press("Later");
+    expect(banner()).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update" })).toHaveFocus();
+    act(() => setGameMoment(null));
   });
 
-  it("calls reload when the banner reload button is clicked", () => {
-    mockUseUpdate.mockReturnValue({
-      updateAvailable: true,
-      dismiss: mockDismiss,
-      reload: mockReload,
-    });
+  it("updates only once the game on screen is saved", () => {
+    updateIs("new");
     renderLayout();
-    fireEvent.click(screen.getByRole("button", { name: /reload app/i }));
-    expect(mockReload).toHaveBeenCalledOnce();
+    const keep = vi.fn(() => false);
+    const stop = keepGameWhenAsked(keep);
+    press("Update now");
+    expect(updateNow).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("couldn't be saved");
+    keep.mockReturnValue(true);
+    press("Update now");
+    expect(updateNow).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    stop();
   });
 
   it("waits for a break in the game, then stays, but never covers a decision", () => {
-    mockUseUpdate.mockReturnValue({
-      updateAvailable: true,
-      dismiss: mockDismiss,
-      reload: mockReload,
-    });
+    updateIs("new");
     renderLayout("/game");
-    const banner = () => screen.queryByTestId("update-banner");
     // The game page is still loading and has not told anything.
     expect(banner()).not.toBeInTheDocument();
     for (const moment of ["opening", "play", "decision"] as const) {
@@ -134,7 +159,7 @@ describe("RootLayout", () => {
     act(() => setGameMoment("decision"));
     expect(banner()).not.toBeInTheDocument();
     act(() => setGameMoment("over"));
-    expect(banner()).toHaveTextContent("your game is finished and saved");
+    expect(banner()).toHaveTextContent("Your game is finished and saved");
     act(() => setGameMoment(null));
   });
 });

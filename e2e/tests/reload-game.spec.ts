@@ -39,8 +39,11 @@ const standStillAfterReload = (page: Page) =>
   `);
 
 /** Reloads, and expects the very same game: count, runners, lineups, stats, luck and settings. */
-const expectSameGameAfterReload = async (page: Page) => {
-  await page.reload();
+const expectSameGameAfterReload = async (
+  page: Page,
+  reload: () => Promise<unknown> = () => page.reload(),
+) => {
+  await Promise.all([page.waitForEvent("load"), reload()]);
   const before = await page.evaluate<Kept>("window.keptByLastPage");
   expect(before).not.toBeNull();
   await expect(
@@ -118,6 +121,46 @@ test.describe("Reloading a game", () => {
     await expect(page.getByTestId("update-banner")).toBeVisible({ timeout: 60_000 });
     expect(await half()).not.toBe(opened);
     await expect(page.getByTestId("update-banner")).toContainText("goes on from the same pitch");
+  });
+
+  test("Update now goes on from the same pitch", async ({ page }) => {
+    await standStillAfterReload(page);
+    await resetAppState(page);
+    await startGameViaPlayBall(page, { seed: "reload3" });
+    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(8);
+
+    // The player closed the notice and comes back to it with the button in the game's controls.
+    await page.evaluate(() => history.replaceState(history.state, "", "/game?_sw_update=1"));
+    await expectSameGameAfterReload(page);
+    await page.getByTestId("update-button").click();
+    await expectSameGameAfterReload(page, () =>
+      page.getByRole("button", { name: "Update now" }).click(),
+    );
+  });
+
+  test("a closed notice leaves an Update button on every page", async ({ page }) => {
+    await resetAppState(page);
+    await page.goto("/?_sw_update=1");
+    const notice = page.getByTestId("update-banner");
+    const button = page.getByTestId("update-button");
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    await expect(button).toHaveCount(0);
+
+    // The bottom of the page can still be reached while the notice is there.
+    await page.getByTestId("home-version").scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Later" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(button).toBeFocused();
+
+    for (const path of ["/", "/teams", "/saves", "/leagues", "/exhibition/new"]) {
+      await page.goto(`${path}?_sw_update=1`);
+      await expect(button).toBeVisible({ timeout: 30_000 });
+      await expect(notice).toHaveCount(0);
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await button.click();
+    await expect(notice).toBeVisible();
+    await expect(page.getByRole("button", { name: "Update now" })).toBeFocused();
   });
 
   test("the notice of a new version steps aside for a decision", async ({ page }) => {

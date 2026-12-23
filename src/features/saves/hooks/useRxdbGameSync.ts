@@ -6,6 +6,7 @@ import { useIsNewEngineGame } from "@feat/gameplay/context/newEngine";
 import { keepLeftGame } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
 import { forgetStartedGame } from "@feat/saves/storage/startedGame";
+import { keepGameWhenAsked } from "@shared/utils/keepGame";
 import { appLog } from "@shared/utils/logger";
 import { getRngState } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
@@ -221,16 +222,20 @@ export const useRxdbGameSync = (
       const { stateSnapshot, setup: latestSetup } = summary;
       const position = { id: saveId, seed: currentSeedStr(), progressIdx, setup: latestSetup };
       // The position says more than the start of the game does.
-      if (keepLeftGame({ ...position, stateSnapshot })) forgetStartedGame(saveId);
+      const isKept = keepLeftGame({ ...position, stateSnapshot });
+      if (isKept) forgetStartedGame(saveId);
       saveProgress(saveId, "leaving");
+      return isKept;
     };
     const keepIfHidden = () => {
       if (document.visibilityState === "hidden") keepPosition();
     };
     window.addEventListener("pagehide", keepPosition);
+    const stopKeeping = keepGameWhenAsked(keepPosition);
     document.addEventListener("visibilitychange", keepIfHidden);
     return () => {
       window.removeEventListener("pagehide", keepPosition);
+      stopKeeping();
       document.removeEventListener("visibilitychange", keepIfHidden);
       keepPosition();
     };

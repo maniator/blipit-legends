@@ -8,23 +8,55 @@ export const Banner = styled(FixedBottomBanner)`
   align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing.md};
+  max-height: 70dvh;
+  overflow-y: auto;
 
   ${mq.mobile} {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: ${({ theme }) => theme.spacing.sm};
   }
 `;
 
 export const Message = styled.div`
-  margin: 0;
   flex: 1;
   line-height: 1.4;
 `;
 
-export const News = styled.ul`
-  margin: ${({ theme }) => theme.spacing.xs} 0 0;
+export const Title = styled.strong`
+  display: block;
+  font-size: ${({ theme }) => theme.fontSizes.md};
+`;
+
+export const Lines = styled.ul`
+  margin: ${({ theme }) => theme.spacing.xs} 0;
   padding-left: ${({ theme }) => theme.spacing.lg};
+`;
+
+export const Note = styled.p`
+  margin: 0;
+  color: ${({ theme }) => theme.colors.textMuted};
+`;
+
+export const Problem = styled.p`
+  margin: ${({ theme }) => theme.spacing.xs} 0 0;
+  font-weight: bold;
+`;
+
+export const AllChanges = styled.a`
+  display: inline-flex;
+  align-items: center;
+  color: ${({ theme }) => theme.colors.textLink};
+  text-underline-offset: 2px;
+
+  ${mq.mobile} {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
 `;
 
 export const Actions = styled.div`
@@ -34,36 +66,39 @@ export const Actions = styled.div`
   flex-shrink: 0;
 `;
 
-export const ReloadButton = styled.button`
-  background: ${({ theme }) => theme.colors.btnActionBg};
-  border: none;
-  color: ${({ theme }) => theme.colors.bgVoid};
-  cursor: pointer;
-  padding: ${({ theme }) => theme.spacing.s5} ${({ theme }) => theme.spacing.s14};
+const ActionButton = styled.button`
+  flex: 1;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  padding: 0 ${({ theme }) => theme.spacing.lg};
   border-radius: ${({ theme }) => theme.radii.sm};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  font-family: inherit;
-  font-weight: bold;
-  min-height: ${({ theme }) => theme.sizes.inputMd};
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  white-space: nowrap;
+  cursor: pointer;
 
-  &:hover {
-    background: ${({ theme }) => theme.colors.btnActionBgHover};
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
   }
 `;
 
-export const DismissButton = styled.button`
+export const LaterButton = styled(ActionButton)`
   background: none;
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textBody};
-  cursor: pointer;
-  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.s10};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  font-family: inherit;
-  min-height: ${({ theme }) => theme.sizes.inputMd};
 
   &:hover {
     border-color: ${({ theme }) => theme.colors.textSecondaryLink};
     color: ${({ theme }) => theme.colors.textPrimary};
+  }
+`;
+
+export const UpdateNowButton = styled(ActionButton)`
+  background: ${({ theme }) => theme.colors.btnActionBg};
+  border: none;
+  color: ${({ theme }) => theme.colors.bgVoid};
+  font-weight: bold;
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.btnActionBgHover};
   }
 `;

@@ -10,6 +10,7 @@ import { Strategy } from "@feat/gameplay/context/index";
 import { decisionHelp } from "@feat/help/helpAddress";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
+import UpdateButton from "@shared/components/UpdateButton";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 
 import type { SaveRecord } from "@storage/types";
@@ -249,6 +250,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             onOpenChange={handleHelpOpenChange}
           />
         </React.Suspense>
+        <UpdateButton />
         {onViewChange && (
           <ViewSwitcher
             compact

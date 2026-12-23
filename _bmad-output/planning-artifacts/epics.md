@@ -1403,6 +1403,13 @@ Only a release goes to `blipit.net`. Merges keep going live as before until this
 - **Done when:** Merging a release pull request raises the number, writes the changelog from the notes in `.changes/`, tags the commit, publishes a GitHub release and puts it live. An older release can be put back in one short, written step, and that has been tried. The owner has approved how players see the number and the notes.
 - **Depends on:** 22.15, 22.16
 
+### Story 22.21: Say what is new, and keep an update in reach
+
+The owner on 2026-12-22: "how do we signal to a user that closed this modal that an update is waiting?" The studio's games share one answer.
+
+- **Done when:** The notice of a new version shows its number and up to three lines of what is new, with Later and Update now. After Later, an Update button stays on every page and in games. The help lists every release. Updating in the middle of a game goes on from the same pitch, and if the game can't be saved nothing reloads. The owner has seen a phone and a desktop picture.
+- **Depends on:** 22.17
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.

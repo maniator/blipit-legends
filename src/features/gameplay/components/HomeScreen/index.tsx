@@ -1,14 +1,15 @@
 import * as React from "react";
 
 import InstalledAppOffer from "@feat/broadcast/components/InstalledAppOffer";
-import { HELP_HOME } from "@feat/help/helpAddress";
+import { HELP_HOME, WHATS_NEW } from "@feat/help/helpAddress";
 import RecordingQuestion from "@feat/recording/components/RecordingQuestion";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
+import UpdateButton from "@shared/components/UpdateButton";
 import { runningVersion } from "@shared/utils/release";
 import { ISSUE_FORMS_URL } from "@shared/utils/reportLinks";
 
-import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SectionLabel, Version } from "./styles"; // prettier-ignore
+import { Attribution, AttributionLink, HomeContainer, HomeLogo, HomeSubtitle, LeagueTeaserBox, LeagueTeaserSub, LeagueTeaserTitle, MenuDivider, MenuGroup, PrimaryBtn, QuietLinkBtn, SecondaryBtn, SectionLabel, VersionLink, VersionRow } from "./styles"; // prettier-ignore
 
 type Props = {
   onNewGame: () => void;
@@ -160,8 +161,13 @@ const HomeScreen: React.FunctionComponent<Props> = ({
       >
         A Gumlark game
       </AttributionLink>
-      <Version data-testid="home-version">Version {runningVersion()}</Version>
     </Attribution>
+    <VersionRow>
+      <VersionLink href={WHATS_NEW} data-testid="home-version" {...SHOWN_IN_RECORDINGS}>
+        Version {runningVersion()}
+      </VersionLink>
+      <UpdateButton />
+    </VersionRow>
     <RecordingQuestion />
   </HomeContainer>
 );

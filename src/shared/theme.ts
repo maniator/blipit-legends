@@ -263,6 +263,8 @@ export const theme = {
     countdownLabel: "52px",
     /** Bottom-safe-area offset used in page/home containers to clear the nav bar. */
     bottomBar: "80px",
+    /** The same, with room for the notice of a new version while it is open (UpdateBanner). */
+    bottomRoom: "calc(80px + var(--update-notice-height, 0px))",
     /** Minimum height for the import/export paste textarea. */
     pasteTextarea: "80px",
     /** Home-screen logo width: desktop, short desktop windows, phones. */

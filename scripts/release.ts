@@ -75,6 +75,16 @@ export const releaseLines = (changelog: string, version: string): string => {
   return section?.split(/\r?\n/).slice(1).join("\n").trim() ?? "";
 };
 
+/** Every release in the changelog, newest first, with its lines without their bullets. */
+export const releasesIn = (changelog: string): { version: string; notes: string[] }[] =>
+  [...changelog.matchAll(/^## (\S+)\s*$/gm)].map(([, version]) => ({
+    version,
+    notes: releaseLines(changelog, version)
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((line) => line.replace(/^- /, "")),
+  }));
+
 /** The changelog without one release, for a release that is made again. */
 export const withoutRelease = (changelog: string, version: string): string =>
   changelog

@@ -9,7 +9,7 @@ export const ScreenContainer = styled.div`
   min-height: 100dvh;
   padding: ${({ theme }) => theme.spacing.xxl};
   padding-bottom: calc(
-    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomBar}
+    ${({ theme }) => theme.spacing.xxl} + ${({ theme }) => theme.sizes.bottomRoom}
   );
   gap: 0;
   max-width: 680px;
@@ -19,7 +19,7 @@ export const ScreenContainer = styled.div`
   ${mq.mobile} {
     padding: ${({ theme }) => theme.spacing.lg};
     padding-bottom: calc(
-      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomBar}
+      ${({ theme }) => theme.spacing.lg} + ${({ theme }) => theme.sizes.bottomRoom}
     );
     /* On mobile body has overflow:hidden (game styles). Provide own scroll. */
     height: 100dvh;
@@ -174,7 +174,7 @@ export const EditorShell = styled.div`
   margin: 0 auto;
   width: 100%;
   min-height: 100dvh;
-  padding-bottom: ${({ theme }) => theme.sizes.bottomBar};
+  padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
 
   ${mq.mobile} {
     height: 100dvh;

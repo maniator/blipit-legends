@@ -9,7 +9,7 @@ export const HomeContainer = styled.div`
   justify-content: center;
   min-height: 100dvh;
   padding: ${({ theme }) => theme.spacing.xxxl} ${({ theme }) => theme.spacing.xxl}
-    calc(${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomBar});
+    calc(${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomRoom});
   gap: ${({ theme }) => theme.spacing.lg};
 
   /* Compact layout for short non-mobile viewports (e.g. 1280×720) so more
@@ -17,7 +17,7 @@ export const HomeContainer = styled.div`
   ${mq.shortNotMobile} {
     padding-top: ${({ theme }) => theme.spacing.xs};
     padding-bottom: calc(
-      ${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomBar}
+      ${({ theme }) => theme.spacing.xxxl} + ${({ theme }) => theme.sizes.bottomRoom}
     );
     gap: ${({ theme }) => theme.spacing.md};
   }
@@ -26,6 +26,7 @@ export const HomeContainer = styled.div`
     justify-content: flex-start;
     max-height: 100dvh;
     overflow-y: auto;
+    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
     -webkit-overflow-scrolling: touch;
     gap: ${({ theme }) => theme.spacing.md};
 
@@ -237,8 +238,23 @@ export const AttributionLink = styled.a`
   }
 `;
 
-export const Version = styled.span`
-  display: block;
-  color: inherit;
-  margin-top: ${({ theme }) => theme.spacing.xs};
+/** The version number, and beside it the way back to an update that was put off. */
+export const VersionRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+`;
+
+export const VersionLink = styled(AttributionLink)`
+  display: inline-flex;
+  align-items: center;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+
+  /* Its own box is tall enough for a finger. */
+  &::before {
+    content: none;
+  }
 `;

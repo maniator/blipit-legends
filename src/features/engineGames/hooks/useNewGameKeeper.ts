@@ -11,6 +11,7 @@ import {
 } from "@feat/gameplay/context/newEngine";
 import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { keepLeftGame, type LeftGame } from "@feat/saves/storage/leftGame";
+import { keepGameWhenAsked } from "@shared/utils/keepGame";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 
@@ -82,13 +83,14 @@ export const useNewGameKeeper = (
 
   /** Notes where the game stands in the browser's own storage, which is written at once. */
   const notePosition = React.useCallback(
-    (now: NewGame) => {
+    (now: NewGame): boolean | void => {
       const position = keeperOf(now)?.position(now, labelsOf(now));
       if (!position) return;
       const { seasonGameId } = position.setup;
       if (seasonGameId) {
         writeSeasonGameProgress({ ...position, setup: { ...position.setup, seasonGameId } });
-      } else keepLeftGame(position);
+        // Without this note the league finds the game in the database.
+      } else return keepLeftGame(position);
     },
     [keeperOf, labelsOf],
   );
@@ -124,17 +126,20 @@ export const useNewGameKeeper = (
       const now = gameRef.current;
       const keeper = now && keeperOf(now);
       if (!keeper) return;
-      notePosition(now);
+      const isKept = notePosition(now);
       void keeper.flush();
+      return isKept;
     };
     const latestOpening = opening;
     const keepIfHidden = () => {
       if (document.visibilityState === "hidden") keepPosition();
     };
     window.addEventListener("pagehide", keepPosition);
+    const stopKeeping = keepGameWhenAsked(keepPosition);
     document.addEventListener("visibilitychange", keepIfHidden);
     return () => {
       window.removeEventListener("pagehide", keepPosition);
+      stopKeeping();
       document.removeEventListener("visibilitychange", keepIfHidden);
       keepPosition();
       latestOpening.current++;

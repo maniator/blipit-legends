@@ -1,32 +1,36 @@
 import * as React from "react";
+import { flushSync } from "react-dom";
 
 import DataUpgradeFailed from "@feat/gameplay/components/DataUpgradeFailed";
 import { ErrorBoundary } from "@feat/gameplay/components/Game/ErrorBoundary";
-import UpdateBanner from "@shared/components/UpdateBanner";
+import UpdateBanner, { updateInWords } from "@shared/components/UpdateBanner";
+import { UPDATE_BUTTON_ID } from "@shared/components/UpdateButton";
+import { OpenUpdateNotice } from "@shared/components/UpdateButton/context";
 import { useSeedDemoTeams } from "@shared/hooks/useSeedDemoTeams";
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
 import { getGameMoment, subscribeToGameMoment } from "@shared/utils/gameMoment";
 import { isGamePath } from "@shared/utils/gamePath";
+import { askToKeepGame } from "@shared/utils/keepGame";
 import { Outlet, useLocation } from "react-router";
 
 import { getDbUpgradeError, subscribeToDbUpgradeError } from "@storage/db";
+
+import { SrOnly } from "./styles";
 
 /**
  * Thin root layout that wraps all routes with the application's ErrorBoundary
  * and renders the matched child route via <Outlet />.
  *
- * Also mounts the SW update banner: when a new SW version is waiting,
- * `useServiceWorkerUpdate` (backed by vite-plugin-pwa's `useRegisterSW`) sets
- * `updateAvailable`, and the banner prompts the user to reload.  The reload
- * sends SKIP_WAITING to the SW before refreshing so the updated assets are
- * guaranteed to be served.  During a game the banner waits for a break
+ * Also tells of a new version (`useServiceWorkerUpdate`): a notice once per version, and after
+ * "Later" an `UpdateButton` on every screen. During a game the notice waits for a break
  * (`useTellGameMoment`), and once shown it only steps aside for a manager decision.
  *
  * When the stored data can't be upgraded, `DataUpgradeFailed` replaces every route but the
  * contact page. (Help and Credits don't open the database, so the failure isn't known there.)
  */
 const RootLayout: React.FunctionComponent = () => {
-  const { updateAvailable, dismiss, reload } = useServiceWorkerUpdate();
+  const update = useServiceWorkerUpdate();
+  const { isWaiting, isNoticeOpen, release, openNotice, closeNotice, updateNow } = update;
   useSeedDemoTeams();
   const upgradeError = React.useSyncExternalStore(subscribeToDbUpgradeError, getDbUpgradeError);
   // The contact page needs no data, and it is where the problem gets reported.
@@ -39,20 +43,53 @@ const RootLayout: React.FunctionComponent = () => {
       ? isGamePath(pathname)
       : moment === "opening" || moment === "play" || moment === "decision";
   const [noticeShown, setNoticeShown] = React.useState(false);
-  if (noticeShown !== updateAvailable && !(updateAvailable && noticeHeld)) {
-    setNoticeShown(updateAvailable);
+  // Asked for by the player, so it doesn't wait for the game.
+  const [wasAsked, setWasAsked] = React.useState(false);
+  const [hasSaveFailed, setHasSaveFailed] = React.useState(false);
+  if (noticeShown !== isNoticeOpen && (!isNoticeOpen || !noticeHeld || wasAsked)) {
+    setNoticeShown(isNoticeOpen);
   }
+
+  const handleOpen = React.useCallback(() => {
+    setWasAsked(true);
+    openNotice();
+  }, [openNotice]);
+  const handleLater = () => {
+    flushSync(() => {
+      setWasAsked(false);
+      setHasSaveFailed(false);
+      closeNotice();
+    });
+    // The button that was pressed is gone, and this one leads back to it.
+    document.getElementById(UPDATE_BUTTON_ID)?.focus({ preventScroll: true });
+  };
+  const handleUpdate = () => {
+    const isKept = askToKeepGame();
+    setHasSaveFailed(!isKept);
+    if (isKept) updateNow();
+  };
 
   return (
     <ErrorBoundary>
-      {upgradeError && !isContactRoute ? (
-        <DataUpgradeFailed error={upgradeError} onUpdate={reload} />
-      ) : (
-        <Outlet />
-      )}
+      <OpenUpdateNotice.Provider value={isWaiting && !isNoticeOpen ? handleOpen : null}>
+        {upgradeError && !isContactRoute ? (
+          <DataUpgradeFailed error={upgradeError} onUpdate={updateNow} />
+        ) : (
+          <Outlet />
+        )}
+      </OpenUpdateNotice.Provider>
+      {/* Always there, because screen readers only read what changes in it. */}
+      <SrOnly role="status">{noticeShown && !wasAsked && updateInWords(release)}</SrOnly>
       {/* On a phone it would cover the decision, which doesn't wait for long. */}
       {noticeShown && moment !== "decision" && (
-        <UpdateBanner moment={moment} onDismiss={dismiss} onReload={reload} />
+        <UpdateBanner
+          release={release}
+          moment={moment}
+          hasSaveFailed={hasSaveFailed}
+          takesFocus={wasAsked}
+          onLater={handleLater}
+          onUpdate={handleUpdate}
+        />
       )}
     </ErrorBoundary>
   );

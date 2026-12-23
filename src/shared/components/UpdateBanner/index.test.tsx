@@ -1,77 +1,55 @@
 import * as React from "react";
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
-import UpdateBanner from "./index";
+import UpdateBanner, { updateInWords } from "./index";
+
+const release = (...notes: string[]) => ({
+  version: "99.0.0",
+  sha: "abc1234",
+  releases: [{ version: "99.0.0", notes }],
+});
+const actions = { onLater: vi.fn(), onUpdate: vi.fn() };
 
 describe("UpdateBanner", () => {
-  const onDismiss = vi.fn();
-  const onReload = vi.fn();
-
-  beforeEach(() => {
-    vi.clearAllMocks();
+  it("names the version and three things that are new, and links to the rest", () => {
+    const news = release("New bats.", "New hats.", "New gloves.", "A fix.");
+    render(<UpdateBanner release={news} {...actions} />);
+    expect(screen.getByText("Version 99.0.0 is ready")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "New bats.",
+      "New hats.",
+      "New gloves.",
+    ]);
+    expect(screen.getByRole("link", { name: /and more/i })).toHaveAttribute(
+      "href",
+      "/help/whats-new/",
+    );
+    expect(updateInWords(news)).toBe("Version 99.0.0 is ready. New bats. New hats. New gloves.");
   });
 
-  it("renders the update warning message", () => {
-    render(<UpdateBanner onDismiss={onDismiss} onReload={onReload} />);
-    expect(screen.getByTestId("update-banner")).toBeInTheDocument();
-    expect(
-      screen.getByText(/new version of BlipIt Baseball Legends is available/i),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/unexpected game behavior/i)).toBeInTheDocument();
+  it("opens without news when it can't be loaded", () => {
+    render(<UpdateBanner release={null} {...actions} />);
+    expect(screen.getByText("A new version is ready")).toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All changes" })).toBeInTheDocument();
   });
 
-  it("says what is new when the release tells", async () => {
-    const notes = ["New bats.", "New hats.", "New gloves.", "A fix."];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Response.json({ version: "1.2.0", sha: "abc1234", notes })),
-    );
-    render(<UpdateBanner moment="over" onDismiss={onDismiss} onReload={onReload} />);
-    expect(await screen.findByText("BlipIt 1.2.0 is here.")).toBeInTheDocument();
-    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(
-      notes.slice(0, 3),
-    );
+  it("says what an update does to the game on screen", () => {
+    const { rerender } = render(<UpdateBanner release={null} moment="break" {...actions} />);
+    expect(screen.getByText(/goes on from the same pitch/)).toBeInTheDocument();
+    rerender(<UpdateBanner release={null} moment="over" {...actions} />);
     expect(screen.getByText(/finished and saved/)).toBeInTheDocument();
-    expect(screen.queryByText(/unexpected game behavior/)).not.toBeInTheDocument();
-    vi.unstubAllGlobals();
+    rerender(<UpdateBanner release={null} {...actions} />);
+    expect(screen.getByText("You can also update later.")).toBeInTheDocument();
   });
 
-  it("has role=alert for screen-reader accessibility", () => {
-    render(<UpdateBanner onDismiss={onDismiss} onReload={onReload} />);
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-  });
-
-  it("keeps its symbols out of what a screen reader says", () => {
-    render(<UpdateBanner onDismiss={onDismiss} onReload={onReload} />);
-    for (const symbol of screen.getByRole("alert").querySelectorAll("[aria-hidden]")) {
-      symbol.remove();
-    }
-    expect(screen.getByRole("alert").textContent).not.toMatch(/\p{Extended_Pictographic}/u);
-  });
-
-  it("calls onReload when the Reload button is clicked", () => {
-    render(<UpdateBanner onDismiss={onDismiss} onReload={onReload} />);
-    fireEvent.click(screen.getByRole("button", { name: /reload app/i }));
-    expect(onReload).toHaveBeenCalledOnce();
-  });
-
-  it("calls onDismiss when the dismiss button is clicked", () => {
-    render(<UpdateBanner onDismiss={onDismiss} onReload={onReload} />);
-    fireEvent.click(screen.getByRole("button", { name: /dismiss update notice/i }));
-    expect(onDismiss).toHaveBeenCalledOnce();
-  });
-
-  it("does not call onReload when dismiss is clicked", () => {
-    render(<UpdateBanner onDismiss={onDismiss} onReload={onReload} />);
-    fireEvent.click(screen.getByRole("button", { name: /dismiss update notice/i }));
-    expect(onReload).not.toHaveBeenCalled();
-  });
-
-  it("does not call onDismiss when reload is clicked", () => {
-    render(<UpdateBanner onDismiss={onDismiss} onReload={onReload} />);
-    fireEvent.click(screen.getByRole("button", { name: /reload app/i }));
-    expect(onDismiss).not.toHaveBeenCalled();
+  it("makes room on the page while it is open", () => {
+    const room = () => document.documentElement.style.getPropertyValue("--update-notice-height");
+    const { unmount } = render(<UpdateBanner release={null} {...actions} />);
+    expect(room()).toMatch(/px$/);
+    unmount();
+    expect(room()).toBe("");
   });
 });

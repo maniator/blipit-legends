@@ -1,76 +1,115 @@
 import * as React from "react";
 
-import Icon from "@shared/components/Icon";
+import { WHATS_NEW } from "@feat/help/helpAddress";
 import type { GameMoment } from "@shared/utils/gameMoment";
-import { newerRelease, type Release } from "@shared/utils/release";
+import { newsIn, type Release } from "@shared/utils/release";
+import { useTheme } from "styled-components";
 
-import { Actions, Banner, DismissButton, Message, News, ReloadButton } from "./styles";
+import {
+  Actions,
+  AllChanges,
+  Banner,
+  LaterButton,
+  Lines,
+  Message,
+  Note,
+  Problem,
+  Title,
+  UpdateNowButton,
+} from "./styles";
 
 interface Props {
-  /** What is going on in a game on screen, to say what a reload does to it. */
+  release: Release | null;
+  /** What is going on in a game on screen, to say what an update does to it. */
   moment?: GameMoment | null;
-  onDismiss: () => void;
-  onReload: () => void;
+  /** The game on screen could not be saved, so it wasn't updated. */
+  hasSaveFailed?: boolean;
+  /** The player opened it, so the keyboard goes along. */
+  takesFocus?: boolean;
+  onLater: () => void;
+  onUpdate: () => void;
 }
 
+const SAME_PITCH = "Your game is saved first and goes on from the same pitch.";
 const IN_GAME: Partial<Record<GameMoment, string>> = {
-  play: "Reload when you like: your game goes on from the same pitch.",
-  break: "Reload when you like: your game goes on from the same pitch.",
-  over: "Reload when you like: your game is finished and saved.",
+  play: SAME_PITCH,
+  break: SAME_PITCH,
+  over: "Your game is finished and saved.",
 };
 
-/** The first lines of a release are its biggest changes. The changelog has the rest. */
-const MOST_NEWS = 3;
+/** The room it takes, for the pages and bars that it would cover. */
+const HEIGHT = "--update-notice-height";
+
+const titleFor = (version?: string): string =>
+  version ? `Version ${version} is ready` : "A new version is ready";
+
+/** What a screen reader says when the notice opens. */
+export const updateInWords = (release: Release | null): string => {
+  const { version, lines } = newsIn(release);
+  return [`${titleFor(version)}.`, ...lines].join(" ");
+};
 
 /**
- * Persistent bottom banner shown when the service worker detects a new app
- * version has been deployed.  Warns the user that continuing without reloading
- * may cause unexpected game behavior, and offers a one-click reload.  When the
- * new release says what is new in it, that is shown instead of the warning.
- *
- * `onReload` should call `updateServiceWorker(true)` from `useRegisterSW` so
- * the waiting SW receives SKIP_WAITING before the page reloads — ensuring the
- * new assets are served rather than the old cached ones.
+ * Tells of a new version that is ready, with what is new in it. RootLayout decides when, and
+ * tells screen readers. It doesn't take the focus when it opens by itself.
  */
-const UpdateBanner: React.FunctionComponent<Props> = ({ moment = null, onDismiss, onReload }) => {
-  const inGame = moment && IN_GAME[moment];
-  const [release, setRelease] = React.useState<Release | null>(null);
-  React.useEffect(() => {
-    let isOpen = true;
-    void newerRelease().then((found) => isOpen && setRelease(found));
+const UpdateBanner: React.FunctionComponent<Props> = ({
+  release,
+  moment = null,
+  hasSaveFailed = false,
+  takesFocus = false,
+  onLater,
+  onUpdate,
+}) => {
+  const { sizes } = useTheme();
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const banner = ref.current;
+    if (!banner) return;
+    const { style } = document.documentElement;
+    const measure = () => style.setProperty(HEIGHT, `${banner.offsetHeight}px`);
+    // Where the window scrolls, moving to a button with the keyboard keeps it clear as well.
+    style.scrollPaddingBottom = sizes.bottomRoom;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(banner);
     return () => {
-      isOpen = false;
+      observer.disconnect();
+      style.removeProperty(HEIGHT);
+      style.removeProperty("scroll-padding-bottom");
     };
-  }, []);
-  const news = release?.notes.slice(0, MOST_NEWS) ?? [];
+  }, [sizes]);
+
+  const { version, lines, hasMore } = newsIn(release);
   return (
-    <Banner role="alert" data-testid="update-banner">
+    <Banner ref={ref} role="region" aria-label="Update" data-testid="update-banner">
       <Message>
-        {news.length > 0 ? (
-          <>
-            <strong>BlipIt {release?.version} is here.</strong> {inGame ?? "Reload to get it."}
-            <News>
-              {news.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </News>
-          </>
-        ) : (
-          <>
-            {!inGame && <Icon name="warning" />} A new version of BlipIt Baseball Legends is
-            available.{" "}
-            {inGame ??
-              "Running an outdated version may cause unexpected game behavior — reload now to update."}
-          </>
+        <Title>{titleFor(version)}</Title>
+        {lines.length > 0 && (
+          <Lines>
+            {lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </Lines>
+        )}
+        <AllChanges href={WHATS_NEW} target="_blank" rel="noopener">
+          {hasMore ? "And more: all changes" : "All changes"}
+        </AllChanges>
+        <Note>{(moment && IN_GAME[moment]) ?? "You can also update later."}</Note>
+        {hasSaveFailed && (
+          <Problem role="alert">
+            Your game couldn&apos;t be saved, so nothing was updated. Free up some space on your
+            device and try again.
+          </Problem>
         )}
       </Message>
       <Actions>
-        <ReloadButton onClick={onReload}>
-          <Icon name="replay" /> Reload app
-        </ReloadButton>
-        <DismissButton onClick={onDismiss} aria-label="Dismiss update notice">
-          <Icon name="close" />
-        </DismissButton>
+        <LaterButton type="button" onClick={onLater}>
+          Later
+        </LaterButton>
+        <UpdateNowButton type="button" autoFocus={takesFocus} onClick={onUpdate}>
+          Update now
+        </UpdateNowButton>
       </Actions>
     </Banner>
   );
