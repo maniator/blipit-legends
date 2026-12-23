@@ -827,6 +827,11 @@ development_status:
     priority: P1
     description: "Story 19.35: Each team in one league at a time, and a card for every league in play"
 
+  19-39-a-way-to-your-leagues-from-the-home-page:
+    status: in-progress
+    priority: P1
+    description: "Story 19.39: Continue the league played last, and a Leagues button on the home page"
+
   19-30-longer-seasons-for-eight-teams:
     status: done
     description: "Story 19.30: PR 451"

@@ -244,10 +244,17 @@ test.describe("League QA — abandon season", () => {
       expect(overflow).toBeLessThanOrEqual(0);
 
       await page.goto("/");
-      await expect(page.getByTestId("league-play-teaser")).toContainText("2 Leagues in Play");
-      await page.getByTestId("home-leagues-in-play-button").click();
+      // Back returns to where the league was opened from, also after a look at its schedule.
+      await page.getByRole("button", { name: "Continue Hill League" }).click();
+      await page.getByTestId("season-nav-schedule").click();
+      await page.getByRole("button", { name: "Back to season" }).click();
+      await page.getByRole("button", { name: "Back to home" }).click();
+
+      await page.getByRole("button", { name: "Leagues · 2 in play" }).click();
       await page.getByRole("link", { name: "Continue Coast League" }).click();
       await expect(page.getByTestId("season-home")).toContainText("Coast League");
+      await page.getByRole("button", { name: "Back to leagues" }).click();
+      await expect(page.getByTestId("leagues-hub")).toBeVisible();
     },
   );
 

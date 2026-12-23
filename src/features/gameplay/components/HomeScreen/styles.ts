@@ -191,6 +191,7 @@ export const SectionLabel = styled.p`
 `;
 
 export const LeagueTeaserTitle = styled.p`
+  overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textAccent};
   font-size: ${({ theme }) => theme.fontSizes.subLg};
   font-weight: 600;
@@ -203,6 +204,14 @@ export const LeagueTeaserSub = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.sub};
   margin: 0;
   line-height: 1.4;
+`;
+
+/** The league card's buttons, one under the other. */
+export const LeagueButtons = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin-top: ${({ theme }) => theme.spacing.md};
 `;
 
 export const Attribution = styled.p`
