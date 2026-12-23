@@ -220,14 +220,17 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       // A wheel over the picture itself, where most swipes start.
       const box = (await stage(page).boundingBox())!;
       await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6);
-      await page.mouse.wheel(0, 5000);
-      await expect(
-        page.getByTestId("log-panel").getByText("Stats and play-by-play").first(),
-      ).toBeInViewport();
-      await page.mouse.wheel(0, -5000);
-      await expect(page.getByRole("button", { name: "Broadcast settings" })).toBeInViewport({
-        ratio: 1,
-      });
+      const settings = page.getByRole("button", { name: "Broadcast settings" });
+      const below = page.getByTestId("log-panel").getByText("Stats and play-by-play").first();
+      // On a small phone the first swipe may scroll a long question, and the next one the page.
+      await expect(async () => {
+        await page.mouse.wheel(0, 5000);
+        await expect(below).toBeInViewport({ timeout: 700 });
+      }).toPass({ timeout: 3_000 });
+      await expect(async () => {
+        await page.mouse.wheel(0, -5000);
+        await expect(settings).toBeInViewport({ ratio: 1, timeout: 700 });
+      }).toPass({ timeout: 3_000 });
       await page.getByTestId("back-to-home-button").scrollIntoViewIfNeeded();
       await expect(page.getByTestId("back-to-home-button")).toBeInViewport({ ratio: 1 });
       await page.mouse.wheel(0, -5000);

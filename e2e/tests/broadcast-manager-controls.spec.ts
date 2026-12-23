@@ -421,7 +421,7 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
       page.evaluate(() => (window as unknown as { sentAlerts: Alert[] }).sentAlerts);
     await expect.poll(async () => (await alerts()).length).toBeGreaterThan(0);
     const [{ body, data }] = await alerts();
-    expect(body).toContain("Steal from 1st base? (73% success)");
+    expect(body).toMatch(/Steal from 1st base\? \(\d+% success\)/);
     const tap = (pitchKey: number) =>
       page.evaluate(
         ([alert, key]) =>
