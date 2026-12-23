@@ -85,7 +85,7 @@ test.describe("Career Stats smoke", () => {
   test("Player Career page shows empty state for unknown player", async ({ page }) => {
     await page.goto("/stats/test_team/players/unknown_player_key_abc");
     await expect(page.getByTestId("player-career-page")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/no batting data/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/no games yet/i)).toBeVisible({ timeout: 10_000 });
   });
 
   test("Career Stats page renders visible content on current viewport", async ({ page }) => {
@@ -177,7 +177,7 @@ test.describe("Career Stats with seeded history", () => {
     // Wait for the table to appear (stats load asynchronously).
     // Use getByRole("button", exact) to target the table-row PlayerLink, not leader cards.
     await expect(playerRowButton(page, "J. Slugger")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("M. Contact")).toBeVisible({ timeout: 5_000 });
+    await expect(playerRowButton(page, "M. Contact")).toBeVisible({ timeout: 5_000 });
   });
 
   test("batting tab shows correct counting stats for J. Slugger", async ({ page }) => {
@@ -236,9 +236,9 @@ test.describe("Career Stats with seeded history", () => {
     await expect(sluggerButton).toBeVisible({ timeout: 10_000 });
     await clickWithRetry(() => playerRowButton(page, "J. Slugger"));
     await expect(page.getByTestId("player-career-page")).toBeVisible({ timeout: 10_000 });
-    // Batting tab is active by default — should show career totals + game log.
-    await expect(page.getByText("Career Totals")).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByText("Game Log")).toBeVisible({ timeout: 5_000 });
+    const card = page.getByRole("table", { name: "Batting by season" });
+    await expect(card.getByRole("row", { name: /^Exhibitions/ })).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole("heading", { name: "Game log" })).toBeVisible({ timeout: 5_000 });
     // The game log should contain the batter's stats (4 AB, 2 hits).
     await expect(page.getByText("J. Slugger")).toBeVisible();
   });
@@ -249,12 +249,18 @@ test.describe("Career Stats with seeded history", () => {
     await expect(playerRowButton(page, "C. Closer")).toBeVisible({ timeout: 30_000 });
     await clickWithRetry(() => playerRowButton(page, "C. Closer"));
     await expect(page.getByTestId("player-career-page")).toBeVisible({ timeout: 10_000 });
-    // Switch to Pitching tab on player career page.
-    await page.getByText("Pitching").click();
-    // SV column should show 1 in the totals row.
-    await expect(page.getByText("Career Totals")).toBeVisible({ timeout: 5_000 });
-    const totalsRow = page.locator("tr").filter({ hasText: /1\.0/ }).first();
-    await expect(totalsRow).toContainText("1"); // SV = 1
+    // A pitcher's card opens with the pitching.
+    const card = page.getByRole("table", { name: "Pitching by season" });
+    await expect(card).toBeVisible({ timeout: 5_000 });
+    const [headers, cells] = await Promise.all([
+      card.locator("thead th").allTextContents(),
+      card
+        .getByRole("row", { name: /^Exhibitions/ })
+        .locator("th, td")
+        .allTextContents(),
+    ]);
+    expect(cells[headers.indexOf("IP")]).toBe("1.0");
+    expect(cells[headers.indexOf("SV")]).toBe("1");
   });
 
   test("Prev/Next navigation works when a team context is provided", async ({ page }) => {

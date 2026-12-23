@@ -9,6 +9,7 @@ import { _resetLockCacheForTests } from "@feat/customTeams/storage/customTeamSto
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
+import { sendEvent } from "@shared/utils/analytics";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +20,7 @@ import { makeGameSummary, makeRosterSnapshot } from "@test/helpers/league";
 import { makeLeagueStore } from "./leagueStore";
 import type { SeasonGameRecord, SeasonRecord } from "./types";
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
@@ -57,6 +59,7 @@ const standingsLeader = async () => {
 };
 
 beforeEach(async () => {
+  vi.mocked(sendEvent).mockClear();
   db = await createTestDb(getRxStorageMemory());
   vi.mocked(getDb).mockResolvedValue(db);
   store = makeLeagueStore(() => Promise.resolve(db));
@@ -146,6 +149,11 @@ describe("season finish", () => {
     await applySeasonGameResult(db, "sg_1", makeGameSummary({ homeScore: 1, awayScore: 5 }));
 
     expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: B });
+    // Settling it again, as another tab may, is no second finish.
+    await completeSeasonIfFinished(db, SEASON_ID);
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      ["league_finished", { teams: 2, games: expect.any(Number) }],
+    ]);
   });
 
   it("crowns a champion for a season already left without one, on the next simulated day", async () => {
@@ -169,6 +177,7 @@ describe("season finish", () => {
     await applySeasonGameResult(db, "sg_1", makeGameSummary({ homeScore: 4, awayScore: 0 }));
 
     expect((await readSeason()).status).toBe("abandoned");
+    expect(sendEvent).not.toHaveBeenCalled();
   });
 
   it("keeps the result when completing the season fails", async () => {

@@ -1118,6 +1118,13 @@ The owner on 2026-12-22: "shouldn't we allow for users to set up divisions thems
 - **Depends on:** 19.29
 - **Pull request:** [#473](https://github.com/maniator/blipit-legends/pull/473)
 
+### Story 19.35: Several leagues at once
+
+The owner on 2026-12-22: "We need to allow for multiple leagues happening at once", "the same teams can't go in both leagues", "we should have a way to see all leagues currently in play", and about the leagues page while a season runs: it "looks like crap". Before this, only one season could be active in the whole app.
+
+- **Done when:** You can start a league while others play. A team plays in one league at a time: the setup shows which league a team is in, and neither a new league, the next season nor an import can take it. Between seasons a team is free, and "Play season 2" names a team that has joined another league. The leagues page has a card for every league in play, with its day, standings, next games or open playoff series, and lists the leagues between seasons. After an abandoned season, both pages say that it is over, and from season 2 on they offer to start that season over, from day 1. The home page says how many leagues are in play. Buttons and setup say "league" where a new league is meant.
+- **Not in this story:** trades between leagues, mergers, and starting an abandoned first season over (a new league does the same).
+
 ### Story 19.32: More player names
 
 A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.
@@ -1147,6 +1154,14 @@ The second later idea from the owner's message quoted in 19.36: two leagues beco
 - **The owner decides first:** what a merger is. For example, whether all teams come along, what the new league is called, and whether it can only happen between seasons.
 - **To work out:** league sizes, since a season takes only certain numbers of teams, new divisions, two teams with the same name, and keeping both leagues' champions and stats.
 - **Depends on:** several leagues at once (19.35, which comes with its own pull request), 19.7, 19.29
+
+### Story 19.38: Career stats by league and season, and player cards
+
+The owner on 2026-12-22, about the career stats page: "it should be broken down a little more by season, league etc etc, no?", "Same for player stats pages", and "Maybe player stats pages can look more like the back of a baseball card maybe?"
+
+- **Done when:** A team's page has its record in every season of every league, with playoffs and exhibitions apart, and one pick changes every number on the page. A player's page is the back of a baseball card with a line for each season, also when opened from a league. The lines add up, forfeits and old games included. What was never saved is said, not guessed. Nothing changes in what is saved.
+- **The card's career line** counts regular seasons only, as on real cards. Playoffs and exhibitions have lines of their own.
+- **Later:** a portrait on the card, once players have a permanent look (12.23), and "led the league in" on it.
 
 ## Epic 20: Extra 3D features
 
@@ -1383,7 +1398,7 @@ The owner on 2026-12-22, about the code moving into packages: "And then we can h
 - **Depends on:** 22.11
 - **Pull request:** [#495](https://github.com/gumlark/blipit-legends/pull/495)
 
-### Story 22.15: Every build says which release it is
+### Story 22.20: Every build says which release it is
 
 The owner on 2026-12-22: "we need to stamp and do version releases like verticopolis".
 
@@ -1394,14 +1409,28 @@ The owner on 2026-12-22: "we need to stamp and do version releases like verticop
 The owner on 2026-12-22: "every merge to main won't goto prod", and a staging address like the one Verticopolis has.
 
 - **Done when:** `staging.blipit.net` shows the newest `master`, keeps its own saves, stays out of search engines and opens on a phone. Its analytics arrive and stay apart from the players' numbers.
-- **Depends on:** 22.15
+- **Depends on:** 22.20
 
 ### Story 22.17: Releases with a number
 
 Only a release goes to `blipit.net`. Merges keep going live as before until this works from start to end.
 
 - **Done when:** Merging a release pull request raises the number, writes the changelog from the notes in `.changes/`, tags the commit, publishes a GitHub release and puts it live. An older release can be put back in one short, written step, and that has been tried. The owner has approved how players see the number and the notes.
-- **Depends on:** 22.15, 22.16
+- **Depends on:** 22.20, 22.16
+
+### Story 22.18: Know where visits come from and how long they last
+
+The numbers can't tell an arrival from a page opened inside the site, or a game that was watched from one that ran by itself. The owner asked on 2026-12-22 to find and fill such gaps, and to count visits between the studio's sites.
+
+- **Done when:** Every event says whether the app is installed. Page views say where they came from. The time a game runs in front of the player is reported, in Classic too. The link to the studio's site is counted. Errors on the help pages arrive. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
+- **Depends on:** 22.9, 22.12
+
+### Story 22.19: Know what managers, leagues and teams do, and leave tests out
+
+The rest of the gaps found for 22.18, and the owner's wish of 2026-12-22 that visits by tests and AI don't count, on the live site, staging or a preview.
+
+- **Done when:** The answers to the manager's questions, seasons that start, end or are given up, saved teams, saves that fail and games that get stuck are reported, and every game says which engine played it. Tests, previews, robots and pages opened with `?count=off` send nothing, and `?count=test` sends with a mark. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
+- **Depends on:** 22.18
 
 ### Story 22.21: Say what is new, and keep an update in reach
 

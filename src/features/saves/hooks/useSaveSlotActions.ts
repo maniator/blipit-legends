@@ -1,3 +1,4 @@
+import { reportSaveFailed } from "@feat/saves/analytics/saveReports";
 import { appLog } from "@shared/utils/logger";
 
 import { downloadJson, saveFilename } from "@storage/saveIO";
@@ -41,7 +42,10 @@ export const useSaveSlotActions = ({
   const handleExport = (slot: SaveRecord) => {
     exportSave(slot.id)
       .then((json) => downloadJson(json, saveFilename(slot.name)))
-      .catch((err: unknown) => reportError("Failed to export save", err));
+      .catch((err: unknown) => {
+        reportError("Failed to export save", err);
+        reportSaveFailed("export", "other");
+      });
   };
 
   return { handleDelete, handleExport };

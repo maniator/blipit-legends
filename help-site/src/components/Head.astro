@@ -90,6 +90,7 @@ const isVercelBuild = process.env.VERCEL === "1";
   data-version={buildStamp.version}
   data-sha={buildStamp.sha}></script>
 <script>
+  import "../scripts/errors";
   import "../scripts/inGame";
   import "../scripts/music";
 </script>

@@ -25,12 +25,14 @@ const BASE_INPUT = {
     st_home: {
       pitchers: [
         { id: "p_sp_home", pitchingRole: "SP" },
+        { id: "p_sp2_home", pitchingRole: "SP" },
         { id: "p_rp_home", pitchingRole: "RP" },
       ],
     },
     st_away: {
       pitchers: [
         { id: "p_sp_away", pitchingRole: "SP" },
+        { id: "p_sp2_away", pitchingRole: "SP" },
         { id: "p_rp_away", pitchingRole: "RP" },
       ],
     },
@@ -253,7 +255,9 @@ describe("computePitcherFatigueUpdates", () => {
 });
 
 describe("restAfterDaysOff", () => {
-  const rosterSnapshot = { pitchers: [{ id: "sp", pitchingRole: "SP" }, { id: "rp" }] };
+  const rosterSnapshot = {
+    pitchers: [{ id: "sp", pitchingRole: "SP" }, { id: "sp2", pitchingRole: "SP" }, { id: "rp" }],
+  };
   const after = (playerId: string, daysOff: number) =>
     restAfterDaysOff({ pitcherDaysRest: 2, pitcherAvailability: 0.4 }, daysOff, {
       playerId,

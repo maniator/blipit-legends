@@ -236,6 +236,51 @@ describe("computePitcherGameStats — SV/HLD/BS rules", () => {
     expect(closer?.result.holds).toBe(0);
   });
 
+  it.each([
+    { gaveUpLead: false, saves: 1, blownSaves: 0, reason: "stayed ahead: the team scored too" },
+    { gaveUpLead: true, saves: 0, blownSaves: 1, reason: "was caught" },
+    { gaveUpLead: undefined, saves: 0, blownSaves: 1, reason: "has a log that doesn't say" },
+  ])("goes by whether the lead was lost, not by the runs, for one who $reason", (closer) => {
+    const starter = makePitcherEntry({ teamIdx: 1, pitcherId: "starter", outsPitched: 24 });
+    const last = makePitcherEntry({
+      teamIdx: 1,
+      pitcherId: "closer",
+      outsPitched: 6,
+      scoreOnEntry: [2, 3],
+      runsAllowed: 1,
+      gaveUpLead: closer.gaveUpLead,
+    });
+    const result = computePitcherGameStats([[], [starter, last]], [3, 5]);
+    expect(result.find((r) => r.result.pitcherId === "closer")?.result).toMatchObject({
+      saves: closer.saves,
+      blownSaves: closer.blownSaves,
+    });
+  });
+
+  it.each([
+    { what: "one out with the tying run on deck", lead: 2, runners: 0, outs: 1, saves: 1 },
+    { what: "one out with the tying run far away", lead: 3, runners: 0, outs: 1, saves: 0 },
+    { what: "a lead of four with two on", lead: 4, runners: 2, outs: 1, saves: 1 },
+    { what: "three innings with any lead", lead: 9, runners: 0, outs: 9, saves: 1 },
+    { what: "two innings with a big lead", lead: 9, runners: 0, outs: 6, saves: 0 },
+    { what: "one out in a log without runners", lead: 1, runners: undefined, outs: 1, saves: 0 },
+    { what: "a win", lead: 1, runners: 0, outs: 3, saves: 0, winnerId: "closer" },
+  ])("credits the last pitcher by the rules: $what", (game) => {
+    const starter = makePitcherEntry({ teamIdx: 1, pitcherId: "starter", outsPitched: 18 });
+    const last = makePitcherEntry({
+      teamIdx: 1,
+      pitcherId: "closer",
+      outsPitched: game.outs,
+      scoreOnEntry: [0, game.lead],
+      gaveUpLead: false,
+      runnersOnEntry: game.runners,
+    });
+    const log = [[], [starter, last]] as [PitcherOuting[], PitcherOuting[]];
+    const result = computePitcherGameStats(log, [0, game.lead], game.winnerId);
+    const line = result.find((r) => r.result.pitcherId === "closer")?.result;
+    expect(line).toMatchObject({ saves: game.saves, holds: 0, blownSaves: 0 });
+  });
+
   it("awards a hold to a relief pitcher who enters with lead ≤ 3 and exits with lead intact", () => {
     // 3 pitchers for home team. Closer is the finisher.
     const homeP1 = makePitcherEntry({

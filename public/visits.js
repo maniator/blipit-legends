@@ -1,7 +1,7 @@
 // Tells PostHog how the game is used, for the game (src/shared/utils/analytics.ts) and the help
 // pages. No cookies and no names. Each page load gets a random id that is forgotten when the page
 // closes; only a player who said yes to the question in src/features/recording/ keeps one. It
-// sends nothing from any address but blipit.net, nor for a browser that asks not to be tracked.
+// sends nothing for tests, previews and robots, nor for a browser that asks not to be tracked.
 // docs/analytics.md lists what it sends. It is a file of its own, copied as it is, so it must run
 // in every browser the game does.
 (() => {
@@ -10,9 +10,9 @@
   // The studio's own address for PostHog, shared by all its sites.
   const SERVER = "https://e.gumlark.com";
   // Every event says which site it came from, so that only players' visits are counted.
-  const ENVIRONMENTS = { "blipit.net": "production" };
+  const ENVIRONMENTS = { "blipit.net": "production", "staging.blipit.net": "staging" };
   const HOST = location.hostname;
-  const environment = ENVIRONMENTS[HOST];
+  const environment = ENVIRONMENTS[HOST] ?? "preview";
   const DAY_MS = 24 * 60 * 60 * 1000;
   const ANSWER_KEY = "blipit:recordingAnswer";
   // Then the question is asked again, whatever the answer was.
@@ -21,16 +21,34 @@
   // A tag is kept only when it is a short plain word, so a link can't carry something personal.
   const PLAIN_WORD = /^(?=.*[a-z])[\w.+-]{1,64}$/i;
 
-  if (!environment) return;
+  const COUNT_KEY = "blipit:count";
+  const address = new URLSearchParams(location.search);
+  /** What ?count=off or ?count=test asked for. It holds in this tab until the tab is closed. */
+  const askedCount = () => {
+    const asked = ["off", "test"].find((word) => word === address.get("count"));
+    try {
+      if (asked) sessionStorage.setItem(COUNT_KEY, asked);
+      return sessionStorage.getItem(COUNT_KEY);
+    } catch {
+      return asked; // This browser keeps nothing, so it holds for this page only.
+    }
+  };
+  const count = askedCount();
+  const isTest = count === "test";
+  const agent = navigator.userAgent;
+  const isRobot = navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(agent);
+  const isLeftOut = count === "off" || (!isTest && (isRobot || environment === "preview"));
+  // Vercel Analytics asks this before it sends anything, in the game and on the help pages. It
+  // can't mark a test, so tests stay out of it.
+  window.webAnalyticsBeforeSend = (event) => (isLeftOut || isTest ? null : event);
+  if (isLeftOut) return;
 
   // Google Analytics, used until December 2026, left cookies that would stay for two years.
   for (const name of ["_ga", "_ga_EBR970J2BS"])
     document.cookie = `${name}=; Max-Age=0; path=/; domain=${HOST}`;
 
   const asksForPrivacy = navigator.globalPrivacyControl === true || navigator.doNotTrack === "1";
-  const agent = navigator.userAgent;
-  const isRobot = navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(agent);
-  if (asksForPrivacy || isRobot) return;
+  if (asksForPrivacy) return;
 
   // PostHog groups a visit's events by a UUID version 7: the time, then random digits.
   const newVisit = () => {
@@ -60,6 +78,21 @@
       return site && site !== HOST ? site : "$direct";
     } catch {
       return "$direct";
+    }
+  };
+
+  const sectionOf = (pathname) => (/^\/help(\/|$)/.test(pathname) ? "help" : "game");
+  /** Whether this page load came from another site, or from the game or the help. */
+  const arrivedFrom = () => {
+    // The browser repeats the first site when a page is loaded again. Nobody arrives anew then.
+    const [load] = performance.getEntriesByType("navigation");
+    if (load?.type === "reload" || load?.type === "back_forward")
+      return sectionOf(location.pathname);
+    try {
+      const { hostname, pathname } = new URL(document.referrer);
+      return hostname === HOST ? sectionOf(pathname) : "outside";
+    } catch {
+      return "outside";
     }
   };
 
@@ -96,6 +129,7 @@
 
   const about = {
     environment,
+    ...(isTest && { is_test: true }),
     version,
     sha,
     $process_person_profile: false,
@@ -105,8 +139,11 @@
     $device_type: device(),
     $browser: browser,
     $os: system,
+    installed:
+      navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches
+        ? "yes"
+        : "no",
   };
-  const address = new URLSearchParams(location.search);
   for (const tag of TAGS) {
     const value = address.get(tag);
     if (value && PLAIN_WORD.test(value)) about[tag] = value;
@@ -124,12 +161,9 @@
   };
 
   let began = Date.now();
+  let nextFrom = arrivedFrom();
+  let visit = visitAround() ?? newVisit();
   const report = (event, details, page) => {
-    // PostHog keeps no visit longer than a day, and an installed game can stay open for weeks.
-    if (Date.now() - began > DAY_MS) {
-      report.visit = newVisit();
-      began = Date.now();
-    }
     const properties = {
       ...details,
       ...about,
@@ -137,6 +171,10 @@
       $pathname: page,
       $current_url: `https://${HOST}${page}`,
     };
+    if (event === "$pageview") {
+      properties.came_from = nextFrom;
+      nextFrom = "game"; // Only the game opens more than one page in a load.
+    }
     const body = JSON.stringify({
       api_key: PROJECT,
       event,
@@ -147,12 +185,18 @@
     navigator.sendBeacon(`${SERVER}/i/v0/e/`, body);
   };
   report.environment = environment;
-  report.visit = visitAround() ?? newVisit();
   /** The recorder names its visits itself; events then belong to the one being recorded. */
-  report.follow = (visit) => {
-    report.visit = visit;
+  report.follow = (next) => {
+    visit = next;
     began = Date.now();
   };
+  Object.defineProperty(report, "visit", {
+    get() {
+      // PostHog keeps no visit longer than a day, and an installed game can stay open for weeks.
+      if (Date.now() - began > DAY_MS) report.follow(newVisit());
+      return visit;
+    },
+  });
   const { answer, visitor } = keptAnswer();
   report.answer = answer;
   report.visitor = visitor;

@@ -65,7 +65,7 @@ describe("seasonsOfSameLeague", () => {
 
 describe("nextInLine", () => {
   it("goes on from the latest finished season, whichever one is asked about", () => {
-    const next = { after: second, line: { firstSeasonId: "s1", number: 3 } };
+    const next = { after: second, line: { firstSeasonId: "s1", number: 3 }, isRestart: false };
     expect(nextInLine(first, [first, second, stranger])).toEqual(next);
     expect(nextInLine(second, [first, second, stranger])).toEqual(next);
   });
@@ -75,6 +75,7 @@ describe("nextInLine", () => {
     expect(nextInLine(abandoned, [first, abandoned])).toEqual({
       after: first,
       line: { firstSeasonId: "s1", number: 2 },
+      isRestart: true,
     });
   });
 

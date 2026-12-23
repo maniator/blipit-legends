@@ -59,6 +59,7 @@ afterAll(_resetDbSingletonForTests);
 
 it("creates, plays and saves the same season", async () => {
   const { id } = await LeagueStore.quickStart({
+    seasonName: "Quick Start Season",
     masterSeed: "recorded-season",
     dhEnabled: true,
     autogenOptions: { count: 8, theme: "classic", parity: "mixed" },

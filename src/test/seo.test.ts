@@ -45,8 +45,14 @@ it("sends an address of the app to the game, but not a missing file", () => {
 
 it("has the service worker leave the same files alone, with or without a query", () => {
   const isLeftAlone = (address: string) => NOT_PAGES.some((sign) => sign.test(address));
-  const files = ["/sitemap.xml", "/sitemap.xml?x=1", "/llms.txt", "/broadcast/a.html"];
-  for (const address of [...files, "/version.json", "/version.json?x"])
+  for (const address of [
+    "/sitemap.xml",
+    "/sitemap.xml?x=1",
+    "/llms.txt",
+    "/broadcast/a.html",
+    "/version.json",
+    "/version.json?x",
+  ])
     expect(isLeftAlone(address), address).toBe(true);
   for (const address of ["/", "/teams/ct_abc123/edit", "/teams?file=a.json"])
     expect(isLeftAlone(address), address).toBe(false);

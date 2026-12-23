@@ -40,12 +40,12 @@ while (game.open) {
 | `bunt`            | manager | From the sixth, tied or up to two behind, count at most 1-1, a runner on first or second (with one out, on second) |
 | `count30`         | manager | The count is 3-0                                                                                                   |
 | `count02`         | manager | The count is 0-2                                                                                                   |
-| `pitch`           | player  | A person holds the pitcher's seat                                                                                  |
+| `pitch`           | player  | A person holds the pitcher's seat. `kinds` lists what the pitcher throws, and another kind is refused              |
 | `swing`           | player  | A person holds the batter's seat                                                                                   |
 
 The exact conditions are the `wants…Asked` functions in `src/brains/manager.ts` and `PROMPTS` in `src/steps/decide.ts`. A person who manages the team at bat gets at most one of the batting questions for each batter, whatever the table says. How often a question can come back is in `markOf` (`src/steps/seats.ts`).
 
-**No answer never means the computer's choice.** `skip` and `timeout` both use the question's `ifSilent`, which is to do nothing special: hold the runner, pitch to the batter, throw a fastball down the middle.
+**No answer never means the computer's choice.** `skip` and `timeout` both use the question's `ifSilent`, which is to do nothing special: hold the runner, pitch to the batter, throw the pitcher's first pitch down the middle.
 
 An answer to a question that is no longer open is refused with a `refused` event. A `decided` event records each answer to a question, who gave it, and the chance that was shown. For the computer's manager it comes only when that manager does something other than `ifSilent`.
 

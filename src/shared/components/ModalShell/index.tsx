@@ -29,6 +29,7 @@ const ModalShell: React.FunctionComponent<ModalShellProps> = ({
   className,
 }) => {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
+  const titleId = React.useId();
 
   React.useEffect(() => {
     const dialog = dialogRef.current;
@@ -56,9 +57,9 @@ const ModalShell: React.FunctionComponent<ModalShellProps> = ({
   }, [onClose]);
 
   return (
-    <ModalDialog ref={dialogRef} className={className}>
+    <ModalDialog ref={dialogRef} className={className} aria-labelledby={titleId}>
       <ModalHeader>
-        <ModalTitle>{title}</ModalTitle>
+        <ModalTitle id={titleId}>{title}</ModalTitle>
         <ModalCloseButton type="button" onClick={onClose} aria-label="Close dialog">
           <Icon name="close" />
         </ModalCloseButton>
