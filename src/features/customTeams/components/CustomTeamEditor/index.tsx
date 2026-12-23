@@ -307,9 +307,26 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     listTeamInfoProblems(state).length > 0 ? ["name"] : [],
   );
   const title = open ? open.player.name.trim() || "New player" : titleOf(part, team);
+  // Keep Tab stops clear of sticky UI without moving a tap target before its click completes.
+  const keyboardFocus = React.useRef(false);
+  const noteKeyboardFocus = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Tab") keyboardFocus.current = true;
+  };
+  const notePointerFocus = () => {
+    keyboardFocus.current = false;
+  };
+  const keepKeyboardFocusVisible = (event: React.FocusEvent<HTMLElement>) => {
+    if (!isDesktop && keyboardFocus.current) {
+      event.target.scrollIntoView({ block: "center", inline: "nearest" });
+    }
+  };
 
   return (
-    <EditorContainer>
+    <EditorContainer
+      onKeyDownCapture={noteKeyboardFocus}
+      onPointerDownCapture={notePointerFocus}
+      onFocusCapture={keepKeyboardFocusVisible}
+    >
       <SrOnly role="status" data-testid="team-editor-said">
         {said}
       </SrOnly>

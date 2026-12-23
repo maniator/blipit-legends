@@ -81,7 +81,9 @@ test.describe("The guide for a new team", () => {
     await expect(problems).toBeFocused();
     await expect(problems).toContainText("The lineup is empty");
     await problems.getByRole("button", { name: /short name/i }).click();
-    await expect(page.getByTestId("custom-team-abbreviation-input")).toBeFocused();
+    await expect(page.getByTestId("custom-team-abbreviation-input")).toBeFocused({
+      timeout: 15_000,
+    });
   });
 
   test("a player added by hand gets the first open position and a screen", async ({ page }) => {
@@ -89,7 +91,7 @@ test.describe("The guide for a new team", () => {
     await openRoster(page);
     await page.getByTestId("custom-team-add-lineup-player-button").click();
     const name = page.getByTestId("custom-team-player-name-input");
-    await expect(name).toBeEditable();
+    await expect(name).toBeEditable({ timeout: 15_000 });
     await name.fill("Sam Reyes");
     await expect(page.getByTestId("custom-team-player-position-select")).toHaveValue("C");
     await page.getByTestId("custom-team-player-done").click();

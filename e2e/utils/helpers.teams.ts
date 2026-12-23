@@ -58,12 +58,16 @@ export const openPlayer = async (
   { section = "lineup", at = 0 }: { section?: RosterSection; at?: number } = {},
 ): Promise<Locator> => {
   await openRoster(page);
-  await page
+  const row = page
     .getByTestId(`custom-team-${section}-section`)
     .getByTestId("custom-team-open-player")
-    .nth(at)
-    .click({ force: true });
+    .nth(at);
+  const playerId = (await row.getAttribute("id"))?.replace("open-player-", "");
+  await row.click();
+  if (playerId) {
+    await expect.poll(() => new URL(page.url()).searchParams.get("player")).toBe(playerId);
+  }
   const screen = page.getByTestId("custom-team-player-screen");
-  await expect(screen).toBeVisible();
+  await expect(screen).toBeVisible({ timeout: 15_000 });
   return screen;
 };

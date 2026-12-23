@@ -189,7 +189,8 @@ export const EditorShell = styled.main`
 
   ${mq.mobile} {
     height: 100dvh;
-    scroll-padding-bottom: ${({ theme }) => theme.sizes.bottomRoom};
+    padding-bottom: calc(${({ theme }) => theme.sizes.bottomRoom} + 120px);
+    scroll-padding: 240px 0 calc(${({ theme }) => theme.sizes.bottomRoom} + 120px);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
