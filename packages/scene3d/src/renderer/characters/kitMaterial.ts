@@ -14,7 +14,8 @@ import REST from "../../motion/skeletonRest.json";
 import { DECAL_RECTS } from "./assemble";
 import type { CharacterTextures } from "./assets";
 import { applySurface } from "./characterMaterial";
-import { FIRST_OF_TEAM, MARK_FRAMES, PLACEMENTS } from "./leagueMark";
+import { DECAL_TILES } from "./decals";
+import { FIRST_OF_TEAM, MARK_FRAMES, PLACEMENTS, TEAM_TILES } from "./leagueMark";
 import type { TeamMark } from "./teamMarks";
 
 /** Pinstripes across the cloth texture, which is 2.5 m wide: one every 28 mm. */
@@ -27,6 +28,13 @@ const jointAt = (name: "upperarm_l" | "lowerarm_l") =>
 const inGlsl = (v: Vector3) => `vec3( ${v.toArray().map((n) => n.toFixed(5))} )`;
 const SHOULDER = jointAt("upperarm_l");
 const UPPER_ARM = jointAt("lowerarm_l").sub(SHOULDER).normalize();
+
+const vec2 = (...numbers: readonly number[]) =>
+  `vec2( ${numbers.map((n) => n.toFixed(5)).join(", ")} )`;
+const [CHEST_X, CHEST_Y, ...CHEST_SIZE] = DECAL_TILES.chest.covers;
+/** The number of the chest's lettering tile; see decalAt. */
+const CHEST = Object.keys(DECAL_TILES).indexOf("chest").toFixed(1);
+const [LOGO_X, LOGO_Y, ...LOGO_SIZE] = TEAM_TILES.chest;
 
 const KIT_HEAD = /* glsl */ `
 uniform sampler2D kitMask;
@@ -43,9 +51,11 @@ uniform vec4 decalRects[ ${DECAL_RECTS.length} ];
 uniform vec3 decalInks[ 4 ];
 varying vec3 vDecal;
 uniform sampler2D leagueMark;
-/** The team's mascot and cap letter, and 1 once they are drawn. */
+/** The team's mascot, cap letter and chest logo, and for each a 1 once it is drawn. */
 uniform sampler2D teamMark;
-uniform float teamMarked;
+uniform vec3 teamMarked;
+/** Center and size of the chest logo, in metres of the bind pose. */
+uniform vec3 chestLogo;
 uniform mat4 markFrames[ ${PLACEMENTS.length} ];
 uniform vec4 markRects[ ${PLACEMENTS.length} ];
 uniform float markDepths[ ${PLACEMENTS.length} ];
@@ -70,6 +80,12 @@ float cloud( vec3 p ) {
 float band( float d, float reach ) {
   float soft = fwidth( d ) + 1e-5;
   return 1.0 - smoothstep( reach - 0.5 * soft, reach + 0.5 * soft, abs( d ) );
+}
+/** Satin stitches lie side by side; seen only from close by. */
+float stitches( vec2 on, vec2 dx, vec2 dy ) {
+  vec2 stitch = vec2( on.x + on.y, on.x - on.y ) * 62.0;
+  float silk = sin( stitch.x * 6.2832 ) * ( 0.7 + 0.3 * sin( stitch.y * 1.6 ) );
+  return silk * clamp( 1.0 - 1.6 * 62.0 * ( abs( dx.x + dx.y ) + abs( dy.x + dy.y ) ), 0.0, 1.0 );
 }
 `;
 
@@ -130,14 +146,29 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
   vec2 dy = dFdy( vDecal.xy ) * abs( area.zw );
   vec2 sewnOn = textureGrad( decalMap, vec2( at.x, 1.0 - at.y ), dx, dy ).rg;
   float sewn = sewnOn.g * inside.x * inside.y * lettered;
-  // The plain letter on a cap only stands in for the team's own.
-  sewn *= 1.0 - teamMarked * step( 1.5, vDecal.z );
+  // The plain letter on a cap and the abbreviation only stand in for the team's logo.
+  float onChest = step( abs( vDecal.z - ${CHEST} ), 0.02 );
+  sewn *= 1.0 - teamMarked.y * step( 1.5, vDecal.z ) - teamMarked.z * onChest;
   int ink = vDecal.z > 1.5 ? 2 : 0;
   vec3 twill = mix( decalInks[ ink ], decalInks[ ink + 1 ], clamp( sewnOn.r / max( sewnOn.g, 0.01 ), 0.0, 1.0 ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, twill, sewn );
   // The thread along the edge of a letter pulls it down into the cloth.
   detail.r *= 1.0 - 0.8 * sewn * ( 1.0 - sewn );
   detail.b = mix( detail.b, min( detail.b, 0.78 ), sewn );
+
+  vec2 perSize = ${vec2(...CHEST_SIZE)} / max( chestLogo.z, 0.001 );
+  vec2 on = vDecal.xy * perSize + ( ${vec2(CHEST_X, CHEST_Y)} - chestLogo.xy ) / max( chestLogo.z, 0.001 );
+  dx = dFdx( vDecal.xy ) * perSize;
+  dy = dFdy( vDecal.xy ) * perSize;
+  vec2 tile = ${vec2(...LOGO_SIZE)};
+  vec2 from = ${vec2(LOGO_X, LOGO_Y)} + vec2( on.x + 0.5, 0.5 - on.y ) * tile;
+  vec4 logo = textureGrad( teamMark, vec2( from.x, 1.0 - from.y ), dx * tile, dy * tile );
+  logo.a *= teamMarked.z * onChest * step( abs( on.x ), 0.5 ) * step( abs( on.y ), 0.5 );
+  logo.a *= gl_FrontFacing ? 1.0 : 0.0;
+  diffuseColor.rgb = mix( diffuseColor.rgb, logo.rgb, logo.a );
+  detail.r *= mix( 1.0, 0.96 + 0.09 * stitches( on, dx, dy ), logo.a );
+  detail.r *= 1.0 - 1.4 * logo.a * ( 1.0 - logo.a );
+  detail.b = mix( detail.b, 0.76, logo.a );
 }
 // The league's mark and the team's logo: embroidered on sleeves and caps, a sticker on helmets.
 vec3 acrossX = dFdx( vRest.xyz ), acrossY = dFdy( vRest.xyz );
@@ -151,7 +182,7 @@ if ( vMark > 0.5 ) {
   vec2 dy = ( markFrames[ worn ] * vec4( acrossY, 0.0 ) ).xy;
   bool ofTeam = worn >= ${FIRST_OF_TEAM};
   vec4 mark = ofTeam
-    ? textureGrad( teamMark, vec2( at.x, 1.0 - at.y ), dx * area.zw, dy * area.zw ) * vec4( 1.0, 1.0, 1.0, teamMarked )
+    ? textureGrad( teamMark, vec2( at.x, 1.0 - at.y ), dx * area.zw, dy * area.zw ) * vec4( 1.0, 1.0, 1.0, worn == ${FIRST_OF_TEAM} ? teamMarked.x : teamMarked.y )
     : textureGrad( leagueMark, vec2( at.x, 1.0 - at.y ), dx * area.zw, dy * area.zw );
   // Triangles that lead from the outside of a hat to its inside show none.
   float shown = step( abs( vMark - float( worn + 1 ) ), 0.02 ) * step( markDepths[ worn ], on.z );
@@ -159,10 +190,7 @@ if ( vMark > 0.5 ) {
   mark.a *= gl_FrontFacing ? shown : 0.0;
   float place = ofTeam ? vMark - ${FIRST_OF_TEAM}.0 : vMark;
   float sewn = step( place, 2.5 );
-  // Satin stitches lie side by side; seen only from close by.
-  vec2 stitch = vec2( on.x + on.y, on.x - on.y ) * 62.0;
-  float silk = sin( stitch.x * 6.2832 ) * ( 0.7 + 0.3 * sin( stitch.y * 1.6 ) );
-  silk *= sewn * clamp( 1.0 - 1.6 * 62.0 * ( abs( dx.x + dx.y ) + abs( dy.x + dy.y ) ), 0.0, 1.0 );
+  float silk = sewn * stitches( on.xy, dx, dy );
   float edge = 4.0 * mark.a * ( 1.0 - mark.a );
   diffuseColor.rgb = mix( diffuseColor.rgb, mark.rgb, mark.a );
   detail.r = mix( detail.r, ( place < 1.5 ? mix( detail.r, 1.0, 0.4 ) : 1.0 ) * ( 0.96 + 0.09 * silk ), mark.a );
@@ -278,7 +306,8 @@ export const createKitMaterial = (
       decalInks: { value: decals?.inks ?? BLANK },
       leagueMark: { value: textures.leagueMark },
       teamMark: team?.map ?? { value: textures.leagueMark },
-      teamMarked: team?.shown ?? { value: 0 },
+      teamMarked: team?.shown ?? { value: new Vector3() },
+      chestLogo: team?.chest ?? { value: new Vector3() },
       markFrames: { value: marks },
       markRects: { value: PLACEMENTS.map(({ at }) => new Vector4(...at)) },
       markDepths: { value: PLACEMENTS.map(({ depth }) => depth) },

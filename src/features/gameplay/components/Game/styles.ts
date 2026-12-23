@@ -81,7 +81,6 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   display: flex;
   flex-direction: column;
   width: min(95vw, 1600px);
-  border: 1px solid ${({ theme }) => theme.colors.borderGameError};
   padding: ${({ theme }) => theme.spacing.xxl};
   margin: 0 auto;
 

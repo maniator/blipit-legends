@@ -457,7 +457,7 @@ interface AssembleOptions {
 }
 
 /** Seconds between two fielders getting up from the bench. */
-const GETS_UP = 0.8;
+const GETS_UP = 0.7;
 /** Metres within which two hitters on their way are in each other's. */
 const TOO_CLOSE = 1.1;
 /** Longest the next hitter waits for the first one, seconds. */

@@ -1,5 +1,7 @@
 import type { Announcer, Energy } from "@feat/broadcast/booth/types";
 
+import type { VoiceName } from "./voiceNames";
+
 /** Pure pieces of the Kokoro-82M pipeline, shared by the worker and the sample renderer. */
 
 export const SAMPLE_RATE = 24000;
@@ -24,8 +26,6 @@ export const tokenize = (phonemes: string): number[] => {
   return [0, ...ids.slice(0, STYLE_ROWS - 2), 0];
 };
 
-export type VoiceName = "am_fenrir" | "am_michael" | "af_heart";
-export const VOICE_NAMES: readonly VoiceName[] = ["am_fenrir", "am_michael", "af_heart"];
 export type VoiceBank = Record<VoiceName, Float32Array>;
 
 interface Delivery {
@@ -45,7 +45,7 @@ const DELIVERY: Record<Energy, Delivery> = {
 
 export const deliveryFor = (energy: Energy): Delivery => DELIVERY[energy];
 
-/** Style vector for a line: Walt is an original blend of two voices, Josie a single one. */
+/** Style vector for a line: Walt is an original blend of two voices, Jim a single one. */
 export const styleFor = (
   voices: VoiceBank,
   speaker: Announcer,
@@ -53,7 +53,7 @@ export const styleFor = (
   tokenCount: number,
 ): Float32Array => {
   const row = Math.min(Math.max(tokenCount - 2, 0), STYLE_ROWS - 1) * STYLE_SIZE;
-  if (speaker === "color") return voices.af_heart.slice(row, row + STYLE_SIZE);
+  if (speaker === "color") return voices.am_eric.slice(row, row + STYLE_SIZE);
   const { lift } = DELIVERY[energy];
   const bright = voices.am_fenrir.subarray(row, row + STYLE_SIZE);
   const warm = voices.am_michael.subarray(row, row + STYLE_SIZE);

@@ -5,6 +5,7 @@ import {
   dispatchClickUntil,
   importTeamsFixture,
   resetAppState,
+  showEveryPitch,
   startGameViaPlayBall,
 } from "../utils/helpers";
 
@@ -26,8 +27,7 @@ test.describe("Hits and fielding", () => {
     const overflow = await scoreboard.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow, "a nine-inning scoreboard fits without scrolling").toBeLessThanOrEqual(1);
 
-    const expandLog = page.getByRole("button", { name: /expand play-by-play/i });
-    if (await expandLog.isVisible()) await expandLog.click();
+    await showEveryPitch(page);
     const log = page.getByTestId("play-by-play-log");
     await expect(log).toContainText(/(grounder|line drive|fly ball|pop-up) to/i);
     await testInfo.attach("game", { body: await page.screenshot(), contentType: "image/png" });

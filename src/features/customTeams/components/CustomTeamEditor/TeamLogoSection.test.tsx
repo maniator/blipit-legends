@@ -97,7 +97,7 @@ describe("the logo in the team editor", () => {
 
   it("saves taking the logo off the uniforms, and keeps the picked mascot", async () => {
     show({ ...team, logo: { mascot: "fox" } });
-    const worn = screen.getByLabelText<HTMLInputElement>(/caps and jerseys in 3D/);
+    const worn = screen.getByLabelText<HTMLInputElement>(/caps and sleeves in 3D/);
     expect(worn.checked).toBe(true);
     fireEvent.click(worn);
     await save();

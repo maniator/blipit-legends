@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { isShirtNumber } from "@blipit/league";
+import { isShirtNumber, parseLook } from "@blipit/league";
 import {
   buildPlayerSig,
   parseExportedCustomPlayer,
@@ -10,6 +10,7 @@ import {
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { problemText } from "@feat/space/problemText";
 import { estimatedFielding } from "@shared/utils/fielding";
 
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
@@ -130,6 +131,7 @@ export function useImportPlayerFile({
             ...(isShirtNumber(importedPlayer.jerseyNumber) && {
               jerseyNumber: importedPlayer.jerseyNumber,
             }),
+            look: parseLook(importedPlayer.look),
             ...(editorPlayer.role === "batter" && { givenFielding: fielding }),
           };
 
@@ -162,7 +164,12 @@ export function useImportPlayerFile({
               if (result.updatedAt) onTeamSaved?.(result.updatedAt);
               const alignedPlayer =
                 id === importedPlayer.id
-                  ? { ...editorPlayer, id, jerseyNumber: withKeptFielding.jerseyNumber }
+                  ? {
+                      ...editorPlayer,
+                      id,
+                      jerseyNumber: withKeptFielding.jerseyNumber,
+                      look: withKeptFielding.look,
+                    }
                   : { ...withKeptFielding, id };
               dispatch({ type: "ADD_PLAYER", section, player: alignedPlayer, savedNumber });
             } else {
@@ -266,7 +273,7 @@ export function useImportPlayerFile({
         } catch (err) {
           dispatch({
             type: "SET_ERROR",
-            error: `Failed to import player: ${err instanceof Error ? err.message : String(err)}`,
+            error: `Failed to import player: ${problemText(err, String(err))}`,
           });
         }
       };

@@ -52,6 +52,9 @@ export const crossPlate = (
   return { touch: touches(actor, PLATE, t0) ?? home, past };
 };
 
+/** Seconds from a run to standing still. */
+const PULLS_UP = 1.4;
+
 /** Someone on the run doesn't stop dead: a few shorter steps first. Returns when he has. */
 export const pullUp = (actor: ActorDraft, t: number): number => {
   const speed = actor.speedAt(t - 0.02);
@@ -59,13 +62,13 @@ export const pullUp = (actor: ActorDraft, t: number): number => {
   const { at } = actor.where(t);
   const { at: before } = actor.where(t - 0.1);
   const metres = Math.max(1e-6, distance(before, at));
-  const further = speed * 0.45;
+  const further = speed * PULLS_UP * 0.5;
   const to: GroundPoint = [
     at[0] + ((at[0] - before[0]) / metres) * further,
     at[1] + ((at[1] - before[1]) / metres) * further,
   ];
-  actor.go({ t0: t, t1: t + 0.9, via: [to], from: speed });
-  return t + 0.9;
+  actor.go({ t0: t, t1: t + PULLS_UP, via: [to], from: speed });
+  return t + PULLS_UP;
 };
 
 /** Walks on to a place and turns to face what he came for. Returns when he is there. */

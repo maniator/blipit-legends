@@ -375,9 +375,9 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
 
   test("a stopped download keeps what arrived", async ({ page, context }) => {
     const { download, panel } = await studioGame(page, context);
-    download.hold("af_heart.bin");
+    download.hold("am_eric.bin");
     await pressIn(panel, /^Download \(/);
-    await expect.poll(() => download.requested.at(-1)).toBe("af_heart.bin");
+    await expect.poll(() => download.requested.at(-1)).toBe("am_eric.bin");
     await pressIn(panel, "Stop download");
     await expect(panel.getByRole("button", { name: /^Download \(/ })).toBeVisible();
     download.release();
@@ -385,11 +385,7 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     const before = download.requested.length;
     await pressIn(panel, /^Download \(/);
     await voiceInUse(panel, "Studio voices");
-    expect(download.requested.slice(before)).toEqual([
-      "af_heart.bin",
-      "model.part0",
-      "model.part1",
-    ]);
+    expect(download.requested.slice(before)).toEqual(["am_eric.bin", "model.part0", "model.part1"]);
   });
 
   for (const how of ["missing", "damaged"] as const) {
@@ -412,11 +408,11 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     context,
   }) => {
     const download = await serveStudioVoices(context);
-    download.hold("af_heart.bin");
+    download.hold("am_eric.bin");
     await open3DNewGame(page);
     const setup = page.getByTestId("broadcast-voices");
     await pressIn(setup, /^Download/);
-    await expect.poll(() => download.requested.at(-1)).toBe("af_heart.bin");
+    await expect.poll(() => download.requested.at(-1)).toBe("am_eric.bin");
     await pressIn(setup, "Stop download");
     download.release();
     download.breakFile("model.part0", "missing");
@@ -529,7 +525,7 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
         const { connection } = navigator as unknown as { connection: EventTarget };
         Object.assign(connection, { type: now }).dispatchEvent(new Event("change"));
       }, type);
-    download.hold("af_heart.bin");
+    download.hold("am_eric.bin");
     await connect("wifi");
     await expect(setup.getByRole("progressbar")).toBeVisible();
     await connect("cellular");

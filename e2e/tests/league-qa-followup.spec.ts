@@ -244,10 +244,25 @@ test.describe("League QA — abandon season", () => {
       expect(overflow).toBeLessThanOrEqual(0);
 
       await page.goto("/");
-      await expect(page.getByTestId("league-play-teaser")).toContainText("2 Leagues in Play");
-      await page.getByTestId("home-leagues-in-play-button").click();
+      // Back returns to where the league was opened from, also after a look at its schedule.
+      await page.getByRole("button", { name: /Hill League/ }).click();
+      await page.getByTestId("season-nav-schedule").click();
+      await page.getByRole("button", { name: "Back to season" }).click();
+      await page.getByRole("button", { name: "Back to home" }).click();
+
+      await page.getByRole("button", { name: "View Leagues" }).click();
       await page.getByRole("link", { name: "Continue Coast League" }).click();
       await expect(page.getByTestId("season-home")).toContainText("Coast League");
+      await page.getByRole("button", { name: "Back to leagues" }).click();
+      await expect(page.getByTestId("leagues-hub")).toBeVisible();
+
+      // Home puts the league played last first, also when it is the older one.
+      await page.getByRole("link", { name: "Continue Coast League" }).click();
+      await page.getByTestId("simulate-day-button").click();
+      await page.getByTestId("play-next-game-button").click();
+      await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 20_000 });
+      await page.goto("/");
+      await expect(page.getByTestId("home-league-row").first()).toContainText("Coast League");
     },
   );
 

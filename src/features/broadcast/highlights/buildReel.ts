@@ -1,5 +1,6 @@
 import type { Clip } from "@feat/broadcast/director/Director";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
+import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import { appLog } from "@shared/utils/logger";
 
 import type { Highlight } from "./bestPlays";
@@ -17,8 +18,14 @@ const stayAfter = (play: Highlight): number => {
   return STAY.play;
 };
 
-const clipOf = (play: Highlight, fromStands: boolean): Clip => {
-  const script = buildPlayScript(play, { stage: null, pacing: "realistic", fromStands });
+interface ReelOptions {
+  fromStands?: boolean;
+  /** How the players look, where that is saved. */
+  saved?: SavedPlayerLooks;
+}
+
+const clipOf = (play: Highlight, options: ReelOptions): Clip => {
+  const script = buildPlayScript(play, { stage: null, pacing: "realistic", ...options });
   const [from, to] = script.highlight;
   // The camera that shows the pitch; opening a moment before it would flash another picture.
   const pitchShot = script.shots.findLast(({ t }) => t <= from)?.t ?? 0;
@@ -32,10 +39,10 @@ const clipOf = (play: Highlight, fromStands: boolean): Clip => {
 };
 
 /** The game's highlights, ready to play as they looked on air. A play that fails is left out. */
-export const buildReel = (plays: readonly Highlight[], fromStands = false): Clip[] =>
+export const buildReel = (plays: readonly Highlight[], options: ReelOptions = {}): Clip[] =>
   pickHighlights(plays).flatMap((play) => {
     try {
-      return [clipOf(play, fromStands)];
+      return [clipOf(play, options)];
     } catch (error) {
       appLog.error("[broadcast] building a highlight failed:", error);
       return [];

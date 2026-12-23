@@ -1,3 +1,5 @@
+import { expectNoDatabase } from "./deviceSpace";
+
 /**
  * Direct access to the IndexedDB databases behind RxDB, for when RxDB itself can't open them.
  *
@@ -125,6 +127,7 @@ export const readRawBackup = async (): Promise<RawBackup> => {
  * hold up without harm.
  */
 export const deleteRawDatabases = async (): Promise<void> => {
+  expectNoDatabase();
   const names = (await listRawDatabases()).filter((name) => name !== INTERNAL_DATABASE);
   names.push(INTERNAL_DATABASE);
   for (const name of names) await clearRawDatabase(name);

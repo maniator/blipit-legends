@@ -14,6 +14,8 @@ export interface BoothLine {
   priority: number;
   /** Answers the line before it, so it is only worth saying if that line was heard. */
   reply?: boolean;
+  /** Tells what is just beginning. Left out if it can't start within this many ms of its cue. */
+  within?: number;
   /** Recordings that say exactly these words, in order. Without them the line is synthesized. */
   clips?: string[];
 }

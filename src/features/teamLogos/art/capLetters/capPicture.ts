@@ -2,7 +2,7 @@ import { nameHash } from "../nameHash";
 import type { LogoTeam } from "../types";
 import type { Art, Bite } from "./art";
 import { croppedTo, place, roundTo } from "./art";
-import type { CapColors } from "./capColors";
+import type { CapColors, PaleCloth } from "./capColors";
 import { capColorsFor } from "./capColors";
 import { bat } from "./drawings/longThings";
 import { ballCap } from "./drawings/workHats";
@@ -95,10 +95,10 @@ const cityTopper = (
   return hatOnTop(topper).inFront?.(colors, frame) ?? [];
 };
 
-export const composeCap = (team: LogoTeam): CapPicture => {
+export const composeCap = (team: LogoTeam, paleCloth?: PaleCloth): CapPicture => {
   const { city, nickname } = objectsFor(team);
   const initials = [initialOf(team.city), initialOf(team.nickname)];
-  const plainColors = capColorsFor(team.colors);
+  const plainColors = capColorsFor(team.colors, false, paleCloth);
 
   const foodClub = findFoodClub(city, nickname);
   if (foodClub) return { art: foodClub(plainColors), colors: plainColors };
@@ -106,7 +106,7 @@ export const composeCap = (team: LogoTeam): CapPicture => {
   const foodCity = city?.material;
   const colors = foodCity
     ? plainColors
-    : capColorsFor(team.colors, (nickname ?? city)?.dark ?? false);
+    : capColorsFor(team.colors, (nickname ?? city)?.dark ?? false, paleCloth);
   const mascotLetter = foodCity ? undefined : findMascotLetter(nickname, initials);
   if (mascotLetter) return { art: mascotLetter(colors), colors };
 

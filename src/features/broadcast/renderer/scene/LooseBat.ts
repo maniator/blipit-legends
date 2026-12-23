@@ -4,6 +4,7 @@ import { batColorOf } from "@blipit/scene3d/renderer/characters/identity";
 import { BAT_PROFILE } from "@blipit/scene3d/renderer/characters/turnedBat";
 import { movesByItself } from "@blipit/scene3d/renderer/finish/moving";
 import { bottomHand, handPoint, sampleActor } from "@blipit/scene3d/timeline/sampling";
+import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { Scene } from "three";
 import { LatheGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3 } from "three";
@@ -20,7 +21,10 @@ export class LooseBat {
   private readonly flat = new Quaternion();
   private readonly aim = new Vector3();
 
-  constructor(private readonly scene: Scene) {
+  constructor(
+    private readonly scene: Scene,
+    private readonly saved: SavedPlayerLooks = {},
+  ) {
     const outline = BAT_PROFILE.map(([up, radius]) => new Vector2(radius, up));
     this.mesh = new Mesh(
       new LatheGeometry(outline, 18),
@@ -37,8 +41,10 @@ export class LooseBat {
     this.mesh.visible = dropped !== undefined && Number.isFinite(dropped) && time >= dropped;
     if (!batter || dropped === undefined || !this.mesh.visible) return;
     const own = batter.playerId ?? batter.role;
-    const id = personId(script.event.before, batter.team ?? 0, own);
-    this.mesh.material.color.setHex(batColorOf(id));
+    const team = batter.team ?? 0;
+    const { before } = script.event;
+    const look = this.saved[before.teams[team]]?.[own];
+    this.mesh.material.color.set(look?.batColor ?? batColorOf(personId(before, team, own)));
     const { pose, root } = sampleActor(batter, dropped - 1e-3);
     // It falls from the hand that has the knob end.
     const holding = (bottomHand(batter) === "l") === (batter.throws === "R") ? "glove" : "throwing";

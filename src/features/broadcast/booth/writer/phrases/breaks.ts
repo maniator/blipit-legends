@@ -125,7 +125,7 @@ export const SHIFT_COLOR = [
 /** A manager is thinking. Nothing here presumes the answer. */
 export const DECISION: Record<string, string[]> = {
   steal: ["{runners}, and you wonder if {bat} might run here."],
-  bunt: ["Would you bunt here, Josie? {bat} {bat:have} to be thinking about it."],
+  bunt: ["Would you bunt here, Jim? {bat} {bat:have} to be thinking about it."],
   count30: ["Three and oh. Does {batter} get the green light?"],
   count02: ["Oh and two. {batter} just has to protect the plate now."],
   ibb: ["First base is open. {field} may not want any part of {batter}."],
@@ -169,6 +169,6 @@ export const COMEBACK_FINAL = [
   "And {winner} trailed by {deficit} in this one. You just never know.",
 ];
 export const SIGN_OFF = [
-  "For Josie Calder, I'm Walt Brannigan. So long, everybody.",
-  "That's all from the ballpark. For Josie Calder, this is Walt Brannigan. Thanks for spending it with us.",
+  "For Jim Calder, I'm Walt Brannigan. So long, everybody.",
+  "That's all from the ballpark. For Jim Calder, this is Walt Brannigan. Thanks for spending it with us.",
 ];

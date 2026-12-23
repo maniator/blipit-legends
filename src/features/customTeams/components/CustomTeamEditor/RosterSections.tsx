@@ -3,6 +3,7 @@ import * as React from "react";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { closestCenter, DndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { problemText } from "@feat/space/problemText";
 import Icon from "@shared/components/Icon";
 
 import type { EditorAction, EditorPlayer } from "./editorState";
@@ -69,8 +70,7 @@ const DuplicateBanner: React.FunctionComponent<DuplicateBannerProps> = ({
     } catch (error: unknown) {
       dispatch({
         type: "SET_ERROR",
-        error:
-          error instanceof Error ? error.message : "Failed to import player. Please try again.",
+        error: problemText(error, "Failed to import player. Please try again."),
       });
     }
   }, [onConfirm, dispatch]);

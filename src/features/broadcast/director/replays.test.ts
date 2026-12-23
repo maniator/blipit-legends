@@ -1,16 +1,18 @@
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
-import { castPlanned, castReplay } from "@blipit/scene3d/renderer/cameras/casting";
+import { blockedShare, castPlanned, castReplay } from "@blipit/scene3d/renderer/cameras/casting";
 import { STATIONS } from "@blipit/scene3d/renderer/cameras/stations";
-import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { Shot } from "@blipit/scene3d/timeline/types";
 import { isSlide } from "@feat/broadcast/timeline/baserunning";
 import { buildPlayScript } from "@feat/broadcast/timeline/buildScript";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
 import type { PlayEvent } from "@feat/gameplay/context/index";
-import { PerspectiveCamera } from "three";
+import { battedBallOf } from "@feat/gameplay/context/playEvents";
+import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playUntil } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
 import { ending, filmGame } from "../regressions/games.testHelper";
 import type { DirectorListener } from "./Director";
@@ -146,6 +148,87 @@ describe("Plays shown again by themselves", () => {
       expect(clips(result, false).every((count) => count === 1)).toBe(true);
     }
     expect(clips("double", false).length).toBeGreaterThan(0);
+  });
+
+  describe("of a dive or a leap", () => {
+    const EFFORT = /^field_(dive|layout|(wall_)?leap)$/;
+    /** Whoever left their feet for the ball and held on to it, and when they had it. */
+    const heroOf = ({ actors, ball }: PlayScript) => {
+      for (const { role, segments } of actors)
+        for (const { motion, t0, t1 } of segments) {
+          if (!EFFORT.test(motion)) continue;
+          const got = ball.find((b) => b.kind === "held" && b.by === role && b.t0 >= t0);
+          if (got && got.t0 <= t1) return { role, at: got.t0 };
+        }
+      return null;
+    };
+    const tries = ({ actors }: PlayScript) =>
+      actors.some(({ segments }) => segments.some(({ motion }) => EFFORT.test(motion)));
+    const isTry = (event: PlayEvent): boolean => {
+      const effort = event.kind === "pitch" && event.result && battedBallOf(event)?.effort;
+      return effort === "dive" || effort === "leap";
+    };
+    const robbed: { script: PlayScript; hero: NonNullable<ReturnType<typeof heroOf>> }[] = [];
+    const inVain: PlayScript[] = [];
+    beforeAll(async () => {
+      for (const events of playUntil(1, { wanted: isTry, count: 24 })) {
+        await takeTurn();
+        for (const event of events) {
+          if (event.kind !== "pitch" || !event.result || event.endsGame) continue;
+          if (!isTry(event) && event.outs > 0) continue;
+          const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+          const hero = event.outs > 0 ? heroOf(script) : null;
+          if (hero) robbed.push({ script, hero });
+          else if (event.outs === 0 && tries(script)) inVain.push(script);
+        }
+      }
+    });
+
+    it("start with the fielder, seen by the camera, as the ball gets there", () => {
+      expect(robbed.length).toBeGreaterThan(9);
+      const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
+      for (const { script, hero } of robbed) {
+        const name = `#${script.event.seq} ${hero.role}`;
+        const [{ from, to, shot }] = replaysFor(script, LIKE_TV)!;
+        expect(shot!.subject, name).toBe(hero.role);
+        expect(from, name).toBeLessThan(hero.at - 1);
+        expect(to, name).toBeGreaterThan(hero.at + 1);
+        const rig = new CameraRig(camera);
+        const view = { script, until: to, replaying: true, shot };
+        for (let time = from; time < hero.at; time += 0.05)
+          rig.update({ ...view, time, elapsed: time - from }, "auto", 0.05);
+        camera.updateMatrixWorld();
+        const ball = new Vector3(...sampleBall(script, hero.at)!).project(camera);
+        expect(Math.max(Math.abs(ball.x), Math.abs(ball.y)), name).toBeLessThan(0.8);
+        // Nobody stands in front of him.
+        const spots = script.actors
+          .filter(({ visible }) => hero.at >= visible[0] && hero.at <= visible[1])
+          .map((track) => ({ role: track.role, at: sampleRoot(track, hero.at).at }));
+        const at = spots.find(({ role }) => role === hero.role)!.at;
+        const others = spots.filter(({ role }) => role !== hero.role).map((one) => one.at);
+        const station = castReplay(script, { t: from, ...shot! }, to)!;
+        expect(blockedShare(station, [{ at, others }]), name).toBe(0);
+      }
+    });
+
+    it("go on to the outs when stopping the ball was only half of it", () => {
+      const stopped = robbed.filter(({ script: { event } }) => {
+        return !(event.kind === "pitch" && event.outs === 1 && battedBallOf(event)?.caught);
+      });
+      expect(stopped.length).toBeGreaterThan(0);
+      for (const { script } of stopped) {
+        const clips = (significance: number) => replaysFor({ ...script, significance }, LIKE_TV);
+        expect(clips(0.3), `#${script.event.seq}`).toHaveLength(1);
+        expect(clips(1), `#${script.event.seq}`).toHaveLength(2);
+      }
+    });
+
+    it("are left out when it got nobody out", () => {
+      expect(inVain.length).toBeGreaterThan(0);
+      for (const script of inVain)
+        for (const { shot } of replaysFor(script, LIKE_TV) ?? [])
+          expect(["batter", "ball"]).toContain(shot!.subject);
+    });
   });
 
   it("are the same every time a game is watched", () => {

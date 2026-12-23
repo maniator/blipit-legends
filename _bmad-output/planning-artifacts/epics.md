@@ -216,6 +216,28 @@ In eight full games, 3D showed every diving catch and diving stop the game made 
 - **Done when:** Tests over whole games find the same dives, missed dives and leaps in 3D as in the game, and no others. There is a full-stretch dive, a catch against the wall and a jump at the wall. The runner tagging up and the throw are in the picture. The owner has seen a clip of all three.
 - **Pull request:** [#447](https://github.com/maniator/blipit-legends/pull/447)
 
+### Story 12.26: Pitchers and fielders move like the professionals
+
+Pitching, throwing and catching throws in 3D were compared frame by frame with openly licensed film of professional pitchers. Nothing from the film is in the game.
+
+- **Done when:** The ball leaves the pitcher's hand near the major league average of 1.8 meters above the field. The first baseman runs to the bag, turns to the throw and stretches only then, the same whether the runner will be safe or out. Fielders and the catcher follow through on a throw. No result changes.
+- **Pull request:** [#488](https://github.com/gumlark/blipit-legends/pull/488)
+
+### Story 12.27: Nobody vanishes between innings
+
+The owner saw players vanish, pop up or jump between innings.
+
+- **Done when:** Fielders, hitters and base coaches come and go through the clubhouse doorway in the dugout, one after the other. When a faster game skips ahead, it does so only behind a cut to another picture. `comingAndGoing` tests it.
+- **Pull request:** [#490](https://github.com/gumlark/blipit-legends/pull/490)
+
+### Story 12.28: More reactions to a hit by pitch
+
+The owner on 2026-12-22: "Hit by pitch should have more reactions?"
+
+- **Done when:** A hitter who gets hit takes it in one of nine ways, depending on where the ball gets him, how hard, his temper and the moment. The same game always looks the same, and no result changes.
+- **Depends on:** 18.6, for the place that the engine recorded
+- **Pull request:** [#505](https://github.com/gumlark/blipit-legends/pull/505)
+
 ### Story 12.21: The league mark on every uniform
 
 The owner asked on 2026-12-22 for the BlipIt mark on every player, the way real players wear a league logo.
@@ -229,6 +251,24 @@ The pants looked crumpled between the legs, and a first try at smoothing them lo
 
 - **Done when:** The legs meet at a seam, folds are soft, and the shoes stay under the hem, standing, pitching, running and in the crouch, by day and at night. `gear.test.ts` measures it.
 - **Pull request:** [#482](https://github.com/maniator/blipit-legends/pull/482)
+
+### Story 12.23: A look that is a player's own for good
+
+A look was worked out from who else is on the team, so a roster change could give a player another face, and a new team changed nearly everything. The owner on 2026-12-22: "We need to make them static", and it has to be saved on the device. A screen to create a character is a later story (23.15).
+
+- **Done when:** Each player's face, beard, height, build and kit are saved with the player. They stay the same after a roster change, a new team, other ratings, and an export and import. Players from before keep the look they had, checked on a recorded database. Teammates don't share a face while there are enough faces.
+
+### Story 12.24: Catchers who give signs
+
+The owner on 2026-12-22: "the catcher is giving no hand signals".
+
+- **Done when:** The catcher gives finger signs from the crouch that match the pitch that comes. The pitcher nods, or now and then shakes one off. With a runner on second there is a longer sequence. The game is not slowed down, and faster speeds may skip it. The owner has seen a clip.
+
+### Story 12.25: A run that looks like a sprint
+
+The owner on 2026-12-22 about the run: "Much better than before, but still doesn't look like running 100%", and "When the batter throws the bat and then runs, somehow his arm gains a second elbow". On 2026-12-23 about the first clip: "We got the running down pat, but now the arms look absolutely terrible. I'm not sure why the elbows are going all the way up to the top of the shoulders."
+
+- **Done when:** Starts are low and quick, arms pump without straightening, elbows stay well below the shoulders, no step jolts or skids, and the forearm is never wrung as the bat drops. Tests over whole games measure each. The owner has seen a clip beside the recorded runner. Left: the surge at the end of a steal, and the turn at first.
 
 ## Epic 13: A ballpark and picture that pass for television
 
@@ -359,6 +399,20 @@ The owner on 2026-12-22: "the logo etc should show on replays etc like a real TV
 - **Depends on:** 13.6 and the new logo (21.7)
 - **Done when:** The logo sweeps across the picture into and out of a replay, with the same wipe the highlights use (20.1). A small, see-through one stays in a corner, clear of the score box at every screen size. Both are on TV only, not from a seat or on radio. Reduced motion gets a plain cut, and the sweep doesn't slow the picture on a computer.
 - **Pull request:** [#442](https://github.com/maniator/blipit-legends/pull/442)
+
+### Story 13.18: Full dugouts in replays
+
+The owner: "In the instant replays the dugout is empty!!" The people in the dugouts and bullpens were there only for some of the cameras.
+
+- **Done when:** The dugouts and bullpens have their people in every picture: live, in replays, in highlights and in the introductions.
+- **Pull request:** [#501](https://github.com/gumlark/blipit-legends/pull/501)
+
+### Story 13.19: A real baseball
+
+The ball was a plain white sphere that glowed.
+
+- **Done when:** Up close it is leather with one raised seam and red stitches, and you can see it spin. From far away it can still be followed on a phone. Its size and path stay the same, and nothing more is downloaded.
+- **Pull request:** [#507](https://github.com/gumlark/blipit-legends/pull/507)
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -690,6 +744,15 @@ After a reload, the button to go on with a saved exhibition game was gone from t
 - **Done when:** "Resume Current Game" is there after a reload whenever an unfinished game can go on, and opens that game. It stays away for games that are over or deleted.
 - **Pull request:** [#437](https://github.com/maniator/blipit-legends/pull/437)
 
+### Story 16.18: The game says when the device is full
+
+The owner on 2026-12-22: "we need to inform a user if there is no more space on device for something, ya? And we need to track it". Until then a save that didn't fit was only written to the browser's console.
+
+- **Done when:** The game, every other page and 3D in full screen say what wasn't saved, and stop once it is. "Free up space" removes downloads that BlipIt can do without. PostHog counts what didn't fit (`storage_full`), once per kind and page load. All of it is tried on a disk that is really full.
+- **Found on the way:** With nothing left at all, Chrome erases everything the site has saved, and then lets it save again. The game notices and says so; it can't prevent it. A game started on a full device was never saved, even with room later; now it keeps trying.
+- **Not possible:** A warning beforehand. Browsers don't say how much space is left.
+- **Pull request:** [#515](https://github.com/gumlark/blipit-legends/pull/515)
+
 ## Epic 17: Truer calls, hits and umpires
 
 Real places for pitches and hits, and umpires who are people.
@@ -714,7 +777,15 @@ Pitch, batter and weather decide where the ball goes, and a fielder has to get i
 
 ### Story 17.4: Ball and strike challenges
 
-Umpires miss some calls, and each team can challenge two, kept when won. The owner on 2026-12-21: "We can do that much later after the new engine is settled". It gets built on the new engine. [#313](https://github.com/maniator/blipit-legends/pull/313) is only a reference for the rules and tuning.
+Umpires miss some calls, and each team can challenge two, kept when won. The owner on 2026-12-21: "We can do that much later after the new engine is settled". It gets built fresh on the new engine. On 2026-12-22 the owner agreed to close [#313](https://github.com/maniator/blipit-legends/pull/313), which was made for the old one, and to keep the feature for later.
+
+What #313 worked out (last commit [`bb3cf5bc`](https://github.com/gumlark/blipit-legends/commit/bb3cf5bc23419602c8548b0dc016d0772b7df6a8), its branch is deleted):
+
+- **Missed calls:** about 7% of called pitches, 5% to 9% depending on the umpire, and called strikes more often than called balls.
+- **Challenges:** two for each team, kept when won, and one more in an extra inning for a team that has none left. The computer challenges for teams nobody manages.
+- **The question:** "Called strike 3. Challenge it?", only for a call against your team that looks close or wrong. A switch turns challenges off. The call is held until the answer, never applied and undone, and replacing its batter or pitcher settles it first.
+- **Measured on the old engine:** 4.2 challenges a game with 54% won, and slightly more walks and runs. On the new engine it has to be tuned again.
+- **Later:** challenges on outs at the bases.
 
 - **Depends on:** 18.7
 - **Done when:** You are asked only on calls that look close. With every call accepted, the game plays exactly as without challenges. A missed call puts the pitch on the other side of the zone's edge. 3D shows the review and the umpire's habits.
@@ -854,6 +925,7 @@ The owner on 2026-12-22: "Shouldn't we just use the new engine? Don't offer the 
 
 - **Done when:** Every new game is on the new engine, watched, managed and skipped, also offline after one visit. Every lineup today's game accepts can be played, one without a catcher included. Every line of FR-1 to FR-37 passes, height aside. The same 100 games come out alike in Chrome, Firefox and Safari, and 50 complete games finish on phone, tablet and desktop sizes. Every row of 18.12 and 18.14 passes on that build. The saved format has a version step for every later change. `baseball-rules-delta.md` and the help pages describe the new rules.
 - **Depends on:** 18.6, 18.8 to 18.16
+- **Pull request:** [#506](https://github.com/maniator/blipit-legends/pull/506)
 
 ### Story 18.7: Remove the old engine
 
@@ -896,6 +968,13 @@ The owner asked on 2026-12-22 to "also display pitch speeds". The new engine thr
 - **Done when:** After every pitch its speed and kind, like "94 mph Fastball", stand in the 3D score box and next to the count in Classic and Manager Mode, with the engine's own number and name. In 3D that is from the moment the ball gets to the plate, never with a hint of the outcome. It stays inside the score box on phones, clear of the play. Games on today's engine show nothing.
 - **Depends on:** 18.3, 18.4
 - **Pull request:** [#471](https://github.com/maniator/blipit-legends/pull/471)
+
+### Story 18.24: Seven kinds of pitches, and speed that comes back off the bat
+
+The owner wanted a faster pitch to come off the bat harder, and more kinds of pitches, close to major league numbers.
+
+- **Done when:** Sinker, cutter and splitter join the four kinds there were. Every pitcher has three to six of them that stay his. The play-by-play, 3D and the announcers' script name them. Older saves still open, and the check against the majors passes.
+- **Pull request:** [#502](https://github.com/gumlark/blipit-legends/pull/502)
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -1124,6 +1203,15 @@ The owner on 2026-12-22: "We need to allow for multiple leagues happening at onc
 
 - **Done when:** You can start a league while others play. A team plays in one league at a time: the setup shows which league a team is in, and neither a new league, the next season nor an import can take it. Between seasons a team is free, and "Play season 2" names a team that has joined another league. The leagues page has a card for every league in play, with its day, standings, next games or open playoff series, and lists the leagues between seasons. After an abandoned season, both pages say that it is over, and from season 2 on they offer to start that season over, from day 1. The home page says how many leagues are in play. Buttons and setup say "league" where a new league is meant.
 - **Not in this story:** trades between leagues, mergers, and starting an abandoned first season over (a new league does the same).
+- **Pull request:** [#513](https://github.com/maniator/blipit-legends/pull/513)
+
+### Story 19.39: A way to your leagues from the home page
+
+The owner on 2026-12-22: "There's no way to view leagues from the homepage. You can click on the current league and then press back in the top corner that gets you to the leagues page, but it's kind of weird and awkward."
+
+- **Done when:** While one league is in play, the home page's league card has its name, its day, "Continue" and a "View Leagues" button for the leagues page. With several, it has a row for each, up to three, with the one played last on top, also when its game was left halfway, and "View Leagues" says how many are in play when there are more. Between seasons, "View Leagues" stands under "Start a League". Before the first league there is one button, since the leagues page is where a first league starts. Back on a league returns to the page it was opened from, home or leagues, also after a look at its schedule, a team or a game.
+- **Why rows:** the owner asked "But what does continue continue if two leagues are running at once?" and wanted UX reviewers and new players to choose. All of them chose rows by name over "Continue", "Continue Harbor League" and a single button to the leagues page.
+- **Depends on:** 19.35
 
 ### Story 19.32: More player names
 
@@ -1162,6 +1250,7 @@ The owner on 2026-12-22, about the career stats page: "it should be broken down 
 - **Done when:** A team's page has its record in every season of every league, with playoffs and exhibitions apart, and one pick changes every number on the page. A player's page is the back of a baseball card with a line for each season, also when opened from a league. The lines add up, forfeits and old games included. What was never saved is said, not guessed. Nothing changes in what is saved.
 - **The card's career line** counts regular seasons only, as on real cards. Playoffs and exhibitions have lines of their own.
 - **Later:** a portrait on the card, once players have a permanent look (12.23), and "led the league in" on it.
+- **Pull request:** [#504](https://github.com/maniator/blipit-legends/pull/504)
 
 ## Epic 20: Extra 3D features
 
@@ -1248,8 +1337,9 @@ The owner picked "The Legend" the same day.
 The owner asked on 2026-12-22 for the recorded radio announcers in Classic, which uses the browser's own voice.
 
 - **Depends on:** the recordings of 14.12, by the same thread
-- **Done when:** With the announcer's sound on, Walt's recordings call the game and the next pitch waits for them as it does for the voice today. One voice calls a whole game: the browser's own only where there are no recordings, so two never mix. On Fast he makes only the short calls of plays and gives the final score, and Instant stays silent. Lines without a recording stay on screen, and so do manager decisions. Nothing downloads with the sound off, and only what is heard is kept on the device: the whole set is saved by 3D Broadcast or when you ask for it.
-- **In two steps:** Walt alone first (2026-12-22). His partner joins him once the new partner's recordings are in, and with him the welcome, the sign-off and the banter, which need two.
+- **Done when:** With the announcer's sound on, the recordings of Walt and Jim call the game and the next pitch waits for them as it does for the voice today. One voice calls a whole game: the browser's own only where there are no recordings, so two never mix. On Fast he makes only the short calls of plays and gives the final score, and Instant stays silent. Lines without a recording stay on screen, and so do manager decisions. Nothing downloads with the sound off, and only what is heard is kept on the device: the whole set is saved by 3D Broadcast or when you ask for it.
+- **In two steps:** Walt alone first (2026-12-22, PR 496). Then Jim, with the welcome, the sign-off, a word on the bigger plays and some talk between pitches.
+- **Pull requests:** [#496](https://github.com/maniator/blipit-legends/pull/496), [#517](https://github.com/maniator/blipit-legends/pull/517)
 
 ### Story 21.12: The main theme plays on in help
 
@@ -1291,6 +1381,13 @@ The owner on 2026-12-22: "should it generate some sort of team logo". Out of fiv
 
 - **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot, or take the logo off the 3D uniforms. Uploading a picture is not part of it.
 - **Pull request:** [#464](https://github.com/maniator/blipit-legends/pull/464)
+
+### Story 21.15: Choose the team's jerseys
+
+The owner on 2026-12-22: the logo belongs on the front of the jersey, and "maybe have options for the user? With defaults". From a page with every option they chose the hat logo as the front that teams start with.
+
+- **Done when:** In the team editor you can pick the front of the jersey (hat logo, short name, small or big mascot) and its stripes (automatic, five kinds), see both at home and on the road, and go back to the automatic jersey. The choice shows on 3D players and in the app's drawings of uniforms, is saved with the team, and can change during a season. Teams made earlier keep their stripes and get the hat logo, unless they took their logo off.
+- **Later, if the owner wants it:** team name at home and city on the road, gray road jerseys, and player names on or off. After that sleeve, cap logo, brim, cream or club color at home, and a small number on the front.
 
 ## Epic 22: Project tools and older open work
 
@@ -1347,6 +1444,7 @@ It is one package, `packages/scene3d` (`@blipit/scene3d`): players, movements, b
 
 - **Merges when:** It breaks none of the open 3D pull requests: each of them is merged first, or comes across with `scripts/broadcast/move/bring.mjs`.
 - **Done when:** The app shows the same 3D as before, checked with the photo booth of 13.9. The package doesn't import from the app, and it changes no game result. The source and license of every model and animation move along, and the credits page still shows them. The package has its own README and docs. 3D is still downloaded only when it is first opened, and works offline after that. The scripts that build the models work from the new place.
+- **Pull request:** [#484](https://github.com/maniator/blipit-legends/pull/484)
 
 ### Story 22.8: Shared lists stop causing conflicts
 
@@ -1431,6 +1529,15 @@ The rest of the gaps found for 22.18, and the owner's wish of 2026-12-22 that vi
 
 - **Done when:** The answers to the manager's questions, seasons that start, end or are given up, saved teams, saves that fail and games that get stuck are reported, and every game says which engine played it. Tests, previews, robots and pages opened with `?count=off` send nothing, and `?count=test` sends with a mark. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
 - **Depends on:** 22.18
+
+### Story 22.21: Faster checks
+
+The owner on 2026-12-22, about the checks on GitHub: "because this is ridiculous, it's so slow."
+
+- **Done when:** The checks of a full run take clearly less machine time, and the slowest one is no longer about twice as long as the others. No test is dropped, no check stops being required, and the coverage limits stay.
+- **Decided by the owner on 2026-12-22:** The Pixel 5 and the iPhone 15 Pro Max run only on `master`, after a merge.
+- **Depends on:** 22.15
+- **Pull request:** [#514](https://github.com/gumlark/blipit-legends/pull/514)
 
 ## Epic 23: Later, once the current work is in
 
@@ -1571,15 +1678,27 @@ Boxes for pasted JSON on Teams and Saves, a seed box between a new user and Play
 
 - **Done when:** Pasting is folded away, the seed comes after Play Ball, and career stats opens on a team that has played or says how to get stats.
 
-### Story 24.5: Rename a saved team and its players
+### Story 24.5: Tidy the panels left over from Classic
+
+The owner on 2026-12-22: "should we remove some things that were needed in classic like the logs shown to the user?" They then chose to tidy both views. The Hit Log and the play-by-play told the same game twice, neither well: the play-by-play named no batters.
+
+- **Done when:** The play-by-play has a line for each play, by name, also after a reload, and a button for every pitch and manager's decision. The Hit Log is gone, the umpires are folded, and player details show only for a picked batter. In 3D all of it is one closed line under the picture, and screen readers hear each play's result in both views, never before it is shown.
+
+### Story 24.6: Rename a saved team and its players
 
 Every field of a saved team was locked, so a typo in a name stayed for good. The owner on 2026-12-22 chose "Names yes, ratings stay locked".
 
 - **Done when:** A saved team's name, city and short name and its players' names can be changed, and the new names show in the career pages. Ratings stay locked. A team in a running season keeps its names until the season is over, and the page says so.
 
-### Story 24.6: One standard for windows and buttons
+### Story 24.7: One standard for windows and buttons
 
 The browser's own question boxes, and buttons that swap sides from screen to screen, made testers unsure what a tap would do.
 
 - **Done when:** `docs/windows-and-buttons.md` holds the rules shared with the studio's other games, and deleting a team or save and leaving the team editor with unsaved changes ask in the game's own window, which follows them.
 - **Left:** The leagues pages and the question before the oldest save is replaced still use the browser's box.
+
+### Story 24.8: A guide to make a team, a team page to change it
+
+The editor was one long page: two first-time players gave it 6 out of 10 for making a team and 4 for changing one. The owner on 2026-12-22: "I think it needs to be made into a wizard or tabbed somehow", and about the players: "I think the 3d view should always be shown". They chose "Guide, then team page" from drawn designs.
+
+- **Done when:** A new team is made in three steps (Name, Look, Players), and the open spots can be filled without losing players made by hand. A saved team opens on a team page with its look, lineup, bench and pitchers. Every player has a screen with the player in 3D, or a drawn uniform where 3D can't run. A taken position offers to swap the two players. Every problem leads to the place to fix it.

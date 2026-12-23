@@ -42,7 +42,7 @@ npx playwright test --project=determinism
 
 Traces are captured on the first retry of a failed test (CI) and on any failure when
 retries are configured locally. Screenshots are captured on all failures. Videos are
-retained for failed tests.
+retained for failed tests locally, and recorded only on the first retry in CI.
 
 ```bash
 # Open the HTML report with inline traces and screenshots
@@ -75,6 +75,8 @@ The `playwright-e2e` workflow runs **7 parallel jobs**:
 | chromium-shard-1, 2, 3 | Chromium | determinism, desktop, pixel-7, pixel-5 | 1/3 to 3/3 |
 | webkit-shard-1, 2, 3   | WebKit   | tablet, iphone-15-pro-max, iphone-15   | 1/3 to 3/3 |
 | league-shard-1         | Chromium | desktop, `@league` tests only          | 1/1        |
+
+On a pull request, `pixel-5` and `iphone-15-pro-max` are left out. They run on `master` after the merge.
 
 Each shard uploads a **blob report** artifact. After all shards complete, a
 `merge-reports` job merges them into a single HTML report (`playwright-report-merged`
@@ -124,7 +126,7 @@ inside `e2e/tests/visual/` or a new subdirectory.
 | `manage-teams-and-custom-game-flow.spec.ts`         | Full Create/Edit/Delete team + start custom game                                                     |
 | `import-export-teams.spec.ts`                       | Export all teams / per-team, import round-trip, legacy-file import, tamper detection, duplicate skip |
 | `import-save-missing-teams.spec.ts`                 | Save import where the referenced custom teams are absent                                             |
-| `stats.spec.ts`                                     | Live batting stats + hit log correctness                                                             |
+| `stats.spec.ts`                                     | Live batting stats + play-by-play lines                                                              |
 | `batting-stats.spec.ts`                             | Stat-budget regression                                                                               |
 | `stat-budget.spec.ts`                               | Stat-budget smoke                                                                                    |
 | `starting-pitcher-selection.spec.ts`                | Custom-game starting pitcher selector                                                                |
@@ -204,7 +206,7 @@ All stable test selectors used across the suite:
 
 **In-game controls:** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `import-save-textarea`, `import-save-button`, `back-to-home-button`
 
-**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `log-panel`, `hit-log`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
+**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
 
 ## Common causes of flake and how the helpers avoid them
 

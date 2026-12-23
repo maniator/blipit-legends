@@ -184,10 +184,15 @@ export type MotionName =
 
 export type MotionMarker = "release" | "contact" | "catch" | "plant" | "touch" | "call";
 
+/** Seconds in which one motion turns into the next. */
+export const BLEND_SECONDS = 0.22;
+
 export interface MotionInfo {
   /** Seconds at natural athletic speed. Looping motions report one cycle. */
   duration: number;
   loop: boolean;
+  /** Seconds that the movement goes on past its end, for whatever takes over to blend with. */
+  runsOn?: number;
   /** Motion-local times of the physical contacts that everything else synchronizes to. */
   markers: Partial<Record<MotionMarker, number>>;
 }

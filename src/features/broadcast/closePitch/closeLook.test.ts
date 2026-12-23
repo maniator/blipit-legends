@@ -55,11 +55,11 @@ describe("what the announcers find close", () => {
     const looks = thrownAt(1.03, 0).filter((look) => look !== null);
     expect(looks.length).toBeGreaterThan(150);
     for (const look of looks) expect(look).toMatchObject({ about: "call", truth: "ball" });
-    for (const who of ["walt", "josie"] as const)
+    for (const who of ["walt", "jim"] as const)
       expect(new Set(looks.map((look) => look[who]))).toEqual(
         new Set(["strike", "ball", "unsure"]),
       );
-    expect(looks.some(({ walt, josie }) => walt === "strike" && josie === "ball")).toBe(true);
+    expect(looks.some(({ walt, jim }) => walt === "strike" && jim === "ball")).toBe(true);
   });
 
   it("always gets a replay when it ended the at-bat", () => {

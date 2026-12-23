@@ -1,4 +1,4 @@
-import { parseTeamLogo } from "@blipit/league";
+import { parseLook, parseTeamJersey, parseTeamLogo } from "@blipit/league";
 import { appLog } from "@shared/utils/logger";
 
 import { type BallgameDb, getDb } from "@storage/db";
@@ -7,6 +7,7 @@ import { SANCTIONED_WRITE_CTX, type SanctionedWriteContext } from "@storage/sanc
 import type {
   CreateCustomTeamInput,
   CustomTeamMetadata,
+  PlayerLook,
   PlayerRecord,
   TeamRecord,
   TeamWithRoster,
@@ -83,6 +84,13 @@ export async function getLockedTeamIds(db: BallgameDb): Promise<Set<string>> {
   }
   return lockedIds;
 }
+
+/** What can change during a season, since no game depends on it. */
+const LOOKS: readonly string[] = [
+  "colors",
+  "logo",
+  "jersey",
+] satisfies (keyof UpdateCustomTeamInput)[];
 
 /** Checks whether a team is locked (enrolled in an active season). Throws CustomTeamLockedError if so. */
 async function assertTeamNotLocked(
@@ -193,7 +201,7 @@ function buildStore(getDbFn: GetDb) {
      * Updates an existing custom team.
      * Only provided fields are changed; omitted fields keep their current values.
      * Throws `CustomTeamLockedError` if the team is enrolled in an active season
-     * unless a valid `SanctionedWriteContext` is provided. Changing only the colors and logo
+     * unless a valid `SanctionedWriteContext` is provided. Changing only the team's looks
      * is always allowed, because they have no effect on the season.
      */
     async updateCustomTeam(
@@ -209,8 +217,7 @@ function buildStore(getDbFn: GetDb) {
       const changed = Object.entries(updates).flatMap(([field, value]) =>
         value === undefined ? [] : [field],
       );
-      const onlyLooks =
-        changed.length > 0 && changed.every((field) => field === "colors" || field === "logo");
+      const onlyLooks = changed.length > 0 && changed.every((field) => LOOKS.includes(field));
       if (!onlyLooks) await assertTeamNotLocked(db, id, ctx);
 
       const patch: Partial<TeamRecord> = {
@@ -238,6 +245,7 @@ function buildStore(getDbFn: GetDb) {
       if (updates.slug !== undefined) patch.slug = updates.slug;
       if (updates.colors !== undefined) patch.colors = requireTeamColors(updates.colors);
       if (updates.logo !== undefined) patch.logo = parseTeamLogo(updates.logo);
+      if (updates.jersey !== undefined) patch.jersey = parseTeamJersey(updates.jersey);
       if (updates.statsProfile !== undefined) patch.statsProfile = updates.statsProfile;
       if (updates.autogen !== undefined) patch.autogen = updates.autogen;
 
@@ -309,6 +317,18 @@ function buildStore(getDbFn: GetDb) {
       const db = await getDbFn();
       const docs = await db.players.find({ selector: { teamId: FREE_AGENT_TEAM_ID } }).exec();
       return docs.map((d) => d.toJSON() as PlayerRecord);
+    },
+
+    /** The saved looks of these players, by player id, whatever team they are on now. */
+    async listPlayerLooks(ids: readonly string[]): Promise<Record<string, PlayerLook>> {
+      const db = await getDbFn();
+      const players = await db.players.findByIds([...ids]).exec();
+      return Object.fromEntries(
+        [...players].flatMap(([id, player]) => {
+          const look = parseLook(player.toJSON().look);
+          return look ? [[id, look]] : [];
+        }),
+      );
     },
 
     /**

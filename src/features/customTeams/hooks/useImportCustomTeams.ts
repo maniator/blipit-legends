@@ -4,6 +4,7 @@ import type {
   ImportCustomTeamsOptions,
   ImportCustomTeamsResult,
 } from "@feat/customTeams/storage/customTeamExportImport";
+import { problemText } from "@feat/space/problemText";
 import { sendEvent } from "@shared/utils/analytics";
 
 import { readFileAsText } from "@storage/saveIO";
@@ -81,7 +82,7 @@ export const useImportCustomTeams = ({
       })
       .catch((err: unknown) => {
         setImporting(false);
-        const raw = err instanceof Error ? err.message : String(err);
+        const raw = problemText(err, String(err));
         setImportError(raw);
       });
   };

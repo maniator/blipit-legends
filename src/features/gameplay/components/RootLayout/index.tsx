@@ -2,6 +2,10 @@ import * as React from "react";
 
 import DataUpgradeFailed from "@feat/gameplay/components/DataUpgradeFailed";
 import { ErrorBoundary } from "@feat/gameplay/components/Game/ErrorBoundary";
+import FreeSpaceDialog from "@feat/space/components/FreeSpaceDialog";
+import SpaceNotice from "@feat/space/components/SpaceNotice";
+import { isFreeSpaceOpen, setFreeSpaceOpen, subscribeToFreeSpace } from "@feat/space/freeSpace";
+import { useUnsaved } from "@feat/space/useUnsaved";
 import UpdateBanner from "@shared/components/UpdateBanner";
 import { useSeedDemoTeams } from "@shared/hooks/useSeedDemoTeams";
 import { useServiceWorkerUpdate } from "@shared/hooks/useServiceWorkerUpdate";
@@ -21,6 +25,8 @@ import { getDbUpgradeError, subscribeToDbUpgradeError } from "@storage/db";
  * sends SKIP_WAITING to the SW before refreshing so the updated assets are
  * guaranteed to be served.  During a game the banner waits for a break
  * (`useTellGameMoment`), and once shown it only steps aside for a manager decision.
+ *
+ * When the device is full, `SpaceNotice` says what could not be saved (`@storage/deviceSpace`).
  *
  * When the stored data can't be upgraded, `DataUpgradeFailed` replaces every route but the
  * contact page. (Help and Credits don't open the database, so the failure isn't known there.)
@@ -43,6 +49,12 @@ const RootLayout: React.FunctionComponent = () => {
     setNoticeShown(updateAvailable);
   }
 
+  const unsaved = useUnsaved();
+  // The game screen says it itself, clear of its controls. Some game pages need the database first.
+  const tellsOfSpace =
+    unsaved.length > 0 && (!isGamePath(pathname) || (unsaved.includes("open") && moment === null));
+  const freeingSpace = React.useSyncExternalStore(subscribeToFreeSpace, isFreeSpaceOpen);
+
   return (
     <ErrorBoundary>
       {upgradeError && !isContactRoute ? (
@@ -51,9 +63,11 @@ const RootLayout: React.FunctionComponent = () => {
         <Outlet />
       )}
       {/* On a phone it would cover the decision, which doesn't wait for long. */}
-      {noticeShown && moment !== "decision" && (
+      {noticeShown && moment !== "decision" && !tellsOfSpace && (
         <UpdateBanner moment={moment} onDismiss={dismiss} onReload={reload} />
       )}
+      {tellsOfSpace && <SpaceNotice unsaved={unsaved} />}
+      {freeingSpace && <FreeSpaceDialog onClose={() => setFreeSpaceOpen(false)} />}
     </ErrorBoundary>
   );
 };

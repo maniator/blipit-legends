@@ -16,7 +16,7 @@ import { plural, secondsFor, spell } from "./words";
 
 /** What the managers do, and what came of it. */
 
-const JOSIE = { by: "color" } as const;
+const JIM = { by: "color" } as const;
 
 /**
  * A decision that has now had its consequence. Told after the play if there is time, or else as
@@ -40,7 +40,7 @@ export const managerStory = (booth: Booth, spare = 0): BoothLine[] => {
   if (!fact || !pair) return [];
   booth.deck.tell(fact);
   booth.memory.storyTold();
-  const answer = booth.deck.draw([pair[1]], {}, JOSIE);
+  const answer = booth.deck.draw([pair[1]], {}, JIM);
   return [
     ...pbp(fact, "engaged", PRIORITY.insight),
     ...reply(color(answer, "engaged", PRIORITY.insight)),
@@ -107,7 +107,7 @@ export const substitution = (booth: Booth, event: SubstitutionEvent): BoothLine[
   return [
     ...call,
     ...(pitching ? pbp(deck.draw(BREAK.PITCHER_EXIT, tokens), "calm", PRIORITY.setup) : []),
-    ...reply(color(once(booth, deck.draw(view, tokens, JOSIE)), "calm", PRIORITY.insight)),
+    ...reply(color(once(booth, deck.draw(view, tokens, JIM)), "calm", PRIORITY.insight)),
   ];
 };
 
@@ -126,7 +126,7 @@ const shift = (booth: Booth, event: ShiftEvent): BoothLine[] => {
     ...(event.on
       ? reply(
           color(
-            once(booth, booth.deck.draw(BREAK.SHIFT_COLOR, tokens, JOSIE)),
+            once(booth, booth.deck.draw(BREAK.SHIFT_COLOR, tokens, JIM)),
             "calm",
             PRIORITY.insight,
           ),
@@ -151,7 +151,7 @@ export const decision = (booth: Booth, event: PlayEvent, presented: State): Boot
     ...news,
     ...reply(
       color(
-        once(booth, booth.deck.draw(BREAK.DECISION_REPLY, tokens, JOSIE)),
+        once(booth, booth.deck.draw(BREAK.DECISION_REPLY, tokens, JIM)),
         "calm",
         PRIORITY.chatter,
       ),
