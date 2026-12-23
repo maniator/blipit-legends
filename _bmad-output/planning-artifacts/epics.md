@@ -216,6 +216,28 @@ In eight full games, 3D showed every diving catch and diving stop the game made 
 - **Done when:** Tests over whole games find the same dives, missed dives and leaps in 3D as in the game, and no others. There is a full-stretch dive, a catch against the wall and a jump at the wall. The runner tagging up and the throw are in the picture. The owner has seen a clip of all three.
 - **Pull request:** [#447](https://github.com/maniator/blipit-legends/pull/447)
 
+### Story 12.26: Pitchers and fielders move like the professionals
+
+Pitching, throwing and catching throws in 3D were compared frame by frame with openly licensed film of professional pitchers. Nothing from the film is in the game.
+
+- **Done when:** The ball leaves the pitcher's hand near the major league average of 1.8 meters above the field. The first baseman runs to the bag, turns to the throw and stretches only then, the same whether the runner will be safe or out. Fielders and the catcher follow through on a throw. No result changes.
+- **Pull request:** [#488](https://github.com/gumlark/blipit-legends/pull/488)
+
+### Story 12.27: Nobody vanishes between innings
+
+The owner saw players vanish, pop up or jump between innings.
+
+- **Done when:** Fielders, hitters and base coaches come and go through the clubhouse doorway in the dugout, one after the other. When a faster game skips ahead, it does so only behind a cut to another picture. `comingAndGoing` tests it.
+- **Pull request:** [#490](https://github.com/gumlark/blipit-legends/pull/490)
+
+### Story 12.28: More reactions to a hit by pitch
+
+The owner on 2026-12-22: "Hit by pitch should have more reactions?"
+
+- **Done when:** A hitter who gets hit takes it in one of nine ways, depending on where the ball gets him, how hard, his temper and the moment. The same game always looks the same, and no result changes.
+- **Depends on:** 18.6, for the place that the engine recorded
+- **Pull request:** [#505](https://github.com/gumlark/blipit-legends/pull/505)
+
 ### Story 12.21: The league mark on every uniform
 
 The owner asked on 2026-12-22 for the BlipIt mark on every player, the way real players wear a league logo.
@@ -359,6 +381,20 @@ The owner on 2026-12-22: "the logo etc should show on replays etc like a real TV
 - **Depends on:** 13.6 and the new logo (21.7)
 - **Done when:** The logo sweeps across the picture into and out of a replay, with the same wipe the highlights use (20.1). A small, see-through one stays in a corner, clear of the score box at every screen size. Both are on TV only, not from a seat or on radio. Reduced motion gets a plain cut, and the sweep doesn't slow the picture on a computer.
 - **Pull request:** [#442](https://github.com/maniator/blipit-legends/pull/442)
+
+### Story 13.18: Full dugouts in replays
+
+The owner: "In the instant replays the dugout is empty!!" The people in the dugouts and bullpens were there only for some of the cameras.
+
+- **Done when:** The dugouts and bullpens have their people in every picture: live, in replays, in highlights and in the introductions.
+- **Pull request:** [#501](https://github.com/gumlark/blipit-legends/pull/501)
+
+### Story 13.19: A real baseball
+
+The ball was a plain white sphere that glowed.
+
+- **Done when:** Up close it is leather with one raised seam and red stitches, and you can see it spin. From far away it can still be followed on a phone. Its size and path stay the same, and nothing more is downloaded.
+- **Pull request:** [#507](https://github.com/gumlark/blipit-legends/pull/507)
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -714,7 +750,15 @@ Pitch, batter and weather decide where the ball goes, and a fielder has to get i
 
 ### Story 17.4: Ball and strike challenges
 
-Umpires miss some calls, and each team can challenge two, kept when won. The owner on 2026-12-21: "We can do that much later after the new engine is settled". It gets built on the new engine. [#313](https://github.com/maniator/blipit-legends/pull/313) is only a reference for the rules and tuning.
+Umpires miss some calls, and each team can challenge two, kept when won. The owner on 2026-12-21: "We can do that much later after the new engine is settled". It gets built fresh on the new engine. On 2026-12-22 the owner agreed to close [#313](https://github.com/maniator/blipit-legends/pull/313), which was made for the old one, and to keep the feature for later.
+
+What #313 worked out (last commit [`bb3cf5bc`](https://github.com/gumlark/blipit-legends/commit/bb3cf5bc23419602c8548b0dc016d0772b7df6a8), its branch is deleted):
+
+- **Missed calls:** about 7% of called pitches, 5% to 9% depending on the umpire, and called strikes more often than called balls.
+- **Challenges:** two for each team, kept when won, and one more in an extra inning for a team that has none left. The computer challenges for teams nobody manages.
+- **The question:** "Called strike 3. Challenge it?", only for a call against your team that looks close or wrong. A switch turns challenges off. The call is held until the answer, never applied and undone, and replacing its batter or pitcher settles it first.
+- **Measured on the old engine:** 4.2 challenges a game with 54% won, and slightly more walks and runs. On the new engine it has to be tuned again.
+- **Later:** challenges on outs at the bases.
 
 - **Depends on:** 18.7
 - **Done when:** You are asked only on calls that look close. With every call accepted, the game plays exactly as without challenges. A missed call puts the pitch on the other side of the zone's edge. 3D shows the review and the umpire's habits.
@@ -854,6 +898,7 @@ The owner on 2026-12-22: "Shouldn't we just use the new engine? Don't offer the 
 
 - **Done when:** Every new game is on the new engine, watched, managed and skipped, also offline after one visit. Every lineup today's game accepts can be played, one without a catcher included. Every line of FR-1 to FR-37 passes, height aside. The same 100 games come out alike in Chrome, Firefox and Safari, and 50 complete games finish on phone, tablet and desktop sizes. Every row of 18.12 and 18.14 passes on that build. The saved format has a version step for every later change. `baseball-rules-delta.md` and the help pages describe the new rules.
 - **Depends on:** 18.6, 18.8 to 18.16
+- **Pull request:** [#506](https://github.com/maniator/blipit-legends/pull/506)
 
 ### Story 18.7: Remove the old engine
 
@@ -896,6 +941,13 @@ The owner asked on 2026-12-22 to "also display pitch speeds". The new engine thr
 - **Done when:** After every pitch its speed and kind, like "94 mph Fastball", stand in the 3D score box and next to the count in Classic and Manager Mode, with the engine's own number and name. In 3D that is from the moment the ball gets to the plate, never with a hint of the outcome. It stays inside the score box on phones, clear of the play. Games on today's engine show nothing.
 - **Depends on:** 18.3, 18.4
 - **Pull request:** [#471](https://github.com/maniator/blipit-legends/pull/471)
+
+### Story 18.24: Seven kinds of pitches, and speed that comes back off the bat
+
+The owner wanted a faster pitch to come off the bat harder, and more kinds of pitches, close to major league numbers.
+
+- **Done when:** Sinker, cutter and splitter join the four kinds there were. Every pitcher has three to six of them that stay his. The play-by-play, 3D and the announcers' script name them. Older saves still open, and the check against the majors passes.
+- **Pull request:** [#502](https://github.com/gumlark/blipit-legends/pull/502)
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -1235,6 +1287,7 @@ The owner asked on 2026-12-22 for the recorded radio announcers in Classic, whic
 - **Depends on:** the recordings of 14.12, by the same thread
 - **Done when:** With the announcer's sound on, Walt's recordings call the game and the next pitch waits for them as it does for the voice today. One voice calls a whole game: the browser's own only where there are no recordings, so two never mix. On Fast he makes only the short calls of plays and gives the final score, and Instant stays silent. Lines without a recording stay on screen, and so do manager decisions. Nothing downloads with the sound off, and only what is heard is kept on the device: the whole set is saved by 3D Broadcast or when you ask for it.
 - **In two steps:** Walt alone first (2026-12-22). His partner joins him once the new partner's recordings are in, and with him the welcome, the sign-off and the banter, which need two.
+- **Pull request:** [#496](https://github.com/maniator/blipit-legends/pull/496)
 
 ### Story 21.12: The main theme plays on in help
 
@@ -1332,6 +1385,7 @@ It is one package, `packages/scene3d` (`@blipit/scene3d`): players, movements, b
 
 - **Merges when:** It breaks none of the open 3D pull requests: each of them is merged first, or comes across with `scripts/broadcast/move/bring.mjs`.
 - **Done when:** The app shows the same 3D as before, checked with the photo booth of 13.9. The package doesn't import from the app, and it changes no game result. The source and license of every model and animation move along, and the credits page still shows them. The package has its own README and docs. 3D is still downloaded only when it is first opened, and works offline after that. The scripts that build the models work from the new place.
+- **Pull request:** [#484](https://github.com/maniator/blipit-legends/pull/484)
 
 ### Story 22.8: Shared lists stop causing conflicts
 
