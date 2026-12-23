@@ -129,6 +129,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
     playBench: (line) => live()?.playBench(line),
     playCrowd: (reaction, intensity, favors) => live()?.playCrowd(reaction, intensity, favors),
     playOrgan: (piece, options) => live()?.playOrgan(piece, options) ?? 0,
+    playCommercial: (lines, options) => live()?.playCommercial(lines, options),
     fadeOrgan: (seconds) => engine?.fadeOrgan(seconds),
     onMusic: (hear) => {
       musicListeners.add(hear);

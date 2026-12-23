@@ -580,6 +580,52 @@ describe("createStadiumAudio", () => {
     });
   });
 
+  describe("a commercial over the loudspeakers", () => {
+    const LINES = ["/read.mp3", "/asks.mp3", "/answer.mp3"];
+    const spoken = () =>
+      context()
+        .nodes.filter(({ buffer }) => ["read", "asks", "answer"].includes(buffer?.name ?? ""))
+        .filter(({ startedAt }) => startedAt !== null);
+    const ask = async (maxDuration = 60) => {
+      audio.playCommercial(LINES, { maxDuration });
+      await settle();
+    };
+
+    it("takes over from the organ and is said in turn", async () => {
+      await unlock();
+      audio.playOrgan("half_inning", { maxDuration: 60 });
+      await ask();
+      const lines = spoken();
+      expect(lines.map(({ buffer }) => buffer!.name)).toEqual(["read", "asks", "answer"]);
+      const [read, asks, answer] = lines;
+      expect(asks.startedAt).toBeGreaterThan(read.startedAt! + read.buffer!.duration);
+      expect(answer.startedAt).toBeGreaterThan(asks.startedAt! + asks.buffer!.duration);
+    });
+
+    it("stops when the pitcher comes set or the viewer skips ahead", async () => {
+      const ctx = await unlock();
+      await ask();
+      audio.fadeOrgan(0.8);
+      expect(spoken().every(({ stopAt }) => stopAt <= ctx.currentTime + 0.8)).toBe(true);
+      audio.playCommercial(LINES, { maxDuration: 60 });
+      audio.flush();
+      const before = spoken().length;
+      await settle();
+      expect(spoken()).toHaveLength(before);
+    });
+
+    it("is not begun without the time, the sound or all of the recordings", async () => {
+      await unlock();
+      await ask(1);
+      audio.setVolume("pa", 0);
+      await ask();
+      audio.setVolume("pa", 1);
+      vi.stubGlobal("fetch", (url: string) => Promise.resolve({ ok: !url.includes("answer") }));
+      await ask();
+      expect(spoken()).toEqual([]);
+    });
+  });
+
   it("closes the context for good on dispose", async () => {
     const ctx = await unlock();
     audio.dispose();

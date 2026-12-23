@@ -46,6 +46,12 @@ export interface StadiumAudio {
    * walks up, named by place in the order, their own song plays instead if all of it fits.
    */
   playOrgan(piece: OrganPiece, options: { maxDuration: number; walkUp?: number | null }): number;
+  /**
+   * A spoken commercial over the park's loudspeakers, one recorded line after another, in place of
+   * the organ. Nothing is heard unless all of it has arrived and ends within `maxDuration`.
+   * Whatever ends the organ's number ends this too.
+   */
+  playCommercial(lines: string[], options: { maxDuration: number }): void;
   /** Fade whatever the organ is playing, e.g. as the pitcher comes set. */
   fadeOrgan(seconds: number): void;
   /**
