@@ -1009,6 +1009,11 @@ development_status:
     priority: P2
     description: "Story 22.15: PR 495"
 
+  22-20-faster-checks:
+    status: review
+    priority: P1
+    description: "Story 22.20: Less machine time and even parts for the checks on GitHub, PR 514"
+
   epic-22-retrospective:
     status: optional
     description: "Epic 22 retrospective"
