@@ -80,7 +80,7 @@ People have seasons and teams saved on their devices, and those must keep their 
 yarn workspace @blipit/league test                     # tests and coverage limits
 yarn workspace @blipit/league typecheck
 yarn workspace @blipit/league run -T vitest run src/seasons   # some of them, without coverage
-yarn packages:check                                    # every package, as CI runs it
+yarn packages:check                                    # every package; CI runs those a change affects
 ```
 
 `src/testing/teams.ts` has `makePlayer` and `makeTeam` for the package's own tests. Tests that check recorded leagues from start to finish, through the app and its database, are in `src/test/safetyNet/`.

@@ -86,6 +86,16 @@ describe("playerLooks", () => {
     }
   });
 
+  it("never gives a starting pitcher the face of a hitter while relievers can share", () => {
+    const pitchers = many((i) => pitcher(i, { pitchingRole: i < 5 ? "SP" : "RP" }), 10);
+    for (let n = 0; n < 40; n++) {
+      const looks = playerLooks(`ct_${n}`, { hitters: many(hitter, 13), pitchers });
+      const relievers = pitchers.slice(5).map(({ id }) => looks.get(id)!);
+      const others = [...looks.values()].filter((look) => !relievers.includes(look));
+      expect(new Set(others.map(({ face }) => face)).size).toBe(18);
+    }
+  });
+
   it("gives a player listed twice one look", () => {
     const twice = { hitters: [hitter(1), hitter(1)], pitchers: [] };
     expect(playerLooks("ct_a", twice).size).toBe(1);
@@ -109,6 +119,8 @@ describe("parseLook", () => {
     { ...look, beard: { goatee: 1 } },
     { ...look, highSocks: 1 },
     { ...look, batColor: "red" },
+    { ...look, shoeShade: "pink" },
+    { ...look, battingGloveShade: undefined },
   ])("counts %o as none", (value) => {
     expect(parseLook(value)).toBeUndefined();
   });

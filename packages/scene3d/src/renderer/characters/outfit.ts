@@ -127,12 +127,11 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
 
   const edged = !umpire && trimmingOf(spec.look!)[1] > 0;
   // Most cleats are black or white; some match the club.
-  const pick = trait(spec.id, "cleats");
-  const cleats = umpire || pick < 0.45 ? BLACK : pick < 0.75 ? primary : 0xe4e4e2;
-  const panel = umpire ? 0x26272a : pick < 0.45 ? 0xe4e4e2 : pick < 0.75 ? 0xe4e4e2 : primary;
+  const shoes = umpire ? "black" : identity.shoeShade;
+  const cleats = { black: BLACK, club: primary, light: 0xe4e4e2 }[shoes];
+  const panel = umpire ? 0x26272a : shoes === "light" ? primary : 0xe4e4e2;
 
-  const palm = trait(spec.id, "batting-gloves");
-  const batting = palm < 0.4 ? primary : palm < 0.75 ? BLACK : 0xdededb;
+  const batting = { club: primary, black: BLACK, light: 0xdededb }[identity.battingGloveShade];
 
   // Rawhide laces take on the color of the leather around them.
   const laces = new Color(identity.leather).lerp(new Color(0xc9a878), 0.3).getHex();

@@ -37,7 +37,7 @@ They detect damage and duplicates. They are no protection against someone who ch
 
 ## Looks
 
-`playerLooks` says how everyone on a team looks: face (`faces.ts`), height and build (`bodies.ts`), and kit. It is meant to be saved with the player. A saved look never changes, also when ratings, position, or team do. Everyone else gets one that follows from their ID, position, and ratings, with a face that no teammate has while there are any left. After that, relievers share first.
+`playerLooks` says how everyone on a team looks: face (`faces.ts`), height and build (`bodies.ts`), and kit. It is meant to be saved with the player. A saved look never changes, also when ratings, position, or team do. Everyone else gets one that follows from their ID, position, and ratings, with a face that no teammate has while there are any left. After that, relievers share first, so that nobody on the field looks like a teammate.
 
 - `PLAYER_FACES` lists the faces by the names of the models in `@blipit/scene3d`. Those names are saved, so never rename or reuse one. A test in that package checks that both lists agree.
 - `parseLook` reads a saved or imported look. One that is incomplete or has an unknown face counts as none.

@@ -65,10 +65,13 @@ const idsOf = (team: TeamWithRoster) => playersOf(team).map(({ id }) => id);
 
 describe("saved looks in 3D", () => {
   it("are the ones that players had before looks were saved", () => {
-    const state = stateOf([first, second]);
-    const before = shown(state, 0, idsOf(first));
-    const after = shown(state, 0, idsOf(first), { [first.id]: looksFor(first) });
-    expect(after).toHaveLength(23);
+    // Beyond 20 players, faces have to be shared, and depended on who pitched.
+    const pitchers = first.roster.pitchers.slice(0, 7);
+    const team = { ...first, roster: { ...first.roster, pitchers } };
+    const state = stateOf([team, second]);
+    const before = shown(state, 0, idsOf(team));
+    const after = shown(state, 0, idsOf(team), { [team.id]: looksFor(team) });
+    expect(after).toHaveLength(20);
     after.forEach(({ scale, shapes, beard, ...look }, i) => {
       const { scale: height, shapes: build, beard: grown, ...rest } = before[i];
       expect(look).toEqual(rest);

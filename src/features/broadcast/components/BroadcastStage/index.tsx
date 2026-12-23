@@ -4,6 +4,7 @@ import { DEFAULT_SEAT } from "@blipit/scene3d/renderer/seat/seats";
 import { playName, track } from "@feat/broadcast/analytics/events";
 import { useBroadcastAnalytics } from "@feat/broadcast/analytics/useBroadcastAnalytics";
 import { useStuckReport } from "@feat/broadcast/analytics/useStuckReport";
+import { breakdownAt } from "@feat/broadcast/closePitch/breakdown";
 import Binoculars from "@feat/broadcast/components/Binoculars";
 import BroadcastOverlay from "@feat/broadcast/components/BroadcastOverlay";
 import { highlightsRow } from "@feat/broadcast/components/highlightsRow";
@@ -23,7 +24,7 @@ import { useFullscreen } from "@feat/broadcast/components/useFullscreen";
 import { usePlaysUnseen } from "@feat/broadcast/components/usePlaysUnseen";
 import { Director } from "@feat/broadcast/director/Director";
 import { rememberIntroduced, wasIntroduced } from "@feat/broadcast/director/introduced";
-import { replaysFor } from "@feat/broadcast/director/replays";
+import { breakdownFor, breakdownNow, replaysFor } from "@feat/broadcast/director/replays";
 import { useFloatingWindow } from "@feat/broadcast/floating/useFloatingWindow";
 import type { BestPlays, Highlight } from "@feat/broadcast/highlights/bestPlays";
 import { buildReel } from "@feat/broadcast/highlights/buildReel";
@@ -136,13 +137,17 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       {
         onScript: (script) => {
           laundry.watch(script);
-          soundRef.current.onScript(script);
+          soundRef.current.onScript(script, breakdownFor(script, replayOptions.current));
         },
         onCue: (cue, script, late) => {
           soundRef.current.onCue(cue, script, late);
           if (cue.kind === "crowd")
             sceneRef.current?.react(cue.reaction, cue.intensity, cue.favors);
         },
+        onTalk: (beat, script) => soundRef.current.onTalk(beat, script),
+        cutAway: (script) =>
+          breakdownFor(script, replayOptions.current) ? breakdownAt(script) : null,
+        onCutAway: (script) => breakdownNow(script, replayOptions.current),
         onRevised: (script, time) => soundRef.current.onRevised(script, time),
         mayIntroduce: (state) => startedRef.current && !wasIntroduced(state),
         readsLineups: (state) => soundRef.current.readsLineups(state),

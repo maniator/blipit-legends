@@ -63,6 +63,16 @@ describe("looks of saved players", () => {
     expect((await looksOf(other)).Ann).toEqual(Ann);
   });
 
+  it("are found by player, also for those who are on another team now", async () => {
+    const id = await create(["Ann", "Bo"]);
+    const { Ann, Bo } = await looksOf(id);
+    await store.deleteCustomTeam(id, { cascade: false });
+    expect(await store.listPlayerLooks(["pl_Ann", "pl_Bo", "pl_nobody"])).toEqual({
+      pl_Ann: Ann,
+      pl_Bo: Bo,
+    });
+  });
+
   it("go along in the file of one player", async () => {
     const id = await create(["Ann", "Bo"]);
     const [ann] = await lineupOf(id);

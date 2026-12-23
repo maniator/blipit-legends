@@ -44,7 +44,7 @@ export default defineConfig(({ mode }) => ({
             moduleIds.some((id) => part.test(id.split(path.sep).join("/")));
           if (
             has(
-              /\/node_modules\/three\/|\/packages\/scene3d\/src\/renderer\/|\/features\/broadcast\/(renderer|components\/BroadcastStage)\//,
+              /\/node_modules\/three\/|\/packages\/scene3d\/src\/renderer\/|\/features\/broadcast\/(renderer|components\/BroadcastStage|booth\/(writer|classic))\//,
             )
           )
             return "assets/broadcast/[name]-[hash].js";

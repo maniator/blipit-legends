@@ -1,11 +1,16 @@
 import type { Body } from "./bodies";
 import type { FaceLook } from "./faces";
 
+/** The color of something that some match to their club, whichever that is. */
+export type KitShade = "club" | "black" | "light";
+
 /** What a player chooses to wear and carry. Colors are "#rrggbb". */
 export interface PlayerKit {
   highSocks: boolean;
   longSleeves: boolean;
   battingGloves: boolean;
+  battingGloveShade: KitShade;
+  shoeShade: KitShade;
   gloveColor: string;
   batColor: string;
 }
@@ -114,8 +119,10 @@ export interface TeamColors {
 
 /** What a player picked for the team's logo. The rest comes from the team's name, id and colors. */
 export interface TeamLogoChoice {
-  /** Id of the picked mascot, such as "fox". */
-  mascot: string;
+  /** Id of the picked mascot, such as "fox". Absent while the team's name decides. */
+  mascot?: string;
+  /** Set when the players wear plain caps and sleeves in 3D. */
+  hiddenOnUniforms?: true;
 }
 
 /** Freeform metadata on a custom team document. */
@@ -145,7 +152,7 @@ export interface TeamRecord {
   slug?: string;
   /** Absent on teams that never got any saved: read them through `teamColorsOf`. */
   colors?: TeamColors;
-  /** Absent while the team's name decides its mascot. */
+  /** Absent while nothing about the logo was changed. */
   logo?: TeamLogoChoice;
   metadata: CustomTeamMetadata;
   /** Optional future hint for stat generation (e.g. "balanced", "power"). */
@@ -251,7 +258,7 @@ export interface UpdateCustomTeamInput {
   city?: string;
   slug?: string;
   colors?: TeamColors;
-  /** Null goes back to the mascot from the name. */
+  /** Null goes back to the mascot from the name, worn on uniforms. */
   logo?: TeamLogoChoice | null;
   roster?: {
     lineup?: TeamPlayer[];

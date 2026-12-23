@@ -1,4 +1,4 @@
-import { parseTeamLogo } from "@blipit/league";
+import { parseLook, parseTeamLogo } from "@blipit/league";
 import { appLog } from "@shared/utils/logger";
 
 import { type BallgameDb, getDb } from "@storage/db";
@@ -7,6 +7,7 @@ import { SANCTIONED_WRITE_CTX, type SanctionedWriteContext } from "@storage/sanc
 import type {
   CreateCustomTeamInput,
   CustomTeamMetadata,
+  PlayerLook,
   PlayerRecord,
   TeamRecord,
   TeamWithRoster,
@@ -311,6 +312,18 @@ function buildStore(getDbFn: GetDb) {
       const db = await getDbFn();
       const docs = await db.players.find({ selector: { teamId: FREE_AGENT_TEAM_ID } }).exec();
       return docs.map((d) => d.toJSON() as PlayerRecord);
+    },
+
+    /** The saved looks of these players, by player id, whatever team they are on now. */
+    async listPlayerLooks(ids: readonly string[]): Promise<Record<string, PlayerLook>> {
+      const db = await getDbFn();
+      const players = await db.players.findByIds([...ids]).exec();
+      return Object.fromEntries(
+        [...players].flatMap(([id, player]) => {
+          const look = parseLook(player.toJSON().look);
+          return look ? [[id, look]] : [];
+        }),
+      );
     },
 
     /**

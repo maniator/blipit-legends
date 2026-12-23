@@ -1,4 +1,4 @@
-import { drawKit } from "@blipit/league";
+import { drawKit, type KitShade } from "@blipit/league";
 import { Color } from "three";
 
 import type { Physique } from "../../motion/physique";
@@ -19,6 +19,8 @@ export interface Identity extends Omit<Look, "kit"> {
   highSocks: boolean;
   sleeves: "bare" | "both";
   battingGloves: boolean;
+  battingGloveShade: KitShade;
+  shoeShade: KitShade;
   leather: number;
   bat: number;
 }
@@ -56,6 +58,8 @@ export const createIdentity = (
     highSocks: kind === "player" && kit.highSocks,
     sleeves: kind === "player" && kit.longSleeves ? "both" : "bare",
     battingGloves: kit.battingGloves,
+    battingGloveShade: kit.battingGloveShade,
+    shoeShade: kit.shoeShade,
     leather: hexOf(kit.gloveColor),
     bat: hexOf(kit.batColor),
   };

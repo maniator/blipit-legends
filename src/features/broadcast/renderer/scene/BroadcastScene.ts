@@ -26,6 +26,8 @@ import type {
   TeamRoster,
   TimeOfDay,
 } from "@blipit/scene3d/renderer/types";
+import { zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
+import { ZoneView } from "@blipit/scene3d/renderer/zone/ZoneView";
 import {
   gameBallShows,
   sampleBall,
@@ -34,10 +36,13 @@ import {
 } from "@blipit/scene3d/timeline/sampling";
 import type { CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
 import type { CrowdMusic } from "@feat/broadcast/audio/types";
+import { closeLookOf } from "@feat/broadcast/closePitch/closeLook";
 import { GraphicsLost } from "@feat/broadcast/downloadProblem";
 import { gateOpen } from "@feat/broadcast/timeline/bullpen";
 import type { SavedPlayerLooks } from "@feat/broadcast/timeline/physique";
 import type { PlayScript } from "@feat/broadcast/timeline/playScript";
+import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
+import { theme } from "@shared/theme";
 import { PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 
 import { ActorPool, SETTING_UP } from "./ActorPool";
@@ -81,6 +86,10 @@ export interface SceneFrame {
   elapsed?: number;
   until?: number;
   shot?: Omit<Shot, "t">;
+  /** Set for clips that show the strike zone and the way of the pitch. */
+  zone?: boolean;
+  /** Set for live plays that are going to be cut away from, to be shown again. */
+  shownAgain?: boolean;
   /** Seconds of play in each second of the viewer's: 1 unless told otherwise. */
   rate?: number;
 }
@@ -108,6 +117,7 @@ export class BroadcastScene {
   private readonly ball: BallView;
   private readonly spares: readonly BallView[];
   private readonly bat: LooseBat;
+  private readonly zone: ZoneView;
   private readonly actors: ActorPool;
   private readonly governor: FrameGovernor;
   private readonly finish: PictureFinish | null;
@@ -139,6 +149,10 @@ export class BroadcastScene {
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
     this.bat = new LooseBat(scene, options.playerLooks);
+    this.zone = new ZoneView(scene, {
+      strike: theme.colors.bsoStrike,
+      ball: theme.colors.bsoBall,
+    });
     this.actors = new ActorPool(
       scene,
       library,
@@ -201,6 +215,7 @@ export class BroadcastScene {
               rosters,
               baseUrl,
               signal,
+              drawLogos: drawUniformLogos,
               onProgress: (f) => onProgress?.(f * 0.6),
             })
             // Missing character data should not cost the viewer the game.
@@ -395,6 +410,9 @@ export class BroadcastScene {
     this.renderer.shadowMap.autoUpdate = !filmed;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     this.renderer.shadowMap.autoUpdate = true;
+    const watching = { mode: seated || inside ? null : shot, calm: this.calm };
+    const show = frame && zoneShow({ ...frame, look: closeLookOf(frame.script.event) }, watching);
+    if (show) this.zone.draw(this.renderer, this.camera, show);
     // A batter who is looked out of has no head to take a picture of.
     if (frame && this.eyes.own?.track.role !== "batter") this.portraits.watch(frame, this.camera);
   }
@@ -448,6 +466,7 @@ export class BroadcastScene {
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
     this.bat.dispose();
+    this.zone.dispose();
     this.finish?.dispose();
     this.library.dispose();
     this.park.dispose();

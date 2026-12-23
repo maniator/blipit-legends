@@ -16,6 +16,8 @@ export interface Booth {
   /** Only recorded words can be said, and players go by their surnames. */
   recorded(): boolean;
   available: number;
+  /** The outs are told by what follows, so the play leaves them out. */
+  outsFollow: boolean;
   /** Matchups since the score was last given. */
   sinceReset: number;
   /** Remarks made so far, for spacing out the same kind. */
