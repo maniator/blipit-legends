@@ -15,6 +15,8 @@ export interface GameSummary {
   officialScore?: OfficialScore;
   /** Everyone who batted in each spot, per team, in order. Only for games of the new engine. */
   battingOrder?: [string[][], string[][]];
+  /** Who made each error, per team. Only for games of the new engine. */
+  errorsBy?: [string[], string[]];
 }
 
 /**
@@ -33,17 +35,20 @@ export const summarizeGame = ({
   pitcherGameLog,
   officialScore,
   slotHistory,
+  errorLog,
 }: Pick<
   State,
   "score" | "inning" | "atBat" | "inningRuns" | "playLog" | "pitcherGameLog" | "officialScore"
 > &
-  Partial<Pick<State, "slotHistory">>): GameSummary => {
+  Partial<Pick<State, "slotHistory" | "errorLog">>): GameSummary => {
   const innings = countInnings({ inning, atBat });
   const hitsOf = (team: 0 | 1) =>
     playLog.filter((play) => play.team === team && play.event !== Hit.Walk).length;
   const pitchersOf = (team: 0 | 1) => [
     ...new Set((pitcherGameLog?.[team] ?? []).map((entry) => entry.pitcherId)),
   ];
+  const errorsBy = (team: 0 | 1) =>
+    (errorLog ?? []).filter((error) => error.team === team).map(({ playerId }) => playerId);
   const runsByInning = (team: 0 | 1) =>
     Array.from({ length: innings }, (_, i) => inningRuns[team][i] ?? 0);
   return {
@@ -53,6 +58,10 @@ export const summarizeGame = ({
     lineScore: [runsByInning(0), runsByInning(1)],
     hits: [hitsOf(0), hitsOf(1)],
     pitchers: [pitchersOf(0), pitchersOf(1)],
-    ...(officialScore && { officialScore, battingOrder: slotHistory }),
+    ...(officialScore && {
+      officialScore,
+      battingOrder: slotHistory,
+      errorsBy: [errorsBy(0), errorsBy(1)],
+    }),
   };
 };

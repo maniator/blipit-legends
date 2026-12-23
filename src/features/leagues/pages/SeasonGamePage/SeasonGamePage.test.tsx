@@ -62,6 +62,7 @@ const team = (key: string, overrides: Partial<TeamBreakdown>): TeamBreakdown => 
   runs: 0,
   hits: 0,
   errors: null,
+  errorsBy: [],
   batters: [],
   substitutes: new Set(),
   pitchers: [],
@@ -125,7 +126,7 @@ const cellsOf = (row: HTMLElement) =>
 describe("SeasonGamePage", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("shows the runs by inning, with an x for the half that wasn't needed", () => {
+  it("shows the runs by inning, with an X for the half that wasn't needed", () => {
     open(playedGame);
     expect(useGameBreakdown).toHaveBeenCalledWith("sg_1");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("AWY Club @ HOM Club");
@@ -134,7 +135,7 @@ describe("SeasonGamePage", () => {
       screen.getByRole("table", { name: "Runs by inning" }),
     ).getAllByRole("row");
     expect(cellsOf(away).slice(-3)).toEqual(["0", "1", "5"]);
-    expect(cellsOf(home).slice(-3)).toEqual(["x", "3", "7"]);
+    expect(cellsOf(home).slice(-3)).toEqual(["X", "3", "7"]);
   });
 
   it("names the winning, losing and saving pitcher", () => {
@@ -188,6 +189,19 @@ describe("SeasonGamePage", () => {
     const lineScore = within(screen.getByRole("table", { name: "Runs by inning" }));
     expect(lineScore.getByRole("columnheader", { name: "Errors" })).toHaveTextContent("E");
     expect(cellsOf(lineScore.getByRole("row", { name: /AWY/ })).at(-1)).toBe("2");
+  });
+
+  it("lists who made errors under that team's batting", () => {
+    const [away, home] = playedGame.teams;
+    const [ames, bird] = ["Ann Ames", "Bo Bird"].map((name) => ({ playerId: name, name }));
+    open({
+      ...playedGame,
+      teams: [away, { ...home, errors: 3, errorsBy: [ames, bird, ames] }],
+    });
+    expect(screen.getByRole("region", { name: "HOM Club" })).toHaveTextContent(
+      "E: Ann Ames 2, Bo Bird",
+    );
+    expect(screen.getByRole("region", { name: "AWY Club" })).not.toHaveTextContent("E:");
   });
 
   it("opens a player's season stats from their name", () => {
