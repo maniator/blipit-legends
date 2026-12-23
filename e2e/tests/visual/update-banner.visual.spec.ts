@@ -24,6 +24,26 @@ test.describe("Visual", () => {
     // The init scripts registered by resetAppState() in beforeEach persist
     // across this navigation; we re-apply animations disabling afterwards
     // because addStyleTag() is cleared on each navigation.
+    // The news is made up, so that a release doesn't change the picture.
+    await page.route("**/version.json", (route) =>
+      route.fulfill({
+        json: {
+          version: "99.0.0",
+          sha: "aaaaaaa",
+          releases: [
+            {
+              version: "99.0.0",
+              notes: [
+                "Bats have a new look.",
+                "Relievers warm up first.",
+                "Teams have logos.",
+                "More.",
+              ],
+            },
+          ],
+        },
+      }),
+    );
     await page.goto("/?_sw_update=1");
     await disableAnimations(page);
 

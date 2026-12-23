@@ -206,6 +206,11 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 - Secondary/quiet: use tokenized border/background from component style files.
 - Danger actions: use `theme.colors.dangerText` + `theme.colors.borderDanger`.
 - Focus state: use tokenized focus outlines (typically `accentPrimary`).
+- `UpdateButton` stands for a new version that waits while its notice is closed. It always shows the word "Update", at least 44px high: beside the version number on the home screen, in the bottom bar on other pages, and in the game's controls.
+
+### Bars at the bottom
+
+- Leave `theme.sizes.bottomRoom` free below a page's content. It covers the sound bar and, while it is open, the notice of a new version (`UpdateBanner` sets `--update-notice-height`). Use it for `scroll-padding-bottom` as well, so that the keyboard's focus never hides behind them.
 
 ### Form elements
 

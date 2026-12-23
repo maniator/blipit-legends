@@ -23,6 +23,7 @@ test.describe("Visual", () => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("home-screen")).toHaveScreenshot("home-screen.png", {
       maxDiffPixelRatio: 0.05,
+      mask: [page.getByTestId("home-version")],
     });
   });
 
@@ -171,6 +172,7 @@ test.describe("Visual — Home League teaser", { tag: "@desktop-only" }, () => {
     await expect(page.getByTestId("league-play-teaser")).toBeVisible();
     await expect(page.getByTestId("home-screen")).toHaveScreenshot("home-league-teaser.png", {
       maxDiffPixelRatio: 0.05,
+      mask: [page.getByTestId("home-version")],
     });
   });
 });
