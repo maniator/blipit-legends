@@ -87,9 +87,14 @@ A self-playing, talking baseball simulator that runs entirely in your browser. W
   - Drag-and-drop batting order reordering.
   - Per-player stat settings for Contact, Power, Speed, and pitching attributes.
 - **Custom team builder** — create, edit, and save your own teams with full roster management:
+  - New teams use a three-step guide: Name, Look and Players.
+  - Saved teams use a one-page card layout, with a player screen for every hitter or pitcher.
   - Lineup (9 players), bench (substitutes), and pitchers — all sections support **drag-and-drop reordering**.
   - Drag a lineup player onto the bench (or vice versa) to swap them between sections without copy-paste.
   - Per-player contact/power/speed/velocity/control/movement stats with cap enforcement.
+  - Fill the rest of a roster without replacing players you created yourself.
+  - Rename the team, its city or any player. Main player ratings stay fixed after a team is saved.
+  - Player screens show the player in 3D when available, or a drawn uniform on devices that cannot render 3D.
   - Export any team or individual player to a portable signed JSON file; import files back on any device.
   - Duplicate player detection on import — shows a confirmation prompt before overwriting.
   - FNV-1a content fingerprints on every player and team for identity tracking across imports.
@@ -199,7 +204,7 @@ yarn test:e2e:update-snapshots      # regenerate visual regression baselines
 | `responsive-smoke.spec.ts`                  | Scoreboard + field + log visible & non-zero sized on all viewports                                  |
 | `visual/*.visual.spec.ts`                   | Pixel-diff snapshots: New Game dialog, in-game scoreboard, saves modal, team editor, decision panel |
 | `manager-mode.spec.ts`                      | Manager Mode toggle + strategy selector visible after game starts                                   |
-| `custom-team-editor.spec.ts`                | Team editor interactions, drag handles present, no up/down buttons                                  |
+| `custom-team-editor.spec.ts`                | Three-step create flow, card-based edit flow, drag-and-drop, player screens and validation          |
 | `manage-teams-and-custom-game-flow.spec.ts` | Full Create/Edit/Delete team + start custom game                                                    |
 | `import-export-teams.spec.ts`               | Export/import round-trip, legacy file import, tamper detection, dedup skip                          |
 | `substitution.spec.ts`                      | Pinch hitter substitution flow                                                                      |
