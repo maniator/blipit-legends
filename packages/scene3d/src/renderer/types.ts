@@ -226,6 +226,11 @@ export interface Ballpark {
   keepTime(music: CrowdMusic | null): void;
   /** Swings the gate of a team's bullpen: 0 is shut, 1 is wide open. */
   openGate(team: 0 | 1, share: number): void;
+  /**
+   * Turns the board behind the plate to its sign for a half inning, counted from 0. Give it the
+   * half of the play on screen, so that a replay has the sign the play had.
+   */
+  turnSign(half: number): void;
   /** Returns true when the big screen has just asked the home crowd for noise. */
   setScoreboard(feed: ScoreboardFeed): boolean;
   /**

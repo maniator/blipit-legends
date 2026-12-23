@@ -8,23 +8,30 @@ type Rect = readonly [x: number, y: number, width: number, height: number];
 export const HOUSE_SIGNS = [
   /** On the outfield wall: the skyline from the game's share picture. */
   "verticopolis",
-  /** Behind the plate, so in the picture on every pitch: plain, or it would hide the ball. */
-  "verticopolisPlate",
   "gumlark",
   /** Low on a side wall. */
   "gumlarkSide",
   /** An offer to whoever wants the space. */
   "yourAd",
+  /**
+   * Behind the plate, so in the picture on every pitch and filling it in a slow replay: plain, with
+   * letters duller than the ball that passes in front of them.
+   */
+  "verticopolisPlate",
+  "gumlarkPlate",
+  "yourAdPlate",
 ] as const;
 export type HouseSign = (typeof HOUSE_SIGNS)[number];
 
 /** Width of each board for its height, as `fences.ts` hangs it. */
 export const HOUSE_SHAPE: Record<HouseSign, number> = {
   verticopolis: 8.4 / 1.75,
-  verticopolisPlate: 4.6 / 0.86,
   gumlark: 8.4 / 1.75,
   gumlarkSide: 5.6 / 0.84,
   yourAd: 8.4 / 1.75,
+  verticopolisPlate: 4.6 / 0.86,
+  gumlarkPlate: 4.6 / 0.86,
+  yourAdPlate: 4.6 / 0.86,
 };
 
 // Verticopolis's own "Metropolis Dusk" colors.
@@ -141,7 +148,8 @@ const verticopolisPlate = (g: CanvasRenderingContext2D, w: number, h: number): v
   // Neither as dark as a navy helmet nor as light as the ball, which both pass in front of it.
   g.fillStyle = "#4a3a78";
   g.fillRect(0, 0, w, h);
-  wordmark(g, h * 0.42, h * 0.68, w - h * 0.84, "#d3cee2", "#dcab3f");
+  // An upright phone cuts off the left fifth of the board.
+  wordmark(g, w * 0.23, h * 0.65, w * 0.7, "#a297c8", "#c7983a");
 };
 
 const LARK_BODY =
@@ -154,14 +162,14 @@ const GUMLARK_WORD =
 const LOGO: Rect = [4, 14, 527, 79];
 
 const gumlark =
-  (paper: string) =>
+  (paper: string, left = 0, share = 1) =>
   (g: CanvasRenderingContext2D, w: number, h: number): void => {
     g.fillStyle = paper;
     g.fillRect(0, 0, w, h);
     const [x, y, width, height] = LOGO;
-    const scale = Math.min((w * 0.88) / width, (h * 0.72) / height);
+    const scale = Math.min((w * 0.88 * share) / width, (h * 0.72) / height);
     g.save();
-    g.translate(w / 2, h / 2);
+    g.translate(w * (left + share / 2), h / 2);
     g.scale(scale, scale);
     g.translate(-x - width / 2, -y - height / 2);
     const fill = (d: string, color: string) => {
@@ -194,26 +202,31 @@ const gumlark =
 /** Where to ask about the space on "Your ad could be here". */
 const CONTACT = "hello@gumlark.com";
 
-const yourAd = (g: CanvasRenderingContext2D, w: number, h: number): void => {
-  g.fillStyle = NAVY;
-  g.fillRect(0, 0, w, h);
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  const say = (text: string, y: number, size: number, color: string) => {
-    g.fillStyle = color;
-    g.font = `800 ${size}px 'Liberation Sans', Arial, Helvetica, sans-serif`;
-    g.fillText(text, w / 2, y, w * 0.9);
+const offer =
+  (paper: string, ink: string, accent: string, left = 0) =>
+  (g: CanvasRenderingContext2D, w: number, h: number): void => {
+    g.fillStyle = paper;
+    g.fillRect(0, 0, w, h);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    const say = (text: string, y: number, size: number, color: string) => {
+      g.fillStyle = color;
+      g.font = `800 ${size}px 'Liberation Sans', Arial, Helvetica, sans-serif`;
+      g.fillText(text, (w * (1 + left)) / 2, y, w * (1 - left) * 0.9);
+    };
+    say("YOUR AD COULD BE HERE", h * 0.36, h * 0.34, ink);
+    say(CONTACT, h * 0.74, h * 0.3, accent);
   };
-  say("YOUR AD COULD BE HERE", h * 0.36, h * 0.34, CREAM);
-  say(CONTACT, h * 0.74, h * 0.3, BEAK);
-};
 
 const DRAW: Record<HouseSign, (g: CanvasRenderingContext2D, w: number, h: number) => void> = {
   verticopolis,
   verticopolisPlate,
   gumlark: gumlark(CREAM),
-  gumlarkSide: gumlark(CREAM),
-  yourAd,
+  // Burns out to white in the sun otherwise, right behind first base.
+  gumlarkSide: gumlark("#d9cbb5"),
+  yourAd: offer(NAVY, CREAM, BEAK),
+  gumlarkPlate: gumlark("#708cac", 0.2, 0.8),
+  yourAdPlate: offer("#8a3d5b", "#c9a3b2", "#d09a40", 0.2),
 };
 
 /** Draws a sign into its place on the sheet, squeezed by as much as its board will stretch it. */

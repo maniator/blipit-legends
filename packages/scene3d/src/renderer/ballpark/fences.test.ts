@@ -17,6 +17,7 @@ it("puts no post or cable between the high camera and a play at the plate", () =
     rect: () => [0, 0, 1, 1] as const,
     count: 4,
     house: () => 0,
+    calm: [],
   };
   const fences = createFences(designFor("x", home), sheet, new MeshBuilder(), metal);
   const beams = new Mesh(metal.build(), new MeshBasicMaterial({ side: DoubleSide }));
