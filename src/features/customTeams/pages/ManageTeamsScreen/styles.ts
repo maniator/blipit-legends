@@ -170,7 +170,7 @@ export const EmptyState = styled.p`
 export const EditorShell = styled.div`
   display: flex;
   flex-direction: column;
-  max-width: 680px;
+  max-width: 1240px;
   margin: 0 auto;
   width: 100%;
   min-height: 100dvh;

@@ -1,52 +1,35 @@
 import * as React from "react";
 
-import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
-import Icon from "@shared/components/Icon";
-
 import type { EditorAction, EditorState } from "./editorState";
-import { openSpots } from "./editorState";
 import {
   FieldGroup,
   FieldHint,
   FieldLabel,
   FormSection,
-  GenerateBtn,
-  SectionHeading,
-  StartButtons,
   TeamInfoGrid,
   TeamInfoSecondRow,
   TextInput,
 } from "./styles";
 
-// Module-level counter seeded from the current timestamp so each page load
-// produces different defaults, and successive Generate clicks differ within a session.
-let _generateCounter = Date.now() | 0;
-
 type Props = {
   state: EditorState;
   isEditMode: boolean;
+  /** Marks empty fields as wrong once the user tried to save. */
+  tried: boolean;
   dispatch: React.Dispatch<EditorAction>;
 };
 
 export const TeamInfoSection: React.FunctionComponent<Props> = ({
   state,
   isEditMode,
+  tried,
   dispatch,
 }) => {
-  const drafted = () => generateDefaultCustomTeamDraft(++_generateCounter);
-  const handleGenerate = () => {
-    dispatch({ type: "APPLY_DRAFT", draft: drafted() });
-  };
-  const open = openSpots(state);
-  const openCount = open.lineup.length + open.bench + open.pitchers;
-  const hasPlayers = state.lineup.length + state.bench.length + state.pitchers.length > 0;
-
   const cityTrimmed = state.city.trim();
   const nameTrimmed = state.name.trim();
 
   return (
     <FormSection>
-      <SectionHeading>Team Info</SectionHeading>
       <TeamInfoGrid>
         <FieldGroup>
           <FieldLabel htmlFor="ct-name">Team Name *</FieldLabel>
@@ -57,7 +40,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
               dispatch({ type: "SET_FIELD", field: "name", value: e.target.value })
             }
             placeholder="e.g. Eagles"
-            aria-invalid={!state.name.trim() && !!state.error ? "true" : undefined}
+            aria-invalid={!state.name.trim() && tried ? "true" : undefined}
             aria-describedby="ct-name-hint"
             data-testid="custom-team-name-input"
           />
@@ -91,7 +74,7 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
               placeholder="e.g. EAG"
               maxLength={3}
               aria-invalid={
-                !!state.error &&
+                tried &&
                 (!state.abbreviation.trim() ||
                   state.abbreviation.trim().length < 2 ||
                   state.abbreviation.trim().length > 3)
@@ -120,42 +103,6 @@ export const TeamInfoSection: React.FunctionComponent<Props> = ({
           You can rename the team and its players at any time, except during a season they play in.
           Games already saved keep the old names.
         </FieldHint>
-      )}
-      {!isEditMode && (
-        <>
-          <StartButtons>
-            <GenerateBtn
-              type="button"
-              onClick={handleGenerate}
-              data-testid="custom-team-regenerate-defaults-button"
-            >
-              <Icon name="random" /> Generate Random Team
-            </GenerateBtn>
-            {hasPlayers && openCount > 0 && (
-              <GenerateBtn
-                type="button"
-                onClick={() => dispatch({ type: "FILL_ROSTER", draft: drafted() })}
-                data-testid="custom-team-fill-roster-button"
-              >
-                Fill the {openCount} open {openCount === 1 ? "spot" : "spots"}
-              </GenerateBtn>
-            )}
-            {!!state.replacedRosters?.length && (
-              <GenerateBtn
-                type="button"
-                onClick={() => dispatch({ type: "UNDO_DRAFT" })}
-                data-testid="custom-team-undo-generate-button"
-              >
-                Bring back my last roster
-              </GenerateBtn>
-            )}
-          </StartButtons>
-          <FieldHint>
-            {hasPlayers
-              ? "A new random team replaces the players below, and keeps the name and city you typed."
-              : "Fills in a name and 18 players, ready to play. You can change any of it. A name or city you typed stays."}
-          </FieldHint>
-        </>
       )}
     </FormSection>
   );

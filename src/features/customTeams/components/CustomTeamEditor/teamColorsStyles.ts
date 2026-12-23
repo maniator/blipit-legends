@@ -1,24 +1,6 @@
-import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 import { FieldHint } from "./styles";
-
-/** On short, wide screens the uniforms stay beside the swatches, so every pick can be seen. */
-export const ColorsLayout = styled.div`
-  ${mq.shortNotMobile} {
-    display: grid;
-    grid-template-columns: 256px minmax(0, 1fr);
-    gap: ${({ theme }) => theme.spacing.xl};
-    align-items: start;
-  }
-`;
-
-export const PreviewColumn = styled.div`
-  ${mq.shortNotMobile} {
-    position: sticky;
-    top: ${({ theme }) => theme.spacing.sm};
-  }
-`;
 
 /** Keeps the note about road games clear of the swatches below it. */
 export const RoadHint = styled(FieldHint)`
@@ -28,12 +10,6 @@ export const RoadHint = styled(FieldHint)`
 /** Keeps the reset button clear of the hint above it. */
 export const ResetRow = styled.div`
   margin-top: ${({ theme }) => theme.spacing.md};
-`;
-
-export const PreviewRow = styled.div`
-  display: flex;
-  justify-content: center;
-  margin: ${({ theme }) => theme.spacing.sm} 0 ${({ theme }) => theme.spacing.md};
 `;
 
 export const UniformRow = styled.div`

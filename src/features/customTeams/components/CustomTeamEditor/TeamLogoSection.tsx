@@ -1,11 +1,10 @@
 import * as React from "react";
 
-import { canRun3D } from "@feat/broadcast/support";
 import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import { useLogoArt } from "@feat/teamLogos/hooks/useLogoArt";
 
 import { type EditorAction, type EditorState, logoChoiceOf } from "./editorState";
-import { FieldHint, FormSection, GenerateBtn, SectionHeading } from "./styles";
+import { FieldHint, FormSection, GenerateBtn, TextInput } from "./styles";
 import { ColorFieldset, ColorLegend } from "./teamColorsStyles";
 import {
   LogoButtons,
@@ -68,14 +67,22 @@ type Props = {
 
 export const TeamLogoSection: React.FunctionComponent<Props> = ({ teamId, state, dispatch }) => {
   const art = useLogoArt();
-  const [canShow3D] = React.useState(canRun3D);
   const [picking, setPicking] = React.useState(false);
+  const [search, setSearch] = React.useState("");
   const { name, city, colors, mascot } = state;
   // Typing a name or dragging a color must not wait for a hundred drawings.
   const shownName = React.useDeferredValue(name);
   const shownCity = React.useDeferredValue(city);
   const shownColors = React.useDeferredValue(colors);
   const logo = logoChoiceOf(state);
+  const wanted = React.useDeferredValue(search.trim().toLowerCase());
+  const found = React.useMemo(
+    () =>
+      (art?.MASCOT_OPTIONS ?? NO_OPTIONS).filter(({ label }) =>
+        label.toLowerCase().includes(wanted),
+      ),
+    [art, wanted],
+  );
   const picked = mascot === undefined ? null : pickedLabel(art, mascot);
   const setMascot = React.useCallback<SetMascot>(
     (choice) => dispatch({ type: "SET_MASCOT", mascot: choice }),
@@ -84,7 +91,6 @@ export const TeamLogoSection: React.FunctionComponent<Props> = ({ teamId, state,
 
   return (
     <FormSection data-testid="team-logo-section">
-      <SectionHeading>Team Logo</SectionHeading>
       <LogoLayout>
         <TeamLogo team={{ id: teamId, name, city, colors, logo }} size={128} />
         <div>
@@ -124,7 +130,6 @@ export const TeamLogoSection: React.FunctionComponent<Props> = ({ teamId, state,
           <FieldHint id="ct-logo-on-uniforms-hint">
             The mascot goes on the left sleeve, and a decorated letter on caps and helmets. Without
             them, the front of the jersey has the short name unless you pick something else.
-            {canShow3D && " To see them, open the 3D players under Team Colors."}
           </FieldHint>
         </div>
       </LogoLayout>
@@ -133,13 +138,24 @@ export const TeamLogoSection: React.FunctionComponent<Props> = ({ teamId, state,
           <ColorLegend>
             Mascot: <strong>{picked ?? "From the name"}</strong>
           </ColorLegend>
+          <TextInput
+            type="search"
+            value={search}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
+            placeholder="Find a mascot, like bear"
+            aria-label="Find a mascot"
+            data-testid="mascot-search"
+          />
+          <FieldHint role="status">
+            {wanted && (found.length === 0 ? "No mascot by that name." : `${found.length} found.`)}
+          </FieldHint>
           <MascotOptions
             teamId={teamId}
             name={shownName}
             city={shownCity}
             colors={shownColors}
             mascot={mascot}
-            options={art?.MASCOT_OPTIONS ?? NO_OPTIONS}
+            options={found}
             setMascot={setMascot}
           />
         </ColorFieldset>

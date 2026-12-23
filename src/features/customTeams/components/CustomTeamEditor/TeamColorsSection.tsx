@@ -1,7 +1,5 @@
 import * as React from "react";
 
-import UniformModel from "@feat/broadcast/components/UniformModel";
-import { canRun3D } from "@feat/broadcast/support";
 import {
   autoTeamColors,
   TEAM_COLOR_OPTIONS,
@@ -11,16 +9,13 @@ import {
 
 import type { TeamColors } from "@storage/types";
 
-import { type EditorAction, type EditorState, logoChoiceOf } from "./editorState";
-import { FieldHint, FormSection, GenerateBtn, SectionHeading } from "./styles";
+import type { EditorAction, EditorState } from "./editorState";
+import { FieldHint, FormSection, GenerateBtn } from "./styles";
 import {
   ColorFieldset,
   ColorLegend,
-  ColorsLayout,
   CustomColorInput,
   CustomColorLabel,
-  PreviewColumn,
-  PreviewRow,
   ResetRow,
   RoadHint,
   Swatch,
@@ -28,7 +23,6 @@ import {
   SwatchLabel,
   SwatchRadio,
 } from "./teamColorsStyles";
-import UniformPreview, { lettersOf } from "./UniformPreview";
 
 type ColorFieldProps = {
   id: string;
@@ -98,8 +92,6 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({
   state,
   dispatch,
 }) => {
-  const [in3D, setIn3D] = React.useState(false);
-  const [canShow3D] = React.useState(canRun3D);
   const colors = teamColorsOf({ id: teamId, colors: state.colors });
   const original = generatedColors ?? autoTeamColors(teamId);
   const isOriginal = colors.primary === original.primary && colors.secondary === original.secondary;
@@ -109,72 +101,45 @@ export const TeamColorsSection: React.FunctionComponent<Props> = ({
     colors.primary !== colors.secondary &&
     [home.capLetter, home.lettering, road.lettering].includes(colors.secondary);
   const paleMain = road.jersey !== colors.primary;
-  const letters = lettersOf(state.abbreviation);
-  const player = state.lineup[0]?.name.trim().split(/\s+/).pop() || "Blipit";
-  const { name, city, jersey } = state;
-  const team = { id: teamId, name, city, logo: logoChoiceOf(state), jersey };
   const setColors = (change: Partial<TeamColors>) =>
     dispatch({ type: "SET_COLORS", colors: { ...colors, ...change } });
 
   return (
     <FormSection data-testid="team-colors-section">
-      <SectionHeading>Team Colors</SectionHeading>
-      <ColorsLayout>
-        <PreviewColumn>
-          {canShow3D && (
-            <PreviewRow>
-              <GenerateBtn
-                type="button"
-                onClick={() => setIn3D((shown) => !shown)}
-                data-testid="uniform-3d-toggle"
-              >
-                {in3D ? "Back to the simple picture" : "See it on 3D players"}
-              </GenerateBtn>
-            </PreviewRow>
-          )}
-          {in3D ? (
-            <UniformModel colors={colors} abbreviation={letters} player={player} logo={team} />
-          ) : (
-            <UniformPreview team={team} colors={colors} abbreviation={state.abbreviation} />
-          )}
-        </PreviewColumn>
-        <div>
-          <RoadHint>
-            At home your team always wears these. On the road against a team in a similar main
-            color, it wears its accent, black or silver instead.
-          </RoadHint>
-          <ColorField
-            id="ct-color-main"
-            label="Main color"
-            value={colors.primary}
-            onChange={(primary) => setColors({ primary })}
-            hint={
-              paleMain &&
-              "Too light for a road jersey: it could pass for the home whites. The cap wears it, and the road jersey is gray."
-            }
-          />
-          <ColorField
-            id="ct-color-accent"
-            label="Accent color"
-            value={colors.secondary}
-            onChange={(secondary) => setColors({ secondary })}
-            hint={
-              !accentShows &&
-              "This accent is hard to read on the main color, so the letters are white or black instead."
-            }
-          />
-          <ResetRow>
-            <GenerateBtn
-              type="button"
-              aria-disabled={isOriginal}
-              onClick={() => !isOriginal && setColors(original)}
-              data-testid="custom-team-colors-reset"
-            >
-              {generatedColors ? "Undo color change" : "Use automatic colors"}
-            </GenerateBtn>
-          </ResetRow>
-        </div>
-      </ColorsLayout>
+      <RoadHint>
+        At home your team always wears these. On the road against a team in a similar main color, it
+        wears its accent, black or silver instead.
+      </RoadHint>
+      <ColorField
+        id="ct-color-main"
+        label="Main color"
+        value={colors.primary}
+        onChange={(primary) => setColors({ primary })}
+        hint={
+          paleMain &&
+          "Too light for a road jersey: it could pass for the home whites. The cap wears it, and the road jersey is gray."
+        }
+      />
+      <ColorField
+        id="ct-color-accent"
+        label="Accent color"
+        value={colors.secondary}
+        onChange={(secondary) => setColors({ secondary })}
+        hint={
+          !accentShows &&
+          "This accent is hard to read on the main color, so the letters are white or black instead."
+        }
+      />
+      <ResetRow>
+        <GenerateBtn
+          type="button"
+          aria-disabled={isOriginal}
+          onClick={() => !isOriginal && setColors(original)}
+          data-testid="custom-team-colors-reset"
+        >
+          {generatedColors ? "Undo color change" : "Use automatic colors"}
+        </GenerateBtn>
+      </ResetRow>
     </FormSection>
   );
 };

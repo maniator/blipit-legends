@@ -7,7 +7,7 @@ import { problemText } from "@feat/space/problemText";
 import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { isOutOfSpace } from "@storage/deviceSpace";
 import { downloadJson, teamsFilename } from "@storage/saveIO";
@@ -74,6 +74,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const navigate = useNavigate();
   const { teamId } = useParams<{ teamId: string }>();
   const location = useLocation();
+  const [params] = useSearchParams();
   const importFileRef = React.useRef<HTMLInputElement>(null);
   const [importSuccess, setImportSuccess] = React.useState<string | null>(null);
   const [deleteError, setDeleteError] = React.useState<{ teamId: string; message: string } | null>(
@@ -142,7 +143,16 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   const editingTeam = isEditing ? teams.find((t) => t.id === teamId) : undefined;
   const navigateToTeamCareerStats = (id: string) => navigate(`/stats/${encodeURIComponent(id)}`);
 
-  const editorHeader = (
+  // Deeper in the editor, its own way back is the only one.
+  const isInsideEditor = params.has("player") || (isEditing && params.has("part"));
+  const goToSavedTeam = (id: string) => {
+    refresh();
+    navigate("/teams", { state: { savedTeamId: id } });
+  };
+  const { savedTeamId } = (location.state ?? {}) as { savedTeamId?: string };
+  const savedTeam = teams.find(({ id }) => id === savedTeamId);
+
+  const editorHeader = !isInsideEditor && (
     <EditorShellHeader>
       <BackBtn
         onClick={() => navigate("/teams")}
@@ -169,13 +179,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
         {editorHeader}
-        <CustomTeamEditor
-          onSave={() => {
-            refresh();
-            navigate("/teams");
-          }}
-          onCancel={() => navigate("/teams")}
-        />
+        <CustomTeamEditor onSave={goToSavedTeam} onCancel={() => navigate("/teams")} />
       </EditorShell>
     );
   }
@@ -206,10 +210,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         <CustomTeamEditor
           team={editingTeam}
           onTeamChanged={refresh}
-          onSave={() => {
-            refresh();
-            navigate("/teams");
-          }}
+          onSave={goToSavedTeam}
           onCancel={() => navigate("/teams")}
         />
       </EditorShell>
@@ -227,6 +228,14 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
       <ScreenTitle>
         <Icon name="teams" /> Manage Teams
       </ScreenTitle>
+
+      <div role="status">
+        {savedTeam && (
+          <SuccessMessage data-testid="team-saved-message">
+            {savedTeam.name} is saved.
+          </SuccessMessage>
+        )}
+      </div>
 
       {hasActiveGame && (
         <InfoBanner>

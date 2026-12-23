@@ -20,6 +20,7 @@ import {
 import {
   FieldHint,
   IdentityLockHint,
+  LockedBar,
   StaminaSectionDivider,
   StaminaSectionLabel,
   StatBudgetRow,
@@ -32,7 +33,7 @@ import {
 
 type Props = {
   player: EditorPlayer;
-  /** When true, stat sliders are disabled — stats are immutable after player creation. */
+  /** Main ratings can't change after a player is saved, so they show as plain bars. */
   isExistingPlayer?: boolean;
   onChange: (patch: EditorPlayerPatch) => void;
 };
@@ -81,26 +82,30 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
     htmlFor: string,
     toPatch: (n: number) => EditorPlayerPatch,
     locked: boolean,
-  ) => (
-    <StatRow key={`stat-${htmlFor}`} $locked={locked}>
-      <StatLabel htmlFor={htmlFor}>{label}</StatLabel>
-      <StatInput
-        id={htmlFor}
-        type="range"
-        min={0}
-        max={100}
-        value={val}
-        disabled={locked}
-        aria-describedby={htmlFor === fieldingId && !isPitcher ? totalId : undefined}
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-          // Guard in addition to `disabled` — jsdom fires change events on disabled
-          // elements via fireEvent, so the explicit check keeps tests meaningful.
-          if (!locked) onChange(toPatch(Number(e.target.value)));
-        }}
-      />
-      <StatValue>{val}</StatValue>
-    </StatRow>
-  );
+  ) =>
+    locked ? (
+      <StatRow key={`stat-${htmlFor}`} data-testid={`locked-${label.toLowerCase()}`}>
+        <StatLabel as="span">{label}</StatLabel>
+        <LockedBar aria-hidden="true" $value={val} />
+        <StatValue>{val}</StatValue>
+      </StatRow>
+    ) : (
+      <StatRow key={`stat-${htmlFor}`}>
+        <StatLabel htmlFor={htmlFor}>{label}</StatLabel>
+        <StatInput
+          id={htmlFor}
+          type="range"
+          min={0}
+          max={100}
+          value={val}
+          aria-describedby={htmlFor === fieldingId && !isPitcher ? totalId : undefined}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            onChange(toPatch(Number(e.target.value)))
+          }
+        />
+        <StatValue>{val}</StatValue>
+      </StatRow>
+    );
 
   const statRow = (
     label: string,
@@ -148,7 +153,7 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
       </StatBudgetRow>
       {isExistingPlayer && (
         <IdentityLockHint>
-          Core stats are locked after creation. Stamina and fielding can still be adjusted.
+          These ratings stay as they are. Stamina and fielding can still change.
         </IdentityLockHint>
       )}
       <StaminaSectionDivider />
