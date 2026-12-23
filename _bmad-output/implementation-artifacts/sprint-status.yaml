@@ -255,6 +255,16 @@ development_status:
     priority: P1
     description: "PAUSED for the night of 2026-12-22. Branch claude/ball-flight-grips-1797987126781, tests and reviews are left. Story 12.29"
 
+  12-30-every-pitcher-has-a-form-of-his-own:
+    status: backlog
+    priority: P2
+    description: "Story 12.30: After the movement work that is waiting"
+
+  12-31-runners-stay-on-their-base:
+    status: backlog
+    priority: P1
+    description: "Story 12.31: First in the movement work"
+
   12-21-the-league-mark-on-every-uniform:
     status: done
     description: "Story 12.21: PR 427"
@@ -363,6 +373,15 @@ development_status:
     status: done
     description: "Story 13.19: PR 507"
 
+  13-20-signs-around-the-park:
+    status: done
+    description: "Story 13.20: PR 522"
+
+  13-21-ads-that-move-on-the-big-screen:
+    status: in-progress
+    priority: P1
+    description: "Story 13.21: Clips are made, waiting for the owner to say yes"
+
   epic-13-retrospective:
     status: optional
     description: "Epic 13 retrospective"
@@ -451,6 +470,35 @@ development_status:
     status: backlog
     priority: P2
     description: "Story 14.19: After release 1.1.0"
+
+  14-20-joke-commercials-between-innings:
+    status: done
+    description: "Story 14.20: PR 522"
+
+  14-21-a-sponsored-play-of-the-game:
+    status: backlog
+    priority: P2
+    description: "Story 14.21: After 13.21"
+
+  14-22-promos-for-shows-that-do-not-exist:
+    status: in-progress
+    priority: P2
+    description: "Story 14.22: Scripts are written, waiting for the owner to say yes"
+
+  14-23-small-promos-in-the-corner-of-the-tv-picture:
+    status: backlog
+    priority: P2
+    description: "Story 14.23: After 13.21"
+
+  14-24-the-weather-on-the-title-card-and-the-big-screen:
+    status: backlog
+    priority: P2
+    description: "Story 14.24: After 13.21"
+
+  14-25-more-to-hear-in-the-stadium-seat-between-innings:
+    status: backlog
+    priority: P2
+    description: "Story 14.25: After the commercials and show promos"
 
   epic-14-retrospective:
     status: optional
@@ -730,6 +778,11 @@ development_status:
     status: done
     description: "Story 18.24: PR 502"
 
+  18-25-real-rundowns:
+    status: backlog
+    priority: P2
+    description: "Story 18.25: After 18.12 and 18.7"
+
   epic-18-retrospective:
     status: optional
     description: "Epic 18 retrospective"
@@ -878,9 +931,13 @@ development_status:
     description: "Story 19.39: PR 503"
 
   19-40-see-who-made-errors:
-    status: review
+    status: done
+    description: "Story 19.40: PR 522"
+
+  19-41-each-game-has-its-own-time-of-day:
+    status: in-progress
     priority: P1
-    description: "Story 19.40: Score by inning and an errors line under the 3D picture"
+    description: "Story 19.41: Pictures are made, waiting for the owner to say yes"
 
   19-30-longer-seasons-for-eight-teams:
     status: done
@@ -1006,6 +1063,11 @@ development_status:
     priority: P1
     description: "Story 21.16: Being built"
 
+  21-17-no-long-dashes-in-what-players-read:
+    status: backlog
+    priority: P2
+    description: "Story 21.17: After 21.16"
+
   epic-21-retrospective:
     status: optional
     description: "Epic 21 retrospective"
@@ -1089,7 +1151,7 @@ development_status:
   22-17-releases-with-a-number:
     status: in-progress
     priority: P1
-    description: "Story 22.17: PR 520 is in. Left: release 1.1.0 on the live site, and putting an older one back once"
+    description: "Story 22.17: Release 1.1.0 is live (PR 520). Left: putting an older one back once"
 
   22-18-know-where-visits-come-from-and-how-long-they-last:
     status: done
