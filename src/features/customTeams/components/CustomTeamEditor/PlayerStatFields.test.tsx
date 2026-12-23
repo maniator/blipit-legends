@@ -61,7 +61,7 @@ describe("PlayerStatFields", () => {
     render(
       <PlayerStatFields player={{ ...makeHitter(60, 60, 60), fielding: 60 }} onChange={vi.fn()} />,
     );
-    expect(screen.getByText(`210 / ${HITTER_STAT_CAP} — 30 over cap`)).toBeInTheDocument();
+    expect(screen.getByText(`210 / ${HITTER_STAT_CAP} (30 over cap)`)).toBeInTheDocument();
   });
 
   it("shows pitcher total and cap in counter when under cap", () => {
@@ -72,7 +72,7 @@ describe("PlayerStatFields", () => {
   it("shows pitcher over-cap warning when over cap", () => {
     render(<PlayerStatFields player={makePitcher(60, 60, 60)} onChange={vi.fn()} />);
     // 180 total, 20 over PITCHER_STAT_CAP (160)
-    expect(screen.getByText(`180 / ${PITCHER_STAT_CAP} — 20 over cap`)).toBeInTheDocument();
+    expect(screen.getByText(`180 / ${PITCHER_STAT_CAP} (20 over cap)`)).toBeInTheDocument();
   });
 
   it("calls onChange with updated stat key when slider changes", () => {
@@ -257,7 +257,7 @@ describe("PlayerStatFields — fielding", () => {
       <PlayerStatFields player={{ ...player, fielding: 90 }} isExistingPlayer onChange={vi.fn()} />,
     );
     expect(
-      screen.getByText(/195 \/ 180 — 15 over cap\. Fielding can go up to 80\./i),
+      screen.getByText(/195 \/ 180 \(15 over cap\)\. Fielding can go up to 80\./i),
     ).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: /fielding/i })).toHaveAccessibleDescription(
       /15 over cap/i,

@@ -158,7 +158,7 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
       <StatBudgetRow id={totalId} aria-live="polite" $overCap={shouldShowOverCapWarning}>
         {shouldShowOverCapWarning && <Icon name="warning" />}
         {shouldShowOverCapWarning
-          ? ` ${total} / ${cap} — ${total - cap} over cap`
+          ? ` ${total} / ${cap} (${total - cap} over cap)`
           : glovePoints === null
             ? `Total: ${total} / ${cap}`
             : `Total: ${total - glovePoints} + ${glovePoints} for fielding = ${total} / ${cap}`}

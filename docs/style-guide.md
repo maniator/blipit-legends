@@ -201,6 +201,10 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 
 ## Component patterns
 
+### Words
+
+- No long dashes (—) in anything players read or hear: use a period, comma or colon. `yarn lint` checks `src/`. A lone one marks an empty cell in a table.
+
 ### Buttons
 
 - Primary CTA: use `theme.colors.btnPrimaryBg` + `theme.colors.accentPrimary`.

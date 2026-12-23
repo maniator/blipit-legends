@@ -190,7 +190,7 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Stat
         ) : (
           <>
             <p style={{ color: theme.colors.textBody, fontSize: 14, maxWidth: 480 }}>
-              Your saved data may be corrupted. Try a hard reload first — if the problem persists,
+              Your saved data may be corrupted. Try a hard reload first. If the problem persists,
               resetting will clear local app data (including saves) and reload the page.
             </p>
             <p style={{ color: theme.colors.textBody, fontSize: 13, maxWidth: 480 }}>

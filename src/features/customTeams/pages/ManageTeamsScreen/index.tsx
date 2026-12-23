@@ -71,7 +71,7 @@ const formatImportSuccessMessage = (result: ImportCustomTeamsResult): string => 
   const count = result.created + result.remapped;
   if (count === 0) {
     if (result.skipped > 0) {
-      return `${result.skipped} team(s) already exist — nothing new was imported.`;
+      return `${result.skipped} team(s) already exist. Nothing new was imported.`;
     }
     return "No teams imported.";
   }
