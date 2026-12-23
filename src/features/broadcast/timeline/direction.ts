@@ -202,6 +202,13 @@ export const directContact = (
     const picked = Math.min(draft.revealAt - 1.6, (gathered ?? race) + 0.5);
     draft.shot({ t: Math.max(down + 0.3, race, picked), kind: "runner", subject: "batter" });
   }
+  // The same on a ball that an outfielder drops, once somebody has picked it up.
+  if (event.result === "reached_on_error" && deep && gathered !== null)
+    draft.shot({
+      t: Math.max(down + 0.3, Math.min(draft.revealAt - 1.6, gathered + 0.5)),
+      kind: "runner",
+      subject: "batter",
+    });
   // Once the ball is on its way back in, the question is whether the hitter tries for more.
   if (event.result === "single" && deep)
     draft.shot({
@@ -284,7 +291,7 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   if (event.kind === "pitch" && favors === 1 && pacing !== "fast") {
     if (event.result === "homerun")
       draft.cue({ t: t + 0.8, kind: "organ", piece: "homerun", maxDuration: 14 });
-    else if (event.result === "strikeout")
+    else if (event.result === "strikeout" && event.outs > 0)
       draft.cue({ t: t + 1, kind: "organ", piece: "strikeout", maxDuration: 4 });
     else if (event.runs > 0) draft.cue({ t: t + 1, kind: "organ", piece: "run", maxDuration: 6 });
   }

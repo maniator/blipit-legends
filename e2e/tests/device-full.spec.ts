@@ -42,30 +42,22 @@ test("a game on a full device says it isn't saved, until it is again", async ({ 
   ]);
 });
 
-for (const engine of ["classic", "new"]) {
-  test(`a game started on a full device is saved once there is room, ${engine} engine`, async ({
-    page,
-  }) => {
-    await useDeviceThatCanFill(page);
-    await resetAppState(page);
-    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
-    await page.evaluate(
-      (on) => localStorage.setItem("_newEngine", on),
-      engine === "new" ? "1" : "0",
-    );
-    await page.goto("/exhibition/new");
-    await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("");
-    await setFull(page, true);
-    await page.getByTestId("play-ball-button").click();
-    await expect(page.locator(`[data-engine="${engine}"]`)).toHaveCount(1);
-    const note = page.getByRole("alert").filter({ hasText: "This game isn't being saved" });
-    await expect(note).toBeVisible({ timeout: 30_000 });
-    await setFull(page, false);
-    await expect(note).toBeHidden({ timeout: 30_000 });
-    await page.goto("/saves");
-    await expect(page.getByTestId("load-save-button")).toHaveCount(1);
-  });
-}
+test("a game started on a full device is saved once there is room", async ({ page }) => {
+  await useDeviceThatCanFill(page);
+  await resetAppState(page);
+  await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+  await page.goto("/exhibition/new");
+  await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("");
+  await setFull(page, true);
+  await page.getByTestId("play-ball-button").click();
+  await expect(page.locator('[data-engine="new"]')).toHaveCount(1);
+  const note = page.getByRole("alert").filter({ hasText: "This game isn't being saved" });
+  await expect(note).toBeVisible({ timeout: 30_000 });
+  await setFull(page, false);
+  await expect(note).toBeHidden({ timeout: 30_000 });
+  await page.goto("/saves");
+  await expect(page.getByTestId("load-save-button")).toHaveCount(1);
+});
 
 test("a game left while the device is full is saved if there is room soon after", async ({
   page,

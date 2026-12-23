@@ -8,13 +8,12 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 ### Projects
 
-`playwright.config.ts` defines **9 projects**:
+`playwright.config.ts` defines **8 projects**:
 
 | Project             | Browser                    | Viewport | Runs                             |
 | ------------------- | -------------------------- | -------- | -------------------------------- |
 | `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only       |
 | `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only   |
-| `new-engine`        | Desktop Chrome             | 1280×800 | specs that play a game           |
 | `desktop`           | Desktop Chrome             | 1280×800 | all except `determinism.spec.ts` |
 | `tablet`            | WebKit (iPad gen 7)        | 820×1180 | all except `determinism.spec.ts` |
 | `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | all except `determinism.spec.ts` |
@@ -26,7 +25,7 @@ The device projects also leave out the 3D specs, which set their own viewports.
 
 Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. Each spec's header says how to run it.
 
-The `new-engine` project turns on the hidden switch for the new game engine (`_newEngine` in localStorage) and plays the same specs on it. Its list of specs, and the tests left out because a game has only one save there and a league game none, are in `playwright.config.ts`. `startGameViaPlayBall` checks that the engine that was asked for plays the game. Screenshot comparisons are left out, because the same seed is another game there.
+Every project plays its games on the new engine; `startGameViaPlayBall` checks that. `new-engine.spec.ts` holds the tests of a game as a whole, and runs only on `desktop`.
 
 Every test starts as if the Gumlark studio's intro had been shown, or it would cover the first page: `introSeenAt` in `e2e/utils/studioIntro.ts` fills in `storageState`. A project or test with a `storageState` of its own must use it too. Only `studio-intro.spec.ts` plays the intro.
 

@@ -73,6 +73,8 @@ export interface State {
   suppressNextDecision: boolean; // true after an intentional walk; clears on next pitch
   pinchHitterStrategy: Strategy | null; // overrides manager strategy for one batter
   defensiveShift: boolean; // moves the infielders toward the batter's pull side
+  /** Where the new engine has the fielders wait for the pitch, metres from home; `z` is negative. */
+  fielderSpots?: Partial<Record<string, readonly [x: number, z: number]>>;
   defensiveShiftOffered: boolean; // prevents re-offering shift during the same half-inning
   batterIndex: [number, number]; // 0–8 position in the 9-batter lineup per team
   inningRuns: [number[], number[]]; // runs scored per inning index per team (sparse)

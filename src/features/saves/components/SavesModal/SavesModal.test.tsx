@@ -527,6 +527,49 @@ describe("SavesModal", () => {
     expect(screen.queryAllByText("This game couldn't be saved.")).toHaveLength(id ? 0 : 1);
   });
 
+  it.each([
+    { what: "stores the game on screen before loading it again", stored: "game_1", loads: 1 },
+    { what: "keeps the game on screen when that can't be stored first", stored: null, loads: 0 },
+  ])("$what", async ({ stored, loads }) => {
+    const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+    const state = makeState({ gameInstanceId: "game_1" });
+    const slot = makeSaveDoc({
+      ...slotBase,
+      id: "game_1",
+      stateSnapshot: { state, rngState: null },
+    });
+    vi.mocked(useSaveStore).mockReturnValue(makeMockStore({ saves: [slot] }));
+    const steps: string[] = [];
+    render(
+      <NewEngineGameContext.Provider value={someNewGame}>
+        <SaveNewGameContext.Provider
+          value={async () => {
+            steps.push("stored");
+            return stored;
+          }}
+        >
+          <GameContext.Provider value={makeContextValue({ gameInstanceId: "game_1" })}>
+            <SavesModal
+              strategy="balanced"
+              managedTeam={0}
+              managerMode={false}
+              currentSaveId="game_1"
+              onSaveIdChange={vi.fn()}
+              onLoadSave={() => steps.push("loaded")}
+              gameStarted
+            />
+          </GameContext.Provider>
+        </SaveNewGameContext.Provider>
+      </NewEngineGameContext.Provider>,
+    );
+    await openPanel();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^load$/i }));
+    });
+    expect(steps).toEqual(loads ? ["stored", "loaded"] : ["stored"]);
+    expect(screen.queryAllByText(/wasn't loaded again/)).toHaveLength(loads ? 0 : 1);
+  });
+
   it("offers no save button in a league game on the new engine, which saves itself", async () => {
     render(
       <GamePlaceProvider value={{ leadsTo: "schedule" }}>

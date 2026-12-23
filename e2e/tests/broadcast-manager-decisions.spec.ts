@@ -14,16 +14,6 @@ import { SOFTWARE_3D } from "../utils/helpers";
 test.use({ launchOptions: SOFTWARE_3D });
 test.describe.configure({ timeout: 240_000 });
 
-const runnerOn = (base: 0 | 1 | 2) => ({
-  baseLayout: [0, 1, 2].map((index) => (index === base ? 1 : 0)),
-  baseRunnerIds: [0, 1, 2].map((index) => (index === base ? "vis_b0" : null)),
-});
-
-const candidates = [
-  { id: "vis_ph1", name: "J. Lee", position: "LF", contactMod: 10, powerMod: 0 },
-  { id: "vis_ph2", name: "K. Patel", position: "DH", contactMod: 0, powerMod: 10 },
-];
-
 interface Case {
   name: string;
   scenario: Scenario;
@@ -34,57 +24,37 @@ interface Case {
 const CASES: Case[] = [
   {
     name: "steal",
-    scenario: {
-      state: { ...runnerOn(0), pendingDecision: { kind: "steal", base: 0, successPct: 74 } },
-    },
+    scenario: { question: "steal" },
     answers: { "Yes, steal!": /steal/i, Skip: null },
   },
   {
     name: "bunt",
-    scenario: { state: { outs: 0, pendingDecision: { kind: "bunt" } } },
+    scenario: { question: "bunt" },
     answers: { "Yes, bunt!": /bunt/i, Skip: null },
   },
   {
     name: "3-0 count",
-    scenario: { state: { balls: 3, pendingDecision: { kind: "count30" } } },
+    scenario: { question: "3-0 count" },
     answers: { "Take (walk odds ↑)": null, "Swing away": null, Skip: null },
   },
   {
     name: "0-2 count",
-    scenario: { state: { strikes: 2, pendingDecision: { kind: "count02" } } },
+    scenario: { question: "0-2 count" },
     answers: { "Protect (contact ↑)": null, "Normal swing": null, Skip: null },
   },
   {
     name: "intentional walk",
-    scenario: { managedTeam: 1, state: { outs: 2, pendingDecision: { kind: "ibb" } } },
+    scenario: { question: "intentional walk" },
     answers: { "Yes, walk them": /intentional/i, Skip: null },
   },
   {
-    name: "intentional walk or steal",
-    scenario: {
-      managedTeam: 1,
-      state: { pendingDecision: { kind: "ibb_or_steal", base: 1, successPct: 81 } },
-    },
-    answers: {
-      "Intentional Walk": /intentional/i,
-      "Steal! (81%)": /steal/i,
-      Skip: null,
-    },
-  },
-  {
     name: "pinch hitter from the bench",
-    scenario: {
-      state: { pendingDecision: { kind: "pinch_hitter", teamIdx: 0, lineupIdx: 2, candidates } },
-    },
+    scenario: { question: "pinch hitter" },
     answers: { "Send up pinch hitter": /J\. Lee in for C\. Park/, Skip: null },
   },
   {
     name: "pinch hitter by strategy",
-    scenario: {
-      state: {
-        pendingDecision: { kind: "pinch_hitter", teamIdx: 0, lineupIdx: 2, candidates: [] },
-      },
-    },
+    scenario: { question: "pinch hitter", state: { rosterBench: [[], []] } },
     answers: {
       Skip: null,
       Balanced: /balanced strategy/,
@@ -96,7 +66,7 @@ const CASES: Case[] = [
   },
   {
     name: "defensive shift",
-    scenario: { managedTeam: 1, state: { pendingDecision: { kind: "defensive_shift" } } },
+    scenario: { question: "shift" },
     answers: {
       "Shift On": /Defensive shift on/,
       "Normal Alignment": null,

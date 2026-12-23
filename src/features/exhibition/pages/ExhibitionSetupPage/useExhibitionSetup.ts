@@ -10,7 +10,7 @@ import {
   customTeamToPlayerOverrides,
   validateCustomTeamForGame,
 } from "@feat/customTeams/adapters/customTeamAdapter";
-import { isNewEngineOn, readableSeed } from "@feat/gameplay/engineAdapter/switch";
+import { readableSeed } from "@feat/gameplay/engineAdapter/seed";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { generateFreshSeed, reinitSeed } from "@shared/utils/rng";
 
@@ -92,7 +92,7 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    reinitSeed(isNewEngineOn() ? readableSeed(seedInput) : seedInput.trim());
+    reinitSeed(readableSeed(seedInput));
     const mt: ManagedTeam = managed === "none" ? null : (Number(managed) as 0 | 1);
 
     if (customTeams.length < 2) {

@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "fs";
 import path from "path";
 
+import { ASKED_WHEN, type Question } from "./decisionMoments";
 import { type GameConfig, resetAppState } from "./helpers.core";
 import { importTeamsFixture, startGameViaPlayBall } from "./helpers.flows";
 import { computeSaveSignature } from "./helpers.gameplay";
@@ -15,8 +16,6 @@ import { computeSaveSignature } from "./helpers.gameplay";
 export const SOFTWARE_3D = process.env.E2E_MAC_GRAPHICS
   ? { channel: "chromium", args: ["--use-angle=metal"] }
   : { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] };
-
-export type Decision = { kind: string; [key: string]: unknown };
 
 /** The saved game state inside a save file, as plain JSON. */
 export type SavedState = Record<string, unknown>;
@@ -80,7 +79,7 @@ export const skipIntroductions = async (page: Page): Promise<void> => {
   await expect(introButton(page)).toHaveCount(0);
 };
 
-interface LoadDecisionOptions {
+export interface LoadDecisionOptions {
   /** Who the user manages; the saved game has the away team, at bat. */
   managedTeam?: 0 | 1;
   /** Changes the saved game before it is signed, for example the bases or the count. */
@@ -90,20 +89,22 @@ interface LoadDecisionOptions {
 }
 
 /**
- * Loads a save that is waiting on a manager decision: a pinch hitter, or `decision` when given.
- * Returns whether one is waiting, because `editState` can take it away.
+ * Loads a save in which the manager is asked right away: about a pinch hitter, or `question` when
+ * given. `editState` can change that.
  */
 export const importDecision = async (
   page: Page,
-  decision?: Decision,
+  question: Question = "pinch hitter",
   { editState, managedTeam, prepareTeams }: LoadDecisionOptions = {},
-): Promise<boolean> => {
+): Promise<void> => {
   const file = path.resolve(__dirname, "../fixtures/pending-decision-pinch-hitter.json");
   const save = JSON.parse(readFileSync(file, "utf8"));
-  const { state } = save.header.stateSnapshot;
-  if (decision) state.pendingDecision = decision;
-  if (managedTeam !== undefined) save.header.setup.managedTeam = managedTeam;
-  editState?.(state);
+  const { setup, stateSnapshot } = save.header;
+  const moment = ASKED_WHEN[question];
+  Object.assign(stateSnapshot.state, moment.state);
+  setup.managedTeam = managedTeam ?? moment.managedTeam ?? 0;
+  setup.decisionValues = { ...setup.decisionValues, ...moment.decisionValues };
+  editState?.(stateSnapshot.state);
   await resetAppState(page);
   await importTeamsFixture(page, "pending-decision-pinch-hitter-teams.json");
   await prepareTeams?.();
@@ -114,21 +115,20 @@ export const importDecision = async (
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(save)),
   });
-  return Boolean(state.pendingDecision);
 };
 
 /**
- * `importDecision` in 3D: also waits for the picture, and for the decision to show if one is waiting.
- * Needs `enter3D` first.
+ * `importDecision` in 3D: also waits for the picture, and for the question unless `isAsked` says
+ * that `editState` took it away. Needs `enter3D` first.
  */
 export const loadDecision = async (
   page: Page,
-  decision?: Decision,
-  options?: LoadDecisionOptions,
+  question?: Question,
+  { isAsked = true, ...options }: LoadDecisionOptions & { isAsked?: boolean } = {},
 ): Promise<void> => {
-  const waiting = await importDecision(page, decision, options);
+  await importDecision(page, question, options);
   await waitForPicture(page);
-  if (waiting)
+  if (isAsked)
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 30_000 });
 };
 
