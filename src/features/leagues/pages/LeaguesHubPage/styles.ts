@@ -1,63 +1,10 @@
-import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export const HubGrid = styled.div`
+export const LeagueActions = styled.div`
   display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.xl};
-
-  ${mq.notMobile} {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: ${({ theme }) => theme.spacing.xl};
-    align-items: start;
-  }
-`;
-
-export const ContinueCard = styled.a`
-  display: block;
-  background: ${({ theme }) => theme.colors.bgFormAlpha15};
-  border: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
-  border-radius: ${({ theme }) => theme.radii.card};
-  padding: ${({ theme }) => theme.spacing.xl};
-  cursor: pointer;
-  text-decoration: none;
-  transition: border-color 0.15s ease;
-
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.borderFormAlpha40};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-    border-radius: ${({ theme }) => theme.radii.card};
-  }
-
-  ${mq.notMobile} {
-    grid-row: span 2;
-  }
-`;
-
-export const ContinueTitle = styled.p`
-  overflow-wrap: anywhere;
-  font-size: ${({ theme }) => theme.fontSizes.h2};
-  color: ${({ theme }) => theme.colors.accentPrimary};
-  margin: 0 0 ${({ theme }) => theme.spacing.sm};
-  font-weight: 600;
-`;
-
-export const ContinueSub = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes.body};
-  color: ${({ theme }) => theme.colors.textHint};
-  margin: 0;
-`;
-
-export const SectionCard = styled.div`
-  background: ${({ theme }) => theme.colors.bgFormAlpha15};
-  border: 1px solid ${({ theme }) => theme.colors.borderFormAlpha30};
-  border-radius: ${({ theme }) => theme.radii.card};
-  padding: ${({ theme }) => theme.spacing.lg};
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.md};
+  margin-top: ${({ theme }) => theme.spacing.lg};
 `;
 
 export const SectionActions = styled.div`
@@ -179,12 +126,22 @@ export const PageTitle = styled.h1`
   font-size: ${({ theme }) => theme.fontSizes.h1};
   color: ${({ theme }) => theme.colors.textPrimary};
   margin: 0 0 ${({ theme }) => theme.spacing.xl};
+
+  /* The title has room below it already. */
+  & + section > h2 {
+    margin-top: 0;
+  }
 `;
 
-export const BodyText = styled.p`
-  font-size: ${({ theme }) => theme.fontSizes.body};
+/** Takes the focus from the card of a season that was just abandoned. */
+export const AbandonedNotice = styled.p`
+  margin: 0 0 ${({ theme }) => theme.spacing.lg};
   color: ${({ theme }) => theme.colors.textBody};
-  margin: 0 0 ${({ theme }) => theme.spacing.xl};
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
 `;
 
 export const LoadingState = styled.div`

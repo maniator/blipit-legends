@@ -162,17 +162,22 @@ const isSaveSpot = (now: Situation, side: Side, innings: number): boolean => {
   return now.inning >= innings && ahead >= 0 && ahead <= 3;
 };
 
+const spareArms = (arms: readonly Player[]) => arms.filter((arm) => !arm.startsSoon);
+
 /**
  * The best arm holds a lead in the ninth, the next best a close game; the others take the rest.
- * Rest counts for every job, so of two equal arms the fresher one comes in.
+ * Rest counts for every job, so of two equal arms the fresher one comes in. Whoever starts one
+ * of the next games comes in last.
  */
 export const pickReliever = (
   now: Situation,
   side: Side,
-  bullpen: readonly Player[],
+  arms: readonly Player[],
   batter: Player,
   innings: number,
 ): PlayerId => {
+  const spare = spareArms(arms);
+  const bullpen = spare.length > 0 ? spare : arms;
   const save = isSaveSpot(now, side, innings);
   const close = now.inning >= innings - 2 && Math.abs(lead(now, side)) <= 2;
   const [first, second] = bullpen.map((arm) => armValue(arm, batter)).sort((a, b) => b - a);
@@ -195,10 +200,12 @@ export const hookBrain = (
   now: Situation,
   side: Side,
   pitcher: Player,
-  bullpen: readonly Player[],
+  arms: readonly Player[],
   batter: Player,
   { starter, innings }: { starter: boolean; innings: number },
 ): PlayerId | null => {
+  // Whoever starts one of the next games is not used up in relief.
+  const bullpen = spareArms(arms);
   if (bullpen.length === 0) return null;
   const { pitches, allowed, settings } = now.teams[side];
   const sooner = settings.quickHook - 0.5;

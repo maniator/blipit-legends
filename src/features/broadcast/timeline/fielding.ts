@@ -63,6 +63,9 @@ export const outerEdge = beside([
   [-0.12, 0.12],
 ]);
 
+/** Seconds to run this far to cover a bag, getting going and stopping included. */
+export const secondsToCover = (metres: number): number => metres / 5.6 + 0.5;
+
 /** Seconds after contact at which whoever covers a bag sets off for it. */
 const COVERS_AFTER = REACT + 0.1;
 /** The catcher lets the hitter out of the box first. */
@@ -274,7 +277,7 @@ export const supportPlay = (
     const from = plan.fielded ? plan.fielded.at : ([0, 0, -60] as const);
     actor.go({
       t0,
-      t1: t0 + metres / 5.6 + 0.5,
+      t1: t0 + secondsToCover(metres),
       via: [spot],
       yaw: yawToward(spot, [from[0], from[2]]),
       then: "field_ready",

@@ -187,7 +187,7 @@ export default tseslint.config(
     contract: ["contract"],
     math: ["contract"],
     random: ["contract", "math"],
-    people: ["contract", "math"],
+    people: ["contract", "math", "random"],
     physics: ["contract", "math", "random", "people"],
     brains: ["contract", "math", "people", "physics"],
     referee: ["contract", "math", "random", "people", "physics"],

@@ -1,6 +1,8 @@
+import { sendEvent } from "@shared/utils/analytics";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 // Mock readFileAsText from saveIO
 vi.mock("@storage/saveIO", () => ({
   readFileAsText: vi.fn(),
@@ -55,6 +57,36 @@ describe("useImportSave", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([
+    ["Cannot import save: 1 custom team used by this save is not installed", "missing_team"],
+    ["This save was created with a newer version of the app. Update first to import.", "newer"],
+    ["This save was created with a newer ruleset. Update the app first.", "newer"],
+    ["Unsupported save version: 9", "newer"],
+    ["Save signature mismatch — file may be corrupted or from a different app", "damaged"],
+    ["Invalid JSON", "damaged"],
+    ["Something about the Springfield Isotopes", "other"],
+  ])("reports an import that failed with %j as %s, without its text", async (message, reason) => {
+    mockImportFn.mockRejectedValue(new Error(message));
+    const { result } = renderImportHook();
+    act(() => result.current.setPasteJson("{}"));
+    act(() => result.current.handlePasteImport());
+    await waitFor(() => expect(result.current.importError).not.toBeNull());
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      ["save_failed", { action: "import", reason }],
+    ]);
+  });
+
+  it("reports a file that can't be read", async () => {
+    vi.mocked(readFileAsText).mockRejectedValue(new Error("no"));
+    const { result } = renderImportHook();
+    const target = { files: [new File([""], "my name.json")], value: "" };
+    act(() => result.current.handleFileImport({ target } as never));
+    await waitFor(() => expect(result.current.importError).toBe("Failed to read file"));
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      ["save_failed", { action: "import", reason: "unreadable" }],
+    ]);
   });
 
   it("exposes initial state", () => {

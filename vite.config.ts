@@ -7,6 +7,12 @@ import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
 import { offlineList } from "./scripts/broadcast/offlineList";
+import { buildStamp } from "./scripts/buildStamp";
+import { LongestFirst } from "./scripts/longestFirst";
+
+// Vite puts these into the game's code and into index.html.
+process.env.VITE_APP_VERSION = buildStamp.version;
+process.env.VITE_APP_SHA = buildStamp.sha;
 
 /** Serves the built help pages in `vite dev`, which otherwise ignores folders in `public/`. */
 const helpPagesInDev = (): Plugin => ({
@@ -23,6 +29,19 @@ const helpPagesInDev = (): Plugin => ({
         req.url = page;
       }
       next();
+    });
+  },
+});
+
+/** Lets anyone see which release an address serves. */
+const versionFile = (): Plugin => ({
+  name: "version-file",
+  apply: "build",
+  generateBundle() {
+    this.emitFile({
+      type: "asset",
+      fileName: "version.json",
+      source: `${JSON.stringify(buildStamp)}\n`,
     });
   },
 });
@@ -96,6 +115,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     helpPagesInDev(),
     publicFiles(),
+    versionFile(),
     offlineList(path.resolve(__dirname, "dist")),
     VitePWA({
       strategies: "injectManifest",
@@ -148,6 +168,7 @@ export default defineConfig(({ mode }) => ({
     // The usual five seconds are too short for a complete game on GitHub's busy machines, where many
     // tests take 15 to 20 seconds and a slow machine twice that.
     testTimeout: 60_000,
+    sequence: { sequencer: LongestFirst },
     setupFiles: ["./test/react-global.ts", "./test/crypto-subtle.ts", "./test/setup.ts"],
     coverage: {
       provider: "v8",

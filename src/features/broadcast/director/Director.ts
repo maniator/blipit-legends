@@ -420,11 +420,11 @@ export class Director {
   }
 
   private pregameOf(event: PlayEvent): PlayScript | null {
-    const { pacing, fromStands, saved, listener } = this;
+    const { pacing, fromStands, plans, saved, listener } = this;
     if (pacing === "instant") return null;
     return attempt("introducing the teams", () => {
       const read = listener.readsLineups?.(event.before);
-      return buildPregame(event, { pacing, fromStands, read, saved });
+      return buildPregame(event, { pacing, fromStands, plans, read, saved });
     });
   }
 

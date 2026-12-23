@@ -47,7 +47,11 @@ export const buildGameStatRows = (state: State, gameId: string): GameStatRows =>
     }
   }
 
-  const pitcherRows = computePitcherGameStats(state.pitcherGameLog ?? [[], []], state.score).map(
+  const pitcherRows = computePitcherGameStats(
+    state.pitcherGameLog ?? [[], []],
+    state.score,
+    state.officialScore?.winnerId,
+  ).map(
     ({ teamIdx, result }): PitcherStatRow => ({
       gameId,
       teamId: state.teams[teamIdx],

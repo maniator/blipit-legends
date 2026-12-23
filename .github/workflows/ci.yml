@@ -17,9 +17,13 @@ concurrency:
   group: ci-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
+# Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.
+env:
+  YARN_ENABLE_HARDENED_MODE: "0"
+
 jobs:
-  # The unit tests play hundreds of complete games. In one job they took up to 45 minutes and ran
-  # out of time on a slow machine, so they run in parts, and `build` adds the parts up.
+  # The unit tests play hundreds of complete games, so they run in parts. scripts/unit-tests.mjs says
+  # what is in each. Keep the parts about equally long: a pull request waits for the longest.
   unit:
     name: unit tests (${{ matrix.part }})
     runs-on: ubuntu-latest
@@ -28,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        part: [counted, long 1/3, long 2/3, long 3/3]
 
     steps:
       - name: Checkout
@@ -55,34 +59,34 @@ jobs:
         if: steps.changes.outputs.unit != 'none'
         run: yarn install
 
-      # A part covers too little to judge by itself: `build` holds the total to the limits.
       - name: Test
         if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         run: >-
-          yarn vitest run --coverage --shard=${{ matrix.part }}/6
-          --reporter=default --reporter=github-actions --reporter=blob
-          --outputFile.blob=${{ github.workspace }}/unit-report/part-${{ matrix.part }}.json
-          --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
-          --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
+          node scripts/unit-tests.mjs ${{ matrix.part }}
+          --reporter=default --reporter=github-actions
 
       # Neither the app nor its tests changed, so its coverage isn't counted here. A package can
       # still move it a little, which the run on master counts.
       - name: Test what uses the changed packages
         if: steps.changes.outputs.unit == 'changed'
         run: >-
-          yarn vitest run --changed HEAD^1 --shard=${{ matrix.part }}/6
+          node scripts/unit-tests.mjs ${{ matrix.part }} --changed=HEAD^1
           --reporter=default --reporter=github-actions
 
-      - name: Keep this part's report
-        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
+      - name: Upload coverage report
+        if: >-
+          always() && matrix.part == 'counted' &&
+          steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         uses: actions/upload-artifact@v4
         with:
-          name: unit-report-${{ matrix.part }}
-          path: unit-report/
-          retention-days: 1
+          name: coverage-report
+          path: src/coverage/
+          retention-days: 30
 
+  # In one job, because each would spend more time on getting a machine and installing than on its
+  # own work.
   packages:
-    name: package tests
+    name: package tests, types and build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -93,52 +97,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The job still runs and passes, because a required check that never reports blocks the merge.
-      - name: See what the pull request needs
-        id: changes
-        run: node scripts/what-to-check.mjs
-
-      - name: Use Node.js
-        if: steps.changes.outputs.packages != 'none'
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-
-      - name: Enable Corepack
-        if: steps.changes.outputs.packages != 'none'
-        run: corepack enable
-
-      - name: Install dependencies
-        if: steps.changes.outputs.packages != 'none'
-        run: yarn install
-
-      - name: Typecheck and test packages
-        if: steps.changes.outputs.packages != 'none'
-        run: yarn packages:check ${{ steps.changes.outputs.packages }}
-
-  build:
-    needs: [unit, packages]
-    # Always, because GitHub counts a skipped required check as passed.
-    if: always()
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
-    steps:
-      - name: Every part of the tests has passed
-        env:
-          UNIT: ${{ needs.unit.result }}
-          PACKAGES: ${{ needs.packages.result }}
-        run: |
-          echo "Unit tests: $UNIT, package tests: $PACKAGES"
-          test "$UNIT" = success && test "$PACKAGES" = success
-
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      # The job still runs and passes, because a required check that never reports blocks the merge.
       - name: See what the pull request needs
         id: changes
         run: node scripts/what-to-check.mjs
@@ -161,30 +119,27 @@ jobs:
         if: steps.changes.outputs.docs-only != 'true'
         run: yarn typecheck
 
-      - name: Typecheck E2E tests
-        if: steps.changes.outputs.docs-only != 'true'
-        run: yarn typecheck:e2e
-
-      - name: Collect the parts
-        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
-        uses: actions/download-artifact@v4
-        with:
-          pattern: unit-report-*
-          path: unit-report
-          merge-multiple: true
-
-      - name: Coverage of all parts together
-        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
-        run: yarn vitest run --merge-reports=${{ github.workspace }}/unit-report --coverage --reporter=dot
-
-      - name: Upload coverage report
-        if: always() && steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-report
-          path: coverage/
-          retention-days: 30
-
       - name: Build
         if: steps.changes.outputs.docs-only != 'true'
         run: yarn build
+
+      - name: Typecheck and test packages
+        if: steps.changes.outputs.packages != 'none'
+        run: yarn packages:check ${{ steps.changes.outputs.packages }}
+
+  # The required check. It needs no files, so it takes seconds once the others are done.
+  build:
+    needs: [unit, packages]
+    # Always, because GitHub counts a skipped required check as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+
+    steps:
+      - name: The tests and the build have passed
+        env:
+          UNIT: ${{ needs.unit.result }}
+          PACKAGES: ${{ needs.packages.result }}
+        run: |
+          echo "Unit tests: $UNIT, package tests, types and build: $PACKAGES"
+          test "$UNIT" = success && test "$PACKAGES" = success

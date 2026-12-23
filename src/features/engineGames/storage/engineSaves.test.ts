@@ -98,6 +98,7 @@ describe("saves of games on the new engine", () => {
     const halves = await games.readHalves("game_1");
     expect(halves).not.toEqual([]);
     const file = await store.exportRxdbSave("game_1");
+    expect(JSON.parse(file).appVersion).toMatch(/^\d+\.\d+\.\d+$/);
     await store.deleteSave("game_1");
     expect(await ids()).toEqual([]);
 

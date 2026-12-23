@@ -4,6 +4,7 @@ import type {
   ImportCustomTeamsOptions,
   ImportCustomTeamsResult,
 } from "@feat/customTeams/storage/customTeamExportImport";
+import { sendEvent } from "@shared/utils/analytics";
 
 import { readFileAsText } from "@storage/saveIO";
 
@@ -75,6 +76,7 @@ export const useImportCustomTeams = ({
         }
         setPasteJson("");
         setPendingDuplicateImport(null);
+        if (result.created > 0) sendEvent("team_saved", { how: "import" });
         onSuccess(result);
       })
       .catch((err: unknown) => {
