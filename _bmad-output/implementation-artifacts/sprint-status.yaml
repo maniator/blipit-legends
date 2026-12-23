@@ -1006,8 +1006,7 @@ development_status:
     description: "Story 22.12: PR 481"
 
   22-13-search-engines-find-blipit-and-its-help:
-    status: in-progress
-    priority: P1
+    status: done
     description: "Story 22.13: PR 487"
 
   22-14-see-which-visits-come-from-search:
