@@ -9,7 +9,7 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - The engine adapter puts `steps` beside `track` on each pitch, and the same record on a steal. Neither is saved, and results don't change. The game's view, which is saved, now also has the spots where the fielders wait. Games on the engine from before are drawn as they were.
 - A throw to somebody still running to the bag no longer stops them short of it (`scriptDraft.ts`), and an infielder makes room for a home run trot only once they have arrived (`watching.ts`).
 - `regressions/sameStory.test.ts` holds the picture of three whole games against the play-by-play and the record: ball, fielders, bags, outs, errors, loose balls and runs. It was run on 21 games while building; with the recorded plays turned off, six of its eight checks fail.
-- Left: on a few long runs that end in a pickup, fielders go at 10 to 12 m/s for a moment. A runner still going when a throw beats him slides in up to 4 m from where the engine tagged him.
+- Left: on a few long runs that end in a pickup, fielders go at 10 to 12 m/s for a moment. A runner still going when a throw beats him slides in up to 4 m from where the engine tagged him. A short game review of five filmed plays found that the camera stayed on the outfielders after a dropped fly while a run scored; it now goes to the hitter. Still open from it: a bobbled grounder looks much like a clean pickup, the lead runner is not shown on it, runner and fielder overlap at a bag after some plays, and outfielders stand still for seconds once the throw is in.
 
 ## 2026-12-22 — Pants that look sewn
 
