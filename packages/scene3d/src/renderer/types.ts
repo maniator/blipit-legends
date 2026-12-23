@@ -196,6 +196,11 @@ export interface ScoreboardFeed {
   pacing?: Pacing;
   /** Whose joke commercial is read in the break before this half, if there is one. */
   commercial?: Sponsor | null;
+  /**
+   * Which of its three lines is being said, so that picture and words land together: null while the
+   * first is still to come. Left out when nobody reads it, and the screen keeps its own time.
+   */
+  commercialLine?: 0 | 1 | 2 | null;
   /** Missing until a game is on. */
   stats?: BoardStats;
 }

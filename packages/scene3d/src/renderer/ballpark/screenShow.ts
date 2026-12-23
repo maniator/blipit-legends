@@ -1,4 +1,5 @@
-import { showFor, type ShowKind } from "../../bigscreen";
+import { type Beats, showFor, type ShowKind } from "../../bigscreen";
+import type { Sponsor } from "../../timeline/commercials";
 import type { BoardStats, ScoreboardFeed } from "../types";
 import { pick, seedOf } from "./variety";
 
@@ -12,6 +13,8 @@ export type Page =
   | { kind: "break" }
   /** A cartoon race or game for the crowd, `seed` choosing which. */
   | { kind: "show"; seed: string; seconds: number }
+  /** The joke commercial, told in time with whoever reads it. */
+  | { kind: "commercial"; sponsor: Sponsor; beats: Beats }
   | { kind: "final" }
   /** Asks the home crowd for noise. */
   | { kind: "noise" }
@@ -35,6 +38,11 @@ const SHOUT_SECONDS: Record<Shout, number> = {
 const NOISE_SECONDS = 7;
 /** Seconds of score before a show, and of the show, that fit in a break. Fast games have no time. */
 const BREAKS = { realistic: { score: 5, show: 16 }, brisk: { score: 3.5, show: 8 } } as const;
+/** The screen's own time for a commercial that nobody reads aloud. */
+const UNREAD: Beats = { asks: 3, answers: 4.6, punch: 5.9 };
+/** Seconds of score before an unread one, how long the last picture stays, and the joke's place in the answer. */
+const AD = { score: 2, hold: 3.6, punch: 1.3 } as const;
+
 /** Asking for noise too often would make it mean nothing. */
 const NOISE_REST = 150;
 const NOISE_LIMIT = 4;
@@ -107,6 +115,7 @@ export const createProgramme = (): Programme => {
   let standing: { page: Page; since: number } = { page: { kind: "welcome" }, since: 0 };
   let special: { page: Page; since: number; until: number } | null = null;
   let show: { page: Page; since: number; until: number } | null = null;
+  let ad: { page: Page & { kind: "commercial" }; since: number; until: number } | null = null;
   let rested = -Infinity;
   let asked = 0;
 
@@ -123,12 +132,43 @@ export const createProgramme = (): Programme => {
     if (kind === standing.page.kind) return;
     standing = { page: { kind }, since: now };
     show = null;
-    const seed = kind === "break" ? showBefore(feed) : null;
-    const { pacing = "realistic" } = feed;
-    if (!seed || pacing === "fast" || pacing === "instant") return;
+    ad = null;
+    if (kind !== "break") return;
+    const seed = showBefore(feed);
+    const { pacing = "realistic", commercial, commercialLine } = feed;
+    if (pacing === "fast" || pacing === "instant") return;
+    if (!seed) {
+      if (!commercial || commercialLine !== undefined) return;
+      const since = now + AD.score;
+      const page = { kind: "commercial", sponsor: commercial, beats: UNREAD } as const;
+      ad = { page, since, until: since + UNREAD.punch + AD.hold };
+      return;
+    }
     const { score, show: seconds } = BREAKS[pacing];
     const since = now + score;
     show = { page: { kind: "show", seed, seconds }, since, until: since + seconds };
+  };
+
+  /** Takes the commercial's cues from the voice reading it. */
+  const listen = ({ commercial, commercialLine: line }: ScoreboardFeed, now: number): void => {
+    if (line === last?.commercialLine || line == null) return;
+    if (standing.page.kind !== "break" || !commercial) return;
+    if (line === 0) {
+      const beats = { asks: Infinity, answers: Infinity, punch: Infinity };
+      ad = {
+        page: { kind: "commercial", sponsor: commercial, beats },
+        since: now,
+        until: Infinity,
+      };
+      return;
+    }
+    if (!ad) return;
+    const t = now - ad.since;
+    const { beats } = ad.page;
+    const heard =
+      line === 1 ? { ...beats, asks: t } : { ...beats, answers: t, punch: t + AD.punch };
+    const until = line === 1 ? Infinity : now + AD.punch + AD.hold;
+    ad = { ...ad, page: { ...ad.page, beats: heard }, until };
   };
 
   return {
@@ -142,6 +182,7 @@ export const createProgramme = (): Programme => {
       if (last && pitched(last, feed)) special = null;
       const news = last && newsIn(last, feed);
       settle(feed, now);
+      listen(feed, now);
       last = feed;
       if (news?.kind === "shout") {
         special = { page: news, since: now, until: now + SHOUT_SECONDS[news.shout] };
@@ -163,7 +204,9 @@ export const createProgramme = (): Programme => {
     },
     at: (now) => {
       if (special && now < special.until) return special;
-      if (!show || standing.page.kind !== "break") return standing;
+      if (standing.page.kind !== "break") return standing;
+      if (ad && now >= ad.since && now < ad.until) return ad;
+      if (!show) return standing;
       return now >= show.since && now < show.until ? show : standing;
     },
   };

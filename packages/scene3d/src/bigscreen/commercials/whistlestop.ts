@@ -1,7 +1,7 @@
 import { clamp, pop, ramp, smooth } from "../ease";
 import { bend, blob, fill, INK, ink, lettering, oval, type Part, polygon, stroke } from "../paint";
-import type { Stage } from "../types";
-import type { Beats } from "./types";
+import type { Canvas, Commercial } from "./types";
+import { words } from "./words";
 
 /** The stand's own colors. Whistlestop is made up, and so is everybody who works there. */
 const CREAM = "#fbe9c0";
@@ -18,7 +18,7 @@ const COUNTER = 330;
 const SELLER = 156;
 const TRAY = 470;
 
-const stand = ({ g, wide, high }: Stage): void => {
+const stand = ({ g, wide, high }: Canvas): void => {
   g.fillStyle = "#f3cf83";
   g.fillRect(0, 0, wide, high);
   g.fillStyle = "#eec270";
@@ -27,7 +27,7 @@ const stand = ({ g, wide, high }: Stage): void => {
   stroke(g, "#d9a552", 5, bend([0, 262], [wide / 2, 262], [wide, 262]));
 };
 
-const counter = ({ g, wide, high }: Stage): void => {
+const counter = ({ g, wide, high }: Canvas): void => {
   g.fillStyle = INK;
   g.fillRect(0, COUNTER - 6, wide, high);
   g.fillStyle = CREAM;
@@ -177,22 +177,19 @@ const seller = (g: CanvasRenderingContext2D, { look, stern, turn, up }: Mood): v
   g.restore();
 };
 
-/** Words beside the seller, a line each. They pop in once and then stand still. */
-const words = ({ g, wide }: Stage, lines: string[], since: number, color = "#ffffff"): void =>
-  lines.forEach((line, i) =>
-    lettering(g, line, [(wide + 290) / 2, (lines.length > 1 ? 50 : 82) + i * 72], {
-      size: lines.length > 1 ? 72 : 100,
-      room: wide - 320,
-      color,
-      scale: pop(clamp(0.3 + since * 3)),
-    }),
-  );
+/** Beside the seller. */
+const place = (wide: number, color: string, size = 72) => ({
+  at: [(wide + 290) / 2, 84] as const,
+  room: wide - 320,
+  color,
+  size,
+});
 
 /**
  * "Whistlestop Hot Dogs. Mustard encouraged." "What about ketchup?" "They'll serve you. They won't
  * look at you." And they don't.
  */
-export const drawWhistlestop = (stage: Stage, time: number, beats: Beats): void => {
+export const drawWhistlestop: Commercial = (stage, time, beats) => {
   const { g, wide } = stage;
   const { asks, answers, punch } = beats;
   stand(stage);
@@ -230,8 +227,11 @@ export const drawWhistlestop = (stage: Stage, time: number, beats: Beats): void 
       color: "#d3231d",
     });
   }
-  if (time < asks) words(stage, ["MUSTARD", "ENCOURAGED"], time - 1.3, MUSTARD);
-  else if (time < answers) words(stage, ["KETCHUP?"], time - asks - 0.3);
-  else if (time < punch) words(stage, ["WE'LL", "SERVE YOU."], time - answers);
-  else words(stage, ["WE WON'T", "LOOK AT YOU."], time - punch, MUSTARD);
+  const white = place(wide, "#ffffff");
+  const yellow = place(wide, MUSTARD);
+  if (time < asks) words(stage, ["MUSTARD", "ENCOURAGED"], time - 1.3, yellow);
+  else if (time < answers)
+    words(stage, ["KETCHUP?"], time - asks - 0.3, place(wide, "#ffffff", 100));
+  else if (time < punch) words(stage, ["WE'LL", "SERVE YOU."], time - answers, white);
+  else words(stage, ["WE WON'T", "LOOK AT YOU."], time - punch, yellow);
 };

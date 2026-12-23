@@ -1,4 +1,4 @@
-import { drawShow } from "../../bigscreen";
+import { drawCommercial, drawShow } from "../../bigscreen";
 import { inkOn } from "../ink";
 import type { ScoreboardFeed, TeamLook } from "../types";
 import { shade } from "./bowl";
@@ -191,7 +191,8 @@ export const inningCell = (feed: ScoreboardFeed, team: number, n: number): strin
 };
 
 /** Pages that keep moving while they are up. */
-export const isLively = (page: Page): boolean => ["shout", "noise", "show"].includes(page.kind);
+export const isLively = (page: Page): boolean =>
+  ["shout", "noise", "show", "commercial"].includes(page.kind);
 
 export const drawPage = (g: Ink, page: Page, context: PageContext): void => {
   switch (page.kind) {
@@ -216,6 +217,8 @@ export const drawPage = (g: Ink, page: Page, context: PageContext): void => {
         colors: [primary, secondary],
       });
     }
+    case "commercial":
+      return drawCommercial(g, page.sponsor, { ...SCREEN, time: context.t, beats: page.beats });
     case "noise":
       // Counts of eight, so the words change over with the beat.
       return party(g, context, context.t % 3.2 < 1.6 ? ["MAKE SOME", "NOISE!"] : ["LOUDER!"], 2.5);

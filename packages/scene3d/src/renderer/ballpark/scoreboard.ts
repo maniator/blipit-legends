@@ -26,6 +26,10 @@ const FONT = "Inter, 'Helvetica Neue', Arial, sans-serif";
 const SCORE: Page = { kind: "break" };
 /** Pictures a second while something on the screen moves. */
 const RATE = 12;
+/** A commercial is short and seldom, so a computer can afford it smoother. */
+const AD_RATE = 24;
+/** The moment of a commercial that viewers who want less movement see. */
+const AD_STILL = 2.8;
 /** Seconds a batter's card is up before a live picture may take its place. */
 const CARD_SECONDS = 7;
 
@@ -166,10 +170,11 @@ export const createScoreboard = (options: ScoreboardOptions): Scoreboard => {
     const { page: due, since } = programme.at(now);
     // A race that does not move is no race: the score stays up instead.
     const page = still && due.kind === "show" ? SCORE : due;
-    const moving = isLively(page) && !still && Math.abs(now - drawnAt) >= 1 / RATE;
+    const rate = page.kind === "commercial" && !small ? AD_RATE : RATE;
+    const moving = isLively(page) && !still && Math.abs(now - drawnAt) >= 1 / rate;
     if (!screen.ink || !(stale || page !== drawn || moving)) return;
     const own = portrait && portrait.id === feed.stats?.batter.id ? portrait.picture : null;
-    const t = still ? 0 : now - since;
+    const t = still ? (page.kind === "commercial" ? AD_STILL : 0) : now - since;
     drawPage(screen.ink, page, { feed, teams, park: design.name, t, portrait: own });
     screen.texture.needsUpdate = true;
     drawn = page;
