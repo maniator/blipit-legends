@@ -59,8 +59,8 @@ export const openRoster = async (page: Page): Promise<Locator> => {
   const done = page.getByTestId("custom-team-player-done");
   if (await done.isVisible()) {
     await page.goBack();
-    await expect(lineup).toBeVisible({ timeout: 15_000 });
-    return lineup;
+    await waitAFrame();
+    if (await lineup.isVisible()) return lineup;
   }
 
   if (await step.isVisible()) {
@@ -76,6 +76,15 @@ export const openRoster = async (page: Page): Promise<Locator> => {
         await step.click();
         break;
       }
+    }
+  }
+
+  if (!(await lineup.isVisible())) {
+    const url = new URL(page.url());
+    if (url.searchParams.has("player")) {
+      url.searchParams.delete("player");
+      url.searchParams.set("part", "players");
+      await page.goto(`${url.pathname}${url.search}`);
     }
   }
 

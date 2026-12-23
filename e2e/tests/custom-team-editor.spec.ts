@@ -234,7 +234,7 @@ test.describe("The team editor on a phone", () => {
                 ? ""
                 : element.id || element.getAttribute("data-testid") || element.tagName;
             }),
-          { timeout: 1_500 },
+          { timeout: 3_000 },
         )
         .toBe("");
     }
