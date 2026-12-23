@@ -45,6 +45,12 @@ export const openRoster = async (page: Page): Promise<Locator> => {
   const lineup = page.getByTestId("custom-team-lineup-section");
   const step = page.getByTestId("team-step-players");
   const card = page.getByTestId("team-card-lineup");
+  const next = page.getByTestId("custom-team-next-step");
+  const done = page.getByTestId("custom-team-player-done");
+
+  // On a phone the roster is a card, and it is not there until the editor has painted.
+  const arrival = lineup.or(step).or(card).or(next).or(done);
+  await expect(arrival.first()).toBeVisible({ timeout: 15_000 });
 
   const waitAFrame = async () =>
     page.evaluate(
@@ -56,7 +62,6 @@ export const openRoster = async (page: Page): Promise<Locator> => {
 
   if (await lineup.isVisible()) return lineup;
 
-  const done = page.getByTestId("custom-team-player-done");
   if (await done.isVisible()) {
     await page.goBack();
     await waitAFrame();
@@ -68,7 +73,6 @@ export const openRoster = async (page: Page): Promise<Locator> => {
   } else if (await card.isVisible()) {
     await card.click();
   } else {
-    const next = page.getByTestId("custom-team-next-step");
     for (let i = 0; i < 3 && !(await lineup.isVisible()); i++) {
       if (await next.isVisible()) await next.click();
       await waitAFrame();
