@@ -10,7 +10,6 @@ export interface LeagueInPlay {
   name: string;
   /** Such as "Day 3 / 14" or "The final". */
   progress: string;
-  hasBeenPlayed: boolean;
 }
 
 export interface HomeLeagues {
@@ -20,12 +19,12 @@ export interface HomeLeagues {
   hasPastSeasons: boolean;
 }
 
-/** When a game of the season was last played, to its end or not, or null if none was. */
+/** When a game of the season was last played, to its end or not, or 0 if none was. */
 const lastPlayedAt = async (
   db: BallgameDb,
   { id: seasonId, currentGameDay }: SeasonRecord,
   keptTimes: ReadonlyMap<string, number>,
-): Promise<number | null> => {
+): Promise<number> => {
   // The last result is from the day being played or the one before: no need to read them all.
   const docs = await db.seasonGames
     .find({ selector: { seasonId, gameDay: { $gte: currentGameDay - 1 } } })
@@ -36,7 +35,7 @@ const lastPlayedAt = async (
       status === "completed" ? (completedAt ?? 0) : keptTimes.get(id),
     )
     .filter((time) => time !== undefined);
-  return times.length > 0 ? Math.max(...times) : null;
+  return Math.max(0, ...times);
 };
 
 /** What the home page says about the player's leagues. */
@@ -49,17 +48,16 @@ export const loadHomeLeagues = async (db: BallgameDb): Promise<HomeLeagues> => {
     active.map(async (season) => ({ season, playedAt: await lastPlayedAt(db, season, keptTimes) })),
   );
   const lastUsed = ({ season, playedAt }: (typeof found)[number]) =>
-    Math.max(season.createdAt, playedAt ?? 0);
+    Math.max(season.createdAt, playedAt);
   return {
     inPlay: found
       .sort((a, b) => lastUsed(b) - lastUsed(a))
-      .map(({ season, playedAt }) => {
+      .map(({ season }) => {
         const { day, totalDays, playoffs } = seasonProgressOf(season);
         return {
           id: season.id,
           name: season.name,
           progress: playoffs ?? `Day ${day} / ${totalDays}`,
-          hasBeenPlayed: playedAt !== null,
         };
       }),
     hasPastSeasons: seasons.length > active.length,

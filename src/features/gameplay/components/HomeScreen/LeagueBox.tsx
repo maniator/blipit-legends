@@ -4,8 +4,15 @@ import type { HomeLeagues } from "@feat/leagues/utils/homeLeagues";
 import Icon from "@shared/components/Icon";
 
 import {
+  AllLeaguesBtn,
+  FirstLeagueRowBtn,
   LeagueButtons,
   LeaguePlaceholder,
+  LeagueRowBtn,
+  LeagueRowDay,
+  LeagueRowName,
+  LeagueRows,
+  LeagueRowText,
   LeagueTeaserBox,
   LeagueTeaserSub,
   LeagueTeaserTitle,
@@ -16,13 +23,16 @@ import {
 export type LeagueBoxProps = {
   /** Undefined while they are being read. */
   leagues?: HomeLeagues;
-  /** Called with the season to continue: the one played last. */
+  /** Called with the season to go on with. */
   onContinueSeason?: (id: string) => void;
   /** Opens the leagues page, which shows every league. */
   onOpenLeagues?: () => void;
   /** Opens the setup of a new league. */
   onStartLeague?: () => void;
 };
+
+/** More of them would push the rest of the menu off a phone. */
+const ROWS = 3;
 
 /** The home page's league card: a quick way on, and a way to the leagues page. */
 const LeagueBox: React.FunctionComponent<LeagueBoxProps> = ({
@@ -42,7 +52,37 @@ const LeagueBox: React.FunctionComponent<LeagueBoxProps> = ({
 
   const { inPlay, hasPastSeasons } = leagues;
   const current = inPlay.at(0);
-  const hasSeveral = inPlay.length > 1;
+
+  if (inPlay.length > 1) {
+    // Each by its name: with several, a "Continue" doesn't say which one it goes on with.
+    return (
+      <LeagueTeaserBox data-testid="league-play-teaser">
+        <LeagueTeaserTitle>
+          <Icon name="trophy" /> Your Leagues
+        </LeagueTeaserTitle>
+        <LeagueRows>
+          {inPlay.slice(0, ROWS).map(({ id, name, progress }, i) => {
+            const RowBtn = i === 0 ? FirstLeagueRowBtn : LeagueRowBtn;
+            return (
+              <li key={id}>
+                <RowBtn onClick={() => onContinueSeason?.(id)} data-testid="home-league-row">
+                  <LeagueRowText>
+                    <LeagueRowName>{name}</LeagueRowName> <LeagueRowDay>{progress}</LeagueRowDay>
+                  </LeagueRowText>
+                  <Icon name="open" size={20} />
+                </RowBtn>
+              </li>
+            );
+          })}
+          <li>
+            <AllLeaguesBtn onClick={onOpenLeagues} data-testid="home-leagues-button">
+              View Leagues{inPlay.length > ROWS && ` · ${inPlay.length} in play`}
+            </AllLeaguesBtn>
+          </li>
+        </LeagueRows>
+      </LeagueTeaserBox>
+    );
+  }
 
   // Before the first league, the leagues page is where one starts: a second button to it says nothing.
   const isFirstVisit = !current && !hasPastSeasons;
@@ -53,9 +93,7 @@ const LeagueBox: React.FunctionComponent<LeagueBoxProps> = ({
         <Icon name="trophy" /> {current?.name ?? "League Mode"}
       </LeagueTeaserTitle>
       <LeagueTeaserSub>
-        {current
-          ? `${hasSeveral && current.hasBeenPlayed ? "Played last · " : ""}${current.progress}`
-          : "Start a league, follow the standings, and crown a champion."}
+        {current?.progress ?? "Start a league, follow the standings, and crown a champion."}
       </LeagueTeaserSub>
       <LeagueButtons>
         {current ? (
@@ -76,7 +114,7 @@ const LeagueBox: React.FunctionComponent<LeagueBoxProps> = ({
         )}
         {!isFirstVisit && (
           <SecondaryBtn onClick={onOpenLeagues} data-testid="home-leagues-button">
-            View Leagues{hasSeveral && ` · ${inPlay.length} in play`}
+            View Leagues
           </SecondaryBtn>
         )}
       </LeagueButtons>

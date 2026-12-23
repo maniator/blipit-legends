@@ -104,7 +104,7 @@ All stable test selectors added to the app:
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `export-save-button`, `delete-save-button`, `import-save-file-input`, `import-error`
 
-**Home page's league card (`/`):** `league-play-teaser`, `home-browse-leagues-button` (none in play), `home-continue-season-button` (the league played last), `home-leagues-button`
+**Home page's league card (`/`):** `league-play-teaser`, `home-browse-leagues-button` (none in play), `home-continue-season-button` (one in play), `home-league-row` (several in play), `home-leagues-button`
 
 **Leagues hub (`/leagues`):** `leagues-hub`, `hub-continue-card` (one for every league in play), `hub-continue-link`, `hub-start-new-season`, `hub-idle-leagues`, `play-next-season`, `abandoned-season`, `abandon-season-button`, `confirm-abandon-season`
 

@@ -1,6 +1,6 @@
 import { mq } from "@shared/utils/mediaQueries";
 import type * as React from "react";
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
 export const HomeContainer = styled.div`
   display: flex;
@@ -218,6 +218,58 @@ export const LeagueButtons = styled.div`
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.sm};
   margin-top: ${({ theme }) => theme.spacing.md};
+`;
+
+/** The leagues in play, when there are several, and the way to all of them. */
+export const LeagueRows = styled.ul`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.sm};
+  margin: ${({ theme }) => theme.spacing.sm} 0 0;
+  padding: 0;
+  list-style: none;
+`;
+
+const leagueRow = css`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.md};
+  width: 100%;
+  min-height: ${({ theme }) => theme.sizes.btnXxl};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.s14};
+  text-align: left;
+`;
+
+/** The league played last stands out. */
+export const FirstLeagueRowBtn = styled(PrimaryBtn)`
+  ${leagueRow}
+`;
+
+export const LeagueRowBtn = styled(SecondaryBtn)`
+  ${leagueRow}
+`;
+
+export const LeagueRowText = styled.span`
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+`;
+
+export const LeagueRowName = styled.span`
+  display: block;
+  font-size: ${({ theme }) => theme.fontSizes.body};
+  font-weight: 600;
+`;
+
+export const LeagueRowDay = styled.span`
+  display: block;
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: ${({ theme }) => theme.fontSizes.sub};
+  font-weight: 400;
+`;
+
+export const AllLeaguesBtn = styled(SecondaryBtn)`
+  width: 100%;
 `;
 
 export const Attribution = styled.p`

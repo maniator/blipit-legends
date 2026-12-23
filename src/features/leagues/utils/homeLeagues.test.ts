@@ -79,10 +79,7 @@ describe("loadHomeLeagues", () => {
       format: 1,
       body: { game: {}, app: {} },
     } as never);
-    expect((await loadHomeLeagues(db)).inPlay[0]).toMatchObject({
-      id: "Hill",
-      hasBeenPlayed: true,
-    });
+    expect((await loadHomeLeagues(db)).inPlay[0].id).toBe("Hill");
 
     await addGame("Coast", 1, null);
     writeSeasonGameProgress({
@@ -93,15 +90,12 @@ describe("loadHomeLeagues", () => {
     expect((await loadHomeLeagues(db)).inPlay[0].id).toBe("Coast");
   });
 
-  it("puts a league that just began first, but doesn't call it played", async () => {
+  it("puts a league that just began first", async () => {
     await addSeason("Coast", { currentGameDay: 1 });
     await addGame("Coast", 0, 900);
     await addSeason("Hill", { createdAt: 1000 });
     const { inPlay } = await loadHomeLeagues(db);
-    expect(inPlay.map(({ id, hasBeenPlayed }) => [id, hasBeenPlayed])).toEqual([
-      ["Hill", false],
-      ["Coast", true],
-    ]);
+    expect(inPlay.map(({ id }) => id)).toEqual(["Hill", "Coast"]);
   });
 
   it.each(["complete", "abandoned"])("knows of a season that is %s", async (status) => {
