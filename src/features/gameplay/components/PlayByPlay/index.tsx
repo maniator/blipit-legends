@@ -50,7 +50,12 @@ const EveryPitch: React.FunctionComponent = () => {
       return id !== label ? s.replaceAll(id, label) : s;
     }, entry);
 
-  if (log.length === 0) return <EmptyState>No pitches since the game was opened.</EmptyState>;
+  if (log.length === 0)
+    return (
+      <EmptyState>
+        No pitches since the game was opened. “Show plays only” has what came before.
+      </EmptyState>
+    );
   return log.map((announcement, idx) => (
     <Log key={idx} data-log-index={log.length - 1 - idx}>
       {resolveEntry(announcement)}

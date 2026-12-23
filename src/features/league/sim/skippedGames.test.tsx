@@ -174,9 +174,9 @@ describe("playing a skipped game", () => {
   it.each(["sg_1", "sg_2", "sg_3"])("ends %s exactly as if it had been watched", async (id) => {
     const setup = await buildSetup(id);
 
-    // The play-by-play is written for the screen only, so a skipped game has none.
+    // Today's engine writes the play-by-play only for a game on screen.
     const { plays, ...watched } = watch(setup);
-    expect(plays).not.toEqual([]);
+    expect(plays?.length).toBeGreaterThan(0);
     const skipped = runHeadlessGameSim({
       setup: { ...setup, seed: setup.seed! },
       pitcherRoles,

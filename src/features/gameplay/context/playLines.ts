@@ -3,7 +3,7 @@ import { generateRoster } from "@shared/utils/roster";
 
 import type { PlayLine, PlayLogEntry } from "./gameLogTypes";
 import type { State } from "./gameStateTypes";
-import type { BaseIndex, PitchEvent, PlayEvent, StealEvent } from "./playEventTypes";
+import type { PitchEvent, PlayEvent, StealEvent } from "./playEventTypes";
 
 export type { PlayLine } from "./gameLogTypes";
 
@@ -30,6 +30,9 @@ const RESULTS: Record<NonNullable<PitchEvent["result"]>, [tag: string, words: st
   sacrifice_bunt: ["SH", "lays down a sacrifice bunt"],
 };
 
+/** Results whose words already tell of an out on the bases. */
+const SAYS_OUT = new Set<PitchEvent["result"]>(["double_play", "fielders_choice", "bunt_out"]);
+
 const HITS: Record<Hit, [tag: string, words: string]> = {
   [Hit.Single]: RESULTS.single,
   [Hit.Double]: RESULTS.double,
@@ -54,9 +57,12 @@ const listed = (names: string[]): string =>
 const describePitch = (play: EventBody<PitchEvent>): [tag: string, text: string] | null => {
   const { result, moves, before, battingTeam, batterId, runs, outcome, recorded } = play;
   const batter = nameOf(before, battingTeam, batterId);
+  const outs = moves
+    .filter((m) => m.to === "out" && m.from !== "batter" && m.playerId)
+    .map((m) => nameOf(before, battingTeam, m.playerId));
   if (result === null) {
     // Nobody finished a turn at bat, but a pitch that got away can still bring in a run.
-    if (runs === 0) return null;
+    if (runs === 0) return outs.length > 0 ? ["Out", `${listed(outs)} is out on the bases`] : null;
     const scored = moves.filter((m) => m.to === "home").map((m) => m.playerId);
     const names = listed(scored.map((id) => nameOf(before, battingTeam, id)));
     return ["Run", `${names} ${scored.length > 1 ? "score" : "scores"} with ${batter} at bat`];
@@ -65,7 +71,10 @@ const describePitch = (play: EventBody<PitchEvent>): [tag: string, text: string]
   if (outcome === "intentional_walk") return ["IBB", `${batter} is walked on purpose`];
   const [tag, words] = RESULTS[result];
   const isSafe = result === "strikeout" && moves.some((m) => m.from === "batter" && m.to !== "out");
-  return [tag, `${batter} ${words}${isSafe ? ", but the ball gets away and he is safe" : ""}`];
+  const safe = isSafe ? ", but the ball gets away and he is safe" : "";
+  const also =
+    outs.length > 0 && !SAYS_OUT.has(result) ? `, and ${listed(outs)} is out on the bases` : "";
+  return [tag, `${batter} ${words}${safe}${also}`];
 };
 
 const describeSteal = ({
@@ -78,7 +87,9 @@ const describeSteal = ({
   const runner = success ? ran[0] : ran.find((move) => move.to === "out");
   if (!runner) return null;
   const name = nameOf(before, battingTeam, runner.playerId);
-  if (success) return ["SB", `${name} steals ${BASES[runner.to as BaseIndex]}`];
+  // The next base is the one he stole. He may have gone on from there when the throw got away.
+  const stolen = runner.from === "batter" ? 0 : ((runner.from + 1) as 1 | 2 | 3);
+  if (success) return ["SB", `${name} steals ${BASES[stolen]}`];
   const at = runner.outAt ?? 1;
   return ["CS", `${name} is caught stealing ${BASES[at]}`];
 };

@@ -42,6 +42,8 @@ export const Toggle = styled.button`
 `;
 
 export const Area = styled.div`
+  /* Keeps the hidden words of its lines inside, or they would lengthen the page. */
+  position: relative;
   overflow-y: auto;
   padding-right: ${({ theme }) => theme.spacing.sm};
   max-height: 300px;

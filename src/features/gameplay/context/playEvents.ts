@@ -413,6 +413,16 @@ const describe: typeof derivePlayEvent = (before, action, after, seq) => {
   }
 };
 
+/** Failing to write a line must never stop the game. */
+const tellPlay = (game: State, event: PlayEvent) => {
+  try {
+    return withPlayLines(game, [event]);
+  } catch (error) {
+    appLog.error("Could not write a line of the play-by-play:", error);
+    return { game, events: [event] };
+  }
+};
+
 /** Lifts a pure game reducer so each transition also records its typed play event. */
 export const withPlayEvents =
   (gameReducer: (state: State, action: GameAction) => State) =>
@@ -421,7 +431,7 @@ export const withPlayEvents =
     if (game === sim.game) return sim;
     const event = describe(sim.game, action, game, sim.nextSeq);
     if (!event) return { ...sim, game };
-    const told = withPlayLines(game, [event]);
+    const told = tellPlay(game, event);
     return {
       game: told.game,
       events: [...sim.events, ...told.events].slice(-PLAY_EVENT_BUFFER),

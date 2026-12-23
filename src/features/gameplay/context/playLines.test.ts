@@ -79,9 +79,21 @@ describe("play-by-play lines", () => {
     ]);
   });
 
+  it("tells of outs on the bases", () => {
+    const moves = [move({ playerId: RUN, from: 0, to: "out", outAt: 1 })];
+    expect(told(pitch({ moves }))).toMatchObject([{ text: "Bo Reed is out on the bases" }]);
+    expect(told(pitch({ result: "line_out", moves }))).toMatchObject([
+      { text: "Al Ortiz lines out, and Bo Reed is out on the bases" },
+    ]);
+  });
+
   it("names the runner of a steal, not the batter", () => {
     const runner = { playerId: RUN, from: 0 as const };
     expect(told(steal({ success: true, moves: [move({ ...runner, to: 1 })] }))).toMatchObject([
+      { tag: "SB", text: "Bo Reed steals second" },
+    ]);
+    // On to third, as the throw got away.
+    expect(told(steal({ success: true, moves: [move({ ...runner, to: 2 })] }))).toMatchObject([
       { tag: "SB", text: "Bo Reed steals second" },
     ]);
     const out = move({ ...runner, to: "out", outAt: 1 });

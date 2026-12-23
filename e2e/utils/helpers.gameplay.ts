@@ -95,6 +95,8 @@ export async function expectNoRawIdsVisible(page: Page): Promise<void> {
     expect(logText ?? "").not.toMatch(RAW_ID_PATTERN);
   }
 
+  const playsOnly = page.getByRole("button", { name: "Show plays only" });
+  if (await playsOnly.isVisible()) await playsOnly.click();
   const linesEl = page.getByTestId("play-lines");
   if (await linesEl.isVisible()) {
     const linesText = await linesEl.textContent();
