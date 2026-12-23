@@ -3,7 +3,7 @@
  */
 import { expect, type Locator, test } from "@playwright/test";
 
-import { resetAppState } from "../utils/helpers";
+import { openNewTeam, resetAppState } from "../utils/helpers";
 
 /** The drawing itself. The numbers of its clip paths count up with every drawing. */
 const drawingIn = async (logo: Locator) =>
@@ -18,9 +18,11 @@ test.describe("Team colors", () => {
     await page.getByTestId("manage-teams-create-button").click();
     await page.getByTestId("custom-team-regenerate-defaults-button").click();
     await page.getByTestId("custom-team-name-input").fill("Color Testers");
+    await page.getByTestId("team-step-look").click();
 
     await page.getByTestId("ct-color-main").getByRole("radio", { name: "Purple" }).check();
     await page.getByTestId("ct-color-accent").getByRole("radio", { name: "Yellow" }).check();
+    await page.getByTestId("look-tab-mascot").click();
     await page.getByTestId("mascot-picker-toggle").click();
     await page
       .getByTestId("mascot-picker")
@@ -30,6 +32,7 @@ test.describe("Team colors", () => {
     const purpleFox = await drawingIn(preview.locator("img"));
     expect(purpleFox).toContain("svg");
     await page.getByLabel("Wear the logo on caps and sleeves in 3D").uncheck();
+    await page.getByTestId("look-tab-jersey").click();
     const front = page.getByTestId("ct-jersey-front");
     const stripes = page.getByTestId("ct-jersey-stripes");
     await expect(front.getByRole("radio", { name: "Short name" })).toBeChecked();
@@ -44,13 +47,16 @@ test.describe("Team colors", () => {
     await page.reload();
     await expect.poll(() => drawingIn(logo), { timeout: 15_000 }).toBe(purpleFox);
     await row.getByTestId("custom-team-edit-button").click();
+    await page.getByTestId("team-card-look").click();
     const main = page.getByTestId("ct-color-main");
     await expect(main.getByRole("radio", { name: "Purple" })).toBeChecked();
+    await page.getByTestId("look-tab-mascot").click();
     await page.getByTestId("mascot-picker-toggle").click();
     await expect(
       page.getByTestId("mascot-picker").getByRole("radio", { name: "Fox", exact: true }),
     ).toBeChecked();
     await expect(page.getByTestId("logo-on-uniforms")).not.toBeChecked();
+    await page.getByTestId("look-tab-jersey").click();
     await expect(front.getByRole("radio", { name: "Big mascot" })).toBeChecked();
     await expect(stripes.getByRole("radio", { name: "Pinstripes" })).toBeChecked();
 
@@ -63,8 +69,8 @@ test.describe("Team colors", () => {
 
   test("explains an unreadable accent and keeps focus on the reset button", async ({ page }) => {
     await resetAppState(page);
-    await page.getByTestId("home-manage-teams-button").click();
-    await page.getByTestId("manage-teams-create-button").click();
+    await openNewTeam(page);
+    await page.getByTestId("team-step-look").click();
 
     const accent = page.getByTestId("ct-color-accent");
     await page.getByTestId("ct-color-main").getByRole("radio", { name: "Crimson" }).check();
@@ -86,9 +92,9 @@ test.describe("Team colors", () => {
   test("shows the uniform beside the swatches on a sideways phone", async ({ page }) => {
     await page.setViewportSize({ width: 852, height: 393 });
     await resetAppState(page);
-    await page.getByTestId("home-manage-teams-button").click();
-    await page.getByTestId("manage-teams-create-button").click();
+    await openNewTeam(page);
+    await page.getByTestId("team-step-look").click();
     await page.getByTestId("custom-team-colors-reset").scrollIntoViewIfNeeded();
-    await expect(page.getByTestId("uniform-road")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("team-stage")).toBeInViewport({ ratio: 1 });
   });
 });

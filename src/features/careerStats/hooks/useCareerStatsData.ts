@@ -17,6 +17,8 @@ import { useNavigate, useParams } from "react-router";
 
 import { getDb } from "@storage/db";
 
+import { currentPlayerNames } from "../utils/currentPlayerNames";
+
 /** Everything of one team, before any games are picked out of it. */
 interface TeamCareer extends StatLines {
   teamId: string;
@@ -28,6 +30,15 @@ const NO_CAREER: Omit<TeamCareer, "teamId"> = {
   pitching: [],
   parts: NO_PARTS,
 };
+
+const withNames = <Line extends { playerId: string; nameAtGameTime: string }>(
+  lines: Line[],
+  names: ReadonlyMap<string, string>,
+): Line[] =>
+  lines.map((line) => ({
+    ...line,
+    nameAtGameTime: names.get(line.playerId) || line.nameAtGameTime,
+  }));
 
 async function loadTeamCareer(teamId: string): Promise<TeamCareer> {
   const [lines, { gamesOf, seasons, seasonTeams }] = await Promise.all([
@@ -140,10 +151,18 @@ export function useCareerStatsData() {
     [customTeams, selectedTeamId],
   );
 
+  // As the players are called now, also in games from before a new name.
+  const { batting, pitching } = career ?? NO_CAREER;
+  const names = React.useMemo(() => currentPlayerNames(selectedCustomTeam), [selectedCustomTeam]);
+  const namedBatting = React.useMemo(() => withNames(batting, names), [batting, names]);
+  const namedPitching = React.useMemo(() => withNames(pitching, names), [pitching, names]);
+
   const noTeams = !teamsLoading && selectableTeamIds.length === 0;
 
   return {
     ...(career ?? NO_CAREER),
+    batting: namedBatting,
+    pitching: namedPitching,
     customTeams,
     dataLoading: selectedTeamId !== "" && career === null,
     noTeams,

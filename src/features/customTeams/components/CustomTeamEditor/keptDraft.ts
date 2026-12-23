@@ -24,7 +24,7 @@ export const forgetDraft = (teamId: string | undefined): void => {
  */
 export const keepDraft = (editedId: string | undefined, draft: KeptDraft): void => {
   try {
-    const state = { ...draft.state, error: "", problems: undefined };
+    const state = { ...draft.state, error: "" };
     sessionStorage.setItem(key(editedId), JSON.stringify({ ...draft, state }));
   } catch {
     forgetDraft(editedId);

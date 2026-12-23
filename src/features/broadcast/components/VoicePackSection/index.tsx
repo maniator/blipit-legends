@@ -71,19 +71,19 @@ const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
               : "Studio voices sound more natural than this device\u2019s own. Download them once and they work offline too. You can play meanwhile."}
           </Note>
           <Buttons>
-            <QuietButton type="button" onClick={download}>
-              {choice === "yes" ? "Continue download" : "Download"} ({megabytes(state.bytes)})
-            </QuietButton>
+            {(choice === "ask" || waiting) && (
+              <QuietButton type="button" onClick={decline}>
+                {waiting ? "Don\u2019t download" : "Later"}
+              </QuietButton>
+            )}
             {canWait && !waiting && (
               <QuietButton type="button" onClick={waitForWifi}>
                 When I&rsquo;m on Wi-Fi
               </QuietButton>
             )}
-            {(choice === "ask" || waiting) && (
-              <QuietButton type="button" onClick={decline}>
-                {waiting ? "Don\u2019t download" : "Not now"}
-              </QuietButton>
-            )}
+            <QuietButton type="button" onClick={download}>
+              {choice === "yes" ? "Continue download" : "Download"} ({megabytes(state.bytes)})
+            </QuietButton>
           </Buttons>
         </>
       )}
@@ -120,11 +120,11 @@ const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
         <>
           <Note role="alert">{failure(state)}</Note>
           <Buttons>
+            <QuietButton type="button" onClick={decline}>
+              Later
+            </QuietButton>
             <QuietButton type="button" onClick={download}>
               Try again
-            </QuietButton>
-            <QuietButton type="button" onClick={decline}>
-              Not now
             </QuietButton>
           </Buttons>
         </>

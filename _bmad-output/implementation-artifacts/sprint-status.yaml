@@ -1059,7 +1059,7 @@ development_status:
     description: "Story 21.15: PR 510"
 
   21-16-a-guide-for-new-teams-and-one-page-for-each-team:
-    status: in-progress
+    status: review
     priority: P1
     description: "Story 21.16: Being built"
 
@@ -1280,6 +1280,16 @@ development_status:
   24-5-tidy-the-panels-left-over-from-classic:
     status: done
     description: "Story 24.5: PR 491"
+
+  24-6-rename-a-saved-team-and-its-players:
+    status: review
+    priority: P1
+    description: "Rename a saved team and its players. Story 24.6"
+
+  24-7-one-standard-for-windows-and-buttons:
+    status: review
+    priority: P2
+    description: "One standard for windows and buttons. Story 24.7"
 
   epic-24-retrospective:
     status: optional

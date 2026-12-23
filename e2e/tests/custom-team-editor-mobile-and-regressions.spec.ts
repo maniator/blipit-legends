@@ -11,7 +11,14 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { resetAppState, startGameViaPlayBall, waitForNewGameDialog } from "../utils/helpers";
+import {
+  openPlayer,
+  openRoster,
+  openWholeNewTeam,
+  resetAppState,
+  startGameViaPlayBall,
+  waitForNewGameDialog,
+} from "../utils/helpers";
 
 // Helper: create a custom team via Manage Teams UI.
 async function createCustomTeam(page: Parameters<typeof resetAppState>[0], name: string) {
@@ -22,7 +29,9 @@ async function createCustomTeam(page: Parameters<typeof resetAppState>[0], name:
   await page.getByTestId("custom-team-regenerate-defaults-button").click();
   await page.getByTestId("custom-team-name-input").fill(name);
   await page.getByTestId("custom-team-save-button").click();
-  await expect(page.getByText(name)).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId("custom-team-list").getByText(name)).toBeVisible({
+    timeout: 5_000,
+  });
   // Return to home
   await page.getByTestId("manage-teams-back-button").click();
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
@@ -56,19 +65,18 @@ test.describe("Custom Team Editor — mobile scroll container", () => {
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 5_000 });
   });
 
-  test("save/cancel buttons are reachable (can scroll to them)", async ({ page }) => {
+  test("the way on, out and to saving always show", async ({ page }) => {
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
     await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
 
-    const saveBtn = page.getByTestId("custom-team-save-button");
     const cancelBtn = page.getByTestId("custom-team-cancel-button");
 
-    // Scroll to buttons and verify they exist in DOM
-    await saveBtn.scrollIntoViewIfNeeded();
-    await expect(saveBtn).toBeVisible({ timeout: 5_000 });
-    await cancelBtn.scrollIntoViewIfNeeded();
-    await expect(cancelBtn).toBeVisible({ timeout: 5_000 });
+    // Both stay on the screen, whatever the length of the page.
+    await expect(cancelBtn).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("custom-team-next-step")).toBeInViewport({ ratio: 1 });
+    await openRoster(page);
+    await expect(page.getByTestId("custom-team-save-button")).toBeInViewport({ ratio: 1 });
   });
 });
 
@@ -83,12 +91,8 @@ test.describe("Custom Team Editor — mobile stat row layout", () => {
   test("stat label and value are visible and non-overlapping after generate defaults", async ({
     page,
   }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await page.getByTestId("manage-teams-create-button").click();
-    await page.getByTestId("custom-team-regenerate-defaults-button").click();
-
-    await expect(page.getByTestId("custom-team-lineup-section")).toBeVisible({ timeout: 5_000 });
-    await page.getByTestId("custom-team-player-stats-toggle").first().click();
+    await openWholeNewTeam(page);
+    await openPlayer(page);
 
     // Find the first Contact label and value — they should each be visible
     const contactLabel = page

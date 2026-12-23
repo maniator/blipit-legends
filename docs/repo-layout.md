@@ -69,7 +69,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │   ├── responsive-smoke.spec.ts # Scoreboard/field/log visible & non-zero on all viewports
 │   │   ├── layout.spec.ts          # Layout pixel-diff snapshots
 │   │   ├── manage-teams-and-custom-game-flow.spec.ts  # Full Create/Edit/Delete team + start custom game
-│   │   ├── custom-team-editor.spec.ts  # Team editor form interactions (desktop), DnD drag handles
+│   │   ├── custom-team-editor.spec.ts  # Team editor: guide, team page, player screens, keyboard dragging
 │   │   ├── custom-team-editor-mobile-and-regressions.spec.ts  # Mobile team editor regressions
 │   │   ├── import-export-teams.spec.ts  # Custom teams export/import round-trips, legacy file import, tamper detection
 │   │   ├── import-save-missing-teams.spec.ts  # Save import with missing team data
@@ -192,9 +192,18 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   │   ├── TeamListItem.tsx    # Single team row (edit/delete/export buttons)
     │   │   │   └── styles.ts           # Styled components for manage teams screen
     │   │   ├── components/CustomTeamEditor/
-    │   │   │   ├── index.tsx           # Full team editor: all sections use drag-and-drop (SortablePlayerRow)
+    │   │   │   ├── index.tsx           # A guide to make a team, a page to change it, and who has focus
+    │   │   │   ├── useEditorPlace.ts   # Which part and which player is open, from the address (?part=&player=)
+    │   │   │   ├── useTeamDraft.ts     # What was typed and not saved yet, kept for the tab
+    │   │   │   ├── teamChanges.ts      # What changed on a saved team, and what stops it from being saved
+    │   │   │   ├── TeamStage.tsx       # The 3D picture, or a drawing where 3D can't run
+    │   │   │   ├── TeamCards.tsx       # A saved team's page: the way to each part
+    │   │   │   ├── LookPart.tsx        # Colors, jersey and mascot
+    │   │   │   ├── RosterSections.tsx  # Lineup, bench and pitchers, with drag-and-drop
     │   │   │   │                       #   Lineup + bench share one DndContext; pitchers have their own DndContext
-    │   │   │   ├── SortablePlayerRow.tsx   # Drag-and-drop player row using useSortable
+    │   │   │   ├── PlayerRow.tsx       # One line for each player: the handle moves them, a tap opens them
+    │   │   │   ├── PlayerScreen.tsx    # Everything about one player
+    │   │   │   ├── FillRoster.tsx      # A whole random team, or only the open spots
     │   │   │   ├── PlayerStatFields.tsx    # Shared stat sliders (contact/power/speed + pitcher stats)
     │   │   │   ├── editorState.ts      # EditorState, EditorAction, editorReducer, validateEditorState
     │   │   │   │                       #   TRANSFER_PLAYER: { fromSection, toSection, playerId, toIndex }

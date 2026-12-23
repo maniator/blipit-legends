@@ -1823,3 +1823,16 @@ The owner on 2026-12-22: "should we remove some things that were needed in class
 
 - **Done when:** The play-by-play has a line for each play, by name, also after a reload, and a button for every pitch and manager's decision. The Hit Log is gone, the umpires are folded, and player details show only for a picked batter. In 3D all of it is one closed line under the picture, and screen readers hear each play's result in both views, never before it is shown.
 - **Pull request:** [#491](https://github.com/maniator/blipit-legends/pull/491)
+
+### Story 24.6: Rename a saved team and its players
+
+Every field of a saved team was locked, so a typo in a name stayed for good. The owner on 2026-12-22 chose "Names yes, ratings stay locked".
+
+- **Done when:** A saved team's name, city and short name and its players' names can be changed, and the new names show in the career pages. Ratings stay locked. A team in a running season keeps its names until the season is over, and the page says so.
+
+### Story 24.7: One standard for windows and buttons
+
+The browser's own question boxes, and buttons that swap sides from screen to screen, made testers unsure what a tap would do.
+
+- **Done when:** `docs/windows-and-buttons.md` holds the rules shared with the studio's other games, and deleting a team or save and leaving the team editor with unsaved changes ask in the game's own window, which follows them.
+- **Left:** The leagues pages and the question before the oldest save is replaced still use the browser's box.

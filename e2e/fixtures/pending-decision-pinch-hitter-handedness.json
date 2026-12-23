@@ -29,62 +29,16 @@
         "playLog": [],
         "strikeoutLog": [],
         "outLog": [],
-        "rosterBench": [
-          [
-            "vis_ph1",
-            "vis_ph2"
-          ],
-          []
-        ],
-        "rosterPitchers": [
-          [
-            "vis_p0"
-          ],
-          [
-            "loc_p0"
-          ]
-        ],
-        "activePitcherIdx": [
-          0,
-          0
-        ],
+        "rosterBench": [["vis_ph1", "vis_ph2"], []],
+        "rosterPitchers": [["vis_p0"], ["loc_p0"]],
+        "activePitcherIdx": [0, 0],
         "lineupPositions": [
-          [
-            "CF",
-            "RF",
-            "SS",
-            "1B",
-            "2B",
-            "3B",
-            "LF",
-            "C",
-            "DH"
-          ],
-          [
-            "C",
-            "1B",
-            "2B",
-            "3B",
-            "SS",
-            "LF",
-            "CF",
-            "RF",
-            "DH"
-          ]
+          ["CF", "RF", "SS", "1B", "2B", "3B", "LF", "C", "DH"],
+          ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"]
         ],
-        "pitcherBattersFaced": [
-          18,
-          0
-        ],
-        "substitutedOut": [
-          [],
-          []
-        ],
-        "baseRunnerIds": [
-          null,
-          "vis_b0",
-          null
-        ],
+        "pitcherBattersFaced": [18, 0],
+        "substitutedOut": [[], []],
+        "baseRunnerIds": [null, "vis_b0", null],
         "resolvedMods": [
           {
             "vis_ph1": {
@@ -107,19 +61,9 @@
           {}
         ],
         "inning": 7,
-        "score": [
-          2,
-          3
-        ],
-        "teams": [
-          "Visitors",
-          "Locals"
-        ],
-        "baseLayout": [
-          0,
-          1,
-          0
-        ],
+        "score": [2, 3],
+        "teams": ["Visitors", "Locals"],
+        "baseLayout": [0, 1, 0],
         "outs": 1,
         "strikes": 0,
         "balls": 0,
@@ -150,27 +94,10 @@
           "currentBatterMatchupDeltaPct": -4
         },
         "pitchKey": 42,
-        "batterIndex": [
-          2,
-          0
-        ],
+        "batterIndex": [2, 0],
         "inningRuns": [
-          [
-            0,
-            0,
-            2,
-            0,
-            0,
-            0
-          ],
-          [
-            0,
-            1,
-            0,
-            2,
-            0,
-            0
-          ]
+          [0, 0, 2, 0, 0, 0],
+          [0, 1, 0, 2, 0, 0]
         ],
         "playerOverrides": [
           {
@@ -280,17 +207,7 @@
             "vis_b7",
             "vis_b8"
           ],
-          [
-            "loc_b0",
-            "loc_b1",
-            "loc_b2",
-            "loc_b3",
-            "loc_b4",
-            "loc_b5",
-            "loc_b6",
-            "loc_b7",
-            "loc_b8"
-          ]
+          ["loc_b0", "loc_b1", "loc_b2", "loc_b3", "loc_b4", "loc_b5", "loc_b6", "loc_b7", "loc_b8"]
         ],
         "handednessByTeam": [
           {

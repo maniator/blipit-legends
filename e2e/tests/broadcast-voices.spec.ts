@@ -299,19 +299,19 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     expect(download.requested).toEqual([...STUDIO_FILES]);
   });
 
-  test("\u201cNot now\u201d is remembered, and settings still offer the voices", async ({
+  test("\u201cLater\u201d is remembered, and settings still offer the voices", async ({
     page,
     context,
   }) => {
     const download = await serveStudioVoices(context);
     await open3DNewGame(page);
-    await pressIn(page.getByTestId("broadcast-voices"), "Not now");
+    await pressIn(page.getByTestId("broadcast-voices"), "Later");
     await playBall(page);
     await hearMore(page, 1);
     await expect(page.getByTestId("voice-question")).toHaveCount(0);
     const panel = await openSettings(page);
     await expect(panel.getByRole("button", { name: /^Download \(/ })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Not now" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Later" })).toHaveCount(0);
     await goToNewGame(page);
     await playBall(page);
     await hearMore(page, 1);

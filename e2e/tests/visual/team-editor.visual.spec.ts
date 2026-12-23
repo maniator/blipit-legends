@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import {
   disableAnimations,
@@ -8,7 +8,7 @@ import {
 } from "../../utils/helpers";
 
 /** Shared snapshot diff tolerance for all visual snapshots in this file. */
-const TEAM_EDITOR_SNAPSHOT_OPTIONS = { maxDiffPixelRatio: 0.05 } as const;
+const TEAM_EDITOR_SNAPSHOT_OPTIONS = { maxDiffPixelRatio: 0.05, timeout: 20_000 } as const;
 
 /**
  * File-level beforeEach: mock Date.now() to a fixed timestamp so that
@@ -57,6 +57,12 @@ const TEAM_SAVE_NAVIGATION_TIMEOUT = 15_000;
 //     the device-level viewports for other tests.
 //   • Saves modal: desktop + iphone-15 only (sufficient coverage of the row layout).
 
+/** The editor's picture has the players in 3D, which take a while without a graphics card. */
+const waitForPlayers = (page: Page) =>
+  expect(page.locator('[data-testid="uniform-model"][data-ready="true"]')).toBeVisible({
+    timeout: 60_000,
+  });
+
 /** Helper: navigate to Manage Teams, click Create, click Generate Defaults, and
  *  fill in a deterministic team name. Returns once the name input is stable. */
 async function openCreateEditorWithName(page: Parameters<typeof resetAppState>[0], name: string) {
@@ -76,7 +82,9 @@ async function createAndSaveTeam(
 ): Promise<void> {
   await openCreateEditorWithName(page, name);
   await page.getByTestId("custom-team-save-button").click();
-  await expect(page.getByText(name)).toBeVisible({ timeout: TEAM_SAVE_NAVIGATION_TIMEOUT });
+  await expect(page.getByTestId("custom-team-list").getByText(name)).toBeVisible({
+    timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
+  });
   await page.getByTestId("manage-teams-back-button").click();
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 }
@@ -116,9 +124,11 @@ test.describe("Visual — Stage 2B: Manage Teams screen", () => {
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Snapshot City Sox");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText("Snapshot City Sox")).toBeVisible({
-        timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
-      });
+      await expect(page.getByTestId("custom-team-list").getByText("Snapshot City Sox")).toBeVisible(
+        {
+          timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
+        },
+      );
 
       await expect(page.getByTestId("manage-teams-screen")).toHaveScreenshot(
         "manage-teams-screen-with-team.png",
@@ -164,6 +174,7 @@ test.describe("Visual — Stage 2B: Create Team editor, mobile portrait", () => 
 
       // Snapshot just the editor shell element to keep the screenshot stable
       // regardless of what is behind the semi-transparent overlay.
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-editor-mobile-portrait.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -213,6 +224,7 @@ test.describe("Visual — Stage 2B: Create Team editor, narrow landscape", () =>
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
 
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-editor-narrow-landscape.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -243,19 +255,17 @@ test.describe("Visual — Stage 2B: Edit Team editor, mobile portrait", () => {
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Visual Edit Team");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText("Visual Edit Team")).toBeVisible({
+      await expect(page.getByTestId("custom-team-list").getByText("Visual Edit Team")).toBeVisible({
         timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
       });
 
       // Open edit mode for the saved team.
       await page.getByTestId("custom-team-edit-button").first().click();
-      await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
-
-      // Name should be pre-filled.
-      await expect(page.getByTestId("custom-team-name-input")).toHaveValue("Visual Edit Team");
+      await expect(page.getByTestId("team-card-name")).toContainText("Visual Edit Team");
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
 
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "edit-team-editor-mobile-portrait.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -298,6 +308,7 @@ test.describe("Visual — Create Team editor, desktop", () => {
       expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-desktop-empty.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -335,6 +346,7 @@ test.describe("Visual — Create Team editor, desktop", () => {
       expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "create-team-desktop-filled.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -503,6 +515,7 @@ test.describe("Visual — /teams/new URL route", () => {
       await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "teams-new-route-editor.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,
@@ -524,7 +537,7 @@ test.describe("Visual — /teams/new URL route", () => {
       await page.getByTestId("custom-team-regenerate-defaults-button").click();
       await page.getByTestId("custom-team-name-input").fill("Route Edit Team");
       await page.getByTestId("custom-team-save-button").click();
-      await expect(page.getByText("Route Edit Team")).toBeVisible({
+      await expect(page.getByTestId("custom-team-list").getByText("Route Edit Team")).toBeVisible({
         timeout: TEAM_SAVE_NAVIGATION_TIMEOUT,
       });
 
@@ -532,9 +545,10 @@ test.describe("Visual — /teams/new URL route", () => {
       await page.getByTestId("custom-team-edit-button").first().click();
       await expect(page).toHaveURL(/\/teams\/.+\/edit/);
       await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
-      await expect(page.getByTestId("custom-team-name-input")).toHaveValue("Route Edit Team");
+      await expect(page.getByTestId("team-card-name")).toContainText("Route Edit Team");
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
       await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
         "teams-id-edit-route-editor.png",
         TEAM_EDITOR_SNAPSHOT_OPTIONS,

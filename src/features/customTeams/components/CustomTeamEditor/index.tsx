@@ -1,47 +1,69 @@
 import * as React from "react";
 
-import { closestCenter, DndContext } from "@dnd-kit/core";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
 import { problemText } from "@feat/space/problemText";
+import ConfirmWindow from "@shared/components/ConfirmWindow";
+import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
+import { useMediaQuery } from "@shared/hooks/useMediaQuery";
 import { sendEvent } from "@shared/utils/analytics";
-import { teamColorsOf } from "@shared/utils/teamColors";
+import { mq } from "@shared/utils/mediaQueries";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 
-import { generateTeamId } from "@storage/generateId";
 import type { TeamWithRoster } from "@storage/types";
 
+import { makeBlankBatter, makeBlankPitcher } from "./blankPlayers";
+import type { EditorPlayer, EditorProblem, RosterSection } from "./editorState";
 import {
-  editorReducer,
-  type EditorState,
   editorStateToCreateInput,
-  initEditorState,
-  listEditorProblems,
-  numberSharedWith,
+  listTeamInfoProblems,
+  numbersForNew,
+  openPositions,
 } from "./editorState";
 import { ErrorText } from "./ErrorText";
-import { forgetDraft, keepDraft, readDraft } from "./keptDraft";
-import { BenchFormSection, LineupFormSection, PitchersSection } from "./RosterSections";
+import { FillRoster, WholeTeam } from "./FillRoster";
+import { LookPart } from "./LookPart";
+import { PlayerIndex } from "./PlayerIndex";
+import { openButtonId } from "./PlayerRow";
+import { PlayerScreen } from "./PlayerScreen";
+import { RosterSections, sectionHeadingId } from "./RosterSections";
+import { StepNav } from "./StepNav";
 import {
+  BackLink,
   ButtonRow,
   CancelBtn,
   EditorContainer,
+  EditorKicker,
   EditorTitle,
   ErrorMsg,
-  FieldHint,
   GenerateBtn,
   KeptNote,
   SaveBar,
+  SaveBarHint,
   SaveBtn,
 } from "./styles";
-import { TeamColorsSection } from "./TeamColorsSection";
+import { TeamCards } from "./TeamCards";
+import { changesTo, problemsOf, updatesFor } from "./teamChanges";
 import { TeamInfoSection } from "./TeamInfoSection";
-import { TeamJerseySection } from "./TeamJerseySection";
-import { TeamLogoSection } from "./TeamLogoSection";
-import { useEditorDragHandlers } from "./useEditorDragHandlers";
+import { TeamStage } from "./TeamStage";
+import type { EditorPart, EditorPlace, EditorStep } from "./useEditorPlace";
+import { STEPS, useEditorPlace } from "./useEditorPlace";
 import type { PendingPlayerImport } from "./useImportPlayerFile";
 import { useImportPlayerFile } from "./useImportPlayerFile";
+import { useKeptMascot } from "./useKeptMascot";
 import { usePlayerExport } from "./usePlayerExport";
+import { usePlayerLooks } from "./usePlayerLooks";
+import { useTeamDraft } from "./useTeamDraft";
+import {
+  Main,
+  Picture,
+  PlayerNav,
+  PlayerNavButton,
+  Side,
+  SrOnly,
+  TitleRow,
+  Workspace,
+} from "./workspaceStyles";
 
 type Props = {
   /** Existing team to edit. Undefined means create-new mode. */
@@ -52,21 +74,21 @@ type Props = {
   onCancel: () => void;
 };
 
+const TITLE_ID = "team-editor-title";
+const ERRORS_ID = "team-editor-errors";
+const SECTIONS: readonly RosterSection[] = ["lineup", "bench", "pitchers"];
+
 const saveErrorText = (error: unknown): string => {
   if (error instanceof CustomTeamLockedError)
-    return "This team is in an active season, so its roster can't change. To change only its colors, logo or jersey, reopen the team and pick them again.";
+    return "This team is in an active season, so its names and roster can't change until the season ends. To save only its colors, logo or jersey, first change the names and players back, or press Cancel and pick just those again.";
   return problemText(error, "Save failed.");
 };
 
-const rosterText = ({ lineup, bench, pitchers }: EditorState): string =>
-  JSON.stringify([lineup, bench, pitchers]);
-
-const draftText = (state: EditorState): string => {
-  const { name, abbreviation, city, colors, mascot, logoOnUniforms, jersey } = state;
-  return JSON.stringify([
-    [name, abbreviation, city, colors, mascot, logoOnUniforms, jersey],
-    rosterText(state),
-  ]);
+const titleOf = (part: EditorPart, team: TeamWithRoster | undefined): string => {
+  if (part === "team") return team?.name ?? "";
+  if (part === "look") return "Colors, jersey and mascot";
+  if (part === "players") return "Players";
+  return team ? "Name and city" : "Name your team";
 };
 
 const CustomTeamEditor: React.FunctionComponent<Props> = ({
@@ -75,77 +97,186 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   onTeamChanged,
   onCancel,
 }) => {
-  const [kept, setKept] = React.useState(() => readDraft(team?.id, team?.updatedAt));
-  const [savedState] = React.useState(() => initEditorState(team));
-  const [state, dispatch] = React.useReducer(editorReducer, kept?.state ?? savedState);
+  const isNew = !team;
+  const {
+    teamId,
+    state: draft,
+    savedState,
+    dispatch,
+    isChanged,
+    wasKept,
+    startOver,
+    setSavedAt,
+    isSaved,
+    forget,
+  } = useTeamDraft(team);
+  const state = useKeptMascot(teamId, draft, team && savedState);
   const { createTeam, updateTeam, teams: allTeams } = useCustomTeams();
-  const errorRef = React.useRef<HTMLDivElement>(null);
+  const isDesktop = useMediaQuery(mq.desktop);
+  const looks = usePlayerLooks(teamId, state);
+  const place = useEditorPlace(isNew ? "name" : "team");
+  const { part, go } = place;
 
-  // A new team gets its id up front, because its automatic colors come from it.
-  const [newTeamId] = React.useState(() => kept?.teamId ?? generateTeamId());
-  const teamId = team?.id ?? newTeamId;
-  const editedId = team?.id;
-  // An import saves its player at once, and with it a new date.
-  const [savedAt, setSavedAt] = React.useState(team?.updatedAt);
-
-  // Saving updates the team before this closes, which must not bring the draft back.
-  const isSaved = React.useRef(false);
-  React.useEffect(() => {
-    if (isSaved.current) return;
-    // Looks at the content, so that opening a team, or undoing a change, keeps nothing.
-    if (draftText(state) === draftText(savedState)) forgetDraft(editedId);
-    else keepDraft(editedId, { teamId, savedAt, state });
-  }, [state, savedState, editedId, teamId, savedAt]);
-
-  const startOver = () => {
-    dispatch({ type: "RESET", state: savedState });
-    setKept(null);
-  };
-
-  const isEditMode = !!team;
-  const existingPlayerIds = React.useMemo(
-    () =>
-      new Set([
-        ...savedState.lineup.map((p) => p.id),
-        ...savedState.bench.map((p) => p.id),
-        ...savedState.pitchers.map((p) => p.id),
-      ]),
-    [savedState],
+  // ── Who is open ─────────────────────────────────────────────────────────────
+  const everyone = SECTIONS.flatMap((section) =>
+    (state[section] as EditorPlayer[]).map((player, index) => ({ player, section, index })),
   );
+  const at = everyone.findIndex(({ player }) => player.id === place.playerId);
+  // The address may name somebody who was removed since.
+  const open = everyone[at];
+  const openId = open?.player.id;
+  const layout = open ? "player" : part;
+  // Where there is room, a saved team's page has the lists on it.
+  const rosterPart = isNew || !isDesktop ? "players" : "team";
 
+  // ── Where focus goes ────────────────────────────────────────────────────────
+  /** Set right before a change of place. "" leaves focus alone. */
+  const focusNext = React.useRef<string | undefined>(undefined);
+  const lastOpen = React.useRef(openId);
+  const lastPlace = React.useRef(`${part} ${openId}`);
+  React.useEffect(() => {
+    const now = `${part} ${openId}`;
+    if (now === lastPlace.current) return;
+    lastPlace.current = now;
+    const cameFrom = lastOpen.current;
+    lastOpen.current = openId;
+    const wanted = focusNext.current;
+    focusNext.current = undefined;
+    if (wanted === "") return;
+    const row = !openId && cameFrom ? document.getElementById(openButtonId(cameFrom)) : null;
+    const target = wanted ? document.getElementById(wanted) : row;
+    (target ?? document.getElementById(TITLE_ID))?.focus();
+  }, [part, openId]);
+
+  // The page before is gone, and focus with it.
+  React.useEffect(() => document.getElementById(TITLE_ID)?.focus(), []);
+
+  const isLost = place.playerId !== undefined && !open;
+  React.useEffect(() => {
+    if (isLost) go({ part }, { replace: true });
+  }, [isLost, go, part]);
+
+  /** Read out by screen readers. */
+  const [said, setSaid] = React.useState("");
+
+  const goTo = (next: EditorPlace, focus?: string, options?: { replace?: boolean }) => {
+    if (next.part === part && next.playerId === openId) {
+      document.getElementById(focus ?? TITLE_ID)?.focus();
+      return;
+    }
+    focusNext.current = focus;
+    go(next, options);
+  };
+  const openPlayer = (playerId: string) => goTo({ part: open ? part : rosterPart, playerId });
+  const openNeighbor = (by: 1 | -1) =>
+    goTo({ part, playerId: everyone[at + by].player.id }, "", { replace: true });
+
+  /** Whoever was just added by hand, to offer another one. */
+  const [addedId, setAddedId] = React.useState("");
   const savedNumbers = React.useMemo(
     () => (team ? teamShirtNumbers(team) : NO_SHIRT_NUMBERS),
     [team],
   );
-  const { lineup, bench, pitchers } = state;
-  const sharedNumbers = React.useMemo(
-    () =>
-      new Map(
-        [...lineup, ...bench, ...pitchers].flatMap((player) => {
-          const other = numberSharedWith({ lineup, bench, pitchers }, player);
-          return other ? [[player.id, other.name.trim()] as const] : [];
-        }),
-      ),
-    [lineup, bench, pitchers],
-  );
+  const addPlayer = (section: RosterSection) => {
+    const player =
+      section === "pitchers"
+        ? makeBlankPitcher(state.pitchers.some(({ position }) => position === "SP") ? "RP" : "SP")
+        : makeBlankBatter(section === "lineup" ? openPositions(state.lineup)[0] : undefined);
+    const jerseyNumber = numbersForNew(state, [player], savedNumbers).get(player.id);
+    dispatch({ type: "ADD_PLAYER", section, player: { ...player, jerseyNumber } });
+    setAddedId(player.id);
+    openPlayer(player.id);
+  };
 
-  const lineupFileRef = React.useRef<HTMLInputElement>(null);
-  const benchFileRef = React.useRef<HTMLInputElement>(null);
-  const pitchersFileRef = React.useRef<HTMLInputElement>(null);
+  // ── What stops the team from being saved ────────────────────────────────────
+  /** Problems show once the user tried to save, and go away as they are fixed. */
+  const [tried, setTried] = React.useState(false);
+  const changes = isNew ? undefined : changesTo(teamId, state, savedState);
+  const takenNames = React.useMemo(
+    () => new Set(allTeams.filter(({ id }) => id !== teamId).map(({ name }) => name.toLowerCase())),
+    [allTeams, teamId],
+  );
+  const problems = problemsOf(state, changes, takenNames);
+  /** The last step has the button that saves, so it lists everything. */
+  const belongsHere = ({ part: where, playerId }: EditorProblem) =>
+    openId ? playerId === openId : !isNew || part === "players" || where === part;
+  const shownProblems = tried ? problems.filter(belongsHere) : [];
+  const faulty = new Set(tried ? problems.flatMap(({ playerId }) => playerId ?? []) : []);
+  const openProblem = ({ part: where, playerId, field, list }: EditorProblem) =>
+    playerId
+      ? openPlayer(playerId)
+      : goTo(
+          { part: where === "players" ? rosterPart : where },
+          field ?? sectionHeadingId(list ?? "lineup"),
+        );
+
+  /** Counts failed saves, so that focus goes to the reasons each time. */
+  const [failures, setFailures] = React.useState(0);
+  React.useEffect(() => {
+    if (failures > 0) document.getElementById(ERRORS_ID)?.focus();
+  }, [failures]);
+  const { error } = state;
+  React.useEffect(() => {
+    if (error) document.getElementById(ERRORS_ID)?.focus();
+  }, [error]);
+
+  const [isSaving, setIsSaving] = React.useState(false);
+  const save = async () => {
+    // A second tap would save the team again, or bring its draft back.
+    if (isSaved.current) return;
+    if (problems.length > 0) {
+      setTried(true);
+      dispatch({ type: "SET_ERROR", error: "" });
+      setFailures((n) => n + 1);
+      return;
+    }
+    isSaved.current = true;
+    setIsSaving(true);
+    try {
+      // Players in drafts of earlier versions get new ids now, so the look they were shown with goes along.
+      const withLook = <T extends EditorPlayer>(player: T): T => ({
+        ...player,
+        look: player.look ?? looks.get(player.id),
+      });
+      const looked = {
+        ...state,
+        lineup: state.lineup.map(withLook),
+        bench: state.bench.map(withLook),
+        pitchers: state.pitchers.map(withLook),
+      };
+      const id = changes
+        ? teamId
+        : await createTeam(editorStateToCreateInput(looked), { id: teamId });
+      if (changes) await updateTeam(teamId, updatesFor(looked, changes));
+      forget();
+      sendEvent("team_saved", { how: isNew ? "new" : "edit" });
+      onSave(id);
+    } catch (e) {
+      isSaved.current = false;
+      setIsSaving(false);
+      dispatch({ type: "SET_ERROR", error: saveErrorText(e) });
+      setFailures((n) => n + 1);
+    }
+  };
+
+  const [askingToLeave, setAskingToLeave] = React.useState(false);
+  const leave = () => {
+    forget();
+    onCancel();
+  };
+
+  // ── Players from files ──────────────────────────────────────────────────────
   const [pendingPlayerImport, setPendingPlayerImport] = React.useState<PendingPlayerImport | null>(
     null,
   );
-
-  const handleExportPlayer = usePlayerExport();
-
   const handleTeamSaved = React.useCallback(
     (updatedAt: string) => {
       setSavedAt(updatedAt);
       onTeamChanged?.();
     },
-    [onTeamChanged],
+    [onTeamChanged, setSavedAt],
   );
-  const handleImportPlayerFile = useImportPlayerFile({
+  const importPlayerFile = useImportPlayerFile({
     teamId: team?.id,
     allTeams,
     lineup: state.lineup,
@@ -155,90 +286,82 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     setPendingPlayerImport,
     onTeamSaved: handleTeamSaved,
   });
+  const exportPlayer = usePlayerExport();
 
-  // Pre-bind per-section handlers; useMemo caches the curried function return values.
-  const handleImportLineupFile = React.useMemo(
-    () => handleImportPlayerFile("lineup"),
-    [handleImportPlayerFile],
-  );
-  const handleImportBenchFile = React.useMemo(
-    () => handleImportPlayerFile("bench"),
-    [handleImportPlayerFile],
-  );
-  const handleImportPitchersFile = React.useMemo(
-    () => handleImportPlayerFile("pitchers"),
-    [handleImportPlayerFile],
+  const existingPlayerIds = React.useMemo(
+    () => new Set(SECTIONS.flatMap((section) => savedState[section].map(({ id }) => id))),
+    [savedState],
   );
 
-  const { sensors, handleLineupBenchDragEnd, handlePitchersDragEnd } = useEditorDragHandlers({
-    lineup: state.lineup,
-    bench: state.bench,
-    pitchers: state.pitchers,
-    dispatch,
-  });
-
-  const handleSave = async () => {
-    const saved = savedState;
-    const shown = teamColorsOf({ id: teamId, colors: state.colors });
-    const before = teamColorsOf({ id: teamId, colors: saved.colors });
-    const colorsChanged = shown.primary !== before.primary || shown.secondary !== before.secondary;
-    const logoChanged =
-      state.mascot !== saved.mascot || state.logoOnUniforms !== saved.logoOnUniforms;
-    const { jersey } = state;
-    const jerseyChanged =
-      jersey?.front !== saved.jersey?.front || jersey?.stripes !== saved.jersey?.stripes;
-    // Compared by content, so an edit that was undone doesn't count. Adding a player always does:
-    // removing an imported one again still has to reach the database.
-    const rosterChanged = state.playerAdded || rosterText(state) !== rosterText(saved);
-    // Saving looks alone leaves the roster out. A team in an active season, or an imported one
-    // with roster problems, can then still change its colors, logo and jersey.
-    const onlyLooks =
-      isEditMode && (colorsChanged || logoChanged || jerseyChanged) && !rosterChanged;
-    const problems = onlyLooks ? [] : listEditorProblems(state);
-    if (problems.length > 0) {
-      dispatch({ type: "SET_ERROR", error: problems[0], problems });
-      setTimeout(() => {
-        errorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        errorRef.current?.focus();
-      }, 0);
-      return;
-    }
-    isSaved.current = true;
-    try {
-      const input = editorStateToCreateInput(state);
-      if (team) {
-        await updateTeam(team.id, {
-          ...(colorsChanged && { colors: input.colors }),
-          ...(logoChanged && { logo: input.logo ?? null }),
-          ...(jerseyChanged && { jersey: input.jersey ?? null }),
-          ...(!onlyLooks && { roster: input.roster }),
-        });
-        forgetDraft(editedId);
-        sendEvent("team_saved", { how: "edit" });
-        onSave(team.id);
-      } else {
-        const id = await createTeam(input, { id: newTeamId });
-        forgetDraft(editedId);
-        sendEvent("team_saved", { how: "new" });
-        onSave(id);
-      }
-    } catch (e) {
-      isSaved.current = false;
-      dispatch({ type: "SET_ERROR", error: saveErrorText(e) });
-      setTimeout(() => {
-        errorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        errorRef.current?.focus();
-      }, 0);
-    }
-  };
-
-  const problemCount = state.problems?.length ?? 0;
+  // ── What is on the page ─────────────────────────────────────────────────────
+  const step = STEPS.findIndex((one) => one === part);
+  const nextStep = isNew && !open ? STEPS[step + 1] : undefined;
+  const hasRosterHere = layout === "players" || (layout === "team" && isDesktop);
+  // On the way back from a player, focus returns to their row by itself.
+  const backTo = open ? rosterPart : "team";
+  const showsBack = Boolean(open) || (!isNew && part !== "team");
+  const canAddAnother =
+    open?.player.id === addedId && !(open.section === "lineup" && state.lineup.length >= 9);
+  const unfinished = new Set<EditorStep>(
+    // The name comes first, so later steps are the ones it is missing from.
+    listTeamInfoProblems(state).length > 0 ? ["name"] : [],
+  );
+  const title = open ? open.player.name.trim() || "New player" : titleOf(part, team);
 
   return (
     <EditorContainer>
-      <EditorTitle>{team ? "Edit Team" : "Create Team"}</EditorTitle>
+      <SrOnly role="status" data-testid="team-editor-said">
+        {said}
+      </SrOnly>
+      {showsBack && (
+        <BackLink
+          type="button"
+          onClick={() => goTo({ part: backTo })}
+          data-testid="team-editor-back"
+        >
+          ← {backTo === "players" ? "Players" : team?.name}
+        </BackLink>
+      )}
+      {isNew && !open && part !== "team" && (
+        <StepNav step={part} unfinished={unfinished} onOpen={(next) => goTo({ part: next })} />
+      )}
+      <TitleRow>
+        <div>
+          <EditorKicker>{isNew ? "Create Team" : "Edit Team"}</EditorKicker>
+          <EditorTitle id={TITLE_ID} tabIndex={-1}>
+            {title}
+          </EditorTitle>
+        </div>
+        {open && (
+          <PlayerNav>
+            <SrOnly role="status">
+              {title}, {at + 1} of {everyone.length}
+            </SrOnly>
+            {([-1, 1] as const).map((by) => {
+              const neighbor = everyone[at + by]?.player;
+              const word = by < 0 ? "Previous" : "Next";
+              return (
+                <PlayerNavButton
+                  key={by}
+                  type="button"
+                  aria-disabled={!neighbor}
+                  aria-label={
+                    neighbor
+                      ? `${word} player: ${neighbor.name.trim() || "New player"}`
+                      : `${word} player`
+                  }
+                  onClick={() => neighbor && openNeighbor(by)}
+                  data-testid={by < 0 ? "previous-player" : "next-player"}
+                >
+                  {by < 0 ? "‹" : "›"}
+                </PlayerNavButton>
+              );
+            })}
+          </PlayerNav>
+        )}
+      </TitleRow>
 
-      {kept?.state === state && (
+      {wasKept && !open && (
         <KeptNote role="status" data-testid="custom-team-kept-draft">
           <span>We kept the changes you hadn’t saved.</span>
           <GenerateBtn
@@ -251,106 +374,184 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
         </KeptNote>
       )}
 
-      <TeamInfoSection state={state} isEditMode={isEditMode} dispatch={dispatch} />
-      <TeamColorsSection
-        teamId={teamId}
-        generatedColors={team?.autogen ? team.colors : undefined}
-        state={state}
-        dispatch={dispatch}
-      />
-      <TeamJerseySection teamId={teamId} state={state} dispatch={dispatch} />
-      <TeamLogoSection teamId={teamId} state={state} dispatch={dispatch} />
-
-      {state.error && (
+      {(error || shownProblems.length > 0) && (
         <ErrorMsg
-          ref={errorRef}
-          role="alert"
+          id={ERRORS_ID}
+          role={error ? "alert" : "group"}
+          aria-label={error ? undefined : "What to fix"}
           tabIndex={-1}
           data-testid="custom-team-editor-error-summary"
         >
-          <ErrorText state={state} />
+          <ErrorText error={error} problems={shownProblems} onOpen={openProblem} />
         </ErrorMsg>
       )}
 
-      <div data-testid="lineup-bench-dnd-container">
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleLineupBenchDragEnd}
-        >
-          <LineupFormSection
-            lineup={state.lineup}
-            existingPlayerIds={existingPlayerIds}
+      <Workspace $layout={layout}>
+        <Picture $layout={layout}>
+          <TeamStage
+            teamId={teamId}
+            state={state}
+            player={open?.player}
+            looks={looks}
             savedNumbers={savedNumbers}
-            sharedNumbers={sharedNumbers}
-            pendingPlayerImport={pendingPlayerImport}
-            dispatch={dispatch}
-            setPendingPlayerImport={setPendingPlayerImport}
-            lineupFileRef={lineupFileRef}
-            onImportFile={handleImportLineupFile}
-            handleExportPlayer={handleExportPlayer}
           />
-          <BenchFormSection
-            bench={state.bench}
-            existingPlayerIds={existingPlayerIds}
-            savedNumbers={savedNumbers}
-            sharedNumbers={sharedNumbers}
-            pendingPlayerImport={pendingPlayerImport}
-            dispatch={dispatch}
-            setPendingPlayerImport={setPendingPlayerImport}
-            benchFileRef={benchFileRef}
-            onImportFile={handleImportBenchFile}
-            handleExportPlayer={handleExportPlayer}
-          />
-        </DndContext>
-      </div>
-      <PitchersSection
-        pitchers={state.pitchers}
-        existingPlayerIds={existingPlayerIds}
-        savedNumbers={savedNumbers}
-        sharedNumbers={sharedNumbers}
-        pendingPlayerImport={pendingPlayerImport}
-        dispatch={dispatch}
-        setPendingPlayerImport={setPendingPlayerImport}
-        pitchersFileRef={pitchersFileRef}
-        onImportFile={handleImportPitchersFile}
-        handleExportPlayer={handleExportPlayer}
-        sensors={sensors}
-        handlePitchersDragEnd={handlePitchersDragEnd}
-      />
+        </Picture>
+        <Side>
+          {open && isDesktop && (
+            <PlayerIndex
+              state={state}
+              savedNumbers={savedNumbers}
+              openId={open.player.id}
+              onOpenPlayer={(playerId) => goTo({ part, playerId }, "", { replace: true })}
+            />
+          )}
+          {layout === "team" && (
+            <TeamCards
+              teamId={teamId}
+              state={state}
+              withRoster={!isDesktop}
+              onOpen={(next, list) => goTo({ part: next }, list && sectionHeadingId(list))}
+            />
+          )}
+          {layout === "players" && (
+            <FillRoster state={state} savedNumbers={savedNumbers} dispatch={dispatch} />
+          )}
+        </Side>
+        <Main>
+          {layout === "name" && (
+            <>
+              <TeamInfoSection
+                state={state}
+                isEditMode={!isNew}
+                tried={tried}
+                isNameTaken={
+                  problems.some(({ field }) => field === "ct-name") && !!state.name.trim()
+                }
+                dispatch={dispatch}
+              />
+              {isNew && <WholeTeam state={state} takenNames={takenNames} dispatch={dispatch} />}
+            </>
+          )}
+          {layout === "look" && (
+            <LookPart
+              teamId={teamId}
+              generatedColors={team?.autogen ? team.colors : undefined}
+              state={state}
+              dispatch={dispatch}
+            />
+          )}
+          {hasRosterHere && (
+            <RosterSections
+              state={state}
+              savedNumbers={savedNumbers}
+              faulty={faulty}
+              pendingPlayerImport={pendingPlayerImport}
+              dispatch={dispatch}
+              setPendingPlayerImport={setPendingPlayerImport}
+              onImportFile={importPlayerFile}
+              onOpenPlayer={openPlayer}
+              onAddPlayer={addPlayer}
+            />
+          )}
+          {open && (
+            <PlayerScreen
+              key={open.player.id}
+              state={state}
+              section={open.section}
+              index={open.index}
+              isExistingPlayer={existingPlayerIds.has(open.player.id)}
+              savedNumber={savedNumbers.get(open.player.id)}
+              tried={tried}
+              dispatch={dispatch}
+              onExport={exportPlayer}
+              onSay={setSaid}
+              onRemoved={() =>
+                goTo({ part: rosterPart }, sectionHeadingId(open.section), { replace: true })
+              }
+            />
+          )}
+        </Main>
+      </Workspace>
 
       <SaveBar>
-        {state.error && (
-          <ErrorMsg
-            role="presentation"
-            aria-hidden="true"
-            data-testid="custom-team-save-error-hint"
-          >
-            {state.error}
-            {problemCount > 1 && ` And ${problemCount - 1} more, listed above.`}
-          </ErrorMsg>
+        {isNew && !open && part === "players" && (
+          <SaveBarHint data-testid="custom-team-lock-warning">
+            <Icon name="warning" /> Saving locks players’ main ratings.
+          </SaveBarHint>
         )}
-        {!isEditMode && (
-          <FieldHint data-testid="custom-team-lock-warning">
-            After saving, names, the city and players’ main ratings can’t change.
-          </FieldHint>
-        )}
-        <ButtonRow>
-          <SaveBtn type="button" onClick={handleSave} data-testid="custom-team-save-button">
-            Save Team
-          </SaveBtn>
-          <CancelBtn
-            type="button"
-            onClick={() => {
-              forgetDraft(editedId);
-              onCancel();
-            }}
-            data-testid="custom-team-cancel-button"
-          >
-            Cancel
-          </CancelBtn>
+        <ButtonRow $toEnd={Boolean(open) && !canAddAnother}>
+          {isNew && !open && step > 0 && (
+            <CancelBtn
+              type="button"
+              onClick={() => goTo({ part: STEPS[step - 1] })}
+              data-testid="custom-team-previous-step"
+            >
+              Back
+            </CancelBtn>
+          )}
+          {!open && !(isNew && step > 0) && (
+            <CancelBtn
+              type="button"
+              onClick={() => (isChanged ? setAskingToLeave(true) : leave())}
+              data-testid="custom-team-cancel-button"
+            >
+              Cancel
+            </CancelBtn>
+          )}
+          {canAddAnother && (
+            <CancelBtn
+              type="button"
+              onClick={() => addPlayer(open.section)}
+              data-testid="custom-team-add-another"
+            >
+              Add another
+            </CancelBtn>
+          )}
+          {/* A new team can be saved from any step as soon as it is complete. */}
+          {(!nextStep || problems.length === 0) && !open && (
+            <SaveBtn
+              type="button"
+              $quiet={Boolean(nextStep)}
+              aria-disabled={isSaving}
+              onClick={() => void save()}
+              data-testid="custom-team-save-button"
+            >
+              {isSaving ? "Saving…" : "Save Team"}
+            </SaveBtn>
+          )}
+          {nextStep && (
+            <SaveBtn
+              type="button"
+              onClick={() => goTo({ part: nextStep })}
+              data-testid="custom-team-next-step"
+            >
+              Next
+            </SaveBtn>
+          )}
+          {open && (
+            <SaveBtn
+              type="button"
+              onClick={() => goTo({ part: rosterPart })}
+              data-testid="custom-team-player-done"
+            >
+              Done
+            </SaveBtn>
+          )}
         </ButtonRow>
       </SaveBar>
+      {askingToLeave && (
+        <ConfirmWindow
+          title={team ? "Discard your changes?" : "Discard this team?"}
+          goAhead="Discard"
+          wayOut="Keep editing"
+          onClose={() => setAskingToLeave(false)}
+          onGoAhead={leave}
+        >
+          {team
+            ? "What you changed since the last save is lost. Players you imported stay on the team."
+            : "It isn’t saved yet, so everything you entered is lost."}
+        </ConfirmWindow>
+      )}
     </EditorContainer>
   );
 };

@@ -1,23 +1,22 @@
 import styled from "styled-components";
 
+/** As large as whatever it is put in. */
 export const ModelFrame = styled.div`
   position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 5 / 4;
-  max-width: 560px;
-  margin: 0 auto;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
-  background: ${({ theme }) => theme.colors.bgSurface};
+  background: ${({ theme }) => theme.colors.fieldGrass};
   border-radius: ${({ theme }) => theme.radii.lg};
   cursor: grab;
   /* Sideways drags turn the players; up and down still scrolls the page. */
   touch-action: pan-y;
 `;
 
-export const CanvasHolder = styled.div`
+export const CanvasHolder = styled.div<{ $shown: boolean }>`
   position: absolute;
   inset: 0;
+  visibility: ${({ $shown }) => ($shown ? "visible" : "hidden")};
 
   & > canvas {
     display: block;
@@ -26,45 +25,64 @@ export const CanvasHolder = styled.div`
   }
 `;
 
-export const ModelNote = styled.p`
-  position: relative;
+export const StandIn = styled.div`
+  position: absolute;
+  inset: 0;
   display: grid;
-  justify-items: center;
+  place-items: center;
+`;
+
+/** At the foot of the picture, so that it doesn't cover the drawing. */
+export const ModelNote = styled.p`
+  position: absolute;
+  bottom: ${({ theme }) => theme.spacing.sm};
+  left: 50%;
+  display: flex;
+  align-items: center;
   gap: ${({ theme }) => theme.spacing.md};
+  width: max-content;
+  max-width: calc(100% - ${({ theme }) => theme.spacing.lg});
   margin: 0;
-  padding: ${({ theme }) => theme.spacing.md};
-  text-align: center;
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.md};
+  transform: translateX(-50%);
   color: ${({ theme }) => theme.colors.textPrimary};
+  background: ${({ theme }) => theme.colors.bgSurface};
+  border-radius: ${({ theme }) => theme.radii.lg};
   font-size: ${({ theme }) => theme.fontSizes.base};
 `;
 
-/** Names the uniforms, each under its player. */
-export const Captions = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  max-width: 480px;
-  margin: ${({ theme }) => theme.spacing.xs} auto 0;
-  text-align: center;
-`;
-
-export const Caption = styled.span`
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-`;
-
-export const TurnLabel = styled.label`
+/** At both edges, where the buttons cover nobody. */
+export const TurnButtons = styled.div`
+  position: absolute;
+  inset: 0 ${({ theme }) => theme.spacing.sm};
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: ${({ theme }) => theme.spacing.md};
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: ${({ theme }) => theme.fontSizes.md};
+  justify-content: space-between;
+  pointer-events: none;
+
+  > button {
+    pointer-events: auto;
+  }
 `;
 
-export const TurnSlider = styled.input`
-  flex: 0 1 220px;
-  min-width: 0;
-  accent-color: ${({ theme }) => theme.colors.accentPrimary};
+export const TurnButton = styled.button`
+  display: grid;
+  place-items: center;
+  width: ${({ theme }) => theme.sizes.btnLg};
   height: ${({ theme }) => theme.sizes.btnLg};
+  color: ${({ theme }) => theme.colors.textPrimary};
+  background: ${({ theme }) => theme.colors.bgSurface};
+  border: 1px solid ${({ theme }) => theme.colors.borderForm};
+  border-radius: ${({ theme }) => theme.radii.full};
+  font-size: ${({ theme }) => theme.fontSizes.lg};
+  cursor: pointer;
+
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.textSecondaryLink};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
 `;

@@ -210,9 +210,9 @@ test.describe("Routing — teams sub-routes", () => {
 
       // Editor must load with the team name populated (not empty).
       await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 15_000 });
-      const nameInput = page.getByTestId("custom-team-name-input");
-      await expect(nameInput).toBeVisible({ timeout: 10_000 });
-      await expect(nameInput).not.toHaveValue("");
+      await expect(page.getByTestId("team-card-name")).toContainText("Deep Link Team", {
+        timeout: 10_000,
+      });
     },
   );
 
