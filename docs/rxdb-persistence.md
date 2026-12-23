@@ -29,7 +29,7 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 1. **Bump `version`** in the collection's `RxJsonSchema` (e.g. `version: 1` → `version: 2`).
 2. **Add a migration strategy** for the new version in the `migrationStrategies` object passed to `addCollections`. The strategy must be a pure function that accepts an old document and returns a valid new document — it must **never throw**.
 3. **Write defensive strategies** — always handle missing or `undefined` fields with a fallback value (`?? default`). Never assume the old document is complete.
-4. **Test the upgrade path** — add a unit test that creates a real DB at the old schema version, inserts a legacy document, closes the DB, reopens it with the new code, and asserts all fields survive migration intact. See `teams schema migration: v0 → v1` in `src/features/customTeams/storage/schemaV1.test.ts` for the pattern.
+4. **Test the upgrade path** — add a unit test that creates a real DB at the old schema version, inserts a legacy document, closes the DB, reopens it with the new code, and asserts all fields survive migration intact. Keep feature migration tests beside the schema, and add old-data compatibility coverage in `src/test/safetyNet/` when the database recording format changes.
 5. **Record the database as it is today**, before the change, so the new version is tested against it from then on: its steps are at the top of `e2e/tests/record-database.spec.ts`, which also writes the recording's test. The tests in `src/test/safetyNet/` open each recording and check that each row, team, save, standing and career stat reads the same. Never replace an old recording.
 6. **Never change a schema's `properties` or `required` at the same version** — doing so changes the schema hash and causes RxDB to throw DB6 for every existing user. If the change is purely descriptive (adding `title`/`description` annotations) and `additionalProperties: true` is set, it is still a hash change.
 
@@ -64,13 +64,13 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 
 Before bumping the `rxdb` version in `package.json`:
 
-1. Recount collections in `src/storage/db.ts` and any that are opened later (there are none today). Total must be ≤ the new RxDB version's `NON_PREMIUM_COLLECTION_LIMIT` (16 in 17.0.0-beta.7, of which the app uses 13; find it via `node_modules/rxdb/dist/esm/plugins/utils/utils-premium.js`).
+1. Recount the collections in `COLLECTION_CONFIGS` in `src/storage/db.ts` and any that are opened later (there are none today). Total must be ≤ the new RxDB version's `NON_PREMIUM_COLLECTION_LIMIT` (16 in 17.0.0-beta.7; the app currently registers 13).
 2. The cap is enforced at runtime in `node_modules/rxdb/dist/esm/rx-collection.js` (`COL23` error) regardless of dev-mode plugin presence; switching storage adapters does NOT bypass it. The cap is also process-wide (a global `OPEN_COLLECTIONS` Set), so a second `RxDatabase` does not help.
 3. If the new cap would be exceeded, mitigations (in order of preference): fold collections together, make seldom-used collections lazy-open with `close()` on unmount, only as a last resort consider RxDB Premium (`setPremiumFlag()`).
 
 ### Collections
 
-All 13 are registered in `src/storage/db.ts`. Each schema lives with its feature, in `src/features/*/storage/`. The number is the RxDB schema version; the `schemaVersion` field inside a document is a separate number.
+The current 13 collections are registered in `COLLECTION_CONFIGS` in `src/storage/db.ts`. Each schema lives with its feature, in `src/features/*/storage/`. The number below is the RxDB schema version; the `schemaVersion` field inside a document is a separate number.
 
 | Collection          | Purpose                                                                                                                                                                                                                                                                                                                                                         | Schema version |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |

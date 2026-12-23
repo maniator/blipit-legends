@@ -44,8 +44,8 @@ const TEAM_SAVE_NAVIGATION_TIMEOUT = 15_000;
 //
 // These snapshots cover new Stage 2B surfaces:
 //   1. Manage Teams screen (desktop baseline)
-//   2. Create Team editor — Team Info section, mobile portrait
-//   3. Create Team editor — Team Info section, narrow phone landscape
+//   2. Create Team editor — Name step, mobile portrait
+//   3. Create Team editor — Name step, narrow phone landscape
 //   4. Edit Team editor — mobile portrait
 //   5. Saves modal with a custom-team saved game row (human-readable names)
 //
@@ -146,12 +146,12 @@ test.describe("Visual — Stage 2B: Create Team editor, mobile portrait", () => 
   });
 
   /**
-   * Team Info section visible/usable on mobile portrait.
+   * Name step visible and usable on mobile portrait.
    * Restricted to iphone-15 (393×659) — one narrow-phone representative.
    * Confirms name, abbreviation, and city fields are present and non-overlapping.
    */
   test(
-    "create team — Team Info section visible on mobile portrait (iphone-15)",
+    "create team — Name step visible on mobile portrait (iphone-15)",
     { tag: "@iphone-15-only" },
     async ({ page }) => {
       await page.getByTestId("home-manage-teams-button").click();
@@ -169,7 +169,7 @@ test.describe("Visual — Stage 2B: Create Team editor, mobile portrait", () => 
         timeout: 3_000,
       });
 
-      // Scroll to the top of the editor shell so Team Info section is in view.
+      // Scroll to the top of the editor shell so the Name step is in view.
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
 
       // Snapshot just the editor shell element to keep the screenshot stable
@@ -199,7 +199,7 @@ test.describe("Visual — Stage 2B: Create Team editor, narrow landscape", () =>
 
   /**
    * Narrow phone landscape (731×412 ≈ Pixel 8a landscape).
-   * At this width the TeamInfoSecondRow must stack Abbrev and City in a
+   * At this width the Name step must stack Abbrev and City in a
    * single column — NOT two columns which would overlap at narrow heights.
    */
   test(
@@ -276,7 +276,7 @@ test.describe("Visual — Stage 2B: Edit Team editor, mobile portrait", () => {
 
 // ─── 5. Create Team editor — desktop (empty + filled states) ─────────────────
 //
-// Covers the Team Info two-column layout (Abbrev 150px + City) that was
+// Covers the Name step's two-column layout (Abbrev 150px + City) that was
 // previously broken on desktop due to an undersized first grid column.
 // Desktop-only: one stable baseline is sufficient to catch layout regressions;
 // mobile portrait is already covered in the section above.
@@ -287,39 +287,34 @@ test.describe("Visual — Create Team editor, desktop", () => {
   });
 
   /**
-   * Empty form state: editor is open but no defaults have been generated yet.
-   * Verifies Team Info row (Name / Abbrev + City) renders without overlap
+   * Empty Name step: the editor is open but no defaults have been generated yet.
+   * Verifies the Name row (Name / Abbrev + City) renders without overlap
    * before any user input.
    */
-  test(
-    "create team — empty form state, Team Info layout (desktop)",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      await page.getByTestId("home-manage-teams-button").click();
-      await page.getByTestId("manage-teams-create-button").click();
-      await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
+  test("create team — empty Name step (desktop)", { tag: "@desktop-only" }, async ({ page }) => {
+    await page.getByTestId("home-manage-teams-button").click();
+    await page.getByTestId("manage-teams-create-button").click();
+    await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
 
-      // Non-visual assertion: Abbrev and City inputs must not overlap.
-      const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
-      const cityBox = await page.getByTestId("custom-team-city-input").boundingBox();
-      expect(abbrevBox).not.toBeNull();
-      expect(cityBox).not.toBeNull();
-      // In two-column layout the City box left edge must be to the right of the Abbrev box.
-      expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
+    // Non-visual assertion: Abbrev and City inputs must not overlap.
+    const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
+    const cityBox = await page.getByTestId("custom-team-city-input").boundingBox();
+    expect(abbrevBox).not.toBeNull();
+    expect(cityBox).not.toBeNull();
+    // In two-column layout the City box left edge must be to the right of the Abbrev box.
+    expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
 
-      await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
-      await waitForPlayers(page);
-      await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
-        "create-team-desktop-empty.png",
-        TEAM_EDITOR_SNAPSHOT_OPTIONS,
-      );
-    },
-  );
+    await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+    await waitForPlayers(page);
+    await expect(page.getByTestId("manage-teams-editor-shell")).toHaveScreenshot(
+      "create-team-desktop-empty.png",
+      TEAM_EDITOR_SNAPSHOT_OPTIONS,
+    );
+  });
 
   /**
-   * Filled / generated state: Team Info populated + a generated roster.
-   * Verifies the Abbrev (150 px) + City side-by-side row and the generated
-   * player cards (lineup + bench + pitchers) render cleanly on desktop.
+   * Generated Name step: fields are populated before the user moves to Look and Players.
+   * Verifies the Abbrev (150 px) + City side-by-side row renders cleanly on desktop.
    */
   test(
     "create team — filled state after Generate Defaults (desktop)",
@@ -436,7 +431,7 @@ test.describe("Visual — Stage 2B: saves modal with custom-team game rows", () 
 
 // ─── 7. Starting pitcher selector in Exhibition Setup page ───────────────────
 //
-// Captures the pitcher-selection UI that appears in the New Game dialog when
+// Captures the pitcher-selection UI that appears on Exhibition Setup when
 // a user starts a managed custom-team game. Desktop-only since this UI element
 // renders identically across viewport sizes.
 test.describe("Visual — Starting pitcher selector in Exhibition Setup page", () => {
@@ -457,7 +452,7 @@ test.describe("Visual — Starting pitcher selector in Exhibition Setup page", (
       await createAndSaveTeam(page, "Pitcher Test Home");
       await createAndSaveTeam(page, "Pitcher Test Away");
 
-      // Open the New Game dialog.
+      // Open the Exhibition Setup page.
       await page.getByTestId("home-new-game-button").click();
       await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
 
@@ -474,7 +469,7 @@ test.describe("Visual — Starting pitcher selector in Exhibition Setup page", (
       // The starting pitcher selector should appear.
       await expect(page.getByTestId("starting-pitcher-select")).toBeVisible({ timeout: 3_000 });
 
-      // Snapshot the New Game dialog with the pitcher selector visible.
+      // Snapshot Exhibition Setup with the pitcher selector visible.
       // Mask the seed input since it shows a random value on every page load.
       await expect(page.getByTestId("exhibition-setup-page")).toHaveScreenshot(
         "new-game-dialog-with-pitcher-selector.png",

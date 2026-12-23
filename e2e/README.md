@@ -12,7 +12,7 @@ Run `yarn build` before running E2E tests — tests serve the **production build
 ### Commands
 
 ```bash
-# Build + run all tests headlessly (all 8 browser/viewport projects)
+# Build + run all tests headlessly (8 normal projects; screenshots and database recording are opt-in)
 yarn test:e2e
 
 # Open Playwright UI mode — interactive step-through, traces, time-travel debugger
@@ -44,15 +44,10 @@ Traces are captured on the first retry of a failed test (CI) and on any failure 
 retries are configured locally. Screenshots are captured on all failures. Videos are
 retained for failed tests locally, and recorded only on the first retry in CI.
 
-```bash
-# Open the HTML report with inline traces and screenshots
-npx playwright show-report
-```
-
-Or open `playwright-report/index.html` in your browser after a run.
-
-On CI, `playwright-report/` and `test-results/` are uploaded as workflow artifacts when
-any job fails. Download them from the GitHub Actions summary page.
+Local runs write a line report plus JSON at `playwright-report/report.json`.
+CI shards write blob reports, and the merge job produces the HTML
+`playwright-report-merged` artifact. Raw `test-results/` are uploaded by a failed shard.
+Download reports from the GitHub Actions summary page.
 
 ## Updating visual snapshots
 
@@ -61,8 +56,9 @@ After an intentional UI change that alters the baseline screenshots, trigger the
 Snapshots" → Run workflow → select branch). The workflow runs inside the same
 Playwright container as CI, regenerates all PNGs, and commits them back to the branch.
 
-**Never run `yarn test:e2e:update-snapshots` locally and commit the result** — local OS
-fonts and rendering differ from the CI container and cause false-diff failures.
+Run `yarn test:e2e:update-snapshots` only inside the
+`mcr.microsoft.com/playwright:v1.58.2-noble` container. The script refuses a normal host
+run because local fonts and rendering differ from CI.
 
 The workflow targets the `e2e/tests/visual/` directory and `e2e/tests/layout.spec.ts`.
 
@@ -117,7 +113,7 @@ inside `e2e/tests/visual/` or a new subdirectory.
 | `determinism.spec.ts`                               | Same seed → identical play-by-play (desktop Chromium only)                                           |
 | `save-load.spec.ts`                                 | Save, load, autoplay resumes after load, export roundtrip                                            |
 | `import.spec.ts`                                    | Import save from fixture file and load                                                               |
-| `modals.spec.ts`                                    | New Game dialog, Saves modal open/close, import form, delete                                         |
+| `modals.spec.ts`                                    | Exhibition Setup flow, Saves modal open/close, import form, delete                                   |
 | `manager-mode.spec.ts`                              | Manager Mode toggle, strategy selector, decision panel action                                        |
 | `notifications.spec.ts`                             | Notification permission + decision panel trigger (Chromium only)                                     |
 | `responsive-smoke.spec.ts`                          | Layout visible and non-zero on all 6 viewport projects                                               |
@@ -132,28 +128,32 @@ inside `e2e/tests/visual/` or a new subdirectory.
 | `starting-pitcher-selection.spec.ts`                | Custom-game starting pitcher selector                                                                |
 | `substitution.spec.ts`                              | Pinch hitter substitution flow                                                                       |
 | `qa-regression.spec.ts`                             | Miscellaneous QA regression tests                                                                    |
-| `visual/home-and-dialogs.visual.spec.ts`            | Home screen, New Game dialog, How to Play modal                                                      |
+| `visual/home-and-dialogs.visual.spec.ts`            | Home screen, Exhibition Setup page, Help modal                                                       |
 | `visual/game-ui.visual.spec.ts`                     | Scoreboard, team tab bar, player stats panel, saves modal                                            |
 | `visual/team-editor.visual.spec.ts`                 | Manage Teams, Create/Edit Team editors, pitcher selector                                             |
 | `visual/manager-decision.visual.spec.ts`            | Manager decision panel, pinch hitter dropdown                                                        |
 | `visual/teams-import-export.visual.spec.ts`         | Teams import/export UI snapshots                                                                     |
 
+This table is a selective architecture index. The source of truth for active specs and project
+routing is `e2e/tests/` plus `playwright.config.ts`.
+
 ### Fixtures (`e2e/fixtures/`)
 
-Pre-crafted save files for tests that need a specific game state immediately:
+Pre-crafted core save and team files for tests that need a specific state immediately. Other
+fixtures cover career stats, metrics, full squads, handedness and QA regressions.
 
 | Fixture                                    | State                                                                               |
 | ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `sample-save.json`                         | Inning 2, no pending decision                                                       |
-| `pending-decision.json`                    | Inning 4, defensive_shift pending                                                   |
-| `pending-decision-pinch-hitter.json`       | Inning 7, pinch_hitter pending with candidates (default teams)                      |
+| `sample-save.json`                         | Inning 2, Visitors vs Locals, custom-team bundle, no pending decision               |
+| `pending-decision.json`                    | Inning 4, defensive_shift pending, custom-team bundle                               |
+| `pending-decision-pinch-hitter.json`       | Inning 7, pinch_hitter pending with candidates                                      |
 | `pending-decision-pinch-hitter-teams.json` | Inning 7, pinch_hitter pending with custom teams + player sigs                      |
-| `mid-game-with-rbi.json`                   | Inning 5, 3–2 score with RBI entries                                                |
+| `mid-game-with-rbi.json`                   | Inning 5, Visitors vs Locals, 3–2 score with RBI entries and custom-team bundle     |
 | `finished-game.json`                       | Completed game, FINAL banner                                                        |
 | `legacy-teams-no-fingerprints.json`        | Pre-v2 teams export bundle (no player fingerprints) — used for migration regression |
 
 Use `loadFixture(page, "filename.json")` to load a fixture in a test. The helper
-navigates to `/`, opens the Saves modal, imports the file, and waits for the game state
+navigates to `/`, opens the `/saves` page, imports the file, and waits for the game state
 to restore — all in one call, typically under 15 s.
 
 ### Browser / viewport matrix
@@ -169,9 +169,15 @@ to restore — all in one call, typically under 15 s.
 | `pixel-7`           | Chromium (Pixel 7)         | 412×839  | all except `determinism.spec.ts` |
 | `pixel-5`           | Chromium (Pixel 5)         | 393×727  | all except `determinism.spec.ts` |
 
-The device projects also leave out the 3D specs, which set their own viewports.
+The device projects also leave out the 3D specs, which set their own viewports. The
+`testIgnore` and `grepInvert` lists in `playwright.config.ts` are authoritative because the
+desktop, tablet, phone and browser-specific exclusions differ.
 
-## Helpers (`e2e/utils/helpers.ts`)
+## Helpers (`e2e/utils/helpers*.ts`)
+
+`helpers.ts` is a barrel. The implementations live in focused `helpers.core.ts`,
+`helpers.saves.ts`, `helpers.teams.ts`, `helpers.broadcast.ts`, `helpers.network.ts` and
+`helpers.voices.ts` files.
 
 | Helper                                  | Purpose                                                                   |
 | --------------------------------------- | ------------------------------------------------------------------------- |
@@ -192,17 +198,17 @@ The device projects also leave out the 3D specs, which set their own viewports.
 
 All stable test selectors used across the suite:
 
-**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`
+**Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-help-button`, `home-report-link`, `home-studio-link`
 
-**Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`
+**Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `export-save-button`, `delete-save-button`, `import-save-file-input`, `import-error`, `slot-date`
 
 **Help (`/help/`, a static site):** use roles and names, not test ids. In the game: `instructions-modal`, `instructions-frame` (use `page.frameLocator`), `instructions-close-button`; unknown pages: `help-not-found`
 
-**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `custom-team-edit-button`, `custom-team-delete-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`, `export-all-teams-button`, `export-team-button`, `import-teams-file-input`, `import-teams-success`, `import-teams-error`, `teams-duplicate-banner`, `teams-duplicate-confirm-button`, `teams-duplicate-cancel-button`
+**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo`, `custom-team-edit-button`, `custom-team-delete-button`, `team-saved-message`, `team-saved-play-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`, `export-all-teams-button`, `export-team-button`, `import-teams-file-input`, `import-teams-success`, `import-teams-error`, `teams-duplicate-banner`, `teams-duplicate-confirm-button`, `teams-duplicate-cancel-button`
 
-**Custom Team Editor:** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-step-name`, `team-step-look`, `team-step-players`, `custom-team-next-step`, `custom-team-previous-step`, `team-card-look`, `team-card-lineup`, `team-card-bench`, `team-card-pitchers`, `team-card-name`, `team-editor-back`, `team-stage`, `look-tab-colors`, `look-tab-jersey`, `look-tab-mascot`, `custom-team-fill-roster-button`, `custom-team-lock-warning`, `custom-team-open-player` (one for each player), `custom-team-player-screen`, `custom-team-player-name-input`, `custom-team-position-taken`, `custom-team-swap-positions`, `custom-team-remove-player-button`, `custom-team-player-done`, `custom-team-add-another`, `team-editor-said` (what screen readers are told), `previous-player`, `next-player`, `locked-contact` and the other locked ratings, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-reset`, `mascot-search`, `uniform-home`, `uniform-road`, `uniform-model`
+**Custom Team Editor:** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-kept-draft`, `custom-team-start-over-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-place-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `export-player-button`, `import-lineup-player-input`, `import-bench-player-input`, `import-pitchers-player-input`, `player-import-lineup-duplicate-banner`, `player-import-lineup-confirm-button`, `player-import-bench-duplicate-banner`, `player-import-bench-confirm-button`, `player-import-pitchers-duplicate-banner`, `player-import-pitchers-confirm-button`, `lineup-bench-dnd-container`, `team-step-name`, `team-step-look`, `team-step-players`, `custom-team-next-step`, `custom-team-previous-step`, `team-card-look`, `team-card-lineup`, `team-card-bench`, `team-card-pitchers`, `team-card-name`, `team-editor-back`, `team-stage`, `look-tab-colors`, `look-tab-jersey`, `look-tab-mascot`, `custom-team-fill-roster-button`, `custom-team-undo-generate-button`, `custom-team-lock-warning`, `custom-team-open-player` (one for each player), `custom-team-player-screen`, `custom-team-player-name-input`, `custom-team-position-taken`, `custom-team-swap-positions`, `custom-team-remove-player-button`, `custom-team-player-done`, `custom-team-add-another`, `team-editor-said` (what screen readers are told), `previous-player`, `next-player`, `locked-contact` and the other locked ratings, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-reset`, `mascot-search`, `uniform-home`, `uniform-road`, `uniform-model`
 
 **In-game controls:** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `import-save-textarea`, `import-save-button`, `back-to-home-button`
 
@@ -233,7 +239,7 @@ All previously skipped tests have been enabled.
 **Previously skipped test now enabled:**
 
 - **`manager decision panel appears and action can be taken`** (was in `manager-mode.spec.ts`) —
-  unskipped by selecting a managed team (`managedTeam: "0"`) in the New Game dialog config.
+  unskipped by selecting a managed team (`managedTeam: "0"`) in the Exhibition Setup config.
   `handleStart` in `GameInner` calls `setManagerMode(true)` when a team is managed, so manager
   mode is active from the very first pitch. The previous approach (pre-setting `managerMode` in
   localStorage) was unreliable because `handleStart` explicitly overrides manager mode based on

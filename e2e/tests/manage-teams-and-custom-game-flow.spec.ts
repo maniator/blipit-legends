@@ -226,7 +226,7 @@ test.describe("Resume Current Game — gating and navigation", () => {
   });
 });
 
-test.describe("New Game dialog — custom team picker", () => {
+test.describe("Exhibition Setup — custom team picker", () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
@@ -357,7 +357,7 @@ test.describe("New Game dialog — custom team picker", () => {
     await page.getByRole("button", { name: /go to manage teams/i }).click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
-    // The New Game dialog's backdrop must be gone — buttons must be actionable.
+    // The setup page must be gone — buttons must be actionable.
     // Verify both the Create button and Back button are clickable.
     await expect(page.getByTestId("manage-teams-create-button")).toBeVisible();
     await page.getByTestId("manage-teams-create-button").click();
