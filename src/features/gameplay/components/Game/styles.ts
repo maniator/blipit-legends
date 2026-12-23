@@ -11,6 +11,12 @@ import styled, { css } from "styled-components";
  */
 const MOBILE_LOG_HEIGHT = "clamp(27dvh, 66dvh - 250px, 33dvh)";
 
+/** The notice of a new version covers the bottom, so everything in a game can move clear of it. */
+const NOTICE = "var(--update-notice-height, 0px)";
+
+/** On phones the log moves above the notice, and gives up most of the room for it. */
+const MOBILE_LOG_ROOM = `max(${MOBILE_LOG_HEIGHT} - ${NOTICE}, min(${MOBILE_LOG_HEIGHT}, 120px))`;
+
 /**
  * With the 3D picture, the page always scrolls below desktop size: browser bars can leave very
  * little height, and nothing may become unreachable. On phones the picture runs edge to edge.
@@ -29,7 +35,8 @@ const broadcastFrame = css`
     width: 100%;
     overflow-y: auto;
     border: 0;
-    padding: 0 0 env(safe-area-inset-bottom);
+    padding: 0 0 calc(${NOTICE} + env(safe-area-inset-bottom));
+    scroll-padding-bottom: ${NOTICE};
 
     > :first-child {
       padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
@@ -49,7 +56,7 @@ const broadcastFrame = css`
   ${mq.phoneLandscape} {
     width: 100%;
     border: 0;
-    padding: 0;
+    padding: 0 0 ${NOTICE};
 
     > :first-child {
       order: 1;
@@ -82,6 +89,7 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
   flex-direction: column;
   width: min(95vw, 1600px);
   padding: ${({ theme }) => theme.spacing.xxl};
+  padding-bottom: calc(${({ theme }) => theme.spacing.xxl} + ${NOTICE});
   margin: 0 auto;
 
   ${mq.tablet} {
@@ -89,6 +97,8 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
     /* Scrolls when the controls, the field and the stats do not fit at once. */
     overflow: hidden auto;
     padding: ${({ theme }) => theme.spacing.lg};
+    padding-bottom: calc(${({ theme }) => theme.spacing.lg} + ${NOTICE});
+    scroll-padding-bottom: ${NOTICE};
   }
 
   ${mq.mobile} {
@@ -96,7 +106,8 @@ export const GameDiv = styled.main<{ $broadcast?: boolean }>`
     overflow: hidden auto;
     overflow-anchor: none;
     padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
-    padding-bottom: calc(${MOBILE_LOG_HEIGHT} + env(safe-area-inset-bottom));
+    padding-bottom: calc(${MOBILE_LOG_ROOM} + ${NOTICE} + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(${MOBILE_LOG_ROOM} + ${NOTICE});
   }
 
   ${({ $broadcast }) => ($broadcast ? broadcastFrame : classicFrame)}
@@ -206,10 +217,10 @@ export const LogPanel = styled.div`
 
   ${mq.mobile} {
     position: fixed;
-    bottom: 0;
+    bottom: ${NOTICE};
     left: 0;
     width: 100%;
-    height: ${MOBILE_LOG_HEIGHT};
+    height: ${MOBILE_LOG_ROOM};
     overflow-y: auto;
     background: ${({ theme }) => theme.colors.bgVoid};
     border-top: 1px solid ${({ theme }) => theme.colors.borderLog};
