@@ -4,6 +4,7 @@ import {
   shirtNumbers,
   type TeamJersey,
   type TeamLogoChoice,
+  wordAbbreviation,
 } from "@blipit/league";
 import type {
   CustomTeamDraft,
@@ -198,7 +199,7 @@ const withSuggestedAbbreviation = (state: EditorState): EditorState => {
     ? ""
     : cityLetters && nameLetters
       ? makeAbbreviation(cityLetters, nameLetters)
-      : (nameLetters || cityLetters).replace(/ /g, "").slice(0, 3).toUpperCase();
+      : wordAbbreviation(nameLetters || cityLetters);
   return { ...state, abbreviation };
 };
 

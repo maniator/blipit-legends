@@ -21,7 +21,8 @@ export const useKeptMascot = (
     saved && (saved.name.trim() !== state.name.trim() || saved.city.trim() !== state.city.trim());
   const isAutomatic = !state.mascot && !state.isMascotChosen;
   return React.useMemo(() => {
-    if (!art || !saved || !isRenamed || !isAutomatic) return state;
+    // One that was picked by hand and is gone now was taken off by the user.
+    if (!art || !saved || saved.mascot || !isRenamed || !isAutomatic) return state;
     const { name, city } = saved;
     const team = logoTeamOf({ id: teamId, name, city, logo: logoChoiceOf(saved) });
     return { ...state, mascot: art.mascotIdOf(team) };

@@ -233,7 +233,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     isSaved.current = true;
     setIsSaving(true);
     try {
-      // New players get new ids when they are saved, so the look they were shown with goes along.
+      // Players in drafts of earlier versions get new ids now, so the look they were shown with goes along.
       const withLook = <T extends EditorPlayer>(player: T): T => ({
         ...player,
         look: player.look ?? looks.get(player.id),
@@ -424,7 +424,9 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
                 state={state}
                 isEditMode={!isNew}
                 tried={tried}
-                isNameTaken={takenNames.has(state.name.trim().toLowerCase())}
+                isNameTaken={
+                  problems.some(({ field }) => field === "ct-name") && !!state.name.trim()
+                }
                 dispatch={dispatch}
               />
               {isNew && <WholeTeam state={state} takenNames={takenNames} dispatch={dispatch} />}

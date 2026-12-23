@@ -31,6 +31,8 @@ export const changesTo = (teamId: string, state: EditorState, saved: EditorState
       ...(abbreviation !== saved.abbreviation.trim().toUpperCase() && { abbreviation }),
       ...(now.city !== saved.city.trim() && { city: now.city }),
     },
+    /** A team saved without pitchers can still be changed: only a game needs one. */
+    hadNoPitchers: saved.pitchers.length === 0,
     // Adding a player always counts: removing an imported one again still has to reach the database.
     roster: Boolean(state.playerAdded) || rosterText(state) !== rosterText(saved),
   };
@@ -69,7 +71,11 @@ export const problemsOf = (
 ): EditorProblem[] => {
   const isRenamed = !changes || changes.info.name !== undefined;
   const taken = isRenamed ? nameProblem(state.name, takenNames) : [];
-  if (!changes || !leavesRosterOut(changes)) return [...taken, ...listEditorProblems(state)];
+  if (!changes || !leavesRosterOut(changes)) {
+    const others = listEditorProblems(state);
+    const isAllowed = ({ list }: EditorProblem) => changes?.hadNoPitchers && list === "pitchers";
+    return [...taken, ...others.filter((problem) => !isAllowed(problem))];
+  }
   return Object.keys(changes.info).length > 0 ? [...taken, ...listTeamInfoProblems(state)] : [];
 };
 

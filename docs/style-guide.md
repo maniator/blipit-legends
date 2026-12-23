@@ -58,6 +58,7 @@ From `@shared/utils/mediaQueries`:
 - `mq.tablet` — `769px` to `1023px`
 - `mq.desktop` — `min-width: 1024px`
 - `mq.notMobile` — `min-width: 769px`
+- `mq.twoColumns` — 560px to 1023px, for a picture beside the choices
 - `mq.shortNotMobile` — short, non-mobile viewport compaction
 
 ## Color tokens

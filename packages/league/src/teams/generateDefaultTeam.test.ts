@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { generateDefaultCustomTeamDraft, makeAbbreviation } from "./generateDefaultTeam";
+import {
+  generateDefaultCustomTeamDraft,
+  makeAbbreviation,
+  wordAbbreviation,
+} from "./generateDefaultTeam";
 import { HITTER_BAT_BUDGET, PITCHER_STAT_CAP, pitcherStatTotal } from "./statCaps";
 
 describe("generateDefaultCustomTeamDraft", () => {
@@ -212,6 +216,8 @@ describe("makeAbbreviation", () => {
 
   it("takes the nickname when the letters spell something embarrassing", () => {
     expect(makeAbbreviation("Portland", "Otters")).toBe("OTT");
+    expect(makeAbbreviation("Tigard", "Titans")).toBe("TI");
+    expect(wordAbbreviation("Pooches")).toBe("PO");
   });
 
   it("result is uppercase", () => {

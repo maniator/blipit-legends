@@ -105,7 +105,6 @@ test.describe("A saved team's page", () => {
     const position = await first.getByTestId("custom-team-player-position-select").inputValue();
     const hand = await first.getByTestId("custom-team-player-handedness-select").inputValue();
     expect(FIELD_POSITIONS).toContain(position);
-    await page.getByTestId("custom-team-player-done").click();
     await saveTeam(page);
 
     await editTeam(page, "Page Team");
@@ -170,7 +169,6 @@ test.describe("A player's screen", () => {
     await expect(screen.getByTestId("custom-team-position-taken")).toBeVisible();
     await screen.getByTestId("custom-team-swap-positions").click();
     await expect(screen.getByTestId("custom-team-position-taken")).toBeHidden();
-    await page.getByTestId("custom-team-player-done").click();
     await saveTeam(page);
   });
 

@@ -4,7 +4,7 @@ import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/gen
 import Icon from "@shared/components/Icon";
 
 import type { EditorAction, EditorState } from "./editorState";
-import { openSpots } from "./editorState";
+import { listEditorProblems, openSpots } from "./editorState";
 import { FieldHint, GenerateBtn } from "./styles";
 import { FillCard } from "./workspaceStyles";
 
@@ -76,13 +76,14 @@ export const FillRoster: React.FunctionComponent<FillProps> = ({
   const canUndo = !!state.replacedRosters?.length;
   if (count === 0 && !canUndo) return null;
   const mustFill = open.lineup.length > 0 || state.pitchers.length === 0;
+  const isReady = !listEditorProblems(state).some(({ part }) => part === "players");
   const spots = `${count} ${count === 1 ? "spot" : "spots"}`;
   return (
     <FillCard ref={card} $urgent={mustFill}>
       <p role="status">
         {count === 0
           ? "Your roster is complete."
-          : mustFill
+          : !isReady
             ? `${spots} still open.`
             : `Ready to play. ${spots} left on the bench or for pitchers, if you want more.`}
       </p>

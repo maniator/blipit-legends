@@ -160,6 +160,13 @@ const firstLetters = (city: string, nickname: string): string => {
   return (c.slice(0, 2) + nickChar).slice(0, 3);
 };
 
+/** The first letters of one name, without spelling something embarrassing. */
+export const wordAbbreviation = (name: string): string => {
+  const letters = name.toUpperCase().replace(/ /g, "");
+  const start = letters.slice(0, 3);
+  return EMBARRASSING.has(start) ? letters.slice(0, 2) : start;
+};
+
 /**
  * Derives a deterministic 2–3 char abbreviation from city + nickname.
  * Strategy:
@@ -171,5 +178,5 @@ const firstLetters = (city: string, nickname: string): string => {
 export function makeAbbreviation(city: string, nickname: string): string {
   const letters = firstLetters(city, nickname);
   if (!EMBARRASSING.has(letters)) return letters;
-  return (nickname.trim().toUpperCase().replace(/ /g, "") + letters).slice(0, 3);
+  return wordAbbreviation(nickname + letters);
 }

@@ -44,7 +44,6 @@ test("a player over the limit blocks the save, by name, and the message opens th
   await openPlayer(page);
   await page.getByTestId("custom-team-player-name-input").fill("Homer Simpson");
   await maxOut(page);
-  await page.getByTestId("custom-team-player-done").click();
   await pressSave(page);
 
   const problems = page.getByTestId("custom-team-editor-error-summary");

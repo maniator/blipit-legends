@@ -430,10 +430,21 @@ describe("CustomTeamEditor — renaming a saved team", () => {
     expect(updateTeam).toHaveBeenCalledOnce();
   });
 
-  it("asks for a pitcher once the players change", async () => {
+  it("lets a team that never had a pitcher change its players", async () => {
     await editSavedTeam();
     openPlayer("Alice Smith");
     type(nameInput(), "Alice Stone");
+    await save();
+    expect(updateTeam).toHaveBeenCalledOnce();
+  });
+
+  it("asks for a pitcher when the last one is removed", async () => {
+    await editSavedTeam(withPitcher);
+    openPlayer(ace.name);
+    fireEvent.click(screen.getByTestId("custom-team-remove-player-button"));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }),
+    );
     await save();
     expect(updateTeam).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "You need at least one pitcher." }));
