@@ -56,6 +56,7 @@ function renderPage() {
 describe("ExhibitionSetupPage", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    localStorage.clear();
     // Reset useCustomTeams to empty-teams default so each test is hermetic.
     // (vi.clearAllMocks does NOT reset mockReturnValue overrides.)
     const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");

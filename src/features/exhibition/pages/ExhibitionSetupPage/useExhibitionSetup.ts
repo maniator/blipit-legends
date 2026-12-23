@@ -15,6 +15,8 @@ import {
 import { readableSeed } from "@feat/gameplay/engineAdapter/seed";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { generateFreshSeed, reinitSeed } from "@shared/utils/rng";
+import { isTimeOfDay } from "@shared/utils/timeOfDay";
+import { useLocalStorage } from "usehooks-ts";
 
 import type { ExhibitionGameSetup } from "@storage/types";
 
@@ -36,7 +38,8 @@ export const useExhibitionSetup = (onStartGame: (setup: ExhibitionGameSetup) => 
   const [seedInput, setSeedInput] = React.useState(() => generateFreshSeed().toString(36));
   // It was a setting of 3D before, so somebody who had chosen one there starts with that.
   const [{ timeOfDay: usualTime }] = useBroadcastSettings();
-  const [timeOfDay, setTimeOfDay] = React.useState<TimeOfDay>(usualTime);
+  const [lastTime, setTimeOfDay] = useLocalStorage<TimeOfDay>("exhibitionTimeOfDay", usualTime);
+  const timeOfDay = isTimeOfDay(lastTime) ? lastTime : usualTime;
   const [teamValidationError, setTeamValidationError] = React.useState<string>("");
 
   const { teams: customTeams } = useCustomTeams();

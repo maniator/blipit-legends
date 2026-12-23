@@ -73,6 +73,7 @@ import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { appLog } from "@shared/utils/logger";
 import { getSeed, peekSeed, reinitSeed, restoreRng, restoreSeed } from "@shared/utils/rng";
 import { currentSeedStr } from "@shared/utils/saves";
+import { withTimeOfDay } from "@shared/utils/timeOfDay";
 import { useLocalStorage } from "usehooks-ts";
 
 import { dismissUnsaved } from "@storage/deviceSpace";
@@ -546,7 +547,7 @@ const GameInner: React.FunctionComponent<Props> = ({
         dispatch({
           type: "restore_game",
           payload: {
-            ...snap.state,
+            ...withTimeOfDay(snap.state, save),
             teamLabels: resolveRestoreLabels(snap.state, customTeams),
             gameInstanceId: resolveInstanceId(save, snap.state),
           },
