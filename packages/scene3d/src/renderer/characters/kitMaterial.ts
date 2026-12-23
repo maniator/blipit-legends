@@ -227,12 +227,17 @@ void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometry
   float facing = saturate( dot( geometryNormal, directLight.direction ) );
   float rim = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 );
   reflectedLight.directDiffuse += woven * rim * 0.35 * ( 0.25 + 0.75 * facing ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+  // Light goes through thin knit and comes out past the edge of a fold, so its shade starts softly.
+  float soft = saturate( ( dot( geometryNormal, directLight.direction ) + 0.25 ) / 1.5625 );
+  reflectedLight.directDiffuse += woven * max( soft - facing, 0.0 ) * directLight.color * BRDF_Lambert( material.diffuseColor );
 }
 #define RE_Direct RE_Direct_Cloth
 `;
 
 /** Every sheet is read, whichever is used, so that neighbouring pixels agree on the mip level. */
-const KIT_BUMPS = `vec3 mapN = vSheet > 2.5 ? vec3( 0.0, 0.0, 1.0 ) : mix( texture2D( normalMap, vNormalMapUv ), texture2D( clothNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0`;
+const KIT_BUMPS = `vec3 mapN = vSheet > 2.5 ? vec3( 0.0, 0.0, 1.0 ) : mix( texture2D( normalMap, vNormalMapUv ), texture2D( clothNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0;
+// Folds of thin pants show in any light.
+mapN.xy *= 1.0 + 0.5 * step( 1.5, vSheet ) * step( vSheet, 2.5 )`;
 
 const FACING = "float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;";
 /**
@@ -251,6 +256,16 @@ const TURNED = /* glsl */ `
   normal = normalize( normal + toEye * max( 0.0, ( gl_FrontFacing ? 0.15 : 0.3 ) - dot( normal, toEye ) ) * step( 0.5, vSheet ) * step( vSheet, 2.5 ) );
 }
 #include <clearcoat_normal_fragment_begin>`;
+
+/** Light from the grass left a yellow-green glow on white cloth that faces down. A hint of the park's color stays. */
+const PALE_BOUNCE = /* glsl */ `
+#include <lights_fragment_end>
+{
+  float gray = dot( reflectedLight.indirectDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) );
+  float own = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+  vec3 neutral = diffuseColor.rgb * gray / max( own, 0.001 );
+  reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, neutral, 0.6 * step( 0.5, vSheet ) * step( vSheet, 2.5 ) );
+}`;
 
 const BLANK = [0, 1, 2, 3].map(() => new Color());
 
@@ -279,6 +294,7 @@ export const createKitMaterial = (
     metal: "metal",
     bumps: KIT_BUMPS,
     also: [
+      ["#include <lights_fragment_end>", PALE_BOUNCE],
       [FACING, FOLDED],
       ["#include <clearcoat_normal_fragment_begin>", TURNED],
     ],
