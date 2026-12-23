@@ -264,14 +264,12 @@ development_status:
     description: "Story 12.24: Being built"
 
   12-25-a-run-that-looks-like-a-sprint:
-    status: in-progress
-    priority: P1
+    status: done
     description: "Story 12.25: PR 509"
 
   12-23-a-look-that-is-a-players-own-for-good:
-    status: review
-    priority: P1
-    description: "Story 12.23: saved with each player"
+    status: done
+    description: "Story 12.23: PR 508"
 
   epic-12-retrospective:
     status: optional
@@ -411,14 +409,13 @@ development_status:
     description: "Story 14.10: PR 359"
 
   14-11-close-pitches-with-the-strike-zone:
-    status: in-progress
-    priority: P2
-    description: "Story 14.11: Zone, replays, words and Walt's recordings are in, on the new engine's record. Left: the second announcer's 42 recordings, which wait for a new voice"
+    status: done
+    description: "Story 14.11: PRs 478 and 517"
 
   14-12-announcers-who-sound-like-people:
     status: in-progress
     priority: P1
-    description: "Story 14.12: Calls that were cut off are mended (PR 429). Jim Calder replaces Josie, and more of Walt's calls, in the next pull request"
+    description: "Story 14.12: Jim Calder and the new calls are in (PRs 429, 517). Left: the owner listens to an inning"
 
   14-13-music-like-a-real-ballpark:
     status: done
@@ -580,8 +577,7 @@ development_status:
     description: "Story 16.17: PR 437"
 
   16-18-the-game-says-when-the-device-is-full:
-    status: review
-    priority: P1
+    status: done
     description: "Story 16.18: PR 515"
 
   epic-16-retrospective:
@@ -696,9 +692,9 @@ development_status:
     description: "Story 18.16: 18.4 is in, so it can start"
 
   18-18-the-new-engine-becomes-the-default:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 18.18: PR 506, a draft"
+    description: "Story 18.18: PR 506"
 
   18-19-finer-running-fielding-and-scoring:
     status: backlog
@@ -870,9 +866,8 @@ development_status:
     description: "Story 19.35: PR 513"
 
   19-39-a-way-to-your-leagues-from-the-home-page:
-    status: in-progress
-    priority: P1
-    description: "Story 19.39: A row for each league in play, and a View Leagues button on the home page"
+    status: done
+    description: "Story 19.39: PR 503"
 
   19-30-longer-seasons-for-eight-teams:
     status: done
@@ -962,9 +957,8 @@ development_status:
     description: "Story 21.7: PR 425"
 
   21-11-the-announcers-call-the-regular-game:
-    status: in-progress
-    priority: P1
-    description: "Story 21.11: Walt alone first, then Jim with 14.12's new recordings"
+    status: done
+    description: "Story 21.11: PRs 496 and 517"
 
   21-12-the-main-theme-plays-on-in-help:
     status: done
@@ -991,9 +985,8 @@ development_status:
     description: "Story 21.10: PR 464 in the app, PR 494 on 3D caps and sleeves"
 
   21-15-choose-the-teams-jerseys:
-    status: review
-    priority: P2
-    description: "Story 21.15: PR 510. Front and stripes in the team editor"
+    status: done
+    description: "Story 21.15: PR 510"
 
   epic-21-retrospective:
     status: optional
@@ -1078,9 +1071,9 @@ development_status:
     description: "Story 22.16: Needs the owner's settings in Vercel and Squarespace"
 
   22-17-releases-with-a-number:
-    status: backlog
+    status: in-progress
     priority: P1
-    description: "Story 22.17: After 22.16"
+    description: "Story 22.17: PR 520, a draft"
 
   22-18-know-where-visits-come-from-and-how-long-they-last:
     status: in-progress
@@ -1183,29 +1176,24 @@ development_status:
     description: "What new users ran into"
 
   24-1-create-a-team-without-getting-stuck:
-    status: review
-    priority: P1
-    description: "Create a team without getting stuck. Story 24.1"
+    status: done
+    description: "Story 24.1: PR 491"
 
   24-2-say-what-each-strategy-does:
-    status: review
-    priority: P1
-    description: "Say what each strategy does. Story 24.2"
+    status: done
+    description: "Story 24.2: PR 491"
 
   24-3-show-the-field-on-small-phones:
-    status: review
-    priority: P1
-    description: "Show the field on small phones. Story 24.3"
+    status: done
+    description: "Story 24.3: PR 491"
 
   24-4-keep-technical-extras-out-of-the-way:
-    status: review
-    priority: P1
-    description: "Keep technical extras out of the way. Story 24.4"
+    status: done
+    description: "Story 24.4: PR 491"
 
   24-5-tidy-the-panels-left-over-from-classic:
-    status: in-progress
-    priority: P1
-    description: "Tidy the panels left over from Classic. Story 24.5"
+    status: done
+    description: "Story 24.5: PR 491"
 
   epic-24-retrospective:
     status: optional

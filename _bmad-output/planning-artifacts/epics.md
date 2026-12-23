@@ -257,18 +257,21 @@ The pants looked crumpled between the legs, and a first try at smoothing them lo
 A look was worked out from who else is on the team, so a roster change could give a player another face, and a new team changed nearly everything. The owner on 2026-12-22: "We need to make them static", and it has to be saved on the device. A screen to create a character is a later story (23.15).
 
 - **Done when:** Each player's face, beard, height, build and kit are saved with the player. They stay the same after a roster change, a new team, other ratings, and an export and import. Players from before keep the look they had, checked on a recorded database. Teammates don't share a face while there are enough faces.
+- **Pull request:** [#508](https://github.com/maniator/blipit-legends/pull/508)
 
 ### Story 12.24: Catchers who give signs
 
 The owner on 2026-12-22: "the catcher is giving no hand signals".
 
 - **Done when:** The catcher gives finger signs from the crouch that match the pitch that comes. The pitcher nods, or now and then shakes one off. With a runner on second there is a longer sequence. The game is not slowed down, and faster speeds may skip it. The owner has seen a clip.
+- **Pull request:** [#516](https://github.com/maniator/blipit-legends/pull/516)
 
 ### Story 12.25: A run that looks like a sprint
 
 The owner on 2026-12-22 about the run: "Much better than before, but still doesn't look like running 100%", and "When the batter throws the bat and then runs, somehow his arm gains a second elbow". On 2026-12-23 about the first clip: "We got the running down pat, but now the arms look absolutely terrible. I'm not sure why the elbows are going all the way up to the top of the shoulders."
 
 - **Done when:** Starts are low and quick, arms pump without straightening, elbows stay well below the shoulders, no step jolts or skids, and the forearm is never wrung as the bat drops. Tests over whole games measure each. The owner has seen a clip beside the recorded runner. Left: the surge at the end of a steal, and the turn at first.
+- **Pull request:** [#509](https://github.com/maniator/blipit-legends/pull/509)
 
 ## Epic 13: A ballpark and picture that pass for television
 
@@ -499,7 +502,8 @@ The owner asked on 2026-12-22 for replays of called third strikes and other clos
 The owner picked a new voice for Josie on 2026-12-22 (sample 19). Of the emotion in sample 20 they said: "Sounds good to me for now. We can always tune more later". So the full recording has started, for both announcers in that style. Later that day the owner replaced Josie with Jim Calder, a friendly younger man, also with a computer-made voice.
 
 - **Done when:** All of the partner's lines are recorded in Jim's voice, and his and Josie's are never mixed in a game. No call ends in a cut-off sound: about 250 of the first 1,383 recordings did. Walt's big calls are recorded with the new emotion, and his calls by name for 99 last names. The words and pitch of every recording are checked. The owner has an inning to listen to. Both voices are free and credited as AI.
-- **Pull request:** [#429](https://github.com/maniator/blipit-legends/pull/429)
+- **Pull requests:** [#429](https://github.com/maniator/blipit-legends/pull/429), [#517](https://github.com/maniator/blipit-legends/pull/517)
+
 
 ### Story 14.13: Music like a real ballpark
 
@@ -1212,6 +1216,7 @@ The owner on 2026-12-22: "There's no way to view leagues from the homepage. You 
 - **Done when:** While one league is in play, the home page's league card has its name, its day, "Continue" and a "View Leagues" button for the leagues page. With several, it has a row for each, up to three, with the one played last on top, also when its game was left halfway, and "View Leagues" says how many are in play when there are more. Between seasons, "View Leagues" stands under "Start a League". Before the first league there is one button, since the leagues page is where a first league starts. Back on a league returns to the page it was opened from, home or leagues, also after a look at its schedule, a team or a game.
 - **Why rows:** the owner asked "But what does continue continue if two leagues are running at once?" and wanted UX reviewers and new players to choose. All of them chose rows by name over "Continue", "Continue Harbor League" and a single button to the leagues page.
 - **Depends on:** 19.35
+- **Pull request:** [#503](https://github.com/maniator/blipit-legends/pull/503)
 
 ### Story 19.32: More player names
 
@@ -1388,6 +1393,7 @@ The owner on 2026-12-22: the logo belongs on the front of the jersey, and "maybe
 
 - **Done when:** In the team editor you can pick the front of the jersey (hat logo, short name, small or big mascot) and its stripes (automatic, five kinds), see both at home and on the road, and go back to the automatic jersey. The choice shows on 3D players and in the app's drawings of uniforms, is saved with the team, and can change during a season. Teams made earlier keep their stripes and get the hat logo, unless they took their logo off.
 - **Later, if the owner wants it:** team name at home and city on the road, gray road jerseys, and player names on or off. After that sleeve, cap logo, brim, cream or club color at home, and a small number on the front.
+- **Pull request:** [#510](https://github.com/maniator/blipit-legends/pull/510)
 
 ## Epic 22: Project tools and older open work
 
@@ -1515,6 +1521,7 @@ Only a release goes to `blipit.net`. Merges keep going live as before until this
 
 - **Done when:** Merging a release pull request raises the number, writes the changelog from the notes in `.changes/`, tags the commit, publishes a GitHub release and puts it live. An older release can be put back in one short, written step, and that has been tried. The owner has approved how players see the number and the notes.
 - **Depends on:** 22.20, 22.16
+- **Pull request:** [#520](https://github.com/maniator/blipit-legends/pull/520)
 
 ### Story 22.18: Know where visits come from and how long they last
 
@@ -1659,27 +1666,32 @@ Problems found on 2026-12-22 by testers who played the live site as new users, a
 Making a team was the lowest-graded part of the new-user test: "Generate Random" wiped the typed name, one empty spot meant starting over, errors came one at a time, new players broke the stat limits, and a reload lost everything.
 
 - **Done when:** A typed name, city and short name stay when players are generated. Open spots can be filled, and the last roster brought back. Every problem is listed at once, next to Save. Unsaved work survives a reload. Stats stay closed until asked for.
+- **Pull request:** [#491](https://github.com/maniator/blipit-legends/pull/491)
 
 ### Story 24.2: Say what each strategy does
 
 The owner on 2026-12-22: "We should also define what all these mean in the live game, no?" and that the native list should not be used. Design and accessibility reviews agreed.
 
 - **Done when:** A list that is a bottom sheet on phones and opens in place elsewhere, in Classic and 3D, says what each strategy gains and costs, in words measured in whole games. The pinch hitter's question says it too. Looking through the list never changes the game.
+- **Pull request:** [#491](https://github.com/maniator/blipit-legends/pull/491)
 
 ### Story 24.3: Show the field on small phones
 
 In Manager Mode on a 360 by 640 phone the controls took all the room and the field was gone.
 
 - **Done when:** On phones the field comes right after the score, and the field and the pause button are both in view at 360 by 640. No control is lost.
+- **Pull request:** [#491](https://github.com/maniator/blipit-legends/pull/491)
 
 ### Story 24.4: Keep technical extras out of the way
 
 Boxes for pasted JSON on Teams and Saves, a seed box between a new user and Play Ball, and a career stats page full of zeros.
 
 - **Done when:** Pasting is folded away, the seed comes after Play Ball, and career stats opens on a team that has played or says how to get stats.
+- **Pull request:** [#491](https://github.com/maniator/blipit-legends/pull/491)
 
 ### Story 24.5: Tidy the panels left over from Classic
 
 The owner on 2026-12-22: "should we remove some things that were needed in classic like the logs shown to the user?" They then chose to tidy both views. The Hit Log and the play-by-play told the same game twice, neither well: the play-by-play named no batters.
 
 - **Done when:** The play-by-play has a line for each play, by name, also after a reload, and a button for every pitch and manager's decision. The Hit Log is gone, the umpires are folded, and player details show only for a picked batter. In 3D all of it is one closed line under the picture, and screen readers hear each play's result in both views, never before it is shown.
+- **Pull request:** [#491](https://github.com/maniator/blipit-legends/pull/491)
