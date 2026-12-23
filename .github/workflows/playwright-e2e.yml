@@ -19,6 +19,10 @@ concurrency:
   group: playwright-e2e-${{ github.ref }}
   cancel-in-progress: true
 
+# Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.
+env:
+  YARN_ENABLE_HARDENED_MODE: "0"
+
 jobs:
   e2e:
     name: E2E (${{ matrix.browser }}-shard-${{ matrix.shardIndex }})
@@ -146,7 +150,7 @@ jobs:
 
       - name: Run Playwright E2E tests
         if: steps.changes.outputs.browser != 'false'
-        run: npx playwright test ${{ matrix.projects }} ${{ matrix.grep || '' }} ${{ matrix.grepInvert || '' }} --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+        run: node scripts/browser-tests.mjs ${{ matrix.shardIndex }}/${{ matrix.shardTotal }} ${{ matrix.projects }} ${{ matrix.grep || '' }} ${{ matrix.grepInvert || '' }}
         env:
           CI: true
 

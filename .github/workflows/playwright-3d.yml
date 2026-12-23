@@ -44,6 +44,10 @@ concurrency:
   group: playwright-3d-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
+# Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.
+env:
+  YARN_ENABLE_HARDENED_MODE: "0"
+
 jobs:
   broadcast:
     name: 3D (${{ matrix.name }})
