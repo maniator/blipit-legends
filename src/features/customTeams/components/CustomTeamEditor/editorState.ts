@@ -104,8 +104,8 @@ export interface EditorState {
   playerAdded?: boolean;
   /** What the user typed themselves. A generated team never replaces it. */
   typed?: Partial<Record<TeamField, true>>;
-  /** The roster that the last generated one replaced, so that it can be put back. */
-  replacedRoster?: Pick<EditorState, "lineup" | "bench" | "pitchers">;
+  /** Rosters that generated players replaced, the latest one last, so that they can be put back. */
+  replacedRosters?: Pick<EditorState, "lineup" | "bench" | "pitchers">[];
   /** Set while the roster is a random one that nobody has touched: no loss when it goes. */
   isRandomRoster?: boolean;
   error: string;
@@ -242,7 +242,7 @@ const fillRoster = (state: EditorState, draft: CustomTeamDraft): EditorState => 
   };
   return {
     ...state,
-    replacedRoster: rosterOf(state),
+    replacedRosters: [...(state.replacedRosters ?? []), rosterOf(state)],
     lineup: [...withPositions(state.lineup), ...added.lineup],
     bench: [...state.bench, ...added.bench],
     pitchers: [...state.pitchers, ...added.pitchers],
@@ -271,16 +271,14 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return fillRoster(state, action.draft);
     case "RESET":
       return action.state;
-    case "UNDO_DRAFT":
-      // The two rosters change places, so that work done since isn't lost either.
-      return state.replacedRoster
-        ? {
-            ...state,
-            ...state.replacedRoster,
-            replacedRoster: state.isRandomRoster ? undefined : rosterOf(state),
-            error: "",
-          }
-        : state;
+    case "UNDO_DRAFT": {
+      const earlier = [...(state.replacedRosters ?? [])];
+      const last = earlier.pop();
+      if (!last) return state;
+      // The one on screen goes to the back of the line, so that work done since isn't lost either.
+      const replacedRosters = state.isRandomRoster ? earlier : [rosterOf(state), ...earlier];
+      return { ...state, ...last, replacedRosters, error: "" };
+    }
     case "UPDATE_PLAYER": {
       // Use EditorPlayer[] cast so the spread works uniformly across all sections.
       const list = [...(state[action.section] as EditorPlayer[])];
@@ -368,12 +366,11 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return {
         // The draft's own short name only fits the draft's own names.
         ...(typed.name || typed.city ? withSuggestedAbbreviation(named) : named),
-        // One random team after another must not push out the roster the user made.
-        replacedRoster: state.isRandomRoster
-          ? state.replacedRoster
-          : hadPlayers
-            ? rosterOf(state)
-            : undefined,
+        // A random team that nobody touched is no loss, so it isn't kept.
+        replacedRosters:
+          hadPlayers && !state.isRandomRoster
+            ? [...(state.replacedRosters ?? []), rosterOf(state)]
+            : state.replacedRosters,
         isRandomRoster: true,
         lineup: lineup.map(draftBatterToEditor).map(numbered),
         bench: bench.map(draftBatterToEditor).map(numbered),

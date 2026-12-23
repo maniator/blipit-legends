@@ -201,6 +201,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         {editorHeader}
         <CustomTeamEditor
           team={editingTeam}
+          onTeamChanged={refresh}
           onSave={() => {
             refresh();
             navigate("/teams");
