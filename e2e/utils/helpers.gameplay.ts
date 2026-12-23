@@ -1,14 +1,24 @@
 import { expect, type Page } from "@playwright/test";
 
-/**
- * Expands the play-by-play log (if collapsed) and waits until at least `count`
- * log entries are visible.
- */
+/** Opens what 3D folds away under the picture. Classic has no fold. */
+export async function openGameDetails(page: Page): Promise<void> {
+  const details = page.getByTestId("game-details");
+  if ((await details.count()) === 0 || (await details.getAttribute("open")) !== null) return;
+  // The page's own click, as in 3D the picture's controls may be moving over the line.
+  await details.locator("> summary").dispatchEvent("click");
+  await expect(details).toHaveAttribute("open");
+}
+
+/** Switches the play-by-play from a line for each play to every pitch. */
+export async function showEveryPitch(page: Page): Promise<void> {
+  await openGameDetails(page);
+  const button = page.getByRole("button", { name: "Show every pitch" });
+  if (await button.isVisible()) await button.click();
+}
+
+/** Shows every pitch and waits until at least `count` log entries are visible. */
 export async function waitForLogLines(page: Page, count: number, timeout = 60_000): Promise<void> {
-  const logToggle = page.getByRole("button", { name: /expand play-by-play/i });
-  if (await logToggle.isVisible()) {
-    await logToggle.click();
-  }
+  await showEveryPitch(page);
   await expect(page.getByTestId("play-by-play-log")).toBeVisible({ timeout: 10_000 });
   await expect(async () => {
     const entries = page.getByTestId("play-by-play-log").locator("[data-log-index]");
@@ -85,10 +95,10 @@ export async function expectNoRawIdsVisible(page: Page): Promise<void> {
     expect(logText ?? "").not.toMatch(RAW_ID_PATTERN);
   }
 
-  const hitLogEl = page.getByTestId("hit-log");
-  if (await hitLogEl.isVisible()) {
-    const hitLogText = await hitLogEl.textContent();
-    expect(hitLogText ?? "").not.toMatch(RAW_ID_PATTERN);
+  const linesEl = page.getByTestId("play-lines");
+  if (await linesEl.isVisible()) {
+    const linesText = await linesEl.textContent();
+    expect(linesText ?? "").not.toMatch(RAW_ID_PATTERN);
   }
 }
 

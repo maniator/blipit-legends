@@ -124,7 +124,7 @@ inside `e2e/tests/visual/` or a new subdirectory.
 | `manage-teams-and-custom-game-flow.spec.ts`         | Full Create/Edit/Delete team + start custom game                                                     |
 | `import-export-teams.spec.ts`                       | Export all teams / per-team, import round-trip, legacy-file import, tamper detection, duplicate skip |
 | `import-save-missing-teams.spec.ts`                 | Save import where the referenced custom teams are absent                                             |
-| `stats.spec.ts`                                     | Live batting stats + hit log correctness                                                             |
+| `stats.spec.ts`                                     | Live batting stats + play-by-play lines                                                              |
 | `batting-stats.spec.ts`                             | Stat-budget regression                                                                               |
 | `stat-budget.spec.ts`                               | Stat-budget smoke                                                                                    |
 | `starting-pitcher-selection.spec.ts`                | Custom-game starting pitcher selector                                                                |
@@ -204,7 +204,7 @@ All stable test selectors used across the suite:
 
 **In-game controls:** `saves-button`, `saves-modal`, `saves-modal-close-button`, `save-game-button`, `import-save-textarea`, `import-save-button`, `back-to-home-button`
 
-**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `log-panel`, `hit-log`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
+**Game view:** `new-game-dialog`, `scoreboard`, `field-view`, `play-by-play-log`, `play-lines`, `play-announcer`, `log-panel`, `game-details`, `manager-mode-toggle`, `manager-decision-panel`, `data-upgrade-failed`
 
 ## Common causes of flake and how the helpers avoid them
 

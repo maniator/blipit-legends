@@ -1098,6 +1098,11 @@ development_status:
     priority: P1
     description: "Keep technical extras out of the way. Story 24.4"
 
+  24-5-tidy-the-panels-left-over-from-classic:
+    status: in-progress
+    priority: P1
+    description: "Tidy the panels left over from Classic. Story 24.5"
+
   epic-24-retrospective:
     status: optional
     description: "Epic 24 retrospective"

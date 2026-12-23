@@ -15,6 +15,7 @@ import {
   openSavesModal,
   pitchesKept,
   resetAppState,
+  showEveryPitch,
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
@@ -23,8 +24,6 @@ const panelOf = (page: Page) => page.getByTestId("manager-decision-panel");
 const logOf = (page: Page) => page.getByTestId("play-by-play-log");
 const secondsLeft = (page: Page) =>
   panelOf(page).getByRole("progressbar").getAttribute("aria-valuenow");
-
-const showLog = (page: Page) => page.getByRole("button", { name: /expand play-by-play/i }).click();
 
 /** A game that waits for its first decision: whether to play the shift. */
 const startWithQuestion = async (page: Page, seed = "asked"): Promise<void> => {
@@ -44,7 +43,7 @@ test.describe("Manager Mode on the new engine", () => {
     await page.addInitScript(() => localStorage.setItem("speed", "0"));
     await page.clock.install();
     await startWithQuestion(page);
-    await showLog(page);
+    await showEveryPitch(page);
     await page.clock.runFor(5_000);
     // The weather is announced before the game; nothing else happens until there is an answer.
     await expect(logOf(page).locator("[data-log-index]")).toHaveCount(1);
@@ -119,7 +118,7 @@ test.describe("Manager Mode on the new engine", () => {
   test("pitchers and hitters change while a decision waits", async ({ page }) => {
     await page.clock.install();
     await startWithQuestion(page);
-    await showLog(page);
+    await showEveryPitch(page);
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     const button = page.getByRole("button", { name: /^substitution$/i });
 

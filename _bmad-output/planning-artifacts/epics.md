@@ -1490,3 +1490,9 @@ In Manager Mode on a 360 by 640 phone the controls took all the room and the fie
 Boxes for pasted JSON on Teams and Saves, a seed box between a new user and Play Ball, and a career stats page full of zeros.
 
 - **Done when:** Pasting is folded away, the seed comes after Play Ball, and career stats opens on a team that has played or says how to get stats.
+
+### Story 24.5: Tidy the panels left over from Classic
+
+The owner on 2026-12-22: "should we remove some things that were needed in classic like the logs shown to the user?" They then chose to tidy both views. The Hit Log and the play-by-play told the same game twice, neither well: the play-by-play named no batters.
+
+- **Done when:** The play-by-play has a line for each play, by name, also after a reload, and a button for every pitch and manager's decision. The Hit Log is gone, the umpires are folded, and player details show only for a picked batter. In 3D all of it is one closed line under the picture, and screen readers hear each play's result in both views, never before it is shown.

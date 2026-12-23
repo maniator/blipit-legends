@@ -10,13 +10,13 @@ import { useGameHistorySync } from "@feat/careerStats/hooks/useGameHistorySync";
 import { resolveRestoreLabels } from "@feat/customTeams/adapters/customTeamAdapter";
 import { type NotOpened, useNewGameKeeper } from "@feat/engineGames/hooks/useNewGameKeeper";
 import { reportGameStarted, useGameFinishedReport } from "@feat/gameplay/analytics/useGameReports";
-import Announcements from "@feat/gameplay/components/Announcements";
 import Diamond from "@feat/gameplay/components/Diamond";
 import GameControls from "@feat/gameplay/components/GameControls";
 import GameNote from "@feat/gameplay/components/GameNote";
-import HitLog from "@feat/gameplay/components/HitLog";
 import LineScore from "@feat/gameplay/components/LineScore";
 import PitchNoteCard from "@feat/gameplay/components/PitchNoteCard";
+import PlayAnnouncer from "@feat/gameplay/components/PlayAnnouncer";
+import PlayByPlay from "@feat/gameplay/components/PlayByPlay";
 import PlayerStatsPanel from "@feat/gameplay/components/PlayerStatsPanel";
 import TeamTabBar from "@feat/gameplay/components/TeamTabBar";
 import UmpireCrew from "@feat/gameplay/components/UmpireCrew";
@@ -62,6 +62,7 @@ import {
   type StartedGame,
 } from "@feat/saves/storage/startedGame";
 import { SaveIsGone } from "@feat/saves/utils/savesMoved";
+import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
 import StatusBanner from "@shared/components/StatusBanner";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
@@ -264,6 +265,7 @@ const GameInner: React.FunctionComponent<Props> = ({
   const [gameActive, setGameActive] = React.useState(false);
   const [managerModeAllowed, setManagerModeAllowed] = React.useState(true);
   const [activeTeam, setActiveTeam] = React.useState<0 | 1>(0);
+  const [detailsOpen, setDetailsOpen] = useLocalStorage("gameDetailsOpen", false);
   // One-time dismissible toast shown when a loaded save's steal threshold is clamped.
   const [showStealClampToast, setShowStealClampToast] = React.useState(false);
 
@@ -835,6 +837,15 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   const noGame = nothingToContinue && !gameActive;
 
+  const details = (
+    <>
+      <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
+      <PlayerStatsPanel activeTeam={activeTeam} />
+      <PlayByPlay />
+      <UmpireCrew />
+    </>
+  );
+
   return (
     <PresentationProvider active={inBroadcast} instant={broadcastSettings.pacing === "instant"}>
       <GameMomentTeller game={gameActive ? "playing" : nothingToContinue ? "none" : "opening"} />
@@ -900,6 +911,8 @@ const GameInner: React.FunctionComponent<Props> = ({
       )}
       <GameDiv $broadcast={inBroadcast} data-engine={isNewEngineGame ? "new" : "classic"}>
         {!inBroadcast && <LineScore />}
+        {/* 3D has its own, because in full screen only the picture is there. */}
+        {!inBroadcast && <PlayAnnouncer />}
         <SaveNewGameContext.Provider value={newGameKeeper.saveNow}>
           <GameControls
             key={gameKey}
@@ -926,11 +939,18 @@ const GameInner: React.FunctionComponent<Props> = ({
             {inBroadcast && <BetaNote />}
             {inBroadcast && <VoiceQuestion />}
             <PitchNoteCard />
-            <TeamTabBar teams={teams} activeTeam={activeTeam} onSelect={setActiveTeam} />
-            <PlayerStatsPanel activeTeam={activeTeam} />
-            <HitLog activeTeam={activeTeam} />
-            <Announcements />
-            <UmpireCrew />
+            {inBroadcast ? (
+              <Fold
+                label="Stats and play-by-play"
+                open={detailsOpen}
+                onOpenChange={setDetailsOpen}
+                data-testid="game-details"
+              >
+                {details}
+              </Fold>
+            ) : (
+              details
+            )}
           </LogPanel>
         </GameBody>
       </GameDiv>

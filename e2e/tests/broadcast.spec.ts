@@ -5,6 +5,7 @@ import {
   enter3D,
   fastForward,
   loadDecision,
+  openGameDetails,
   skipIntroductions,
   SOFTWARE_3D,
   stage,
@@ -220,10 +221,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6);
       await page.mouse.wheel(0, 5000);
       await expect(
-        page
-          .getByTestId("log-panel")
-          .getByText(/play-by-play/i)
-          .first(),
+        page.getByTestId("log-panel").getByText("Stats and play-by-play").first(),
       ).toBeInViewport();
       await page.mouse.wheel(0, -5000);
       await expect(page.getByRole("button", { name: "Broadcast settings" })).toBeInViewport({
@@ -563,10 +561,32 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       await expect(batter).toHaveText(hitter.split(" ").pop()!);
 
       // The change counts from the very next pitch: this trip to the plate is the new hitter's.
+      await openGameDetails(page);
       const line = page.getByTestId("log-panel").getByRole("row", { name: hitter });
       await expect(line).toHaveText(/\d/, { timeout: 150_000 });
     });
   }
+
+  test("everything under the picture is one closed line, and plays are read out", async ({
+    page,
+  }) => {
+    await enter3D(page);
+    await startGameIn3D(page);
+    const details = page.getByTestId("game-details");
+    await expect(page.getByText("Stats and play-by-play")).toBeVisible();
+    await expect(page.getByTestId("player-stats-panel")).toBeHidden();
+    const height = (await details.locator("> summary").boundingBox())!.height;
+    expect(height).toBeGreaterThanOrEqual(44);
+    await openGameDetails(page);
+    await expect(page.getByTestId("player-stats-panel")).toBeVisible();
+
+    // The words for a screen reader are inside the picture, where full screen keeps them.
+    await skipIntroductions(page);
+    const spoken = stage(page).getByTestId("play-announcer");
+    await expect(spoken).toHaveText(/\w+\./, { timeout: 150_000 });
+    const line = (await spoken.textContent())!.split(".")[0];
+    await expect(page.getByTestId("play-lines")).toContainText(line);
+  });
 
   test("the controls step aside and come back for touch and keyboard", async ({ page }) => {
     await enter3D(page);

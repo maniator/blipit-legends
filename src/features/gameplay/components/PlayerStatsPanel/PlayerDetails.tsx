@@ -5,7 +5,6 @@ import ShirtNumber from "@shared/components/ShirtNumber";
 
 import {
   DetailContainer,
-  DetailEmptyState,
   DetailHeadingRow,
   DetailPlayerName,
   DetailSubLabel,
@@ -64,19 +63,7 @@ const PlayerDetails: React.FunctionComponent<Props> = ({
   stats,
   onClear,
 }) => {
-  // Show empty state if no slot or no stats
-  if (slot == null || stats == null) {
-    return (
-      <DetailContainer>
-        <DetailHeadingRow>
-          <span>Player Details</span>
-        </DetailHeadingRow>
-        <DetailEmptyState>
-          Select a batter in Batting Stats to view expanded stats.
-        </DetailEmptyState>
-      </DetailContainer>
-    );
-  }
+  if (slot == null || stats == null) return null;
 
   // Calculate rate stats
   const avg = stats.atBats > 0 ? stats.hits / stats.atBats : 0;

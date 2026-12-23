@@ -72,7 +72,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │   ├── custom-team-editor-mobile-and-regressions.spec.ts  # Mobile team editor regressions
 │   │   ├── import-export-teams.spec.ts  # Custom teams export/import round-trips, legacy file import, tamper detection
 │   │   ├── import-save-missing-teams.spec.ts  # Save import with missing team data
-│   │   ├── stats.spec.ts           # Live batting stats + hit log correctness
+│   │   ├── stats.spec.ts           # Live batting stats + play-by-play lines
 │   │   ├── batting-stats.spec.ts   # Stat-budget regression
 │   │   ├── stat-budget.spec.ts     # Stat-budget smoke
 │   │   ├── starting-pitcher-selection.spec.ts  # Custom-game starting pitcher selector
@@ -213,9 +213,6 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   ├── HomeScreen/
     │       │   │   ├── index.tsx       # Home screen: New Game / Load Saved Game / Manage Teams / Help buttons
     │       │   │   └── styles.ts       # Styled components for home screen
-    │       │   ├── Announcements/
-    │       │   │   ├── styles.ts       # Styled components for play-by-play log
-    │       │   │   └── index.tsx       # Play-by-play log with heading + empty-state placeholder
     │       │   ├── Ball/
     │       │   │   ├── constants.ts    # hitDistances: pixel travel distance per Hit type
     │       │   │   ├── styles.ts       # Baseball keyframes + Baseball styled-component
@@ -241,12 +238,13 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │       │   │   ├── useGameControls.ts  # Hook: wires all game-controls hooks + localStorage state
     │       │   │   ├── ManagerModeControls.tsx  # Manager Mode checkbox, team/strategy selectors, notif badge
     │       │   │   └── VolumeControls.tsx  # Announcement + alert volume sliders with mute toggles
-    │       │   ├── HitLog/
-    │       │   │   ├── styles.ts       # Styled components for hit log
-    │       │   │   └── index.tsx       # Hit log component
     │       │   ├── LineScore/
     │       │   │   ├── index.tsx       # Score/inning/strikes/balls/outs + FINAL banner when gameOver
     │       │   │   └── styles.ts       # Styled components for line score
+    │       │   ├── PlayAnnouncer/index.tsx  # Reads each play out to screen readers, in Classic and in the 3D overlay
+    │       │   ├── PlayByPlay/
+    │       │   │   ├── styles.ts       # Styled components for the play-by-play
+    │       │   │   └── index.tsx       # A line for each play (context/playLines.ts), or every pitch
     │       │   ├── PlayerStatsPanel/
     │       │   │   ├── styles.ts       # Styled components for stats table + player detail panel
     │       │   │   ├── PlayerDetails.tsx  # Expanded per-batter stats (AVG/OBP/SLG/OPS + counting stats)

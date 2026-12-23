@@ -292,10 +292,12 @@ function look() {
   });
 }
 
-/** The whole play-by-play, oldest first. It is folded away until someone opens it. */
+/** The whole play-by-play, oldest first. Folded away in 3D, and short until asked. */
 async function readLog() {
-  const open = page.getByRole("button", { name: "Expand play-by-play" });
-  if (await open.isVisible()) await open.click();
+  const details = page.locator('[data-testid="game-details"]:not([open]) > summary');
+  if (await details.count()) await details.dispatchEvent("click");
+  const every = page.getByRole("button", { name: "Show every pitch" });
+  if (await every.isVisible()) await every.click();
   return page.evaluate(() =>
     [...document.querySelectorAll("[data-log-index]")]
       .sort((a, b) => a.dataset.logIndex - b.dataset.logIndex)

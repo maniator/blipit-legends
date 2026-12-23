@@ -9,6 +9,7 @@ export const HeadingRow = styled.div`
   text-transform: uppercase;
   letter-spacing: ${({ theme }) => theme.letterSpacing.widest};
   color: ${({ theme }) => theme.colors.textSubdued};
+  margin-top: ${({ theme }) => theme.spacing.md};
   margin-bottom: ${({ theme }) => theme.spacing.s6};
   padding-bottom: ${({ theme }) => theme.spacing.xs};
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderLog};
@@ -32,37 +33,60 @@ export const Toggle = styled.button`
 
 export const Area = styled.div`
   overflow-y: auto;
-  max-height: 200px;
+  padding-right: ${({ theme }) => theme.spacing.sm};
+  max-height: 300px;
+  min-height: 60px;
   ${mq.mobile} {
+    min-height: auto;
     max-height: none;
   }
 `;
 
-export const Entry = styled.div`
-  font-size: ${({ theme }) => theme.fontSizes.label};
-  padding: ${({ theme }) => theme.spacing.s3} ${({ theme }) => theme.spacing.s5};
-  color: ${({ theme }) => theme.colors.textLight};
+export const Line = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.s6};
   align-items: baseline;
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  padding: ${({ theme }) => theme.spacing.s3} ${({ theme }) => theme.spacing.s5};
+  color: ${({ theme }) => theme.colors.textLight};
   ${mq.notMobile} {
     font-size: ${({ theme }) => theme.fontSizes.base};
   }
 `;
 
-export const Label = styled.span<{ $hr?: boolean }>`
+export const Tag = styled.span<{ $big: boolean }>`
+  flex: none;
+  min-width: 28px;
   font-weight: bold;
-  color: ${({ $hr, theme }) => ($hr ? theme.colors.accentPrimary : theme.colors.textScoreHeader)};
-  min-width: 22px;
+  color: ${({ $big, theme }) => ($big ? theme.colors.accentPrimary : theme.colors.textScoreHeader)};
 `;
 
 export const Runs = styled.span`
+  flex: none;
   color: ${({ theme }) => theme.colors.textDanger};
   font-size: ${({ theme }) => theme.fontSizes.sm};
 `;
 
 export const EmptyState = styled.div`
   color: ${({ theme }) => theme.colors.textDisabled};
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s5};
+`;
+
+export const Log = styled.div`
+  font-size: ${({ theme }) => theme.fontSizes.label};
+  padding: ${({ theme }) => theme.spacing.s3} ${({ theme }) => theme.spacing.s5};
+  color: ${({ theme }) => theme.colors.textLight};
+  ${mq.notMobile} {
+    font-size: ${({ theme }) => theme.fontSizes.base};
+  }
+  ${mq.mobile} {
+    font-size: ${({ theme }) => theme.fontSizes.sm};
+  }
+`;
+
+export const GameSeed = styled.div`
+  color: ${({ theme }) => theme.colors.textHint};
   font-size: ${({ theme }) => theme.fontSizes.label};
   padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.s5};
 `;
