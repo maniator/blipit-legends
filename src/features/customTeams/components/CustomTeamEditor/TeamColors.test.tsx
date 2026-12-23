@@ -191,7 +191,8 @@ describe("team colors in the editor", () => {
   it("does not save colors that nobody picked", async () => {
     show(team);
     await save();
-    expect(updateTeam).toHaveBeenCalledWith("ct_a", { roster: expect.any(Object) });
+    // Nothing changed, so the roster is left alone and no update is sent.
+    expect(updateTeam).not.toHaveBeenCalled();
   });
 
   it("takes any color from the custom picker", async () => {
