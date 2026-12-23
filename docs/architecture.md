@@ -33,7 +33,7 @@ flowchart TB
   store -.-> db
 ```
 
-- **Every new game, watched or skipped, in Classic or 3D, runs on [`packages/engine`](#the-engine-plugged-in).** The engine in `src/features/gameplay/context/` remains for older saves and load fallback. Parts of this page that name files in that folder describe the earlier engine.
+- **Every new game, watched or skipped, in Classic or 3D, runs on [`packages/engine`](#the-engine-plugged-in).** The earlier engine in `src/features/gameplay/context/` no longer plays. Saves it started are carried over to the new engine when possible; those that cannot be carried over (pre-2026-02-25 saves that do not say who pitches) are view-and-export only. Parts of this page that name files in that folder describe the earlier engine, which is being removed.
 - **3D Broadcast is a second view of the same game.** It never decides a result. See [3D Broadcast](#3d-broadcast-beta).
 - **`packages/engine` holds the rules and the players' decisions,** and knows nothing of the app. See [Packages](#packages).
 
