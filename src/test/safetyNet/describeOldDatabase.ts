@@ -64,6 +64,8 @@ interface Recording {
 
 const RECORDINGS = path.join(__dirname, "databases");
 const TIMEOUT_MS = 60_000;
+/** Every game left in the season is played pitch by pitch, over a minute on a slow GitHub machine. */
+const SEASON_TIMEOUT_MS = 240_000;
 
 /** The app has a place for these, but nothing in it writes them yet. */
 const MAY_BE_EMPTY = ["engineGames", "engineEvents"];
@@ -274,7 +276,7 @@ export function describeOldDatabase(name: string): void {
         expect(season?.championTeamId).toBe(champion.seasonTeamId);
         expect(finished).toHaveLength((await LeagueStore.getSeasonGames(id)).length);
       },
-      TIMEOUT_MS,
+      SEASON_TIMEOUT_MS,
     );
   });
 }

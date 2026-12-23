@@ -8,9 +8,9 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import { headIn, PAST_HOME, settleOnBag } from "./baserunning";
 import { callIt } from "./calls";
-import { chaseFoul } from "./chase";
 import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
+import { chaseFoul } from "./followTrack";
 import type { FoulPlan } from "./foulBall";
 import { followFoul, foulLaunch, planFoul } from "./foulBall";
 import { intoTheSeats } from "./intoTheSeats";

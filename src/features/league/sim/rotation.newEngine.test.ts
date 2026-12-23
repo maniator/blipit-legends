@@ -1,7 +1,6 @@
-/** Teams without marked starters, in league games that are really played on the new engine. */
+/** Teams without marked starters, in league games that are really played. */
 import "fake-indexeddb/auto";
 
-import { NEW_ENGINE_KEY } from "@feat/gameplay/engineAdapter/switch";
 import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
@@ -53,7 +52,6 @@ const addTeam = async (key: string, pitchingRole?: "RP" | "SP/RP") => {
 };
 
 beforeAll(async () => {
-  localStorage.setItem(NEW_ENGINE_KEY, "1");
   db = await createTestDb(getRxStorageMemory());
   vi.mocked(getDb).mockResolvedValue(db);
   await db.seasons.insert({
@@ -71,7 +69,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  localStorage.removeItem(NEW_ENGINE_KEY);
   await db.close();
 });
 

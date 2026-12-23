@@ -72,7 +72,7 @@ export const RUNNING: Record<Strategy, { lead: number; dares: number }> = {
 /** The strategy is the manager's. A pinch hitter's own style is only for their bat. */
 export const runningOf = (game: Game) => RUNNING[game.now.teams[batting(game)].strategy];
 
-const alignment = (game: Game, from: PlayStart): Alignment => {
+const alignment = (game: Game, from: Pick<PlayStart, "start" | "bunt">): Alignment => {
   const { now, setup } = game;
   const batter = playerOf(setup, batting(game), batterId(game));
   const [mine, theirs] = [now.score[batting(game)], now.score[fielding(game)]];
@@ -91,6 +91,15 @@ const alignment = (game: Game, from: PlayStart): Alignment => {
       !race && now.inning >= setup.rules.innings - 2 && (mine === theirs || mine === theirs - 1),
     bunt: from.bunt,
   };
+};
+
+/** Where everyone in the field waits for the next pitch. They come in for a bunt only once they see it. */
+export const readySpots = (game: Game): Record<FieldSpot, readonly [number, number]> => {
+  const by = alignment(game, { start: "contact", bunt: false });
+  return Object.fromEntries(FIELD_SPOTS.map((spot) => [spot, readySpot(spot, by)])) as Record<
+    FieldSpot,
+    readonly [number, number]
+  >;
 };
 
 const spotAt = (spot: FieldSpot, by: Alignment, going: Bag | null): readonly [number, number] => {

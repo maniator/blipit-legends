@@ -1,9 +1,10 @@
 /**
  * Manager Mode in a game that the new engine plays, from the first pitch.
  *
- * The other specs of the "new-engine" project start their games the same way. Some load a save that
- * is too old to be carried over, which runs on today's engine whatever the switch says, so their
- * twins are here. Only that project runs this file (playwright.config.ts). In a game with the shift allowed the fielding manager is asked before the first pitch.
+ * Some specs load a save that is too old to be carried over, which the earlier engine plays, so their
+ * twins are here.
+ * Runs on desktop only (playwright.config.ts). In a game with the shift allowed, the fielding
+ * manager is asked before the first pitch.
  */
 import { expect, type Page, test } from "@playwright/test";
 
@@ -52,7 +53,7 @@ test.describe("Manager Mode on the new engine", () => {
     await panelOf(page)
       .getByRole("button", { name: /shift on/i })
       .click();
-    await expect(logOf(page)).toContainText("Defensive shift deployed");
+    await expect(logOf(page)).toContainText("Defensive shift on");
     await page.clock.runFor(5_000);
     await expect.poll(() => logOf(page).innerText()).toMatch(/ball 1|strike 1|out/i);
   });
@@ -242,16 +243,9 @@ test.describe("Manager Mode on the new engine", () => {
   });
 });
 
-test.describe("Trying the new engine by link", () => {
-  test("the link turns it on with a card about each swing, and the button turns it off", async ({
-    page,
-  }) => {
-    await page.goto("/exhibition/new?engine=today");
-    await expect(page.getByTestId("play-ball-button")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("Trying the new engine")).toHaveCount(0);
-
+test.describe("The last pitch, by link", () => {
+  test("one link shows a card about each swing, the other takes it away", async ({ page }) => {
     await page.goto("/exhibition/new?engine=new");
-    await expect(page.getByText("Trying the new engine")).toBeVisible();
     await expect(page).toHaveURL(/\/exhibition\/new$/);
     await page.goto("/");
     await startGameViaPlayBall(page, { seed: "bylink" });
@@ -259,8 +253,7 @@ test.describe("Trying the new engine by link", () => {
       timeout: 30_000,
     });
 
-    await page.goto("/exhibition/new");
-    await page.getByTestId("engine-trial-off").click();
+    await page.goto("/exhibition/new?engine=today");
     await page.goto("/");
     await startGameViaPlayBall(page, { seed: "bylink" });
     await waitForLogLines(page, 3);
@@ -280,13 +273,6 @@ test.describe("How hard each pitch was", () => {
       const box = (await last.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(width);
     });
-
-  test("today's engine, which has no speeds, shows none", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("_newEngine", "0"));
-    await startGameViaPlayBall(page, { seed: "speeds" });
-    await waitForLogLines(page, 5);
-    await expect(page.getByTestId("last-pitch")).toHaveCount(0);
-  });
 });
 
 test.describe("Saved games on the new engine", () => {
@@ -361,6 +347,8 @@ test.describe("League games on the new engine", () => {
 });
 
 test.describe("Games that were started on the old engine", () => {
+  // A service worker would hand out the file that a test takes away.
+  test.use({ serviceWorkers: "block" });
   type Kept = {
     engineGame?: { stored: boolean };
     stateSnapshot: { state: { inning: number; score: [number, number]; pitchKey: number } };
@@ -376,8 +364,10 @@ test.describe("Games that were started on the old engine", () => {
           "null",
       )
     `);
-  const useNewEngine = (page: Page, on: boolean) =>
-    page.evaluate((value) => localStorage.setItem("_newEngine", value), on ? "1" : "0");
+  const ENGINE = /engineAdapter-.*\.js/;
+  /** Without the new engine's file the earlier one plays, as it did before the update. */
+  const loseNewEngine = (page: Page) => page.route(ENGINE, (route) => route.abort());
+  const getNewEngine = (page: Page) => page.unroute(ENGINE);
 
   const oldSavesLeft = (page: Page) =>
     page.evaluate(async () => {
@@ -427,15 +417,15 @@ test.describe("Games that were started on the old engine", () => {
   });
 
   test("a save moves by itself when the app was updated", async ({ page }) => {
-    await useNewEngine(page, false);
+    await loseNewEngine(page);
     await importTeamsFixture(page, "pr-regression-teams.json");
-    await startGameViaPlayBall(page, { seed: "before-import" });
+    await startGameViaPlayBall(page, { seed: "before-import", withoutNewEngine: true });
     await importSaveFromFixture(page, "pr-regression-inning8-save.json");
     await expect.poll(async () => (await gameNow(page))?.stateSnapshot.state.inning).toBe(8);
     expect((await gameNow(page))?.engineGame).toBeUndefined();
     expect(await oldSavesLeft(page)).toBeGreaterThan(0);
 
-    await useNewEngine(page, true);
+    await getNewEngine(page);
     // A save that was used just now stays, because another tab may still be playing it.
     await page.clock.setSystemTime(Date.now() + 60 * 60 * 1000);
     await page.goto("/saves");
@@ -449,7 +439,7 @@ test.describe("Games that were started on the old engine", () => {
   });
 
   test("a league game goes on from the pitch where it was left", async ({ page }) => {
-    await useNewEngine(page, false);
+    await loseNewEngine(page);
     await createMixedManagedSeason(page, { name: "Harbor Summer" });
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
@@ -457,7 +447,7 @@ test.describe("Games that were started on the old engine", () => {
     const left = (await gameNow(page))!;
     expect(left.engineGame).toBeUndefined();
 
-    await useNewEngine(page, true);
+    await getNewEngine(page);
     await page.reload();
     await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => !!(await gameNow(page))?.engineGame).toBe(true);

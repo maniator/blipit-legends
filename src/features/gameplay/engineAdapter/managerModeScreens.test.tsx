@@ -167,6 +167,7 @@ describe("Manager Mode's screens on the new engine", () => {
   });
 
   it("15 and 16, same: the game waits ten seconds for an answer, then skips and goes on", () => {
+    const complaints = [vi.spyOn(console, "error"), vi.spyOn(console, "warn")];
     const screens = startScreens(1);
     expect(playUntil(screens, anyQuestion)).toBe(true);
     const { pitchKey } = screens.game();
@@ -182,6 +183,7 @@ describe("Manager Mode's screens on the new engine", () => {
 
     screens.pitch();
     expect(screens.game().pitchKey).toBeGreaterThan(pitchKey);
+    for (const complaint of complaints) expect(complaint).not.toHaveBeenCalled();
   });
 
   it("17, same: each question chimes once", () => {
