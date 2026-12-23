@@ -1243,13 +1243,13 @@ describe("decisionValues migration path (#233-F5) — legacy save without stealE
 
     // stealEnabled must default to true even though the field was absent.
     expect(sanitized.stealEnabled).toBe(true);
-    // All other fields must be preserved as-is (they were within valid ranges).
-    expect(sanitized.stealMinOfferPct).toBe(72);
+    // A 72 stored next to the old shift setting was the starting value then; the rest stays.
+    expect(sanitized.stealMinOfferPct).toBe(75);
     expect(sanitized.aiStealThreshold).toBe(67);
     expect(sanitized.buntEnabled).toBe(true);
     expect(sanitized.ibbEnabled).toBe(true);
     expect(sanitized.pinchHitterEnabled).toBe(true);
-    expect(sanitized.defensiveShiftEnabled).toBe(false);
+    expect(sanitized).not.toHaveProperty("defensiveShiftEnabled");
     expect(sanitized.aiPitchingChangeAggressiveness).toBe(50);
   });
 

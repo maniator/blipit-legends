@@ -12,7 +12,6 @@ export const settingsFrom = (values: ManagerDecisionValues): ManagerSettings => 
   bunt: values.buntEnabled,
   intentionalWalk: values.ibbEnabled,
   pinchHitter: values.pinchHitterEnabled,
-  shift: values.defensiveShiftEnabled,
   stealAt: above(values.stealMinOfferPct),
   computerStealAt: above(values.aiStealThreshold),
   quickHook: values.aiPitchingChangeAggressiveness / 100,

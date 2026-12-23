@@ -71,6 +71,33 @@ describe("a saved game", () => {
     );
   });
 
+  it("with a defensive shift on, or asked about, goes on without it", () => {
+    const orders: Order[] = [{ do: "takeSeat", seat: { side: 1, role: "manager" } }];
+    const fresh = startRunning(createGame(testSetup(1)));
+    const saved = saveGame(keepUp(fresh, advance(fresh.game, { orders, until: "phase" })));
+    const { now, ...rest } = saved.snapshot!;
+    const shifted = now.teams.map((team) => ({
+      ...{ ...team, shift: true },
+      settings: { ...team.settings, shift: true },
+    }));
+    const question = {
+      ...{ id: "q9", kind: "shift", seat: { side: 1, role: "manager" }, ifSilent: "normal" },
+      context: { batter: saved.setup.teams[0].lineup[0]!.id },
+    };
+    const snapshot = {
+      ...{ ...rest, engine: "3", open: question, waiting: [{ do: "shift", on: true }] },
+      now: { ...now, teams: shifted, asked: [...now.asked, "half:shift"] },
+    };
+    const opened = openSaved(JSON.parse(JSON.stringify({ ...saved, snapshot })));
+    if (!opened.ok) throw new Error(opened.why);
+    const { game } = opened.running;
+    expect(game.open).toBeNull();
+    expect(game.now).toEqual(now);
+    expect(JSON.stringify(game)).not.toMatch(/shift/);
+    const left: Order[] = [{ do: "leaveSeat", seat: { side: 1, role: "manager" } }];
+    expect(advance(game, { orders: left, until: "final" }).game.phase.at).toBe("final");
+  });
+
   it("in the middle of a play says from which tick the picture goes on", () => {
     let running = startRunning(createGame(testSetup(1, { tracks: true })));
     const tick = () => (running.game.phase.at === "live" ? running.game.phase.play.tick : 0);

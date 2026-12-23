@@ -5,7 +5,6 @@ export type Question =
   | "bunt"
   | "intentional walk"
   | "pinch hitter"
-  | "shift"
   | "steal";
 
 export interface DecisionMoment {
@@ -33,6 +32,5 @@ export const ASKED_WHEN: Record<Question, DecisionMoment> = {
   bunt: { state: { outs: 0 }, decisionValues: { pinchHitterEnabled: false } },
   "intentional walk": { state: { outs: 2 }, managedTeam: 1 },
   "pinch hitter": {},
-  shift: { managedTeam: 1, decisionValues: { defensiveShiftEnabled: true } },
   steal: { state: runnerOn(0) },
 };

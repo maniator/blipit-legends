@@ -40,7 +40,7 @@ test.describe("Manager Mode", () => {
   });
 
   test("manager decision panel appears and action can be taken", async ({ page }) => {
-    // Load a fixture that already has pendingDecision=defensive_shift and
+    // Load a fixture that already has an intentional walk to decide on and
     // managerMode=true — the panel is visible immediately, no autoplay wait needed.
     await loadFixture(page, "pending-decision.json");
 

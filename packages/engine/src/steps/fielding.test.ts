@@ -43,7 +43,7 @@ const baseOf = (hit: Hit, base: 1 | 2 | 3) =>
 const GROUNDER: Launch = { speed: 40, angle: -6, spray: -15 };
 const SINGLE: Launch = { speed: 38, angle: 12, spray: 0 };
 
-describe("weather and the shift", () => {
+describe("weather", () => {
   it("wind turns a home run into a catch, and a long out into a home run", () => {
     const windy = (z: number): Setup => ({ ...setup, weather: { wind: [0, z], celsius: 22 } });
     const deep: Launch = { speed: 45.5, angle: 30, spray: 0 };
@@ -58,16 +58,6 @@ describe("weather and the shift", () => {
     );
     expect(results).toContainEqual(["homeRun", "out"]);
     expect(results).not.toContainEqual(["out", "homeRun"]);
-  });
-
-  it("the shift takes a hit away on the pull side and gives one up on the other", () => {
-    // The first batter is right-handed.
-    const pulled: Launch = { speed: 40, angle: -6, spray: -5 };
-    const away: Launch = { speed: 40, angle: -6, spray: 15 };
-    const hits = (launch: Launch, shift: boolean) =>
-      share(rolls(launch, { shift }), (h) => !isOut(h));
-    expect(hits(pulled, true)).toBeLessThan(hits(pulled, false));
-    expect(hits(away, true)).toBeGreaterThan(hits(away, false));
   });
 });
 
@@ -88,7 +78,7 @@ describe("the defense", () => {
 
   it("comes in late in a close game, and gets more runners at the plate", () => {
     const by = {
-      ...({ bats: "R", power: 0, shift: false, outs: 1, bunt: false } as const),
+      ...({ bats: "R", power: 0, outs: 1, bunt: false } as const),
       ...{ onFirst: false, onSecond: false, onThird: true, runMatters: false },
     };
     const depth = (runMatters: boolean) => -readySpot("SS", { ...by, runMatters })[1];

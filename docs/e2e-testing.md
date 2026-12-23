@@ -218,7 +218,7 @@ Pre-crafted save files in `e2e/fixtures/` let E2E tests jump straight into a spe
 | Situation                                                            | Use fixture?                            |
 | -------------------------------------------------------------------- | --------------------------------------- |
 | Need a manager decision panel visible immediately                    | ✅ `pending-decision.json`              |
-| Need specific pending decision (pinch hitter, shift, etc.)           | ✅ craft a new fixture                  |
+| Need specific pending decision (pinch hitter, walk, etc.)            | ✅ craft a new fixture                  |
 | Need RBI / stats already on the board                                | ✅ `mid-game-with-rbi.json`             |
 | Testing visual snapshot of a mid-game UI element                     | ✅ craft a fixture for that state       |
 | Testing correctness of the simulation (seed regression, determinism) | ❌ must use real `startGameViaPlayBall` |
@@ -241,7 +241,7 @@ await loadFixture(page, "pending-decision.json");
 | File                                       | State summary                                                    | Covers                                              |
 | ------------------------------------------ | ---------------------------------------------------------------- | --------------------------------------------------- |
 | `sample-save.json`                         | Inning 2, Mets vs Yankees, no pending decision                   | Import smoke tests                                  |
-| `pending-decision.json`                    | Inning 4 bottom, defensive_shift pending, managerMode on         | Manager decision panel UI, notification smoke       |
+| `pending-decision.json`                    | Inning 4 bottom, intentional walk pending, managerMode on        | Manager decision panel UI, notification smoke       |
 | `pending-decision-pinch-hitter.json`       | Inning 7 top, pinch_hitter pending + 2 candidates, default teams | Pinch-hitter dropdown visual snapshot               |
 | `pending-decision-pinch-hitter-teams.json` | Same as above but with custom teams + player sigs in the bundle  | Signed custom-team fixture with player fingerprints |
 | `mid-game-with-rbi.json`                   | Inning 5 top, 3-2 score, playLog has RBI entries                 | RBI stats display + save/reload persistence         |
@@ -277,7 +277,7 @@ const payload = { version: 1, header, events, sig: makeSig(header, events) };
 
 | Field                      | Purpose                          | Notes                                                                                                                                                        |
 | -------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pendingDecision`          | Decision panel state             | `null` = no panel; `{ kind: "defensive_shift" }` = shift panel; `{ kind: "pinch_hitter", candidates: [...], teamIdx: 0, lineupIdx: N }` = dropdown           |
+| `pendingDecision`          | Decision panel state             | `null` = no panel; `{ kind: "ibb" }` = intentional walk; `{ kind: "pinch_hitter", candidates: [...], teamIdx: 0, lineupIdx: N }` = dropdown                  |
 | `managerMode` (in `setup`) | Shows the DecisionPanel          | Must be `true` for any pending-decision fixture                                                                                                              |
 | `managedTeam` (in `setup`) | Which team is managed            | `0` = away, `1` = home                                                                                                                                       |
 | `playLog`                  | RBI / hit stats                  | Each entry needs `{ inning, half, batterNum, team, event, runs, rbi }` where `event` is the Hit enum value (Single=0, Double=1, Triple=2, Homerun=3, Walk=4) |
@@ -304,7 +304,7 @@ When `loadFixture` imports a save, `useSavesModal.ts` calls `handleLoad` which:
 3. `onLoadActivate(slot.id)` — sets `gameActive = true` so the DecisionPanel renders
 4. Closes the modal
 
-Because `pendingDecision` is part of `State` and `backfillRestoredState` merges `restored` over `fresh` defaults, a fixture that carries `pendingDecision: { kind: "defensive_shift" }` will render the manager decision panel instantly on load — no pitch needs to be thrown.
+Because `pendingDecision` is part of `State` and `backfillRestoredState` merges `restored` over `fresh` defaults, a fixture that carries `pendingDecision: { kind: "ibb" }` will render the manager decision panel instantly on load — no pitch needs to be thrown.
 
 ---
 

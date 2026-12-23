@@ -22,7 +22,6 @@ const untilAsked = (kind: Question["kind"], side: 0 | 1 = 0): Game => {
         side,
         // Nothing else is asked first, which would use up the batter's one question.
         value: {
-          shift: kind === "shift",
           steal: kind === "steal",
           pinchHitter: kind === "pinchHitter",
           stealAt: 0.6,
@@ -152,12 +151,6 @@ describe("a manager's prompts", () => {
     const game = untilAsked("bunt");
     const { game: after } = advance(game, { until: "phase", answer: say(game, "bunt") });
     expect(after.now.order).toBe("bunt");
-  });
-
-  it("shift once per half inning, when it is allowed", () => {
-    const game = untilAsked("shift");
-    const { game: after } = advance(game, { until: "phase", answer: say(game, "shift") });
-    expect(after.now.teams[0].shift).toBe(true);
   });
 
   it("go away when the person leaves, and the computer takes over", () => {

@@ -30,19 +30,11 @@ import { carryOverGame } from "./carryOverSaves";
 import { ordersFor } from "./choices";
 import { recordChange, recordPlay } from "./history";
 import { beginKeeping, openStored } from "./keeper";
-import {
-  changeLine,
-  computerLine,
-  endLines,
-  halfLines,
-  playLines,
-  shiftLine,
-  styleLine,
-} from "./lines";
+import { changeLine, computerLine, endLines, halfLines, playLines, styleLine } from "./lines";
 import { withNineSpots } from "./lineups";
 import { type NextSwing, nextSwing, pitchNote } from "./pitchNotes";
 import type { Play } from "./play";
-import { changeEvent, pitchEvents, shiftEvent } from "./playEvents";
+import { changeEvent, pitchEvents } from "./playEvents";
 import { decisionFor, percent, replyTo } from "./prompts";
 import type { Session } from "./sessionType";
 import { setupFrom, type Side } from "./teams";
@@ -71,8 +63,6 @@ const decisionEntry = ({ kind, by, value, chance }: Decided, now: Situation): st
   if (by === "skip") return "skip";
   if (by === "timeout") return "skip:timeout";
   switch (kind) {
-    case "shift":
-      return `shift:${value === "shift" ? "on" : "off"}`;
     case "pinchHitter": {
       if (value === "stay") return "skip";
       const { send, style } = value as { send?: string; style?: Strategy };
@@ -244,14 +234,6 @@ class Teller {
     const entry = `${view.pitchKey}:${decisionEntry(e, now)}${who}`;
     this.view = { ...view, decisionLog: [...view.decisionLog, entry] };
     if (by === "skip" || by === "timeout") return;
-    if (kind === "shift" && value === "shift") {
-      this.lines.push(shiftLine(view, seat.side));
-      const before = this.view;
-      const { fielderSpots: _, ...open } = before;
-      this.view = { ...open, defensiveShift: true };
-      this.events.push(shiftEvent(before, this.view));
-      return;
-    }
     const why = by === "computer" ? computerLine(e, view) : null;
     if (kind === "pinchHitter" && value !== "stay") {
       const { send, style } = value as { send?: string; style?: Strategy };

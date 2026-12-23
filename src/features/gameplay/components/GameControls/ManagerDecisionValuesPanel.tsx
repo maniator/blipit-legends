@@ -39,7 +39,7 @@ interface Props {
   onOpenChange?: (open: boolean) => void;
   /**
    * When true, hides all player-facing controls (steal master switch, offer
-   * threshold, bunt, IBB, pinch hitter, defensive shift) and shows only the
+   * threshold, bunt, IBB, pinch hitter) and shows only the
    * AI-affecting settings (AI steal threshold, AI pitching aggressiveness).
    * Used in spectator/watch mode where the human has no agency.
    */
@@ -200,7 +200,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                   <DecisionRow>
                     <DecisionRowLabel htmlFor="ai-steal-threshold">
                       AI steal threshold
-                      <TouchTooltip label="Minimum steal success % for the AI to attempt a steal." />
+                      <TouchTooltip label="Where the AI starts to think of a steal. It asks for more from all but its quickest runners, and depending on the outs and the score." />
                     </DecisionRowLabel>
                     <input
                       id="ai-steal-threshold"
@@ -242,7 +242,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                   <DecisionRow $disabled={stealDisabled}>
                     <DecisionRowLabel htmlFor="steal-min-offer-pct">
                       Steal offer threshold
-                      <TouchTooltip label="Minimum steal success % for you to be prompted. Lower = offer more steals." />
+                      <TouchTooltip label="Minimum steal success % for you to be prompted. Lower = offer more steals. A steal of 2nd breaks even at about 75%." />
                     </DecisionRowLabel>
                     <input
                       id="steal-min-offer-pct"
@@ -267,7 +267,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                   <DecisionRow $disabled={stealDisabled}>
                     <DecisionRowLabel htmlFor="ai-steal-threshold">
                       AI steal threshold
-                      <TouchTooltip label="Minimum steal success % for the AI to attempt a steal. Must be ≤ offer threshold." />
+                      <TouchTooltip label="Where the AI starts to think of a steal. It asks for more from all but its quickest runners, and depending on the outs and the score. Must be ≤ offer threshold." />
                     </DecisionRowLabel>
                     <input
                       id="ai-steal-threshold"
@@ -293,7 +293,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                   <DecisionToggleRow>
                     <label htmlFor="bunt-enabled">
                       Sacrifice bunt
-                      <TouchTooltip label="Offer / attempt sacrifice bunt only when tied or trailing in late close games (within 2 runs)." />
+                      <TouchTooltip label="You are asked from the 6th inning on, within 2 runs. The AI bunts with its weakest bats, with nobody out." />
                     </label>
                     <input
                       id="bunt-enabled"
@@ -307,7 +307,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                   <DecisionToggleRow>
                     <label htmlFor="ibb-enabled">
                       Intentional walk (IBB)
-                      <TouchTooltip label="Offer / attempt intentional walk while fielding: 1st base open, 2 outs, late inning, close game." />
+                      <TouchTooltip label="While fielding, with 1st base open and a runner in scoring position. You are asked from the 7th inning on, within 2 runs. The AI does it when the next batter is much weaker." />
                     </label>
                     <input
                       id="ibb-enabled"
@@ -321,7 +321,7 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                   <DecisionToggleRow>
                     <label htmlFor="pinch-hitter-enabled">
                       Pinch hitter
-                      <TouchTooltip label="Offer / attempt pinch hitter substitution in late innings with runners on base." />
+                      <TouchTooltip label="You are asked from the 7th inning on, with a runner on 2nd or 3rd. The AI mostly sends a batter from the other side of the plate." />
                     </label>
                     <input
                       id="pinch-hitter-enabled"
@@ -329,20 +329,6 @@ const ManagerDecisionValuesPanel: React.FunctionComponent<Props> = ({
                       checked={values.pinchHitterEnabled}
                       onChange={(e) => set("pinchHitterEnabled", e.target.checked)}
                       data-testid="pinch-hitter-enabled-toggle"
-                    />
-                  </DecisionToggleRow>
-
-                  <DecisionToggleRow>
-                    <label htmlFor="defensive-shift-enabled">
-                      Defensive shift
-                      <TouchTooltip label="Offer / apply defensive shift (pre-2023 rules). Off = 2023 MLB shift ban." />
-                    </label>
-                    <input
-                      id="defensive-shift-enabled"
-                      type="checkbox"
-                      checked={values.defensiveShiftEnabled}
-                      onChange={(e) => set("defensiveShiftEnabled", e.target.checked)}
-                      data-testid="defensive-shift-enabled-toggle"
                     />
                   </DecisionToggleRow>
                 </DecisionPanelSection>

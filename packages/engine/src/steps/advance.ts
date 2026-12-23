@@ -10,7 +10,7 @@ import { AFTER_WALK, FRESH_HALF, NO_STEAL, unmark } from "./seats";
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
 
 /** Changes with every release that can make the same seed play differently. */
-export const ENGINE_VERSION = "3";
+export const ENGINE_VERSION = "4";
 
 export const createGame = (setup: Setup): Game => {
   for (const sheet of setup.teams) {
@@ -175,7 +175,6 @@ const finishPlay = (work: Work): void => {
   }
   const next = afterPlay(now, setup.rules);
   if (next === "goOn") return go(work, { at: "between" });
-  mound.shift = false;
   if (next !== "halfOver") refuseWaiting(work);
   emit(work, { type: "halfEnd", inning: now.inning, batting: now.batting });
   if (next === "halfOver") {

@@ -16,17 +16,15 @@
  *     baseball-correct.  `buntEnabled` only toggles whether this situational
  *     bunt logic is active; it does not restore the previous unconditional
  *     bunt-offer behavior.
- *   • `stealMinOfferPct` default of 72 matches the prior hard-coded `> 72`
- *     threshold, preserving the exact steal-offer boundary.  The clamp floor
- *     is 65 (raised from 62) — sub-65 % steals are below the realistic MLB
- *     break-even noise floor and are not surfaced even on the most aggressive
- *     user settings.
- * - The AI steal threshold bug (0.62 fraction vs 65 integer %) is corrected
- *   here as the canonical fix; the new default 67 sits just above the realistic
- *   MLB break-even noise floor (~65–70 %) so the AI runs decisively when the
- *   numbers favor it without chasing high-variance attempts.
- * - defensiveShiftEnabled defaults to false to reflect the 2023 MLB shift ban
- *   (Rule 5.02(c)). Users can enable it for a pre-2023 / old-school experience.
+ *   • `stealMinOfferPct` defaults to 75, where stealing second breaks even in
+ *     the 2026 season: 68% with nobody out, 77% with one out and 75% with two,
+ *     worked out from the runs that scored after each situation. The clamp
+ *     floor is 65, because a steal below that costs runs in every situation.
+ * - The AI steal threshold is where the new engine's computer manager starts.
+ *   It asks for more depending on the outs, the score and the batter, so that
+ *   it runs as often, and as safely, as real managers did in 2026.
+ * - There is no defensive shift, because the rules have forbidden it since 2023
+ *   (Rule 5.02(c)). Values stored with it are read without it.
  *
  * A/B experiment:
  * - Set `localStorage.__blip_ab_decision_variant = "b"` to opt into Variant B.
@@ -43,11 +41,11 @@
 export interface ManagerDecisionValues {
   /**
    * Minimum steal success % at which the human manager is offered a steal
-   * decision prompt. Range: 65–85 (integer %). Default: 72.
+   * decision prompt. Range: 65–85 (integer %). Default: 75.
    *
    * Higher = only offer steals with a very high success chance.
    * Lower  = offer steals more aggressively (higher risk).
-   * 72 matches the previous hard-coded threshold (pct > 72, i.e. 73%+).
+   * 75 is about where a steal of second breaks even in the majors.
    */
   stealMinOfferPct: number;
 
@@ -63,8 +61,7 @@ export interface ManagerDecisionValues {
   /**
    * Whether the steal option is offered to the human manager / attempted by
    * the AI. Default: true. When false, no steal is ever offered or attempted —
-   * a team-wide "stop sign" managerial directive (mirrors how `defensiveShiftEnabled`
-   * and `ibbEnabled` work for those tactics).
+   * a team-wide "stop sign" managerial directive (mirrors how `ibbEnabled` works).
    */
   stealEnabled: boolean;
 
@@ -87,13 +84,6 @@ export interface ManagerDecisionValues {
   pinchHitterEnabled: boolean;
 
   /**
-   * Whether the defensive shift is offered to the human manager / applied by
-   * the AI. Defaults to false to reflect the 2023 MLB shift ban. Enable for
-   * pre-2023 / old-school rules.
-   */
-  defensiveShiftEnabled: boolean;
-
-  /**
    * How aggressively the AI pulls a tired pitcher. Range: 0–100. Default: 50.
    *
    *  0 = very conservative (1990s complete-game era, ~110–125 pitch threshold)
@@ -113,13 +103,12 @@ export interface ManagerDecisionValues {
  * prefer `getDefaultDecisionValues()` so the A/B variant is respected.
  */
 export const DEFAULT_MANAGER_DECISION_VALUES: ManagerDecisionValues = {
-  stealMinOfferPct: 72,
+  stealMinOfferPct: 75,
   aiStealThreshold: 67,
   stealEnabled: true,
   buntEnabled: true,
   ibbEnabled: true,
   pinchHitterEnabled: true,
-  defensiveShiftEnabled: false,
   aiPitchingChangeAggressiveness: 50,
 };
 
@@ -196,8 +185,11 @@ export const sanitizeManagerDecisionValues = (
 ): ManagerDecisionValues => {
   const defaults = getDefaultDecisionValues();
 
+  // Values with a shift are from before December 2026. All of them were stored, chosen or not, so
+  // a 72 there is the starting value of that time.
+  const isOldDefault = "defensiveShiftEnabled" in raw && raw.stealMinOfferPct === 72;
   const stealMinOfferPct = clampInt(
-    Number.isFinite(raw.stealMinOfferPct)
+    Number.isFinite(raw.stealMinOfferPct) && !isOldDefault
       ? (raw.stealMinOfferPct as number)
       : defaults.stealMinOfferPct,
     STEAL_PCT_MIN,
@@ -231,10 +223,6 @@ export const sanitizeManagerDecisionValues = (
       typeof raw.pinchHitterEnabled === "boolean"
         ? raw.pinchHitterEnabled
         : defaults.pinchHitterEnabled,
-    defensiveShiftEnabled:
-      typeof raw.defensiveShiftEnabled === "boolean"
-        ? raw.defensiveShiftEnabled
-        : defaults.defensiveShiftEnabled,
     aiPitchingChangeAggressiveness: aggressiveness,
   };
 };

@@ -4,6 +4,7 @@ import type {
   Book,
   Game,
   GameEvent,
+  ManagerSettings,
   Phase,
   PitchFlight,
   PlayerId,
@@ -231,6 +232,27 @@ const withKinds = (setup: Setup, open: Question | null): Question | null => {
 };
 
 /**
+ * Up to engine version 3 a manager could put on a shift, which the rules have forbidden since
+ * 2023. Such a game goes on without it, and a question or an order about it is taken back.
+ */
+type Snapshot = NonNullable<SavedGame["snapshot"]>;
+const withoutShift = (snapshot: Snapshot): Snapshot => {
+  const isAboutShift = (snapshot.open?.kind as string | undefined) === "shift";
+  const teams = snapshot.now.teams.map((team) => {
+    const { shift: _on, ...rest } = team as TeamNow & { shift?: boolean };
+    const { shift: _allowed, ...settings } = team.settings as ManagerSettings & { shift?: boolean };
+    return { ...rest, settings };
+  }) as Snapshot["now"]["teams"];
+  const asked = snapshot.now.asked.filter((mark) => mark !== "half:shift");
+  return {
+    ...snapshot,
+    now: { ...snapshot.now, teams, asked },
+    open: isAboutShift ? null : snapshot.open,
+    waiting: snapshot.waiting.filter((order) => (order.do as string) !== "shift"),
+  };
+};
+
+/**
  * Opens a saved game to play on. Never throws: a file from a newer app, a finished game and a
  * broken one each say so. A game from an older engine goes on under this one, and says so.
  */
@@ -252,8 +274,9 @@ export const openSaved = (saved: unknown): Opened => {
     versions[versions.length - 1] === ENGINE_VERSION
       ? snapshot!.continuedBy
       : [...snapshot!.continuedBy, ENGINE_VERSION];
-  const open = withKinds(setup, snapshot!.open);
-  const game: Game = { ...snapshot!, continuedBy, setup, open };
+  const legal = withoutShift(snapshot!);
+  const open = withKinds(setup, legal.open);
+  const game: Game = { ...legal, continuedBy, setup, open };
   return { ok: true, running: { game, book, current, closed: [] } };
 };
 

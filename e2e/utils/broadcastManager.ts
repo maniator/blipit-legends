@@ -19,8 +19,9 @@ export interface Scenario {
   question?: Question;
   /** Who the viewer manages: 0 is the visitors, who are batting. */
   managedTeam?: 0 | 1;
-  decisionValues?: Record<string, unknown>;
   managerMode?: boolean;
+  /** Decision Tuning, which comes with the save. */
+  decisionValues?: Record<string, unknown>;
   /** Replaces parts of the saved game. */
   state?: Record<string, unknown>;
 }

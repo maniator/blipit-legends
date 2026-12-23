@@ -82,7 +82,6 @@ const alignment = (game: Game, from: Pick<PlayStart, "start" | "bunt">): Alignme
   return {
     bats: batSide(batter, pitcherNow(game)),
     power: batter.ratings.power,
-    shift: now.teams[fielding(game)].shift,
     outs: race ? 1 : now.outs,
     onFirst: first !== null,
     onSecond: second !== null,

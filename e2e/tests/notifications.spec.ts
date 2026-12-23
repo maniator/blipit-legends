@@ -41,7 +41,7 @@ test.describe("Notifications smoke — decision panel", { tag: "@chromium-only" 
     const consoleMsgs: string[] = [];
     page.on("console", (msg) => consoleMsgs.push(msg.text()));
 
-    // Load a fixture with pendingDecision=defensive_shift and managerMode=true.
+    // Load a fixture with an intentional walk to decide on and managerMode=true.
     // The DecisionPanel mounts immediately on restore.
     await loadFixture(page, "pending-decision.json");
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });

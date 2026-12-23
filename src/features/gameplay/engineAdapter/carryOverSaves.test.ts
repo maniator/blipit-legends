@@ -179,6 +179,28 @@ describe("old saves, when the app has been updated", () => {
     expect(opened).toMatchObject({ ok: true, settled: true, game: { view: { gameOver: true } } });
   });
 
+  it("a game that waited on the old question about the shift plays on", async () => {
+    await put(saveOf("save_1", stateAt(0.3)));
+    await carryOverAll();
+    const stored = (await gameOf("game_run"))!.body;
+    const game = structuredClone(stored.game);
+    game.snapshot!.open = {
+      ...{ id: "q9", kind: "shift", seat: { side: 1, role: "manager" }, ifSilent: "normal" },
+    } as never;
+    const state = { ...stored.app.view!, pendingDecision: { kind: "defensive_shift" as const } };
+    const { name, createdAt, seed } = stored.app;
+    const save = {
+      ...{ id: "game_waiting", seed: seed!, setup, stateSnapshot: { state, rngState: null } },
+      engineGame: { game, stored: false, name: name!, createdAt: createdAt! },
+    };
+    const opened = await newEngine.open(save, () => {});
+    if (!opened.ok) throw new Error(opened.why);
+    expect(opened.game.view.pendingDecision).toBeNull();
+    const next = newEngine.act(opened.game, throwPitch(WATCHING)).game;
+    expect(next.view.pitchKey).toBeGreaterThan(state.pitchKey);
+    await opened.keeper.drop();
+  });
+
   it("one that says nothing about its players stays as it is", async () => {
     await put(noLineups.header as unknown as SaveRecord);
     await carryOverAll();

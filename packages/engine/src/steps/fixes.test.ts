@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { takeTurn } from "../../takeTurn";
+import { isTimeForTheBench, isWorthABat } from "../brains";
 import type { Answer, Game, GameEvent, Order, OutMade, Setup } from "../contract";
 import { battingRatings, playerOf } from "../people";
 import { battedPath, landingOf, thrownPath } from "../physics";
@@ -240,7 +241,7 @@ describe("a hitter's turns at bat", () => {
     ]);
   });
 
-  it("count when the computer weighs a pinch hitter", () => {
+  it("don't count when the computer weighs a pinch hitter", () => {
     const sends = (game: Game) =>
       advance(game, { until: "phase" }).events.some((e) => e.type === "changed" && e.as === "bat");
     const worn = (game: Game): Game => {
@@ -250,9 +251,23 @@ describe("a hitter's turns at bat", () => {
       const both = batting === 0 ? ([later, teams[1]] as const) : ([teams[0], later] as const);
       return { ...game, now: { ...game.now, teams: [...both] } };
     };
-    // Somebody the computer leaves in, and would take out for being worn out and nothing else.
-    const game = find((g) => !sends(g) && sends(worn(g)));
-    expect(game.now.inning).toBeGreaterThanOrEqual(7);
+    // A regular the computer leaves in, though somebody on the bench is better than he is when worn out.
+    const game = find((g) => {
+      const { batting, teams } = g.now;
+      const { batting: order, up, bench } = teams[batting];
+      if (g.phase.at !== "between" || !isTimeForTheBench(g.now)) return false;
+      if (!g.setup.teams[batting].lineup.some(({ id }) => id === order[up])) return false;
+      const pitcher = playerOf(
+        g.setup,
+        batting === 0 ? 1 : 0,
+        teams[batting === 0 ? 1 : 0].fielders.P,
+      );
+      const batter = playerOf(g.setup, batting, order[up]!);
+      const tired = { ...batter, ratings: battingRatings(batter, 12) };
+      const spares = bench.map((id) => playerOf(g.setup, batting, id));
+      return spares.some((one) => isWorthABat(one, tired, pitcher)) && !sends(g);
+    });
+    expect(sends(worn(game))).toBe(false);
   });
 });
 
@@ -350,7 +365,7 @@ describe("orders", () => {
     const id = game.now.teams[1].fielders.CF;
     const bad = [
       { do: "strategy", side: 0, value: "wild" },
-      { do: "shift", side: 0, on: "yes" },
+      { do: "shift", side: 0, on: true },
       { do: "settings", side: 0, value: { stealAt: Number.NaN } },
       { do: "settings", side: 0, value: { luck: 1 } },
       { do: "run", side: 0, id, intent: { do: "fly" } },
@@ -617,20 +632,6 @@ describe("orders from outside", () => {
     const order: Order = { do: "strategy", side: 0, value: "power" };
     const { events } = advance(between, { orders: [order], until: "phase" });
     expect(events).toContainEqual({ ...events[0], type: "refused", reason: "seatNotHeld", order });
-  });
-
-  it("for a shift stand when nobody answers the shift prompt", () => {
-    const on = ([0, 1] as const).map(
-      (side): Order => ({ do: "settings", side, value: { shift: true } }),
-    );
-    const game = find((g) => g.open?.kind === "shift", { orders: [...seats, ...on] });
-    const { side } = game.open!.seat;
-    const { game: next } = advance(game, {
-      orders: [{ do: "shift", side, on: true }],
-      answer: { question: game.open!.id, by: "timeout" },
-      until: "phase",
-    });
-    expect(next.now.teams[side].shift).toBe(true);
   });
 });
 

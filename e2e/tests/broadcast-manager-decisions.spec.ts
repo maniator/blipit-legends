@@ -64,15 +64,6 @@ const CASES: Case[] = [
       Power: /power strategy/,
     },
   },
-  {
-    name: "defensive shift",
-    scenario: { question: "shift" },
-    answers: {
-      "Shift On": /Defensive shift on/,
-      "Normal Alignment": null,
-      Skip: null,
-    },
-  },
 ];
 
 const LINES = 8;

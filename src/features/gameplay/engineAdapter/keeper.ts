@@ -150,7 +150,12 @@ const read = ({ game, app }: Stored): Playable | "newer" | "damaged" => {
   if (!view?.lineupOrder || !setup || seed === undefined) return "damaged";
   const labels = { name, seed, createdAt, setup };
   const opened = openSaved(game);
-  if (opened.ok) return { running: opened.running, view, labels };
+  if (opened.ok) {
+    const { running } = opened;
+    // The engine drops a question that isn't asked any more, about the shift, from an older save.
+    if (running.game.open) return { running, view, labels };
+    return { running, view: { ...view, pendingDecision: null }, labels };
+  }
   if (opened.why === "finished") return { running: null, view, labels };
   return opened.why;
 };

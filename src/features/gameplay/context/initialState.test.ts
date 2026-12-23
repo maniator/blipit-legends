@@ -400,11 +400,13 @@ describe("backfillRestoredState", () => {
   // These are part of State and must survive restore unchanged.
   // -------------------------------------------------------------------------
   it("preserves pendingDecision when present in restored state", () => {
-    const restored = makeState({
-      pendingDecision: { kind: "defensive_shift" },
-    });
-    const result = backfillRestoredState(restored);
-    expect(result.pendingDecision).toEqual({ kind: "defensive_shift" });
+    const restored = makeState({ pendingDecision: { kind: "bunt" } });
+    expect(backfillRestoredState(restored).pendingDecision).toEqual({ kind: "bunt" });
+  });
+
+  it("drops a question about the shift, which older saves could wait on", () => {
+    const restored = makeState({ pendingDecision: { kind: "defensive_shift" } });
+    expect(backfillRestoredState(restored).pendingDecision).toBeNull();
   });
 
   it("defaults pendingDecision to null when absent from restored state", () => {
@@ -449,10 +451,10 @@ describe("backfillRestoredState", () => {
     expect(result.pinchHitterStrategy).toBe("aggressive");
   });
 
-  it("preserves defensiveShift and defensiveShiftOffered flags", () => {
+  it("calls off a shift that was on in an older save", () => {
     const restored = makeState({ defensiveShift: true, defensiveShiftOffered: true });
     const result = backfillRestoredState(restored);
-    expect(result.defensiveShift).toBe(true);
+    expect(result.defensiveShift).toBe(false);
     expect(result.defensiveShiftOffered).toBe(true);
   });
 

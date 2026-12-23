@@ -73,15 +73,15 @@
         ],
         "baseLayout": [
           0,
-          0,
+          1,
           0
         ],
-        "outs": 0,
+        "outs": 2,
         "strikes": 0,
         "balls": 0,
         "atBat": 1,
         "pendingDecision": {
-          "kind": "defensive_shift"
+          "kind": "ibb"
         },
         "pitchKey": 28,
         "batterIndex": [
@@ -114,5 +114,5 @@
     }
   },
   "events": [],
-  "sig": "df58e877"
+  "sig": "970ba179"
 }

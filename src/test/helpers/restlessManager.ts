@@ -34,8 +34,6 @@ const answersTo = (decision: Pending): GameAction[] => {
         type: "set_pinch_hitter_strategy",
         payload,
       }));
-    case "defensive_shift":
-      return [true, false].map((payload) => ({ type: "set_defensive_shift", payload }));
     default:
       return [];
   }
@@ -57,8 +55,6 @@ const showsIn = (action: GameAction, before: State, after: State, lines: string[
         : after.onePitchModifier === payload;
     case "set_pinch_hitter_strategy":
       return after.pinchHitterStrategy === payload;
-    case "set_defensive_shift":
-      return after.defensiveShift === payload;
     default:
       return after.pitchKey === before.pitchKey;
   }
@@ -123,7 +119,6 @@ export const playRestlessly = (seed: number, lost: string[]): number => {
     decisionValues: {
       ...DEFAULT_MANAGER_DECISION_VALUES,
       stealMinOfferPct: 65,
-      defensiveShiftEnabled: true,
     },
   };
   let orders = 0;

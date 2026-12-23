@@ -2,9 +2,7 @@
  * Manager Mode in a game that the new engine plays, from the first pitch.
  *
  * Some specs load a save that is too old to be carried over, which the earlier engine plays, so their
- * twins are here.
- * Runs on desktop only (playwright.config.ts). In a game with the shift allowed, the fielding
- * manager is asked before the first pitch.
+ * twins are here. Runs on desktop only (playwright.config.ts).
  */
 import { expect, type Page, test } from "@playwright/test";
 
@@ -26,42 +24,44 @@ const logOf = (page: Page) => page.getByTestId("play-by-play-log");
 const secondsLeft = (page: Page) =>
   panelOf(page).getByRole("progressbar").getAttribute("aria-valuenow");
 
-/** A game that waits for its first decision: whether to play the shift. */
+/**
+ * A game played on to the first question for the visitors' manager. It stops the page's own clock,
+ * so that nothing but the test moves the game from there.
+ */
 const startWithQuestion = async (page: Page, seed = "asked"): Promise<void> => {
-  await page.addInitScript(() => {
-    localStorage.setItem("managerDecisionValues", JSON.stringify({ defensiveShiftEnabled: true }));
-  });
+  await page.clock.install();
   await startGameViaPlayBall(page, {
     seed,
-    managedTeam: "1",
+    managedTeam: "0",
     teamsFixture: "full-squad-teams.json",
   });
-  await expect(panelOf(page)).toContainText(/shift/i, { timeout: 15_000 });
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await expect(async () => {
+    if (!(await panelOf(page).isVisible())) await page.clock.runFor(1_000);
+    await expect(panelOf(page)).toBeVisible({ timeout: 100 });
+  }).toPass({ timeout: 60_000, intervals: [50] });
 };
 
 test.describe("Manager Mode on the new engine", () => {
   test("the game holds for a decision, and goes on once it is answered", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("speed", "0"));
-    await page.clock.install();
     await startWithQuestion(page);
     await showEveryPitch(page);
+    const lines = logOf(page).locator("[data-log-index]");
+    const before = await lines.count();
     await page.clock.runFor(5_000);
-    // The weather is announced before the game; nothing else happens until there is an answer.
-    await expect(logOf(page).locator("[data-log-index]")).toHaveCount(1);
-    await expect(logOf(page)).toContainText(/\d+ degrees, .*wind/);
+    // Nothing happens until there is an answer.
+    await expect(lines).toHaveCount(before);
 
-    await panelOf(page)
-      .getByRole("button", { name: /shift on/i })
-      .click();
-    await expect(logOf(page)).toContainText("Defensive shift on");
+    await panelOf(page).getByRole("button", { name: "Skip" }).click();
+    await expect(panelOf(page)).toHaveCount(0);
     await page.clock.runFor(5_000);
-    await expect.poll(() => logOf(page).innerText()).toMatch(/ball 1|strike 1|out/i);
+    await expect.poll(() => lines.count()).toBeGreaterThan(before);
   });
 
   test("a decision nobody answers is skipped after ten seconds, not while paused", async ({
     page,
   }) => {
-    await page.clock.install();
     await startWithQuestion(page);
     await page.getByTestId("pause-play-button").click();
     await expect(panelOf(page)).toContainText("timer paused");
@@ -77,7 +77,6 @@ test.describe("Manager Mode on the new engine", () => {
 
   test("on a phone the game waits while Decision Tuning covers the decision", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.clock.install();
     await startWithQuestion(page);
     await page.getByRole("button", { name: /Decision Tuning/ }).click();
     await expect(panelOf(page)).toContainText("timer paused");
@@ -85,6 +84,7 @@ test.describe("Manager Mode on the new engine", () => {
     await page.clock.runFor(30_000);
     expect(await secondsLeft(page)).toBe(left);
     await page.keyboard.press("Escape");
+    await page.clock.runFor(500);
     await expect(panelOf(page)).toContainText("auto-skip");
   });
 
@@ -111,16 +111,14 @@ test.describe("Manager Mode on the new engine", () => {
       await expect(slider).toHaveValue("80");
       await page.getByTestId("manager-decision-tuning-reset").click();
       await page.getByTestId("manager-decision-tuning-reset-confirm").click();
-      await expect(slider).toHaveValue("72");
+      await expect(slider).toHaveValue("75");
       await expect(steal).toBeChecked();
       await expect(page.getByTestId("bunt-enabled-toggle")).toBeChecked({ checked: bunt });
     });
 
   test("pitchers and hitters change while a decision waits", async ({ page }) => {
-    await page.clock.install();
     await startWithQuestion(page);
     await showEveryPitch(page);
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     const button = page.getByRole("button", { name: /^substitution$/i });
 
     await button.click();
@@ -129,10 +127,10 @@ test.describe("Manager Mode on the new engine", () => {
     await button.click();
     await page.getByRole("button", { name: /^sub in$/i }).click();
     await expect(logOf(page)).toContainText(/ in for /);
-    await expect(panelOf(page)).toContainText(/shift/i);
+    await expect(panelOf(page)).toBeVisible();
 
     // The hitter who left keeps a line under the one who came in.
-    await page.getByTestId("team-tab-home").click();
+    await page.getByTestId("team-tab-away").click();
     await expect(page.locator('[data-testid^="former-batter-row-"]')).toHaveCount(1);
   });
 
@@ -146,9 +144,7 @@ test.describe("Manager Mode on the new engine", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await expect
-      .poll(() =>
-        said.some((line) => line.includes('showManagerNotification — kind="defensive_shift"')),
-      )
+      .poll(() => said.some((line) => line.includes("showManagerNotification — kind=")))
       .toBe(true);
   });
 

@@ -31,19 +31,18 @@ while (game.open) {
 }
 ```
 
-| Question          | Who     | When                                                                                                               |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
-| `shift`           | manager | Once each half inning, at a 0-0 count, with the shift prompt on and the shift not on yet                           |
-| `intentionalWalk` | manager | Late and close, two out, first base open, a runner on second or third                                              |
-| `steal`           | manager | Under two out, a runner on first or second with the next base open, and the chance is at least `stealAt`           |
-| `pinchHitter`     | manager | From the seventh, under two out, a runner on second or third, count 0-0                                            |
-| `bunt`            | manager | From the sixth, tied or up to two behind, count at most 1-1, a runner on first or second (with one out, on second) |
-| `count30`         | manager | The count is 3-0                                                                                                   |
-| `count02`         | manager | The count is 0-2                                                                                                   |
-| `pitch`           | player  | A person holds the pitcher's seat. `kinds` lists what the pitcher throws, and another kind is refused              |
-| `swing`           | player  | A person holds the batter's seat                                                                                   |
+| Question          | Who     | When                                                                                                         |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `intentionalWalk` | manager | From the seventh, score within two, one or two out, first base open, a runner on second or third             |
+| `steal`           | manager | A runner on first, or on second with under two out, the next base open, and the chance is at least `stealAt` |
+| `pinchHitter`     | manager | From the seventh, under two out, a runner on second or third, count 0-0                                      |
+| `bunt`            | manager | From the sixth, score within two, count at most 1-1, a runner on first or second (with one out, on second)   |
+| `count30`         | manager | The count is 3-0                                                                                             |
+| `count02`         | manager | The count is 0-2                                                                                             |
+| `pitch`           | player  | A person holds the pitcher's seat. `kinds` lists what the pitcher throws, and another kind is refused        |
+| `swing`           | player  | A person holds the batter's seat                                                                             |
 
-The exact conditions are the `wants…Asked` functions in `src/brains/manager.ts` and `PROMPTS` in `src/steps/decide.ts`. A person who manages the team at bat gets at most one of the batting questions for each batter, whatever the table says. How often a question can come back is in `markOf` (`src/steps/seats.ts`).
+The exact conditions are the `wants…Asked` functions in `src/brains/manager.ts` and `PROMPTS` in `src/steps/decide.ts`. A person who manages the team at bat gets at most one of the batting questions for each batter, whatever the table says.
 
 **No answer never means the computer's choice.** `skip` and `timeout` both use the question's `ifSilent`, which is to do nothing special: hold the runner, pitch to the batter, throw the pitcher's first pitch down the middle.
 
@@ -54,7 +53,7 @@ An answer to a question that is no longer open is refused with a `refused` event
 Orders need no question. When they work depends on the order:
 
 - **At once:** `takeSeat` and `leaveSeat`. Also `field` and `run`, which need that player's seat and a live ball.
-- **At the next moment between two pitches:** `substitute`, `changePitcher`, `strategy`, `shift`, and `settings`. `strategy` needs the manager's seat, because the computer picks its own. A pitching change waits for the next half inning if someone has batted or run for the pitcher.
+- **At the next moment between two pitches:** `substitute`, `changePitcher`, `strategy`, and `settings`. `strategy` needs the manager's seat, because the computer picks its own. A pitching change waits for the next half inning if someone has batted or run for the pitcher.
 
 An order that isn't possible comes back as a `refused` event with a reason, and the game goes on.
 
@@ -62,7 +61,29 @@ An order that isn't possible comes back as a `refused` event with a reason, and 
 
 `src/brains/manager.ts` goes by rules and rolls no dice. The same situation always gets the same decision, so a surprising choice can be explained from the code. `ManagerSettings` is what makes one manager differ from another.
 
-It decides steals, bunts, intentional walks, pinch hitters, the strategy, and when the pitcher comes out and who replaces them. The simplest answers are in `PROMPTS` itself: it puts the shift on, takes at 3-0, and protects the plate at 0-2. Players' own choices of pitch and swing do use the seeded dice.
+It decides steals, bunts, intentional walks, pinch hitters, the strategy, and when the pitcher comes out and who replaces them. The simplest answers are in `PROMPTS` itself: it takes at 3-0 and protects the plate at 0-2. Players' own choices of pitch and swing do use the seeded dice.
+
+### How often it does each thing
+
+Counted in all 2,429 games of the 2026 season ([Retrosheet](https://www.retrosheet.org/)), against 1,200 to 1,600 games between league teams. Change a rule in `manager.ts` and count again.
+
+| Each team, per game               | Majors          | Before        | Now             |
+| --------------------------------- | --------------- | ------------- | --------------- |
+| Steals tried                      | 0.88            | 0.74          | 0.74            |
+| The same with 0, 1 and 2 outs     | .18 / .33 / .37 | .06 / .68 / 0 | .15 / .34 / .25 |
+| Steals that work                  | 77%             | 79%           | 76%             |
+| Sacrifice bunts                   | 0.14            | 0.06          | 0.15            |
+| Intentional walks                 | 0.11            | 0.04          | 0.11            |
+| Pinch hitters                     | 0.79            | 0.18          | 0.77            |
+| Pitches by the starter            | 88              | 89            | 89              |
+| Starters with 110 pitches or more | 0.5%            | 3.3%          | 0.5%            |
+| Pitchers used                     | 4.3             | 3.8           | 3.8             |
+
+The numbers a person can set start from the same season. `stealAt` is 0.75, because stealing second pays off from a 68% to 77% chance, by outs. `computerStealAt` is only the least the computer accepts. It asks for more with nobody out, two or three behind, or with a runner who isn't one of the two quickest in the lineup, it never runs with a good bat up, and it never goes for third with two out.
+
+### No defensive shift
+
+The majors forbade it in 2023, and Naftali had it taken out of the game in December 2026. `openSaved` drops it from older saves: whether it was on, its switch, and a question about it that was still open.
 
 ## What a strategy is worth
 

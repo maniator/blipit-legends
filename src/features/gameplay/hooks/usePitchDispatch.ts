@@ -55,24 +55,6 @@ export const createPitchHandler = ({
     if (currentState.gameOver) return;
     if (managerMode && currentState.pendingDecision) return;
 
-    // Defensive shift: offered once per half-inning when the managed team is FIELDING.
-    // Respects the defensiveShiftEnabled knob.
-    if (
-      managerMode &&
-      !skipDecision &&
-      currentState.atBat !== managedTeam &&
-      decisionValues.defensiveShiftEnabled
-    ) {
-      if (
-        !currentState.defensiveShiftOffered &&
-        currentState.balls === 0 &&
-        currentState.strikes === 0
-      ) {
-        dispatch({ type: "set_pending_decision", payload: { kind: "defensive_shift" } });
-        return;
-      }
-    }
-
     // Intentional walk: the fielding team's call. The human is asked while their team
     // is in the field; an unmanaged fielding team decides for itself further down.
     const fieldingDecision = detectFieldingDecision(currentState as State, decisionValues);
@@ -140,32 +122,6 @@ export const createPitchHandler = ({
           });
           // Continue — the pitch is still processed after the substitution.
         }
-      }
-    }
-
-    // Fielding-team AI: defensive shift (unmanaged fielding team).
-    // Respects the defensiveShiftEnabled knob.
-    if (
-      isFieldingUnmanaged &&
-      decisionValues.defensiveShiftEnabled &&
-      !currentState.defensiveShiftOffered &&
-      currentState.balls === 0 &&
-      currentState.strikes === 0
-    ) {
-      const shiftDecision = makeAiTacticalDecision(
-        currentState as State,
-        { kind: "defensive_shift" },
-        decisionValues,
-      );
-      if (shiftDecision.kind === "tactical") {
-        dispatch({
-          type: shiftDecision.actionType as GameAction["type"],
-          payload: shiftDecision.payload,
-        });
-        // The reducer for the defensive shift action marks the shift as offered so
-        // we don't re-offer it every 0-0 count; no need for a pending/skip pair here.
-        dispatchLog?.({ type: "log", payload: `The manager: ${shiftDecision.reasonText}.` });
-        // Fall through — the pitch is still processed in the same tick.
       }
     }
 

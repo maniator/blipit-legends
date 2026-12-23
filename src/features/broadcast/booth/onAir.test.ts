@@ -1,4 +1,3 @@
-import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
@@ -13,11 +12,10 @@ const SEEDS = [1, 2, 3, 4, 5];
 /** At Fast, three events within two seconds can crowd one out. */
 const MISSED = 0.05;
 
-const withShifts = { ...DEFAULT_MANAGER_DECISION_VALUES, defensiveShiftEnabled: true };
 const games = (pacing: (typeof PACES)[number], style: "television" | "radio") =>
   SEEDS.flatMap((seed) => {
     const initial = makeNamedMatchup(seed);
-    return airGame(playGame(seed, initial, withShifts).events, initial, { pacing, style });
+    return airGame(playGame(seed, initial).events, initial, { pacing, style });
   });
 /** Enough to find a beat that went wrong. */
 const inWords = ({ event, request, lines }: AiredBeat) =>
@@ -28,8 +26,8 @@ const isRun = (beat: AiredBeat): beat is AiredBeat & { event: PitchEvent } =>
 describe.each(PACES)("the booth on the air, at the %s pace", (pacing) => {
   const beats = games(pacing, pacing === "brisk" ? "radio" : "television");
 
-  it("announces every new pitcher, pinch-hitter and shift, and only once", () => {
-    const all = ["pitching_change", "pinch_hitter", "defensive_shift"].map((kind) =>
+  it("announces every new pitcher and pinch-hitter, and only once", () => {
+    const all = ["pitching_change", "pinch_hitter"].map((kind) =>
       beats.filter(({ event }) => event.kind === kind),
     );
     for (const moves of all) expect(moves.length).toBeGreaterThan(3);

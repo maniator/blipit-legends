@@ -111,7 +111,6 @@ const situationOf = (state: State, fresh: Game): Situation => {
   const { inning, atBat, balls, strikes, outs, score, pitchKey } = state;
   const asked = [
     isFreshHalf(state) && "half:fresh",
-    state.defensiveShiftOffered && "half:shift",
     state.suppressNextDecision && "afterWalk",
     state.decisionSettled && "person",
   ].filter((mark) => mark !== false && mark !== undefined);
@@ -145,7 +144,6 @@ const situationOf = (state: State, fresh: Game): Situation => {
         battersFaced: state.pitcherBattersFaced[side],
         allowed: state.pitcherGameLog[side].at(-1)!.runsAllowed,
         turns: { ...state.batterPlateAppearances[side] },
-        shift: side !== atBat && state.defensiveShift,
       };
     }),
   };

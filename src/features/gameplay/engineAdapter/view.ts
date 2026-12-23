@@ -86,9 +86,10 @@ export const show = (view: State, running: Running): State => {
     batterPlateAppearances: both((side) => now.teams[side].turns),
     onePitchModifier: signOf(now.order),
     pinchHitterStrategy: now.style,
-    defensiveShift: now.teams[board.atBat === 0 ? 1 : 0].shift,
     ...(now.inning > 0 && !board.gameOver && { fielderSpots: readySpots(game) }),
-    defensiveShiftOffered: asked.includes("half:shift"),
+    // Only the old engine still knows the shift.
+    defensiveShift: false,
+    defensiveShiftOffered: false,
     suppressNextDecision: asked.includes("afterWalk"),
   };
 };

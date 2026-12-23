@@ -448,9 +448,6 @@ export const styleLine = (view: State, side: Side, style: Strategy, sent: boolea
     : `${view.teamLabels[side]} manager: ${batter} hits with the ${style} strategy.`;
 };
 
-export const shiftLine = (view: State, side: Side): string =>
-  `${view.teamLabels[side]} manager: Defensive shift on. The infield moves to the pull side.`;
-
 /** Why the computer manager did something, as told after the play. */
 export const computerLine = (
   { kind, value, seat }: EventOf<"decided">,
@@ -461,7 +458,7 @@ export const computerLine = (
     case "steal":
       return said("high-percentage steal opportunity");
     case "bunt":
-      return said("sacrifice bunt in close late game");
+      return said("sacrifice bunt to move the runner up");
     case "intentionalWalk":
       return said("intentional walk — set up the force out");
     case "pinchHitter": {

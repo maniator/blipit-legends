@@ -159,14 +159,13 @@ export const sheetProblem = (sheet: TeamSheet): string | null => {
   return null;
 };
 
-/** The same starting values as today's Manager Mode. The shift is off, as in the majors. */
+/** The same starting values as Manager Mode. A steal of second breaks even at about 75%. */
 export const DEFAULT_SETTINGS: ManagerSettings = {
   steal: true,
   bunt: true,
   intentionalWalk: true,
   pinchHitter: true,
-  shift: false,
-  stealAt: 0.72,
+  stealAt: 0.75,
   computerStealAt: 0.67,
   quickHook: 0.5,
 };
@@ -195,7 +194,6 @@ export const startingTeam = (sheet: TeamSheet): TeamNow => {
     allowed: 0,
     turns: {},
     strategy: "balanced",
-    shift: false,
     settings: { ...DEFAULT_SETTINGS },
   };
 };

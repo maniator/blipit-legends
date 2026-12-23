@@ -51,7 +51,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 ├── e2e/                            # Playwright E2E tests
 │   ├── fixtures/
 │   │   ├── sample-save.json        # FNV-1a signed save fixture for import tests
-│   │   ├── pending-decision.json   # Inning 4 bottom, defensive_shift pending, managerMode on
+│   │   ├── pending-decision.json   # Inning 4 bottom, ibb pending, managerMode on
 │   │   ├── pending-decision-pinch-hitter.json  # Inning 7 top, pinch_hitter pending
 │   │   ├── pending-decision-pinch-hitter-teams.json  # Same as above but with custom teams + player sigs
 │   │   ├── mid-game-with-rbi.json  # Inning 5 top, 3-2 score, playLog has RBI entries

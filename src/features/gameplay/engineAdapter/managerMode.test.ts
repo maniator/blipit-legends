@@ -73,10 +73,11 @@ const lateAndClose = (now: Situation) => {
 const stealSpot = (now: Situation) => {
   now.bases[0] = runner("A1");
 };
-/** With an out on the board and a strike on the batter, the computer is readier to send a runner. */
+/** The computer sends a runner with a light bat up, once the first pitch is thrown. */
 const computerStealSpot = (now: Situation) => {
   stealSpot(now);
   Object.assign(now, { outs: 1, strikes: 1 });
+  now.teams[0].up = 5;
 };
 const pinchSpot = (now: Situation) => {
   lateAndClose(now);
@@ -85,13 +86,15 @@ const pinchSpot = (now: Situation) => {
 };
 
 describe("prompts", () => {
-  it("1, same: a steal is offered with the next base open and fewer than two outs", () => {
+  it("1, changed on purpose: a steal is offered with the next base open, of second with two outs too", () => {
     expect(kind(midGame(stealSpot, true).pitch(VISITORS))).toBe("steal");
-    const twoOut = midGame((now) => {
-      stealSpot(now);
-      now.outs = 2;
-    }, true);
-    expect(kind(twoOut.pitch(VISITORS))).toBeNull();
+    const twoOut = (base: 0 | 1) =>
+      midGame((now) => {
+        now.bases[base] = runner("A1");
+        now.outs = 2;
+      }, true);
+    expect(kind(twoOut(0).pitch(VISITORS))).toBe("steal");
+    expect(kind(twoOut(1).pitch(VISITORS))).toBeNull();
     const taken = midGame((now) => {
       stealSpot(now);
       now.bases[1] = runner("A2");
@@ -129,8 +132,8 @@ describe("prompts", () => {
     { outs: 1, base: 0, offered: false },
   ])("3, same: bunt with $outs out and a runner on base $base: $offered", (at) => {
     const game = midGame((now) => {
-      now.inning = 6;
-      now.outs = at.outs;
+      // A run behind, so that the computer doesn't rather walk the batter.
+      Object.assign(now, { inning: 6, outs: at.outs, score: [1, 2] });
       now.bases[at.base] = runner("A3");
     });
     const decisionValues = settings({ stealEnabled: false });
@@ -139,21 +142,25 @@ describe("prompts", () => {
 
   it.each([
     { name: "in the 5th", now: { inning: 5 }, offered: false },
-    { name: "ahead", now: { score: [3, 2] }, offered: false },
+    { name: "two ahead", now: { score: [4, 2] }, offered: true },
+    { name: "three ahead", now: { score: [5, 2] }, offered: false },
     { name: "tied", now: { score: [2, 2] }, offered: true },
     { name: "two behind", now: { score: [0, 2] }, offered: true },
     { name: "three behind", now: { score: [0, 3] }, offered: false },
     { name: "at 1-1", now: { balls: 1, strikes: 1 }, offered: true },
     { name: "at 2-0", now: { balls: 2 }, offered: false },
     { name: "at 1-2", now: { balls: 1, strikes: 2 }, offered: false },
-  ])("3, same: the limits of the bunt prompt: $name, $offered", ({ now: change, offered }) => {
-    const game = midGame((now) => {
-      now.bases[0] = runner("A3");
-      Object.assign(now, { inning: 6 }, change);
-    });
-    const decisionValues = settings({ stealEnabled: false });
-    expect(kind(game.pitch({ ...VISITORS, decisionValues }))).toBe(offered ? "bunt" : null);
-  });
+  ])(
+    "3, changed on purpose: the limits of the bunt prompt: $name, $offered",
+    ({ now: change, offered }) => {
+      const game = midGame((now) => {
+        now.bases[0] = runner("A3");
+        Object.assign(now, { inning: 6 }, change);
+      });
+      const decisionValues = settings({ stealEnabled: false });
+      expect(kind(game.pitch({ ...VISITORS, decisionValues }))).toBe(offered ? "bunt" : null);
+    },
+  );
 
   it("3, same: a bunt is played at once", () => {
     const game = midGame((now) => {
@@ -234,7 +241,7 @@ describe("prompts", () => {
     now.bases[1] = runner("A3");
   };
   it("6, fixed on purpose: the fielding manager is asked about an intentional walk", () => {
-    expect(kind(midGame(walkSpot).pitch(VISITORS))).toBeNull();
+    expect(kind(midGame(walkSpot).pitch(VISITORS))).not.toBe("ibb");
     const game = midGame(walkSpot);
     expect(kind(game.pitch(HOSTS))).toBe("ibb");
     const after = game.send({ type: "intentional_walk" });
@@ -246,20 +253,25 @@ describe("prompts", () => {
   it.each([
     { name: "in the 6th", now: { inning: 6 }, offered: false },
     { name: "in the 7th", now: { inning: 7 }, offered: true },
-    { name: "one out", now: { outs: 1 }, offered: false },
+    { name: "nobody out", now: { outs: 0 }, offered: false },
+    { name: "one out", now: { outs: 1 }, offered: true },
     { name: "batters ahead by one", now: { score: [3, 2] }, offered: true },
-    { name: "batters ahead by two", now: { score: [4, 2] }, offered: false },
+    { name: "batters ahead by two", now: { score: [4, 2] }, offered: true },
+    { name: "batters ahead by three", now: { score: [5, 2] }, offered: false },
     { name: "batters behind by two", now: { score: [1, 3] }, offered: true },
     { name: "batters behind by three", now: { score: [0, 3] }, offered: false },
     { name: "first taken", now: { bases: [runner("A2"), runner("A3"), null] }, offered: false },
     { name: "nobody on", now: { bases: [null, null, null] }, offered: false },
-  ])("6, same: the limits of the walk prompt: $name, $offered", ({ now: change, offered }) => {
-    const game = midGame((now) => {
-      walkSpot(now);
-      Object.assign(now, change);
-    });
-    expect(kind(game.pitch(HOSTS))).toBe(offered ? "ibb" : null);
-  });
+  ])(
+    "6, changed on purpose: the limits of the walk prompt: $name, $offered",
+    ({ now: change, offered }) => {
+      const game = midGame((now) => {
+        walkSpot(now);
+        Object.assign(now, change);
+      });
+      expect(kind(game.pitch(HOSTS))).toBe(offered ? "ibb" : null);
+    },
+  );
 
   it("7, same: a pinch hitter is offered late, with a runner in scoring position", () => {
     expect(kind(midGame(pinchSpot).pitch(VISITORS))).toBe("pinch_hitter");
@@ -326,28 +338,16 @@ describe("prompts", () => {
     },
   );
 
-  it("10, same: the shift is off by default and asked once a half inning at 0-0", () => {
-    expect(kind(midGame().pitch(HOSTS))).toBeNull();
-    const decisionValues = settings({ defensiveShiftEnabled: true });
+  it("10, dropped: nobody is asked about a shift, which the rules forbid", () => {
+    const stored = { defensiveShiftEnabled: true } as Partial<ManagerDecisionValues>;
     const game = midGame();
-    expect(kind(game.pitch({ ...HOSTS, decisionValues }))).toBe("defensive_shift");
-    const on = game.send({ type: "set_defensive_shift", payload: true });
-    expect(on).toMatchObject({ defensiveShift: true, defensiveShiftOffered: true });
-    expect(game.log.at(-1)).toBe(
-      "Hosts manager: Defensive shift on. The infield moves to the pull side.",
-    );
-    const more: string[] = [];
-    playWhile(
-      game,
-      { ...HOSTS, decisionValues },
-      (view) => view.atBat === 0,
-      (one) => more.push(one),
-    );
-    expect(more).not.toContain("defensive_shift");
-    expect(game.view().defensiveShift).toBe(false);
+    expect(kind(game.pitch({ ...HOSTS, decisionValues: settings(stored) }))).toBeNull();
+    const { now, open } = game.session().running.game;
+    expect(open).toBeNull();
+    for (const { settings: kept } of now.teams) expect(kept).not.toHaveProperty("shift");
   });
 
-  it("11, same: a walk and a steal are never on offer at once", () => {
+  it("11: the walk is only ever offered to the fielding manager, and the steal to the other", () => {
     const offered = new Set<string | null>();
     for (const outs of [0, 1, 2])
       for (const base of [0, 1]) {
@@ -359,12 +359,10 @@ describe("prompts", () => {
           }, true);
           return kind(game.pitch(choices));
         });
-        expect(asked).not.toEqual(["steal", "ibb"]);
         expect(asked[0]).not.toBe("ibb");
         expect(asked[1]).not.toBe("steal");
         for (const one of asked) offered.add(one);
       }
-    // Both do come up, only never together.
     expect([...offered]).toEqual(expect.arrayContaining(["steal", "ibb"]));
   });
 
@@ -693,7 +691,7 @@ describe("computer manager", () => {
         now.teams[0].up = 0;
       },
       logged: "bunt",
-      told: ["Batter squares to bunt...", "The manager: sacrifice bunt in close late game."],
+      told: ["Batter squares to bunt...", "The manager: sacrifice bunt to move the runner up."],
     },
     {
       name: "walks a dangerous batter",
@@ -708,13 +706,6 @@ describe("computer manager", () => {
         "Hosts manager issues an intentional walk.",
         "The manager: intentional walk — set up the force out.",
       ],
-    },
-    {
-      name: "shifts",
-      off: { defensiveShiftEnabled: true },
-      spot: () => {},
-      logged: "shift:on",
-      told: ["Hosts manager: Defensive shift on. The infield moves to the pull side."],
     },
     {
       name: "protects the plate",

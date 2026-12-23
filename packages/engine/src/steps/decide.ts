@@ -1,9 +1,11 @@
 import {
   buntBrain,
   hookBrain,
-  isBetterBat,
+  isBuntSpot,
   isLightBat,
   isPitchToRunOn,
+  isTimeForAWalk,
+  isTimeForTheBench,
   isWorthABat,
   rankBench,
   stealNeeds,
@@ -32,7 +34,7 @@ import { playerOf } from "../people";
 import { awardFirst } from "../referee";
 import { stealChance } from "./forecast";
 import { bringIn, changePitcher } from "./orders";
-import { AFTER_WALK, isHeld, manager, markOf, NO_STEAL, ONCE_A_BATTER } from "./seats";
+import { AFTER_WALK, isHeld, manager, NO_STEAL, ONCE_A_BATTER } from "./seats";
 import {
   batterId,
   batterNow,
@@ -73,26 +75,11 @@ const oneOf =
 const STYLES: Strategy[] = ["balanced", "aggressive", "patient", "contact", "power"];
 
 const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
-  shift: {
-    side: "fielding",
-    context: (game) => {
-      const { now } = game;
-      const { settings, shift } = now.teams[fielding(game)];
-      return settings.shift && !shift && now.balls === 0 && now.strikes === 0
-        ? { batter: batterId(game) }
-        : null;
-    },
-    ifSilent: "normal",
-    computer: () => "shift",
-    valid: oneOf("shift", "normal"),
-    apply: ({ game }, side, value) => {
-      game.now.teams[side].shift = value === "shift";
-    },
-  },
   intentionalWalk: {
     side: "fielding",
-    context: (game) =>
-      game.now.teams[fielding(game)].settings.intentionalWalk && wantsWalkAsked(game.now)
+    context: (game, person) =>
+      game.now.teams[fielding(game)].settings.intentionalWalk &&
+      (person ? wantsWalkAsked : isTimeForAWalk)(game.now)
         ? { batter: batterId(game) }
         : null,
     ifSilent: "pitch",
@@ -119,12 +106,16 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
       const runner = game.now.bases[from - 1]!.id;
       const { stealAt, computerStealAt } = settings;
       const lineup = lineupOf(game);
-      const { speed } = playerOf(game.setup, batting(game), runner).ratings;
+      const runs = lineup.findIndex(({ id }) => id === runner);
+      const speed = lineup[runs]!.ratings.speed;
       const least = person
         ? stealAt
         : stealNeeds(game.now, Math.min(stealAt, computerStealAt), {
             lightBat: isLightBat(hitterNow(game, batterId(game)), lineup, pitcherNow(game)),
-            quickest: lineup.every((other) => other.ratings.speed <= speed),
+            // Of two equally quick ones the one who bats earlier counts as quicker.
+            quicker: lineup.filter(
+              ({ ratings }, i) => ratings.speed > speed || (ratings.speed === speed && i < runs),
+            ).length,
           });
       if (least >= 1) return null;
       const chance = stealChance(game, runner);
@@ -140,21 +131,23 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
   },
   pinchHitter: {
     side: "batting",
-    context: (game) => {
+    context: (game, person) => {
       const side = batting(game);
       const team = game.now.teams[side];
-      if (!team.settings.pinchHitter || !wantsPinchHitterAsked(game.now)) return null;
+      const isTime = person ? wantsPinchHitterAsked : isTimeForTheBench;
+      if (!team.settings.pinchHitter || !isTime(game.now)) return null;
       const bench = team.bench.map((id) => hitterNow(game, id));
       return { batter: batterId(game), bench: rankBench(bench, pitcherNow(game)) };
     },
     ifSilent: "stay",
     computer: (game, { batter, bench }) => {
+      const team = game.setup.teams[batting(game)];
       const best = bench[0];
-      if (best === undefined) return "stay";
-      const [on, off] = [best, batter].map((id) => hitterNow(game, id));
-      return isWorthABat(game.now) && isBetterBat(on!, off!, pitcherNow(game))
-        ? { send: best }
-        : "stay";
+      // Nobody who came off the bench is taken out again for another bat.
+      if (best === undefined || !team.lineup.some(({ id }) => id === batter)) return "stay";
+      // Players as they are when rested: a regular isn't taken out for having batted four times.
+      const [on, off] = [best, batter].map((id) => playerOf(game.setup, batting(game), id));
+      return isWorthABat(on!, off!, pitcherNow(game)) ? { send: best } : "stay";
     },
     valid: (value, { bench }) => {
       if (value === "stay") return true;
@@ -181,9 +174,11 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
   },
   bunt: {
     side: "batting",
-    context: (game) =>
+    context: (game, person) =>
       // Not while the runner is already going.
-      !game.now.going && game.now.teams[batting(game)].settings.bunt && wantsBuntAsked(game.now)
+      !game.now.going &&
+      game.now.teams[batting(game)].settings.bunt &&
+      (person ? wantsBuntAsked : isBuntSpot)(game.now)
         ? { batter: batterId(game) }
         : null,
     ifSilent: "swingAway",
@@ -228,7 +223,6 @@ const PROMPTS: { [K in ManagerKind]: Prompt<K> } = {
 };
 /** Which prompt comes first when several apply. */
 const ORDER: ManagerKind[] = [
-  "shift",
   "intentionalWalk",
   "steal",
   "pinchHitter",
@@ -258,7 +252,7 @@ const consider = <K extends ManagerKind>(work: Work, kind: K): boolean => {
   const prompt: Prompt<K> = PROMPTS[kind];
   const side = prompt.side === "batting" ? batting(game) : fielding(game);
   const person = isHeld(game, manager(side));
-  if (asked.includes(markOf(kind))) return false;
+  if (asked.includes(kind)) return false;
   if (kind === "steal" && asked.includes(NO_STEAL)) return false;
   if (person && prompt.side === "batting")
     if (asked.includes(ONCE_A_BATTER) || asked.includes(AFTER_WALK)) return false;
@@ -268,7 +262,7 @@ const consider = <K extends ManagerKind>(work: Work, kind: K): boolean => {
     if (person && kind === "steal" && wantsStealAsked(game.now)) asked.push(NO_STEAL);
     return false;
   }
-  asked.push(markOf(kind));
+  asked.push(kind);
   if (person) {
     const question = {
       id: `q${game.nextEvent}`,

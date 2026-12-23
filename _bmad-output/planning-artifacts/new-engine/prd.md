@@ -661,7 +661,7 @@ Every line needs a passing test on the new engine before the old one can be remo
 | [331](https://github.com/maniator/blipit-legends/pull/331)                     | Balls in play match its tuning, per team per game: runs 4.2 to 4.8, singles 5.0 to 5.9, doubles 1.4 to 1.9, triples 0.08 to 0.22, home runs 1.05 to 1.25, average on balls in play .282 to .300, errors 0.42 to 0.60, double plays 0.65 to 0.85, reached on error 0.20 to 0.36, infield hits 0.5 to 1.05, dives 0.8 to 1.8 | Its rate test, run on the new engine over 1,000 games. Where the table above is tighter, that one counts                                                                                                                                                        | 3               | Passes at 1,000 games, run by hand on 2026-12-22 (`rates.test.ts`), on the swings of piece 2. The automatic checks play 60 games with wider ranges |
 | 331                                                                            | A better fielding rating helps: fielders at 100 win about 58% against the same team at 60, and at 0 about 41%                                                                                                                                                                                                              | The same comparison, within 3 points                                                                                                                                                                                                                            | 3               | Passes at 1,000 games each, run by hand on 2026-12-22                                                                                              |
 | 331                                                                            | Errors, earned runs, runs batted in on groundouts and reaching on an error are scored right                                                                                                                                                                                                                                | The scorer's scenes (errors, unearned runs and sacrifices pass) and its whole-game checks                                                                                                                                                                       | 1, 3            | Passes                                                                                                                                             |
-| 331                                                                            | Wind, temperature and the shift change where balls go and who gets them                                                                                                                                                                                                                                                    | One scene each                                                                                                                                                                                                                                                  | 3               | Passes in `fielding.test.ts`                                                                                                                       |
+| 331                                                                            | Wind and temperature change where balls go and who gets them                                                                                                                                                                                                                                                               | One scene each                                                                                                                                                                                                                                                  | 3               | Passes in `fielding.test.ts`                                                                                                                       |
 | 331                                                                            | The errors column and the weather line show                                                                                                                                                                                                                                                                                | Errors on the screens match the box score over whole games, and the announced weather is what the engine is given (`wholeGames.test.ts`, `teams.test.ts`)                                                                                                       | 4               | Passes: the wind and heat move the ball from piece 3 on                                                                                            |
 | [350](https://github.com/maniator/blipit-legends/pull/350), which replaced 336 | A reload or an early save never ends at "Unknown Team"                                                                                                                                                                                                                                                                     | A game saved before its first pitch opens; `stuck-game.spec.ts` on new games                                                                                                                                                                                    | 1, 5            | Passes                                                                                                                                             |
 | 350                                                                            | A league game goes on with the same seed and season link after a reload                                                                                                                                                                                                                                                    | FR-36                                                                                                                                                                                                                                                           | 5               | Passes: `league-game-page.spec.ts` and `useNewGameKeeper.test.tsx`                                                                                 |
@@ -806,7 +806,7 @@ Four reviewers read the code and watched games. What they called a bug is fixed,
 
 None of these stops piece 1.
 
-1. **Defensive shift.** The majors banned it in 2023, and it is off by default here. Plan: keep the button as it is. It could become a legal version, with two infielders on each side of second.
+1. **Defensive shift.** Decided by Naftali on December 22, 2026: it is gone. The majors banned it in 2023. Saves and settings that have it still load, without it.
 2. **Combined walk-or-steal prompt.** It can't come up today, because its conditions rule each other out. Plan: keep it listed and note that.
 
 ### Assumed, not confirmed
@@ -820,16 +820,16 @@ Taken from today's code. **Fixed** means it changes on purpose.
 
 **Prompts**
 
-1. Steal: under two outs, next base open, chance above your threshold
+1. Steal: next base open, chance above your threshold, and under two outs for third base. **Fixed:** second can be stolen with two outs
 2. The steal chance shown. **Fixed:** it is held to real races by a test
-3. Bunt: from the 6th, tied or down one or two, at most one ball and one strike; nobody out with a runner on first or second, or one out with a runner on second
+3. Bunt: from the 6th, score within two (**fixed:** also when ahead), at most one ball and one strike; nobody out with a runner on first or second, or one out with a runner on second
 4. 3-0: take or swing. **Fixed:** take never swings, for the computer's batters too
 5. 0-2: protect or normal swing. **Fixed:** protect also cuts misses, not just swings more often
-6. Intentional walk: from the 7th, two outs, first base open, runner on second or third, score within two and the fielding team down no more than one. **Fixed:** the fielding manager is asked, not the batting one, and the computer never answers for you
+6. Intentional walk: from the 7th, one or two outs (**fixed:** was two only), first base open, runner on second or third, score within two. **Fixed:** the fielding manager is asked, not the batting one, and the computer never answers for you
 7. Pinch hitter: from the 7th, under two outs, runner in scoring position, before the first pitch
 8. Pinch-hit details: ranked bench, matchup, tiredness, pitcher's hand
 9. Pinch hit by style, five of them, when the bench is empty
-10. Defensive shift: once per half inning at a 0-0 count, off by default
+10. Defensive shift. **Removed** at Naftali's request, since the rules forbid it
 11. Combined walk-or-steal prompt (can't come up today)
 12. Which prompt comes first when several apply
 13. One batting prompt per batter once answered or skipped
@@ -850,7 +850,7 @@ Taken from today's code. **Fixed** means it changes on purpose.
 22. Manager Mode on or off during a game, and which team you manage
 23. Five team strategies, changeable during a game
 24. Two steal thresholds; the computer's can't be set above yours
-25. On and off switches for steal, bunt, walk, pinch hitter and shift
+25. On and off switches for steal, bunt, walk and pinch hitter
 26. Slider for how soon the computer changes pitchers
 27. Reset with confirmation, and the alternative starting values
 28. Settings come back with a save. League games you only watch show the Simulation Style panel instead, and phones pause while the tuning panel is open
@@ -866,7 +866,7 @@ Taken from today's code. **Fixed** means it changes on purpose.
 **Computer manager**
 
 34. Strategy chosen from the situation
-35. **Fixed:** decided by rules alone, with no dice (FR-37). Its steals, bunts, 3-0 takes, two-strike protection, intentional walks, pinch hitters and shifts
+35. **Fixed:** decided by rules alone, with no dice (FR-37). Its steals, bunts, 3-0 takes, two-strike protection, intentional walks and pinch hitters
 36. Its pitching changes
 37. Tiredness of pitchers and hitters
 

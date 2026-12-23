@@ -1,4 +1,4 @@
-import type { AskKind, Game, PlayerId, Seat, Side } from "../contract";
+import type { Game, PlayerId, Seat, Side } from "../contract";
 
 export const seatKey = (seat: Seat): string =>
   seat.role === "manager" ? `${seat.side}:manager` : `${seat.side}:player:${seat.id}`;
@@ -18,7 +18,6 @@ export const AFTER_WALK = "afterWalk";
 export const NO_STEAL = "noSteal";
 /** No pitch yet in this half inning. */
 export const FRESH_HALF = "half:fresh";
-export const markOf = (kind: AskKind): string => (kind === "shift" ? "half:shift" : kind);
 
 export const unmark = (game: Game, ...marks: string[]): void => {
   game.now.asked = game.now.asked.filter((mark) => !marks.includes(mark));
@@ -27,6 +26,6 @@ export const unmark = (game: Game, ...marks: string[]): void => {
 /** Takes an open question back, so that it is worked out again if it still makes sense. */
 export const withdraw = (game: Game): void => {
   if (!game.open) return;
-  unmark(game, markOf(game.open.kind));
+  unmark(game, game.open.kind);
   game.open = null;
 };

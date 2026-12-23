@@ -236,8 +236,6 @@ const write = (book: Book, e: GameEvent): void => {
       const { order } = e;
       if (order.do === "strategy")
         decided({ side: order.side, kind: "strategy", value: order.value, by: "person" });
-      if (order.do === "shift")
-        decided({ side: order.side, kind: "shiftOrder", on: order.on, by: "person" });
       if (order.do === "settings")
         decided({ side: order.side, kind: "settings", value: order.value, by: "person" });
       return;

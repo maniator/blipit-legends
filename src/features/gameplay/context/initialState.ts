@@ -128,6 +128,10 @@ export const backfillRestoredState = (restored: State): State => {
     playerOverrides: base.playerOverrides ?? [{}, {}],
     lineupOrder: base.lineupOrder ?? [[], []],
     decisionLog: base.decisionLog ?? [],
+    // The rules forbid the shift since 2023. A save with it on, or waiting for an answer about it,
+    // goes on without.
+    defensiveShift: false,
+    pendingDecision: base.pendingDecision?.kind === "defensive_shift" ? null : base.pendingDecision,
     inningRuns: base.inningRuns ?? [[], []],
     batterIndex: base.batterIndex ?? [0, 0],
     // Clamp atBat to the valid 0|1 range — corrupted saves (e.g. fixtures written

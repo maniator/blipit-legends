@@ -193,13 +193,3 @@ export const changeEvent = (
     base: before.baseRunnerIds.indexOf(outId) as BaseIndex,
   };
 };
-
-export const shiftEvent = (before: State, after: State): UnnumberedPlayEvent => ({
-  kind: "defensive_shift",
-  before,
-  after,
-  inning: before.inning,
-  battingTeam: before.atBat,
-  team: before.atBat === 0 ? 1 : 0,
-  on: after.defensiveShift,
-});

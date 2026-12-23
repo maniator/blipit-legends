@@ -71,7 +71,6 @@ export interface AskMap {
     /** `style` alone is how the batter who is up should hit; with `send`, how the new one should. */
     answer: { send: PlayerId; style?: Strategy } | { style: Strategy } | "stay";
   };
-  shift: { context: { batter: PlayerId }; answer: "shift" | "normal" };
   // One player, asked once at a moment of the pitch
   pitch: {
     /** `kinds` is what this pitcher knows how to throw; an answer with another kind is refused. */
@@ -120,7 +119,6 @@ export interface ManagerSettings {
   bunt: boolean;
   intentionalWalk: boolean;
   pinchHitter: boolean;
-  shift: boolean;
   /** Lowest chance, 0 to 1, at which a person is asked about a steal. */
   stealAt: number;
   /** Lowest chance at which the computer thinks of one. Above `stealAt` it counts as `stealAt`. */
@@ -134,7 +132,6 @@ export type Order =
   | { do: "substitute"; side: Side; out: PlayerId; in: PlayerId }
   | { do: "changePitcher"; side: Side; in: PlayerId }
   | { do: "strategy"; side: Side; value: Strategy }
-  | { do: "shift"; side: Side; on: boolean }
   | { do: "settings"; side: Side; value: Partial<ManagerSettings> }
   /** A person sits down in a seat, or leaves it to the computer. Allowed at any moment. */
   | { do: "takeSeat"; seat: Seat }

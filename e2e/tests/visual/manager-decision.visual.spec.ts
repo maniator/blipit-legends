@@ -22,14 +22,14 @@ test.describe("Visual — Manager decision panel", { tag: "@desktop-only" }, () 
    * appears when Manager Mode is active and a decision point is reached.
    *
    * Uses a pre-crafted save fixture (pending-decision.json) that already has
-   * pendingDecision set to "defensive_shift", making this test instant instead
+   * an intentional walk to decide on, making this test instant instead
    * of waiting up to 120 s for autoplay to reach a decision point.
    *
    * Restricted to desktop because the panel layout is identical across viewports.
    */
   test("manager decision panel screenshot", async ({ page }) => {
     await loadFixture(page, "pending-decision.json");
-    // The fixture has pendingDecision=defensive_shift and managerMode=true,
+    // The fixture has a decision waiting and managerMode=true,
     // so the panel is visible immediately after load.
     await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
 

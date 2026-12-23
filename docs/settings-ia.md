@@ -35,7 +35,7 @@
 | Strategy selector (Balanced / Aggressive / …) | Shown inside `ManagerModeControls`    |
 | Managed team selector                         | Shown inside `ManagerModeControls`    |
 | Substitution trigger                          | Shown inside `ManagerModeControls`    |
-| Decision Panel (steal/bunt/IBB/shift)         | Shown when `managerMode` is active    |
+| Decision Panel (steal/bunt/IBB/pinch hitter)  | Shown when `managerMode` is active    |
 
 ### 1c. Problem statement
 
@@ -58,12 +58,12 @@ Persistent preferences (speed, volume, `decisionValues`) do not belong in the ga
 
 ### What moves to `/settings`
 
-| Setting                 | localStorage key        | Notes                                                                                                                                                                                                                      |
-| ----------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Speed preference        | `speed`                 | Default speed for new games                                                                                                                                                                                                |
-| Announcement volume     | `announcementVolume`    | Persisted across games                                                                                                                                                                                                     |
-| Music / alert volume    | `alertVolume`           | Persisted across games                                                                                                                                                                                                     |
-| Manager Decision Values | `managerDecisionValues` | Tuning sliders + enable toggles for steal, bunt, IBB, pinch-hitter, and defensive shift. Changes apply **live to the current game** (the runtime decision logic reads the same key on every check), not just to new games. |
+| Setting                 | localStorage key        | Notes                                                                                                                                                                                                     |
+| ----------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Speed preference        | `speed`                 | Default speed for new games                                                                                                                                                                               |
+| Announcement volume     | `announcementVolume`    | Persisted across games                                                                                                                                                                                    |
+| Music / alert volume    | `alertVolume`           | Persisted across games                                                                                                                                                                                    |
+| Manager Decision Values | `managerDecisionValues` | Tuning sliders + enable toggles for steal, bunt, IBB, and pinch-hitter. Changes apply **live to the current game** (the runtime decision logic reads the same key on every check), not just to new games. |
 
 ### What stays in the game HUD
 
@@ -106,7 +106,6 @@ Persistent preferences (speed, volume, `decisionValues`) do not belong in the ga
 │  │  Steal threshold    [━━━━━━━━━●━━━━━━━━━━] 45          │  │
 │  │  Bunt threshold     [━━━━━━━━━●━━━━━━━━━━] 40          │  │
 │  │  IBB threshold      [━━━━━━━━━●━━━━━━━━━━] 60          │  │
-│  │  Shift threshold    [━━━━━━━━━●━━━━━━━━━━] 55          │  │
 │  │                                    [Reset to defaults] │  │
 │  └────────────────────────────────────────────────────────┘  │
 │                                                              │
@@ -125,7 +124,7 @@ Implementer: use a literal `@media (min-width: 1280px)` query.
 
 > **Wireframe scope:** The four "threshold" sliders shown above are an illustrative simplification.
 > The real `DecisionValuesTuner` must mirror every control already exposed by
-> `ManagerDecisionValuesPanel.tsx` — namely the steal / bunt / IBB / pinch-hitter / defensive-shift
+> `ManagerDecisionValuesPanel.tsx` — namely the steal / bunt / IBB / pinch-hitter
 > _enable toggles_ plus the `manager-steal-min-pct`, `ai-steal-threshold`, and
 > `ai-pitching-aggressiveness` sliders. Preserve the existing `data-testid` values
 > (`manager-steal-min-pct-slider`, `ai-steal-threshold-slider`, `steal-enabled-toggle`, etc.) when
@@ -189,7 +188,7 @@ Once `/settings` is live:
    the optional HUD speed override pattern described in §2).
 3. Keep Speed slider in HUD as a quick-access override (same localStorage key — no sync needed).
 4. Remove `decisionValues` / `resetDecisionValues` from `ManagerModeControls` props; the
-   `DecisionValuesTuner` lives only on `/settings`. The live Decision Panel (steal/bunt/IBB/shift
+   `DecisionValuesTuner` lives only on `/settings`. The live Decision Panel (steal/bunt/IBB/pinch hitter
    interrupts) is unaffected — it reads from the same `managerDecisionValues` key at runtime.
 
 ### 4e. Routing and nav integration

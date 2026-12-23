@@ -98,7 +98,7 @@ test.describe("Manager Mode — Decision Tuning panel", () => {
     // Only the bunt tooltip's bubble should be visible.
     const onlyBubble = page.getByRole("tooltip").filter({ visible: true });
     await expect(onlyBubble).toHaveCount(1);
-    await expect(onlyBubble.first()).toContainText(/sacrifice bunt/i);
+    await expect(onlyBubble.first()).toContainText(/bunts/i);
   });
 
   test("Reset to defaults restores slider and toggle values", async ({ page }) => {
@@ -124,12 +124,12 @@ test.describe("Manager Mode — Decision Tuning panel", () => {
     await expect(confirmButton).toBeVisible();
     await confirmButton.click();
 
-    // Default `stealMinOfferPct` is 72 (see DEFAULT_MANAGER_DECISION_VALUES).
+    // Default `stealMinOfferPct` is 75 (see DEFAULT_MANAGER_DECISION_VALUES).
     // usehooks-ts useLocalStorage writes to localStorage and fires a storage
     // event that React processes asynchronously, so allow up to 5 s for the
     // re-render to complete on slow CI/WebKit runners.
-    await expect(sliderValue).toHaveText("72%", { timeout: 5_000 });
-    await expect(slider).toHaveValue("72", { timeout: 5_000 });
+    await expect(sliderValue).toHaveText("75%", { timeout: 5_000 });
+    await expect(slider).toHaveValue("75", { timeout: 5_000 });
     await expect(stealToggle).toBeChecked({ timeout: 5_000 });
   });
 });

@@ -33,7 +33,7 @@ const SCREENS = {
   desktop: { viewport: { width: 1280, height: 800 } },
 };
 
-const SHIFT = { question: "shift" } as const;
+const WALK = { question: "intentional walk" } as const;
 const BUNT = { question: "bunt" } as const;
 /** Nobody on base and an early inning, so no decision interrupts. */
 const QUIET = {
@@ -83,17 +83,17 @@ for (const [screen, use] of Object.entries(SCREENS)) {
 
     test("an unanswered decision is passed after ten seconds", async ({ page }) => {
       await openIn(page, "broadcast");
-      await loadScenario(page, SHIFT);
+      await loadScenario(page, WALK);
       await expect(decisionPanel(page)).toContainText("auto-skip");
       expect(await secondsLeft(page)).toBeGreaterThan(5);
       await expect(decisionPanel(page)).toHaveCount(0, { timeout: 15_000 });
       await waitForPitch(page);
-      expect((await playByPlay(page)).join()).not.toContain("shift");
+      expect((await playByPlay(page)).join()).not.toMatch(/intentional/i);
     });
 
     test("pausing stops the timer and the answer still counts", async ({ page }) => {
       await openIn(page, "broadcast");
-      await loadScenario(page, SHIFT);
+      await loadScenario(page, WALK);
       await expect.poll(() => secondsLeft(page)).toBeLessThan(10);
       await press(page, pauseButton(page));
       await expect(decisionPanel(page)).toContainText("timer paused");
@@ -105,14 +105,14 @@ for (const [screen, use] of Object.entries(SCREENS)) {
       await expect(decisionPanel(page)).toContainText("auto-skip");
       expect(await secondsLeft(page)).toBeLessThanOrEqual(left);
       await press(page, pauseButton(page));
-      await pressDecision(page, "Shift On");
+      await pressDecision(page, "Yes, walk them");
       await expect(decisionPanel(page)).toHaveCount(0);
       await expect(resumeButton(page)).toBeVisible();
       await expectNoNewPitch(page, 2);
 
       await press(page, resumeButton(page));
       await expect.poll(() => pitchCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
-      expect((await playByPlay(page))[0]).toContain("Defensive shift on");
+      expect((await playByPlay(page)).join()).toMatch(/intentional walk/i);
     });
 
     test("a substitution asked for during a pitch reaches the next one", async ({ page }) => {
@@ -147,18 +147,18 @@ for (const [screen, use] of Object.entries(SCREENS)) {
 
     test("a substitution can be made while a decision waits", async ({ page }) => {
       await openIn(page, "broadcast");
-      await loadScenario(page, SHIFT);
+      await loadScenario(page, WALK);
       await expect(decisionPanel(page)).toBeVisible();
       const panel = await openSubstitutions(page);
       await panel.getByLabel("Replacement pitcher").selectOption({ label: "S. Setup (RP)" });
       await press(page, panel.getByRole("button", { name: "Change Pitcher" }));
       await expect(scorebug(page)).toContainText("S. Setup pitching", { timeout: 30_000 });
       await expect(decisionPanel(page)).toBeVisible();
-      await pressDecision(page, "Shift On");
+      await pressDecision(page, "Yes, walk them");
       await expect(decisionPanel(page)).toHaveCount(0);
       const { lines } = await playOn(page, 2);
       expect(lines.join()).toContain("S. Setup now pitching");
-      expect(lines.join()).toContain("Defensive shift on");
+      expect(lines.join()).toMatch(/intentional walk/i);
     });
 
     test("a pitching change shows the new pitcher", async ({ page }) => {

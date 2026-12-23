@@ -259,15 +259,13 @@ describe("a scripted person", () => {
         return "walk";
       case "pinchHitter":
         return q.context.bench[0] ? { send: q.context.bench[0] } : { style: "contact" };
-      case "shift":
-        return "shift";
     }
   };
   const setup = testSetup(21, { spread: 20 });
   const everyone = (setup: ReturnType<typeof testSetup>): Order[] =>
     ([0, 1] as const).flatMap((side): Order[] => [
       { do: "takeSeat", seat: { side, role: "manager" } },
-      { do: "settings", side, value: { shift: true, stealAt: 0.5 } },
+      { do: "settings", side, value: { stealAt: 0.5 } },
       ...Object.keys(setup.teams[side].players).map(
         (id): Order => ({ do: "takeSeat", seat: { side, role: "player", id } }),
       ),

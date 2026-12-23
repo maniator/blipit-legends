@@ -4,7 +4,6 @@ import {
   FRESH_HALF,
   isHeld,
   manager,
-  markOf,
   NO_STEAL,
   ONCE_A_BATTER,
   playerSeat,
@@ -25,7 +24,7 @@ const takeOverRunner = (game: Game, out: PlayerId, on: PlayerId): boolean => {
   now.bases = now.bases.map((r) => (r?.id === out ? { ...r, id: on } : r)) as typeof now.bases;
   if (now.going === out) now.going = null;
   // Someone else's legs are a new question, even if this batter's one prompt was used.
-  unmark(game, markOf("steal"), ONCE_A_BATTER);
+  unmark(game, "steal", ONCE_A_BATTER);
   return true;
 };
 
@@ -43,7 +42,7 @@ const freshLook = (game: Game, on: PlayerId): void => {
     for (const runner of game.now.bases) if (runner) runner.pitcher = on;
   if (!game.now.going) return;
   game.now.going = null;
-  unmark(game, markOf("steal"), ONCE_A_BATTER);
+  unmark(game, "steal", ONCE_A_BATTER);
 };
 
 export const bringIn = (
@@ -133,7 +132,7 @@ const isNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 const BAGS: unknown[] = [1, 2, 3, 4];
 const STYLES: unknown[] = ["balanced", "aggressive", "patient", "contact", "power"];
-const ON_OFF: unknown[] = ["steal", "bunt", "intentionalWalk", "pinchHitter", "shift"];
+const ON_OFF: unknown[] = ["steal", "bunt", "intentionalWalk", "pinchHitter"];
 const SHARES: unknown[] = ["stealAt", "computerStealAt", "quickHook"];
 
 const isObject = (value: unknown): boolean => value !== null && typeof value === "object";
@@ -157,8 +156,6 @@ const isSound = (game: Game, order: Order): boolean => {
       return isOn(game, order.side, order.in);
     case "strategy":
       return STYLES.includes(order.value);
-    case "shift":
-      return typeof order.on === "boolean";
     case "settings":
       if (!isObject(order.value)) return false;
       return Object.entries(order.value).every(([name, value]) =>
@@ -229,7 +226,6 @@ const applyBetween = (work: Work, order: Order): RefusalReason | null => {
     if (!isHeld(work.game, manager(order.side))) return "seatNotHeld";
     team.strategy = order.value;
   }
-  if (order.do === "shift") team.shift = order.on;
   if (order.do === "settings") team.settings = { ...team.settings, ...order.value };
   return null;
 };
@@ -246,8 +242,8 @@ const askAboutStealAgain = (work: Work): boolean => {
   if (runner === undefined) return false;
   const context = { ...open.context, runner, chance: stealChance(game, runner) };
   game.open = { ...open, id: `q${game.nextEvent}`, context };
-  unmark(game, markOf("steal"));
-  game.now.asked.push(markOf("steal"));
+  unmark(game, "steal");
+  game.now.asked.push("steal");
   emit(work, { type: "asked", question: game.open });
   return true;
 };

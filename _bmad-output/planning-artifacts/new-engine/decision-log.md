@@ -137,7 +137,7 @@ Three code reviews (one with no context, one hunting edge cases, one against the
 - One pinch hitter sent up from the prompt makes one entry in the decision log, the answer. An answer nobody gave in time is logged as `skip:timeout`.
 - An order the engine refuses is written to the developer log with its reason. The screens stay silent, as today.
 - Where the new engine is on but can't be loaded, or can't play the teams, today's engine plays and the game is saved as usual.
-- Browser tests that load a save with a waiting decision can't run on the new engine. In the browser, `new-engine.spec.ts` starts new games that ask before the first pitch, about the shift. The other questions, the pinch-hitter list and pinch runners are tested on the same screens in `managerModeScreens.test.tsx`.
+- Browser tests that load a save with a waiting decision can't run on the new engine. In the browser, `new-engine.spec.ts` starts new games and plays on to the first question. The other questions, the pinch-hitter list and pinch runners are tested on the same screens in `managerModeScreens.test.tsx`.
 - Hitters tire on the new engine by today's numbers, from about the fourth turn at bat, so that the prompt's "fatigue" is what happens. Found in the review: turns were counted and had no effect.
 - The pinch-hitter list keeps today's order. The computer picks by the engine's own.
 
@@ -249,6 +249,21 @@ Asked for by Naftali, together with staying close to the majors.
 - **Two pull requests:** one makes it the default, one removes the old engine. The second waits until unfinished old games are carried over.
 - **Rosters the old engine took are played:** gaps are filled from the bench and extra batters move to it (`engineAdapter/lineups.ts`). A team with fewer than nine hitters can't be played.
 - **A steal, bunt or pinch hitter question that runs out** is skipped as before, without an error in the log. With nobody left on the bench, the pinch hitter question asks for a batting style.
+
+## No defensive shift, and a manager's numbers from the 2026 season, 2026-12-22
+
+Naftali asked for both: "we should remove illegal defensive shift as an option", and whether the steal percentage and the other defaults were tuned with real MLB stats. Most weren't, so everything was counted in the 2,429 games of 2026 ([Retrosheet](https://www.retrosheet.org/)). The table is in `packages/engine/docs/decisions.md`.
+
+- **The shift is gone** from the engine, the settings and the questions. Saves and settings that have it load without it. A game that waited on the question goes on.
+- **A steal is offered from 75%, up from 72%,** the point where stealing second pays off. The 72 was a number from the old game that nobody had checked. Somebody who chose another number in Decision Tuning keeps it.
+- **67% for the computer stays.** It is only a floor; on top of it come outs, score, the batter and who is running.
+- **Second base can be stolen with two outs,** by the computer and by a person. In the majors that is when most tries come.
+- **The two quickest of a lineup do most of the running.** When everybody could run on the same number, teams with some very fast players tried twice as often as real ones.
+- **Bunts:** the worst bat of the lineup bunts from the second inning, with nobody out in a close game, and the two worst from the seventh. A person is now asked when up to two ahead as well.
+- **Intentional walks** come with one out too, when the next batter is much weaker.
+- **Pinch hitters** come from the seventh, with or without runners, when the bat from the bench is clearly better against this pitcher. Being tired from batting doesn't count. Mostly that is the other hand, as in the majors (87%).
+- **A starter with a shutout** gets 18 pitches more and not 25, because too many threw 110.
+- **Left as they were, since they already fit:** when pitchers come out (the middle of the slider). The computer's batters always take on 3-0; real ones swing at 7%.
 
 ## Old games move to the new engine (December 22, 2026)
 

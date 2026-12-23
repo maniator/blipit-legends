@@ -73,7 +73,6 @@ export interface TeamNow {
   /** Times each batter has come up, which is what tires a hitter during a game. */
   turns: Record<PlayerId, number>;
   strategy: Strategy;
-  shift: boolean;
   settings: ManagerSettings;
 }
 

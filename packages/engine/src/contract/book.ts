@@ -78,7 +78,6 @@ export type DecisionNote = { n: number; inning: number; side: Side } & (
       by: "person" | "computer";
     }
   | { kind: "strategy"; value: Strategy; by: "person" | "computer" }
-  | { kind: "shiftOrder"; on: boolean; by: "person" }
   | { kind: "settings"; value: Partial<ManagerSettings>; by: "person" }
 );
 

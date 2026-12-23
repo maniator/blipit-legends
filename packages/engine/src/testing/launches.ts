@@ -46,7 +46,6 @@ export interface Moment {
   on?: readonly [boolean, boolean, boolean];
   outs?: number;
   inning?: number;
-  shift?: boolean;
   bunt?: boolean;
   /** This batter's foul fly was dropped before. */
   spared?: boolean;
@@ -56,7 +55,7 @@ export interface Moment {
 
 /** One ball hit by the first batter of a game, and everything that came of it. */
 export const hitBall = (setup: Setup, launch: Launch, moment: Moment = {}) => {
-  const { on = [false, false, false], outs = 0, inning = 3, shift = false, bunt = false } = moment;
+  const { on = [false, false, false], outs = 0, inning = 3, bunt = false } = moment;
   const { spared = false } = moment;
   const fresh = createGame(setup);
   const { batting, teams } = fresh.now;
@@ -65,9 +64,7 @@ export const hitBall = (setup: Setup, launch: Launch, moment: Moment = {}) => {
   const bases = on.map((there, i) =>
     there ? { id: mates[3 + i]!, pitcher, earned: true } : null,
   ) as Game["now"]["bases"];
-  const nine = structuredClone(teams) as Game["now"]["teams"];
-  nine[batting === 0 ? 1 : 0].shift = shift;
-  const now = { ...fresh.now, bases, outs, inning, spared, teams: nine, pitchNo: moment.roll ?? 1 };
+  const now = { ...fresh.now, bases, outs, inning, spared, pitchNo: moment.roll ?? 1 };
   const game: Game = { ...fresh, now };
   const flight = { arrives: 0.42 } as PitchFlight;
   const play = startPlay(game, dice(game), {

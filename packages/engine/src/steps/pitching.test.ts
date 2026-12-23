@@ -590,11 +590,20 @@ describe("the pitches a batter has seen", () => {
 });
 
 describe("the computer's runner", () => {
+  /** Puts a light bat up, since the computer only runs with one of those. */
+  const lightBatUp = (game: Game): void => {
+    const { batting, teams } = game.now;
+    const lineup = teams[batting].batting.map((id) => playerOf(game.setup, batting, id));
+    const pitcher = playerOf(game.setup, fielding(game), teams[fielding(game)].fielders.P);
+    teams[batting].up = lineup.findIndex((batter) => isLightBat(batter, lineup, pitcher));
+  };
+
   it("stays put while the batter has the bunt sign", () => {
     const quick = testSetup(3);
     for (const team of quick.teams)
       for (const player of Object.values(team.players)) player.ratings.speed = 20;
     const ready = advance(createGame(quick), { until: "phase" }).game;
+    lightBatUp(ready);
     const { batting, teams } = ready.now;
     const id = teams[batting].batting[8]!;
     const pitcher = teams[batting === 0 ? 1 : 0].fielders.P;
@@ -611,13 +620,16 @@ describe("the computer's runner", () => {
 
   it("waits for that pitch in a game too", () => {
     const ready = advance(createGame(testSetup(3)), { until: "phase" }).game;
+    lightBatUp(ready);
     const { batting, teams } = ready.now;
     const lineup = teams[batting].batting.map((id) => playerOf(ready.setup, batting, id));
     const [batter, runner] = [lineup[teams[batting].up]!, lineup[8]!];
     const pitcher = playerOf(ready.setup, fielding(ready), teams[fielding(ready)].fielders.P);
     const facts = {
       lightBat: isLightBat(batter, lineup, pitcher),
-      quickest: lineup.every(({ ratings }) => ratings.speed <= runner.ratings.speed),
+      // He bats last, so everybody who is just as quick counts as quicker.
+      quicker: lineup.filter((one) => one !== runner && one.ratings.speed >= runner.ratings.speed)
+        .length,
     };
     /** With a manager who asks for just so much less than the chance of this steal. */
     const goes = (toSpare: number, balls: number, strikes: number): boolean => {

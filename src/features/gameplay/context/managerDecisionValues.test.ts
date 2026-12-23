@@ -84,13 +84,11 @@ describe("sanitizeManagerDecisionValues", () => {
       buntEnabled: false,
       ibbEnabled: false,
       pinchHitterEnabled: false,
-      defensiveShiftEnabled: false,
     });
     expect(result.stealEnabled).toBe(false);
     expect(result.buntEnabled).toBe(false);
     expect(result.ibbEnabled).toBe(false);
     expect(result.pinchHitterEnabled).toBe(false);
-    expect(result.defensiveShiftEnabled).toBe(false);
   });
 
   it("preserves all valid fields from a complete object", () => {
@@ -101,11 +99,22 @@ describe("sanitizeManagerDecisionValues", () => {
       buntEnabled: true,
       ibbEnabled: false,
       pinchHitterEnabled: true,
-      defensiveShiftEnabled: true,
       aiPitchingChangeAggressiveness: 75,
     };
     const result = sanitizeManagerDecisionValues(input);
     expect(result).toEqual(input);
+  });
+
+  it("reads values stored when there was a defensive shift without it", () => {
+    const stored = { ...DEFAULT_MANAGER_DECISION_VALUES, defensiveShiftEnabled: true };
+    expect(sanitizeManagerDecisionValues(stored)).toEqual(DEFAULT_MANAGER_DECISION_VALUES);
+  });
+
+  it("moves the old starting value of 72 up, but no number that somebody chose", () => {
+    const from = (values: object) => sanitizeManagerDecisionValues(values).stealMinOfferPct;
+    expect(from({ stealMinOfferPct: 72, defensiveShiftEnabled: false })).toBe(75);
+    expect(from({ stealMinOfferPct: 70, defensiveShiftEnabled: false })).toBe(70);
+    expect(from({ stealMinOfferPct: 72 })).toBe(72);
   });
 
   it("coerces non-boolean stealEnabled to default (true)", () => {
@@ -122,12 +131,12 @@ describe("DEFAULT_MANAGER_DECISION_VALUES", () => {
     );
   });
 
-  it("has stealEnabled = true (steals are allowed by default)", () => {
-    expect(DEFAULT_MANAGER_DECISION_VALUES.stealEnabled).toBe(true);
+  it("offers a steal from where stealing second breaks even in the majors", () => {
+    expect(DEFAULT_MANAGER_DECISION_VALUES.stealMinOfferPct).toBe(75);
   });
 
-  it("has defensiveShiftEnabled = false (2023 MLB shift ban default)", () => {
-    expect(DEFAULT_MANAGER_DECISION_VALUES.defensiveShiftEnabled).toBe(false);
+  it("has stealEnabled = true (steals are allowed by default)", () => {
+    expect(DEFAULT_MANAGER_DECISION_VALUES.stealEnabled).toBe(true);
   });
 
   it("has aiPitchingChangeAggressiveness = 50 (modern MLB average default)", () => {
@@ -182,8 +191,5 @@ describe("getDefaultDecisionValues — A/B experiment flag", () => {
     expect(variantB.stealEnabled).toBe(DEFAULT_MANAGER_DECISION_VALUES.stealEnabled);
     expect(variantB.ibbEnabled).toBe(DEFAULT_MANAGER_DECISION_VALUES.ibbEnabled);
     expect(variantB.pinchHitterEnabled).toBe(DEFAULT_MANAGER_DECISION_VALUES.pinchHitterEnabled);
-    expect(variantB.defensiveShiftEnabled).toBe(
-      DEFAULT_MANAGER_DECISION_VALUES.defensiveShiftEnabled,
-    );
   });
 });
