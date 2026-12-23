@@ -23,6 +23,7 @@ import type {
 } from "@feat/gameplay/context/newEngine";
 import type { Strategy } from "@feat/gameplay/context/playerTypes";
 import type { RecordedStep } from "@feat/gameplay/context/playEvents";
+import { withPlayLines } from "@feat/gameplay/context/playLines";
 import { appLog } from "@shared/utils/logger";
 
 import { carryOverGame } from "./carryOverSaves";
@@ -219,7 +220,14 @@ class Teller {
     const note = pitchNote(whole, before, this.swing);
     if (note) this.notes = [...this.notes, note].slice(-NOTES_KEPT);
     this.swing = null;
-    this.events.push(...pitchEvents(whole, before, this.view));
+    this.happened(...pitchEvents(whole, before, this.view));
+  }
+
+  /** Tells the picture what led to the present view, and writes it into the play-by-play. */
+  private happened(...events: NewGameStep["events"]): void {
+    const told = withPlayLines(this.view, events);
+    this.view = told.game;
+    this.events.push(...told.events);
   }
 
   /** What the next pitch was ordered to be. The engine forgets it once the play is over. */
@@ -272,7 +280,7 @@ class Teller {
       ...this.afterChange,
     );
     this.afterChange = [];
-    this.events.push(changeEvent(e, before, this.view));
+    this.happened(changeEvent(e, before, this.view));
   }
 }
 

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { isShirtNumber } from "@blipit/league";
+import { isShirtNumber, parseLook } from "@blipit/league";
 import {
   buildPlayerSig,
   parseExportedCustomPlayer,
@@ -10,6 +10,7 @@ import {
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
+import { problemText } from "@feat/space/problemText";
 import { estimatedFielding } from "@shared/utils/fielding";
 
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
@@ -33,6 +34,8 @@ type Options = {
   pitchers: EditorPlayer[];
   dispatch: React.Dispatch<EditorAction>;
   setPendingPlayerImport: React.Dispatch<React.SetStateAction<PendingPlayerImport | null>>;
+  /** Told the team's new date once an import has saved it. */
+  onTeamSaved?: (updatedAt: string) => void;
 };
 
 /**
@@ -55,6 +58,7 @@ export function useImportPlayerFile({
   pitchers,
   dispatch,
   setPendingPlayerImport,
+  onTeamSaved,
 }: Options): (
   section: "lineup" | "bench" | "pitchers",
 ) => (e: React.ChangeEvent<HTMLInputElement>) => void {
@@ -127,6 +131,7 @@ export function useImportPlayerFile({
             ...(isShirtNumber(importedPlayer.jerseyNumber) && {
               jerseyNumber: importedPlayer.jerseyNumber,
             }),
+            look: parseLook(importedPlayer.look),
             ...(editorPlayer.role === "batter" && { givenFielding: fielding }),
           };
 
@@ -156,9 +161,15 @@ export function useImportPlayerFile({
               // Use finalLocalId (the id the store chose, which may differ from editorPlayer.id
               // if a local id collision was remapped) to keep editor state aligned with the DB.
               const { finalLocalId: id, jerseyNumber: savedNumber } = result;
+              if (result.updatedAt) onTeamSaved?.(result.updatedAt);
               const alignedPlayer =
                 id === importedPlayer.id
-                  ? { ...editorPlayer, id, jerseyNumber: withKeptFielding.jerseyNumber }
+                  ? {
+                      ...editorPlayer,
+                      id,
+                      jerseyNumber: withKeptFielding.jerseyNumber,
+                      look: withKeptFielding.look,
+                    }
                   : { ...withKeptFielding, id };
               dispatch({ type: "ADD_PLAYER", section, player: alignedPlayer, savedNumber });
             } else {
@@ -262,7 +273,7 @@ export function useImportPlayerFile({
         } catch (err) {
           dispatch({
             type: "SET_ERROR",
-            error: `Failed to import player: ${err instanceof Error ? err.message : String(err)}`,
+            error: `Failed to import player: ${problemText(err, String(err))}`,
           });
         }
       };
@@ -274,6 +285,6 @@ export function useImportPlayerFile({
       };
       reader.readAsText(file);
     },
-    [teamId, allTeams, lineup, bench, pitchers, dispatch, setPendingPlayerImport],
+    [teamId, allTeams, lineup, bench, pitchers, dispatch, setPendingPlayerImport, onTeamSaved],
   );
 }

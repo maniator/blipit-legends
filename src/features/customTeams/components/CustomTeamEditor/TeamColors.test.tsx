@@ -151,7 +151,7 @@ describe("team colors in the editor", () => {
 
   it("saves the roster after a player was added and removed again", async () => {
     show(team);
-    const removeButtons = () => screen.getAllByRole("button", { name: "Remove player" });
+    const removeButtons = () => screen.getAllByRole("button", { name: /^remove player/i });
     const count = removeButtons().length;
     fireEvent.click(screen.getByTestId("custom-team-add-pitcher-button"));
     fireEvent.click(removeButtons().at(-1)!);
@@ -165,7 +165,9 @@ describe("team colors in the editor", () => {
     updateTeam.mockRejectedValue(new CustomTeamLockedError("ct_a"));
     show(team);
     await save();
-    expect(screen.getByRole("alert").textContent).toContain("change only its colors or logo");
+    expect(screen.getByRole("alert").textContent).toContain(
+      "change only its colors, logo or jersey",
+    );
   });
 
   it("does not save colors that nobody picked", async () => {
@@ -221,7 +223,7 @@ describe("team colors in the editor", () => {
   it("creates a new team under the id whose automatic colors it showed", async () => {
     show();
     fireEvent.click(screen.getByTestId("custom-team-regenerate-defaults-button"));
-    const shown = screen
+    const shown = within(screen.getByTestId("team-colors-section"))
       .getAllByRole<HTMLInputElement>("radio")
       .filter((radio) => radio.checked)
       .map((radio) => radio.value);

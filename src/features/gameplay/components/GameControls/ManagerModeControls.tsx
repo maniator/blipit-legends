@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { decisionEnded } from "@feat/gameplay/analytics/managerDecisions";
 import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
+import StrategyPicker from "@feat/gameplay/components/StrategyPicker";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import SubstitutionPanel from "@feat/gameplay/components/SubstitutionPanel";
 import { useGameContext } from "@feat/gameplay/context/index";
@@ -22,10 +23,18 @@ type Props = {
   gameStarted?: boolean;
   gameOver?: boolean;
   onManagerModeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onStrategyChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  onStrategyChange: (strategy: Strategy) => void;
   onManagedTeamChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   onRequestNotifPermission: () => void;
   onSubstituted?: () => void;
+};
+
+/** The strategy picker, told when a timed question is waiting. */
+const GameStrategyPicker: React.FunctionComponent<
+  Omit<React.ComponentProps<typeof StrategyPicker>, "decisionWaiting">
+> = (props) => {
+  const { pendingDecision } = useGameContext();
+  return <StrategyPicker {...props} decisionWaiting={pendingDecision != null} />;
 };
 
 /** Inner sub-component that accesses game context for the substitution button. */
@@ -155,16 +164,7 @@ const ManagerModeControls: React.FunctionComponent<Props> = ({
             <option value={1}>{teams[1]}</option>
           </Select>
         </ToggleLabel>
-        <ToggleLabel>
-          Strategy
-          <Select value={strategy} onChange={onStrategyChange}>
-            <option value="balanced">Balanced</option>
-            <option value="aggressive">Aggressive</option>
-            <option value="patient">Patient</option>
-            <option value="contact">Contact</option>
-            <option value="power">Power</option>
-          </Select>
-        </ToggleLabel>
+        <GameStrategyPicker strategy={strategy} onChange={onStrategyChange} />
         {gameStarted && !gameOver && (
           <SubstitutionButton
             managedTeam={managedTeam}

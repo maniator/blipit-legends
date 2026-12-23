@@ -157,5 +157,5 @@ export function makeAbbreviation(city: string, nickname: string): string {
   }
   // Single-word city: first 2 letters of city + first letter of nickname
   const c = cityWords[0] ?? "X";
-  return (c.slice(0, 2) + nickname.trim().toUpperCase()[0]).slice(0, 3);
+  return (c.slice(0, 2) + nickChar).slice(0, 3);
 }

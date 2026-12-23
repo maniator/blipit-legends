@@ -40,7 +40,7 @@ export const registerFor = (
 ): number => {
   const mine = voices[speaker];
   if (speaker === "play_by_play" || !mine || mine !== voices.play_by_play) return 1;
-  return isKnownMale(mine) ? 1.3 : 1.1;
+  return isKnownMale(mine) ? 1.15 : 1.1;
 };
 
 export const pickDeviceVoices = (
@@ -63,9 +63,14 @@ export const pickDeviceVoices = (
   const lead =
     best(MALE, FEMALE, men(english)) ?? best(MALE, FEMALE, men(anyEnglish)) ?? best(MALE, FEMALE);
   const walt = lead ?? english[0] ?? null;
-  const others = english.filter((v) => v !== walt);
-  const partner = best(FEMALE, MALE, others) ?? others[0] ?? null;
-  return { play_by_play: walt, color: partner ?? walt };
+  // Jim is a man too. Walt's own voice a little higher suits him better than a woman's would.
+  const isMan = walt !== null && isKnownMale(walt);
+  const others = (from: SpeechSynthesisVoice[]) => men(from).filter((v) => v !== walt);
+  const partner = best(MALE, FEMALE, others(english)) ?? best(MALE, FEMALE, others(anyEnglish));
+  // Without a man to raise, a voice nobody can place may still tell the two apart.
+  const unplaced = (v: SpeechSynthesisVoice) => v !== walt && !FEMALE.test(labelOf(v));
+  const stranger = isMan ? null : (english.find(unplaced) ?? anyEnglish.find(unplaced) ?? null);
+  return { play_by_play: walt, color: partner ?? stranger ?? walt };
 };
 
 export const hasDeviceVoice = (): boolean =>

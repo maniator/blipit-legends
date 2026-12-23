@@ -9,6 +9,7 @@ import { countFinishedGames } from "@feat/careerStats/utils/countFinishedGames";
 import { followPitchNoteLink } from "@feat/gameplay/engineAdapter/pitchNoteLink";
 import { moveOldGames } from "@feat/gameplay/utils/moveOldGames";
 import { startRecordingIfAllowed } from "@feat/recording/recording";
+import { reportFull } from "@feat/space/reportFull";
 import StudioIntro from "@shared/components/StudioIntro";
 import { theme } from "@shared/theme";
 import { appLog } from "@shared/utils/logger";
@@ -27,6 +28,7 @@ followPitchNoteLink();
 initSeed();
 titlePages(router);
 reportPages(router);
+reportFull();
 startRecordingIfAllowed();
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */

@@ -3,10 +3,13 @@ import * as React from "react";
 import type { ImportCustomTeamsResult } from "@feat/customTeams/storage/customTeamExportImport";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import { problemText } from "@feat/space/problemText";
+import Fold from "@shared/components/Fold";
 import Icon from "@shared/components/Icon";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useLocation, useNavigate, useParams } from "react-router";
 
+import { isOutOfSpace } from "@storage/deviceSpace";
 import { downloadJson, teamsFilename } from "@storage/saveIO";
 
 import CustomTeamEditor from "../../components/CustomTeamEditor";
@@ -127,7 +130,9 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         message:
           err instanceof CustomTeamLockedError
             ? err.message
-            : "Failed to delete team. Please try again.",
+            : isOutOfSpace(err)
+              ? problemText(err, "")
+              : "Failed to delete team. Please try again.",
       });
     }
   };
@@ -200,6 +205,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
         {editorHeader}
         <CustomTeamEditor
           team={editingTeam}
+          onTeamChanged={refresh}
           onSave={() => {
             refresh();
             navigate("/teams");
@@ -288,35 +294,37 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
             aria-label="Import teams file"
           />
         </ImportExportRow>
-        <PasteTextarea
-          value={pasteJson}
-          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPasteJson(e.target.value)}
-          placeholder='{"type":"customTeams","formatVersion":1,"payload":{"teams":[…]}}'
-          data-testid="import-teams-paste-textarea"
-          aria-label="Paste teams JSON"
-        />
-        <PasteActions>
-          <ImportExportBtn
-            type="button"
-            onClick={() => {
-              setImportSuccess(null);
-              handlePasteImport();
-            }}
-            disabled={importing}
-            data-testid="import-teams-paste-button"
-          >
-            {importing ? "Importing…" : "↑ Import from Text"}
-          </ImportExportBtn>
-          {typeof navigator !== "undefined" && navigator.clipboard && (
+        <Fold label="Paste a team as text instead" data-testid="import-teams-paste-fold">
+          <PasteTextarea
+            value={pasteJson}
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPasteJson(e.target.value)}
+            placeholder='{"type":"customTeams","formatVersion":1,"payload":{"teams":[…]}}'
+            data-testid="import-teams-paste-textarea"
+            aria-label="Paste teams JSON"
+          />
+          <PasteActions>
             <ImportExportBtn
               type="button"
-              onClick={handlePasteFromClipboard}
-              data-testid="import-teams-clipboard-button"
+              onClick={() => {
+                setImportSuccess(null);
+                handlePasteImport();
+              }}
+              disabled={importing}
+              data-testid="import-teams-paste-button"
             >
-              Paste from Clipboard
+              {importing ? "Importing…" : "↑ Import from Text"}
             </ImportExportBtn>
-          )}
-        </PasteActions>
+            {typeof navigator !== "undefined" && navigator.clipboard && (
+              <ImportExportBtn
+                type="button"
+                onClick={handlePasteFromClipboard}
+                data-testid="import-teams-clipboard-button"
+              >
+                Paste from Clipboard
+              </ImportExportBtn>
+            )}
+          </PasteActions>
+        </Fold>
         {exportError && <ErrorMessage data-testid="export-teams-error">{exportError}</ErrorMessage>}
         {importError && <ErrorMessage data-testid="import-teams-error">{importError}</ErrorMessage>}
         {pendingDuplicateImport && (

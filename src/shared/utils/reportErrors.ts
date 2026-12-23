@@ -1,3 +1,5 @@
+import { isDeviceFull, isOutOfSpace } from "@storage/deviceSpace";
+
 import { onLoggedError } from "./logger";
 
 /** An error that comes back every frame must not flood the reports. Counted per page load. */
@@ -15,6 +17,9 @@ export const reportError = (error: unknown, handled = false): void => {
   if (typeof window.blipitReport !== "function" || !navigator.onLine) return;
   // Something thrown that is not an error has no place in the code to look at.
   if (!(error instanceof Error || error instanceof DOMException)) return;
+  // The player is told, and storage_full counts it. The browser's small storage has a limit of its
+  // own, though, and running into that on a device with room is our mistake.
+  if (isDeviceFull() && isOutOfSpace(error)) return;
   const same = `${error.name} ${error.stack}`;
   if (seen.has(same) || seen.size >= MOST_REMEMBERED) return;
   seen.add(same);

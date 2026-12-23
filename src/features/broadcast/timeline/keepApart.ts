@@ -13,7 +13,8 @@ const EASE = 0.9;
 /** Nobody is moved in the first and last moments of a walk, so it starts and ends where it did. */
 const ENDS = 0.5;
 const STEP = 0.1;
-const PASSES = 4;
+/** How much of the way each pass goes: less later on, so someone between two people ends up midway. */
+const PASSES = [1, 1, 0.5, 0.5, 0.25];
 
 /** Where someone is, straight from the path: cheap enough to ask thousands of times. */
 export const spotAt = (path: readonly PathKey[], t: number): GroundPoint => {
@@ -106,7 +107,7 @@ export const keepApart = (
       track.segments.some(({ motion, t0, t1 }) => isLocomotion(motion) && t1 > since && t0 < until),
     ),
   );
-  for (let pass = 0; pass < PASSES; pass += 1) {
+  for (const share of PASSES) {
     let met = false;
     all.forEach((a, i) =>
       all.slice(i + 1).forEach((b) => {
@@ -134,7 +135,7 @@ export const keepApart = (
             ? [gap[0] / metres, gap[1] / metres]
             : [(vz / speed) * side, (-vx / speed) * side];
         for (const { one, walk } of movers) {
-          const push = ((ROOM - metres) / movers.length) * (one === a ? 1 : -1);
+          const push = share * ((ROOM - metres) / movers.length) * (one === a ? 1 : -1);
           lean(one, { t, by: [away[0] * push, away[1] * push], walk });
         }
       }),

@@ -4,6 +4,7 @@ import path from "path";
 import {
   loadFixture,
   resetAppState,
+  saveCurrentGame,
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
@@ -51,23 +52,24 @@ test.describe("Player Stats Panel — structure", () => {
     await expect(statsPanel.getByRole("columnheader", { name: "RBI" })).toBeVisible();
   });
 
-  test("PlayerStatsPanel is ordered before HitLog in the log panel", async ({ page }) => {
+  test("the play-by-play names each batter, keeps every pitch, and survives a reload", async ({
+    page,
+  }) => {
     await startGameViaPlayBall(page, { seed: "statsorder1" });
-    // Both elements must be present before checking order.
-    // hit-log renders when not collapsed (default); player-stats-panel is always visible.
-    await expect(page.getByTestId("player-stats-panel")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("hit-log")).toBeVisible({ timeout: 10_000 });
+    const lines = page.getByTestId("play-lines").locator("> div");
+    await expect.poll(() => lines.count(), { timeout: 60_000 }).toBeGreaterThan(3);
+    await expect(lines.last()).toContainText(
+      /▲1 .*\w+ (singles|doubles|triples|hits|walks|strikes|grounds|flies|lines|pops|reaches|is)/,
+    );
+    const first = await lines.last().textContent();
 
-    // Verify DOM order: player-stats-panel precedes hit-log in document order.
-    // Node.DOCUMENT_POSITION_FOLLOWING (4) means the second argument comes
-    // AFTER the first in tree order.
-    const statsFirst = await page.evaluate(() => {
-      const stats = document.querySelector('[data-testid="player-stats-panel"]');
-      const hitLog = document.querySelector('[data-testid="hit-log"]');
-      if (!stats || !hitLog) return false;
-      return !!(stats.compareDocumentPosition(hitLog) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    expect(statsFirst).toBe(true);
+    await page.getByRole("button", { name: "Show every pitch" }).click();
+    await expect(page.getByTestId("play-by-play-log")).toContainText(/strike|ball/i);
+    await page.getByRole("button", { name: "Show plays only" }).click();
+
+    await saveCurrentGame(page);
+    await page.reload();
+    await expect(lines.last()).toHaveText(first!, { timeout: 15_000 });
   });
 
   test("stats table shows AB, H, BB, K and RBI columns", async ({ page }) => {

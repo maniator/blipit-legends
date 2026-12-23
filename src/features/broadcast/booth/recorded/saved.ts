@@ -1,6 +1,8 @@
 import { BOOTH_CACHE } from "@feat/broadcast/offline/cacheNames";
 import { isPage } from "@feat/broadcast/offline/isPage";
 
+import { keepInCache } from "@storage/deviceSpace";
+
 /** The device's own copy of the recordings, which the service worker answers from. */
 const open = async (): Promise<Cache | null> =>
   typeof caches === "undefined" ? null : caches.open(BOOTH_CACHE).catch(() => null);
@@ -41,11 +43,11 @@ export const saveClips = async (
     const response = await fetch(url).catch(() => null);
     if (!response) return false;
     // One recording that is not there is no reason to go without the others.
-    if (isAudio(response)) await cache.put(absolute(url), response);
+    if (isAudio(response)) await keepInCache(cache, absolute(url), response, "announcers");
   }
   const names = await fetch(list).catch(() => null);
   if (!names?.ok || isPage(names)) return false;
-  await cache.put(absolute(list), names);
+  await keepInCache(cache, absolute(list), names, "announcers");
   const wanted = new Set(known.map(absolute));
   const old = (await cache.keys()).filter(({ url }) => url.endsWith(".mp3") && !wanted.has(url));
   await Promise.all(old.map((request) => cache.delete(request)));

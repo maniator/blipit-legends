@@ -17,6 +17,7 @@ import { expect, test } from "@playwright/test";
 import {
   resetAppState,
   saveCurrentGame,
+  showEveryPitch,
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
@@ -354,8 +355,7 @@ test.describe("Routing — autoplay pauses off /game", () => {
       await expect(page.getByTestId("scoreboard")).toBeVisible({ timeout: 10_000 });
 
       // Expand the log to check.
-      const logToggle = page.getByRole("button", { name: /expand play-by-play/i });
-      if (await logToggle.isVisible()) await logToggle.click();
+      await showEveryPitch(page);
 
       // Entry count must not have grown significantly while we were on Home.
       // Allow 1 extra entry for any in-flight pitch at navigation time.

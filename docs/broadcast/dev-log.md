@@ -11,6 +11,39 @@ Newest first. Records what was done, by which agents and skills, and what was ac
 - `regressions/sameStory.test.ts` holds the picture of three whole games against the play-by-play and the record: ball, fielders, bags, outs, errors, loose balls and runs. It was run on 21 games while building; with the recorded plays turned off, six of its eight checks fail.
 - Left: on a few long runs that end in a pickup, fielders go at 10 to 12 m/s for a moment. A runner still going when a throw beats him slides in up to 4 m from where the engine tagged him. A short game review of five filmed plays found that the camera stayed on the outfielders after a dropped fly while a run scored; it now goes to the hitter. Still open from it: a bobbled grounder looks much like a clean pickup, the lead runner is not shown on it, runner and fielder overlap at a bag after some plays, and outfielders stand still for seconds once the throw is in.
 
+## 2026-12-22 — Jerseys with the logo on the front
+
+- The front of a jersey has the hat logo over the heart instead of the abbreviation, unless the team's user picked something else in the editor: the short name, a small mascot or a big one. Teams that took their logo off keep the short name.
+- The stripes can be picked too, or none. Automatic ones are the same as before for every team (`packages/league/src/teams/jerseyStripes.ts`, compared with the old code for 5,000 pairs of colors).
+- The logo on the chest is a third drawing on the team's texture, so a team now has one texture for home and one for the road. On white and gray the letter wears the club's color, since the cream of the cap would vanish there. On a shirt of its own color a mascot has a wider light line around it.
+- Letters show until the drawings are ready. No file is downloaded for any of this.
+
+## 2026-12-22 — A run that looks like a sprint
+
+- Compared with the raw recording, joint by joint, and by two reviewers who had not seen the notes. The recorded cycle did not close, so shoulders and trunk jolted on every left step; `packages/scene3d/scripts/motion/recorded/running.py` now spreads the difference over the stride.
+- Starts are low (44 degrees of lean) with short, quick steps, and a start goes on as the run itself (`runsOn`), so no foot skids where one takes over from the other. Runners pull up more gently.
+- The arms swing harder at speed, and a runner at full speed never straightens one: the elbow keeps at least 45 degrees.
+- The "second elbow" as the bat drops was the forearm: the bat pointed straight behind the hitter, which wrung the hand right round (up to 180 degrees). The bat now trails and falls beside him, and `regressions/arms` measures the forearm of every hitter in a game.
+- Runners who score slow down past the plate, not on it, and go round the first baseman when they set off from the lead. Nobody runs a liner faster because it will be caught.
+- Beside openly licensed film of a big leaguer on the bases, stride, heels and arms match; ours leans forward a little less, left as it is because the owner likes the look. Known leftovers: the last steps of a steal speed up too much, and the turn at first is flat.
+- The first clip had the elbows swinging back level with the shoulders, and the owner did not like it. The recorded quick runner's arms were already that high, and driving them harder made it worse. `elbowDown` in `motion/arms.ts` now slows an upper arm down behind the ribs. On the film the elbow stays about half an upper arm below the shoulder, as ours does now.
+
+## 2026-12-22 — Sleeves that fit the arm
+
+- Reported by the owner: "shirts look very billowy at the sleeves". The cloth solver left them hanging open like bells, 48 cm around at the end, with a hem that ran up and down.
+- `trim_sleeves` in `clothing.py` takes in what hangs farther than about 1.5 cm from the arm, keeps the folds, and cuts the hem straight. The end is now 38 cm around.
+- `kept` in `lod.py` holds a ring of points around each sleeve's end at every level. Without it the simpler models lost a corner there and the arm showed through from behind, as it had before. The far model gets a few more triangles, so that the marks on the sleeves stay whole.
+- Reviewed with the BMAD code review and a game review; the ring came from them.
+- `regressions/waiting.test.ts` caught that the first version also pulled the sides of the shirt out toward the arms, which then hung less straight. Only cloth that moves with the arm is taken in now.
+- The cloth texture keeps its scale (`CLOTH_SCALE` in `build.py`), so the pants stay exactly as they were.
+- `renderer/characters/gear.test.ts` measures the end of each sleeve at every level. The files grow by about 7 KB. Real phones were not checked.
+
+## 2026-12-22 — Dives and leaps come back in slow motion
+
+- A dive or a leap that gets somebody out is shown again by itself, close on the fielder: dives from a low camera, leaps from high up. Diving stops that start a ground out count too. There are about two every three games; leaps are much rarer. A double play, or an out that matters, is shown after the dive.
+- Realistic pace only, unless the play is big enough for Brisk anyway. All the rules for replays hold: none while a manager has to decide.
+- `director/replays.test.ts` checks such plays from many games, with the ball in the picture as it reaches the glove. Ten dives and four leaps were looked at frame by frame.
+
 ## 2026-12-22 — Pants that look sewn
 
 - The first try smoothed the whole crotch, and the owner was not sure: it looked molded. Now only the spot the cloth solver pinches is eased, and the folds that run into it stay.

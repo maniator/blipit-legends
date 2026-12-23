@@ -74,6 +74,12 @@ top right corner; from a seat or on radio there is none.
 A replay never comes from a camera that had the play live. A base seen live from above is shown
 again from eye level where a low camera has a clear view of it, and a catch in the outfield from the other corner.
 
+A dive or a leap that gets somebody out always comes back at the realistic pace, however small the
+moment: from 1.5 seconds before the ball is in the glove until 1.3 seconds after. Dives are seen
+from a low camera, close on the fielder, and leaps from high up, where there is room above him.
+If a teammate would stand in the way, it is seen from high up. When the stop led to a double play or
+an out that matters, that follows. One that got nobody out isn't shown for its own sake.
+
 They never run while a manager has to decide, at Fast or Instant, in a camera the viewer picked,
 while the page is hidden, or for the end of the game. Any press ends one, and still does what it normally does. "Show replays
 automatically" in the settings turns them off.

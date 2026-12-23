@@ -43,6 +43,7 @@ import {
   secondsToCover,
   supportPlay,
 } from "./fielding";
+import { GREATNESS, greatPlayOf, isChased } from "./greatPlay";
 import { quickestRelease, REACT, stepsAfter } from "./handling";
 import { keepApart } from "./keepApart";
 import type { Delivery } from "./pitchSequence";
@@ -59,6 +60,8 @@ export const roleOf = (move: RunnerMove): ActorRole =>
   move.from === "batter" ? "batter" : `runner_${(move.from + 1) as 1 | 2 | 3}`;
 export const bagOf = (to: RunnerMove["to"]): Bag => (to === "home" ? 3 : (to as Bag));
 
+/** With less than this between the catch and the runner, one call tells both. */
+export const CALLS_APART = 1.5;
 export const CAUGHT = new Set(["fly_out", "line_out", "pop_out", "sacrifice_fly"]);
 
 interface Outcome {
@@ -89,7 +92,7 @@ export const MOVES_IN = 0.5;
 export const CLOSE = 1.1;
 
 /** Speed at the end of the first strides from the plate, m/s. */
-export const OUT_OF_BOX = 7;
+export const OUT_OF_BOX = 6.5;
 
 /** Drops the bat and gets out of the box. */
 export const leaveBox = ({ draft, event, contactAt }: LiveBall): number => {
@@ -539,8 +542,11 @@ const advanceSafely = (
       waitOnBag(draft, role, { base, contactAt, lands, at: waiting.at });
     }
     if (runner.stays) {
-      if (CAUGHT.has(event.result ?? "") && event.before.outs === 2)
-        runAnyway(draft, role, { from: runner.bag, start: contactAt + SETS_OFF, lands, around });
+      if (CAUGHT.has(event.result ?? "") && event.before.outs === 2) {
+        const run = { from: runner.bag, start: contactAt + SETS_OFF, lands, around };
+        const over = runAnyway(draft, role, run);
+        if (over !== null) headIn(draft, role, { t: over + SCORED, team, jog: true });
+      }
       // Whoever tagged up and thinks better of it comes off a few steps all the same.
       else {
         // With the ball right in front of him he holds where he is until it is thrown.
@@ -678,7 +684,17 @@ export const playBall = (
     pull: (plan.angle * pull) / (Math.PI / 5),
     loft: LOFT[event.contact ?? "bunt"] ?? 0,
   });
-  draft.hit = { toward: directionOf(plan.angle), fielder: plan.fielder };
+  const great = greatPlayOf(event, plan, spots[plan.fielder]);
+  const [firstLeg] = plan.segments;
+  const lands: GroundPoint | null =
+    firstLeg?.kind === "flight" ? [firstLeg.to[0], firstLeg.to[2]] : null;
+  draft.hit = {
+    toward: directionOf(plan.angle),
+    fielder: plan.fielder,
+    chased: isChased(event, { fielder: plan.fielder, lands }, spots[plan.fielder]),
+    great,
+  };
+  if (great) draft.significance = Math.max(draft.significance, GREATNESS[great]);
   const ctx: PlayContext = { draft, event, plan, contactAt, vary, stage, pacing };
 
   const weak = event.contact === "weak_grounder" || event.contact === "pop_up";
@@ -743,6 +759,10 @@ export const playBall = (
   // A game is won when the run scores, wherever everybody else is by then.
   const won = event.outs === 0 && safe.wonAt !== null;
   if (won) draft.revealAt = Math.min(draft.revealAt, safe.wonAt! + 0.1);
+  // The catch is called when it is made, and the runner when he gets there.
+  const apart = draft.revealAt - caughtAt > CALLS_APART;
+  if (CAUGHT.has(event.result ?? "") && event.outs === 1 && apart)
+    draft.cue({ t: caughtAt + 0.15, kind: "booth", beat: "caught" });
   draft.highlight = [Math.max(0, delivery.release - 1), draft.revealAt + 1.2];
   // Not over while the ball is still on its way to somebody.
   const lastCatch = Math.max(...draft.ball.map((b) => (b.kind === "flight" ? b.t1 : 0)));

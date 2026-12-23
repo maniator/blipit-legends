@@ -125,6 +125,7 @@ export async function importTeamsFixture(
     await page.getByTestId("home-manage-teams-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
 
+    await page.getByTestId("import-teams-paste-fold").locator("summary").click();
     const pasteTextarea = page.getByTestId("import-teams-paste-textarea");
     await pasteTextarea.fill(fixtureJson);
     await page.getByTestId("import-teams-paste-button").click();

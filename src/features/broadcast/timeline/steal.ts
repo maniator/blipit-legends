@@ -48,6 +48,8 @@ export const playSteal = (
   receivePitch(draft, delivery);
   // The first step comes as the pitcher's front foot leaves the ground.
   const breakAt = delivery.release - vary.range(0.78, 0.92);
+  // The booth sees the runner go when everybody does.
+  draft.cue({ t: breakAt + 0.1, kind: "booth", beat: "contact" });
   const off = runner.play("runner_break", breakAt, "run");
 
   const anyone = bag === 1 ? (vary.chance(0.6) ? "SS" : "2B") : "3B";

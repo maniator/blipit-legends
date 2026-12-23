@@ -12,9 +12,18 @@ import { callCatch, callFair } from "./calls";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, pursue } from "./fielding";
 import { follow, spotOn, type Stop, wayOf } from "./followTrack";
+import { GREATNESS, greatPlayOf, isChased } from "./greatPlay";
 import { REACT } from "./handling";
 import type { LiveBall, Shown } from "./inPlay";
-import { edgeOf, LOFT, MOVES_IN, pivotSpot, QUICK_TROT, roundTheBases } from "./inPlay";
+import {
+  CALLS_APART,
+  edgeOf,
+  LOFT,
+  MOVES_IN,
+  pivotSpot,
+  QUICK_TROT,
+  roundTheBases,
+} from "./inPlay";
 import { keepApart } from "./keepApart";
 import type { Delivery } from "./pitchSequence";
 import type { BallKey } from "./recordedBall";
@@ -100,7 +109,14 @@ export class Defense {
   /** When the ball last left a bat, a hand or a glove. */
   private loose: number;
   private touched = false;
-  first: { role: DefensivePosition; t: number; at: Vec3; caught: boolean } | null = null;
+  first: {
+    role: DefensivePosition;
+    t: number;
+    at: Vec3;
+    caught: boolean;
+    /** How it was taken; null when it came out again. */
+    motion: MotionName | null;
+  } | null = null;
   readonly atBags: BallAtBag[] = [];
   readonly outs: OutOnBases[] = [];
 
@@ -203,7 +219,8 @@ export class Defense {
     const motion = drops ? "field_catch_high" : usual;
     const there = way.find(({ at: spot, t: when }) => when >= t || distance(spot, stands) < 0.5)!.t;
     pursue(draft, role, { t0: this.free.get(role)!, t, at, motion, there, pace: FULL_TILT });
-    this.first ??= { role, t, at, caught: inAir && step.type === "fielded" };
+    const secured = step.type === "fielded";
+    this.first ??= { role, t, at, caught: inAir && secured, motion: secured ? motion : null };
     this.touched = true;
     this.lastSeen = at;
     const info = getMotionInfo(motion);
@@ -502,6 +519,14 @@ export const playAsRecorded = (
   const sound = event.contact === "bunt" ? "bat_bunt" : weak ? "bat_weak" : "bat_solid";
   draft.sound(contactAt, sound, delivery.crossing, 1);
 
+  const spots = new Map(
+    DEFENSIVE_POSITIONS.map((role) => [role, draft.get(role).where(contactAt).at] as const),
+  );
+  const landing = play.path.points.find(([tick]) => tick >= play.path.lands);
+  const lands: GroundPoint | null = landing ? [landing[1], landing[3]] : null;
+  const chasedBy = (fielder: DefensivePosition) =>
+    isChased(event, { fielder, lands }, spots.get(fielder)!);
+
   const defense = new Defense(live, play, { from: delivery.crossing });
   // Off a glove first, it is told like any other ball.
   const [handled] = play.steps.filter(({ type }) => HANDLED.has(type));
@@ -515,7 +540,7 @@ export const playAsRecorded = (
     const fielder = (["LF", "CF", "RF"] as const)
       .map((role) => ({ role, far: distance(draft.get(role).where(gone).at, under) }))
       .sort((a, b) => a.far - b.far)[0].role;
-    draft.hit = { toward: directionOf(angle), fielder };
+    draft.hit = { toward: directionOf(angle), fielder, chased: chasedBy(fielder), great: null };
     if (event.result === "homerun") {
       draft.revealAt = gone;
       draft.highlight = [start, gone + 1.5];
@@ -527,7 +552,13 @@ export const playAsRecorded = (
   } else defense.run();
 
   const { first } = defense;
-  if (first) draft.hit = { toward: directionOf(angle), fielder: first.role };
+  if (first) {
+    const { role: fielder, at, motion } = first;
+    const fielded = motion && { at, motion };
+    const great = greatPlayOf(event, { fielder, fielded }, spots.get(fielder)!);
+    draft.hit = { toward: directionOf(angle), fielder, chased: chasedBy(fielder), great };
+    if (great) draft.significance = Math.max(draft.significance, GREATNESS[great]);
+  }
   if (first?.caught)
     callCatch(draft, first.role, {
       t: first.t + 0.5,
@@ -550,6 +581,9 @@ export const playAsRecorded = (
   if (event.result === "homerun") draft.plateAt = settledAt;
   draft.revealAt = Math.max(settledAt, first?.caught ? first.t + 0.15 : 0);
   if (event.outs === 0 && wonAt !== null) draft.revealAt = Math.min(draft.revealAt, wonAt + 0.1);
+  // The catch is called when it is made, and the runner when he gets there.
+  if (first?.caught && event.outs === 1 && draft.revealAt - first.t > CALLS_APART)
+    draft.cue({ t: first.t + 0.15, kind: "booth", beat: "caught" });
   draft.highlight = [start, draft.revealAt + 1.2];
   const lastCatch = Math.max(
     ...draft.ball.map((b, i) => (b.kind === "held" && i ? b.t0 : 0)),

@@ -20,7 +20,7 @@ import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { handleBall } from "./ballInHand";
-import { physiqueOf } from "./physique";
+import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
@@ -92,10 +92,13 @@ export class ScriptDraft {
   /** When nothing is at stake and people may fidget. */
   readonly quiet: Span[] = [];
 
-  constructor(private readonly state: State) {}
+  constructor(
+    private readonly state: State,
+    private readonly saved?: SavedPlayerLooks,
+  ) {}
 
   add(options: ActorOptions): ActorDraft {
-    const actor = new ActorDraft(options, physiqueOf(this.state, options));
+    const actor = new ActorDraft(options, physiqueOf(this.state, options, this.saved));
     this.actors.set(options.role, actor);
     return actor;
   }

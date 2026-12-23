@@ -160,8 +160,14 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
           {inBroadcast && !onRadio && <OfflineSection />}
         </FieldGroup>
 
+        <SaveLimitNotice onOpenSaves={() => navigate("/saves")} />
+
+        <PlayBallButton type="submit" disabled={isSameTeam} data-testid="play-ball-button">
+          Play Ball!
+        </PlayBallButton>
+
         <FieldGroup>
-          <FieldLabel htmlFor="esp-seed">Seed</FieldLabel>
+          <FieldLabel htmlFor="esp-seed">Seed (optional)</FieldLabel>
           <Input
             id="esp-seed"
             type="text"
@@ -172,14 +178,10 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
             autoComplete="off"
             spellCheck={false}
           />
-          <SeedHint>Leave blank for a random game.</SeedHint>
+          <SeedHint>
+            The same seed and teams replay the same game. Leave it as it is for a new one.
+          </SeedHint>
         </FieldGroup>
-
-        <SaveLimitNotice onOpenSaves={() => navigate("/saves")} />
-
-        <PlayBallButton type="submit" disabled={isSameTeam} data-testid="play-ball-button">
-          Play Ball!
-        </PlayBallButton>
       </form>
     </PageContainer>
   );

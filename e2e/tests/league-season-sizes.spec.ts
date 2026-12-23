@@ -19,7 +19,7 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await expect(page.getByTestId("hub-continue-card")).toContainText("Day 2 / 28");
     await expect(page.getByTestId("hub-continue-card")).toContainText("8 teams, 28 games each");
     await page.getByRole("button", { name: "Back to home" }).click();
-    await expect(page.getByText(/day 2 \/ 28/)).toBeVisible();
+    await expect(page.getByTestId("league-play-teaser")).toContainText("Day 2 / 28");
   });
 
   test("16 teams play in two leagues, with a table for each division", async ({ page }) => {

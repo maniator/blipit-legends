@@ -5,7 +5,6 @@ import { createDeviceHistory } from "../writer/banter/history";
 import { createCommentaryWriter } from "../writer/index";
 import type { ClassicBooth } from "./classicBooth";
 import { createClassicBooth } from "./classicBooth";
-import { playByPlayOnly } from "./playByPlayOnly";
 
 export type { ClassicBooth } from "./classicBooth";
 export type { ClassicPace } from "./requests";
@@ -26,7 +25,7 @@ const openContext = (): AudioContext | null => {
 };
 
 /**
- * The recorded announcer for a game in the Classic view, or null if there are no recordings to be
+ * The recorded announcers for a game in the Classic view, or null if there are no recordings to be
  * had: then the browser's own voice calls the game, from start to end.
  */
 export const openClassicBooth = async (
@@ -39,7 +38,7 @@ export const openClassicBooth = async (
   const output = context.createGain();
   output.connect(context.destination);
 
-  const clips = playByPlayOnly(forOneGame(recordings()));
+  const clips = forOneGame(recordings());
   // Nobody asked for the whole set here, so only what is heard stays on the device.
   const voice = createRecordedVoice(clips, () => output, { keep: false });
   const booth = createClassicBooth({

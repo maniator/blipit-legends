@@ -243,7 +243,7 @@ export const STUDIO_FILES = [
   "phonemizer.js",
   "am_fenrir.bin",
   "am_michael.bin",
-  "af_heart.bin",
+  "am_eric.bin",
   "model.part0",
   "model.part1",
 ] as const;

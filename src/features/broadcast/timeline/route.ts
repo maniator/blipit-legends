@@ -11,6 +11,13 @@ const TURN_RADIUS = 6;
 /** Bends smaller than this, radians, are simply run through. */
 const STRAIGHT_ON = 0.12;
 
+/** How hard someone who has been running slows down, m/s²: a hard stop, but one people make. */
+const PULLS_UP = 5;
+/** Seconds within which anybody comes to a stop. */
+const QUICKEST_STOP = 0.6;
+/** Metres a second that nobody runs only to make room for a gentle stop. */
+const FASTEST = 8.5;
+
 /** A waypoint, or the circle someone turns on to pass it. `radius` is positive in one sense. */
 interface Turn {
   centre: GroundPoint;
@@ -103,6 +110,8 @@ export interface Travel {
   from?: number;
   /** Keep full speed through the end, as through first base or into a slide. */
   carry?: boolean;
+  /** Seconds to full speed. Without it a short way is started faster than a long one. */
+  ramp?: number;
   /** Where the way came from and where it goes on to, when it is one of several in a row. */
   behind?: GroundPoint;
   onward?: GroundPoint;
@@ -119,7 +128,7 @@ export interface TravelKeys {
  */
 export const travel = (
   points: GroundPoint[],
-  { t0, t1, from = 0, carry = false, behind, onward }: Travel,
+  { t0, t1, from = 0, carry = false, ramp, behind, onward }: Travel,
 ): TravelKeys | null => {
   const whole = [...(behind ? [behind] : []), ...points, ...(onward ? [onward] : [])];
   const { points: route, stops } = roundedRoute(whole);
@@ -132,14 +141,19 @@ export const travel = (
   const span = t1 - t0;
   if (total < 0.05 || span <= 0.02) return null;
 
-  const up = Math.min(0.9, span * 0.35);
-  const down = carry ? 0 : Math.min(0.6, span * 0.3);
-  const start = Math.min(from, (total / span) * 1.5);
+  // Someone who brakes evenly to a stop starts at twice the pace they average.
+  const start = Math.min(from, (total / span) * 1.9);
+  const usual = Math.min(0.9, span * 0.35);
+  // A gentle stop leaves less time for the rest: not when somebody would have to run too fast.
+  const spare = 2 * (span - usual / 2 - (total - (start * usual) / 2) / FASTEST);
+  const gentle = Math.max(QUICKEST_STOP, Math.min(total / span / PULLS_UP, spare));
+  const down = carry ? 0 : Math.min(gentle, span * 0.33);
+  const up = ramp ? Math.min(ramp, span - down) : usual;
   const top = (total - (start * up) / 2) / (span - up / 2 - down / 2);
   const covered = (s: number): number => {
     if (s < up) return start * s + ((top - start) * s * s) / (2 * up);
-    const ramp = ((start + top) * up) / 2;
-    if (s <= span - down) return ramp + top * (s - up);
+    const first = ((start + top) * up) / 2;
+    if (s <= span - down) return first + top * (s - up);
     const left = span - s;
     return total - (top * left * left) / (2 * down);
   };

@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   enter3D,
   fastForward,
+  showEveryPitch,
   SOFTWARE_3D,
   startGameIn3D,
   startGameViaPlayBall,
@@ -147,16 +148,9 @@ const readLog = (page: Page): Promise<string[]> =>
     .locator("[data-log-index]")
     .evaluateAll((lines) => lines.map((line) => line.textContent ?? ""));
 
-/** Opens the play-by-play if the page starts with it closed. */
-const openLog = async (page: Page): Promise<void> => {
-  const toggle = page.getByRole("button", { name: /(expand|collapse) play-by-play/i });
-  await expect(toggle).toBeVisible();
-  if (/expand/i.test((await toggle.getAttribute("aria-label")) ?? "")) await toggle.click();
-};
-
 /** Plays to the end, or stops at the first problem. Both views end on the same line score. */
 const finishGame = async (page: Page, crashes: string[]) => {
-  await openLog(page);
+  await showEveryPitch(page);
   const readWatched = () =>
     page.evaluate(() => (window as unknown as { watched: Watched }).watched);
   const over = page.getByTestId("game-over-banner");

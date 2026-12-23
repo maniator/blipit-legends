@@ -163,7 +163,7 @@ test.describe("Manager Substitution Panel", () => {
       await page.setViewportSize({ width, height });
       const hidden = await stats.evaluate((el) => el.scrollHeight - el.clientHeight);
       expect(hidden, `stats at ${width}x${height}`).toBeLessThanOrEqual(1);
-      const last = stats.getByRole("button", { name: /play-by-play/i });
+      const last = stats.getByRole("button", { name: "Show every pitch" });
       expect(await canReach(last), `play-by-play at ${width}x${height}`).toBe(true);
     }
   });

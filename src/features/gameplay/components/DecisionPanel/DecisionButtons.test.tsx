@@ -292,8 +292,8 @@ describe("DecisionButtons", () => {
         />,
       );
       expect(screen.getByText(/nobody is left on the bench/i)).toBeTruthy();
-      expect(screen.getByRole("button", { name: /contact/i })).toBeTruthy();
-      expect(screen.getByRole("button", { name: /power/i })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /^contact/i })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /^power/i })).toBeTruthy();
       expect(screen.getByRole("button", { name: /skip/i })).toBeTruthy();
     });
 
@@ -307,7 +307,7 @@ describe("DecisionButtons", () => {
           onDispatch={onDispatch}
         />,
       );
-      await userEvent.click(screen.getByRole("button", { name: /^contact$/i }));
+      await userEvent.click(screen.getByRole("button", { name: /^contact/i }));
       expect(onDispatch).toHaveBeenCalledWith({
         type: "set_pinch_hitter_strategy",
         payload: "contact",

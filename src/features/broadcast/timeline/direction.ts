@@ -236,6 +236,30 @@ export const directContact = (
   showCall(draft);
 };
 
+/** A great play is called to the end, and the last out of an inning still has to be counted. */
+const GREAT_CALL_SECONDS = { out: 4.8, lastOut: 6.8 } as const;
+
+/** That a runner moved up on the out is told before anybody else talks. */
+const MOVED_UP_SECONDS = 2.4;
+
+/** Did a ground ball that cost an out also move a runner along? */
+const isMovedUp = (event: PlayEvent): boolean =>
+  event.kind === "pitch" &&
+  event.result === "ground_out" &&
+  event.runs === 0 &&
+  !event.endsHalf &&
+  !event.endsGame &&
+  event.moves.some(
+    ({ from, to }) => typeof from === "number" && typeof to === "number" && to > from,
+  );
+
+/** Until when the picture stays, so that the booth can finish telling an out like that. */
+export const talkUntil = (draft: ScriptDraft, event: PlayEvent, pacing: Pacing): number => {
+  if (pacing !== "realistic" || !isMovedUp(event)) return 0;
+  const lastWord = Math.max(...draft.cues.map(({ t, kind }) => (kind === "booth" ? t : 0)));
+  return Math.max(draft.revealAt + 3 + MOVED_UP_SECONDS, lastWord + 1);
+};
+
 /** Crowd, organ and booth answer the outcome, never before it is public. */
 export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacing): void => {
   const t = draft.revealAt;
@@ -273,8 +297,15 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
   }
   // A run needs the time for who scored and what the score is. After a home run there is plenty.
   const runs = event.runs > 0;
+  const last = event.endsHalf || event.endsGame;
+  const great = draft.hit?.great && pacing === "realistic";
+  const greatCall = GREAT_CALL_SECONDS[last ? "lastOut" : "out"];
+  const isSplit = draft.cues.some((cue) => cue.kind === "booth" && cue.beat === "caught");
+  const movedUp = pacing === "realistic" && isMovedUp(event);
+  const outOnly = (great && !isSplit ? greatCall : 3) + (movedUp ? MOVED_UP_SECONDS : 0);
+  const talkAt = runs && pacing !== "fast" ? 7 : outOnly;
   if (big >= 0.25 && (!runs || homer))
-    draft.cue({ t: t + (runs && pacing !== "fast" ? 7 : 3), kind: "booth", beat: "aftermath" });
+    draft.cue({ t: t + talkAt, kind: "booth", beat: "aftermath" });
 };
 
 /** Seconds a face is on the air. */

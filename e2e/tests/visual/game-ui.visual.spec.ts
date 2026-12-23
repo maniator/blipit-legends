@@ -48,9 +48,8 @@ test.describe("Visual", () => {
   });
 
   /**
-   * Player stats panel screenshot — captures the panel with Player Details in
-   * the empty (no batter selected) state.  Verifies the stats table layout and
-   * the placeholder copy across all viewports.
+   * Player stats panel screenshot — captures the panel with no batter selected,
+   * when it is only the stats table, across all viewports.
    *
    * We use a deterministic seed and wait for a fixed log-line count so the
    * entire panel (including live stat values) is stable at screenshot time.
@@ -82,8 +81,7 @@ test.describe("Visual", () => {
     await pauseGame(page);
     const statsPanel = page.getByTestId("player-stats-panel");
     await expect(statsPanel).toBeVisible({ timeout: 10_000 });
-    // Select the first batter row — this transitions Player Details from empty
-    // to the populated card for batter slot 1.
+    // Select the first batter row — this shows the Player Details card for batter slot 1.
     await page.getByTestId("batter-row-1").click();
     // Wait for the "Clear player selection" button to confirm the selected state is rendered.
     // (Previously matched /this game/i but that now has strict-mode violations after the

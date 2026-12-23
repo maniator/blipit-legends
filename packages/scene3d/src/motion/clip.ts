@@ -132,8 +132,8 @@ const foot = (v: readonly number[]): FootGoal => ({
   loose: clamp(v[6] ?? 0, 0, 1),
 });
 
-export const localTime = ({ duration, loop }: MotionInfo, t: number): number =>
-  loop ? ((t % duration) + duration) % duration : clamp(t, 0, duration);
+export const localTime = ({ duration, loop, runsOn = 0 }: MotionInfo, t: number): number =>
+  loop ? ((t % duration) + duration) % duration : clamp(t, 0, duration + runsOn);
 
 export const sampleClip = ({ clip, tracks }: CompiledClip, time: number): Frame => {
   const t = localTime(clip, time);

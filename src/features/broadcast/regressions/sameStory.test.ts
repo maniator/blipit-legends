@@ -294,6 +294,15 @@ describe("the picture tells the same story as the play-by-play", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("tells the announcers about long chases and great plays, as in games without a recording", () => {
+    const live = told.filter((one) => isLive(one) && one.script.hit);
+    expect(live.some(({ script }) => script.hit!.chased)).toBe(true);
+    const great = live.filter(({ script }) => script.hit!.great);
+    expect(great.length).toBeGreaterThan(0);
+    for (const { name, event } of great)
+      expect("outs" in event && event.outs, name).toBeGreaterThan(0);
+  });
+
   it("shows a wild pitch or a passed ball rolling away from the plate", () => {
     const away = told.filter(
       (one) =>
