@@ -49,7 +49,8 @@ interface Told {
 const told: Told[] = [];
 beforeAll(async () => {
   const said: string[] = [];
-  const missing = () => RARE.filter((line) => !said.some((text) => line.test(text)));
+  // Twice, because a play with a steal in it is shown in parts, and some checks leave it out.
+  const missing = () => RARE.filter((line) => said.filter((text) => line.test(text)).length < 2);
   let games = 0;
   for (let seed = 3; seed < 3 + GAMES.most; seed++) {
     const game = startNewEngineGame(seed);
@@ -121,11 +122,19 @@ const POSITIONS: Record<string, DefensivePosition> = {
   ...{ "left fielder": "LF", "center fielder": "CF", "right fielder": "RF" },
 };
 
+/** Of "shortstop", and of "H SS", as these teams call theirs. */
+const positionIn = (name: string): DefensivePosition =>
+  POSITIONS[name] ?? DEFENSIVE_POSITIONS.find((position) => name.endsWith(` ${position}`))!;
+
 /** How many runs a line of the play-by-play tells. */
 const runsIn = (line: string): number => {
-  const many = line.match(/(\d+) runs score/);
+  const many = line.match(/(\d+) (?:more )?runs score/);
   if (many) return Number(many[1]);
-  return /One run scores|Runner on second scores|Runner scores from first/.test(line) ? 1 : 0;
+  return /One run scores|Another run scores|Runner on second scores|Runner scores from first/.test(
+    line,
+  )
+    ? 1
+    : 0;
 };
 
 /** Outs that are not made on the bases. */
@@ -263,9 +272,9 @@ describe("the picture tells the same story as the play-by-play", () => {
   it("shows the ball getting away from whoever the text gives the error to", () => {
     const errors = told.filter(isShownLive).flatMap((one) => {
       const name = one.lines.flatMap(
-        (line) => line.match(/Error on the ([a-z ]+)\./)?.[1] ?? [],
+        (line) => line.match(/Error on (?:the )?([\w ]+)\./)?.[1] ?? [],
       )[0];
-      return name ? [{ one, by: POSITIONS[name], thrown: one.lines.some((l) => /throws it away/.test(l)) }] : []; // prettier-ignore
+      return name ? [{ one, by: positionIn(name), thrown: one.lines.some((l) => /throws it away/.test(l)) }] : []; // prettier-ignore
     });
     expect(errors.some(({ thrown }) => thrown)).toBe(true);
     expect(errors.some(({ thrown }) => !thrown)).toBe(true);

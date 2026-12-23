@@ -94,9 +94,12 @@ const deliver = (script: PlayScript, track: ActorTrack, { motion, t0 }: Segment)
   const [glove, front] = track.throws === "L" ? ["hand_r", "foot_r"] : ["hand_l", "foot_l"];
   const at = (t: number) => jointsOf(sampleActor(track, t0 + t).pose) as Record<string, Vec3>;
   const top = plant - 0.5;
-  const thrown = script.ball.some(
-    ({ kind, t0: from }) => kind === "flight" && Math.abs(from - t0 - release) < 0.01,
-  );
+  // The bullpen throws balls of its own, whatever the game's ball does at that moment.
+  const thrown =
+    !track.role.startsWith("pen_") &&
+    script.ball.some(
+      ({ kind, t0: from }) => kind === "flight" && Math.abs(from - t0 - release) < 0.01,
+    );
   const ball = thrown ? sampleBall(script, t0 + release + 0.001) : null;
   const lifted = Array.from({ length: 20 }, (_, i) => at(top - 0.2 + i * 0.03));
   const back = Array.from({ length: 50 }, (_, i) => {

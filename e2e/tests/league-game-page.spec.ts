@@ -142,6 +142,29 @@ test.describe("League game page", { tag: "@league" }, () => {
     await expect(page.getByTestId("season-schedule")).toBeVisible();
   });
 
+  test("a finished game stays finished when the page is reloaded at once", async ({ page }) => {
+    await page.evaluate(() => {
+      localStorage.setItem("speed", "0");
+      localStorage.setItem("_e2eNoInningPause", "1");
+    });
+    await openNextGame(page, "watch");
+    await expect(page.getByTestId("game-over-banner")).toBeVisible({ timeout: 90_000 });
+    // Runs, hits and errors end each team's line.
+    const runs = (await page.getByTestId("scoreboard").getByRole("row").allInnerTexts())
+      .map((row) => row.trim().split(/\s+/).slice(-3))
+      .filter((cells) => cells.every((cell) => /^\d+$/.test(cell)))
+      .map(([run]) => run);
+    expect(runs).toHaveLength(2);
+    // A tester who reloaded here on the earlier engine was sent back to the ninth inning.
+    await page.reload();
+
+    await expect(page.getByText("Final score.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("scoreboard")).toHaveCount(0);
+    await page.getByRole("button", { name: "Go to the schedule" }).click();
+    const results = page.getByRole("link", { name: /Open the box score/ });
+    await expect(results.filter({ hasText: runs.join("–") })).not.toHaveCount(0);
+  });
+
   test("a tapped manager notification goes to the tab with the game", async ({
     page,
     context,

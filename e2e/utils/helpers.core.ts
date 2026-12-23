@@ -193,6 +193,8 @@ export interface GameConfig {
   teamsFixture?: string;
   /** For a page that can't load the new engine, so the game starts on the earlier one. */
   withoutNewEngine?: boolean;
+  /** Ids of the visitors and the home team in the default fixture. Without it the screen picks, not always the same way. */
+  teams?: readonly [away: string, home: string];
 }
 
 export async function configureNewGame(page: Page, options: GameConfig = {}): Promise<void> {
@@ -205,6 +207,15 @@ export async function configureNewGame(page: Page, options: GameConfig = {}): Pr
   }
   if (options.managedTeam !== undefined) {
     await page.locator(`input[name="managed"][value="${options.managedTeam}"]`).check();
+  }
+  if (options.teams) {
+    const [away, home] = ["away", "home"].map((side) =>
+      page.getByTestId(`new-game-custom-${side}-team-select`),
+    );
+    // A team can't play itself, so a third one makes room when the two are the wrong way round.
+    await away.selectOption("e2e_summary_team");
+    await home.selectOption(options.teams[1]);
+    await away.selectOption(options.teams[0]);
   }
 }
 
