@@ -8,6 +8,7 @@ import { defineConfig, type ViteUserConfig } from "vitest/config";
 
 import { offlineList } from "./scripts/broadcast/offlineList";
 import { buildStamp } from "./scripts/buildStamp";
+import { LongestFirst } from "./scripts/longestFirst";
 import { releasesIn } from "./scripts/release";
 
 // Vite puts these into the game's code and into index.html.
@@ -173,6 +174,7 @@ export default defineConfig(({ mode }) => ({
     // The usual five seconds are too short for a complete game on GitHub's busy machines, where many
     // tests take 15 to 20 seconds and a slow machine twice that.
     testTimeout: 60_000,
+    sequence: { sequencer: LongestFirst },
     setupFiles: ["./test/react-global.ts", "./test/crypto-subtle.ts", "./test/setup.ts"],
     coverage: {
       provider: "v8",

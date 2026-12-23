@@ -235,7 +235,8 @@ describe("useNewGameKeeper", () => {
     }
     const asked = page.view();
     expect(asked.pendingDecision?.kind).toBe("steal");
-    await waitFor(async () => expect(await stored()).toEqual(asked));
+    // At this speed a game is stored once a second, which is as long as waitFor waits by itself.
+    await waitFor(async () => expect(await stored()).toEqual(asked), { timeout: 5_000 });
 
     let finishWrite = () => {};
     const keep = EngineGameStore.keep;

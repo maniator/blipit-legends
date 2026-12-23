@@ -1432,7 +1432,16 @@ The rest of the gaps found for 22.18, and the owner's wish of 2026-12-22 that vi
 - **Done when:** The answers to the manager's questions, seasons that start, end or are given up, saved teams, saves that fail and games that get stuck are reported, and every game says which engine played it. Tests, previews, robots and pages opened with `?count=off` send nothing, and `?count=test` sends with a mark. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
 - **Depends on:** 22.18
 
-### Story 22.21: Say what is new, and keep an update in reach
+### Story 22.21: Faster checks
+
+The owner on 2026-12-22, about the checks on GitHub: "because this is ridiculous, it's so slow."
+
+- **Done when:** The checks of a full run take clearly less machine time, and the slowest one is no longer about twice as long as the others. No test is dropped, no check stops being required, and the coverage limits stay.
+- **Decided by the owner on 2026-12-22:** The Pixel 5 and the iPhone 15 Pro Max run only on `master`, after a merge.
+- **Depends on:** 22.15
+- **Pull request:** [#514](https://github.com/gumlark/blipit-legends/pull/514)
+
+### Story 22.22: Say what is new, and keep an update in reach
 
 The owner on 2026-12-22: "how do we signal to a user that closed this modal that an update is waiting?" The studio's games share one answer.
 
