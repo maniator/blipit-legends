@@ -1,4 +1,5 @@
 import { isSeasonOver, pickChampion } from "@blipit/league";
+import { reportLeagueFinished } from "@feat/league/analytics/leagueReports";
 import type { SeasonGameRecord, SeasonRecord } from "@feat/league/storage/types";
 import { patchStored, readStored } from "@feat/league/utils/seasonLock";
 
@@ -26,7 +27,7 @@ export async function completeSeasonIfFinished(
   if (!seasonDoc) return true;
 
   const teamDocs = await db.seasonTeams.find({ selector: { seasonId } }).exec();
-  await patchStored<SeasonRecord>(
+  const isFirst = await patchStored<SeasonRecord>(
     seasonDoc,
     {
       status: "complete",
@@ -39,5 +40,6 @@ export async function completeSeasonIfFinished(
     },
     ({ status }) => status === "active",
   );
+  if (isFirst) reportLeagueFinished(seasonDoc);
   return true;
 }

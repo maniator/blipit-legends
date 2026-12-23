@@ -1,4 +1,4 @@
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 
 import type { EffectiveBatterSide } from "../handednessMatchup";
 import type { BattedBallType } from "../pitchSimulation";
@@ -33,7 +33,7 @@ interface Aim {
 
 /** Usual spots for a right-handed pitcher, by batter side; mirrored for a left-hander. */
 const PITCH_AIM: Record<
-  PitchType,
+  OldPitchType,
   { x: Record<EffectiveBatterSide, number>; y: number; spreadX: number; spreadY: number }
 > = {
   fastball: { x: { R: 0.15, L: -0.25 }, y: 0.3, spreadX: 0.8, spreadY: 0.85 },
@@ -43,7 +43,7 @@ const PITCH_AIM: Record<
 };
 
 /** Share of missed swings that were at strikes; off-speed pitches get more chases. */
-const WHIFF_IN_ZONE: Record<PitchType, number> = {
+const WHIFF_IN_ZONE: Record<OldPitchType, number> = {
   fastball: 0.6,
   slider: 0.38,
   curveball: 0.35,
@@ -64,7 +64,7 @@ const CONTACT_AIM: Record<BattedBallType, { y: number; spread: number; inZone: n
 
 export interface LocatePitchOptions {
   outcome: RecordedPitchOutcome;
-  pitchType?: PitchType | null;
+  pitchType?: OldPitchType | null;
   batterSide?: EffectiveBatterSide;
   pitcherHand?: "R" | "L";
   bunt?: boolean;

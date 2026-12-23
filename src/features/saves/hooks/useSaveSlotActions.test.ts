@@ -1,8 +1,10 @@
+import { sendEvent } from "@shared/utils/analytics";
 import { describe, expect, it, vi } from "vitest";
 
 import { downloadJson } from "@storage/saveIO";
 import { makeSaveDoc } from "@test/helpers/saves";
 
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@storage/saveIO", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@storage/saveIO")>();
   return { ...actual, downloadJson: vi.fn() };
@@ -72,6 +74,9 @@ describe("useSaveSlotActions", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(onError).toHaveBeenCalledWith("Failed to export save", err);
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      ["save_failed", { action: "export", reason: "other" }],
+    ]);
   });
 
   it("handleDelete: does not call onDeleted when deleteSave rejects", async () => {

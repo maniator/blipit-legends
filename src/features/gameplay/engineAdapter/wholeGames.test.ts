@@ -2,6 +2,7 @@ import { problemsIn } from "@blipit/engine/testing";
 import { computePitcherGameStats } from "@feat/careerStats/utils/computePitcherGameStats";
 import { checkGameInvariants } from "@feat/gameplay/context/invariants";
 import type { RunnerMove } from "@feat/gameplay/context/playEvents";
+import { summarizeGame } from "@feat/gameplay/sim/summarizeGame";
 import { computeBattingStatsFromLogs } from "@shared/utils/stats/computeBattingStatsFromLogs";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -110,6 +111,45 @@ describe("whole games on the new engine", () => {
     }
   });
 
+  it("a reliever gave up the lead only if the other team caught up while pitching to them", () => {
+    let relievers = 0;
+    for (const game of games) {
+      const log = game.view().pitcherGameLog;
+      for (const side of [0, 1] as const) {
+        expect(log[side][0].gaveUpLead).toBeUndefined();
+        for (const [i, line] of log[side].entries()) {
+          if (i === 0) continue;
+          relievers++;
+          const lead = (score: readonly [number, number]) => score[side] - score[1 - side];
+          const entered = lead(line.scoreOnEntry);
+          const left = lead(log[side][i + 1]?.scoreOnEntry ?? game.view().score);
+          if (entered > 0 && left <= 0) expect(line.gaveUpLead).toBe(true);
+          if (line.runsAllowed === 0 && entered > 0 && left >= entered)
+            expect(line.gaveUpLead).toBe(false);
+        }
+      }
+    }
+    expect(relievers).toBeGreaterThan(5);
+  });
+
+  it("saves, holds and blown saves are those of the engine's own scorer", () => {
+    for (const game of games) {
+      const { pitcherGameLog, score, officialScore } = game.view();
+      const { teams } = game.session().running.book;
+      for (const { teamIdx, result } of computePitcherGameStats(
+        pitcherGameLog,
+        score,
+        officialScore?.winnerId,
+      )) {
+        const { decision } = teams[teamIdx].pitchers[result.pitcherId];
+        expect(result.saves).toBe(decision === "save" ? 1 : 0);
+        expect(result.holds).toBe(decision === "hold" ? 1 : 0);
+        // The scorer names one decision for each, and a win or a loss goes first.
+        if (decision === "blownSave") expect(result.blownSaves).toBe(1);
+      }
+    }
+  });
+
   it("the runs by inning and the score agree with the box score", () => {
     for (const game of games) {
       const { score, inningRuns } = game.view();
@@ -154,6 +194,22 @@ describe("whole games on the new engine", () => {
         );
     }
     expect(events.some((event) => event.kind === "steal")).toBe(true);
+  });
+
+  it("a result says how many innings an extra-inning game took", () => {
+    // About one game in ten is tied after nine. Which ones changes with every tuning of the engine.
+    const seeds = Array.from({ length: 200 }, (_, i) => i + 1);
+    for (const seed of seeds) {
+      const game = startNewEngineGame(seed);
+      game.playOut();
+      const lastPitch = game.events().findLast((event) => event.kind === "pitch");
+      if (!lastPitch || lastPitch.before.inning <= 9) continue;
+      const { innings, lineScore } = summarizeGame(game.view());
+      expect(innings).toBe(lastPitch.before.inning);
+      expect(lineScore[0]).toHaveLength(innings);
+      return;
+    }
+    expect.unreachable("no game went to extra innings");
   });
 
   it("the same seed plays the same game", () => {

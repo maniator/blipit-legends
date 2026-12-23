@@ -228,6 +228,69 @@ test.describe("Home Screen", () => {
   });
 });
 
+test.describe("Studio link", () => {
+  for (const recordingLine of [false, true]) {
+    const nextTo = recordingLine ? "above the recording line" : "with nothing below it";
+    test(`has room for a finger, ${nextTo}, and is clear of the sound controls`, async ({
+      page,
+    }) => {
+      if (recordingLine) {
+        await page.addInitScript(() => {
+          const reporter = Object.assign(() => {}, { answer: "no", setAnswer: () => {} });
+          Object.assign(window, { blipitReport: reporter });
+        });
+      }
+      await page.goto("/");
+      const link = page.getByTestId("home-studio-link");
+      await expect(link).toBeVisible({ timeout: 15_000 });
+      const change = page.getByRole("button", { name: /Screen recording is/ });
+      await expect(change).toHaveCount(recordingLine ? 1 : 0);
+
+      for (const [width, height] of [
+        [320, 568],
+        [393, 659],
+        [430, 739],
+        [667, 375],
+        [915, 412],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const measured = await link.evaluate((studioLink) => {
+          const home = document.querySelector('[data-testid="home-screen"]')!;
+          home.scrollTo(0, home.scrollHeight);
+          window.scrollTo(0, document.documentElement.scrollHeight);
+
+          const text = studioLink.getBoundingClientRect();
+          const area = getComputedStyle(studioLink, "::before");
+          const top = text.top + Number.parseFloat(area.top);
+          const bottom = text.bottom - Number.parseFloat(area.bottom);
+          const center = text.left + text.width / 2;
+          const edge = (testId: string) =>
+            document.querySelector(`[data-testid="${testId}"]`)!.getBoundingClientRect();
+          return {
+            tall: bottom - top,
+            tapsLand: [top + 1, bottom - 1].every(
+              (y) => document.elementFromPoint(center, y) === studioLink,
+            ),
+            bottom,
+            spaceAbove: top - edge("home-report-link").bottom,
+            spaceBelow: edge("app-volume-bar").top - bottom,
+          };
+        });
+        const size = `${width}x${height}`;
+        expect(measured.tall, size).toBeGreaterThanOrEqual(43.5);
+        expect(measured.tapsLand, size).toBe(true);
+        expect(measured.spaceAbove, size).toBeGreaterThanOrEqual(0);
+        expect(measured.spaceBelow, size).toBeGreaterThan(0);
+        if (recordingLine) {
+          const below = await change.evaluate((button) => button.getBoundingClientRect().top);
+          // Layout may round by a fraction of a pixel.
+          expect(below - measured.bottom, size).toBeGreaterThanOrEqual(-0.5);
+        }
+      }
+    });
+  }
+});
+
 test.describe("Home page League teaser", () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
@@ -239,7 +302,7 @@ test.describe("Home page League teaser", () => {
     await expect(page.getByTestId("league-play-teaser")).toContainText(/league mode/i);
   });
 
-  test("League teaser contains a Start a Season button that navigates to /leagues", async ({
+  test("League teaser contains a Start a League button that navigates to /leagues", async ({
     page,
   }) => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });

@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import type { Strategy } from "@feat/gameplay/context/index";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,7 +27,9 @@ const Game: React.FunctionComponent<{
 
 const button = () => screen.getByTestId("strategy-button");
 const choice = (name: string) =>
-  within(screen.getByRole("group", { name: "Strategy" })).getByRole("button", { name });
+  within(screen.getByRole("group", { name: "Strategy" })).getByRole("button", {
+    name: new RegExp(`^${name}`),
+  });
 
 describe("StrategyPicker", () => {
   it("says what the strategy in use does before it is opened", () => {
@@ -42,7 +44,7 @@ describe("StrategyPicker", () => {
     render(<Game />);
     await userEvent.click(button());
     for (const { name, effect } of STRATEGIES) {
-      expect(choice(name)).toHaveAccessibleDescription(effect);
+      expect(choice(name)).toHaveAccessibleName(`${name} ${effect}`);
       expect(choice(name)).toHaveAttribute("aria-pressed", String(name === "Power"));
     }
     expect(choice("Power")).toHaveFocus();
@@ -133,8 +135,13 @@ describe("StrategyPicker on a phone", () => {
     await userEvent.click(document.body);
     document.body.removeEventListener("click", pressed);
     expect(pressed).not.toHaveBeenCalled();
-    // It can still be opened while the question waits.
+    // Nor does it open the sheet again over the question.
     await userEvent.click(button());
-    expect(screen.getByTestId("strategy-sheet")).toBeInTheDocument();
+    expect(screen.queryByTestId("strategy-sheet")).not.toBeInTheDocument();
+    // A moment later it can be opened while the question waits.
+    await waitFor(async () => {
+      await userEvent.click(button());
+      expect(screen.getByTestId("strategy-sheet")).toBeInTheDocument();
+    });
   });
 });

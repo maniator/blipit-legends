@@ -95,6 +95,20 @@ describe("starting a team", () => {
     expect(editorReducer(back, { type: "UNDO_DRAFT" }).lineup).toEqual(edited.lineup);
   });
 
+  it("still has the user's own roster after filling a spot in a random team", () => {
+    const mine = editorReducer(initEditorState(), {
+      type: "ADD_PLAYER",
+      section: "lineup",
+      player: { ...makeBlankBatter(), name: "My Star" },
+    });
+    const random = editorReducer(mine, { type: "APPLY_DRAFT", draft });
+    const short = editorReducer(random, { type: "REMOVE_PLAYER", section: "bench", index: 0 });
+    const filled = editorReducer(short, { type: "FILL_ROSTER", draft });
+    const undone = editorReducer(filled, { type: "UNDO_DRAFT" });
+    expect(undone.bench).toEqual(short.bench);
+    expect(editorReducer(undone, { type: "UNDO_DRAFT" }).lineup).toEqual(mine.lineup);
+  });
+
   it("suggests nothing made up for a name in another alphabet", () => {
     const state = editorReducer(typeName("Тигры"), {
       type: "SET_FIELD",
@@ -174,6 +188,14 @@ describe("the form of a new team", () => {
     click("custom-team-start-over-button");
     expect(screen.getByTestId("custom-team-name-input")).toHaveValue("");
     expect(screen.queryByTestId("custom-team-kept-draft")).toBeNull();
+  });
+
+  it("keeps a change to nothing but the logo on the uniforms", () => {
+    const { unmount } = open();
+    fireEvent.click(screen.getByRole("checkbox", { name: /logo/i }));
+    unmount();
+    open();
+    expect(screen.getByRole("checkbox", { name: /logo/i })).not.toBeChecked();
   });
 
   it.each(["custom-team-cancel-button", "custom-team-save-button"])(

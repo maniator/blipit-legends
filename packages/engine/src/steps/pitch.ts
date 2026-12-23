@@ -12,7 +12,7 @@ import type {
   SwingAnswer,
 } from "../contract";
 import { keep } from "../math";
-import { batSide, pitcherShape, playerOf } from "../people";
+import { arsenalOf, batSide, kindsOf, pitcherShape, playerOf } from "../people";
 import {
   battedPath,
   buntAt,
@@ -69,12 +69,13 @@ export const choosePitch = (work: Work): void => {
   if (!plan) {
     const seat = playerSeat(fielding(game), pitcher.id);
     if (isHeld(game, seat)) {
+      const kinds = kindsOf(pitcher);
       game.open = {
         id: `q${game.nextEvent}`,
         kind: "pitch",
         seat,
-        context: { batter: batterId(game) },
-        ifSilent: { kind: "fastball", target: { x: 0, y: 0 } },
+        context: { batter: batterId(game), kinds },
+        ifSilent: { kind: kinds[0]!, target: { x: 0, y: 0 } },
       };
       emit(work, { type: "asked", question: game.open });
       return;
@@ -89,6 +90,7 @@ export const choosePitch = (work: Work): void => {
         throws: pitcher.throws,
         bats: batSide(batterNow(game), pitcher),
         ratings: pitcher.ratings,
+        arsenal: arsenalOf(pitcher),
       },
       {
         kind: d.chance("kind"),

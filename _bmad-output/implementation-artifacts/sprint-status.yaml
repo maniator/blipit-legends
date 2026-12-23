@@ -234,9 +234,9 @@ development_status:
     description: "Story 12.19: PR 416"
 
   12-20-dives-catches-at-the-wall-and-tag-ups:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 12.20: PR 447, a draft. Left: all 3D tests on the latest master"
+    description: "Story 12.20: PR 447"
 
   12-21-the-league-mark-on-every-uniform:
     status: done
@@ -376,10 +376,10 @@ development_status:
     status: done
     description: "Story 14.10: PR 359"
 
-  14-11-strike-zone-box:
-    status: backlog
+  14-11-close-pitches-with-the-strike-zone:
+    status: in-progress
     priority: P2
-    description: "Story 14.11: Pitch locations are in, so it can start"
+    description: "Story 14.11: Zone, replays, words and Walt's recordings are in, on the new engine's record. Left: the second announcer's 42 recordings, which wait for a new voice"
 
   14-12-announcers-who-sound-like-people:
     status: in-progress
@@ -620,17 +620,17 @@ development_status:
   18-9-skipped-season-games-on-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.9: Played, kept and counted (PR 460). Left: what the PRD still marks as to do for piece 5"
+    description: "Story 18.9: Played, kept and counted (PR 460). Rest, rotation and blown saves are right, and every fix the PRD lists for piece 5 has a test on the new engine"
 
   18-10-watched-and-managed-season-games-on-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.10: Played, kept and counted (PR 460). Left: what the PRD still marks as to do for piece 5"
+    description: "Story 18.10: Played, kept and counted (PR 460). Rest, rotation and blown saves are right, and every fix the PRD lists for piece 5 has a test on the new engine"
 
   18-11-real-gloves-weather-and-errors-reach-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.11: The engine takes rest into account (PR 479). Left: the league code passes it on, and the proof that each rating counts"
+    description: "Story 18.11: Gloves, weather and the rest of pitchers are in (PR 374, 479 and the league PR). Left: the proof that each rating counts"
 
   18-12-tune-the-whole-engine-to-mlb-averages:
     status: in-progress
@@ -822,6 +822,11 @@ development_status:
     status: done
     description: "Story 19.33: PR 473"
 
+  19-35-several-leagues-at-once:
+    status: in-progress
+    priority: P1
+    description: "Story 19.35: Each team in one league at a time, and a card for every league in play"
+
   19-30-longer-seasons-for-eight-teams:
     status: done
     description: "Story 19.30: PR 451"
@@ -844,6 +849,11 @@ development_status:
     status: backlog
     priority: P3
     description: "LATER: an idea of the owner, after 19.7 and several leagues at once. Its rules first. Story 19.37"
+
+  19-38-career-stats-by-league-and-season-and-player-cards:
+    status: review
+    priority: P1
+    description: "Story 19.38: a team's record by season, a picker of games, and player pages like the back of a baseball card"
 
   epic-19-retrospective:
     status: optional
@@ -905,10 +915,10 @@ development_status:
     status: done
     description: "Story 21.7: PR 425"
 
-  21-11-walt-and-josie-call-the-regular-game:
-    status: backlog
+  21-11-the-announcers-call-the-regular-game:
+    status: in-progress
     priority: P1
-    description: "Story 21.11: After 14.12"
+    description: "Story 21.11: Walt alone first; his partner follows with 14.12's new recordings"
 
   21-12-the-main-theme-plays-on-in-help:
     status: done
@@ -931,9 +941,9 @@ development_status:
     description: "Story 21.9: PR 428"
 
   21-10-a-logo-for-every-team:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 21.10: Mascots show everywhere in the app. Left: 3D caps and jerseys"
+    description: "Story 21.10: PR 464 in the app. 3D caps and jerseys in review"
 
   epic-21-retrospective:
     status: optional
@@ -988,14 +998,50 @@ development_status:
     description: "Story 22.9: Cookie-free, in BlipIt's own PostHog project"
 
   22-10-ask-before-cookies-and-recordings:
-    status: review
-    priority: P2
-    description: "Story 22.10: The owner approved the question and what a recording shows"
+    status: done
+    description: "Story 22.10: PR 481"
 
   22-12-see-the-errors-players-run-into:
+    status: done
+    description: "Story 22.12: PR 481"
+
+  22-13-search-engines-find-blipit-and-its-help:
+    status: done
+    description: "Story 22.13: PR 487"
+
+  22-14-see-which-visits-come-from-search:
+    status: done
+    description: "Story 22.14: Three charts on the PostHog dashboard, no code"
+
+  22-15-run-only-the-checks-a-change-needs:
     status: review
     priority: P2
-    description: "Story 22.12: Uncaught errors in PostHog, without names"
+    description: "Story 22.15: PR 495"
+
+  22-20-every-build-says-which-release-it-is:
+    status: in-progress
+    priority: P1
+    description: "Story 22.20: Number and commit on events, saves and /version.json"
+
+  22-16-a-staging-site:
+    status: in-progress
+    priority: P1
+    description: "Story 22.16: Needs the owner's settings in Vercel and Squarespace"
+
+  22-17-releases-with-a-number:
+    status: backlog
+    priority: P1
+    description: "Story 22.17: After 22.16"
+
+  22-18-know-where-visits-come-from-and-how-long-they-last:
+    status: in-progress
+    priority: P1
+    description: "Story 22.18: Arrivals, installed app, time played, studio link, help page errors"
+
+  22-19-know-what-managers-leagues-and-teams-do-and-leave-tests-out:
+    status: in-progress
+    priority: P1
+    description: "Story 22.19: Decisions, leagues, teams, failed saves, stuck games; ?count=off and ?count=test"
 
   epic-22-retrospective:
     status: optional
@@ -1024,6 +1070,11 @@ development_status:
     status: backlog
     priority: P3
     description: "LATER: after 18.18 and 19.13. Story 23.4"
+
+  23-15-a-screen-to-create-a-player:
+    status: backlog
+    priority: P3
+    description: "LATER: after 23.4, 23.7 and saved looks. Story 23.15"
 
   23-5-varied-stadiums-and-jerseys:
     status: backlog
@@ -1079,22 +1130,22 @@ development_status:
     description: "What new users ran into"
 
   24-1-create-a-team-without-getting-stuck:
-    status: in-progress
+    status: review
     priority: P1
     description: "Create a team without getting stuck. Story 24.1"
 
   24-2-say-what-each-strategy-does:
-    status: in-progress
+    status: review
     priority: P1
     description: "Say what each strategy does. Story 24.2"
 
   24-3-show-the-field-on-small-phones:
-    status: in-progress
+    status: review
     priority: P1
     description: "Show the field on small phones. Story 24.3"
 
   24-4-keep-technical-extras-out-of-the-way:
-    status: in-progress
+    status: review
     priority: P1
     description: "Keep technical extras out of the way. Story 24.4"
 

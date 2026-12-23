@@ -19,6 +19,8 @@ export interface SeasonLeader {
 const PLATE_APPEARANCES_PER_GAME = 3.1;
 /** What the majors ask of an ERA champion: one inning for each team game. */
 const OUTS_PER_GAME = 3;
+/** Games of a team in the longest season. Over several seasons, no more than this is asked for. */
+export const LONGEST_SEASON = 60;
 
 type Line = { gameId: string; teamId: string; playerId: string };
 
@@ -32,17 +34,20 @@ const gamesByTeam = (lines: Line[]): Map<string, number> => {
 
 /**
  * Who led the league, from the stat lines of its games. A kind nobody has a number in is left out,
- * and so is one nobody played enough for.
+ * and so is one nobody played enough for. For lines of several seasons, pass `LONGEST_SEASON` as
+ * `maxTeamGames`: otherwise a newcomer could never have played enough.
  */
 export function seasonLeaders(
   batterLines: BatterGameStatRecord[],
   pitcherLines: PitcherGameStatRecord[],
+  maxTeamGames = Infinity,
 ): SeasonLeader[] {
   const teamOf = new Map(
     [...batterLines, ...pitcherLines].map(({ playerId, teamId }) => [playerId, teamId]),
   );
   const teamGames = gamesByTeam([...batterLines, ...pitcherLines]);
-  const gamesFor = (playerId: string) => teamGames.get(teamOf.get(playerId) ?? "") ?? 0;
+  const gamesFor = (playerId: string) =>
+    Math.min(teamGames.get(teamOf.get(playerId) ?? "") ?? 0, maxTeamGames);
 
   const batters = totalBattingByPlayer(batterLines);
   const pitchers = totalPitchingByPlayer(pitcherLines);

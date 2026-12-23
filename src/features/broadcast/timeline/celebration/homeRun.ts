@@ -15,8 +15,11 @@ import { goIn, sideOf } from "./teammates";
 
 /** When everyone who scores touches the plate. */
 export interface Trot {
-  /** Runners who were on base, in the order they come home. */
-  runners: readonly { actor: ActorDraft; home: number }[];
+  /**
+   * Runners who were on base, in the order they come home. `past`: already over the plate by then,
+   * at full speed.
+   */
+  runners: readonly { actor: ActorDraft; home: number; past?: number }[];
   /** When the hitter touches the plate. */
   home: number;
   stage: Stage | null;
@@ -80,10 +83,10 @@ export const welcomeHome = (draft: ScriptDraft, event: PitchEvent, trot: Trot): 
     deck.track.equipment.batUntil = draft.revealAt + 2.4;
     comeOver(deck, draft.revealAt + 2.5, posts[0]);
   }
-  runners.forEach(({ actor, home: scored }, i) =>
+  runners.forEach(({ actor, home: scored, past }, i) =>
     walkOn(
       actor,
-      crossPlate(actor, scored, slam ? { side, to: [PARTY] } : { side }).past,
+      past ?? crossPlate(actor, scored, slam ? { side, to: [PARTY] } : { side }).past,
       posts[i + greeters.length - runners.length],
     ),
   );

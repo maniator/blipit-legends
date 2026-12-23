@@ -207,13 +207,17 @@ const decide = (book: Book): void => {
     const { mound, pitchers } = book.teams[side];
     mound.forEach((id, i) => {
       const line = pitchers[id]!;
-      const close = i > 0 && line.cameInWith > 0 && line.cameInWith <= 3;
+      const leads = i > 0 && line.cameInWith > 0;
+      // The tying run on base, at bat or next up.
+      const near = leads && line.cameInWith - line.inherited <= 2;
+      const close = near || (leads && line.cameInWith <= 3);
       if (side === winner && id === win) line.decision = "win";
       else if (side !== winner && id === toLose) line.decision = "loss";
       else if (close && line.lostLead) line.decision = "blownSave";
-      else if (side === winner && close && i === mound.length - 1)
-        line.decision = line.outs >= 3 ? "save" : null;
-      else if (side === winner && close && line.outs > 0) line.decision = "hold";
+      else if (side === winner && leads && i === mound.length - 1) {
+        const isSave = line.outs >= 9 || (close && line.outs >= (near ? 1 : 3));
+        line.decision = isSave ? "save" : null;
+      } else if (side === winner && close && line.outs > 0) line.decision = "hold";
     });
   }
 };

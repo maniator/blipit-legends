@@ -434,11 +434,11 @@ Pitches already land where the engine says ([#354](https://github.com/maniator/b
 - **Done when:** A picked pair shows in the game, and a road team that looks alike changes its colors.
 - **Pull request:** [#359](https://github.com/maniator/blipit-legends/pull/359)
 
-### Story 14.11: Strike-zone box
+### Story 14.11: Close pitches with the strike zone
 
-A small box with a dot for each pitch of the at-bat.
+The owner asked on 2026-12-22 for replays of called third strikes and other close pitches, "or what the announcers think is close": the zone and the pitch coming in, while the announcers discuss whether it was a strike, like on TV. This replaces the small box with a dot for each pitch.
 
-- **Done when:** Every dot matches the engine's place and call, and appears only after the call. The box never covers the batter, a manager decision or the score box at 360x640, and it can be turned off. The code reads typed play events only, so that the new engine can feed it.
+- **Done when:** On the new engine, a close pitch shows the zone over the live picture for a moment after the call, and the big ones get a slow replay with the zone. The announcers say what they thought before the picture shows it, and can be wrong. What is drawn and said always matches the engine's record, checked by tests, and nothing gives a call away early. The same game has the same talk, and the game itself never changes. A manager's decision comes before a replay, any press ends one, and the replay setting turns them off. Every line is recorded in the announcers' own voices.
 
 ### Story 14.12: Announcers who sound like people
 
@@ -1118,6 +1118,13 @@ The owner on 2026-12-22: "shouldn't we allow for users to set up divisions thems
 - **Depends on:** 19.29
 - **Pull request:** [#473](https://github.com/maniator/blipit-legends/pull/473)
 
+### Story 19.35: Several leagues at once
+
+The owner on 2026-12-22: "We need to allow for multiple leagues happening at once", "the same teams can't go in both leagues", "we should have a way to see all leagues currently in play", and about the leagues page while a season runs: it "looks like crap". Before this, only one season could be active in the whole app.
+
+- **Done when:** You can start a league while others play. A team plays in one league at a time: the setup shows which league a team is in, and neither a new league, the next season nor an import can take it. Between seasons a team is free, and "Play season 2" names a team that has joined another league. The leagues page has a card for every league in play, with its day, standings, next games or open playoff series, and lists the leagues between seasons. After an abandoned season, both pages say that it is over, and from season 2 on they offer to start that season over, from day 1. The home page says how many leagues are in play. Buttons and setup say "league" where a new league is meant.
+- **Not in this story:** trades between leagues, mergers, and starting an abandoned first season over (a new league does the same).
+
 ### Story 19.32: More player names
 
 A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.
@@ -1147,6 +1154,14 @@ The second later idea from the owner's message quoted in 19.36: two leagues beco
 - **The owner decides first:** what a merger is. For example, whether all teams come along, what the new league is called, and whether it can only happen between seasons.
 - **To work out:** league sizes, since a season takes only certain numbers of teams, new divisions, two teams with the same name, and keeping both leagues' champions and stats.
 - **Depends on:** several leagues at once (19.35, which comes with its own pull request), 19.7, 19.29
+
+### Story 19.38: Career stats by league and season, and player cards
+
+The owner on 2026-12-22, about the career stats page: "it should be broken down a little more by season, league etc etc, no?", "Same for player stats pages", and "Maybe player stats pages can look more like the back of a baseball card maybe?"
+
+- **Done when:** A team's page has its record in every season of every league, with playoffs and exhibitions apart, and one pick changes every number on the page. A player's page is the back of a baseball card with a line for each season, also when opened from a league. The lines add up, forfeits and old games included. What was never saved is said, not guessed. Nothing changes in what is saved.
+- **The card's career line** counts regular seasons only, as on real cards. Playoffs and exhibitions have lines of their own.
+- **Later:** a portrait on the card, once players have a permanent look (12.23), and "led the league in" on it.
 
 ## Epic 20: Extra 3D features
 
@@ -1228,12 +1243,13 @@ The owner picked "The Legend" the same day.
 - **Done when:** The new logo is a true vector, still reads at the smallest app icon size, is original, and replaces the old one everywhere, including the installed app and the help site. Icons keep their labels for screen readers, and `docs/style-guide.md` describes the new set.
 - **Pull request:** [#425](https://github.com/maniator/blipit-legends/pull/425)
 
-### Story 21.11: Walt and Josie call the regular game
+### Story 21.11: The announcers call the regular game
 
 The owner asked on 2026-12-22 for the recorded radio announcers in Classic, which uses the browser's own voice.
 
 - **Depends on:** the recordings of 14.12, by the same thread
-- **Done when:** You can choose them in Classic. The next pitch waits for them as it does for the voice today. On quick speeds they make only the short calls, and Instant stays silent. Lines without a recording stay on screen, so two voices never mix in a game. Nothing downloads with the sound off, and the offline set asks first. Manager decisions are still announced, on screen or aloud.
+- **Done when:** With the announcer's sound on, Walt's recordings call the game and the next pitch waits for them as it does for the voice today. One voice calls a whole game: the browser's own only where there are no recordings, so two never mix. On Fast he makes only the short calls of plays and gives the final score, and Instant stays silent. Lines without a recording stay on screen, and so do manager decisions. Nothing downloads with the sound off, and only what is heard is kept on the device: the whole set is saved by 3D Broadcast or when you ask for it.
+- **In two steps:** Walt alone first (2026-12-22). His partner joins him once the new partner's recordings are in, and with him the welcome, the sign-off and the banter, which need two.
 
 ### Story 21.12: The main theme plays on in help
 
@@ -1273,7 +1289,7 @@ The owner on 2026-12-22 asked how a new season's teams get their colors, and agr
 
 The owner on 2026-12-22: "should it generate some sort of team logo". Out of five styles they chose mascots, with a decorated letter on caps.
 
-- **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot. Uploading a picture is not part of it.
+- **Done when:** Every team, old or new, has a logo drawn in the app from its name and colors, always the same and also offline. It shows on league pages, standings, schedules, team pages, scoreboards and lineups, and on 3D caps and jerseys. In the team editor you can pick another mascot, or take the logo off the 3D uniforms. Uploading a picture is not part of it.
 - **Pull request:** [#464](https://github.com/maniator/blipit-legends/pull/464)
 
 ## Epic 22: Project tools and older open work
@@ -1351,6 +1367,7 @@ The owner wanted cookies and recordings, only for players who say yes to a small
 
 - **Done when:** Players are asked once and can change their answer later. Without a yes, everything stays as in 22.9. Recordings hide what people type and name. The rules for children have been checked, and the owner has approved the question and what a recording shows.
 - **Depends on:** 22.9
+- **Pull request:** [#481](https://github.com/maniator/blipit-legends/pull/481)
 
 ### Story 22.12: See the errors players run into
 
@@ -1358,6 +1375,62 @@ The owner on 2026-12-22 wants error reporting in PostHog for all of the studio's
 
 - **Done when:** Errors that nothing catches reach PostHog by themselves, with a readable place in the code, and without names or save contents.
 - **Depends on:** 22.9
+- **Pull request:** [#481](https://github.com/maniator/blipit-legends/pull/481)
+
+### Story 22.13: Search engines find BlipIt and its help
+
+The owner on 2026-12-22: "Is proper seo set up for blipit and all related pages?", and "Ok fix it all please" about the Gumlark project's advice. How it works: `docs/seo.md`.
+
+- **Done when:** The home page says what the game is without scripts, and links to the help. The home screen keeps its one short line, as the owner asked. `/sitemap.xml` is a real site map, `robots.txt` names it and the help's, and both are submitted in Google Search Console. Every help page has its own title, description and share picture. Structured data names Gumlark as the publisher. The owner has seen the new words before they go live.
+
+### Story 22.14: See which visits come from search
+
+The owner on 2026-12-22: "And how analytics for seo stuff should be set up". It needs no new events and no change to the game or the help, which already report the site a visitor came from.
+
+- **Done when:** The BlipIt dashboard in PostHog shows visits from search engines and AI assistants, the first page of those visits, and how many of the search visits start a game. It counts visits, not people, and shows the help apart from the game.
+- **Not now:** Linking Google Search Console to PostHog. The studio looks again at about 100 search clicks a month.
+
+### Story 22.15: Run only the checks a change needs
+
+The owner on 2026-12-22, about the code moving into packages: "And then we can have ci run based on what package module changed, yea?"
+
+- **Done when:** A pull request checks the packages it changes, the packages that use them, and the app's unit tests that import what changed. App changes skip the package tests. Shared files, and every push to `master`, still run everything. The required checks always report. Which change runs what is in `docs/e2e-testing.md`.
+- **Depends on:** 22.11
+- **Pull request:** [#495](https://github.com/gumlark/blipit-legends/pull/495)
+
+### Story 22.20: Every build says which release it is
+
+The owner on 2026-12-22: "we need to stamp and do version releases like verticopolis".
+
+- **Done when:** `/version.json`, every analytics event of the game and the help pages, and every exported save carry the number in `package.json`; the first two also the commit. Seen on an event from the live site.
+
+### Story 22.16: A staging site
+
+The owner on 2026-12-22: "every merge to main won't goto prod", and a staging address like the one Verticopolis has.
+
+- **Done when:** `staging.blipit.net` shows the newest `master`, keeps its own saves, stays out of search engines and opens on a phone. Its analytics arrive and stay apart from the players' numbers.
+- **Depends on:** 22.20
+
+### Story 22.17: Releases with a number
+
+Only a release goes to `blipit.net`. Merges keep going live as before until this works from start to end.
+
+- **Done when:** Merging a release pull request raises the number, writes the changelog from the notes in `.changes/`, tags the commit, publishes a GitHub release and puts it live. An older release can be put back in one short, written step, and that has been tried. The owner has approved how players see the number and the notes.
+- **Depends on:** 22.20, 22.16
+
+### Story 22.18: Know where visits come from and how long they last
+
+The numbers can't tell an arrival from a page opened inside the site, or a game that was watched from one that ran by itself. The owner asked on 2026-12-22 to find and fill such gaps, and to count visits between the studio's sites.
+
+- **Done when:** Every event says whether the app is installed. Page views say where they came from. The time a game runs in front of the player is reported, in Classic too. The link to the studio's site is counted. Errors on the help pages arrive. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
+- **Depends on:** 22.9, 22.12
+
+### Story 22.19: Know what managers, leagues and teams do, and leave tests out
+
+The rest of the gaps found for 22.18, and the owner's wish of 2026-12-22 that visits by tests and AI don't count, on the live site, staging or a preview.
+
+- **Done when:** The answers to the manager's questions, seasons that start, end or are given up, saved teams, saves that fail and games that get stuck are reported, and every game says which engine played it. Tests, previews, robots and pages opened with `?count=off` send nothing, and `?count=test` sends with a mark. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
+- **Depends on:** 22.18
 
 ## Epic 23: Later, once the current work is in
 
@@ -1389,6 +1462,13 @@ Stored and editable, and matched by the 3D body.
 
 - **Depends on:** 18.18, because height sets the strike zone, and 19.13, because it changes saved players
 - **Done when:** A changed height shows in 3D and sets the strike zone.
+
+### Story 23.15: A screen to create a player
+
+A later idea of the owner's from 2026-12-22, "after we set up the monorepo properly": "a character creation screen to set height, weight, and all the facial and body features". Nobody builds it yet.
+
+- **Done when:** You can set a player's height, weight, face and body features and see the player in 3D while you do. The look is saved with the player and is the same in every game. The rest gets worked out with the owner first.
+- **Depends on:** saved looks for every player (12.23, which comes with its own pull request), 22.11, 23.4, 23.7
 
 ### Story 23.5: Varied stadiums and jerseys
 

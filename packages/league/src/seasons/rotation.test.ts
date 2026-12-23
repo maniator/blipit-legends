@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { resolveRole } from "./pitcherRole";
 import { selectPitchers } from "./rotation";
 import type { SeasonPlayerStateRecord } from "./types";
 
@@ -34,6 +35,39 @@ const BASE = {
   rosterSnapshot: ROSTER_SNAP,
   rulesetVersion: 1,
 };
+
+describe("selectPitchers on a team without starters", () => {
+  const pitchers = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"].map((id) => ({ id }));
+
+  it("has its first five pitchers take turns", () => {
+    const states = pitchers.map(({ id }) => makeState(id));
+    const starters = Array.from({ length: 6 }, () => {
+      const { startingPitcherId } = selectPitchers({
+        ...BASE,
+        rosterSnapshot: { pitchers },
+        playerStates: states,
+      });
+      states.find((state) => state.playerId === startingPitcherId)!.pitcherStartsThisSeason++;
+      return startingPitcherId;
+    });
+    expect(starters).toEqual(["p1", "p2", "p3", "p4", "p5", "p1"]);
+  });
+
+  it.each([
+    { roles: Array(8).fill("SP/RP"), rotation: [0, 1, 2, 3, 4] },
+    { roles: Array(8).fill("RP"), rotation: [0, 1, 2, 3, 4] },
+    { roles: ["SP/RP", "SP", "RP", "SP/RP", "SP", "SP/RP", "SP/RP"], rotation: [0, 1, 3, 4, 5] },
+    { roles: ["SP", "SP", "SP", "SP", "SP", "SP", "SP/RP", "RP"], rotation: [0, 1, 2, 3, 4, 5] },
+    { roles: ["RP", "SP", "RP", "RP", "RP", "RP", "RP", "RP"], rotation: [0, 1, 2, 3, 4] },
+    { roles: ["RP", "SP/RP", "RP", "SP", "RP"], rotation: [0, 1, 3] },
+    { roles: Array(5).fill("SP/RP"), rotation: [0, 1, 2] },
+    { roles: Array(2).fill(undefined), rotation: [0, 1] },
+  ])("has $rotation of $roles take turns", ({ roles, rotation }) => {
+    const snapshot = { pitchers: roles.map((pitchingRole, i) => ({ id: `p${i}`, pitchingRole })) };
+    const inTurn = roles.flatMap((_, i) => (resolveRole(`p${i}`, snapshot) === "SP" ? [i] : []));
+    expect(inTurn).toEqual(rotation);
+  });
+});
 
 describe("selectPitchers — SP selection", () => {
   it("picks SP with fewest starts (cycle order) when all are eligible", () => {

@@ -1,6 +1,6 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
-import { pitchPoint } from "@blipit/scene3d/field/strikeZone";
+import { CONTACT_Z, pitchPoint } from "@blipit/scene3d/field/strikeZone";
 import { batSweetSpot, getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import {
@@ -30,13 +30,14 @@ import { castFor } from "./stage";
 /** Seconds from hand to plate and extra acceleration that bends the path (arm side = +x here). */
 const PITCHES: Record<string, { time: number; bend: Vec3 }> = {
   fastball: { time: 0.43, bend: [1.2, 5, 0] },
+  sinker: { time: 0.44, bend: [3, 2.5, 0] },
+  cutter: { time: 0.46, bend: [-1.2, 3, 0] },
   slider: { time: 0.48, bend: [-3.5, -0.5, 0] },
   curveball: { time: 0.5, bend: [-2.2, -3, 0] },
   changeup: { time: 0.51, bend: [2.4, 0.5, 0] },
+  splitter: { time: 0.5, bend: [1.8, -0.8, 0] },
 };
 
-/** Depth of the contact plane, just in front of the plate. */
-const CONTACT_Z = -0.5;
 const MITT_Z = 1.15;
 /** Half the thickness of the bat where it meets the ball. */
 const BARREL = 0.031;

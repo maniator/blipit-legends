@@ -360,7 +360,7 @@ describe("what the reviews of piece 3 found", () => {
     const grounders = [24, 28, 30, 32, 34, 38].flatMap((speed) =>
       [-30, -20, -10, 10, 20, 30].map((spray): Launch => ({ speed, angle: -8, spray })),
     );
-    const hits = sweep(grounders, { on: [false, false, true] });
+    const hits = sweep(grounders, { on: [false, false, true] }, 20);
     const went = hits.filter((h) => scored(h, 3) && isOut(h));
     expect(went.length).toBeGreaterThan(0);
     const out = hits.filter((h) => h.over.ruling.outs.some((o) => o.id === h.mates[5]));

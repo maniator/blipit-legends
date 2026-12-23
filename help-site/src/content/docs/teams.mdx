@@ -1,6 +1,6 @@
 ---
 title: "Teams and players"
-description: "Build a team, spend stat points and share it."
+description: "Create your own baseball team: add players, spend stat points, set the batting order and colors, and share it as a file."
 ---
 
 import Icon from "../../components/Icon.astro";
@@ -28,6 +28,8 @@ You can also add your own players first and let **Fill the open spots** find the
 Every team gets a mascot. The game finds one that fits the team's name and draws it in the team's colors: Foxes get a fox, Pickles get a pickle. A name it doesn't know gets a baseball character.
 
 To choose another one, open the team in the editor and select **Pick a mascot**. **Use the one from the name** takes you back.
+
+In 3D, your players wear the mascot on the left sleeve and a decorated letter on their caps and helmets. For plain uniforms, open the team in the editor and turn off **Wear the logo on caps and jerseys in 3D**.
 
 ## What you can't change later
 
@@ -78,6 +80,8 @@ If you lower a glove like that and save, you can't raise it back over the limit.
 ## Starters and relievers
 
 - **SP** can start a game. **RP** can come in during one. **SP/RP** can do both, and is what a new pitcher gets if you don't pick a role.
+- In a league, every **SP** takes turns starting. If there are fewer than five, **SP/RP** fill up the five, and after them **RP**. The computer doesn't use the ones who take turns in relief, but you can bring in an **SP/RP** or **RP**.
+- For rested starters, give a league team at least seven pitchers. A smaller staff keeps two for relief, so fewer take turns and they start tired.
 - You need a starter to manage a team. Without one, **Play Ball!** shows an error. Use **+ Add Pitcher** to add one.
 
 ## Share, copy or delete a team

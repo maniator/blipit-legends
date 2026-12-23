@@ -3,6 +3,7 @@ import styled from "styled-components";
 
 export {
   EmptyState,
+  GamesStatus,
   PlayerLink,
   StatsTable,
   TabBar,
@@ -64,6 +65,8 @@ export const TeamSelect = styled.select`
   font-family: inherit;
   cursor: pointer;
   min-width: 200px;
+  max-width: 100%;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
 
   &:focus {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
@@ -131,11 +134,16 @@ export const SummaryHeading = styled.h2`
 /** Grid of stat cells for the team summary. */
 export const SummaryGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(9, 1fr);
   gap: ${({ theme }) => theme.spacing.sm};
 
+  ${mq.tablet} {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
   ${mq.mobile} {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
+    gap: ${({ theme }) => theme.spacing.s6};
   }
 `;
 
@@ -148,6 +156,10 @@ export const SummaryCell = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.xxs};
+
+  ${mq.mobile} {
+    padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.sm};
+  }
 `;
 
 export const SummaryCellLabel = styled.span`
@@ -183,7 +195,7 @@ export const LeaderCardsRow = styled.div`
   gap: ${({ theme }) => theme.spacing.sm};
 
   ${mq.mobile} {
-    grid-template-columns: repeat(1, 1fr);
+    gap: ${({ theme }) => theme.spacing.s6};
   }
 `;
 
@@ -198,6 +210,7 @@ export const LeaderCard = styled.button`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing.xxs};
+  min-width: 0;
   transition: border-color 0.15s;
 
   &:hover {
@@ -218,6 +231,7 @@ export const LeaderCardPlaceholder = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
 `;
 
 export const LeaderStatLabel = styled.span`
@@ -232,9 +246,7 @@ export const LeaderName = styled.span`
   color: ${({ theme }) => theme.colors.textLink};
   font-size: ${({ theme }) => theme.fontSizes.base};
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 `;
 
 export const LeaderValue = styled.span`

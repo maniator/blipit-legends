@@ -1,10 +1,13 @@
-import type { BatterLine, GameEvent, Setup } from "../contract";
+import type { BatterLine, GameEvent, PitchKind, Setup } from "../contract";
 import { playGame } from "./run";
 
 /**
  * The 2026 regular season, all 2,429 games, for each team in a game unless a share or an average.
  * Worked out from Retrosheet's game logs (gl2026.zip, read 2026-12-22). The information used here
  * was obtained free of charge from and is copyrighted by Retrosheet, www.retrosheet.org.
+ *
+ * The numbers about single pitches are Statcast's for 2026, as search results gave them: what was
+ * thrown and how hard until mid-July (Associated Press), exit speed and grounders (Baseball Savant).
  *
  * `low` and `high` are what counts as playing like the majors.
  */
@@ -28,12 +31,22 @@ export const MAJORS = {
   leftOnBase: { majors: 6.88, low: 6.4, high: 7.3 },
   pitchers: { majors: 4.28, low: 3.7, high: 4.9 },
   shutouts: { majors: 0.124, low: 0.1, high: 0.15 },
+  /** Miles an hour out of the hand and off the bat. */
+  fourSeamSpeed: { majors: 94.7, low: 93.9, high: 95.5 },
+  exitSpeed: { majors: 88.6, low: 87, high: 90 },
+  groundBalls: { majors: 0.442, low: 0.425, high: 0.475 },
+  fourSeams: { majors: 0.304, low: 0.27, high: 0.35 },
+  sinkers: { majors: 0.166, low: 0.13, high: 0.2 },
+  cutters: { majors: 0.078, low: 0.06, high: 0.1 },
+  breakingBalls: { majors: 0.309, low: 0.28, high: 0.34 },
+  offspeed: { majors: 0.143, low: 0.11, high: 0.17 },
   // Games are still closer here than in the majors. These three may drift no further, and are to be
   // tightened to .25 to .30, .26 to .31 and .07 to .10 when that is solved.
   oneRunGames: { majors: 0.275, low: 0.25, high: 0.335 },
   winsByFive: { majors: 0.286, low: 0.2, high: 0.31 },
   extraInnings: { majors: 0.086, low: 0.07, high: 0.13 },
 } as const;
+const MPH = 2.23694;
 export type Measure = keyof typeof MAJORS;
 
 export interface Measured {
@@ -50,6 +63,10 @@ export class SeasonTally {
   private readonly runs: number[] = [];
   private readonly margins: number[] = [];
   private readonly counts = { errors: 0, doublePlays: 0, left: 0, pitchers: 0, extra: 0 };
+
+  private readonly thrown: Partial<Record<PitchKind, number>> = {};
+  private readonly sums = { pitches: 0, fourSeams: 0, hit: 0, exit: 0, grounders: 0 };
+  private bunting = false;
 
   play(setup: Setup): void {
     const { game, book, closed } = playGame(setup);
@@ -71,6 +88,19 @@ export class SeasonTally {
   }
 
   private see(event: GameEvent): void {
+    const { sums, thrown } = this;
+    if (event.type === "pitch") {
+      const { kind, speed } = event.flight;
+      thrown[kind] = (thrown[kind] ?? 0) + 1;
+      sums.pitches++;
+      if (kind === "fastball") sums.fourSeams += speed * MPH;
+    }
+    if (event.type === "swing") this.bunting = event.answer.swing === "bunt";
+    if (event.type === "contact" && !this.bunting && Math.abs(event.launch.spray) <= 45) {
+      sums.hit++;
+      sums.exit += event.launch.speed * MPH;
+      if (event.launch.angle < 10) sums.grounders++;
+    }
     if (event.type !== "playOver") return;
     this.counts.errors += event.errors.length;
     if (event.ruling.outs.length === 2) this.counts.doublePlays++;
@@ -94,6 +124,18 @@ export class SeasonTally {
       share(this.margins.filter(want).length, games);
     const runs = this.runs.reduce((sum, run) => sum + run, 0) / teams;
     const spread = this.runs.reduce((sum, run) => sum + (run - runs) * (run - runs), 0) / teams;
+    const { hit, exit, grounders, pitches, fourSeams } = this.sums;
+    const kinds = (names: PitchKind[]) =>
+      share(
+        names.reduce((sum, name) => sum + (this.thrown[name] ?? 0), 0),
+        pitches,
+      );
+    /** A share of pitches also depends on who happens to pitch, about 60 pitches at a time. */
+    const mix = (...names: PitchKind[]): Measured => {
+      const { value, luck } = kinds(names);
+      return { value, luck: luck * 5 };
+    };
+    const straight = this.thrown.fastball ?? 1;
     const bases = h + doubles + 2 * triples + 3 * hr;
     return {
       runs: { value: runs, luck: Math.sqrt(spread / teams) },
@@ -114,6 +156,14 @@ export class SeasonTally {
       stealsSafe: share(sb, sb + cs),
       leftOnBase: each(this.counts.left),
       pitchers: each(this.counts.pitchers, 0.5),
+      fourSeamSpeed: { value: fourSeams / straight, luck: 12 / Math.sqrt(straight) },
+      exitSpeed: { value: exit / hit, luck: 14 / Math.sqrt(hit) },
+      groundBalls: share(grounders, hit),
+      fourSeams: mix("fastball"),
+      sinkers: mix("sinker"),
+      cutters: mix("cutter"),
+      breakingBalls: mix("slider", "curveball"),
+      offspeed: mix("changeup", "splitter"),
       oneRunGames: inGames((margin) => margin === 1),
       winsByFive: inGames((margin) => margin >= 5),
       shutouts: share(this.runs.filter((run) => run === 0).length, games),

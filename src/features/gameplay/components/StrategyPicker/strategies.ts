@@ -29,6 +29,6 @@ export const STRATEGIES: { value: Strategy; name: string; effect: string }[] = [
   {
     value: "power",
     name: "Power",
-    effect: "Swings hard, runs less. The most home runs, but many more strikeouts.",
+    effect: "Swings hard, runs less. More home runs, but many more strikeouts.",
   },
 ];

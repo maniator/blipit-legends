@@ -26,6 +26,29 @@ describe("what the new engine is told before the first pitch", () => {
     expect(setupFrom({ ...state, weather: NEUTRAL_WEATHER }, 1)).toHaveProperty("weather");
   });
 
+  it("puts every pitcher in the bullpen except those with the role of a starter", () => {
+    const team = structuredClone(state);
+    const [, second, third, fourth] = team.rosterPitchers[0];
+    const roles = { [second]: "SP", [third]: "RP", [fourth]: "SP/RP" } as const;
+    for (const [id, pitchingRole] of Object.entries(roles))
+      team.playerOverrides[0][id] = { ...team.playerOverrides[0][id], pitchingRole };
+    const { bullpen } = setupFrom(team, 1).teams[0];
+    expect(bullpen).not.toContain(second);
+    expect(bullpen).toEqual(expect.arrayContaining([third, fourth]));
+  });
+
+  it("passes on how rested a pitcher is, and only a pitcher", () => {
+    const rested = structuredClone(state);
+    const home = rested.playerOverrides[1];
+    const arm = rested.rosterPitchers[1][1];
+    const batter = rested.lineupOrder[1][0];
+    home[arm] = { ...home[arm], condition: 0.4, startsSoon: true };
+    home[batter] = { ...home[batter], condition: 0.4 };
+    expect(JSON.stringify(setupFrom(rested, 1)).match(/"condition":0.4/g)).toHaveLength(1);
+    expect(setupFrom(rested, 1).teams[1].players[arm].startsSoon).toBe(true);
+    expect(JSON.stringify(setupFrom(state, 1))).not.toContain("condition");
+  });
+
   it("passes on the umpires", () => {
     const umpires = { plate: { name: "Pat" } } as unknown as typeof state.umpires;
     expect(setupFrom({ ...state, umpires }, 1).umpires).toBe(umpires);

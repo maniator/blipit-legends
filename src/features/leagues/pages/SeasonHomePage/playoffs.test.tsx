@@ -353,6 +353,33 @@ describe("the final of a season", () => {
     expect(await readSeason()).toMatchObject({ status: "complete" });
   });
 
+  it("goes on next to a league with other teams, and not when its own teams play elsewhere", async () => {
+    await startSeason(null);
+    await playRegularSeason();
+    const season = await readSeason();
+    const endTooEarly = () =>
+      db.seasons
+        .findOne(SEASON)
+        .patch({ status: "complete", completedAt: 5, championTeamId: "Owls" });
+    const other = (id: string, teamIds: string[]) => ({
+      ...season,
+      id,
+      status: "active" as const,
+      createdAt: 9,
+      leagues: [{ ...season.leagues[0], teamIds }],
+    });
+    await endTooEarly();
+    const usedTeam = season.leagues[0].teamIds[0];
+    await db.seasons.insert(other("s_same_team", ["ct_x", usedTeam]));
+    await settleActiveSeasons(db);
+    expect(await readSeason()).toMatchObject({ status: "complete", championTeamId: "Owls" });
+
+    await db.seasons.findOne("s_same_team").patch({ status: "abandoned" });
+    await db.seasons.insert(other("s_other_teams", ["ct_x", "ct_y"]));
+    await settleActiveSeasons(db);
+    expect(await readSeason()).toMatchObject({ status: "active", championTeamId: null });
+  });
+
   it("gets no extra games from settling twice", async () => {
     await startSeason(null);
     await playRegularSeason();
@@ -522,7 +549,7 @@ describe("a four-team playoff", () => {
     expect(card).toHaveTextContent(/and lost 0–2 to Foxes in the semifinal\./);
     expect(await readSeason()).toMatchObject({ status: "complete" });
     vi.unstubAllGlobals();
-  }, 30_000);
+  });
 
   it("shows during the season who would go on", async () => {
     await startSeason(null, FOUR_TEAM_FORMAT);

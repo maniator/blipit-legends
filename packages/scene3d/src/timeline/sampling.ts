@@ -25,6 +25,8 @@ import {
 import { solePoint } from "../motion/reach";
 import type { Side } from "../motion/skeleton";
 import type { BodyPose, MotionName } from "../motion/types";
+import type { Quat } from "../motion/types";
+import { axisAngle, cross, fromBasis, multiply, normalize, reject } from "../motion/vec";
 import { flightPosition } from "./ballistics";
 import { blendPoses, movePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
@@ -127,13 +129,20 @@ const segmentIndex = (segments: ActorSegment[], t: number): number => {
 /** Gaits that are one and the same at a given speed, so a change of name is not a change of step. */
 const RUNS = new Set<MotionName>(["jog", "run", "field_catch_run"]);
 /** Starts that end in the stride a run begins with, and what can take over from a run's last one. */
-const INTO_RUN = new Set<MotionName>([...RUNS, "bat_drop_run", "bat_bunt_run", "runner_break"]);
+const INTO_RUN = new Set<MotionName>([
+  ...RUNS,
+  "bat_drop_run",
+  "bat_bunt_run",
+  "runner_break",
+  "runner_tag_break",
+]);
 const FROM_RUN = new Set<MotionName>([
   ...RUNS,
   "slide_feet",
   "slide_popup",
   "slide_hook",
   "slide_head",
+  "field_layout",
 ]);
 /** Slower than this, metres a second, someone has all but stopped and steps off anew. */
 const UNDER_WAY = 2;
@@ -352,7 +361,10 @@ const wayOf = (
 
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
   if (!isLocomotion(seg.motion))
-    return sampleMotion(seg.motion, seg.offset + (t - seg.t0), seg.params);
+    return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
+      ...seg.params,
+      ...watched(seg, root),
+    });
   // Poses are for the reference height, so distances are measured in the same units.
   const scale = track.physique.height;
   return sampleMotion(seg.motion, seg.offset + (t - seg.t0), {
@@ -918,8 +930,18 @@ export const handPoint = (track: ActorTrack, t: number, hand: HandKind): Vec3 =>
   return toWorld(root, scale, ballPoint(pose, hand, track.throws));
 };
 
+/** Which way that hand is turned: x across it, y out of the palm, z toward the fingertips. */
+export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat => {
+  const { pose, root } = sampleActor(track, t);
+  const left = (hand === "glove") === (track.throws === "R");
+  const [palm, dir] = left ? [pose.palmL, pose.handDirL] : [pose.palmR, pose.handDirR];
+  const ahead = normalize(dir, [0, 0, 1]);
+  const out = normalize(reject(palm, ahead));
+  return multiply(axisAngle([0, 1, 0], root.yaw), fromBasis(cross(out, ahead), out, ahead));
+};
+
 /** Seconds a ball takes to pass between a player's own hands. */
-const HAND_CHANGE = 0.07;
+export const HAND_CHANGE = 0.07;
 
 const heldAt = (script: PlayScript, seg: BallSegment, t: number): Vec3 | null => {
   if (seg.kind !== "held") return null;

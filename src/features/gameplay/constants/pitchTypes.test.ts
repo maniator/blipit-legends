@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { PitchType } from "./pitchTypes";
+import type { OldPitchType } from "./pitchTypes";
 import { pitchName, pitchStrikeZoneMod, pitchSwingRateMod, selectPitchType } from "./pitchTypes";
 
 describe("selectPitchType – 0-2 count (expand zone with breaking balls)", () => {
@@ -63,7 +63,7 @@ describe("pitchSwingRateMod", () => {
   it("changeup: 1.05 (batter out in front)", () =>
     expect(pitchSwingRateMod("changeup")).toBe(1.05));
   it("all values are positive numbers", () => {
-    const types: PitchType[] = ["fastball", "curveball", "slider", "changeup"];
+    const types: OldPitchType[] = ["fastball", "curveball", "slider", "changeup"];
     types.forEach((t) => expect(pitchSwingRateMod(t)).toBeGreaterThan(0));
   });
 });
@@ -76,7 +76,7 @@ describe("pitchStrikeZoneMod", () => {
     expect(pitchStrikeZoneMod("slider")).toBe(0.83));
   it("changeup: 0.90", () => expect(pitchStrikeZoneMod("changeup")).toBe(0.9));
   it("slider has lowest zone mod of all pitch types", () => {
-    const types: PitchType[] = ["fastball", "curveball", "changeup"];
+    const types: OldPitchType[] = ["fastball", "curveball", "changeup"];
     types.forEach((t) => expect(pitchStrikeZoneMod("slider")).toBeLessThan(pitchStrikeZoneMod(t)));
   });
 });

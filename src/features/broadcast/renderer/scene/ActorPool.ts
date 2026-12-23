@@ -154,7 +154,10 @@ export class ActorPool {
   /** Builds at most one missing character, so a new cast never stalls a frame. */
   prepare(script: PlayScript): boolean {
     this.refresh();
-    const missing = script.actors.find((track) => !this.entries.has(keyOf(track)));
+    // Whoever is never seen in this play needs no body, and no face that somebody else could have.
+    const missing = script.actors.find(
+      (track) => track.visible[1] > 0 && !this.entries.has(keyOf(track)),
+    );
     if (missing) this.entryFor(missing, script).character.object.visible = false;
     return missing !== undefined;
   }

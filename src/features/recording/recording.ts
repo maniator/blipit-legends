@@ -5,8 +5,11 @@ import { QUESTION_IS_ON } from "./switch";
 type Answer = "yes" | "no";
 
 /** There is nobody to ask outside the live site, or when the browser asks not to be tracked. */
-const reporterToAsk = (): Reporter | undefined =>
-  QUESTION_IS_ON ? window.blipitReport : undefined;
+const reporterToAsk = (): Reporter | undefined => {
+  const reporter = window.blipitReport;
+  const isLive = !reporter?.environment || reporter.environment === "production";
+  return QUESTION_IS_ON && isLive ? reporter : undefined;
+};
 
 let wanted = false;
 let recorderAsked = false;

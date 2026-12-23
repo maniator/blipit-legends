@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
+import { useGameStuckReport } from "@feat/gameplay/analytics/useGameStuckReport";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import { ContextValue, Strategy, useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -10,6 +12,7 @@ import {
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
 import { useAway } from "@feat/gameplay/hooks/useAway";
+import { useClassicBooth } from "@feat/gameplay/hooks/useClassicBooth";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
 import { usePlayerControls } from "@feat/gameplay/hooks/usePlayerControls";
@@ -182,7 +185,20 @@ export const useGameControls = ({
     atBat,
   });
 
+  useClassicBooth({
+    active: gameStarted && !broadcasting && safeAnnouncementVolume > 0,
+    state: currentState,
+    volume: safeAnnouncementVolume,
+    speed: safeSpeed,
+    quick: safeSpeed === SPEED_FAST,
+    paused,
+  });
+
   useWakeLock(gameStarted && !gameOver);
+  const isRunning = gameStarted && !gameOver && !paused;
+  useTimePlayed(isRunning);
+  const isAsked = pendingDecision !== null && safeManagerMode;
+  useGameStuckReport(isRunning && !isAsked && !broadcasting, currentState.pitchKey);
 
   React.useEffect(() => {
     setAnnouncementVolume(safeAnnouncementVolume);

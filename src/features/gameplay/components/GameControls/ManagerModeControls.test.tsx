@@ -79,8 +79,8 @@ describe("ManagerModeControls", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /Strategy: Balanced/ }));
     for (const name of ["Balanced", "Aggressive", "Patient", "Contact", "Power"])
-      expect(screen.getByRole("button", { name })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Power" }));
+      expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /^Power/ }));
     expect(onStrategyChange).toHaveBeenCalledWith("power");
   });
 

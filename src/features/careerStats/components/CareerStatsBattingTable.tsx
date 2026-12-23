@@ -34,7 +34,7 @@ const CareerStatsBattingTable: React.FunctionComponent<Props> = ({
   shirtNumbers,
 }) => (
   <TableWrapper>
-    <StatsTable>
+    <StatsTable aria-label="Batting by player">
       <thead>
         <tr>
           <Th
@@ -163,7 +163,7 @@ const CareerStatsBattingTable: React.FunctionComponent<Props> = ({
       <tbody>
         {rows.map((row) => (
           <tr key={row.playerId}>
-            <Td>
+            <Td as="th" scope="row" style={{ textAlign: "left" }}>
               <ShirtNumber value={shirtNumbers.get(row.playerId)} />
               <PlayerLink type="button" onClick={() => onPlayerSelect(row.playerId)}>
                 {row.nameAtGameTime}
