@@ -220,17 +220,18 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
       // A wheel over the picture itself, where most swipes start.
       const box = (await stage(page).boundingBox())!;
       await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6);
-      const settings = page.getByRole("button", { name: "Broadcast settings" });
-      const below = page.getByTestId("log-panel").getByText("Stats and play-by-play").first();
-      // On a small phone the first swipe may scroll a long question, and the next one the page.
+      const stats = page.getByTestId("log-panel").getByText("Stats and play-by-play").first();
+      // The question under the pointer can be taller than its place. Then it scrolls to its end
+      // first, and the page with the next swipe.
       await expect(async () => {
         await page.mouse.wheel(0, 5000);
-        await expect(below).toBeInViewport({ timeout: 700 });
-      }).toPass({ timeout: 3_000 });
+        await expect(stats).toBeInViewport({ timeout: 1000 });
+      }).toPass({ timeout: 10_000 });
       await expect(async () => {
         await page.mouse.wheel(0, -5000);
-        await expect(settings).toBeInViewport({ ratio: 1, timeout: 700 });
-      }).toPass({ timeout: 3_000 });
+        const settings = page.getByRole("button", { name: "Broadcast settings" });
+        await expect(settings).toBeInViewport({ ratio: 1, timeout: 1000 });
+      }).toPass({ timeout: 10_000 });
       await page.getByTestId("back-to-home-button").scrollIntoViewIfNeeded();
       await expect(page.getByTestId("back-to-home-button")).toBeInViewport({ ratio: 1 });
       await page.mouse.wheel(0, -5000);
@@ -609,6 +610,8 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
     expect(height).toBeGreaterThanOrEqual(44);
     await openGameDetails(page);
     await expect(page.getByTestId("player-stats-panel")).toBeVisible();
+    const score = details.getByRole("table", { name: "Runs by inning" });
+    await expect(score.getByRole("columnheader", { name: "Errors" })).toBeVisible();
 
     // The words for a screen reader are inside the picture, where full screen keeps them.
     await skipIntroductions(page);

@@ -506,6 +506,31 @@ describe("LeaguesHubPage while leagues play", () => {
     expect(screen.getByTestId("hub-start-new-season")).toHaveTextContent("Start a new league");
   });
 
+  it("says under the buttons what leagues don't have yet, once, also before the first league", async () => {
+    const line = "Coming later: trades and injuries.";
+    open();
+    await screen.findByText("Welcome to League Mode");
+    const buttons = () => screen.getByRole("link", { name: /start a.* league/i });
+    const isBelow = () =>
+      buttons().compareDocumentPosition(screen.getByText(line)) ===
+      Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(isBelow()).toBe(true);
+    cleanup();
+
+    await addSeason("a", { ...RUNNING, name: "Coast League" });
+    await addScheduled("a", 2, "kings", "suns");
+    await addSeason("b", { name: "Hill League" });
+    open();
+    await cardOf("Coast League");
+    expect(screen.getAllByText(line)).toHaveLength(1);
+    expect(isBelow()).toBe(true);
+    expect(
+      (await screen.findByRole("heading", { name: "Between seasons" })).compareDocumentPosition(
+        screen.getByText(line),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+  });
+
   it("puts the managed team first: its place, its next game and its row", async () => {
     await addSeason("a", { ...RUNNING, userCustomTeamId: "ct_suns" });
     await addGame("a", 0, ["suns", 0], ["owls", 6]);

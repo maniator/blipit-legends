@@ -25,6 +25,7 @@ import type { SeasonRecord, TeamRecord } from "@storage/types";
 import {
   AbandonedNotice,
   ActionLink,
+  ComingLater,
   LeagueActions,
   LoadingState,
   PageTitle,
@@ -39,6 +40,8 @@ import {
 
 const ALL_SEASONS_QUERY = { selector: {}, sort: [{ createdAt: "desc" as const }] };
 const ALL_TEAMS_QUERY = { selector: {} };
+
+const comingLater = <ComingLater>Coming later: trades and injuries.</ComingLater>;
 
 const LeaguesHubPageInner: React.FunctionComponent = () => {
   const navigate = useNavigate();
@@ -122,6 +125,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             Start a league with generated teams
           </SecondaryLink>
         </SectionActions>
+        {comingLater}
       </PageContainer>
     );
   }
@@ -159,6 +163,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
             Manage teams
           </SecondaryLink>
         </SectionActions>
+        {comingLater}
       </PageContainer>
     );
   }
@@ -261,6 +266,7 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
           </SrOnly>
         ))}
       {main}
+      {comingLater}
       <IdleLeagues seasons={seasons} except={isPlaying ? undefined : lastSeason} />
       {wonSeasons.length > 0 && (
         <section aria-labelledby="champions">

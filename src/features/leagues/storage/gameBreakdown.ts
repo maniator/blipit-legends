@@ -16,6 +16,7 @@ import { playoffGameName } from "@feat/leagues/utils/playoffNames";
 import { seasonTeamLogo } from "@feat/leagues/utils/seasonTeamLogo";
 import { type SeasonTeamNames, seasonTeamNames } from "@feat/leagues/utils/seasonTeamNames";
 import type { TeamWithLogo } from "@feat/teamLogos/logoTeam";
+import type { Fielder } from "@shared/utils/stats/errorsLine";
 
 import type { BallgameDb } from "@storage/db";
 import type {
@@ -36,6 +37,8 @@ export interface TeamBreakdown {
   hits: number | null;
   /** Null when errors were not saved with the game. */
   errors: number | null;
+  /** Who made each error. Empty when that was not saved for all of them. */
+  errorsBy: Fielder[];
   /** In lineup order. Substitutes follow the one they came in for, or stand last if not known. */
   batters: BatterGameStatRecord[];
   /** Those of the batters who came in for another one. Empty when that was not saved. */
@@ -79,6 +82,7 @@ interface SavedBoxscore {
   pitchers?: [string[], string[]];
   officialScore?: OfficialScore;
   battingOrder?: [string[][], string[][]];
+  errorsBy?: [string[], string[]];
 }
 
 /** The final score of a finished game, or null while there is none. */
@@ -113,6 +117,17 @@ const playerIdsOf = ({ rosterSnapshot }: SeasonTeamRecord, group: string): strin
   const players = rosterSnapshot[group];
   return Array.isArray(players) ? players.map((player: { id: string }) => player.id) : [];
 };
+
+/** The names a season's teams were locked with. A fielder may have neither batted nor pitched. */
+const playerNamesOf = ({ rosterSnapshot }: SeasonTeamRecord) =>
+  new Map(
+    ["lineup", "bench", "pitchers"].flatMap((group) => {
+      const players = rosterSnapshot[group];
+      return Array.isArray(players)
+        ? players.map(({ id, name }: { id: string; name: string }) => [id, name] as const)
+        : [];
+    }),
+  );
 
 /** The saved run of a game: under its own id, or, before 2026-12-22, under the id of that run. */
 async function findCompletedGame(
@@ -170,6 +185,15 @@ export async function loadGameBreakdown(
 
   const breakDown = (team: SeasonTeamRecord, side: 0 | 1): TeamBreakdown => {
     const isOurs = ({ teamId }: { teamId: string }) => teamId === team.customTeamId;
+    const names = playerNamesOf(team);
+    for (const { playerId, nameAtGameTime } of [...batters, ...pitchers].filter(isOurs)) {
+      names.set(playerId, nameAtGameTime);
+    }
+    const errors = saved.officialScore?.errors[side] ?? null;
+    const errorsBy = (saved.errorsBy?.[side] ?? []).flatMap((playerId) => {
+      const name = names.get(playerId);
+      return name ? [{ playerId, name }] : [];
+    });
     return {
       seasonTeamId: team.id,
       customTeamId: team.customTeamId,
@@ -179,7 +203,9 @@ export async function loadGameBreakdown(
         seasonTeamLogo(team),
       runs: side === 0 ? saved.awayScore : saved.homeScore,
       hits: saved.hits?.[side] ?? null,
-      errors: saved.officialScore?.errors[side] ?? null,
+      errors,
+      // A game that moved from the old engine halfway may know only some of them.
+      errorsBy: errorsBy.length === errors ? errorsBy : [],
       batters: inOrderOf(batters.filter(isOurs), [
         ...(saved.battingOrder?.[side].flat() ?? []),
         ...playerIdsOf(team, "lineup"),
