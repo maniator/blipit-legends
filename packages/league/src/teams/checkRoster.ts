@@ -275,7 +275,7 @@ export function sanitizePlayer(
     pitchingRole !== "SP/RP"
   ) {
     throw new Error(
-      `roster ${section}[${index}].pitchingRole must be "SP", "RP", "SP/RP", or undefined — got "${String(pitchingRole)}"`,
+      `roster ${section}[${index}].pitchingRole must be "SP", "RP", "SP/RP", or undefined. Got "${String(pitchingRole)}"`,
     );
   }
 

@@ -87,6 +87,6 @@ export const updatesFor = (state: EditorState, changes: TeamChanges) => {
     ...(changes.colors && { colors: input.colors }),
     ...(changes.logo && { logo: input.logo ?? null }),
     ...(changes.jersey && { jersey: input.jersey ?? null }),
-    ...(!leavesRosterOut(changes) && { roster: input.roster }),
+    ...(changes.roster && { roster: input.roster }),
   };
 };

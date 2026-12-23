@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, it, vi } from "vitest";
 
 import { makePlayer } from "@test/helpers/customTeams";
-import { setScreen } from "@test/helpers/teamEditor";
+import { rowOf, setScreen } from "@test/helpers/teamEditor";
 
 import ManageTeamsScreen from "./index";
 
@@ -39,6 +39,9 @@ it("keeps an imported player and other unsaved work when the editor is left and 
     target: { files: [new File([exportCustomPlayer(player)], "player.json")] },
   });
   await screen.findByText("Second Player");
+  fireEvent.click(rowOf("Second Player"));
+  expect(screen.getByTestId("locked-contact")).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId("team-editor-back"));
 
   fireEvent.click(screen.getByTestId("team-editor-back"));
   fireEvent.click(screen.getByTestId("manage-teams-editor-back-button"));

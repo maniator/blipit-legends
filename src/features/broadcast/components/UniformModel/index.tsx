@@ -103,11 +103,18 @@ const Players: React.FunctionComponent<PlayersProps> = ({
         abbreviation,
         logo: JSON.parse(logoText) as UniformTeam["logo"],
       };
-      await scene.dress(
-        team,
-        playersText ? (JSON.parse(playersText) as UniformPlayer[]) : undefined,
-      );
-      if (isCurrent) setStatus("ready");
+      try {
+        await scene.dress(
+          team,
+          playersText ? (JSON.parse(playersText) as UniformPlayer[]) : undefined,
+        );
+        if (isCurrent) setStatus("ready");
+      } catch (error: unknown) {
+        if (!isCurrent) return;
+        appLog.warn("[broadcast] Uniform preview unavailable:", error);
+        setScene(null);
+        setStatus("failed");
+      }
     }, DRESS_DELAY);
     return () => {
       isCurrent = false;

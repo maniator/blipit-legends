@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
 /** As large as whatever it is put in. */
@@ -77,8 +78,10 @@ export const TurnButton = styled.button`
   font-size: ${({ theme }) => theme.fontSizes.lg};
   cursor: pointer;
 
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.textSecondaryLink};
+  ${mq.canHover} {
+    &:hover {
+      border-color: ${({ theme }) => theme.colors.textSecondaryLink};
+    }
   }
 
   &:focus-visible {

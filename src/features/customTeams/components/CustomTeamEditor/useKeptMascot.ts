@@ -5,6 +5,19 @@ import { logoTeamOf } from "@feat/teamLogos/logoTeam";
 
 import { type EditorState, logoChoiceOf } from "./editorState";
 
+type LogoArt = NonNullable<ReturnType<typeof useLogoArt>>;
+
+const kept = (
+  art: LogoArt,
+  teamId: string,
+  state: EditorState,
+  saved: EditorState,
+): EditorState => {
+  const { name, city } = saved;
+  const team = logoTeamOf({ id: teamId, name, city, logo: logoChoiceOf(saved) });
+  return { ...state, mascot: art.mascotIdOf(team) };
+};
+
 /**
  * A saved team keeps its mascot when it is renamed, although the name decided it. Picking another
  * one, or the one from the new name, still works.
@@ -15,16 +28,24 @@ export const useKeptMascot = (
   teamId: string,
   state: EditorState,
   saved: EditorState | undefined,
-): EditorState => {
+): { state: EditorState; resolve: () => Promise<EditorState> } => {
   const art = useLogoArt();
   const isRenamed =
     saved && (saved.name.trim() !== state.name.trim() || saved.city.trim() !== state.city.trim());
   const isAutomatic = !state.mascot && !state.isMascotChosen;
-  return React.useMemo(() => {
+  const needsKeptMascot = Boolean(saved && !saved.mascot && isRenamed && isAutomatic);
+  const resolveWith = React.useCallback(
+    (loaded: LogoArt) => (needsKeptMascot && saved ? kept(loaded, teamId, state, saved) : state),
+    [needsKeptMascot, saved, state, teamId],
+  );
+  const resolvedState = React.useMemo(
     // One that was picked by hand and is gone now was taken off by the user.
-    if (!art || !saved || saved.mascot || !isRenamed || !isAutomatic) return state;
-    const { name, city } = saved;
-    const team = logoTeamOf({ id: teamId, name, city, logo: logoChoiceOf(saved) });
-    return { ...state, mascot: art.mascotIdOf(team) };
-  }, [art, teamId, state, saved, isRenamed, isAutomatic]);
+    () => (art ? resolveWith(art) : state),
+    [art, resolveWith, state],
+  );
+  const resolve = React.useCallback(async () => {
+    if (!needsKeptMascot) return state;
+    return resolveWith(art ?? (await import("@feat/teamLogos/art")));
+  }, [art, needsKeptMascot, resolveWith, state]);
+  return { state: resolvedState, resolve };
 };

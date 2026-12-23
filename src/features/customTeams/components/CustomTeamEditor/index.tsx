@@ -110,7 +110,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     isSaved,
     forget,
   } = useTeamDraft(team);
-  const state = useKeptMascot(teamId, draft, team && savedState);
+  const { state, resolve: resolveKeptMascot } = useKeptMascot(teamId, draft, team && savedState);
   const { createTeam, updateTeam, teams: allTeams } = useCustomTeams();
   const isDesktop = useMediaQuery(mq.desktop);
   const looks = usePlayerLooks(teamId, state);
@@ -233,21 +233,26 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     isSaved.current = true;
     setIsSaving(true);
     try {
+      const toSave = await resolveKeptMascot();
       // Players in drafts of earlier versions get new ids now, so the look they were shown with goes along.
       const withLook = <T extends EditorPlayer>(player: T): T => ({
         ...player,
         look: player.look ?? looks.get(player.id),
       });
       const looked = {
-        ...state,
-        lineup: state.lineup.map(withLook),
-        bench: state.bench.map(withLook),
-        pitchers: state.pitchers.map(withLook),
+        ...toSave,
+        lineup: toSave.lineup.map(withLook),
+        bench: toSave.bench.map(withLook),
+        pitchers: toSave.pitchers.map(withLook),
       };
-      const id = changes
+      const saveChanges = changes ? changesTo(teamId, toSave, savedState) : undefined;
+      const id = saveChanges
         ? teamId
         : await createTeam(editorStateToCreateInput(looked), { id: teamId });
-      if (changes) await updateTeam(teamId, updatesFor(looked, changes));
+      if (saveChanges) {
+        const updates = updatesFor(looked, saveChanges);
+        if (Object.keys(updates).length > 0) await updateTeam(teamId, updates);
+      }
       forget();
       sendEvent("team_saved", { how: isNew ? "new" : "edit" });
       onSave(id);
@@ -289,8 +294,14 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   const exportPlayer = usePlayerExport();
 
   const existingPlayerIds = React.useMemo(
-    () => new Set(SECTIONS.flatMap((section) => savedState[section].map(({ id }) => id))),
-    [savedState],
+    () =>
+      new Set(
+        SECTIONS.flatMap((section) => [
+          ...savedState[section].map(({ id }) => id),
+          ...(team?.roster[section]?.map(({ id }) => id) ?? []),
+        ]),
+      ),
+    [savedState, team],
   );
 
   // ── What is on the page ─────────────────────────────────────────────────────

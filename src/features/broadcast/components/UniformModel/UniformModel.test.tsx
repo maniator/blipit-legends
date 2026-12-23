@@ -93,6 +93,17 @@ describe("UniformModel", () => {
     expect(screen.queryByText(/couldn't load/)).not.toBeInTheDocument();
   });
 
+  it("says so and can retry when dressing newly opened players fails", async () => {
+    scene.dress.mockRejectedValueOnce(new Error("offline"));
+    render(<UniformModel label={label} {...team} players={[smith]} />);
+    expect(await screen.findByText(/couldn't load/)).toBeInTheDocument();
+
+    scene.dress.mockResolvedValue(undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(scene.dress).toHaveBeenLastCalledWith(team, [smith]));
+    expect(screen.queryByText(/couldn't load/)).not.toBeInTheDocument();
+  });
+
   it("offers to try again when the graphics card drops the picture", async () => {
     const { container, rerender } = render(<UniformModel label={label} {...team} />);
     await waitFor(() => expect(scene.dress).toHaveBeenCalled());

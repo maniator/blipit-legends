@@ -175,7 +175,10 @@ describe("the logo in the team editor", () => {
     expect(await screen.findByText(/newer version/)).toBeTruthy();
     fireEvent.click(screen.getByTestId("mascot-picker-toggle"));
     expect(screen.getByTestId("mascot-picker").textContent).toMatch(/newer version/);
+    fireEvent.click(screen.getByTestId("logo-on-uniforms"));
     await save();
-    expect(Object.keys(updateTeam.mock.calls[0][1])).toEqual(["roster"]);
+    expect(updateTeam).toHaveBeenCalledWith("ct_a", {
+      logo: { mascot: "narwhal", hiddenOnUniforms: true },
+    });
   });
 });

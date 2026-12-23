@@ -255,15 +255,8 @@ describe("CustomTeamEditor — edit mode", () => {
       fireEvent.click(screen.getByTestId("custom-team-save-button"));
     });
 
-    expect(mockUpdate).toHaveBeenCalledWith(
-      "ct_edit",
-      expect.objectContaining({ roster: expect.any(Object) }),
-    );
-    // Names that didn't change are left out of the update
-    expect(mockUpdate).toHaveBeenCalledWith(
-      "ct_edit",
-      expect.not.objectContaining({ name: expect.any(String) }),
-    );
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledWith("ct_edit");
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledWith("ct_edit"));
     expect(sendEvent).toHaveBeenLastCalledWith("team_saved", { how: "edit" });
   });
@@ -314,7 +307,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
   });
 
   const updateTeam = vi.fn();
-  const editSavedTeam = async (team: TeamWithRoster = existingTeam) => {
+  const editSavedTeam = async (team: TeamWithRoster = existingTeam, onSave = vi.fn()) => {
     const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
     updateTeam.mockResolvedValue(undefined);
     vi.mocked(useCustomTeams).mockReturnValue({
@@ -324,7 +317,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
       updateTeam,
       deleteTeam: vi.fn(),
     } as unknown as ReturnType<typeof useCustomTeams>);
-    renderAtStart({ team });
+    renderAtStart({ team, onSave });
     openPart("name");
   };
   const save = () => {
@@ -335,13 +328,26 @@ describe("CustomTeamEditor — renaming a saved team", () => {
   };
   const withPitcher = { ...existingTeam, roster: { ...existingTeam.roster, pitchers: [ace] } };
 
+  it("leaves an unchanged team without writing it", async () => {
+    const onSave = vi.fn();
+    await editSavedTeam(existingTeam, onSave);
+    await save();
+    expect(updateTeam).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledWith("ct_edit2");
+  });
+
   it("saves only the new name, and keeps the short name as it was", async () => {
     await editSavedTeam();
     type(screen.getByTestId("custom-team-name-input"), "Otters");
     expect(screen.getByTestId("custom-team-abbreviation-input")).toHaveValue("LCK");
     await save();
     // The team has no pitcher, which must not stop a new name.
-    expect(updateTeam).toHaveBeenCalledExactlyOnceWith("ct_edit2", { name: "Otters" });
+    await waitFor(() =>
+      expect(updateTeam).toHaveBeenCalledExactlyOnceWith("ct_edit2", {
+        name: "Otters",
+        logo: { mascot: "eagle" },
+      }),
+    );
   });
 
   it("saves a new short name and an emptied city", async () => {
@@ -349,10 +355,13 @@ describe("CustomTeamEditor — renaming a saved team", () => {
     type(screen.getByTestId("custom-team-abbreviation-input"), "ott");
     type(screen.getByTestId("custom-team-city-input"), "");
     await save();
-    expect(updateTeam).toHaveBeenCalledExactlyOnceWith("ct_edit2", {
-      abbreviation: "OTT",
-      city: "",
-    });
+    await waitFor(() =>
+      expect(updateTeam).toHaveBeenCalledExactlyOnceWith("ct_edit2", {
+        abbreviation: "OTT",
+        city: "",
+        logo: { mascot: "eagle" },
+      }),
+    );
   });
 
   it("doesn't save a team without a name", async () => {
@@ -427,7 +436,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
       click("custom-team-save-button");
       click("custom-team-save-button");
     });
-    expect(updateTeam).toHaveBeenCalledOnce();
+    await waitFor(() => expect(updateTeam).toHaveBeenCalledOnce());
   });
 
   it("lets a team that never had a pitcher change its players", async () => {
