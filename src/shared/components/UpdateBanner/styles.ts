@@ -15,12 +15,19 @@ export const Banner = styled(FixedBottomBanner)`
     flex-direction: column;
     align-items: stretch;
     gap: ${({ theme }) => theme.spacing.sm};
+    overflow: hidden;
   }
 `;
 
 export const Message = styled.div`
   flex: 1;
   line-height: 1.4;
+
+  /* Large text scrolls here, and the two buttons below it stay in view. */
+  ${mq.mobile} {
+    min-height: 0;
+    overflow-y: auto;
+  }
 `;
 
 export const Title = styled.strong`
@@ -30,7 +37,7 @@ export const Title = styled.strong`
 
 export const Lines = styled.ul`
   margin: ${({ theme }) => theme.spacing.xs} 0;
-  padding-left: ${({ theme }) => theme.spacing.lg};
+  padding-left: 1.25em;
 `;
 
 export const Note = styled.p`
