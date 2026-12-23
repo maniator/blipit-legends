@@ -1,4 +1,4 @@
-import { isShirtNumber, makeAbbreviation, shirtNumbers } from "@blipit/league";
+import { isShirtNumber, makeAbbreviation, shirtNumbers, type TeamLogoChoice } from "@blipit/league";
 import type {
   CustomTeamDraft,
   GeneratedPlayer,
@@ -95,6 +95,8 @@ export interface EditorState {
   colors?: TeamColors;
   /** Undefined while the name decides the logo. */
   mascot?: string;
+  /** False when the players wear plain caps and sleeves in 3D. */
+  logoOnUniforms: boolean;
   lineup: EditorBatterPlayer[];
   bench: EditorBatterPlayer[];
   pitchers: EditorPitcherPlayer[];
@@ -148,6 +150,7 @@ export type EditorAction =
   | { type: "RESET"; state: EditorState }
   | { type: "SET_COLORS"; colors: TeamColors }
   | { type: "SET_MASCOT"; mascot: string | undefined }
+  | { type: "SET_LOGO_ON_UNIFORMS"; shown: boolean }
   | { type: "SET_ERROR"; error: string; problems?: string[] };
 
 /** Generated pitchers are stored with the generic position "P", so their role says which they are. */
@@ -382,6 +385,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       return { ...state, colors: action.colors, error: "" };
     case "SET_MASCOT":
       return { ...state, mascot: action.mascot, error: "" };
+    case "SET_LOGO_ON_UNIFORMS":
+      return { ...state, logoOnUniforms: action.shown, error: "" };
     case "SET_ERROR":
       return { ...state, error: action.error, problems: action.problems };
     default:
@@ -476,6 +481,7 @@ export const initEditorState = (team?: TeamWithRoster): EditorState => ({
   nickname: team?.nickname ?? "",
   colors: team?.colors,
   mascot: team?.logo?.mascot,
+  logoOnUniforms: !team?.logo?.hiddenOnUniforms,
   lineup: (team?.roster.lineup ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   bench: (team?.roster.bench ?? []).map(docPlayerToEditor) as EditorBatterPlayer[],
   pitchers: (team?.roster.pitchers ?? []).map(docPlayerToEditor) as EditorPitcherPlayer[],
@@ -602,15 +608,25 @@ export function listEditorProblems(state: EditorState): string[] {
   return problems;
 }
 
+/** What to save about the logo: undefined while nothing about it was changed. */
+export const logoChoiceOf = ({
+  mascot,
+  logoOnUniforms,
+}: Pick<EditorState, "mascot" | "logoOnUniforms">): TeamLogoChoice | undefined => {
+  if (!mascot && logoOnUniforms) return undefined;
+  return { ...(mascot && { mascot }), ...(!logoOnUniforms && { hiddenOnUniforms: true }) };
+};
+
 /** Maps EditorState to CreateCustomTeamInput. */
 export function editorStateToCreateInput(state: EditorState): CreateCustomTeamInput {
+  const logo = logoChoiceOf(state);
   return {
     name: state.name.trim(),
     abbreviation: state.abbreviation.trim().toUpperCase(),
     city: state.city.trim() || undefined,
     nickname: state.nickname.trim() || undefined,
     ...(state.colors && { colors: state.colors }),
-    ...(state.mascot && { logo: { mascot: state.mascot } }),
+    ...(logo && { logo }),
     roster: {
       lineup: state.lineup.map(editorToTeamPlayer),
       bench: state.bench.map(editorToTeamPlayer),

@@ -7,29 +7,35 @@ import {
   HOME,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
-import { getMotionInfo, getMotionPoint } from "@blipit/scene3d/motion";
+import { getMotionPoint } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { flight, flightPosition, hops } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
-import type { BallSegment, BattedDirection } from "@blipit/scene3d/timeline/types";
+import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
+import { leadOf, upAgain } from "./handling";
 import { intoTheSeats } from "./intoTheSeats";
+import type { Secured } from "./recordedPlay";
+import { diveAt, recordedCatch, recordedGrounder, recordedSpot } from "./recordedPlay";
 import { offsetBy } from "./route";
 
 /**
  * Illustrates where a ball already ruled a hit or an out went. Who fields it and which way it
- * goes come from the simulator. Distance, pace and the catch itself are cosmetic: deterministic
- * for a play, never reported as measurements. Bunts have no record, so all of it is cosmetic.
+ * goes come from the simulator, and so do dives, leaps and where a ball was caught. The rest of
+ * the distance and pace is cosmetic: deterministic for a play, never reported as measurements.
+ * Bunts have no record, so all of it is cosmetic.
  */
 export interface BattedPlan {
   segments: BallSegment[];
   fielder: DefensivePosition;
   /** When and where the ball reaches a glove; null for a home run. */
-  fielded: { t: number; at: Vec3; motion: MotionName } | null;
+  fielded: ({ t: number } & Omit<Secured, "time">) | null;
   /** A fielder who gives it a try and just misses. */
-  beaten: { by: DefensivePosition; t: number; at: Vec3 } | null;
+  beaten: ({ by: DefensivePosition; t: number } & Omit<Secured, "time">) | null;
+  /** A ball that comes out of the glove first; `fielded` is when it is picked up again. */
+  bobble?: { t: number; at: Vec3 };
   /** Home run: when it clears the wall. */
   clears: number | null;
   /** Radians; 0 = center field, positive toward right. */
@@ -44,6 +50,12 @@ interface Origin {
   pull: -1 | 1;
 }
 
+/** What the simulator recorded about this ball; null for bunts and older saves. */
+type Struck = Origin & {
+  ball: ReturnType<typeof battedBallOf>;
+  result: PitchEvent["result"];
+};
+
 const RUN = 6.4;
 const REACTION = 0.45;
 
@@ -53,14 +65,6 @@ const along = (angle: number, metres: number, y = BALL_RADIUS): Vec3 => [
   -Math.cos(angle) * metres,
 ];
 const angleOf = (p: GroundPoint): number => Math.atan2(p[0], -p[1]);
-export const directionOf = (angle: number): BattedDirection["toward"] => {
-  const deg = (angle * 180) / Math.PI;
-  if (deg < -27) return "left";
-  if (deg < -10) return "left_center";
-  if (deg <= 10) return "center";
-  return deg <= 27 ? "right_center" : "right";
-};
-
 const OUTFIELD = ["LF", "CF", "RF"] as const;
 const nearest = (
   at: GroundPoint,
@@ -69,7 +73,6 @@ const nearest = (
 ): DefensivePosition =>
   [...roles].sort((a, b) => distance(spots[a], at) - distance(spots[b], at))[0];
 
-const leadOf = (motion: MotionName): number => getMotionInfo(motion).markers.catch ?? 0.5;
 const catchPoint = (motion: MotionName, side: "L" | "R"): Vec3 =>
   getMotionPoint(motion, "catch", { side }) ?? [0, 1.5, 0.5];
 const ownReach = (motion: MotionName): number => {
@@ -77,16 +80,14 @@ const ownReach = (motion: MotionName): number => {
   return Math.hypot(x, z);
 };
 
-/** Direction, as an angle in the x–z plane, of a fielder's glove hand when facing home. */
-const gloveSide = ({ spots, throws }: Origin, fielder: DefensivePosition): number => {
-  const yaw = yawToward(spots[fielder], HOME);
-  return throws[fielder] === "R" ? -yaw : Math.PI - yaw;
-};
+const fielderAt = ({ spots, throws }: Origin, position: DefensivePosition) => ({
+  position,
+  spot: spots[position],
+  throws: throws[position],
+});
 
-const airMotion = (hang: number, difficulty: number, vary: Cosmetic): MotionName => {
-  if (difficulty > 0.93) return hang > 3 && vary.chance(0.35) ? "field_leap" : "field_dive";
-  return difficulty > 0.6 && hang > 1.8 ? "field_catch_run" : "field_catch_high";
-};
+const airMotion = (hang: number, difficulty: number): MotionName =>
+  difficulty > 0.6 && hang > 1.8 ? "field_catch_run" : "field_catch_high";
 
 /** How far a fielder can go before starting this catch. */
 const airRange = (motion: MotionName, hang: number, difficulty: number): number =>
@@ -94,15 +95,28 @@ const airRange = (motion: MotionName, hang: number, difficulty: number): number 
 
 /** A fly or liner caught in the air, by someone who has to go and get it. */
 const caught = (
-  origin: Origin,
+  origin: Struck,
   fielder: DefensivePosition,
   { hang, difficulty, vary }: { hang: number; difficulty: number; vary: Cosmetic },
 ): BattedPlan => {
+  const { ball } = origin;
+  const secured = ball?.caught ? recordedCatch(fielderAt(origin, fielder), ball) : null;
+  if (secured) {
+    const { time, ...how } = secured;
+    const t = origin.t + time;
+    return {
+      segments: [flight(origin.t, t, origin.at, how.at)],
+      fielder,
+      fielded: { t, ...how },
+      beaten: null,
+      clears: null,
+      angle: angleOf([how.at[0], how.at[2]]),
+    };
+  }
   const spot = origin.spots[fielder];
-  const motion = airMotion(hang, difficulty, vary);
+  const motion = airMotion(hang, difficulty);
   const run = airRange(motion, hang, difficulty);
-  // Dives go to the glove side of someone facing the plate; other catches go anywhere.
-  const heading = motion === "field_dive" ? gloveSide(origin, fielder) : vary.range(0, Math.PI * 2);
+  const heading = vary.range(0, Math.PI * 2);
   const stand: GroundPoint = [spot[0] + Math.cos(heading) * run, spot[1] + Math.sin(heading) * run];
   const [x, height, z] = catchPoint(motion, origin.throws[fielder]);
   // Facing home, the glove meets the ball exactly where the motion puts it.
@@ -123,8 +137,9 @@ const caught = (
 };
 
 /** A ball that dies in front of the plate, for the catcher to come out and get. */
-const inFrontOfPlate = (origin: Origin, angle: number, vary: Cosmetic): BattedPlan => {
-  const metres = vary.range(4, 6);
+const inFrontOfPlate = (origin: Struck, angle: number, vary: Cosmetic): BattedPlan => {
+  // A hit rolls on until it is too late.
+  const metres = origin.result === "single" ? vary.range(8.5, 10) : vary.range(4, 6);
   const at = along(angle, metres, 0.16);
   const first = along(angle, metres * 0.4);
   const land = origin.t + 0.25;
@@ -140,13 +155,90 @@ const inFrontOfPlate = (origin: Origin, angle: number, vary: Cosmetic): BattedPl
   };
 };
 
+/** Hit on the ground hard to one side, and dived for. */
+const divingStop = (origin: Struck, fielder: DefensivePosition): BattedPlan | null => {
+  const { ball } = origin;
+  if (ball?.effort !== "dive" || !ball.fieldedAt || ball.fielder?.position !== fielder) return null;
+  const dive = diveAt(fielderAt(origin, fielder), {
+    ground: recordedSpot(ball.fieldedAt),
+    time: Math.max(0.6, ball.fieldedAt.time),
+    height: 0.2,
+  });
+  const { time, ...how } = dive;
+  const t = origin.t + time;
+  const angle = angleOf([how.at[0], how.at[2]]);
+  const metres = Math.hypot(how.at[0], how.at[2]);
+  const first = along(angle, Math.min(metres * 0.3, 9));
+  const land = origin.t + Math.min(0.42, time * 0.3);
+  return {
+    segments: [flight(origin.t, land, origin.at, first), ...hops(land, t, first, how.at, 4)],
+    fielder,
+    fielded: { t, ...how },
+    beaten: null,
+    clears: null,
+    angle,
+  };
+};
+
+/** Seconds from a ball coming out of the glove to having it in hand. */
+const FUMBLES = 1.25;
+
+/** Picked up where and when the simulator says, late enough to explain a hit or an error. */
+const asRecorded = (
+  origin: Struck,
+  fielder: DefensivePosition,
+  vary: Cosmetic,
+): BattedPlan | null => {
+  const { ball, result } = origin;
+  if (!ball || ball.fielder?.position !== fielder) return null;
+  const fumbled = result === "reached_on_error" && ball.error?.kind === "bobble";
+  const secured = recordedGrounder(fielderAt(origin, fielder), ball, {
+    // A throw that gets away was in time; everything else that is no out came too late.
+    late: result === "single" || fumbled ? vary.range(0.12, 0.4) : null,
+    fumbles: fumbled ? FUMBLES : 0,
+  });
+  if (!secured) return null;
+  const { time, ...how } = secured;
+  const t = origin.t + time;
+  const [x, , z] = how.at;
+  const angle = angleOf([x, z]);
+  const metres = Math.hypot(x, z);
+  const first = along(angle, Math.min(metres * 0.3, 9));
+  const land = origin.t + Math.min(0.42, time * 0.3);
+  const pace = metres / time;
+  const bounces = pace < 12 ? 3 : pace < 18 ? 5 : 4;
+  const segments = [
+    flight(origin.t, land, origin.at, first),
+    ...hops(land, t, first, how.at, bounces),
+  ];
+  const beaten = ball.missedDive?.position === fielder ? null : missedDive(origin, segments, { angle, down: how.at }); // prettier-ignore
+  const common = { fielder, beaten, clears: null, angle };
+  if (!fumbled) return { ...common, segments, fielded: { t, ...how } };
+  // Off the heel of the glove, back toward the plate and a little to one side.
+  const side = vary.range(0.25, 0.5) * vary.pick([-1, 1]);
+  const away = along(angle + side / metres, metres - vary.range(0.8, 1.1), 0.14);
+  const drops = t + 0.55;
+  return {
+    ...common,
+    segments: [
+      ...segments,
+      ...hops(t, drops, how.at, away, 2),
+      { t0: drops, t1: t + FUMBLES, kind: "dead", at: away },
+    ],
+    bobble: { t, at: how.at },
+    fielded: { t: t + FUMBLES, at: away, motion: "field_ground" },
+  };
+};
+
 /** On the ground to an infielder. */
 const grounder = (
-  origin: Origin,
+  origin: Struck,
   fielder: DefensivePosition,
   { pace, toward, vary }: { pace: number; toward: number | null; vary: Cosmetic },
 ): BattedPlan => {
   if (fielder === "C") return inFrontOfPlate(origin, toward ?? vary.range(-0.5, 0.5), vary);
+  const seen = divingStop(origin, fielder) ?? asRecorded(origin, fielder, vary);
+  if (seen) return seen;
   const spot = origin.spots[fielder];
   const base = angleOf(spot);
   const depth = distance(spot, HOME);
@@ -175,9 +267,50 @@ const grounder = (
   };
 };
 
+/** Seconds in the air from which a missed dive was made at the ball coming down. */
+const COMES_DOWN = 1;
+/** Closest to someone's feet that a ball gets by them, metres. */
+const TOO_CLOSE = 1;
+
+/** Whoever the simulator says dived for the ball and missed it. */
+const missedDive = (
+  origin: Struck,
+  segments: BallSegment[],
+  { angle, down }: { angle: number; down: Vec3 },
+): BattedPlan["beaten"] => {
+  const { ball } = origin;
+  const by = ball?.missedDive?.position;
+  if (!ball || !by) return null;
+  const fielder = fielderAt(origin, by);
+  if (ball.hangTime >= COMES_DOWN) {
+    const { time, ...how } = diveAt(fielder, {
+      ground: [down[0], down[2]],
+      time: segments[0].t1 - origin.t,
+    });
+    return { by, t: origin.t + time, ...how };
+  }
+  // On the ground: when the ball passes at the depth where they play.
+  const depth = distance(fielder.spot, HOME);
+  const at = along(angle, depth, 0.3);
+  if (distance(fielder.spot, [at[0], at[2]]) < TOO_CLOSE) return null;
+  for (const seg of segments) {
+    for (let t = seg.t0; seg.kind === "flight" && t < seg.t1; t += 0.03) {
+      const p = flightPosition(seg, t);
+      if (Math.hypot(p[0], p[2]) < depth) continue;
+      const { time, ...how } = diveAt(fielder, {
+        ground: [at[0], at[2]],
+        time: t - origin.t,
+        height: 0.3,
+      });
+      return { by, t: origin.t + time, ...how };
+    }
+  }
+  return null;
+};
+
 /** Falls in or gets through, and somebody runs it down. */
 const throughForHit = (
-  origin: Origin,
+  origin: Struck,
   {
     angle,
     land,
@@ -197,52 +330,39 @@ const throughForHit = (
     by?: DefensivePosition | null;
   },
 ): BattedPlan => {
+  const { ball } = origin;
+  // A dive that just misses needs the ball to come down where the simulator saw it.
+  const dived = ball?.missedDive && ball.hangTime >= COMES_DOWN ? ball : null;
   const wall = fenceDistance(angle) - 1.2;
-  const down = along(angle, Math.min(land, wall - 3));
-  const stop = along(angle, Math.min(pickup, wall), 0.14);
-  const t1 = origin.t + hang;
+  const down = along(angle, Math.min(dived ? dived.distance * 0.3048 : land, wall - 3));
+  const landed = Math.hypot(down[0], down[2]);
+  const rolls = dived ? Math.max(pickup, landed + 4) : pickup;
+  const stop = along(angle, Math.min(rolls, wall), 0.14);
+  const t1 = origin.t + (dived ? dived.hangTime : hang);
   const fielder = by ?? nearest([stop[0], stop[2]], OUTFIELD, origin.spots);
   // The ball waits for nobody, but a slower roll gives the fielder a believable run.
   const run = distance(origin.spots[fielder], [stop[0], stop[2]]) / RUN;
-  const t2 = Math.max(t1 + after, origin.t + REACTION + run + 0.7);
-  const infield = (["3B", "SS", "2B", "1B"] as const).map((role) => {
-    const p = origin.spots[role];
-    return { role, off: (angle - angleOf(p)) * distance(p, HOME), depth: distance(p, HOME) };
-  });
-  const close = infield.sort((a, b) => Math.abs(a.off) - Math.abs(b.off))[0];
-  const low = land < 40;
+  const again =
+    dived?.missedDive?.position === fielder
+      ? t1 + upAgain("field_layout") + (rolls - landed) / RUN + 1.2
+      : 0;
+  const t2 = Math.max(t1 + after, origin.t + REACTION + run + 0.7, again);
   const segments: BallSegment[] = [
     flight(origin.t, t1, origin.at, down),
     ...hops(t1, t2, down, stop, 6),
   ];
-  // Time the ball passes the infielder's depth, for the dive that comes up short.
-  const passed = segments.reduce((sum, seg) => {
-    for (let t = seg.t0; t < seg.t1 && sum === 0; t += 0.03) {
-      if (seg.kind !== "flight") return sum;
-      const p = flightPosition(seg, t);
-      if (Math.hypot(p[0], p[2]) >= close.depth) return t;
-    }
-    return sum;
-  }, 0);
   return {
     segments,
     fielder,
     fielded: { t: t2, at: stop, motion: "field_ground" },
-    beaten:
-      low &&
-      fielder !== close.role &&
-      Math.abs(close.off) < 6.5 &&
-      Math.sign(close.off) === (origin.throws[close.role] === "R" ? 1 : -1) &&
-      passed > 0
-        ? { by: close.role, t: passed, at: along(angle, close.depth, 0.3) }
-        : null,
+    beaten: missedDive(origin, segments, { angle, down }),
     clears: null,
     angle,
   };
 };
 
 const homer = (
-  origin: Origin,
+  origin: Struck,
   event: PitchEvent,
   { vary, toward }: { vary: Cosmetic; toward: number | null },
 ): BattedPlan => {
@@ -281,7 +401,7 @@ const homer = (
 
 /** In the air near an infielder, who can't hold it or can't quite get there. */
 const dropsIn = (
-  origin: Origin,
+  origin: Struck,
   fielder: DefensivePosition,
   { angle, hang, vary }: { angle: number; hang: number; vary: Cosmetic },
 ): BattedPlan => {
@@ -303,12 +423,13 @@ const GAPS = [-0.44, 0, 0.44] as const;
 /** Radians; close enough to the line to look it, with room for the ball to stay fair. */
 const WIDEST = 0.75;
 
-export const planBattedBall = (event: PitchEvent, origin: Origin, vary: Cosmetic): BattedPlan => {
+export const planBattedBall = (event: PitchEvent, from: Origin, vary: Cosmetic): BattedPlan => {
   const { result, contact } = event;
   const slow = contact === "weak_grounder" || contact === "bunt";
+  const ball = battedBallOf(event);
+  const origin: Struck = { ...from, ball, result };
   const pullSide: DefensivePosition[] = origin.pull < 0 ? ["SS", "3B"] : ["2B", "1B"];
   const oppoSide: DefensivePosition[] = origin.pull < 0 ? ["2B", "1B"] : ["SS", "3B"];
-  const ball = battedBallOf(event);
   const fielder = ball?.fielder?.position ?? null;
   const inOutfield = fielder?.endsWith("F") ?? false;
   const toward = ball ? Math.max(-WIDEST, Math.min(WIDEST, (ball.angle * Math.PI) / 180)) : null;
@@ -321,6 +442,8 @@ export const planBattedBall = (event: PitchEvent, origin: Origin, vary: Cosmetic
     ...oppoSide,
     ...(slow ? ["P" as const] : []),
   ]);
+  // Dived for on its way through: no pop-up, whatever it was off the bat.
+  const pops = inAir && ball?.effort !== "dive";
   const infielder = fielder && !inOutfield ? fielder : anyInfielder;
   const outfielder = fielder ?? vary.pick(OUTFIELD);
   switch (result) {
@@ -347,7 +470,7 @@ export const planBattedBall = (event: PitchEvent, origin: Origin, vary: Cosmetic
     case "reached_on_error":
       // An infielder who can't handle it still ends up with the ball, too late.
       if (!inOutfield) {
-        return inAir && toward !== null
+        return pops && toward !== null
           ? dropsIn(origin, infielder, { angle: toward, hang: airTime, vary })
           : grounder(origin, infielder, { pace: slow ? 14 : 21, toward, vary });
       }
@@ -361,7 +484,7 @@ export const planBattedBall = (event: PitchEvent, origin: Origin, vary: Cosmetic
       });
     case "single": {
       if (fielder && !inOutfield) {
-        return inAir && toward !== null
+        return pops && toward !== null
           ? dropsIn(origin, fielder, { angle: toward, hang: airTime, vary })
           : grounder(origin, fielder, { pace: 13, toward, vary });
       }

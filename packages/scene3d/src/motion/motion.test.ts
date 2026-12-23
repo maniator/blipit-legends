@@ -48,6 +48,7 @@ const SLIDES = new Set<MotionName>([
   "slide_hook",
   "slide_head",
   "field_dive",
+  "field_layout",
 ]);
 
 describe.each(ALL_MOTIONS)("%s", (name) => {
@@ -205,10 +206,13 @@ describe("neighboring motions", () => {
     ["field_ready", "field_ground"],
     ["field_ready", "field_backhand"],
     ["field_ready", "field_dive"],
+    ["run", "field_layout"],
     ["field_ground", "field_throw"],
     ["field_backhand", "field_throw"],
     ["runner_lead", "runner_break"],
     ["runner_break", "run"],
+    ["runner_tag", "runner_tag_break"],
+    ["runner_tag_break", "run"],
     ["run", "slide_feet"],
     ["run", "slide_popup"],
     ["run", "slide_hook"],
@@ -388,6 +392,9 @@ describe("baseball mechanics", () => {
     ["field_catch_high", "catch", [0.2, 2.0, 0.4]],
     ["field_dive", "catch", [1.7, 0.35, 0.4]],
     ["field_dive", "catch", [-1.5, 0.35, 0.3]],
+    ["field_layout", "catch", [0.2, 0.4, 3.1]],
+    ["field_wall_catch", "catch", [0.35, 2.1, -0.75]],
+    ["field_wall_leap", "catch", [0.1, 2.7, -0.7]],
     ["catcher_receive", "catch", [0.2, 0.5, 0.6]],
   ];
   it.each(targets)("%s meets the ball where it is (%s at %s)", (name, marker, target) => {

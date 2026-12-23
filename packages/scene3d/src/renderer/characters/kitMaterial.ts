@@ -14,7 +14,8 @@ import REST from "../../motion/skeletonRest.json";
 import { DECAL_RECTS } from "./assemble";
 import type { CharacterTextures } from "./assets";
 import { applySurface } from "./characterMaterial";
-import { MARK_FRAMES, PLACEMENTS } from "./leagueMark";
+import { FIRST_OF_TEAM, MARK_FRAMES, PLACEMENTS } from "./leagueMark";
+import type { TeamMark } from "./teamMarks";
 
 /** Pinstripes across the cloth texture, which is 2.5 m wide: one every 28 mm. */
 const PINSTRIPES = "90.0";
@@ -42,6 +43,9 @@ uniform vec4 decalRects[ ${DECAL_RECTS.length} ];
 uniform vec3 decalInks[ 4 ];
 varying vec3 vDecal;
 uniform sampler2D leagueMark;
+/** The team's mascot and cap letter, and 1 once they are drawn. */
+uniform sampler2D teamMark;
+uniform float teamMarked;
 uniform mat4 markFrames[ ${PLACEMENTS.length} ];
 uniform vec4 markRects[ ${PLACEMENTS.length} ];
 uniform float markDepths[ ${PLACEMENTS.length} ];
@@ -126,6 +130,8 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
   vec2 dy = dFdy( vDecal.xy ) * abs( area.zw );
   vec2 sewnOn = textureGrad( decalMap, vec2( at.x, 1.0 - at.y ), dx, dy ).rg;
   float sewn = sewnOn.g * inside.x * inside.y * lettered;
+  // The plain letter on a cap only stands in for the team's own.
+  sewn *= 1.0 - teamMarked * step( 1.5, vDecal.z );
   int ink = vDecal.z > 1.5 ? 2 : 0;
   vec3 twill = mix( decalInks[ ink ], decalInks[ ink + 1 ], clamp( sewnOn.r / max( sewnOn.g, 0.01 ), 0.0, 1.0 ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, twill, sewn );
@@ -133,7 +139,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vTrim.rgb, detail.g );
   detail.r *= 1.0 - 0.8 * sewn * ( 1.0 - sewn );
   detail.b = mix( detail.b, min( detail.b, 0.78 ), sewn );
 }
-// The league's mark: embroidered on sleeves and caps, a sticker on helmets.
+// The league's mark and the team's logo: embroidered on sleeves and caps, a sticker on helmets.
 vec3 acrossX = dFdx( vRest.xyz ), acrossY = dFdy( vRest.xyz );
 if ( vMark > 0.5 ) {
   int worn = clamp( int( vMark + 0.5 ) - 1, 0, ${PLACEMENTS.length - 1} );
@@ -143,19 +149,23 @@ if ( vMark > 0.5 ) {
   // Neighbouring pixels may wear another mark, so the detail level follows the cloth itself.
   vec2 dx = ( markFrames[ worn ] * vec4( acrossX, 0.0 ) ).xy;
   vec2 dy = ( markFrames[ worn ] * vec4( acrossY, 0.0 ) ).xy;
-  vec4 mark = textureGrad( leagueMark, vec2( at.x, 1.0 - at.y ), dx * area.zw, dy * area.zw );
+  bool ofTeam = worn >= ${FIRST_OF_TEAM};
+  vec4 mark = ofTeam
+    ? textureGrad( teamMark, vec2( at.x, 1.0 - at.y ), dx * area.zw, dy * area.zw ) * vec4( 1.0, 1.0, 1.0, teamMarked )
+    : textureGrad( leagueMark, vec2( at.x, 1.0 - at.y ), dx * area.zw, dy * area.zw );
   // Triangles that lead from the outside of a hat to its inside show none.
   float shown = step( abs( vMark - float( worn + 1 ) ), 0.02 ) * step( markDepths[ worn ], on.z );
   shown *= step( abs( on.x ), 0.5 ) * step( abs( on.y ), 0.5 );
   mark.a *= gl_FrontFacing ? shown : 0.0;
-  float sewn = step( vMark, 2.5 );
+  float place = ofTeam ? vMark - ${FIRST_OF_TEAM}.0 : vMark;
+  float sewn = step( place, 2.5 );
   // Satin stitches lie side by side; seen only from close by.
   vec2 stitch = vec2( on.x + on.y, on.x - on.y ) * 62.0;
   float silk = sin( stitch.x * 6.2832 ) * ( 0.7 + 0.3 * sin( stitch.y * 1.6 ) );
   silk *= sewn * clamp( 1.0 - 1.6 * 62.0 * ( abs( dx.x + dx.y ) + abs( dy.x + dy.y ) ), 0.0, 1.0 );
   float edge = 4.0 * mark.a * ( 1.0 - mark.a );
   diffuseColor.rgb = mix( diffuseColor.rgb, mark.rgb, mark.a );
-  detail.r = mix( detail.r, ( vMark < 1.5 ? mix( detail.r, 1.0, 0.4 ) : 1.0 ) * ( 0.96 + 0.09 * silk ), mark.a );
+  detail.r = mix( detail.r, ( place < 1.5 ? mix( detail.r, 1.0, 0.4 ) : 1.0 ) * ( 0.96 + 0.09 * silk ), mark.a );
   detail.r *= 1.0 - 0.35 * edge * sewn;
   detail.b = mix( detail.b, mix( 0.35, 0.76, sewn ), mark.a );
   metal *= 1.0 - mark.a;
@@ -189,12 +199,17 @@ void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometry
   float facing = saturate( dot( geometryNormal, directLight.direction ) );
   float rim = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 );
   reflectedLight.directDiffuse += woven * rim * 0.35 * ( 0.25 + 0.75 * facing ) * directLight.color * BRDF_Lambert( material.diffuseColor );
+  // Light goes through thin knit and comes out past the edge of a fold, so its shade starts softly.
+  float soft = saturate( ( dot( geometryNormal, directLight.direction ) + 0.25 ) / 1.5625 );
+  reflectedLight.directDiffuse += woven * max( soft - facing, 0.0 ) * directLight.color * BRDF_Lambert( material.diffuseColor );
 }
 #define RE_Direct RE_Direct_Cloth
 `;
 
 /** Every sheet is read, whichever is used, so that neighbouring pixels agree on the mip level. */
-const KIT_BUMPS = `vec3 mapN = vSheet > 2.5 ? vec3( 0.0, 0.0, 1.0 ) : mix( texture2D( normalMap, vNormalMapUv ), texture2D( clothNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0`;
+const KIT_BUMPS = `vec3 mapN = vSheet > 2.5 ? vec3( 0.0, 0.0, 1.0 ) : mix( texture2D( normalMap, vNormalMapUv ), texture2D( clothNormal, vNormalMapUv ), step( 0.5, vSheet ) ).xyz * 2.0 - 1.0;
+// Folds of thin pants show in any light.
+mapN.xy *= 1.0 + 0.5 * step( 1.5, vSheet ) * step( vSheet, 2.5 )`;
 
 const FACING = "float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;";
 /**
@@ -214,6 +229,16 @@ const TURNED = /* glsl */ `
 }
 #include <clearcoat_normal_fragment_begin>`;
 
+/** Light from the grass left a yellow-green glow on white cloth that faces down. A hint of the park's color stays. */
+const PALE_BOUNCE = /* glsl */ `
+#include <lights_fragment_end>
+{
+  float gray = dot( reflectedLight.indirectDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) );
+  float own = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+  vec3 neutral = diffuseColor.rgb * gray / max( own, 0.001 );
+  reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, neutral, 0.6 * step( 0.5, vSheet ) * step( vSheet, 2.5 ) );
+}`;
+
 const BLANK = [0, 1, 2, 3].map(() => new Color());
 
 export const createKitMaterial = (
@@ -222,6 +247,7 @@ export const createKitMaterial = (
   trimming: readonly [piping: number, cuffs: number, pinstripes: number],
   dirt: { amount: IUniform<Vector3>; seed: number },
   marks: readonly Matrix4[] = MARK_FRAMES,
+  team: TeamMark | null = null,
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({
     vertexColors: true,
@@ -240,6 +266,7 @@ export const createKitMaterial = (
     metal: "metal",
     bumps: KIT_BUMPS,
     also: [
+      ["#include <lights_fragment_end>", PALE_BOUNCE],
       [FACING, FOLDED],
       ["#include <clearcoat_normal_fragment_begin>", TURNED],
     ],
@@ -250,6 +277,8 @@ export const createKitMaterial = (
       decalMap: { value: decals?.map ?? textures.kitMask },
       decalInks: { value: decals?.inks ?? BLANK },
       leagueMark: { value: textures.leagueMark },
+      teamMark: team?.map ?? { value: textures.leagueMark },
+      teamMarked: team?.shown ?? { value: 0 },
       markFrames: { value: marks },
       markRects: { value: PLACEMENTS.map(({ at }) => new Vector4(...at)) },
       markDepths: { value: PLACEMENTS.map(({ depth }) => depth) },

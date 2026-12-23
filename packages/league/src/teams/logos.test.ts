@@ -11,6 +11,13 @@ describe("parseTeamLogo", () => {
     expect(parseTeamLogo({ mascot: "narwhal" })).toEqual({ mascot: "narwhal" });
   });
 
+  it("keeps a logo hidden on uniforms, with or without a picked mascot", () => {
+    const hidden = { hiddenOnUniforms: true };
+    expect(parseTeamLogo(hidden)).toEqual(hidden);
+    expect(parseTeamLogo({ mascot: "fox", ...hidden })).toEqual({ mascot: "fox", ...hidden });
+    expect(parseTeamLogo({ mascot: "<b>", ...hidden })).toEqual(hidden);
+  });
+
   it.each([
     undefined,
     null,
@@ -18,6 +25,8 @@ describe("parseTeamLogo", () => {
     {},
     { mascot: 7 },
     { mascot: "" },
+    { hiddenOnUniforms: false },
+    { hiddenOnUniforms: "yes" },
     { mascot: "<b>" },
     { mascot: "a".repeat(MASCOT_ID_LENGTH + 1) },
   ])("finds no choice in %j", (value) => {

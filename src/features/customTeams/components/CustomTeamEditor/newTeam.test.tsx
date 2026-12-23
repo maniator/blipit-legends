@@ -176,6 +176,14 @@ describe("the form of a new team", () => {
     expect(screen.queryByTestId("custom-team-kept-draft")).toBeNull();
   });
 
+  it("keeps a change to nothing but the logo on the uniforms", () => {
+    const { unmount } = open();
+    fireEvent.click(screen.getByRole("checkbox", { name: /logo/i }));
+    unmount();
+    open();
+    expect(screen.getByRole("checkbox", { name: /logo/i })).not.toBeChecked();
+  });
+
   it.each(["custom-team-cancel-button", "custom-team-save-button"])(
     "keeps nothing after %s",
     async (button) => {
