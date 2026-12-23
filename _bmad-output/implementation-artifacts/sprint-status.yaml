@@ -250,6 +250,11 @@ development_status:
     status: done
     description: "Story 12.28: PR 505"
 
+  12-29-the-ball-flies-and-is-held-like-a-real-one:
+    status: in-progress
+    priority: P1
+    description: "PAUSED for the night of 2026-12-22. Branch claude/ball-flight-grips-1797987126781, tests and reviews are left. Story 12.29"
+
   12-21-the-league-mark-on-every-uniform:
     status: done
     description: "Story 12.21: PR 427"
@@ -441,6 +446,11 @@ development_status:
   14-18-fielders-who-call-for-the-ball:
     status: done
     description: "Story 14.18: PR 440"
+
+  14-19-the-small-window-opens-by-itself:
+    status: backlog
+    priority: P2
+    description: "Story 14.19: After release 1.1.0"
 
   epic-14-retrospective:
     status: optional
@@ -988,6 +998,11 @@ development_status:
     status: done
     description: "Story 21.15: PR 510"
 
+  21-16-a-guide-for-new-teams-and-one-page-for-each-team:
+    status: in-progress
+    priority: P1
+    description: "Story 21.16: Being built"
+
   epic-21-retrospective:
     status: optional
     description: "Epic 21 retrospective"
@@ -1086,6 +1101,11 @@ development_status:
   22-21-faster-checks:
     status: done
     description: "Story 22.21: PR 514"
+
+  22-23-the-studios-privacy-text-and-window:
+    status: backlog
+    priority: P2
+    description: "Story 22.23: After release 1.1.0"
 
   epic-22-retrospective:
     status: optional

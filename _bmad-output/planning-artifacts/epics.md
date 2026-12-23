@@ -238,6 +238,13 @@ The owner on 2026-12-22: "Hit by pitch should have more reactions?"
 - **Depends on:** 18.6, for the place that the engine recorded
 - **Pull request:** [#505](https://github.com/gumlark/blipit-legends/pull/505)
 
+### Story 12.29: The ball flies and is held like a real one
+
+The owner on 2026-12-22 asked for the proper hand grip for every pitch type, and for real gravity and air resistance on pitches, hits, catches and throws from base to base.
+
+- **Done when:** Each of the seven pitches is held as in reference photos. The ball in 3D slows down in the air, falls and bends as a real one does, from the hand to the glove, and never changes where or when the engine says that it arrives. The owner has seen a video.
+- **In parts:** 3D first, from the numbers the new engine has now. Speed lost on the way to the plate and on throws comes into the engine's own record after 18.18.
+
 ### Story 12.21: The league mark on every uniform
 
 The owner asked on 2026-12-22 for the BlipIt mark on every player, the way real players wear a league logo.
@@ -551,6 +558,12 @@ The owner on 2026-12-22: "I should be able to hear things on the field as well i
 
 - **Done when:** The owner has approved a sample first. Fielders call for fly balls that more than one of them could catch, and the one who calls is the one who catches it. You hear it from where you sit, and on TV. It never gives a play away. Voices are free and credited as AI.
 - **Pull request:** [#440](https://github.com/maniator/blipit-legends/pull/440)
+
+### Story 14.19: The small window opens by itself
+
+The owner on 2026-12-22, about how YouTube opens a small window when you switch tabs in Chrome: "if we can as well".
+
+- **Done when:** In Chrome and Edge on a computer, leaving the tab during a 3D game on TV opens the small window by itself, once the browser allows it for the site. The TV sound counts as media for the browser, as radio already does. Browsers without it keep today's button.
 
 ## Epic 15: 3D that is fast, stable and tested
 
@@ -1394,6 +1407,13 @@ The owner on 2026-12-22: the logo belongs on the front of the jersey, and "maybe
 - **Later, if the owner wants it:** team name at home and city on the road, gray road jerseys, and player names on or off. After that sleeve, cap logo, brim, cream or club color at home, and a small number on the front.
 - **Pull request:** [#510](https://github.com/maniator/blipit-legends/pull/510)
 
+### Story 21.16: A guide for new teams, and one page for each team
+
+The owner on 2026-12-22 found the team editor in need of "a wizard or tabbed somehow", with players always shown in 3D, and picked the design with a guide and a team page.
+
+- **Done when:** A new team takes three steps, and "Fill the rest" can finish it. A saved team has one page for its look, lineup, bench and pitchers, and its name can be changed. Viewing or editing a player always shows them in 3D with their own face and number, and something sensible shows while that loads or where 3D can't run. Every error leads to the place to fix. A designer, an accessibility reviewer and new players who haven't seen the design have tried the built version, and what they found is fixed.
+- **Depends on:** 12.23
+
 ## Epic 22: Project tools and older open work
 
 Reviews, checks and pull requests from before the 3D work.
@@ -1528,6 +1548,13 @@ The numbers can't tell an arrival from a page opened inside the site, or a game 
 
 - **Done when:** Every event says whether the app is installed. Page views say where they came from. The time a game runs in front of the player is reported, in Classic too. The link to the studio's site is counted. Errors on the help pages arrive. The event list and the Privacy section say all of it, and each event has been seen once on the live site.
 - **Depends on:** 22.9, 22.12
+
+### Story 22.23: The studio's privacy text and window
+
+One privacy text for all of the studio's games, with a small window in each game.
+
+- **Done when:** The home screen and the help open a short privacy window with a "Don't count me" switch and a link to the studio's policy. Language and country are reported only from then on. The owner has seen pictures of it on phone and desktop before it goes live.
+- **Depends on:** 22.18 and 22.17
 
 ### Story 22.19: Know what managers, leagues and teams do, and leave tests out
 
