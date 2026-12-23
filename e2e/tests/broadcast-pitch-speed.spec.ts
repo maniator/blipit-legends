@@ -17,7 +17,6 @@ for (const [name, width, height] of [
     async ({ page }) => {
       test.setTimeout(240_000);
       await page.setViewportSize({ width, height });
-      await page.addInitScript(() => localStorage.setItem("_newEngine", "1"));
       await fastForward(page);
       await enter3D(page, { pacing: "brisk" });
       await startGameViaPlayBall(page, { seed: "speeds" });

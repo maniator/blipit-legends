@@ -22,7 +22,7 @@ yarn test src/path/file.test.ts   # run a single unit test file
 yarn test -- --watch src/path/file.test.ts  # watch mode
 yarn test:coverage          # unit tests with coverage (90% lines/functions/statements, 80% branches)
 
-yarn test:e2e               # build + run all Playwright E2E tests (9 projects)
+yarn test:e2e               # build + run all Playwright E2E tests (8 projects)
 yarn test:e2e:ui            # Playwright interactive UI
 yarn test:e2e:update-snapshots  # regenerate visual snapshots (must run inside Playwright Docker container)
 
@@ -73,7 +73,9 @@ Routes are defined in `src/router.tsx` using `createBrowserRouter`. `AppShell` i
 
 ### Gameplay Context (Simulation Engine)
 
-`src/features/gameplay/context/` is the core simulation engine. State lives in React Context backed by `useReducer` — not Redux. A separate `logReducer` tracks play-by-play announcements.
+`packages/engine` (`@blipit/engine`) plays every new game: rules, players' decisions and the ball. `src/features/gameplay/engineAdapter/` connects it to the screens. Gameplay changes go there.
+
+`src/features/gameplay/context/` holds the screens' state, and the earlier engine, which only finishes games saved on it and is about to be removed. State lives in React Context backed by `useReducer` — not Redux. A separate `logReducer` tracks play-by-play announcements.
 
 **Cycle-free module order (enforced — do not break):**
 `strategy` → `advanceRunners` → `gameOver` → `playerOut` → `hitBall` → `buntAttempt` → `playerActions` → `reducer`

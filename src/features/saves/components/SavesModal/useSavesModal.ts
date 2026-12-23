@@ -228,6 +228,18 @@ export const useSavesModal = ({
     close();
   };
 
+  /** Load on the list. An imported file goes to handleLoad, because it takes the game's place. */
+  const handleLoadListed = async (slot: SaveRecord) => {
+    setSaveError(null);
+    // The list can be a play behind the game on screen, which must not go back to that.
+    const isOnScreen = isNewEngineGame && slot.id === gameStateRest.gameInstanceId;
+    if (isOnScreen && (await saveNewGame()) === null) {
+      setSaveError("This game couldn't be saved, so it wasn't loaded again.");
+      return;
+    }
+    handleLoad(slot);
+  };
+
   const { handleDelete, handleExport } = useSaveSlotActions({
     deleteSave,
     exportSave: exportRxdbSave,
@@ -321,7 +333,7 @@ export const useSavesModal = ({
     handleSave,
     saveError,
     isKeptLeagueGame,
-    handleLoad,
+    handleLoad: (slot) => void handleLoadListed(slot),
     handleDelete,
     handleExport,
     handleImportPaste,

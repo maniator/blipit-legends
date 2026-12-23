@@ -5,9 +5,13 @@
 import "fake-indexeddb/auto";
 
 import { FINAL_FORMAT } from "@blipit/league";
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import {
+  GameHistoryStore,
+  NEW_ENGINE_HISTORY_VERSION,
+} from "@feat/careerStats/storage/gameHistoryStore";
 import { teamsV1CollectionConfig } from "@feat/customTeams/storage/schemaV1";
-import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
+import * as mockedEngine from "@feat/gameplay/engineAdapter";
+import type { HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { patchStored, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
@@ -38,6 +42,22 @@ vi.mock("@storage/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@storage/db")>()),
   getDb: vi.fn(),
 }));
+
+/** `seasonOverlap.realGames.test.ts` runs these tests with games that are really played. */
+const isReallyPlayed = () => process.env.REAL_GAMES === "1";
+
+// This is about who plays which game when, so the games are made up.
+vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
+  const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
+  return {
+    ...actual,
+    runNewEngineGameSim: vi.fn(async (options: HeadlessGameOptions) =>
+      process.env.REAL_GAMES === "1"
+        ? actual.runNewEngineGameSim(options)
+        : (await import("../../../test/safetyNet/madeUpGame")).playMadeUpGame(options),
+    ),
+  };
+});
 
 type PitcherRow = NonNullable<Parameters<typeof commitSeasonGameStats>[3]>[number];
 
@@ -111,7 +131,7 @@ afterEach(closeAll);
 
 describe("overlapping advances in one tab", () => {
   it("play every game once, with the results of a season played one step at a time", async () => {
-    const days = isNewEngineOn() ? 2 : 4;
+    const days = isReallyPlayed() ? 2 : 4;
     const calm = await memoryDb();
     const { id } = await startSeason();
     const start = await copySeason(calm);
@@ -125,6 +145,8 @@ describe("overlapping advances in one tab", () => {
 
     expect(played.map((day) => day.gamesSimulated)).toEqual(Array(days).fill(4));
     expect(await readScores(busy)).toEqual(expected);
+    for (const run of await busy.completedGames.find().exec())
+      expect(run.schemaVersion, "played by the new engine").toBe(NEW_ENGINE_HISTORY_VERSION);
     const wins = (await busy.seasonTeams.find().exec()).reduce((sum, team) => sum + team.wins, 0);
     expect(wins).toBeLessThanOrEqual(days * 4);
   });
@@ -154,8 +176,8 @@ describe("playing ahead", () => {
     );
   };
 
-  /** The whole season. On the new engine, whose games take longer, its first three days. */
-  const toPlay = () => (isNewEngineOn() ? { days: 3 } : {});
+  /** The whole season, or its first three days when the games are really played. */
+  const toPlay = () => (isReallyPlayed() ? { days: 3 } : {});
   const daysToPlay = () => toPlay().days ?? 14;
 
   /** The same season in a new database for each way of playing it. */
@@ -407,6 +429,11 @@ describe("writing to a season", () => {
   it("keeps the stats of a skipped game when one write failed", async () => {
     const db = await memoryDb();
     await startSeason();
+    // Made-up games have no batting lines.
+    const { runNewEngineGameSim } = await vi.importActual<
+      typeof import("@feat/gameplay/engineAdapter")
+    >("@feat/gameplay/engineAdapter");
+    vi.mocked(mockedEngine.runNewEngineGameSim).mockImplementationOnce(runNewEngineGameSim);
     const { id: gameId } = (await db.seasonGames.findOne({ selector: { gameDay: 0 } }).exec())!;
     vi.spyOn(db.batterGameStats.storageInstance, "bulkWrite").mockRejectedValueOnce(
       new Error("disk full"),

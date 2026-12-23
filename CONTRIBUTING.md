@@ -51,7 +51,7 @@ yarn packages:check # Type-check and test packages/ (the new engine, the league 
 yarn build          # TypeScript compile + Vite bundle
 
 # E2E workflow (playwright-e2e.yml)
-yarn test:e2e       # Playwright E2E tests across 9 projects
+yarn test:e2e       # Playwright E2E tests across 8 projects
 ```
 
 Run `yarn lint:fix && yarn format` to auto-fix import order and Prettier issues before checking lint.
@@ -68,7 +68,7 @@ src/
   shared/            ← utilities used by 2+ unrelated features
   storage/           ← DB wiring, shared types, file I/O utilities
 packages/
-  engine/            ← the replacement game engine; used only when a hidden test switch is on
+  engine/            ← the game engine; plays every new game
   league/            ← the rules between games: teams, stats and seasons
   scene3d/           ← draws 3D: players, movements, ballpark and cameras
 ```
