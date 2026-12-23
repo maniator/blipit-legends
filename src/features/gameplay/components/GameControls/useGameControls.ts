@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
+import { useGameStuckReport } from "@feat/gameplay/analytics/useGameStuckReport";
 import type { PitchingRole } from "@feat/gameplay/components/SubstitutionPanel";
 import { ContextValue, Strategy, useGameContext } from "@feat/gameplay/context/index";
 import type { ManagerDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
@@ -193,6 +195,10 @@ export const useGameControls = ({
   });
 
   useWakeLock(gameStarted && !gameOver);
+  const isRunning = gameStarted && !gameOver && !paused;
+  useTimePlayed(isRunning);
+  const isAsked = pendingDecision !== null && safeManagerMode;
+  useGameStuckReport(isRunning && !isAsked && !broadcasting, currentState.pitchKey);
 
   React.useEffect(() => {
     setAnnouncementVolume(safeAnnouncementVolume);

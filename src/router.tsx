@@ -53,29 +53,24 @@ function HomeRoute() {
   const ctx = useOutletContext<AppShellOutletContext>();
   const navigate = useNavigate();
 
-  const [activeSeasonId, setActiveSeasonId] = React.useState<string | null>(null);
-  const [activeSeasonLabel, setActiveSeasonLabel] = React.useState<string | null>(null);
+  const [leaguesInPlay, setLeaguesInPlay] = React.useState<{ id: string; label: string }[]>([]);
 
   React.useEffect(() => {
     getDb()
       .then(async (db) => {
-        const docs = await db.seasons.find({ selector: { status: "active" } }).exec();
-        if (docs.length > 0) {
-          const s = docs[0].toJSON() as unknown as SeasonRecord;
-          setActiveSeasonId(s.id);
-          const { day, totalDays, playoffs } = seasonProgressOf(s);
-          setActiveSeasonLabel(
-            `${s.name} · ${playoffs?.toLowerCase() ?? `day ${day} / ${totalDays}`}`,
-          );
-        } else {
-          setActiveSeasonId(null);
-          setActiveSeasonLabel(null);
-        }
+        const docs = await db.seasons
+          .find({ selector: { status: "active" }, sort: [{ createdAt: "desc" }] })
+          .exec();
+        setLeaguesInPlay(
+          docs.map((doc) => {
+            const season = doc.toJSON() as unknown as SeasonRecord;
+            const { day, totalDays, playoffs } = seasonProgressOf(season);
+            const progress = playoffs?.toLowerCase() ?? `day ${day} / ${totalDays}`;
+            return { id: season.id, label: `${season.name} · ${progress}` };
+          }),
+        );
       })
-      .catch(() => {
-        setActiveSeasonId(null);
-        setActiveSeasonLabel(null);
-      });
+      .catch(() => setLeaguesInPlay([]));
   }, []);
 
   return (
@@ -87,11 +82,8 @@ function HomeRoute() {
       onHelp={ctx.onHelp}
       onContact={ctx.onContact}
       onCareerStats={ctx.hasCareerStats ? ctx.onCareerStats : undefined}
-      activeSeasonId={activeSeasonId}
-      activeSeasonLabel={activeSeasonLabel}
-      onContinueSeason={
-        activeSeasonId !== null ? () => navigate(`/leagues/${activeSeasonId}`) : undefined
-      }
+      leaguesInPlay={leaguesInPlay}
+      onContinueSeason={(id) => navigate(`/leagues/${id}`)}
       onStartLeague={() => navigate("/leagues")}
     />
   );

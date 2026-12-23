@@ -33,18 +33,22 @@ export function seasonsOfSameLeague<T extends SeasonInLine & Pick<SeasonRecord, 
  * The finished season that the league goes on from, and the number of the one after it. Null while
  * the league has no finished season.
  *
- * An abandoned season doesn't use up its number: giving up on season 2 leaves season 2 to play.
+ * An abandoned season doesn't use up its number: giving up on season 2 leaves season 2 to play,
+ * which `isRestart` tells apart from a season 2 that nobody has begun.
  */
 export function nextInLine(
   season: SeasonInLine,
   seasons: SeasonRecord[],
-): { after: SeasonRecord; line: SeasonLine } | null {
-  const after = seasonsOfSameLeague(season, seasons)
-    .filter(({ status }) => status === "complete")
-    .at(-1);
+): { after: SeasonRecord; line: SeasonLine; isRestart: boolean } | null {
+  const ofLeague = seasonsOfSameLeague(season, seasons);
+  const after = ofLeague.filter(({ status }) => status === "complete").at(-1);
   if (!after) return null;
   const { firstSeasonId, number } = seasonLineOf(after);
-  return { after, line: { firstSeasonId, number: number + 1 } };
+  const line = { firstSeasonId, number: number + 1 };
+  const isRestart = ofLeague.some(
+    (other) => other.status === "abandoned" && seasonLineOf(other).number === line.number,
+  );
+  return { after, line, isRestart };
 }
 
 /** A season whose league's first season was given another id, as when a copy is imported. */

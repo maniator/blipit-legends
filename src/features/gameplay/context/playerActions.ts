@@ -1,4 +1,4 @@
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
+import type { OldPitchType } from "@feat/gameplay/constants/pitchTypes";
 import { pitchName, pitchStrikeZoneMod } from "@feat/gameplay/constants/pitchTypes";
 import getRandomInt from "@feat/gameplay/utils/getRandomInt";
 import { Hit } from "@shared/constants/hitTypes";
@@ -21,7 +21,7 @@ export const playerStrike = (
   log: (msg: string) => void,
   swung = false,
   foul = false,
-  pitchType?: PitchType,
+  pitchType?: OldPitchType,
 ): State => {
   // Count this pitch before processing its outcome.
   const stateWithPitch = incrementPitchCount(state);
@@ -70,7 +70,7 @@ export const playerStrike = (
 export const playerBall = (
   state: State,
   log: (msg: string) => void,
-  pitchType?: PitchType,
+  pitchType?: OldPitchType,
 ): State => {
   // Count this pitch before processing its outcome.
   const stateWithPitch = incrementPitchCount(state);
@@ -109,7 +109,7 @@ interface ComputeWaitOutcomeOptions {
   strikes: number;
   strategy: Strategy;
   modifier: OnePitchModifier;
-  pitchType?: PitchType;
+  pitchType?: OldPitchType;
   pitcherControlMod?: number;
   pitcherVelocityMod?: number;
   walkRateMultiplier?: number;
@@ -170,7 +170,7 @@ export const playerWait = (
   log: (msg: string) => void,
   strategy: Strategy = "balanced",
   modifier: OnePitchModifier = null,
-  pitchType?: PitchType,
+  pitchType?: OldPitchType,
   { walkRateMultiplier = 1, calledStrikeRateMultiplier = 1 }: PlayerWaitOptions = {},
 ): State => {
   const random = getRandomInt(1000);

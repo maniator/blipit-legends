@@ -25,6 +25,8 @@ import {
 import { solePoint } from "../motion/reach";
 import type { Side } from "../motion/skeleton";
 import type { BodyPose, MotionName } from "../motion/types";
+import type { Quat } from "../motion/types";
+import { axisAngle, cross, fromBasis, multiply, normalize, reject } from "../motion/vec";
 import { flightPosition } from "./ballistics";
 import { blendPoses, movePose } from "./poseBlend";
 import type { ActorSegment, ActorTrack, BallSegment, PlayScript, ReachConstraint } from "./types";
@@ -928,8 +930,18 @@ export const handPoint = (track: ActorTrack, t: number, hand: HandKind): Vec3 =>
   return toWorld(root, scale, ballPoint(pose, hand, track.throws));
 };
 
+/** Which way that hand is turned: x across it, y out of the palm, z toward the fingertips. */
+export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat => {
+  const { pose, root } = sampleActor(track, t);
+  const left = (hand === "glove") === (track.throws === "R");
+  const [palm, dir] = left ? [pose.palmL, pose.handDirL] : [pose.palmR, pose.handDirR];
+  const ahead = normalize(dir, [0, 0, 1]);
+  const out = normalize(reject(palm, ahead));
+  return multiply(axisAngle([0, 1, 0], root.yaw), fromBasis(cross(out, ahead), out, ahead));
+};
+
 /** Seconds a ball takes to pass between a player's own hands. */
-const HAND_CHANGE = 0.07;
+export const HAND_CHANGE = 0.07;
 
 const heldAt = (script: PlayScript, seg: BallSegment, t: number): Vec3 | null => {
   if (seg.kind !== "held") return null;

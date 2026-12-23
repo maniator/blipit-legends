@@ -1,0 +1,58 @@
+name: Put live
+
+# Vercel puts the `production` branch on blipit.net, and `master` on staging.blipit.net. This keeps
+# `production` the same as `master` until releases decide what goes live.
+#
+# Never commit to `production` by hand. Each step on it is a commit of its own with the files of
+# the one it puts live, for two reasons: Vercel does not build a commit it has built before on
+# another branch, and the branch can also go back to older files without a force-push.
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time. A waiting run may be replaced by a newer one: each takes the newest master.
+concurrency:
+  group: put-live
+  cancel-in-progress: false
+
+jobs:
+  put-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GIT: repos/${{ github.repository }}/git
+    steps:
+      - name: Move production to the newest master
+        run: |
+          set -euo pipefail
+          tip() { gh api "$GIT/matching-refs/heads/$1" --jq ".[] | select(.ref == \"refs/heads/$1\") | .object.sha"; }
+          source="$(tip master)"
+          # GitHub can still answer with the commit before the merge that started this run.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$source" --jq .status)" = behind ]; then
+            source="$GITHUB_SHA"
+          fi
+          live="$(tip production)"
+          tree="$(gh api "$GIT/commits/$source" --jq .tree.sha)"
+          # Vercel can refuse commits by someone it doesn't know, such as this workflow.
+          name="$(gh api "$GIT/commits/$source" --jq .author.name)"
+          email="$(gh api "$GIT/commits/$source" --jq .author.email)"
+          # scripts/buildStamp.ts reads the commit from this message.
+          parents=()
+          if [ -n "$live" ]; then parents+=(-f "parents[]=$live"); fi
+          parents+=(-f "parents[]=$source")
+          commit="$(gh api "$GIT/commits" -f message="Live: ${source:0:7}" -f tree="$tree" \
+            -f "author[name]=$name" -f "author[email]=$email" "${parents[@]}" --jq .sha)"
+          if [ -n "$live" ]; then
+            gh api -X PATCH "$GIT/refs/heads/production" -f sha="$commit" > /dev/null
+          else
+            gh api "$GIT/refs" -f ref=refs/heads/production -f sha="$commit" > /dev/null
+          fi
+          echo "production now has the files of $source" >> "$GITHUB_STEP_SUMMARY"

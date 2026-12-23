@@ -2,8 +2,7 @@
  * Shared styled-components for career stats tables.
  * Used by CareerStatsPage and PlayerCareerPage.
  */
-import { mq } from "@shared/utils/mediaQueries";
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 
 /** Row of tab buttons. */
 export const TabBar = styled.div`
@@ -48,22 +47,11 @@ export const TableWrapper = styled.div`
   -webkit-overflow-scrolling: touch;
 `;
 
-/** Full-width stats table. A $compact one gets as narrow as its numbers, to fit on a phone. */
-export const StatsTable = styled.table<{ $compact?: boolean }>`
+/** Full-width stats table. */
+export const StatsTable = styled.table`
   width: 100%;
   border-collapse: collapse;
-  min-width: ${({ $compact }) => ($compact ? 0 : "600px")};
-
-  ${({ $compact, theme }) =>
-    $compact &&
-    css`
-      ${mq.mobile} {
-        th,
-        td {
-          padding-inline: ${theme.spacing.xxs};
-        }
-      }
-    `}
+  min-width: 600px;
 `;
 
 /** Table header cell. */
@@ -97,7 +85,7 @@ export const EmptyState = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.md};
 `;
 
-/** Highlighted totals row (used by PlayerCareerPage). */
+/** Highlighted totals row (used by the league box score). */
 export const TotalsRow = styled.tr`
   background: ${({ theme }) => theme.colors.bgSurface};
 
@@ -126,7 +114,7 @@ export const PlayerLink = styled.button`
   font-size: ${({ theme }) => theme.fontSizes.base};
   font-family: inherit;
   cursor: pointer;
-  padding: 0;
+  padding: ${({ theme }) => theme.spacing.s6} 0;
   text-align: left;
 
   &:hover {
@@ -139,4 +127,35 @@ export const PlayerLink = styled.button`
     outline-offset: 2px;
     border-radius: ${({ theme }) => theme.radii.xxs};
   }
+`;
+
+/** Shows the rest of a list, or hides it again. */
+export const MoreButton = styled.button`
+  display: block;
+  width: 100%;
+  min-height: ${({ theme }) => theme.sizes.btnLg};
+  margin-top: ${({ theme }) => theme.spacing.sm};
+  background: transparent;
+  color: ${({ theme }) => theme.colors.textLink};
+  border: 1px solid ${({ theme }) => theme.colors.borderForm};
+  border-radius: ${({ theme }) => theme.radii.md};
+  font: inherit;
+  font-size: ${({ theme }) => theme.fontSizes.base};
+  cursor: pointer;
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.bgSurface};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: 2px;
+  }
+`;
+
+/** Says in words which games the numbers are of. */
+export const GamesStatus = styled.p`
+  margin: 0 0 ${({ theme }) => theme.spacing.md};
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: ${({ theme }) => theme.fontSizes.base};
 `;

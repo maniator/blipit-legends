@@ -4,12 +4,18 @@
  * Extracted from pitcherGameStats.ts so each module stays under the ~200-line target.
  *
  * Rules summary:
- *  SAVE (SV)         — finishing relief pitcher (i !== 0) on the winning team, ≥ 3 outs pitched,
- *                       entered with lead ≤ 3 runs, did not blow the lead.
+ *  SAVE (SV)         — finishing relief pitcher (i !== 0) on the winning team who isn't the winning
+ *                       pitcher, did not blow the lead, and either entered with a lead ≤ 3 runs
+ *                       and got ≥ 3 outs, or entered with the tying run on base, at bat or on
+ *                       deck, or pitched three innings.
  *  HOLD (HLD)        — non-closing relief pitcher (i !== 0, i !== finisher) on the winning team,
- *                       entered with lead ≤ 3 runs, ≥ 1 out pitched, left lead intact.
+ *                       who isn't the winning pitcher, entered in a save situation, ≥ 1 out
+ *                       pitched, left lead intact.
  *  BLOWN SAVE (BS)   — any relief pitcher who entered in a save situation and allowed the tying
  *                       or go-ahead run.  0-out appearances are still eligible for BS.
+ *
+ * The tying run and the three innings count only where the log says how many runners were on base
+ * (`runnersOnEntry`), and the winning pitcher only where it is known who that is.
  */
 
 import type { PitcherOuting } from "./types";
@@ -23,11 +29,13 @@ export type SaveHoldBSResult = Record<string, { saves: number; holds: number; bl
  * @param entries  - Pitcher log entries for ONE team (the pitching team).
  * @param teamWon  - Whether this team won the game.
  * @param teamIdx  - 0 = away team's pitchers, 1 = home team's pitchers.
+ * @param winnerId - The winning pitcher, who gets neither a save nor a hold.
  */
 export function computeSaveHoldBS(
   entries: PitcherOuting[],
   teamWon: boolean,
   teamIdx: 0 | 1,
+  winnerId?: string,
 ): SaveHoldBSResult {
   const result: SaveHoldBSResult = {};
 
@@ -59,33 +67,39 @@ export function computeSaveHoldBS(
     const oppScoreOnEntry = teamIdx === 0 ? homeOnEntry : awayOnEntry;
     const leadOnEntry = teamScoreOnEntry - oppScoreOnEntry;
 
-    // Was this a save situation? Lead ≤ 3 (and team was leading).
-    const isSaveSituation = leadOnEntry > 0 && leadOnEntry <= 3;
+    const { runnersOnEntry } = entry;
+    // The tying run on base, at bat or on deck.
+    const isTyingRunNear = runnersOnEntry !== undefined && leadOnEntry - runnersOnEntry <= 2;
+    const isLongFinish =
+      runnersOnEntry !== undefined && i === finisherIdx && entry.outsPitched >= 9;
+    const isSaveSituation = leadOnEntry > 0 && (leadOnEntry <= 3 || isTyingRunNear || isLongFinish);
 
     if (!isSaveSituation) continue;
 
     // Did this pitcher blow the save? (give up tying/go-ahead run while pitching)
-    // Simplified: runsAllowed >= leadOnEntry means opponent caught up.
-    const blew = entry.runsAllowed >= leadOnEntry;
+    // Where that wasn't written down, enough runs to catch up count. That is wrong when the
+    // pitcher's own team scored in the meantime.
+    const blew = entry.gaveUpLead ?? entry.runsAllowed >= leadOnEntry;
 
     if (blew) {
-      r.blownSaves++;
+      // A long finish is no save situation until it is over.
+      if (leadOnEntry <= 3 || isTyingRunNear) r.blownSaves++;
       // A blown-save pitcher cannot also get a hold.
       continue;
     }
 
-    // SV and HLD require at least 1 out recorded.
-    if (entry.outsPitched === 0) continue;
+    // SV and HLD require at least 1 out recorded, by somebody else than the winner.
+    if (entry.outsPitched === 0 || entry.pitcherId === winnerId) continue;
 
     // Pitcher held the lead — check for Save vs Hold.
     // The finishing pitcher can only receive a Save (never a Hold).
     // The starter (i === 0) never receives a Save or Hold — only relief pitchers qualify.
     if (i === finisherIdx && teamWon && i !== 0) {
       // Relief finishing pitcher of the winning team in a save situation.
-      if (entry.outsPitched >= 3) {
+      if (entry.outsPitched >= 3 || isTyingRunNear) {
         r.saves++;
       }
-      // Finisher with < 3 outs: no save, no hold.
+      // Finisher with < 3 outs and the tying run far away: no save, no hold.
     } else if (i !== finisherIdx && i !== 0 && teamWon) {
       // Relief pitcher (not the starter, not the finisher) who preserved a lead for the winning team.
       r.holds++;

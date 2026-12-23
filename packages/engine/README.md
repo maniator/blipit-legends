@@ -84,15 +84,15 @@ Where the app stores these games is in the [persistence page](../../docs/rxdb-pe
 
 Each folder in `src/` may use only the ones below it:
 
-| Folder                 | What it holds                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `save`                 | Stores and reopens a game. ESLint doesn't check its place                                                          |
-| `steps`                | What happens when: `advance`, questions, orders, one pitch, one play                                               |
-| `brains` and `referee` | What players and managers try, and what the rules say happened. Neither may use the other, and brains have no dice |
-| `physics`              | The flight of the ball, running, throwing, the swing, the umpire's eye                                             |
-| `people`, `random`     | What ratings mean on the field; numbers looked up by seed and purpose. Neither uses the other                      |
-| `math`                 | Sines, roots, and logs that come out the same everywhere                                                           |
-| `contract`             | The shared types. Start here: `game.ts`, `seats.ts`, `events.ts`                                                   |
+| Folder                 | What it holds                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `save`                 | Stores and reopens a game. ESLint doesn't check its place                                                            |
+| `steps`                | What happens when: `advance`, questions, orders, one pitch, one play                                                 |
+| `brains` and `referee` | What players and managers try, and what the rules say happened. Neither may use the other, and brains have no dice   |
+| `physics`              | The flight of the ball, running, throwing, the swing, the umpire's eye                                               |
+| `people`, `random`     | What ratings mean on the field; numbers looked up by seed and purpose. `people` rolls only for what a pitcher throws |
+| `math`                 | Sines, roots, and logs that come out the same everywhere                                                             |
+| `contract`             | The shared types. Start here: `game.ts`, `seats.ts`, `events.ts`                                                     |
 
 `book` (the box score) uses only `contract`. `testing` is for tests and may use everything.
 
@@ -113,5 +113,7 @@ yarn packages:check                                     # every package; CI runs
 - `testSetup(seed, options)` and `testTeam(...)` make teams, and `TEAM_KINDS` has the kinds the app has.
 - `playGame(setup, script)` plays a whole game. The script can hold seats, answer questions, give orders, and save and reopen after every step.
 - `problemsIn(game, book)` lists what doesn't add up in a finished game. It should be empty.
+
+`majors.test.ts` compares whole seasons with the 2026 major leagues, from runs to pitch speeds, and `ENGINE_GAMES=1500` prints the table. The app has the same test for teams from its league generator. Run both in full before a change that can move a number is merged.
 
 `rates.test.ts` compares many games with the major leagues, so a change to a number in `physics`, `people`, or `brains` can fail there. Measure with more games before moving a range.

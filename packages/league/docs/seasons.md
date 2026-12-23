@@ -58,7 +58,7 @@ After each game, `computePitcherFatigueUpdates` works out how rested every pitch
 
 - Pitching sets the days of rest back to 0. Each game without pitching adds one, and the rest comes back along a curve: about four days for a starter, three for a reliever.
 - A reliever who pitches again without a day off drops to a low floor.
-- A pitcher marked as both starter and reliever counts as a starter. One without a role counts as a reliever.
+- `resolveRole` says who takes turns starting: every pitcher marked as a starter. Where that is fewer than five, those marked as both fill it up, then the others, in roster order. A staff of fewer than seven keeps two for relief, as long as two take turns. Everybody else counts as a reliever.
 
 `selectPitchers` picks who pitches next: the rested starter with the fewest starts, then by roster order. If no starter is rested enough, the most rested one goes. It also names the most rested reliever, or none.
 
@@ -66,7 +66,19 @@ The curves and limits are in `pitcherFatigueConstants.ts`.
 
 ## One season after another
 
-Seasons of the same league share a line (`seasonLine.ts`): the ID of the first season, and a number. `nextInLine` says which finished season comes before the next one. An abandoned season doesn't use up its number. `withRemappedLine` keeps the line together when a copy is imported under new IDs.
+Seasons of the same league share a line (`seasonLine.ts`): the ID of the first season, and a number. `nextInLine` says which finished season comes before the next one. An abandoned season doesn't use up its number, and `isRestart` says that the next one takes the number of such a season. `withRemappedLine` keeps the line together when a copy is imported under new IDs.
+
+## One league per team at a time
+
+Several seasons can be active at once, but a team plays in only one of them. `seasonByPlayingTeam` (`playingTeams.ts`) maps each team that is taken to the active season it plays in. A team is free again once that season is complete or abandoned.
+
+## A team's games
+
+`teamGames` lists every game of one team across all seasons, each once, and says what it was for: a season, its playoffs, or an exhibition. League games come from the schedule, so forfeits count, though they have no stat lines. Three things need care:
+
+- Before 2026-12-22 a watched league game was saved under an ID of its own. It is matched to the schedule by its seed and score.
+- A season that was imported twice is there twice. Its copy only adds games that the original doesn't have.
+- A league game whose season isn't stored any more keeps its kind, without a season. One that was watched before 2026-12-22 can't be told from an exhibition then.
 
 ## Looking back
 

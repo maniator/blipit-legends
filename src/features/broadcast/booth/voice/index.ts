@@ -1,3 +1,4 @@
+import { track } from "@feat/broadcast/analytics/events";
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "@feat/broadcast/booth/types";
 
 import { createRecordedVoice } from "../recorded/engine";
@@ -62,12 +63,13 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     onKindChange?.("recorded", "");
   };
 
-  const demote = (reason: string, hopeless = false) => {
+  const demote = (reason: string, hopeless?: boolean) => {
     if (!studio) return;
     const old = studio;
     studio = null;
     onStudio = false;
     if (hopeless) rememberSlowDevice();
+    track("broadcast_voices_failed", { reason: hopeless === undefined ? "broken" : "slow" });
     onKindChange?.(kindNow(), reason);
     old.dispose();
   };

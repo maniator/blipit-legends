@@ -1,7 +1,6 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { HOME, RUBBER } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
-import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { FaceCue, Mood } from "@blipit/scene3d/renderer/types";
 import { cosmeticFor, styleOf } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
@@ -11,6 +10,8 @@ import type { BattedResult, PlayEvent } from "@feat/gameplay/context/playEvents"
 
 import { deliveryOf } from "./delivery";
 import { mouthFor } from "./mouths";
+import type { PlunkReaction } from "./plunkReaction";
+import { GOES_DOWN, isPlunkReaction } from "./plunkReaction";
 import { weariness } from "./weariness";
 
 /**
@@ -122,9 +123,16 @@ const reaction = (
   return { feeling, felt, fresh, strength: clamp(felt) * joy };
 };
 
-const PLUNKED: ReadonlySet<MotionName> = new Set(["bat_plunked_high", "bat_plunked_low"]);
 /** Seconds a pitch that got someone keeps hurting. */
 const SORE = 2.6;
+/** Seconds until something else shows on the faces of those who won't let it. */
+const HIDES_IT: Partial<Record<PlunkReaction, { after: number; mood: Mood }>> = {
+  bat_plunked_tough: { after: 0.7, mood: "focused" },
+  bat_plunked_stare: { after: 0.75, mood: "annoyed" },
+  bat_plunked_fired: { after: 0.6, mood: "shouting" },
+};
+/** They have had their say, and go to first as if nothing had been. */
+const OVER_IT: ReadonlySet<PlunkReaction> = new Set(["bat_plunked_tough", "bat_plunked_fired"]);
 /** The hitter a pitch got: it hurts, and then it rankles, first base or not. */
 const soreness = (
   { event, duration }: PlayScript,
@@ -132,11 +140,17 @@ const soreness = (
   time: number,
 ): { mood: Mood; intensity: number } | null => {
   if (track.role !== "batter" || event.kind !== "pitch") return null;
-  const blow = track.segments.find(({ motion }) => PLUNKED.has(motion));
-  if (!blow) return null;
+  const blow = track.segments.find(({ motion }) => isPlunkReaction(motion));
+  if (!blow || !isPlunkReaction(blow.motion)) return null;
   const since = time - blow.t0 + blow.offset - getMotionInfo(blow.motion).markers.contact!;
   if (since < 0) return null;
-  if (since < SORE) return { mood: "hurt", intensity: 1 - 0.6 * clamp((since - 1) / (SORE - 1)) };
+  const hides = HIDES_IT[blow.motion];
+  // Whoever is down is so until they are up.
+  const sore = GOES_DOWN.has(blow.motion) ? since + blow.t1 - time - 0.8 : SORE;
+  if (hides && since > hides.after && since < sore) return { mood: hides.mood, intensity: 0.8 };
+  if (since < sore) return { mood: "hurt", intensity: 1 - 0.6 * clamp((since - 1) / (sore - 1)) };
+  // Winning the game that way makes up for it.
+  if (event.endsGame || OVER_IT.has(blow.motion)) return null;
   return { mood: "annoyed", intensity: 0.5 * clamp((duration - time) / 3) };
 };
 

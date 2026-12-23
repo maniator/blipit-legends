@@ -327,7 +327,7 @@ const isValid = (question: Question, value: unknown): boolean => {
     if (question.kind === "pitch")
       return (
         "kind" in value &&
-        oneOf("fastball", "curveball", "slider", "changeup")(value.kind) &&
+        oneOf(...question.context.kinds)(value.kind) &&
         "target" in value &&
         isSpot(value.target)
       );

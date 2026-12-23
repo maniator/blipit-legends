@@ -24,6 +24,19 @@ const defaultProps = {
 };
 
 describe("SubstitutionPanel", () => {
+  it.each([
+    [{ condition: 1 }, "Reliever, fresh"],
+    [{ condition: 1, startsSoon: true }, "Reliever, fresh, starts soon"],
+    [{ condition: 0.4 }, "Reliever, tired"],
+    [{ condition: 0.2 }, "Reliever, spent"],
+    [{}, "Reliever"],
+  ])("says how rested a reliever is before a league game (%o)", (rest, label) => {
+    const rp1 = { nickname: "Reliever", ...rest };
+    const playerOverrides = { ...defaultProps.playerOverrides, rp1 };
+    render(<SubstitutionPanel {...defaultProps} playerOverrides={playerOverrides} />);
+    expect(screen.getByRole("option", { name: label })).toBeInTheDocument();
+  });
+
   it("renders the panel with team name in the title", () => {
     render(<SubstitutionPanel {...defaultProps} />);
     expect(screen.getByTestId("substitution-panel")).toBeInTheDocument();

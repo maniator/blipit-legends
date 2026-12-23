@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { LONGEST_SEASON } from "../stats";
 import { generateSchedule } from "./generateSchedule";
 import { findSeasonFormat, getTotalGameDays, SEASON_FORMATS } from "./presets";
 import { CURRENT_RULESET_VERSION } from "./rulesetVersion";
@@ -50,6 +51,10 @@ describe("season formats", () => {
 
   it("offers sixteen teams 60 games", () => {
     expect(findSeasonFormat("standard", "standard")).toMatchObject({ teams: 16, gamesPerTeam: 60 });
+  });
+
+  it("asks career leaders for no more than the longest season", () => {
+    expect(LONGEST_SEASON).toBe(Math.max(...SEASON_FORMATS.map((f) => f.gamesPerTeam)));
   });
 
   it("refuses divisions that don't fit the season", () => {

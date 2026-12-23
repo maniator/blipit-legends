@@ -10,6 +10,7 @@ import type {
   SwingAnswer,
 } from "../contract";
 import { exp } from "../math";
+import type { Arsenal, Weapon } from "../people";
 
 /*
  * What the pitcher throws and what the batter swings at. Tables run by balls, then strikes.
@@ -35,6 +36,8 @@ export interface PitcherView extends Count {
   throws: Hand;
   bats: Hand;
   ratings: Ratings;
+  /** What this pitcher knows how to throw. */
+  arsenal: Arsenal;
   /** What this batter has seen from this pitcher so far. */
   thrown: readonly SeenPitch[];
 }
@@ -45,10 +48,16 @@ const FASTBALLS: ByCount = [
   [0.74, 0.62, 0.48],
   [0.95, 0.8, 0.64],
 ];
-/** How the other pitches are shared out, to a batter on the same side and on the other. */
-const OTHERS = {
-  same: { slider: 0.64, curveball: 0.24, changeup: 0.12 },
-  opposite: { slider: 0.33, curveball: 0.27, changeup: 0.4 },
+/** How well each pitch suits a batter on the pitcher's own side, and one on the other. */
+const SUITS: Record<"same" | "opposite", Record<PitchKind, number>> = {
+  same: {
+    ...{ fastball: 1, sinker: 1.75, cutter: 0.9 },
+    ...{ slider: 0.64, curveball: 0.33, changeup: 0.17, splitter: 0.22 },
+  },
+  opposite: {
+    ...{ fastball: 1.1, sinker: 0.8, cutter: 1.1 },
+    ...{ slider: 0.33, curveball: 0.34, changeup: 0.47, splitter: 0.32 },
+  },
 };
 /** Share of pitches aimed just off the zone, to be chased. */
 const CHASES: ByCount = [
@@ -65,16 +74,19 @@ const WASTES: ByCount = [
   [0, 0, 0],
 ];
 
-const chooseKind = ({ throws, bats, ratings, thrown, ...count }: PitcherView, mood: number) => {
+const chooseKind = (
+  { throws, bats, ratings, arsenal, thrown, ...count }: PitcherView,
+  mood: number,
+): PitchKind => {
   const last = thrown[thrown.length - 1];
-  const others = OTHERS[throws === bats ? "same" : "opposite"];
+  const suits = SUITS[throws === bats ? "same" : "opposite"];
   const hard = at(FASTBALLS, count) + ratings.velocity * 0.003;
-  const weights: [PitchKind, number][] = [
-    ["fastball", hard],
-    ["slider", others.slider * (1 - hard)],
-    ["curveball", others.curveball * (1 - hard)],
-    ["changeup", others.changeup * (1 - hard)],
-  ];
+  const shareOut = (weapons: readonly Weapon[], whole: number): [PitchKind, number][] => {
+    const wants = weapons.map(({ kind, share }) => share * suits[kind]);
+    const all = wants.reduce((sum, want) => sum + want, 0);
+    return weapons.map(({ kind }, i) => [kind, (whole * wants[i]!) / all]);
+  };
+  const weights = [...shareOut(arsenal.hard, hard), ...shareOut(arsenal.soft, 1 - hard)];
   // What just fooled him is worth another look. Otherwise, show him something else.
   for (const weight of weights)
     if (weight[0] === last?.kind) weight[1] *= last.call === "swingingStrike" ? 1.3 : 0.75;
@@ -83,8 +95,11 @@ const chooseKind = ({ throws, bats, ratings, thrown, ...count }: PitcherView, mo
     left -= weight;
     if (left < 0) return kind;
   }
-  return "fastball";
+  return weights[0]![0];
 };
+
+/** The pitches that are thrown hard. The rest live off looking like them. */
+const HARD: readonly PitchKind[] = ["fastball", "sinker", "cutter"];
 
 /** What the pitcher throws next, and where to. */
 export const pitcherBrain = (view: PitcherView, mood: PitchMood): PitchPlan => {
@@ -93,35 +108,39 @@ export const pitcherBrain = (view: PitcherView, mood: PitchMood): PitchPlan => {
   const kind = chooseKind(view, mood.kind);
   const away = bats === "R" ? 1 : -1;
   const glove = throws === "R" ? 1 : -1;
-  const isHard = kind === "fastball";
-  // A fastball works both sides, away more often. A breaking ball leaves toward the glove, a
-  // changeup toward the arm.
-  const home = isHard ? away : kind === "changeup" ? -glove : glove;
+  const isHard = HARD.includes(kind);
+  // Only a straight fastball beats anyone up high.
+  const rises = kind === "fastball";
+  // A fastball works both sides, away more often. Breaking balls and cutters leave toward the
+  // glove, the others toward the arm.
+  const home = rises ? away : ["sinker", "changeup", "splitter"].includes(kind) ? -glove : glove;
   // The other side from last time, more often than not.
-  const stays = (isHard ? 0.6 : 0.75) - (last && last.x * home > 0.3 ? 0.15 : 0);
+  const stays = (rises ? 0.6 : 0.75) - (last && last.x * home > 0.3 ? 0.15 : 0);
   const side = mood.side < stays ? home : -home;
   const waste = at(WASTES, view);
   const chase = at(CHASES, view);
   const target: PlateSpot = { x: 0, y: 0 };
   if (mood.plan < waste) {
     target.x = side * 0.9;
-    target.y = isHard ? 2 : -2.1;
+    target.y = rises ? 2 : -2.1;
   } else if (mood.plan < waste + chase) {
-    if (isHard && mood.height < 0.5) {
+    if (rises && mood.height < 0.5) {
       target.x = away * 1.3;
       target.y = mood.height * 2 - 0.6;
     } else {
       target.x = side * 0.7;
-      target.y = isHard ? 1.3 : -1.35;
+      target.y = rises ? 1.3 : -1.35;
     }
   } else {
     const edge = view.balls === 3 && view.strikes < 2 ? 0.58 : 0.66;
     // Up after a low one, down after a high one.
     const lift = last ? (last.y > 0.3 ? -0.2 : last.y < -0.3 ? 0.2 : 0) : 0;
     target.x = side * edge;
-    target.y = isHard
+    target.y = rises
       ? (mood.height * 2 - 1) * edge + lift
-      : (-0.15 - 0.85 * mood.height) * edge + lift / 2;
+      : isHard
+        ? (0.55 - 1.55 * mood.height) * edge + lift
+        : (-0.15 - 0.85 * mood.height) * edge + lift / 2;
   }
   return { kind, target };
 };
