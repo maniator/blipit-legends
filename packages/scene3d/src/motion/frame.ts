@@ -19,7 +19,7 @@ import {
   solveTorso,
   type TorsoFrame,
 } from "./solver";
-import type { BodyPose } from "./types";
+import type { BodyPose, Fingers } from "./types";
 import {
   add,
   addScaled,
@@ -73,6 +73,8 @@ export interface Frame {
   footR: FootGoal;
   gripL: number;
   gripR: number;
+  /** Fingers of the right hand held out on their own. */
+  fingersR?: Fingers;
   bat: BatGoal | null;
 }
 
@@ -273,6 +275,7 @@ export const finishFrame = (frame: Frame): BodyPose => {
     }),
     gripL: frame.gripL,
     gripR: frame.gripR,
+    ...(frame.fingersR && { fingers: [[0, 0, 0, 0], frame.fingersR] as const }),
     batDir,
   };
 };

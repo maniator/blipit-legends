@@ -244,7 +244,7 @@ export const solvePose: SolvePose = (pose, rest) => {
     const toe = toeAngle(leg.end, foot, pitch, rest, side);
     rotations[`ball_${side}`] = toe === 0 ? IDENTITY : axisAngle([1, 0, 0], toe);
   }
-  return { pelvisPosition: pose.pelvis, rotations };
+  return { pelvisPosition: pose.pelvis, rotations, fingers: pose.fingers };
 };
 
 export type JointPositions = Record<BoneName, Vec3>;

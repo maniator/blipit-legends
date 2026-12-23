@@ -5,7 +5,7 @@ import { recordedSway } from "./recorded/people";
 import { REST_SKELETON, type Side } from "./skeleton";
 import { solveTorso } from "./solver";
 import { buildTrack, type Keys, sampleTrack, type Track } from "./tracks";
-import type { MotionInfo } from "./types";
+import type { Fingers, MotionInfo } from "./types";
 import { clamp, DEG, lerp } from "./vec";
 
 /** A wrist pinned to a point of the actor's frame at its key, such as a hand on a knee. */
@@ -48,6 +48,8 @@ export interface Clip extends MotionInfo {
   footR: Keys;
   gripL?: Keys;
   gripR?: Keys;
+  /** How straight index, middle, ring and little finger of the right hand are held out. */
+  fingersR?: Keys;
   /** `[t, grip xyz, direction xyz, spread?]`, actor frame. */
   bat?: Keys;
   /** `[t, bottom, top]`: how far each hand follows the bat. */
@@ -59,7 +61,7 @@ export interface Clip extends MotionInfo {
   sway?: { take: number; size: number };
 }
 
-type TrackName = WaveChannel | "armL" | "armR" | "gripL" | "gripR" | "onBat";
+type TrackName = WaveChannel | "armL" | "armR" | "gripL" | "gripR" | "fingersR" | "onBat";
 const KEYED = [
   "pelvis",
   "hips",
@@ -71,6 +73,7 @@ const KEYED = [
   "footR",
   "gripL",
   "gripR",
+  "fingersR",
   "bat",
   "onBat",
 ] as const;
@@ -105,6 +108,7 @@ export const compileClip = <C extends Clip>(clip: C): CompiledClip<C> => {
   };
   if (clip.gripL) tracks.gripL = buildTrack(clip.gripL);
   if (clip.gripR) tracks.gripR = buildTrack(clip.gripR);
+  if (clip.fingersR) tracks.fingersR = buildTrack(clip.fingersR);
   if (clip.bat) tracks.bat = buildTrack(pad(clip.bat, 8, HANDLE_SPREAD));
   if (clip.onBat) tracks.onBat = buildTrack(clip.onBat);
   const armTrack = (side: Side, keys: readonly ArmKey[]): Track =>
@@ -182,6 +186,7 @@ export const sampleClip = ({ clip, tracks }: CompiledClip, time: number): Frame 
     footR: foot(channels.footR as number[]),
     gripL: tracks.gripL ? read("gripL")[0] : 0.35,
     gripR: tracks.gripR ? read("gripR")[0] : 0.35,
+    ...(tracks.fingersR && { fingersR: read("fingersR") as unknown as Fingers }),
     bat: bat
       ? {
           grip: vec(bat),

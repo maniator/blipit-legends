@@ -30,6 +30,12 @@ const mirrorName = (name: string) => name.replace(/_([lr])$/, (_, s) => (s === "
 /** Skin indices after reflecting a left-hand part to the right side. */
 export const MIRRORED_BONES = RIG_BONES.map((name) => RIG_BONES.indexOf(mirrorName(name)));
 
+const direction = (from: string, to: string): Vector3 => {
+  const a = position(from);
+  const b = position(to);
+  return new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+};
+
 /** Direction from a joint to the next one along the limb, in the bind pose. */
 const limbAxis = (driver: string): Vector3 => {
   const side = driver.slice(-2);
@@ -37,9 +43,7 @@ const limbAxis = (driver: string): Vector3 => {
   const stem = driver.slice(0, -2);
   const [from, to] =
     stem === "hand" ? [`lowerarm${side}`, driver] : [driver, `${next[stem] ?? stem}${side}`];
-  const a = position(from);
-  const b = position(to);
-  return new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+  return direction(from, to);
 };
 
 const IDENTITY = new Quaternion();
@@ -65,6 +69,10 @@ interface Helper {
 /** How one finger joint is turned when the hand hangs loose, makes a fist, or holds a bat or a ball. */
 interface FingerJoint {
   side: "l" | "r";
+  /** Which finger, as `Fingers` counts them; -1 for the thumb. */
+  nth: number;
+  /** Held out, for its share in the spread of the fingers. */
+  straight: Quaternion;
   loose: Quaternion;
   fist: Quaternion;
   /** Around a handle, for each of the angles in `LEANS`. */
@@ -92,10 +100,28 @@ const LEANS: readonly number[] = rig.leans;
 
 const quaternion = (values: readonly number[]): Quaternion => new Quaternion().fromArray(values);
 
+const FINGERS = ["index", "middle", "ring", "pinky"];
+/** How far a finger held out goes from loose to flat. */
+const STRAIGHT = 0.9;
+/** Degrees that each finger held out points away from the middle of the hand. */
+const SPREAD = [9, 0, -8, -18];
+
+/** Fingers are spread at the knuckles, about a line through the palm. */
+const spreadOf = (name: string, nth: number): Quaternion => {
+  const side = name.slice(-1);
+  if (nth < 0 || !name.includes("_1_")) return new Quaternion();
+  const out = direction(`middle_1_${side}`, `middle_2_${side}`);
+  const across = direction(`pinky_1_${side}`, `index_1_${side}`);
+  const palm = out.cross(across).normalize();
+  return new Quaternion().setFromAxisAngle(palm, SPREAD[nth] * DEGREES);
+};
+
 const fingerJoint = (helper: (typeof rig.helpers)[number]): FingerJoint | null =>
   "held" in helper
     ? {
         side: helper.name.endsWith("_l") ? "l" : "r",
+        nth: FINGERS.indexOf(helper.name.split("_")[0]),
+        straight: spreadOf(helper.name, FINGERS.indexOf(helper.name.split("_")[0])),
         loose: quaternion(helper.loose!),
         fist: quaternion(helper.fist!),
         held: helper.held!.map(quaternion),
@@ -188,6 +214,8 @@ export class CharacterRig {
         if (grip < LOOSE) bone.quaternion.identity().slerp(finger.loose, grip / LOOSE);
         else
           bone.quaternion.slerpQuaternions(finger.loose, finger.fist, (grip - LOOSE) / (1 - LOOSE));
+        const out = pose.fingers?.[finger.side === "l" ? 0 : 1][finger.nth] ?? 0;
+        if (out > 0) bone.quaternion.slerp(finger.straight, out * STRAIGHT);
       } else if (mode === "swing") {
         // Leave the limb's own roll out, or hips and shoulders wring like a towel.
         twistAbout(q, axis, twist).invert();

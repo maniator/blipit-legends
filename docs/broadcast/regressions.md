@@ -64,6 +64,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Knee flies out to the side at the bag                   | `regressions/running`                                |
 | Runner sets off faster when a liner will be caught      | `timeline/catches`                                   |
 | Two infielders on one spot behind second                | `timeline/catches`                                   |
+| Catcher gives no signs                                  | `timeline/catcherSigns`                              |
 | A second elbow as the batter drops the bat              | `regressions/arms`                                   |
 | Arms flung straight at full speed                       | `regressions/arms`                                   |
 | Leg breaks at a bag                                     | `timeline/limbs`                                     |

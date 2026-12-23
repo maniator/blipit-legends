@@ -52,7 +52,8 @@ export const postCoaches = (
 
     if (base === "third" && contactAt !== null && event.kind === "pitch") {
       const running = event.moves.filter(({ from, to }) => from !== to && from !== 2);
-      if (event.result === "homerun") coach.play("celebrate", draft.revealAt + 0.4, "stand", 3);
+      if (event.result === "homerun")
+        coach.play("celebrate", draft.revealAt + 0.4, "stand", { longest: 3 });
       else if (running.some(({ to }) => to === "home"))
         coach.play("coach_wave", contactAt + READS_IT);
       else if (running.some(({ to }) => to === 2))

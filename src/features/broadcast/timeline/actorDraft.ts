@@ -293,6 +293,11 @@ export class ActorDraft {
     return getMotionInfo(motion, this.params(motion)).duration;
   }
 
+  /** Seconds from the start of a motion to one of its markers. */
+  markerOf(motion: MotionName, marker: MotionMarker): number {
+    return getMotionInfo(motion, this.params(motion)).markers[marker] ?? 0;
+  }
+
   /** Small things people do while they wait, from `from` until `until`, then the resting pose. */
   idle(kind: IdleKind, seed: string, { from, until }: { from: number; until: number }): void {
     const [first] = this.track.segments.filter((s) => s.t0 <= from).slice(-1);
@@ -330,10 +335,17 @@ export class ActorDraft {
   }
 
   /** Plays a motion once, or its first `longest` seconds. Returns when it ends. */
-  play(motion: MotionName, t: number, then: MotionName = "stand", longest = Infinity): number {
-    const end = t + Math.min(longest, this.lasts(motion));
+  play(
+    motion: MotionName,
+    t: number,
+    then: MotionName = "stand",
+    { longest = Infinity, ...more }: { longest?: number } & Partial<MotionParams> = {},
+  ): number {
+    const { duration } = getMotionInfo(motion, { ...this.params(motion), ...more });
+    const end = t + Math.min(longest, duration);
     this.interrupt(t);
     this.push(motion, t, end, 0);
+    this.adjust(more);
     this.finish(motion, { t0: t, end }, then);
     return end;
   }

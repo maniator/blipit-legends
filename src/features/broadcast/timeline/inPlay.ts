@@ -687,7 +687,9 @@ export const playBall = (
     const { score } = event.after;
     const lost = event.endsGame && score[event.battingTeam] < score[1 - event.battingTeam];
     const sinks = lost && pacing !== "fast";
-    const goes = sinks ? batter.play("dejected", stop + 0.4, "stand", 2.6) : stop + 0.4;
+    const goes = sinks
+      ? batter.play("dejected", stop + 0.4, "stand", { longest: 2.6 })
+      : stop + 0.4;
     headIn(draft, "batter", { t: goes, team: event.battingTeam });
     const { at } = plan.fielded!;
     callCatch(draft, plan.fielder, {

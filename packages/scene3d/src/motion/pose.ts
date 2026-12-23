@@ -1,5 +1,5 @@
 import type { Vec3 } from "../field/geometry";
-import type { BodyPose } from "./types";
+import type { BodyPose, Fingers } from "./types";
 import {
   clamp,
   fromYawPitchRoll,
@@ -35,6 +35,7 @@ export const mirrorPose = (p: BodyPose): BodyPose => ({
   footRotL: [-p.footRotR[0], p.footRotR[1]],
   footRotR: [-p.footRotL[0], p.footRotL[1]],
   footLoose: p.footLoose && [p.footLoose[1], p.footLoose[0]],
+  fingers: p.fingers && [p.fingers[1], p.fingers[0]],
   gripL: p.gripR,
   gripR: p.gripL,
   batDir: p.batDir && mirrorVec(p.batDir),
@@ -51,6 +52,16 @@ export const mixLoose = (a: BodyPose, b: BodyPose, w: number): BodyPose["footLoo
   if (!a.footLoose && !b.footLoose) return undefined;
   const [[al, ar], [bl, br]] = [a.footLoose ?? [0, 0], b.footLoose ?? [0, 0]];
   return [lerp(al, bl, w), lerp(ar, br, w)];
+};
+
+const CLOSED: Fingers = [0, 0, 0, 0];
+/** Fingers held out between two poses. */
+export const mixFingers = (a: BodyPose, b: BodyPose, w: number): BodyPose["fingers"] => {
+  if (!a.fingers && !b.fingers) return undefined;
+  const [from, to] = [a.fingers ?? [CLOSED, CLOSED], b.fingers ?? [CLOSED, CLOSED]];
+  const hand = (side: 0 | 1): Fingers =>
+    from[side].map((v, i) => lerp(v, to[side][i], w)) as unknown as Fingers;
+  return [hand(0), hand(1)];
 };
 
 /** Crossfade between two poses that are expressed in the same frame. */
@@ -84,6 +95,7 @@ export const blendPoses = (a: BodyPose, b: BodyPose, weight: number): BodyPose =
     footRotL: [angle(a.footRotL[0], b.footRotL[0], w), lerp(a.footRotL[1], b.footRotL[1], w)],
     footRotR: [angle(a.footRotR[0], b.footRotR[0], w), lerp(a.footRotR[1], b.footRotR[1], w)],
     footLoose: mixLoose(a, b, w),
+    fingers: mixFingers(a, b, w),
     gripL: lerp(a.gripL, b.gripL, w),
     gripR: lerp(a.gripR, b.gripR, w),
     batDir: a.batDir && b.batDir ? aim(a.batDir, b.batDir, w) : w < 0.5 ? a.batDir : b.batDir,

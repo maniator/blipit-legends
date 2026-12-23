@@ -10,11 +10,14 @@ import {
   flightThrough,
 } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { toLocal } from "@blipit/scene3d/timeline/sampling";
+import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
 import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
 import type { Assembly } from "./assemble";
+import { giveSigns, ROW } from "./catcherSigns";
 import {
   DAYLIGHT,
   LOWEST_BAT,
@@ -86,33 +89,42 @@ const locate = (
     : invented;
 };
 
-const SIGNING = 3.4;
+interface TakesSign {
+  set: number;
+  armed: number;
+  vary: Cosmetic;
+  event: PitchEvent | StealEvent;
+  /** The pitch that is coming. */
+  pitch: PitchType;
+}
 
 /**
  * Catcher gets down and gives signs; the pitcher leans in and agrees, or shakes one off. Tells
  * whether the catcher is taken care of until the pitcher comes set.
  */
-const takeSign = (
-  draft: ScriptDraft,
-  { set, armed, vary }: { set: number; armed: number; vary: Cosmetic },
-): boolean => {
+const takeSign = (draft: ScriptDraft, { set, armed, vary, ...coming }: TakesSign): boolean => {
   const pitcher = draft.get("P");
   // Nobody takes a sign with their back to the catcher.
   const earliest = Math.max(armed + 0.8, 1.5, pitcher.arrival);
   const fits = (sign: MotionName) => set - pitcher.lasts(sign) >= earliest;
-  // Shaking one off takes longer; without the time for it they agree at once.
-  const motion =
-    vary.chance(0.25) && fits("pitch_sign_shake") ? "pitch_sign_shake" : "pitch_sign_nod";
+  const { event, pitch } = coming;
+  const watched = Boolean(event.before.baseLayout[1]);
+  // Shaking one off takes longer; without the time for it they agree at once. With somebody on
+  // second it would show him which sign counts.
+  const shakes = vary.chance(0.25) && !watched && fits("pitch_sign_shake");
+  const motion = shakes ? "pitch_sign_shake" : "pitch_sign_nod";
   if (!fits(motion)) return false;
-  const start = set - pitcher.lasts(motion);
-  pitcher.play(motion, start, "pitch_set");
-  const catcher = draft.get("C");
-  const down = Math.max(0.5, set - SIGNING);
-  if (catcher.idleFrom > down) return false;
-  catcher.loop("catcher_crouch", down);
-  // First all the way down: a hand that sets off sooner has to turn back on the way.
-  catcher.idle("catcher", `signs:${set.toFixed(1)}`, { from: down + 0.4, until: set });
-  return true;
+  const own = cosmeticFor(`signs:${event.before.gameInstanceId ?? ""}:${event.seq}`);
+  // He hides the real sign in a row then, and gives none without the time for it.
+  const free = Math.max(earliest, draft.get("C").idleFrom + 0.7);
+  const spare = set - pitcher.lasts(motion) - free;
+  const most = Math.floor(spare / ROW.quick) + 1;
+  const row = !watched ? 1 : most < ROW.least ? 0 : Math.min(own.pick([3, 4, 4]), most);
+  const every = row > 1 ? Math.min(ROW.slow, spare / (row - 1)) : ROW.slow;
+  const reads = Math.max(0, row - 1) * every;
+  const start = set - pitcher.lasts(motion) - reads;
+  pitcher.play(motion, start, "pitch_set", { reads });
+  return giveSigns(draft, { pitch, row, every, reads, answer: motion, start, set, vary: own });
 };
 
 const turnedFrom = (a: number, b: number): number =>
@@ -145,7 +157,9 @@ export const deliver = (
     const latest = role === "P" ? set : release;
     if (turnedFrom(actor.where(t).yaw, yaw) > 0.12) actor.face(t, yaw, Math.max(0.2, latest - t));
   }
-  const signing = takeSign(draft, { set, armed: assembly.armed, vary });
+  const recorded = recordedPitchOf(event);
+  const kind = recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
+  const signing = takeSign(draft, { set, armed: assembly.armed, vary, event, pitch: kind });
   pitcher.loop("pitch_set", set);
   pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
   // Only once back from a throw to the mound: the way back takes steps.
@@ -159,8 +173,6 @@ export const deliver = (
   for (const role of ["runner_1", "runner_2", "runner_3"] as const)
     draft.actors.get(role)?.loop("runner_lead", Math.max(0, assembly.ready - 0.3));
 
-  const recorded = recordedPitchOf(event);
-  const kind = recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
   const pitch = PITCHES[kind] ?? PITCHES.fastball;
   const from = pitcher.hand("throwing", release);
   const crossing = locate(event, { batterScale: draft.get("batter").scale, vary });
