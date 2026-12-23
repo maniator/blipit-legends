@@ -1071,7 +1071,7 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
       settled: true,
     });
 
-    // So the old engine plays, whose games go into the saves.
+    // The new engine refuses these teams. The game does not start on the old engine.
     const refuse: NewEngine["start"] = () => {
       throw new Error("A lineup needs nine batters");
     };
