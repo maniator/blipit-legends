@@ -68,6 +68,8 @@ const SortablePlayerRow: React.FunctionComponent<Props> = ({
   const [statsOpen, setStatsOpen] = React.useState(() => player.name.trim() === "");
   // Stats that stop the team from being saved must not be hidden.
   const mustShowStats = !isExistingPlayer && isOverCap(player);
+  // They stay open once the total fits again, or the slider would go from under the finger.
+  if (mustShowStats && !statsOpen) setStatsOpen(true);
   const showStats = statsOpen || mustShowStats;
   const statsId = `stats-${player.id}`;
 

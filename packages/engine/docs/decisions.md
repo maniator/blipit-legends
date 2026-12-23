@@ -76,7 +76,7 @@ Averages per game for a team that keeps one strategy all game against one that s
 | Contact    | 3.2   | 7.1        | 9.0  | 1.23      | 4.7  | Slightly bigger leads, dares more  |
 | Power      | 3.7   | 9.3        | 8.2  | 1.35      | 4.6  | Slightly smaller leads, dares less |
 
-The app tells players this in a line each: `src/features/gameplay/components/StrategyPicker/strategies.ts` and the help page on Manager Mode. When `STYLE`, `TEMPER` or `RUNNING` changes, measure again and check those words.
+The app tells players in a line each what holds both here and in the engine it still uses: `src/features/gameplay/components/StrategyPicker/strategies.ts` and the help page on Manager Mode. When `STYLE`, `TEMPER` or `RUNNING` changes, measure again and check those words.
 
 ## Adding a question
 

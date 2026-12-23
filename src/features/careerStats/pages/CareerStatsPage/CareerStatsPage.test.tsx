@@ -155,7 +155,7 @@ describe("CareerStatsPage", () => {
     await waitFor(() => {
       expect(screen.getByTestId("career-stats-batting-tab")).toBeInTheDocument();
     });
-    expect(screen.getByTestId("career-stats-pitching-tab")).toBeInTheDocument();
+    expect(await screen.findByTestId("career-stats-pitching-tab")).toBeInTheDocument();
   });
 
   it("has a team selector (when a team exists)", async () => {
@@ -300,7 +300,7 @@ describe("CareerStatsPage", () => {
     ]);
 
     renderPage();
-    const pitchingTab = screen.getByTestId("career-stats-pitching-tab");
+    const pitchingTab = await screen.findByTestId("career-stats-pitching-tab");
     await user.click(pitchingTab);
     await waitFor(() => {
       expect(screen.getByText("Bob Pitcher")).toBeInTheDocument();
@@ -446,7 +446,7 @@ describe("CareerStatsPage", () => {
     ]);
 
     renderPage();
-    const pitchingTab = screen.getByTestId("career-stats-pitching-tab");
+    const pitchingTab = await screen.findByTestId("career-stats-pitching-tab");
     await user.click(pitchingTab);
     await waitFor(() => {
       expect(screen.getByText("Zero IP Pitcher")).toBeInTheDocument();
@@ -537,7 +537,7 @@ describe("CareerStatsPage", () => {
     ]);
 
     renderPage();
-    const pitchingTab = screen.getByTestId("career-stats-pitching-tab");
+    const pitchingTab = await screen.findByTestId("career-stats-pitching-tab");
     await user.click(pitchingTab);
     await waitFor(() => expect(screen.getByText("Click Pitcher")).toBeInTheDocument());
 
@@ -655,7 +655,7 @@ describe("CareerStatsPage", () => {
     ]);
 
     renderPage();
-    const pitchingTab = screen.getByTestId("career-stats-pitching-tab");
+    const pitchingTab = await screen.findByTestId("career-stats-pitching-tab");
     await user.click(pitchingTab);
     await waitFor(() => expect(screen.getByText("ZebraCloser")).toBeInTheDocument());
 
@@ -1108,7 +1108,7 @@ describe("CareerStatsPage", () => {
     ]);
 
     renderPage();
-    const pitchingTab = screen.getByTestId("career-stats-pitching-tab");
+    const pitchingTab = await screen.findByTestId("career-stats-pitching-tab");
     await user.click(pitchingTab);
     await waitFor(() => expect(screen.getByText("Alpha")).toBeInTheDocument());
 

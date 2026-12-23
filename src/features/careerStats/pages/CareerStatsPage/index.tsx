@@ -123,7 +123,9 @@ const CareerStatsPage: React.FunctionComponent = () => {
             )}
           </TeamSelectorRow>
 
-          {isBeforeFirstGame ? (
+          {dataLoading && !teamSummary ? (
+            <EmptyState role="status">Loading stats…</EmptyState>
+          ) : isBeforeFirstGame ? (
             <NoGamesYet
               title="No finished games yet"
               body="Records, leaders and player stats appear here once this team finishes a game."

@@ -127,6 +127,12 @@ describe("StrategyPicker on a phone", () => {
     rerender(<Game decisionWaiting />);
     expect(screen.queryByTestId("strategy-sheet")).not.toBeInTheDocument();
     expect(button()).toHaveFocus();
+    // A press that was meant for the sheet lands on nothing.
+    const pressed = vi.fn();
+    document.body.addEventListener("click", pressed);
+    await userEvent.click(document.body);
+    document.body.removeEventListener("click", pressed);
+    expect(pressed).not.toHaveBeenCalled();
     // It can still be opened while the question waits.
     await userEvent.click(button());
     expect(screen.getByTestId("strategy-sheet")).toBeInTheDocument();
