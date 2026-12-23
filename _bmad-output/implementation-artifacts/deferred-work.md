@@ -5,6 +5,14 @@ Small leftovers from reviews and testing. Bigger items are stories in [epics.md]
 ## Accessibility
 
 - **Contrast, tier 3.** The less important low-contrast text was never listed in `docs/style-guide.md` (story 9.1).
+- On small screens and at high zoom, the fixed volume bar covers most of a focused button. `scroll-padding-bottom` with the bar's height would help.
+- Starting a season disables its button, which loses the keyboard focus (`NextSeasonButton`, `NextChampionBanner`).
+- Season setup: the groups of radio buttons and checkboxes have no names for screen readers.
+- League pages have no `main` landmark, every page has the same title, and a champion banner's label leaves out its record and date.
+
+## Saves
+
+- Importing a bundle with an active season checks for teams that are taken outside the season lock (`saveStore.ts`). No screen uses this import yet; fix it before one does.
 
 ## 3D Broadcast
 

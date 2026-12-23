@@ -5,6 +5,7 @@ import {
   autoTeamColors,
   colorsLookAlike,
   matchupColors,
+  smallTextOn,
   TEAM_COLOR_OPTIONS,
   teamColorsOf,
   textOn,
@@ -130,6 +131,15 @@ describe("uniformColors", () => {
     expect(uniformColors({ primary: "#f2f2f2", secondary: "#e8d9b5" }, "home").lettering).toBe(
       "#17181b",
     );
+  });
+});
+
+describe("smallTextOn", () => {
+  it.each([
+    ["#0b2a5b", "#ffffff"],
+    ["#ffd700", "#000000"],
+  ])("writes on %s in %s", (background, ink) => {
+    expect(smallTextOn(background)).toBe(ink);
   });
 });
 

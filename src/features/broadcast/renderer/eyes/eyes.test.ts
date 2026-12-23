@@ -219,13 +219,12 @@ describe("the view", () => {
     expect(missing).toEqual([]);
   });
 
-  it("stays put while the next catcher is still in the dugout", () => {
-    const at = game.findIndex(
-      ({ event, actors }) =>
-        event.kind === "pinch_hitter" && actors.some((a) => a.role === "C" && a.visible[1] < 0),
-    );
+  it("stays put while the next fielder is still inside", () => {
+    const inside = ({ actors }: PlayScript) =>
+      actors.find((a) => /^([123]B|SS|[LCR]F|C)$/.test(a.role) && a.visible[1] < 0);
+    const at = game.findIndex((s) => s.event.kind === "pinch_hitter" && inside(s));
     expect(at).toBeGreaterThan(0);
-    view.choose(role("C"));
+    view.choose(role(inside(game[at]!)!.role as EyesRole));
     watch(game[at - 1]!);
     const left = camera.position.clone();
     watch(game[at]!, () => expect(camera.position.distanceTo(left)).toBeLessThan(0.01));

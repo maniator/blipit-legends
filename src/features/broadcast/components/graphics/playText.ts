@@ -2,9 +2,12 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 export const PITCH_NAMES: Record<NonNullable<PitchEvent["pitchType"]>, string> = {
   fastball: "Fastball",
+  sinker: "Sinker",
+  cutter: "Cutter",
   curveball: "Curveball",
   slider: "Slider",
   changeup: "Changeup",
+  splitter: "Splitter",
 };
 
 export const OUTCOME_TEXT: Record<Exclude<PitchEvent["outcome"], "in_play">, string> = {

@@ -1,4 +1,9 @@
-export type PitchType = "fastball" | "curveball" | "slider" | "changeup";
+import type { PitchKind } from "@blipit/engine";
+
+/** Every pitch that a game can show. */
+export type PitchType = PitchKind;
+/** The four that the old engine throws. */
+export type OldPitchType = "fastball" | "curveball" | "slider" | "changeup";
 
 /**
  * Select pitch type based on the current count (balls-strikes) and a roll [0, 100).
@@ -8,7 +13,7 @@ export type PitchType = "fastball" | "curveball" | "slider" | "changeup";
  *   Full: balanced mix leaning fastball/slider
  *   Default: fastball-heavy early-count mix
  */
-export const selectPitchType = (balls: number, strikes: number, roll: number): PitchType => {
+export const selectPitchType = (balls: number, strikes: number, roll: number): OldPitchType => {
   if (strikes === 2 && balls === 0) {
     if (roll < 35) return "slider";
     if (roll < 65) return "curveball";
@@ -36,7 +41,7 @@ export const selectPitchType = (balls: number, strikes: number, roll: number): P
  * Swing-rate multiplier — higher = batter more likely to swing.
  * Sliders induce more chases; curveballs are harder to time.
  */
-export const pitchSwingRateMod = (pitch: PitchType): number => {
+export const pitchSwingRateMod = (pitch: OldPitchType): number => {
   switch (pitch) {
     case "fastball":
       return 1.0;
@@ -53,7 +58,7 @@ export const pitchSwingRateMod = (pitch: PitchType): number => {
  * Strike-zone probability multiplier when a batter takes the pitch.
  * < 1.0 means the pitch is more likely to miss the zone (more balls called).
  */
-export const pitchStrikeZoneMod = (pitch: PitchType): number => {
+export const pitchStrikeZoneMod = (pitch: OldPitchType): number => {
   switch (pitch) {
     case "fastball":
       return 1.0;
@@ -66,16 +71,10 @@ export const pitchStrikeZoneMod = (pitch: PitchType): number => {
   }
 };
 
-/** Short display name used in play-by-play log messages. */
-export const pitchName = (pitch: PitchType): string => {
-  switch (pitch) {
-    case "fastball":
-      return "Fastball";
-    case "curveball":
-      return "Curveball";
-    case "slider":
-      return "Slider";
-    case "changeup":
-      return "Changeup";
-  }
+const PITCH_NAMES: Record<PitchType, string> = {
+  ...{ fastball: "Fastball", sinker: "Sinker", cutter: "Cutter" },
+  ...{ slider: "Slider", curveball: "Curveball", changeup: "Changeup", splitter: "Splitter" },
 };
+
+/** Short display name used in play-by-play log messages. */
+export const pitchName = (pitch: PitchType): string => PITCH_NAMES[pitch];

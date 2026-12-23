@@ -31,9 +31,7 @@ const NextChampionBanner: React.FunctionComponent<Props> = ({ season, namesLeagu
             <Icon name="play" size={26} />
             Who’s next?
           </EmptyBanner>
-          <BannerSeason as="span">
-            {starting ? "Starting…" : `Play season ${next.number}`}
-          </BannerSeason>
+          <BannerSeason as="span">{starting ? "Starting…" : next.action}</BannerSeason>
           {namesLeague && <BannerDate as="span">{next.name}</BannerDate>}
         </NextBannerButton>
       </li>

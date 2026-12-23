@@ -27,6 +27,16 @@ export type PlayerCustomization = {
   pitchingRole?: "SP" | "RP" | "SP/RP";
   /** Glove rating, 0-100. Absent until someone sets it: the game then uses the player's estimate. */
   fielding?: number;
+  /**
+   * How rested a pitcher is, from 1 (fresh, also when absent) down to 0. Set for league games.
+   * Only the new engine reads it.
+   */
+  condition?: number;
+  /**
+   * Whether a pitcher is in a league team's rotation. The computer spares him in between, also when
+   * his role lets him relieve. Only the new engine reads it.
+   */
+  startsSoon?: boolean;
   /** What the presets above were rounded from. Only the new engine reads these. */
   stats?: PlayerStats;
 };

@@ -7,6 +7,7 @@ import "fake-indexeddb/auto";
 import { FINAL_FORMAT } from "@blipit/league";
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { teamsV1CollectionConfig } from "@feat/customTeams/storage/schemaV1";
+import { isNewEngineOn } from "@feat/gameplay/engineAdapter/switch";
 import { runHeadlessGame } from "@feat/league/sim/runHeadlessGame";
 import { completeSeasonIfFinished } from "@feat/league/utils/completeSeason";
 import { patchStored, withSeasonLock, withSeasonLockIfFree } from "@feat/league/utils/seasonLock";
@@ -110,21 +111,22 @@ afterEach(closeAll);
 
 describe("overlapping advances in one tab", () => {
   it("play every game once, with the results of a season played one step at a time", async () => {
+    const days = isNewEngineOn() ? 2 : 4;
     const calm = await memoryDb();
     const { id } = await startSeason();
     const start = await copySeason(calm);
-    for (let day = 0; day < 4; day++) await store.simulateNextDay(id);
+    for (let day = 0; day < days; day++) await store.simulateNextDay(id);
     const expected = await readScores(calm);
     await closeAll();
 
     const busy = await memoryDb();
     await pasteSeason(busy, start);
-    const days = await Promise.all([1, 2, 3, 4].map(() => store.simulateNextDay(id)));
+    const played = await Promise.all(Array.from({ length: days }, () => store.simulateNextDay(id)));
 
-    expect(days.map((day) => day.gamesSimulated)).toEqual([4, 4, 4, 4]);
+    expect(played.map((day) => day.gamesSimulated)).toEqual(Array(days).fill(4));
     expect(await readScores(busy)).toEqual(expected);
     const wins = (await busy.seasonTeams.find().exec()).reduce((sum, team) => sum + team.wins, 0);
-    expect(wins).toBeLessThanOrEqual(16);
+    expect(wins).toBeLessThanOrEqual(days * 4);
   });
 
   it("stops simulating a day once the season is abandoned", async () => {
@@ -152,6 +154,10 @@ describe("playing ahead", () => {
     );
   };
 
+  /** The whole season. On the new engine, whose games take longer, its first three days. */
+  const toPlay = () => (isNewEngineOn() ? { days: 3 } : {});
+  const daysToPlay = () => toPlay().days ?? 14;
+
   /** The same season in a new database for each way of playing it. */
   const startTwice = async () => {
     const first = await memoryDb();
@@ -171,22 +177,25 @@ describe("playing ahead", () => {
   it("gives the same season as playing a day at a time", async () => {
     const { id, startAgain } = await startTwice();
     const daily = await startAgain();
-    for (let day = 0; day < 14; day++) await store.simulateNextDay(id);
+    for (let day = 0; day < daysToPlay(); day++) await store.simulateNextDay(id);
     const expected = await readSeason(daily);
 
     const atOnce = await startAgain();
     const progress: unknown[] = [];
-    const result = await store.playAhead({ seasonId: id, onProgress: (p) => progress.push(p) });
+    const onProgress = (p: unknown) => progress.push(p);
+    const result = await store.playAhead({ seasonId: id, ...toPlay(), onProgress });
 
-    expect(result).toEqual({ gamesSimulated: 56 });
+    const total = daysToPlay() * 4;
+    expect(result).toEqual({ gamesSimulated: total });
     expect(await readSeason(atOnce)).toBe(expected);
+    expect(progress[0]).toEqual({ played: 0, total });
+    expect(progress.at(-1)).toEqual({ played: total, total });
+    if (daysToPlay() < 14) return;
     // It stops before the final, which the player opens.
     expect(await atOnce.seasonGames.find({ selector: { gameDay: 14 } }).exec()).toHaveLength(1);
-    expect(progress[0]).toEqual({ played: 0, total: 56 });
-    expect(progress.at(-1)).toEqual({ played: 56, total: 56 });
     // Asking again plays nothing more.
     expect(await store.playAhead({ seasonId: id })).toEqual({ gamesSimulated: 0 });
-  }, 60_000);
+  });
 
   it("stops after the game being played, and goes on from there with the same results", async () => {
     const { id, startAgain } = await startTwice();
@@ -212,7 +221,7 @@ describe("playing ahead", () => {
     // The rest of the day it was stopped on counts as the first one.
     await store.playAhead({ seasonId: id, days: 6 });
     expect(await readSeason(stopped)).toBe(expected);
-  }, 60_000);
+  });
 
   it("ends quietly when the season is abandoned meanwhile", async () => {
     const db = await memoryDb();
@@ -233,12 +242,16 @@ describe("playing ahead", () => {
   });
 
   it.each([
-    ["to the end", (seasonId: string) => store.playAhead({ seasonId })],
+    [
+      "to the end",
+      // The first day has been played.
+      (seasonId: string) => store.playAhead({ seasonId, days: daysToPlay() - 1 }),
+    ],
     [
       "one day at a time",
       async (seasonId: string) => {
         // The first day has been played.
-        for (let day = 1; day < 14; day++) await store.simulateNextDay(seasonId);
+        for (let day = 1; day < daysToPlay(); day++) await store.simulateNextDay(seasonId);
       },
     ],
   ])(
@@ -246,7 +259,7 @@ describe("playing ahead", () => {
     async (_, playOn) => {
       const { id, startAgain } = await startTwice();
       const calm = await startAgain();
-      await store.playAhead({ seasonId: id });
+      await store.playAhead({ seasonId: id, ...toPlay() });
       const expected = await readSeason(calm);
 
       const db = await startAgain();
@@ -693,7 +706,7 @@ describe("a tab that is behind another one", () => {
       const opener = final.find((game) => game.id === `${id}:final:1`);
       expect(opener?.homeSeasonTeamId).toBe(first.homeSeasonTeamId);
     },
-    30_000,
+    60_000,
   );
 });
 

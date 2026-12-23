@@ -620,17 +620,17 @@ development_status:
   18-9-skipped-season-games-on-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.9: Played, kept and counted (PR 460). Left: what the PRD still marks as to do for piece 5"
+    description: "Story 18.9: Played, kept and counted (PR 460). Rest, rotation and blown saves are right, and every fix the PRD lists for piece 5 has a test on the new engine"
 
   18-10-watched-and-managed-season-games-on-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.10: Played, kept and counted (PR 460). Left: what the PRD still marks as to do for piece 5"
+    description: "Story 18.10: Played, kept and counted (PR 460). Rest, rotation and blown saves are right, and every fix the PRD lists for piece 5 has a test on the new engine"
 
   18-11-real-gloves-weather-and-errors-reach-the-new-engine:
     status: in-progress
     priority: P1
-    description: "Story 18.11: The engine takes rest into account (PR 479). Left: the league code passes it on, and the proof that each rating counts"
+    description: "Story 18.11: Gloves, weather and the rest of pitchers are in (PR 374, 479 and the league PR). Left: the proof that each rating counts"
 
   18-12-tune-the-whole-engine-to-mlb-averages:
     status: in-progress
@@ -822,6 +822,11 @@ development_status:
     status: done
     description: "Story 19.33: PR 473"
 
+  19-35-several-leagues-at-once:
+    status: in-progress
+    priority: P1
+    description: "Story 19.35: Each team in one league at a time, and a card for every league in play"
+
   19-30-longer-seasons-for-eight-teams:
     status: done
     description: "Story 19.30: PR 451"
@@ -844,6 +849,11 @@ development_status:
     status: backlog
     priority: P3
     description: "LATER: an idea of the owner, after 19.7 and several leagues at once. Its rules first. Story 19.37"
+
+  19-38-career-stats-by-league-and-season-and-player-cards:
+    status: review
+    priority: P1
+    description: "Story 19.38: a team's record by season, a picker of games, and player pages like the back of a baseball card"
 
   epic-19-retrospective:
     status: optional
@@ -996,8 +1006,7 @@ development_status:
     description: "Story 22.12: PR 481"
 
   22-13-search-engines-find-blipit-and-its-help:
-    status: in-progress
-    priority: P1
+    status: done
     description: "Story 22.13: PR 487"
 
   22-14-see-which-visits-come-from-search:
@@ -1008,6 +1017,31 @@ development_status:
     status: review
     priority: P2
     description: "Story 22.15: PR 495"
+
+  22-20-every-build-says-which-release-it-is:
+    status: in-progress
+    priority: P1
+    description: "Story 22.20: Number and commit on events, saves and /version.json"
+
+  22-16-a-staging-site:
+    status: in-progress
+    priority: P1
+    description: "Story 22.16: Needs the owner's settings in Vercel and Squarespace"
+
+  22-17-releases-with-a-number:
+    status: backlog
+    priority: P1
+    description: "Story 22.17: After 22.16"
+
+  22-18-know-where-visits-come-from-and-how-long-they-last:
+    status: in-progress
+    priority: P1
+    description: "Story 22.18: Arrivals, installed app, time played, studio link, help page errors"
+
+  22-19-know-what-managers-leagues-and-teams-do-and-leave-tests-out:
+    status: in-progress
+    priority: P1
+    description: "Story 22.19: Decisions, leagues, teams, failed saves, stuck games; ?count=off and ?count=test"
 
   epic-22-retrospective:
     status: optional

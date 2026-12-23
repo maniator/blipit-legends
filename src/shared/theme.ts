@@ -5,6 +5,13 @@ export const theme = {
     brandMustard: "#f6a62a",
     brandTomato: "#e8512b",
     brandTeal: "#12605e",
+    // The back of a player's card: the only dark text on a light ground
+    cardStock: "#faedd2",
+    cardStockAlt: "#f2e3c5",
+    cardInk: "#0a2624",
+    cardLabel: "#12605e",
+    cardAccent: "#994200",
+    cardRule: "#cdb98f",
     // Backgrounds
     bgVoid: "#000000",
     bgSurface: "#08221f",

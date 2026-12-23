@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { nextSeasonName, SEASON_NAME_MAX_LENGTH } from "./seasonName";
+import { freeSeasonName, nextSeasonName, SEASON_NAME_MAX_LENGTH } from "./seasonName";
+
+describe("freeSeasonName", () => {
+  it("adds the first number that no league has yet", () => {
+    expect(freeSeasonName("New League", ["Coast League"])).toBe("New League");
+    expect(freeSeasonName("New League", ["New League", "new league 2"])).toBe("New League 3");
+  });
+});
 
 describe("nextSeasonName", () => {
   it.each([

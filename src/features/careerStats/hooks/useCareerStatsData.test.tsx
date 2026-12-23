@@ -39,18 +39,13 @@ vi.mock("react-router", async (importOriginal) => {
   };
 });
 
-vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
-  GameHistoryStore: {
-    getTeamCareerBattingStats: vi.fn().mockResolvedValue([]),
-    getTeamCareerPitchingStats: vi.fn().mockResolvedValue([]),
-    getTeamCareerSummary: vi.fn().mockResolvedValue(null),
-    getTeamBattingLeaders: vi
-      .fn()
-      .mockResolvedValue({ hrLeader: null, avgLeader: null, rbiLeader: null }),
-    getTeamPitchingLeaders: vi
-      .fn()
-      .mockResolvedValue({ eraLeader: null, savesLeader: null, strikeoutsLeader: null }),
-  },
+vi.mock("@feat/careerStats/storage/careerGames", () => ({
+  loadCareerGames: async (teamIds: string[]) => ({
+    seasons: [],
+    seasonTeams: [],
+    gamesOf: new Map(teamIds.map((id) => [id, []])),
+  }),
+  loadTeamLines: async () => ({ batting: [], pitching: [] }),
 }));
 
 import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
@@ -88,43 +83,6 @@ describe("useCareerStatsData", () => {
     });
   });
 
-  it("shows the new name of a renamed player, and the last name of one who left", async () => {
-    const row = (playerId: string, nameAtGameTime: string) => ({ playerId, nameAtGameTime });
-    vi.mocked(useCustomTeams).mockReturnValue({
-      teams: [
-        {
-          id: "team2",
-          roster: { lineup: [{ id: "p1", name: "Ann Stone" }], bench: [], pitchers: [] },
-        },
-      ],
-      loading: false,
-    } as unknown as ReturnType<typeof useCustomTeams>);
-    vi.mocked(GameHistoryStore.getTeamCareerBattingStats).mockResolvedValueOnce([
-      row("p1", "Ann Smith"),
-      row("p2", "Bob Jones"),
-    ] as never);
-    vi.mocked(GameHistoryStore.getTeamBattingLeaders).mockResolvedValueOnce({
-      hrLeader: row("p1", "Ann Smith"),
-      avgLeader: null,
-      rbiLeader: null,
-    } as never);
-    const { result } = renderHook(() => useCareerStatsData(), {
-      wrapper: ({ children }: React.PropsWithChildren) => (
-        <MemoryRouter initialEntries={["/stats/team2"]}>
-          <Routes>
-            <Route path="/stats/:teamId" element={children} />
-          </Routes>
-        </MemoryRouter>
-      ),
-    });
-    await waitFor(() => expect(result.current.battingRows).toHaveLength(2));
-    expect(result.current.battingRows.map((player) => player.nameAtGameTime)).toEqual([
-      "Ann Stone",
-      "Bob Jones",
-    ]);
-    expect(result.current.hrLeader?.nameAtGameTime).toBe("Ann Stone");
-  });
-
   it("redirects /stats deterministically when only history team IDs exist", async () => {
     vi.mocked(useCustomTeams).mockReturnValue({ teams: [], loading: false } as any);
     vi.mocked(getDb).mockResolvedValueOnce({
@@ -156,9 +114,7 @@ describe("useCareerStatsData", () => {
   });
 
   it("dataLoading is false when no teamId is in the URL", async () => {
-    // Guards the fix where the !selectedTeamId branch explicitly calls setDataLoading(false),
-    // preventing the loading spinner from being stuck when the user navigates to /stats
-    // (no team selected) while a previous team's data load was in flight.
+    // Otherwise the page would wait forever for a team that nobody asked for.
     render(
       <MemoryRouter initialEntries={["/stats"]}>
         <Routes>

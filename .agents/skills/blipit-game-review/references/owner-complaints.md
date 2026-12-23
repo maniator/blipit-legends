@@ -24,7 +24,7 @@ Approved, so keep it: the running taken from recordings of real people ("Yerp", 
 
 - "So pixely and not very photo realistic." Realism comes first.
 - Jumpy cameras; nobody in the picture on long hits; a home run replay that shows the sky.
-- Floating hats, clipping helmets, players who look alike, empty dugouts, fans whose hands come off.
+- Floating hats, clipping helmets, players who look alike, empty dugouts (in replays too), fans whose hands come off.
 
 ## Screen
 

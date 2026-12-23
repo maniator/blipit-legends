@@ -1,13 +1,21 @@
 /** Fits the season page's title and the home screen's "continue" button on a phone. */
 export const SEASON_NAME_MAX_LENGTH = 40;
 
-export const DEFAULT_SEASON_NAME = "New Season";
+export const DEFAULT_SEASON_NAME = "New League";
 /** For a season in which every team is generated. */
-export const QUICK_START_SEASON_NAME = "Quick Start Season";
+export const QUICK_START_SEASON_NAME = "Quick Start League";
 
 /** The name to store: what the player typed, or `fallback` when that is empty. */
 export const seasonNameOr = (typed: string | undefined, fallback: string): string =>
   typed?.trim() || fallback;
+
+/** `name`, or "New League 2" when that is taken: leagues run side by side. */
+export function freeSeasonName(name: string, takenNames: readonly string[]): string {
+  const taken = new Set(takenNames.map((each) => each.toLowerCase()));
+  let candidate = name;
+  for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${name} ${n}`;
+  return candidate;
+}
 
 /**
  * What to call season `number` of a league, given what the season before it is called:

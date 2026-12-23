@@ -3,14 +3,12 @@
  * the disk with its result, so when the app closes before all of this is done, it is done again
  * when the league pages open. Doing it twice changes nothing.
  */
-import {
-  type GameHistoryStore,
-  NEW_ENGINE_HISTORY_VERSION,
-} from "@feat/careerStats/storage/gameHistoryStore";
+import type { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { buildGameStatRows } from "@feat/careerStats/utils/buildGameStatRows";
+import { storedResult } from "@feat/careerStats/utils/countFinishedGames";
 import type { EngineGameRecord } from "@feat/engineGames/storage/types";
 import type { State } from "@feat/gameplay/context/index";
-import { countInnings, summarizeGame } from "@feat/gameplay/sim/summarizeGame";
+import { summarizeGame } from "@feat/gameplay/sim/summarizeGame";
 import { withSeasonLock } from "@feat/league/utils/seasonLock";
 import { clearSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
 import { appLog } from "@shared/utils/logger";
@@ -42,21 +40,12 @@ export const countLeagueGame = async (
 /** Finishes the league games that were over when the app closed, but not counted yet. */
 export const countFinishedLeagueGames = async (db: BallgameDb): Promise<void> => {
   const over = await findStoredDocs<EngineGameRecord>(db.engineGames, { status: "final" });
-  for (const { id, seasonGameId, updated, body } of over) {
-    const { view, seed } = body.app;
+  for (const game of over) {
+    const { id, seasonGameId } = game;
+    const { view } = game.body.app;
     if (seasonGameId === "" || !view?.gameOver) continue;
     try {
-      await countLeagueGame(seasonGameId, view, {
-        playedAt: updated,
-        seed: seed ?? "",
-        rngState: null,
-        homeTeamId: view.teams[1],
-        awayTeamId: view.teams[0],
-        homeScore: view.score[1],
-        awayScore: view.score[0],
-        innings: countInnings(view),
-        schemaVersion: NEW_ENGINE_HISTORY_VERSION,
-      });
+      await countLeagueGame(seasonGameId, view, storedResult(view, game));
       // Loads the new engine, which the pages around a game have no other use for.
       const { EngineGameStore } = await import("@feat/engineGames/storage/engineGameStore");
       await EngineGameStore.settle(id);

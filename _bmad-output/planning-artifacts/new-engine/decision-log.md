@@ -227,6 +227,22 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - **Still open:** games are a little too close. In leagues 31% are won by one run (majors 27.5%), 22% by five or more (28.6%), and 12% go to extra innings (8.6%). Giving pitchers good and bad days, 8 points up or down, changed none of it.
 - **Left by the reviews of this step:** nobody steals with two outs, which real teams do often. Runners take fewer extra bases on singles than in the majors (first to third 20%, second to home 40%, over 1,596 games). Few saves, because league bullpens hardly differ and the best arm is sometimes used before the ninth. A reliever may leave before he has faced three batters. No manager knows that a no-hitter is going, because the situation doesn't count hits.
 
+## Seven pitches, and speed that comes back off the bat, 2026-12-22
+
+Asked for by Naftali, together with staying close to the majors.
+
+- **A fast pitch comes off the bat harder.** Each mile an hour of the pitch adds about 0.18 to a ball hit flush, and less to one hit off center. Physicists measure about 0.2 ([Alan Nathan](https://baseball.physics.illinois.edu/)).
+- **Three new pitches: sinker, cutter and splitter**, beside the fastball (the four-seam one), slider, curveball and changeup. Batters see a sinker higher than it ends up, so they beat it into the ground and rarely miss it. The splitter is missed most. Only a four-seam fastball is thrown up high on purpose. A sinker takes 1.1 m/s off the ball: without that, pitchers who lead with one gave up 0.8 runs a game more than others.
+- **Each pitcher has three to six of them, for good.** They follow from the player's id alone, so nothing new is stored and no team changes. A copy of a player under a new id, as when the same team is imported twice, throws other pitches. A person who pitches is told which ones there are, and another kind is refused.
+- **All speeds are those of today's majors:** four-seam 94.6 mph out of an average hand, sinker 93.5, cutter 89.5, splitter 86.8, changeup 86, slider 85.5, curveball 80.3. The old ones were 1 to 2 mph slower.
+- **Hard contact is more spread out.** 35% of balls in play leave at 95 mph or more, where it was 30% (majors about 40%). The hardest ones leave a little flatter than those hit squarely; without that, home runs went to 1.6 a team.
+- **`majors.ts` has eight more numbers**, on pitch speed, exit speed, grounders and the mix of pitches.
+- **Old saves:** 59 games saved by the version before, at every kind of moment, opened and played on to the end.
+- **Test teams get other players for every seed**, because who a pitcher is now decides what he throws.
+- **Strategies: Power is now the one for home runs.** Aggressive hit more of them than Power (1.49 a game against 1.31), and Aggressive and Contact won 54% of their games. Now Power hits 1.47, Aggressive 1.36, Balanced 1.21, Contact 1.17 and Patient 1.10. Power also strikes out most, 10.1 times a game against 8.3 for Balanced. Each wins 50 to 51% against Balanced over 1,500 games or more, so none is the best one.
+- **Saves are layout 2**, so that an app from before says "saved by a newer version" and not "damaged".
+- **Left by the reviews:** starters and relievers have equally many pitches (in the majors relievers have fewer). A pitcher with only one slower pitch throws it to everybody. The teams that ship with the app hit a bit better than the majors (4.8 runs, 1.3 home runs before the last fixes), so the season check leaves them out. The recorded announcers don't say the three new names yet. A hard thrower's fastball isn't hit harder on average, because batters are late on it more often.
+
 ## Old games move to the new engine (December 22, 2026)
 
 - 1:34 PM: Naftali wants only the new engine, with a script that carries unfinished games and old saves over, also when one is loaded, and a new save version. This replaces "view and export only" of 8:17 PM the day before.
@@ -236,3 +252,14 @@ The fielding rules and numbers of pull request 331 were the start. What changed 
 - Two saves of the same game become two games. Only the first to end counts in career stats.
 - A save that was used in the last ten minutes doesn't move by itself, because an older version of the app may be playing it in another tab. It moves when it is opened.
 - An older version of the app knows the new kind of save file by its number (3) and refuses it. In the database the games are in a collection of their own, which it doesn't touch.
+
+## What league games still needed (December 22, 2026)
+
+- League games tell the engine how rested each pitcher is, from the season's own record. It uses this for how well they pitch and for which reliever the computer brings in.
+- Five pitchers take turns starting: everybody marked SP, then those marked SP/RP, then the others until there are five. A staff of fewer than seven keeps two for relief, so its starters are still tired most days. The team editor makes a team of five pitchers, so more of them would help there. Before, the first one started every game, or everybody marked SP/RP took turns. A season in progress with such a team does this from its next game on, and its starters are rested after about three games.
+- On the new engine the computer doesn't use those who take turns in relief (`startsSoon`), as it never did with pitchers marked SP. Without that, 87% of the starts of such teams were made by a tired pitcher, because they had relieved in between. A manager can still bring them in. Today's engine still uses them in relief.
+- A blown save is now "the other team caught up while this pitcher was in". The log of a game on the new engine says so. Games on today's engine, and those already counted, keep the old rule: as many runs as the lead.
+- Saves go by the whole official rule: also one out with the tying run on base, at bat or on deck, or three innings with any lead. The winning pitcher gets no save or hold. The review measured that one official save in four was missing. A hold still needs a win, which is stricter than the majors.
+- The list of relievers in Manager Mode says who is fresh, tired or spent. The computer always knew.
+- Games outside a league that were over when the app closed, but not in the career stats yet, are counted three seconds after the next start. League games already were, when the league pages open.
+- The tests of a whole season (`seasonOverlap`, `seasonFinish`) run on both engines. On the new one the longest of them play three days instead of fourteen, because its games take about half a second each.

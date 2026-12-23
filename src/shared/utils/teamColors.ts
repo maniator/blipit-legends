@@ -110,6 +110,10 @@ export const textOn = (background: string): string =>
     ? LETTER_WHITE
     : LETTER_BLACK;
 
+/** The same for small text, which needs more contrast: at least 4.5 to 1 on any color. */
+export const smallTextOn = (background: string): string =>
+  contrast(background, "#ffffff") >= contrast(background, "#000000") ? "#ffffff" : "#000000";
+
 /** The main color where it reads well, or else the clearer of the two. Same rule as in 3D games. */
 const letterColor = (jersey: string, { primary, secondary }: TeamColors): string => {
   if (contrast(jersey, primary) >= 3) return primary;
