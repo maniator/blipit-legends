@@ -115,7 +115,7 @@ export function parseExportedCustomPlayer(json: string): TeamPlayer {
     throw new Error("Invalid player file: missing required field: role");
   if (!["batter", "pitcher"].includes(playerObj["role"] as string))
     throw new Error(
-      `Invalid player file: invalid role "${playerObj["role"] as string}" — must be "batter" or "pitcher"`,
+      `Invalid player file: invalid role "${playerObj["role"] as string}". It must be "batter" or "pitcher"`,
     );
   if (
     playerObj["role"] === "batter" &&
@@ -134,7 +134,7 @@ export function parseExportedCustomPlayer(json: string): TeamPlayer {
   const expectedBundleSig = fnv1a(PLAYER_EXPORT_KEY + JSON.stringify(obj["payload"]));
   if (typeof obj["sig"] !== "string" || obj["sig"] !== expectedBundleSig)
     throw new Error(
-      "Player signature mismatch — file may be corrupted or not a valid BlipIt Baseball Legends player export",
+      "Player signature mismatch. The file may be corrupted or not a valid BlipIt Baseball Legends player export",
     );
 
   // ── Per-player content signature ───────────────────────────────────────────
@@ -144,7 +144,9 @@ export function parseExportedCustomPlayer(json: string): TeamPlayer {
   const player = payload["player"] as TeamPlayer & { sig?: string };
   const expectedPlayerSig = buildPlayerSig(player);
   if (player.sig !== expectedPlayerSig)
-    throw new Error("Player content signature mismatch — player data may have been tampered with");
+    throw new Error(
+      "Player content signature mismatch. The player data may have been tampered with",
+    );
 
   // Return the player with `sig` stripped — export-only metadata, not stored in DB.
   return stripPlayerSig(player);

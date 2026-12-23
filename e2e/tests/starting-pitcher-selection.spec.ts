@@ -53,7 +53,7 @@ test.describe("Starting pitcher selector — New Game dialog", { tag: "@desktop-
       page.getByTestId("new-game-custom-away-team-select").locator("option"),
     ).toHaveCount(2, { timeout: 5_000 });
 
-    // "None — just watch" is the default; pitcher selector should not appear
+    // "None, just watch" is the default; pitcher selector should not appear
     await expect(page.getByTestId("starting-pitcher-select")).not.toBeVisible();
   });
 

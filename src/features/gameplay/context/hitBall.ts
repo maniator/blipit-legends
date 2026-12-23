@@ -33,10 +33,10 @@ import { stratMod } from "./strategy";
 
 // Vivid hit callouts — logged before processConfirmedHit (by callers).
 const HIT_CALLOUTS: Record<Hit, string> = {
-  [Hit.Single]: "He lines it into the outfield — base hit!",
-  [Hit.Double]: "Into the gap — that's a double!",
-  [Hit.Triple]: "Deep drive to the warning track — he's in with a triple!",
-  [Hit.Homerun]: "That ball is GONE — home run!",
+  [Hit.Single]: "He lines it into the outfield. Base hit!",
+  [Hit.Double]: "Into the gap, that's a double!",
+  [Hit.Triple]: "Deep drive to the warning track, he's in with a triple!",
+  [Hit.Homerun]: "That ball is GONE! Home run!",
   [Hit.Walk]: "",
 };
 
@@ -83,7 +83,7 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
 
     if (getRandomInt(100) < dpChance) {
       // 6-4-3 / 5-4-3 double play: runner from 1st forced out at 2nd, batter out at 1st.
-      log("Ground ball to the infield — double play!");
+      log("Ground ball to the infield. Double play!");
       const dpBase: [number, number, number] = [0, baseLayout[1], baseLayout[2]];
       // Clear the runner ID from 1st (they were forced out); batter is also out.
       const dpRunnerIds = [...(state.baseRunnerIds ?? [null, null, null])] as [
@@ -105,7 +105,7 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
       // Second out: batter thrown out at 1st, at-bat is over (advance lineup).
       return playerOut(afterFirst, log, true);
     }
-    log("Ground ball to the infield — fielder's choice.");
+    log("Ground ball to the infield, fielder's choice.");
     const fcBase: [number, number, number] = [1, 0, 0];
     let runsScored = 0;
     if (baseLayout[1] && baseLayout[2]) runsScored = 1;
@@ -153,7 +153,7 @@ const handleGrounder = (state: State, log: (msg: string) => void, pitchKey: numb
     return playerOut(afterRuns, log, true);
   }
 
-  log("Ground ball to the infield — out at first.");
+  log("Ground ball to the infield, out at first.");
   return playerOut(groundedState, log, true);
 };
 
@@ -582,7 +582,7 @@ export const hitBall = (
       // ~40% of non-HR outs are ground balls; rest are fly balls / pop-ups.
       return handleGrounder(state, log, pitchKey);
     } else {
-      log("Popped it up — that's an out.");
+      log("Popped it up, that's an out.");
       // batterCompleted=true: the batter's at-bat ended with a pop-out.
       return playerOut({ ...state, pitchKey, hitType: undefined }, log, true);
     }
