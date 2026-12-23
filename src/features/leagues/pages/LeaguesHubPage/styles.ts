@@ -144,6 +144,13 @@ export const AbandonedNotice = styled.p`
   }
 `;
 
+/** The last line of the page: what leagues don't have yet. */
+export const ComingLater = styled.p`
+  margin: ${({ theme }) => theme.spacing.xl} 0 0;
+  color: ${({ theme }) => theme.colors.textHint};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+`;
+
 export const LoadingState = styled.div`
   color: ${({ theme }) => theme.colors.textHint};
   font-size: ${({ theme }) => theme.fontSizes.body};

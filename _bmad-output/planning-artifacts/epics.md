@@ -1023,6 +1023,7 @@ Release 4 of the PRD. Its numbered requirements come first.
 Release 5 of the PRD. Its numbered requirements come first.
 
 - **Depends on:** 19.5
+- **Also:** the leagues page ends with "Coming later: trades and injuries." (the owner, 2026-12-22). Take trades out of it with this story, and injuries once they are in.
 - **Done when:** Over 200 seasons with trades, every roster keeps its legal size and positions, a trade never changes anyone's rest, and none lands after the deadline. A traded player keeps their number if it's free on the new team, by the rule of 19.21 (`shirtNumbersAfterMoves` in `packages/league/src/teams/shirtNumbers.ts`).
 
 ### Story 19.7: Years instead of single seasons
