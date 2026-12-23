@@ -266,15 +266,15 @@ sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/
 
 Use `loadFixture` instead of long autoplay-based setup whenever the test only needs a specific game state:
 
-| File                                       | State                                                    | Use for                                    |
-| ------------------------------------------ | -------------------------------------------------------- | ------------------------------------------ |
-| `sample-save.json`                         | Inning 2, Mets vs Yankees, no pending decision           | Import smoke tests                         |
-| `pending-decision.json`                    | Inning 4 bottom, defensive_shift pending, managerMode on | Decision panel UI, notification smoke      |
-| `pending-decision-pinch-hitter.json`       | Inning 7 top, pinch_hitter pending + 2 candidates        | Pinch-hitter visual snapshot               |
-| `pending-decision-pinch-hitter-teams.json` | Same with custom teams + player sigs                     | Signed custom-team fixture tests           |
-| `mid-game-with-rbi.json`                   | Inning 5 top, 3-2 score, RBI in playLog                  | RBI stats display, save/reload persistence |
-| `finished-game.json`                       | Completed game, FINAL banner                             | Game-over regression tests                 |
-| `legacy-teams-no-fingerprints.json`        | Pre-v2 teams bundle (no fingerprints)                    | Legacy import migration regression         |
+| File                                       | State                                                     | Use for                                    |
+| ------------------------------------------ | --------------------------------------------------------- | ------------------------------------------ |
+| `sample-save.json`                         | Inning 2, Mets vs Yankees, no pending decision            | Import smoke tests                         |
+| `pending-decision.json`                    | Inning 4 bottom, intentional walk pending, managerMode on | Decision panel UI, notification smoke      |
+| `pending-decision-pinch-hitter.json`       | Inning 7 top, pinch_hitter pending + 2 candidates         | Pinch-hitter visual snapshot               |
+| `pending-decision-pinch-hitter-teams.json` | Same with custom teams + player sigs                      | Signed custom-team fixture tests           |
+| `mid-game-with-rbi.json`                   | Inning 5 top, 3-2 score, RBI in playLog                   | RBI stats display, save/reload persistence |
+| `finished-game.json`                       | Completed game, FINAL banner                              | Game-over regression tests                 |
+| `legacy-teams-no-fingerprints.json`        | Pre-v2 teams bundle (no fingerprints)                     | Legacy import migration regression         |
 
 ## Authoring new tests
 

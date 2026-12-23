@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Ballgame** is a self-playing baseball simulator PWA. Users watch auto-played games and optionally enable **Manager Mode** to make real-time strategic decisions (steal, bunt, pinch-hit, defensive shift, IBB). The app is fully installable via Web App Manifest.
+**Ballgame** is a self-playing baseball simulator PWA. Users watch auto-played games and optionally enable **Manager Mode** to make real-time strategic decisions (steal, bunt, pinch-hit, IBB). The app is fully installable via Web App Manifest.
 
 **Stack:** React 19 · TypeScript · Vite v7 · Vitest · Playwright · styled-components v6 · React Router v7 · RxDB v17 (IndexedDB) · Yarn Berry v4 · Node 24
 

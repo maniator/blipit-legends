@@ -27,7 +27,7 @@ Imagine two people: one watching with half an eye on a phone, one managing to wi
 
 Losing any of it blocks the change. Try the ones the change could touch, and all of them for a Full review:
 
-- Steal, bunt, take or swing away, protect the plate, pinch hitter, defensive shift, intentional walk, pitching change, substitutions, strategy, decision tuning.
+- Steal, bunt, take or swing away, protect the plate, pinch hitter, intentional walk, pitching change, substitutions, strategy, decision tuning.
 - A decision waits for its full countdown, is on screen with all its buttons, and is never skipped because something covered it.
 - Substitutions still work while a decision waits, and more than one while paused.
 - Turning Manager Mode on and off, changing teams, and switching between the regular view and 3D during a decision keep everything.

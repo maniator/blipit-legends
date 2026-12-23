@@ -145,7 +145,7 @@ Pre-crafted save files for tests that need a specific game state immediately:
 | Fixture                                    | State                                                                               |
 | ------------------------------------------ | ----------------------------------------------------------------------------------- |
 | `sample-save.json`                         | Inning 2, no pending decision                                                       |
-| `pending-decision.json`                    | Inning 4, defensive_shift pending                                                   |
+| `pending-decision.json`                    | Inning 4, intentional walk pending                                                  |
 | `pending-decision-pinch-hitter.json`       | Inning 7, pinch_hitter pending with candidates (default teams)                      |
 | `pending-decision-pinch-hitter-teams.json` | Inning 7, pinch_hitter pending with custom teams + player sigs                      |
 | `mid-game-with-rbi.json`                   | Inning 5, 3–2 score with RBI entries                                                |
