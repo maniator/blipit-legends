@@ -8,6 +8,14 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { airGame, makeNamedMatchup, RUN_WORDS } from "../testing/transcript";
 import type { Announcer } from "../types";
+import {
+  BEHIND_THE_RUN,
+  MOVED_OVER,
+  OUT_BEHIND_THE_RUN,
+  RUNNER_OUT_ON_FLY,
+  TAG_UP_REACTION,
+  TAGGED_UP,
+} from "../writer/phrases/advances";
 import { PINCH_RUNNER, PINCH_RUNNER_COLOR } from "../writer/phrases/breaks";
 import type { ClipLibrary } from "./library";
 import { createClipLibrary } from "./library";
@@ -63,6 +71,20 @@ it("has a call for a pinch runner at every base, and an answer to it", () => {
   for (const base of ["first", "second", "third"])
     expect(says("play_by_play", PINCH_RUNNER, base)).toEqual([]);
   expect(says("color", PINCH_RUNNER_COLOR, "")).toEqual([]);
+});
+
+it("can tell what every runner did with an out, whoever he is", () => {
+  const banks = {
+    ...Object.fromEntries(Object.entries(TAGGED_UP).map(([to, bank]) => [`tag ${to}`, bank])),
+    ...Object.fromEntries(Object.entries(MOVED_OVER).map(([to, bank]) => [`over ${to}`, bank])),
+    ...Object.fromEntries(Object.entries(BEHIND_THE_RUN).map(([to, bank]) => [`run ${to}`, bank])),
+    ...RUNNER_OUT_ON_FLY,
+    behindTheRun: OUT_BEHIND_THE_RUN,
+  };
+  const isRecorded = (line: string) => library.find("play_by_play", line) !== null;
+  const silent = Object.entries(banks).filter(([, bank]) => !bank.some(isRecorded));
+  expect(silent.map(([play]) => play)).toEqual([]);
+  expect(TAG_UP_REACTION.some((line) => library.find("color", line) !== null)).toBe(true);
 });
 
 it("knows the last names that the game gives its players", () => {

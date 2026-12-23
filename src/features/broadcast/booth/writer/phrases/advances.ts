@@ -31,7 +31,7 @@ export const MOVED_OVER = {
 };
 /** One runner scored on the fly, and another took a base behind him. */
 export const BEHIND_THE_RUN = {
-  third: ["And the other runner moves up to third."],
+  third: ["And the other runner moves up to third.", "And the runner moves up to third."],
   second: ["And the other runner moves up to second."],
   both: ["And everybody moves up."],
 };
